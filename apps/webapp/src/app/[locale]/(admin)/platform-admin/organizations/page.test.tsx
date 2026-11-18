@@ -3,6 +3,16 @@
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/auth-client", () => ({
+	useSession: () => ({
+		data: {
+			user: { id: "global-admin", role: "admin", banned: false },
+			session: { id: "synthetic-session", activeOrganizationId: "home" },
+		},
+		isPending: false,
+	}),
+}));
+
 const { pushMock, useQueryMock, invalidateQueriesMock } = vi.hoisted(() => ({
 	pushMock: vi.fn(),
 	useQueryMock: vi.fn(),
@@ -168,36 +178,39 @@ describe("Platform admin organizations page", () => {
 	it("shows descriptive tooltips for organization action buttons", () => {
 		useQueryMock.mockReturnValue({
 			data: {
-				data: [
-					{
-						id: "org-active",
-						name: "Active Org",
-						slug: "active-org",
-						logo: null,
-						createdAt: new Date("2026-01-01T00:00:00.000Z"),
-						employeeCount: 3,
-						memberCount: 4,
-						isSuspended: false,
-						suspendedReason: null,
-						deletedAt: null,
-					},
-					{
-						id: "org-suspended",
-						name: "Suspended Org",
-						slug: "suspended-org",
-						logo: null,
-						createdAt: new Date("2026-01-02T00:00:00.000Z"),
-						employeeCount: 1,
-						memberCount: 2,
-						isSuspended: true,
-						suspendedReason: "Billing issue",
-						deletedAt: null,
-					},
-				],
-				total: 2,
-				page: 1,
-				pageSize: 20,
-				totalPages: 1,
+				success: true,
+				data: {
+					data: [
+						{
+							id: "org-active",
+							name: "Active Org",
+							slug: "active-org",
+							logo: null,
+							createdAt: new Date("2026-01-01T00:00:00.000Z"),
+							employeeCount: 3,
+							memberCount: 4,
+							isSuspended: false,
+							suspendedReason: null,
+							deletedAt: null,
+						},
+						{
+							id: "org-suspended",
+							name: "Suspended Org",
+							slug: "suspended-org",
+							logo: null,
+							createdAt: new Date("2026-01-02T00:00:00.000Z"),
+							employeeCount: 1,
+							memberCount: 2,
+							isSuspended: true,
+							suspendedReason: "Billing issue",
+							deletedAt: null,
+						},
+					],
+					total: 2,
+					page: 1,
+					pageSize: 20,
+					totalPages: 1,
+				},
 			},
 			isError: false,
 			isLoading: false,
@@ -214,24 +227,27 @@ describe("Platform admin organizations page", () => {
 	it("links organization names and member counts to filtered users", () => {
 		useQueryMock.mockReturnValue({
 			data: {
-				data: [
-					{
-						id: "org-active",
-						name: "Active Org",
-						slug: "active-org",
-						logo: null,
-						createdAt: new Date("2026-01-01T00:00:00.000Z"),
-						employeeCount: 3,
-						memberCount: 4,
-						isSuspended: false,
-						suspendedReason: null,
-						deletedAt: null,
-					},
-				],
-				total: 1,
-				page: 1,
-				pageSize: 20,
-				totalPages: 1,
+				success: true,
+				data: {
+					data: [
+						{
+							id: "org-active",
+							name: "Active Org",
+							slug: "active-org",
+							logo: null,
+							createdAt: new Date("2026-01-01T00:00:00.000Z"),
+							employeeCount: 3,
+							memberCount: 4,
+							isSuspended: false,
+							suspendedReason: null,
+							deletedAt: null,
+						},
+					],
+					total: 1,
+					page: 1,
+					pageSize: 20,
+					totalPages: 1,
+				},
 			},
 			isError: false,
 			isLoading: false,
@@ -258,6 +274,8 @@ describe("Platform admin organizations page", () => {
 		render(<OrganizationsPage />);
 
 		const queryConfig = useQueryMock.mock.calls.at(-1)?.[0];
-		expect(queryConfig.queryKey).toEqual(["admin-organizations", "acme", "suspended", 1]);
+		expect(queryConfig.queryKey[0]).toBe("admin-organizations");
+		expect(JSON.parse(queryConfig.queryKey[1])).toContain("synthetic-session");
+		expect(queryConfig.queryKey.slice(2)).toEqual(["acme", "suspended", 1]);
 	});
 });

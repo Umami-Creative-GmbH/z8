@@ -14,24 +14,13 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { DateTime } from "luxon";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useReducer, useRef, useTransition } from "react";
+import { Suspense, useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/components/ui/page-header";
 import {
 	Select,
 	SelectContent,
@@ -48,22 +37,24 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { isAccountBanned } from "@/lib/auth/account-ban";
+import { useSession } from "@/lib/auth-client";
 import type { PlatformOrganization } from "@/lib/effect/services/platform-admin.service";
 import { Link, useRouter } from "@/navigation";
-import {
-	deleteOrganizationAction,
-	listOrganizationsAction,
-	suspendOrganizationAction,
-	unsuspendOrganizationAction,
-} from "./actions";
+import { listOrganizationsAction } from "./actions";
+import { OrganizationWorkflowDialog } from "./organization-workflow-dialog";
 import {
 	getInitialOrganizationsState,
 	getOrganizationStatusFilter,
 	type OrganizationStatusFilter,
 	organizationsReducer,
 } from "./state";
+import {
+	type OrganizationActivation,
+	type OrganizationDraft,
+	useOrganizationCommands,
+} from "./use-organization-commands";
 
 const PAGE_SIZE = 20;
 const LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
@@ -77,12 +68,10 @@ export default function OrganizationsPage() {
 }
 
 function OrganizationsPageSkeleton() {
+	const { t } = useTranslate();
 	return (
 		<div className="space-y-8">
-			<div className="space-y-2">
-				<Skeleton className="h-8 w-72" />
-				<Skeleton className="h-5 w-full max-w-lg" />
-			</div>
+			<OrganizationsHeader t={t} />
 			<div className="flex flex-col gap-4 sm:flex-row">
 				<Skeleton className="h-10 flex-1" />
 				<Skeleton className="h-10 w-full sm:w-40" />
@@ -102,11 +91,25 @@ function OrganizationsPageBody() {
 	const searchParams = useSearchParams();
 	const initialSearch = searchParams.get("search") ?? "";
 	const initialStatus = getOrganizationStatusFilter(searchParams.get("status"));
-	const stateKey = `${initialSearch}:${initialStatus}`;
+	const session = useSession();
+	const actor = session.data?.user;
+	const loginId = session.data?.session.id;
+	const sessionId =
+		!session.isPending && actor?.role === "admin" && !isAccountBanned(actor) ? loginId : undefined;
+	const actorScope = JSON.stringify([
+		actor?.id,
+		loginId,
+		session.data?.session.activeOrganizationId,
+		sessionId,
+		session.isPending,
+	]);
 
 	return (
 		<OrganizationsPageContent
-			key={stateKey}
+			key={actorScope}
+			actorScope={actorScope}
+			sessionId={sessionId}
+			sessionPending={session.isPending}
 			initialSearch={initialSearch}
 			initialStatus={initialStatus}
 		/>
@@ -116,9 +119,15 @@ function OrganizationsPageBody() {
 function OrganizationsPageContent({
 	initialSearch,
 	initialStatus,
+	actorScope,
+	sessionId,
+	sessionPending,
 }: {
 	initialSearch: string;
 	initialStatus: OrganizationStatusFilter;
+	actorScope: string;
+	sessionId: string | undefined;
+	sessionPending: boolean;
 }) {
 	const { t } = useTranslate();
 	const router = useRouter();
@@ -129,34 +138,62 @@ function OrganizationsPageContent({
 		{ search: initialSearch, status: initialStatus },
 		getInitialOrganizationsState,
 	);
-	const {
-		page,
-		search,
-		status,
-		suspendDialogOrg,
-		suspendReason,
-		deleteDialogOrg,
-		deleteImmediate,
-		deleteSkipNotification,
-		deleteConfirmName,
-	} = state;
-	const [isPending, startTransition] = useTransition();
-	const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+	const { page, search, status } = state;
+	type Selection = {
+		organization: PlatformOrganization;
+		mode: "suspend" | "delete";
+	} | null;
+	const [selection, setSelection] = useReducer((_: Selection, next: Selection) => next, null);
+	const [commandError, setCommandError] = useState<string | null>(null);
+	useEffect(() => {
+		dispatch({ type: "filtersChanged", search: initialSearch, status: initialStatus });
+	}, [initialSearch, initialStatus]);
 
-	const { data, error, isError, isLoading } = useQuery({
-		queryKey: ["admin-organizations", search, status, page],
-		queryFn: async () => {
-			const result = await listOrganizationsAction({ search, status }, page, PAGE_SIZE);
+	const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+	const listScope = ["admin-organizations", actorScope] as const;
+
+	const {
+		data: listResult,
+		error,
+		isError,
+		isLoading,
+		isFetching,
+		refetch,
+	} = useQuery({
+		queryKey: [...listScope, search, status, page],
+		enabled: !!sessionId,
+		queryFn: async ({ queryKey }) => {
+			if (!sessionId) throw new Error("Platform session required");
+			const result = await listOrganizationsAction({ search, status }, page, PAGE_SIZE, sessionId);
 			if (!result.success) {
-				throw new Error(result.error);
+				if (result.code !== "AuthorizationError" && result.code !== "AuthenticationError") {
+					throw new Error(result.error);
+				}
+				// A session refusal covers every cached filter, including reads still in flight.
+				await queryClient.cancelQueries({
+					queryKey: listScope,
+					predicate: (query) => query.queryKey !== queryKey,
+				});
+				queryClient.setQueriesData({ queryKey: listScope }, () => result);
 			}
-			return result.data;
+			return result;
 		},
 		retry: false,
 	});
 
+	const accessRefused = listResult?.success === false;
+	const data = sessionId && listResult?.success ? listResult.data : undefined;
 	const organizations = data?.data ?? [];
-	const loadErrorMessage = error instanceof Error ? error.message : null;
+	const targetSnapshot = JSON.stringify(
+		organizations.map((org) => [org.id, org.name, org.isSuspended, org.deletedAt]),
+	);
+	const commands = useOrganizationCommands(
+		accessRefused ? undefined : sessionId,
+		JSON.stringify([search, status, page, targetSnapshot]),
+	);
+	const isPending = !!commands.pending;
+	const loadErrorMessage =
+		error instanceof Error ? error.message : accessRefused ? listResult.error : null;
 	const total = data?.total ?? 0;
 	const suspendOrganizationLabel = t(
 		"admin:admin.organizations.actions.suspend",
@@ -200,146 +237,176 @@ function OrganizationsPageContent({
 
 	// Cleanup timeout on unmount
 	useEffect(() => {
-		const searchTimeout = searchTimeoutRef.current;
-
 		return () => {
-			if (searchTimeout) {
-				clearTimeout(searchTimeout);
+			if (searchTimeoutRef.current) {
+				clearTimeout(searchTimeoutRef.current);
 			}
 		};
 	}, []);
 
-	// Suspend organization
-	const handleSuspend = async () => {
-		if (!suspendDialogOrg) return;
-
-		startTransition(async () => {
-			const result = await suspendOrganizationAction(suspendDialogOrg.id, suspendReason);
-			if (result.success) {
-				toast.success(
-					t(
-						"admin:admin.organizations.toasts.suspended",
-						'Organization "{name}" has been suspended',
-						{
-							name: suspendDialogOrg.name,
-						},
-					),
-				);
-				dispatch({ type: "suspendCompleted" });
-				queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	// Unsuspend organization
-	const handleUnsuspend = async (org: PlatformOrganization) => {
-		startTransition(async () => {
-			const result = await unsuspendOrganizationAction(org.id);
-			if (result.success) {
-				toast.success(
-					t(
-						"admin:admin.organizations.toasts.unsuspended",
-						'Organization "{name}" has been unsuspended',
-						{ name: org.name },
-					),
-				);
-				queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	// Delete organization
-	const handleDelete = async () => {
-		if (!deleteDialogOrg || deleteConfirmName !== deleteDialogOrg.name) return;
-
-		startTransition(async () => {
-			const result = await deleteOrganizationAction(
-				deleteDialogOrg.id,
-				deleteImmediate,
-				deleteSkipNotification,
-			);
-			if (result.success) {
-				toast.success(
-					deleteImmediate
+	const onSuccess = async (activation: OrganizationActivation, draft?: OrganizationDraft) => {
+		if (activation.current()) {
+			toast.success(
+				activation.mode === "suspend"
+					? t(
+							"admin:admin.organizations.toasts.suspended",
+							'Organization "{name}" has been suspended',
+							{ name: activation.organization.name },
+						)
+					: activation.mode === "unsuspend"
 						? t(
-								"admin:admin.organizations.toasts.deletedImmediate",
-								'Organization "{name}" has been scheduled for immediate deletion',
-								{ name: deleteDialogOrg.name },
+								"admin:admin.organizations.toasts.unsuspended",
+								'Organization "{name}" has been unsuspended',
+								{ name: activation.organization.name },
 							)
-						: t(
-								"admin:admin.organizations.toasts.deletedGracePeriod",
-								'Organization "{name}" has been scheduled for deletion in 5 days',
-								{ name: deleteDialogOrg.name },
-							),
-				);
-				dispatch({ type: "deleteCompleted" });
-				queryClient.invalidateQueries({ queryKey: ["admin-organizations"] });
-			} else {
-				toast.error(result.error);
-			}
-		});
+						: draft?.immediate
+							? t(
+									"admin:admin.organizations.toasts.deletedImmediate",
+									'Organization "{name}" has been scheduled for immediate deletion',
+									{ name: activation.organization.name },
+								)
+							: t(
+									"admin:admin.organizations.toasts.deletedGracePeriod",
+									'Organization "{name}" has been scheduled for deletion in 5 days',
+									{ name: activation.organization.name },
+								),
+			);
+			setSelection(null);
+			await queryClient.invalidateQueries({ queryKey: listScope });
+		}
 	};
+	const handleUnsuspend = (organization: PlatformOrganization) => {
+		const activation = commands.reserve(organization, "unsuspend");
+		if (!activation) return;
+		setCommandError(null);
+		void commands.run(async () => {
+			try {
+				const result = await commands.execute(activation, {
+					reason: "",
+					confirmation: "",
+					immediate: false,
+					skipNotification: false,
+				});
+				if (!result) return;
+				if (result.success) await onSuccess(activation);
+				else if (activation.current()) setCommandError(result.error);
+			} catch {
+				if (activation.current())
+					setCommandError(
+						t(
+							"admin:admin.organizations.commandError",
+							"The request could not be completed. Check the organization state before retrying.",
+						),
+					);
+			}
+		}, activation.release);
+	};
+	useEffect(() => {
+		if (accessRefused) {
+			if (selection) setSelection(null);
+			return;
+		}
+		if (!data || isPending) return;
+		const lastPage = Math.max(1, Math.ceil(data.total / PAGE_SIZE));
+		if (page > lastPage) dispatch({ type: "pageChanged", page: lastPage });
+		if (
+			selection &&
+			!data.data.some(
+				(org) =>
+					org.id === selection.organization.id &&
+					org.name === selection.organization.name &&
+					org.isSuspended === selection.organization.isSuspended &&
+					!org.deletedAt,
+			)
+		)
+			setSelection(null);
+	}, [accessRefused, data, page, isPending, selection]);
 
 	const totalPages = Math.ceil(total / PAGE_SIZE);
 
 	return (
-		<div className="space-y-8">
+		<div className="min-w-0 space-y-6">
 			<OrganizationsHeader t={t} />
+			{!commands.allowed && (
+				<p role="status" className="text-sm text-muted-foreground">
+					{t(
+						"admin:admin.organizations.accessRequired",
+						"An active platform administrator session is required.",
+					)}
+				</p>
+			)}
 			<OrganizationsFilters
 				t={t}
 				search={search}
 				status={status}
 				onFilterChange={handleFilterChange}
 			/>
+			{(isError || accessRefused) && (
+				<div
+					role="alert"
+					className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-destructive/30 p-4 text-sm"
+				>
+					<div>
+						<p className="font-medium">
+							{t("admin:admin.organizations.table.loadErrorTitle", "Unable to load organizations")}
+						</p>
+						{loadErrorMessage && <p className="text-muted-foreground">{loadErrorMessage}</p>}
+					</div>
+					<Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+						{t("common.retry", "Retry")}
+					</Button>
+				</div>
+			)}
+			{commands.allowed && commands.pending && (
+				<p role="status" className="text-sm font-medium">
+					{t("admin:admin.organizations.pendingTarget", 'Processing organization "{name}"…', {
+						name: commands.pending.organization.name,
+					})}
+				</p>
+			)}
+			{commands.allowed && commandError && (
+				<p role="alert" className="text-sm text-destructive">
+					{commandError}
+				</p>
+			)}
 			<OrganizationsTable
 				t={t}
 				organizations={organizations}
-				isLoading={isLoading}
-				isError={isError}
-				loadErrorMessage={loadErrorMessage}
-				isPending={isPending}
+				isLoading={isLoading || sessionPending}
+				isError={(isError && !data) || !commands.allowed}
+				isPending={isPending || !commands.allowed}
 				onUnsuspend={handleUnsuspend}
-				onOpenSuspend={(organization) => dispatch({ type: "suspendDialogOpened", organization })}
-				onOpenDelete={(organization) => dispatch({ type: "deleteDialogOpened", organization })}
+				onOpenSuspend={(organization) => {
+					if (!commands.isReserved()) setSelection({ organization, mode: "suspend" });
+				}}
+				onOpenDelete={(organization) => {
+					if (!commands.isReserved()) setSelection({ organization, mode: "delete" });
+				}}
 				suspendOrganizationLabel={suspendOrganizationLabel}
 				reactivateOrganizationLabel={reactivateOrganizationLabel}
 				deleteOrganizationLabel={deleteOrganizationLabel}
 			/>
-			<OrganizationsPagination
-				t={t}
-				page={page}
-				total={total}
-				totalPages={totalPages}
-				onPageChange={(nextPage) => dispatch({ type: "pageChanged", page: nextPage })}
-			/>
-			<SuspendOrganizationDialog
-				t={t}
-				organization={suspendDialogOrg}
-				reason={suspendReason}
-				isPending={isPending}
-				onReasonChange={(reason) => dispatch({ type: "suspendReasonChanged", reason })}
-				onClose={() => dispatch({ type: "suspendDialogClosed" })}
-				onConfirm={handleSuspend}
-			/>
-			<DeleteOrganizationDialog
-				t={t}
-				organization={deleteDialogOrg}
-				deleteImmediate={deleteImmediate}
-				deleteSkipNotification={deleteSkipNotification}
-				deleteConfirmName={deleteConfirmName}
-				isPending={isPending}
-				onClose={() => dispatch({ type: "deleteDialogClosed" })}
-				onImmediateChange={(value) => dispatch({ type: "deleteImmediateChanged", value })}
-				onSkipNotificationChange={(value) =>
-					dispatch({ type: "deleteSkipNotificationChanged", value })
-				}
-				onConfirmNameChange={(value) => dispatch({ type: "deleteConfirmNameChanged", value })}
-				onConfirm={handleDelete}
-			/>
+			{data && (
+				<OrganizationsPagination
+					t={t}
+					page={page}
+					total={total}
+					totalPages={totalPages}
+					onPageChange={(nextPage) => dispatch({ type: "pageChanged", page: nextPage })}
+				/>
+			)}
+			{commands.allowed && selection && (
+				<OrganizationWorkflowDialog
+					key={selection.mode + selection.organization.id + selection.organization.name}
+					organization={selection.organization}
+					mode={selection.mode}
+					commands={commands}
+					onClose={() => {
+						if (!commands.isReserved()) setSelection(null);
+					}}
+					onSuccess={onSuccess}
+				/>
+			)}
 		</div>
 	);
 }
@@ -348,17 +415,17 @@ type TFunction = ReturnType<typeof useTranslate>["t"];
 
 function OrganizationsHeader({ t }: { t: TFunction }) {
 	return (
-		<div className="space-y-1">
-			<h1 className="text-2xl font-semibold tracking-tight">
-				{t("admin:admin.organizations.title", "Organization Management")}
-			</h1>
-			<p className="text-muted-foreground">
-				{t(
-					"admin:admin.organizations.description",
-					"View and manage all organizations on the platform",
-				)}
-			</p>
-		</div>
+		<PageHeader
+			title={t("admin:admin.organizations.title", "Organization Management")}
+			scope={t(
+				"admin:admin.organizations.globalScope",
+				"Platform administration · All organizations",
+			)}
+			description={t(
+				"admin:admin.organizations.description",
+				"View and manage all organizations on the platform",
+			)}
+		/>
 	);
 }
 
@@ -381,6 +448,7 @@ function OrganizationsFilters({
 					aria-hidden="true"
 				/>
 				<Input
+					aria-label={t("admin:admin.organizations.searchLabel", "Search organizations")}
 					placeholder={t("admin:admin.organizations.searchPlaceholder", "Search by name or slug…")}
 					name="search"
 					autoComplete="off"
@@ -393,7 +461,7 @@ function OrganizationsFilters({
 				value={status}
 				onValueChange={(value) => onFilterChange(search, value as OrganizationStatusFilter)}
 			>
-				<SelectTrigger className="w-full sm:w-40">
+				<SelectTrigger aria-label={t("common.status", "Status")} className="w-full sm:w-48">
 					<SelectValue placeholder={t("common.status", "Status")} />
 				</SelectTrigger>
 				<SelectContent>
@@ -416,7 +484,6 @@ function OrganizationsTable({
 	organizations,
 	isLoading,
 	isError,
-	loadErrorMessage,
 	isPending,
 	onUnsuspend,
 	onOpenSuspend,
@@ -429,7 +496,6 @@ function OrganizationsTable({
 	organizations: PlatformOrganization[];
 	isLoading: boolean;
 	isError: boolean;
-	loadErrorMessage: string | null;
 	isPending: boolean;
 	onUnsuspend: (organization: PlatformOrganization) => void;
 	onOpenSuspend: (organization: PlatformOrganization) => void;
@@ -447,23 +513,7 @@ function OrganizationsTable({
 							<Skeleton key={key} className="h-14 w-full rounded-lg" />
 						))}
 					</div>
-				) : isError ? (
-					<div className="flex items-start gap-3 p-6 text-sm">
-						<IconAlertTriangle
-							className="mt-0.5 size-5 shrink-0 text-destructive"
-							aria-hidden="true"
-						/>
-						<div className="space-y-1">
-							<p className="font-medium">
-								{t(
-									"admin:admin.organizations.table.loadErrorTitle",
-									"Unable to load organizations",
-								)}
-							</p>
-							{loadErrorMessage && <p className="text-muted-foreground">{loadErrorMessage}</p>}
-						</div>
-					</div>
-				) : (
+				) : isError ? null : (
 					<Table mobileLayout="stacked">
 						<TableHeader>
 							<TableRow>
@@ -552,7 +602,10 @@ function OrganizationTableRow({
 						)}
 					</div>
 					<div>
-						<Link href={usersHref} className="font-medium hover:underline">
+						<Link
+							href={usersHref}
+							className="break-words font-medium hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+						>
 							{organization.name}
 						</Link>
 						<div className="text-sm text-muted-foreground">{organization.slug}</div>
@@ -616,13 +669,13 @@ function OrganizationStatusBadge({
 	if (organization.isSuspended) {
 		return (
 			<div>
-				<Badge variant="outline" className="border-yellow-500 text-yellow-700">
+				<Badge variant="secondary">
 					<IconAlertTriangle className="size-3 mr-1" aria-hidden="true" />
 					{t("admin:admin.organizations.badges.suspended", "Suspended")}
 				</Badge>
 				{organization.suspendedReason && (
 					<div
-						className="text-xs text-muted-foreground mt-1 max-w-32 truncate"
+						className="text-sm text-muted-foreground mt-1 max-w-sm whitespace-normal break-words"
 						title={organization.suspendedReason}
 					>
 						{organization.suspendedReason}
@@ -633,7 +686,7 @@ function OrganizationStatusBadge({
 	}
 
 	return (
-		<Badge variant="outline" className="border-green-500 text-green-700">
+		<Badge variant="outline">
 			<IconCheck className="size-3 mr-1" aria-hidden="true" />
 			{t("common.active", "Active")}
 		</Badge>
@@ -660,7 +713,7 @@ function OrganizationRowActions({
 	deleteOrganizationLabel: string;
 }) {
 	if (organization.deletedAt) {
-		return <div className="flex justify-end gap-2" />;
+		return <div className="flex flex-wrap justify-end gap-2" />;
 	}
 
 	return (
@@ -686,6 +739,7 @@ function OrganizationRowActions({
 						<Button
 							variant="ghost"
 							size="sm"
+							disabled={isPending}
 							onClick={() => onOpenSuspend(organization)}
 							aria-label={suspendOrganizationLabel}
 						>
@@ -700,6 +754,7 @@ function OrganizationRowActions({
 					<Button
 						variant="ghost"
 						size="sm"
+						disabled={isPending}
 						onClick={() => onOpenDelete(organization)}
 						aria-label={deleteOrganizationLabel}
 					>
@@ -761,178 +816,5 @@ function OrganizationsPagination({
 				</Button>
 			</div>
 		</div>
-	);
-}
-
-function SuspendOrganizationDialog({
-	t,
-	organization,
-	reason,
-	isPending,
-	onReasonChange,
-	onClose,
-	onConfirm,
-}: {
-	t: TFunction;
-	organization: PlatformOrganization | null;
-	reason: string;
-	isPending: boolean;
-	onReasonChange: (reason: string) => void;
-	onClose: () => void;
-	onConfirm: () => void;
-}) {
-	return (
-		<AlertDialog open={!!organization} onOpenChange={(open) => !open && onClose()}>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>
-						{t("admin:admin.organizations.suspendDialog.title", "Suspend Organization")}
-					</AlertDialogTitle>
-					<AlertDialogDescription>
-						{t(
-							"admin:admin.organizations.suspendDialog.description",
-							'Suspend "{name}" and put it in read-only mode. Members will be able to view data but not create or edit anything.',
-							{ name: organization?.name ?? "" },
-						)}
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-				<div className="space-y-4 py-4">
-					<div className="space-y-2">
-						<Label htmlFor="suspendReason">
-							{t("admin:admin.organizations.suspendDialog.reason", "Reason")}
-						</Label>
-						<Textarea
-							id="suspendReason"
-							placeholder={t(
-								"admin:admin.organizations.suspendDialog.reasonPlaceholder",
-								"Enter the reason for suspending this organization…",
-							)}
-							value={reason}
-							onChange={(e) => onReasonChange(e.target.value)}
-						/>
-					</div>
-				</div>
-				<AlertDialogFooter>
-					<AlertDialogCancel onClick={onClose}>{t("common.cancel", "Cancel")}</AlertDialogCancel>
-					<AlertDialogAction
-						onClick={(event) => {
-							event.preventDefault();
-							onConfirm();
-						}}
-						disabled={!reason || isPending}
-					>
-						{t("admin:admin.organizations.suspendDialog.confirmButton", "Suspend Organization")}
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
-	);
-}
-
-function DeleteOrganizationDialog({
-	t,
-	organization,
-	deleteImmediate,
-	deleteSkipNotification,
-	deleteConfirmName,
-	isPending,
-	onClose,
-	onImmediateChange,
-	onSkipNotificationChange,
-	onConfirmNameChange,
-	onConfirm,
-}: {
-	t: TFunction;
-	organization: PlatformOrganization | null;
-	deleteImmediate: boolean;
-	deleteSkipNotification: boolean;
-	deleteConfirmName: string;
-	isPending: boolean;
-	onClose: () => void;
-	onImmediateChange: (value: boolean) => void;
-	onSkipNotificationChange: (value: boolean) => void;
-	onConfirmNameChange: (value: string) => void;
-	onConfirm: () => void;
-}) {
-	return (
-		<AlertDialog open={!!organization} onOpenChange={(open) => !open && onClose()}>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>
-						{t("admin:admin.organizations.deleteDialog.title", "Delete Organization")}
-					</AlertDialogTitle>
-					<AlertDialogDescription>
-						{t(
-							"admin:admin.organizations.deleteDialog.description",
-							'This action will delete "{name}" and all associated data. This cannot be undone.',
-							{ name: organization?.name ?? "" },
-						)}
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-				<div className="space-y-4 py-4">
-					<div className="flex items-center gap-x-2">
-						<Checkbox
-							id="immediate"
-							checked={deleteImmediate}
-							onCheckedChange={(checked) => onImmediateChange(checked === true)}
-						/>
-						<Label htmlFor="immediate" className="text-sm font-normal">
-							{t(
-								"admin:admin.organizations.deleteDialog.immediateDelete",
-								"Delete immediately (skip 5-day grace period)",
-							)}
-						</Label>
-					</div>
-					<div className="flex items-center gap-x-2">
-						<Checkbox
-							id="skipNotification"
-							checked={deleteSkipNotification}
-							onCheckedChange={(checked) => onSkipNotificationChange(checked === true)}
-						/>
-						<Label htmlFor="skipNotification" className="text-sm font-normal">
-							{t(
-								"admin:admin.organizations.deleteDialog.skipNotification",
-								"Skip deletion notification to org members",
-							)}
-						</Label>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="confirmName">
-							{t(
-								"admin:admin.organizations.deleteDialog.confirmLabel",
-								'Type "{name}" to confirm',
-								{
-									name: organization?.name ?? "",
-								},
-							)}
-						</Label>
-						<Input
-							id="confirmName"
-							value={deleteConfirmName}
-							onChange={(e) => onConfirmNameChange(e.target.value)}
-							placeholder={t(
-								"admin:admin.organizations.deleteDialog.confirmPlaceholder",
-								"Organization name",
-							)}
-						/>
-					</div>
-				</div>
-				<AlertDialogFooter>
-					<AlertDialogCancel onClick={onClose}>{t("common.cancel", "Cancel")}</AlertDialogCancel>
-					<AlertDialogAction asChild>
-						<Button
-							variant="destructive"
-							onClick={(event) => {
-								event.preventDefault();
-								onConfirm();
-							}}
-							disabled={deleteConfirmName !== organization?.name || isPending}
-						>
-							{t("admin:admin.organizations.deleteDialog.confirmButton", "Delete Organization")}
-						</Button>
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
 	);
 }
