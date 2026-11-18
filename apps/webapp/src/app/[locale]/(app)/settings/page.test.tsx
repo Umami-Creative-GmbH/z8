@@ -39,8 +39,8 @@ vi.mock("@/db/auth-schema", () => ({
 	},
 }));
 
-vi.mock("@/components/settings/settings-grid", () => ({
-	SettingsGrid: "SettingsGrid",
+vi.mock("./settings-landing", () => ({
+	SettingsLanding: "SettingsLanding",
 }));
 
 const { default: SettingsPage } = await import("./page");
@@ -109,9 +109,7 @@ describe("SettingsPage", () => {
 		const settingHrefs = async () => {
 			const page = await SettingsPage().props.children.type();
 			const grid = page.props.children.props.children;
-			return grid.props.visibleSettings.map(
-				(entry: { href: string }) => entry.href,
-			);
+			return grid.props.visibleSettings.map((entry: { href: string }) => entry.href);
 		};
 
 		expect(await settingHrefs()).not.toContain("/settings/projects");

@@ -25,10 +25,23 @@ export function SettingsGrid({ visibleSettings, visibleGroups }: SettingsGridPro
 		if (!feature) return true;
 		return orgSettings[feature] ?? false;
 	};
+	if (visibleSettings.length === 0) {
+		return (
+			<p role="status" className="rounded-lg border p-6 text-sm text-muted-foreground">
+				{t(
+					"settings.directory.empty",
+					"No settings are available for this account and organization.",
+				)}
+			</p>
+		);
+	}
 
 	return (
 		<div className="space-y-8">
-			<SettingsSearch value={query} onChange={setQuery} />
+			<div className="space-y-2 text-sm font-medium">
+				<p>{t("settings.search.label", "Search settings")}</p>
+				<SettingsSearch value={query} onChange={setQuery} />
+			</div>
 			{matchingGroups.length === 0 ? (
 				<p role="status" className="py-8 text-center text-sm text-muted-foreground">
 					{t("settings.search.noResults", "No settings found. Try a different search.")}
@@ -36,8 +49,11 @@ export function SettingsGrid({ visibleSettings, visibleGroups }: SettingsGridPro
 			) : null}
 			{matchingGroups.map((group) => {
 				return (
-					<section key={group.id}>
-						<h2 className="sticky top-0 z-10 -mx-1 mb-4 bg-background px-1 py-2 text-lg font-medium">
+					<section key={group.id} aria-labelledby={`settings-group-${group.id}`}>
+						<h2
+							id={`settings-group-${group.id}`}
+							className="sticky top-0 z-10 -mx-1 mb-3 bg-background px-1 py-2 text-base font-semibold"
+						>
 							{t(group.labelKey, group.labelDefault)}
 						</h2>
 						<div className="grid gap-4 md:grid-cols-2">
