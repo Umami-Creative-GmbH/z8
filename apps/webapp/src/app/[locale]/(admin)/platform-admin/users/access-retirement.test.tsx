@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
@@ -10,6 +11,7 @@ const transport = vi.hoisted(() => ({
 	unban: vi.fn(),
 	revoke: vi.fn(),
 	revokeAll: vi.fn(),
+	loginId: "login-a",
 }));
 vi.mock("./actions", () => ({
 	listUsersAction: transport.list,
@@ -23,7 +25,7 @@ vi.mock("@/lib/auth-client", () => ({
 	useSession: () => ({
 		data: {
 			user: { id: "operator", role: "admin" },
-			session: { id: "login-a", activeOrganizationId: "home" },
+			session: { id: transport.loginId, activeOrganizationId: "home" },
 		},
 		isPending: false,
 	}),
@@ -68,9 +70,11 @@ function result(records = [account]) {
 
 function setup() {
 	const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
-	const view = () => (
+	const view = (mode: "visible" | "hidden" = "visible") => (
 		<QueryClientProvider client={client}>
-			<UsersPage />
+			<Activity mode={mode}>
+				<UsersPage />
+			</Activity>
 		</QueryClientProvider>
 	);
 	return { client, view, ...render(view()) };
@@ -86,6 +90,7 @@ async function openSessionPanel() {
 beforeEach(() => {
 	window.history.replaceState(null, "", "/platform-admin/users");
 	vi.resetAllMocks();
+	transport.loginId = "login-a";
 	transport.list.mockResolvedValue(result());
 	transport.sessions.mockResolvedValue({
 		success: true,
@@ -153,6 +158,47 @@ describe("platform account authorization refusal", () => {
 		expect(screen.queryByText(account.email)).toBeNull();
 		expect(transport.revoke).toHaveBeenCalledExactlyOnceWith("synthetic-row");
 		expect(transport.list).toHaveBeenCalledTimes(1);
+	});
+
+	it("honors a refused command after Activity reconnects under the same login", async () => {
+		const held = Promise.withResolvers<typeof refusal>();
+		transport.revoke.mockReturnValueOnce(held.promise);
+		const { rerender, view } = setup();
+		await openSessionPanel();
+		await screen.findByText(device);
+		fireEvent.click(screen.getByRole("button", { name: "Revoke session 1" }));
+		await waitFor(() => expect(transport.revoke).toHaveBeenCalledTimes(1));
+
+		rerender(view("hidden"));
+		rerender(view("visible"));
+		await screen.findByText(device);
+		await act(async () => held.resolve(refusal));
+
+		await waitFor(() => expect(screen.queryByText(device)).toBeNull());
+		expect(screen.queryByText(account.email)).toBeNull();
+		expect(transport.revoke).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not apply a retired login's late refusal to the replacement login", async () => {
+		const held = Promise.withResolvers<typeof refusal>();
+		transport.revoke.mockReturnValueOnce(held.promise);
+		const { client, rerender, view } = setup();
+		await openSessionPanel();
+		await screen.findByText(device);
+		fireEvent.click(screen.getByRole("button", { name: "Revoke session 1" }));
+		await waitFor(() => expect(transport.revoke).toHaveBeenCalledTimes(1));
+
+		transport.loginId = "login-b";
+		rerender(view());
+		await screen.findByText(account.email);
+		await act(async () => held.resolve(refusal));
+
+		expect(client.getQueriesData({ queryKey: ["admin-users", "login-a"] })[0]?.[1]).toEqual(
+			refusal,
+		);
+		expect(screen.getByText(account.email)).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(transport.revoke).toHaveBeenCalledTimes(1);
 	});
 
 	it("withdraws sibling filters and cancels a held read for the refused login", async () => {

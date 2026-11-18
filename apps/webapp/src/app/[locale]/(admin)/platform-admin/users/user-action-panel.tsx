@@ -134,7 +134,7 @@ function AccountBanForm({ user, actor, onClose, onAccessRefused }: PanelProps) {
 			try {
 				const result = await banUserAction(command.userId, command.reason, command.expiry || null);
 				if (isAccountAccessRefusal(result)) {
-					if (command.epoch === lifetime.current) onAccessRefused(result);
+					onAccessRefused(result);
 					return;
 				}
 				// Ban can commit before session invalidation fails: always refresh its canonical read.
@@ -378,7 +378,8 @@ function useAccountCommand(onAccessRefused: ReportAccountAccessRefusal) {
 			try {
 				const result = await action();
 				if (isAccountAccessRefusal(result)) {
-					if (epoch === lifetime.current) onAccessRefused(result);
+					// Presentation can retire before settlement. The refusal still applies to the captured login.
+					onAccessRefused(result);
 					return;
 				}
 				void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
@@ -419,12 +420,15 @@ function AccountSessions({ user, onClose, onAccessRefused }: PanelProps) {
 		setRead((old) => ({ ...old, loading: true, error: false }));
 		try {
 			const result = await listUserSessionsAction(user.id);
+			if (isAccountAccessRefusal(result)) {
+				onAccessRefused(result);
+				if (epoch === lifetime.current && id === readId.current)
+					setRead({ data: null, loading: false, error: true });
+				return;
+			}
 			if (epoch !== lifetime.current || id !== readId.current) return;
 			if (result.success) setRead({ data: result.data, loading: false, error: false });
-			else if (isAccountAccessRefusal(result)) {
-				setRead({ data: null, loading: false, error: true });
-				onAccessRefused(result);
-			} else setRead((old) => ({ ...old, loading: false, error: true }));
+			else setRead((old) => ({ ...old, loading: false, error: true }));
 		} catch {
 			if (epoch === lifetime.current && id === readId.current)
 				setRead((old) => ({ ...old, loading: false, error: true }));
