@@ -11,6 +11,7 @@ import { VariablePalette } from "@/components/settings/email-templates/variable-
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { createEditorPlainText } from "@/lib/email/editor-plain-text";
 import type { EmailTemplateVariableDefinition } from "@/lib/email/template-registry";
 
 type EmailTemplateEditorDefinition = {
@@ -186,10 +187,10 @@ export function SystemEmailTemplateEditor({
 									editorRef.getEmail(),
 									Promise.resolve(editorRef.getJSON()),
 								])
-									.then(([email, json]) => {
+									.then(async ([email, json]) => {
 										const body = {
 											html: email.html,
-											plainText: email.text,
+											plainText: await createEditorPlainText(email),
 											editorDocument: json as Record<string, unknown>,
 										};
 										if (version === updateVersionRef.current) {

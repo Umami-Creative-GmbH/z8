@@ -3,6 +3,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { Activity } from "react";
+import type { EmailEditorRef } from "@react-email/editor";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY } from "@/lib/email/system-template-registry";
 
@@ -31,7 +32,38 @@ vi.mock("@tolgee/react", () => ({
 	}),
 }));
 
-vi.mock("next/dynamic", () => ({ default: () => () => <div>Rich editor boundary</div> }));
+vi.mock("next/dynamic", async () => {
+	const { toPlainText } = await import("react-email");
+	return {
+		default: () =>
+			function EditorExportFixture({
+				onUpdate,
+			}: {
+				onUpdate: (editor: Pick<EmailEditorRef, "getEmail" | "getJSON">) => void;
+			}) {
+				return (
+					<button
+						type="button"
+						onClick={() => {
+							const text = "Trial in {{daysRemaining}} days";
+							const html = `<h2>${text}</h2>`;
+							onUpdate({
+								getEmail: async () => ({ html, text: toPlainText(html) }),
+								getJSON: () => ({
+									type: "doc",
+									content: [
+										{ type: "heading", attrs: { level: 2 }, content: [{ type: "text", text }] },
+									],
+								}),
+							});
+						}}
+					>
+						Export fixture heading
+					</button>
+				);
+			},
+	};
+});
 vi.mock("@/lib/auth-client", () => ({ useSession: () => sessionState }));
 
 vi.mock("@/app/[locale]/(admin)/platform-admin/system-email-templates/actions", () => ({
@@ -200,6 +232,32 @@ describe("global template editor public behavior", () => {
 		expect(screen.getByLabelText("Plain text")).toHaveProperty("value", "A plain");
 		select("Subscription paused");
 		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Draft B");
+	});
+	it("keeps a rich heading variable's casing and preserves a later literal plain-text edit", async () => {
+		render(<SystemEmailTemplateSettingsClient {...sessionA} templates={customized} />);
+		fireEvent.click(screen.getByRole("button", { name: "Export fixture heading" }));
+		const plainText = screen.getByLabelText("Plain text");
+		await waitFor(() =>
+			expect(plainText).toHaveProperty("value", "Trial in {{daysRemaining}} days"),
+		);
+		save();
+		await screen.findByText("System email template saved");
+		expect(savePlatformSystemEmailTemplateMock).toHaveBeenLastCalledWith(
+			expect.objectContaining({
+				html: "<h2>Trial in {{daysRemaining}} days</h2>",
+				plainText: "Trial in {{daysRemaining}} days",
+			}),
+			"session-a",
+		);
+
+		fireEvent.change(plainText, { target: { value: "CUSTOM text {{daysRemaining}}" } });
+		save();
+		await waitFor(() =>
+			expect(savePlatformSystemEmailTemplateMock).toHaveBeenLastCalledWith(
+				expect.objectContaining({ plainText: "CUSTOM text {{daysRemaining}}" }),
+				"session-a",
+			),
+		);
 	});
 	it("retires Test feedback and hides the old draft when the same admin gets a new login", async () => {
 		const testRequest = held<{ success: boolean }>();
