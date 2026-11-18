@@ -80,7 +80,10 @@ export interface UserOrganization {
  * If no activeOrganizationId is set, employee will be null.
  * This prevents cross-organization data leakage.
  */
-export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
+const getAuthContextWithSession = cache(async (): Promise<{
+	authContext: AuthContext;
+	sessionId: string;
+} | null> => {
 	const session = await getRequestSession();
 
 	if (
@@ -133,20 +136,27 @@ export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
 	// No fallback - if no active org, employee stays null
 
 	return {
-		user: mapSessionUserToAuthContextUser(session.user),
-		session: {
-			activeOrganizationId,
+		sessionId: session.session.id,
+		authContext: {
+			user: mapSessionUserToAuthContextUser(session.user),
+			session: {
+				activeOrganizationId,
+			},
+			employee:
+				memberRecord && employeeRecord
+					? {
+							id: employeeRecord.id,
+							organizationId: employeeRecord.organizationId,
+							role: employeeRecord.role,
+							teamId: employeeRecord.teamId,
+						}
+					: null,
 		},
-		employee:
-			memberRecord && employeeRecord
-				? {
-						id: employeeRecord.id,
-						organizationId: employeeRecord.organizationId,
-						role: employeeRecord.role,
-						teamId: employeeRecord.teamId,
-					}
-				: null,
 	};
+});
+
+export const getAuthContext = cache(async (): Promise<AuthContext | null> => {
+	return (await getAuthContextWithSession())?.authContext ?? null;
 });
 
 /**
@@ -675,20 +685,24 @@ export async function getSettingsAccessInputForUser(
 	userId: string,
 	activeOrganizationId: string | null,
 ): Promise<ResolveSettingsAccessTierInput> {
-	if (!activeOrganizationId) {
-		return {
-			activeOrganizationId: null,
-			membershipRole: null,
-			employeeRole: null,
-		};
+	if (activeOrganizationId) {
+		const session = await getRequestSession();
+		if (
+			session?.user.id !== userId ||
+			!(await canAccessOrganization(session.session, activeOrganizationId))
+		) {
+			return { activeOrganizationId, membershipRole: null, employeeRole: null };
+		}
 	}
-	const session = await getRequestSession();
-	if (
-		session?.user.id !== userId ||
-		!(await canAccessOrganization(session.session, activeOrganizationId))
-	) {
-		return { activeOrganizationId, membershipRole: null, employeeRole: null };
-	}
+	return readAdmittedSettingsAccessInput(userId, activeOrganizationId);
+}
+
+async function readAdmittedSettingsAccessInput(
+	userId: string,
+	activeOrganizationId: string | null,
+): Promise<ResolveSettingsAccessTierInput> {
+	if (!activeOrganizationId)
+		return { activeOrganizationId: null, membershipRole: null, employeeRole: null };
 
 	const [membershipRecord, employeeRecord] = await Promise.all([
 		db
@@ -762,18 +776,23 @@ export const getCurrentSettingsRouteContext = cache(
 	async (): Promise<{
 		authContext: AuthContext;
 		accessTier: SettingsAccessTier;
+		sessionId: string;
 	} | null> => {
-		const authContext = await getAuthContext();
+		const context = await getAuthContextWithSession();
 
-		if (!authContext) {
+		if (!context) {
 			return null;
 		}
 
+		const { authContext, sessionId } = context;
 		return {
 			authContext,
-			accessTier: await getSettingsAccessTierForUser(
-				authContext.user.id,
-				authContext.session.activeOrganizationId || null,
+			sessionId,
+			accessTier: resolveSettingsAccessTier(
+				await readAdmittedSettingsAccessInput(
+					authContext.user.id,
+					authContext.session.activeOrganizationId,
+				),
 			),
 		};
 	},

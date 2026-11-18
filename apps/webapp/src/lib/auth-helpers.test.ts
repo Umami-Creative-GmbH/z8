@@ -54,16 +54,12 @@ vi.mock("@/lib/organization-mfa/organization-access", () => ({
 }));
 
 function queryBuilder(result: unknown[]) {
-	const builder = {
+	const builder = Object.assign(Promise.resolve(result), {
 		from: vi.fn(() => builder),
 		innerJoin: vi.fn(() => builder),
 		where: vi.fn(() => builder),
 		limit: vi.fn(async () => result),
-		then: (
-			resolve: (value: unknown[]) => unknown,
-			reject?: (reason: unknown) => unknown,
-		) => Promise.resolve(result).then(resolve, reject),
-	};
+	});
 	return builder;
 }
 
@@ -161,7 +157,7 @@ describe("getAuthContext", () => {
 		mockState.selectResults = [];
 		mockState.getSession.mockResolvedValue({
 			user: { id: "user-1", role: "user" },
-			session: { activeOrganizationId: "org-1" },
+			session: { id: "session-1", activeOrganizationId: "org-1" },
 		});
 	});
 
@@ -185,13 +181,34 @@ describe("getAuthContext", () => {
 		expect(mockState.getSession).toHaveBeenCalledTimes(1);
 	});
 
+	it("binds settings access to the login that produced the authenticated context", async () => {
+		mockState.selectResults = [
+			[{ id: "member-1" }],
+			[],
+			[{ role: "owner" }],
+			[],
+		];
+		const { getCurrentSettingsRouteContext } = await import("./auth-helpers");
+
+		expect(await getCurrentSettingsRouteContext()).toMatchObject({
+			accessTier: "orgAdmin",
+			sessionId: "session-1",
+			authContext: {
+				user: { id: "user-1" },
+				session: { activeOrganizationId: "org-1" },
+				employee: null,
+			},
+		});
+		expect(mockState.getSession).toHaveBeenCalledTimes(1);
+	});
+
 	it("requires current membership before exposing an employee", () => {
 		const source = readFileSync(
 			fileURLToPath(new URL("./auth-helpers.ts", import.meta.url)),
 			"utf8",
 		);
 		const body = source.slice(
-			source.indexOf("export const getAuthContext"),
+			source.indexOf("const getAuthContextWithSession"),
 			source.indexOf("/**\n * Require authenticated user"),
 		);
 

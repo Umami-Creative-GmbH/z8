@@ -14,7 +14,10 @@ import { useOrganizationSettings } from "@/stores/organization-settings-store";
 interface SettingsLandingProps {
 	readId: string;
 	userId: string;
+	sessionId: string;
 	organizationId: string | null;
+	employeeId: string | null;
+	employeeRole: ReturnType<typeof useOrganization>["role"];
 	accountName: string;
 	organizationName: string | null;
 	visibleSettings: SettingsEntry[];
@@ -29,9 +32,12 @@ function matchesDirectoryScope(
 ) {
 	return (
 		session?.user.id === props.userId &&
+		session.session.id === props.sessionId &&
 		(session.session.activeOrganizationId ?? null) === props.organizationId &&
 		scope.userId === props.userId &&
 		scope.activeOrganizationId === props.organizationId &&
+		scope.employeeId === props.employeeId &&
+		scope.role === props.employeeRole &&
 		(!props.organizationId || storeOrganizationId === props.organizationId)
 	);
 }
@@ -39,19 +45,20 @@ function matchesDirectoryScope(
 /** Presentation of one server-resolved directory; never resolves settings access. */
 export function SettingsLanding(props: SettingsLandingProps) {
 	const { t } = useTranslate();
-	const { data: session, isPending } = useSession();
+	const { data: session, isPending, isRefetching, error: sessionError } = useSession();
 	const scope = useOrganization();
 	const settings = useOrganizationSettings();
 	const router = useRouter();
 	const [retrying, startRetry] = useTransition();
-	const [retiredRead, setRetiredRead] = useState<string | null>(null);
-	const pending = isPending || scope.isLoading;
+	const [retiredReads, setRetiredReads] = useState<ReadonlySet<string>>(() => new Set());
+	const pending = isPending || isRefetching || scope.isLoading;
 	const matches = matchesDirectoryScope(props, session, scope, settings.organizationId);
-	const invalid = !pending && (!matches || Boolean(scope.error));
-	if (invalid && retiredRead !== props.readId) setRetiredRead(props.readId);
+	const invalid = !pending && (!matches || Boolean(sessionError || scope.error));
+	const retired = retiredReads.has(props.readId);
+	if (invalid && !retired) setRetiredReads(new Set(retiredReads).add(props.readId));
 
 	// Retained session data during a pending read is not current eligibility.
-	if (!pending && (invalid || retiredRead === props.readId)) {
+	if (!pending && (invalid || retired)) {
 		return (
 			<div className="space-y-3 rounded-lg border p-4" role="status">
 				<p>

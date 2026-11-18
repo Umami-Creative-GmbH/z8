@@ -55,6 +55,7 @@ describe("SettingsPage", () => {
 				employee: null,
 			},
 			accessTier: "orgAdmin",
+			sessionId: "login-1",
 		});
 		mockState.findOrganization.mockResolvedValue({
 			shiftsEnabled: true,
@@ -97,6 +98,21 @@ describe("SettingsPage", () => {
 		expect(page.props.fallback.type).toBe(SettingsContentLoading);
 	});
 
+	it("passes only the login identity and display scope from the admitted context", async () => {
+		const page = await SettingsPage().props.children.type();
+		const { props } = page.props.children.props.children;
+		expect(props).toMatchObject({
+			userId: "user-1",
+			sessionId: "login-1",
+			organizationId: "org-1",
+			employeeId: null,
+			employeeRole: null,
+		});
+		expect(props).not.toHaveProperty("authContext");
+		expect(props).not.toHaveProperty("session");
+		expect(mockState.getCurrentSettingsRouteContext).toHaveBeenCalledOnce();
+	});
+
 	it("lists Projects for a member-tier user who manages a project of the active organization (#928)", async () => {
 		mockState.getCurrentSettingsRouteContext.mockResolvedValue({
 			authContext: {
@@ -105,6 +121,7 @@ describe("SettingsPage", () => {
 				employee: null,
 			},
 			accessTier: "member",
+			sessionId: "login-1",
 		});
 		const settingHrefs = async () => {
 			const page = await SettingsPage().props.children.type();

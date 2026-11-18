@@ -5,16 +5,22 @@ import userEvent from "@testing-library/user-event";
 import { Activity, type ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getResolvedSettingsVisibility } from "@/components/settings/settings-config";
+import type { SettingsAccessTier } from "@/lib/settings-access";
 import { SettingsLanding } from "./settings-landing";
 
 const mocks = vi.hoisted(() => ({
 	session: {
-		data: { user: { id: "actor-a" }, session: { activeOrganizationId: "org-a" } },
+		data: {
+			user: { id: "actor-a" },
+			session: { id: "login-a", activeOrganizationId: "org-a" },
+		},
 		isPending: false,
 	},
 	scope: {
 		userId: "actor-a",
 		activeOrganizationId: "org-a",
+		employeeId: "employee-a" as string | null,
+		role: "admin" as "admin" | "employee" | null,
 		isLoading: false,
 		refetch: vi.fn(async () => {}),
 		error: null as string | null,
@@ -40,16 +46,23 @@ vi.mock("@/navigation", () => ({
 	),
 }));
 
-function landing(readId = "read-a") {
+function landing(
+	readId = "read-a",
+	sessionId = "login-a",
+	accessTier: SettingsAccessTier = "orgAdmin",
+) {
 	return (
 		<SettingsLanding
 			readId={readId}
 			userId="actor-a"
+			sessionId={sessionId}
 			organizationId="org-a"
+			employeeId="employee-a"
+			employeeRole={accessTier === "orgAdmin" ? "admin" : "employee"}
 			accountName="Fixture account"
 			organizationName="Fixture organization"
 			{...getResolvedSettingsVisibility({
-				accessTier: "orgAdmin",
+				accessTier,
 				featureFlags: { projectsEnabled: true },
 			})}
 		/>
@@ -59,10 +72,13 @@ function landing(readId = "read-a") {
 beforeEach(() => {
 	mocks.session.isPending = false;
 	mocks.session.data.user.id = "actor-a";
+	mocks.session.data.session.id = "login-a";
 	mocks.session.data.session.activeOrganizationId = "org-a";
 	mocks.scope = {
 		userId: "actor-a",
 		activeOrganizationId: "org-a",
+		employeeId: "employee-a",
+		role: "admin",
 		isLoading: false,
 		refetch: vi.fn(async () => {}),
 		error: null,
@@ -111,7 +127,10 @@ describe("Settings landing public directory", () => {
 			<SettingsLanding
 				readId="empty"
 				userId="actor-a"
+				sessionId="login-a"
 				organizationId="org-a"
+				employeeId="employee-a"
+				employeeRole="admin"
 				accountName="Fixture account"
 				organizationName="Fixture organization"
 				visibleSettings={[]}
@@ -146,22 +165,73 @@ describe("Settings landing public directory", () => {
 		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
 	});
 
-	it.each(["organization", "actor", "store", "error"])(
+	it("never reopens an admin directory when a replacement session resolves as a member", () => {
+		const view = render(landing());
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+		mocks.session.data.session.id = "login-b";
+		mocks.session.isPending = true;
+		view.rerender(landing());
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+
+		mocks.session.isPending = false;
+		view.rerender(landing());
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		mocks.scope.role = "employee";
+		view.rerender(landing());
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+
+		view.rerender(landing("member-read", "login-b", "member"));
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		expect(screen.getByRole("link", { name: /Profile/ })).toBeTruthy();
+	});
+
+	it("does not reopen either retired server read when the original session returns", () => {
+		const view = render(landing());
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+		mocks.session.data.session.id = "login-b";
+		view.rerender(landing());
+		expect(screen.queryAllByRole("link")).toHaveLength(0);
+		view.rerender(landing("another-admin-read"));
+		expect(screen.queryAllByRole("link")).toHaveLength(0);
+
+		mocks.session.data.session.id = "login-a";
+		view.rerender(landing());
+		expect(screen.queryAllByRole("link")).toHaveLength(0);
+		view.rerender(landing("another-admin-read"));
+		expect(screen.queryAllByRole("link")).toHaveLength(0);
+		view.rerender(landing("fresh-admin-read"));
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+	});
+
+	it("preserves access decided by membership for an owner without an employee record", () => {
+		const owner = landing("owner-read").props;
+		mocks.scope.employeeId = null;
+		mocks.scope.role = null;
+		render(<SettingsLanding {...owner} employeeId={null} employeeRole={null} />);
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+	});
+
+	it.each(["organization", "actor", "employee", "role", "store", "error"])(
 		"retires an old directory after %s changes, including return to A",
 		async (change) => {
 			const view = render(landing());
 			if (change === "organization") mocks.session.data.session.activeOrganizationId = "org-b";
 			if (change === "actor") mocks.session.data.user.id = "actor-b";
+			if (change === "employee") mocks.scope.employeeId = "employee-b";
+			if (change === "role") mocks.scope.role = "employee";
 			if (change === "store") mocks.settings.organizationId = "org-b";
 			if (change === "error") mocks.scope.error = "Read failed";
 			view.rerender(landing());
-			expect(screen.queryByRole("link")).toBeNull();
+			expect(screen.queryAllByRole("link")).toHaveLength(0);
 			mocks.session.data.session.activeOrganizationId = "org-a";
 			mocks.session.data.user.id = "actor-a";
+			mocks.scope.employeeId = "employee-a";
+			mocks.scope.role = "admin";
 			mocks.settings.organizationId = "org-a";
 			mocks.scope.error = null;
 			view.rerender(landing());
-			expect(screen.queryByRole("link")).toBeNull();
+			expect(screen.queryAllByRole("link")).toHaveLength(0);
 			await userEvent.setup().click(screen.getByRole("button", { name: "Retry" }));
 			expect(mocks.refresh).toHaveBeenCalledOnce();
 			view.rerender(landing("new-server-read"));

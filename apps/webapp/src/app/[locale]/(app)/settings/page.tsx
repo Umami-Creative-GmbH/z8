@@ -24,9 +24,10 @@ async function SettingsPageContent() {
 
 	if (!settingsRouteContext) {
 		await requireUser();
+		return null;
 	}
 
-	const { authContext, accessTier } = settingsRouteContext!;
+	const { authContext, accessTier, sessionId } = settingsRouteContext;
 	const billingEnabled = env.BILLING_ENABLED === "true";
 	const activeOrganizationId =
 		authContext.session.activeOrganizationId ?? authContext.employee?.organizationId ?? null;
@@ -60,7 +61,10 @@ async function SettingsPageContent() {
 				<SettingsLanding
 					readId={randomUUID()}
 					userId={authContext.user.id}
+					sessionId={sessionId}
 					organizationId={activeOrganizationId}
+					employeeId={authContext.employee?.id ?? null}
+					employeeRole={authContext.employee?.role ?? null}
 					accountName={authContext.user.name}
 					organizationName={organizationSettings.name}
 					visibleSettings={visibleSettings}
