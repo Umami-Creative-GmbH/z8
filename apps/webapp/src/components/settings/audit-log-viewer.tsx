@@ -19,7 +19,6 @@ import {
 	exportAuditLogsAction,
 	getAuditLogsAction,
 } from "@/app/[locale]/(app)/settings/audit-log/actions";
-import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -321,10 +320,6 @@ function AuditLogViewerForOrganization({
 					offset: page * pageSize,
 				}),
 			),
-	});
-
-	useViewRefresh(async () => {
-		await refetch();
 	});
 
 	const logs: AuditLogResult[] = logsResult?.data.logs ?? [];

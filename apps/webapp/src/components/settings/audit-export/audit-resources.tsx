@@ -6,7 +6,6 @@ import {
 	getAuditConfigAction,
 	getAuditPackagesAction,
 } from "@/app/[locale]/(app)/settings/audit-export/actions";
-import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { Button } from "@/components/ui/button";
 import { readAuditData } from "./audit-access";
 import { AuditConfigForm } from "./audit-config-form";
@@ -29,9 +28,6 @@ export function AuditConfiguration({
 		queryFn: async (context) =>
 			(await readAuditData(scope?.readAccess, context, getAuditConfigAction)).data,
 		retry: false,
-	});
-	useViewRefresh(async () => {
-		await query.refetch();
 	});
 	return (
 		<div className="space-y-4">
@@ -82,9 +78,6 @@ export function AuditPackageRecords({ organizationId }: { organizationId: string
 		queryFn: async (context) =>
 			(await readAuditData(scope?.readAccess, context, () => getAuditPackagesAction({}))).data,
 		retry: false,
-	});
-	useViewRefresh(async () => {
-		await query.refetch();
 	});
 	return (
 		<div className="space-y-4">

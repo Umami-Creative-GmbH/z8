@@ -31,6 +31,7 @@ vi.mock("@tolgee/react", () => ({
 vi.mock("@/navigation", () => ({ useRouter: () => ({ refresh: state.refresh }) }));
 vi.mock("next/navigation", () => ({
 	useSearchParams: () => new URLSearchParams(window.location.search),
+	useRouter: () => ({ refresh: state.refresh }),
 }));
 vi.mock("@/components/providers/organization-context-provider", () => ({
 	useOrganization: () => ({
@@ -82,6 +83,10 @@ vi.mock("next-intl", async (importOriginal) => ({
 	useLocale: () => "en-US",
 }));
 
+import {
+	useViewRefreshAction,
+	ViewRefreshProvider,
+} from "@/components/providers/view-refresh-provider";
 import { AuditLogViewer } from "../audit-log-viewer";
 import { AuditPackGeneratorCard } from "./audit-pack-generator-card";
 import { AuditConfiguration, AuditPackageRecords } from "./audit-resources";
@@ -171,6 +176,15 @@ function activityFor(name: string) {
 	};
 }
 
+function HeaderRefresh() {
+	const { refresh, isRefreshing } = useViewRefreshAction();
+	return (
+		<button type="button" disabled={isRefreshing} onClick={refresh}>
+			Refresh data
+		</button>
+	);
+}
+
 function mountReaders() {
 	state.logs.mockReset().mockResolvedValue(activityFor("Previously admitted actor"));
 	state.config.mockReset().mockResolvedValue({
@@ -233,7 +247,10 @@ function mountReaders() {
 	];
 	const element = (readId = "read") => (
 		<QueryClientProvider client={client}>
-			<AuditWorkspace userId="actor" organizationId="org" readId={readId} tabs={panels} />
+			<ViewRefreshProvider>
+				<HeaderRefresh />
+				<AuditWorkspace userId="actor" organizationId="org" readId={readId} tabs={panels} />
+			</ViewRefreshProvider>
 		</QueryClientProvider>
 	);
 	const view = render(element());
@@ -435,4 +452,41 @@ it("releases a package download that settles off-tab without opening a window", 
 	} finally {
 		open.mockRestore();
 	}
+});
+
+it("refreshes each reader once on the active Audit Export tab", async () => {
+	const { client, selectTab } = mountReaders();
+	await screen.findByText("Previously admitted actor");
+	selectTab("Packages");
+	await screen.findByRole("button", { name: "Download" });
+	await screen.findAllByRole("button", { name: "Verify" });
+	selectTab("Configuration");
+	await screen.findByRole("button", { name: "Save configuration" });
+	selectTab("Activity");
+	await screen.findByRole("button", { name: "Export" });
+	for (const read of [state.logs, state.packages, state.requests, state.config]) read.mockClear();
+	const button = screen.getByRole("button", { name: "Refresh data" });
+	await act(async () => fireEvent.click(button));
+	await waitFor(() => {
+		expect(state.refresh).toHaveBeenCalledOnce();
+		expect(button).toHaveProperty("disabled", false);
+	});
+	expect(state.logs).toHaveBeenCalledOnce();
+	for (const read of [state.packages, state.requests, state.config]) {
+		expect(read).not.toHaveBeenCalled();
+	}
+
+	selectTab("Packages");
+	await screen.findByRole("button", { name: "Download" });
+	await waitFor(() => expect(client.isFetching()).toBe(0));
+	for (const read of [state.logs, state.packages, state.requests, state.config]) read.mockClear();
+	await act(async () => fireEvent.click(button));
+	await waitFor(() => {
+		expect(state.refresh).toHaveBeenCalledTimes(2);
+		expect(button).toHaveProperty("disabled", false);
+	});
+	expect(state.packages).toHaveBeenCalledOnce();
+	expect(state.requests).toHaveBeenCalledOnce();
+	expect(state.logs).not.toHaveBeenCalled();
+	expect(state.config).not.toHaveBeenCalled();
 });

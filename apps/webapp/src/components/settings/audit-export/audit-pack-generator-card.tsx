@@ -23,7 +23,6 @@ import {
 	getAuditPackDownloadUrlAction,
 	getAuditPackRequestsAction,
 } from "@/app/[locale]/(app)/settings/audit-export/actions";
-import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -172,10 +171,9 @@ function AuditPackGeneratorCardForOrganization({
 	const requests = query.data ?? [];
 	const readError = query.isError;
 	const isLoadingRequests = query.isLoading;
-	const loadRequests = async (_showLoading = true) => {
+	const loadRequests = async () => {
 		await query.refetch();
 	};
-	useViewRefresh(() => loadRequests(false));
 	useEffect(() => {
 		organizationOperationRef.current = { organizationId, active: true };
 		return () => {
@@ -357,7 +355,7 @@ function AuditPackGeneratorCardForOrganization({
 										"Failed to load audit pack requests",
 									)}
 						</p>
-						<Button variant="outline" onClick={() => void loadRequests(false)}>
+						<Button variant="outline" onClick={() => void loadRequests()}>
 							{t("common.retry", "Retry")}
 						</Button>
 					</div>
