@@ -20,6 +20,8 @@ import {
 	actionErrorMessage,
 	type RefusalOverrides,
 } from "@/lib/organization-action/action-error-message";
+import { useGuardedApprovalRead } from "../approval-settings/approval-capability";
+import { ApprovalCapabilityBoundary } from "../approval-settings/approval-capability-boundary";
 import { useApprovalReadKey, useApprovalTask } from "../approval-settings/approval-task";
 import {
 	EscalationAttentionCard,
@@ -48,18 +50,26 @@ const ESCALATION_REFUSALS: RefusalOverrides = {
 const approvalEscalationQueryKey = (organizationId: string) =>
 	["approval-escalation", organizationId] as const;
 
-export function ApprovalEscalationManagement({
-	organizationId,
-	section,
-}: {
+type ApprovalEscalationManagementProps = {
 	organizationId: string;
 	section: "escalation" | "attention" | "channels" | "history";
-}) {
+};
+
+export function ApprovalEscalationManagement(props: ApprovalEscalationManagementProps) {
+	return (
+		<ApprovalCapabilityBoundary capability="escalation" scope={props.organizationId}>
+			<ApprovalEscalationPanel {...props} />
+		</ApprovalCapabilityBoundary>
+	);
+}
+
+function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalationManagementProps) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const queryKey = approvalEscalationQueryKey(organizationId);
 	const task = useApprovalTask("escalation-command");
 	const readKey = useApprovalReadKey();
+	const read = useGuardedApprovalRead();
 	const [error, setError] = useState<string | null>(null);
 	const [feedback, setFeedback] = useState<string | null>(null);
 	const mutation = useMutation({
@@ -68,11 +78,7 @@ export function ApprovalEscalationManagement({
 	});
 	const { data, isLoading, isError, isFetching, refetch } = useQuery({
 		queryKey: [...queryKey, readKey],
-		queryFn: async () => {
-			const result = await getApprovalEscalationOverview();
-			if (!result.success) throw new Error("Escalation overview unavailable");
-			return result.data;
-		},
+		queryFn: () => read(getApprovalEscalationOverview),
 	});
 	const requestFailed = () =>
 		t("settings.approvalEscalation.toast.requestFailed", "The request failed. Try again.");
@@ -173,6 +179,7 @@ export function ApprovalEscalationManagement({
 						isDisposing={task.pending}
 						isTransferring={task.pending}
 						isRetryingDelivery={task.pending}
+						recheckAccess={() => void refetch()}
 						onRecheck={() =>
 							void command(
 								null,

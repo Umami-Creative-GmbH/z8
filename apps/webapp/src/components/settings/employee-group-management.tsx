@@ -14,6 +14,8 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useGuardedApprovalRead } from "./approval-settings/approval-capability";
+import { ApprovalCapabilityBoundary } from "./approval-settings/approval-capability-boundary";
 import { useApprovalReadKey } from "./approval-settings/approval-task";
 
 const employeeGroupQueryKey = (organizationId: string) =>
@@ -33,15 +35,20 @@ function groupMemberCount(group: EmployeeGroupData) {
 }
 
 export function EmployeeGroupManagement({ organizationId }: EmployeeGroupManagementProps) {
+	return (
+		<ApprovalCapabilityBoundary capability="policies" scope={organizationId}>
+			<EmployeeGroupPanel organizationId={organizationId} />
+		</ApprovalCapabilityBoundary>
+	);
+}
+
+function EmployeeGroupPanel({ organizationId }: EmployeeGroupManagementProps) {
 	const { t } = useTranslate();
 	const readKey = useApprovalReadKey();
+	const read = useGuardedApprovalRead();
 	const { data, isLoading, isError, refetch, isFetching } = useQuery({
 		queryKey: [...employeeGroupQueryKey(organizationId), readKey],
-		queryFn: async () => {
-			const result = await getEmployeeGroups();
-			if (!result.success) throw new Error(result.error);
-			return result.data;
-		},
+		queryFn: () => read(getEmployeeGroups),
 	});
 	const groups = data || [];
 

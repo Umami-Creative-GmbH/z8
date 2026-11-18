@@ -5,19 +5,26 @@ import { getApprovalTriageSettingsAction } from "@/app/[locale]/(app)/settings/a
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useGuardedApprovalRead } from "./approval-capability";
+import { ApprovalCapabilityBoundary } from "./approval-capability-boundary";
 import { useApprovalReadKey } from "./approval-task";
 import { ApprovalTriageSettingsForm } from "./triage-settings-form";
 
 export function ApprovalTriageSettingsPanel() {
+	return (
+		<ApprovalCapabilityBoundary capability="policies" scope="standalone">
+			<ApprovalTriageSettingsRead />
+		</ApprovalCapabilityBoundary>
+	);
+}
+
+function ApprovalTriageSettingsRead() {
 	const { t } = useTranslate();
 	const readKey = useApprovalReadKey();
+	const read = useGuardedApprovalRead();
 	const query = useQuery({
 		queryKey: ["approval-triage-settings", readKey],
-		queryFn: async () => {
-			const result = await getApprovalTriageSettingsAction();
-			if (!result.success) throw new Error("Approval triage unavailable");
-			return result.data;
-		},
+		queryFn: () => read(getApprovalTriageSettingsAction),
 	});
 	return (
 		<div className="max-w-4xl space-y-4">

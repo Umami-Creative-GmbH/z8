@@ -33,6 +33,7 @@ import {
 import type { EscalationAttentionView } from "@/lib/approvals/escalation/management-overview";
 import type { EscalationCandidateView } from "@/lib/approvals/escalation/transfer";
 import { Link } from "@/navigation";
+import { useApprovalCapability } from "../approval-settings/approval-capability";
 import {
 	useApprovalReadKey,
 	useApprovalTask,
@@ -476,17 +477,20 @@ function TransferAssignmentForm({
 function TransferAssignmentDialog({
 	item,
 	isSubmitting,
+	recheckAccess,
 	onClose,
 	onTransfer,
 }: {
 	item: EscalationAttentionView | null;
 	isSubmitting: boolean;
+	recheckAccess: () => void;
 	onClose: () => void;
 	onTransfer: (request: EscalationTransferRequest) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
 	const target = transferTarget(item);
 	const available = useApprovalTaskAvailable();
+	const capability = useApprovalCapability();
 	const readKey = useApprovalReadKey();
 	const targetKey = target
 		? "assignmentId" in target
@@ -500,8 +504,18 @@ function TransferAssignmentDialog({
 		queryKey: ["approval-escalation-candidates", readKey, targetKey],
 		queryFn: async () => {
 			const result = await listApprovalEscalationCandidates(target ?? { assignmentId: "" });
-			if (!result.success) throw new Error("Eligible managers unavailable");
-			return result.data;
+			if (capability?.current() === false) return null;
+			if (result.success) return result.data;
+			if (result.code === "AuthenticationError") {
+				capability?.retire(result.code);
+				return null;
+			}
+			if (result.code === "AuthorizationError") {
+				// A transfer also requires an employee. The overview checks broad approval management.
+				recheckAccess();
+				return null;
+			}
+			throw new Error("Eligible managers unavailable");
 		},
 		enabled: target !== null,
 		staleTime: 0,
@@ -608,6 +622,7 @@ export function EscalationAttentionCard({
 	isDisposing,
 	isTransferring,
 	isRetryingDelivery,
+	recheckAccess,
 	onRecheck,
 	onDispose,
 	onTransfer,
@@ -619,6 +634,7 @@ export function EscalationAttentionCard({
 	isDisposing: boolean;
 	isTransferring: boolean;
 	isRetryingDelivery: boolean;
+	recheckAccess: () => void;
 	onRecheck: () => void;
 	onDispose: (attentionId: string, note: string) => Promise<boolean>;
 	onTransfer: (request: EscalationTransferRequest) => Promise<boolean>;
@@ -767,6 +783,7 @@ export function EscalationAttentionCard({
 			<TransferAssignmentDialog
 				item={transferring}
 				isSubmitting={isTransferring}
+				recheckAccess={recheckAccess}
 				onClose={() => setTransferring(null)}
 				onTransfer={onTransfer}
 			/>

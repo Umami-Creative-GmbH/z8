@@ -2,6 +2,7 @@
 
 import { createContext, use, useLayoutEffect, useRef, useState } from "react";
 import { runWithCleanup } from "@/lib/run-with-cleanup";
+import { useApprovalCapability } from "./approval-capability";
 
 type TaskScope = {
 	enabled: boolean;
@@ -26,6 +27,7 @@ export function useApprovalTriageRefresh() {
 /** Reserve at the DOM event, before TanStack's asynchronous validation. */
 export function useApprovalTask(task: string, target: unknown = task) {
 	const scope = use(ApprovalScope);
+	const capability = useApprovalCapability();
 	const identity = useRef<{ target: unknown; arrival: string | undefined } | null>(null);
 	const mounted = useRef(false);
 	const busy = useRef(false);
@@ -39,7 +41,8 @@ export function useApprovalTask(task: string, target: unknown = task) {
 		};
 	}, [target, scope?.arrival]);
 	function reserve<T>(values: T) {
-		if (busy.current || (scope && !scope.current())) return null;
+		if (busy.current || (scope && !scope.current()) || (capability && !capability.current()))
+			return null;
 		const release = scope?.reserve(task);
 		if (scope && !release) return null;
 		busy.current = true;
@@ -48,7 +51,10 @@ export function useApprovalTask(task: string, target: unknown = task) {
 		const ticket = {
 			values: structuredClone(values),
 			current: () =>
-				mounted.current && identity.current === capturedIdentity && (!scope || scope.current()),
+				mounted.current &&
+				identity.current === capturedIdentity &&
+				(!scope || scope.current()) &&
+				(!capability || capability.current()),
 			finish: () => {
 				release?.();
 				busy.current = false;

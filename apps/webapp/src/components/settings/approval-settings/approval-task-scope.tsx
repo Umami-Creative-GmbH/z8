@@ -4,6 +4,8 @@ import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useOrganization } from "@/components/providers/organization-context-provider";
 import { useSession } from "@/lib/auth-client";
+import type { ApprovalSettingsCapability } from "./approval-capability";
+import { ApprovalCapabilityBoundary } from "./approval-capability-boundary";
 import { ApprovalSettingsReadFailure } from "./approval-settings-read-failure";
 import { ApprovalScope } from "./approval-task";
 
@@ -43,12 +45,14 @@ export function ApprovalTaskScope({
 	admission,
 	arrival,
 	readId,
+	capability,
 	active = true,
 	children,
 }: {
 	admission: ApprovalTaskAdmission;
 	arrival: string;
 	readId: string;
+	capability?: ApprovalSettingsCapability;
 	active?: boolean;
 	children: ReactNode;
 }) {
@@ -117,7 +121,14 @@ export function ApprovalTaskScope({
 				className="min-w-0 space-y-4"
 				aria-busy={pending}
 			>
-				{!withdrawn ? children : null}
+				{!withdrawn &&
+					(capability ? (
+						<ApprovalCapabilityBoundary capability={capability} scope={sessionScope}>
+							{children}
+						</ApprovalCapabilityBoundary>
+					) : (
+						children
+					))}
 			</fieldset>
 			{!available ? <ApprovalSettingsReadFailure /> : null}
 		</ApprovalScope>

@@ -85,6 +85,11 @@ export function ApprovalSettingsTabs({
 								<ApprovalTaskScope
 									admission={admission}
 									readId={readId}
+									capability={
+										tab === "policies" || tab === "groups" || tab === "triage"
+											? "policies"
+											: "escalation"
+									}
 									active={active === tab}
 									arrival={`${active}:${tab}`}
 								>

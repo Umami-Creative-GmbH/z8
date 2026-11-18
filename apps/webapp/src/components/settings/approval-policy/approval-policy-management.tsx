@@ -20,6 +20,8 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { useGuardedApprovalRead } from "../approval-settings/approval-capability";
+import { ApprovalCapabilityBoundary } from "../approval-settings/approval-capability-boundary";
 import { useApprovalReadKey } from "../approval-settings/approval-task";
 import { ApprovalPolicyDialog } from "./approval-policy-dialog";
 import { type ApprovalPolicyPayload, policyEditorValues } from "./approval-policy-dialog-utils";
@@ -46,19 +48,24 @@ function stagesCount(policy: ApprovalPolicyData) {
 }
 
 export function ApprovalPolicyManagement({ organizationId }: ApprovalPolicyManagementProps) {
+	return (
+		<ApprovalCapabilityBoundary capability="policies" scope={organizationId}>
+			<ApprovalPolicyPanel organizationId={organizationId} />
+		</ApprovalCapabilityBoundary>
+	);
+}
+
+function ApprovalPolicyPanel({ organizationId }: ApprovalPolicyManagementProps) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const [dialogOpen, setDialogOpen] = useState(false);
 	const [selected, setSelected] = useState<ApprovalPolicyData | null>(null);
 	const policyQueryKey = approvalPolicyQueryKey(organizationId);
 	const readKey = useApprovalReadKey();
+	const read = useGuardedApprovalRead();
 	const { data, isLoading, isError, refetch, isFetching } = useQuery({
 		queryKey: [...policyQueryKey, readKey],
-		queryFn: async () => {
-			const result = await getApprovalPolicies();
-			if (!result.success) throw new Error(result.error);
-			return result.data;
-		},
+		queryFn: () => read(getApprovalPolicies),
 	});
 	const policies = data || [];
 	const mutation = useMutation({
