@@ -2,8 +2,9 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
+import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { requirePlatformAdmin } from "@/lib/effect/services/platform-admin.service";
+import { requirePlatformAdminSession } from "@/lib/effect/services/platform-admin.service";
 import { collectPlatformDiagnostics } from "@/lib/platform-diagnostics";
 import { getTranslate } from "@/tolgee/server";
 import { DiagnosticsClient } from "./diagnostics-client";
@@ -17,34 +18,22 @@ export default function PlatformDiagnosticsPage() {
 }
 
 export async function PlatformDiagnosticsPageContent() {
-	const admin = await requirePlatformAdmin();
+	const admin = await requirePlatformAdminSession();
 	// Diagnostics Effect runtime performs synchronous current-time work and must execute per request outside prerendered shell.
 	await connection();
-	const [t, snapshot] = await Promise.all([
-		getTranslate(),
-		collectPlatformDiagnostics(),
-	]);
+	const snapshot = await collectPlatformDiagnostics().catch(() => null);
 
 	return (
-		<div className="space-y-10">
-			<div className="space-y-1">
-				<h1 className="text-2xl font-semibold tracking-tight">
-					{t("admin:admin.diagnostics.title", "Deployment Diagnostics")}
-				</h1>
-				<p className="text-muted-foreground">
-					{t(
-						"admin:admin.diagnostics.description",
-						"Safe platform configuration and app-only deployment health checks.",
-					)}
-				</p>
-			</div>
-
-			<DiagnosticsClient initialSnapshot={snapshot} adminEmail={admin.email} />
-		</div>
+		<DiagnosticsClient
+			initialSnapshot={snapshot}
+			adminUserId={admin.userId}
+			adminSessionId={admin.sessionId}
+		/>
 	);
 }
 
-function PlatformDiagnosticsPageLoading() {
+async function PlatformDiagnosticsPageLoading() {
+	const t = await getTranslate();
 	return (
 		<LoadingRegion
 			className="space-y-10"
@@ -54,10 +43,7 @@ function PlatformDiagnosticsPageLoading() {
 				labelDefault: "Loading deployment diagnostics",
 			}}
 		>
-			<div className="space-y-2">
-				<Skeleton aria-hidden="true" className="h-8 w-64" />
-				<Skeleton aria-hidden="true" className="h-5 w-full max-w-xl" />
-			</div>
+			<PageHeader title={t("admin:admin.diagnostics.title", "Deployment Diagnostics")} />
 			<div className="space-y-6">
 				<Card>
 					<CardHeader className="space-y-2">

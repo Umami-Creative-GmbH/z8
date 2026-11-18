@@ -96,6 +96,9 @@ describe("platform admin layout", () => {
 		const diagnosticsSource = stripComments(
 			readFileSync(join(PLATFORM_ADMIN_ROOT, "diagnostics/page.tsx"), "utf8"),
 		);
+		const diagnosticsClientSource = stripComments(
+			readFileSync(join(PLATFORM_ADMIN_ROOT, "diagnostics/diagnostics-client.tsx"), "utf8"),
+		);
 		const overviewSource = stripComments(
 			readFileSync(join(PLATFORM_ADMIN_ROOT, "page.tsx"), "utf8"),
 		);
@@ -103,8 +106,8 @@ describe("platform admin layout", () => {
 		expect(diagnosticsSource).toContain("getTranslate");
 		expect(diagnosticsSource).toContain("admin:admin.diagnostics.title");
 		expect(diagnosticsSource).toContain('"Deployment Diagnostics"');
-		expect(diagnosticsSource).toContain("admin:admin.diagnostics.description");
-		expect(diagnosticsSource).toContain(
+		expect(diagnosticsClientSource).toContain("admin:admin.diagnostics.description");
+		expect(diagnosticsClientSource).toContain(
 			'"Safe platform configuration and app-only deployment health checks."',
 		);
 		expect(overviewSource).toContain(

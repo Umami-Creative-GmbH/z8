@@ -9,7 +9,7 @@ const mocks = vi.hoisted(() => ({
 	connection: vi.fn(),
 	getTranslate: vi.fn(),
 	operationOrder: [] as string[],
-	requirePlatformAdmin: vi.fn(),
+	requirePlatformAdminSession: vi.fn(),
 }));
 
 vi.mock("next/server", () => ({
@@ -17,7 +17,7 @@ vi.mock("next/server", () => ({
 }));
 
 vi.mock("@/lib/effect/services/platform-admin.service", () => ({
-	requirePlatformAdmin: mocks.requirePlatformAdmin,
+	requirePlatformAdminSession: mocks.requirePlatformAdminSession,
 }));
 
 vi.mock("@/lib/platform-diagnostics", () => ({
@@ -40,11 +40,8 @@ describe("PlatformDiagnosticsPageContent", () => {
 
 	it("does not collect protected diagnostics when platform-admin authorization fails", async () => {
 		const authorizationError = new Error("redirect");
-		mocks.requirePlatformAdmin.mockRejectedValue(authorizationError);
-		const content = Reflect.get(
-			diagnosticsPageModule,
-			"PlatformDiagnosticsPageContent",
-		);
+		mocks.requirePlatformAdminSession.mockRejectedValue(authorizationError);
+		const content = Reflect.get(diagnosticsPageModule, "PlatformDiagnosticsPageContent");
 
 		expect(content).toEqual(expect.any(Function));
 		if (typeof content !== "function") return;
@@ -55,9 +52,9 @@ describe("PlatformDiagnosticsPageContent", () => {
 	});
 
 	it("enters the request boundary after authorization and before diagnostics collection", async () => {
-		mocks.requirePlatformAdmin.mockImplementation(async () => {
+		mocks.requirePlatformAdminSession.mockImplementation(async () => {
 			mocks.operationOrder.push("authorize");
-			return { email: "admin@example.com" };
+			return { userId: "platform-admin", sessionId: "session-a" };
 		});
 		mocks.connection.mockImplementation(async () => {
 			mocks.operationOrder.push("connection");
@@ -66,29 +63,41 @@ describe("PlatformDiagnosticsPageContent", () => {
 			mocks.operationOrder.push("collect");
 			return {};
 		});
-		mocks.getTranslate.mockResolvedValue(
-			(_key: string, fallback: string) => fallback,
-		);
-		const content = Reflect.get(
-			diagnosticsPageModule,
-			"PlatformDiagnosticsPageContent",
-		);
+		mocks.getTranslate.mockResolvedValue((_key: string, fallback: string) => fallback);
+		const content = Reflect.get(diagnosticsPageModule, "PlatformDiagnosticsPageContent");
 
 		expect(content).toEqual(expect.any(Function));
 		if (typeof content !== "function") return;
 
 		await content();
 
-		expect(mocks.operationOrder).toEqual([
-			"authorize",
-			"connection",
-			"collect",
+		expect(mocks.operationOrder).toEqual(["authorize", "connection", "collect"]);
+	});
+
+	it("delivers an unknown initial snapshot after a rejected authorized read without exposing its error", async () => {
+		mocks.requirePlatformAdminSession.mockResolvedValue({
+			userId: "platform-admin",
+			sessionId: "session-a",
+		});
+		mocks.collectPlatformDiagnostics.mockRejectedValue(
+			new Error("synthetic-private-config-marker"),
+		);
+		const content = Reflect.get(diagnosticsPageModule, "PlatformDiagnosticsPageContent");
+		const result = await content();
+		expect(result.props.initialSnapshot).toBeNull();
+		expect(result.props.adminUserId).toBe("platform-admin");
+		expect(result.props.adminSessionId).toBe("session-a");
+		expect(Object.keys(result.props).sort()).toEqual([
+			"adminSessionId",
+			"adminUserId",
+			"initialSnapshot",
 		]);
+		expect(JSON.stringify(result.props).includes("synthetic-private-config-marker")).toBe(false);
 	});
 
 	it("authorizes without entering the Effect runtime before the request boundary", () => {
 		const authorizationIndex = pageSource.indexOf(
-			"const admin = await requirePlatformAdmin();",
+			"const admin = await requirePlatformAdminSession();",
 		);
 		const connectionIndex = pageSource.indexOf("await connection();");
 		const collectionIndex = pageSource.indexOf("collectPlatformDiagnostics()");
@@ -102,22 +111,16 @@ describe("PlatformDiagnosticsPageContent", () => {
 
 describe("PlatformDiagnosticsPageLoading", () => {
 	it("mirrors the full-width overview before the two-card diagnostics grid", () => {
-		const fallbackStart = pageSource.indexOf(
-			"function PlatformDiagnosticsPageLoading",
-		);
+		const fallbackStart = pageSource.indexOf("function PlatformDiagnosticsPageLoading");
 		const fallbackSource = pageSource.slice(fallbackStart);
 		const overviewIndex = fallbackSource.search(
 			/<div className="space-y-6">\s*<Card>\s*<CardHeader/,
 		);
-		const gridIndex = fallbackSource.indexOf(
-			'<div className="grid gap-6 xl:grid-cols-2">',
-		);
+		const gridIndex = fallbackSource.indexOf('<div className="grid gap-6 xl:grid-cols-2">');
 
 		expect(fallbackSource).toContain('className="space-y-10"');
 		expect(fallbackSource).toContain('role="status"');
-		expect(fallbackSource).toContain(
-			'labelDefault: "Loading deployment diagnostics"',
-		);
+		expect(fallbackSource).toContain('labelDefault: "Loading deployment diagnostics"');
 		expect(overviewIndex).toBeGreaterThanOrEqual(0);
 		expect(gridIndex).toBeGreaterThan(overviewIndex);
 	});

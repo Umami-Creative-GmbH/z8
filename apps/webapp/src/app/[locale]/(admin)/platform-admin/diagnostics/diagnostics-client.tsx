@@ -9,23 +9,27 @@ import {
 	IconX,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import { useReducer, useTransition } from "react";
+import { useReducer, useState, useTransition } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import { PageHeader } from "@/components/ui/page-header";
+import { useSession } from "@/lib/auth-client";
 import type {
 	DiagnosticsItem,
 	DiagnosticsStatus,
 	PlatformDiagnosticsSnapshot,
 } from "@/lib/platform-diagnostics";
+import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { cn } from "@/lib/utils";
 import type { PlatformKeyManagerEncryptionResult } from "@/lib/vault/platform-key-manager";
 import { Link } from "@/navigation";
 import {
 	refreshPlatformDiagnosticsAction,
-	sendPlatformDiagnosticsTestEmailAction,
 	testPlatformKeyManagerEncryptionAction,
 } from "./actions";
+import { EmailTestForm } from "./email-test-form";
+import { useDiagnosticsOperation } from "./use-diagnostics-operation";
 
 const statusStyles: Record<DiagnosticsStatus, string> = {
 	healthy: "border-emerald-500/40 text-emerald-700 dark:text-emerald-400",
@@ -66,7 +70,7 @@ function StatusBadge({
 function DiagnosticsItemRow({ item, statusLabel }: { item: DiagnosticsItem; statusLabel: string }) {
 	return (
 		<div className="flex flex-col gap-3 border-b py-4 last:border-b-0 sm:flex-row sm:items-start sm:justify-between">
-			<div className="min-w-0 space-y-1">
+			<div className="min-w-0 space-y-1 sm:flex-1">
 				<div className="flex flex-wrap items-center gap-2">
 					<h3 className="text-sm font-medium">{item.title}</h3>
 					<StatusBadge status={item.status} label={statusLabel} showLabel={false} />
@@ -80,7 +84,7 @@ function DiagnosticsItemRow({ item, statusLabel }: { item: DiagnosticsItem; stat
 					</Link>
 				) : null}
 			</div>
-			<div className="wrap-break-words font-mono text-sm text-muted-foreground sm:text-right">
+			<div className="min-w-0 break-words font-mono text-sm tabular-nums text-muted-foreground sm:w-2/5 sm:shrink-0 sm:text-right">
 				{item.value}
 			</div>
 		</div>
@@ -98,13 +102,19 @@ function DiagnosticsSection({
 	items: DiagnosticsItem[];
 	statusLabels: Record<DiagnosticsStatus, string>;
 }) {
+	const { t } = useTranslate();
 	return (
-		<Card>
+		<Card className="shadow-none">
 			<CardHeader>
-				<CardTitle>{title}</CardTitle>
+				<h2 className="font-semibold">{title}</h2>
 				<CardDescription>{description}</CardDescription>
 			</CardHeader>
 			<CardContent>
+				{items.length === 0 ? (
+					<p className="text-sm text-muted-foreground">
+						{t("admin:admin.diagnostics.noEvidence", "No diagnostic evidence was returned.")}
+					</p>
+				) : null}
 				{items.map((item) => (
 					<DiagnosticsItemRow
 						key={item.title}
@@ -119,60 +129,19 @@ function DiagnosticsSection({
 
 type DiagnosticsTranslate = ReturnType<typeof useTranslate>["t"];
 
-type SmtpOverrideState = {
-	host: string;
-	port: string;
-	username: string;
-	password: string;
-	fromEmail: string;
-	fromName: string;
-	secure: boolean;
-	requireTls: boolean;
-	ipMode: "auto" | "ipv4" | "ipv6";
-};
-
-const initialSmtpOverride: SmtpOverrideState = {
-	host: "",
-	port: "587",
-	username: "",
-	password: "",
-	fromEmail: "",
-	fromName: "",
-	secure: true,
-	requireTls: true,
-	ipMode: "auto",
-};
-
 type DiagnosticsClientState = {
-	snapshot: PlatformDiagnosticsSnapshot;
+	snapshot: PlatformDiagnosticsSnapshot | null;
 	error: string | null;
-	emailRecipient: string;
-	smtpOverride: SmtpOverrideState;
-	emailResult: { recipient: string; messageId?: string } | null;
-	emailError: string | null;
 	encryptionResult: PlatformKeyManagerEncryptionResult | null;
 	encryptionError: string | null;
 };
-
 type DiagnosticsClientAction =
 	| { type: "refreshStarted" }
 	| { type: "refreshSucceeded"; snapshot: PlatformDiagnosticsSnapshot }
 	| { type: "refreshFailed"; error: string }
-	| { type: "emailRecipientChanged"; recipient: string }
-	| {
-			type: "smtpOverrideChanged";
-			update: (current: SmtpOverrideState) => SmtpOverrideState;
-	  }
-	| { type: "emailStarted" }
-	| {
-			type: "emailSucceeded";
-			result: { recipient: string; messageId?: string };
-	  }
-	| { type: "emailFailed"; error: string }
 	| { type: "encryptionStarted" }
 	| { type: "encryptionSucceeded"; result: PlatformKeyManagerEncryptionResult }
 	| { type: "encryptionFailed"; error: string };
-
 function diagnosticsClientReducer(
 	state: DiagnosticsClientState,
 	action: DiagnosticsClientAction,
@@ -184,18 +153,8 @@ function diagnosticsClientReducer(
 			return { ...state, snapshot: action.snapshot };
 		case "refreshFailed":
 			return { ...state, error: action.error };
-		case "emailRecipientChanged":
-			return { ...state, emailRecipient: action.recipient };
-		case "smtpOverrideChanged":
-			return { ...state, smtpOverride: action.update(state.smtpOverride) };
-		case "emailStarted":
-			return { ...state, emailError: null, emailResult: null };
-		case "emailSucceeded":
-			return { ...state, emailResult: action.result };
-		case "emailFailed":
-			return { ...state, emailError: action.error };
 		case "encryptionStarted":
-			return { ...state, encryptionError: null, encryptionResult: null };
+			return { ...state, encryptionError: null };
 		case "encryptionSucceeded":
 			return { ...state, encryptionResult: action.result };
 		case "encryptionFailed":
@@ -211,7 +170,7 @@ function DiagnosticsOverviewCard({
 	onRefresh,
 	t,
 }: {
-	snapshot: PlatformDiagnosticsSnapshot;
+	snapshot: PlatformDiagnosticsSnapshot | null;
 	statusLabels: Record<DiagnosticsStatus, string>;
 	isRefreshPending: boolean;
 	error: string | null;
@@ -219,32 +178,47 @@ function DiagnosticsOverviewCard({
 	t: DiagnosticsTranslate;
 }) {
 	return (
-		<Card>
+		<Card className="shadow-none" aria-busy={isRefreshPending}>
 			<CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 				<div className="space-y-2">
 					<div className="flex flex-wrap items-center gap-3">
-						<CardTitle>{t("admin:admin.diagnostics.title", "Deployment Diagnostics")}</CardTitle>
-						<StatusBadge
-							status={snapshot.overallStatus}
-							label={statusLabels[snapshot.overallStatus]}
-						/>
+						<h2 className="font-semibold">
+							{t("admin:admin.diagnostics.overallStatus", "Overall status")}
+						</h2>
+						{snapshot ? (
+							<StatusBadge
+								status={snapshot.overallStatus}
+								label={statusLabels[snapshot.overallStatus]}
+							/>
+						) : (
+							<Badge variant="outline">{t("admin:admin.diagnostics.unknown", "Unknown")}</Badge>
+						)}
 					</div>
 					<CardDescription>
-						{t(
-							"admin:admin.diagnostics.clientDescription",
-							"Safe platform configuration and app-level service health. Last refreshed {date}.",
-							{ date: snapshot.fetchedAt },
-						)}
+						{snapshot
+							? t(
+									"admin:admin.diagnostics.clientDescription",
+									"Safe platform configuration and app-level service health. Last refreshed {date}.",
+									{ date: snapshot.fetchedAt },
+								)
+							: t(
+									"admin:admin.diagnostics.notLoaded",
+									"Diagnostics have not been loaded for this session. Refresh to inspect current evidence.",
+								)}
 					</CardDescription>
 					<output className="sr-only" aria-live="polite">
-						{t(
-							"admin:admin.diagnostics.statusAnnouncement",
-							"Diagnostics status {status}. Last refreshed {date}.",
-							{
-								status: statusLabels[snapshot.overallStatus],
-								date: snapshot.fetchedAt,
-							},
-						)}
+						{isRefreshPending
+							? t("admin:admin.diagnostics.refreshing", "Refreshing diagnostics…")
+							: snapshot
+								? t(
+										"admin:admin.diagnostics.statusAnnouncement",
+										"Diagnostics status {status}. Last refreshed {date}.",
+										{
+											status: statusLabels[snapshot.overallStatus],
+											date: snapshot.fetchedAt,
+										},
+									)
+								: ""}
 					</output>
 				</div>
 				<Button
@@ -268,277 +242,25 @@ function DiagnosticsOverviewCard({
 						aria-live="polite"
 					>
 						{error}
+						{snapshot ? (
+							<p className="mt-1">
+								{t(
+									"admin:admin.diagnostics.retained",
+									"Showing the last successful snapshot. Refresh to check current health.",
+								)}
+							</p>
+						) : null}
+						<Button
+							variant="outline"
+							className="mt-3 block"
+							onClick={onRefresh}
+							disabled={isRefreshPending}
+						>
+							{t("common.retry", "Retry")}
+						</Button>
 					</div>
 				</CardContent>
 			) : null}
-		</Card>
-	);
-}
-
-function EmailTestCard({
-	emailRecipient,
-	emailError,
-	emailResult,
-	smtpOverride,
-	isEmailPending,
-	onRecipientChange,
-	onSmtpOverrideChange,
-	onSend,
-	t,
-}: {
-	emailRecipient: string;
-	emailError: string | null;
-	emailResult: { recipient: string; messageId?: string } | null;
-	smtpOverride: SmtpOverrideState;
-	isEmailPending: boolean;
-	onRecipientChange: (value: string) => void;
-	onSmtpOverrideChange: (update: (current: SmtpOverrideState) => SmtpOverrideState) => void;
-	onSend: () => void;
-	t: DiagnosticsTranslate;
-}) {
-	return (
-		<Card>
-			<CardHeader className="space-y-2">
-				<CardTitle>{t("admin:admin.diagnostics.emailTest.title", "Email Delivery Test")}</CardTitle>
-				<CardDescription>
-					{t(
-						"admin:admin.diagnostics.emailTest.description",
-						"Send a diagnostics email through the system email transport.",
-					)}
-				</CardDescription>
-			</CardHeader>
-			<CardContent className="space-y-4">
-				<div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-					<label className="space-y-2 text-sm font-medium">
-						<span>{t("admin:admin.diagnostics.emailTest.recipient", "Recipient email")}</span>
-						<input
-							className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-							type="email"
-							value={emailRecipient}
-							onChange={(event) => onRecipientChange(event.target.value)}
-							disabled={isEmailPending}
-						/>
-					</label>
-					<Button onClick={onSend} disabled={isEmailPending || emailRecipient.trim().length === 0}>
-						{isEmailPending ? (
-							<IconLoader2 className="mr-2 size-4 animate-spin" aria-hidden="true" />
-						) : null}
-						{t("admin:admin.diagnostics.emailTest.actions.send", "Send test email")}
-					</Button>
-				</div>
-				<div className="space-y-4 rounded-lg border bg-muted/20 p-4">
-					<div className="space-y-1">
-						<h3 className="text-sm font-medium">
-							{t("admin:admin.diagnostics.emailTest.smtpOverride.title", "Temporary SMTP override")}
-						</h3>
-						<p className="text-sm text-muted-foreground">
-							{t(
-								"admin:admin.diagnostics.emailTest.smtpOverride.description",
-								"Leave blank to use the configured system email transport. If filled, the test uses these SMTP settings only.",
-							)}
-						</p>
-					</div>
-					<div className="grid gap-3 md:grid-cols-2">
-						<label className="space-y-2 text-sm font-medium">
-							<span>{t("admin:admin.diagnostics.emailTest.smtpOverride.host", "SMTP host")}</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-host"
-								autoComplete="off"
-								spellCheck={false}
-								value={smtpOverride.host}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										host: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>{t("admin:admin.diagnostics.emailTest.smtpOverride.port", "SMTP port")}</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-port"
-								autoComplete="off"
-								type="number"
-								value={smtpOverride.port}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										port: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>
-								{t("admin:admin.diagnostics.emailTest.smtpOverride.username", "SMTP username")}
-							</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-username"
-								autoComplete="off"
-								spellCheck={false}
-								value={smtpOverride.username}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										username: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>
-								{t("admin:admin.diagnostics.emailTest.smtpOverride.password", "SMTP password")}
-							</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-password"
-								autoComplete="off"
-								type="password"
-								value={smtpOverride.password}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										password: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>
-								{t("admin:admin.diagnostics.emailTest.smtpOverride.fromEmail", "From email")}
-							</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-from-email"
-								autoComplete="off"
-								spellCheck={false}
-								type="email"
-								value={smtpOverride.fromEmail}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										fromEmail: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>
-								{t("admin:admin.diagnostics.emailTest.smtpOverride.fromName", "From name")}
-							</span>
-							<input
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-from-name"
-								autoComplete="off"
-								value={smtpOverride.fromName}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										fromName: event.target.value,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-						</label>
-						<label className="space-y-2 text-sm font-medium">
-							<span>{t("admin:admin.diagnostics.emailTest.smtpOverride.ipMode", "IP mode")}</span>
-							<select
-								className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-								name="smtp-ip-mode"
-								value={smtpOverride.ipMode}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										ipMode: event.target.value as "auto" | "ipv4" | "ipv6",
-									}))
-								}
-								disabled={isEmailPending}
-							>
-								<option value="auto">
-									{t("admin:admin.diagnostics.emailTest.smtpOverride.ipMode.auto", "Auto")}
-								</option>
-								<option value="ipv4">
-									{t("admin:admin.diagnostics.emailTest.smtpOverride.ipMode.ipv4", "IPv4 only")}
-								</option>
-								<option value="ipv6">
-									{t("admin:admin.diagnostics.emailTest.smtpOverride.ipMode.ipv6", "IPv6 only")}
-								</option>
-							</select>
-						</label>
-					</div>
-					<div className="flex flex-wrap gap-4">
-						<label className="flex items-center gap-2 text-sm font-medium">
-							<input
-								type="checkbox"
-								name="smtp-secure"
-								checked={smtpOverride.secure}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										secure: event.target.checked,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-							<span>{t("admin:admin.diagnostics.emailTest.smtpOverride.secure", "Use TLS")}</span>
-						</label>
-						<label className="flex items-center gap-2 text-sm font-medium">
-							<input
-								type="checkbox"
-								name="smtp-require-tls"
-								checked={smtpOverride.requireTls}
-								onChange={(event) =>
-									onSmtpOverrideChange((current) => ({
-										...current,
-										requireTls: event.target.checked,
-									}))
-								}
-								disabled={isEmailPending}
-							/>
-							<span>
-								{t("admin:admin.diagnostics.emailTest.smtpOverride.requireTls", "Require STARTTLS")}
-							</span>
-						</label>
-					</div>
-				</div>
-				{emailError ? (
-					<div
-						className="rounded-lg border border-red-500/30 bg-red-500/5 px-4 py-3 text-sm text-red-700 dark:text-red-400"
-						role="alert"
-						aria-live="polite"
-					>
-						{emailError}
-					</div>
-				) : null}
-				{emailResult ? (
-					<output
-						className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-4 py-3 text-sm text-emerald-700 dark:text-emerald-400"
-						aria-live="polite"
-					>
-						<span className="block">
-							{t("admin:admin.diagnostics.emailTest.success", "Test email sent to {recipient}.", {
-								recipient: emailResult.recipient,
-							})}
-						</span>
-						{emailResult.messageId ? (
-							<span className="block font-mono">
-								{t("admin:admin.diagnostics.emailTest.messageId", "Message ID: {messageId}", {
-									messageId: emailResult.messageId,
-								})}
-							</span>
-						) : null}
-					</output>
-				) : null}
-			</CardContent>
 		</Card>
 	);
 }
@@ -561,13 +283,13 @@ function KeyManagerEncryptionCard({
 	t: DiagnosticsTranslate;
 }) {
 	return (
-		<Card>
+		<Card className="shadow-none">
 			<CardHeader className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 				<div className="space-y-2">
-					<CardTitle className="flex items-center gap-2">
+					<h2 className="flex items-center gap-2 font-semibold">
 						<IconKey className="size-5 text-primary" aria-hidden="true" />
 						{t("admin:admin.diagnostics.keyManager.title", "Scaleway Key Manager Encryption")}
-					</CardTitle>
+					</h2>
 					<CardDescription>
 						{t(
 							"admin:admin.diagnostics.keyManager.description",
@@ -666,9 +388,9 @@ function RecommendedActionsCard({ actions, t }: { actions: string[]; t: Diagnost
 	return (
 		<Card className="border-amber-500/30 bg-amber-500/5">
 			<CardHeader>
-				<CardTitle>
+				<h2 className="font-semibold">
 					{t("admin:admin.diagnostics.recommendedActions.title", "Recommended Actions")}
-				</CardTitle>
+				</h2>
 				<CardDescription>
 					{t(
 						"admin:admin.diagnostics.recommendedActions.description",
@@ -695,25 +417,78 @@ function RecommendedActionsCard({ actions, t }: { actions: string[]; t: Diagnost
 
 export function DiagnosticsClient({
 	initialSnapshot,
+	adminUserId,
+	adminSessionId,
+}: {
+	initialSnapshot: PlatformDiagnosticsSnapshot | null;
+	adminUserId: string;
+	adminSessionId: string;
+}) {
+	const { t } = useTranslate();
+	const { data: session, isPending } = useSession();
+	const admitted = !!session && session.user.id === adminUserId && session.user.role === "admin";
+	const scope = admitted
+		? `${session.session.id}:${session.session.activeOrganizationId ?? ""}`
+		: "denied";
+	const [arrival, setArrival] = useState({
+		scope,
+		generation: 0,
+		initialized: !!session || !isPending,
+	});
+	if (arrival.scope !== scope || (!arrival.initialized && !isPending)) {
+		setArrival({
+			scope,
+			generation: arrival.initialized ? arrival.generation + 1 : 0,
+			initialized: !!session || !isPending,
+		});
+	}
+	const canSeedSnapshot = arrival.generation === 0 && session?.session.id === adminSessionId;
+	return (
+		<div className="mx-auto max-w-6xl space-y-8">
+			<PageHeader
+				title={t("admin:admin.diagnostics.title", "Deployment Diagnostics")}
+				scope={t("admin:admin.diagnostics.scope", "Platform administration · Deployment")}
+				description={t(
+					"admin:admin.diagnostics.description",
+					"Safe platform configuration and app-only deployment health checks.",
+				)}
+			/>
+			{admitted ? (
+				<DiagnosticsWorkspace
+					key={`${scope}:${arrival.generation}`}
+					initialSnapshot={canSeedSnapshot ? initialSnapshot : null}
+					adminEmail={session.user.email}
+				/>
+			) : (
+				<p role="status" className="text-sm text-muted-foreground">
+					{isPending
+						? t("admin:admin.diagnostics.checkingAccess", "Checking platform access…")
+						: t("admin:admin.diagnostics.accessRequired", "Platform admin access required")}
+				</p>
+			)}
+		</div>
+	);
+}
+
+function DiagnosticsWorkspace({
+	initialSnapshot,
 	adminEmail,
 }: {
-	initialSnapshot: PlatformDiagnosticsSnapshot;
+	initialSnapshot: PlatformDiagnosticsSnapshot | null;
 	adminEmail: string;
 }) {
 	const { t } = useTranslate();
 	const [state, dispatch] = useReducer(diagnosticsClientReducer, {
-		snapshot: initialSnapshot,
+		snapshot: null,
 		error: null,
-		emailRecipient: adminEmail,
-		smtpOverride: initialSmtpOverride,
-		emailResult: null,
-		emailError: null,
 		encryptionResult: null,
 		encryptionError: null,
 	});
+	const snapshot = state.snapshot ?? initialSnapshot;
 	const [isRefreshPending, startRefreshTransition] = useTransition();
-	const [isEmailPending, startEmailTransition] = useTransition();
 	const [isEncryptionPending, startEncryptionTransition] = useTransition();
+	const refreshOperation = useDiagnosticsOperation();
+	const encryptionOperation = useDiagnosticsOperation();
 	const statusLabels: Record<DiagnosticsStatus, string> = {
 		healthy: t("admin:admin.diagnostics.status.healthy", "Healthy"),
 		warning: t("admin:admin.diagnostics.status.warning", "Warning"),
@@ -730,146 +505,116 @@ export function DiagnosticsClient({
 			: "";
 
 	function refreshDiagnostics() {
+		const arrival = refreshOperation.reserve();
+		if (!arrival) return;
 		dispatch({ type: "refreshStarted" });
-		startRefreshTransition(async () => {
-			const result = await refreshPlatformDiagnosticsAction();
+		startRefreshTransition(() =>
+			runWithCleanup(async () => {
+				const result = await refreshPlatformDiagnosticsAction().catch(() => null);
+				if (!refreshOperation.isCurrent(arrival)) return;
+				if (!result) {
+					dispatch({
+						type: "refreshFailed",
+						error: t(
+							"admin:admin.diagnostics.refreshFailed",
+							"Could not refresh diagnostics. The previous snapshot is kept.",
+						),
+					});
+					return;
+				}
 
-			if (result.success) {
-				dispatch({ type: "refreshSucceeded", snapshot: result.data });
-				return;
-			}
+				if (result.success) {
+					dispatch({ type: "refreshSucceeded", snapshot: result.data });
+					return;
+				}
 
-			dispatch({ type: "refreshFailed", error: result.error });
-		});
+				dispatch({ type: "refreshFailed", error: result.error });
+			}, refreshOperation.release),
+		);
 	}
 
 	function testEncryption() {
+		const arrival = encryptionOperation.reserve();
+		if (!arrival) return;
 		dispatch({ type: "encryptionStarted" });
-		startEncryptionTransition(async () => {
-			const result = await testPlatformKeyManagerEncryptionAction();
+		startEncryptionTransition(() =>
+			runWithCleanup(async () => {
+				const result = await testPlatformKeyManagerEncryptionAction().catch(() => null);
+				if (!encryptionOperation.isCurrent(arrival)) return;
+				if (!result) {
+					dispatch({
+						type: "encryptionFailed",
+						error: t(
+							"admin:admin.diagnostics.keyManager.failed",
+							"Could not complete the encryption test. Try again.",
+						),
+					});
+					return;
+				}
 
-			if (result.success) {
-				dispatch({ type: "encryptionSucceeded", result: result.data });
-				return;
-			}
+				if (result.success) {
+					dispatch({ type: "encryptionSucceeded", result: result.data });
+					return;
+				}
 
-			dispatch({ type: "encryptionFailed", error: result.error });
-		});
-	}
-
-	function buildSmtpOverrideInput() {
-		const hasTextOverride =
-			state.smtpOverride.host.trim().length > 0 ||
-			state.smtpOverride.username.trim().length > 0 ||
-			state.smtpOverride.password.length > 0 ||
-			state.smtpOverride.fromEmail.trim().length > 0 ||
-			state.smtpOverride.fromName.trim().length > 0;
-		const hasControlOverride =
-			state.smtpOverride.port !== "587" ||
-			!state.smtpOverride.secure ||
-			!state.smtpOverride.requireTls ||
-			state.smtpOverride.ipMode !== "auto";
-
-		if (!hasTextOverride && !hasControlOverride) {
-			return undefined;
-		}
-
-		const input = {
-			host: state.smtpOverride.host.trim(),
-			port: Number.parseInt(state.smtpOverride.port, 10),
-			username: state.smtpOverride.username.trim(),
-			password: state.smtpOverride.password,
-			fromEmail: state.smtpOverride.fromEmail.trim(),
-			secure: state.smtpOverride.secure,
-			requireTls: state.smtpOverride.requireTls,
-			ipMode: state.smtpOverride.ipMode,
-		};
-
-		if (state.smtpOverride.fromName.trim().length > 0) {
-			return { ...input, fromName: state.smtpOverride.fromName.trim() };
-		}
-
-		return input;
-	}
-
-	function sendTestEmail() {
-		dispatch({ type: "emailStarted" });
-		startEmailTransition(async () => {
-			const result = await sendPlatformDiagnosticsTestEmailAction({
-				to: state.emailRecipient,
-				smtpOverride: buildSmtpOverrideInput(),
-			});
-
-			if (result.success) {
-				dispatch({ type: "emailSucceeded", result: result.data });
-				return;
-			}
-
-			dispatch({ type: "emailFailed", error: result.error });
-		});
+				dispatch({ type: "encryptionFailed", error: result.error });
+			}, encryptionOperation.release),
+		);
 	}
 
 	return (
 		<div className="space-y-6">
 			<DiagnosticsOverviewCard
-				snapshot={state.snapshot}
+				snapshot={snapshot}
 				statusLabels={statusLabels}
-				isRefreshPending={isRefreshPending}
+				isRefreshPending={isRefreshPending || refreshOperation.pending}
 				error={state.error}
 				onRefresh={refreshDiagnostics}
 				t={t}
 			/>
 
-			<div className="grid gap-6 xl:grid-cols-2">
-				<DiagnosticsSection
-					title={t(
-						"admin:admin.diagnostics.sections.configuration.title",
-						"Platform Configuration",
-					)}
-					description={t(
-						"admin:admin.diagnostics.sections.configuration.description",
-						"Safe deployment configuration states. Secret values are never shown.",
-					)}
-					items={state.snapshot.configuration}
-					statusLabels={statusLabels}
-				/>
-				<DiagnosticsSection
-					title={t("admin:admin.diagnostics.sections.health.title", "Service Health")}
-					description={t(
-						"admin:admin.diagnostics.sections.health.description",
-						"App-only checks for infrastructure dependencies used by the webapp.",
-					)}
-					items={state.snapshot.health}
-					statusLabels={statusLabels}
-				/>
-			</div>
+			{snapshot ? (
+				<div className="grid gap-6 xl:grid-cols-2">
+					<DiagnosticsSection
+						title={t(
+							"admin:admin.diagnostics.sections.configuration.title",
+							"Platform Configuration",
+						)}
+						description={t(
+							"admin:admin.diagnostics.sections.configuration.description",
+							"Safe deployment configuration states. Secret values are never shown.",
+						)}
+						items={snapshot.configuration}
+						statusLabels={statusLabels}
+					/>
+					<DiagnosticsSection
+						title={t("admin:admin.diagnostics.sections.health.title", "Service Health")}
+						description={t(
+							"admin:admin.diagnostics.sections.health.description",
+							"App-only checks for infrastructure dependencies used by the webapp.",
+						)}
+						items={snapshot.health}
+						statusLabels={statusLabels}
+					/>
+				</div>
+			) : null}
 
-			<EmailTestCard
-				emailRecipient={state.emailRecipient}
-				emailError={state.emailError}
-				emailResult={state.emailResult}
-				smtpOverride={state.smtpOverride}
-				isEmailPending={isEmailPending}
-				onRecipientChange={(recipient) => dispatch({ type: "emailRecipientChanged", recipient })}
-				onSmtpOverrideChange={(update) => dispatch({ type: "smtpOverrideChanged", update })}
-				onSend={sendTestEmail}
-				t={t}
-			/>
+			{snapshot && snapshot.recommendedActions.length > 0 ? (
+				<RecommendedActionsCard actions={snapshot.recommendedActions} t={t} />
+			) : null}
 
-			{state.snapshot.secretStoreProvider === "scaleway" ? (
+			<EmailTestForm adminEmail={adminEmail} />
+
+			{snapshot?.secretStoreProvider === "scaleway" ? (
 				<KeyManagerEncryptionCard
 					encryptionResult={state.encryptionResult}
 					encryptionError={state.encryptionError}
 					encryptionStatusLabel={encryptionStatusLabel}
 					encryptionLiveStatus={encryptionLiveStatus}
-					isEncryptionPending={isEncryptionPending}
+					isEncryptionPending={isEncryptionPending || encryptionOperation.pending}
 					onTestEncryption={testEncryption}
 					t={t}
 				/>
-			) : null}
-
-			{state.snapshot.recommendedActions.length > 0 ? (
-				<RecommendedActionsCard actions={state.snapshot.recommendedActions} t={t} />
 			) : null}
 		</div>
 	);
