@@ -12,6 +12,7 @@ const transport = vi.hoisted(() => ({
 	revoke: vi.fn(),
 	revokeAll: vi.fn(),
 	loginId: "login-a",
+	admissionPending: false,
 }));
 vi.mock("./actions", () => ({
 	listUsersAction: transport.list,
@@ -27,7 +28,7 @@ vi.mock("@/lib/auth-client", () => ({
 			user: { id: "operator", role: "admin" },
 			session: { id: transport.loginId, activeOrganizationId: "home" },
 		},
-		isPending: false,
+		isPending: transport.admissionPending,
 	}),
 }));
 vi.mock("@tolgee/react", () => ({
@@ -91,6 +92,7 @@ beforeEach(() => {
 	window.history.replaceState(null, "", "/platform-admin/users");
 	vi.resetAllMocks();
 	transport.loginId = "login-a";
+	transport.admissionPending = false;
 	transport.list.mockResolvedValue(result());
 	transport.sessions.mockResolvedValue({
 		success: true,
@@ -177,6 +179,28 @@ describe("platform account authorization refusal", () => {
 		await waitFor(() => expect(screen.queryByText(device)).toBeNull());
 		expect(screen.queryByText(account.email)).toBeNull();
 		expect(transport.revoke).toHaveBeenCalledTimes(1);
+	});
+
+	it("remembers a command refusal while admission is pending and the panel is unmounted", async () => {
+		const held = Promise.withResolvers<typeof refusal>();
+		transport.revoke.mockReturnValueOnce(held.promise);
+		const { rerender, view } = setup();
+		await openSessionPanel();
+		await screen.findByText(device);
+		fireEvent.click(screen.getByRole("button", { name: "Revoke session 1" }));
+		await waitFor(() => expect(transport.revoke).toHaveBeenCalledTimes(1));
+
+		transport.admissionPending = true;
+		rerender(view());
+		expect(screen.queryByText(device)).toBeNull();
+		await act(async () => held.resolve(refusal));
+
+		transport.admissionPending = false;
+		rerender(view());
+		expect(screen.queryByText(account.email)).toBeNull();
+		expect(screen.queryByRole("button", { name: /Inspect sessions/ })).toBeNull();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+		expect(transport.list).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not apply a retired login's late refusal to the replacement login", async () => {
