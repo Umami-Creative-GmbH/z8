@@ -2,6 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { beforeEach, expect, it, vi } from "vitest";
 import type { ServerActionResult } from "@/lib/effect/result";
 import type { WorkerQueueSnapshot, WorkerQueueStats } from "./actions";
@@ -231,4 +232,63 @@ it("does not adopt an outstanding pre-refusal refresh when it settles later", as
 	expect(mock.stats).toHaveBeenCalledTimes(2);
 	expect(client.getQueryData(currentReadKey)).toMatchObject({ result: refusedArrival });
 	expect(screen.queryByText("Disconnected")).toBeNull();
+});
+
+it("retains a route refusal observed while hidden through later transient failures", async () => {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	const view = (
+		mode: "visible" | "hidden",
+		initialResult: ServerActionResult<WorkerQueueSnapshot>,
+	) => (
+		<Activity mode={mode}>
+			<WorkerQueueRead initialResult={initialResult} locale="en" />
+		</Activity>
+	);
+	const { rerender } = render(view("visible", arrival), {
+		wrapper: ({ children }) => (
+			<QueryClientProvider client={client}>{children}</QueryClientProvider>
+		),
+	});
+	expect(screen.getByText("Disconnected")).toBeTruthy();
+
+	await act(async () => rerender(view("hidden", refusedArrival)));
+	const outage = { success: false as const, error: "temporarily unavailable" };
+	await act(async () => rerender(view("hidden", outage)));
+	mock.stats.mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(arrival);
+	rerender(view("visible", outage));
+
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	await waitFor(() => expect(client.getQueryState(currentReadKey)?.status).toBe("error"));
+	expect(client.getQueryData(currentReadKey)).toMatchObject({ result: refusedArrival });
+	expect(screen.queryByText("Showing the last successful read")).toBeNull();
+	expect(screen.queryByText("Disconnected")).toBeNull();
+
+	fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+	await screen.findByText("Disconnected");
+	expect(mock.stats).toHaveBeenCalledTimes(2);
+});
+
+it("retains a route refusal that arrives during a pending session read", async () => {
+	const { rerender, client } = mount(arrival);
+	mock.session = { data: admin(), isPending: true };
+	rerender(<WorkerQueueRead initialResult={refusedArrival} locale="en" />);
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	const outage = { success: false as const, error: "temporarily unavailable" };
+	rerender(<WorkerQueueRead initialResult={outage} locale="en" />);
+
+	mock.session = { data: admin(), isPending: false };
+	rerender(<WorkerQueueRead initialResult={outage} locale="en" />);
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	expect(client.getQueryData(currentReadKey)).toMatchObject({ result: refusedArrival });
+	mock.stats.mockResolvedValueOnce(arrival);
+	fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+	await screen.findByText("Disconnected");
+	expect(mock.stats).toHaveBeenCalledTimes(1);
+
+	mock.session = { data: admin(), isPending: true };
+	rerender(<WorkerQueueRead initialResult={outage} locale="en" />);
+	mock.session = { data: admin(), isPending: false };
+	rerender(<WorkerQueueRead initialResult={outage} locale="en" />);
+	expect(screen.getByText("Disconnected")).toBeTruthy();
+	expect(mock.stats).toHaveBeenCalledTimes(1);
 });
