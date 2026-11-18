@@ -92,8 +92,7 @@ const REVIEWED_RETAINED_CONNECTION_BOUNDARIES = [
 		reasonCategory: "effect-current-time",
 		reason:
 			"Worker diagnostics and queue Effect operations perform synchronous current-time work and must execute per request outside the prerendered shell.",
-		authorizationOperation: "await requirePlatformAdmin();",
-		operation: "const statsResult = await getWorkerQueueStats();",
+		operation: "const statsResult = await getWorkerQueueSnapshot();",
 	},
 	{
 		file: "src/app/[locale]/(auth)/layout.tsx",

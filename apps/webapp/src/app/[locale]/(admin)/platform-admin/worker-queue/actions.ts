@@ -20,10 +20,13 @@ import {
 	getJobExecutionHistory,
 	getRecentExecutions,
 } from "@/lib/cron/tracking";
-import { QueueError, ValidationError } from "@/lib/effect/errors";
+import { AuthorizationError, QueueError, ValidationError } from "@/lib/effect/errors";
 import { runServerActionSafe, type ServerActionResult } from "@/lib/effect/result";
 import { DatabaseService } from "@/lib/effect/services/database.service";
-import { PlatformAdminService } from "@/lib/effect/services/platform-admin.service";
+import {
+	PlatformAdminService,
+	requirePlatformAdminSession,
+} from "@/lib/effect/services/platform-admin.service";
 import { getJobQueue, isQueueHealthy } from "@/lib/queue";
 import {
 	buildAvailableJobNames,
@@ -238,11 +241,9 @@ export async function resetCronSchedule(
 	return runServerActionSafe(effect);
 }
 
-export async function getWorkerQueueStats(): Promise<ServerActionResult<WorkerQueueStats>> {
-	const effect = Effect.gen(function* () {
-		const adminService = yield* PlatformAdminService;
+function readWorkerQueueStats() {
+	return Effect.gen(function* () {
 		const dbService = yield* DatabaseService;
-		yield* adminService.requirePlatformAdmin();
 
 		const isConnected = yield* Effect.promise(() => isQueueHealthy()).pipe(
 			Effect.orElseSucceed(() => false),
@@ -384,7 +385,40 @@ export async function getWorkerQueueStats(): Promise<ServerActionResult<WorkerQu
 			fetchedAt: new Date().toISOString(),
 		};
 	});
+}
 
+export async function getWorkerQueueStats(): Promise<ServerActionResult<WorkerQueueStats>> {
+	const effect = Effect.gen(function* () {
+		const adminService = yield* PlatformAdminService;
+		yield* adminService.requirePlatformAdmin();
+		return yield* readWorkerQueueStats();
+	});
+	return runServerActionSafe(effect);
+}
+
+export type WorkerQueueAdmission = { userId: string; sessionId: string };
+export type WorkerQueueSnapshot = { scope: WorkerQueueAdmission; stats: WorkerQueueStats };
+
+export async function getWorkerQueueSnapshot(
+	expectedSessionId?: string,
+): Promise<ServerActionResult<WorkerQueueSnapshot>> {
+	const effect = Effect.gen(function* () {
+		const scope = yield* Effect.tryPromise({
+			try: async () => {
+				const admitted = await requirePlatformAdminSession();
+				if (expectedSessionId !== undefined && admitted.sessionId !== expectedSessionId)
+					throw new Error("Platform session changed");
+				return admitted;
+			},
+			catch: () =>
+				new AuthorizationError({
+					message: "Platform administrator access required",
+					resource: "platform_admin",
+					action: "access",
+				}),
+		});
+		return { scope, stats: yield* readWorkerQueueStats() };
+	});
 	return runServerActionSafe(effect);
 }
 

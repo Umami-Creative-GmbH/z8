@@ -4,25 +4,15 @@ import { LocalizedLoadingLabel } from "@/components/shells/localized-loading-lab
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { LoadingRegion } from "@/components/ui/loading-region";
 import { Skeleton } from "@/components/ui/skeleton";
-import { getRequestSession } from "@/lib/auth/request-session";
-import { requirePlatformAdmin } from "@/lib/effect/services/platform-admin.service";
-import { getWorkerQueueStats } from "./actions";
+import { getWorkerQueueSnapshot } from "./actions";
 import { WorkerQueueRead } from "./worker-queue-read";
 
 async function WorkerQueueContent({ params }: WorkerQueuePageProps) {
 	const { locale } = await params;
-	await requirePlatformAdmin();
-	const session = await getRequestSession();
+	// Worker diagnostics and queue Effect operations perform synchronous current-time work and must execute per request outside the prerendered shell.
 	await connection();
-	const statsResult = await getWorkerQueueStats();
-	const initialContextKey = `${session?.user.id}:${session?.session.id}:${session?.session.activeOrganizationId ?? ""}`;
-	return (
-		<WorkerQueueRead
-			initialResult={statsResult}
-			initialContextKey={initialContextKey}
-			locale={locale}
-		/>
-	);
+	const statsResult = await getWorkerQueueSnapshot();
+	return <WorkerQueueRead initialResult={statsResult} locale={locale} />;
 }
 
 function WorkerQueueLoading() {

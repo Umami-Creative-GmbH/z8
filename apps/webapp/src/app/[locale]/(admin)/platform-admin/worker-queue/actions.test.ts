@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 	getJobExecutionHistory: vi.fn(),
 	getJobQueue: vi.fn(),
 	getRecentExecutions: vi.fn(),
+	getRequestSession: vi.fn(),
 	isQueueHealthy: vi.fn(),
 	deleteCronScheduleOverride: vi.fn(),
 	listCronScheduleOverrides: vi.fn(),
@@ -17,6 +18,8 @@ const mocks = vi.hoisted(() => ({
 	requirePlatformAdmin: vi.fn(),
 	upsertCronScheduleOverride: vi.fn(),
 }));
+
+vi.mock("@/lib/auth/request-session", () => ({ getRequestSession: mocks.getRequestSession }));
 
 vi.mock("@/lib/cron/tracking", () => ({
 	getAllJobMetrics: mocks.getAllJobMetrics,
@@ -92,10 +95,16 @@ vi.mock("@/lib/queue", () => ({
 
 import {
 	getWorkerQueueJobExecutions,
+	getWorkerQueueSnapshot,
 	getWorkerQueueStats,
 	resetCronSchedule,
 	updateCronSchedule,
 } from "./actions";
+
+const admittedSession = {
+	user: { id: "platform-admin-1", role: "admin", banned: false },
+	session: { id: "original" },
+};
 
 const executionRow = {
 	id: "exec-1",
@@ -113,6 +122,7 @@ beforeEach(() => {
 	mocks.getJobExecutionHistory.mockReset();
 	mocks.getJobQueue.mockReset();
 	mocks.getRecentExecutions.mockReset();
+	mocks.getRequestSession.mockReset();
 	mocks.isQueueHealthy.mockReset();
 	mocks.deleteCronScheduleOverride.mockReset();
 	mocks.listCronScheduleOverrides.mockReset();
@@ -125,6 +135,7 @@ beforeEach(() => {
 	mocks.getExecutionsSince.mockResolvedValue([]);
 	mocks.getJobQueue.mockReturnValue({ queue: true });
 	mocks.getRecentExecutions.mockResolvedValue([]);
+	mocks.getRequestSession.mockResolvedValue(admittedSession);
 	mocks.isQueueHealthy.mockResolvedValue(false);
 	mocks.listCronScheduleOverrides.mockResolvedValue([]);
 	mocks.logAction.mockReturnValue(Effect.succeed(undefined));
@@ -137,6 +148,56 @@ beforeEach(() => {
 		presetId: "hourly",
 		pattern: "0 * * * *",
 		updatedBy: "platform-admin-1",
+	});
+});
+
+describe("getWorkerQueueSnapshot", () => {
+	it("returns the login that admitted the read even when the request session changes during it", async () => {
+		mocks.isQueueHealthy.mockImplementationOnce(async () => {
+			mocks.getRequestSession.mockResolvedValue({
+				...admittedSession,
+				session: { id: "replacement" },
+			});
+			return false;
+		});
+
+		const result = await getWorkerQueueSnapshot();
+
+		expect(result).toMatchObject({
+			success: true,
+			data: {
+				scope: { userId: "platform-admin-1", sessionId: "original" },
+				stats: { isConnected: false },
+			},
+		});
+		if (!result.success) throw new Error(result.error);
+		expect(Object.keys(result.data.scope).sort()).toEqual(["sessionId", "userId"]);
+		expect(mocks.getRequestSession).toHaveBeenCalledTimes(1);
+		expect(mocks.requirePlatformAdmin).not.toHaveBeenCalled();
+		expect(mocks.listCronScheduleOverrides).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses a stale expected login before reading the queue or database", async () => {
+		expect(await getWorkerQueueSnapshot("retired")).toMatchObject({
+			success: false,
+			code: "AuthorizationError",
+		});
+		expect(mocks.isQueueHealthy).not.toHaveBeenCalled();
+		expect(mocks.listCronScheduleOverrides).not.toHaveBeenCalled();
+	});
+
+	it("refuses an ordinary account before reading the queue or database", async () => {
+		mocks.getRequestSession.mockResolvedValue({
+			...admittedSession,
+			user: { ...admittedSession.user, role: "user" },
+		});
+
+		expect(await getWorkerQueueSnapshot()).toMatchObject({
+			success: false,
+			code: "AuthorizationError",
+		});
+		expect(mocks.isQueueHealthy).not.toHaveBeenCalled();
+		expect(mocks.listCronScheduleOverrides).not.toHaveBeenCalled();
 	});
 });
 

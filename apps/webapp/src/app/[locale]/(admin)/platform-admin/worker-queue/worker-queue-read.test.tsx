@@ -3,7 +3,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
-import type { WorkerQueueStats } from "./actions";
+import type { ServerActionResult } from "@/lib/effect/result";
+import type { WorkerQueueSnapshot, WorkerQueueStats } from "./actions";
 import { buildReliabilityData } from "./reliability";
 import { WorkerQueueRead } from "./worker-queue-read";
 
@@ -19,7 +20,7 @@ vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
-vi.mock("./actions", () => ({ getWorkerQueueStats: mock.stats }));
+vi.mock("./actions", () => ({ getWorkerQueueSnapshot: mock.stats }));
 vi.mock("./reliability-charts", () => ({ WorkerReliabilityCharts: () => null }));
 
 const stats: WorkerQueueStats = {
@@ -39,26 +40,22 @@ const stats: WorkerQueueStats = {
 	}),
 	fetchedAt: "2026-11-16T12:00:00Z",
 };
-const admin = (id = "admin") => ({
+const arrival = {
+	success: true as const,
+	data: { scope: { userId: "admin", sessionId: "session" }, stats },
+};
+const admin = (id = "admin", loginId = "session") => ({
 	user: { id, role: "admin", banned: false },
-	session: { id: "session", activeOrganizationId: "org" },
+	session: { id: loginId, activeOrganizationId: "org" },
 });
-function mount(
-	initialResult: { success: true; data: WorkerQueueStats } | { success: false; error: string },
-) {
+function mount(initialResult: ServerActionResult<WorkerQueueSnapshot>) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(
-		<WorkerQueueRead
-			initialResult={initialResult}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
-		{
-			wrapper: ({ children }) => (
-				<QueryClientProvider client={client}>{children}</QueryClientProvider>
-			),
-		},
-	);
+	const view = render(<WorkerQueueRead initialResult={initialResult} locale="en" />, {
+		wrapper: ({ children }) => (
+			<QueryClientProvider client={client}>{children}</QueryClientProvider>
+		),
+	});
+	return { ...view, client };
 }
 beforeEach(() => {
 	mock.session = { data: admin(), isPending: false };
@@ -66,24 +63,16 @@ beforeEach(() => {
 });
 
 it("retires records during an actual retained-session refetch", () => {
-	const { rerender } = mount({ success: true, data: stats });
+	const { rerender } = mount(arrival);
 	expect(screen.getByText("Disconnected")).toBeTruthy();
 	mock.session = { data: admin(), isPending: false, isRefetching: true };
-	rerender(
-		<WorkerQueueRead
-			initialResult={{ success: true, data: stats }}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
-	);
+	rerender(<WorkerQueueRead initialResult={arrival} locale="en" />);
 	expect(screen.queryByText("Disconnected")).toBeNull();
 	expect(screen.getByText("Loading…")).toBeTruthy();
 });
 
 it("recovers the initial failure, then retains the successful read after a refresh rejection", async () => {
-	mock.stats
-		.mockResolvedValueOnce({ success: true, data: stats })
-		.mockRejectedValueOnce(new Error("offline"));
+	mock.stats.mockResolvedValueOnce(arrival).mockRejectedValueOnce(new Error("offline"));
 	mount({ success: false, error: "unavailable" });
 	expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Worker Queue");
 	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
@@ -96,38 +85,20 @@ it("recovers the initial failure, then retains the successful read after a refre
 });
 
 it("never admits org roles or shows initial actor data to a changed or pending-retained session", () => {
-	const { rerender } = mount({ success: true, data: stats });
+	const { rerender } = mount(arrival);
 	expect(screen.getByText("Disconnected")).toBeTruthy();
 	mock.session = {
 		data: { ...admin(), user: { id: "member", role: "member", banned: false } },
 		isPending: false,
 	};
-	rerender(
-		<WorkerQueueRead
-			initialResult={{ success: true, data: stats }}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
-	);
+	rerender(<WorkerQueueRead initialResult={arrival} locale="en" />);
 	expect(screen.queryByText("Disconnected")).toBeNull();
 	expect(screen.getByText("Platform administrator access required")).toBeTruthy();
 	mock.session = { data: admin("other"), isPending: false };
-	rerender(
-		<WorkerQueueRead
-			initialResult={{ success: true, data: stats }}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
-	);
+	rerender(<WorkerQueueRead initialResult={arrival} locale="en" />);
 	expect(screen.queryByText("Disconnected")).toBeNull();
 	mock.session = { data: admin(), isPending: true };
-	rerender(
-		<WorkerQueueRead
-			initialResult={{ success: true, data: stats }}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
-	);
+	rerender(<WorkerQueueRead initialResult={arrival} locale="en" />);
 	expect(screen.queryByText("Disconnected")).toBeNull();
 });
 
@@ -143,13 +114,51 @@ it("ignores an old actor's completed read after switching away", async () => {
 	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 	mock.session = { data: admin("other"), isPending: false };
 	rerender(
-		<WorkerQueueRead
-			initialResult={{ success: false, error: "unavailable" }}
-			initialContextKey="admin:session:org"
-			locale="en"
-		/>,
+		<WorkerQueueRead initialResult={{ success: false, error: "unavailable" }} locale="en" />,
 	);
-	await act(async () => resolve({ success: true, data: stats }));
+	await act(async () => resolve(arrival));
 	expect(screen.queryByText("Disconnected")).toBeNull();
 	await waitFor(() => expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy());
+});
+
+it("requires a fresh read for the same administrator's replacement login", async () => {
+	mock.session = { data: admin("admin", "replacement"), isPending: false };
+	const { client } = mount(arrival);
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	expect(client.getQueryData(["worker-queue-read", "admin", "replacement"])).toBeUndefined();
+
+	const replacement = {
+		...arrival,
+		data: { ...arrival.data, scope: { userId: "admin", sessionId: "replacement" } },
+	};
+	mock.stats.mockResolvedValueOnce(arrival).mockResolvedValueOnce(replacement);
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await screen.findByRole("button", { name: "Retry" });
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	expect(client.getQueryData(["worker-queue-read", "admin", "replacement"])).toBeUndefined();
+
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await screen.findByText("Disconnected");
+	expect(mock.stats.mock.calls).toEqual([["replacement"], ["replacement"]]);
+	expect(client.getQueryData(["worker-queue-read", "admin", "replacement"])).toEqual(replacement);
+});
+
+it("withdraws stats after a definitive refusal until fresh admission succeeds", async () => {
+	mock.stats
+		.mockResolvedValueOnce({ success: false, code: "AuthorizationError", error: "refused" })
+		.mockRejectedValueOnce(new Error("offline"))
+		.mockResolvedValueOnce(arrival);
+	mount(arrival);
+	expect(screen.getByText("Disconnected")).toBeTruthy();
+
+	fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+	await screen.findByRole("button", { name: "Retry" });
+	expect(screen.queryByText("Disconnected")).toBeNull();
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await screen.findByRole("button", { name: "Retry" });
+	expect(screen.queryByText("Disconnected")).toBeNull();
+
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await screen.findByText("Disconnected");
+	expect(mock.stats).toHaveBeenCalledTimes(3);
 });

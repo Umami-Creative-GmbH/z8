@@ -6,7 +6,7 @@ import { createContext, use, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth-client";
 import type { ServerActionResult } from "@/lib/effect/result";
-import { getWorkerQueueStats, type WorkerQueueStats } from "./actions";
+import { getWorkerQueueSnapshot, type WorkerQueueSnapshot } from "./actions";
 import { WorkerQueueView } from "./worker-queue-view";
 
 const ReadContext = createContext({ contextKey: "", refresh: () => {} });
@@ -14,11 +14,9 @@ export const useWorkerQueueContext = () => use(ReadContext);
 
 export function WorkerQueueRead({
 	initialResult,
-	initialContextKey,
 	locale,
 }: {
-	initialResult: ServerActionResult<WorkerQueueStats>;
-	initialContextKey: string;
+	initialResult: ServerActionResult<WorkerQueueSnapshot>;
 	locale: string;
 }) {
 	const { data, isPending, isRefetching, error } = useSession();
@@ -45,7 +43,8 @@ export function WorkerQueueRead({
 		<QueueReadTask
 			key={contextKey}
 			contextKey={contextKey}
-			initialContextKey={initialContextKey}
+			userId={data.user.id}
+			sessionId={data.session.id}
 			initialResult={initialResult}
 			locale={locale}
 		/>
@@ -54,27 +53,38 @@ export function WorkerQueueRead({
 
 function QueueReadTask({
 	initialResult,
-	initialContextKey,
 	locale,
 	contextKey,
+	userId,
+	sessionId,
 }: {
-	initialResult: ServerActionResult<WorkerQueueStats>;
-	initialContextKey: string;
+	initialResult: ServerActionResult<WorkerQueueSnapshot>;
 	locale: string;
 	contextKey: string;
+	userId: string;
+	sessionId: string;
 }) {
 	const { t } = useTranslate();
+	const belongsToLogin = ({ scope }: WorkerQueueSnapshot) =>
+		scope.userId === userId && scope.sessionId === sessionId;
 	const query = useQuery({
-		queryKey: ["worker-queue-read", contextKey],
+		queryKey: ["worker-queue-read", userId, sessionId],
 		queryFn: async ({ signal }) => {
-			const result = await getWorkerQueueStats();
+			const result = await getWorkerQueueSnapshot(sessionId);
 			// The public action transport keeps running; a retired observer cannot adopt its late result.
 			if (signal.aborted) throw new Error("Retired worker queue read");
-			if (!result.success) throw new Error(result.error);
-			return result.data;
+			if (result.success && !belongsToLogin(result.data))
+				throw new Error("Worker queue snapshot belongs to another login");
+			if (
+				!result.success &&
+				result.code !== "AuthorizationError" &&
+				result.code !== "AuthenticationError"
+			)
+				throw new Error(result.error);
+			return result;
 		},
 		initialData:
-			initialResult.success && initialContextKey === contextKey ? initialResult.data : undefined,
+			initialResult.success && belongsToLogin(initialResult.data) ? initialResult : undefined,
 		enabled: false,
 		retry: false,
 	});
@@ -87,6 +97,7 @@ function QueueReadTask({
 	const refresh = () => {
 		void query.refetch();
 	};
+	const stats = query.data?.success ? query.data.data.stats : undefined;
 	return (
 		<ReadContext value={{ contextKey, refresh }}>
 			<div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
@@ -99,21 +110,21 @@ function QueueReadTask({
 				<Button variant="outline" onClick={refresh} disabled={query.isFetching}>
 					{query.isFetching
 						? t("common.loading", "Loading…")
-						: query.error || !query.data
+						: query.error || !stats
 							? t("common.retry", "Retry")
 							: t("common.refresh", "Refresh")}
 				</Button>
 			</div>
-			{query.error || !query.data ? (
+			{query.error || !stats ? (
 				<p role="alert" className="px-4 py-3 text-destructive md:px-6">
 					{t("settings.workerQueue.loadError", "Failed to load queue status")}
-					{query.data
+					{stats
 						? ` · ${t("settings.workerQueue.retained", "Showing the last successful read")}`
 						: null}
 				</p>
 			) : null}
-			{query.data ? (
-				<WorkerQueueView stats={query.data} locale={locale} />
+			{stats ? (
+				<WorkerQueueView stats={stats} locale={locale} />
 			) : (
 				<h1 className="p-4 text-2xl font-semibold md:p-6">
 					{t("settings.workerQueue.title", "Worker Queue")}
