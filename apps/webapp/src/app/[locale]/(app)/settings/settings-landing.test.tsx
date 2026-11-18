@@ -228,6 +228,21 @@ describe("Settings landing public directory", () => {
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 	});
 
+	it("does not retire an owner directory before the organization settings store hydrates", () => {
+		mocks.scope.employeeId = null;
+		mocks.scope.role = null;
+		mocks.settings = { organizationId: null, isHydrated: false, projectsEnabled: false };
+		const owner = () => (
+			<SettingsLanding {...landing("owner-read").props} employeeId={null} employeeRole={null} />
+		);
+		const view = renderDirectory(owner());
+		expect(screen.getByRole("status", { name: "Loading settings" })).toBeTruthy();
+
+		mocks.settings = { organizationId: "org-a", isHydrated: true, projectsEnabled: true };
+		view.rerender(owner());
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+	});
+
 	it.each(["settled", "pending"])(
 		"keeps a directory withdrawn across organization remounts when the destination display is %s",
 		(display) => {

@@ -7,6 +7,7 @@ import {
 	use,
 	useEffect,
 	useLayoutEffect,
+	useState,
 } from "react";
 import {
 	ORGANIZATION_CONTEXT_HEADERS,
@@ -25,6 +26,10 @@ export interface OrganizationContext {
 	userId: string | null;
 	/** Active display scope, including approved administrators without an employee. */
 	activeOrganizationId: string | null;
+	/** Changes when the shell observes a different settled login or organization. */
+	sessionScopeVersion?: symbol;
+	/** Whether the resolved display includes settings for the store to hydrate. */
+	hasOrganizationSettings?: boolean;
 	organizationId: string | null;
 	employeeId: string | null;
 	role: "admin" | "manager" | "employee" | null;
@@ -86,7 +91,20 @@ function useOrganizationQuery(
 	bootstrap?: OrganizationDisplayContext | null,
 	enabled = true,
 ) {
-	const { data: session, isPending } = useSession();
+	const {
+		data: session,
+		isPending,
+		isRefetching,
+		error: sessionError,
+	} = useSession();
+	const settledSessionScope =
+		isPending || isRefetching || sessionError
+			? undefined
+			: JSON.stringify([
+					session?.user.id ?? null,
+					session?.session.id ?? null,
+					session?.session.activeOrganizationId ?? null,
+				]);
 	const { userId, organizationId } = displayScope(
 		session,
 		isPending,
@@ -115,6 +133,7 @@ function useOrganizationQuery(
 	const context: OrganizationContext = {
 		userId: data?.userId ?? null,
 		activeOrganizationId: data?.organizationId ?? null,
+		hasOrganizationSettings: Boolean(data?.organizationSettings),
 		organizationId: data?.employee?.organizationId ?? null,
 		employeeId: data?.employee?.employeeId ?? null,
 		role,
@@ -127,7 +146,14 @@ function useOrganizationQuery(
 			if (userId && !isPending) await query.refetch({ cancelRefetch: false });
 		},
 	};
-	return { userId, organizationId, data, context, error: query.error };
+	return {
+		userId,
+		organizationId,
+		data,
+		context,
+		error: query.error,
+		settledSessionScope,
+	};
 }
 
 function displayScope(
@@ -218,12 +244,25 @@ export function OrganizationContextProvider({
 	initialContext: OrganizationDisplayContext | null;
 }) {
 	const state = useOrganizationQuery(initialContext);
+	const [sessionScope, setSessionScope] = useState(() => ({
+		identity: state.settledSessionScope,
+		version: Symbol(),
+	}));
+	// The shell observes settled sessions even while a cached route is hidden or remounting.
+	if (
+		state.settledSessionScope !== undefined &&
+		state.settledSessionScope !== sessionScope.identity
+	) {
+		setSessionScope({ identity: state.settledSessionScope, version: Symbol() });
+	}
 	return (
 		<OrganizationSettingsStoreProvider
 			key={JSON.stringify([state.userId, state.organizationId])}
 			initialSettings={state.data?.organizationSettings}
 		>
-			<SharedOrganizationContext value={state.context}>
+			<SharedOrganizationContext
+				value={{ ...state.context, sessionScopeVersion: sessionScope.version }}
+			>
 				<SynchronizeOrganization state={state} />
 				{children}
 			</SharedOrganizationContext>

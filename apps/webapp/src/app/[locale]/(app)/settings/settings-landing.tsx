@@ -10,9 +10,13 @@ import { Button } from "@/components/ui/button";
 import { useOrganization } from "@/hooks/use-organization";
 import { useSession } from "@/lib/auth-client";
 import { useRouter } from "@/navigation";
-import { useOrganizationSettings } from "@/stores/organization-settings-store";
+import {
+	type OrganizationSettings,
+	useOrganizationSettings,
+} from "@/stores/organization-settings-store";
 
-const retiredDirectoryReadsKey = ["settings-directory-retired-reads"] as const;
+const directoryReadScopesKey = ["settings-directory-read-scopes"] as const;
+type DirectoryReadScopes = Record<string, symbol | "retired">;
 
 interface SettingsLandingProps {
 	readId: string;
@@ -38,18 +42,53 @@ function matchesDirectorySession(
 	);
 }
 
-function matchesOrganizationDisplay(
+function organizationDisplayState(
 	props: SettingsLandingProps,
 	scope: ReturnType<typeof useOrganization>,
-	storeOrganizationId: string | null,
+	settings: Pick<OrganizationSettings, "isHydrated" | "organizationId">,
 ) {
-	return (
-		scope.userId === props.userId &&
-		scope.activeOrganizationId === props.organizationId &&
-		scope.employeeId === props.employeeId &&
-		scope.role === props.employeeRole &&
-		(!props.organizationId || storeOrganizationId === props.organizationId)
-	);
+	if (scope.isLoading) return "loading";
+	if (
+		scope.error ||
+		scope.userId !== props.userId ||
+		scope.activeOrganizationId !== props.organizationId ||
+		scope.employeeId !== props.employeeId ||
+		scope.role !== props.employeeRole
+	) {
+		return "unavailable";
+	}
+	if (props.organizationId === null) return "current";
+	if (scope.hasOrganizationSettings === false) return "unavailable";
+	if (!settings.isHydrated) return "loading";
+	return settings.organizationId === props.organizationId ? "current" : "unavailable";
+}
+
+function useRetiredDirectoryRead(
+	readId: string,
+	scopeVersion: symbol | undefined,
+	invalid: boolean,
+	pending: boolean,
+) {
+	const queryClient = useQueryClient();
+	const { data: directoryReadScopes } = useQuery<DirectoryReadScopes>({
+		queryKey: directoryReadScopesKey,
+		queryFn: skipToken,
+		// The organization provider can remount children with the same route result.
+		gcTime: Infinity,
+	});
+	const recordedScope = directoryReadScopes?.[readId];
+	const retired =
+		recordedScope === "retired" || (recordedScope !== undefined && recordedScope !== scopeVersion);
+	useLayoutEffect(() => {
+		const nextScope = invalid || retired ? "retired" : pending ? undefined : scopeVersion;
+		if (nextScope === undefined || nextScope === recordedScope) return;
+		queryClient.setQueryData<DirectoryReadScopes>(directoryReadScopesKey, (current) => {
+			const previous = current?.[readId];
+			if (previous === nextScope || previous === "retired") return current;
+			return { ...current, [readId]: previous === undefined ? nextScope : "retired" };
+		});
+	}, [invalid, pending, queryClient, readId, recordedScope, retired, scopeVersion]);
+	return retired;
 }
 
 /** Presentation of one server-resolved directory; never resolves settings access. */
@@ -59,30 +98,22 @@ export function SettingsLanding(props: SettingsLandingProps) {
 	const scope = useOrganization();
 	const settings = useOrganizationSettings();
 	const router = useRouter();
-	const queryClient = useQueryClient();
 	const [retrying, startRetry] = useTransition();
-	const { data: retiredReads } = useQuery<readonly string[]>({
-		queryKey: retiredDirectoryReadsKey,
-		queryFn: skipToken,
-		// The organization provider remounts its children, but can reuse the old route result.
-		gcTime: Infinity,
-	});
+	const display = organizationDisplayState(props, scope, settings);
 	const sessionPending = isPending || isRefetching;
-	const pending = sessionPending || scope.isLoading;
+	const pending = sessionPending || display === "loading";
 	// A settled session can retire this directory while the new organization's display read is pending.
-	const sessionInvalid =
-		!sessionPending && (Boolean(sessionError) || !matchesDirectorySession(props, session));
-	const displayInvalid =
-		!pending &&
-		(Boolean(scope.error) || !matchesOrganizationDisplay(props, scope, settings.organizationId));
-	const invalid = sessionInvalid || displayInvalid;
-	const retired = retiredReads?.includes(props.readId) ?? false;
-	useLayoutEffect(() => {
-		if (!invalid || retired) return;
-		queryClient.setQueryData<readonly string[]>(retiredDirectoryReadsKey, (current) =>
-			current?.includes(props.readId) ? current : [...(current ?? []), props.readId],
-		);
-	}, [invalid, props.readId, queryClient, retired]);
+	const invalid =
+		!sessionPending &&
+		(Boolean(sessionError) ||
+			!matchesDirectorySession(props, session) ||
+			display === "unavailable");
+	const retired = useRetiredDirectoryRead(
+		props.readId,
+		scope.sessionScopeVersion,
+		invalid,
+		pending,
+	);
 
 	// Retained session data during a pending read is not current eligibility.
 	if (!pending && (invalid || retired)) {
