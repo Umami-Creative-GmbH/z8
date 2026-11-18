@@ -190,6 +190,43 @@ describe("ResetPasswordForm", () => {
 		expect(mocks.resetPassword).toHaveBeenCalledOnce();
 	});
 
+	it.each([408, 503, 504])(
+		"keeps uncertainty after a resumed request receives HTTP %i",
+		async (status) => {
+			const held = deferred<{ error: { status: number; message: string } }>();
+			mocks.resetPassword.mockReturnValueOnce(held.promise);
+			const view = render(activityForm("visible"));
+			fillPasswordFields("Password1234", "Password1234");
+			submit();
+			await waitFor(() => expect(mocks.resetPassword).toHaveBeenCalledOnce());
+			view.rerender(activityForm("hidden"));
+			view.rerender(activityForm("visible"));
+
+			await act(async () => held.resolve({ error: { status, message: "Gateway diagnostic" } }));
+
+			expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+			expect(screen.queryByText("Gateway diagnostic")).toBeNull();
+			expect(screen.getByRole("button", { name: "Reset Password" })).toBeTruthy();
+			expect(screen.getByLabelText("New Password")).toHaveProperty("value", "Password1234");
+			expect(screen.getByLabelText("Confirm New Password")).toHaveProperty("value", "Password1234");
+		},
+	);
+
+	it("uses generic feedback for a server failure returned while the form is visible", async () => {
+		mocks.resetPassword.mockResolvedValueOnce({
+			error: { status: 502, message: "Gateway diagnostic" },
+		});
+		render(activityForm("visible"));
+		fillPasswordFields("Password1234", "Password1234");
+		submit();
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"An error occurred. Please try again.",
+		);
+		expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+		expect(screen.queryByText("Gateway diagnostic")).toBeNull();
+	});
+
 	it("turns an actual invalid-token refusal into focused new-link recovery", async () => {
 		mocks.resetPassword.mockResolvedValue({
 			error: { code: "INVALID_TOKEN", message: "Invalid token" },

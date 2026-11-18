@@ -172,6 +172,7 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 			const payload = submitted?.payload;
 			if (!submitted?.live() || !submitted.valid || !payload || !gate.contains(submitted)) return;
 			setError(null);
+			const transportError = t("auth.reset-password-error", "An error occurred. Please try again.");
 			try {
 				const client = await loadAuthPageClient();
 				if (!submitted.live()) return;
@@ -182,6 +183,12 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 				if (!response.error) {
 					if (submitted.live()) setSuccess(true);
 					else setUncertainty("unknown");
+					return;
+				}
+				const status = response.error.status;
+				if (status === 0 || status === 408 || (status >= 500 && status < 600)) {
+					setUncertainty("unknown");
+					if (submitted.live()) setError(transportError);
 					return;
 				}
 				setUncertainty((previous) => (previous === "pending" ? "none" : previous));
@@ -199,8 +206,7 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 					submitted.dispatched = false;
 					setUncertainty("unknown");
 				}
-				if (submitted.live())
-					setError(t("auth.reset-password-error", "An error occurred. Please try again."));
+				if (submitted.live()) setError(transportError);
 			}
 		},
 	});
