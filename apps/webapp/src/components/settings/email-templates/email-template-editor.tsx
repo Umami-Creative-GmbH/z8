@@ -10,6 +10,7 @@ import { type Ref, useImperativeHandle, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { createEditorPlainText } from "@/lib/email/editor-plain-text";
 import type { EmailTemplateVariableDefinition } from "@/lib/email/template-registry";
 import { VariablePalette } from "./variable-palette";
 
@@ -127,16 +128,10 @@ export function EmailTemplateEditor({
 
 			<div className="grid min-w-0 grid-cols-1 gap-3">
 				<div className="space-y-1">
-					<p
-						id="email-template-body-label"
-						className="font-medium text-sm leading-none"
-					>
+					<p id="email-template-body-label" className="font-medium text-sm leading-none">
 						{t("settings.emailTemplates.editor.emailBody", "Email body")}
 					</p>
-					<p
-						id="email-template-body-description"
-						className="text-muted-foreground text-xs"
-					>
+					<p id="email-template-body-description" className="text-muted-foreground text-xs">
 						{t(
 							"settings.emailTemplates.editor.bodyDescription",
 							"Compose the rich HTML email sent for this system event.",
@@ -164,13 +159,13 @@ export function EmailTemplateEditor({
 									editorRef.getEmail(),
 									Promise.resolve(editorRef.getJSON()),
 								]);
-								const isLatestUpdate =
-									updateVersion === updateVersionRef.current;
+								const generatedText = await createEditorPlainText(email);
+								const isLatestUpdate = updateVersion === updateVersionRef.current;
 								if (!isLatestUpdate) {
 									return;
 								}
 								onHtmlChange(email.html);
-								onPlainTextChange(email.text);
+								onPlainTextChange(generatedText);
 								onEditorDocumentChange(json as Record<string, unknown>);
 							}}
 						/>

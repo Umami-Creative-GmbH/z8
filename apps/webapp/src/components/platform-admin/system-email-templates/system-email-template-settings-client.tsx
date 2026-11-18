@@ -2,7 +2,7 @@
 
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import {
 	listPlatformSystemEmailTemplates,
@@ -44,6 +44,7 @@ export interface PlatformSystemEmailTemplateOverride {
 
 interface SystemEmailTemplateSettingsClientProps {
 	actorId: string;
+	sessionId: string;
 	initialReadError?: boolean;
 	templates: Array<{
 		definition: Omit<PlatformSystemEmailTemplateDefinition, "renderDefault"> & {
@@ -87,41 +88,82 @@ const hasUnchangedDefaultStarterBody = (
 type Command = {
 	kind: "save" | "test" | "reset";
 	key: PlatformSystemEmailTemplateKey;
+	sessionId: string;
 	generation: number;
 	selection: number;
 	input: Draft;
 	revision: number;
 };
 
-export function SystemEmailTemplateSettingsClient({
+type PendingCommand = Pick<Command, "kind" | "key" | "sessionId">;
+
+export function SystemEmailTemplateSettingsClient(props: SystemEmailTemplateSettingsClientProps) {
+	// A new login gets a fresh draft workspace. An unsettled global command keeps its lock.
+	const [pending, setPending] = useState<PendingCommand | null>(null);
+	const reservation = useRef<Command | null>(null);
+	const reservedCommand = useCallback(() => reservation.current, []);
+	const reserveCommand = (command: Command) => {
+		if (reservation.current) return false;
+		reservation.current = command;
+		setPending({ kind: command.kind, key: command.key, sessionId: command.sessionId });
+		return true;
+	};
+	const releaseCommand = (command: Command) => {
+		if (reservation.current !== command) return;
+		reservation.current = null;
+		setPending(null);
+	};
+	return (
+		<SystemEmailTemplateWorkspace
+			key={JSON.stringify([props.actorId, props.sessionId])}
+			{...props}
+			pending={pending}
+			reservedCommand={reservedCommand}
+			reserveCommand={reserveCommand}
+			releaseCommand={releaseCommand}
+		/>
+	);
+}
+
+function SystemEmailTemplateWorkspace({
 	templates: initialTemplates,
 	actorId,
+	sessionId,
 	initialReadError = false,
-}: SystemEmailTemplateSettingsClientProps) {
+	pending,
+	reservedCommand,
+	reserveCommand,
+	releaseCommand,
+}: SystemEmailTemplateSettingsClientProps & {
+	pending: PendingCommand | null;
+	reservedCommand: () => Command | null;
+	reserveCommand: (command: Command) => boolean;
+	releaseCommand: (command: Command) => void;
+}) {
 	const { t } = useTranslate();
 	const { refresh } = useRouter();
 	const session = useSession();
-	const [arrivalActor] = useState(actorId);
+	const activeActor = session.data?.user.id;
+	const activeSessionId = session.data?.session?.id;
 	const admitted =
+		!!sessionId &&
 		!session.isPending &&
-		arrivalActor === actorId &&
-		session.data?.user.id === arrivalActor &&
-		session.data.user.role === "admin";
+		activeActor === actorId &&
+		activeSessionId === sessionId &&
+		session.data?.user.role === "admin";
+	const pendingHere = pending?.sessionId === sessionId ? pending : null;
 	const editorRef = useRef<SystemEmailTemplateEditorHandle>(null);
 	const formRef = useRef<HTMLFormElement>(null);
 	const [templates, setTemplates] = useState(initialTemplates);
 	const [readError, setReadError] = useState(initialReadError);
 	const [reading, setReading] = useState(false);
 	const [resetOpen, setResetOpen] = useState(false);
-	const [pending, setPending] = useState<Command | null>(null);
-	const reservation = useRef<Command | null>(null);
 	const generation = useRef(0);
 	const selection = useRef(0);
 	const selectedIdentity = useRef(initialTemplates[0]?.definition.key ?? null);
 	const revisions = useRef<Record<string, number>>({});
 	const readVersion = useRef(0);
-	const activeActor = session.data?.user.id;
-	const activeScope = useRef({ admitted, activeActor });
+	const activeScope = useRef({ admitted, activeActor, activeSessionId });
 	const [feedback, setFeedback] = useState<{
 		kind: Command["kind"];
 		error: boolean;
@@ -143,8 +185,8 @@ export function SystemEmailTemplateSettingsClient({
 		defaultValues: { drafts: initialDrafts },
 		validators: {
 			onSubmit: () => {
-				const command = reservation.current;
-				if (command?.kind !== "save") return undefined;
+				const command = reservedCommand();
+				if (command?.kind !== "save" || !visible(command)) return undefined;
 				const entry = templates.find((item) => item.definition.key === command.key);
 				const errors: string[] = [];
 				if (!command.input.subject.trim())
@@ -187,24 +229,24 @@ export function SystemEmailTemplateSettingsClient({
 			},
 		},
 		onSubmit: async () => {
-			const command = reservation.current;
+			const command = reservedCommand();
 			if (command) await execute(command);
 		},
 	});
 
 	// Activity cleanup retires feedback and queued activations, never an unsettled transport lock.
 	useLayoutEffect(() => {
-		activeScope.current = { admitted, activeActor };
+		activeScope.current = { admitted, activeActor, activeSessionId };
 		generation.current += 1;
 		readVersion.current += 1;
 		setResetOpen(false);
 		setFeedback(null);
-		if (reservation.current || initialReadError) setReadError(true);
+		if (reservedCommand()?.sessionId === sessionId || initialReadError) setReadError(true);
 		return () => {
 			generation.current += 1;
 			readVersion.current += 1;
 		};
-	}, [admitted, activeActor, initialReadError]);
+	}, [admitted, activeActor, activeSessionId, initialReadError, reservedCommand, sessionId]);
 
 	const effectiveTemplates = templates.map((entry) => ({
 		...entry,
@@ -219,15 +261,11 @@ export function SystemEmailTemplateSettingsClient({
 		? t("admin:admin.systemEmailTemplates.status.customized", "Customized")
 		: t("admin:admin.systemEmailTemplates.status.default", "Default");
 
-	const release = (command: Command) => {
-		if (reservation.current !== command) return;
-		reservation.current = null;
-		setPending(null);
-	};
 	const current = (command: Command) =>
 		command.generation === generation.current &&
 		activeScope.current.admitted &&
-		activeScope.current.activeActor === actorId;
+		activeScope.current.activeActor === actorId &&
+		activeScope.current.activeSessionId === command.sessionId;
 	const visible = (command: Command) =>
 		current(command) &&
 		command.selection === selection.current &&
@@ -239,10 +277,10 @@ export function SystemEmailTemplateSettingsClient({
 		if (!visible(command)) return;
 		const input = { templateKey: command.key, ...command.input };
 		const result = await (command.kind === "save"
-			? savePlatformSystemEmailTemplate(input)
+			? savePlatformSystemEmailTemplate(input, command.sessionId)
 			: command.kind === "test"
-				? sendPlatformSystemEmailTemplateTest(input)
-				: resetPlatformSystemEmailTemplate(command.key));
+				? sendPlatformSystemEmailTemplateTest(input, command.sessionId)
+				: resetPlatformSystemEmailTemplate(command.key, command.sessionId));
 		if (!current(command)) return;
 		if (!result.success) {
 			outcome(
@@ -272,7 +310,7 @@ export function SystemEmailTemplateSettingsClient({
 			}
 			// The mutation result is authoritative; a read failure never masquerades as default.
 			try {
-				const entries = await listPlatformSystemEmailTemplates();
+				const entries = await listPlatformSystemEmailTemplates(command.sessionId);
 				if (current(command) && entries.length)
 					setTemplates(entries.map(({ override, ...definition }) => ({ definition, override })));
 				else if (current(command)) setReadError(true);
@@ -297,7 +335,7 @@ export function SystemEmailTemplateSettingsClient({
 			!selectedKey ||
 			selectedIdentity.current !== selectedKey ||
 			!selectedTemplate ||
-			reservation.current ||
+			reservedCommand() ||
 			reading ||
 			(initialReadError && !templates.length)
 		)
@@ -308,6 +346,7 @@ export function SystemEmailTemplateSettingsClient({
 		const command: Command = {
 			kind,
 			key: selectedKey,
+			sessionId,
 			generation: generation.current,
 			selection: selection.current,
 			revision: revisions.current[selectedKey] ?? 0,
@@ -318,14 +357,12 @@ export function SystemEmailTemplateSettingsClient({
 				plainText: String(data?.get("plainText") ?? draft.plainText),
 			}),
 		};
-		const pendingBody = editorRef.current?.snapshotBody();
-		reservation.current = command;
-		setPending(command);
+		if (!reserveCommand(command)) return;
 		setFeedback(null);
 		void runWithCleanup(
 			async () => {
 				try {
-					const body = await pendingBody;
+					const body = await editorRef.current?.snapshotBody();
 					if (body) command.input = { ...command.input, ...body };
 					if (!visible(command)) return;
 					if (kind === "save") await form.handleSubmit();
@@ -351,18 +388,18 @@ export function SystemEmailTemplateSettingsClient({
 					);
 				}
 			},
-			() => release(command),
+			() => releaseCommand(command),
 		);
 	};
 	const retryRead = () => {
-		if (!admitted || reading || reservation.current) return;
+		if (!admitted || reading || reservedCommand()) return;
 		const version = ++readVersion.current;
 		const arrival = generation.current;
 		setReading(true);
 		void runWithCleanup(
 			async () => {
 				try {
-					const entries = await listPlatformSystemEmailTemplates();
+					const entries = await listPlatformSystemEmailTemplates(sessionId);
 					if (version !== readVersion.current || arrival !== generation.current) return;
 					if (!entries.length) {
 						setReadError(true);
@@ -414,7 +451,7 @@ export function SystemEmailTemplateSettingsClient({
 								"admin:admin.systemEmailTemplates.readFailed",
 								"Templates could not be loaded. Your existing drafts are retained.",
 							)}
-							<Button type="button" disabled={reading} onClick={retryRead}>
+							<Button type="button" disabled={reading || !!pending} onClick={retryRead}>
 								{t("common.retry", "Retry")}
 							</Button>
 						</div>
@@ -491,7 +528,7 @@ export function SystemEmailTemplateSettingsClient({
 							activate("save");
 						}}
 					>
-						<fieldset className="min-w-0 space-y-6" disabled={pending?.kind === "reset"}>
+						<fieldset className="min-w-0 space-y-6" disabled={pendingHere?.kind === "reset"}>
 							<legend className="sr-only">{selectedTemplate.definition.label}</legend>
 							<div className="rounded-xl border bg-muted/25 p-4 text-sm">
 								<p className="font-medium">
@@ -542,15 +579,15 @@ export function SystemEmailTemplateSettingsClient({
 									{feedback.text}
 								</p>
 							) : null}
-							{pending ? (
+							{pendingHere ? (
 								<p role="status" className="text-sm text-muted-foreground">
 									{t(
 										"admin:admin.systemEmailTemplates.pending",
 										"Action in progress for {template}",
 										{
 											template:
-												templates.find((entry) => entry.definition.key === pending.key)?.definition
-													.label ?? pending.key,
+												templates.find((entry) => entry.definition.key === pendingHere.key)
+													?.definition.label ?? pendingHere.key,
 										},
 									)}
 								</p>
@@ -560,7 +597,7 @@ export function SystemEmailTemplateSettingsClient({
 								<AlertDialog
 									open={resetOpen}
 									onOpenChange={(open, details) => {
-										if (reservation.current) {
+										if (reservedCommand()) {
 											details.cancel();
 											return;
 										}
@@ -581,7 +618,7 @@ export function SystemEmailTemplateSettingsClient({
 									</AlertDialogTrigger>
 									<AlertDialogContent
 										onEscapeKeyDown={(event) => {
-											if (reservation.current) event.preventDefault();
+											if (reservedCommand()) event.preventDefault();
 										}}
 									>
 										<AlertDialogHeader>

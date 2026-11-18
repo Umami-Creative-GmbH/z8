@@ -4,9 +4,8 @@ import {
 	SystemEmailTemplateSettingsClient,
 } from "@/components/platform-admin/system-email-templates/system-email-template-settings-client";
 import { Card, CardContent } from "@/components/ui/card";
-import { getRequestSession } from "@/lib/auth/request-session";
 import { getTranslate } from "@/tolgee/server";
-import { listPlatformSystemEmailTemplates } from "./actions";
+import { loadPlatformSystemEmailTemplateSettings } from "./actions";
 
 export default function PlatformSystemEmailTemplatesPage() {
 	return (
@@ -17,10 +16,9 @@ export default function PlatformSystemEmailTemplatesPage() {
 }
 
 async function PlatformSystemEmailTemplatesContent() {
-	const [t, templates, session] = await Promise.all([
+	const [t, settings] = await Promise.all([
 		getTranslate(),
-		listPlatformSystemEmailTemplates().catch(() => null),
-		getRequestSession(),
+		loadPlatformSystemEmailTemplateSettings(),
 	]);
 
 	return (
@@ -50,9 +48,10 @@ async function PlatformSystemEmailTemplatesContent() {
 			</Card>
 
 			<SystemEmailTemplateSettingsClient
-				actorId={session?.user.id ?? ""}
-				initialReadError={templates === null}
-				templates={(templates ?? []).map(({ override, ...definition }) => ({
+				actorId={settings?.actorId ?? ""}
+				sessionId={settings?.sessionId ?? ""}
+				initialReadError={settings?.templates === null}
+				templates={(settings?.templates ?? []).map(({ override, ...definition }) => ({
 					definition,
 					override,
 				}))}

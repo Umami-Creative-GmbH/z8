@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createEditorPlainText } from "./editor-plain-text";
 import {
 	escapeHtml,
 	extractTemplateVariables,
@@ -35,6 +36,24 @@ describe("email template validation", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.errors).toContain("Unknown variable: secretToken");
+	});
+
+	it("preserves authored heading case and still rejects a wrongly cased variable", async () => {
+		const html = "<h1>REVIEW for {{employeeName}}</h1><h6>Draft {{EMPLOYEENAME}}</h6>";
+		const plainText = await createEditorPlainText({ html, text: "" });
+
+		expect(plainText).toContain("REVIEW for {{employeeName}}");
+		expect(plainText).toContain("Draft {{EMPLOYEENAME}}");
+		expect(
+			validateTemplateContent({ subject: "Review due", html, plainText, allowedVariables }).errors,
+		).toEqual(["Unknown variable: EMPLOYEENAME"]);
+	});
+
+	it("keeps the original generated text when the body has no rich heading", async () => {
+		const text = "Intro {{employeeName}}.\n\n  Follow-up copy.";
+		await expect(
+			createEditorPlainText({ html: "<p>Intro {{employeeName}}.</p>", text }),
+		).resolves.toBe(text);
 	});
 
 	it("rejects malformed variable syntax", () => {
