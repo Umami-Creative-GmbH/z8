@@ -1,360 +1,249 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useReducer, useRef, useTransition } from "react";
-import { toast } from "sonner";
-import { Card, CardContent } from "@/components/ui/card";
+import { Suspense, useEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { PlatformUser, UserSession } from "@/lib/effect/services/platform-admin.service";
+import { useSession } from "@/lib/auth-client";
+import type { PlatformUser } from "@/lib/effect/services/platform-admin.service";
 import {
-	PlatformAdminBanUserDialog,
 	PlatformAdminUserFilters,
-	PlatformAdminUserSessionsPanel,
 	PlatformAdminUsersPageHeader,
 	PlatformAdminUsersPagination,
 	PlatformAdminUsersTable,
 	type UserStatusFilter,
 } from "@/lib/platform-admin-users-page-sections";
 import { useRouter } from "@/navigation";
+import { listUsersAction } from "./actions";
+import { AccountActionPanel } from "./user-action-panel";
 import {
-	banUserAction,
-	listUserSessionsAction,
-	listUsersAction,
-	revokeAllUserSessionsAction,
-	revokeSessionAction,
-	unbanUserAction,
-} from "./actions";
+	hasAccountCommand,
+	useAccountCommandPending,
+	useAccountLifetime,
+} from "./user-command-lifetime";
 
 const PAGE_SIZE = 20;
-const LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
-
-function getUserStatusFilter(status: string | null): UserStatusFilter {
-	return status === "active" || status === "banned" ? status : "all";
-}
-
-interface UsersPageState {
-	page: number;
-	search: string;
-	status: UserStatusFilter;
-	banDialogUser: PlatformUser | null;
-	banReason: string;
-	banExpiry: string;
-	sessionsDialogUser: PlatformUser | null;
-	sessions: UserSession[];
-	sessionsLoading: boolean;
-}
-
-type UsersPageAction =
-	| { type: "pageChanged"; page: number }
-	| { type: "filtersChanged"; search: string; status: UserStatusFilter }
-	| { type: "banDialogOpened"; user: PlatformUser }
-	| { type: "banDialogClosed" }
-	| { type: "banReasonChanged"; value: string }
-	| { type: "banExpiryChanged"; value: string }
-	| { type: "banCompleted" }
-	| { type: "sessionsOpened"; user: PlatformUser }
-	| { type: "sessionsLoaded"; sessions: UserSession[] }
-	| { type: "sessionsLoadingFinished" }
-	| { type: "sessionsClosed" }
-	| { type: "sessionRevoked"; sessionId: string }
-	| { type: "allSessionsRevoked" };
-
-function usersPageReducer(state: UsersPageState, action: UsersPageAction): UsersPageState {
-	switch (action.type) {
-		case "pageChanged":
-			return { ...state, page: action.page };
-		case "filtersChanged":
-			return { ...state, page: 1, search: action.search, status: action.status };
-		case "banDialogOpened":
-			return { ...state, banDialogUser: action.user };
-		case "banDialogClosed":
-			return { ...state, banDialogUser: null };
-		case "banReasonChanged":
-			return { ...state, banReason: action.value };
-		case "banExpiryChanged":
-			return { ...state, banExpiry: action.value };
-		case "banCompleted":
-			return { ...state, banDialogUser: null, banReason: "", banExpiry: "" };
-		case "sessionsOpened":
-			return { ...state, sessionsDialogUser: action.user, sessionsLoading: true };
-		case "sessionsLoaded":
-			return { ...state, sessions: action.sessions, sessionsLoading: false };
-		case "sessionsLoadingFinished":
-			return { ...state, sessionsLoading: false };
-		case "sessionsClosed":
-			return { ...state, sessionsDialogUser: null };
-		case "sessionRevoked":
-			return {
-				...state,
-				sessions: state.sessions.filter((session) => session.id !== action.sessionId),
-			};
-		case "allSessionsRevoked":
-			return { ...state, sessions: [] };
-	}
-}
 
 export default function UsersPage() {
 	return (
-		<Suspense fallback={<UsersPageSkeleton />}>
-			<UsersPageBody />
+		<Suspense fallback={<UsersPageLoading />}>
+			<UsersPageAdmission />
 		</Suspense>
 	);
 }
 
-function UsersPageSkeleton() {
+function UsersPageLoading() {
 	return (
-		<div className="space-y-8">
-			<div className="space-y-2">
-				<Skeleton className="h-8 w-52" />
-				<Skeleton className="h-5 w-full max-w-lg" />
-			</div>
-			<div className="flex flex-col gap-4 sm:flex-row">
-				<Skeleton className="h-10 flex-1" />
-				<Skeleton className="h-10 w-full sm:w-40" />
-			</div>
-			<Card>
-				<CardContent className="space-y-3 p-6">
-					{LOADING_ROW_KEYS.map((key) => (
-						<Skeleton key={key} className="h-14 w-full rounded-lg" />
-					))}
-				</CardContent>
-			</Card>
+		<div className="space-y-6" aria-busy="true">
+			<PlatformAdminUsersPageHeader />
+			<Skeleton className="h-10 w-full" />
+			<Skeleton className="h-64 w-full" />
 		</div>
 	);
 }
 
-function UsersPageBody() {
-	const searchParams = useSearchParams();
-	const initialSearch = searchParams.get("search") ?? "";
-	const initialStatus = getUserStatusFilter(searchParams.get("status"));
-	const initialOrganizationId = searchParams.get("organizationId") ?? "";
-	const stateKey = `${initialSearch}:${initialStatus}:${initialOrganizationId}`;
-
+function UsersPageAdmission() {
+	const session = useSession();
+	const params = useSearchParams();
+	const { t } = useTranslate();
+	if (session.isPending) return <UsersPageLoading />;
+	if (session.error || session.data?.user.role !== "admin") {
+		return (
+			<div className="space-y-6">
+				<PlatformAdminUsersPageHeader />
+				<div role="alert" className="rounded-lg border p-6 space-y-3">
+					<p>
+						{t(
+							"admin:admin.users.authorityRequired",
+							"Platform administrator access is required. Organization roles do not grant platform access.",
+						)}
+					</p>
+					<Button variant="outline" onClick={() => void session.refetch()}>
+						{t("common.retry", "Retry")}
+					</Button>
+				</div>
+			</div>
+		);
+	}
+	const actor = JSON.stringify([
+		session.data.user.id,
+		session.data.session.id,
+		session.data.session.activeOrganizationId,
+	]);
 	return (
 		<UsersPageContent
-			key={stateKey}
-			initialSearch={initialSearch}
-			initialStatus={initialStatus}
-			initialOrganizationId={initialOrganizationId}
+			key={JSON.stringify([actor, params.toString()])}
+			actor={actor}
+			arrival={params.toString()}
+			actorId={session.data.user.id}
 		/>
 	);
 }
 
 function UsersPageContent({
-	initialSearch,
-	initialStatus,
-	initialOrganizationId,
+	actor,
+	arrival,
+	actorId,
 }: {
-	initialSearch: string;
-	initialStatus: UserStatusFilter;
-	initialOrganizationId: string;
+	actor: string;
+	arrival: string;
+	actorId: string;
 }) {
+	const params = new URLSearchParams(arrival);
+	const rawStatus = params.get("status");
+	const initialStatus: UserStatusFilter =
+		rawStatus === "active" || rawStatus === "banned" ? rawStatus : "all";
+	const [search, setSearch] = useState(() => params.get("search") ?? "");
+	const [status, setStatus] = useState(initialStatus);
+	const organizationId = params.get("organizationId") ?? "";
+	const parsedPage = Number(params.get("page") ?? 1);
+	const [page, setPage] = useState(
+		Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1,
+	);
+	const [selection, setSelection] = useState<{
+		user: PlatformUser;
+		mode: "ban" | "sessions" | "unban";
+		arrival: number;
+	} | null>(null);
+	const nextSelection = useRef(0);
+	const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+	const lifetime = useAccountLifetime();
+	const pending = useAccountCommandPending();
 	const { t } = useTranslate();
 	const router = useRouter();
-	const queryClient = useQueryClient();
-
-	const [state, dispatch] = useReducer(usersPageReducer, {
-		page: 1,
-		search: initialSearch,
-		status: initialStatus,
-		banDialogUser: null,
-		banReason: "",
-		banExpiry: "",
-		sessionsDialogUser: null,
-		sessions: [],
-		sessionsLoading: false,
-	});
-	const {
-		page,
-		search,
-		status,
-		banDialogUser,
-		banReason,
-		banExpiry,
-		sessionsDialogUser,
-		sessions,
-		sessionsLoading,
-	} = state;
-	const organizationId = initialOrganizationId;
-	const [isPending, startTransition] = useTransition();
-	const searchTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-	const { data, isLoading } = useQuery({
-		queryKey: ["admin-users", search, status, organizationId, page],
+	const query = useQuery({
+		queryKey: ["admin-users", actor, search, status, organizationId, page],
 		queryFn: async () => {
 			const result = await listUsersAction(
 				{ search, status, organizationId: organizationId || undefined },
 				page,
 				PAGE_SIZE,
 			);
-			if (!result.success) {
-				throw new Error(result.error);
-			}
+			if (!result.success) throw new Error(result.error);
 			return result.data;
 		},
 		retry: false,
 	});
-
-	const users = data?.data ?? [];
-	const total = data?.total ?? 0;
-
-	const handleFilterChange = (newSearch: string, newStatus: UserStatusFilter) => {
-		if (searchTimeoutRef.current) {
-			clearTimeout(searchTimeoutRef.current);
-		}
-
-		dispatch({ type: "filtersChanged", search: newSearch, status: newStatus });
-
-		if (newStatus !== status) {
-			const params = new URLSearchParams();
-			if (newSearch) params.set("search", newSearch);
-			if (newStatus !== "all") params.set("status", newStatus);
-			if (organizationId) params.set("organizationId", organizationId);
-			router.push(`/platform-admin/users?${params.toString()}`);
+	useEffect(
+		() => () => {
+			if (searchTimeout.current) clearTimeout(searchTimeout.current);
+		},
+		[],
+	);
+	const navigate = (nextSearch: string, nextStatus: UserStatusFilter, nextPage: number) => {
+		const next = new URLSearchParams(arrival);
+		next.delete("search");
+		next.delete("status");
+		next.delete("page");
+		if (nextSearch) next.set("search", nextSearch);
+		if (nextStatus !== "all") next.set("status", nextStatus);
+		if (nextPage > 1) next.set("page", String(nextPage));
+		router.push(`/platform-admin/users?${next.toString()}`);
+	};
+	const select = (user: PlatformUser, mode: "ban" | "sessions" | "unban") => {
+		if (
+			pending ||
+			query.isError ||
+			query.isFetching ||
+			(mode === "ban" && (user.role === "admin" || user.id === actorId))
+		)
 			return;
-		}
-
-		searchTimeoutRef.current = setTimeout(() => {
-			const params = new URLSearchParams();
-			if (newSearch) params.set("search", newSearch);
-			if (newStatus !== "all") params.set("status", newStatus);
-			if (organizationId) params.set("organizationId", organizationId);
-			router.push(`/platform-admin/users?${params.toString()}`);
-		}, 300);
+		setSelection({ user, mode, arrival: ++nextSelection.current });
 	};
-
-	useEffect(() => {
-		const searchTimeout = searchTimeoutRef.current;
-
-		return () => {
-			if (searchTimeout) {
-				clearTimeout(searchTimeout);
-			}
-		};
-	}, []);
-
-	const handleBan = async () => {
-		if (!banDialogUser) return;
-
-		startTransition(async () => {
-			const result = await banUserAction(banDialogUser.id, banReason, banExpiry || null);
-			if (result.success) {
-				toast.success(
-					t("admin:admin.users.toasts.banned", "User {email} has been banned", {
-						email: banDialogUser.email,
-					}),
-				);
-				dispatch({ type: "banCompleted" });
-				queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	const handleUnban = async (user: PlatformUser) => {
-		startTransition(async () => {
-			const result = await unbanUserAction(user.id);
-			if (result.success) {
-				toast.success(
-					t("admin:admin.users.toasts.unbanned", "User {email} has been unbanned", {
-						email: user.email,
-					}),
-				);
-				queryClient.invalidateQueries({ queryKey: ["admin-users"] });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	const handleViewSessions = async (user: PlatformUser) => {
-		dispatch({ type: "sessionsOpened", user });
-		const result = await listUserSessionsAction(user.id);
-		if (result.success) {
-			dispatch({ type: "sessionsLoaded", sessions: result.data });
-		} else {
-			toast.error(result.error);
-			dispatch({ type: "sessionsLoadingFinished" });
-		}
-	};
-
-	const handleRevokeSession = async (sessionId: string) => {
-		startTransition(async () => {
-			const result = await revokeSessionAction(sessionId);
-			if (result.success) {
-				toast.success(t("admin:admin.users.toasts.sessionRevoked", "Session revoked"));
-				dispatch({ type: "sessionRevoked", sessionId });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	const handleRevokeAllSessions = async () => {
-		if (!sessionsDialogUser) return;
-
-		startTransition(async () => {
-			const result = await revokeAllUserSessionsAction(sessionsDialogUser.id);
-			if (result.success) {
-				toast.success(
-					t("admin:admin.users.toasts.sessionsRevoked", "Revoked {count} sessions", {
-						count: result.data,
-					}),
-				);
-				dispatch({ type: "allSessionsRevoked" });
-			} else {
-				toast.error(result.error);
-			}
-		});
-	};
-
-	const totalPages = Math.ceil(total / PAGE_SIZE);
-
 	return (
-		<div className="space-y-8">
+		<div className="min-w-0 space-y-6">
 			<PlatformAdminUsersPageHeader />
-			<PlatformAdminUserFilters
-				search={search}
-				status={status}
-				onFilterChange={handleFilterChange}
-			/>
-			<PlatformAdminUsersTable
-				users={users}
-				isLoading={isLoading}
-				isPending={isPending}
-				onViewSessions={handleViewSessions}
-				onUnban={handleUnban}
-				onOpenBan={(user) => dispatch({ type: "banDialogOpened", user })}
-			/>
-			<PlatformAdminUsersPagination
-				page={page}
-				total={total}
-				totalPages={totalPages}
-				pageSize={PAGE_SIZE}
-				onPageChange={(nextPage) => dispatch({ type: "pageChanged", page: nextPage })}
-			/>
-			<PlatformAdminBanUserDialog
-				user={banDialogUser}
-				banReason={banReason}
-				banExpiry={banExpiry}
-				isPending={isPending}
-				onReasonChange={(value) => dispatch({ type: "banReasonChanged", value })}
-				onExpiryChange={(value) => dispatch({ type: "banExpiryChanged", value })}
-				onClose={() => dispatch({ type: "banDialogClosed" })}
-				onConfirm={handleBan}
-			/>
-			<PlatformAdminUserSessionsPanel
-				user={sessionsDialogUser}
-				sessions={sessions}
-				sessionsLoading={sessionsLoading}
-				isPending={isPending}
-				onClose={() => dispatch({ type: "sessionsClosed" })}
-				onRevokeSession={handleRevokeSession}
-				onRevokeAllSessions={handleRevokeAllSessions}
-			/>
+			<section
+				aria-label={t("admin:admin.users.filtersLabel", "Account filters")}
+				className="rounded-xl border bg-card p-4 space-y-3"
+			>
+				<PlatformAdminUserFilters
+					search={search}
+					status={status}
+					onFilterChange={(nextSearch, nextStatus) => {
+						if (hasAccountCommand()) return;
+						if (searchTimeout.current) clearTimeout(searchTimeout.current);
+						setSelection(null);
+						setSearch(nextSearch);
+						setStatus(nextStatus);
+						setPage(1);
+						const epoch = lifetime.current;
+						if (nextStatus !== status) navigate(nextSearch, nextStatus, 1);
+						else
+							searchTimeout.current = setTimeout(() => {
+								if (epoch === lifetime.current) navigate(nextSearch, nextStatus, 1);
+							}, 300);
+					}}
+				/>
+				{organizationId && (
+					<p className="text-sm break-all text-muted-foreground">
+						{t("admin:admin.users.organizationFilter", "Organization filter: {organizationId}", {
+							organizationId,
+						})}
+					</p>
+				)}
+			</section>
+			{query.isError && (
+				<div role="alert" className="rounded-lg border border-destructive/40 p-4 space-y-3">
+					<p>
+						{t(
+							"admin:admin.users.loadFailed",
+							"Could not load accounts. Retry to check current platform access and records.",
+						)}
+					</p>
+					{query.data && (
+						<p>
+							{t(
+								"admin:admin.users.retainedAccounts",
+								"Previously loaded accounts are shown. Actions are unavailable until a successful retry.",
+							)}
+						</p>
+					)}
+					<Button
+						variant="outline"
+						disabled={query.isFetching}
+						onClick={() => void query.refetch()}
+					>
+						{t("common.retry", "Retry")}
+					</Button>
+				</div>
+			)}
+			{(!query.isError || query.data) && (
+				<PlatformAdminUsersTable
+					users={query.data?.data ?? []}
+					isLoading={query.isLoading}
+					isPending={pending || query.isError || query.isFetching}
+					onViewSessions={(user) => select(user, "sessions")}
+					onUnban={(user) => select(user, "unban")}
+					onOpenBan={(user) => select(user, "ban")}
+				/>
+			)}
+			{query.data && (
+				<PlatformAdminUsersPagination
+					page={page}
+					total={query.data.total}
+					totalPages={query.data.totalPages}
+					pageSize={PAGE_SIZE}
+					onPageChange={(nextPage) => {
+						if (hasAccountCommand()) return;
+						if (searchTimeout.current) clearTimeout(searchTimeout.current);
+						setSelection(null);
+						setPage(nextPage);
+						navigate(search, status, nextPage);
+					}}
+				/>
+			)}
+			{selection && (
+				<AccountActionPanel
+					key={selection.arrival}
+					user={selection.user}
+					mode={selection.mode}
+					actor={actor}
+					onClose={() => setSelection(null)}
+				/>
+			)}
 		</div>
 	);
 }

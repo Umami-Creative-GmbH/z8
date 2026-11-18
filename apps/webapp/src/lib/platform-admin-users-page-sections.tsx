@@ -1,30 +1,10 @@
-import { IconBan, IconCheck, IconDevices, IconSearch, IconUser, IconX } from "@tabler/icons-react";
+import { IconBan, IconCheck, IconDevices, IconSearch, IconUser } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { DateTime } from "luxon";
-import {
-	ActionPanel,
-	ActionPanelBody,
-	ActionPanelContent,
-	ActionPanelDescription,
-	ActionPanelFooter,
-	ActionPanelHeader,
-	ActionPanelTitle,
-} from "@/components/ui/action-panel";
-import {
-	AlertDialog,
-	AlertDialogAction,
-	AlertDialogCancel,
-	AlertDialogContent,
-	AlertDialogDescription,
-	AlertDialogFooter,
-	AlertDialogHeader,
-	AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -41,11 +21,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import { Textarea } from "@/components/ui/textarea";
-import type { PlatformUser, UserSession } from "@/lib/effect/services/platform-admin.service";
+import type { PlatformUser } from "@/lib/effect/services/platform-admin.service";
 
 const USER_LOADING_ROW_KEYS = ["loading-1", "loading-2", "loading-3", "loading-4", "loading-5"];
-const SESSION_LOADING_KEYS = ["session-loading-1", "session-loading-2", "session-loading-3"];
 
 export type UserStatusFilter = "all" | "active" | "banned";
 
@@ -62,10 +40,13 @@ export function PlatformAdminUsersPageHeader() {
 	const { t } = useTranslate();
 
 	return (
-		<div className="space-y-1">
+		<div className="space-y-2">
 			<h1 className="text-2xl font-semibold tracking-tight">
 				{t("admin:admin.users.title", "User Management")}
 			</h1>
+			<p className="text-sm font-medium text-primary">
+				{t("admin:admin.users.platformAuthority", "Platform administrator · All organizations")}
+			</p>
 			<p className="text-muted-foreground">
 				{t("admin:admin.users.description", "View and manage all users on the platform")}
 			</p>
@@ -93,7 +74,7 @@ export function PlatformAdminUserFilters({
 				/>
 				<Input
 					aria-label={t("admin:admin.users.searchLabel", "Search users by email")}
-					placeholder={t("admin:admin.users.searchPlaceholder", "Search by email…")}
+					placeholder={t("admin:admin.users.searchEmailPlaceholder", "Search by email…")}
 					name="search"
 					autoComplete="off"
 					value={search}
@@ -105,7 +86,7 @@ export function PlatformAdminUserFilters({
 				value={status}
 				onValueChange={(value) => onFilterChange(search, value as UserStatusFilter)}
 			>
-				<SelectTrigger className="w-full sm:w-40">
+				<SelectTrigger aria-label={t("common.status", "Status")} className="w-full sm:w-40">
 					<SelectValue placeholder={t("common.status", "Status")} />
 				</SelectTrigger>
 				<SelectContent>
@@ -209,7 +190,7 @@ function PlatformAdminUserTableRow({
 					</div>
 					<div>
 						<div className="font-medium">{getRedactedUserLabel(user.id)}</div>
-						<div className="text-sm text-muted-foreground">{user.email}</div>
+						<div className="break-all text-sm text-muted-foreground">{user.email}</div>
 					</div>
 				</div>
 			</TableCell>
@@ -217,10 +198,14 @@ function PlatformAdminUserTableRow({
 				{user.organizations.length > 0 ? (
 					<div className="flex flex-wrap gap-1.5">
 						{user.organizations.map((org) => (
-							<Badge key={org.id} variant="outline" className="gap-1 font-normal">
+							<Badge
+								key={org.id}
+								variant="outline"
+								className="max-w-full flex-wrap gap-x-1 gap-y-0.5 font-normal"
+							>
 								<span>{org.name}</span>
 								<span className="text-muted-foreground">·</span>
-								<span className="text-muted-foreground">{org.role}</span>
+								<span className="whitespace-nowrap text-muted-foreground">{org.role}</span>
 							</Badge>
 						))}
 					</div>
@@ -250,7 +235,7 @@ function PlatformAdminUserTableRow({
 						)}
 					</div>
 				) : (
-					<Badge variant="outline" className="border-green-500 text-green-700">
+					<Badge variant="outline" className="text-foreground">
 						<IconCheck className="size-3 mr-1" aria-hidden="true" />
 						{t("common.active", "Active")}
 					</Badge>
@@ -263,7 +248,12 @@ function PlatformAdminUserTableRow({
 						variant="ghost"
 						size="sm"
 						onClick={() => onViewSessions(user)}
-						aria-label={t("admin:admin.users.sessionsDialog.title", "User Sessions")}
+						aria-label={t(
+							"admin:admin.users.inspectAccountSessions",
+							"Inspect sessions for {email}",
+							{ email: user.email },
+						)}
+						disabled={isPending}
 					>
 						<IconDevices className="size-4" aria-hidden="true" />
 					</Button>
@@ -273,7 +263,7 @@ function PlatformAdminUserTableRow({
 							size="sm"
 							onClick={() => onUnban(user)}
 							disabled={isPending}
-							aria-label={t("admin:admin.users.toasts.unbanned", "User {email} has been unbanned", {
+							aria-label={t("admin:admin.users.unbanAccount", "Unban {email}", {
 								email: user.email,
 							})}
 						>
@@ -284,8 +274,8 @@ function PlatformAdminUserTableRow({
 							variant="ghost"
 							size="sm"
 							onClick={() => onOpenBan(user)}
-							disabled={user.role === "admin"}
-							aria-label={t("admin:admin.users.banDialog.title", "Ban User")}
+							disabled={isPending || user.role === "admin"}
+							aria-label={t("admin:admin.users.banAccount", "Ban {email}", { email: user.email })}
 						>
 							<IconBan className="size-4" aria-hidden="true" />
 						</Button>
@@ -311,15 +301,11 @@ export function PlatformAdminUsersPagination({
 }) {
 	const { t } = useTranslate();
 
-	if (totalPages <= 1) {
-		return null;
-	}
-
 	return (
 		<div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
 			<p className="text-sm text-muted-foreground">
 				{t("admin:admin.users.pagination.showing", "Showing {from} to {to} of {total} users", {
-					from: (page - 1) * pageSize + 1,
+					from: total === 0 ? 0 : Math.min((page - 1) * pageSize + 1, total),
 					to: Math.min(page * pageSize, total),
 					total,
 				})}
@@ -342,198 +328,6 @@ export function PlatformAdminUsersPagination({
 					{t("common.next", "Next")}
 				</Button>
 			</div>
-		</div>
-	);
-}
-
-export function PlatformAdminBanUserDialog({
-	user,
-	banReason,
-	banExpiry,
-	isPending,
-	onReasonChange,
-	onExpiryChange,
-	onClose,
-	onConfirm,
-}: {
-	user: PlatformUser | null;
-	banReason: string;
-	banExpiry: string;
-	isPending: boolean;
-	onReasonChange: (reason: string) => void;
-	onExpiryChange: (expiry: string) => void;
-	onClose: () => void;
-	onConfirm: () => void;
-}) {
-	const { t } = useTranslate();
-
-	return (
-		<AlertDialog open={user !== null} onOpenChange={(open) => !open && onClose()}>
-			<AlertDialogContent>
-				<AlertDialogHeader>
-					<AlertDialogTitle>{t("admin:admin.users.banDialog.title", "Ban User")}</AlertDialogTitle>
-					<AlertDialogDescription>
-						{t(
-							"admin:admin.users.banDialog.description",
-							"Ban {email} from accessing the platform.",
-							{
-								email: user?.email ?? "",
-							},
-						)}
-					</AlertDialogDescription>
-				</AlertDialogHeader>
-				<div className="space-y-4 py-4">
-					<div className="space-y-2">
-						<Label htmlFor="reason">{t("admin:admin.users.banDialog.reason", "Reason")}</Label>
-						<Textarea
-							id="reason"
-							placeholder={t(
-								"admin:admin.users.banDialog.reasonPlaceholder",
-								"Enter the reason for banning this user…",
-							)}
-							value={banReason}
-							onChange={(event) => onReasonChange(event.target.value)}
-						/>
-					</div>
-					<div className="space-y-2">
-						<Label htmlFor="expiry">
-							{t("admin:admin.users.banDialog.expiry", "Expiry Date (optional)")}
-						</Label>
-						<Input
-							id="expiry"
-							type="datetime-local"
-							value={banExpiry}
-							onChange={(event) => onExpiryChange(event.target.value)}
-						/>
-						<p className="text-xs text-muted-foreground">
-							{t("admin:admin.users.banDialog.permanentBanHint", "Leave empty for permanent ban")}
-						</p>
-					</div>
-				</div>
-				<AlertDialogFooter>
-					<AlertDialogCancel onClick={onClose}>{t("common.cancel", "Cancel")}</AlertDialogCancel>
-					<AlertDialogAction asChild>
-						<Button
-							variant="destructive"
-							onClick={(event) => {
-								event.preventDefault();
-								onConfirm();
-							}}
-							disabled={!banReason || isPending}
-						>
-							{t("admin:admin.users.banDialog.confirmButton", "Ban User")}
-						</Button>
-					</AlertDialogAction>
-				</AlertDialogFooter>
-			</AlertDialogContent>
-		</AlertDialog>
-	);
-}
-
-export function PlatformAdminUserSessionsPanel({
-	user,
-	sessions,
-	sessionsLoading,
-	isPending,
-	onClose,
-	onRevokeSession,
-	onRevokeAllSessions,
-}: {
-	user: PlatformUser | null;
-	sessions: UserSession[];
-	sessionsLoading: boolean;
-	isPending: boolean;
-	onClose: () => void;
-	onRevokeSession: (sessionId: string) => void;
-	onRevokeAllSessions: () => void;
-}) {
-	const { t } = useTranslate();
-
-	return (
-		<ActionPanel open={user !== null} onOpenChange={(open) => !open && onClose()}>
-			<ActionPanelContent size="wide">
-				<ActionPanelHeader>
-					<ActionPanelTitle>
-						{t("admin:admin.users.sessionsDialog.title", "User Sessions")}
-					</ActionPanelTitle>
-					<ActionPanelDescription>
-						{t("admin:admin.users.sessionsDialog.description", "Active sessions for {email}", {
-							email: user?.email ?? "",
-						})}
-					</ActionPanelDescription>
-				</ActionPanelHeader>
-				<ActionPanelBody className="py-4">
-					{sessionsLoading ? (
-						<div className="space-y-2">
-							{SESSION_LOADING_KEYS.map((key) => (
-								<Skeleton key={key} className="h-12 w-full" />
-							))}
-						</div>
-					) : sessions.length === 0 ? (
-						<p className="text-center text-muted-foreground py-8">
-							{t("admin:admin.users.sessionsDialog.noSessions", "No active sessions")}
-						</p>
-					) : (
-						<div className="space-y-2">
-							{sessions.map((session) => (
-								<PlatformAdminSessionRow
-									key={session.id}
-									session={session}
-									isPending={isPending}
-									onRevokeSession={onRevokeSession}
-								/>
-							))}
-						</div>
-					)}
-				</ActionPanelBody>
-				<ActionPanelFooter>
-					<Button variant="outline" onClick={onClose}>
-						{t("common.close", "Close")}
-					</Button>
-					{sessions.length > 0 && (
-						<Button variant="destructive" onClick={onRevokeAllSessions} disabled={isPending}>
-							{t("admin:admin.users.sessionsDialog.revokeAll", "Revoke All Sessions")}
-						</Button>
-					)}
-				</ActionPanelFooter>
-			</ActionPanelContent>
-		</ActionPanel>
-	);
-}
-
-function PlatformAdminSessionRow({
-	session,
-	isPending,
-	onRevokeSession,
-}: {
-	session: UserSession;
-	isPending: boolean;
-	onRevokeSession: (sessionId: string) => void;
-}) {
-	const { t } = useTranslate();
-
-	return (
-		<div className="flex items-center justify-between p-3 rounded-lg border">
-			<div>
-				<div className="font-medium text-sm">
-					{session.userAgent
-						? `${session.userAgent.substring(0, 50)}…`
-						: t("admin:admin.users.sessionsDialog.unknownDevice", "Unknown device")}
-				</div>
-				<div className="text-xs text-muted-foreground">
-					{session.ipAddress ?? t("admin:admin.users.sessionsDialog.unknownIp", "Unknown IP")} •
-					Created {DateTime.fromJSDate(session.createdAt).toRelative()}
-				</div>
-			</div>
-			<Button
-				variant="ghost"
-				size="sm"
-				onClick={() => onRevokeSession(session.id)}
-				disabled={isPending}
-				aria-label={t("admin:admin.users.toasts.sessionRevoked", "Session revoked")}
-			>
-				<IconX className="size-4" aria-hidden="true" />
-			</Button>
 		</div>
 	);
 }
