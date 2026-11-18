@@ -27,16 +27,23 @@ interface SettingsLandingProps {
 	visibleGroups: SettingsGroupConfig[];
 }
 
-function matchesDirectoryScope(
+function matchesDirectorySession(
 	props: SettingsLandingProps,
 	session: ReturnType<typeof useSession>["data"],
-	scope: ReturnType<typeof useOrganization>,
-	storeOrganizationId: string | null,
 ) {
 	return (
 		session?.user.id === props.userId &&
 		session.session.id === props.sessionId &&
-		(session.session.activeOrganizationId ?? null) === props.organizationId &&
+		(session.session.activeOrganizationId ?? null) === props.organizationId
+	);
+}
+
+function matchesOrganizationDisplay(
+	props: SettingsLandingProps,
+	scope: ReturnType<typeof useOrganization>,
+	storeOrganizationId: string | null,
+) {
+	return (
 		scope.userId === props.userId &&
 		scope.activeOrganizationId === props.organizationId &&
 		scope.employeeId === props.employeeId &&
@@ -60,9 +67,15 @@ export function SettingsLanding(props: SettingsLandingProps) {
 		// The organization provider remounts its children, but can reuse the old route result.
 		gcTime: Infinity,
 	});
-	const pending = isPending || isRefetching || scope.isLoading;
-	const matches = matchesDirectoryScope(props, session, scope, settings.organizationId);
-	const invalid = !pending && (!matches || Boolean(sessionError || scope.error));
+	const sessionPending = isPending || isRefetching;
+	const pending = sessionPending || scope.isLoading;
+	// A settled session can retire this directory while the new organization's display read is pending.
+	const sessionInvalid =
+		!sessionPending && (Boolean(sessionError) || !matchesDirectorySession(props, session));
+	const displayInvalid =
+		!pending &&
+		(Boolean(scope.error) || !matchesOrganizationDisplay(props, scope, settings.organizationId));
+	const invalid = sessionInvalid || displayInvalid;
 	const retired = retiredReads?.includes(props.readId) ?? false;
 	useLayoutEffect(() => {
 		if (!invalid || retired) return;

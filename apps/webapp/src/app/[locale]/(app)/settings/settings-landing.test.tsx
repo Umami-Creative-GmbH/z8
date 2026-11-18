@@ -160,20 +160,26 @@ describe("Settings landing public directory", () => {
 		expect(screen.getByRole("status").getAttribute("aria-busy")).toBe("true");
 	});
 
-	it("retains the local search when a same-scope pending session settles", async () => {
-		const view = renderDirectory(landing());
-		await userEvent
-			.setup()
-			.type(screen.getByRole("searchbox", { name: "Search settings" }), "profile");
-		mocks.session.isPending = true;
-		view.rerender(landing());
-		mocks.session.isPending = false;
-		view.rerender(landing());
-		expect(
-			(screen.getByRole("searchbox", { name: "Search settings" }) as HTMLInputElement).value,
-		).toBe("profile");
-		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
-	});
+	it.each(["session", "display"])(
+		"retains the local search when the same-scope %s read settles",
+		async (read) => {
+			const view = renderDirectory(landing());
+			await userEvent
+				.setup()
+				.type(screen.getByRole("searchbox", { name: "Search settings" }), "profile");
+			mocks.session.isPending = read === "session";
+			mocks.scope.isLoading = read === "display";
+			view.rerender(landing());
+			expect(screen.queryByRole("searchbox", { name: "Search settings" })).toBeNull();
+			mocks.session.isPending = false;
+			mocks.scope.isLoading = false;
+			view.rerender(landing());
+			expect(
+				(screen.getByRole("searchbox", { name: "Search settings" }) as HTMLInputElement).value,
+			).toBe("profile");
+			expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		},
+	);
 
 	it("never reopens an admin directory when a replacement session resolves as a member", () => {
 		const view = renderDirectory(landing());
@@ -222,32 +228,39 @@ describe("Settings landing public directory", () => {
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 	});
 
-	it("keeps a retired directory withdrawn across organization provider remounts", () => {
-		const oldAdminDirectory = landing("retired-admin-read");
-		const organizationView = (organizationId: string, content = oldAdminDirectory) => (
-			<section key={organizationId}>{content}</section>
-		);
-		const view = renderDirectory(organizationView("org-a"));
-		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+	it.each(["settled", "pending"])(
+		"keeps a directory withdrawn across organization remounts when the destination display is %s",
+		(display) => {
+			const oldAdminDirectory = landing("retired-admin-read");
+			const organizationView = (organizationId: string, content = oldAdminDirectory) => (
+				<section key={organizationId}>{content}</section>
+			);
+			const view = renderDirectory(organizationView("org-a"));
+			expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 
-		mocks.session.data.session.activeOrganizationId = "org-b";
-		mocks.scope.activeOrganizationId = "org-b";
-		mocks.settings.organizationId = "org-b";
-		view.rerender(organizationView("org-b"));
-		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+			mocks.session.data.session.activeOrganizationId = "org-b";
+			mocks.scope.isLoading = display === "pending";
+			if (!mocks.scope.isLoading) {
+				mocks.scope.activeOrganizationId = "org-b";
+				mocks.settings.organizationId = "org-b";
+			}
+			view.rerender(organizationView("org-b"));
+			expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
 
-		mocks.session.data.session.activeOrganizationId = "org-a";
-		mocks.scope.activeOrganizationId = "org-a";
-		mocks.settings.organizationId = "org-a";
-		view.rerender(organizationView("org-a"));
-		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
-		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+			mocks.session.data.session.activeOrganizationId = "org-a";
+			mocks.scope.activeOrganizationId = "org-a";
+			mocks.scope.isLoading = false;
+			mocks.settings.organizationId = "org-a";
+			view.rerender(organizationView("org-a"));
+			expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+			expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 
-		mocks.scope.role = "employee";
-		view.rerender(organizationView("org-a", landing("fresh-member-read", "login-a", "member")));
-		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
-		expect(screen.getByRole("link", { name: /Profile/ })).toBeTruthy();
-	});
+			mocks.scope.role = "employee";
+			view.rerender(organizationView("org-a", landing("fresh-member-read", "login-a", "member")));
+			expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+			expect(screen.getByRole("link", { name: /Profile/ })).toBeTruthy();
+		},
+	);
 
 	it.each(["organization", "actor", "employee", "role", "store", "error"])(
 		"retires an old directory after %s changes, including return to A",
