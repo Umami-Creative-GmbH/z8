@@ -2,12 +2,22 @@
 
 import { useTranslate } from "@tolgee/react";
 import { useSearchParams } from "next/navigation";
-import { Activity, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+	Activity,
+	type ReactNode,
+	useEffect,
+	useLayoutEffect,
+	useRef,
+	useState,
+	useTransition,
+} from "react";
 import { useOrganization } from "@/components/providers/organization-context-provider";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { authClient, useSession } from "@/lib/auth-client";
+import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { useRouter } from "@/navigation";
+import { useAuditAccess } from "./audit-access";
 import { AuditScope, AuditTabScope } from "./audit-scope";
 
 export function AuditWorkspace({
@@ -24,12 +34,14 @@ export function AuditWorkspace({
 	const { t } = useTranslate();
 	const current = useOrganization();
 	const session = useSession();
+	const access = useAuditAccess(userId, organizationId);
+	const [retrying, startRetry] = useTransition();
 	const router = useRouter();
 	const params = useSearchParams();
 	const active = tabs.find((tab) => tab.value === params.get("tab"))?.value ?? "activity";
 	const [visited, setVisited] = useState(() => new Set([active]));
 	const [retired, setRetired] = useState<ReadonlySet<string>>(() => new Set());
-	const live = useRef(true);
+	const live = useRef<string | null>(readId);
 	const retiredReads = useRef(new Set<string>());
 	const observedRead = useRef<string | null>(null);
 	const admitted = useRef(false);
@@ -54,7 +66,7 @@ export function AuditWorkspace({
 		if (retiredReads.current.has(readId)) setRetired((previous) => new Set([...previous, readId]));
 		return () => {
 			disposed = true;
-			live.current = false;
+			live.current = null;
 			if (observedRead.current === readId) {
 				retiredReads.current.add(readId);
 				setRetired((previous) =>
@@ -65,10 +77,10 @@ export function AuditWorkspace({
 	}, [readId]);
 	useEffect(() => {
 		function retire() {
-			live.current = false;
+			live.current = null;
 			setRetired((previous) => (previous.has(readId) ? previous : new Set([...previous, readId])));
 		}
-		live.current = ready && !retired.has(readId);
+		live.current = ready && !retired.has(readId) ? readId : null;
 		if (ready) admitted.current = true;
 		if ((!matches && !session.isPending) || (session.isPending && admitted.current)) retire();
 		return authClient.$store.atoms.session.subscribe((value) => {
@@ -90,6 +102,27 @@ export function AuditWorkspace({
 		url.searchParams.set("tab", value);
 		window.history.pushState(null, "", url.pathname + url.search + url.hash);
 	}
+	function refreshScope() {
+		void current.refetch();
+		router.refresh();
+	}
+	if (access.refusal) {
+		return (
+			<div role="alert" className="space-y-3 p-4 md:p-6">
+				<p>{actionErrorMessage(t, access.refusal)}</p>
+				<Button
+					variant="outline"
+					disabled={retrying}
+					onClick={() => {
+						if (visible) startRetry(() => access.retry(() => live.current === readId));
+						else refreshScope();
+					}}
+				>
+					{t("common.retry", "Retry")}
+				</Button>
+			</div>
+		);
+	}
 	return (
 		<AuditScope
 			value={{
@@ -98,7 +131,8 @@ export function AuditWorkspace({
 				readId,
 				dataId: dataArrival.dataId,
 				active: visible,
-				current: () => live.current,
+				current: () => live.current === readId && access.current(),
+				readAccess: access,
 			}}
 		>
 			{!visible && (
@@ -109,13 +143,7 @@ export function AuditWorkspace({
 							"Confirm the current organization before continuing with audit settings.",
 						)}
 					</p>
-					<Button
-						variant="outline"
-						onClick={() => {
-							void current.refetch();
-							router.refresh();
-						}}
-					>
+					<Button variant="outline" onClick={refreshScope}>
 						{t("common.retry", "Retry")}
 					</Button>
 				</div>

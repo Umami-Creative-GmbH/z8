@@ -54,6 +54,7 @@ import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { type DisplayContext, formatInstant } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { AuditLogResult } from "@/lib/query/audit.queries";
+import { readAuditData } from "./audit-export/audit-access";
 import { AuditScope, useAuditCommand } from "./audit-export/audit-scope";
 
 const ENTITY_TYPES = [
@@ -308,31 +309,33 @@ function AuditLogViewerForOrganization({
 
 		retry: false,
 		enabled: scope?.active ?? true,
-		queryFn: async ({ signal }) => {
-			const result = await getAuditLogsAction({
-				entityType: entityType !== "all" ? entityType : undefined,
-				action: actionCategory !== "all" ? actionCategory : undefined,
-				search: search || undefined,
-				startDate: startDate,
-				endDate: endDate,
-				limit: pageSize,
-				offset: page * pageSize,
-			});
-			signal.throwIfAborted();
-			if (!result.success) throw new Error(result.error);
-			return result;
-		},
+		queryFn: (context) =>
+			readAuditData(scope?.readAccess, context, () =>
+				getAuditLogsAction({
+					entityType: entityType !== "all" ? entityType : undefined,
+					action: actionCategory !== "all" ? actionCategory : undefined,
+					search: search || undefined,
+					startDate: startDate,
+					endDate: endDate,
+					limit: pageSize,
+					offset: page * pageSize,
+				}),
+			),
 	});
 
 	useViewRefresh(async () => {
 		await refetch();
 	});
 
-	const logs: AuditLogResult[] =
-		logsResult?.success && logsResult.data ? (logsResult.data.logs as AuditLogResult[]) : [];
-	const total = logsResult?.success && logsResult.data ? logsResult.data.total : 0;
+	const logs: AuditLogResult[] = logsResult?.data.logs ?? [];
+	const total = logsResult?.data.total ?? 0;
 	const loadError = queryError
-		? t("settings.auditLog.fetchFailed", "Failed to fetch audit logs")
+		? logs.length
+			? t(
+					"settings.auditLog.readRetained",
+					"Audit activity could not be refreshed. Showing the last loaded entries.",
+				)
+			: t("settings.auditLog.fetchFailed", "Failed to fetch audit logs")
 		: null;
 
 	const handleExport = async () => {

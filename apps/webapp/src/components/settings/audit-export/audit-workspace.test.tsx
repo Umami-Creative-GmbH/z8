@@ -1,7 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -16,6 +16,13 @@ const state = vi.hoisted(() => ({
 	>(),
 	refresh: vi.fn(),
 	refetch: vi.fn(),
+	logs: vi.fn(),
+	packages: vi.fn(),
+	requests: vi.fn(),
+	exportLogs: vi.fn(),
+	verify: vi.fn(),
+	download: vi.fn(),
+	generate: vi.fn(),
 }));
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({ t: (_: string, fallback: string) => fallback }),
@@ -51,7 +58,31 @@ vi.mock("@/lib/auth-client", () => ({
 		},
 	},
 }));
+vi.mock("@/app/[locale]/(app)/settings/audit-log/actions", () => ({
+	getAuditLogsAction: state.logs,
+	exportAuditLogsAction: state.exportLogs,
+}));
+vi.mock("@/app/[locale]/(app)/settings/audit-export/actions", () => ({
+	getAuditPackagesAction: state.packages,
+	getAuditPackRequestsAction: state.requests,
+	getAuditPackDownloadUrlAction: state.download,
+	verifyAuditPackageAction: state.verify,
+	createAuditPackAction: state.generate,
+}));
+vi.mock("@/lib/queue/use-job-status", () => ({
+	useJobStatus: () => ({ status: null }),
+}));
+vi.mock("@/hooks/use-display-context", () => ({
+	useDisplayContext: () => ({ locale: "en-US", timezone: "UTC", timeFormat: "24h" }),
+}));
+vi.mock("next-intl", async (importOriginal) => ({
+	...(await importOriginal<typeof import("next-intl")>()),
+	useLocale: () => "en-US",
+}));
 
+import { AuditLogViewer } from "../audit-log-viewer";
+import { AuditPackGeneratorCard } from "./audit-pack-generator-card";
+import { AuditPackageRecords } from "./audit-resources";
 import { AuditWorkspace } from "./audit-workspace";
 
 const tabs = [
@@ -105,4 +136,212 @@ it("remembers a synchronous actor/org A–B–A interruption and retains arrival
 	});
 	view.rerender(workspace());
 	expect(screen.queryByRole("tab", { name: "Activity" })).toBeNull();
+});
+
+const stamp = new Date("2026-01-01T12:00:00Z");
+const transient = { success: false, code: "DatabaseError", error: "Synthetic outage" };
+const refused = { success: false, code: "AuthorizationError", error: "Synthetic refusal" };
+const readers = ["audit-logs", "audit-packages", "audit-requests"];
+
+function activityFor(name: string) {
+	return {
+		success: true,
+		data: {
+			logs: [
+				{
+					id: "synthetic-log",
+					entityType: "test",
+					entityId: "synthetic-entity",
+					action: "test.updated",
+					performedBy: "actor",
+					performedByName: name,
+					employeeId: null,
+					changes: null,
+					metadata: null,
+					ipAddress: null,
+					userAgent: null,
+					timestamp: stamp,
+				},
+			],
+			total: 1,
+			hasMore: false,
+		},
+	};
+}
+
+function mountReaders() {
+	state.logs.mockReset().mockResolvedValue(activityFor("Previously admitted actor"));
+	state.packages.mockReset().mockResolvedValue({
+		success: true,
+		data: [1, 2].map((id) => ({
+			id: `synthetic-package-${id}`,
+			status: "completed",
+			exportType: "data",
+			fileCount: id,
+			fileSizeBytes: id,
+			createdAt: stamp,
+			retentionYears: 10,
+		})),
+	});
+	state.requests.mockReset().mockResolvedValue({
+		success: true,
+		data: [
+			{
+				id: "synthetic-request",
+				status: "completed",
+				startDate: stamp,
+				endDate: stamp,
+				createdAt: stamp,
+				artifact: { entryCount: 67 },
+			},
+		],
+	});
+	const client = new QueryClient({ defaultOptions: { queries: { staleTime: 60_000 } } });
+	const panels = [
+		{
+			...tabs[0],
+			panel: <AuditLogViewer organizationId="org" organizationTimezone="UTC" />,
+		},
+		{
+			...tabs[1],
+			panel: (
+				<>
+					<AuditPackGeneratorCard organizationId="org" organizationTimezone="UTC" />
+					<AuditPackageRecords organizationId="org" />
+				</>
+			),
+		},
+	];
+	const element = (readId = "read") => (
+		<QueryClientProvider client={client}>
+			<AuditWorkspace userId="actor" organizationId="org" readId={readId} tabs={panels} />
+		</QueryClientProvider>
+	);
+	const view = render(element());
+	return {
+		client,
+		view,
+		element,
+		selectTab(name: string) {
+			fireEvent.click(screen.getByRole("tab", { name }));
+			view.rerender(element());
+		},
+	};
+}
+
+function expectWithdrawn() {
+	expect(screen.queryByText("Previously admitted actor")).toBeNull();
+	expect(screen.queryByText("Late actor")).toBeNull();
+	expect(screen.queryByText("67")).toBeNull();
+	expect(screen.queryAllByText("10y")).toHaveLength(0);
+	expect(
+		screen.queryByRole("button", { name: /^(Export|Verify|Download|Generate audit pack(age)?)$/ }),
+	).toBeNull();
+}
+
+it.each([
+	{ reader: "audit-logs", action: "logs", tab: "Activity", code: "AuthorizationError" },
+	{ reader: "audit-packages", action: "packages", tab: "Packages", code: "AuthorizationError" },
+	{ reader: "audit-requests", action: "requests", tab: "Packages", code: "AuthenticationError" },
+] as const)(
+	"withdraws previously admitted content when $reader refuses access",
+	async ({ reader, action, tab, code }) => {
+		const { client, view, element, selectTab } = mountReaders();
+		const otherWorkspace = ["audit-packages", "other-org", "actor", "read"];
+		client.setQueryData(otherWorkspace, "Synthetic other scope");
+		await screen.findByText("Previously admitted actor");
+		expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+		selectTab("Packages");
+		await screen.findByRole("button", { name: "Download" });
+		expect(await screen.findAllByRole("button", { name: "Verify" })).toHaveLength(2);
+		if (tab === "Activity") selectTab(tab);
+
+		const refresh = () => client.invalidateQueries({ queryKey: [reader, "org"] });
+		const source = state[action];
+		source.mockResolvedValueOnce(transient);
+		await act(refresh);
+		expect((await screen.findByRole("alert")).textContent).toMatch(
+			/last loaded|previously loaded/i,
+		);
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+		expect(screen.getByText("Previously admitted actor")).toBeTruthy();
+		expect(screen.getAllByText("10y")).toHaveLength(2);
+		expect(screen.getByText("67")).toBeTruthy();
+
+		const open = vi.spyOn(window, "open").mockImplementation(() => null);
+		const message =
+			code === "AuthenticationError"
+				? "Sign in to continue."
+				: "You do not have access to this setting.";
+		try {
+			source.mockResolvedValue({ ...refused, code });
+			fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+			await waitFor(expectWithdrawn);
+			expect(screen.getByRole("alert").textContent).toContain(message);
+			for (const key of readers) {
+				expect(client.getQueriesData({ queryKey: [key, "org"] })).toEqual([]);
+			}
+			expect(client.getQueryData(otherWorkspace)).toBe("Synthetic other scope");
+
+			source.mockResolvedValue(transient);
+			source.mockClear();
+			fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+			await waitFor(() => {
+				expect(source).toHaveBeenCalledOnce();
+				expect(screen.getByRole("button", { name: "Retry" })).toHaveProperty("disabled", false);
+			});
+			expectWithdrawn();
+			expect(screen.getByRole("alert").textContent).toContain(message);
+			view.unmount();
+			window.history.replaceState(null, "", "/en/settings/audit-export?tab=activity");
+			const remounted = render(element("new-arrival"));
+			expectWithdrawn();
+			expect(screen.getByRole("alert").textContent).toContain(message);
+
+			state.logs.mockResolvedValue(activityFor("Fresh authorized actor"));
+			state.packages.mockResolvedValue({ success: true, data: [] });
+			state.requests.mockResolvedValue({ success: true, data: [] });
+			fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+			await screen.findByText("Fresh authorized actor");
+			expect(screen.queryByText("Previously admitted actor")).toBeNull();
+			expect(screen.getByRole("button", { name: "Export" })).toBeTruthy();
+			expect(state.exportLogs).not.toHaveBeenCalled();
+			expect(state.verify).not.toHaveBeenCalled();
+			expect(state.download).not.toHaveBeenCalled();
+			expect(open).not.toHaveBeenCalled();
+			remounted.unmount();
+		} finally {
+			open.mockRestore();
+		}
+	},
+);
+
+it("discards a late activity result from a kept-mounted tab after a sibling reader refuses", async () => {
+	const { client, selectTab } = mountReaders();
+	await screen.findByText("Previously admitted actor");
+	const late = Promise.withResolvers<ReturnType<typeof activityFor>>();
+	state.logs.mockReturnValueOnce(late.promise);
+	const pending = client.invalidateQueries({ queryKey: ["audit-logs", "org"] });
+	selectTab("Packages");
+	const download = await screen.findByRole("button", { name: "Download" });
+	const lateDownload = Promise.withResolvers<{ success: true; data: object }>();
+	state.download.mockReturnValueOnce(lateDownload.promise);
+	const open = vi.spyOn(window, "open").mockImplementation(() => null);
+	try {
+		fireEvent.click(download);
+		expect(state.download).toHaveBeenCalledOnce();
+		state.packages.mockResolvedValue(refused);
+		await act(() => client.invalidateQueries({ queryKey: ["audit-packages", "org"] }));
+		await waitFor(expectWithdrawn);
+		await act(async () => {
+			late.resolve(activityFor("Late actor"));
+			lateDownload.resolve({ success: true, data: {} });
+			await pending;
+		});
+		expectWithdrawn();
+		expect(client.getQueriesData({ queryKey: ["audit-logs", "org"] })).toEqual([]);
+		expect(open).not.toHaveBeenCalled();
+	} finally {
+		open.mockRestore();
+	}
 });

@@ -44,6 +44,7 @@ import { type Instant, instantFromDate, parseInstant } from "@/lib/datetime/temp
 import { type DisplayContext, formatInstant } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { useJobStatus } from "@/lib/queue/use-job-status";
+import { readAuditData } from "./audit-access";
 import { AuditScope, useAuditCommand } from "./audit-scope";
 
 interface AuditPackGeneratorCardProps {
@@ -154,17 +155,19 @@ function AuditPackGeneratorCardForOrganization({
 		queryKey: ["audit-requests", organizationId, scope?.userId, scope?.dataId ?? scope?.readId],
 		enabled: scope?.active ?? true,
 		retry: false,
-		queryFn: async ({ signal }) => {
-			const actionResult = await settle(getAuditPackRequestsAction({ limit: 10 }));
-			signal.throwIfAborted();
-			if (!actionResult.success) {
-				toast.error(t("common.unexpectedError", "An unexpected error occurred"));
-				console.error("Load audit pack requests error:", actionResult.error);
-				throw new Error("Requests unavailable");
-			}
-			if (!actionResult.value.success) throw new Error(actionResult.value.error);
-			return actionResult.value.data;
-		},
+		queryFn: async (context) =>
+			(
+				await readAuditData(
+					scope?.readAccess,
+					context,
+					() => getAuditPackRequestsAction({ limit: 10 }),
+					(error) => {
+						toast.error(t("common.unexpectedError", "An unexpected error occurred"));
+						console.error("Load audit pack requests error:", error);
+						return new Error("Requests unavailable");
+					},
+				)
+			).data,
 	});
 	const requests = query.data ?? [];
 	const readError = query.isError;
@@ -344,10 +347,15 @@ function AuditPackGeneratorCardForOrganization({
 				{readError && (
 					<div role="alert" className="space-y-2">
 						<p>
-							{t(
-								"settings.auditExport.auditPack.requestsError",
-								"Failed to load audit pack requests",
-							)}
+							{requests.length
+								? t(
+										"settings.auditExport.auditPack.requestsRetained",
+										"Audit pack requests could not be refreshed. Showing the last loaded requests.",
+									)
+								: t(
+										"settings.auditExport.auditPack.requestsError",
+										"Failed to load audit pack requests",
+									)}
 						</p>
 						<Button variant="outline" onClick={() => void loadRequests(false)}>
 							{t("common.retry", "Retry")}

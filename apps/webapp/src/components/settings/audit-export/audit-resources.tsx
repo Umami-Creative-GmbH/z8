@@ -8,6 +8,7 @@ import {
 } from "@/app/[locale]/(app)/settings/audit-export/actions";
 import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { Button } from "@/components/ui/button";
+import { assertAuditReadCurrent, readAuditData } from "./audit-access";
 import { AuditConfigForm } from "./audit-config-form";
 import { AuditPackagesTable } from "./audit-packages-table";
 import { AuditScope } from "./audit-scope";
@@ -26,8 +27,9 @@ export function AuditConfiguration({
 		queryKey: ["audit-config", organizationId, scope?.userId, scope?.dataId ?? scope?.readId],
 		enabled: scope?.active ?? true,
 		queryFn: async ({ signal }) => {
+			assertAuditReadCurrent(scope?.readAccess, signal);
 			const result = await getAuditConfigAction();
-			signal.throwIfAborted();
+			assertAuditReadCurrent(scope?.readAccess, signal);
 			if (!result.success) throw new Error(result.error);
 			return result.data;
 		},
@@ -82,12 +84,8 @@ export function AuditPackageRecords({ organizationId }: { organizationId: string
 	const query = useQuery({
 		queryKey: ["audit-packages", organizationId, scope?.userId, scope?.dataId ?? scope?.readId],
 		enabled: scope?.active ?? true,
-		queryFn: async ({ signal }) => {
-			const result = await getAuditPackagesAction({});
-			signal.throwIfAborted();
-			if (!result.success) throw new Error(result.error);
-			return result.data;
-		},
+		queryFn: async (context) =>
+			(await readAuditData(scope?.readAccess, context, () => getAuditPackagesAction({}))).data,
 		retry: false,
 	});
 	useViewRefresh(async () => {

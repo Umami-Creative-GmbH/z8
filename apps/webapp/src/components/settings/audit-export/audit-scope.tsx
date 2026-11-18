@@ -2,6 +2,7 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use, useLayoutEffect, useRef } from "react";
+import type { AuditReadAccess } from "./audit-access";
 
 type Scope = {
 	userId: string;
@@ -10,6 +11,7 @@ type Scope = {
 	dataId?: string;
 	active: boolean;
 	current?: () => boolean;
+	readAccess?: AuditReadAccess;
 };
 export const AuditScope = createContext<Scope | null>(null);
 
