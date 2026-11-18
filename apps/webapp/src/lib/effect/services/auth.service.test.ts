@@ -66,6 +66,26 @@ describe("AuthService SSO boundaries", () => {
 		});
 	});
 
+	it("reports an unavailable session store as a database failure", async () => {
+		mocks.getSession.mockRejectedValueOnce(new Error("Synthetic store outage"));
+
+		await expect(getSession()).rejects.toMatchObject({
+			_tag: "DatabaseError",
+			message: "Could not check authentication",
+			operation: "organizationAuthentication.session",
+		});
+	});
+
+	it("reports a failed organization access lookup as a database failure", async () => {
+		mocks.ssoAllowed.mockRejectedValueOnce(
+			new Error("Synthetic access lookup outage"),
+		);
+
+		await expect(getSession("locked")).rejects.toMatchObject({
+			_tag: "DatabaseError",
+		});
+	});
+
 	it("requires proof for an explicit nonactive organization", async () => {
 		mocks.getSession.mockResolvedValue({
 			user: { id: "actor" },

@@ -74,7 +74,7 @@ export function EscalationPolicyCard({
 }: {
 	policy: EscalationManagementOverview["policy"];
 	isSaving: boolean;
-	onSubmit: (values: EscalationPolicyFormValues) => Promise<boolean>;
+	onSubmit: (values: EscalationPolicyFormValues, current: () => boolean) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
 	const task = useApprovalTask("escalation-form", policy.revision);
@@ -92,7 +92,7 @@ export function EscalationPolicyCard({
 		onSubmit: async ({ formApi }) => {
 			const ticket = activation.current;
 			if (!ticket?.current()) return;
-			if ((await onSubmit(ticket.values)) && ticket.current())
+			if ((await onSubmit(ticket.values, ticket.current)) && ticket.current())
 				formApi.reset({ ...ticket.values, reason: "" });
 		},
 	});

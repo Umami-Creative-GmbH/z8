@@ -15,7 +15,9 @@ type TaskScope = {
 export const ApprovalScope = createContext<TaskScope | null>(null);
 
 export function useApprovalReadKey() {
-	return use(ApprovalScope)?.readKey ?? "standalone";
+	const key = use(ApprovalScope)?.readKey ?? "standalone";
+	const version = useApprovalCapability()?.version;
+	return version ? `${key}:approved:${version}` : key;
 }
 export function useApprovalTaskAvailable() {
 	return use(ApprovalScope)?.enabled ?? true;

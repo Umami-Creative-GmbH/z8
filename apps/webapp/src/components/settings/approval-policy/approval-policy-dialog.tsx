@@ -38,7 +38,7 @@ import { ApprovalPolicyStagesField } from "./approval-policy-stages-field";
 interface ApprovalPolicyDialogProps {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
-	onSubmit: (payload: ApprovalPolicyPayload) => Promise<void>;
+	onSubmit: (payload: ApprovalPolicyPayload, current: () => boolean) => Promise<void>;
 	policyId?: string;
 	initialValues?: ApprovalPolicyFormValues;
 	storedConditions?: StoredConditions;
@@ -115,7 +115,7 @@ export function ApprovalPolicyDialog({
 				});
 				if (policyId) payload.id = policyId;
 				if (storedConditions) payload.conditions = storedPolicyConditions(storedConditions);
-				await onSubmit(payload);
+				await onSubmit(payload, ticket.current);
 				if (ticket.current()) {
 					toast.success(
 						policyId

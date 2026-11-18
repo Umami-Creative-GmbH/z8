@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
+import { Activity } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { ApprovalEscalationManagement } from "@/components/settings/approval-escalation/approval-escalation-management";
 import { DeputyDecisionsSetting } from "@/components/settings/approval-escalation/deputy-decisions-setting";
@@ -29,6 +30,7 @@ vi.mock("@tolgee/react", () => ({
 vi.mock("next/navigation", async (original) => ({
 	...(await original<typeof import("next/navigation")>()),
 	useSearchParams: () => new URLSearchParams(location.search),
+	useRouter: () => ({ refresh: vi.fn() }),
 }));
 vi.mock("@/components/providers/user-preferences-provider", () => ({
 	useTimeFormat: () => "24h",
@@ -198,18 +200,70 @@ it.each(["groups", "triage"] as const)(
 		});
 		const readsBeforeRemount = transport.policies.mock.calls.length;
 		transport.policies.mockResolvedValue(unavailable);
-		view.rerender(openTab("policies", "delayed-read", "remounted-route"));
+		view.rerender(openTab("policies", "read-a", "remounted-route"));
 		expect(
 			within(screen.getByRole("tabpanel")).getByText("You do not have access to this setting."),
 		).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Add Policy" })).toBeNull();
-		expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
 		expect(transport.policies).toHaveBeenCalledTimes(readsBeforeRemount);
 		view.rerender(openTab("escalation", "delayed-read", "remounted-route"));
 		expect(await screen.findByRole("switch", { name: "Escalate overdue approvals" })).toBeTruthy();
 		expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
 	},
 );
+
+it("reopens a refused capability only after a fresh guarded read, without restoring its draft", async () => {
+	const view = render(openTab("policies"));
+	await screen.findByText(/No approval policies configured/);
+	fireEvent.click(screen.getByRole("button", { name: "Add Policy" }));
+	const dialog = await screen.findByRole("dialog");
+	fireEvent.change(within(dialog).getByLabelText(/^Name/), { target: { value: "Previous draft" } });
+	transport.policies.mockResolvedValue(refused);
+	await act(() => client.invalidateQueries({ queryKey: ["approval-policies", "org-a"] }));
+	await screen.findByText("You do not have access to this setting.");
+	expect(screen.queryByRole("dialog")).toBeNull();
+
+	transport.policies.mockResolvedValueOnce(unavailable);
+	const retry = screen.getByRole("button", { name: "Retry" });
+	transport.policies.mockClear();
+	await act(async () => fireEvent.click(retry));
+	expect(transport.policies).toHaveBeenCalledOnce();
+	expect(screen.queryByRole("button", { name: "Add Policy" })).toBeNull();
+
+	transport.policies.mockResolvedValue({ success: true, data: [] });
+	transport.policies.mockClear();
+	view.rerender(openTab("policies", "read-b"));
+	await screen.findByText(/No approval policies configured/);
+	expect(transport.policies).toHaveBeenCalledTimes(2);
+	expect(screen.queryByDisplayValue("Previous draft")).toBeNull();
+});
+
+it("ignores a refusal from an older hidden arrival after a current route is admitted", async () => {
+	const tree = (showFresh: boolean) => (
+		<>
+			<Activity mode={showFresh ? "hidden" : "visible"}>{openTab("policies")}</Activity>
+			{showFresh && openTab("policies", "read-b", "fresh-route")}
+		</>
+	);
+	const view = render(tree(false));
+	await screen.findByText(/No approval policies configured/);
+	const old = Promise.withResolvers<ServerActionResult<never[]>>();
+	transport.policies.mockReturnValueOnce(old.promise);
+	const refresh = client.invalidateQueries({ queryKey: ["approval-policies", "org-a"] });
+	view.rerender(tree(true));
+	await within(screen.getByRole("tabpanel")).findByText(/No approval policies configured/);
+	await act(async () => {
+		old.resolve(refused);
+		await refresh;
+	});
+	expect(screen.queryByText("You do not have access to this setting.")).toBeNull();
+	expect(screen.getByRole("button", { name: "Add Policy" })).toBeTruthy();
+
+	view.rerender(tree(false));
+	expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	expect(screen.queryByRole("button", { name: "Add Policy" })).toBeNull();
+});
 
 it("withdraws the escalation policy and deputy controls while keeping policy configuration available", async () => {
 	const view = render(openTab("escalation"));

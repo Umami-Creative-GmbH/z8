@@ -69,15 +69,23 @@ function ApprovalPolicyPanel({ organizationId }: ApprovalPolicyManagementProps) 
 	});
 	const policies = data || [];
 	const mutation = useMutation({
-		mutationFn: upsertApprovalPolicy,
-		onSuccess: async (result) => {
-			if (result.success) await queryClient.invalidateQueries({ queryKey: policyQueryKey });
+		mutationFn: ({
+			payload,
+			current,
+		}: {
+			payload: ApprovalPolicyPayload;
+			current: () => boolean;
+		}) => (current() ? upsertApprovalPolicy(payload) : Promise.resolve(null)),
+		onSuccess: async (result, { current }) => {
+			if (result?.success && current()) {
+				await queryClient.invalidateQueries({ queryKey: policyQueryKey });
+			}
 		},
 	});
 
-	async function handleSubmit(payload: ApprovalPolicyPayload) {
-		const result = await mutation.mutateAsync(payload);
-		if (!result.success)
+	async function handleSubmit(payload: ApprovalPolicyPayload, current: () => boolean) {
+		const result = await mutation.mutateAsync({ payload, current });
+		if (result && !result.success)
 			throw new Error(
 				actionErrorMessage(t, result, {}, [
 					"settings.approvalPolicies.toast.saveFailed",

@@ -3,7 +3,7 @@ import type { SessionAuthUser } from "@/lib/auth/auth-context-user";
 import { getRequestSession } from "@/lib/auth/request-session";
 import { withMfaDatabase } from "@/lib/organization-mfa/database-context";
 import { canAccessOrganization } from "@/lib/organization-mfa/organization-access";
-import { AuthenticationError } from "../errors";
+import { AuthenticationError, DatabaseError } from "../errors";
 import { DatabaseService } from "./database.service";
 
 export interface Session {
@@ -24,7 +24,11 @@ export class AuthService extends Context.Service<
 	{
 		readonly getSession: (
 			organizationId?: string,
-		) => Effect.Effect<Session, AuthenticationError, DatabaseService>;
+		) => Effect.Effect<
+			Session,
+			AuthenticationError | DatabaseError,
+			DatabaseService
+		>;
 	}
 >()("AuthService") {}
 
@@ -34,7 +38,7 @@ export const AuthServiceLive = Layer.succeed(
 		getSession: (organizationId) =>
 			Effect.gen(function* () {
 				const database = yield* DatabaseService;
-				return yield* database
+				const session = yield* database
 					.query("organizationAuthentication.session", async () => {
 						const session = await withMfaDatabase(database.db, () =>
 							getRequestSession(),
@@ -45,7 +49,7 @@ export const AuthServiceLive = Layer.succeed(
 							("ssoRequired" in session && session.ssoRequired === true) ||
 							("mfaRequired" in session && !!session.mfaRequired)
 						) {
-							throw new Error("No session found");
+							return null;
 						}
 
 						if (
@@ -56,7 +60,7 @@ export const AuthServiceLive = Layer.succeed(
 								database.db,
 							))
 						)
-							throw new Error("SSO authentication required");
+							return null;
 						return {
 							...session,
 							session: {
@@ -68,12 +72,19 @@ export const AuthServiceLive = Layer.succeed(
 					})
 					.pipe(
 						Effect.mapError(
-							() =>
-								new AuthenticationError({
-									message: "Not authenticated",
+							({ operation }) =>
+								new DatabaseError({
+									message: "Could not check authentication",
+									operation,
 								}),
 						),
 					);
+				if (!session) {
+					return yield* Effect.fail(
+						new AuthenticationError({ message: "Not authenticated" }),
+					);
+				}
+				return session;
 			}),
 	}),
 );

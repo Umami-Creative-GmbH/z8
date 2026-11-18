@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ServerActionResult } from "@/lib/effect/result";
@@ -159,6 +159,42 @@ it("blocks queued policy Save when a guarded read has just refused access", asyn
 	await screen.findByText("You do not have access to this setting.");
 	expect(transport.save).not.toHaveBeenCalled();
 });
+
+it.each([true, false])(
+	"settles an offline Save after reconnect (access withdrawn: %s)",
+	async (withdrawn) => {
+		const client = mount();
+		fireEvent.click(await screen.findByRole("button", { name: "Edit policy" }));
+		const dialog = await screen.findByRole("dialog");
+		const read = Promise.withResolvers<ServerActionResult<(typeof policy)[]>>();
+		let refresh: Promise<void> | undefined;
+		if (withdrawn) {
+			transport.list.mockReturnValueOnce(read.promise);
+			refresh = client.invalidateQueries({ queryKey: ["approval-policies", "org-a"] });
+		}
+		try {
+			onlineManager.setOnline(false);
+			fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+			await waitFor(() => expect(client.getMutationCache().getAll()[0]?.state.isPaused).toBe(true));
+			expect(transport.save).not.toHaveBeenCalled();
+			if (withdrawn) {
+				await act(async () => {
+					read.resolve(refused);
+					await refresh;
+				});
+				await screen.findByText("You do not have access to this setting.");
+			}
+			await act(async () => {
+				onlineManager.setOnline(true);
+				await client.resumePausedMutations();
+			});
+			expect(transport.save).toHaveBeenCalledTimes(withdrawn ? 0 : 1);
+			if (withdrawn) expect(transport.success).not.toHaveBeenCalled();
+		} finally {
+			onlineManager.setOnline(true);
+		}
+	},
+);
 
 it.each(["success", "failure"] as const)(
 	"discards late policy Save %s feedback after a guarded read refuses access",

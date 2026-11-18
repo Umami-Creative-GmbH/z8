@@ -73,8 +73,16 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 	const [error, setError] = useState<string | null>(null);
 	const [feedback, setFeedback] = useState<string | null>(null);
 	const mutation = useMutation({
-		mutationFn: (action: () => Promise<unknown>) => action(),
-		onSettled: () => queryClient.invalidateQueries({ queryKey }),
+		mutationFn: ({
+			action,
+			current,
+		}: {
+			action: () => Promise<unknown>;
+			current: () => boolean;
+		}) => (current() ? action() : Promise.resolve(null)),
+		onSettled: (result, _error, { current }) => {
+			if (result !== null && current()) return queryClient.invalidateQueries({ queryKey });
+		},
 	});
 	const { data, isLoading, isError, isFetching, refetch } = useQuery({
 		queryKey: [...queryKey, readKey],
@@ -94,6 +102,7 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 		input: unknown,
 		action: () => Promise<T>,
 		success?: (result: T) => string,
+		formCurrent?: () => boolean,
 	): Promise<T | null> {
 		const ticket = task.reserve(input);
 		if (!ticket) return null;
@@ -101,8 +110,11 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 		setFeedback(null);
 		return task.run(async () => {
 			try {
-				const result = (await mutation.mutateAsync(action)) as T;
-				if (!ticket.current()) return null;
+				const result = (await mutation.mutateAsync({
+					action,
+					current: () => ticket.current() && (formCurrent?.() ?? true),
+				})) as T | null;
+				if (!result || !ticket.current()) return null;
 				if (!result.success) {
 					setError(failureMessage(result as ActionFailure));
 					return null;
@@ -117,7 +129,7 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 			}
 		}, ticket.finish);
 	}
-	async function handlePolicySubmit(values: EscalationPolicyFormValues) {
+	async function handlePolicySubmit(values: EscalationPolicyFormValues, current: () => boolean) {
 		if (!overview || isError) return false;
 		const input = { ...values, expectedRevision: overview.policy.revision };
 		return Boolean(
@@ -128,24 +140,27 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 					result.success && result.data.changed
 						? t("settings.approvalEscalation.toast.saved", "Escalation policy saved")
 						: t("settings.approvalEscalation.toast.unchanged", "No changes to save"),
+				current,
 			),
 		);
 	}
-	async function handleTransfer(request: EscalationTransferRequest) {
+	async function handleTransfer(request: EscalationTransferRequest, current: () => boolean) {
 		return Boolean(
 			await command(
 				request,
 				() => transferApprovalEscalationAssignment(request),
 				() => t("settings.approvalEscalation.toast.transferred", "Approval assignment transferred"),
+				current,
 			),
 		);
 	}
-	async function handleDispose(attentionId: string, note: string) {
+	async function handleDispose(attentionId: string, note: string, current: () => boolean) {
 		return Boolean(
 			await command(
 				{ attentionId, note },
 				() => disposeApprovalEscalationAttention({ attentionId, note }),
 				() => t("settings.approvalEscalation.toast.disposed", "Attention item closed"),
+				current,
 			),
 		);
 	}

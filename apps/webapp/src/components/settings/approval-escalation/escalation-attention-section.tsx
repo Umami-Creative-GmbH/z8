@@ -10,7 +10,10 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { useRef, useState } from "react";
-import { listApprovalEscalationCandidates } from "@/app/[locale]/(app)/settings/approval-escalation/actions";
+import {
+	getApprovalEscalationOverview,
+	listApprovalEscalationCandidates,
+} from "@/app/[locale]/(app)/settings/approval-escalation/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,7 +36,10 @@ import {
 import type { EscalationAttentionView } from "@/lib/approvals/escalation/management-overview";
 import type { EscalationCandidateView } from "@/lib/approvals/escalation/transfer";
 import { Link } from "@/navigation";
-import { useApprovalCapability } from "../approval-settings/approval-capability";
+import {
+	assertApprovalReadCurrent,
+	useApprovalCapability,
+} from "../approval-settings/approval-capability";
 import {
 	useApprovalReadKey,
 	useApprovalTask,
@@ -187,7 +193,7 @@ function DisposeAttentionDialog({
 	item: EscalationAttentionView | null;
 	isSubmitting: boolean;
 	onClose: () => void;
-	onDispose: (attentionId: string, note: string) => Promise<boolean>;
+	onDispose: (attentionId: string, note: string, current: () => boolean) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
 	const task = useApprovalTask("attention-dispose-form", item?.id);
@@ -201,7 +207,10 @@ function DisposeAttentionDialog({
 		onSubmit: async ({ formApi }) => {
 			const ticket = activation.current;
 			if (!ticket?.current()) return;
-			if ((await onDispose(ticket.values.id, ticket.values.note)) && ticket.current()) {
+			if (
+				(await onDispose(ticket.values.id, ticket.values.note, ticket.current)) &&
+				ticket.current()
+			) {
 				formApi.reset();
 				onClose();
 			}
@@ -348,7 +357,10 @@ function TransferAssignmentForm({
 	isSubmitting: boolean;
 	targetKey: string | null;
 	onCancel: () => void;
-	onSubmit: (values: { recipientEmployeeId: string; reason: string }) => Promise<void>;
+	onSubmit: (
+		values: { recipientEmployeeId: string; reason: string },
+		current: () => boolean,
+	) => Promise<void>;
 }) {
 	const { t } = useTranslate();
 	const task = useApprovalTask("attention-transfer-form", targetKey);
@@ -365,7 +377,7 @@ function TransferAssignmentForm({
 			element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
 		onSubmit: async () => {
 			const ticket = activation.current;
-			if (ticket?.current()) await onSubmit(ticket.values);
+			if (ticket?.current()) await onSubmit(ticket.values, ticket.current);
 		},
 	});
 
@@ -485,7 +497,7 @@ function TransferAssignmentDialog({
 	isSubmitting: boolean;
 	recheckAccess: () => void;
 	onClose: () => void;
-	onTransfer: (request: EscalationTransferRequest) => Promise<boolean>;
+	onTransfer: (request: EscalationTransferRequest, current: () => boolean) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
 	const target = transferTarget(item);
@@ -503,11 +515,12 @@ function TransferAssignmentDialog({
 	const candidates = useQuery({
 		queryKey: ["approval-escalation-candidates", readKey, targetKey],
 		queryFn: async () => {
+			assertApprovalReadCurrent(capability);
 			const result = await listApprovalEscalationCandidates(target ?? { assignmentId: "" });
-			if (capability?.current() === false) return null;
+			assertApprovalReadCurrent(capability);
 			if (result.success) return result.data;
 			if (result.code === "AuthenticationError") {
-				capability?.retire(result.code);
+				capability?.retire(result.code, getApprovalEscalationOverview);
 				return null;
 			}
 			if (result.code === "AuthorizationError") {
@@ -572,7 +585,7 @@ function TransferAssignmentDialog({
 							currentApproverName={candidates.data.currentApprover.name}
 							isSubmitting={isSubmitting}
 							onCancel={close}
-							onSubmit={async (values) => {
+							onSubmit={async (values, current) => {
 								if (!target) return;
 								const reason = values.reason.trim() || undefined;
 								const fingerprint = JSON.stringify([values.recipientEmployeeId, reason ?? null]);
@@ -582,13 +595,16 @@ function TransferAssignmentDialog({
 										fingerprint,
 									};
 								}
-								const succeeded = await onTransfer({
-									...target,
-									recipientEmployeeId: values.recipientEmployeeId,
-									idempotencyKey: submission.current.key,
-									reason,
-								});
-								if (succeeded) close();
+								const succeeded = await onTransfer(
+									{
+										...target,
+										recipientEmployeeId: values.recipientEmployeeId,
+										idempotencyKey: submission.current.key,
+										reason,
+									},
+									current,
+								);
+								if (succeeded && current()) close();
 							}}
 						/>
 					</fieldset>
@@ -636,8 +652,8 @@ export function EscalationAttentionCard({
 	isRetryingDelivery: boolean;
 	recheckAccess: () => void;
 	onRecheck: () => void;
-	onDispose: (attentionId: string, note: string) => Promise<boolean>;
-	onTransfer: (request: EscalationTransferRequest) => Promise<boolean>;
+	onDispose: (attentionId: string, note: string, current: () => boolean) => Promise<boolean>;
+	onTransfer: (request: EscalationTransferRequest, current: () => boolean) => Promise<boolean>;
 	onRetryDelivery: (attentionId: string) => void;
 }) {
 	const { t } = useTranslate();

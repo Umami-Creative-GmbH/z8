@@ -123,7 +123,12 @@ export function ApprovalTaskScope({
 			>
 				{!withdrawn &&
 					(capability ? (
-						<ApprovalCapabilityBoundary capability={capability} scope={sessionScope}>
+						<ApprovalCapabilityBoundary
+							capability={capability}
+							scope={sessionScope}
+							readId={readId}
+							active={available && active}
+						>
 							{children}
 						</ApprovalCapabilityBoundary>
 					) : (
