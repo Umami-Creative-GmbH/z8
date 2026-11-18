@@ -12,12 +12,12 @@ const { pushMock, useQueryMock, invalidateQueriesMock, sessionMock } = vi.hoiste
 
 vi.mock("@/lib/auth-client", () => ({ useSession: sessionMock }));
 
-vi.mock("@tanstack/react-query", () => ({
-	useQuery: useQueryMock,
-	useQueryClient: () => ({
+vi.mock("@tanstack/react-query", () => {
+	const client = {
 		invalidateQueries: invalidateQueriesMock,
-	}),
-}));
+	};
+	return { useQuery: useQueryMock, useQueryClient: () => client };
+});
 
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
@@ -158,33 +158,36 @@ describe("Platform admin users page", () => {
 		window.history.replaceState(null, "", "/platform-admin/users");
 		useQueryMock.mockReturnValue({
 			data: {
-				data: [
-					{
-						id: "usr_abcdef1234567890",
-						name: "Ada Lovelace",
-						email: "ada@example.com",
-						emailVerified: true,
-						role: "user",
-						banned: false,
-						banReason: null,
-						banExpires: null,
-						createdAt: new Date("2026-05-01T08:00:00Z"),
-						image: "https://example.com/avatar.png",
-						organizations: [
-							{
-								id: "org-acme",
-								name: "Acme Corp",
-								slug: "acme-corp",
-								role: "owner",
-								status: "approved",
-							},
-						],
-					},
-				],
-				total: 1,
-				page: 1,
-				pageSize: 20,
-				totalPages: 1,
+				success: true,
+				data: {
+					data: [
+						{
+							id: "usr_abcdef1234567890",
+							name: "Ada Lovelace",
+							email: "ada@example.com",
+							emailVerified: true,
+							role: "user",
+							banned: false,
+							banReason: null,
+							banExpires: null,
+							createdAt: new Date("2026-05-01T08:00:00Z"),
+							image: "https://example.com/avatar.png",
+							organizations: [
+								{
+									id: "org-acme",
+									name: "Acme Corp",
+									slug: "acme-corp",
+									role: "owner",
+									status: "approved",
+								},
+							],
+						},
+					],
+					total: 1,
+					page: 1,
+					pageSize: 20,
+					totalPages: 1,
+				},
 			},
 			isLoading: false,
 			error: null,
@@ -265,7 +268,7 @@ describe("Platform admin users page", () => {
 		// The server owns totals; this route does not count the current page as the full result.
 		useQueryMock.mockReturnValue({
 			...result,
-			data: { data: [], total: 43, totalPages: 3 },
+			data: { success: true, data: { data: [], total: 43, totalPages: 3 } },
 			isLoading: false,
 		});
 		const view = render(<UsersPage />);
@@ -333,6 +336,7 @@ describe("Platform admin users page", () => {
 		const queryConfig = useQueryMock.mock.calls.at(-1)?.[0];
 		expect(queryConfig.queryKey).toEqual([
 			"admin-users",
+			"session",
 			'["actor","session","org"]',
 			"ada",
 			"active",
@@ -340,7 +344,10 @@ describe("Platform admin users page", () => {
 			1,
 		]);
 
-		await queryConfig.queryFn();
+		await queryConfig.queryFn({
+			queryKey: queryConfig.queryKey,
+			signal: new AbortController().signal,
+		});
 
 		expect(listUsersAction).toHaveBeenCalledWith(
 			{ search: "ada", status: "active", organizationId: "org-acme" },
@@ -361,6 +368,7 @@ describe("Platform admin users page", () => {
 		const queryConfig = useQueryMock.mock.calls.at(-1)?.[0];
 		expect(queryConfig.queryKey).toEqual([
 			"admin-users",
+			"session",
 			'["actor","session","org"]',
 			"ada",
 			"active",

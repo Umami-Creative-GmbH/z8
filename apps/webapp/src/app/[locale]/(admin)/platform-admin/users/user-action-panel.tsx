@@ -31,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { ServerActionResult } from "@/lib/effect/result";
 import type { PlatformUser, UserSession } from "@/lib/effect/services/platform-admin.service";
 import { runWithCleanup } from "@/lib/run-with-cleanup";
+import { isAccountAccessRefusal, type ReportAccountAccessRefusal } from "./account-access";
 import {
 	banUserAction,
 	listUserSessionsAction,
@@ -45,7 +46,12 @@ import {
 	useAccountLifetime,
 } from "./user-command-lifetime";
 
-type PanelProps = { user: PlatformUser; actor: string; onClose: () => void };
+type PanelProps = {
+	user: PlatformUser;
+	actor: string;
+	onClose: () => void;
+	onAccessRefused: ReportAccountAccessRefusal;
+};
 type BanDraft = { reason: string; expiry: string };
 type BanActivation = BanDraft & { userId: string; epoch: symbol; actor: string };
 
@@ -54,6 +60,7 @@ export function AccountActionPanel({
 	actor,
 	mode,
 	onClose,
+	onAccessRefused,
 }: PanelProps & {
 	mode: "ban" | "sessions" | "unban";
 }) {
@@ -62,6 +69,7 @@ export function AccountActionPanel({
 	const close = () => {
 		if (!hasAccountCommand()) onClose();
 	};
+	const panel = { user, actor, onClose, onAccessRefused };
 	return (
 		<ActionPanel
 			open
@@ -93,18 +101,18 @@ export function AccountActionPanel({
 					</p>
 				</ActionPanelHeader>
 				{mode === "sessions" ? (
-					<AccountSessions user={user} actor={actor} onClose={close} />
+					<AccountSessions {...panel} onClose={close} />
 				) : mode === "ban" ? (
-					<AccountBanForm user={user} actor={actor} onClose={onClose} />
+					<AccountBanForm {...panel} />
 				) : (
-					<AccountUnban user={user} actor={actor} onClose={onClose} />
+					<AccountUnban {...panel} />
 				)}
 			</ActionPanelContent>
 		</ActionPanel>
 	);
 }
 
-function AccountBanForm({ user, actor, onClose }: PanelProps) {
+function AccountBanForm({ user, actor, onClose, onAccessRefused }: PanelProps) {
 	const { t } = useTranslate();
 	const lifetime = useAccountLifetime();
 	const activation = useRef<BanActivation | null>(null);
@@ -125,6 +133,10 @@ function AccountBanForm({ user, actor, onClose }: PanelProps) {
 				return;
 			try {
 				const result = await banUserAction(command.userId, command.reason, command.expiry || null);
+				if (isAccountAccessRefusal(result)) {
+					if (command.epoch === lifetime.current) onAccessRefused(result);
+					return;
+				}
 				// Ban can commit before session invalidation fails: always refresh its canonical read.
 				void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 				if (command.epoch !== lifetime.current) return;
@@ -311,9 +323,9 @@ function AccountBanForm({ user, actor, onClose }: PanelProps) {
 	);
 }
 
-function AccountUnban({ user, onClose }: PanelProps) {
+function AccountUnban({ user, onClose, onAccessRefused }: PanelProps) {
 	const { t } = useTranslate();
-	const { pending, error, command } = useAccountCommand();
+	const { pending, error, command } = useAccountCommand(onAccessRefused);
 	return (
 		<>
 			<ActionPanelBody className="space-y-4">
@@ -350,7 +362,7 @@ function AccountUnban({ user, onClose }: PanelProps) {
 	);
 }
 
-function useAccountCommand() {
+function useAccountCommand(onAccessRefused: ReportAccountAccessRefusal) {
 	const { t } = useTranslate();
 	const lifetime = useAccountLifetime();
 	const queryClient = useQueryClient();
@@ -365,6 +377,10 @@ function useAccountCommand() {
 		await runWithCleanup(async () => {
 			try {
 				const result = await action();
+				if (isAccountAccessRefusal(result)) {
+					if (epoch === lifetime.current) onAccessRefused(result);
+					return;
+				}
 				void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 				if (epoch !== lifetime.current) return;
 				if (!result.success) {
@@ -387,9 +403,9 @@ function useAccountCommand() {
 	return { pending, error, command };
 }
 
-function AccountSessions({ user, onClose }: PanelProps) {
+function AccountSessions({ user, onClose, onAccessRefused }: PanelProps) {
 	const { t } = useTranslate();
-	const { pending, error: commandError, command } = useAccountCommand();
+	const { pending, error: commandError, command } = useAccountCommand(onAccessRefused);
 	const lifetime = useAccountLifetime();
 	const readId = useRef(0);
 	const [read, setRead] = useState<{
@@ -405,12 +421,15 @@ function AccountSessions({ user, onClose }: PanelProps) {
 			const result = await listUserSessionsAction(user.id);
 			if (epoch !== lifetime.current || id !== readId.current) return;
 			if (result.success) setRead({ data: result.data, loading: false, error: false });
-			else setRead((old) => ({ ...old, loading: false, error: true }));
+			else if (isAccountAccessRefusal(result)) {
+				setRead({ data: null, loading: false, error: true });
+				onAccessRefused(result);
+			} else setRead((old) => ({ ...old, loading: false, error: true }));
 		} catch {
 			if (epoch === lifetime.current && id === readId.current)
 				setRead((old) => ({ ...old, loading: false, error: true }));
 		}
-	}, [lifetime, user.id]);
+	}, [lifetime, onAccessRefused, user.id]);
 	useEffect(() => {
 		setRead({ data: null, loading: true, error: false });
 		void load();

@@ -1,9 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSession } from "@/lib/auth-client";
@@ -16,6 +16,12 @@ import {
 	type UserStatusFilter,
 } from "@/lib/platform-admin-users-page-sections";
 import { useRouter } from "@/navigation";
+import {
+	accountListsKey,
+	isAccountAccessRefusal,
+	type ReportAccountAccessRefusal,
+	retireAccountLists,
+} from "./account-access";
 import { listUsersAction } from "./actions";
 import { AccountActionPanel } from "./user-action-panel";
 import {
@@ -78,6 +84,7 @@ function UsersPageAdmission() {
 			actor={actor}
 			arrival={params.toString()}
 			actorId={session.data.user.id}
+			sessionId={session.data.session.id}
 		/>
 	);
 }
@@ -86,10 +93,12 @@ function UsersPageContent({
 	actor,
 	arrival,
 	actorId,
+	sessionId,
 }: {
 	actor: string;
 	arrival: string;
 	actorId: string;
+	sessionId: string;
 }) {
 	const params = new URLSearchParams(arrival);
 	const rawStatus = params.get("status");
@@ -113,19 +122,31 @@ function UsersPageContent({
 	const pending = useAccountCommandPending();
 	const { t } = useTranslate();
 	const router = useRouter();
+	const queryClient = useQueryClient();
+	const reportAccessRefusal = useCallback<ReportAccountAccessRefusal>(
+		(refusal) => void retireAccountLists(queryClient, sessionId, refusal),
+		[queryClient, sessionId],
+	);
 	const query = useQuery({
-		queryKey: ["admin-users", actor, search, status, organizationId, page],
-		queryFn: async () => {
+		queryKey: [...accountListsKey(sessionId), actor, search, status, organizationId, page],
+		queryFn: async ({ queryKey, signal }) => {
 			const result = await listUsersAction(
 				{ search, status, organizationId: organizationId || undefined },
 				page,
 				PAGE_SIZE,
 			);
-			if (!result.success) throw new Error(result.error);
-			return result.data;
+			if (isAccountAccessRefusal(result)) {
+				await retireAccountLists(queryClient, sessionId, result, { queryKey, signal });
+			} else if (!result.success) {
+				throw new Error(result.error);
+			}
+			return result;
 		},
 		retry: false,
 	});
+	const accessRefused = query.data?.success === false;
+	const accounts = query.data?.success ? query.data.data : undefined;
+	if (accessRefused && selection) setSelection(null);
 	useEffect(
 		() => () => {
 			if (searchTimeout.current) clearTimeout(searchTimeout.current);
@@ -145,6 +166,7 @@ function UsersPageContent({
 	const select = (user: PlatformUser, mode: "ban" | "sessions" | "unban") => {
 		if (
 			pending ||
+			accessRefused ||
 			query.isError ||
 			query.isFetching ||
 			(mode === "ban" && (user.role === "admin" || user.id === actorId))
@@ -185,15 +207,20 @@ function UsersPageContent({
 					</p>
 				)}
 			</section>
-			{query.isError && (
+			{(accessRefused || query.isError) && (
 				<div role="alert" className="rounded-lg border border-destructive/40 p-4 space-y-3">
 					<p>
-						{t(
-							"admin:admin.users.loadFailed",
-							"Could not load accounts. Retry to check current platform access and records.",
-						)}
+						{accessRefused
+							? t(
+									"admin:admin.users.authorityRequired",
+									"Platform administrator access is required. Organization roles do not grant platform access.",
+								)
+							: t(
+									"admin:admin.users.loadFailed",
+									"Could not load accounts. Retry to check current platform access and records.",
+								)}
 					</p>
-					{query.data && (
+					{accounts && (
 						<p>
 							{t(
 								"admin:admin.users.retainedAccounts",
@@ -210,9 +237,9 @@ function UsersPageContent({
 					</Button>
 				</div>
 			)}
-			{(!query.isError || query.data) && (
+			{!accessRefused && (!query.isError || accounts) && (
 				<PlatformAdminUsersTable
-					users={query.data?.data ?? []}
+					users={accounts?.data ?? []}
 					isLoading={query.isLoading}
 					isPending={pending || query.isError || query.isFetching}
 					onViewSessions={(user) => select(user, "sessions")}
@@ -220,11 +247,11 @@ function UsersPageContent({
 					onOpenBan={(user) => select(user, "ban")}
 				/>
 			)}
-			{query.data && (
+			{accounts && (
 				<PlatformAdminUsersPagination
 					page={page}
-					total={query.data.total}
-					totalPages={query.data.totalPages}
+					total={accounts.total}
+					totalPages={accounts.totalPages}
 					pageSize={PAGE_SIZE}
 					onPageChange={(nextPage) => {
 						if (hasAccountCommand()) return;
@@ -235,12 +262,13 @@ function UsersPageContent({
 					}}
 				/>
 			)}
-			{selection && (
+			{!accessRefused && selection && (
 				<AccountActionPanel
 					key={selection.arrival}
 					user={selection.user}
 					mode={selection.mode}
 					actor={actor}
+					onAccessRefused={reportAccessRefusal}
 					onClose={() => setSelection(null)}
 				/>
 			)}

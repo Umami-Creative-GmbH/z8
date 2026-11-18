@@ -63,10 +63,18 @@ function deferred<T>() {
 function mount(mode: "ban" | "sessions" | "unban" = "ban") {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	const close = vi.fn();
+	const refuse = vi.fn();
 	const tree = (user = account, visible = true, key = "first") => (
 		<QueryClientProvider client={client}>
 			<Activity mode={visible ? "visible" : "hidden"}>
-				<AccountActionPanel key={key} user={user} actor="actor" mode={mode} onClose={close} />
+				<AccountActionPanel
+					key={key}
+					user={user}
+					actor="actor"
+					mode={mode}
+					onClose={close}
+					onAccessRefused={refuse}
+				/>
 			</Activity>
 		</QueryClientProvider>
 	);
