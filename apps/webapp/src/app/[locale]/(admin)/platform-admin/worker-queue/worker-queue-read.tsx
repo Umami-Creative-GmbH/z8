@@ -1,8 +1,8 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
-import { createContext, use, useEffect, useRef } from "react";
+import { createContext, use, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useSession } from "@/lib/auth-client";
 import type { ServerActionResult } from "@/lib/effect/result";
@@ -11,6 +11,24 @@ import { WorkerQueueView } from "./worker-queue-view";
 
 const ReadContext = createContext({ contextKey: "", refresh: () => {} });
 export const useWorkerQueueContext = () => use(ReadContext);
+
+function isAccessRefusal(result: ServerActionResult<WorkerQueueSnapshot>) {
+	return (
+		!result.success &&
+		(result.code === "AuthorizationError" || result.code === "AuthenticationError")
+	);
+}
+
+type RouteRefusal = {
+	result: ServerActionResult<WorkerQueueSnapshot>;
+	id: symbol;
+	sessionId: string | null;
+};
+
+type QueueReadResult = {
+	result: ServerActionResult<WorkerQueueSnapshot>;
+	refusalId: symbol | null;
+};
 
 export function WorkerQueueRead({
 	initialResult,
@@ -22,6 +40,11 @@ export function WorkerQueueRead({
 	const { data, isPending, isRefetching, error } = useSession();
 	const sessionPending = isPending || isRefetching;
 	const { t } = useTranslate();
+	const [refusal, setRefusal] = useState<RouteRefusal | null>(null);
+	// A hidden or pending view cannot rely on its effects to remember the refused arrival.
+	if (isAccessRefusal(initialResult) && refusal?.result !== initialResult) {
+		setRefusal({ result: initialResult, id: Symbol(), sessionId: data?.session.id ?? null });
+	}
 	// Organization roles never admit a platform administrator. Pending retained sessions are not current.
 	// The canonical session resolver and server guard own bans and expiry, including expired bans.
 	if (sessionPending || error || !data?.user || data.user.role !== "admin") {
@@ -46,6 +69,7 @@ export function WorkerQueueRead({
 			userId={data.user.id}
 			sessionId={data.session.id}
 			initialResult={initialResult}
+			refusal={!refusal?.sessionId || refusal.sessionId === data.session.id ? refusal : null}
 			locale={locale}
 		/>
 	);
@@ -53,42 +77,51 @@ export function WorkerQueueRead({
 
 function QueueReadTask({
 	initialResult,
+	refusal,
 	locale,
 	contextKey,
 	userId,
 	sessionId,
 }: {
 	initialResult: ServerActionResult<WorkerQueueSnapshot>;
+	refusal: RouteRefusal | null;
 	locale: string;
 	contextKey: string;
 	userId: string;
 	sessionId: string;
 }) {
 	const { t } = useTranslate();
+	const queryClient = useQueryClient();
+	const queryKey = useMemo(() => ["worker-queue-read", userId, sessionId], [userId, sessionId]);
+	const refusalId = refusal?.id ?? null;
+	const previousArrival = useRef(initialResult);
 	const belongsToLogin = ({ scope }: WorkerQueueSnapshot) =>
 		scope.userId === userId && scope.sessionId === sessionId;
-	const query = useQuery({
-		queryKey: ["worker-queue-read", userId, sessionId],
+	const query = useQuery<QueueReadResult>({
+		queryKey,
 		queryFn: async ({ signal }) => {
 			const result = await getWorkerQueueSnapshot(sessionId);
 			// The public action transport keeps running; a retired observer cannot adopt its late result.
 			if (signal.aborted) throw new Error("Retired worker queue read");
 			if (result.success && !belongsToLogin(result.data))
 				throw new Error("Worker queue snapshot belongs to another login");
-			if (
-				!result.success &&
-				result.code !== "AuthorizationError" &&
-				result.code !== "AuthenticationError"
-			)
-				throw new Error(result.error);
-			return result;
+			if (!result.success && !isAccessRefusal(result)) throw new Error(result.error);
+			return { result, refusalId };
 		},
 		initialData:
-			initialResult.success && belongsToLogin(initialResult.data) ? initialResult : undefined,
+			initialResult.success && belongsToLogin(initialResult.data)
+				? { result: initialResult, refusalId: null }
+				: undefined,
 		enabled: false,
 		retry: false,
 	});
-	const previousArrival = useRef(initialResult);
+	useLayoutEffect(() => {
+		if (!refusal || queryClient.getQueryData<QueueReadResult>(queryKey)?.refusalId === refusal.id)
+			return;
+		// A refused route response retires both the saved snapshot and any earlier in-flight read.
+		void queryClient.cancelQueries({ queryKey, exact: true });
+		queryClient.setQueryData(queryKey, { result: refusal.result, refusalId: refusal.id });
+	}, [queryClient, queryKey, refusal]);
 	useEffect(() => {
 		if (previousArrival.current === initialResult) return;
 		previousArrival.current = initialResult;
@@ -97,7 +130,11 @@ function QueueReadTask({
 	const refresh = () => {
 		void query.refetch();
 	};
-	const stats = query.data?.success ? query.data.data.stats : undefined;
+	const current = query.data;
+	const stats =
+		current?.result.success && (!refusalId || current.refusalId === refusalId)
+			? current.result.data.stats
+			: undefined;
 	return (
 		<ReadContext value={{ contextKey, refresh }}>
 			<div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
