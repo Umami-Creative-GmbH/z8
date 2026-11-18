@@ -688,8 +688,11 @@ describe("org-admin settings route access", () => {
 	});
 
 	it("keeps audit log and permissions settings surfaces on shared settings access helpers", () => {
-		const auditLogSource = stripComments(
-			readTestText(join(SETTINGS_ROOT, "audit-log/page.tsx"), "utf8"),
+		const auditAliasSource = stripComments(
+			readTestText(
+				join(SETTINGS_ROOT, "../../../../components/settings/audit-export/audit-activity-alias.tsx"),
+				"utf8",
+			),
 		);
 		const auditLogActionsSource = stripComments(
 			readTestText(join(SETTINGS_ROOT, "audit-log/actions.ts"), "utf8"),
@@ -701,12 +704,21 @@ describe("org-admin settings route access", () => {
 			readTestText(join(SETTINGS_ROOT, "permissions/actions.ts"), "utf8"),
 		);
 
-		expect(auditLogSource.includes("requireOrgAdminSettingsAccess(")).toBe(
-			true,
+		const aliasGuard = "await requireOrgAdminSettingsAccess()";
+		const aliasRedirect = "return redirectWithLocale(";
+		expect(auditAliasSource).toContain(aliasGuard);
+		expect(auditAliasSource).toContain(aliasRedirect);
+		expect(auditAliasSource.indexOf(aliasGuard)).toBeLessThan(
+			auditAliasSource.indexOf(aliasRedirect),
 		);
-		expect(
-			auditLogSource.includes('authContext.employee?.role !== "admin"'),
-		).toBe(false);
+		for (const route of ["audit-log/page.tsx", "enterprise/audit-log/page.tsx"]) {
+			const source = stripComments(readTestText(join(SETTINGS_ROOT, route), "utf8"));
+			expect(source).toContain(
+				'import { AuditActivityAlias } from "@/components/settings/audit-export/audit-activity-alias"',
+			);
+			expect(source).toContain("<AuditActivityAlias searchParams={searchParams} />");
+			expect(source).not.toContain('authContext.employee?.role !== "admin"');
+		}
 		expect(
 			auditLogActionsSource.includes('requires: "orgAdmin"'),
 		).toBe(true);
@@ -988,7 +1000,10 @@ describe("org-admin settings route access", () => {
 
 			const source = stripComments(readTestText(absolutePath, "utf8"));
 
-			if (!source.includes("requireOrgAdminSettingsAccess(")) {
+			const usesGuardedAuditAlias =
+				relativePath === "enterprise/audit-log/page.tsx" &&
+				source.includes("<AuditActivityAlias searchParams={searchParams} />");
+			if (!source.includes("requireOrgAdminSettingsAccess(") && !usesGuardedAuditAlias) {
 				offenders.push(relativePath);
 				continue;
 			}
