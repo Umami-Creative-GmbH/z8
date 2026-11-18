@@ -267,11 +267,11 @@ describe("email template settings actions", () => {
 		expect(passwordReset?.starterDraftPlainText).not.toContain("stale custom content");
 	});
 
-	it("saves sanitized templates scoped to the active organization", async () => {
+	it("saves sanitized rich editor templates scoped to the active organization", async () => {
 		const result = await saveEmailTemplate({
 			templateKey: "password-reset",
 			subject: "Reset {{userName}}",
-			html: '<p>{{resetUrl}}</p><script>alert("x")</script>',
+			html: '<style>@media (prefers-color-scheme: dark){li::marker{color:#c4c4c4}}</style><p>{{resetUrl}}</p><script>alert("x")</script>',
 			editorDocument: { root: { type: "email" } },
 		});
 

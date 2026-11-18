@@ -75,9 +75,8 @@ export function validatePlatformSystemEmailTemplateInput(
 	) {
 		const contentValidation = validateTemplateContent({
 			subject: templateInput.subject,
-			html: templateInput.plainText
-				? `${templateInput.html}\n${templateInput.plainText}`
-				: templateInput.html,
+			html: templateInput.html,
+			plainText: templateInput.plainText,
 			allowedVariables: definition.variables,
 		});
 

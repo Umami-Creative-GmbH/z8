@@ -16,6 +16,7 @@ const allowedVariables = [
 		example: "https://example.com",
 	},
 ];
+const editorStyle = "<style>@media (prefers-color-scheme: dark){li::marker{color:#c4c4c4}}</style>";
 
 describe("email template validation", () => {
 	it("extracts variables from subject and body", () => {
@@ -45,6 +46,32 @@ describe("email template validation", () => {
 
 		expect(result.success).toBe(false);
 		expect(result.errors).toContain("Malformed variable placeholder syntax");
+	});
+
+	it.each([
+		["subject", { subject: "Hi employeeName}}" }],
+		["HTML", { html: `${editorStyle}<p>Hi employeeName}}</p>` }],
+		["plain text", { plainText: editorStyle }],
+	] as const)("rejects unmatched closing braces in the email's %s", (_body, overrides) => {
+		const result = validateTemplateContent({
+			subject: "Hi {{employeeName}}",
+			html: `${editorStyle}<p>Hi {{employeeName}}</p>`,
+			allowedVariables,
+			...overrides,
+		});
+
+		expect(result.errors).toContain("Malformed variable placeholder syntax");
+	});
+
+	it("keeps the raw size limit when the editor supplies discarded CSS", () => {
+		const result = validateTemplateContent({
+			subject: "Hi {{employeeName}}",
+			html: `${editorStyle}<p>Hi {{employeeName}}</p>`,
+			plainText: "a".repeat(200000),
+			allowedVariables,
+		});
+
+		expect(result.errors).toContain("HTML body must be 200000 characters or fewer");
 	});
 
 	it("escapes interpolated values", () => {

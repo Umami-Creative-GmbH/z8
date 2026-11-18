@@ -57,6 +57,7 @@ const ALLOWED_EMAIL_HTML_ATTRIBUTES = {
 interface ValidateTemplateContentInput {
 	subject: string;
 	html: string;
+	plainText?: string | null;
 	allowedVariables: EmailTemplateVariableDefinition[];
 }
 
@@ -84,9 +85,12 @@ export function extractTemplateVariables(content: string): string[] {
 export function validateTemplateContent({
 	subject,
 	html,
+	plainText,
 	allowedVariables,
 }: ValidateTemplateContentInput): ValidateTemplateContentResult {
 	const errors = new Set<string>();
+	const body = plainText ? `${html}\n${plainText}` : html;
+	const bodyTooLong = body.length > 200000;
 
 	if (!subject.trim()) {
 		errors.add("Subject is required");
@@ -96,21 +100,26 @@ export function validateTemplateContent({
 		errors.add("Subject must be 180 characters or fewer");
 	}
 
-	if (!html.trim()) {
+	if (!body.trim()) {
 		errors.add("HTML body is required");
 	}
 
-	if (html.length > 200000) {
+	if (bodyTooLong) {
 		errors.add("HTML body must be 200000 characters or fewer");
 	}
 
-	const combinedContent = `${subject}\n${html}`;
+	const combinedContent = `${subject}\n${body}`;
 	const contentWithoutValidPlaceholders = combinedContent.replace(PLACEHOLDER_PATTERN, "");
 
-	if (
-		contentWithoutValidPlaceholders.includes("{{") ||
-		contentWithoutValidPlaceholders.includes("}}")
-	) {
+	// The editor emits nested CSS with adjacent closing braces. The email sanitizer
+	// discards those style blocks. Keep checking raw variables and literal plain text.
+	const hasUnmatchedClosingBraces =
+		contentWithoutValidPlaceholders.includes("}}") &&
+		(bodyTooLong ||
+			`${subject}\n${sanitizeEmailHtml(html)}\n${plainText ?? ""}`
+				.replace(PLACEHOLDER_PATTERN, "")
+				.includes("}}"));
+	if (contentWithoutValidPlaceholders.includes("{{") || hasUnmatchedClosingBraces) {
 		errors.add("Malformed variable placeholder syntax");
 	}
 

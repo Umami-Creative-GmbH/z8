@@ -80,6 +80,8 @@ import {
 	sendPlatformSystemEmailTemplateTest,
 } from "./actions";
 
+const editorStyle = "<style>@media (prefers-color-scheme: dark){li::marker{color:#c4c4c4}}</style>";
+
 describe("platform system email template actions", () => {
 	beforeEach(() => {
 		mocks.conditions = [];
@@ -185,6 +187,23 @@ describe("platform system email template actions", () => {
 		expect(mocks.insertValues).toBeUndefined();
 	});
 
+	it("saves rich editor output and stores only sanitized email HTML", async () => {
+		const draft = {
+			templateKey: "billing-trial-ending" as const,
+			subject: "Trial {{organizationName}}",
+			html: `${editorStyle}<p><strong>{{organizationName}}</strong></p>`,
+			plainText: "Trial {{organizationName}}",
+			editorDocument: { type: "doc", content: [] },
+		};
+
+		expect(await savePlatformSystemEmailTemplate(draft)).toEqual({ success: true });
+		expect(mocks.insertValues).toMatchObject({
+			...draft,
+			html: "<p><strong>{{organizationName}}</strong></p>",
+		});
+		expect(mocks.sendEmail).not.toHaveBeenCalled();
+	});
+
 	it("resets a global platform system template", async () => {
 		const result = await resetPlatformSystemEmailTemplate("billing-trial-ending");
 
@@ -198,7 +217,7 @@ describe("platform system email template actions", () => {
 		const result = await sendPlatformSystemEmailTemplateTest({
 			templateKey: "billing-trial-ending",
 			subject: "Trial {{organizationName}}",
-			html: '<a href="{{billingUrl}}">Billing</a>',
+			html: `${editorStyle}<a href="{{billingUrl}}">Billing</a>`,
 			editorDocument: { root: { type: "email" } },
 		});
 

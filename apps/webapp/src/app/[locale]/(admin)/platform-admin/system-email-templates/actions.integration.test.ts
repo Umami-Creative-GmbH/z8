@@ -152,20 +152,20 @@ describe("global system overrides against canonical disposable PostgreSQL", () =
 			)?.override?.subject,
 		).toBe(before?.override?.subject);
 	});
-	it("records the existing canonical rich-editor CSS refusal without replacing saved copy", async () => {
+	it("persists rich editor output with sanitized HTML and reloads the exact draft", async () => {
 		state.role = "admin";
-		const result = await savePlatformSystemEmailTemplate({
-			templateKey: "billing-trial-ending",
-			subject: "Synthetic rich CSS repro",
-			html: "<style>@media (prefers-color-scheme: dark){li::marker{color:#c4c4c4}}</style><p>Synthetic body {{organizationName}}</p>",
+		const html = "<p><strong>Synthetic body {{organizationName}}</strong></p>";
+		const draft = {
+			templateKey: "billing-trial-ending" as const,
+			subject: "Synthetic rich editor body",
+			html: `<style>@media (prefers-color-scheme: dark){li::marker{color:#c4c4c4}}</style>${html}`,
 			plainText: "Synthetic body {{organizationName}}",
 			editorDocument: { type: "doc" },
-		});
-		expect(result).toEqual({ success: false, errors: ["Malformed variable placeholder syntax"] });
+		};
+		expect(await savePlatformSystemEmailTemplate(draft)).toEqual({ success: true });
 		expect(
-			(await listPlatformSystemEmailTemplates()).find(
-				(entry) => entry.key === "billing-trial-ending",
-			)?.override?.subject,
-		).not.toBe("Synthetic rich CSS repro");
+			(await listPlatformSystemEmailTemplates()).find((entry) => entry.key === draft.templateKey)
+				?.override,
+		).toMatchObject({ ...draft, html });
 	});
 });

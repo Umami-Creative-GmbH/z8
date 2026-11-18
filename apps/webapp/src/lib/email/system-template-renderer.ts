@@ -1,6 +1,9 @@
 import type { PlatformSystemEmailTemplateKey } from "@/db/schema";
 import { createLogger } from "@/lib/logger";
-import { getPlatformSystemEmailTemplateOverride } from "./system-template-overrides";
+import {
+	getPlatformSystemEmailTemplateOverride,
+	type PlatformSystemEmailTemplateOverride,
+} from "./system-template-overrides";
 import { getPlatformSystemEmailTemplateDefinition } from "./system-template-registry";
 import {
 	interpolateTemplate,
@@ -50,7 +53,7 @@ export async function renderPlatformSystemEmailTemplate({
 		};
 	};
 
-	let override;
+	let override: PlatformSystemEmailTemplateOverride | null;
 	try {
 		override = await getPlatformSystemEmailTemplateOverride(templateKey);
 	} catch (error) {
@@ -71,7 +74,8 @@ export async function renderPlatformSystemEmailTemplate({
 
 	const validation = validateTemplateContent({
 		subject: override.subject,
-		html: override.plainText ? `${override.html}\n${override.plainText}` : override.html,
+		html: override.html,
+		plainText: override.plainText,
 		allowedVariables: definition.variables,
 	});
 

@@ -1,6 +1,9 @@
 import type { EmailTemplateKey } from "@/db/schema";
 import { createLogger } from "@/lib/logger";
-import { getEnabledOrganizationEmailTemplate } from "./template-overrides";
+import {
+	type EnabledOrganizationEmailTemplate,
+	getEnabledOrganizationEmailTemplate,
+} from "./template-overrides";
 import { getEmailTemplateDefinition } from "./template-registry";
 import {
 	interpolateTemplate,
@@ -49,7 +52,7 @@ export async function renderOrganizationEmailTemplate({
 		return defaultTemplate();
 	}
 
-	let override;
+	let override: EnabledOrganizationEmailTemplate | null;
 	try {
 		override = await getEnabledOrganizationEmailTemplate(organizationId, templateKey);
 	} catch (error) {
@@ -66,7 +69,8 @@ export async function renderOrganizationEmailTemplate({
 
 	const validation = validateTemplateContent({
 		subject: override.subject,
-		html: override.plainText ? `${override.html}\n${override.plainText}` : override.html,
+		html: override.html,
+		plainText: override.plainText,
 		allowedVariables: definition.variables,
 	});
 

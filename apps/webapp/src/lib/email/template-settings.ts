@@ -63,7 +63,8 @@ export function validateEmailTemplateInput(
 	) {
 		const contentValidation = validateTemplateContent({
 			subject: input.subject,
-			html: input.plainText ? `${input.html}\n${input.plainText}` : input.html,
+			html: input.html,
+			plainText: input.plainText,
 			allowedVariables: definition.variables,
 		});
 
