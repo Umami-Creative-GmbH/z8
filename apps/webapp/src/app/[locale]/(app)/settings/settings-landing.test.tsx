@@ -1,5 +1,6 @@
 /* @vitest-environment jsdom */
 
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Activity, type ReactNode } from "react";
@@ -69,6 +70,15 @@ function landing(
 	);
 }
 
+function renderDirectory(content: ReactNode) {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	return render(content, {
+		wrapper: ({ children }) => (
+			<QueryClientProvider client={client}>{children}</QueryClientProvider>
+		),
+	});
+}
+
 beforeEach(() => {
 	mocks.session.isPending = false;
 	mocks.session.data.user.id = "actor-a";
@@ -90,14 +100,14 @@ beforeEach(() => {
 describe("Settings landing public directory", () => {
 	it("keeps feature-disabled destinations unavailable without inventing an enable action", () => {
 		mocks.settings.projectsEnabled = false;
-		render(landing());
+		renderDirectory(landing());
 		expect(screen.getByText("Projects", { selector: "span" })).toBeTruthy();
 		expect(screen.queryByRole("link", { name: /^Projects/ })).toBeNull();
 		expect(screen.queryByRole("button", { name: /enable/i })).toBeNull();
 	});
 
 	it("does not revive an old directory when Activity returns in another organization", () => {
-		const view = render(<Activity mode="visible">{landing()}</Activity>);
+		const view = renderDirectory(<Activity mode="visible">{landing()}</Activity>);
 		view.rerender(<Activity mode="hidden">{landing()}</Activity>);
 		mocks.session.data.session.activeOrganizationId = "org-b";
 		mocks.scope.activeOrganizationId = "org-b";
@@ -108,7 +118,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("leads with account and organization context and opens existing localized destinations", async () => {
-		render(landing());
+		renderDirectory(landing());
 		expect(screen.getByText("Fixture account")).toBeTruthy();
 		expect(screen.getByText("Fixture organization")).toBeTruthy();
 		const user = userEvent.setup();
@@ -123,7 +133,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("distinguishes no eligible settings from a search with no matches", async () => {
-		render(
+		renderDirectory(
 			<SettingsLanding
 				readId="empty"
 				userId="actor-a"
@@ -142,7 +152,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("hides retained destinations while the session is pending", () => {
-		const view = render(landing());
+		const view = renderDirectory(landing());
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 		mocks.session.isPending = true;
 		view.rerender(landing());
@@ -151,7 +161,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("retains the local search when a same-scope pending session settles", async () => {
-		const view = render(landing());
+		const view = renderDirectory(landing());
 		await userEvent
 			.setup()
 			.type(screen.getByRole("searchbox", { name: "Search settings" }), "profile");
@@ -166,7 +176,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("never reopens an admin directory when a replacement session resolves as a member", () => {
-		const view = render(landing());
+		const view = renderDirectory(landing());
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 		mocks.session.data.session.id = "login-b";
 		mocks.session.isPending = true;
@@ -187,7 +197,7 @@ describe("Settings landing public directory", () => {
 	});
 
 	it("does not reopen either retired server read when the original session returns", () => {
-		const view = render(landing());
+		const view = renderDirectory(landing());
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
 		mocks.session.data.session.id = "login-b";
 		view.rerender(landing());
@@ -208,14 +218,41 @@ describe("Settings landing public directory", () => {
 		const owner = landing("owner-read").props;
 		mocks.scope.employeeId = null;
 		mocks.scope.role = null;
-		render(<SettingsLanding {...owner} employeeId={null} employeeRole={null} />);
+		renderDirectory(<SettingsLanding {...owner} employeeId={null} employeeRole={null} />);
 		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+	});
+
+	it("keeps a retired directory withdrawn across organization provider remounts", () => {
+		const oldAdminDirectory = landing("retired-admin-read");
+		const organizationView = (organizationId: string, content = oldAdminDirectory) => (
+			<section key={organizationId}>{content}</section>
+		);
+		const view = renderDirectory(organizationView("org-a"));
+		expect(screen.getByRole("link", { name: /Employees/ })).toBeTruthy();
+
+		mocks.session.data.session.activeOrganizationId = "org-b";
+		mocks.scope.activeOrganizationId = "org-b";
+		mocks.settings.organizationId = "org-b";
+		view.rerender(organizationView("org-b"));
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+
+		mocks.session.data.session.activeOrganizationId = "org-a";
+		mocks.scope.activeOrganizationId = "org-a";
+		mocks.settings.organizationId = "org-a";
+		view.rerender(organizationView("org-a"));
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+
+		mocks.scope.role = "employee";
+		view.rerender(organizationView("org-a", landing("fresh-member-read", "login-a", "member")));
+		expect(screen.queryByRole("link", { name: /Employees/ })).toBeNull();
+		expect(screen.getByRole("link", { name: /Profile/ })).toBeTruthy();
 	});
 
 	it.each(["organization", "actor", "employee", "role", "store", "error"])(
 		"retires an old directory after %s changes, including return to A",
 		async (change) => {
-			const view = render(landing());
+			const view = renderDirectory(landing());
 			if (change === "organization") mocks.session.data.session.activeOrganizationId = "org-b";
 			if (change === "actor") mocks.session.data.user.id = "actor-b";
 			if (change === "employee") mocks.scope.employeeId = "employee-b";
