@@ -27,6 +27,7 @@ import {
 	SidebarMenuItem,
 	useSidebar,
 } from "@/components/ui/sidebar";
+import { useOrganization } from "@/hooks/use-organization";
 import type { UserOrganization } from "@/lib/auth-helpers";
 import { saveLastOrganization } from "@/lib/org-persistence";
 import { useRouter } from "@/navigation";
@@ -46,9 +47,19 @@ export function OrganizationSwitcher({
 	const { t } = useTranslate();
 	const { refresh } = useRouter();
 	const { isMobile } = useSidebar();
+	const { refetch: refetchOrganization } = useOrganization();
 	const [switching, setSwitching] = useState(false);
 	const [createDialogOpen, setCreateDialogOpen] = useState(false);
 	const resetOrgSettings = useOrganizationSettings((state) => state.reset);
+
+	function recoverFromSwitchFailure(message?: string) {
+		toast.error(
+			message ||
+				t("organization.switchFailed", "Failed to switch organization"),
+		);
+		setSwitching(false);
+		void refetchOrganization();
+	}
 
 	const handleSwitchOrganization = async (organizationId: string) => {
 		if (organizationId === currentOrganization?.id) return;
@@ -64,10 +75,7 @@ export function OrganizationSwitcher({
 		}).catch(() => null);
 
 		if (!response) {
-			toast.error(
-				t("organization.switchFailed", "Failed to switch organization"),
-			);
-			setSwitching(false);
+			recoverFromSwitchFailure();
 			return;
 		}
 
@@ -79,20 +87,13 @@ export function OrganizationSwitcher({
 				);
 				return;
 			}
-			toast.error(
-				error?.error ||
-					t("organization.switchFailed", "Failed to switch organization"),
-			);
-			setSwitching(false);
+			recoverFromSwitchFailure(error?.error);
 			return;
 		}
 
 		const result = await response.json().catch(() => null);
 		if (!result) {
-			toast.error(
-				t("organization.switchFailed", "Failed to switch organization"),
-			);
-			setSwitching(false);
+			recoverFromSwitchFailure();
 			return;
 		}
 
