@@ -610,6 +610,12 @@ export async function getVerifiedOrgContext(
 // CASL AUTHORIZATION
 // ============================================
 
+type ExpectedPrincipalScope = {
+	userId: string;
+	sessionId: string;
+	organizationId: string;
+};
+
 /**
  * Build CASL principal context from current auth state.
  * This loads all necessary data to construct abilities.
@@ -627,7 +633,9 @@ export async function getVerifiedOrgContext(
  * }
  * ```
  */
-export async function getPrincipalContext(): Promise<PrincipalContext | null> {
+export async function getPrincipalContext(
+	expected?: ExpectedPrincipalScope,
+): Promise<PrincipalContext | null> {
 	const session = await getRequestSession();
 
 	if (
@@ -641,6 +649,14 @@ export async function getPrincipalContext(): Promise<PrincipalContext | null> {
 	const userId = session.user.id;
 	const isPlatformAdmin = session.user.role === "admin";
 	const activeOrganizationId = session.session?.activeOrganizationId || null;
+	if (
+		expected &&
+		(expected.userId !== userId ||
+			expected.sessionId !== session.session.id ||
+			expected.organizationId !== activeOrganizationId)
+	) {
+		return null;
+	}
 	if (
 		activeOrganizationId &&
 		!(await canAccessOrganization(session.session, activeOrganizationId))
@@ -853,8 +869,8 @@ export async function requireOrgAdminSettingsAccess(): Promise<{
  * }
  * ```
  */
-export async function getAbility(): Promise<AppAbility | null> {
-	const principal = await getPrincipalContext();
+export async function getAbility(expected?: ExpectedPrincipalScope): Promise<AppAbility | null> {
+	const principal = await getPrincipalContext(expected);
 
 	if (!principal) {
 		return null;

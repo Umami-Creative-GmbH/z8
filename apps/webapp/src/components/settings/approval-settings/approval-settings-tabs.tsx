@@ -4,7 +4,7 @@ import { useTranslate } from "@tolgee/react";
 import { useSearchParams } from "next/navigation";
 import { type ReactNode, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ApprovalTaskScope } from "./approval-task-scope";
+import { type ApprovalTaskAdmission, ApprovalTaskScope } from "./approval-task-scope";
 
 const TABS = [
 	"policies",
@@ -19,13 +19,11 @@ export type ApprovalSettingsTab = (typeof TABS)[number];
 
 export function ApprovalSettingsTabs({
 	panels,
-	userId,
-	organizationId,
+	admission,
 	readId,
 }: {
 	panels: Partial<Record<ApprovalSettingsTab, ReactNode>>;
-	userId?: string;
-	organizationId?: string;
+	admission?: ApprovalTaskAdmission;
 	readId?: string;
 }) {
 	const { t } = useTranslate();
@@ -83,10 +81,9 @@ export function ApprovalSettingsTabs({
 				{tabs.map((tab) => (
 					<TabsContent key={tab} value={tab} keepMounted className="min-w-0">
 						{active === tab || visited.has(tab) ? (
-							userId && organizationId && readId ? (
+							admission && readId ? (
 								<ApprovalTaskScope
-									userId={userId}
-									organizationId={organizationId}
+									admission={admission}
 									readId={readId}
 									active={active === tab}
 									arrival={`${active}:${tab}`}

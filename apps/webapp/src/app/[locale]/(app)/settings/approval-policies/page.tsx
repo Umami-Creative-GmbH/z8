@@ -16,11 +16,19 @@ import { getAbility, getCurrentSettingsRouteContext } from "@/lib/auth-helpers";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 
 async function ApprovalPoliciesSettingsContent() {
-	const [context, ability] = await Promise.all([getCurrentSettingsRouteContext(), getAbility()]);
+	const context = await getCurrentSettingsRouteContext();
 	const organizationId = context?.authContext.session.activeOrganizationId;
-	const canConfigurePolicies = context?.accessTier === "orgAdmin";
+	if (!context || !organizationId) return redirectWithLocale("/settings");
+
+	const sessionScope = {
+		userId: context.authContext.user.id,
+		sessionId: context.sessionId,
+		organizationId,
+	};
+	const ability = await getAbility(sessionScope);
+	const canConfigurePolicies = context.accessTier === "orgAdmin";
 	const canManageEscalation = ability?.can("manage", "Approval") ?? false;
-	if (!organizationId || (!canConfigurePolicies && !canManageEscalation)) {
+	if (!canConfigurePolicies && !canManageEscalation) {
 		return redirectWithLocale("/settings");
 	}
 
@@ -55,10 +63,13 @@ async function ApprovalPoliciesSettingsContent() {
 	const readId = crypto.randomUUID();
 	return (
 		<ApprovalSettingsTabs
-			key={organizationId}
+			key={JSON.stringify([organizationId, context.sessionId])}
 			panels={panels}
-			userId={context.authContext.user.id}
-			organizationId={organizationId}
+			admission={{
+				...sessionScope,
+				employeeId: context.authContext.employee?.id ?? null,
+				employeeRole: context.authContext.employee?.role ?? null,
+			}}
 			readId={readId}
 		/>
 	);

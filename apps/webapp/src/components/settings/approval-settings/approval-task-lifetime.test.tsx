@@ -10,7 +10,11 @@ import { ApprovalTriageSettingsForm } from "./triage-settings-form";
 const boundary = vi.hoisted(() => ({
 	actor: "actor-a",
 	org: "org-a",
+	sessionId: "login-a",
+	employee: "employee-a",
+	role: "admin" as "admin" | "employee",
 	pending: false,
+	displayPending: false,
 	save: vi.fn(),
 	refresh: vi.fn(),
 	success: vi.fn(),
@@ -19,14 +23,19 @@ const boundary = vi.hoisted(() => ({
 vi.mock("@/lib/auth-client", () => ({
 	useSession: () => ({
 		isPending: boundary.pending,
-		data: { user: { id: boundary.actor }, session: { activeOrganizationId: boundary.org } },
+		data: {
+			user: { id: boundary.actor },
+			session: { id: boundary.sessionId, activeOrganizationId: boundary.org },
+		},
 	}),
 }));
 vi.mock("@/components/providers/organization-context-provider", () => ({
 	useOrganization: () => ({
 		userId: boundary.actor,
 		activeOrganizationId: boundary.org,
-		isLoading: false,
+		employeeId: boundary.employee,
+		role: boundary.role,
+		isLoading: boundary.displayPending,
 	}),
 }));
 vi.mock("@/navigation", () => ({ useRouter: () => ({ refresh: boundary.refresh }) }));
@@ -39,14 +48,25 @@ vi.mock("@/app/[locale]/(app)/settings/approval-policies/triage-actions", () => 
 }));
 
 let client: QueryClient;
-function tree({ arrival = "triage", hidden = false, readId = "read-a", key = "same" } = {}) {
+function tree({
+	arrival = "triage",
+	hidden = false,
+	readId = "read-a",
+	key = "same",
+	admittedLogin = "login-a",
+} = {}) {
 	return (
 		<QueryClientProvider client={client}>
 			<Activity mode={hidden ? "hidden" : "visible"}>
 				<ApprovalTaskScope
 					key={key}
-					userId="actor-a"
-					organizationId="org-a"
+					admission={{
+						userId: "actor-a",
+						sessionId: admittedLogin,
+						organizationId: "org-a",
+						employeeId: "employee-a",
+						employeeRole: "admin",
+					}}
 					arrival={arrival}
 					readId={readId}
 				>
@@ -61,7 +81,11 @@ function tree({ arrival = "triage", hidden = false, readId = "read-a", key = "sa
 beforeEach(() => {
 	boundary.actor = "actor-a";
 	boundary.org = "org-a";
+	boundary.sessionId = "login-a";
+	boundary.employee = "employee-a";
+	boundary.role = "admin";
 	boundary.pending = false;
+	boundary.displayPending = false;
 	boundary.save.mockReset().mockResolvedValue({ success: true });
 	boundary.success.mockClear();
 	boundary.error.mockClear();
@@ -107,6 +131,46 @@ it.each(["actor", "org"])(
 		expect(await screen.findByRole("button", { name: "Save triage settings" })).toBeTruthy();
 	},
 );
+
+it("withdraws the old editor and draft when a replacement login settles in the same organization", () => {
+	const view = render(tree());
+	fireEvent.change(screen.getByLabelText("Stale after (hours)"), { target: { value: "48" } });
+	boundary.sessionId = "login-b";
+	boundary.pending = true;
+	view.rerender(tree());
+	expect(screen.queryByRole("button", { name: "Save triage settings" })).toBeNull();
+
+	boundary.pending = false;
+	view.rerender(tree());
+	expect(screen.queryByLabelText("Stale after (hours)")).toBeNull();
+	expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+	expect(boundary.save).not.toHaveBeenCalled();
+
+	view.rerender(tree({ key: "replacement", readId: "fresh-login", admittedLogin: "login-b" }));
+	expect(screen.getByLabelText("Stale after (hours)")).toHaveProperty("value", "72");
+});
+
+it("keeps the old approval editor retired through a provider remount and a pending display read", () => {
+	const view = render(tree());
+	boundary.org = "org-b";
+	boundary.displayPending = true;
+	view.rerender(tree({ key: "provider-b" }));
+	expect(screen.queryByRole("button", { name: "Save triage settings" })).toBeNull();
+
+	boundary.org = "org-a";
+	boundary.displayPending = false;
+	view.rerender(tree({ key: "provider-a" }));
+	expect(screen.queryByRole("button", { name: "Save triage settings" })).toBeNull();
+	expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
+
+it("withdraws the editor when the display scope reports a new employee role in the same login", () => {
+	const view = render(tree());
+	boundary.role = "employee";
+	view.rerender(tree());
+	expect(screen.queryByRole("button", { name: "Save triage settings" })).toBeNull();
+	expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
+});
 
 it("keeps an unsettled command reserved through remount and suppresses retired feedback", async () => {
 	let finish!: (value: { success: true }) => void;

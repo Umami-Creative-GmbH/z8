@@ -202,6 +202,25 @@ describe("getAuthContext", () => {
 		expect(mockState.getSession).toHaveBeenCalledTimes(1);
 	});
 
+	it("does not load CASL permissions for a different login or organization than the admitted scope", async () => {
+		mockState.getSession.mockResolvedValue({
+			user: { id: "user-1", role: "admin" },
+			session: { id: "session-2", activeOrganizationId: "org-1" },
+		});
+		const { getAbility } = await import("./auth-helpers");
+		const scope = { userId: "user-1", sessionId: "session-1", organizationId: "org-1" };
+
+		expect(await getAbility(scope)).toBeNull();
+		expect(
+			await getAbility({ ...scope, sessionId: "session-2", organizationId: "org-2" }),
+		).toBeNull();
+		expect(mockState.canAccessOrganization).not.toHaveBeenCalled();
+
+		const ability = await getAbility({ ...scope, sessionId: "session-2" });
+		expect(ability?.can("manage", "Approval")).toBe(true);
+		expect(mockState.canAccessOrganization).toHaveBeenCalledOnce();
+	});
+
 	it("requires current membership before exposing an employee", () => {
 		const source = readFileSync(
 			fileURLToPath(new URL("./auth-helpers.ts", import.meta.url)),

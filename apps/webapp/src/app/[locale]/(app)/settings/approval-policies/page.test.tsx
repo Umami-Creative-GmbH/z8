@@ -50,7 +50,12 @@ import ApprovalSettingsPage from "./page";
 function context(accessTier = "orgAdmin", organizationId: string | null = "org-1") {
 	return {
 		accessTier,
-		authContext: { user: { id: "actor-1" }, session: { activeOrganizationId: organizationId } },
+		sessionId: "login-1",
+		authContext: {
+			user: { id: "actor-1" },
+			session: { activeOrganizationId: organizationId },
+			employee: null,
+		},
 	};
 }
 async function content(page: ReturnType<typeof ApprovalSettingsPage>) {
@@ -70,6 +75,19 @@ beforeEach(() => {
 });
 
 describe("combined Approval settings access", () => {
+	it("binds policy and escalation display to the same admitted login", async () => {
+		const page = await content(ApprovalSettingsPage());
+		const admission = { userId: "actor-1", sessionId: "login-1", organizationId: "org-1" };
+		expect(mocks.getAbility).toHaveBeenCalledWith(admission);
+		expect(page.props.admission).toEqual({
+			...admission,
+			employeeId: null,
+			employeeRole: null,
+		});
+		expect(page.props).not.toHaveProperty("authContext");
+		expect(page.props).not.toHaveProperty("session");
+	});
+
 	it("composes all seven panels for an org admin who manages approvals", async () => {
 		const page = await content(ApprovalSettingsPage());
 		expect(Object.keys(page.props.panels)).toEqual([
