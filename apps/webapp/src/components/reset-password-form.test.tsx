@@ -56,6 +56,14 @@ function fillPasswordFields(password: string, confirmation: string) {
 	});
 }
 
+function activityForm(mode: "visible" | "hidden") {
+	return (
+		<Activity mode={mode}>
+			<ResetPasswordForm />
+		</Activity>
+	);
+}
+
 describe("ResetPasswordForm", () => {
 	afterEach(cleanup);
 	beforeEach(() => {
@@ -125,6 +133,99 @@ describe("ResetPasswordForm", () => {
 			expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/sign-in");
 		},
 	);
+
+	it("keeps a settled refusal and the editable draft when the form is shown again", async () => {
+		mocks.resetPassword.mockResolvedValueOnce({ error: { code: "REFUSED", message: "Try again" } });
+		const view = render(activityForm("visible"));
+		fillPasswordFields("Password1234", "Password1234");
+		submit();
+		const refusal = (await screen.findByRole("alert")).textContent;
+		await screen.findByRole("button", { name: "Reset Password" });
+
+		view.rerender(activityForm("hidden"));
+		view.rerender(activityForm("visible"));
+
+		expect(screen.getByRole("alert").textContent).toBe(refusal);
+		expect(screen.queryByText(/previous reset request may have completed/)).toBeNull();
+		expect(screen.getByLabelText("New Password")).toHaveProperty("value", "Password1234");
+		expect(screen.getByLabelText("Confirm New Password")).toHaveProperty("value", "Password1234");
+		expect(mocks.resetPassword).toHaveBeenCalledOnce();
+		submit();
+		await screen.findByText("Password reset successful");
+		expect(mocks.resetPassword).toHaveBeenCalledTimes(2);
+	});
+
+	it("clears pending uncertainty when an interrupted request returns an explicit refusal", async () => {
+		const held = deferred<{ error: { code: string; message: string } }>();
+		mocks.resetPassword.mockReturnValueOnce(held.promise);
+		const view = render(activityForm("visible"));
+		fillPasswordFields("Password1234", "Password1234");
+		submit();
+		await waitFor(() => expect(mocks.resetPassword).toHaveBeenCalledOnce());
+
+		view.rerender(activityForm("hidden"));
+		view.rerender(activityForm("visible"));
+		expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+		await act(async () => held.resolve({ error: { code: "REFUSED", message: "Try again" } }));
+
+		expect(screen.queryByText(/previous reset request may have completed/)).toBeNull();
+		expect(screen.queryByText("Password reset successful")).toBeNull();
+		expect(screen.getByRole("button", { name: "Reset Password" })).toBeTruthy();
+		expect(screen.getByLabelText("New Password")).toHaveProperty("value", "Password1234");
+		expect(screen.getByLabelText("Confirm New Password")).toHaveProperty("value", "Password1234");
+	});
+
+	it("keeps the uncertainty notice after a dispatched transport failure", async () => {
+		mocks.resetPassword.mockRejectedValueOnce(new Error("private transport details"));
+		const view = render(activityForm("visible"));
+		fillPasswordFields("Password1234", "Password1234");
+		submit();
+		await screen.findByRole("alert");
+
+		view.rerender(activityForm("hidden"));
+		view.rerender(activityForm("visible"));
+
+		expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+		expect(screen.queryByText("private transport details")).toBeNull();
+		expect(mocks.resetPassword).toHaveBeenCalledOnce();
+	});
+
+	it.each([408, 503, 504])(
+		"keeps uncertainty after a resumed request receives HTTP %i",
+		async (status) => {
+			const held = deferred<{ error: { status: number; message: string } }>();
+			mocks.resetPassword.mockReturnValueOnce(held.promise);
+			const view = render(activityForm("visible"));
+			fillPasswordFields("Password1234", "Password1234");
+			submit();
+			await waitFor(() => expect(mocks.resetPassword).toHaveBeenCalledOnce());
+			view.rerender(activityForm("hidden"));
+			view.rerender(activityForm("visible"));
+
+			await act(async () => held.resolve({ error: { status, message: "Gateway diagnostic" } }));
+
+			expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+			expect(screen.queryByText("Gateway diagnostic")).toBeNull();
+			expect(screen.getByRole("button", { name: "Reset Password" })).toBeTruthy();
+			expect(screen.getByLabelText("New Password")).toHaveProperty("value", "Password1234");
+			expect(screen.getByLabelText("Confirm New Password")).toHaveProperty("value", "Password1234");
+		},
+	);
+
+	it("uses generic feedback for a server failure returned while the form is visible", async () => {
+		mocks.resetPassword.mockResolvedValueOnce({
+			error: { status: 502, message: "Gateway diagnostic" },
+		});
+		render(activityForm("visible"));
+		fillPasswordFields("Password1234", "Password1234");
+		submit();
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"An error occurred. Please try again.",
+		);
+		expect(screen.getByText(/previous reset request may have completed/)).toBeTruthy();
+		expect(screen.queryByText("Gateway diagnostic")).toBeNull();
+	});
 
 	it("turns an actual invalid-token refusal into focused new-link recovery", async () => {
 		mocks.resetPassword.mockResolvedValue({
@@ -270,18 +371,13 @@ describe("ResetPasswordForm", () => {
 		async (stage) => {
 			const held = deferred<{ error: null }>();
 			mocks.resetPassword.mockReturnValue(held.promise);
-			const page = (mode: "visible" | "hidden") => (
-				<Activity mode={mode}>
-					<ResetPasswordForm />
-				</Activity>
-			);
-			const view = render(page("visible"));
+			const view = render(activityForm("visible"));
 			fillPasswordFields("Password1234", "Password1234");
 			submit();
 			if (stage === "dispatched")
 				await waitFor(() => expect(mocks.resetPassword).toHaveBeenCalledOnce());
-			view.rerender(page("hidden"));
-			view.rerender(page("visible"));
+			view.rerender(activityForm("hidden"));
+			view.rerender(activityForm("visible"));
 			await act(async () => new Promise((done) => setTimeout(done, 30)));
 			if (stage === "queued") expect(mocks.resetPassword).not.toHaveBeenCalled();
 			else {

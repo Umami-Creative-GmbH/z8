@@ -130,8 +130,7 @@ function ResetPasswordSuccess({ className, t, ...props }: WrapperProps & { t: Tr
 
 type Activation = {
 	live: () => boolean;
-	password: string;
-	token: string;
+	payload: { newPassword: string; token: string } | null;
 	dispatched: boolean;
 	valid: boolean;
 };
@@ -146,7 +145,7 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 	const [error, setError] = useState<string | null>(null);
 	const [success, setSuccess] = useState(false);
 	const [invalidLink, setInvalidLink] = useState(false);
-	const [uncertain, setUncertain] = useState(false);
+	const [uncertainty, setUncertainty] = useState<"none" | "pending" | "unknown">("none");
 	const scope = useRef({ live: false });
 	const activation = useRef<Activation | null>(null);
 	const invalidFocus = useRef<HTMLFormElement | null>(null);
@@ -159,42 +158,55 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 	useLayoutEffect(() => {
 		const current = { live: true };
 		scope.current = current;
-		// Hiding/unmounting cannot undo a reset already dispatched to the server.
-		if (activation.current?.dispatched) setUncertain(true);
 		return () => {
 			current.live = false;
+			if (activation.current?.dispatched) {
+				setUncertainty((previous) => (previous === "unknown" ? previous : "pending"));
+			}
 		};
 	}, []);
 	const form = useForm({
 		defaultValues: { password: "", confirmPassword: "" },
 		onSubmit: async () => {
 			const submitted = activation.current;
-			if (!submitted?.live() || !submitted.valid || !gate.contains(submitted)) return;
+			const payload = submitted?.payload;
+			if (!submitted?.live() || !submitted.valid || !payload || !gate.contains(submitted)) return;
 			setError(null);
+			const transportError = t("auth.reset-password-error", "An error occurred. Please try again.");
 			try {
 				const client = await loadAuthPageClient();
 				if (!submitted.live()) return;
+				submitted.payload = null;
 				submitted.dispatched = true;
-				const response = await client.resetPassword({
-					newPassword: submitted.password,
-					token: submitted.token,
-				});
-				if (!submitted.live()) return;
-				if (response.error) {
-					if (response.error.code === "INVALID_TOKEN") setInvalidLink(true);
-					else
-						setError(
-							getAuthErrorMessage(
-								response.error,
-								t("auth.reset-password-failed", "Failed to reset password. Please try again."),
-							),
-						);
+				const response = await client.resetPassword(payload);
+				submitted.dispatched = false;
+				if (!response.error) {
+					if (submitted.live()) setSuccess(true);
+					else setUncertainty("unknown");
 					return;
 				}
-				setSuccess(true);
+				const status = response.error.status;
+				if (status === 0 || status === 408 || (status >= 500 && status < 600)) {
+					setUncertainty("unknown");
+					if (submitted.live()) setError(transportError);
+					return;
+				}
+				setUncertainty((previous) => (previous === "pending" ? "none" : previous));
+				if (!submitted.live()) return;
+				if (response.error.code === "INVALID_TOKEN") setInvalidLink(true);
+				else
+					setError(
+						getAuthErrorMessage(
+							response.error,
+							t("auth.reset-password-failed", "Failed to reset password. Please try again."),
+						),
+					);
 			} catch {
-				if (submitted.live())
-					setError(t("auth.reset-password-error", "An error occurred. Please try again."));
+				if (submitted.dispatched) {
+					submitted.dispatched = false;
+					setUncertainty("unknown");
+				}
+				if (submitted.live()) setError(transportError);
 			}
 		},
 	});
@@ -207,8 +219,7 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 		const values = { ...form.state.values };
 		const submitted: Activation = {
 			live: () => currentScope.live,
-			password: values.password,
-			token,
+			payload: { newPassword: values.password, token },
 			dispatched: false,
 			valid: resetPasswordSchema.safeParse(values).success,
 		};
@@ -221,7 +232,11 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 					invalidFocus.current = element;
 				}
 			},
-			() => gate.release(submitted),
+			() => {
+				submitted.payload = null;
+				if (activation.current === submitted) activation.current = null;
+				gate.release(submitted);
+			},
 		);
 	};
 	return {
@@ -230,7 +245,7 @@ function useResetPasswordForm(token: string, t: Translate, gate: SubmissionGate)
 		form,
 		success,
 		invalidLink,
-		uncertain,
+		uncertain: uncertainty !== "none",
 		handleSubmit,
 		pending: gate.pending,
 	};
