@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { type PlatformSystemEmailTemplateKey, platformSystemEmailTemplate } from "@/db/schema";
-import { getRequestSession } from "@/lib/auth/request-session";
+import { getRequestSession, type RequestSession } from "@/lib/auth/request-session";
 import { sendEmail } from "@/lib/email/email-service";
 import {
 	getPlatformSystemEmailTemplateDefinition,
@@ -29,13 +29,7 @@ type PlatformSystemEmailTemplateListEntry = Omit<
 	starterDraftPlainText: string;
 };
 
-interface PlatformAdminSession {
-	user: {
-		id: string;
-		email: string;
-		role?: string | null;
-	};
-}
+type PlatformAdminSession = NonNullable<RequestSession>;
 
 function decodeHtmlEntities(value: string) {
 	return value
@@ -126,27 +120,24 @@ async function createSystemDraft(definition: PlatformSystemEmailTemplateDefiniti
 	return { starterDraftHtml, starterDraftPlainText };
 }
 
-async function requirePlatformAdminSession(): Promise<
+async function requirePlatformAdminSession(
+	expectedSessionId?: string,
+): Promise<
 	{ success: true; session: PlatformAdminSession } | { success: false; errors: string[] }
 > {
 	const session = await getRequestSession();
 
-	if (session?.user?.role !== "admin") {
+	if (
+		session?.user?.role !== "admin" ||
+		(expectedSessionId !== undefined && session.session?.id !== expectedSessionId)
+	) {
 		return { success: false, errors: ["Unauthorized"] };
 	}
 
-	return { success: true, session: session as PlatformAdminSession };
+	return { success: true, session };
 }
 
-export async function listPlatformSystemEmailTemplates(): Promise<
-	PlatformSystemEmailTemplateListEntry[]
-> {
-	const authResult = await requirePlatformAdminSession();
-
-	if (!authResult.success) {
-		return [];
-	}
-
+async function readTemplateEntries(): Promise<PlatformSystemEmailTemplateListEntry[]> {
 	const overrides = await db.query.platformSystemEmailTemplate.findMany();
 	const overridesByTemplateKey = new Map(
 		overrides.flatMap((override) =>
@@ -167,10 +158,30 @@ export async function listPlatformSystemEmailTemplates(): Promise<
 	);
 }
 
+export async function loadPlatformSystemEmailTemplateSettings() {
+	const authResult = await requirePlatformAdminSession();
+	if (!authResult.success || !authResult.session.session?.id) return null;
+
+	const { user, session } = authResult.session;
+	return {
+		actorId: user.id,
+		sessionId: session.id,
+		templates: await readTemplateEntries().catch(() => null),
+	};
+}
+
+export async function listPlatformSystemEmailTemplates(
+	expectedSessionId?: string,
+): Promise<PlatformSystemEmailTemplateListEntry[]> {
+	const authResult = await requirePlatformAdminSession(expectedSessionId);
+	return authResult.success ? readTemplateEntries() : [];
+}
+
 export async function savePlatformSystemEmailTemplate(
 	input: SavePlatformSystemEmailTemplateInput,
+	expectedSessionId?: string,
 ): Promise<PlatformSystemEmailTemplateActionResult> {
-	const authResult = await requirePlatformAdminSession();
+	const authResult = await requirePlatformAdminSession(expectedSessionId);
 
 	if (!authResult.success) {
 		return { success: false, errors: authResult.errors };
@@ -219,8 +230,9 @@ export async function savePlatformSystemEmailTemplate(
 
 export async function resetPlatformSystemEmailTemplate(
 	templateKey: PlatformSystemEmailTemplateKey,
+	expectedSessionId?: string,
 ): Promise<PlatformSystemEmailTemplateActionResult> {
-	const authResult = await requirePlatformAdminSession();
+	const authResult = await requirePlatformAdminSession(expectedSessionId);
 
 	if (!authResult.success) {
 		return { success: false, errors: authResult.errors };
@@ -246,8 +258,9 @@ export async function resetPlatformSystemEmailTemplate(
 
 export async function sendPlatformSystemEmailTemplateTest(
 	input: SavePlatformSystemEmailTemplateInput,
+	expectedSessionId?: string,
 ): Promise<PlatformSystemEmailTemplateActionResult> {
-	const authResult = await requirePlatformAdminSession();
+	const authResult = await requirePlatformAdminSession(expectedSessionId);
 
 	if (!authResult.success) {
 		return { success: false, errors: authResult.errors };

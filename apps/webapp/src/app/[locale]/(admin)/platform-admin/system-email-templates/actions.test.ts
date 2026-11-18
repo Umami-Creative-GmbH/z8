@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	conditions: [] as unknown[],
 	deleteWhere: undefined as unknown,
+	findMany: vi.fn(),
 	getSession: vi.fn(),
 	insertValues: undefined as unknown,
 	revalidatePath: vi.fn(),
@@ -47,7 +48,7 @@ vi.mock("@/db", () => ({
 		})),
 		query: {
 			platformSystemEmailTemplate: {
-				findMany: vi.fn(async () => mocks.templates),
+				findMany: mocks.findMany,
 			},
 		},
 	},
@@ -75,6 +76,7 @@ vi.mock("@/lib/email/email-service", () => ({
 import { validatePlatformSystemEmailTemplateInput } from "@/lib/email/system-template-settings";
 import {
 	listPlatformSystemEmailTemplates,
+	loadPlatformSystemEmailTemplateSettings,
 	resetPlatformSystemEmailTemplate,
 	savePlatformSystemEmailTemplate,
 	sendPlatformSystemEmailTemplateTest,
@@ -89,12 +91,14 @@ describe("platform system email template actions", () => {
 		mocks.getSession.mockReset();
 		mocks.getSession.mockResolvedValue({
 			user: { id: "user_1", email: "admin@example.com", role: "admin" },
+			session: { id: "login-a" },
 		});
 		mocks.insertValues = undefined;
 		mocks.revalidatePath.mockReset();
 		mocks.sendEmail.mockReset();
 		mocks.sendEmail.mockResolvedValue({ success: true });
 		mocks.templates = [];
+		mocks.findMany.mockReset().mockImplementation(async () => mocks.templates);
 	});
 
 	it("rejects unknown variables before saving", () => {
@@ -138,6 +142,50 @@ describe("platform system email template actions", () => {
 			subject: "Override",
 			isEnabled: true,
 		});
+	});
+
+	it("associates a template arrival with the login used to authorize the read", async () => {
+		mocks.findMany.mockImplementationOnce(async () => {
+			mocks.getSession.mockResolvedValue({
+				user: { id: "user_1", email: "admin@example.com", role: "admin" },
+				session: { id: "login-b" },
+			});
+			return [];
+		});
+
+		const arrival = await loadPlatformSystemEmailTemplateSettings();
+
+		expect(Object.keys(arrival ?? {}).sort()).toEqual(["actorId", "sessionId", "templates"]);
+		expect(arrival).toMatchObject({ actorId: "user_1", sessionId: "login-a" });
+		expect(arrival?.templates?.length).toBeGreaterThan(0);
+		expect(mocks.getSession).toHaveBeenCalledTimes(1);
+		expect(mocks.findMany).toHaveBeenCalledTimes(1);
+	});
+
+	it("refuses retired-login reads and commands under the same administrator's new login", async () => {
+		mocks.getSession.mockResolvedValue({
+			user: { id: "user_1", email: "admin@example.com", role: "admin" },
+			session: { id: "login-b" },
+		});
+		const draft = {
+			templateKey: "billing-trial-ending" as const,
+			subject: "Synthetic template",
+			html: "<p>Draft body</p>",
+			editorDocument: { type: "doc" },
+		};
+		const refusal = { success: false, errors: ["Unauthorized"] };
+
+		expect(await listPlatformSystemEmailTemplates("login-a")).toEqual([]);
+		expect(await savePlatformSystemEmailTemplate(draft, "login-a")).toEqual(refusal);
+		expect(await resetPlatformSystemEmailTemplate(draft.templateKey, "login-a")).toEqual(refusal);
+		expect(await sendPlatformSystemEmailTemplateTest(draft, "login-a")).toEqual(refusal);
+		expect(mocks.findMany).not.toHaveBeenCalled();
+		expect(mocks.insertValues).toBeUndefined();
+		expect(mocks.deleteWhere).toBeUndefined();
+		expect(mocks.sendEmail).not.toHaveBeenCalled();
+		expect(mocks.revalidatePath).not.toHaveBeenCalled();
+
+		expect(await savePlatformSystemEmailTemplate(draft, "login-b")).toEqual({ success: true });
 	});
 
 	it("requires platform admin before saving templates", async () => {
