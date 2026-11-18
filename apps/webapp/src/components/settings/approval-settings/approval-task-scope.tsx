@@ -17,27 +17,25 @@ export type ApprovalTaskAdmission = {
 	employeeRole: ReturnType<typeof useOrganization>["role"];
 };
 
-function matchesApprovalSession(
+function approvalScopeStatus(
 	admission: ApprovalTaskAdmission,
-	session: ReturnType<typeof useSession>["data"],
-) {
-	return (
-		session?.user.id === admission.userId &&
-		session.session.id === admission.sessionId &&
-		session.session.activeOrganizationId === admission.organizationId
-	);
-}
-
-function matchesApprovalDisplay(
-	admission: ApprovalTaskAdmission,
+	session: ReturnType<typeof useSession>,
 	organization: ReturnType<typeof useOrganization>,
 ) {
-	return (
+	const sessionPending = session.isPending || session.isRefetching;
+	const pending = sessionPending || organization.isLoading;
+	const sessionMatches =
+		session.data?.user.id === admission.userId &&
+		session.data.session.id === admission.sessionId &&
+		session.data.session.activeOrganizationId === admission.organizationId;
+	const displayMatches =
 		organization.userId === admission.userId &&
 		organization.activeOrganizationId === admission.organizationId &&
 		organization.employeeId === admission.employeeId &&
-		organization.role === admission.employeeRole
-	);
+		organization.role === admission.employeeRole;
+	const sessionInvalid = !sessionPending && (Boolean(session.error) || !sessionMatches);
+	const displayInvalid = !pending && (Boolean(organization.error) || !displayMatches);
+	return { pending, invalid: sessionInvalid || displayInvalid };
 }
 
 /** Presentation admission only. Canonical server actions still authorize every command. */
@@ -65,13 +63,7 @@ export function ApprovalTaskScope({
 		gcTime: Infinity,
 	});
 	const [readScope, setReadScope] = useState(readId);
-	const sessionPending = session.isPending || session.isRefetching;
-	const pending = sessionPending || organization.isLoading;
-	const sessionInvalid =
-		!sessionPending && (Boolean(session.error) || !matchesApprovalSession(admission, session.data));
-	const displayInvalid =
-		!pending && (Boolean(organization.error) || !matchesApprovalDisplay(admission, organization));
-	const invalid = sessionInvalid || displayInvalid;
+	const { pending, invalid } = approvalScopeStatus(admission, session, organization);
 	const retired = retiredReads?.includes(readId) ?? false;
 	const withdrawn = invalid || retired;
 	const available = !pending && !withdrawn;
