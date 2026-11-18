@@ -1,16 +1,14 @@
 import { Suspense } from "react";
-import { requireOrgAdminSettingsAccess } from "@/lib/auth-helpers";
-import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
+import { AuditActivityAlias } from "@/components/settings/audit-export/audit-activity-alias";
 
-async function RedirectContent() {
-	await requireOrgAdminSettingsAccess();
-	return redirectWithLocale("/settings/audit-export?tab=activity");
-}
-
-export default function AuditLogPage() {
+export default function AuditLogPage({
+	searchParams,
+}: {
+	searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
 	return (
 		<Suspense fallback={null}>
-			<RedirectContent />
+			<AuditActivityAlias searchParams={searchParams} />
 		</Suspense>
 	);
 }

@@ -28,13 +28,7 @@ import {
 } from "@/components/ui/action-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -44,20 +38,17 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import type { VerificationResult } from "@/lib/audit-export";
-import {
-	formatDateOnly,
-	formatDateTime,
-	formatTimeOnly,
-} from "@/lib/datetime/format";
+import { formatDateOnly, formatDateTime, formatTimeOnly } from "@/lib/datetime/format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { useRouter } from "@/navigation";
 import { useOrganizationTimezone } from "@/stores/organization-settings-store";
+import { useAuditCommand } from "./audit-scope";
 
 function formatFileSize(bytes: number): string {
 	if (bytes < 1024) return `${bytes} B`;
 	if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-	if (bytes < 1024 * 1024 * 1024)
-		return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+	if (bytes < 1024 * 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 	return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
@@ -65,13 +56,13 @@ interface AuditPackagesTableProps {
 	packages: AuditPackageInfo[];
 }
 
-export function AuditPackagesTable({
-	packages,
-}: AuditPackagesTableProps) {
+export function AuditPackagesTable({ packages }: AuditPackagesTableProps) {
 	const { t } = useTranslate();
 	const locale = useLocale();
 	const timezone = useOrganizationTimezone();
 	const router = useRouter();
+	const command = useAuditCommand("verification");
+	const [verifyError, setVerifyError] = useState(false);
 	const [verifying, setVerifying] = useState<string | null>(null);
 	const [verificationResult, setVerificationResult] = useState<{
 		packageId: string;
@@ -79,24 +70,34 @@ export function AuditPackagesTable({
 	} | null>(null);
 
 	const handleVerify = async (packageId: string) => {
+		const ticket = command.reserve();
+		if (!ticket) return;
+		setVerifyError(false);
 		setVerifying(packageId);
-		try {
-			const result = await verifyAuditPackageAction({ packageId });
-			if (result.success) {
-				setVerificationResult({ packageId, result: result.data });
-			} else {
-				toast.error(
-					actionErrorMessage(t, result, {}, [
-						"settings.auditExport.packages.verifyError",
-						"Verification failed",
-					]),
-				);
-			}
-		} catch (error) {
-			toast.error(t("common.unexpectedError", "An unexpected error occurred"));
-			console.error("Verify error:", error);
-		}
-		setVerifying(null);
+
+		await runWithCleanup(
+			async () => {
+				const result = await verifyAuditPackageAction({ packageId }).catch(() => null);
+				if (result?.success) await command.refresh(["audit-packages"]);
+				if (!command.current(ticket)) return;
+				if (result?.success) setVerificationResult({ packageId, result: result.data });
+				else {
+					setVerifyError(true);
+					toast.error(
+						result
+							? actionErrorMessage(t, result, {}, [
+									"settings.auditExport.packages.verifyError",
+									"Verification failed",
+								])
+							: t("common.unexpectedError", "An unexpected error occurred"),
+					);
+				}
+			},
+			() => {
+				command.release();
+				setVerifying(null);
+			},
+		);
 	};
 
 	if (packages.length === 0) {
@@ -108,10 +109,7 @@ export function AuditPackagesTable({
 						{t("settings.auditExport.packages.title", "Audit Packages")}
 					</CardTitle>
 					<CardDescription>
-						{t(
-							"settings.auditExport.packages.emptyDescription",
-							"No audit packages created yet",
-						)}
+						{t("settings.auditExport.packages.emptyDescription", "No audit packages created yet")}
 					</CardDescription>
 				</CardHeader>
 				<CardContent>
@@ -128,6 +126,11 @@ export function AuditPackagesTable({
 
 	return (
 		<>
+			{verifyError && (
+				<p role="alert" className="text-sm text-destructive">
+					{t("settings.auditExport.packages.verifyError", "Verification failed")}
+				</p>
+			)}
 			<Card>
 				<CardHeader className="flex flex-row items-center justify-between">
 					<div>
@@ -148,24 +151,14 @@ export function AuditPackagesTable({
 					</Button>
 				</CardHeader>
 				<CardContent>
-					<Table>
+					<Table mobileLayout="stacked">
 						<TableHeader>
 							<TableRow>
-								<TableHead>
-									{t("settings.auditExport.packages.colDate", "Date")}
-								</TableHead>
-								<TableHead>
-									{t("settings.auditExport.packages.colType", "Type")}
-								</TableHead>
-								<TableHead>
-									{t("settings.auditExport.packages.colStatus", "Status")}
-								</TableHead>
-								<TableHead>
-									{t("settings.auditExport.packages.colFiles", "Files")}
-								</TableHead>
-								<TableHead>
-									{t("settings.auditExport.packages.colSize", "Size")}
-								</TableHead>
+								<TableHead>{t("settings.auditExport.packages.colDate", "Date")}</TableHead>
+								<TableHead>{t("settings.auditExport.packages.colType", "Type")}</TableHead>
+								<TableHead>{t("settings.auditExport.packages.colStatus", "Status")}</TableHead>
+								<TableHead>{t("settings.auditExport.packages.colFiles", "Files")}</TableHead>
+								<TableHead>{t("settings.auditExport.packages.colSize", "Size")}</TableHead>
 								<TableHead>
 									{t("settings.auditExport.packages.colRetention", "Retention")}
 								</TableHead>
@@ -198,14 +191,8 @@ export function AuditPackagesTable({
 											{pkg.exportType === "data"
 												? t("settings.auditExport.packages.typeData", "Data")
 												: pkg.exportType === "payroll"
-													? t(
-															"settings.auditExport.packages.typePayroll",
-															"Payroll",
-														)
-													: t(
-															"settings.auditExport.packages.typeAuditPack",
-															"Audit Pack",
-														)}
+													? t("settings.auditExport.packages.typePayroll", "Payroll")
+													: t("settings.auditExport.packages.typeAuditPack", "Audit Pack")}
 										</Badge>
 									</TableCell>
 									<TableCell>
@@ -213,19 +200,14 @@ export function AuditPackagesTable({
 									</TableCell>
 									<TableCell>{pkg.fileCount ?? "-"}</TableCell>
 									<TableCell>
-										{pkg.fileSizeBytes
-											? formatFileSize(pkg.fileSizeBytes)
-											: "-"}
+										{pkg.fileSizeBytes ? formatFileSize(pkg.fileSizeBytes) : "-"}
 									</TableCell>
 									<TableCell>
 										<div className="flex items-center gap-1">
 											{pkg.objectLockEnabled && (
 												<IconLock
 													className="size-4 text-green-600"
-													title={t(
-														"settings.auditExport.wORMProtected",
-														"WORM protected",
-													)}
+													title={t("settings.auditExport.wORMProtected", "WORM protected")}
 												/>
 											)}
 											<span>{pkg.retentionYears}y</span>
@@ -237,7 +219,7 @@ export function AuditPackagesTable({
 												variant="outline"
 												size="sm"
 												onClick={() => handleVerify(pkg.id)}
-												disabled={verifying === pkg.id}
+												disabled={command.busy}
 											>
 												{verifying === pkg.id ? (
 													<IconLoader2 className="size-4 animate-spin" />
@@ -268,24 +250,16 @@ export function AuditPackagesTable({
 							{verificationResult?.result.isValid ? (
 								<>
 									<IconCheck className="size-5 text-green-600" />
-									{t(
-										"settings.auditExport.verification.valid",
-										"Verification Passed",
-									)}
+									{t("settings.auditExport.verification.valid", "Verification Passed")}
 								</>
 							) : (
 								<>
 									<IconX className="size-5 text-red-600" />
-									{t(
-										"settings.auditExport.verification.invalid",
-										"Verification Failed",
-									)}
+									{t("settings.auditExport.verification.invalid", "Verification Failed")}
 								</>
 							)}
 						</ActionPanelTitle>
-						<ActionPanelDescription>
-							{verificationResult?.result.summary}
-						</ActionPanelDescription>
+						<ActionPanelDescription>{verificationResult?.result.summary}</ActionPanelDescription>
 					</ActionPanelHeader>
 					<ActionPanelBody className="space-y-4">
 						{verificationResult && (
@@ -307,27 +281,18 @@ export function AuditPackagesTable({
 											)}
 											<div className="flex-1 min-w-0">
 												<p className="font-medium text-sm">{check.name}</p>
-												<p className="text-xs text-muted-foreground">
-													{check.details}
-												</p>
+												<p className="text-xs text-muted-foreground">{check.details}</p>
 											</div>
 										</div>
 									))}
 								</div>
 								<p className="text-xs text-muted-foreground text-center">
-									{t(
-										"settings.auditExport.verification.verifiedAt",
-										"Verified at {time}",
-										{
-											time: formatDateTime(
-												verificationResult.result.verifiedAt,
-												{
-													locale,
-													timezone,
-												},
-											),
-										},
-									)}
+									{t("settings.auditExport.verification.verifiedAt", "Verified at {time}", {
+										time: formatDateTime(verificationResult.result.verifiedAt, {
+											locale,
+											timezone,
+										}),
+									})}
 								</p>
 							</>
 						)}
@@ -345,6 +310,12 @@ function PackageStatusBadge({
 	status: string;
 	t: (key: string, defaultValue?: string) => string;
 }) {
+	const stages: Record<string, string> = {
+		building_manifest: t("settings.auditExport.packages.statusManifest", "Building manifest"),
+		signing: t("settings.auditExport.packages.statusSigning", "Signing"),
+		timestamping: t("settings.auditExport.packages.statusTimestamping", "Timestamping"),
+		uploading: t("settings.auditExport.packages.statusUploading", "Uploading"),
+	};
 	switch (status) {
 		case "pending":
 			return (
@@ -360,7 +331,7 @@ function PackageStatusBadge({
 			return (
 				<Badge variant="secondary" className="gap-1">
 					<IconLoader2 className="size-3 animate-spin" />
-					{t("settings.auditExport.packages.statusProcessing", "Processing")}
+					{stages[status] ?? status}
 				</Badge>
 			);
 		case "completed":

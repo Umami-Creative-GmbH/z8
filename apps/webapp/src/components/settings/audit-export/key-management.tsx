@@ -39,13 +39,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -59,7 +53,10 @@ import { useDisplayContext } from "@/hooks/use-display-context";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { formatInstant } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { useRouter } from "@/navigation";
+
+import { useAuditCommand } from "./audit-scope";
 
 interface KeyInfo {
 	keyId: string;
@@ -83,9 +80,7 @@ type PublicKeyInfo = {
 	algorithm: string;
 	version: number;
 };
-type AsyncResult<T> =
-	| { success: true; value: T }
-	| { success: false; error: unknown };
+type AsyncResult<T> = { success: true; value: T } | { success: false; error: unknown };
 
 async function settle<T>(promise: Promise<T>): Promise<AsyncResult<T>> {
 	try {
@@ -102,7 +97,7 @@ export function KeyManagement({
 }: KeyManagementProps) {
 	return (
 		<KeyManagementForOrganization
-			key={organizationId}
+			key={JSON.stringify([organizationId, activeKeyFingerprint])}
 			organizationId={organizationId}
 			activeKeyFingerprint={activeKeyFingerprint}
 			activeKeyVersion={activeKeyVersion}
@@ -118,7 +113,13 @@ function KeyManagementForOrganization({
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
 	const router = useRouter();
-	const [loading, setLoading] = useState(false);
+	const command = useAuditCommand("key-rotation");
+	const historyRead = useAuditCommand("key-history-read");
+	const publicRead = useAuditCommand("public-key-read");
+	const [keyError, setKeyError] = useState(false);
+	const [historyError, setHistoryError] = useState(false);
+	const [publicError, setPublicError] = useState(false);
+	const loading = command.busy;
 	const [historyLoading, setHistoryLoading] = useState(false);
 	const [keyHistory, setKeyHistory] = useState<KeyInfo[]>([]);
 	const [publicKey, setPublicKey] = useState<PublicKeyInfo | null>(null);
@@ -129,59 +130,70 @@ function KeyManagementForOrganization({
 	const publicKeyOperationRef = useRef(0);
 
 	useEffect(() => {
+		organizationOperationRef.current = { organizationId, active: true };
 		return () => {
 			organizationOperationRef.current.active = false;
 			rotateOperationRef.current += 1;
 			historyOperationRef.current += 1;
 			publicKeyOperationRef.current += 1;
 		};
-	}, []);
+	}, [organizationId]);
 
 	const handleRotateKey = async () => {
 		const organizationOperation = organizationOperationRef.current;
 		const keyOperation = ++rotateOperationRef.current;
-		setLoading(true);
-		const actionResult = await settle(rotateSigningKeyAction());
-		if (
-			organizationOperationRef.current !== organizationOperation ||
-			!organizationOperation.active ||
-			rotateOperationRef.current !== keyOperation
-		) {
-			return;
-		}
-		setLoading(false);
-		if (!actionResult.success) {
-			toast.error(t("common.unexpectedError", "An unexpected error occurred"));
-			console.error("Rotate key error:", actionResult.error);
-			return;
-		}
+		const ticket = command.reserve();
+		if (!ticket) return;
+		setKeyError(false);
+		await runWithCleanup(async () => {
+			const actionResult = await settle(rotateSigningKeyAction());
+			if (actionResult.success && actionResult.value.success) {
+				await command.refresh(["audit-config"]);
+				router.refresh();
+			}
+			if (!command.current(ticket)) return;
+			if (
+				organizationOperationRef.current !== organizationOperation ||
+				!organizationOperation.active ||
+				rotateOperationRef.current !== keyOperation
+			) {
+				return;
+			}
+			if (!actionResult.success) {
+				setKeyError(true);
+				toast.error(t("common.unexpectedError", "An unexpected error occurred"));
+				console.error("Rotate key error:", actionResult.error);
+				return;
+			}
 
-		const result = actionResult.value;
-		if (result.success) {
-			toast.success(
-				t(
-					"settings.auditExport.keys.rotateSuccess",
-					"Signing key rotated successfully",
-				),
-			);
-			router.refresh();
-		} else {
-			toast.error(
-				actionErrorMessage(t, result, {}, [
-					"settings.auditExport.keys.rotateError",
-					"Key rotation failed",
-				]),
-			);
-		}
+			const result = actionResult.value;
+			if (result.success) {
+				toast.success(
+					t("settings.auditExport.keys.rotateSuccess", "Signing key rotated successfully"),
+				);
+			} else {
+				setKeyError(true);
+				toast.error(
+					actionErrorMessage(t, result, {}, [
+						"settings.auditExport.keys.rotateError",
+						"Key rotation failed",
+					]),
+				);
+			}
+		}, command.release);
 	};
 
 	const loadKeyHistory = async () => {
 		const organizationOperation = organizationOperationRef.current;
 		const keyOperation = ++historyOperationRef.current;
+		const ticket = historyRead.capture();
+		if (!ticket) return;
+		setHistoryError(false);
 		setHistoryLoading(true);
-		const actionResult = await settle(
-			getSigningKeyHistoryAction(),
-		);
+		const actionResult = await settle(getSigningKeyHistoryAction());
+		if (historyOperationRef.current === keyOperation) setHistoryLoading(false);
+		if (!historyRead.current(ticket)) return;
+		setHistoryError(!actionResult.success || !actionResult.value.success);
 		if (
 			organizationOperationRef.current !== organizationOperation ||
 			!organizationOperation.active ||
@@ -212,8 +224,14 @@ function KeyManagementForOrganization({
 	const loadPublicKey = async () => {
 		const organizationOperation = organizationOperationRef.current;
 		const keyOperation = ++publicKeyOperationRef.current;
+		const ticket = publicRead.capture();
+		if (!ticket) return;
+		setPublicError(false);
 		setPublicKeyLoading(true);
 		const actionResult = await settle(exportPublicKeyAction());
+		if (publicKeyOperationRef.current === keyOperation) setPublicKeyLoading(false);
+		if (!publicRead.current(ticket)) return;
+		setPublicError(!actionResult.success || !actionResult.value.success);
 		if (
 			organizationOperationRef.current !== organizationOperation ||
 			!organizationOperation.active ||
@@ -252,16 +270,9 @@ function KeyManagementForOrganization({
 		if (publicKey?.publicKeyPem) {
 			try {
 				await navigator.clipboard.writeText(publicKey.publicKeyPem);
-				toast.success(
-					t(
-						"settings.auditExport.keys.copied",
-						"Public key copied to clipboard",
-					),
-				);
+				toast.success(t("settings.auditExport.keys.copied", "Public key copied to clipboard"));
 			} catch {
-				toast.error(
-					t("settings.auditExport.keys.copyError", "Failed to copy public key"),
-				);
+				toast.error(t("settings.auditExport.keys.copyError", "Failed to copy public key"));
 			}
 		}
 	};
@@ -279,9 +290,7 @@ function KeyManagementForOrganization({
 			a.click();
 			document.body.removeChild(a);
 			URL.revokeObjectURL(url);
-			toast.success(
-				t("settings.auditExport.keys.downloaded", "Public key downloaded"),
-			);
+			toast.success(t("settings.auditExport.keys.downloaded", "Public key downloaded"));
 		}
 	};
 
@@ -290,22 +299,44 @@ function KeyManagementForOrganization({
 	}
 
 	return (
-		<KeyManagementCard
-			activeKeyFingerprint={activeKeyFingerprint}
-			activeKeyVersion={activeKeyVersion}
-			displayContext={displayContext}
-			historyLoading={historyLoading}
-			keyHistory={keyHistory}
-			loading={loading}
-			publicKey={publicKey}
-			publicKeyLoading={publicKeyLoading}
-			onCopyPublicKey={() => void handleCopyPublicKey()}
-			onDownloadPublicKey={handleDownloadPublicKey}
-			onLoadKeyHistory={loadKeyHistory}
-			onLoadPublicKey={loadPublicKey}
-			onRotateKey={handleRotateKey}
-			t={t}
-		/>
+		<div className="space-y-3">
+			{(keyError || historyError || publicError) && (
+				<div role="alert" className="space-y-2">
+					<p>
+						{t(
+							"settings.auditExport.keys.readOrCommandFailed",
+							"The key operation could not be confirmed. Previously loaded public data is retained.",
+						)}
+					</p>
+					<Button
+						variant="outline"
+						onClick={() => {
+							if (historyError) void loadKeyHistory();
+							if (publicError) void loadPublicKey();
+							if (keyError) void handleRotateKey();
+						}}
+					>
+						{t("common.retry", "Retry")}
+					</Button>
+				</div>
+			)}
+			<KeyManagementCard
+				activeKeyFingerprint={activeKeyFingerprint}
+				activeKeyVersion={activeKeyVersion}
+				displayContext={displayContext}
+				historyLoading={historyLoading}
+				keyHistory={keyHistory}
+				loading={loading || command.busy}
+				publicKey={publicKey}
+				publicKeyLoading={publicKeyLoading}
+				onCopyPublicKey={() => void handleCopyPublicKey()}
+				onDownloadPublicKey={handleDownloadPublicKey}
+				onLoadKeyHistory={loadKeyHistory}
+				onLoadPublicKey={loadPublicKey}
+				onRotateKey={handleRotateKey}
+				t={t}
+			/>
+		</div>
 	);
 }
 
@@ -340,6 +371,7 @@ function KeyManagementCard({
 	onRotateKey: () => Promise<void>;
 	t: Translate;
 }) {
+	const [rotateOpen, setRotateOpen] = useState(false);
 	return (
 		<Card>
 			<CardHeader>
@@ -355,11 +387,7 @@ function KeyManagementCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
-				<ActiveKeySummary
-					fingerprint={activeKeyFingerprint}
-					version={activeKeyVersion}
-					t={t}
-				/>
+				<ActiveKeySummary fingerprint={activeKeyFingerprint} version={activeKeyVersion} t={t} />
 
 				{/* Actions */}
 				<div className="flex flex-wrap gap-2">
@@ -368,19 +396,13 @@ function KeyManagementCard({
 						<ActionPanelTrigger asChild>
 							<Button variant="outline" onClick={onLoadPublicKey}>
 								<IconDownload className="mr-2 size-4" />
-								{t(
-									"settings.auditExport.keys.exportPublicKey",
-									"Export Public Key",
-								)}
+								{t("settings.auditExport.keys.exportPublicKey", "Export Public Key")}
 							</Button>
 						</ActionPanelTrigger>
 						<ActionPanelContent size="wide">
 							<ActionPanelHeader>
 								<ActionPanelTitle>
-									{t(
-										"settings.auditExport.keys.exportTitle",
-										"Export Public Key",
-									)}
+									{t("settings.auditExport.keys.exportTitle", "Export Public Key")}
 								</ActionPanelTitle>
 								<ActionPanelDescription>
 									{t(
@@ -399,31 +421,21 @@ function KeyManagementCard({
 										<div className="space-y-2">
 											<div className="flex items-center justify-between">
 												<p className="text-sm font-medium">
-													{t(
-														"settings.auditExport.keys.pemFormat",
-														"PEM Format",
-													)}
+													{t("settings.auditExport.keys.pemFormat", "PEM Format")}
 												</p>
 												<div className="flex gap-2">
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={onCopyPublicKey}
-													>
+													<Button variant="outline" size="sm" onClick={onCopyPublicKey}>
 														<IconCopy className="mr-2 size-4" />
 														{t("common.copy", "Copy")}
 													</Button>
-													<Button
-														variant="outline"
-														size="sm"
-														onClick={onDownloadPublicKey}
-													>
+													<Button variant="outline" size="sm" onClick={onDownloadPublicKey}>
 														<IconDownload className="mr-2 size-4" />
 														{t("common.download", "Download")}
 													</Button>
 												</div>
 											</div>
 											<Textarea
+												aria-label={t("settings.auditExport.keys.pemFormat", "PEM Format")}
 												readOnly
 												value={publicKey.publicKeyPem}
 												className="font-mono text-xs h-32"
@@ -432,10 +444,7 @@ function KeyManagementCard({
 										<div className="grid grid-cols-2 gap-4 text-sm">
 											<div>
 												<p className="text-muted-foreground">
-													{t(
-														"settings.auditExport.keys.algorithm",
-														"Algorithm",
-													)}
+													{t("settings.auditExport.keys.algorithm", "Algorithm")}
 												</p>
 												<p className="font-medium">{publicKey.algorithm}</p>
 											</div>
@@ -449,10 +458,7 @@ function KeyManagementCard({
 									</div>
 								) : (
 									<p className="text-muted-foreground text-center py-4">
-										{t(
-											"settings.auditExport.keys.noKeyData",
-											"No key data available",
-										)}
+										{t("settings.auditExport.keys.noKeyData", "No key data available")}
 									</p>
 								)}
 							</ActionPanelBody>
@@ -474,10 +480,7 @@ function KeyManagementCard({
 						<ActionPanelContent size="wide">
 							<ActionPanelHeader>
 								<ActionPanelTitle>
-									{t(
-										"settings.auditExport.keys.historyTitle",
-										"Signing Key History",
-									)}
+									{t("settings.auditExport.keys.historyTitle", "Signing Key History")}
 								</ActionPanelTitle>
 								<ActionPanelDescription>
 									{t(
@@ -499,17 +502,12 @@ function KeyManagementCard({
 													{t("settings.auditExport.keys.colVersion", "Version")}
 												</TableHead>
 												<TableHead>
-													{t(
-														"settings.auditExport.keys.colFingerprint",
-														"Fingerprint",
-													)}
+													{t("settings.auditExport.keys.colFingerprint", "Fingerprint")}
 												</TableHead>
 												<TableHead>
 													{t("settings.auditExport.keys.colCreated", "Created")}
 												</TableHead>
-												<TableHead>
-													{t("settings.auditExport.keys.colStatus", "Status")}
-												</TableHead>
+												<TableHead>{t("settings.auditExport.keys.colStatus", "Status")}</TableHead>
 											</TableRow>
 										</TableHeader>
 										<TableBody>
@@ -528,18 +526,10 @@ function KeyManagementCard({
 													</TableCell>
 													<TableCell>
 														{key.isActive ? (
-															<Badge>
-																{t(
-																	"settings.auditExport.keys.active",
-																	"Active",
-																)}
-															</Badge>
+															<Badge>{t("settings.auditExport.keys.active", "Active")}</Badge>
 														) : (
 															<Badge variant="secondary">
-																{t(
-																	"settings.auditExport.keys.rotated",
-																	"Rotated",
-																)}
+																{t("settings.auditExport.keys.rotated", "Rotated")}
 															</Badge>
 														)}
 													</TableCell>
@@ -549,10 +539,7 @@ function KeyManagementCard({
 									</Table>
 								) : (
 									<p className="text-muted-foreground text-center py-4">
-										{t(
-											"settings.auditExport.keys.noHistory",
-											"No key history available",
-										)}
+										{t("settings.auditExport.keys.noHistory", "No key history available")}
 									</p>
 								)}
 							</ActionPanelBody>
@@ -560,20 +547,29 @@ function KeyManagementCard({
 					</ActionPanel>
 
 					{/* Rotate Key */}
-					<AlertDialog>
+					<AlertDialog
+						open={rotateOpen}
+						onOpenChange={(open) => {
+							if (!loading) setRotateOpen(open);
+						}}
+					>
 						<AlertDialogTrigger asChild>
 							<Button variant="outline">
 								<IconRefresh className="mr-2 size-4" />
 								{t("settings.auditExport.keys.rotateKey", "Rotate Key")}
 							</Button>
 						</AlertDialogTrigger>
-						<AlertDialogContent>
+						<AlertDialogContent
+							onEscapeKeyDown={(event) => {
+								if (loading) event.preventDefault();
+							}}
+							onInteractOutside={(event) => {
+								if (loading) event.preventDefault();
+							}}
+						>
 							<AlertDialogHeader>
 								<AlertDialogTitle>
-									{t(
-										"settings.auditExport.keys.rotateTitle",
-										"Rotate Signing Key",
-									)}
+									{t("settings.auditExport.keys.rotateTitle", "Rotate Signing Key")}
 								</AlertDialogTitle>
 								<AlertDialogDescription>
 									{t(
@@ -583,13 +579,17 @@ function KeyManagementCard({
 								</AlertDialogDescription>
 							</AlertDialogHeader>
 							<AlertDialogFooter>
-								<AlertDialogCancel>
+								<AlertDialogCancel disabled={loading}>
 									{t("common.cancel", "Cancel")}
 								</AlertDialogCancel>
-								<AlertDialogAction onClick={onRotateKey} disabled={loading}>
-									{loading && (
-										<IconLoader2 className="mr-2 size-4 animate-spin" />
-									)}
+								<AlertDialogAction
+									onClick={(event) => {
+										event.preventDefault();
+										void onRotateKey();
+									}}
+									disabled={loading}
+								>
+									{loading && <IconLoader2 className="mr-2 size-4 animate-spin" />}
 									{t("settings.auditExport.keys.rotateConfirm", "Rotate Key")}
 								</AlertDialogAction>
 							</AlertDialogFooter>
@@ -626,7 +626,7 @@ function ActiveKeySummary({
 				</span>
 				<Badge variant="secondary">
 					{t("settings.auditExport.keys.version", "v{version}", {
-						version: version ?? 1,
+						version: version ?? "-",
 					})}
 				</Badge>
 			</div>

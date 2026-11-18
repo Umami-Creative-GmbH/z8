@@ -1,30 +1,27 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { Suspense } from "react";
-import { AuditConfigForm } from "@/components/settings/audit-export/audit-config-form";
 import { AuditPackGeneratorCard } from "@/components/settings/audit-export/audit-pack-generator-card";
-import { AuditPackagesTable } from "@/components/settings/audit-export/audit-packages-table";
-import { KeyManagement } from "@/components/settings/audit-export/key-management";
+import {
+	AuditConfiguration,
+	AuditPackageRecords,
+} from "@/components/settings/audit-export/audit-resources";
+import { AuditWorkspace } from "@/components/settings/audit-export/audit-workspace";
 import { AuditLogViewer } from "@/components/settings/audit-log-viewer";
 import { SettingsPageSkeleton } from "@/components/settings/settings-skeletons";
-import { SettingsTabbedPage } from "@/components/settings/settings-tabbed-page";
 import { db } from "@/db";
 import { organization } from "@/db/auth-schema";
 import { requireOrgAdminSettingsAccess } from "@/lib/auth-helpers";
 import { getTranslate } from "@/tolgee/server";
-import { getAuditConfigAction, getAuditPackagesAction } from "./actions";
 
 export const metadata = {
 	title: "Audit Settings",
-	description:
-		"Configure GoBD-compliant audit export hardening with cryptographic proofs",
+	description: "Configure GoBD-compliant audit export hardening with cryptographic proofs",
 };
 
 async function AuditExportSettingsContent() {
 	// Parallelize all initial fetches to avoid waterfalls
-	const [t, orgAccess] = await Promise.all([
-		getTranslate(),
-		requireOrgAdminSettingsAccess(),
-	]);
+	const [t, orgAccess] = await Promise.all([getTranslate(), requireOrgAdminSettingsAccess()]);
 	const { organizationId } = orgAccess;
 	const ownedOrganization = await db.query.organization.findFirst({
 		where: eq(organization.id, organizationId),
@@ -32,19 +29,12 @@ async function AuditExportSettingsContent() {
 	});
 	const organizationTimezone = ownedOrganization?.timezone ?? "UTC";
 
-	const [configResult, packagesResult] = await Promise.all([
-		getAuditConfigAction(),
-		getAuditPackagesAction({}),
-	]);
-
-	const config = configResult.success ? configResult.data : null;
-	const packages = packagesResult.success ? packagesResult.data : [];
-
 	return (
-		<SettingsTabbedPage
+		<AuditWorkspace
 			key={organizationId}
-			title={t("settings.navigation.audit.title", "Audit")}
-			defaultTab="activity"
+			userId={orgAccess.authContext.user.id}
+			organizationId={organizationId}
+			readId={randomUUID()}
 			tabs={[
 				{
 					value: "activity",
@@ -67,9 +57,7 @@ async function AuditExportSettingsContent() {
 						"settings.auditExport.description",
 						"GoBD-compliant export hardening with digital signatures and WORM retention",
 					),
-					panel: (
-						<AuditConfigForm initialConfig={config} />
-					),
+					panel: <AuditConfiguration organizationId={organizationId} section="config" />,
 				},
 				{
 					value: "packages",
@@ -84,29 +72,19 @@ async function AuditExportSettingsContent() {
 								organizationId={organizationId}
 								organizationTimezone={organizationTimezone}
 							/>
-							<AuditPackagesTable packages={packages} />
+							<AuditPackageRecords organizationId={organizationId} />
 						</div>
 					),
 				},
-				...(config
-					? [
-							{
-								value: "keys",
-								label: t("settings.auditExport.tabs.keys", "Signing Keys"),
-								description: t(
-									"settings.navigation.audit.keysDescription",
-									"Manage the signing keys used by audit exports",
-								),
-								panel: (
-									<KeyManagement
-										organizationId={organizationId}
-										activeKeyFingerprint={config.signingKeyFingerprint}
-										activeKeyVersion={config.signingKeyVersion}
-									/>
-								),
-							},
-						]
-					: []),
+				{
+					value: "keys",
+					label: t("settings.auditExport.tabs.keys", "Signing Keys"),
+					description: t(
+						"settings.navigation.audit.keysDescription",
+						"Manage the signing keys used by audit exports",
+					),
+					panel: <AuditConfiguration organizationId={organizationId} section="keys" />,
+				},
 			]}
 		/>
 	);

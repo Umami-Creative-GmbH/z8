@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderTesting, screen, waitFor } from "@testing-library/react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -16,11 +17,7 @@ const {
 
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
-		t: (
-			_key: string,
-			defaultValue?: string,
-			params?: Record<string, string | number>,
-		) =>
+		t: (_key: string, defaultValue?: string, params?: Record<string, string | number>) =>
 			(defaultValue ?? _key).replace(/\{(\w+)\}/g, (match, name: string) =>
 				params && name in params ? String(params[name]) : match,
 			),
@@ -43,9 +40,15 @@ vi.mock("@/hooks/use-display-context", () => ({
 	}),
 }));
 vi.mock("@/components/ui/date-picker", () => ({
-	DatePicker: ({ value }: { value: string }) => (
-		<input readOnly value={value} />
-	),
+	DatePicker: ({
+		value,
+		onChange,
+		...props
+	}: {
+		value: string;
+		onChange: (value: string) => void;
+		id?: string;
+	}) => <input {...props} value={value} onChange={(event) => onChange(event.target.value)} />,
 }));
 
 import { AuditPackGeneratorCard } from "./audit-pack-generator-card";
@@ -63,6 +66,16 @@ const completedRequest = {
 };
 
 describe("AuditPackGeneratorCard", () => {
+	it("keeps an inverted date range inline and focuses its field without queuing a package", async () => {
+		render(<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Europe/Berlin" />);
+		fireEvent.change(screen.getByLabelText("Start date"), { target: { value: "2026-12-30" } });
+		const end = screen.getByLabelText("End date");
+		fireEvent.change(end, { target: { value: "2026-01-01" } });
+		fireEvent.click(screen.getByRole("button", { name: "Generate audit pack" }));
+		await screen.findByRole("alert");
+		await waitFor(() => expect(document.activeElement).toBe(end));
+		expect(createAuditPackActionMock).not.toHaveBeenCalled();
+	});
 	beforeEach(() => {
 		vi.clearAllMocks();
 		getAuditPackRequestsActionMock.mockResolvedValue({
@@ -76,21 +89,11 @@ describe("AuditPackGeneratorCard", () => {
 		getAuditPackRequestsActionMock.mockRejectedValue(error);
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 
-		render(
-			<AuditPackGeneratorCard
-				organizationId="org-1"
-				organizationTimezone="Europe/Berlin"
-			/>,
-		);
+		render(<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Europe/Berlin" />);
 
-		await waitFor(() =>
-			expect(toast.error).toHaveBeenCalledWith("An unexpected error occurred"),
-		);
+		await waitFor(() => expect(toast.error).toHaveBeenCalledWith("An unexpected error occurred"));
 		expect(screen.queryByText("Loading requests...")).toBeNull();
-		expect(console.error).toHaveBeenCalledWith(
-			"Load audit pack requests error:",
-			error,
-		);
+		expect(console.error).toHaveBeenCalledWith("Load audit pack requests error:", error);
 	});
 
 	it("opens a completed pack without retaining opener access and clears download loading", async () => {
@@ -99,31 +102,19 @@ describe("AuditPackGeneratorCard", () => {
 			data: { url: "https://storage.example.test/audit-pack" },
 		});
 		const openedWindow = { opener: window };
-		const openSpy = vi
-			.spyOn(window, "open")
-			.mockReturnValue(openedWindow as unknown as Window);
+		const openSpy = vi.spyOn(window, "open").mockReturnValue(openedWindow as unknown as Window);
 
-		render(
-			<AuditPackGeneratorCard
-				organizationId="org-1"
-				organizationTimezone="Europe/Berlin"
-			/>,
-		);
+		render(<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Europe/Berlin" />);
 		const downloadButton = await screen.findByRole("button", {
 			name: "Download",
 		});
 		fireEvent.click(downloadButton);
 
-		await waitFor(() =>
-			expect(toast.success).toHaveBeenCalledWith("Download started"),
-		);
+		await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Download started"));
 		expect(getAuditPackDownloadUrlActionMock).toHaveBeenCalledWith({
 			requestId: "request-1",
 		});
-		expect(openSpy).toHaveBeenCalledWith(
-			"https://storage.example.test/audit-pack",
-			"_blank",
-		);
+		expect(openSpy).toHaveBeenCalledWith("https://storage.example.test/audit-pack", "_blank");
 		expect(openedWindow.opener).toBeNull();
 		expect(downloadButton).toHaveProperty("disabled", false);
 	});
@@ -148,33 +139,22 @@ describe("AuditPackGeneratorCard", () => {
 				],
 			});
 		const { rerender } = render(
-			<AuditPackGeneratorCard
-				organizationId="org-1"
-				organizationTimezone="Europe/Berlin"
-			/>,
+			<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Europe/Berlin" />,
 		);
 
 		rerender(
-			<AuditPackGeneratorCard
-				organizationId="org-2"
-				organizationTimezone="America/New_York"
-			/>,
+			<AuditPackGeneratorCard organizationId="org-2" organizationTimezone="America/New_York" />,
 		);
 		await screen.findByText("8");
 		resolveOrgOne?.({ success: true, data: [completedRequest] });
 
-		await waitFor(() =>
-			expect(getAuditPackRequestsActionMock).toHaveBeenCalledWith({ limit: 10 }),
-		);
+		await waitFor(() => expect(getAuditPackRequestsActionMock).toHaveBeenCalledWith({ limit: 10 }));
 		expect(screen.queryByText("3")).toBeNull();
 	});
 
 	it("displays request timestamps in the organization timezone", async () => {
 		render(
-			<AuditPackGeneratorCard
-				organizationId="org-1"
-				organizationTimezone="Pacific/Kiritimati"
-			/>,
+			<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Pacific/Kiritimati" />,
 		);
 
 		expect(await screen.findByText(/Jul 2, 2026/)).toBeTruthy();
@@ -203,13 +183,20 @@ describe("AuditPackGeneratorCard", () => {
 			data: [{ ...completedRequest, artifact: { entryCount: 3, appendAssurance } }],
 		});
 
-		render(
-			<AuditPackGeneratorCard
-				organizationId="org-1"
-				organizationTimezone="Europe/Berlin"
-			/>,
-		);
+		render(<AuditPackGeneratorCard organizationId="org-1" organizationTimezone="Europe/Berlin" />);
 
 		expect(await screen.findByText(text)).toBeTruthy();
 	});
 });
+
+function render(ui: Parameters<typeof renderTesting>[0]) {
+	return renderTesting(ui, {
+		wrapper: ({ children }) => (
+			<QueryClientProvider
+				client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+			>
+				{children}
+			</QueryClientProvider>
+		),
+	});
+}

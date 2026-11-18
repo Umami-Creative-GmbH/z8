@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render as renderTesting, screen, waitFor } from "@testing-library/react";
 import type { ComponentProps, ReactNode } from "react";
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -67,8 +68,7 @@ vi.mock("@/components/ui/alert-dialog", () => ({
 import { KeyManagement } from "./key-management";
 
 const publicKey = {
-	publicKeyPem:
-		"-----BEGIN PUBLIC KEY-----\npublic-material\n-----END PUBLIC KEY-----",
+	publicKeyPem: "-----BEGIN PUBLIC KEY-----\npublic-material\n-----END PUBLIC KEY-----",
 	fingerprint: "fingerprint",
 	algorithm: "Ed25519",
 	version: 2,
@@ -102,12 +102,7 @@ describe("KeyManagement", () => {
 		getSigningKeyHistoryActionMock.mockRejectedValue(error);
 		rotateSigningKeyActionMock.mockRejectedValue(error);
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
-		render(
-			<KeyManagement
-				organizationId="org-1"
-				activeKeyFingerprint="active-fingerprint"
-			/>,
-		);
+		render(<KeyManagement organizationId="org-1" activeKeyFingerprint="active-fingerprint" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Export Public Key" }));
 		await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
@@ -124,14 +119,8 @@ describe("KeyManagement", () => {
 		expect(rotateConfirm).toHaveProperty("disabled", false);
 		expect(toast.error).toHaveBeenCalledTimes(3);
 		expect(refreshMock).not.toHaveBeenCalled();
-		expect(console.error).toHaveBeenCalledWith(
-			"Export public key error:",
-			error,
-		);
-		expect(console.error).toHaveBeenCalledWith(
-			"Load key history error:",
-			error,
-		);
+		expect(console.error).toHaveBeenCalledWith("Export public key error:", error);
+		expect(console.error).toHaveBeenCalledWith("Load key history error:", error);
 		expect(console.error).toHaveBeenCalledWith("Rotate key error:", error);
 	});
 
@@ -150,17 +139,10 @@ describe("KeyManagement", () => {
 		const anchorClick = vi
 			.spyOn(HTMLAnchorElement.prototype, "click")
 			.mockImplementation(() => undefined);
-		render(
-			<KeyManagement
-				organizationId="org-1"
-				activeKeyFingerprint="active-fingerprint"
-			/>,
-		);
+		render(<KeyManagement organizationId="org-1" activeKeyFingerprint="active-fingerprint" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Export Public Key" }));
-		await waitFor(() =>
-			expect(exportPublicKeyActionMock).toHaveBeenCalledWith(),
-		);
+		await waitFor(() => expect(exportPublicKeyActionMock).toHaveBeenCalledWith());
 		const publicKeyTextarea = await screen.findByRole("textbox");
 		expect(publicKeyTextarea).toHaveProperty("value", publicKey.publicKeyPem);
 		fireEvent.click(screen.getByRole("button", { name: "Copy" }));
@@ -180,23 +162,14 @@ describe("KeyManagement", () => {
 			configurable: true,
 			value: { writeText },
 		});
-		render(
-			<KeyManagement
-				organizationId="org-1"
-				activeKeyFingerprint="active-fingerprint"
-			/>,
-		);
+		render(<KeyManagement organizationId="org-1" activeKeyFingerprint="active-fingerprint" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Export Public Key" }));
 		await screen.findByRole("textbox");
 		fireEvent.click(screen.getByRole("button", { name: "Copy" }));
 
-		await waitFor(() =>
-			expect(toast.error).toHaveBeenCalledWith("Failed to copy public key"),
-		);
-		expect(toast.success).not.toHaveBeenCalledWith(
-			"Public key copied to clipboard",
-		);
+		await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Failed to copy public key"));
+		expect(toast.success).not.toHaveBeenCalledWith("Public key copied to clipboard");
 	});
 
 	it("discards public key results from the previous organization", async () => {
@@ -213,26 +186,28 @@ describe("KeyManagement", () => {
 				data: { ...publicKey, publicKeyPem: "org-2-public-key" },
 			});
 		const { rerender } = render(
-			<KeyManagement
-				organizationId="org-1"
-				activeKeyFingerprint="org-1-fingerprint"
-			/>,
+			<KeyManagement organizationId="org-1" activeKeyFingerprint="org-1-fingerprint" />,
 		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Export Public Key" }));
-		rerender(
-			<KeyManagement
-				organizationId="org-2"
-				activeKeyFingerprint="org-2-fingerprint"
-			/>,
-		);
+		rerender(<KeyManagement organizationId="org-2" activeKeyFingerprint="org-2-fingerprint" />);
 		fireEvent.click(screen.getByRole("button", { name: "Export Public Key" }));
 		expect(await screen.findByDisplayValue("org-2-public-key")).toBeTruthy();
 
 		resolveOrgOne?.({ success: true, data: publicKey });
-		await waitFor(() =>
-			expect(exportPublicKeyActionMock).toHaveBeenCalledWith(),
-		);
+		await waitFor(() => expect(exportPublicKeyActionMock).toHaveBeenCalledWith());
 		expect(screen.queryByDisplayValue(publicKey.publicKeyPem)).toBeNull();
 	});
 });
+
+function render(ui: Parameters<typeof renderTesting>[0]) {
+	return renderTesting(ui, {
+		wrapper: ({ children }) => (
+			<QueryClientProvider
+				client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+			>
+				{children}
+			</QueryClientProvider>
+		),
+	});
+}

@@ -12,8 +12,9 @@ import {
 	IconX,
 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Temporal } from "temporal-polyfill";
 import {
@@ -25,13 +26,7 @@ import {
 import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -42,25 +37,14 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import {
-	TFormControl,
-	TFormItem,
-	TFormLabel,
-	TFormMessage,
-} from "@/components/ui/tanstack-form";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { useDisplayContext } from "@/hooks/use-display-context";
-import {
-	type Instant,
-	instantFromDate,
-	parseInstant,
-} from "@/lib/datetime/temporal-core";
-import {
-	type DisplayContext,
-	formatInstant,
-} from "@/lib/datetime/temporal-format";
+import { type Instant, instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
+import { type DisplayContext, formatInstant } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { useJobStatus } from "@/lib/queue/use-job-status";
+import { AuditScope, useAuditCommand } from "./audit-scope";
 
 interface AuditPackGeneratorCardProps {
 	organizationId: string;
@@ -68,11 +52,19 @@ interface AuditPackGeneratorCardProps {
 }
 
 type Translate = ReturnType<typeof useTranslate>["t"];
-type AsyncResult<T> =
-	| { success: true; value: T }
-	| { success: false; error: unknown };
+type AsyncResult<T> = { success: true; value: T } | { success: false; error: unknown };
 
 const DEFAULT_RANGE_DAYS = 30;
+
+function isValidPackageRange(first: string, last: string) {
+	try {
+		return (
+			Temporal.PlainDate.compare(Temporal.PlainDate.from(first), Temporal.PlainDate.from(last)) <= 0
+		);
+	} catch {
+		return false;
+	}
+}
 
 async function settle<T>(promise: Promise<T>): Promise<AsyncResult<T>> {
 	try {
@@ -82,10 +74,7 @@ async function settle<T>(promise: Promise<T>): Promise<AsyncResult<T>> {
 	}
 }
 
-async function runWithBusyState(
-	setBusy: (busy: boolean) => void,
-	action: () => Promise<void>,
-) {
+async function runWithBusyState(setBusy: (busy: boolean) => void, action: () => Promise<void>) {
 	setBusy(true);
 	try {
 		await action();
@@ -106,10 +95,7 @@ function toInstant(value: Date | string | null): Instant | null {
 	return parseInstant(value);
 }
 
-function formatDateTime(
-	value: Date | string | null,
-	displayContext: DisplayContext,
-): string {
+function formatDateTime(value: Date | string | null, displayContext: DisplayContext): string {
 	const instant = toInstant(value);
 	if (!instant) {
 		return "-";
@@ -118,10 +104,7 @@ function formatDateTime(
 	return formatInstant(instant, displayContext, "dateTimeMedium");
 }
 
-function formatDate(
-	value: Date | string,
-	displayContext: DisplayContext,
-): string {
+function formatDate(value: Date | string, displayContext: DisplayContext): string {
 	const instant = toInstant(value);
 	if (!instant) {
 		return "-";
@@ -153,74 +136,55 @@ function AuditPackGeneratorCardForOrganization({
 		...userDisplayContext,
 		timezone: organizationTimezone,
 	};
-	const [requests, setRequests] = useState<AuditPackRequestInfo[]>([]);
-	const [isLoadingRequests, setIsLoadingRequests] = useState(true);
+	const command = useAuditCommand("generation");
+	const download = useAuditCommand("package-download");
+	const scope = use(AuditScope);
+	const queryClient = useQueryClient();
+	const [commandError, setCommandError] = useState(false);
+
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [activeJob, setActiveJob] = useState<{
 		organizationId: string;
 		jobId: string;
 	} | null>(null);
-	const [downloadingRequestId, setDownloadingRequestId] = useState<
-		string | null
-	>(null);
+	const [downloadingRequestId, setDownloadingRequestId] = useState<string | null>(null);
 	const organizationOperationRef = useRef({ organizationId, active: true });
-	const requestsOperationRef = useRef(0);
 
-	const loadRequests = async (showLoading = true) => {
-		const organizationOperation = organizationOperationRef.current;
-		const requestOperation = ++requestsOperationRef.current;
-		if (showLoading) {
-			setIsLoadingRequests(true);
-		}
-		const actionResult = await settle(
-			getAuditPackRequestsAction({ limit: 10 }),
-		);
-		if (
-			organizationOperationRef.current !== organizationOperation ||
-			!organizationOperation.active ||
-			requestsOperationRef.current !== requestOperation
-		) {
-			return;
-		}
-		setIsLoadingRequests(false);
-		if (!actionResult.success) {
-			toast.error(t("common.unexpectedError", "An unexpected error occurred"));
-			console.error("Load audit pack requests error:", actionResult.error);
-			return;
-		}
-
-		const result = actionResult.value;
-		if (result.success) {
-			setRequests(result.data);
-		} else {
-			toast.error(
-				actionErrorMessage(t, result, {}, [
-					"settings.auditExport.auditPack.requestsError",
-					"Failed to load audit pack requests",
-				]),
-			);
-		}
-	};
-
-	useViewRefresh(() => loadRequests(false));
-
-	const loadRequestsForEffect = useEffectEvent(async () => {
-		await loadRequests(false);
+	const query = useQuery({
+		queryKey: ["audit-requests", organizationId, scope?.userId, scope?.dataId ?? scope?.readId],
+		enabled: scope?.active ?? true,
+		retry: false,
+		queryFn: async ({ signal }) => {
+			const actionResult = await settle(getAuditPackRequestsAction({ limit: 10 }));
+			signal.throwIfAborted();
+			if (!actionResult.success) {
+				toast.error(t("common.unexpectedError", "An unexpected error occurred"));
+				console.error("Load audit pack requests error:", actionResult.error);
+				throw new Error("Requests unavailable");
+			}
+			if (!actionResult.value.success) throw new Error(actionResult.value.error);
+			return actionResult.value.data;
+		},
 	});
-
+	const requests = query.data ?? [];
+	const readError = query.isError;
+	const isLoadingRequests = query.isLoading;
+	const loadRequests = async (_showLoading = true) => {
+		await query.refetch();
+	};
+	useViewRefresh(() => loadRequests(false));
 	useEffect(() => {
-		void Promise.resolve().then(loadRequestsForEffect);
+		organizationOperationRef.current = { organizationId, active: true };
 		return () => {
 			organizationOperationRef.current.active = false;
-			requestsOperationRef.current += 1;
 		};
-	}, []);
+	}, [organizationId]);
 
-	const handleCreate = async (value: {
-		startDate: string;
-		endDate: string;
-	}) => {
+	const handleCreate = async (value: { startDate: string; endDate: string }) => {
 		const organizationOperation = organizationOperationRef.current;
+		const ticket = command.capture();
+		if (!ticket) return;
+		setCommandError(false);
 		let startDate: InstanceType<typeof Temporal.PlainDate>;
 		let endDate: InstanceType<typeof Temporal.PlainDate>;
 		try {
@@ -228,20 +192,14 @@ function AuditPackGeneratorCardForOrganization({
 			endDate = Temporal.PlainDate.from(value.endDate);
 		} catch {
 			toast.error(
-				t(
-					"settings.auditExport.auditPack.invalidDateRange",
-					"Please select a valid date range",
-				),
+				t("settings.auditExport.auditPack.invalidDateRange", "Please select a valid date range"),
 			);
 			return;
 		}
 
 		if (Temporal.PlainDate.compare(startDate, endDate) > 0) {
 			toast.error(
-				t(
-					"settings.auditExport.auditPack.invalidDateRange",
-					"Please select a valid date range",
-				),
+				t("settings.auditExport.auditPack.invalidDateRange", "Please select a valid date range"),
 			);
 			return;
 		}
@@ -253,21 +211,24 @@ function AuditPackGeneratorCardForOrganization({
 					endDateIso: value.endDate,
 				}),
 			);
+			if (actionResult.success && actionResult.value.success)
+				await queryClient.invalidateQueries({ queryKey: ["audit-requests", organizationId] });
 			if (
 				organizationOperationRef.current !== organizationOperation ||
-				!organizationOperation.active
+				!organizationOperation.active ||
+				!command.current(ticket)
 			)
 				return;
 			if (!actionResult.success) {
-				toast.error(
-					t("common.unexpectedError", "An unexpected error occurred"),
-				);
+				setCommandError(true);
+				toast.error(t("common.unexpectedError", "An unexpected error occurred"));
 				console.error("Create audit pack error:", actionResult.error);
 				return;
 			}
 
 			const result = actionResult.value;
 			if (!result.success) {
+				setCommandError(true);
 				toast.error(
 					actionErrorMessage(t, result, {}, [
 						"settings.auditExport.auditPack.createError",
@@ -279,38 +240,27 @@ function AuditPackGeneratorCardForOrganization({
 
 			setActiveJob({ organizationId, jobId: result.data.jobId });
 			toast.success(
-				t(
-					"settings.auditExport.auditPack.createSuccess",
-					"Audit pack request created",
-				),
+				t("settings.auditExport.auditPack.createSuccess", "Audit pack request created"),
 			);
 			await loadRequests();
 		});
 	};
 
-	const activeJobId =
-		activeJob?.organizationId === organizationId ? activeJob.jobId : null;
+	const activeJobId = activeJob?.organizationId === organizationId ? activeJob.jobId : null;
 	const { status: activeJobStatus } = useJobStatus(activeJobId, {
 		enabled: activeJobId !== null,
 		onSuccess: () => {
-			if (activeJob?.organizationId !== organizationId) return;
+			if (activeJob?.organizationId !== organizationId || !command.capture()) return;
 			toast.success(
-				t(
-					"settings.auditExport.auditPack.jobCompleted",
-					"Audit pack generation completed",
-				),
+				t("settings.auditExport.auditPack.jobCompleted", "Audit pack generation completed"),
 			);
 			setActiveJob(null);
 			void loadRequests();
 		},
 		onError: (error) => {
-			if (activeJob?.organizationId !== organizationId) return;
+			if (activeJob?.organizationId !== organizationId || !command.capture()) return;
 			toast.error(
-				error ||
-					t(
-						"settings.auditExport.auditPack.jobFailed",
-						"Audit pack generation failed",
-					),
+				error || t("settings.auditExport.auditPack.jobFailed", "Audit pack generation failed"),
 			);
 			setActiveJob(null);
 			void loadRequests();
@@ -319,13 +269,15 @@ function AuditPackGeneratorCardForOrganization({
 
 	const handleDownload = async (requestId: string) => {
 		const organizationOperation = organizationOperationRef.current;
+		const ticket = download.reserve();
+		if (!ticket) return;
 		setDownloadingRequestId(requestId);
-		const actionResult = await settle(
-			getAuditPackDownloadUrlAction({ requestId }),
-		);
+		const actionResult = await settle(getAuditPackDownloadUrlAction({ requestId }));
+		download.release();
 		if (
 			organizationOperationRef.current !== organizationOperation ||
-			!organizationOperation.active
+			!organizationOperation.active ||
+			!download.current(ticket)
 		)
 			return;
 		setDownloadingRequestId(null);
@@ -351,9 +303,7 @@ function AuditPackGeneratorCardForOrganization({
 			newWindow.opener = null;
 		}
 
-		toast.success(
-			t("settings.auditExport.auditPack.downloadStarted", "Download started"),
-		);
+		toast.success(t("settings.auditExport.auditPack.downloadStarted", "Download started"));
 	};
 
 	return (
@@ -372,7 +322,10 @@ function AuditPackGeneratorCardForOrganization({
 			</CardHeader>
 			<CardContent className="space-y-6">
 				<AuditPackRequestForm
-					isSubmitting={isSubmitting}
+					isSubmitting={isSubmitting || command.busy}
+					reserve={command.reserve}
+					release={command.release}
+					current={command.current}
 					organizationTimezone={organizationTimezone}
 					onSubmit={handleCreate}
 					t={t}
@@ -380,10 +333,32 @@ function AuditPackGeneratorCardForOrganization({
 
 				{activeJobId && <ActiveGenerationJob status={activeJobStatus} t={t} />}
 
+				{commandError && (
+					<p role="alert" className="text-sm text-destructive">
+						{t(
+							"settings.auditExport.auditPack.commandFailed",
+							"The request could not be confirmed. Your date range is retained. Check recent requests before retrying Generate.",
+						)}
+					</p>
+				)}
+				{readError && (
+					<div role="alert" className="space-y-2">
+						<p>
+							{t(
+								"settings.auditExport.auditPack.requestsError",
+								"Failed to load audit pack requests",
+							)}
+						</p>
+						<Button variant="outline" onClick={() => void loadRequests(false)}>
+							{t("common.retry", "Retry")}
+						</Button>
+					</div>
+				)}
 				<RecentAuditPackRequests
 					requests={requests}
 					displayContext={displayContext}
 					isLoading={isLoadingRequests}
+					unavailable={readError}
 					downloadingRequestId={downloadingRequestId}
 					onRefresh={() => void loadRequests()}
 					onDownload={handleDownload}
@@ -395,23 +370,36 @@ function AuditPackGeneratorCardForOrganization({
 }
 
 function AuditPackRequestForm({
+	reserve,
+	release,
+	current,
 	isSubmitting,
 	organizationTimezone,
 	onSubmit,
 	t,
 }: {
+	reserve: () => object | null;
+	release: () => void;
+	current: (ticket: object | null) => boolean;
 	isSubmitting: boolean;
 	organizationTimezone: string;
 	onSubmit: (value: { startDate: string; endDate: string }) => Promise<void>;
 	t: Translate;
 }) {
+	const activation = useRef<{
+		ticket: object;
+		value: { startDate: string; endDate: string };
+	} | null>(null);
 	const today = Temporal.Now.plainDateISO(organizationTimezone);
 	const form = useForm({
 		defaultValues: {
 			startDate: today.subtract({ days: DEFAULT_RANGE_DAYS }).toString(),
 			endDate: today.toString(),
 		},
-		onSubmit: ({ value }) => onSubmit(value),
+		onSubmit: () => {
+			const started = activation.current;
+			if (started && current(started.ticket)) return onSubmit(started.value);
+		},
 	});
 
 	return (
@@ -419,7 +407,19 @@ function AuditPackRequestForm({
 			onSubmit={(event) => {
 				event.preventDefault();
 				event.stopPropagation();
-				void form.handleSubmit();
+				const element = event.currentTarget;
+				const ticket = reserve();
+				if (!ticket) return;
+				activation.current = { ticket, value: { ...form.store.state.values } };
+				void form.handleSubmit().finally(() => {
+					if (!form.store.state.isValid)
+						setTimeout(() => {
+							if (current(ticket))
+								element.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+						}, 0);
+					activation.current = null;
+					release();
+				});
 			}}
 			className="space-y-4"
 		>
@@ -430,10 +430,7 @@ function AuditPackRequestForm({
 						onSubmit: ({ value }) =>
 							value
 								? undefined
-								: t(
-										"settings.auditExport.auditPack.startDateRequired",
-										"Start date is required",
-									),
+								: t("settings.auditExport.auditPack.startDateRequired", "Start date is required"),
 					}}
 				>
 					{(field) => (
@@ -456,13 +453,15 @@ function AuditPackRequestForm({
 				<form.Field
 					name="endDate"
 					validators={{
-						onSubmit: ({ value }) =>
-							value
-								? undefined
-								: t(
-										"settings.auditExport.auditPack.endDateRequired",
-										"End date is required",
-									),
+						onSubmit: ({ value, fieldApi }) =>
+							!value
+								? t("settings.auditExport.auditPack.endDateRequired", "End date is required")
+								: isValidPackageRange(fieldApi.form.getFieldValue("startDate"), value)
+									? undefined
+									: t(
+											"settings.auditExport.auditPack.invalidDateRange",
+											"Please select a valid date range",
+										),
 					}}
 				>
 					{(field) => (
@@ -483,11 +482,12 @@ function AuditPackRequestForm({
 					)}
 				</form.Field>
 			</div>
+			<p className="text-sm text-muted-foreground">
+				{t("settings.auditExport.auditPack.utcDays", "Package dates select whole UTC days.")}
+			</p>
 			<div className="flex flex-wrap items-center gap-3">
 				<Button type="submit" disabled={isSubmitting}>
-					{isSubmitting ? (
-						<IconLoader2 className="mr-2 size-4 animate-spin" />
-					) : null}
+					{isSubmitting ? <IconLoader2 className="mr-2 size-4 animate-spin" /> : null}
 					{t("settings.auditExport.auditPack.generate", "Generate audit pack")}
 				</Button>
 				<p className="text-sm text-muted-foreground">
@@ -512,32 +512,27 @@ function ActiveGenerationJob({
 		<div className="space-y-2 rounded-lg border p-4">
 			<div className="flex items-center justify-between gap-2">
 				<span className="text-sm font-medium">
-					{t(
-						"settings.auditExport.auditPack.activeJob",
-						"Active generation job",
-					)}
+					{t("settings.auditExport.auditPack.activeJob", "Active generation job")}
 				</span>
 				<Badge variant="secondary" className="gap-1">
 					<IconLoader2 className="size-3 animate-spin" />
-					{status?.state ??
-						t("settings.auditExport.auditPack.statusRequested", "requested")}
+					{status?.state ?? t("settings.auditExport.auditPack.statusRequested", "requested")}
 				</Badge>
 			</div>
-			<Progress value={status?.progress ?? 0} />
+			{typeof status?.progress === "number" && <Progress value={status.progress} />}
 			<p className="text-xs text-muted-foreground">
-				{t(
-					"settings.auditExport.auditPack.progressLabel",
-					"Progress: {progress}%",
-					{
-						progress: status?.progress ?? 0,
-					},
-				)}
+				{typeof status?.progress !== "number"
+					? t("settings.auditExport.auditPack.progressUnknown", "Progress is not available yet")
+					: t("settings.auditExport.auditPack.progressLabel", "Progress: {progress}%", {
+							progress: status?.progress ?? 0,
+						})}
 			</p>
 		</div>
 	);
 }
 
 function RecentAuditPackRequests({
+	unavailable,
 	requests,
 	displayContext,
 	isLoading,
@@ -546,6 +541,7 @@ function RecentAuditPackRequests({
 	onDownload,
 	t,
 }: {
+	unavailable: boolean;
 	requests: AuditPackRequestInfo[];
 	displayContext: DisplayContext;
 	isLoading: boolean;
@@ -558,10 +554,7 @@ function RecentAuditPackRequests({
 		<div className="space-y-3">
 			<div className="flex items-center justify-between gap-2">
 				<h3 className="text-sm font-medium">
-					{t(
-						"settings.auditExport.auditPack.recentRequests",
-						"Recent requests",
-					)}
+					{t("settings.auditExport.auditPack.recentRequests", "Recent requests")}
 				</h3>
 				<Button variant="outline" size="sm" onClick={onRefresh}>
 					<IconRefresh className="mr-2 size-4" />
@@ -571,12 +564,9 @@ function RecentAuditPackRequests({
 			{isLoading ? (
 				<div className="flex items-center gap-2 text-sm text-muted-foreground">
 					<IconLoader2 className="size-4 animate-spin" />
-					{t(
-						"settings.auditExport.auditPack.loadingRequests",
-						"Loading requests...",
-					)}
+					{t("settings.auditExport.auditPack.loadingRequests", "Loading requests...")}
 				</div>
-			) : requests.length === 0 ? (
+			) : unavailable && requests.length === 0 ? null : requests.length === 0 ? (
 				<p className="text-sm text-muted-foreground">
 					{t(
 						"settings.auditExport.auditPack.noRequests",
@@ -584,7 +574,7 @@ function RecentAuditPackRequests({
 					)}
 				</p>
 			) : (
-				<Table>
+				<Table mobileLayout="stacked">
 					<TableHeader>
 						<TableRow>
 							{[
@@ -607,8 +597,8 @@ function RecentAuditPackRequests({
 									{formatDateTime(request.createdAt, displayContext)}
 								</TableCell>
 								<TableCell className="text-sm">
-									{formatDate(request.startDate, displayContext)} -{" "}
-									{formatDate(request.endDate, displayContext)}
+									{formatDate(request.startDate, { ...displayContext, timezone: "UTC" })} -{" "}
+									{formatDate(request.endDate, { ...displayContext, timezone: "UTC" })}
 								</TableCell>
 								<TableCell>
 									<RequestStatusBadge status={request.status} t={t} />
@@ -616,10 +606,7 @@ function RecentAuditPackRequests({
 								<TableCell className="text-sm">
 									{request.artifact?.entryCount ?? "-"}
 									{request.artifact ? (
-										<AppendAssuranceNote
-											assurance={request.artifact.appendAssurance}
-											t={t}
-										/>
+										<AppendAssuranceNote assurance={request.artifact.appendAssurance} t={t} />
 									) : null}
 								</TableCell>
 								<TableCell className="text-right">
@@ -636,25 +623,18 @@ function RecentAuditPackRequests({
 												<IconDownload className="size-4" />
 											)}
 											<span className="sr-only">
-												{t(
-													"settings.auditExport.auditPack.download",
-													"Download",
-												)}
+												{t("settings.auditExport.auditPack.download", "Download")}
 											</span>
 										</Button>
 									) : request.status === "failed" ? (
 										<span className="text-xs text-destructive">
-											{request.errorMessage ||
-												t("settings.auditExport.auditPack.failed", "Failed")}
+											{request.errorMessage || t("settings.auditExport.auditPack.failed", "Failed")}
 										</span>
 									) : (
 										<span className="text-xs text-muted-foreground">
 											{request.completedAt
 												? formatDateTime(request.completedAt, displayContext)
-												: t(
-														"settings.auditExport.auditPack.pending",
-														"Pending",
-													)}
+												: t("settings.auditExport.auditPack.pending", "Pending")}
 										</span>
 									)}
 								</TableCell>
@@ -678,10 +658,7 @@ function AppendAssuranceNote({
 	if (!assurance) {
 		return (
 			<p className="text-xs text-muted-foreground">
-				{t(
-					"settings.auditExport.auditPack.lineageNotRecorded",
-					"Lineage assurance not recorded",
-				)}
+				{t("settings.auditExport.auditPack.lineageNotRecorded", "Lineage assurance not recorded")}
 			</p>
 		);
 	}
@@ -732,6 +709,12 @@ function RequestStatusBadge({
 	status: AuditPackRequestInfo["status"];
 	t: (key: string, defaultValue?: string) => string;
 }) {
+	const stages: Record<string, string> = {
+		collecting: t("settings.auditExport.auditPack.statusCollecting", "Collecting records"),
+		lineage_expanding: t("settings.auditExport.auditPack.statusLineage", "Expanding lineage"),
+		assembling: t("settings.auditExport.auditPack.statusAssembling", "Assembling package"),
+		hardening: t("settings.auditExport.auditPack.statusHardening", "Hardening package"),
+	};
 	switch (status) {
 		case "requested":
 			return (
@@ -747,7 +730,7 @@ function RequestStatusBadge({
 			return (
 				<Badge variant="secondary" className="gap-1">
 					<IconLoader2 className="size-3 animate-spin" />
-					{t("settings.auditExport.auditPack.statusProcessing", "Processing")}
+					{stages[status] ?? status}
 				</Badge>
 			);
 		case "completed":

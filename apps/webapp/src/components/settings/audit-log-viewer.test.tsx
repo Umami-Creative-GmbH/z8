@@ -30,9 +30,7 @@ vi.mock("@/app/[locale]/(app)/settings/audit-log/actions", () => ({
 	getAuditLogsAction: vi.fn(),
 }));
 vi.mock("@/components/ui/date-picker", () => ({
-	DatePicker: ({ value }: { value: string }) => (
-		<input readOnly value={value} />
-	),
+	DatePicker: ({ value }: { value: string }) => <input readOnly value={value} />,
 }));
 function Wrapper({ children }: { children?: ReactNode }) {
 	return <div>{children}</div>;
@@ -45,6 +43,17 @@ vi.mock("@/components/ui/action-panel", () => ({
 	ActionPanelHeader: Wrapper,
 	ActionPanelTitle: Wrapper,
 	ActionPanelTrigger: Wrapper,
+}));
+
+vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams() }));
+vi.mock("./audit-export/audit-scope", async () => ({
+	AuditScope: (await import("react")).createContext(null),
+	useAuditCommand: () => ({
+		busy: false,
+		reserve: () => ({}),
+		current: () => true,
+		release: () => {},
+	}),
 }));
 
 import { AuditLogViewer } from "./audit-log-viewer";
@@ -66,6 +75,13 @@ const log = {
 };
 
 describe("AuditLogViewer", () => {
+	it("captures the typed search value before updating its TanStack draft and URL", () => {
+		render(<AuditLogViewer organizationId="org-1" organizationTimezone="Europe/Berlin" />);
+		fireEvent.change(screen.getByRole("textbox", { name: "Search" }), {
+			target: { value: "audit_pack" },
+		});
+		expect(new URLSearchParams(window.location.search).get("search")).toBe("audit_pack");
+	});
 	beforeEach(() => {
 		vi.clearAllMocks();
 		queryOptions.length = 0;
@@ -100,27 +116,17 @@ describe("AuditLogViewer", () => {
 			configurable: true,
 			value: vi.fn(),
 		});
-		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(
-			() => undefined,
-		);
+		vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
 
 		const { rerender } = render(
-			<AuditLogViewer
-				organizationId="org-1"
-				organizationTimezone="Europe/Berlin"
-			/>,
+			<AuditLogViewer organizationId="org-1" organizationTimezone="Europe/Berlin" />,
 		);
 		expect(queryOptions.at(-1)?.queryKey).toContain("org-1");
 		expect(screen.getByText("Jan 2, 2026")).toBeTruthy();
 		expect(screen.getByText("00:30:00")).toBeTruthy();
 		fireEvent.click(screen.getByRole("button", { name: "Export" }));
 
-		rerender(
-			<AuditLogViewer
-				organizationId="org-2"
-				organizationTimezone="America/New_York"
-			/>,
-		);
+		rerender(<AuditLogViewer organizationId="org-2" organizationTimezone="America/New_York" />);
 		expect(queryOptions.at(-1)?.queryKey).toContain("org-2");
 		expect(screen.getByText("Jan 1, 2026")).toBeTruthy();
 		expect(screen.getByText("18:30:00")).toBeTruthy();
