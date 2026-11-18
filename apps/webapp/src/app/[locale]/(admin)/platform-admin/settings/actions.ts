@@ -1,7 +1,7 @@
 "use server";
 
 import { getRequestSession } from "@/lib/auth/request-session";
-import { getCookieConsentScript, setCookieConsentScript } from "@/lib/platform-settings";
+import { readCookieConsentScript, setCookieConsentScript } from "@/lib/platform-settings";
 
 export async function getCookieConsentScriptAction(): Promise<{
 	success: boolean;
@@ -15,7 +15,7 @@ export async function getCookieConsentScriptAction(): Promise<{
 	}
 
 	try {
-		const script = await getCookieConsentScript();
+		const script = await readCookieConsentScript();
 		return { success: true, data: script };
 	} catch (error) {
 		console.error("Failed to get cookie consent script:", error);

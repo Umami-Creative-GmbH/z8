@@ -5,20 +5,22 @@ import { systemConfig } from "@/db/schema";
 // Keys for platform settings stored in systemConfig table
 const COOKIE_CONSENT_SCRIPT_KEY = "cookie_consent_script";
 
-/**
- * Get the global cookie consent script
- * @returns The script content or null if not configured
- */
+/** Keep authentication pages available when the optional script cannot be read. */
 export async function getCookieConsentScript(): Promise<string | null> {
 	try {
-		const config = await db.query.systemConfig.findFirst({
-			where: eq(systemConfig.key, COOKIE_CONSENT_SCRIPT_KEY),
-		});
-		return config?.value ?? null;
+		return await readCookieConsentScript();
 	} catch (error) {
 		console.warn("Failed to fetch cookie consent script:", error);
 		return null;
 	}
+}
+
+/** Read the stored script for administration, where an unavailable read is an error. */
+export async function readCookieConsentScript(): Promise<string | null> {
+	const config = await db.query.systemConfig.findFirst({
+		where: eq(systemConfig.key, COOKIE_CONSENT_SCRIPT_KEY),
+	});
+	return config?.value ?? null;
 }
 
 /**

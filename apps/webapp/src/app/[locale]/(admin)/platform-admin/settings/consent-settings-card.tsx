@@ -139,7 +139,10 @@ export function ConsentSettingsCard({ scope }: { scope: string | null }) {
 								type="button"
 								variant="outline"
 								disabled={fetching || operation.working}
-								onClick={() => setRetry((value) => value + 1)}
+								onClick={() => {
+									setFeedback(null);
+									setRetry((value) => value + 1);
+								}}
 							>
 								{t("admin:admin.settings.cookieConsent.retry", "Retry consent configuration")}
 							</Button>
@@ -180,7 +183,7 @@ export function ConsentSettingsCard({ scope }: { scope: string | null }) {
 							)}
 						</form.Field>
 					) : null}
-					{available ? (
+					{available && !readError ? (
 						<p className="text-sm text-muted-foreground">
 							{read.script.trim()
 								? t(
