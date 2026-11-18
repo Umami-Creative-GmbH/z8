@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { getEmployeeGroups } from "@/app/[locale]/(app)/settings/approval-policies/actions";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
@@ -13,6 +14,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { useApprovalReadKey } from "./approval-settings/approval-task";
 
 const employeeGroupQueryKey = (organizationId: string) =>
 	["approval-policy-employee-groups", organizationId] as const;
@@ -32,8 +34,9 @@ function groupMemberCount(group: EmployeeGroupData) {
 
 export function EmployeeGroupManagement({ organizationId }: EmployeeGroupManagementProps) {
 	const { t } = useTranslate();
-	const { data, isLoading, isError } = useQuery({
-		queryKey: employeeGroupQueryKey(organizationId),
+	const readKey = useApprovalReadKey();
+	const { data, isLoading, isError, refetch, isFetching } = useQuery({
+		queryKey: [...employeeGroupQueryKey(organizationId), readKey],
 		queryFn: async () => {
 			const result = await getEmployeeGroups();
 			if (!result.success) throw new Error(result.error);
@@ -54,11 +57,22 @@ export function EmployeeGroupManagement({ organizationId }: EmployeeGroupManagem
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
+				{isError ? (
+					<div
+						role="alert"
+						className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive"
+					>
+						{t("settings.employeeGroups.loadFailed", "Employee groups could not be loaded.")}
+						<Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+							{t("common.retry", "Retry")}
+						</Button>
+					</div>
+				) : null}
 				{isLoading ? (
 					<div className="py-6 text-sm text-muted-foreground">
 						{t("settings.employeeGroups.loading", "Loading employee groups…")}
 					</div>
-				) : isError ? (
+				) : isError && !data ? (
 					<output className="block py-6 text-sm text-destructive">
 						{t("settings.employeeGroups.loadFailed", "Employee groups could not be loaded.")}
 					</output>

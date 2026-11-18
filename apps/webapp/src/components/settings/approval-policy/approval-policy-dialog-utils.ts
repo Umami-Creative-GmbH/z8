@@ -15,8 +15,7 @@ export const approvalTypeOptions = [
 	{ value: "period_submission" },
 ] as const;
 
-export type ApprovalPolicyApprovalType =
-	(typeof approvalTypeOptions)[number]["value"];
+export type ApprovalPolicyApprovalType = (typeof approvalTypeOptions)[number]["value"];
 
 export const fallbackBehaviorOptions = [
 	{ value: "fail" },
@@ -24,8 +23,7 @@ export const fallbackBehaviorOptions = [
 	{ value: "organization_admin" },
 ] as const;
 
-export type ApprovalPolicyFallbackBehavior =
-	(typeof fallbackBehaviorOptions)[number]["value"];
+export type ApprovalPolicyFallbackBehavior = (typeof fallbackBehaviorOptions)[number]["value"];
 
 export interface ApprovalPolicyFormValues {
 	name: string;
@@ -59,10 +57,8 @@ export const defaultApprovalPolicyFormValues: ApprovalPolicyFormValues = {
 export function buildApprovalPolicyPayload(
 	values: ApprovalPolicyFormValues,
 	messages: ApprovalPolicyPayloadMessages = {
-		activePolicyRequiresStage:
-			"Active policies require at least one approval stage.",
-		specificEmployeeRequiresId:
-			"Specific employee stages require an approver employee ID.",
+		activePolicyRequiresStage: "Active policies require at least one approval stage.",
+		specificEmployeeRequiresId: "Specific employee stages require an approver employee ID.",
 	},
 ) {
 	if (values.isActive && values.stages.length === 0) {
@@ -71,9 +67,7 @@ export function buildApprovalPolicyPayload(
 
 	if (
 		values.stages.some(
-			(stage) =>
-				stage.approverType === "specific_employee" &&
-				!stage.approverEmployeeId.trim(),
+			(stage) => stage.approverType === "specific_employee" && !stage.approverEmployeeId.trim(),
 		)
 	) {
 		throw new Error(messages.specificEmployeeRequiresId);
@@ -104,4 +98,59 @@ export function buildApprovalPolicyPayload(
 				: {}),
 		})),
 	};
+}
+
+import type {
+	getApprovalPolicies,
+	upsertApprovalPolicy,
+} from "@/app/[locale]/(app)/settings/approval-policies/actions";
+
+export type ApprovalPolicyPayload = Parameters<typeof upsertApprovalPolicy>[0];
+type StoredPolicy = Extract<
+	Awaited<ReturnType<typeof getApprovalPolicies>>,
+	{ success: true }
+>["data"][number];
+export type StoredConditions = StoredPolicy["conditions"];
+
+export function policyEditorValues(policy: StoredPolicy): ApprovalPolicyFormValues {
+	return {
+		name: policy.name,
+		description: policy.description ?? "",
+		priority: String(policy.priority),
+		isActive: policy.isActive,
+		approvalTypes: [],
+		stages: [...policy.stages]
+			.sort((a, b) => a.stepOrder - b.stepOrder)
+			.map((stage) => ({
+				localId: stage.id,
+				label: stage.label,
+				approverType: stage.approverType,
+				approverEmployeeId: stage.approverEmployeeId ?? "",
+				fallbackBehavior: stage.fallbackBehavior as ApprovalPolicyFallbackBehavior,
+			})),
+	};
+}
+
+/** Editing existing policies keeps every original condition; the editor never guesses a route. */
+export function storedPolicyConditions(
+	conditions: StoredConditions,
+): ApprovalPolicyPayload["conditions"] {
+	return conditions.map((condition) => {
+		const json = condition.valueJson as { value?: string; values?: string[] } | null;
+		return {
+			conditionType: condition.conditionType,
+			operator: condition.operator,
+			value:
+				json?.value ??
+				condition.teamId ??
+				condition.locationId ??
+				condition.absenceCategoryId ??
+				condition.employeeGroupId ??
+				condition.overtimeRisk ??
+				undefined,
+			values: json?.values,
+			amountMin: condition.amountMin == null ? undefined : Number(condition.amountMin),
+			amountMax: condition.amountMax == null ? undefined : Number(condition.amountMax),
+		};
+	});
 }

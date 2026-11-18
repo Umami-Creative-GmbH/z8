@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ApprovalPoliciesLoading } from "@/components/settings/approval-settings/approval-settings-loading";
 import { getAbility, getAuthContext } from "@/lib/auth-helpers";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 
@@ -21,15 +21,7 @@ async function ApprovalEscalationSettingsContent() {
 }
 
 function ApprovalEscalationSettingsLoading() {
-	return (
-		<div className="p-6">
-			<div className="mx-auto max-w-4xl space-y-4">
-				<Skeleton className="h-8 w-64" />
-				<Skeleton className="h-5 w-96" />
-				<Skeleton className="h-[420px] w-full" />
-			</div>
-		</div>
-	);
+	return <ApprovalPoliciesLoading />;
 }
 
 export default function ApprovalEscalationSettingsPage() {

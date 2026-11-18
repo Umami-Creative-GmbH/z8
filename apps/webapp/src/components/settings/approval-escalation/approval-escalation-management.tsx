@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
-import { toast } from "sonner";
+import { type ReactNode, useState } from "react";
 import {
 	disposeApprovalEscalationAttention,
 	getApprovalEscalationOverview,
@@ -13,12 +13,14 @@ import {
 	updateApprovalEscalationPolicy,
 } from "@/app/[locale]/(app)/settings/approval-escalation/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
 	type ActionFailure,
 	actionErrorMessage,
 	type RefusalOverrides,
 } from "@/lib/organization-action/action-error-message";
+import { useApprovalReadKey, useApprovalTask } from "../approval-settings/approval-task";
 import {
 	EscalationAttentionCard,
 	type EscalationTransferRequest,
@@ -56,154 +58,90 @@ export function ApprovalEscalationManagement({
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const queryKey = approvalEscalationQueryKey(organizationId);
-	const { data, isLoading } = useQuery({
-		queryKey,
-		queryFn: getApprovalEscalationOverview,
+	const task = useApprovalTask("escalation-command");
+	const readKey = useApprovalReadKey();
+	const [error, setError] = useState<string | null>(null);
+	const [feedback, setFeedback] = useState<string | null>(null);
+	const mutation = useMutation({
+		mutationFn: (action: () => Promise<unknown>) => action(),
+		onSettled: () => queryClient.invalidateQueries({ queryKey }),
 	});
-	const invalidate = () => queryClient.invalidateQueries({ queryKey });
+	const { data, isLoading, isError, isFetching, refetch } = useQuery({
+		queryKey: [...queryKey, readKey],
+		queryFn: async () => {
+			const result = await getApprovalEscalationOverview();
+			if (!result.success) throw new Error("Escalation overview unavailable");
+			return result.data;
+		},
+	});
 	const requestFailed = () =>
-		t(
-			"settings.approvalEscalation.toast.requestFailed",
-			"The request failed. Try again.",
-		);
+		t("settings.approvalEscalation.toast.requestFailed", "The request failed. Try again.");
 	/** A refused or failed request; the server's English text is never shown. */
 	const failureMessage = (failure: ActionFailure | null) =>
 		actionErrorMessage(t, failure, ESCALATION_REFUSALS, [
 			"settings.approvalEscalation.toast.requestFailed",
 			"The request failed. Try again.",
 		]);
-	const overview = data?.success ? data.data : null;
+	const overview = data;
 
-	const policyMutation = useMutation({
-		mutationFn: updateApprovalEscalationPolicy,
-		onSettled: () => invalidate(),
-	});
-	const reviewMutation = useMutation({
-		mutationFn: reviewApprovalEscalationPolicyConflicts,
-		onSuccess: async (result) => {
-			if (!result.success) {
-				toast.error(failureMessage(result));
-				return;
+	async function command<T extends { success: boolean }>(
+		input: unknown,
+		action: () => Promise<T>,
+		success?: (result: T) => string,
+	): Promise<T | null> {
+		const ticket = task.reserve(input);
+		if (!ticket) return null;
+		setError(null);
+		setFeedback(null);
+		return task.run(async () => {
+			try {
+				const result = (await mutation.mutateAsync(action)) as T;
+				if (!ticket.current()) return null;
+				if (!result.success) {
+					setError(failureMessage(result as ActionFailure));
+					return null;
+				}
+				setFeedback(
+					success?.(result) ?? t("settings.approvalEscalation.completed", "Request completed."),
+				);
+				return result;
+			} catch {
+				if (ticket.current()) setError(requestFailed());
+				return null;
 			}
-			toast.success(
-				t(
-					"settings.approvalEscalation.toast.reviewed",
-					"Conflicts marked as reviewed",
-				),
-			);
-			await invalidate();
-		},
-		onError: () => toast.error(requestFailed()),
-	});
-	const disposeMutation = useMutation({
-		mutationFn: disposeApprovalEscalationAttention,
-		onSettled: () => invalidate(),
-	});
-	const transferMutation = useMutation({
-		mutationFn: transferApprovalEscalationAssignment,
-		onSettled: () => invalidate(),
-	});
-	const recheckMutation = useMutation({
-		mutationFn: recheckApprovalEscalationAttention,
-		onSuccess: async (result) => {
-			if (!result.success) {
-				toast.error(failureMessage(result));
-				return;
-			}
-			toast.success(
-				t(
-					"settings.approvalEscalation.toast.rechecked",
-					"Checked {checked} items, {resolved} resolved",
-					{ checked: result.data.checked, resolved: result.data.resolved },
-				),
-			);
-			await invalidate();
-		},
-		onError: () => toast.error(requestFailed()),
-	});
-
-	async function handlePolicySubmit(
-		values: EscalationPolicyFormValues,
-	): Promise<boolean> {
-		if (!overview) return false;
-		const result = await policyMutation
-			.mutateAsync({
-				expectedRevision: overview.policy.revision,
-				enabled: values.enabled,
-				responseWindowHours: values.responseWindowHours,
-				reason: values.reason,
-			})
-			.catch(() => null);
-		if (!result?.success) {
-			toast.error(failureMessage(result));
-			return false;
-		}
-		toast.success(
-			result.data.changed
-				? t(
-						"settings.approvalEscalation.toast.saved",
-						"Escalation policy saved",
-					)
-				: t(
-						"settings.approvalEscalation.toast.unchanged",
-						"No changes to save",
-					),
-		);
-		return true;
+		}, ticket.finish);
 	}
-
-	async function handleTransfer(
-		request: EscalationTransferRequest,
-	): Promise<boolean> {
-		const result = await transferMutation
-			.mutateAsync(request)
-			.catch(() => null);
-		if (!result?.success) {
-			toast.error(failureMessage(result));
-			return false;
-		}
-		toast.success(
-			t(
-				"settings.approvalEscalation.toast.transferred",
-				"Approval assignment transferred",
+	async function handlePolicySubmit(values: EscalationPolicyFormValues) {
+		if (!overview || isError) return false;
+		const input = { ...values, expectedRevision: overview.policy.revision };
+		return Boolean(
+			await command(
+				input,
+				() => updateApprovalEscalationPolicy(input),
+				(result) =>
+					result.success && result.data.changed
+						? t("settings.approvalEscalation.toast.saved", "Escalation policy saved")
+						: t("settings.approvalEscalation.toast.unchanged", "No changes to save"),
 			),
 		);
-		return true;
 	}
-
-	const retryDeliveryMutation = useMutation({
-		mutationFn: retryApprovalEscalationDelivery,
-		onSuccess: async (result) => {
-			if (!result.success) {
-				toast.error(failureMessage(result));
-			} else {
-				toast.success(
-					t(
-						"settings.approvalEscalation.toast.deliveryRetried",
-						"Delivery retry scheduled",
-					),
-				);
-			}
-			await invalidate();
-		},
-		onError: () => toast.error(requestFailed()),
-	});
-
-	async function handleDispose(
-		attentionId: string,
-		note: string,
-	): Promise<boolean> {
-		const result = await disposeMutation
-			.mutateAsync({ attentionId, note })
-			.catch(() => null);
-		if (!result?.success) {
-			toast.error(failureMessage(result));
-			return false;
-		}
-		toast.success(
-			t("settings.approvalEscalation.toast.disposed", "Attention item closed"),
+	async function handleTransfer(request: EscalationTransferRequest) {
+		return Boolean(
+			await command(
+				request,
+				() => transferApprovalEscalationAssignment(request),
+				() => t("settings.approvalEscalation.toast.transferred", "Approval assignment transferred"),
+			),
 		);
-		return true;
+	}
+	async function handleDispose(attentionId: string, note: string) {
+		return Boolean(
+			await command(
+				{ attentionId, note },
+				() => disposeApprovalEscalationAttention({ attentionId, note }),
+				() => t("settings.approvalEscalation.toast.disposed", "Attention item closed"),
+			),
+		);
 	}
 
 	if (isLoading) {
@@ -213,38 +151,61 @@ export function ApprovalEscalationManagement({
 		return (
 			<Alert variant="destructive">
 				<AlertDescription>
-					{t(
-						"settings.approvalEscalation.loadFailed",
-						"Escalation settings could not be loaded.",
-					)}
+					{t("settings.approvalEscalation.loadFailed", "Escalation settings could not be loaded.")}
+					<Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+						{t("common.retry", "Retry")}
+					</Button>
 				</AlertDescription>
 			</Alert>
 		);
 	}
 
+	let content: ReactNode;
 	switch (section) {
 		case "attention":
-			return (
+			content = (
 				<div className="space-y-4">
 					<EscalationOwnershipNotice control={overview.control} />
 					<EscalationAttentionCard
 						openAttention={overview.openAttention}
 						closedAttention={overview.closedAttention}
-						isRechecking={recheckMutation.isPending}
-						isDisposing={disposeMutation.isPending}
-						isTransferring={transferMutation.isPending}
-						isRetryingDelivery={retryDeliveryMutation.isPending}
-						onRecheck={() => recheckMutation.mutate()}
+						isRechecking={task.pending}
+						isDisposing={task.pending}
+						isTransferring={task.pending}
+						isRetryingDelivery={task.pending}
+						onRecheck={() =>
+							void command(
+								null,
+								() => recheckApprovalEscalationAttention(),
+								(result) =>
+									result.success
+										? t(
+												"settings.approvalEscalation.toast.rechecked",
+												"Checked {checked} items, {resolved} resolved",
+												{ checked: result.data.checked, resolved: result.data.resolved },
+											)
+										: "",
+							)
+						}
 						onDispose={handleDispose}
 						onTransfer={handleTransfer}
 						onRetryDelivery={(attentionId) =>
-							retryDeliveryMutation.mutate({ attentionId })
+							void command(
+								{ attentionId },
+								() => retryApprovalEscalationDelivery({ attentionId }),
+								() =>
+									t(
+										"settings.approvalEscalation.toast.deliveryRetried",
+										"Delivery retry scheduled",
+									),
+							)
 						}
 					/>
 				</div>
 			);
+			break;
 		case "channels":
-			return (
+			content = (
 				<div className="space-y-4">
 					<EscalationChannelsCard
 						channels={overview.channels}
@@ -252,24 +213,59 @@ export function ApprovalEscalationManagement({
 					/>
 					<EscalationMigrationCard
 						policy={overview.policy}
-						isReviewing={reviewMutation.isPending}
-						onReview={() => reviewMutation.mutate()}
+						isReviewing={task.pending}
+						onReview={() =>
+							void command(
+								null,
+								() => reviewApprovalEscalationPolicyConflicts(),
+								() =>
+									t("settings.approvalEscalation.toast.reviewed", "Conflicts marked as reviewed"),
+							)
+						}
 					/>
 				</div>
 			);
+			break;
 		case "history":
-			return <EscalationRevisionsCard revisions={overview.revisions} />;
+			content = <EscalationRevisionsCard revisions={overview.revisions} />;
+			break;
 		case "escalation":
-			return (
+			content = (
 				<div className="space-y-4">
 					<EscalationOwnershipNotice control={overview.control} />
 					<EscalationPolicyCard
 						key={overview.policy.revision}
 						policy={overview.policy}
-						isSaving={policyMutation.isPending}
+						isSaving={task.pending}
 						onSubmit={handlePolicySubmit}
 					/>
 				</div>
 			);
 	}
+	return (
+		<div className="space-y-4">
+			{feedback ? (
+				<p role="status" className="text-sm">
+					{feedback}
+				</p>
+			) : null}
+			{error || isError ? (
+				<Alert variant="destructive">
+					<AlertDescription>
+						{error ??
+							t(
+								"settings.approvalEscalation.loadFailed",
+								"Escalation settings could not be loaded.",
+							)}{" "}
+						<Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+							{t("common.retry", "Retry")}
+						</Button>
+					</AlertDescription>
+				</Alert>
+			) : null}
+			<fieldset disabled={isError} className="min-w-0 space-y-4">
+				{content}
+			</fieldset>
+		</div>
+	);
 }

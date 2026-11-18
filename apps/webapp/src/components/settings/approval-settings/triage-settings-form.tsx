@@ -3,17 +3,12 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useRef, useTransition } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { saveApprovalTriageSettingsAction } from "@/app/[locale]/(app)/settings/approval-policies/triage-actions";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
 	TFormControl,
@@ -25,14 +20,18 @@ import {
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import type { ApprovalTriagePolicy } from "@/lib/approvals/triage-policy-config";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { useApprovalTask, useApprovalTriageRefresh } from "./approval-task";
 
-export function ApprovalTriageSettingsForm({
-	policy,
-}: {
-	policy: ApprovalTriagePolicy;
-}) {
+export function ApprovalTriageSettingsForm({ policy }: { policy: ApprovalTriagePolicy }) {
 	const { t } = useTranslate();
-	const [pending, startTransition] = useTransition();
+	const task = useApprovalTask("triage-save");
+	const refresh = useApprovalTriageRefresh();
+	const pending = task.pending;
+	const activation =
+		useRef<
+			ReturnType<typeof task.reserve<{ staleAfterHours: string; smallCorrectionMinutes: string }>>
+		>(null);
+	const [error, setError] = useState<string | null>(null);
 	const formElement = useRef<HTMLFormElement>(null);
 	const form = useForm({
 		defaultValues: {
@@ -40,33 +39,41 @@ export function ApprovalTriageSettingsForm({
 			smallCorrectionMinutes: String(policy.smallCorrectionMinutes),
 		},
 		onSubmitInvalid: ({ formApi }) => {
-			const name = (
-				["staleAfterHours", "smallCorrectionMinutes"] as const
-			).find((field) => formApi.getFieldMeta(field)?.errors.length);
+			const name = (["staleAfterHours", "smallCorrectionMinutes"] as const).find(
+				(field) => formApi.getFieldMeta(field)?.errors.length,
+			);
 			if (name)
-				formElement.current
-					?.querySelector<HTMLInputElement>(`input[name="${name}"]`)
-					?.focus();
+				formElement.current?.querySelector<HTMLInputElement>(`input[name="${name}"]`)?.focus();
 		},
-		onSubmit: async ({ value }) => {
+		onSubmit: async () => {
+			const ticket = activation.current;
+			if (!ticket?.current()) return;
+			const value = ticket.values;
 			try {
 				const result = await saveApprovalTriageSettingsAction({
 					staleAfterHours: Number(value.staleAfterHours),
 					smallCorrectionMinutes: Number(value.smallCorrectionMinutes),
 				});
+				if (result.success) await refresh?.();
+				if (!ticket.current()) return;
 				if (!result.success) {
-					toast.error(
-						actionErrorMessage(t, result, {}, [
-							"settings.approvalTriage.saveError",
-							"Unable to save triage settings. Please try again.",
-						]),
-					);
+					const message = actionErrorMessage(t, result, {}, [
+						"settings.approvalTriage.saveError",
+						"Unable to save triage settings. Please try again.",
+					]);
+					setError(message);
+					toast.error(message);
 					return;
 				}
-				toast.success(
-					t("settings.approvalTriage.saved", "Triage settings saved."),
-				);
+				toast.success(t("settings.approvalTriage.saved", "Triage settings saved."));
 			} catch {
+				if (!ticket.current()) return;
+				setError(
+					t(
+						"settings.approvalTriage.saveError",
+						"Unable to save triage settings. Please try again.",
+					),
+				);
 				toast.error(
 					t(
 						"settings.approvalTriage.saveError",
@@ -87,9 +94,7 @@ export function ApprovalTriageSettingsForm({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>
-					{t("settings.approvalTriage.title", "Approval triage")}
-				</CardTitle>
+				<CardTitle>{t("settings.approvalTriage.title", "Approval triage")}</CardTitle>
 				<CardDescription>
 					{t(
 						"settings.approvalTriage.description",
@@ -105,10 +110,15 @@ export function ApprovalTriageSettingsForm({
 					onSubmit={(event) => {
 						event.preventDefault();
 						event.stopPropagation();
-						startTransition(() => form.handleSubmit());
+						const ticket = task.reserve(form.state.values);
+						if (!ticket) return;
+						activation.current = ticket;
+						setError(null);
+						void task.run(() => form.handleSubmit(), ticket.finish);
 					}}
 				>
 					<fieldset
+						disabled={pending}
 						aria-busy={pending}
 						className="grid min-w-0 gap-6 sm:grid-cols-2"
 					>
@@ -130,10 +140,7 @@ export function ApprovalTriageSettingsForm({
 							{(field) => (
 								<TFormItem>
 									<TFormLabel hasError={fieldHasError(field)}>
-										{t(
-											"settings.approvalTriage.staleLabel",
-											"Stale after (hours)",
-										)}
+										{t("settings.approvalTriage.staleLabel", "Stale after (hours)")}
 									</TFormLabel>
 									<TFormControl hasError={fieldHasError(field)}>
 										<Input
@@ -146,9 +153,7 @@ export function ApprovalTriageSettingsForm({
 											step={1}
 											value={field.state.value}
 											onBlur={field.handleBlur}
-											onChange={(event) =>
-												field.handleChange(event.target.value)
-											}
+											onChange={(event) => field.handleChange(event.target.value)}
 										/>
 									</TFormControl>
 									<TFormDescription>
@@ -192,9 +197,7 @@ export function ApprovalTriageSettingsForm({
 											step={1}
 											value={field.state.value}
 											onBlur={field.handleBlur}
-											onChange={(event) =>
-												field.handleChange(event.target.value)
-											}
+											onChange={(event) => field.handleChange(event.target.value)}
 										/>
 									</TFormControl>
 									<TFormDescription>
@@ -208,6 +211,11 @@ export function ApprovalTriageSettingsForm({
 							)}
 						</form.Field>
 					</fieldset>
+					{error ? (
+						<Alert variant="destructive">
+							<AlertDescription>{error}</AlertDescription>
+						</Alert>
+					) : null}
 					<Button type="submit" disabled={pending}>
 						{pending ? (
 							<IconLoader2

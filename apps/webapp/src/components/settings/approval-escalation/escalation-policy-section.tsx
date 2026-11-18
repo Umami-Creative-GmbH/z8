@@ -4,16 +4,11 @@ import { IconAlertTriangle, IconCheck, IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useStore } from "@tanstack/react-store";
 import { useTranslate } from "@tolgee/react";
+import { useRef } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -28,11 +23,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { EscalationManagementOverview } from "@/lib/approvals/escalation/management-overview";
-import {
-	channelLabel,
-	conflictLabel,
-	formatEscalationInstant,
-} from "./escalation-labels";
+import { useApprovalTask } from "../approval-settings/approval-task";
+import { channelLabel, conflictLabel, formatEscalationInstant } from "./escalation-labels";
 
 export interface EscalationPolicyFormValues {
 	enabled: boolean;
@@ -54,10 +46,7 @@ export function EscalationOwnershipNotice({
 			<IconAlertTriangle className="size-4" aria-hidden="true" />
 			<AlertTitle>
 				{control.automationPaused
-					? t(
-							"settings.approvalEscalation.ownership.pausedTitle",
-							"Automatic escalation is paused",
-						)
+					? t("settings.approvalEscalation.ownership.pausedTitle", "Automatic escalation is paused")
 					: t(
 							"settings.approvalEscalation.ownership.legacyTitle",
 							"Channel automation still owns escalation",
@@ -88,14 +77,23 @@ export function EscalationPolicyCard({
 	onSubmit: (values: EscalationPolicyFormValues) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
+	const task = useApprovalTask("escalation-form", policy.revision);
+	const activation = useRef<ReturnType<typeof task.reserve<EscalationPolicyFormValues>>>(null);
+	const element = useRef<HTMLFormElement>(null);
+	const pending = isSaving || task.pending;
 	const form = useForm({
 		defaultValues: {
 			enabled: policy.enabled,
 			responseWindowHours: policy.responseWindowHours,
 			reason: "",
 		} satisfies EscalationPolicyFormValues,
-		onSubmit: async ({ value, formApi }) => {
-			if (await onSubmit(value)) formApi.reset({ ...value, reason: "" });
+		onSubmitInvalid: () =>
+			element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+		onSubmit: async ({ formApi }) => {
+			const ticket = activation.current;
+			if (!ticket?.current()) return;
+			if ((await onSubmit(ticket.values)) && ticket.current())
+				formApi.reset({ ...ticket.values, reason: "" });
 		},
 	});
 	const isDirty = useStore(form.store, (state) => state.isDirty);
@@ -106,10 +104,7 @@ export function EscalationPolicyCard({
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="min-w-0 space-y-1.5">
 						<CardTitle>
-							{t(
-								"settings.approvalEscalation.policy.title",
-								"Organization policy",
-							)}
+							{t("settings.approvalEscalation.policy.title", "Organization policy")}
 						</CardTitle>
 						<CardDescription>
 							{t(
@@ -125,23 +120,24 @@ export function EscalationPolicyCard({
 								: t("settings.approvalEscalation.policy.disabled", "Disabled")}
 						</Badge>
 						<Badge variant="outline">
-							{t(
-								"settings.approvalEscalation.policy.revision",
-								"Revision {revision}",
-								{
-									revision: policy.revision,
-								},
-							)}
+							{t("settings.approvalEscalation.policy.revision", "Revision {revision}", {
+								revision: policy.revision,
+							})}
 						</Badge>
 					</div>
 				</div>
 			</CardHeader>
 			<CardContent>
 				<form
+					ref={element}
+					noValidate
 					className="space-y-5"
 					onSubmit={(event) => {
 						event.preventDefault();
-						form.handleSubmit();
+						const ticket = task.reserve(form.state.values);
+						if (!ticket) return;
+						activation.current = ticket;
+						void task.run(() => form.handleSubmit(), ticket.finish);
 					}}
 				>
 					<form.Field name="enabled">
@@ -154,10 +150,7 @@ export function EscalationPolicyCard({
 											"Escalate overdue approvals",
 										)}
 									</Label>
-									<p
-										id="escalation-enabled-description"
-										className="text-sm text-muted-foreground"
-									>
+									<p id="escalation-enabled-description" className="text-sm text-muted-foreground">
 										{t(
 											"settings.approvalEscalation.policy.enabledDescription",
 											"Replace an overdue approver with an eligible backup manager of the requester.",
@@ -168,7 +161,7 @@ export function EscalationPolicyCard({
 									id="escalation-enabled"
 									checked={field.state.value}
 									onCheckedChange={field.handleChange}
-									disabled={isSaving}
+									disabled={pending}
 									aria-describedby="escalation-enabled-description"
 									className="shrink-0"
 								/>
@@ -193,10 +186,7 @@ export function EscalationPolicyCard({
 						{(field) => (
 							<div className="space-y-2">
 								<Label htmlFor="escalation-window">
-									{t(
-										"settings.approvalEscalation.policy.windowLabel",
-										"Response window",
-									)}
+									{t("settings.approvalEscalation.policy.windowLabel", "Response window")}
 								</Label>
 								<div className="flex items-center gap-3">
 									<Input
@@ -206,14 +196,10 @@ export function EscalationPolicyCard({
 										inputMode="numeric"
 										min={1}
 										max={720}
-										value={
-											Number.isNaN(field.state.value) ? "" : field.state.value
-										}
-										onChange={(event) =>
-											field.handleChange(event.target.valueAsNumber)
-										}
+										value={Number.isNaN(field.state.value) ? "" : field.state.value}
+										onChange={(event) => field.handleChange(event.target.valueAsNumber)}
 										onBlur={field.handleBlur}
-										disabled={isSaving}
+										disabled={pending}
 										autoComplete="off"
 										aria-describedby="escalation-window-description"
 										aria-invalid={field.state.meta.errors.length > 0}
@@ -223,10 +209,7 @@ export function EscalationPolicyCard({
 										{t("settings.approvalEscalation.policy.hours", "hours")}
 									</span>
 								</div>
-								<p
-									id="escalation-window-description"
-									className="text-sm text-muted-foreground"
-								>
+								<p id="escalation-window-description" className="text-sm text-muted-foreground">
 									{t(
 										"settings.approvalEscalation.policy.windowDescription",
 										"Measured in elapsed hours from when the current assignment became actionable. Changing it moves pending deadlines without restarting their clocks.",
@@ -255,7 +238,7 @@ export function EscalationPolicyCard({
 									name="reason"
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
-									disabled={isSaving}
+									disabled={pending}
 									maxLength={500}
 									rows={2}
 								/>
@@ -264,12 +247,9 @@ export function EscalationPolicyCard({
 					</form.Field>
 
 					<div className="flex justify-end">
-						<Button type="submit" disabled={isSaving || !isDirty}>
-							{isSaving ? (
-								<IconLoader2
-									className="mr-2 size-4 motion-safe:animate-spin"
-									aria-hidden="true"
-								/>
+						<Button type="submit" disabled={pending || !isDirty}>
+							{pending ? (
+								<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
 							) : null}
 							{t("settings.approvalEscalation.policy.save", "Save policy")}
 						</Button>
@@ -303,10 +283,7 @@ export function EscalationMigrationCard({
 		<Card>
 			<CardHeader>
 				<CardTitle>
-					{t(
-						"settings.approvalEscalation.migration.title",
-						"Settings migration",
-					)}
+					{t("settings.approvalEscalation.migration.title", "Settings migration")}
 				</CardTitle>
 				<CardDescription>
 					{provenance.outcome === "enabled_from_sources"
@@ -318,13 +295,9 @@ export function EscalationMigrationCard({
 								"settings.approvalEscalation.migration.disabledOutcome",
 								"Disabled because no active channel escalated approvals.",
 							)}{" "}
-					{t(
-						"settings.approvalEscalation.migration.migratedAt",
-						"Migrated {date}.",
-						{
-							date: formatEscalationInstant(policy.migratedAt, displayContext),
-						},
-					)}
+					{t("settings.approvalEscalation.migration.migratedAt", "Migrated {date}.", {
+						date: formatEscalationInstant(policy.migratedAt, displayContext),
+					})}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
@@ -341,40 +314,24 @@ export function EscalationMigrationCard({
 							<TableHeader>
 								<TableRow>
 									<TableHead>
-										{t(
-											"settings.approvalEscalation.migration.channel",
-											"Channel",
-										)}
+										{t("settings.approvalEscalation.migration.channel", "Channel")}
 									</TableHead>
 									<TableHead>
-										{t(
-											"settings.approvalEscalation.migration.status",
-											"Status",
-										)}
+										{t("settings.approvalEscalation.migration.status", "Status")}
 									</TableHead>
 									<TableHead>
-										{t(
-											"settings.approvalEscalation.migration.escalations",
-											"Escalations",
-										)}
+										{t("settings.approvalEscalation.migration.escalations", "Escalations")}
 									</TableHead>
 									<TableHead className="text-right">
-										{t(
-											"settings.approvalEscalation.migration.timeout",
-											"Timeout",
-										)}
+										{t("settings.approvalEscalation.migration.timeout", "Timeout")}
 									</TableHead>
-									<TableHead>
-										{t("settings.approvalEscalation.migration.used", "Used")}
-									</TableHead>
+									<TableHead>{t("settings.approvalEscalation.migration.used", "Used")}</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
 								{provenance.sources.map((source) => (
 									<TableRow key={source.sourceId}>
-										<TableCell className="font-medium">
-											{sourceName.get(source.sourceId)}
-										</TableCell>
+										<TableCell className="font-medium">{sourceName.get(source.sourceId)}</TableCell>
 										<TableCell>{source.setupStatus}</TableCell>
 										<TableCell>
 											{source.escalationEnabled
@@ -382,29 +339,19 @@ export function EscalationMigrationCard({
 												: t("settings.approvalEscalation.off", "Off")}
 										</TableCell>
 										<TableCell className="text-right tabular-nums">
-											{t(
-												"settings.approvalEscalation.hoursValue",
-												"{hours} h",
-												{
-													hours: source.escalationTimeoutHours,
-												},
-											)}
+											{t("settings.approvalEscalation.hoursValue", "{hours} h", {
+												hours: source.escalationTimeoutHours,
+											})}
 										</TableCell>
 										<TableCell>
 											{source.contributed ? (
 												<IconCheck
 													className="size-4"
-													aria-label={t(
-														"settings.approvalEscalation.migration.usedYes",
-														"Used",
-													)}
+													aria-label={t("settings.approvalEscalation.migration.usedYes", "Used")}
 												/>
 											) : (
 												<span className="sr-only">
-													{t(
-														"settings.approvalEscalation.migration.usedNo",
-														"Not used",
-													)}
+													{t("settings.approvalEscalation.migration.usedNo", "Not used")}
 												</span>
 											)}
 										</TableCell>
@@ -419,28 +366,17 @@ export function EscalationMigrationCard({
 					<div className="space-y-3 rounded-lg border p-4">
 						<div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
 							<h3 className="text-sm font-medium">
-								{t(
-									"settings.approvalEscalation.migration.conflictsTitle",
-									"Conflicting settings",
-								)}
+								{t("settings.approvalEscalation.migration.conflictsTitle", "Conflicting settings")}
 							</h3>
 							{policy.conflictReviewStatus === "pending" ? (
-								<Button
-									size="sm"
-									variant="outline"
-									onClick={onReview}
-									disabled={isReviewing}
-								>
+								<Button size="sm" variant="outline" onClick={onReview} disabled={isReviewing}>
 									{isReviewing ? (
 										<IconLoader2
 											className="mr-2 size-4 motion-safe:animate-spin"
 											aria-hidden="true"
 										/>
 									) : null}
-									{t(
-										"settings.approvalEscalation.migration.markReviewed",
-										"Mark as reviewed",
-									)}
+									{t("settings.approvalEscalation.migration.markReviewed", "Mark as reviewed")}
 								</Button>
 							) : (
 								<Badge variant="secondary">
@@ -450,16 +386,10 @@ export function EscalationMigrationCard({
 												"Reviewed by {name} on {date}",
 												{
 													name: policy.conflictReviewedByName ?? "—",
-													date: formatEscalationInstant(
-														policy.conflictReviewedAt,
-														displayContext,
-													),
+													date: formatEscalationInstant(policy.conflictReviewedAt, displayContext),
 												},
 											)
-										: t(
-												"settings.approvalEscalation.migration.reviewed",
-												"Reviewed",
-											)}
+										: t("settings.approvalEscalation.migration.reviewed", "Reviewed")}
 								</Badge>
 							)}
 						</div>
@@ -468,9 +398,7 @@ export function EscalationMigrationCard({
 								<li key={conflict.code}>
 									<p>{conflictLabel(conflict.code, t)}</p>
 									<p className="text-muted-foreground">
-										{conflict.sourceIds
-											.map((id) => sourceName.get(id) ?? id)
-											.join(", ")}
+										{conflict.sourceIds.map((id) => sourceName.get(id) ?? id).join(", ")}
 									</p>
 								</li>
 							))}
@@ -495,10 +423,7 @@ export function EscalationChannelsCard({
 		<Card>
 			<CardHeader>
 				<CardTitle>
-					{t(
-						"settings.approvalEscalation.channels.title",
-						"Channel delivery preferences",
-					)}
+					{t("settings.approvalEscalation.channels.title", "Channel delivery preferences")}
 				</CardTitle>
 				<CardDescription>
 					{t(
@@ -510,10 +435,7 @@ export function EscalationChannelsCard({
 			<CardContent>
 				{channels.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.approvalEscalation.channels.none",
-							"No messaging channels are connected.",
-						)}
+						{t("settings.approvalEscalation.channels.none", "No messaging channels are connected.")}
 					</p>
 				) : (
 					<div className="overflow-x-auto">
@@ -521,22 +443,13 @@ export function EscalationChannelsCard({
 							<TableHeader>
 								<TableRow>
 									<TableHead>
-										{t(
-											"settings.approvalEscalation.migration.channel",
-											"Channel",
-										)}
+										{t("settings.approvalEscalation.migration.channel", "Channel")}
 									</TableHead>
 									<TableHead>
-										{t(
-											"settings.approvalEscalation.channels.delivers",
-											"Delivers escalations",
-										)}
+										{t("settings.approvalEscalation.channels.delivers", "Delivers escalations")}
 									</TableHead>
 									<TableHead className="text-right">
-										{t(
-											"settings.approvalEscalation.channels.legacyTimeout",
-											"Channel timeout",
-										)}
+										{t("settings.approvalEscalation.channels.legacyTimeout", "Channel timeout")}
 									</TableHead>
 								</TableRow>
 							</TableHeader>
@@ -546,17 +459,11 @@ export function EscalationChannelsCard({
 										<TableCell className="font-medium">
 											{channelLabel(channel.channel)}
 											{channel.displayName ? (
-												<span className="text-muted-foreground">
-													{" "}
-													({channel.displayName})
-												</span>
+												<span className="text-muted-foreground"> ({channel.displayName})</span>
 											) : null}
 											{!channel.active ? (
 												<Badge variant="secondary" className="ml-2">
-													{t(
-														"settings.approvalEscalation.channels.inactive",
-														"Inactive",
-													)}
+													{t("settings.approvalEscalation.channels.inactive", "Inactive")}
 												</Badge>
 											) : null}
 										</TableCell>
@@ -566,13 +473,9 @@ export function EscalationChannelsCard({
 												: t("settings.approvalEscalation.off", "Off")}
 										</TableCell>
 										<TableCell className="text-right tabular-nums">
-											{t(
-												"settings.approvalEscalation.hoursValue",
-												"{hours} h",
-												{
-													hours: channel.legacyTimeoutHours,
-												},
-											)}
+											{t("settings.approvalEscalation.hoursValue", "{hours} h", {
+												hours: channel.legacyTimeoutHours,
+											})}
 											{channel.legacyTimeoutDiffers ? (
 												<Badge variant="outline" className="ml-2">
 													{t(
@@ -605,9 +508,7 @@ export function EscalationRevisionsCard({
 	return (
 		<Card>
 			<CardHeader>
-				<CardTitle>
-					{t("settings.approvalEscalation.revisions.title", "Policy history")}
-				</CardTitle>
+				<CardTitle>{t("settings.approvalEscalation.revisions.title", "Policy history")}</CardTitle>
 			</CardHeader>
 			<CardContent>
 				<div className="overflow-x-auto">
@@ -615,71 +516,40 @@ export function EscalationRevisionsCard({
 						<TableHeader>
 							<TableRow>
 								<TableHead className="text-right">
-									{t(
-										"settings.approvalEscalation.revisions.revision",
-										"Revision",
-									)}
+									{t("settings.approvalEscalation.revisions.revision", "Revision")}
 								</TableHead>
+								<TableHead>{t("settings.approvalEscalation.revisions.policy", "Policy")}</TableHead>
 								<TableHead>
-									{t("settings.approvalEscalation.revisions.policy", "Policy")}
+									{t("settings.approvalEscalation.revisions.changedBy", "Changed by")}
 								</TableHead>
-								<TableHead>
-									{t(
-										"settings.approvalEscalation.revisions.changedBy",
-										"Changed by",
-									)}
-								</TableHead>
-								<TableHead>
-									{t("settings.approvalEscalation.revisions.when", "When")}
-								</TableHead>
+								<TableHead>{t("settings.approvalEscalation.revisions.when", "When")}</TableHead>
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{revisions.map((revision) => (
 								<TableRow key={revision.revision}>
-									<TableCell className="text-right tabular-nums">
-										{revision.revision}
-									</TableCell>
+									<TableCell className="text-right tabular-nums">{revision.revision}</TableCell>
 									<TableCell>
 										<span>
 											{revision.enabled
-												? t(
-														"settings.approvalEscalation.policy.enabled",
-														"Enabled",
-													)
-												: t(
-														"settings.approvalEscalation.policy.disabled",
-														"Disabled",
-													)}
+												? t("settings.approvalEscalation.policy.enabled", "Enabled")
+												: t("settings.approvalEscalation.policy.disabled", "Disabled")}
 											{" · "}
-											{t(
-												"settings.approvalEscalation.hoursValue",
-												"{hours} h",
-												{
-													hours: revision.responseWindowHours,
-												},
-											)}
+											{t("settings.approvalEscalation.hoursValue", "{hours} h", {
+												hours: revision.responseWindowHours,
+											})}
 										</span>
-										{revision.reason &&
-										revision.origin === "management_edit" ? (
-											<p className="break-words text-sm text-muted-foreground">
-												{revision.reason}
-											</p>
+										{revision.reason && revision.origin === "management_edit" ? (
+											<p className="break-words text-sm text-muted-foreground">{revision.reason}</p>
 										) : null}
 									</TableCell>
 									<TableCell>
 										{revision.origin === "migration"
-											? t(
-													"settings.approvalEscalation.revisions.migration",
-													"Settings migration",
-												)
+											? t("settings.approvalEscalation.revisions.migration", "Settings migration")
 											: (revision.changedByName ?? "—")}
 									</TableCell>
 									<TableCell className="whitespace-nowrap">
-										{formatEscalationInstant(
-											revision.createdAt,
-											displayContext,
-										)}
+										{formatEscalationInstant(revision.createdAt, displayContext)}
 									</TableCell>
 								</TableRow>
 							))}

@@ -263,6 +263,8 @@ export function appPageOwnsHeading(pathname: string): boolean {
 		path === "/reports" ||
 		path === "/reports/projects" ||
 		path === "/settings/report-share-links" ||
+		path === "/settings/approval-policies" ||
+		path === "/settings/approval-escalation" ||
 		path === "/settings/enterprise/api-keys" ||
 		path === "/settings/employees" ||
 		path === "/reports/vehicles" ||

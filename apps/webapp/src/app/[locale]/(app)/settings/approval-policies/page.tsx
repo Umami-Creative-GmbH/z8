@@ -2,24 +2,21 @@ import { type ReactNode, Suspense } from "react";
 import { ApprovalEscalationManagement } from "@/components/settings/approval-escalation/approval-escalation-management";
 import { DeputyDecisionsSetting } from "@/components/settings/approval-escalation/deputy-decisions-setting";
 import { ApprovalPolicyManagement } from "@/components/settings/approval-policy/approval-policy-management";
+import { ApprovalPoliciesLoading } from "@/components/settings/approval-settings/approval-settings-loading";
+import { ApprovalSettingsReadFailure } from "@/components/settings/approval-settings/approval-settings-read-failure";
 import {
 	type ApprovalSettingsTab,
 	ApprovalSettingsTabs,
 } from "@/components/settings/approval-settings/approval-settings-tabs";
-import { ApprovalTriageSettingsForm } from "@/components/settings/approval-settings/triage-settings-form";
+import { ApprovalTriageSettingsPanel } from "@/components/settings/approval-settings/triage-settings-panel";
 import { EmployeeGroupManagement } from "@/components/settings/employee-group-management";
-import { Skeleton } from "@/components/ui/skeleton";
 import { db } from "@/db";
 import { loadApprovalSettings } from "@/lib/approvals/approval-settings";
-import { getEffectiveApprovalTriagePolicy } from "@/lib/approvals/triage-policy";
 import { getAbility, getCurrentSettingsRouteContext } from "@/lib/auth-helpers";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 
 async function ApprovalPoliciesSettingsContent() {
-	const [context, ability] = await Promise.all([
-		getCurrentSettingsRouteContext(),
-		getAbility(),
-	]);
+	const [context, ability] = await Promise.all([getCurrentSettingsRouteContext(), getAbility()]);
 	const organizationId = context?.authContext.session.activeOrganizationId;
 	const canConfigurePolicies = context?.accessTier === "orgAdmin";
 	const canManageEscalation = ability?.can("manage", "Approval") ?? false;
@@ -29,63 +26,46 @@ async function ApprovalPoliciesSettingsContent() {
 
 	const panels: Partial<Record<ApprovalSettingsTab, ReactNode>> = {};
 	if (canConfigurePolicies) {
-		panels.policies = (
-			<ApprovalPolicyManagement organizationId={organizationId} />
-		);
+		panels.policies = <ApprovalPolicyManagement organizationId={organizationId} />;
 		panels.groups = <EmployeeGroupManagement organizationId={organizationId} />;
-		const triagePolicy = await getEffectiveApprovalTriagePolicy({
-			organizationId,
-		});
-		panels.triage = (
-			<ApprovalTriageSettingsForm
-				key={`${organizationId}:${triagePolicy.staleAfterHours}:${triagePolicy.smallCorrectionMinutes}`}
-				policy={triagePolicy}
-			/>
-		);
+		panels.triage = <ApprovalTriageSettingsPanel />;
 	}
 	if (canManageEscalation) {
-		const settings = await loadApprovalSettings(db, organizationId);
+		const settings = await loadApprovalSettings(db, organizationId).catch(() => null);
 		panels.escalation = (
 			<div className="space-y-4">
-				<ApprovalEscalationManagement
-					organizationId={organizationId}
-					section="escalation"
-				/>
-				<DeputyDecisionsSetting enabled={settings.deputyDecisionsEnabled} />
+				<ApprovalEscalationManagement organizationId={organizationId} section="escalation" />
+				{settings ? (
+					<DeputyDecisionsSetting enabled={settings.deputyDecisionsEnabled} />
+				) : (
+					<ApprovalSettingsReadFailure />
+				)}
 			</div>
 		);
 		panels.attention = (
-			<ApprovalEscalationManagement
-				organizationId={organizationId}
-				section="attention"
-			/>
+			<ApprovalEscalationManagement organizationId={organizationId} section="attention" />
 		);
 		panels.channels = (
-			<ApprovalEscalationManagement
-				organizationId={organizationId}
-				section="channels"
-			/>
+			<ApprovalEscalationManagement organizationId={organizationId} section="channels" />
 		);
 		panels.history = (
-			<ApprovalEscalationManagement
-				organizationId={organizationId}
-				section="history"
-			/>
+			<ApprovalEscalationManagement organizationId={organizationId} section="history" />
 		);
 	}
-	return <ApprovalSettingsTabs key={organizationId} panels={panels} />;
+	const readId = crypto.randomUUID();
+	return (
+		<ApprovalSettingsTabs
+			key={organizationId}
+			panels={panels}
+			userId={context.authContext.user.id}
+			organizationId={organizationId}
+			readId={readId}
+		/>
+	);
 }
 
 function ApprovalPoliciesSettingsLoading() {
-	return (
-		<div className="p-6">
-			<div className="mx-auto max-w-4xl space-y-4">
-				<Skeleton className="h-8 w-64" />
-				<Skeleton className="h-5 w-96" />
-				<Skeleton className="h-[420px] w-full" />
-			</div>
-		</div>
-	);
+	return <ApprovalPoliciesLoading />;
 }
 
 export default function ApprovalPoliciesSettingsPage() {

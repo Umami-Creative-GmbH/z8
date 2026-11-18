@@ -4,20 +4,13 @@ import { IconPencil, IconPlus } from "@tabler/icons-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
 import { useState } from "react";
-import { toast } from "sonner";
 import {
 	getApprovalPolicies,
 	upsertApprovalPolicy,
 } from "@/app/[locale]/(app)/settings/approval-policies/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -27,8 +20,9 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { useApprovalReadKey } from "../approval-settings/approval-task";
 import { ApprovalPolicyDialog } from "./approval-policy-dialog";
-import type { buildApprovalPolicyPayload } from "./approval-policy-dialog-utils";
+import { type ApprovalPolicyPayload, policyEditorValues } from "./approval-policy-dialog-utils";
 import { ApprovalPolicyPreview } from "./approval-policy-preview";
 
 const approvalPolicyQueryKey = (organizationId: string) =>
@@ -38,7 +32,6 @@ type ApprovalPolicyData = Extract<
 	Awaited<ReturnType<typeof getApprovalPolicies>>,
 	{ success: true }
 >["data"][number];
-type ApprovalPolicyPayload = ReturnType<typeof buildApprovalPolicyPayload>;
 
 interface ApprovalPolicyManagementProps {
 	organizationId: string;
@@ -52,68 +45,48 @@ function stagesCount(policy: ApprovalPolicyData) {
 	return policy.stages.length;
 }
 
-export function ApprovalPolicyManagement({
-	organizationId,
-}: ApprovalPolicyManagementProps) {
+export function ApprovalPolicyManagement({ organizationId }: ApprovalPolicyManagementProps) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const [dialogOpen, setDialogOpen] = useState(false);
+	const [selected, setSelected] = useState<ApprovalPolicyData | null>(null);
 	const policyQueryKey = approvalPolicyQueryKey(organizationId);
-	const { data, isLoading, isError } = useQuery({
-		queryKey: policyQueryKey,
+	const readKey = useApprovalReadKey();
+	const { data, isLoading, isError, refetch, isFetching } = useQuery({
+		queryKey: [...policyQueryKey, readKey],
 		queryFn: async () => {
 			const result = await getApprovalPolicies();
 			if (!result.success) throw new Error(result.error);
 			return result.data;
 		},
 	});
+	const policies = data || [];
 	const mutation = useMutation({
 		mutationFn: upsertApprovalPolicy,
 		onSuccess: async (result) => {
-			if (!result.success) {
-				toast.error(
-					actionErrorMessage(t, result, {}, [
-						"settings.approvalPolicies.toast.saveFailed",
-						"Approval policy could not be saved.",
-					]),
-				);
-				return;
-			}
-
-			toast.success(
-				t("settings.approvalPolicies.toast.created", "Approval policy created"),
-			);
-			await queryClient.invalidateQueries({ queryKey: policyQueryKey });
-			setDialogOpen(false);
-		},
-		onError: () => {
-			toast.error(
-				t(
-					"settings.approvalPolicies.toast.saveFailed",
-					"Approval policy could not be saved.",
-				),
-			);
+			if (result.success) await queryClient.invalidateQueries({ queryKey: policyQueryKey });
 		},
 	});
-	const policies = data || [];
 
 	async function handleSubmit(payload: ApprovalPolicyPayload) {
-		await mutation.mutateAsync(payload);
+		const result = await mutation.mutateAsync(payload);
+		if (!result.success)
+			throw new Error(
+				actionErrorMessage(t, result, {}, [
+					"settings.approvalPolicies.toast.saveFailed",
+					"Approval policy could not be saved.",
+				]),
+			);
 	}
 
 	return (
 		<div className="flex flex-col gap-4">
-			<ApprovalPolicyPreview />
-
 			<Card>
 				<CardHeader>
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 						<div className="space-y-1.5">
 							<CardTitle>
-								{t(
-									"settings.approvalPolicies.activePolicyTable",
-									"Active Policy Table",
-								)}
+								{t("settings.approvalPolicies.activePolicyTable", "Active Policy Table")}
 							</CardTitle>
 							<CardDescription>
 								{t(
@@ -122,23 +95,36 @@ export function ApprovalPolicyManagement({
 								)}
 							</CardDescription>
 						</div>
-						<Button onClick={() => setDialogOpen(true)}>
+						<Button
+							onClick={() => {
+								setSelected(null);
+								setDialogOpen(true);
+							}}
+						>
 							<IconPlus className="mr-2 size-4" aria-hidden="true" />
 							{t("settings.approvalPolicies.addPolicy", "Add Policy")}
 						</Button>
 					</div>
 				</CardHeader>
 				<CardContent>
+					{isError ? (
+						<div
+							role="alert"
+							className="mb-4 flex flex-wrap items-center gap-3 text-sm text-destructive"
+						>
+							{t("settings.approvalPolicies.loadFailed", "Approval policies could not be loaded.")}
+							<Button variant="outline" disabled={isFetching} onClick={() => void refetch()}>
+								{t("common.retry", "Retry")}
+							</Button>
+						</div>
+					) : null}
 					{isLoading ? (
 						<div className="py-6 text-sm text-muted-foreground">
 							{t("settings.approvalPolicies.loading", "Loading policies…")}
 						</div>
-					) : isError ? (
+					) : isError && !data ? (
 						<output className="block py-6 text-sm text-destructive">
-							{t(
-								"settings.approvalPolicies.loadFailed",
-								"Approval policies could not be loaded.",
-							)}
+							{t("settings.approvalPolicies.loadFailed", "Approval policies could not be loaded.")}
 						</output>
 					) : policies.length === 0 ? (
 						<div className="py-6 text-sm text-muted-foreground">
@@ -151,30 +137,18 @@ export function ApprovalPolicyManagement({
 						<Table>
 							<TableHeader>
 								<TableRow>
+									<TableHead>{t("settings.approvalPolicies.priority", "Priority")}</TableHead>
+									<TableHead className="min-w-0">{t("common.name", "Name")}</TableHead>
 									<TableHead>
-										{t("settings.approvalPolicies.priority", "Priority")}
-									</TableHead>
-									<TableHead className="min-w-0">
-										{t("common.name", "Name")}
-									</TableHead>
-									<TableHead>
-										{t(
-											"settings.approvalPolicies.activeStatus",
-											"Active status",
-										)}
+										{t("settings.approvalPolicies.activeStatus", "Active status")}
 									</TableHead>
 									<TableHead>
-										{t(
-											"settings.approvalPolicies.conditionsCount",
-											"Conditions count",
-										)}
+										{t("settings.approvalPolicies.conditionsCount", "Conditions count")}
 									</TableHead>
 									<TableHead>
 										{t("settings.approvalPolicies.stagesCount", "Stages count")}
 									</TableHead>
-									<TableHead className="w-[80px]">
-										{t("common.actions", "Actions")}
-									</TableHead>
+									<TableHead className="w-[80px]">{t("common.actions", "Actions")}</TableHead>
 								</TableRow>
 							</TableHeader>
 							<TableBody>
@@ -189,14 +163,8 @@ export function ApprovalPolicyManagement({
 										<TableCell>
 											<Badge variant={policy.isActive ? "default" : "outline"}>
 												{policy.isActive
-													? t(
-															"settings.approvalPolicies.status.active",
-															"Active",
-														)
-													: t(
-															"settings.approvalPolicies.status.inactive",
-															"Inactive",
-														)}
+													? t("settings.approvalPolicies.status.active", "Active")
+													: t("settings.approvalPolicies.status.inactive", "Inactive")}
 											</Badge>
 										</TableCell>
 										<TableCell>{conditionsCount(policy)}</TableCell>
@@ -205,11 +173,12 @@ export function ApprovalPolicyManagement({
 											<Button
 												variant="ghost"
 												size="icon"
-												disabled
-												aria-label={t(
-													"settings.approvalPolicies.editPolicy",
-													"Edit policy",
-												)}
+												disabled={isError}
+												onClick={() => {
+													setSelected(policy);
+													setDialogOpen(true);
+												}}
+												aria-label={t("settings.approvalPolicies.editPolicy", "Edit policy")}
 											>
 												<IconPencil className="size-4" aria-hidden="true" />
 											</Button>
@@ -221,11 +190,16 @@ export function ApprovalPolicyManagement({
 					)}
 				</CardContent>
 			</Card>
+			<ApprovalPolicyPreview />
 
 			<ApprovalPolicyDialog
+				key={selected?.id ?? "create"}
 				open={dialogOpen}
 				onOpenChange={setDialogOpen}
 				onSubmit={handleSubmit}
+				policyId={selected?.id}
+				initialValues={selected ? policyEditorValues(selected) : undefined}
+				storedConditions={selected?.conditions}
 			/>
 		</div>
 	);

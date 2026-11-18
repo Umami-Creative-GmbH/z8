@@ -13,13 +13,7 @@ import { useRef, useState } from "react";
 import { listApprovalEscalationCandidates } from "@/app/[locale]/(app)/settings/approval-escalation/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Dialog,
 	DialogContent,
@@ -38,8 +32,12 @@ import {
 } from "@/lib/approvals/escalation/kinds";
 import type { EscalationAttentionView } from "@/lib/approvals/escalation/management-overview";
 import type { EscalationCandidateView } from "@/lib/approvals/escalation/transfer";
-import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { Link } from "@/navigation";
+import {
+	useApprovalReadKey,
+	useApprovalTask,
+	useApprovalTaskAvailable,
+} from "../approval-settings/approval-task";
 import {
 	attentionEventLabel,
 	attentionReasonLabel,
@@ -50,41 +48,24 @@ import {
 
 function formatEvidenceValue(value: unknown): string {
 	if (value === null || value === undefined) return "—";
-	if (
-		typeof value === "string" ||
-		typeof value === "number" ||
-		typeof value === "boolean"
-	) {
+	if (typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
 		return String(value);
 	}
 	return JSON.stringify(value);
 }
 
-function AttentionFacts({
-	item,
-	t,
-}: {
-	item: EscalationAttentionView;
-	t: EscalationTranslate;
-}) {
+function AttentionFacts({ item, t }: { item: EscalationAttentionView; t: EscalationTranslate }) {
 	const displayContext = useDisplayContext();
 	const facts: Array<[string, string]> = [
 		[
-			t(
-				"settings.approvalEscalation.attention.currentApprover",
-				"Current assignment",
-			),
+			t("settings.approvalEscalation.attention.currentApprover", "Current assignment"),
 			item.currentApprover?.name ??
-				t(
-					"settings.approvalEscalation.attention.unknownApprover",
-					"Not recorded",
-				),
+				t("settings.approvalEscalation.attention.unknownApprover", "Not recorded"),
 		],
 		[
 			t("settings.approvalEscalation.attention.approvalType", "Approval"),
-			[item.approvalType, item.approvalRequestId ?? item.workflowId]
-				.filter(Boolean)
-				.join(" · ") || "—",
+			[item.approvalType, item.approvalRequestId ?? item.workflowId].filter(Boolean).join(" · ") ||
+				"—",
 		],
 		[
 			t("settings.approvalEscalation.attention.firstRaised", "First raised"),
@@ -92,14 +73,10 @@ function AttentionFacts({
 		],
 		[
 			t("settings.approvalEscalation.attention.lastObserved", "Last observed"),
-			t(
-				"settings.approvalEscalation.attention.lastObservedValue",
-				"{date} ({count}×)",
-				{
-					date: formatEscalationInstant(item.lastObservedAt, displayContext),
-					count: item.observationCount,
-				},
-			),
+			t("settings.approvalEscalation.attention.lastObservedValue", "{date} ({count}×)", {
+				date: formatEscalationInstant(item.lastObservedAt, displayContext),
+				count: item.observationCount,
+			}),
 		],
 	];
 	if (item.deliveryChannel) {
@@ -110,10 +87,7 @@ function AttentionFacts({
 	}
 	if (item.policyRevision !== null) {
 		facts.push([
-			t(
-				"settings.approvalEscalation.attention.policyRevision",
-				"Policy revision",
-			),
+			t("settings.approvalEscalation.attention.policyRevision", "Policy revision"),
 			String(item.policyRevision),
 		]);
 	}
@@ -130,23 +104,14 @@ function AttentionFacts({
 	);
 }
 
-function AttentionDetails({
-	item,
-	t,
-}: {
-	item: EscalationAttentionView;
-	t: EscalationTranslate;
-}) {
+function AttentionDetails({ item, t }: { item: EscalationAttentionView; t: EscalationTranslate }) {
 	const displayContext = useDisplayContext();
 	const evidence = Object.entries(item.evidence);
 
 	return (
 		<details className="group text-sm">
 			<summary className="cursor-pointer text-muted-foreground hover:text-foreground">
-				{t(
-					"settings.approvalEscalation.attention.details",
-					"Evidence, attempts and history",
-				)}
+				{t("settings.approvalEscalation.attention.details", "Evidence, attempts and history")}
 			</summary>
 			<div className="mt-3 space-y-4">
 				<section className="space-y-1">
@@ -186,10 +151,8 @@ function AttentionDetails({
 									key={`${attempt.at}-${attempt.kind}-${attempt.channel ?? ""}-${attempt.reference ?? ""}`}
 									className="break-words"
 								>
-									{formatEscalationInstant(attempt.at, displayContext)} ·{" "}
-									{attempt.kind}
-									{attempt.channel ? ` · ${channelLabel(attempt.channel)}` : ""}{" "}
-									· {attempt.outcome}
+									{formatEscalationInstant(attempt.at, displayContext)} · {attempt.kind}
+									{attempt.channel ? ` · ${channelLabel(attempt.channel)}` : ""} · {attempt.outcome}
 								</li>
 							))}
 						</ul>
@@ -201,10 +164,7 @@ function AttentionDetails({
 					</h4>
 					<ol className="space-y-1">
 						{item.events.map((event) => (
-							<li
-								key={`${event.createdAt}-${event.eventType}`}
-								className="break-words"
-							>
+							<li key={`${event.createdAt}-${event.eventType}`} className="break-words">
 								{formatEscalationInstant(event.createdAt, displayContext)} ·{" "}
 								{attentionEventLabel(event.eventType, t)}
 								{event.actorName ? ` · ${event.actorName}` : ""}
@@ -229,11 +189,18 @@ function DisposeAttentionDialog({
 	onDispose: (attentionId: string, note: string) => Promise<boolean>;
 }) {
 	const { t } = useTranslate();
+	const task = useApprovalTask("attention-dispose-form", item?.id);
+	const activation = useRef<ReturnType<typeof task.reserve<{ id: string; note: string }>>>(null);
+	const pending = isSubmitting || task.pending;
+	const element = useRef<HTMLFormElement>(null);
 	const form = useForm({
 		defaultValues: { note: "" },
-		onSubmit: async ({ value, formApi }) => {
-			if (!item) return;
-			if (await onDispose(item.id, value.note)) {
+		onSubmitInvalid: () =>
+			element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+		onSubmit: async ({ formApi }) => {
+			const ticket = activation.current;
+			if (!ticket?.current()) return;
+			if ((await onDispose(ticket.values.id, ticket.values.note)) && ticket.current()) {
 				formApi.reset();
 				onClose();
 			}
@@ -242,28 +209,30 @@ function DisposeAttentionDialog({
 
 	return (
 		<Dialog
-			open={item !== null}
+			open={item !== null && task.available}
 			onOpenChange={(open) => {
-				if (!open && !isSubmitting) {
+				if (!open && !pending) {
 					form.reset();
 					onClose();
 				}
 			}}
 		>
-			<DialogContent>
+			<DialogContent showCloseButton={!pending}>
 				<form
+					ref={element}
 					className="space-y-4"
 					onSubmit={(event) => {
 						event.preventDefault();
-						form.handleSubmit();
+						if (!item) return;
+						const ticket = task.reserve({ id: item.id, note: form.state.values.note });
+						if (!ticket) return;
+						activation.current = ticket;
+						void task.run(() => form.handleSubmit(), ticket.finish);
 					}}
 				>
 					<DialogHeader>
 						<DialogTitle>
-							{t(
-								"settings.approvalEscalation.dispose.title",
-								"Close attention item",
-							)}
+							{t("settings.approvalEscalation.dispose.title", "Close attention item")}
 						</DialogTitle>
 						<DialogDescription>
 							{t(
@@ -287,10 +256,7 @@ function DisposeAttentionDialog({
 						{(field) => (
 							<div className="space-y-2">
 								<Label htmlFor="attention-disposition-note">
-									{t(
-										"settings.approvalEscalation.dispose.noteLabel",
-										"Disposition note",
-									)}
+									{t("settings.approvalEscalation.dispose.noteLabel", "Disposition note")}
 								</Label>
 								<Textarea
 									id="attention-disposition-note"
@@ -299,7 +265,7 @@ function DisposeAttentionDialog({
 									onChange={(event) => field.handleChange(event.target.value)}
 									maxLength={2000}
 									rows={4}
-									disabled={isSubmitting}
+									disabled={pending}
 									aria-invalid={field.state.meta.errors.length > 0}
 								/>
 								{field.state.meta.errors.length > 0 ? (
@@ -311,20 +277,12 @@ function DisposeAttentionDialog({
 						)}
 					</form.Field>
 					<DialogFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={onClose}
-							disabled={isSubmitting}
-						>
+						<Button type="button" variant="outline" onClick={onClose} disabled={pending}>
 							{t("common.cancel", "Cancel")}
 						</Button>
-						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting ? (
-								<IconLoader2
-									className="mr-2 size-4 motion-safe:animate-spin"
-									aria-hidden="true"
-								/>
+						<Button type="submit" disabled={pending}>
+							{pending ? (
+								<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
 							) : null}
 							{t("settings.approvalEscalation.dispose.confirm", "Close item")}
 						</Button>
@@ -336,9 +294,7 @@ function DisposeAttentionDialog({
 }
 
 /** A canonical workflow assignment, or a legacy-authoritative request (#299). */
-export type EscalationTransferTarget =
-	| { assignmentId: string }
-	| { approvalRequestId: string };
+export type EscalationTransferTarget = { assignmentId: string } | { approvalRequestId: string };
 
 export type EscalationTransferRequest = EscalationTransferTarget & {
 	recipientEmployeeId: string;
@@ -357,9 +313,7 @@ const TRANSFERABLE_REASONS = new Set<EscalationAttentionView["reason"]>([
  * Canonical incidents name their assignment; legacy-authoritative incidents
  * have none and name the approval request instead.
  */
-function transferTarget(
-	item: EscalationAttentionView | null,
-): EscalationTransferTarget | null {
+function transferTarget(item: EscalationAttentionView | null): EscalationTransferTarget | null {
 	if (item?.assignmentId) return { assignmentId: item.assignmentId };
 	if (item?.approvalRequestId) {
 		return { approvalRequestId: item.approvalRequestId };
@@ -386,33 +340,44 @@ function TransferAssignmentForm({
 	isSubmitting,
 	onCancel,
 	onSubmit,
+	targetKey,
 }: {
 	candidates: EscalationCandidateView[];
 	currentApproverName: string;
 	isSubmitting: boolean;
+	targetKey: string | null;
 	onCancel: () => void;
-	onSubmit: (values: {
-		recipientEmployeeId: string;
-		reason: string;
-	}) => Promise<void>;
+	onSubmit: (values: { recipientEmployeeId: string; reason: string }) => Promise<void>;
 }) {
 	const { t } = useTranslate();
+	const task = useApprovalTask("attention-transfer-form", targetKey);
+	const activation =
+		useRef<ReturnType<typeof task.reserve<{ recipientEmployeeId: string; reason: string }>>>(null);
+	const element = useRef<HTMLFormElement>(null);
+	const pending = isSubmitting || task.pending;
 	const form = useForm({
 		defaultValues: {
-			recipientEmployeeId:
-				candidates.find((candidate) => candidate.recommended)?.employeeId ??
-				"",
+			recipientEmployeeId: candidates.find((candidate) => candidate.recommended)?.employeeId ?? "",
 			reason: "",
 		},
-		onSubmit: async ({ value }) => onSubmit(value),
+		onSubmitInvalid: () =>
+			element.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus(),
+		onSubmit: async () => {
+			const ticket = activation.current;
+			if (ticket?.current()) await onSubmit(ticket.values);
+		},
 	});
 
 	return (
 		<form
+			ref={element}
 			className="space-y-4"
 			onSubmit={(event) => {
 				event.preventDefault();
-				form.handleSubmit();
+				const ticket = task.reserve(form.state.values);
+				if (!ticket) return;
+				activation.current = ticket;
+				void task.run(() => form.handleSubmit(), ticket.finish);
 			}}
 		>
 			<p className="text-sm">
@@ -437,15 +402,12 @@ function TransferAssignmentForm({
 				{(field) => (
 					<fieldset className="space-y-2">
 						<legend className="text-sm font-medium">
-							{t(
-								"settings.approvalEscalation.transfer.recipientLabel",
-								"Transfer to",
-							)}
+							{t("settings.approvalEscalation.transfer.recipientLabel", "Transfer to")}
 						</legend>
 						<RadioGroup
 							value={field.state.value}
 							onValueChange={(value) => field.handleChange(value)}
-							disabled={isSubmitting}
+							disabled={pending}
 							aria-invalid={field.state.meta.errors.length > 0}
 						>
 							{candidates.map((candidate) => {
@@ -457,18 +419,12 @@ function TransferAssignmentForm({
 											{candidate.name}
 											{candidate.isPrimary ? (
 												<Badge variant="secondary">
-													{t(
-														"settings.approvalEscalation.transfer.primary",
-														"Primary manager",
-													)}
+													{t("settings.approvalEscalation.transfer.primary", "Primary manager")}
 												</Badge>
 											) : null}
 											{candidate.recommended ? (
 												<Badge variant="outline">
-													{t(
-														"settings.approvalEscalation.transfer.recommended",
-														"Next in order",
-													)}
+													{t("settings.approvalEscalation.transfer.recommended", "Next in order")}
 												</Badge>
 											) : null}
 										</Label>
@@ -488,10 +444,7 @@ function TransferAssignmentForm({
 				{(field) => (
 					<div className="space-y-2">
 						<Label htmlFor="escalation-transfer-reason">
-							{t(
-								"settings.approvalEscalation.transfer.reasonLabel",
-								"Reason (optional)",
-							)}
+							{t("settings.approvalEscalation.transfer.reasonLabel", "Reason (optional)")}
 						</Label>
 						<Textarea
 							id="escalation-transfer-reason"
@@ -500,26 +453,18 @@ function TransferAssignmentForm({
 							onChange={(event) => field.handleChange(event.target.value)}
 							maxLength={500}
 							rows={3}
-							disabled={isSubmitting}
+							disabled={pending}
 						/>
 					</div>
 				)}
 			</form.Field>
 			<DialogFooter>
-				<Button
-					type="button"
-					variant="outline"
-					onClick={onCancel}
-					disabled={isSubmitting}
-				>
+				<Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
 					{t("common.cancel", "Cancel")}
 				</Button>
-				<Button type="submit" disabled={isSubmitting}>
-					{isSubmitting ? (
-						<IconLoader2
-							className="mr-2 size-4 motion-safe:animate-spin"
-							aria-hidden="true"
-						/>
+				<Button type="submit" disabled={pending}>
+					{pending ? (
+						<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
 					) : null}
 					{t("settings.approvalEscalation.transfer.confirm", "Transfer")}
 				</Button>
@@ -541,6 +486,8 @@ function TransferAssignmentDialog({
 }) {
 	const { t } = useTranslate();
 	const target = transferTarget(item);
+	const available = useApprovalTaskAvailable();
+	const readKey = useApprovalReadKey();
 	const targetKey = target
 		? "assignmentId" in target
 			? target.assignmentId
@@ -550,9 +497,12 @@ function TransferAssignmentDialog({
 	// request or a reopened dialog gets a new one.
 	const submission = useRef<{ key: string; fingerprint: string } | null>(null);
 	const candidates = useQuery({
-		queryKey: ["approval-escalation-candidates", targetKey],
-		queryFn: () =>
-			listApprovalEscalationCandidates(target ?? { assignmentId: "" }),
+		queryKey: ["approval-escalation-candidates", readKey, targetKey],
+		queryFn: async () => {
+			const result = await listApprovalEscalationCandidates(target ?? { assignmentId: "" });
+			if (!result.success) throw new Error("Eligible managers unavailable");
+			return result.data;
+		},
 		enabled: target !== null,
 		staleTime: 0,
 	});
@@ -563,7 +513,7 @@ function TransferAssignmentDialog({
 
 	return (
 		<Dialog
-			open={item !== null}
+			open={item !== null && available}
 			onOpenChange={(open) => {
 				if (!open && !isSubmitting) close();
 			}}
@@ -571,10 +521,7 @@ function TransferAssignmentDialog({
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>
-						{t(
-							"settings.approvalEscalation.transfer.title",
-							"Transfer approval assignment",
-						)}
+						{t("settings.approvalEscalation.transfer.title", "Transfer approval assignment")}
 					</DialogTitle>
 					<DialogDescription>
 						{t(
@@ -585,23 +532,17 @@ function TransferAssignmentDialog({
 				</DialogHeader>
 				{candidates.isLoading ? (
 					<div className="flex items-center gap-2 text-sm text-muted-foreground">
-						<IconLoader2
-							className="size-4 motion-safe:animate-spin"
-							aria-hidden="true"
-						/>
-						{t(
-							"settings.approvalEscalation.transfer.loading",
-							"Loading eligible managers…",
-						)}
+						<IconLoader2 className="size-4 motion-safe:animate-spin" aria-hidden="true" />
+						{t("settings.approvalEscalation.transfer.loading", "Loading eligible managers…")}
 					</div>
-				) : !candidates.data?.success ? (
+				) : !candidates.data ? (
 					<p className="text-sm text-destructive" role="alert">
-						{actionErrorMessage(t, candidates.data, {}, [
+						{t(
 							"settings.approvalEscalation.transfer.loadFailed",
 							"Eligible managers could not be loaded.",
-						])}
+						)}
 					</p>
-				) : candidates.data.data.candidates.length === 0 ? (
+				) : candidates.data.candidates.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
 						{t(
 							"settings.approvalEscalation.transfer.noCandidates",
@@ -609,35 +550,44 @@ function TransferAssignmentDialog({
 						)}
 					</p>
 				) : (
-					<TransferAssignmentForm
-						key={targetKey}
-						candidates={candidates.data.data.candidates}
-						currentApproverName={candidates.data.data.currentApprover.name}
-						isSubmitting={isSubmitting}
-						onCancel={close}
-						onSubmit={async (values) => {
-							if (!target) return;
-							const reason = values.reason.trim() || undefined;
-							const fingerprint = JSON.stringify([
-								values.recipientEmployeeId,
-								reason ?? null,
-							]);
-							if (submission.current?.fingerprint !== fingerprint) {
-								submission.current = {
-									key: globalThis.crypto.randomUUID(),
-									fingerprint,
-								};
-							}
-							const succeeded = await onTransfer({
-								...target,
-								recipientEmployeeId: values.recipientEmployeeId,
-								idempotencyKey: submission.current.key,
-								reason,
-							});
-							if (succeeded) close();
-						}}
-					/>
+					<fieldset disabled={candidates.isError}>
+						<TransferAssignmentForm
+							key={targetKey}
+							targetKey={targetKey}
+							candidates={candidates.data.candidates}
+							currentApproverName={candidates.data.currentApprover.name}
+							isSubmitting={isSubmitting}
+							onCancel={close}
+							onSubmit={async (values) => {
+								if (!target) return;
+								const reason = values.reason.trim() || undefined;
+								const fingerprint = JSON.stringify([values.recipientEmployeeId, reason ?? null]);
+								if (submission.current?.fingerprint !== fingerprint) {
+									submission.current = {
+										key: globalThis.crypto.randomUUID(),
+										fingerprint,
+									};
+								}
+								const succeeded = await onTransfer({
+									...target,
+									recipientEmployeeId: values.recipientEmployeeId,
+									idempotencyKey: submission.current.key,
+									reason,
+								});
+								if (succeeded) close();
+							}}
+						/>
+					</fieldset>
 				)}
+				{candidates.isError ? (
+					<Button
+						variant="outline"
+						disabled={candidates.isFetching}
+						onClick={() => void candidates.refetch()}
+					>
+						{t("common.retry", "Retry")}
+					</Button>
+				) : null}
 			</DialogContent>
 		</Dialog>
 	);
@@ -646,8 +596,7 @@ function TransferAssignmentDialog({
 /** Delivery incidents recorded by the approval delivery owner (#291). */
 function canRetryDelivery(item: EscalationAttentionView): boolean {
 	return (
-		(item.reason === "delivery_exhausted" ||
-			item.reason === "delivery_unavailable") &&
+		(item.reason === "delivery_exhausted" || item.reason === "delivery_unavailable") &&
 		typeof item.evidence.workId === "string"
 	);
 }
@@ -677,11 +626,8 @@ export function EscalationAttentionCard({
 }) {
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
-	const [disposing, setDisposing] = useState<EscalationAttentionView | null>(
-		null,
-	);
-	const [transferring, setTransferring] =
-		useState<EscalationAttentionView | null>(null);
+	const [disposing, setDisposing] = useState<EscalationAttentionView | null>(null);
+	const [transferring, setTransferring] = useState<EscalationAttentionView | null>(null);
 
 	return (
 		<Card>
@@ -689,10 +635,7 @@ export function EscalationAttentionCard({
 				<div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
 					<div className="min-w-0 space-y-1.5">
 						<CardTitle>
-							{t(
-								"settings.approvalEscalation.attention.title",
-								"Needs attention",
-							)}
+							{t("settings.approvalEscalation.attention.title", "Needs attention")}
 							{openAttention.length > 0 ? (
 								<Badge variant="destructive" className="ml-2 align-middle">
 									{openAttention.length}
@@ -706,17 +649,9 @@ export function EscalationAttentionCard({
 							)}
 						</CardDescription>
 					</div>
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={onRecheck}
-						disabled={isRechecking}
-					>
+					<Button variant="outline" size="sm" onClick={onRecheck} disabled={isRechecking}>
 						{isRechecking ? (
-							<IconLoader2
-								className="mr-2 size-4 motion-safe:animate-spin"
-								aria-hidden="true"
-							/>
+							<IconLoader2 className="mr-2 size-4 motion-safe:animate-spin" aria-hidden="true" />
 						) : (
 							<IconRefresh className="mr-2 size-4" aria-hidden="true" />
 						)}
@@ -727,10 +662,7 @@ export function EscalationAttentionCard({
 			<CardContent className="space-y-4">
 				{openAttention.length === 0 ? (
 					<p className="text-sm text-muted-foreground">
-						{t(
-							"settings.approvalEscalation.attention.empty",
-							"Nothing needs attention.",
-						)}
+						{t("settings.approvalEscalation.attention.empty", "Nothing needs attention.")}
 					</p>
 				) : (
 					<ul className="space-y-3">
@@ -738,19 +670,14 @@ export function EscalationAttentionCard({
 							<li key={item.id} className="space-y-3 rounded-lg border p-4">
 								<div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
 									<div className="min-w-0 space-y-1">
-										<h3 className="font-medium">
-											{attentionReasonLabel(item.reason, t)}
-										</h3>
+										<h3 className="font-medium">{attentionReasonLabel(item.reason, t)}</h3>
 										{item.adminAlertedAt ? (
 											<p className="text-xs text-muted-foreground">
 												{t(
 													"settings.approvalEscalation.attention.alertedAt",
 													"Admins alerted {date}",
 													{
-														date: formatEscalationInstant(
-															item.adminAlertedAt,
-															displayContext,
-														),
+														date: formatEscalationInstant(item.adminAlertedAt, displayContext),
 													},
 												)}
 											</p>
@@ -765,49 +692,23 @@ export function EscalationAttentionCard({
 												onClick={() => onRetryDelivery(item.id)}
 											>
 												<IconRefresh className="mr-2 size-4" aria-hidden="true" />
-												{t(
-													"settings.approvalEscalation.attention.retryDelivery",
-													"Retry delivery",
-												)}
+												{t("settings.approvalEscalation.attention.retryDelivery", "Retry delivery")}
 											</Button>
 										) : null}
 										{canTransfer(item) ? (
-											<Button
-												size="sm"
-												variant="outline"
-												onClick={() => setTransferring(item)}
-											>
-												<IconArrowForwardUp
-													className="mr-2 size-4"
-													aria-hidden="true"
-												/>
-												{t(
-													"settings.approvalEscalation.attention.transfer",
-													"Transfer…",
-												)}
+											<Button size="sm" variant="outline" onClick={() => setTransferring(item)}>
+												<IconArrowForwardUp className="mr-2 size-4" aria-hidden="true" />
+												{t("settings.approvalEscalation.attention.transfer", "Transfer…")}
 											</Button>
 										) : null}
 										<Button asChild variant="outline" size="sm">
 											<Link href={item.approvalHref}>
-												<IconExternalLink
-													className="mr-2 size-4"
-													aria-hidden="true"
-												/>
-												{t(
-													"settings.approvalEscalation.attention.openApproval",
-													"Open approvals",
-												)}
+												<IconExternalLink className="mr-2 size-4" aria-hidden="true" />
+												{t("settings.approvalEscalation.attention.openApproval", "Open approvals")}
 											</Link>
 										</Button>
-										<Button
-											size="sm"
-											variant="secondary"
-											onClick={() => setDisposing(item)}
-										>
-											{t(
-												"settings.approvalEscalation.attention.dispose",
-												"Close…",
-											)}
+										<Button size="sm" variant="secondary" onClick={() => setDisposing(item)}>
+											{t("settings.approvalEscalation.attention.dispose", "Close…")}
 										</Button>
 									</div>
 								</div>
@@ -833,19 +734,11 @@ export function EscalationAttentionCard({
 							{closedAttention.map((item) => (
 								<li key={item.id} className="rounded-md border p-3">
 									<div className="flex flex-wrap items-center gap-2">
-										<span className="font-medium">
-											{attentionReasonLabel(item.reason, t)}
-										</span>
+										<span className="font-medium">{attentionReasonLabel(item.reason, t)}</span>
 										<Badge variant="secondary">
 											{item.status === "disposed"
-												? t(
-														"settings.approvalEscalation.attention.disposed",
-														"Closed by manager",
-													)
-												: t(
-														"settings.approvalEscalation.attention.resolved",
-														"Resolved",
-													)}
+												? t("settings.approvalEscalation.attention.disposed", "Closed by manager")
+												: t("settings.approvalEscalation.attention.resolved", "Resolved")}
 										</Badge>
 										{item.closedAt ? (
 											<span className="text-muted-foreground">

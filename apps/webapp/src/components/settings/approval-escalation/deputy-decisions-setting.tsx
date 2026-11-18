@@ -2,13 +2,15 @@
 
 import { IconLoader2, IconUserShare } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { saveDeputyDecisionsEnabledAction } from "@/app/[locale]/(app)/settings/approval-escalation/deputy-decisions-actions";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { useApprovalTask } from "../approval-settings/approval-task";
 
 /**
  * The "Deputies can decide approvals" approval setting (#1015, Approvals ADR
@@ -18,29 +20,45 @@ import { actionErrorMessage } from "@/lib/organization-action/action-error-messa
 export function DeputyDecisionsSetting({ enabled }: { enabled: boolean }) {
 	const { t } = useTranslate();
 	const [checked, setChecked] = useState(enabled);
-	const [isPending, startTransition] = useTransition();
+	const task = useApprovalTask("deputy-decisions-save");
+	const isPending = task.pending;
+	const [error, setError] = useState<string | null>(null);
 
 	function change(next: boolean) {
+		const ticket = task.reserve(next);
+		if (!ticket) return;
+		setError(null);
 		setChecked(next);
-		startTransition(async () => {
-			const result = await saveDeputyDecisionsEnabledAction({ enabled: next });
-			if (!result.success) {
-				setChecked(!next);
-				toast.error(actionErrorMessage(t, result));
-				return;
+		void task.run(async () => {
+			try {
+				const result = await saveDeputyDecisionsEnabledAction({ enabled: next });
+				if (!ticket.current()) return;
+				if (!result.success) {
+					setChecked(!next);
+					setError(actionErrorMessage(t, result));
+					toast.error(actionErrorMessage(t, result));
+					return;
+				}
+				toast.success(
+					next
+						? t(
+								"settings.approvalEscalation.deputyDecisions.enabled",
+								"Deputies can now decide approvals while the approver is away.",
+							)
+						: t(
+								"settings.approvalEscalation.deputyDecisions.disabled",
+								"Deputies can no longer decide approvals. They stay contacts.",
+							),
+				);
+			} catch {
+				if (ticket.current()) {
+					setChecked(!next);
+					setError(
+						t("settings.approvalEscalation.toast.requestFailed", "The request failed. Try again."),
+					);
+				}
 			}
-			toast.success(
-				next
-					? t(
-							"settings.approvalEscalation.deputyDecisions.enabled",
-							"Deputies can now decide approvals while the approver is away.",
-						)
-					: t(
-							"settings.approvalEscalation.deputyDecisions.disabled",
-							"Deputies can no longer decide approvals. They stay contacts.",
-						),
-			);
-		});
+		}, ticket.finish);
 	}
 
 	return (
@@ -58,6 +76,11 @@ export function DeputyDecisionsSetting({ enabled }: { enabled: boolean }) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
+				{error ? (
+					<Alert variant="destructive">
+						<AlertDescription>{error}</AlertDescription>
+					</Alert>
+				) : null}
 				<div className="flex items-start justify-between gap-4">
 					<div className="space-y-1">
 						<Label htmlFor="deputy-decisions-enabled" className="text-sm font-medium">
