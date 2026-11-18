@@ -31,7 +31,7 @@ it("distinguishes a failed key source from a successful read with no eligible ke
 	await screen.findByText(/No active signing key/);
 	expect(calls.config).toHaveBeenCalledTimes(2);
 });
-it("retains the loaded configuration when its refresh is refused without showing an unconfigured state", async () => {
+it("retains the loaded configuration when its refresh has a temporary failure", async () => {
 	calls.config
 		.mockResolvedValueOnce({
 			success: true,
@@ -44,7 +44,7 @@ it("retains the loaded configuration when its refresh is refused without showing
 				objectLockSupported: false,
 			},
 		})
-		.mockResolvedValueOnce({ success: false, error: "Refused" });
+		.mockResolvedValueOnce({ success: false, code: "DatabaseError", error: "Unavailable" });
 	const client = new QueryClient();
 	render(
 		<QueryClientProvider client={client}>

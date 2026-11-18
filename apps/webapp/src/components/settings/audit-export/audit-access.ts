@@ -80,7 +80,7 @@ export function useAuditAccess(userId: string, organizationId: string) {
 
 export type AuditReadAccess = Pick<ReturnType<typeof useAuditAccess>, "current" | "withdraw">;
 
-export function assertAuditReadCurrent(access: AuditReadAccess | undefined, signal: AbortSignal) {
+function assertAuditReadCurrent(access: AuditReadAccess | undefined, signal: AbortSignal) {
 	signal.throwIfAborted();
 	if (access && !access.current()) throw new Error("Audit read was retired");
 }

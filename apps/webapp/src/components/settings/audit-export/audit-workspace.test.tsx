@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
 	logs: vi.fn(),
 	packages: vi.fn(),
 	requests: vi.fn(),
+	config: vi.fn(),
 	exportLogs: vi.fn(),
 	verify: vi.fn(),
 	download: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock("@/app/[locale]/(app)/settings/audit-log/actions", () => ({
 	exportAuditLogsAction: state.exportLogs,
 }));
 vi.mock("@/app/[locale]/(app)/settings/audit-export/actions", () => ({
+	getAuditConfigAction: state.config,
 	getAuditPackagesAction: state.packages,
 	getAuditPackRequestsAction: state.requests,
 	getAuditPackDownloadUrlAction: state.download,
@@ -82,7 +84,7 @@ vi.mock("next-intl", async (importOriginal) => ({
 
 import { AuditLogViewer } from "../audit-log-viewer";
 import { AuditPackGeneratorCard } from "./audit-pack-generator-card";
-import { AuditPackageRecords } from "./audit-resources";
+import { AuditConfiguration, AuditPackageRecords } from "./audit-resources";
 import { AuditWorkspace } from "./audit-workspace";
 
 const tabs = [
@@ -141,7 +143,7 @@ it("remembers a synchronous actor/org A–B–A interruption and retains arrival
 const stamp = new Date("2026-01-01T12:00:00Z");
 const transient = { success: false, code: "DatabaseError", error: "Synthetic outage" };
 const refused = { success: false, code: "AuthorizationError", error: "Synthetic refusal" };
-const readers = ["audit-logs", "audit-packages", "audit-requests"];
+const readers = ["audit-logs", "audit-packages", "audit-requests", "audit-config"];
 
 function activityFor(name: string) {
 	return {
@@ -171,6 +173,17 @@ function activityFor(name: string) {
 
 function mountReaders() {
 	state.logs.mockReset().mockResolvedValue(activityFor("Previously admitted actor"));
+	state.config.mockReset().mockResolvedValue({
+		success: true,
+		data: {
+			retentionYears: 10,
+			retentionMode: "governance",
+			autoEnableDataExports: false,
+			autoEnablePayrollExports: false,
+			isEnabled: true,
+			objectLockSupported: false,
+		},
+	});
 	state.packages.mockReset().mockResolvedValue({
 		success: true,
 		data: [1, 2].map((id) => ({
@@ -211,6 +224,12 @@ function mountReaders() {
 				</>
 			),
 		},
+		{
+			value: "config",
+			label: "Configuration",
+			description: "Audit configuration",
+			panel: <AuditConfiguration organizationId="org" section="config" />,
+		},
 	];
 	const element = (readId = "read") => (
 		<QueryClientProvider client={client}>
@@ -237,6 +256,7 @@ function expectWithdrawn() {
 	expect(
 		screen.queryByRole("button", { name: /^(Export|Verify|Download|Generate audit pack(age)?)$/ }),
 	).toBeNull();
+	expect(screen.queryByRole("button", { name: "Save configuration" })).toBeNull();
 }
 
 it.each([
@@ -341,6 +361,77 @@ it("discards a late activity result from a kept-mounted tab after a sibling read
 		expectWithdrawn();
 		expect(client.getQueriesData({ queryKey: ["audit-logs", "org"] })).toEqual([]);
 		expect(open).not.toHaveBeenCalled();
+	} finally {
+		open.mockRestore();
+	}
+});
+
+it("withdraws the whole workspace after a configuration refusal while preserving a draft through an outage", async () => {
+	const { client, selectTab } = mountReaders();
+	await screen.findByText("Previously admitted actor");
+	selectTab("Packages");
+	await screen.findByRole("button", { name: "Download" });
+	selectTab("Configuration");
+	const dataExports = () => screen.getByRole("switch", { name: "Data Exports" });
+	await screen.findByRole("button", { name: "Save configuration" });
+	fireEvent.click(dataExports());
+	expect(dataExports().getAttribute("aria-checked")).toBe("true");
+
+	const refreshConfiguration = () =>
+		client.invalidateQueries({ queryKey: ["audit-config", "org"] });
+	state.config.mockResolvedValueOnce(transient);
+	await act(refreshConfiguration);
+	await screen.findByRole("alert");
+	expect(dataExports().getAttribute("aria-checked")).toBe("true");
+
+	state.config.mockResolvedValueOnce(refused);
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await waitFor(expectWithdrawn);
+	expect(screen.getByRole("alert").textContent).toContain(
+		"You do not have access to this setting.",
+	);
+	for (const reader of readers) {
+		expect(client.getQueriesData({ queryKey: [reader, "org"] })).toEqual([]);
+	}
+
+	state.config.mockResolvedValueOnce(transient);
+	state.config.mockClear();
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await waitFor(() => {
+		expect(state.config).toHaveBeenCalledOnce();
+		expect(screen.getByRole("button", { name: "Retry" })).toHaveProperty("disabled", false);
+	});
+	expectWithdrawn();
+
+	state.logs.mockResolvedValue(activityFor("Fresh authorized actor"));
+	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+	await screen.findByRole("button", { name: "Save configuration" });
+	expect(dataExports().getAttribute("aria-checked")).toBe("false");
+	selectTab("Activity");
+	await screen.findByText("Fresh authorized actor");
+	expect(screen.queryByText("Previously admitted actor")).toBeNull();
+});
+
+it("releases a package download that settles off-tab without opening a window", async () => {
+	const { selectTab } = mountReaders();
+	const pending = Promise.withResolvers<{ success: true; data: { url: string } }>();
+	const result = { success: true, data: { url: "https://download.invalid/synthetic" } } as const;
+	state.download.mockReset().mockReturnValueOnce(pending.promise).mockResolvedValue(result);
+	const open = vi.spyOn(window, "open").mockImplementation(() => null);
+	try {
+		selectTab("Packages");
+		const button = await screen.findByRole("button", { name: "Download" });
+		fireEvent.click(button);
+		expect(button).toHaveProperty("disabled", true);
+		selectTab("Activity");
+		await act(async () => pending.resolve(result));
+		expect(open).not.toHaveBeenCalled();
+		selectTab("Packages");
+		const restored = screen.getByRole("button", { name: "Download" });
+		expect(restored).toHaveProperty("disabled", false);
+		fireEvent.click(restored);
+		await waitFor(() => expect(open).toHaveBeenCalledOnce());
+		expect(state.download).toHaveBeenCalledTimes(2);
 	} finally {
 		open.mockRestore();
 	}

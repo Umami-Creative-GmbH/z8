@@ -276,6 +276,7 @@ function AuditPackGeneratorCardForOrganization({
 		if (!ticket) return;
 		setDownloadingRequestId(requestId);
 		const actionResult = await settle(getAuditPackDownloadUrlAction({ requestId }));
+		setDownloadingRequestId(null);
 		download.release();
 		if (
 			organizationOperationRef.current !== organizationOperation ||
@@ -283,7 +284,6 @@ function AuditPackGeneratorCardForOrganization({
 			!download.current(ticket)
 		)
 			return;
-		setDownloadingRequestId(null);
 		if (!actionResult.success) {
 			toast.error(t("common.unexpectedError", "An unexpected error occurred"));
 			console.error("Download audit pack error:", actionResult.error);
