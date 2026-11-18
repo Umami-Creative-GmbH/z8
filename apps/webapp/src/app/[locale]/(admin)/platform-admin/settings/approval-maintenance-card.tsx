@@ -36,6 +36,11 @@ import { forceDeleteApprovalAction } from "./approval-maintenance-actions";
 import { useSettingsOperation } from "./use-settings-operation";
 
 type Target = { organizationId: string; approvalId: string };
+type DeletionCompletion = {
+	scope: string;
+	target: Target;
+	result: ServerActionResult<DeletedApprovalRecords>;
+};
 const defaultMeta: { activation: object | null; target: Target | null; confirm: boolean } = {
 	activation: null,
 	target: null,
@@ -80,14 +85,13 @@ export function ApprovalMaintenanceCard({ scope }: { scope: string | null }) {
 	const [confirmation, setConfirmation] = useState<{ activation: object; target: Target } | null>(
 		null,
 	);
-	const [resultTarget, setResultTarget] = useState<Target | null>(null);
+	const [completion, setCompletion] = useState<DeletionCompletion | null>(null);
 	const formElement = useRef<HTMLFormElement>(null);
-	const [result, setResult] = useState<ServerActionResult<DeletedApprovalRecords> | null>(null);
 	const form = useForm({
 		defaultValues: { organizationId: "", approvalId: "" },
 		onSubmitMeta: defaultMeta,
 		onSubmit: async ({ meta }) => {
-			if (!meta.target || !meta.activation || !operation.current(meta.activation)) return;
+			if (!scope || !meta.target || !meta.activation || !operation.current(meta.activation)) return;
 			if (!meta.confirm) {
 				setConfirmation({ activation: meta.activation, target: meta.target });
 				return;
@@ -98,24 +102,29 @@ export function ApprovalMaintenanceCard({ scope }: { scope: string | null }) {
 				!operation.current(confirmation.activation)
 			)
 				return;
-			setResult(null);
+			setCompletion(null);
 			const response = await forceDeleteApprovalAction(meta.target).catch(() => null);
 			if (!operation.current(meta.activation)) return;
-			setResultTarget(meta.target);
-			setResult(response ?? { success: false, code: "DELETE_FAILED", error: "Deletion failed" });
+			setCompletion({
+				scope,
+				target: meta.target,
+				result: response ?? { success: false, code: "DELETE_FAILED", error: "Deletion failed" },
+			});
 			setConfirmation(null);
 		},
 	});
 	const previousScope = useRef(scope);
 	useLayoutEffect(() => {
 		setConfirmation(null);
-		if (scope && previousScope.current !== scope) {
+		if (previousScope.current !== scope) {
 			previousScope.current = scope;
 			form.reset();
-			setResult(null);
-			setResultTarget(null);
+			setCompletion(null);
 		}
 	}, [scope, form]);
+	const currentCompletion = completion?.scope === scope ? completion : null;
+	const result = currentCompletion?.result;
+	const resultTarget = currentCompletion?.target;
 	const deletedRecords = result?.success
 		? [
 				...result.data.legacyRequests.map((id) => ({
@@ -272,7 +281,7 @@ export function ApprovalMaintenanceCard({ scope }: { scope: string | null }) {
 															value={field.state.value}
 															onBlur={field.handleBlur}
 															onChange={(event) => {
-																setResult(null);
+																setCompletion(null);
 																operation.invalidate();
 																setConfirmation(null);
 																field.handleChange(event.target.value);
@@ -320,7 +329,7 @@ export function ApprovalMaintenanceCard({ scope }: { scope: string | null }) {
 															value={field.state.value}
 															onBlur={field.handleBlur}
 															onChange={(event) => {
-																setResult(null);
+																setCompletion(null);
 																operation.invalidate();
 																setConfirmation(null);
 																field.handleChange(event.target.value);

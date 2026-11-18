@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Activity } from "react";
+import type { DeletedApprovalRecords } from "@/lib/approvals/maintenance";
 import PlatformSettingsPage from "./page";
 
 const api = vi.hoisted(() => ({
@@ -283,4 +284,57 @@ describe("platform settings public page", () => {
 			approvalId: "10000000-0000-4000-8000-000000000001",
 		});
 	});
+
+	it.each(["pending", "denied"])(
+		"retires a completed maintenance result when platform admission becomes %s",
+		async (access) => {
+			const organizationId = "fixture-review-organization";
+			const approvalId = "10000000-0000-4000-8000-000000000001";
+			const linkedId = "10000000-0000-4000-8000-000000000002";
+			const deleted: DeletedApprovalRecords = {
+				legacyRequests: [linkedId],
+				workflows: [],
+				chains: [],
+				evidence: { submittedRevisions: [], decisionEvidence: [], reviewBindings: [] },
+				escalationTransfers: [],
+				delivery: { work: [], messages: [], intents: [] },
+				attention: [],
+			};
+			api.remove.mockResolvedValueOnce({ success: true, data: deleted });
+			const view = render(<PlatformSettingsPage />);
+			const organization = screen.getByRole<HTMLInputElement>("textbox", {
+				name: /Organization ID/,
+			});
+			const approval = screen.getByRole<HTMLInputElement>("textbox", { name: /Approval ID/ });
+			fireEvent.change(organization, { target: { value: organizationId } });
+			fireEvent.change(approval, { target: { value: approvalId } });
+			fireEvent.click(screen.getByRole("button", { name: "Review deletion" }));
+			await screen.findByRole("alertdialog");
+			fireEvent.click(screen.getByRole("button", { name: "Force delete" }));
+			await screen.findByText("Approval deleted. Removed records:");
+			expect(screen.getByText(linkedId)).toBeTruthy();
+			expect(api.remove).toHaveBeenCalledExactlyOnceWith({ organizationId, approvalId });
+
+			api.session.isPending = access === "pending";
+			api.session.data.user.role = access === "denied" ? "employee" : "admin";
+			view.rerender(<PlatformSettingsPage />);
+			expect(screen.queryByText("Approval deleted. Removed records:")).toBeNull();
+			for (const id of [organizationId, approvalId, linkedId]) {
+				expect(screen.queryByText(id)).toBeNull();
+			}
+			expect(organization.value).toBe("");
+			expect(approval.value).toBe("");
+			expect(
+				screen.getByRole<HTMLButtonElement>("button", { name: "Review deletion" }).disabled,
+			).toBe(true);
+
+			api.session.isPending = false;
+			api.session.data.user.role = "admin";
+			await act(async () => view.rerender(<PlatformSettingsPage />));
+			expect(screen.queryByText(linkedId)).toBeNull();
+			expect(organization.value).toBe("");
+			expect(approval.value).toBe("");
+			expect(api.remove).toHaveBeenCalledTimes(1);
+		},
+	);
 });
