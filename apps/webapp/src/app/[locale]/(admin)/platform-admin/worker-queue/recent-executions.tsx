@@ -1,9 +1,9 @@
 "use client";
 
 import { IconCheck, IconClock, IconLoader, IconX } from "@tabler/icons-react";
-import { DateTime } from "luxon";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import {
 	Table,
@@ -13,7 +13,9 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { getWorkerQueueJobExecutions, type RecentExecution } from "./actions";
+import { formatWorkerInstant } from "./worker-time";
 
 const ALL_JOBS_VALUE = "__all__";
 
@@ -23,6 +25,8 @@ export interface RecentExecutionsLabels {
 	allJobs: string;
 	loading: string;
 	error: string;
+	retry: string;
+	retained: string;
 	noExecutions: string;
 	unknown: string;
 	status: Record<string, string>;
@@ -105,9 +109,7 @@ function formatDateTime(value: string | null, locale: string): string {
 		return "-";
 	}
 
-	const dateTime = DateTime.fromISO(value).setLocale(locale);
-
-	return dateTime.isValid ? dateTime.toLocaleString(DateTime.DATETIME_SHORT_WITH_SECONDS) : "-";
+	return formatWorkerInstant(value, locale);
 }
 
 export function RecentExecutions({
@@ -119,27 +121,47 @@ export function RecentExecutions({
 	const [selectedJobName, setSelectedJobName] = useState(ALL_JOBS_VALUE);
 	const [executions, setExecutions] = useState(initialExecutions);
 	const [error, setError] = useState<string | null>(null);
-	const [isPending, startTransition] = useTransition();
+	const [pendingRequest, setPendingRequest] = useState<object | null>(null);
+	const [loadedJobName, setLoadedJobName] = useState(ALL_JOBS_VALUE);
+	const arrival = useRef({});
+	const isPending = pendingRequest !== null;
+	const visibleExecutions = loadedJobName === ALL_JOBS_VALUE ? initialExecutions : executions;
+	useEffect(() => {
+		arrival.current = {};
+		return () => {
+			arrival.current = {};
+		};
+	}, []);
 
-	function handleJobChange(jobName: string) {
+	async function handleJobChange(jobName: string) {
+		const request = {};
+		arrival.current = request;
 		setSelectedJobName(jobName);
 		setError(null);
+		setPendingRequest(jobName === ALL_JOBS_VALUE ? null : request);
 
 		if (jobName === ALL_JOBS_VALUE) {
 			setExecutions(initialExecutions);
+			setLoadedJobName(ALL_JOBS_VALUE);
 			return;
 		}
-
-		startTransition(async () => {
-			const result = await getWorkerQueueJobExecutions(jobName);
-
-			if (result.success) {
-				setExecutions(result.data);
-				return;
-			}
-
-			setError(`${labels.error}: ${result.error}`);
-		});
+		await runWithCleanup(
+			async () => {
+				try {
+					const result = await getWorkerQueueJobExecutions(jobName);
+					if (arrival.current !== request) return;
+					if (result.success) {
+						setExecutions(result.data);
+						setLoadedJobName(jobName);
+					} else setError(`${labels.error}: ${result.error}`);
+				} catch {
+					if (arrival.current === request) setError(labels.error);
+				}
+			},
+			() => {
+				setPendingRequest((current) => (current === request ? null : current));
+			},
+		);
 	}
 
 	return (
@@ -156,7 +178,6 @@ export function RecentExecutions({
 						aria-describedby={isPending ? "worker-queue-job-filter-status" : undefined}
 						aria-label={labels.filterLabel}
 						className="flex h-9 w-full rounded-md border border-input px-3 py-2 text-foreground text-sm shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-input/30 sm:w-64"
-						disabled={isPending}
 						id="worker-queue-job-filter"
 						name="worker-queue-job-filter"
 						onChange={(event) => handleJobChange(event.target.value)}
@@ -181,12 +202,24 @@ export function RecentExecutions({
 					</p>
 				)}
 				{error && (
-					<p className="text-destructive text-sm" role="alert">
-						{error}
-					</p>
+					<div role="alert" className="flex flex-wrap items-center gap-3 text-destructive text-sm">
+						<p>{error}</p>
+						<Button
+							variant="outline"
+							disabled={isPending}
+							onClick={() => void handleJobChange(selectedJobName)}
+						>
+							{labels.retry}
+						</Button>
+					</div>
 				)}
+				{loadedJobName !== selectedJobName ? (
+					<p role="status" className="text-sm text-muted-foreground">
+						{labels.retained}: {loadedJobName === ALL_JOBS_VALUE ? labels.allJobs : loadedJobName}
+					</p>
+				) : null}
 
-				{executions.length === 0 ? (
+				{visibleExecutions.length === 0 ? (
 					<p className="text-muted-foreground text-sm">{labels.noExecutions}</p>
 				) : (
 					<div className="overflow-x-auto">
@@ -201,7 +234,7 @@ export function RecentExecutions({
 								</TableRow>
 							</TableHeader>
 							<TableBody>
-								{executions.map((exec) => (
+								{visibleExecutions.map((exec) => (
 									<TableRow key={exec.id}>
 										<TableCell className="font-mono text-sm">{exec.jobName}</TableCell>
 										<TableCell>

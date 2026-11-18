@@ -1,0 +1,124 @@
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { useTranslate } from "@tolgee/react";
+import { createContext, use, useEffect, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/lib/auth-client";
+import type { ServerActionResult } from "@/lib/effect/result";
+import { getWorkerQueueStats, type WorkerQueueStats } from "./actions";
+import { WorkerQueueView } from "./worker-queue-view";
+
+const ReadContext = createContext({ contextKey: "", refresh: () => {} });
+export const useWorkerQueueContext = () => use(ReadContext);
+
+export function WorkerQueueRead({
+	initialResult,
+	initialContextKey,
+	locale,
+}: {
+	initialResult: ServerActionResult<WorkerQueueStats>;
+	initialContextKey: string;
+	locale: string;
+}) {
+	const { data, isPending, isRefetching, error } = useSession();
+	const sessionPending = isPending || isRefetching;
+	const { t } = useTranslate();
+	// Organization roles never admit a platform administrator. Pending retained sessions are not current.
+	// The canonical session resolver and server guard own bans and expiry, including expired bans.
+	if (sessionPending || error || !data?.user || data.user.role !== "admin") {
+		return (
+			<div className="space-y-4 p-4 md:p-6">
+				<h1 className="text-2xl font-semibold">
+					{t("settings.workerQueue.title", "Worker Queue")}
+				</h1>
+				<p role="status">
+					{sessionPending
+						? t("common.loading", "Loading…")
+						: t("settings.workerQueue.accessRequired", "Platform administrator access required")}
+				</p>
+			</div>
+		);
+	}
+	const contextKey = `${data.user.id}:${data.session.id}:${data.session.activeOrganizationId ?? ""}`;
+	return (
+		<QueueReadTask
+			key={contextKey}
+			contextKey={contextKey}
+			initialContextKey={initialContextKey}
+			initialResult={initialResult}
+			locale={locale}
+		/>
+	);
+}
+
+function QueueReadTask({
+	initialResult,
+	initialContextKey,
+	locale,
+	contextKey,
+}: {
+	initialResult: ServerActionResult<WorkerQueueStats>;
+	initialContextKey: string;
+	locale: string;
+	contextKey: string;
+}) {
+	const { t } = useTranslate();
+	const query = useQuery({
+		queryKey: ["worker-queue-read", contextKey],
+		queryFn: async ({ signal }) => {
+			const result = await getWorkerQueueStats();
+			// The public action transport keeps running; a retired observer cannot adopt its late result.
+			if (signal.aborted) throw new Error("Retired worker queue read");
+			if (!result.success) throw new Error(result.error);
+			return result.data;
+		},
+		initialData:
+			initialResult.success && initialContextKey === contextKey ? initialResult.data : undefined,
+		enabled: false,
+		retry: false,
+	});
+	const previousArrival = useRef(initialResult);
+	useEffect(() => {
+		if (previousArrival.current === initialResult) return;
+		previousArrival.current = initialResult;
+		void query.refetch();
+	}, [initialResult, query.refetch]);
+	const refresh = () => {
+		void query.refetch();
+	};
+	return (
+		<ReadContext value={{ contextKey, refresh }}>
+			<div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3 md:px-6">
+				<p className="text-sm text-muted-foreground">
+					{t(
+						"settings.workerQueue.platformScope",
+						"Platform-wide background jobs · timestamps in UTC",
+					)}
+				</p>
+				<Button variant="outline" onClick={refresh} disabled={query.isFetching}>
+					{query.isFetching
+						? t("common.loading", "Loading…")
+						: query.error || !query.data
+							? t("common.retry", "Retry")
+							: t("common.refresh", "Refresh")}
+				</Button>
+			</div>
+			{query.error || !query.data ? (
+				<p role="alert" className="px-4 py-3 text-destructive md:px-6">
+					{t("settings.workerQueue.loadError", "Failed to load queue status")}
+					{query.data
+						? ` · ${t("settings.workerQueue.retained", "Showing the last successful read")}`
+						: null}
+				</p>
+			) : null}
+			{query.data ? (
+				<WorkerQueueView stats={query.data} locale={locale} />
+			) : (
+				<h1 className="p-4 text-2xl font-semibold md:p-6">
+					{t("settings.workerQueue.title", "Worker Queue")}
+				</h1>
+			)}
+		</ReadContext>
+	);
+}

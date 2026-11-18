@@ -1,18 +1,30 @@
 "use client";
 
 import { useForm } from "@tanstack/react-form";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslate } from "@tolgee/react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import {
+	ActionPanel,
+	ActionPanelBody,
+	ActionPanelContent,
+	ActionPanelDescription,
+	ActionPanelFooter,
+	ActionPanelHeader,
+	ActionPanelTitle,
+	ActionPanelTrigger,
+} from "@/components/ui/action-panel";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import type {
-	CronSchedulePreset,
-	ScheduledCronJobRow,
-} from "@/lib/cron/schedules";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import type { CronSchedulePreset, ScheduledCronJobRow } from "@/lib/cron/schedules";
+import { isHighRiskCronJob } from "@/lib/cron/schedules";
+import { runWithCleanup } from "@/lib/run-with-cleanup";
 import { resetCronSchedule, updateCronSchedule } from "./actions";
+import { formatWorkerInstant } from "./worker-time";
 
 export interface ScheduleControlsLabels {
 	edit: string;
@@ -32,387 +44,344 @@ export interface ScheduleControlsLabels {
 	readOnly: string;
 }
 
-const HIGH_RISK_CRON_JOB_NAMES = new Set<string>([
-	"cron:billing-seat-reconciliation",
-	"cron:scim-maintenance",
-	"cron:execution-cleanup",
-	"cron:notification-cleanup",
-	"cron:audit-log-cleanup",
-	"cron:organization-cleanup",
-	"cron:position-stamp-purge",
-	"cron:travel-expense-receipt-cleanup",
-	"cron:personnel-file-upload-cleanup",
-	"cron:personnel-file-document-request-retention",
-	"cron:break-enforcement",
-	"cron:teams-daily-digest",
-	"cron:teams-escalation",
-	"cron:telegram-daily-digest",
-	"cron:telegram-escalation",
-	"cron:discord-daily-digest",
-	"cron:discord-escalation",
-	"cron:slack-daily-digest",
-	"cron:slack-escalation",
-]);
-
-type ScheduleControlsJob = ScheduledCronJobRow & { isHighRisk?: boolean };
-
-interface ScheduleControlsProps {
-	job: ScheduleControlsJob;
+type Job = ScheduledCronJobRow & { isHighRisk?: boolean };
+type Values = { presetId: string; confirmation: string };
+type Activation = { arrival: object; jobName: string; values: Values; kind: "edit" | "reset" };
+const submitMeta: { activation: Activation | null } = { activation: null };
+type Props = {
+	job: Job;
 	labels: ScheduleControlsLabels;
 	presets: CronSchedulePreset[];
+	contextKey?: string;
+	onSaved?: () => void;
+	locale?: string;
+};
+
+export function ScheduleControls(props: Props) {
+	// A changed schedule/read context retires the old draft, including queued validation callbacks.
+	const key = JSON.stringify([
+		props.contextKey,
+		props.job.jobName,
+		props.job.canEdit,
+		props.job.isHighRisk,
+	]);
+	return <ScheduleTask key={key} {...props} />;
 }
 
-interface ScheduleFormValues {
-	presetId: string;
-	confirmation: string;
-}
-
-function showMutationResultToast({
-	result,
-	successLabel,
-	warningPrefix,
-	failedLabel,
-}: {
-	result: Awaited<ReturnType<typeof updateCronSchedule>>;
-	successLabel: string;
-	warningPrefix: string;
-	failedLabel: string;
-}) {
-	if (!result.success) {
-		toast.error(result.error ?? failedLabel);
-		return false;
-	}
-
-	if (result.data.warning) {
-		toast.warning(`${warningPrefix}: ${result.data.warning}`);
-	} else {
-		toast.success(successLabel);
-	}
-
-	return true;
-}
-
-export function ScheduleControls({
-	job,
-	labels,
-	presets,
-}: ScheduleControlsProps) {
+function ScheduleTask({ job, labels, presets, onSaved, locale = "en" }: Props) {
+	const { t } = useTranslate();
 	const router = useRouter();
-	const highRisk = job.isHighRisk ?? HIGH_RISK_CRON_JOB_NAMES.has(job.jobName);
-	const [isEditing, setIsEditing] = useState(false);
-	const [isSubmitting, setIsSubmitting] = useState(false);
-	const [isResetConfirming, setIsResetConfirming] = useState(false);
-	const [resetConfirmation, setResetConfirmation] = useState("");
-	const defaultPresetId = job.presetId ?? presets[0]?.id ?? "";
-
+	const client = useQueryClient();
+	const reservationKey = ["worker-schedule-reservation", job.jobName];
+	const reservation = useQuery({
+		queryKey: reservationKey,
+		queryFn: () => false,
+		enabled: false,
+		gcTime: Infinity,
+	});
+	const working = reservation.data === true;
+	const [mode, setMode] = useState<"edit" | "reset" | null>(null);
+	const [error, setError] = useState<string | null>(null);
+	const arrival = useRef({});
+	const opener = useRef<HTMLButtonElement | null>(null);
+	const panelForm = useRef<HTMLFormElement | null>(null);
+	useEffect(() => {
+		arrival.current = {};
+		return () => {
+			arrival.current = {};
+		};
+	}, []);
+	const highRisk = job.isHighRisk ?? isHighRiskCronJob(job.jobName);
 	const form = useForm({
-		defaultValues: {
-			presetId: defaultPresetId,
-			confirmation: "",
-		} satisfies ScheduleFormValues,
-		onSubmit: async ({ value }) => {
-			if (highRisk && value.confirmation !== labels.confirmationText) {
-				toast.error(labels.failed);
+		defaultValues: { presetId: job.presetId ?? "", confirmation: "" } satisfies Values,
+		onSubmitMeta: submitMeta,
+		onSubmit: async ({ meta }) => {
+			const activation = meta.activation;
+			if (!activation || activation.arrival !== arrival.current) return;
+			if (highRisk && activation.values.confirmation !== labels.confirmationText) return;
+			if (
+				activation.kind === "edit" &&
+				(!job.canEdit || !presets.some((p) => p.id === activation.values.presetId))
+			)
 				return;
-			}
-
-			setIsSubmitting(true);
+			if (activation.kind === "reset" && !job.isOverridden) return;
+			setError(null);
 			try {
-				const result = await updateCronSchedule({
-					jobName: job.jobName,
-					presetId: value.presetId,
-					confirmation: highRisk ? value.confirmation : undefined,
-				});
-
-				const didSave = showMutationResultToast({
-					result,
-					successLabel: labels.saved,
-					warningPrefix: labels.warningPrefix,
-					failedLabel: labels.failed,
-				});
-
-				if (didSave) {
-					setIsEditing(false);
-					router.refresh();
+				const input = {
+					jobName: activation.jobName,
+					presetId: activation.kind === "edit" ? activation.values.presetId : undefined,
+					confirmation: highRisk ? activation.values.confirmation : undefined,
+				};
+				const result =
+					activation.kind === "edit"
+						? await updateCronSchedule(input)
+						: await resetCronSchedule({ jobName: input.jobName, confirmation: input.confirmation });
+				if (activation.arrival !== arrival.current) return;
+				if (!result.success) {
+					setError(result.error ?? labels.failed);
+					return;
 				}
-			} catch (error) {
-				setIsSubmitting(false);
-				toast.error(error instanceof Error ? error.message : labels.failed);
-				return;
+				if (result.data.warning) toast.warning(`${labels.warningPrefix}: ${result.data.warning}`);
+				else toast.success(activation.kind === "edit" ? labels.saved : labels.resetSaved);
+				setMode(null);
+				if (onSaved) onSaved();
+				else router.refresh();
+			} catch {
+				if (activation.arrival === arrival.current) setError(labels.failed);
 			}
-
-			setIsSubmitting(false);
 		},
 	});
 
-	function getDefaultFormValues(): ScheduleFormValues {
-		return {
-			presetId: defaultPresetId,
-			confirmation: "",
+	function activate(kind: "edit" | "reset") {
+		if (client.getQueryData(reservationKey)) return;
+		const activation: Activation = {
+			arrival: arrival.current,
+			jobName: job.jobName,
+			values: { ...form.state.values },
+			kind,
 		};
+		client.setQueryData(reservationKey, true);
+		// Reservation begins at DOM activation, before TanStack validation, and ends only at settlement.
+		void runWithCleanup(
+			async () => {
+				await form.handleSubmit({ activation });
+				if (activation.arrival === arrival.current)
+					panelForm.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+			},
+			() => client.setQueryData(reservationKey, false),
+		);
 	}
-
-	function openEditForm() {
-		form.reset(getDefaultFormValues());
-		setIsEditing(true);
+	function open(kind: "edit" | "reset") {
+		if (client.getQueryData(reservationKey)) return;
+		form.reset({ presetId: job.presetId ?? "", confirmation: "" });
+		setError(null);
+		setMode(kind);
 	}
-
-	function closeEditForm() {
-		form.reset(getDefaultFormValues());
-		setIsEditing(false);
-	}
-
-	const resetDisabled = !job.isOverridden || isSubmitting;
-	const resetNeedsConfirmation = highRisk && isResetConfirming;
-	const canSubmitReset =
-		!highRisk || resetConfirmation === labels.confirmationText;
-
-	async function handleReset() {
-		if (highRisk && !isResetConfirming) {
-			setIsResetConfirming(true);
-			return;
-		}
-
-		setIsSubmitting(true);
-		try {
-			const result = await resetCronSchedule({
-				jobName: job.jobName,
-				confirmation: highRisk ? resetConfirmation : undefined,
-			});
-
-			const didReset = showMutationResultToast({
-				result,
-				successLabel: labels.resetSaved,
-				warningPrefix: labels.warningPrefix,
-				failedLabel: labels.failed,
-			});
-
-			if (didReset) {
-				setIsResetConfirming(false);
-				setResetConfirmation("");
-				router.refresh();
-			}
-		} catch (error) {
-			setIsSubmitting(false);
-			toast.error(error instanceof Error ? error.message : labels.failed);
-			return;
-		}
-
-		setIsSubmitting(false);
-	}
-
 	return (
-		<div className="space-y-2">
-			<ScheduleNotices job={job} labels={labels} />
-
-			<div className="flex flex-wrap items-center gap-2">
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={openEditForm}
-					disabled={!job.canEdit || isSubmitting}
-				>
-					{labels.edit}
-				</Button>
-				<Button
-					type="button"
-					variant="outline"
-					size="sm"
-					onClick={handleReset}
-					disabled={resetDisabled || resetNeedsConfirmation}
-				>
-					{labels.reset}
-				</Button>
+		<ActionPanel
+			open={mode !== null}
+			onOpenChange={(open) => {
+				if (!open && !client.getQueryData(reservationKey)) {
+					arrival.current = {};
+					setMode(null);
+				}
+			}}
+		>
+			<div className="space-y-2">
+				{job.hasScheduleMismatch ? (
+					<p className="text-sm text-amber-700 dark:text-amber-300">{labels.mismatch}</p>
+				) : null}
+				{!job.canEdit ? <p className="text-sm text-muted-foreground">{labels.readOnly}</p> : null}
+				<div className="flex flex-wrap gap-2">
+					<ActionPanelTrigger asChild>
+						<Button
+							variant="outline"
+							size="sm"
+							disabled={!job.canEdit || working}
+							onClick={(event) => {
+								opener.current = event.currentTarget;
+								open("edit");
+							}}
+						>
+							{labels.edit}
+						</Button>
+					</ActionPanelTrigger>
+					<Button
+						variant="outline"
+						size="sm"
+						disabled={!job.isOverridden || working}
+						onClick={(event) => {
+							opener.current = event.currentTarget;
+							if (highRisk) open("reset");
+							else activate("reset");
+						}}
+					>
+						{labels.reset}
+					</Button>
+				</div>
+				{error && mode === null ? (
+					<p role="alert" className="text-sm text-destructive">
+						{error}
+					</p>
+				) : null}
 			</div>
-
-			{isEditing ? (
+			<ActionPanelContent
+				finalFocus={opener}
+				showCloseButton={false}
+				onEscapeKeyDown={(event) => {
+					if (client.getQueryData(reservationKey)) event.preventDefault();
+				}}
+				onInteractOutside={(event) => {
+					if (client.getQueryData(reservationKey)) event.preventDefault();
+				}}
+			>
+				<ActionPanelHeader>
+					<ActionPanelTitle>
+						{mode === "reset" ? labels.reset : labels.edit}:{" "}
+						<span className="font-mono">{job.jobName}</span>
+					</ActionPanelTitle>
+					<ActionPanelDescription>
+						{t(
+							"settings.workerQueue.editor.scope",
+							"Platform-wide schedule. Saving does not prove that a worker has loaded it.",
+						)}
+					</ActionPanelDescription>
+				</ActionPanelHeader>
 				<form
-					className="space-y-3 rounded-md border bg-muted/30 p-3"
-					action={async () => {
-						await form.handleSubmit();
+					ref={panelForm}
+					className="flex min-h-0 flex-1 flex-col"
+					onSubmit={(event) => {
+						event.preventDefault();
+						event.stopPropagation();
+						if (mode) activate(mode);
 					}}
 				>
-					{highRisk ? (
-						<Alert className="border-destructive/40 bg-destructive/5">
-							<AlertTitle>{labels.highRiskTitle}</AlertTitle>
-							<AlertDescription>{labels.highRiskDescription}</AlertDescription>
-						</Alert>
-					) : null}
-
-					<form.Field name="presetId">
-						{(field) => (
-							<div className="space-y-1.5">
-								<Label htmlFor={`cron-preset-${job.jobName}`}>
-									{labels.presetLabel}
-								</Label>
-								<select
-									id={`cron-preset-${job.jobName}`}
-									aria-label={labels.presetLabel}
-									className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm text-foreground shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
-									value={field.state.value}
-									onBlur={field.handleBlur}
-									onChange={(event) => field.handleChange(event.target.value)}
-									disabled={isSubmitting}
-								>
-									{presets.map((preset) => (
-										<option key={preset.id} value={preset.id}>
-											{preset.label}
-										</option>
-									))}
-								</select>
+					<ActionPanelBody className="space-y-5">
+						<dl className="grid gap-3 rounded-md border bg-card p-4 text-sm">
+							<div>
+								<dt className="text-muted-foreground">
+									{t("settings.workerQueue.editor.effective", "Saved effective pattern")}
+								</dt>
+								<dd className="font-mono break-all">{job.effectivePattern}</dd>
 							</div>
-						)}
-					</form.Field>
-
-					{highRisk ? (
-						<form.Field name="confirmation">
-							{(field) => (
-								<div className="space-y-1.5">
-									<Label htmlFor={`cron-confirmation-${job.jobName}`}>
-										{labels.confirmationLabel}
-									</Label>
-									<Input
-										id={`cron-confirmation-${job.jobName}`}
-										value={field.state.value}
-										onBlur={field.handleBlur}
-										onChange={(event) => field.handleChange(event.target.value)}
-										placeholder={labels.confirmationText}
-										disabled={isSubmitting}
-									/>
-								</div>
-							)}
-						</form.Field>
-					) : null}
-
-					<div className="flex items-center gap-2">
-						<form.Subscribe<string>
-							selector={(state) => state.values.confirmation}
-						>
-							{(confirmation: string) => (
-								<Button
-									type="submit"
-									size="sm"
-									disabled={
-										isSubmitting ||
-										(highRisk && confirmation !== labels.confirmationText)
-									}
-								>
-									{labels.save}
-								</Button>
-							)}
-						</form.Subscribe>
+							<div>
+								<dt className="text-muted-foreground">
+									{t("settings.workerQueue.table.default", "Default")}
+								</dt>
+								<dd className="font-mono break-all">{job.defaultPattern}</dd>
+							</div>
+							<div>
+								<dt className="text-muted-foreground">
+									{t("settings.workerQueue.editor.worker", "Worker scheduler pattern")}
+								</dt>
+								<dd className="font-mono break-all">
+									{job.currentBullMqPattern ?? t("settings.workerQueue.common.unknown", "Unknown")}
+								</dd>
+							</div>
+							<div>
+								<dt className="text-muted-foreground">
+									{t("settings.workerQueue.table.nextRun", "Next Run")}
+								</dt>
+								<dd>
+									{job.next === null
+										? t("settings.workerQueue.common.unknown", "Unknown")
+										: formatWorkerInstant(job.next, locale)}
+								</dd>
+							</div>
+						</dl>
+						{job.hasScheduleMismatch ? (
+							<Alert>
+								<AlertDescription>{labels.mismatch}</AlertDescription>
+							</Alert>
+						) : null}
+						{highRisk ? (
+							<Alert>
+								<AlertTitle>{labels.highRiskTitle}</AlertTitle>
+								<AlertDescription>{labels.highRiskDescription}</AlertDescription>
+							</Alert>
+						) : null}
+						{mode === "edit" ? (
+							<form.Field
+								name="presetId"
+								validators={{
+									onSubmit: ({ value }) =>
+										presets.some((p) => p.id === value) ? undefined : labels.failed,
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel>{labels.presetLabel}</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<select
+												aria-label={labels.presetLabel}
+												name="presetId"
+												className="h-10 w-full rounded-md border bg-card px-3 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+												value={field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(e) => field.handleChange(e.target.value)}
+												disabled={working}
+											>
+												<option value="" disabled>
+													{t("settings.workerQueue.editor.choose", "Choose a supported preset")}
+												</option>
+												{presets.map((p) => (
+													<option key={p.id} value={p.id}>
+														{p.label} · {p.pattern}
+													</option>
+												))}
+											</select>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+						) : null}
+						{highRisk ? (
+							<form.Field
+								name="confirmation"
+								validators={{
+									onSubmit: ({ value }) =>
+										value === labels.confirmationText ? undefined : labels.failed,
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel>{labels.confirmationLabel}</TFormLabel>
+										<p className="text-sm">{labels.confirmationText}</p>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												name="confirmation"
+												autoComplete="off"
+												spellCheck={false}
+												value={field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(e) => field.handleChange(e.target.value)}
+												disabled={working}
+											/>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+						) : null}
+						{error ? (
+							<p role="alert" className="text-sm text-destructive">
+								{error}
+							</p>
+						) : null}
+					</ActionPanelBody>
+					<ActionPanelFooter>
 						<Button
 							type="button"
-							variant="ghost"
-							size="sm"
-							onClick={closeEditForm}
-							disabled={isSubmitting}
+							variant="outline"
+							disabled={working}
+							onClick={() => {
+								if (!client.getQueryData(reservationKey)) {
+									arrival.current = {};
+									setMode(null);
+									opener.current?.focus();
+								}
+							}}
 						>
 							{labels.cancel}
 						</Button>
-					</div>
+						<form.Subscribe selector={(s) => s.values.confirmation}>
+							{(confirmation) => (
+								<Button
+									type="submit"
+									disabled={working || (highRisk && confirmation !== labels.confirmationText)}
+								>
+									{working
+										? t("common.saving", "Saving…")
+										: mode === "reset"
+											? labels.reset
+											: labels.save}
+								</Button>
+							)}
+						</form.Subscribe>
+					</ActionPanelFooter>
 				</form>
-			) : null}
-
-			{resetNeedsConfirmation ? (
-				<ResetConfirmationPanel
-					jobName={job.jobName}
-					labels={labels}
-					value={resetConfirmation}
-					onChange={setResetConfirmation}
-					isSubmitting={isSubmitting}
-					canSubmit={canSubmitReset}
-					onConfirm={handleReset}
-					onCancel={() => {
-						setIsResetConfirming(false);
-						setResetConfirmation("");
-					}}
-				/>
-			) : null}
-		</div>
-	);
-}
-
-function ScheduleNotices({
-	job,
-	labels,
-}: {
-	job: ScheduleControlsJob;
-	labels: ScheduleControlsLabels;
-}) {
-	return (
-		<>
-			{job.hasScheduleMismatch ? (
-				<p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-1 font-medium text-amber-700 text-xs dark:text-amber-300">
-					{labels.mismatch}
-				</p>
-			) : null}
-
-			{job.canEdit ? null : (
-				<p className="text-muted-foreground text-xs">{labels.readOnly}</p>
-			)}
-		</>
-	);
-}
-
-/** Typed confirmation before a high-risk schedule returns to its default. */
-function ResetConfirmationPanel({
-	jobName,
-	labels,
-	value,
-	onChange,
-	isSubmitting,
-	canSubmit,
-	onConfirm,
-	onCancel,
-}: {
-	jobName: string;
-	labels: ScheduleControlsLabels;
-	value: string;
-	onChange: (value: string) => void;
-	isSubmitting: boolean;
-	canSubmit: boolean;
-	onConfirm: () => void;
-	onCancel: () => void;
-}) {
-	return (
-		<div className="space-y-3 rounded-md border border-destructive/40 bg-destructive/5 p-3">
-			<Alert className="border-destructive/40 bg-transparent">
-				<AlertTitle>{labels.highRiskTitle}</AlertTitle>
-				<AlertDescription>{labels.highRiskDescription}</AlertDescription>
-			</Alert>
-			<div className="space-y-1.5">
-				<Label htmlFor={`cron-reset-confirmation-${jobName}`}>
-					{labels.confirmationLabel}
-				</Label>
-				<Input
-					id={`cron-reset-confirmation-${jobName}`}
-					value={value}
-					onChange={(event) => onChange(event.target.value)}
-					placeholder={labels.confirmationText}
-					disabled={isSubmitting}
-				/>
-			</div>
-			<div className="flex items-center gap-2">
-				<Button
-					type="button"
-					size="sm"
-					onClick={onConfirm}
-					disabled={isSubmitting || !canSubmit}
-				>
-					{labels.reset}
-				</Button>
-				<Button
-					type="button"
-					variant="ghost"
-					size="sm"
-					onClick={onCancel}
-					disabled={isSubmitting}
-				>
-					{labels.cancel}
-				</Button>
-			</div>
-		</div>
+			</ActionPanelContent>
+		</ActionPanel>
 	);
 }

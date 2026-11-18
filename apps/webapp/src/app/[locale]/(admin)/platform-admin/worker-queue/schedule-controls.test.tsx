@@ -1,11 +1,15 @@
 /* @vitest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-	CronSchedulePreset,
-	ScheduledCronJobRow,
-} from "@/lib/cron/schedules";
+
+vi.mock("@tolgee/react", () => ({
+	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
+}));
+
+import type { CronSchedulePreset, ScheduledCronJobRow } from "@/lib/cron/schedules";
 import { resetCronSchedule, updateCronSchedule } from "./actions";
 import { ScheduleControls } from "./schedule-controls";
 
@@ -57,9 +61,7 @@ const presets: CronSchedulePreset[] = [
 	{ id: "daily-midnight", pattern: "0 0 * * *", label: "Daily at midnight" },
 ];
 
-function buildJob(
-	overrides: Partial<ScheduledCronJobRow> = {},
-): ScheduledCronJobRow {
+function buildJob(overrides: Partial<ScheduledCronJobRow> = {}): ScheduledCronJobRow {
 	return {
 		jobName: "cron:export",
 		name: "cron:export",
@@ -76,12 +78,133 @@ function buildJob(
 }
 
 function renderControls(job: ScheduledCronJobRow = buildJob()) {
-	return render(
-		<ScheduleControls job={job} labels={labels} presets={presets} />,
-	);
+	return render(<ScheduleControls job={job} labels={labels} presets={presets} />, {
+		wrapper: ({ children }) => (
+			<QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+		),
+	});
 }
 
 describe("ScheduleControls", () => {
+	it("does not dispatch a submit retired during TanStack validation", async () => {
+		const client = new QueryClient();
+		const task = (contextKey: string) => (
+			<QueryClientProvider client={client}>
+				<ScheduleControls
+					contextKey={contextKey}
+					job={buildJob()}
+					labels={labels}
+					presets={presets}
+				/>
+			</QueryClientProvider>
+		);
+		const { rerender } = render(task("A"));
+		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+		const element = screen.getByRole("button", { name: labels.save }).closest("form");
+		if (!element) throw new Error("Schedule form unavailable");
+		await act(async () => {
+			fireEvent.submit(element);
+			rerender(task("B"));
+		});
+		expect(updateCronSchedule).not.toHaveBeenCalled();
+	});
+	it("keeps the unsettled command reserved through Activity hide and show", async () => {
+		let finish!: (value: unknown) => void;
+		vi.mocked(updateCronSchedule).mockImplementationOnce(
+			() =>
+				new Promise((done) => {
+					finish = done;
+				}),
+		);
+		const client = new QueryClient();
+		const task = (mode: "visible" | "hidden") => (
+			<QueryClientProvider client={client}>
+				<Activity mode={mode}>
+					<ScheduleControls job={buildJob()} labels={labels} presets={presets} />
+				</Activity>
+			</QueryClientProvider>
+		);
+		const { rerender } = render(task("visible"));
+		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+		fireEvent.click(screen.getByRole("button", { name: labels.save }));
+		await waitFor(() => expect(updateCronSchedule).toHaveBeenCalledTimes(1));
+		rerender(task("hidden"));
+		rerender(task("visible"));
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.cancel }).disabled).toBe(
+			true,
+		);
+		await act(async () =>
+			finish({ success: true, data: { immediateReconciled: true, warning: null } }),
+		);
+		await waitFor(() =>
+			expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.cancel }).disabled).toBe(
+				false,
+			),
+		);
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+	});
+	it("holds a schedule reservation through remount and transport settlement without retired feedback", async () => {
+		let finish!: (value: unknown) => void;
+		vi.mocked(updateCronSchedule).mockImplementationOnce(
+			() =>
+				new Promise((done) => {
+					finish = done;
+				}),
+		);
+		const client = new QueryClient();
+		const renderTask = (contextKey: string) => (
+			<QueryClientProvider client={client}>
+				<ScheduleControls
+					contextKey={contextKey}
+					job={buildJob()}
+					labels={labels}
+					presets={presets}
+				/>
+			</QueryClientProvider>
+		);
+		const { rerender } = render(renderTask("A"));
+		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+		fireEvent.change(screen.getByLabelText(labels.presetLabel), { target: { value: "hourly" } });
+		const form = screen.getByRole("button", { name: labels.save }).closest("form");
+		if (!form) throw new Error("Schedule form unavailable");
+		fireEvent.submit(form);
+		fireEvent.submit(form);
+		await waitFor(() => expect(updateCronSchedule).toHaveBeenCalledTimes(1));
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.cancel }).disabled).toBe(
+			true,
+		);
+		fireEvent.keyDown(document, { key: "Escape" });
+		expect(screen.getByRole("dialog")).toBeTruthy();
+		rerender(renderTask("B"));
+		rerender(renderTask("A"));
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.edit }).disabled).toBe(
+			true,
+		);
+		await act(async () =>
+			finish({ success: true, data: { immediateReconciled: true, warning: null } }),
+		);
+		await waitFor(() =>
+			expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.edit }).disabled).toBe(
+				false,
+			),
+		);
+		expect(mocks.toastSuccess).not.toHaveBeenCalled();
+		expect(mocks.refresh).not.toHaveBeenCalled();
+	});
+	it("keeps the chosen preset and named schedule context after a refused save", async () => {
+		vi.mocked(updateCronSchedule).mockResolvedValueOnce({
+			success: false,
+			error: "Access refused",
+		});
+		renderControls();
+		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+		expect(screen.getByRole("dialog").textContent).toContain("cron:export");
+		expect(screen.getByText("Saved effective pattern")).toBeTruthy();
+		fireEvent.change(screen.getByLabelText(labels.presetLabel), { target: { value: "hourly" } });
+		fireEvent.click(screen.getByRole("button", { name: labels.save }));
+		await screen.findByRole("alert");
+		expect(screen.getByRole<HTMLSelectElement>("combobox").value).toBe("hourly");
+	});
 	beforeEach(() => {
 		vi.mocked(updateCronSchedule).mockClear();
 		vi.mocked(resetCronSchedule).mockClear();
@@ -162,10 +285,9 @@ describe("ScheduleControls", () => {
 
 		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
 		expect(screen.getByText(labels.highRiskTitle)).toBeTruthy();
-		expect(
-			screen.getByRole<HTMLButtonElement>("button", { name: labels.save })
-				.disabled,
-		).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.save }).disabled).toBe(
+			true,
+		);
 	});
 
 	it("does not submit a high-risk edit without the exact confirmation", () => {
@@ -207,19 +329,13 @@ describe("ScheduleControls", () => {
 		fireEvent.change(screen.getByLabelText(labels.presetLabel), {
 			target: { value: "hourly" },
 		});
-		fireEvent.submit(
-			screen
-				.getByLabelText(labels.presetLabel)
-				.closest("form") as HTMLFormElement,
-		);
+		fireEvent.submit(screen.getByLabelText(labels.presetLabel).closest("form") as HTMLFormElement);
 
-		await waitFor(() => {
-			expect(mocks.toastError).toHaveBeenCalledWith(labels.failed);
-		});
+		await waitFor(() => expect(screen.getByText(labels.failed)).toBeTruthy());
 		expect(updateCronSchedule).not.toHaveBeenCalled();
 	});
 
-	it("resets edited preset state when canceling and reopening", () => {
+	it("resets edited preset state when canceling and reopening", async () => {
 		renderControls();
 
 		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
@@ -227,14 +343,14 @@ describe("ScheduleControls", () => {
 			target: { value: "hourly" },
 		});
 		fireEvent.click(screen.getByRole("button", { name: labels.cancel }));
-		fireEvent.click(screen.getByRole("button", { name: labels.edit }));
+		fireEvent.click(await screen.findByRole("button", { name: labels.edit }));
 
-		expect(
-			screen.getByLabelText<HTMLSelectElement>(labels.presetLabel).value,
-		).toBe("every-5-minutes");
+		expect(screen.getByLabelText<HTMLSelectElement>(labels.presetLabel).value).toBe(
+			"every-5-minutes",
+		);
 	});
 
-	it("preserves open edit form values when job props change before submit", async () => {
+	it("retires the old editor when the selected schedule changes before submit", async () => {
 		const { rerender } = renderControls(
 			buildJob({
 				jobName: "cron:billing-seat-reconciliation",
@@ -262,24 +378,16 @@ describe("ScheduleControls", () => {
 				presets={presets}
 			/>,
 		);
-		fireEvent.click(screen.getByRole("button", { name: labels.save }));
-
-		await waitFor(() => {
-			expect(updateCronSchedule).toHaveBeenCalledWith({
-				jobName: "cron:export",
-				presetId: "hourly",
-				confirmation: undefined,
-			});
-		});
+		expect(screen.queryByRole("button", { name: labels.save })).toBeNull();
+		expect(updateCronSchedule).not.toHaveBeenCalled();
 	});
 
 	it("disables editing and shows read-only text when the schedule cannot be edited", () => {
 		renderControls(buildJob({ canEdit: false }));
 
-		expect(
-			screen.getByRole<HTMLButtonElement>("button", { name: labels.edit })
-				.disabled,
-		).toBe(true);
+		expect(screen.getByRole<HTMLButtonElement>("button", { name: labels.edit }).disabled).toBe(
+			true,
+		);
 		expect(screen.getByText(labels.readOnly)).toBeTruthy();
 	});
 
