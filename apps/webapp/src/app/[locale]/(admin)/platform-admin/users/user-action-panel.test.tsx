@@ -48,13 +48,10 @@ const account: PlatformUser = {
 const other: PlatformUser = { ...account, id: "account-b", email: "account-b@example.test" };
 const session: UserSession = {
 	id: "session-a",
-	token: "dummy-not-displayed",
 	ipAddress: "127.0.0.1",
 	userAgent: "Synthetic browser A",
 	createdAt: new Date("2026-01-01T00:00:00Z"),
 	expiresAt: new Date("2027-01-01T00:00:00Z"),
-	activeOrganizationId: null,
-	impersonatedBy: null,
 };
 function deferred<T>() {
 	let resolve!: (value: T) => void;

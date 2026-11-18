@@ -75,13 +75,10 @@ export interface PaginatedResult<T> {
 
 export interface UserSession {
 	id: string;
-	token: string;
 	ipAddress: string | null;
 	userAgent: string | null;
 	createdAt: Date;
 	expiresAt: Date;
-	activeOrganizationId: string | null;
-	impersonatedBy: string | null;
 }
 
 export interface AuditLogEntry {
@@ -454,13 +451,10 @@ export const PlatformAdminServiceLive = Layer.effect(
 					const sessions = await dbService.db
 						.select({
 							id: session.id,
-							token: session.token,
 							ipAddress: session.ipAddress,
 							userAgent: session.userAgent,
 							createdAt: session.createdAt,
 							expiresAt: session.expiresAt,
-							activeOrganizationId: session.activeOrganizationId,
-							impersonatedBy: session.impersonatedBy,
 						})
 						.from(session)
 						.where(eq(session.userId, userId))

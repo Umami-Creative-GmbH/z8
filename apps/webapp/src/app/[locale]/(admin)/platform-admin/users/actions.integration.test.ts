@@ -171,6 +171,9 @@ describe("R059 canonical actions", () => {
 		expect((await revokeSessionAction(`${prefix}-session-0`)).success).toBe(true);
 		const one = await listUserSessionsAction(target);
 		if (!one.success) throw Error("Session readback failed");
+		expect(one.data.map((entry) => Object.keys(entry).sort())).toEqual([
+			["createdAt", "expiresAt", "id", "ipAddress", "userAgent"],
+		]);
 		expect(one.data.map((entry) => entry.id)).toEqual([`${prefix}-session-1`]);
 		expect(await revokeAllUserSessionsAction(target)).toMatchObject({ success: true, data: 1 });
 		expect(await listUserSessionsAction(target)).toEqual({ success: true, data: [] });

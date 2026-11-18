@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
 	audit: vi.fn(),
 	getSession: vi.fn(),
 	guard: vi.fn(),
+	sessionColumns: vi.fn<(columns: string[]) => void>(),
 	transaction: vi.fn(),
 	events: [] as string[],
 }));
@@ -34,9 +35,16 @@ vi.mock("@/lib/auth", () => ({
 }));
 vi.mock("@/db", () => {
 	const client = {
-		select: () => ({
+		select: (selection: Record<string, unknown>) => ({
 			from: () => ({
-				where: () => ({ limit: async () => [{ id: "user-1" }] }),
+				where: () => ({
+					limit: async () => [{ id: "user-1" }],
+					orderBy: async () => {
+						const columns = Object.keys(selection);
+						mocks.sessionColumns(columns);
+						return [Object.fromEntries(columns.map((column) => [column, null]))];
+					},
+				}),
 			}),
 		}),
 		update: () => ({
@@ -59,8 +67,9 @@ vi.mock("@/db", () => {
 	};
 });
 
-const { PlatformAdminService, PlatformAdminServiceLive, requirePlatformAdmin } =
-	await import("./platform-admin.service");
+const { PlatformAdminService, PlatformAdminServiceLive, requirePlatformAdmin } = await import(
+	"./platform-admin.service"
+);
 const ban = () =>
 	Effect.runPromise(
 		Effect.gen(function* () {
@@ -96,6 +105,20 @@ beforeEach(() => {
 			banned: true,
 			banExpires: new Date("2020-01-01T00:00:00Z"),
 		},
+	});
+});
+
+describe("platform account session evidence", () => {
+	it("selects and returns only the five fields used as session evidence", async () => {
+		const sessions = await Effect.runPromise(
+			Effect.gen(function* () {
+				const service = yield* PlatformAdminService;
+				return yield* service.listUserSessions("synthetic-account");
+			}).pipe(Effect.provide(PlatformAdminServiceLive.pipe(Layer.provide(DatabaseServiceLive)))),
+		);
+		const fields = ["id", "ipAddress", "userAgent", "createdAt", "expiresAt"];
+		expect(mocks.sessionColumns).toHaveBeenCalledExactlyOnceWith(fields);
+		expect(Object.keys(sessions[0] ?? {})).toEqual(fields);
 	});
 });
 
