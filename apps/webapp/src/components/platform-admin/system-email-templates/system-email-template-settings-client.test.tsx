@@ -1,16 +1,21 @@
 /* @vitest-environment jsdom */
 
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { type Ref, useImperativeHandle } from "react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+
+import { Activity } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY } from "@/lib/email/system-template-registry";
 
 const {
+	sessionState,
+	listMock,
 	resetPlatformSystemEmailTemplateMock,
 	savePlatformSystemEmailTemplateMock,
 	sendPlatformSystemEmailTemplateTestMock,
 	tMock,
 } = vi.hoisted(() => ({
+	sessionState: { isPending: false, data: { user: { id: "fixture-admin", role: "admin" } } },
+	listMock: vi.fn(),
 	resetPlatformSystemEmailTemplateMock: vi.fn(),
 	savePlatformSystemEmailTemplateMock: vi.fn(),
 	sendPlatformSystemEmailTemplateTestMock: vi.fn(),
@@ -23,43 +28,11 @@ vi.mock("@tolgee/react", () => ({
 	}),
 }));
 
-vi.mock("@/components/settings/email-templates/email-template-editor", () => ({
-	EmailTemplateEditor: ({
-		ref,
-		...props
-	}: {
-		ref?: Ref<{
-			insertIntoSubject: () => void;
-			insertIntoBody: () => void;
-			focusSubject: () => void;
-		}>;
-		definition: { label: string };
-		subject: string;
-		html: string;
-		onSubjectChange: (value: string) => void;
-	}) => {
-		useImperativeHandle(ref, () => ({
-			insertIntoSubject: vi.fn(),
-			insertIntoBody: vi.fn(),
-			focusSubject: vi.fn(),
-		}));
-
-		return (
-			<div>
-				<div>Email editor</div>
-				<div data-testid="editor-html">{props.html}</div>
-				<label htmlFor="mock-subject">Subject</label>
-				<input
-					id="mock-subject"
-					value={props.subject}
-					onChange={(event) => props.onSubjectChange(event.target.value)}
-				/>
-			</div>
-		);
-	},
-}));
+vi.mock("next/dynamic", () => ({ default: () => () => <div>Rich editor boundary</div> }));
+vi.mock("@/lib/auth-client", () => ({ useSession: () => sessionState }));
 
 vi.mock("@/app/[locale]/(admin)/platform-admin/system-email-templates/actions", () => ({
+	listPlatformSystemEmailTemplates: listMock,
 	resetPlatformSystemEmailTemplate: resetPlatformSystemEmailTemplateMock,
 	savePlatformSystemEmailTemplate: savePlatformSystemEmailTemplateMock,
 	sendPlatformSystemEmailTemplateTest: sendPlatformSystemEmailTemplateTestMock,
@@ -90,15 +63,43 @@ const templates = PLATFORM_SYSTEM_EMAIL_TEMPLATE_REGISTRY.map((definition) => ({
 describe("SystemEmailTemplateSettingsClient", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		sessionState.isPending = false;
+		sessionState.data.user.id = "fixture-admin";
+		sessionState.data.user.role = "admin";
+		listMock.mockResolvedValue(
+			templates.map(({ definition, override }) => ({ ...definition, override })),
+		);
+		savePlatformSystemEmailTemplateMock.mockResolvedValue({ success: true });
+		sendPlatformSystemEmailTemplateTestMock.mockResolvedValue({ success: true });
 	});
 
 	it("disables reset for default templates", () => {
-		render(<SystemEmailTemplateSettingsClient templates={templates} />);
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={templates} />);
 
 		expect(screen.getByRole("button", { name: "Reset to system template" })).toHaveProperty(
 			"disabled",
 			true,
 		);
+	});
+
+	it("retains the draft and offers local recovery when Save rejects", async () => {
+		savePlatformSystemEmailTemplateMock.mockRejectedValueOnce(new Error("offline"));
+		const customized = templates.map((template) => ({
+			...template,
+			override: {
+				subject: "Synthetic saved subject",
+				html: "<p>Synthetic saved body</p>",
+				plainText: "Synthetic saved body",
+				editorDocument: { type: "doc" },
+				isEnabled: true,
+			},
+		}));
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />);
+		fireEvent.change(screen.getByLabelText("Subject"), { target: { value: "Retained subject" } });
+		fireEvent.click(screen.getByRole("button", { name: "Save" }));
+		await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("save"));
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Retained subject");
+		expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
 	});
 
 	it("confirms before resetting a platform system template override", async () => {
@@ -117,7 +118,9 @@ describe("SystemEmailTemplateSettingsClient", () => {
 					}
 				: template,
 		);
-		render(<SystemEmailTemplateSettingsClient templates={overriddenTemplates} />);
+		render(
+			<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={overriddenTemplates} />,
+		);
 
 		fireEvent.click(screen.getByRole("button", { name: "Reset to system template" }));
 
@@ -135,5 +138,279 @@ describe("SystemEmailTemplateSettingsClient", () => {
 			"disabled",
 			true,
 		);
+	});
+});
+
+const customized = templates.map((entry) => ({
+	...entry,
+	override: {
+		subject: `Saved ${entry.definition.label}`,
+		html: "<p>Saved synthetic body</p>",
+		plainText: "Saved synthetic body",
+		editorDocument: { type: "doc" },
+		isEnabled: true,
+	},
+}));
+const select = (name: string) =>
+	fireEvent.click(screen.getByRole("button", { name: new RegExp(name) }));
+const save = () => fireEvent.click(screen.getByRole("button", { name: "Save" }));
+const subject = (value: string) =>
+	fireEvent.change(screen.getByLabelText("Subject"), { target: { value } });
+function held<T>() {
+	let resolve!: (value: T) => void;
+	const promise = new Promise<T>((done) => {
+		resolve = done;
+	});
+	return { promise, resolve };
+}
+
+describe("global template editor public behavior", () => {
+	beforeEach(() => {
+		vi.clearAllMocks();
+		sessionState.isPending = false;
+		sessionState.data.user.id = "fixture-admin";
+		sessionState.data.user.role = "admin";
+		listMock.mockResolvedValue(
+			customized.map(({ definition, override }) => ({ ...definition, override })),
+		);
+		savePlatformSystemEmailTemplateMock.mockResolvedValue({ success: true });
+		resetPlatformSystemEmailTemplateMock.mockResolvedValue({ success: true });
+		sendPlatformSystemEmailTemplateTestMock.mockResolvedValue({ success: true });
+	});
+	it("keeps independent subject, HTML and plain-text drafts across A-B-A", () => {
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={templates} />);
+		subject("Draft A");
+		fireEvent.change(screen.getByLabelText("HTML fallback"), {
+			target: { value: "<p>A body</p>" },
+		});
+		fireEvent.change(screen.getByLabelText("Plain text"), { target: { value: "A plain" } });
+		select("Subscription paused");
+		subject("Draft B");
+		select("Trial ending");
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Draft A");
+		expect(screen.getByLabelText("HTML fallback")).toHaveProperty("value", "<p>A body</p>");
+		expect(screen.getByLabelText("Plain text")).toHaveProperty("value", "A plain");
+		select("Subscription paused");
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Draft B");
+	});
+	it("validates the selected first override and focuses subject on keyboard form submission", async () => {
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={templates} />);
+		subject("");
+		fireEvent.submit(screen.getByRole("form", { name: "Trial ending" }));
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("Subject is required"),
+		);
+		expect(document.activeElement).toBe(screen.getByLabelText("Subject"));
+		expect(savePlatformSystemEmailTemplateMock).not.toHaveBeenCalled();
+		subject("Subject only");
+		save();
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("Edit the email body"),
+		);
+		fireEvent.change(screen.getByLabelText("HTML fallback"), {
+			target: { value: "<p>First A body</p>" },
+		});
+		save();
+		await waitFor(() =>
+			expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledWith(
+				expect.objectContaining({
+					templateKey: "billing-trial-ending",
+					subject: "Subject only",
+					html: "<p>First A body</p>",
+				}),
+			),
+		);
+		select("Subscription paused");
+		save();
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("Edit the email body"),
+		);
+		expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1);
+	});
+	it("retires queued Save when selection changes before validation completes", async () => {
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />);
+		save();
+		select("Subscription paused");
+		select("Trial ending");
+		await act(async () => {});
+		expect(savePlatformSystemEmailTemplateMock).not.toHaveBeenCalled();
+	});
+	it("locks duplicate requests, retains newer drafts and suppresses late A feedback after A-B-A", async () => {
+		const request = held<{ success: boolean }>();
+		savePlatformSystemEmailTemplateMock.mockReturnValueOnce(request.promise);
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />);
+		subject("Activation A");
+		save();
+		await waitFor(() => expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1));
+		subject("Newer A");
+		select("Subscription paused");
+		subject("Newer B");
+		save();
+		select("Trial ending");
+		await act(async () => request.resolve({ success: true }));
+		expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1);
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Newer A");
+		expect(screen.queryByText("System email template saved")).toBeNull();
+		select("Subscription paused");
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Newer B");
+	});
+	it("retains exact reset draft after cancellation, refusal and rejected transport; retry restores fallback", async () => {
+		resetPlatformSystemEmailTemplateMock
+			.mockResolvedValueOnce({ success: false, errors: ["Unauthorized"] })
+			.mockRejectedValueOnce(new Error("offline"))
+			.mockResolvedValueOnce({ success: true });
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />);
+		subject("Exact reset draft");
+		select("Reset to system template");
+		expect(within(screen.getByRole("alertdialog")).getByText("Trial ending")).toBeTruthy();
+		select("Cancel");
+		expect(resetPlatformSystemEmailTemplateMock).not.toHaveBeenCalled();
+		select("Reset to system template");
+		select("Reset platform system template");
+		await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Unauthorized"));
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Exact reset draft");
+		select("Reset platform system template");
+		await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Could not reset"));
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Exact reset draft");
+		select("Reset platform system template");
+		await waitFor(() =>
+			expect(screen.getByLabelText("Subject")).toHaveProperty(
+				"value",
+				templates[0].definition.defaultSubject,
+			),
+		);
+		expect(screen.getByRole("button", { name: "Reset to system template" })).toHaveProperty(
+			"disabled",
+			true,
+		);
+	});
+	it("keeps reset confirmation and Escape locked until its transport settles", async () => {
+		const request = held<{ success: boolean }>();
+		resetPlatformSystemEmailTemplateMock.mockReturnValueOnce(request.promise);
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />);
+		select("Reset to system template");
+		select("Reset platform system template");
+		await waitFor(() => expect(resetPlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1));
+		fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape", code: "Escape" });
+		expect(screen.getByRole("alertdialog")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Cancel" })).toHaveProperty("disabled", true);
+		await act(async () => request.resolve({ success: false }));
+	});
+	it("separates Test outcomes from saving and leaves the template at Default", async () => {
+		sendPlatformSystemEmailTemplateTestMock
+			.mockResolvedValueOnce({ success: false, errors: ["Delivery unavailable"] })
+			.mockResolvedValueOnce({ success: true });
+		render(<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={templates} />);
+		select("Send test");
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("Delivery unavailable"),
+		);
+		select("Send test");
+		await waitFor(() => expect(screen.getByText("Test email sent to your account")).toBeTruthy());
+		expect(savePlatformSystemEmailTemplateMock).not.toHaveBeenCalled();
+		expect(screen.getByRole("button", { name: "Reset to system template" })).toHaveProperty(
+			"disabled",
+			true,
+		);
+	});
+	it("shows unknown initial read with real Retry instead of default and retains drafts after failed readback", async () => {
+		listMock.mockRejectedValueOnce(new Error("offline"));
+		render(
+			<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={[]} initialReadError />,
+		);
+		expect(screen.getByRole("alert")).toBeTruthy();
+		select("Retry");
+		await waitFor(() => expect(listMock).toHaveBeenCalledTimes(1));
+		expect(screen.queryByLabelText("Subject")).toBeNull();
+		select("Retry");
+		await waitFor(() => expect(screen.getByLabelText("Subject")).toBeTruthy());
+		subject("Retained after failed readback");
+		listMock.mockRejectedValueOnce(new Error("offline"));
+		save();
+		await waitFor(() =>
+			expect(screen.getByRole("alert").textContent).toContain("could not be loaded"),
+		);
+		expect(screen.getByLabelText("Subject")).toHaveProperty(
+			"value",
+			"Retained after failed readback",
+		);
+		select("Retry");
+		await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+		expect(screen.getByLabelText("Subject")).toHaveProperty(
+			"value",
+			"Retained after failed readback",
+		);
+	});
+	it("keeps the request reservation through Activity hiding and retires its feedback", async () => {
+		const request = held<{ success: boolean }>();
+		savePlatformSystemEmailTemplateMock.mockReturnValueOnce(request.promise);
+		const view = (mode: "visible" | "hidden") => (
+			<Activity mode={mode}>
+				<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />
+			</Activity>
+		);
+		const ui = render(view("visible"));
+		save();
+		await waitFor(() => expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1));
+		ui.rerender(view("hidden"));
+		ui.rerender(view("visible"));
+		save();
+		expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1);
+		await act(async () => request.resolve({ success: true }));
+		expect(screen.queryByText("System email template saved")).toBeNull();
+		expect(screen.getByRole("button", { name: "Save" })).toHaveProperty("disabled", false);
+	});
+	it("retires pending-account requests across actor A-B-A and blocks non-platform roles", async () => {
+		const request = held<{ success: boolean }>();
+		savePlatformSystemEmailTemplateMock.mockReturnValueOnce(request.promise);
+		const view = () => (
+			<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />
+		);
+		const ui = render(view());
+		save();
+		await waitFor(() => expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1));
+		sessionState.isPending = true;
+		ui.rerender(view());
+		expect(screen.queryByLabelText("Subject")).toBeNull();
+		sessionState.isPending = false;
+		sessionState.data.user.id = "fixture-other";
+		ui.rerender(view());
+		expect(screen.queryByLabelText("Subject")).toBeNull();
+		sessionState.data.user.id = "fixture-admin";
+		ui.rerender(view());
+		save();
+		expect(savePlatformSystemEmailTemplateMock).toHaveBeenCalledTimes(1);
+		await act(async () => request.resolve({ success: true }));
+		expect(screen.queryByText("System email template saved")).toBeNull();
+		sessionState.data.user.role = "owner";
+		ui.rerender(view());
+		expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+	});
+});
+
+describe("server refresh arrivals", () => {
+	it("keeps a newer local draft after late old props and offers Retry for a failed refresh", async () => {
+		sessionState.isPending = false;
+		sessionState.data.user.id = "fixture-admin";
+		sessionState.data.user.role = "admin";
+		listMock.mockResolvedValue(
+			customized.map(({ definition, override }) => ({ ...definition, override })),
+		);
+		const ui = render(
+			<SystemEmailTemplateSettingsClient actorId="fixture-admin" templates={customized} />,
+		);
+		subject("Newer than server arrival");
+		ui.rerender(
+			<SystemEmailTemplateSettingsClient
+				actorId="fixture-admin"
+				templates={templates}
+				initialReadError
+			/>,
+		);
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Newer than server arrival");
+		expect(screen.getByRole("alert").textContent).toContain("could not be loaded");
+		select("Retry");
+		await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+		expect(screen.getByLabelText("Subject")).toHaveProperty("value", "Newer than server arrival");
 	});
 });

@@ -1,10 +1,27 @@
-import { SystemEmailTemplateSettingsClient } from "@/components/platform-admin/system-email-templates/system-email-template-settings-client";
+import { Suspense } from "react";
+import {
+	SystemEmailTemplatePageLoading,
+	SystemEmailTemplateSettingsClient,
+} from "@/components/platform-admin/system-email-templates/system-email-template-settings-client";
 import { Card, CardContent } from "@/components/ui/card";
+import { getRequestSession } from "@/lib/auth/request-session";
 import { getTranslate } from "@/tolgee/server";
 import { listPlatformSystemEmailTemplates } from "./actions";
 
-export default async function PlatformSystemEmailTemplatesPage() {
-	const [t, templates] = await Promise.all([getTranslate(), listPlatformSystemEmailTemplates()]);
+export default function PlatformSystemEmailTemplatesPage() {
+	return (
+		<Suspense fallback={<SystemEmailTemplatePageLoading />}>
+			<PlatformSystemEmailTemplatesContent />
+		</Suspense>
+	);
+}
+
+async function PlatformSystemEmailTemplatesContent() {
+	const [t, templates, session] = await Promise.all([
+		getTranslate(),
+		listPlatformSystemEmailTemplates().catch(() => null),
+		getRequestSession(),
+	]);
 
 	return (
 		<div className="space-y-6">
@@ -23,17 +40,22 @@ export default async function PlatformSystemEmailTemplatesPage() {
 				</p>
 			</div>
 
-			<Card className="border-primary/20 bg-primary/5">
-				<CardContent className="p-4 text-sm text-muted-foreground leading-6">
+			<Card className="gap-0 border-primary/20 bg-primary/5 py-0 shadow-none">
+				<CardContent className="p-4 text-sm text-foreground/80 leading-6">
 					{t(
-						"admin:admin.systemEmailTemplates.transportNotice",
-						"Use this area for global billing and system email copy. Organization email transport settings are ignored for these messages; tests and live sends use the platform system transport.",
+						"admin:admin.systemEmailTemplates.globalReach",
+						"Saving or resetting an override affects outgoing billing and system emails across the platform. Organization email transport settings are ignored. Tests use the current administrator account and the platform system transport.",
 					)}
 				</CardContent>
 			</Card>
 
 			<SystemEmailTemplateSettingsClient
-				templates={templates.map(({ override, ...definition }) => ({ definition, override }))}
+				actorId={session?.user.id ?? ""}
+				initialReadError={templates === null}
+				templates={(templates ?? []).map(({ override, ...definition }) => ({
+					definition,
+					override,
+				}))}
 			/>
 		</div>
 	);
