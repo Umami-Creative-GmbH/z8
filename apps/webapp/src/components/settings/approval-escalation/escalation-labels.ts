@@ -6,12 +6,21 @@ import type {
 	ApprovalEscalationChannel,
 	ApprovalEscalationPolicyConflictCode,
 } from "@/db/schema";
+import type { EscalationAttentionView } from "@/lib/approvals/escalation/management-overview";
 import {
 	type DisplayContext,
 	formatInstant,
 } from "@/lib/datetime/temporal-format";
 
 export type EscalationTranslate = ReturnType<typeof useTranslate>["t"];
+
+export function canRetryDelivery(item: EscalationAttentionView): boolean {
+	return (
+		(item.reason === "delivery_exhausted" ||
+			item.reason === "delivery_unavailable") &&
+		typeof item.evidence.workId === "string"
+	);
+}
 
 export function formatEscalationInstant(
 	iso: string,

@@ -37,7 +37,7 @@ import type { EscalationAttentionView } from "@/lib/approvals/escalation/managem
 import type { EscalationCandidateView } from "@/lib/approvals/escalation/transfer";
 import { Link } from "@/navigation";
 import {
-	assertApprovalReadCurrent,
+	readApprovalWhileCurrent,
 	useApprovalCapability,
 } from "../approval-settings/approval-capability";
 import {
@@ -48,6 +48,7 @@ import {
 import {
 	attentionEventLabel,
 	attentionReasonLabel,
+	canRetryDelivery,
 	channelLabel,
 	type EscalationTranslate,
 	formatEscalationInstant,
@@ -514,10 +515,11 @@ function TransferAssignmentDialog({
 	const submission = useRef<{ key: string; fingerprint: string } | null>(null);
 	const candidates = useQuery({
 		queryKey: ["approval-escalation-candidates", readKey, targetKey],
-		queryFn: async () => {
-			assertApprovalReadCurrent(capability);
-			const result = await listApprovalEscalationCandidates(target ?? { assignmentId: "" });
-			assertApprovalReadCurrent(capability);
+		queryFn: async ({ signal }) => {
+			const result = await readApprovalWhileCurrent(
+				() => listApprovalEscalationCandidates(target ?? { assignmentId: "" }),
+				() => !signal.aborted && (capability?.readCurrent() ?? true),
+			);
 			if (result.success) return result.data;
 			if (result.code === "AuthenticationError") {
 				capability?.retire(result.code, getApprovalEscalationOverview);
@@ -624,13 +626,6 @@ function TransferAssignmentDialog({
 }
 
 /** Delivery incidents recorded by the approval delivery owner (#291). */
-function canRetryDelivery(item: EscalationAttentionView): boolean {
-	return (
-		(item.reason === "delivery_exhausted" || item.reason === "delivery_unavailable") &&
-		typeof item.evidence.workId === "string"
-	);
-}
-
 export function EscalationAttentionCard({
 	openAttention,
 	closedAttention,

@@ -15,6 +15,7 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { EscalationManagementOverview } from "@/lib/approvals/escalation/management-overview";
 import {
 	type ActionFailure,
 	actionErrorMessage,
@@ -27,6 +28,7 @@ import {
 	EscalationAttentionCard,
 	type EscalationTransferRequest,
 } from "./escalation-attention-section";
+import { canRetryDelivery } from "./escalation-labels";
 import {
 	EscalationChannelsCard,
 	EscalationMigrationCard,
@@ -69,6 +71,7 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 	const queryKey = approvalEscalationQueryKey(organizationId);
 	const task = useApprovalTask("escalation-command");
 	const readKey = useApprovalReadKey();
+	const readQueryKey = [...queryKey, readKey];
 	const read = useGuardedApprovalRead();
 	const [error, setError] = useState<string | null>(null);
 	const [feedback, setFeedback] = useState<string | null>(null);
@@ -79,13 +82,23 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 		}: {
 			action: () => Promise<unknown>;
 			current: () => boolean;
-		}) => (current() ? action() : Promise.resolve(null)),
-		onSettled: (result, _error, { current }) => {
-			if (result !== null && current()) return queryClient.invalidateQueries({ queryKey });
+			present: (result: unknown) => void;
+		}) => {
+			if (!current()) return Promise.resolve(null);
+			return action().catch((error: unknown) => {
+				if (!current()) return null;
+				throw error;
+			});
+		},
+		onSettled: (result, _error, { current, present }) => {
+			if (result === null || !current()) return;
+			// Present the result before its refresh can replace the originating editor.
+			present(result);
+			return queryClient.invalidateQueries({ queryKey });
 		},
 	});
 	const { data, isLoading, isError, isFetching, refetch } = useQuery({
-		queryKey: [...queryKey, readKey],
+		queryKey: readQueryKey,
 		queryFn: () => read(getApprovalEscalationOverview),
 	});
 	const requestFailed = () =>
@@ -102,31 +115,28 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 		input: unknown,
 		action: () => Promise<T>,
 		success?: (result: T) => string,
-		formCurrent?: () => boolean,
+		originCurrent?: () => boolean,
 	): Promise<T | null> {
 		const ticket = task.reserve(input);
 		if (!ticket) return null;
+		const current = () => ticket.current() && (originCurrent?.() ?? true);
 		setError(null);
 		setFeedback(null);
 		return task.run(async () => {
-			try {
-				const result = (await mutation.mutateAsync({
-					action,
-					current: () => ticket.current() && (formCurrent?.() ?? true),
-				})) as T | null;
-				if (!result || !ticket.current()) return null;
-				if (!result.success) {
-					setError(failureMessage(result as ActionFailure));
-					return null;
+			let accepted: T | null = null;
+			const present = (outcome: unknown) => {
+				const result = outcome as T | undefined;
+				if (result?.success) {
+					accepted = result;
+					setFeedback(
+						success?.(result) ?? t("settings.approvalEscalation.completed", "Request completed."),
+					);
+				} else {
+					setError(result ? failureMessage(result as ActionFailure) : requestFailed());
 				}
-				setFeedback(
-					success?.(result) ?? t("settings.approvalEscalation.completed", "Request completed."),
-				);
-				return result;
-			} catch {
-				if (ticket.current()) setError(requestFailed());
-				return null;
-			}
+			};
+			await mutation.mutateAsync({ action, current, present }).catch(() => null);
+			return accepted;
 		}, ticket.finish);
 	}
 	async function handlePolicySubmit(values: EscalationPolicyFormValues, current: () => boolean) {
@@ -162,6 +172,23 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 				() => t("settings.approvalEscalation.toast.disposed", "Attention item closed"),
 				current,
 			),
+		);
+	}
+
+	function handleRetryDelivery(attentionId: string) {
+		const workId = overview?.openAttention.find((item) => item.id === attentionId)?.evidence.workId;
+		const current = () =>
+			queryClient
+				.getQueryData<EscalationManagementOverview>(readQueryKey)
+				?.openAttention.some(
+					(item) =>
+						item.id === attentionId && item.evidence.workId === workId && canRetryDelivery(item),
+				) ?? false;
+		void command(
+			{ attentionId },
+			() => retryApprovalEscalationDelivery({ attentionId }),
+			() => t("settings.approvalEscalation.toast.deliveryRetried", "Delivery retry scheduled"),
+			current,
 		);
 	}
 
@@ -211,17 +238,7 @@ function ApprovalEscalationPanel({ organizationId, section }: ApprovalEscalation
 						}
 						onDispose={handleDispose}
 						onTransfer={handleTransfer}
-						onRetryDelivery={(attentionId) =>
-							void command(
-								{ attentionId },
-								() => retryApprovalEscalationDelivery({ attentionId }),
-								() =>
-									t(
-										"settings.approvalEscalation.toast.deliveryRetried",
-										"Delivery retry scheduled",
-									),
-							)
-						}
+						onRetryDelivery={handleRetryDelivery}
 					/>
 				</div>
 			);

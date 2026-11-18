@@ -22,19 +22,26 @@ export function isApprovalAccessRefusal(code: string | undefined): code is Appro
 	return code === "AuthenticationError" || code === "AuthorizationError";
 }
 
-export function assertApprovalReadCurrent(access: ReturnType<typeof useApprovalCapability>) {
-	if (access && !access.readCurrent()) throw new CancelledError({ revert: true });
+export async function readApprovalWhileCurrent<T>(
+	read: () => Promise<T>,
+	current?: () => boolean,
+): Promise<T> {
+	const assertCurrent = () => {
+		if (current && !current()) throw new CancelledError({ revert: true });
+	};
+	assertCurrent();
+	const result = await read().catch((error: unknown) => {
+		assertCurrent();
+		throw error;
+	});
+	assertCurrent();
+	return result;
 }
 
 export function useGuardedApprovalRead() {
 	const access = useApprovalCapability();
 	return async function read<T>(action: () => Promise<ServerActionResult<T>>) {
-		assertApprovalReadCurrent(access);
-		const result = await action().catch((error: unknown) => {
-			assertApprovalReadCurrent(access);
-			throw error;
-		});
-		assertApprovalReadCurrent(access);
+		const result = await readApprovalWhileCurrent(action, access?.readCurrent);
 		if (result.success) return result.data;
 		if (isApprovalAccessRefusal(result.code)) {
 			access?.retire(result.code, action);

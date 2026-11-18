@@ -1,6 +1,6 @@
 /* @vitest-environment jsdom */
 
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { Activity } from "react";
@@ -9,6 +9,7 @@ import { ApprovalEscalationManagement } from "@/components/settings/approval-esc
 import { DeputyDecisionsSetting } from "@/components/settings/approval-escalation/deputy-decisions-setting";
 import { ApprovalPolicyManagement } from "@/components/settings/approval-policy/approval-policy-management";
 import { EmployeeGroupManagement } from "@/components/settings/employee-group-management";
+import { ApiError } from "@/lib/api-error";
 import type { EscalationManagementOverview } from "@/lib/approvals/escalation/management-overview";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { type ApprovalSettingsTab, ApprovalSettingsTabs } from "./approval-settings-tabs";
@@ -21,6 +22,9 @@ const transport = vi.hoisted(() => ({
 	overview: vi.fn(),
 	candidates: vi.fn(),
 	savePolicy: vi.fn(),
+	saveEscalation: vi.fn(),
+	retryDelivery: vi.fn(),
+	queryError: vi.fn(),
 	saveTriage: vi.fn(),
 	saveDeputies: vi.fn(),
 }));
@@ -64,6 +68,8 @@ vi.mock("@/app/[locale]/(app)/settings/approval-policies/triage-actions", () => 
 vi.mock("@/app/[locale]/(app)/settings/approval-escalation/actions", () => ({
 	getApprovalEscalationOverview: transport.overview,
 	listApprovalEscalationCandidates: transport.candidates,
+	updateApprovalEscalationPolicy: transport.saveEscalation,
+	retryApprovalEscalationDelivery: transport.retryDelivery,
 }));
 vi.mock("@/app/[locale]/(app)/settings/approval-escalation/deputy-decisions-actions", () => ({
 	saveDeputyDecisionsEnabledAction: transport.saveDeputies,
@@ -138,10 +144,14 @@ beforeEach(() => {
 		data: { staleAfterHours: 72, smallCorrectionMinutes: 15 },
 	});
 	transport.overview.mockResolvedValue({ success: true, data: overview });
-	client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	client = new QueryClient({
+		queryCache: new QueryCache({ onError: transport.queryError }),
+		defaultOptions: { queries: { retry: false } },
+	});
 });
 afterEach(() => {
 	cleanup();
+	onlineManager.setOnline(true);
 	client.clear();
 });
 
@@ -315,3 +325,155 @@ it("withdraws escalation when a candidate read reports that authentication was l
 	expect(screen.queryByText("Synthetic approver")).toBeNull();
 	expect(screen.queryByRole("dialog")).toBeNull();
 });
+
+function replaceOverview(next: EscalationManagementOverview) {
+	transport.overview.mockResolvedValue({ success: true, data: next });
+	client.setQueriesData({ queryKey: ["approval-escalation", "org-a"] }, next);
+}
+
+const replacedPolicy = {
+	...overview,
+	policy: { ...overview.policy, revision: 2, responseWindowHours: 48 },
+};
+
+function changeResponseWindow() {
+	fireEvent.change(screen.getByRole("spinbutton", { name: "Response window" }), {
+		target: { value: "36" },
+	});
+	fireEvent.click(screen.getByRole("button", { name: /^Save/ }));
+}
+
+it.each(["success", "refusal", "rejection"] as const)(
+	"leaves the replacement escalation editor alone after a late %s",
+	async (outcome) => {
+		const response = Promise.withResolvers<ServerActionResult<{ changed: boolean }>>();
+		transport.saveEscalation.mockReturnValueOnce(response.promise);
+		render(openTab("escalation"));
+		await screen.findByRole("spinbutton", { name: "Response window" });
+		changeResponseWindow();
+		await waitFor(() => expect(transport.saveEscalation).toHaveBeenCalledOnce());
+		await act(async () => replaceOverview(replacedPolicy));
+		await waitFor(() =>
+			expect(screen.getByRole("spinbutton", { name: "Response window" })).toHaveProperty(
+				"value",
+				"48",
+			),
+		);
+
+		await act(async () => {
+			if (outcome === "rejection") response.reject(new Error("Synthetic failure"));
+			else
+				response.resolve(
+					outcome === "success" ? { success: true, data: { changed: true } } : refused,
+				);
+		});
+		await waitFor(() => expect(client.isMutating()).toBe(0));
+		expect(screen.queryByText("Escalation policy saved")).toBeNull();
+		expect(screen.queryByText("You do not have access to this setting.")).toBeNull();
+		expect(screen.queryByText("The request failed. Try again.")).toBeNull();
+		expect(screen.getByRole("spinbutton", { name: "Response window" })).toHaveProperty(
+			"value",
+			"48",
+		);
+	},
+);
+
+it("reports a current escalation save before its own refresh replaces the editor", async () => {
+	transport.saveEscalation.mockImplementationOnce(async () => {
+		transport.overview.mockResolvedValue({ success: true, data: replacedPolicy });
+		return { success: true, data: { changed: true } };
+	});
+	render(openTab("escalation"));
+	await screen.findByRole("spinbutton", { name: "Response window" });
+	changeResponseWindow();
+	expect(await screen.findByText("Escalation policy saved")).toBeTruthy();
+	await waitFor(() =>
+		expect(screen.getByRole("spinbutton", { name: "Response window" })).toHaveProperty(
+			"value",
+			"48",
+		),
+	);
+});
+
+const retryOverview: EscalationManagementOverview = {
+	...overview,
+	openAttention: overview.openAttention.map((item) => ({
+		...item,
+		reason: "delivery_exhausted",
+		evidence: { workId: "synthetic-delivery" },
+	})),
+};
+
+it.each([true, false])(
+	"rechecks the attention item before an offline retry resumes (removed: %s)",
+	async (removed) => {
+		transport.overview.mockResolvedValue({ success: true, data: retryOverview });
+		transport.retryDelivery.mockResolvedValue({ success: true, data: undefined });
+		render(openTab("attention"));
+		const retry = await screen.findByRole("button", { name: "Retry delivery" });
+		onlineManager.setOnline(false);
+		fireEvent.click(retry);
+		await waitFor(() => expect(client.getMutationCache().getAll()[0]?.state.isPaused).toBe(true));
+		if (removed) await act(async () => replaceOverview({ ...overview, openAttention: [] }));
+		await act(async () => {
+			onlineManager.setOnline(true);
+			await client.resumePausedMutations();
+		});
+		expect(transport.retryDelivery).toHaveBeenCalledTimes(removed ? 0 : 1);
+	},
+);
+
+it("does not retry a failed delivery transport after its attention item disappears", async () => {
+	client.setDefaultOptions({ queries: { retry: false }, mutations: { retry: 1, retryDelay: 0 } });
+	const delivery = Promise.withResolvers<ServerActionResult<void>>();
+	transport.overview.mockResolvedValue({ success: true, data: retryOverview });
+	transport.retryDelivery.mockReturnValueOnce(delivery.promise);
+	render(openTab("attention"));
+	fireEvent.click(await screen.findByRole("button", { name: "Retry delivery" }));
+	await waitFor(() => expect(transport.retryDelivery).toHaveBeenCalledOnce());
+	await act(async () => replaceOverview({ ...overview, openAttention: [] }));
+	await act(async () => delivery.reject(new Error("Synthetic transport failure")));
+	await waitFor(() => expect(client.isMutating()).toBe(0));
+	expect(transport.retryDelivery).toHaveBeenCalledOnce();
+});
+
+it.each(["policies", "escalation"] as const)(
+	"keeps a rejected recovery read for retired %s away from the global error handler",
+	async (tab) => {
+		const source = tab === "policies" ? transport.policies : transport.overview;
+		const queryKey = tab === "policies" ? "approval-policies" : "approval-escalation";
+		const other = tab === "policies" ? "escalation" : "policies";
+		const old = Promise.withResolvers<ServerActionResult<never>>();
+		const view = render(openTab(tab));
+		if (tab === "policies") await screen.findByText(/No approval policies configured/);
+		else await screen.findByRole("switch", { name: "Escalate overdue approvals" });
+		source.mockResolvedValue(refused);
+		await act(() => client.invalidateQueries({ queryKey: [queryKey, "org-a"] }));
+		await screen.findByText("You do not have access to this setting.");
+		const retry = await screen.findByRole("button", { name: "Retry" });
+		await waitFor(() => expect(retry).toHaveProperty("disabled", false));
+		source.mockClear().mockReturnValueOnce(old.promise);
+		fireEvent.click(retry);
+		await waitFor(() => expect(source).toHaveBeenCalledOnce());
+		view.rerender(openTab(other, "read-b", "new-route"));
+		await act(async () => old.reject(new ApiError("Retired recovery", 401)));
+		expect(transport.queryError).not.toHaveBeenCalled();
+	},
+);
+
+it.each([true, false])(
+	"reports rejection only for the current escalation candidates read (retired: %s)",
+	async (retired) => {
+		const candidates = Promise.withResolvers<ServerActionResult<never>>();
+		transport.candidates.mockReturnValueOnce(candidates.promise);
+		const view = render(openTab("attention"));
+		fireEvent.click(await screen.findByRole("button", { name: /Transfer/ }));
+		await waitFor(() => expect(transport.candidates).toHaveBeenCalledOnce());
+		if (retired) {
+			view.rerender(openTab("escalation", "read-b", "new-route"));
+			await screen.findByRole("switch", { name: "Escalate overdue approvals" });
+		}
+		await act(async () => candidates.reject(new ApiError("Synthetic candidates failure", 401)));
+		expect(transport.queryError).toHaveBeenCalledTimes(retired ? 0 : 1);
+	},
+);

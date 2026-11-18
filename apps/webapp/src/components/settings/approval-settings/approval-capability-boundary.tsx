@@ -12,6 +12,7 @@ import {
 	ApprovalCapabilityContext,
 	type ApprovalSettingsCapability,
 	isApprovalAccessRefusal,
+	readApprovalWhileCurrent,
 	useApprovalCapability,
 } from "./approval-capability";
 import { ApprovalSettingsReadFailure } from "./approval-settings-read-failure";
@@ -100,10 +101,18 @@ function ApprovalCapabilityGate({
 			active && access.readId === readId && refusal !== undefined && refusal.readId !== readId,
 		staleTime: Infinity,
 		retry: false,
-		queryFn: async () => {
-			if (!refusal || !live.current) return null;
-			const result = await refusal.verify();
-			if (!live.current) return null;
+		queryFn: async ({ signal }) => {
+			if (!refusal) return null;
+			const result = await readApprovalWhileCurrent(refusal.verify, () => {
+				const current = client.getQueryData<Access>(queryKey);
+				return (
+					live.current &&
+					!signal.aborted &&
+					current?.readId === readId &&
+					current.refusal === refusal &&
+					current.version === version
+				);
+			});
 			client.setQueryData<Access>(queryKey, (previous) => {
 				if (
 					previous?.readId !== readId ||
