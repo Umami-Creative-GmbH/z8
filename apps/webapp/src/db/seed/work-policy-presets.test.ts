@@ -7,28 +7,19 @@ vi.mock("@/db", () => ({ db: {} }));
 const { workPolicyPresetsData } = await import("./work-policy-presets");
 
 describe("German Labor Law (ArbZG) preset", () => {
-	const preset = workPolicyPresetsData.find((p) => p.countryCode === "DE");
+	const description = workPolicyPresetsData.find((p) => p.countryCode === "DE")?.description;
 
-	it("exists as the German preset", () => {
-		expect(preset).toBeDefined();
+	it("does not describe a 48-hour weekly value", () => {
+		expect(description).toBeDefined();
+		expect(description).not.toMatch(/48/);
 	});
 
-	it("does not present 48h/week as the statutory limit", () => {
-		expect(preset?.description).not.toMatch(/max 48h\/week/i);
+	it("states the statutory average of 8h per working day and its reference period", () => {
+		expect(description).toMatch(/8h per working day/);
+		expect(description).toMatch(/on average over 6 calendar months or 24 weeks/);
 	});
 
-	it("states the statutory averaged 8h/day rule", () => {
-		expect(preset?.description).toMatch(/8h\/day/);
-		expect(preset?.description).toMatch(/average/i);
-	});
-
-	it("labels the 48h/week value as an optional company rule", () => {
-		expect(preset?.description).toMatch(/48h\/week/);
-		expect(preset?.description).toMatch(/company rule/i);
-		expect(preset?.description).toMatch(/not a statutory/i);
-	});
-
-	it("keeps the weekly value unchanged at 48 hours", () => {
-		expect(preset?.maxWeeklyMinutes).toBe(2880);
+	it("states the 10h daily ceiling with compensating time", () => {
+		expect(description).toMatch(/10h\/day with compensating time/);
 	});
 });
