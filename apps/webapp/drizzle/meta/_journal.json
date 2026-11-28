@@ -2451,6 +2451,13 @@
       "when": 1814976000000,
       "tag": "0349_vacation_leave_review",
       "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1815062400000,
+      "tag": "0350_vacation_continuous_incapacity_review",
+      "breakpoints": true
     }
   ]
 }

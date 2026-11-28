@@ -15,6 +15,7 @@ import { VacationLeaveReviewCard } from "@/components/absences/vacation-leave-re
 import { VacationPolicyConfigurationMessage } from "@/components/absences/vacation-policy-configuration-message";
 import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { SettingsLoadError } from "@/components/settings/settings-load-error";
+import { EmployeeIncapacityReviewsCard } from "@/components/settings/vacation/employee-incapacity-reviews";
 import { EmployeeLeaveNoticesCard } from "@/components/settings/vacation/employee-leave-notices";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -577,6 +578,9 @@ export function EmployeeAllowanceEditPageClient({
 				)}
 				<div className="min-w-0 lg:col-span-3">
 					<EmployeeLeaveNoticesCard employeeId={employeeId} />
+				</div>
+				<div className="min-w-0 empty:hidden lg:col-span-3">
+					<EmployeeIncapacityReviewsCard employeeId={employeeId} onRecorded={reload} />
 				</div>
 			</div>
 			</div>

@@ -2,7 +2,9 @@ import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import {
 	allocateLeaveCharges,
+	continuousIncapacityDeadline,
 	type EarningYearLeave,
+	establishedExpiry,
 	leaveProtection,
 	planYearEndCarryover,
 } from "./earning-year-leave";
@@ -262,5 +264,70 @@ describe("year-end keeps each earning year and its earning policy", () => {
 			{ key: "stored", earningYear: 2026, days: 24 },
 			{ key: "own", earningYear: 2027, days: 24 },
 		]);
+	});
+});
+
+describe("continuous incapacity establishes the 15-month deadline of German-protected leave (#2085)", () => {
+	it("ends 15 months after the leave year: the last instant of 31 March two years later, locally", () => {
+		expect(continuousIncapacityDeadline(2026, berlin).toString()).toBe("2028-03-31T21:59:59.999Z");
+		expect(continuousIncapacityDeadline(2027, "UTC").toString()).toBe("2029-03-31T23:59:59.999Z");
+	});
+
+	it("dates German-protected leave only once HR confirmed continuous incapacity", () => {
+		const deadline = continuousIncapacityDeadline(2026, berlin);
+		const confirmed = leave({
+			key: "confirmed",
+			earningYear: 2026,
+			protection: "german_protection",
+			incapacityExpiry: deadline,
+		});
+		expect(establishedExpiry(confirmed)).toEqual(deadline);
+		expect(
+			establishedExpiry(leave({ key: "unconfirmed", protection: "german_protection" })),
+		).toBeNull();
+	});
+
+	it("never dates unclassified leave, and leaves policy terms to their configured deadline", () => {
+		const deadline = continuousIncapacityDeadline(2026, berlin);
+		expect(
+			establishedExpiry(
+				leave({ key: "u", protection: "unclassified", incapacityExpiry: deadline }),
+			),
+		).toBeNull();
+		const configured = instant("2027-06-30T21:59:59.999Z");
+		expect(
+			establishedExpiry(
+				leave({
+					key: "p",
+					protection: "policy_terms",
+					configuredExpiry: configured,
+					incapacityExpiry: deadline,
+				}),
+			),
+		).toEqual(configured);
+	});
+
+	it("protects a timely pending request's days on or before the deadline and charges later days elsewhere", () => {
+		const deadline = continuousIncapacityDeadline(2026, berlin);
+		const { used, unallocated } = allocateLeaveCharges(
+			[
+				leave({
+					key: "2026",
+					earningYear: 2026,
+					protection: "german_protection",
+					capacity: 20,
+					incapacityExpiry: deadline,
+				}),
+				leave({ key: "2027", earningYear: 2027, protection: "german_protection", capacity: 20 }),
+			],
+			[
+				{ date: "2028-03-31", days: 1, submittedAt: instant("2028-02-01T08:00:00Z") },
+				{ date: "2028-04-03", days: 1, submittedAt: instant("2028-02-01T08:00:00Z") },
+				{ date: "2028-03-30", days: 1, submittedAt: instant("2028-04-01T08:00:00Z") },
+			],
+			berlin,
+		);
+		expect(Object.fromEntries(used)).toEqual({ "2026": 1, "2027": 2 });
+		expect(unallocated).toBe(0);
 	});
 });
