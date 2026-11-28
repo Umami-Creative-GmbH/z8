@@ -232,6 +232,12 @@ export function calculateVacationBalance({
 	 */
 	earningYearLeave?: {
 		carried: readonly CarriedEarningYearLeave[];
+		/**
+		 * Historical leave HR restored into this year (#2087): leave of its original earning year
+		 * without a deadline. It counts beside `frozenCarryover` or legacy carryover when nothing
+		 * else is carried.
+		 */
+		restored?: readonly CarriedEarningYearLeave[];
 		ownYear: OwnYearLeaveTerms;
 	};
 	/**
@@ -255,17 +261,20 @@ export function calculateVacationBalance({
 	let carryoverExpiryDate: Date | undefined;
 
 	let earningYears: EarningYearBalance[] | undefined;
-	if (earningYearLeave) {
-		const leave = [
-			...earningYearLeave.carried,
-			...ownYearLeave(year, allowanceDays + adjustmentTotal, earningYearLeave.ownYear),
-		];
-		const { used } = allocateLeaveCharges(
-			leave,
+	const restored = earningYearLeave?.restored ?? [];
+	const chargedTo = (items: readonly CarriedEarningYearLeave[], ownYear: OwnYearLeaveTerms) =>
+		allocateLeaveCharges(
+			[...items, ...ownYearLeave(year, allowanceDays + adjustmentTotal, ownYear)],
 			vacationCharges({ absences, year, isWorkingDay, previouslyTakenDays }),
 			timezone,
+		).used;
+	if (earningYearLeave?.carried.length) {
+		const items = [...earningYearLeave.carried, ...restored];
+		const carried = carriedLeaveBalances(
+			items,
+			chargedTo(items, earningYearLeave.ownYear),
+			currentInstant,
 		);
-		const carried = carriedLeaveBalances(earningYearLeave.carried, used, currentInstant);
 		carryoverDays = carried.days;
 		totalDays += carried.days;
 		earningYears = carried.rows;
@@ -319,6 +328,17 @@ export function calculateVacationBalance({
 			carryoverDays = carryover;
 			totalDays += carryover;
 		}
+	}
+	// Restored historical leave without carried earning-year leave beside it (#2087).
+	if (earningYearLeave && !earningYearLeave.carried.length && restored.length) {
+		const restoredBalance = carriedLeaveBalances(
+			restored,
+			chargedTo(restored, earningYearLeave.ownYear),
+			currentInstant,
+		);
+		carryoverDays = round2(carryoverDays + restoredBalance.days);
+		totalDays += restoredBalance.days;
+		earningYears = restoredBalance.rows;
 	}
 
 	// 3. Add adjustments (sum of manual and accrual adjustment events)

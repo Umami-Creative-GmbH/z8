@@ -571,6 +571,9 @@ export const queryKeys = {
 			["vacation-policies", orgId, params] as const,
 		detail: (policyId: string) => ["vacation-policies", "detail", policyId] as const,
 		companyDefault: (orgId: string) => ["vacation-policies", "company-default", orgId] as const,
+		/** Identifiable leave lost before its earning policy was classified (#2087). */
+		historicalLeaveLosses: (orgId: string) =>
+			["vacation-policies", "historical-leave-losses", orgId] as const,
 	},
 
 	// Vacation policy assignments (policies to org/team/employee)
