@@ -10,6 +10,7 @@
  * This module is pure; `leave-notice-store.ts` supplies the notices and the outstanding days.
  */
 import { Temporal } from "temporal-polyfill";
+import type { VacationBalance } from "./types";
 
 /** A leave notice as coverage sees it, whether given outside Z8 or (later) through Z8. */
 export interface CoverableLeaveNotice {
@@ -45,6 +46,25 @@ export interface LeaveYearNoticeCoverage {
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
+
+/**
+ * The days still outstanding per leave year in a vacation balance: each carried earning year's
+ * unexpired remainder, and the vacation year's own remainder.
+ */
+export function outstandingDaysByLeaveYear(balance: VacationBalance): Map<number, number> {
+	const outstanding = new Map<number, number>();
+	let carried = 0;
+	for (const row of balance.earningYears ?? []) {
+		const days = row.expired ? 0 : row.remainingDays;
+		carried += days;
+		outstanding.set(row.earningYear, round2((outstanding.get(row.earningYear) ?? 0) + days));
+	}
+	outstanding.set(
+		balance.year,
+		round2((outstanding.get(balance.year) ?? 0) + Math.max(0, balance.remainingDays - carried)),
+	);
+	return outstanding;
+}
 
 function compareNotices(left: CoverableLeaveNotice, right: CoverableLeaveNotice): number {
 	return (

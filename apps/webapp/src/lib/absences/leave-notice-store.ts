@@ -7,45 +7,34 @@ import {
 	type ExternalLeaveNoticeDeliveryMethod,
 	vacationExternalLeaveNotice,
 	vacationLeaveOpportunityAssessment,
+	vacationZ8LeaveNotice,
 } from "@/db/schema";
-import {
-	calendarYearAt,
-	dateFromInstant,
-	instantFromDate,
-	plainDateAt,
-} from "@/lib/datetime/temporal-core";
+import { calendarYearAt, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
-import { type LeaveYearNoticeCoverage, leaveNoticeCoverage } from "./leave-notice-coverage";
-import type { VacationBalance } from "./types";
+import {
+	type CoverableLeaveNotice,
+	type LeaveYearNoticeCoverage,
+	leaveNoticeCoverage,
+	outstandingDaysByLeaveYear,
+} from "./leave-notice-coverage";
+import type { LeaveNoticeProposal } from "./leave-notice-proposal";
+import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import { loadVacationBalances } from "./vacation-balance-store";
+import {
+	endOfLocalDate,
+	type LeaveOpportunityAssessmentRecord,
+	loadLeaveNoticeProposals,
+	loadOpportunityAssessments,
+	loadZ8LeaveNotices,
+	type Z8LeaveNoticeRecord,
+} from "./z8-leave-notice-store";
 
-export type LeaveNoticeRefusalCode =
-	| "employee_not_found"
-	| "notice_incomplete"
-	| "delivered_in_future"
-	| "deadline_not_after_delivery"
-	| "leave_year_after_delivery"
-	| "delivery_details_required"
-	| "notice_not_found"
-	| "basis_required"
-	| "already_assessed";
-
-/** An external leave notice or opportunity assessment HR cannot record as given. */
-export class LeaveNoticeRefused extends Error {
-	constructor(
-		readonly code: LeaveNoticeRefusalCode,
-		message: string,
-	) {
-		super(message);
-	}
-}
-
-/** HR's documented opportunity to take the days a notice covers. */
-export interface LeaveOpportunityAssessmentRecord {
-	basis: string;
-	assessedByName: string | null;
-	assessedAt: Date;
-}
+export { outstandingDaysByLeaveYear } from "./leave-notice-coverage";
+export { type LeaveNoticeRefusalCode, LeaveNoticeRefused } from "./leave-notice-refusal";
+export type {
+	LeaveOpportunityAssessmentRecord,
+	Z8LeaveNoticeRecord,
+} from "./z8-leave-notice-store";
 
 /** A stored external leave notice with its opportunity assessment, if documented. */
 export interface ExternalLeaveNoticeRecord {
@@ -67,13 +56,6 @@ export interface ExternalLeaveNoticeRecord {
 	attestedByName: string | null;
 	attestedAt: Date;
 	opportunity: LeaveOpportunityAssessmentRecord | null;
-}
-
-/** The last valid instant of an organization-local calendar date. */
-function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {
-	return dateFromInstant(
-		date.add({ days: 1 }).toZonedDateTime(timezone).toInstant().subtract({ milliseconds: 1 }),
-	);
 }
 
 function trimmed(value: string | null | undefined): string | null {
@@ -170,7 +152,9 @@ export async function recordExternalLeaveNotice(
 
 /**
  * Records HR's finding, with its basis, that the employee had a real opportunity to take the days
- * an external leave notice of the organization covers by its deadline. Once per notice.
+ * a leave notice of the organization covers by its deadline. Once per notice. The notice is an
+ * external notice or a Z8 notice whose delivery is confirmed (#2083); a Z8 notice that is
+ * prepared, queued, failed or of unknown delivery cannot support it.
  */
 export async function documentLeaveOpportunity(
 	database: AbsenceDaysDatabase,
@@ -200,17 +184,41 @@ export async function documentLeaveOpportunity(
 				eq(vacationExternalLeaveNotice.organizationId, input.organizationId),
 			),
 		);
-	if (!notice) throw new LeaveNoticeRefused("notice_not_found", "Leave notice not found.");
+	const z8Notice = notice
+		? undefined
+		: (
+				await database
+					.select({
+						id: vacationZ8LeaveNotice.id,
+						employeeId: vacationZ8LeaveNotice.employeeId,
+						deliveryState: vacationZ8LeaveNotice.deliveryState,
+					})
+					.from(vacationZ8LeaveNotice)
+					.where(
+						and(
+							eq(vacationZ8LeaveNotice.id, input.noticeId),
+							eq(vacationZ8LeaveNotice.organizationId, input.organizationId),
+						),
+					)
+			)[0];
+	const target = notice ?? z8Notice;
+	if (!target) throw new LeaveNoticeRefused("notice_not_found", "Leave notice not found.");
+	if (z8Notice && z8Notice.deliveryState !== "delivered")
+		throw new LeaveNoticeRefused(
+			"notice_not_delivered",
+			"Only a notice whose delivery is confirmed can support the opportunity to take leave.",
+		);
 	const [assessed] = await database
 		.insert(vacationLeaveOpportunityAssessment)
 		.values({
 			organizationId: input.organizationId,
-			externalNoticeId: notice.id,
+			externalNoticeId: notice ? notice.id : null,
+			z8NoticeId: z8Notice ? z8Notice.id : null,
 			basis,
 			assessedBy: input.assessedBy,
 			assessedAt: input.assessedAt,
 		})
-		.onConflictDoNothing({ target: vacationLeaveOpportunityAssessment.externalNoticeId })
+		.onConflictDoNothing()
 		.returning();
 	if (!assessed)
 		throw new LeaveNoticeRefused(
@@ -218,8 +226,8 @@ export async function documentLeaveOpportunity(
 			"The opportunity to take this notice's days is already documented.",
 		);
 	return {
-		noticeId: notice.id,
-		employeeId: notice.employeeId,
+		noticeId: target.id,
+		employeeId: target.employeeId,
 		basis: assessed.basis,
 		assessedAt: assessed.assessedAt,
 	};
@@ -246,29 +254,11 @@ export async function loadExternalLeaveNotices(
 			asc(vacationExternalLeaveNotice.attestedAt),
 		);
 	if (!notices.length) return new Map();
-	const assessments = await database
-		.select({ assessment: vacationLeaveOpportunityAssessment, assessedByName: user.name })
-		.from(vacationLeaveOpportunityAssessment)
-		.leftJoin(user, eq(user.id, vacationLeaveOpportunityAssessment.assessedBy))
-		.where(
-			and(
-				eq(vacationLeaveOpportunityAssessment.organizationId, input.organizationId),
-				inArray(
-					vacationLeaveOpportunityAssessment.externalNoticeId,
-					notices.map((row) => row.notice.id),
-				),
-			),
-		);
-	const byNotice = new Map(
-		assessments.map((row) => [
-			row.assessment.externalNoticeId,
-			{
-				basis: row.assessment.basis,
-				assessedByName: row.assessedByName,
-				assessedAt: row.assessment.assessedAt,
-			},
-		]),
-	);
+	const byNotice = await loadOpportunityAssessments(database, {
+		organizationId: input.organizationId,
+		noticeIds: notices.map((row) => row.notice.id),
+		source: "external",
+	});
 	const result = new Map<string, ExternalLeaveNoticeRecord[]>();
 	for (const { notice, attestedByName } of notices) {
 		const record: ExternalLeaveNoticeRecord = {
@@ -295,27 +285,47 @@ export async function loadExternalLeaveNotices(
 }
 
 /**
- * The days still outstanding per leave year in a vacation balance: each carried earning year's
- * unexpired remainder, and the vacation year's own remainder.
+ * Every leave notice of each employee that can cover outstanding days: external notices and Z8
+ * notices whose delivery is confirmed, delivered on the organization-local date of delivery.
+ * Prepared, discarded, queued, failed and unknown Z8 notices never cover days.
  */
-export function outstandingDaysByLeaveYear(balance: VacationBalance): Map<number, number> {
-	const outstanding = new Map<number, number>();
-	let carried = 0;
-	for (const row of balance.earningYears ?? []) {
-		const days = row.expired ? 0 : row.remainingDays;
-		carried += days;
-		outstanding.set(row.earningYear, round2((outstanding.get(row.earningYear) ?? 0) + days));
-	}
-	outstanding.set(
-		balance.year,
-		round2((outstanding.get(balance.year) ?? 0) + Math.max(0, balance.remainingDays - carried)),
-	);
-	return outstanding;
+export function coverableLeaveNotices(
+	external: readonly ExternalLeaveNoticeRecord[],
+	z8: readonly Z8LeaveNoticeRecord[],
+): CoverableLeaveNotice[] {
+	return [
+		...external.map((notice) => ({
+			id: notice.id,
+			leaveYear: notice.leaveYear,
+			days: notice.days,
+			deliveredOn: notice.deliveredOn,
+			deadline: instantFromDate(notice.deadline),
+			opportunityDocumented: notice.opportunity !== null,
+		})),
+		...z8.flatMap((notice) =>
+			notice.deliveryState === "delivered" && notice.deliveredAt
+				? [
+						{
+							id: notice.id,
+							leaveYear: notice.leaveYear,
+							days: notice.days,
+							deliveredOn: plainDateAt(
+								instantFromDate(notice.deliveredAt),
+								notice.timezone,
+							).toString(),
+							deadline: instantFromDate(notice.deadline),
+							opportunityDocumented: notice.opportunity !== null,
+						},
+					]
+				: [],
+		),
+	];
 }
 
 /**
- * An employee's external leave notices and, when their vacation balance is known, which of the
- * outstanding days of each leave year the notices cover in the organization-local current year.
+ * An employee's leave notices (external and Z8) and, when their vacation balance is known, the
+ * Z8 notices Z8 proposes and which outstanding days of each leave year the notices cover in the
+ * organization-local current year.
  */
 export async function loadEmployeeLeaveNotices(
 	database: AbsenceDaysDatabase,
@@ -324,16 +334,15 @@ export async function loadEmployeeLeaveNotices(
 	year: number;
 	timezone: string;
 	notices: ExternalLeaveNoticeRecord[];
+	z8Notices: Z8LeaveNoticeRecord[];
+	proposals: LeaveNoticeProposal[];
 	coverage: LeaveYearNoticeCoverage[] | null;
 }> {
-	const year = calendarYearAt(instantFromDate(input.currentDate), input.timezone);
-	const notices =
-		(
-			await loadExternalLeaveNotices(database, {
-				organizationId: input.organizationId,
-				employeeIds: [input.employeeId],
-			})
-		).get(input.employeeId) ?? [];
+	const now = instantFromDate(input.currentDate);
+	const year = calendarYearAt(now, input.timezone);
+	const scope = { organizationId: input.organizationId, employeeIds: [input.employeeId] };
+	const notices = (await loadExternalLeaveNotices(database, scope)).get(input.employeeId) ?? [];
+	const z8Notices = (await loadZ8LeaveNotices(database, scope)).get(input.employeeId) ?? [];
 	const { balances } = await loadVacationBalances(database, {
 		organizationId: input.organizationId,
 		employeeIds: [input.employeeId],
@@ -346,17 +355,20 @@ export async function loadEmployeeLeaveNotices(
 		year,
 		timezone: input.timezone,
 		notices,
+		z8Notices,
+		proposals: balance
+			? await loadLeaveNoticeProposals(database, {
+					organizationId: input.organizationId,
+					employeeId: input.employeeId,
+					balance,
+					timezone: input.timezone,
+					today: plainDateAt(now, input.timezone),
+				})
+			: [],
 		coverage: balance
 			? leaveNoticeCoverage(
 					outstandingDaysByLeaveYear(balance),
-					notices.map((notice) => ({
-						id: notice.id,
-						leaveYear: notice.leaveYear,
-						days: notice.days,
-						deliveredOn: notice.deliveredOn,
-						deadline: instantFromDate(notice.deadline),
-						opportunityDocumented: notice.opportunity !== null,
-					})),
+					coverableLeaveNotices(notices, z8Notices),
 				)
 			: null,
 	};
