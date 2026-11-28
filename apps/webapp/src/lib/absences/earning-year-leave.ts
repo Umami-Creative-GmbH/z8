@@ -8,6 +8,7 @@
  */
 import { Temporal } from "temporal-polyfill";
 import type { EarningYearLeavePortion, LeaveExpiryRules } from "@/db/schema/vacation";
+import { parseLeaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 
 /** HR's designation of an earning policy; undefined when the policy is unclassified. */
 export interface LeaveExpiryClassification {
@@ -69,6 +70,12 @@ export interface EarningYearLeave {
 	 * (#2084): the notice's deadline establishes their expiry (`notice-based-expiry.ts`).
 	 */
 	notice?: NoticeDeadline;
+	/**
+	 * Leave that never takes a configured deadline: restored leave (#2086, #2087), days under HR
+	 * review (#2081) and the undated part of a row a year-end carried them into. A year-end carries
+	 * it in full, whatever the cap or permission.
+	 */
+	undated?: boolean;
 }
 
 /** The leave notice whose deadline establishes the expiry of German-protected days (#2084). */
@@ -106,6 +113,14 @@ export function establishedExpiry(leave: EarningYearLeave): Temporal.Instant | n
  * through lapses 15 months after that year ended, so it is valid through the last instant of
  * 31 March two years later, in the organization's timezone.
  */
+/** The last instant of a leave year in the organization's timezone: the year-end evaluation point. */
+export function leaveYearEnd(year: number, timezone: string): Temporal.Instant {
+	return Temporal.PlainDate.from({ year: year + 1, month: 1, day: 1 })
+		.toZonedDateTime(timezone)
+		.toInstant()
+		.subtract({ milliseconds: 1 });
+}
+
 export function continuousIncapacityDeadline(
 	leaveYear: number,
 	timezone: string,
@@ -142,8 +157,6 @@ export function compareChargeOrder(left: EarningYearLeave, right: EarningYearLea
 		left.key.localeCompare(right.key)
 	);
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Charges absence days, day by day, to the leave in charge order. A day after an established
@@ -203,6 +216,8 @@ export interface CarriedLeave {
 	days: number;
 	/** Days the policy's cap or disallowed carryover removed at year-end. */
 	forfeitedDays: number;
+	/** Of `days`, those that never take `configuredExpiry` (undated leave). */
+	undatedDays: number;
 	configuredExpiry: Temporal.Instant | null;
 }
 
@@ -231,7 +246,8 @@ export function planYearEndCarryover(input: {
 		const days = round2(Math.max(0, item.capacity - (input.used.get(item.key) ?? 0)));
 		return [{ item, days }];
 	});
-	const governed = unused.filter(({ item }) => establishesExpiry(item.protection));
+	// Undated leave (restored, under review) is never capped or disallowed.
+	const governed = unused.filter(({ item }) => establishesExpiry(item.protection) && !item.undated);
 	const governedDays = governed.reduce((sum, row) => sum + row.days, 0);
 	const keep = !input.allowCarryover
 		? 0
@@ -247,7 +263,7 @@ export function planYearEndCarryover(input: {
 		forfeited.set(item.key, cut);
 		toForfeit = round2(toForfeit - cut);
 	}
-	const carried = mergeRestoredLeave(
+	const carried = mergeEarningYearRows(
 		unused
 			.map(({ item, days }) => {
 				const forfeitedDays = forfeited.get(item.key) ?? 0;
@@ -258,8 +274,12 @@ export function planYearEndCarryover(input: {
 					portion: item.portion,
 					days: round2(days - forfeitedDays),
 					forfeitedDays,
-					configuredExpiry:
-						item.earningYear === input.sourceYear ? input.receivingExpiry : item.configuredExpiry,
+					undatedDays: item.undated ? round2(days - forfeitedDays) : 0,
+					configuredExpiry: item.undated
+						? null
+						: item.earningYear === input.sourceYear
+							? input.receivingExpiry
+							: item.configuredExpiry,
 				};
 			})
 			.filter((row) => row.days > 0 || row.forfeitedDays > 0),
@@ -276,14 +296,18 @@ export function planYearEndCarryover(input: {
 	};
 }
 
-/** The key prefix of historical leave HR restored into a year (#2087); never a stored row id. */
-export const RESTORED_LEAVE_KEY_PREFIX = "restored:";
+/** Which carried item names a merged row: a stored row first, so the successor chain holds. */
+function keyRank(key: string): number {
+	const kind = parseLeaveItemKey(key).kind;
+	return kind === "row" ? 0 : kind === "notice" || kind === "review" || kind === "undated" ? 1 : 2;
+}
 
 /**
- * A year-end carries one row per earning year and portion. Restored historical leave (#2087) of an
- * earning year that also carries stored leave joins that row and keeps its key and deadline.
+ * A year-end carries one row per earning year and portion. Items of the same earning year and
+ * portion (a stored row, its days under review or its undated part, restored leave) join one row:
+ * it keeps the stored row's key and deadline, and the undated items' days stay undated in it.
  */
-function mergeRestoredLeave(carried: CarriedLeave[]): CarriedLeave[] {
+function mergeEarningYearRows(carried: CarriedLeave[]): CarriedLeave[] {
 	const merged: CarriedLeave[] = [];
 	for (const row of carried) {
 		const index = merged.findIndex(
@@ -294,11 +318,14 @@ function mergeRestoredLeave(carried: CarriedLeave[]): CarriedLeave[] {
 			continue;
 		}
 		const other = merged[index];
-		const kept = other.key.startsWith(RESTORED_LEAVE_KEY_PREFIX) ? row : other;
+		const kept = keyRank(row.key) < keyRank(other.key) ? row : other;
+		const dated = [kept, row, other].find((item) => item.days > item.undatedDays);
 		merged[index] = {
 			...kept,
 			days: round2(other.days + row.days),
 			forfeitedDays: round2(other.forfeitedDays + row.forfeitedDays),
+			undatedDays: round2(other.undatedDays + row.undatedDays),
+			configuredExpiry: dated?.configuredExpiry ?? null,
 		};
 	}
 	return merged;

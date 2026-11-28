@@ -2,7 +2,8 @@ import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
 import { vacationLeaveLossReview, vacationLeaveNoticeExpiryReversal } from "@/db/schema";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
-import { leaveProtection, RESTORED_LEAVE_KEY_PREFIX } from "./earning-year-leave";
+import { leaveProtection } from "./earning-year-leave";
+import { leaveItemKey } from "./leave-item-key";
 import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
 
@@ -63,7 +64,7 @@ export async function loadRestoredEarningYearLeave(
 	const result = new Map<string, CarriedEarningYearLeave[]>();
 	for (const row of rows) {
 		const restored: CarriedEarningYearLeave = {
-			key: `${RESTORED_LEAVE_KEY_PREFIX}${row.id}`,
+			key: leaveItemKey({ kind: "restored", id: row.id }),
 			earningYear: row.earningYear,
 			earningPolicyId: row.earningPolicyId,
 			portion: row.portion,
@@ -73,6 +74,7 @@ export async function loadRestoredEarningYearLeave(
 			),
 			capacity: Number(row.restoredDays),
 			configuredExpiry: null,
+			undated: true,
 			debited: false,
 		};
 		result.set(row.employeeId, [...(result.get(row.employeeId) ?? []), restored]);

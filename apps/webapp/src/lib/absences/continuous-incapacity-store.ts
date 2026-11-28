@@ -28,6 +28,7 @@ import {
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { continuousIncapacityDeadline } from "./earning-year-leave";
 import { loadVacationBalances } from "./vacation-balance-store";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 export type ContinuousIncapacityRefusalCode =
 	| "employee_not_found"
@@ -85,8 +86,6 @@ export interface ContinuousIncapacityLeaveYear {
 	status: ContinuousIncapacityStatus;
 	reviews: ContinuousIncapacityReviewRecord[];
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Records HR's finding on an employee's incapacity during an ended leave year. A `continuous`

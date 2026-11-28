@@ -2,7 +2,8 @@ import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import type { EarningYearLeave } from "./earning-year-leave";
 import { allocateLeaveCharges } from "./earning-year-leave";
-import { applyNoticeDeadlines, earningYearRowId } from "./notice-based-expiry";
+import { storedLeaveRowId } from "./leave-item-key";
+import { applyNoticeDeadlines } from "./notice-based-expiry";
 
 const BERLIN = "Europe/Berlin";
 const JUNE_30 = Temporal.Instant.from("2028-06-30T21:59:59.999Z");
@@ -147,10 +148,10 @@ describe("applyNoticeDeadlines", () => {
 	});
 });
 
-describe("earningYearRowId", () => {
+describe("storedLeaveRowId", () => {
 	it("names the earning-year row behind a notice, review or row key", () => {
-		expect(earningYearRowId("notice:z8:n1:row-1")).toBe("row-1");
-		expect(earningYearRowId("review:row-1")).toBe("row-1");
-		expect(earningYearRowId("row-1")).toBe("row-1");
+		expect(storedLeaveRowId("notice:z8:n1:row-1")).toBe("row-1");
+		expect(storedLeaveRowId("review:row-1")).toBe("row-1");
+		expect(storedLeaveRowId("row-1")).toBe("row-1");
 	});
 });

@@ -430,6 +430,41 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 		});
 	});
 
+	it("commits the next year-end after HR replaced the carried days with a manual amount", async () => {
+		const { source } = await seedPolicies({ allowCarryover: false });
+		await carry2027();
+		const { updateEmployeeAllowance } =
+			await import("@/app/[locale]/(app)/settings/vacation/actions");
+		const manual = await updateEmployeeAllowance({
+			employeeId,
+			year: 2028,
+			data: { customCarryoverDays: "20" },
+		});
+		if (!manual.success) throw new Error(manual.error);
+
+		const next = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2028,
+			fixture.ownerUserId,
+			BERLIN,
+		);
+		expect(next.errors).toEqual([]);
+		expect(next.results.find((row) => row.employeeId === employeeId)).toMatchObject({
+			carryoverApplied: 50,
+		});
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-09-01T00:00:00Z"),
+		});
+		expect(balances.balances.get(employeeId)?.earningYears).toEqual([
+			expect.objectContaining({ earningYear: 2027, earningPolicyId: source.id, remainingDays: 20 }),
+			expect.objectContaining({ earningYear: 2028, remainingDays: 30 }),
+		]);
+	});
+
 	describe("HR designation of an earning policy", () => {
 		it("records the designation once with its author and refuses to change it", async () => {
 			const { source } = await seedPolicies();

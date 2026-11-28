@@ -31,18 +31,19 @@ import {
 import {
 	loadCarriedEarningYearLeave,
 	loadLeaveExpiryClassifications,
+	loadReviewsHeldInYear,
 	type StoredEarningYearLeave,
 } from "./earning-year-leave-store";
 import {
 	type CarriedEarningYearLeave,
 	calculateVacationBalance,
-	LEAVE_REVIEW_KEY_PREFIX,
 	type OwnYearLeaveTerms,
 	ownYearLeave,
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
 import { applyNoticeDeadlines } from "./notice-based-expiry";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import { loadNoticeExpiryEvidence } from "./notice-expiry-store";
 import { loadRestoredEarningYearLeave } from "./restored-leave-store";
 import { loadFrozenCarryoverTerms } from "./vacation-carryover-terms";
@@ -108,31 +109,52 @@ function carriedLeaveForBalance(
 	liveDays: number,
 	notices: Parameters<typeof applyNoticeDeadlines>[1],
 ): CarriedEarningYearLeave[] {
-	const round2 = (value: number) => Math.round(value * 100) / 100;
 	const storedDays = round2(stored.reduce((sum, row) => sum + row.capacity, 0));
 	if (storedDays === round2(liveDays)) {
+		// Undated days (restored, carried review days) never take a configured deadline. German
+		// rows have none, so their undated days stay in the row, open to notices (#2084).
+		const splitsUndated = (row: StoredEarningYearLeave) =>
+			row.undatedDays > 0 && establishesExpiry(row.protection);
 		// Days a leave notice covers with a documented opportunity follow its deadline (#2084).
 		const rows = applyNoticeDeadlines(
 			stored.map((row) => ({
 				...row,
-				capacity: round2(row.capacity - row.reviewDays),
+				capacity: round2(
+					row.capacity - row.reviewDays - (splitsUndated(row) ? row.undatedDays : 0),
+				),
 				debited: row.expiredAt !== null,
 			})),
 			notices,
-		).map((item) => (item.notice ? { ...item, debited: item.notice.debited } : item));
+		)
+			.map((item) => (item.notice ? { ...item, debited: item.notice.debited } : item))
+			// A row whose days are all undated reads as its undated item alone.
+			.filter(
+				(item) =>
+					item.capacity > 0 || !stored.some((row) => row.key === item.key && splitsUndated(row)),
+			);
+		const undated = stored.filter(splitsUndated).map((row): CarriedEarningYearLeave => ({
+			...row,
+			key: leaveItemKey({ kind: "undated", rowId: row.key }),
+			capacity: row.undatedDays,
+			configuredExpiry: null,
+			incapacityExpiry: null,
+			undated: true,
+			debited: false,
+		}));
 		// Days under HR review (#2081) keep their earning year but lose the row's deadline.
 		const reviews = stored
 			.filter((row) => row.reviewDays > 0)
 			.map((row): CarriedEarningYearLeave => ({
 				...row,
-				key: `${LEAVE_REVIEW_KEY_PREFIX}${row.key}`,
+				key: leaveItemKey({ kind: "review", rowId: row.key }),
 				capacity: row.reviewDays,
 				configuredExpiry: null,
 				incapacityExpiry: null,
+				undated: true,
 				debited: false,
 				underReview: true,
 			}));
-		return [...rows, ...reviews];
+		return [...rows, ...undated, ...reviews];
 	}
 	const protectedRow = stored.find((row) => !establishesExpiry(row.protection));
 	const datedExpiry = stored
@@ -143,7 +165,7 @@ function carriedLeaveForBalance(
 	return [
 		{
 			...first,
-			key: `manual:${first.transferId}`,
+			key: leaveItemKey({ kind: "manual", transferId: first.transferId }),
 			portion: "all",
 			protection: protectedRow?.protection ?? "policy_terms",
 			capacity: Math.max(0, round2(liveDays)),
@@ -358,6 +380,8 @@ export async function loadVacationBalances(
 		employeeIds,
 		year,
 	});
+	// Days released for review after their own year closed are held in this year (#2081).
+	const heldReviews = await loadReviewsHeldInYear(database, { organizationId, employeeIds, year });
 	// The year's own leave is earned under the policy in effect on its last day.
 	const earningPolicyIds = new Map(
 		[...periods].map(([employeeId, employeePeriods]) => {
@@ -435,7 +459,10 @@ export async function loadVacationBalances(
 			employeeAllowance: overrides.get(employeeId) ?? null,
 		});
 		// Historical leave HR restored into this year (#2087) keeps its own earning year and policy.
-		const restored = restoredLeave.get(employeeId) ?? [];
+		const restored = [
+			...(restoredLeave.get(employeeId) ?? []),
+			...(heldReviews.get(employeeId) ?? []),
+		];
 		const leave = [
 			...carried,
 			...restored,

@@ -11,6 +11,7 @@
  */
 import { Temporal } from "temporal-polyfill";
 import type { VacationBalance } from "./types";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** A leave notice as coverage sees it, whether given outside Z8 or (later) through Z8. */
 export interface CoverableLeaveNotice {
@@ -44,8 +45,6 @@ export interface LeaveYearNoticeCoverage {
 	/** Each notice of the leave year, earliest deadline first. */
 	notices: NoticeCoverage[];
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * The days still outstanding per leave year in a vacation balance: each carried earning year's

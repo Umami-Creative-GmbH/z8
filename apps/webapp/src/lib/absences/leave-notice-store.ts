@@ -48,6 +48,7 @@ export type {
 	LeaveOpportunityAssessmentRecord,
 	Z8LeaveNoticeRecord,
 } from "./z8-leave-notice-store";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** A stored external leave notice with its opportunity assessment, if documented. */
 export interface ExternalLeaveNoticeRecord {
@@ -76,8 +77,6 @@ export interface ExternalLeaveNoticeRecord {
 function trimmed(value: string | null | undefined): string | null {
 	return value?.trim() || null;
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Records HR's dated attestation of a leave notice given outside Z8 to an employee of the

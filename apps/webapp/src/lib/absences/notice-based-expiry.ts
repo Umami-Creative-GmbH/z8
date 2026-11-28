@@ -11,7 +11,7 @@
 import { Temporal } from "temporal-polyfill";
 import type { EarningYearLeave, NoticeDeadline } from "./earning-year-leave";
 import { leaveNoticeCoverage } from "./leave-notice-coverage";
-import { LEAVE_REVIEW_KEY_PREFIX } from "./vacation-calculator";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 
 /** A leave notice with a documented opportunity to take the days it covers. */
 export interface NoticeExpiryEvidence {
@@ -35,18 +35,6 @@ export interface NoticeExpiryDebit {
 	expiredDays: number;
 	deadline: Temporal.Instant;
 }
-
-/** The key prefix of the days a leave notice covers on an earning-year row; never a row id. */
-export const NOTICE_LEAVE_KEY_PREFIX = "notice:";
-
-export function noticeLeaveKey(
-	notice: { source: NoticeDeadline["source"]; noticeId: string },
-	rowId: string,
-): string {
-	return `${NOTICE_LEAVE_KEY_PREFIX}${notice.source}:${notice.noticeId}:${rowId}`;
-}
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Splits German-protected earning-year rows by the leave notices that cover them. A notice applies
@@ -93,7 +81,12 @@ export function applyNoticeDeadlines<T extends EarningYearLeave>(
 			debited: boolean,
 		): T => ({
 			...row,
-			key: noticeLeaveKey(notice, row.key),
+			key: leaveItemKey({
+				kind: "notice",
+				source: notice.source,
+				noticeId: notice.noticeId,
+				rowId: row.key,
+			}),
 			capacity,
 			notice: {
 				source: notice.source,
@@ -134,11 +127,4 @@ export function applyNoticeDeadlines<T extends EarningYearLeave>(
 		if (base > 0 || !items.length) items.push({ ...row, capacity: base });
 		return items;
 	});
-}
-
-/** The earning-year row id behind a leave item key: a row id, or a review or notice item of it. */
-export function earningYearRowId(key: string): string {
-	if (key.startsWith(NOTICE_LEAVE_KEY_PREFIX)) return key.slice(key.lastIndexOf(":") + 1);
-	if (key.startsWith(LEAVE_REVIEW_KEY_PREFIX)) return key.slice(LEAVE_REVIEW_KEY_PREFIX.length);
-	return key;
 }

@@ -502,6 +502,66 @@ describe("vacation requests are allocated and protect pending days (#2081)", () 
 		expect((await getVacationLeaveReviews({ employeeId })).success).toBe(false);
 	});
 
+	async function earningYears(year: number, currentDate: Date) {
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year,
+			timezone: BERLIN,
+			currentDate,
+		});
+		return balances.balances.get(employeeId)?.earningYears ?? [];
+	}
+
+	it("carries days under review in full at year-end, even where the policy disallows carryover", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await reject(absenceId);
+
+		at("2029-01-01T00:00:00Z");
+		const run = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2028,
+			"system-automation",
+			BERLIN,
+		);
+		expect(run.errors).toEqual([]);
+		// The 2028 policy disallows carryover, so only the undecided review days carry, undated.
+		expect(await earningYears(2029, new Date("2029-08-01T00:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 3, remainingDays: 3, expiryDate: null }),
+		]);
+		// They are never debited by a later expiry run.
+		expect(await expire(new Date("2029-08-01T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+	});
+
+	it("returns days released after the year-end closed their year to review in the open year", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+
+		at("2029-01-03T08:00:00Z");
+		await reject(absenceId);
+		const [review] = await reviews();
+		expect(review).toMatchObject({ earningYear: 2027, days: 3, reason: "denied_after_deadline" });
+		// The review days are requestable in 2029, the year still open.
+		expect(await earningYears(2029, new Date("2029-01-03T08:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, underReview: true, remainingDays: 3 }),
+		]);
+		at("2029-01-04T08:00:00Z");
+		await requestVacation("2029-02-05", "2029-02-05");
+		session.userId = fixture.ownerUserId;
+		expect(
+			await decideVacationLeaveReview({
+				reviewId: review.id,
+				decision: "expire",
+				basis: "The employee was told on 2 May 2028 and did not reschedule.",
+			}),
+		).toMatchObject({ success: true, data: { decision: "expired", expiredDays: 2 } });
+		expect(await earningYears(2029, new Date("2029-01-04T08:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, usedDays: 1, remainingDays: 0 }),
+		]);
+	});
+
 	it("keeps the days outstanding when HR keeps them", async () => {
 		const absenceId = await protectThreeDaysThroughExpiry();
 		at("2028-07-03T08:00:00Z");

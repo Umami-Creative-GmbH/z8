@@ -26,6 +26,7 @@ import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import type { VacationBalance } from "./types";
 import { loadVacationBalances } from "./vacation-balance-store";
 import { composeZ8LeaveNotice } from "./z8-leave-notice-content";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** HR's documented opportunity to take the days a notice covers. */
 export interface LeaveOpportunityAssessmentRecord {
@@ -65,8 +66,6 @@ export interface Z8LeaveNoticeRecord {
 	/** The deadline correction (#2086) this notice gives as the corrected notice. */
 	correctionId: string | null;
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** The last valid instant of an organization-local calendar date. */
 export function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {

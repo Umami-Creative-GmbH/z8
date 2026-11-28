@@ -43,6 +43,7 @@ import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timez
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { planYearEndCarryover } from "./earning-year-leave";
 import { loadVacationBalances } from "./vacation-balance-store";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** HR's recorded decision on a loss. */
 export interface HistoricalLeaveLossReviewRecord {
@@ -80,8 +81,6 @@ export interface HistoricalLeaveLoss {
 }
 
 type IdentifiedLoss = Omit<HistoricalLeaveLoss, "employeeName" | "earningPolicyName" | "review">;
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** Days the expiry job debited before the earning policy was classified. */
 async function identifyExpiredLosses(

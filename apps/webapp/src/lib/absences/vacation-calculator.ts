@@ -21,6 +21,7 @@ import {
 	type LeaveExpiryClassification,
 	leaveProtection,
 } from "./earning-year-leave";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import type { ProratedAllowance } from "./prorated-allowance";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
@@ -75,9 +76,6 @@ export type CarriedEarningYearLeave = EarningYearLeave & {
 	underReview?: boolean;
 };
 
-/** The key prefix of the days under HR review carved out of an earning-year row (#2081). */
-export const LEAVE_REVIEW_KEY_PREFIX = "review:";
-
 /** The vacation year's own leave: its earning policy and how much of it is statutory. */
 export interface OwnYearLeaveTerms {
 	earningPolicyId: string | null;
@@ -85,8 +83,6 @@ export interface OwnYearLeaveTerms {
 	/** Statutory minimum ÷ reference allowance of the year's policy, at most 1. */
 	statutoryRatio: number;
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** The year's own earned days as earning-year leave, split only under separate terms. */
 export function ownYearLeave(
@@ -108,14 +104,14 @@ export function ownYearLeave(
 		return [
 			{
 				...base,
-				key: `own:${year}:statutory`,
+				key: leaveItemKey({ kind: "own", year, portion: "statutory" }),
 				portion: "statutory",
 				protection: leaveProtection("statutory", terms.classification),
 				capacity: statutory,
 			},
 			{
 				...base,
-				key: `own:${year}:extra`,
+				key: leaveItemKey({ kind: "own", year, portion: "extra" }),
 				portion: "extra",
 				protection: leaveProtection("extra", terms.classification),
 				capacity: round2(own - statutory),
@@ -125,7 +121,7 @@ export function ownYearLeave(
 	return [
 		{
 			...base,
-			key: `own:${year}:all`,
+			key: leaveItemKey({ kind: "own", year, portion: "all" }),
 			portion: "all",
 			protection: leaveProtection("all", terms.classification),
 			capacity: own,

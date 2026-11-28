@@ -346,6 +346,11 @@ export const vacationEarningYearLeave = pgTable(
 		expiredDays: decimal("expired_days").default("0").notNull(),
 		expiredAt: timestamp("expired_at", { withTimezone: true }),
 		expiredBy: text("expired_by"),
+		/**
+		 * Days that never take `configuredExpiryDate`: restored leave and days under HR review a
+		 * year-end carried into this row (migration 0354). Never debited or forfeited.
+		 */
+		undatedDays: decimal("undated_days").default("0").notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
@@ -381,6 +386,10 @@ export const vacationEarningYearLeave = pgTable(
 		check(
 			"vacation_earning_year_leave_expired_check",
 			sql`${table.expiredDays} >= 0 AND ${table.expiredDays} <= ${table.days} AND (${table.expiredAt} IS NULL) = (${table.expiredBy} IS NULL)`,
+		),
+		check(
+			"vacation_earning_year_leave_undated_check",
+			sql`${table.undatedDays} >= 0 AND ${table.undatedDays} <= ${table.days}`,
 		),
 	],
 );
@@ -485,11 +494,19 @@ export const vacationLeaveReview = pgTable(
 		expiredDays: decimal("expired_days").default("0").notNull(),
 		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
 		decidedAt: timestamp("decided_at", { withTimezone: true }),
+		/**
+		 * The open year holding the days for review when the row's receiving year was already closed
+		 * by its year-end at release (migration 0354); null = the row's receiving year.
+		 */
+		heldInYear: integer("held_in_year"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		index("vacation_leave_review_employee_idx").on(table.organizationId, table.employeeId),
 		index("vacation_leave_review_leave_idx").on(table.leaveId),
+		index("vacation_leave_review_held_idx")
+			.on(table.organizationId, table.employeeId, table.heldInYear)
+			.where(sql`${table.heldInYear} IS NOT NULL`),
 		foreignKey({
 			columns: [table.employeeId, table.organizationId],
 			foreignColumns: [employee.id, employee.organizationId],

@@ -24,6 +24,7 @@ import {
 } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** The last valid instant of an organization-local calendar date. */
 function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {
@@ -102,8 +103,6 @@ export type LeaveExpiryHistoryEntry =
 			basis: string;
 			reversedByName: string | null;
 	  };
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** The delivered notice of the organization that `noticeId` names, external or Z8. */
 async function loadCorrectableNotice(

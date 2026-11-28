@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { Temporal } from "temporal-polyfill";
 import {
 	type LeaveExpiryRules,
@@ -16,6 +16,8 @@ import {
 	type LeaveExpiryClassification,
 	leaveProtection,
 } from "./earning-year-leave";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
+import type { CarriedEarningYearLeave } from "./vacation-calculator";
 
 /** Each designated policy's leave-expiry classification; unclassified policies are absent. */
 export async function loadLeaveExpiryClassifications(
@@ -93,6 +95,8 @@ export interface StoredEarningYearLeave extends EarningYearLeave {
 	 * `capacity`, but without the row's deadline.
 	 */
 	reviewDays: number;
+	/** Days that never take the configured deadline (restored, carried review days). */
+	undatedDays: number;
 }
 
 /**
@@ -149,6 +153,8 @@ export async function loadCarriedEarningYearLeave(
 					vacationLeaveReview.leaveId,
 					rows.map((row) => row.id),
 				),
+				// Reviews held in a later open year count there (`loadReviewsHeldInYear`).
+				isNull(vacationLeaveReview.heldInYear),
 			),
 		);
 	const reviewed = new Map<string, { open: number; expired: number }>();
@@ -186,14 +192,85 @@ export async function loadCarriedEarningYearLeave(
 			days,
 			expiredDays,
 			expiredAt: row.expiredAt,
-			capacity: Math.round((days - expiredDays - (review?.expired ?? 0)) * 100) / 100,
+			capacity: round2(days - expiredDays - (review?.expired ?? 0)),
 			configuredExpiry: row.configuredExpiryDate ? instantFromDate(row.configuredExpiryDate) : null,
 			incapacityExpiry: incapacity.get(row.employeeId)?.get(row.earningYear) ?? null,
 			timezone: row.timezone,
 			carriedForward: carriedForward.has(row.id),
-			reviewDays: Math.round((review?.open ?? 0) * 100) / 100,
+			reviewDays: round2(review?.open ?? 0),
+			undatedDays: Number(row.undatedDays),
 		};
 		result.set(row.employeeId, [...(result.get(row.employeeId) ?? []), leave]);
+	}
+	return result;
+}
+
+/**
+ * Days under HR review held in `year` because their row's receiving year was already closed by its
+ * year-end when a timely request released them (#2081): requestable undated leave of their
+ * original earning year, one item per row, until HR decides.
+ */
+export async function loadReviewsHeldInYear(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string; employeeIds: readonly string[]; year: number },
+): Promise<Map<string, CarriedEarningYearLeave[]>> {
+	if (!input.employeeIds.length) return new Map();
+	const rows = await database
+		.select({
+			employeeId: vacationLeaveReview.employeeId,
+			leaveId: vacationLeaveReview.leaveId,
+			days: vacationLeaveReview.days,
+			expiredDays: vacationLeaveReview.expiredDays,
+			earningYear: vacationEarningYearLeave.earningYear,
+			earningPolicyId: vacationEarningYearLeave.earningPolicyId,
+			portion: vacationEarningYearLeave.portion,
+		})
+		.from(vacationLeaveReview)
+		.innerJoin(
+			vacationEarningYearLeave,
+			and(
+				eq(vacationEarningYearLeave.id, vacationLeaveReview.leaveId),
+				eq(vacationEarningYearLeave.organizationId, vacationLeaveReview.organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(vacationLeaveReview.organizationId, input.organizationId),
+				inArray(vacationLeaveReview.employeeId, [...input.employeeIds]),
+				eq(vacationLeaveReview.heldInYear, input.year),
+			),
+		)
+		.orderBy(asc(vacationLeaveReview.leaveId));
+	if (!rows.length) return new Map();
+	const classifications = await loadLeaveExpiryClassifications(database, {
+		organizationId: input.organizationId,
+		policyIds: rows.map((row) => row.earningPolicyId),
+	});
+	const result = new Map<string, CarriedEarningYearLeave[]>();
+	for (const row of rows) {
+		const items = result.get(row.employeeId) ?? [];
+		const key = leaveItemKey({ kind: "review", rowId: row.leaveId });
+		const open = round2(Number(row.days) - Number(row.expiredDays));
+		const existing = items.find((item) => item.key === key);
+		if (existing) existing.capacity = round2(existing.capacity + open);
+		else
+			items.push({
+				key,
+				earningYear: row.earningYear,
+				earningPolicyId: row.earningPolicyId,
+				portion: row.portion,
+				protection: leaveProtection(
+					row.portion,
+					row.earningPolicyId ? classifications.get(row.earningPolicyId) : undefined,
+				),
+				capacity: open,
+				configuredExpiry: null,
+				incapacityExpiry: null,
+				undated: true,
+				debited: false,
+				underReview: true,
+			});
+		result.set(row.employeeId, items);
 	}
 	return result;
 }
