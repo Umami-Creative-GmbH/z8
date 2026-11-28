@@ -26,7 +26,7 @@ export type ContinuousIncapacityFinding = "continuous" | "partly_worked" | "evid
 /**
  * Continuous incapacity for leave expiry (#2085, spec #2057): HR's review of whether an employee
  * was continuously unable to work through a leave year and its 15-month deadline. Final; migration
- * 0350 refuses updates. A year may collect several findings until one confirms continuous
+ * 0351 refuses updates. A year may collect several findings until one confirms continuous
  * incapacity, which is unique per employee and leave year and ends the review.
  */
 export const vacationContinuousIncapacityReview = pgTable(

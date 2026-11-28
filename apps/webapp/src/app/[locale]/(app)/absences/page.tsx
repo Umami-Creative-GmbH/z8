@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { AbsencesViewContainer } from "@/components/absences/absences-view-container";
+import { MyLeaveNoticesCard } from "@/components/absences/my-leave-notices-card";
 import { VacationBalanceCard } from "@/components/absences/vacation-balance-card";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { OnCallStatusCard } from "@/components/statutory/on-call/on-call-status-card";
@@ -15,11 +16,7 @@ import { organization } from "@/db/auth-schema";
 import { loadEngagementKindsOfStints } from "@/lib/absences/absence-engagement";
 import { parseAbsencesUrlState } from "@/lib/absences/absences-url";
 import { hasZeroWorkingDaysSchedule } from "@/lib/absences/types";
-import {
-	instantToCanonicalString,
-	plainDateAt,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
+import { instantToCanonicalString, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { getTranslate } from "@/tolgee/server";
 import { getCurrentEmployee, getVacationBalanceResult } from "./actions";
 import { readAbsenceCalendarYear } from "./calendar-year";
@@ -40,9 +37,7 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 		return (
 			<div className="page-frame flex flex-1 flex-col gap-6">
 				<PageHeader title={t("absences.title", "Absences")} />
-				<NoEmployeeError
-					feature={t("absences.featureName", "manage absences")}
-				/>
+				<NoEmployeeError feature={t("absences.featureName", "manage absences")} />
 			</div>
 		);
 	}
@@ -61,10 +56,7 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 	const currentDate = today.toString();
 
 	// The record view follows the linked year; the balance stays on the current calendar year.
-	const { view: initialView, year: recordYear } = parseAbsencesUrlState(
-		query,
-		calendarYear,
-	);
+	const { view: initialView, year: recordYear } = parseAbsencesUrlState(query, calendarYear);
 
 	// Fetch all data in parallel
 	const [
@@ -99,29 +91,16 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 			/>
 			{/* Vacation does not apply to an External Contractor (#1996): no balance, no policy alert. */}
 			{externalContractor ? null : vacationBalance ? (
-				<VacationBalanceCard
-					balance={vacationBalance}
-					now={nowIso}
-					timezone={timezone}
-				/>
+				<VacationBalanceCard balance={vacationBalance} now={nowIso} timezone={timezone} />
 			) : (
 				<Alert>
 					<IconAlertTriangle aria-hidden="true" />
 					<AlertTitle>
 						{hasZeroWorkingDaysSchedule(configuration)
-							? t(
-									"common:vacationBalance.zeroWorkingDays",
-									"Work schedule without working days",
-								)
+							? t("common:vacationBalance.zeroWorkingDays", "Work schedule without working days")
 							: configuration?.status === "conflict"
-								? t(
-										"common:vacationBalance.conflictingPolicies",
-										"Conflicting vacation policies",
-									)
-								: t(
-										"common:vacationBalance.missingPolicy",
-										"Missing vacation policy",
-									)}
+								? t("common:vacationBalance.conflictingPolicies", "Conflicting vacation policies")
+								: t("common:vacationBalance.missingPolicy", "Missing vacation policy")}
 					</AlertTitle>
 					<AlertDescription>
 						<p>
@@ -138,6 +117,8 @@ async function AbsencesPageContent({ searchParams }: AbsencesPageProps) {
 					</AlertDescription>
 				</Alert>
 			)}
+			{/* Leave notices Z8 delivered to the employee (#2083); hidden while there are none. */}
+			{externalContractor ? null : <MyLeaveNoticesCard />}
 			{/* § 12 TzBfG reference hours for on-call sick leave and holidays (#1992). */}
 			<OnCallStatusCard organizationId={employee.organizationId} employeeId={employee.id} />
 			<AbsencesViewContainer

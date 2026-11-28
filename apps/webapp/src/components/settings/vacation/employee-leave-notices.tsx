@@ -1,6 +1,6 @@
 "use client";
 
-import { IconFilePlus, IconLoader2 } from "@tabler/icons-react";
+import { IconFilePlus, IconLoader2, IconMailPlus } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useStore } from "@tanstack/react-store";
 import { useTranslate } from "@tolgee/react";
@@ -40,9 +40,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { ExternalLeaveNoticeDeliveryMethod } from "@/db/schema/vacation-leave-notice";
 import type { LeaveYearNoticeCoverage } from "@/lib/absences/leave-notice-coverage";
+import type { LeaveNoticeProposal } from "@/lib/absences/leave-notice-proposal";
 import type {
 	ExternalLeaveNoticeRecord,
 	LeaveNoticeRefusalCode,
+	Z8LeaveNoticeRecord,
 } from "@/lib/absences/leave-notice-store";
 import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -51,12 +53,27 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import { runWithBusyState } from "../run-with-busy-state";
+import {
+	PrepareZ8LeaveNoticePanel,
+	ReviewZ8LeaveNoticePanel,
+	Z8LeaveNoticeList,
+} from "./z8-leave-notice-panels";
 
 interface LeaveNoticesView {
 	year: number;
 	timezone: string;
 	notices: ExternalLeaveNoticeRecord[];
+	z8Notices: Z8LeaveNoticeRecord[];
+	proposals: LeaveNoticeProposal[];
 	coverage: LeaveYearNoticeCoverage[] | null;
+}
+
+/** What the opportunity assessment names: either kind of notice. */
+interface AssessableLeaveNotice {
+	id: string;
+	days: number;
+	leaveYear: number;
+	deadlineDate: string;
 }
 
 const LEAVE_NOTICE_REFUSALS = {
@@ -90,6 +107,30 @@ const LEAVE_NOTICE_REFUSALS = {
 		"settings.vacation.leaveNotices.alreadyAssessed",
 		"The opportunity to take this notice's days is already documented.",
 	],
+	deadline_basis_required: [
+		"settings.vacation.leaveNotices.deadlineBasisRequired",
+		"Record why this deadline applies to the noticed days.",
+	],
+	deadline_not_after_today: [
+		"settings.vacation.leaveNotices.deadlineNotAfterToday",
+		"The deadline must be after today so the employee can still take the days.",
+	],
+	no_outstanding_days: [
+		"settings.vacation.leaveNotices.noOutstandingDays",
+		"The employee has no outstanding days of this leave year.",
+	],
+	notice_not_prepared: [
+		"settings.vacation.leaveNotices.noticeNotPrepared",
+		"This leave notice was already sent or discarded.",
+	],
+	notice_not_delivered: [
+		"settings.vacation.leaveNotices.noticeNotDelivered",
+		"Only a notice whose delivery is confirmed can support the opportunity to take leave.",
+	],
+	already_acknowledged: [
+		"settings.vacation.leaveNotices.alreadyAcknowledged",
+		"This notice is already acknowledged.",
+	],
 } satisfies RefusalMessages<LeaveNoticeRefusalCode>;
 
 function useDeliveryMethodLabel() {
@@ -114,7 +155,9 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 	const [view, setView] = useState<LeaveNoticesView | null>(null);
 	const [loadFailed, setLoadFailed] = useState(false);
 	const [recordOpen, setRecordOpen] = useState(false);
-	const [assessing, setAssessing] = useState<ExternalLeaveNoticeRecord | null>(null);
+	const [assessing, setAssessing] = useState<AssessableLeaveNotice | null>(null);
+	const [prepareOpen, setPrepareOpen] = useState(false);
+	const [reviewing, setReviewing] = useState<Z8LeaveNoticeRecord | null>(null);
 	const generation = useRef(0);
 
 	const load = useCallback(async () => {
@@ -153,21 +196,36 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 						)}
 					</CardDescription>
 				</div>
-				<Button
-					type="button"
-					variant="outline"
-					onClick={() => setRecordOpen(true)}
-					disabled={!view}
-				>
-					<IconFilePlus aria-hidden="true" className="mr-2 size-4" />
-					{t("settings.vacation.leaveNotices.recordExternal", "Record external notice")}
-				</Button>
+				<div className="flex flex-wrap gap-2">
+					<Button type="button" onClick={() => setPrepareOpen(true)} disabled={!view}>
+						<IconMailPlus aria-hidden="true" className="mr-2 size-4" />
+						{t("settings.vacation.leaveNotices.z8.prepareAction", "Prepare notice")}
+					</Button>
+					<Button
+						type="button"
+						variant="outline"
+						onClick={() => setRecordOpen(true)}
+						disabled={!view}
+					>
+						<IconFilePlus aria-hidden="true" className="mr-2 size-4" />
+						{t("settings.vacation.leaveNotices.recordExternal", "Record external notice")}
+					</Button>
+				</div>
 			</CardHeader>
 			<CardContent className="space-y-6">
 				{view ? (
 					<>
 						<LeaveNoticeCoverageTable coverage={view.coverage} />
-						<LeaveNoticeList notices={view.notices} onAssess={setAssessing} />
+						<Z8LeaveNoticeList
+							notices={view.z8Notices}
+							onReview={setReviewing}
+							onAssess={setAssessing}
+						/>
+						<LeaveNoticeList
+							notices={view.notices}
+							showEmpty={view.z8Notices.length === 0}
+							onAssess={setAssessing}
+						/>
 					</>
 				) : loadFailed ? (
 					<SettingsLoadError
@@ -188,6 +246,30 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 					employeeId={employeeId}
 					defaultLeaveYear={view.year}
 					onRecorded={() => void load()}
+				/>
+			) : null}
+			{view ? (
+				<PrepareZ8LeaveNoticePanel
+					key={view.proposals.map((proposal) => proposal.leaveYear).join(",")}
+					open={prepareOpen}
+					onOpenChange={setPrepareOpen}
+					employeeId={employeeId}
+					proposals={view.proposals}
+					refusals={LEAVE_NOTICE_REFUSALS}
+					onPrepared={(notice) => {
+						setReviewing(notice);
+						void load();
+					}}
+				/>
+			) : null}
+			{reviewing ? (
+				<ReviewZ8LeaveNoticePanel
+					notice={reviewing}
+					refusals={LEAVE_NOTICE_REFUSALS}
+					onOpenChange={(open) => {
+						if (!open) setReviewing(null);
+					}}
+					onChanged={() => void load()}
 				/>
 			) : null}
 			{assessing ? (
@@ -259,9 +341,11 @@ function LeaveNoticeCoverageTable({ coverage }: { coverage: LeaveYearNoticeCover
 
 function LeaveNoticeList({
 	notices,
+	showEmpty,
 	onAssess,
 }: {
 	notices: ExternalLeaveNoticeRecord[];
+	showEmpty: boolean;
 	onAssess: (notice: ExternalLeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
@@ -273,11 +357,11 @@ function LeaveNoticeList({
 		formatInstant(instantFromDate(new Date(value)), displayContext, "dateTimeMedium");
 	const deletedUser = t("settings.vacation.leaveNotices.deletedUser", "a deleted user");
 	if (notices.length === 0)
-		return (
+		return showEmpty ? (
 			<p className="text-sm text-muted-foreground">
 				{t("settings.vacation.leaveNotices.empty", "No leave notices recorded yet.")}
 			</p>
-		);
+		) : null;
 	return (
 		<ul className="divide-y rounded-md border">
 			{notices.map((notice) => (
@@ -705,7 +789,7 @@ function DocumentLeaveOpportunityPanel({
 	onOpenChange,
 	onDocumented,
 }: {
-	notice: ExternalLeaveNoticeRecord;
+	notice: AssessableLeaveNotice;
 	onOpenChange: (open: boolean) => void;
 	onDocumented: () => void;
 }) {
