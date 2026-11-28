@@ -93,6 +93,11 @@ export function useOffboardingLabels() {
 					"settings.employees.offboarding.tasks.notifyDataExportReminder",
 					"Personal data download reminder",
 				);
+			case "approval_release":
+				return t(
+					"settings.employees.offboarding.tasks.approvalRelease",
+					"Personal details request routing",
+				);
 		}
 	};
 
@@ -117,6 +122,11 @@ export function useOffboardingLabels() {
 				return t(
 					"settings.employees.offboarding.reasons.targetAlreadyPending",
 					"The replacement already reviews this approval.",
+				);
+			case "no_reviewer":
+				return t(
+					"settings.employees.offboarding.reasons.noReviewer",
+					"No one else may decide this personal details request. Make another org admin an employee or grant payroll access, then retry the failed task.",
 				);
 			case "legacy_authority":
 				return t(

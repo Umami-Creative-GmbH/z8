@@ -71,6 +71,8 @@ export const departureTaskKinds = [
 	"notify_deputy_release",
 	// Download your personal data before the cutoff, once per cutoff (#1173).
 	"notify_data_export_reminder",
+	// A duty of an owner-routed approval kind its module re-routes (#2072).
+	"approval_release",
 ] as const;
 export const departureTaskStatuses = ["pending", "processing", "completed", "failed"] as const;
 export const departureReviewKinds = [

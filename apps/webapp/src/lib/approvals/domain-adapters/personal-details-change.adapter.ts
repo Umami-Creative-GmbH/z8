@@ -2,6 +2,7 @@ import type {
 	PersonalDetailsChangeApprovalSource,
 	settlePersonalDetailsChangeRequest,
 } from "@/lib/organization/personal-details/change-requests";
+import { APPROVAL_OWNER_REROUTE_SYSTEM_ID } from "../workflow/ports";
 import type { ApprovalDomainAdapter, ApprovalDomainAdapterContext } from "./types";
 
 export type { PersonalDetailsChangeApprovalSource };
@@ -62,6 +63,22 @@ export function createPersonalDetailsChangeApprovalAdapter(): ApprovalDomainAdap
 				input.command.kind === "submit"
 			)
 				throw new Error("Personal details change request is not open");
+		},
+		async preflightReassignment(input) {
+			// The kind fixes its reviewers: no departure handover, escalation or
+			// manager moves an assignment. Only the module re-routes the assignment of
+			// a reviewer who left (`releaseLeavingPersonalDetailsDecider`), and never
+			// to the requester.
+			validate(input);
+			if (
+				input.principal.kind !== "system" ||
+				input.principal.systemId !== APPROVAL_OWNER_REROUTE_SYSTEM_ID ||
+				input.command.kind !== "reassign" ||
+				input.command.toEmployeeId === input.source.employeeId ||
+				input.source.status !== "open" ||
+				input.workflow.status !== "pending"
+			)
+				throw new Error("Personal details change requests are never handed over");
 		},
 		async preflightTerminal(input) {
 			validate(input);

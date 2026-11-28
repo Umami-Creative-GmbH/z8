@@ -5,9 +5,11 @@ import {
 	resolveStageReviewersWithout,
 } from "@/lib/approvals/routing/stage-activation-resolver";
 import type { ApprovalRoutingContext } from "@/lib/approvals/routing/types";
+import { handedOverWorkflowSql } from "@/lib/approvals/workflow/owner-routed-kinds";
 import type { JsonObject } from "@/lib/approvals/workflow/ports";
 import { AuditAction } from "@/lib/audit-logger";
 import { captureDeactivationHandoverDuties } from "../approval-handover";
+import { captureApprovalReleases } from "../approval-release";
 import { FUTURE_STAGE_REVIEW_REASON } from "../review-reasons";
 import {
 	type ApprovalDutiesApplied,
@@ -50,7 +52,9 @@ type CurrentStageDuty = {
  *   activation could not route it;
  * - a pending legacy-only approval request becomes a review.
  *
- * Requests the person submitted are not duties and stay decidable. Read-only.
+ * Requests the person submitted are not duties and stay decidable. Duties of
+ * owner-routed kinds are not handed over: the apply step captures them as
+ * release tasks for their module (`captureApprovalReleases`). Read-only.
  *
  * `replacements` are only the picks the manager links validated
  * (`validatedReplacementManagers`): a pick for a requester who keeps another
@@ -79,7 +83,7 @@ export async function planApprovalDuties(
 		WHERE a.organization_id = ${ctx.organizationId}
 			AND a.approver_employee_id = ${ctx.employeeId}::uuid AND a.status = 'pending'
 			AND w.status = 'pending' AND s.status = 'pending' AND s.activation_mode = 'human'
-			AND s.stage_order = w.current_stage_order
+			AND s.stage_order = w.current_stage_order AND ${handedOverWorkflowSql("w")}
 		ORDER BY w.submitted_at, a.id
 	`);
 
@@ -194,12 +198,22 @@ export async function applyApprovalDuties(
 	ctx: DeactivationApplyContext,
 	plan: ApprovalDutiesPlan,
 ): Promise<AreaApplyResult<ApprovalDutiesApplied>> {
-	if (plan.handovers.length === 0 && plan.reviews.length === 0) {
-		return { applied: { handoverTaskIds: [], reviewIds: [] }, afterCommit: [] };
-	}
 	// Tasks and reviews belong to an employment period. An employee who is
 	// still active always has one (resolveCurrentEmploymentPeriod backfills a
 	// legacy period), so a missing period here is an invariant violation.
+	if (ctx.employmentPeriodId) {
+		// Owner-routed kinds are released by their module, never planned for handover.
+		await captureApprovalReleases(tx, {
+			organizationId: ctx.organizationId,
+			employeeId: ctx.employeeId,
+			employmentPeriodId: ctx.employmentPeriodId,
+			departureId: null,
+			deactivationId: ctx.deactivationId,
+		});
+	}
+	if (plan.handovers.length === 0 && plan.reviews.length === 0) {
+		return { applied: { handoverTaskIds: [], reviewIds: [] }, afterCommit: [] };
+	}
 	if (!ctx.employmentPeriodId) {
 		throw new Error("Approval duties need the employment period of the deactivated employee");
 	}

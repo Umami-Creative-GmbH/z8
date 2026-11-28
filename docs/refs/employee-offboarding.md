@@ -110,6 +110,32 @@ lineage; the initiating admin stays in the departure's own audit trail.
 - Submitted claims *of* the departed employee (absences, time corrections, work
   periods, expenses) stay decidable by their current approvers.
 
+### Owner-routed approval kinds
+
+Some approval kinds fix their own reviewers by a rule of their module
+(`OWNER_ROUTED_APPROVAL_KINDS` in `lib/approvals/workflow/owner-routed-kinds.ts`;
+today personal details change requests: org admins and covering payroll access
+holders but the requester). Their duties are **never handed over**: the handover
+capture, the deactivation plan, the departure preview counts and the
+*replacement required* check all skip them (`handedOverWorkflowSql`), and the
+kind's adapter refuses every `reassign`/`escalate` except its module's own
+(`preflightReassignment`, principal `approval-owner-reroute`).
+
+Instead, the transaction that makes a departure or deactivation effective
+captures one `approval_release` task per such duty
+(`captureApprovalReleases`). The worker asks the kind's module to release the
+leaver (`releaseLeavingPersonalDetailsDecider`), under the request's part lock:
+
+- the duty moves to one decider the rule names now who does not decide the
+  request yet (the engine moves one assignment to one reviewer); that decider is
+  notified as at submission;
+- with no one new and others still assigned, the duty stays with the others
+  (`kept_by_others`); a person who may decide again (rehired) keeps it;
+- with no one left who may decide, an *Approval duties need a replacement*
+  review opens with reason `no_reviewer` and the task fails. Once someone may
+  decide (an org admin with an employee record, or a covering payroll access
+  grant), retrying the failed task re-routes the request and resolves the review.
+
 ## Scoped manual retry
 
 **Retry** on a failed follow-up item queues exactly that task of that

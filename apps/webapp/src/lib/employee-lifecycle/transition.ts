@@ -19,6 +19,7 @@ import {
 import { createLogger } from "@/lib/logger";
 import { WorkTransactionProtocolViolation } from "@/lib/time-tracking/work-transaction";
 import { captureApprovalHandoverDuties } from "./approval-handover";
+import { captureApprovalReleases } from "./approval-release";
 import { endEmployment } from "./employment-ending";
 import { lockEmployeeRow } from "./locks";
 import { enqueueReviewNotifications } from "./notifications";
@@ -164,6 +165,7 @@ export async function executeDepartureInTransaction(
 	await persistFollowUpIntent(tx, identity, target.userId);
 	// Under the lifecycle locks, so every duty held at this instant is captured.
 	await captureApprovalHandoverDuties(tx, identity, departure.replacementEmployeeId);
+	await captureApprovalReleases(tx, { ...identity, deactivationId: null });
 	if (departure.mode === "retrospective" && departure.lastWorkingDay) {
 		await reconcileRetrospectiveDepartureReviewsInTx(tx, {
 			organizationId: identity.organizationId,

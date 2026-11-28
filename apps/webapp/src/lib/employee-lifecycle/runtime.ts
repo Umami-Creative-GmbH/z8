@@ -20,6 +20,7 @@ import { resolveRecipientNotificationLocale } from "@/lib/notifications/recipien
 import { secondaryStorage } from "@/lib/redis";
 import { clockOutFollowUpEffects } from "@/lib/time-tracking/clocking";
 import { createApprovalHandoverHandler, createApprovalHandoverRuntime } from "./approval-handover";
+import { createApprovalReleaseHandler } from "./approval-release";
 import { createDepartureClockOut } from "./clock-out";
 import { createClockPostprocessHandler } from "./clock-postprocess";
 import { createDepartureCommands } from "./commands";
@@ -97,6 +98,16 @@ export function createProductionDepartureTaskHandlers(options: {
 				db as unknown as ApprovalWorkflowDatabase,
 				systemClock,
 			),
+		}),
+		approval_release: createApprovalReleaseHandler({
+			database: db,
+			clock: systemClock,
+			releases: {
+				personal_details_change: async (input) =>
+					(
+						await import("@/lib/organization/personal-details/change-requests")
+					).releaseLeavingPersonalDetailsDecider(input),
+			},
 		}),
 		// The open clock_repair review is the durable record; nothing is safe to
 		// retry automatically against that period.

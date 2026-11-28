@@ -27,12 +27,14 @@ import {
 	ABSENCE_CHANGE_OBSOLETE_REASON,
 	ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID,
 	APPROVAL_ESCALATION_SYSTEM_ID,
+	APPROVAL_OWNER_REROUTE_SYSTEM_ID,
 	EMPLOYEE_OFFBOARDING_SYSTEM_ID,
 	isCoveringDeputyGrant,
 	isDeactivationHandoverPrincipal,
 	isOffboardingHandoverPrincipal,
 	PERIOD_SUBMISSION_CHANGE_SYSTEM_ID,
 } from "./ports";
+import { isOwnerRoutedApprovalKind } from "./owner-routed-kinds";
 import type { ApprovalWorkflowRepository } from "./repository";
 import type { ApprovalWorkflowCommand } from "./state-machine";
 import {
@@ -307,6 +309,18 @@ function allowsAuthorization(
 			workflowType === "absence_change" &&
 			request.command.type === "cancel" &&
 			request.command.reason === ABSENCE_CHANGE_OBSOLETE_REASON
+		);
+	}
+	if (
+		request.principal.kind === "system" &&
+		request.principal.systemId === APPROVAL_OWNER_REROUTE_SYSTEM_ID
+	) {
+		// An owner-routed kind's module only moves a leaver's assignment (#2072);
+		// the kind's adapter must accept the move too.
+		return (
+			authorization === "system" &&
+			request.command.type === "reassign" &&
+			isOwnerRoutedApprovalKind(workflowType)
 		);
 	}
 	if (isEmployeeDeactivationPrincipal(request.principal)) {
@@ -655,6 +669,25 @@ export function createApprovalTransitionEngine(
 						...adapterContext,
 						command: preflight,
 						proposedStatus: proposedStatus(preflight),
+					}),
+				);
+			}
+			const moveGate = adapter.preflightReassignment?.bind(adapter);
+			if (
+				(request.command.type === "reassign" || request.command.type === "escalate") &&
+				moveGate
+			) {
+				const move = request.command;
+				await reportingVersionRace(() =>
+					moveGate({
+						...adapterContext,
+						command: {
+							kind: move.type,
+							stageId: move.stageId,
+							fromEmployeeId: move.fromEmployeeId,
+							toEmployeeId: move.toEmployeeId,
+						},
+						principal: request.principal,
 					}),
 				);
 			}

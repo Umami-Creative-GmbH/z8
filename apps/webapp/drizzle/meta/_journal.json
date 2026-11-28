@@ -2451,6 +2451,13 @@
       "when": 1814976000000,
       "tag": "0349_personal_details_change_request",
       "breakpoints": true
+    },
+    {
+      "idx": 350,
+      "version": "7",
+      "when": 1815062400000,
+      "tag": "0350_approval_release_task",
+      "breakpoints": true
     }
   ]
 }
