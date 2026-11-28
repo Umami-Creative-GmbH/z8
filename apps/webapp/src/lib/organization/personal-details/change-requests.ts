@@ -1002,7 +1002,10 @@ function ownView(value: BankAccountValue): BankAccountView {
 	return { ...value, ibanLastFour: ibanLastFour(value.iban) };
 }
 
-/** The employee's own requests, latest first, with the asked values in full. */
+/**
+ * The employee's own requests, latest first, with the asked values in full;
+ * health insurance values hidden while they are an External Contractor.
+ */
 export async function listOwnPersonalDetailsRequests(
 	input: { organizationId: string; actorUserId: string },
 	dependencies: PersonalDetailsRequestDependencies = {},
@@ -1014,6 +1017,12 @@ export async function listOwnPersonalDetailsRequests(
 		employeeId: requester.id,
 		limit: OWN_REQUESTS_LIMIT,
 	});
+	const holdsInsurance =
+		requests.some((request) => request.part === "health_insurance") &&
+		(await holdsHealthInsurance(database, {
+			organizationId: input.organizationId,
+			employeeId: requester.id,
+		}));
 	return requests.map((request) => {
 		const fields = {
 			id: request.id,
@@ -1026,7 +1035,7 @@ export async function listOwnPersonalDetailsRequests(
 			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
 		};
 		return request.part === "health_insurance"
-			? { ...fields, part: request.part, proposed: request.proposed }
+			? { ...fields, part: request.part, proposed: holdsInsurance ? request.proposed : null }
 			: { ...fields, part: request.part, proposed: ownView(request.proposed) };
 	});
 }
@@ -1039,8 +1048,8 @@ function maskedView(value: BankAccountValue): BankAccountView {
  * The open requests among `requestIds` the viewer may decide, as the approval
  * inbox shows them: the part's value in force today in the organization's
  * timezone next to the asked one, both IBANs masked; health insurance in full,
- * none in force while the employee is an External Contractor (whose request can
- * then only be rejected). A request the viewer may
+ * but neither value while the employee is an External Contractor (whose request
+ * can then only be rejected). A request the viewer may
  * not decide now (their payroll access no longer covers the employee) is left
  * out, even while an assignment of theirs is still pending. A null viewer is the
  * inbox's decision discovery, which finds an assignment's target and shows its
@@ -1078,14 +1087,23 @@ export async function loadPersonalDetailsRequestCards(
 			reason: request.reason,
 		};
 		if (request.part === "health_insurance") {
-			const held = await holdsHealthInsurance(database, scope);
-			cards.push({
-				...fields,
-				part: request.part,
-				current: held ? inForce(await loadHealthInsuranceHistory(database, scope)) : null,
-				proposed: request.proposed,
-				externalContractor: !held,
-			});
+			cards.push(
+				(await holdsHealthInsurance(database, scope))
+					? {
+							...fields,
+							part: request.part,
+							externalContractor: false,
+							current: inForce(await loadHealthInsuranceHistory(database, scope)),
+							proposed: request.proposed,
+						}
+					: {
+							...fields,
+							part: request.part,
+							externalContractor: true,
+							current: null,
+							proposed: null,
+						},
+			);
 			continue;
 		}
 		const current = inForce(await loadBankAccountHistory(database, scope));

@@ -15,8 +15,9 @@ import { OwnPersonalDetailsRequestPanel } from "./own-personal-details-request";
 /**
  * The employee's own personal details in their settings (#2069, #2070): what
  * their organization has on file, in full and read-only; no health insurance for
- * an External Contractor. Changes go through a personal details change request
- * per part (#2072, #2073): the open one with withdraw, else a form to request one.
+ * an External Contractor, beyond an open request of theirs to withdraw. Changes go
+ * through a personal details change request per part (#2072, #2073): the open one
+ * with withdraw, else a form to request one.
  */
 export function OwnPersonalDetailsCard({
 	view,
@@ -28,6 +29,11 @@ export function OwnPersonalDetailsCard({
 }) {
 	const { t } = useTranslate();
 	const id = useId();
+	// An External Contractor's health insurance is hidden; an open request of theirs
+	// still shows, without its values, so they can withdraw it.
+	const openHealthInsuranceRequest = requests?.some(
+		(request) => request.part === "health_insurance" && request.status === "open",
+	);
 	return (
 		<Card>
 			<CardHeader>
@@ -57,18 +63,23 @@ export function OwnPersonalDetailsCard({
 						/>
 					) : null}
 				</section>
-				{view.healthInsurance ? (
+				{view.healthInsurance || openHealthInsuranceRequest ? (
 					<section aria-labelledby={`${id}-health-insurance`} className="space-y-4 border-t pt-4">
 						<h3 id={`${id}-health-insurance`} className="text-sm font-semibold">
 							{t("settings.personalDetails.healthInsurance.title", "Health insurance")}
 						</h3>
-						<CurrentHealthInsurance healthInsurance={view.healthInsurance} />
-						<HealthInsuranceHistoryList healthInsurance={view.healthInsurance} on={view.on} />
+						{view.healthInsurance ? (
+							<>
+								<CurrentHealthInsurance healthInsurance={view.healthInsurance} />
+								<HealthInsuranceHistoryList healthInsurance={view.healthInsurance} on={view.on} />
+							</>
+						) : null}
 						{requests ? (
 							<OwnPersonalDetailsRequestPanel
 								part="health_insurance"
 								today={view.on}
 								requests={requests}
+								requestable={view.healthInsurance !== null}
 							/>
 						) : null}
 					</section>

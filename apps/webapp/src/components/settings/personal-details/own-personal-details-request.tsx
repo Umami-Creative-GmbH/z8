@@ -23,7 +23,19 @@ import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
 /** What the employee asked for, shown as the part's current value is. */
 function AskedValue({ request }: { request: OwnPersonalDetailsRequest }) {
+	const { t } = useTranslate();
 	if (request.part === "health_insurance") {
+		if (!request.proposed) {
+			// An External Contractor's health insurance is hidden, what they asked for too.
+			return (
+				<p className="text-sm text-muted-foreground">
+					{t(
+						"settings.profile.personalDetails.request.externalContractor",
+						"You're now an External Contractor, so this request can't be approved. You can withdraw it.",
+					)}
+				</p>
+			);
+		}
 		const current = { validFrom: request.validFrom, value: request.proposed };
 		return <CurrentHealthInsurance healthInsurance={{ current, history: [] }} />;
 	}
@@ -42,8 +54,11 @@ export function OwnPersonalDetailsRequestPanel({
 	part,
 	today,
 	requests,
+	requestable = true,
 }: {
 	part: PersonalDetailsPart;
+	/** False when no change to the part may be requested (an External Contractor's health insurance): only an open request shows. */
+	requestable?: boolean;
 	/** Today in the organization's timezone, YYYY-MM-DD. */
 	today: string;
 	/** The employee's requests, latest first. */
@@ -137,6 +152,8 @@ export function OwnPersonalDetailsRequestPanel({
 			</section>
 		);
 	}
+
+	if (!requestable) return null;
 
 	return (
 		<div className="space-y-3">

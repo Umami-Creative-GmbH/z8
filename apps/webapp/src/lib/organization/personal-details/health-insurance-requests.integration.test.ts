@@ -346,6 +346,35 @@ describe("health insurance change requests", () => {
 
 			await expect(withdraw(worker, requestId)).resolves.toEqual({ status: "withdrawn" });
 		});
+
+		it("hides the asked insurer from the employee's own requests until they are an employee again", async () => {
+			const { requestId } = await request(worker, "2026-12-01", PICK_TK, "Switched to TK");
+			const bank = await requestBankAccount(worker, "2026-12-01");
+			await convert(worker, "contractor", "2026-11-28");
+
+			const mine = await ownRequests(worker);
+			const text = JSON.stringify(mine);
+			for (const value of [TK.name, TK.betriebsnummer, "statutory"]) {
+				expect(text).not.toContain(value);
+			}
+			expect(mine.find((own) => own.id === requestId)).toMatchObject({
+				part: "health_insurance",
+				status: "open",
+				validFrom: "2026-12-01",
+				reason: "Switched to TK",
+				proposed: null,
+			});
+			// The bank account request is not touched.
+			expect(text).toContain(ERIKA.accountHolder);
+			expect(mine.find((own) => own.id === bank.requestId)?.part).toBe("bank_account");
+
+			await convert(worker, "employee", "2026-11-29");
+			expect((await ownRequests(worker)).find((own) => own.id === requestId)?.proposed).toEqual({
+				kind: "statutory",
+				insurerName: TK.name,
+				betriebsnummer: TK.betriebsnummer,
+			});
+		});
 	});
 
 	async function payrollHolder(covered: SeededEmployee) {
@@ -612,10 +641,26 @@ describe("health insurance change requests", () => {
 			await request(worker, "2026-12-01", PICK_TK);
 			await convert(worker, "contractor", "2026-11-28");
 
-			const { text } = await shownTo(admin);
-			expect(text).toContain(TK.name);
-			expect(text).not.toContain(BARMER.name);
+			const { item, text } = await shownTo(admin);
+			for (const value of [
+				TK.name,
+				TK.betriebsnummer,
+				BARMER.name,
+				BARMER.betriebsnummer,
+				'"Statutory"',
+			]) {
+				expect(text).not.toContain(value);
+			}
 			expect(text).toContain("External Contractor");
+			expect(text).toContain('"date":"2026-12-01"');
+			// It can only be rejected: approval would always fail.
+			expect(item.capabilities).toMatchObject({ canApprove: false, canReject: true });
+
+			await convert(worker, "employee", "2026-11-29");
+			const back = await shownTo(admin);
+			expect(back.text).toContain(TK.name);
+			expect(back.text).toContain(BARMER.name);
+			expect(back.item.capabilities.canApprove).toBe(true);
 		});
 
 		it("decides from the inbox: approval applies the requested insurer", async () => {

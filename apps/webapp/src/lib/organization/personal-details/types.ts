@@ -181,11 +181,19 @@ type OwnPersonalDetailsRequestFields = {
 	decidedAt: string | null;
 };
 
-/** One of the employee's own requests, as they see it: the asked value in full. */
+/**
+ * One of the employee's own requests, as they see it: the asked value in full;
+ * no health insurance value while they are an External Contractor, whose health
+ * insurance is hidden (the request can still be withdrawn).
+ */
 export type OwnPersonalDetailsRequest = OwnPersonalDetailsRequestFields &
 	(
 		| { part: "bank_account"; proposed: BankAccountView }
-		| { part: "health_insurance"; proposed: HealthInsuranceView }
+		| {
+				part: "health_insurance";
+				/** Null while the employee is an External Contractor. */
+				proposed: HealthInsuranceView | null;
+		  }
 	);
 
 type PersonalDetailsRequestCardFields = {
@@ -198,7 +206,8 @@ type PersonalDetailsRequestCardFields = {
 /**
  * A request as a decider sees it in the approval inbox: the value in force today
  * next to the asked one. IBANs are masked to their last four characters; health
- * insurance is shown in full, as everywhere a decider sees it.
+ * insurance is shown in full, as everywhere a decider sees it, except while the
+ * employee is an External Contractor: then none is shown.
  */
 export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
 	(
@@ -209,13 +218,20 @@ export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
 		  }
 		| {
 				part: "health_insurance";
-				/** Null when none is in force, or while the employee is an External Contractor. */
+				externalContractor: false;
+				/** Null when none is in force. */
 				current: HealthInsuranceView | null;
 				proposed: HealthInsuranceView;
+		  }
+		| {
+				part: "health_insurance";
 				/**
-				 * The employee became an External Contractor after asking: they hold no
-				 * health insurance, so the request can be rejected but not approved.
+				 * The employee became an External Contractor after asking: their health
+				 * insurance is hidden, current and asked alike, and the request can be
+				 * rejected but not approved.
 				 */
-				externalContractor: boolean;
+				externalContractor: true;
+				current: null;
+				proposed: null;
 		  }
 	);

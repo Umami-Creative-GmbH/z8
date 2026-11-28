@@ -231,9 +231,8 @@ const insurer = (value: HealthInsuranceView) =>
 function insuranceRows(
 	heading: ApprovalInboxLocalizedText,
 	insurance: HealthInsuranceView | null,
-	none: ApprovalInboxLocalizedText,
 ): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
-	if (!insurance) return [{ label: heading, value: none }];
+	if (!insurance) return [{ label: heading, value: HEALTH_INSURANCE_COPY.none }];
 	return [
 		{ label: heading, value: insurance.insurerName },
 		{ label: HEALTH_INSURANCE_COPY.kind, value: HEALTH_INSURANCE_COPY[insurance.kind] },
@@ -246,21 +245,29 @@ function presentation(card: PersonalDetailsRequestCard): {
 	title: ApprovalInboxLocalizedText;
 	detail: string;
 	current: string | ApprovalInboxLocalizedText;
-	requested: string;
+	requested: string | ApprovalInboxLocalizedText;
 	rows: Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"];
 } {
+	if (card.part === "health_insurance" && card.externalContractor) {
+		// Their health insurance is hidden, the asked insurer too: the card says why.
+		const hidden = HEALTH_INSURANCE_COPY.externalContractor;
+		return {
+			title: HEALTH_INSURANCE_COPY.title,
+			detail: `— → ${hidden.fallback}`,
+			current: "—",
+			requested: hidden,
+			rows: [{ label: COPY.requested, value: hidden }],
+		};
+	}
 	if (card.part === "health_insurance") {
-		const none = card.externalContractor
-			? HEALTH_INSURANCE_COPY.externalContractor
-			: HEALTH_INSURANCE_COPY.none;
 		return {
 			title: HEALTH_INSURANCE_COPY.title,
 			detail: `${card.current ? insurer(card.current) : "—"} → ${insurer(card.proposed)}`,
-			current: card.current ? insurer(card.current) : none,
+			current: card.current ? insurer(card.current) : HEALTH_INSURANCE_COPY.none,
 			requested: insurer(card.proposed),
 			rows: [
-				...insuranceRows(COPY.current, card.current, none),
-				...insuranceRows(COPY.requested, card.proposed, none),
+				...insuranceRows(COPY.current, card.current),
+				...insuranceRows(COPY.requested, card.proposed),
 			],
 		};
 	}
@@ -283,7 +290,9 @@ function toApproval(
 ): CanonicalInboxApproval {
 	const submittedAt = decodeApprovalDatabaseTimestamptz(row.submittedAt);
 	const capabilities = {
-		canApprove: true,
+		// A contractor's health insurance request can only be rejected; the approval
+		// itself refuses one converted after this card was read.
+		canApprove: !(card.part === "health_insurance" && card.externalContractor),
 		canReject: true,
 		canBulkApprove: false,
 		requiresRejectReason: true,
