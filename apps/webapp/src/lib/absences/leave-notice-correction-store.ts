@@ -203,9 +203,10 @@ export async function correctLeaveNoticeDeadline(
 /**
  * Restores the days each notice-based expiry of the notice debited, once per expiry (the unique
  * reversal is the once-guard). While the earning-year row's receiving year is still current and the
- * row was not carried on, the days go back onto the row and the receiving allowance's live
- * carryover total, so a corrected notice can cover them again; otherwise they count as restored
- * leave of the same earning year in the current year.
+ * row was not carried on, the days go back onto the row; when the row was carried on, onto its
+ * descendant in the current year. Either way the current allowance's live carryover total grows
+ * with them, so a corrected notice can cover them again. Otherwise they count as restored leave of
+ * the same earning year in the current year.
  */
 async function reverseNoticeExpiries(
 	tx: AbsenceDaysDatabase,
@@ -249,19 +250,27 @@ async function reverseNoticeExpiries(
 	let restored = 0;
 	for (const expiry of expiries) {
 		const days = round2(Number(expiry.expiredDays));
-		const allowance =
+		// A row carried on since holds its undated days in a later row: the days go back onto that
+		// row of the current year, where a corrected notice can date them again.
+		const target =
 			expiry.receivingYear === input.currentYear && !expiry.carriedOn
-				? await tx.query.employeeVacationAllowance.findFirst({
-						where: and(
-							eq(employeeVacationAllowance.employeeId, input.employeeId),
-							eq(employeeVacationAllowance.year, expiry.receivingYear),
-						),
-						orderBy: [
-							desc(employeeVacationAllowance.updatedAt),
-							desc(employeeVacationAllowance.id),
-						],
-					})
-				: undefined;
+				? { id: expiry.leaveId, onOriginal: true }
+				: expiry.carriedOn
+					? await currentDescendant(tx, {
+							organizationId: input.organizationId,
+							leaveId: expiry.leaveId,
+							year: input.currentYear,
+						})
+					: undefined;
+		const allowance = target
+			? await tx.query.employeeVacationAllowance.findFirst({
+					where: and(
+						eq(employeeVacationAllowance.employeeId, input.employeeId),
+						eq(employeeVacationAllowance.year, input.currentYear),
+					),
+					orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+				})
+			: undefined;
 		const [reversal] = await tx
 			.insert(vacationLeaveNoticeExpiryReversal)
 			.values({
@@ -283,15 +292,17 @@ async function reverseNoticeExpiries(
 			.returning({ id: vacationLeaveNoticeExpiryReversal.id });
 		if (!reversal) continue;
 		restored = round2(restored + days);
-		if (!allowance) continue;
+		if (!allowance || !target) continue;
 		await tx
 			.update(vacationEarningYearLeave)
-			.set({
-				expiredDays: sql`${vacationEarningYearLeave.expiredDays} - ${String(days)}::numeric`,
-			})
+			.set(
+				target.onOriginal
+					? { expiredDays: sql`${vacationEarningYearLeave.expiredDays} - ${String(days)}::numeric` }
+					: { days: sql`${vacationEarningYearLeave.days} + ${String(days)}::numeric` },
+			)
 			.where(
 				and(
-					eq(vacationEarningYearLeave.id, expiry.leaveId),
+					eq(vacationEarningYearLeave.id, target.id),
 					eq(vacationEarningYearLeave.organizationId, input.organizationId),
 					eq(vacationEarningYearLeave.employeeId, input.employeeId),
 				),
@@ -567,4 +578,23 @@ export async function loadLeaveExpiryHistory(
 		}),
 	];
 	return entries.toSorted((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
+}
+
+/** The row that carries `leaveId`'s undated days on into `year`, through its successor chain. */
+async function currentDescendant(
+	tx: AbsenceDaysDatabase,
+	input: { organizationId: string; leaveId: string; year: number },
+): Promise<{ id: string; onOriginal: false } | undefined> {
+	const result = await tx.execute<{ id: string }>(sql`
+		with recursive chain as (
+			select id, receiving_year from ${vacationEarningYearLeave}
+			where carried_from_id = ${input.leaveId} and organization_id = ${input.organizationId}
+			union all
+			select successor.id, successor.receiving_year from ${vacationEarningYearLeave} as successor
+			join chain on successor.carried_from_id = chain.id
+			where successor.organization_id = ${input.organizationId}
+		)
+		select id from chain where receiving_year = ${input.year} limit 1`);
+	const [row] = result.rows;
+	return row ? { id: row.id, onOriginal: false } : undefined;
 }

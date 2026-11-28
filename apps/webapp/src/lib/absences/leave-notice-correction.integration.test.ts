@@ -475,7 +475,7 @@ describe("correcting a leave notice's deadline (#2086)", () => {
 		expect(await expire(new Date("2028-07-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
 	});
 
-	it("restores days expired after the year-end carried the rest as 2027 leave of the correction's year", async () => {
+	it("restores days expired after the year-end carried the rest onto the carried-on 2027 leave", async () => {
 		await carry2027Leave();
 		const original = await noticeWithOpportunity({ days: 5, deadline: "2028-12-31" });
 		at("2029-01-01T00:00:00Z");
@@ -493,12 +493,25 @@ describe("correcting a leave notice's deadline (#2086)", () => {
 			restored?.earningYears
 				?.filter((row) => row.earningYear === 2027)
 				.map((row) => row.expiryDate),
-		).toEqual([null, null]);
+		).toEqual([null]);
 		expect(await expire(new Date("2029-01-16T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
 		expect((await leaveNotices()).expiryHistory).toEqual([
 			expect.objectContaining({ kind: "notice_expiry", days: 5 }),
 			expect.objectContaining({ kind: "notice_expiry_reversal", days: 5, restoredIntoYear: 2029 }),
 		]);
+
+		// The corrected notice can date all seven days the employee still holds.
+		const correctionId = (await leaveNotices()).corrections[0]?.id as string;
+		const corrected = await recordNotice({
+			days: 7,
+			deadline: "2029-03-31",
+			deliveredOn: "2029-01-16",
+			correctionId,
+		});
+		if (!corrected.success) throw new Error(corrected.error);
+		await documentOpportunity(corrected.data.id);
+		expect(await expire(new Date("2029-04-01T00:00:00Z"))).toMatchObject({ daysExpired: 7 });
+		expect(outstanding2027(await balance(2029, new Date("2029-04-02T00:00:00Z")))).toBe(0);
 	});
 
 	it("lets only the organization's admins correct a delivered notice with a new, future deadline", async () => {
