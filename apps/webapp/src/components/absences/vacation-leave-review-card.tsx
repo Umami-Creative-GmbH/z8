@@ -132,9 +132,13 @@ function LeaveReviewItem({
 				toast.success(
 					result.data.decision === "kept"
 						? t("settings.vacation.leaveReview.kept", "The days stay outstanding")
-						: t("settings.vacation.leaveReview.expired", "{count, plural, one {# unused day} other {# unused days}} expired", {
-								count: result.data.expiredDays,
-							}),
+						: t(
+								"settings.vacation.leaveReview.expired",
+								"{count, plural, one {# unused day} other {# unused days}} expired",
+								{
+									count: result.data.expiredDays,
+								},
+							),
 				);
 				onDecided();
 			} else {
@@ -164,10 +168,14 @@ function LeaveReviewItem({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="text-sm">
 					<p className="font-medium tabular-nums">
-						{t("settings.vacation.leaveReview.summary", "{count, plural, one {# day} other {# days}} from {year}", {
-							count: review.days,
-							year: review.earningYear,
-						})}
+						{t(
+							"settings.vacation.leaveReview.summary",
+							"{count, plural, one {# day} other {# days}} from {year}",
+							{
+								count: review.days,
+								year: review.earningYear,
+							},
+						)}
 					</p>
 					<p className="text-muted-foreground">
 						{review.reason === "denied_after_deadline"
@@ -189,9 +197,13 @@ function LeaveReviewItem({
 					</Badge>
 				) : review.decision === "expired" ? (
 					<Badge variant="secondary">
-						{t("settings.vacation.leaveReview.expiredBadge", "{count, plural, one {# day} other {# days}} expired", {
-							count: review.expiredDays,
-						})}
+						{t(
+							"settings.vacation.leaveReview.expiredBadge",
+							"{count, plural, one {# day} other {# days}} expired",
+							{
+								count: review.expiredDays,
+							},
+						)}
 					</Badge>
 				) : expiring ? null : (
 					<div className="flex gap-2">
