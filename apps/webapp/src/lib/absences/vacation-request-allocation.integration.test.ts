@@ -1,0 +1,519 @@
+/**
+ * #2081 (spec #2057): vacation requests are charged to the earliest established expiry first, and a
+ * request submitted by the deadline protects its days on or before it while pending. Days such a
+ * request held return to HR review when it is denied, or its approved vacation cancelled, after the
+ * deadline. Driven through the real request, approval, change-request, expiry and HR entry points
+ * against a disposable PostgreSQL database.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	absenceCategory,
+	absenceEntry,
+	vacationAllowance,
+	vacationPolicyAssignment,
+} from "@/db/schema";
+import {
+	createLifecycleDatabaseFixture,
+	type LifecycleDatabaseFixture,
+} from "@/lib/employee-lifecycle/testing/database.test.fixture";
+
+const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+// Submission, decision and cancellation instants come from the app clock (`Temporal.Now`), so it
+// follows the faked Date like in the unit project (`src/test/unit-setup.ts`).
+const realDate = vi.hoisted(() => Date);
+vi.mock("temporal-polyfill", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("temporal-polyfill")>();
+	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
+	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
+		...Object.getOwnPropertyDescriptors(actual.Temporal),
+		Now: {
+			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
+			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
+		},
+	});
+	return Object.create(Object.getPrototypeOf(actual), {
+		...Object.getOwnPropertyDescriptors(actual),
+		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
+	});
+});
+vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
+vi.mock("next/server", async (original) =>
+	(await import("@/test/integration-harness")).nextServer(original),
+);
+vi.mock("next/cache", async (original) =>
+	(await import("@/test/integration-harness")).nextCache(original),
+);
+vi.mock("@/lib/auth", () => ({
+	auth: {
+		api: {
+			getSession: async () => ({
+				user: { id: session.userId, role: "user", email: "allocation@test.invalid" },
+				session: {
+					id: session.userId,
+					userId: session.userId,
+					activeOrganizationId: session.organizationId,
+				},
+			}),
+		},
+	},
+}));
+vi.mock("@/lib/queue", async (original) =>
+	(await import("@/test/integration-harness")).calendarSyncQueue(original),
+);
+vi.mock("@/lib/notifications/triggers", async (original) =>
+	(await import("@/test/integration-harness")).notificationTriggers(original),
+);
+vi.mock("@/lib/approvals/delivery/kick", async () =>
+	(await import("@/test/integration-harness")).deliveryKick(),
+);
+vi.mock("@/lib/billing/guard", async () =>
+	(await import("@/test/integration-harness")).billingGuard(),
+);
+vi.mock("@/lib/email/email-service", async () =>
+	(await import("@/test/integration-harness")).emailService(),
+);
+vi.mock("@/lib/work-balance/service", async (original) => ({
+	...(await original<typeof import("@/lib/work-balance/service")>()),
+	markEmployeeWorkBalanceDirty: async () => undefined,
+}));
+
+const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
+const { loadVacationBalances } = await import("./vacation-balance-store");
+const { classifyVacationPolicyExpiryRules } =
+	await import("@/app/[locale]/(app)/settings/vacation/expiry-classification-actions");
+const { requestAbsenceEffect } =
+	await import("@/app/[locale]/(app)/absences/request-absence-effect");
+const { approveAbsenceEffect, rejectAbsenceEffect } =
+	await import("@/lib/approvals/server/absence-approvals");
+const { submitAbsenceChangeAction } = await import("@/app/[locale]/(app)/absences/change-actions");
+const { decideAbsenceChange } = await import("./change-request-service");
+const { getVacationLeaveReviews, decideVacationLeaveReview } =
+	await import("@/app/[locale]/(app)/settings/vacation/leave-review-actions");
+
+const BERLIN = "Europe/Berlin";
+/** The 2027 leave's established deadline: 30 June 2028, last valid instant in Berlin. */
+const DEADLINE = new Date("2028-06-30T21:59:59.999Z");
+const AFTER_DEADLINE = new Date("2028-07-01T00:00:00Z");
+
+describe("vacation requests are allocated and protect pending days (#2081)", () => {
+	vi.setConfig({ testTimeout: 120000, hookTimeout: 120000 });
+	let fixture: LifecycleDatabaseFixture;
+	let employeeId: string;
+	let employeeUserId: string;
+	let managerEmployeeId: string;
+	let managerUserId: string;
+	let memberUserId: string;
+	let categoryId: string;
+
+	beforeEach(async () => {
+		fixture = await createLifecycleDatabaseFixture();
+		await fixture.pool.query(
+			"update vacation_policy_rollout set baseline_date=DATE '2026-01-01', calculations_enabled=true where organization_id=$1",
+			[fixture.organizationId],
+		);
+		await fixture.pool.query("update organization set timezone=$2 where id=$1", [
+			fixture.organizationId,
+			BERLIN,
+		]);
+		const person = await fixture.seedEmployee({
+			role: "member",
+			startDate: new Date("2020-01-01T00:00:00Z"),
+			withPeriod: false,
+		});
+		employeeId = person.employeeId;
+		employeeUserId = person.userId;
+		const manager = await fixture.seedEmployee({ role: "member" });
+		managerEmployeeId = manager.employeeId;
+		managerUserId = manager.userId;
+		await fixture.pool.query("update employee set role='manager' where id=$1", [managerEmployeeId]);
+		await fixture.pool.query(
+			`insert into employee_managers (id, employee_id, manager_id, is_primary, assigned_by, assigned_at, created_at)
+			 values (gen_random_uuid(), $1, $2, true, $3, now(), now())`,
+			[employeeId, managerEmployeeId, fixture.ownerUserId],
+		);
+		memberUserId = (await fixture.seedEmployee({ role: "member" })).userId;
+		const [category] = await fixture.db
+			.insert(absenceCategory)
+			.values({
+				organizationId: fixture.organizationId,
+				name: "Vacation",
+				type: "vacation",
+				countsAgainstVacation: true,
+				requiresApproval: true,
+			})
+			.returning();
+		categoryId = category.id;
+		session.organizationId = fixture.organizationId;
+		await carrySevenDatedDays();
+	});
+	afterEach(async () => {
+		vi.useRealTimers();
+		await fixture?.close();
+	});
+
+	/**
+	 * 2027 leave under a policy-terms policy: 24 days, 17 taken, so 7 carry into 2028 with the
+	 * receiving policy's deadline of 30 June 2028 (Berlin). The 2028 policy grants 30 days.
+	 */
+	async function carrySevenDatedDays() {
+		const [, source, receiving] = await fixture.db
+			.insert(vacationAllowance)
+			.values([
+				{
+					organizationId: fixture.organizationId,
+					name: "Default",
+					startDate: "2026-01-01",
+					isCompanyDefault: true,
+					defaultAnnualDays: "30",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					createdBy: fixture.ownerUserId,
+				},
+				{
+					organizationId: fixture.organizationId,
+					name: "Source 2027",
+					startDate: "2027-01-01",
+					validUntil: "2027-12-31",
+					defaultAnnualDays: "24",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					allowCarryover: true,
+					maxCarryoverDays: "7",
+					createdBy: fixture.ownerUserId,
+				},
+				{
+					organizationId: fixture.organizationId,
+					name: "Receiving 2028",
+					startDate: "2028-01-01",
+					defaultAnnualDays: "30",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					carryoverExpiryMonths: 6,
+					createdBy: fixture.ownerUserId,
+				},
+			])
+			.returning();
+		await fixture.db.insert(vacationPolicyAssignment).values([
+			{
+				organizationId: fixture.organizationId,
+				policyId: source.id,
+				assignmentType: "employee" as const,
+				employeeId,
+				effectiveStartDate: "2027-01-01",
+				effectiveEndDate: "2028-01-01",
+				createdBy: fixture.ownerUserId,
+			},
+			{
+				organizationId: fixture.organizationId,
+				policyId: receiving.id,
+				assignmentType: "employee" as const,
+				employeeId,
+				effectiveStartDate: "2028-01-01",
+				createdBy: fixture.ownerUserId,
+			},
+		]);
+		session.userId = fixture.ownerUserId;
+		for (const policyId of [source.id, receiving.id]) {
+			const result = await classifyVacationPolicyExpiryRules({
+				policyId,
+				expiryRules: "policy_terms",
+				extraDaysSeparateTerms: false,
+				extraDaysTermsBasis: null,
+			});
+			if (!result.success) throw new Error(result.error);
+		}
+		await fixture.db.insert(absenceEntry).values({
+			organizationId: fixture.organizationId,
+			employeeId,
+			categoryId,
+			startDate: "2027-03-01",
+			endDate: "2027-03-23", // 17 working days
+			status: "approved" as const,
+		});
+		const run = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2027,
+			fixture.ownerUserId,
+			BERLIN,
+		);
+		expect(run.results.find((row) => row.employeeId === employeeId)).toMatchObject({
+			carryoverApplied: 7,
+			expiryDate: DEADLINE,
+		});
+	}
+
+	function at(instant: string) {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(instant));
+	}
+
+	async function requestVacation(startDate: string, endDate: string) {
+		session.userId = employeeUserId;
+		const result = await requestAbsenceEffect({
+			categoryId,
+			startDate,
+			endDate,
+			startPeriod: "full_day",
+			endPeriod: "full_day",
+		});
+		if (!result.success) throw new Error(result.error);
+		return result.data.absenceId as string;
+	}
+
+	async function pendingRequestId(absenceId: string) {
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from approval_request where organization_id=$1 and entity_id=$2 and status='pending'",
+			[fixture.organizationId, absenceId],
+		);
+		return rows[0]?.id;
+	}
+
+	async function approve(absenceId: string) {
+		const approvalRequestId = await pendingRequestId(absenceId);
+		session.userId = managerUserId;
+		const result = await approveAbsenceEffect(absenceId, { approvalRequestId });
+		if (!result.success) throw new Error(result.error);
+	}
+
+	async function reject(absenceId: string) {
+		const approvalRequestId = await pendingRequestId(absenceId);
+		session.userId = managerUserId;
+		const result = await rejectAbsenceEffect(absenceId, "Team is short-staffed", {
+			approvalRequestId,
+		});
+		if (!result.success) throw new Error(result.error);
+	}
+
+	async function expire(currentDate: Date) {
+		return expireCarryoverDays(fixture.organizationId, "system-automation", currentDate, BERLIN);
+	}
+
+	async function balance2028(currentDate: Date) {
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2028,
+			timezone: BERLIN,
+			currentDate,
+		});
+		return balances.balances.get(employeeId);
+	}
+
+	it("charges a request to the dated 2027 leave before the undated 2028 allowance", async () => {
+		at("2028-05-02T08:00:00Z");
+		await requestVacation("2028-05-08", "2028-05-10");
+		expect(await balance2028(new Date("2028-05-02T08:00:00Z"))).toMatchObject({
+			totalDays: 37,
+			pendingDays: 3,
+			remainingDays: 34,
+			earningYears: [expect.objectContaining({ earningYear: 2027, usedDays: 3, remainingDays: 4 })],
+		});
+	});
+
+	it("protects the days of a timely pending request through expiry and charges them once on approval", async () => {
+		at("2028-05-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-06-26", "2028-06-28");
+
+		const runs = await Promise.all([expire(AFTER_DEADLINE), expire(AFTER_DEADLINE)]);
+		expect(runs.reduce((sum, run) => sum + run.daysExpired, 0)).toBe(4);
+		expect(await balance2028(AFTER_DEADLINE)).toMatchObject({
+			totalDays: 33,
+			pendingDays: 3,
+			remainingDays: 30,
+			earningYears: [
+				expect.objectContaining({ earningYear: 2027, days: 3, usedDays: 3, expired: true }),
+			],
+		});
+
+		at("2028-07-03T08:00:00Z");
+		await approve(absenceId);
+		expect(await expire(new Date("2028-07-04T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+		expect(await balance2028(new Date("2028-07-04T00:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			usedDays: 3,
+			pendingDays: 0,
+			remainingDays: 30,
+			earningYears: [expect.objectContaining({ earningYear: 2027, days: 3, usedDays: 3 })],
+		});
+	});
+
+	it("does not protect days of a request submitted after the deadline", async () => {
+		at("2028-07-01T06:00:00Z");
+		await requestVacation("2028-06-26", "2028-06-28");
+		expect(await expire(new Date("2028-07-01T07:00:00Z"))).toMatchObject({ daysExpired: 7 });
+		expect(await balance2028(new Date("2028-07-01T07:00:00Z"))).toMatchObject({
+			totalDays: 30,
+			pendingDays: 3,
+			remainingDays: 27,
+		});
+	});
+
+	async function reviews() {
+		session.userId = fixture.ownerUserId;
+		const result = await getVacationLeaveReviews({ employeeId });
+		if (!result.success) throw new Error(result.error);
+		return result.data;
+	}
+
+	/** A pending request for 26–28 June protects three days; the job expires the other four. */
+	async function protectThreeDaysThroughExpiry() {
+		at("2028-05-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-06-26", "2028-06-28");
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 4 });
+		return absenceId;
+	}
+
+	it("returns the protected days of a request denied after the deadline to HR review, requestable meanwhile", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await reject(absenceId);
+
+		expect(await reviews()).toEqual([
+			expect.objectContaining({
+				earningYear: 2027,
+				days: 3,
+				reason: "denied_after_deadline",
+				decision: null,
+			}),
+		]);
+		// Retries of the job never expire days under review.
+		expect(await expire(new Date("2028-07-04T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+		expect(await balance2028(new Date("2028-07-04T00:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			remainingDays: 33,
+			earningYears: expect.arrayContaining([
+				expect.objectContaining({ earningYear: 2027, underReview: true, remainingDays: 3 }),
+			]),
+		});
+
+		// The days under review are requestable after the deadline, before the 2028 allowance.
+		at("2028-07-04T08:00:00Z");
+		await requestVacation("2028-08-07", "2028-08-08");
+		expect(await balance2028(new Date("2028-07-04T08:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			pendingDays: 2,
+			remainingDays: 31,
+			earningYears: expect.arrayContaining([
+				expect.objectContaining({
+					earningYear: 2027,
+					underReview: true,
+					usedDays: 2,
+					remainingDays: 1,
+				}),
+			]),
+		});
+	});
+
+	it("returns nothing to review when a request is denied before the deadline", async () => {
+		at("2028-05-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-06-26", "2028-06-28");
+		await reject(absenceId);
+		expect(await reviews()).toEqual([]);
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 7 });
+	});
+
+	it("restores the days of approved vacation cancelled after the deadline to their original year for review", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await approve(absenceId);
+
+		at("2028-07-05T08:00:00Z");
+		session.userId = employeeUserId;
+		const submitted = await submitAbsenceChangeAction({
+			absenceId,
+			kind: "cancel",
+			reason: "I worked those days after all",
+		});
+		if (!submitted.success) throw new Error(submitted.error);
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from approval_stage_assignment where organization_id=$1 and workflow_id=$2 and status='pending'",
+			[fixture.organizationId, submitted.data.workflowId],
+		);
+		await decideAbsenceChange({
+			organizationId: fixture.organizationId,
+			actorEmployeeId: managerEmployeeId,
+			assignmentId: rows[0]?.id as string,
+			action: "approve",
+		});
+
+		expect(await reviews()).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 3, reason: "cancelled_after_deadline" }),
+		]);
+		expect(await balance2028(new Date("2028-07-05T08:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			usedDays: 0,
+			remainingDays: 33,
+		});
+	});
+
+	it("lets an org admin decide a review once: expire only its unused days, or keep them", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await reject(absenceId);
+		at("2028-07-04T08:00:00Z");
+		await requestVacation("2028-08-07", "2028-08-07"); // uses one day under review
+		const [review] = await reviews();
+
+		session.userId = memberUserId;
+		const refused = await decideVacationLeaveReview({
+			reviewId: review.id,
+			decision: "expire",
+			basis: "Notice given",
+		});
+		expect(refused.success).toBe(false);
+
+		session.userId = fixture.ownerUserId;
+		const withoutBasis = await decideVacationLeaveReview({
+			reviewId: review.id,
+			decision: "expire",
+			basis: " ",
+		});
+		expect(withoutBasis).toMatchObject({ success: false, refusal: "basis_required" });
+
+		const decided = await decideVacationLeaveReview({
+			reviewId: review.id,
+			decision: "expire",
+			basis: "Employee was notified on 2 May and chose not to reschedule.",
+		});
+		expect(decided).toMatchObject({
+			success: true,
+			data: { decision: "expired", expiredDays: 2 },
+		});
+		expect(
+			await decideVacationLeaveReview({ reviewId: review.id, decision: "keep", basis: null }),
+		).toMatchObject({ success: false, refusal: "already_decided" });
+		expect(await balance2028(new Date("2028-07-04T08:00:00Z"))).toMatchObject({
+			totalDays: 31,
+			pendingDays: 1,
+			remainingDays: 30,
+		});
+
+		// Another organization's admin can neither see nor decide it.
+		const otherOrganizationId = await fixture.createOrganization();
+		const otherAdmin = await fixture.seedEmployee({
+			organizationId: otherOrganizationId,
+			role: "owner",
+		});
+		session.userId = otherAdmin.userId;
+		session.organizationId = otherOrganizationId;
+		expect(
+			await decideVacationLeaveReview({ reviewId: review.id, decision: "keep", basis: null }),
+		).toMatchObject({ success: false, refusal: "review_not_found" });
+		expect((await getVacationLeaveReviews({ employeeId })).success).toBe(false);
+	});
+
+	it("keeps the days outstanding when HR keeps them", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await reject(absenceId);
+		const [review] = await reviews();
+		expect(
+			await decideVacationLeaveReview({ reviewId: review.id, decision: "keep", basis: null }),
+		).toMatchObject({ success: true, data: { decision: "kept", expiredDays: 0 } });
+		expect(await reviews()).toEqual([expect.objectContaining({ decision: "kept" })]);
+		expect(await balance2028(new Date("2028-07-04T00:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			remainingDays: 33,
+		});
+	});
+});

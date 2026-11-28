@@ -55,30 +55,39 @@ function EarningYearLeaveList({
 						)
 					: null;
 				const days = numberFormat.format(row.remainingDays);
-				const text = row.expired
-					? t("absences.balance.earningYearExpired", "From {year}: expired on {date}", {
-							year: row.earningYear,
-							date: deadline ?? "",
-						})
-					: deadline
-						? t(
-								"absences.balance.earningYearExpiring",
-								"From {year}: {count} days left, available until {date}",
-								{ year: row.earningYear, count: days, date: deadline },
-							)
-						: row.protection === "unclassified"
+				const text = row.underReview
+					? t(
+							"absences.balance.earningYearUnderReview",
+							"From {year}: {count} days left, kept while your employer reviews a request decided after its deadline",
+							{ year: row.earningYear, count: days },
+						)
+					: row.expired
+						? t("absences.balance.earningYearExpired", "From {year}: expired on {date}", {
+								year: row.earningYear,
+								date: deadline ?? "",
+							})
+						: deadline
 							? t(
-									"absences.balance.earningYearOutstanding",
-									"From {year}: {count} days left, kept while your employer reviews the leave rules",
-									{ year: row.earningYear, count: days },
+									"absences.balance.earningYearExpiring",
+									"From {year}: {count} days left, available until {date}",
+									{ year: row.earningYear, count: days, date: deadline },
 								)
-							: t(
-									"absences.balance.earningYearProtected",
-									"From {year}: {count} days left, with no set expiry date",
-									{ year: row.earningYear, count: days },
-								);
+							: row.protection === "unclassified"
+								? t(
+										"absences.balance.earningYearOutstanding",
+										"From {year}: {count} days left, kept while your employer reviews the leave rules",
+										{ year: row.earningYear, count: days },
+									)
+								: t(
+										"absences.balance.earningYearProtected",
+										"From {year}: {count} days left, with no set expiry date",
+										{ year: row.earningYear, count: days },
+									);
 				return (
-					<li key={`${row.earningYear}-${row.portion}`} className="tabular-nums">
+					<li
+						key={`${row.earningYear}-${row.portion}${row.underReview ? "-review" : ""}`}
+						className="tabular-nums"
+					>
 						{text}
 					</li>
 				);

@@ -68,7 +68,15 @@ export type CarriedEarningYearLeave = EarningYearLeave & {
 	debited: boolean;
 	/** Carried again at a later year-end; the successor holds the unused days. */
 	carriedForward?: boolean;
+	/**
+	 * Days returned to HR review after their deadline (#2081): requestable without that deadline
+	 * until HR decides. Keyed `review:<earning-year row id>`.
+	 */
+	underReview?: boolean;
 };
+
+/** The key prefix of the days under HR review carved out of an earning-year row (#2081). */
+export const LEAVE_REVIEW_KEY_PREFIX = "review:";
 
 /** The vacation year's own leave: its earning policy and how much of it is statutory. */
 export interface OwnYearLeaveTerms {
@@ -141,9 +149,13 @@ export function vacationCharges(input: {
 			absence.category.countsAgainstVacation &&
 			(absence.status === "approved" || (!input.settledOnly && absence.status === "pending")),
 	);
-	const charges = chargesByDay(charged, input.year, (absence, date) => {
-		const clipped = clipAbsenceDayRange(absence, { startDate: date, endDate: date });
-		return clipped ? countAbsenceDays(clipped, input.isWorkingDay) : 0;
+	// Each request keeps its submission time: only a timely request protects dated leave (#2081).
+	const charges = charged.flatMap((absence) => {
+		const submittedAt = absence.createdAt ? instantFromDate(absence.createdAt) : undefined;
+		return chargesByDay([absence], input.year, (_, date) => {
+			const clipped = clipAbsenceDayRange(absence, { startDate: date, endDate: date });
+			return clipped ? countAbsenceDays(clipped, input.isWorkingDay) : 0;
+		}).map((charge) => (submittedAt ? { ...charge, submittedAt } : charge));
 	});
 	if (input.previouslyTakenDays > 0)
 		charges.push({ date: `${input.year}-01-01`, days: input.previouslyTakenDays });
@@ -162,9 +174,9 @@ function carriedLeaveBalances(
 		const expiry = establishedExpiry(item);
 		const expired = Boolean(expiry) && compareInstants(now, expiry as Instant) > 0;
 		const usedDays = used.get(item.key) ?? 0;
-		// Before the job runs, a passed deadline already drops the unused days; once it ran, the
-		// remaining capacity is exactly what was used by the deadline.
-		const counted = expired && !item.debited ? usedDays : item.capacity;
+		// A passed deadline leaves only the days used by it, whether or not the job already ran:
+		// days a timely request held and later released go to HR review, never back here (#2081).
+		const counted = expired ? usedDays : item.capacity;
 		days += counted;
 		rows.push({
 			earningYear: item.earningYear,
@@ -176,6 +188,7 @@ function carriedLeaveBalances(
 			remainingDays: expired ? 0 : round2(Math.max(0, item.capacity - usedDays)),
 			expiryDate: expiry ? dateFromInstant(expiry) : null,
 			expired,
+			...(item.underReview ? { underReview: true } : {}),
 		});
 	}
 	return { days: round2(days), rows };

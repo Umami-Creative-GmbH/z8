@@ -4,6 +4,7 @@ import {
 	type LeaveExpiryRules,
 	vacationAllowance,
 	vacationEarningYearLeave,
+	vacationLeaveReview,
 	vacationPolicyExpiryClassification,
 } from "@/db/schema";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
@@ -53,6 +54,11 @@ export interface StoredEarningYearLeave extends EarningYearLeave {
 	timezone: string;
 	/** Carried again at a later year-end: the successor row now holds the unused days. */
 	carriedForward: boolean;
+	/**
+	 * Days returned to HR review after the deadline (#2081) and not expired by HR: part of
+	 * `capacity`, but without the row's deadline.
+	 */
+	reviewDays: number;
 }
 
 /**
@@ -89,6 +95,31 @@ export async function loadCarriedEarningYearLeave(
 			),
 		);
 	const carriedForward = new Set(successors.map((row) => row.carriedFromId));
+	const reviews = await database
+		.select({
+			leaveId: vacationLeaveReview.leaveId,
+			days: vacationLeaveReview.days,
+			expiredDays: vacationLeaveReview.expiredDays,
+		})
+		.from(vacationLeaveReview)
+		.where(
+			and(
+				eq(vacationLeaveReview.organizationId, input.organizationId),
+				inArray(
+					vacationLeaveReview.leaveId,
+					rows.map((row) => row.id),
+				),
+			),
+		);
+	const reviewed = new Map<string, { open: number; expired: number }>();
+	for (const review of reviews) {
+		const sum = reviewed.get(review.leaveId) ?? { open: 0, expired: 0 };
+		const expired = Number(review.expiredDays);
+		reviewed.set(review.leaveId, {
+			open: sum.open + Number(review.days) - expired,
+			expired: sum.expired + expired,
+		});
+	}
 	const classifications = await loadLeaveExpiryClassifications(database, {
 		organizationId: input.organizationId,
 		policyIds: rows.map((row) => row.earningPolicyId),
@@ -97,6 +128,7 @@ export async function loadCarriedEarningYearLeave(
 	for (const row of rows) {
 		const days = Number(row.days);
 		const expiredDays = Number(row.expiredDays);
+		const review = reviewed.get(row.id);
 		const leave: StoredEarningYearLeave = {
 			key: row.id,
 			transferId: row.transferId,
@@ -110,10 +142,11 @@ export async function loadCarriedEarningYearLeave(
 			days,
 			expiredDays,
 			expiredAt: row.expiredAt,
-			capacity: Math.round((days - expiredDays) * 100) / 100,
+			capacity: Math.round((days - expiredDays - (review?.expired ?? 0)) * 100) / 100,
 			configuredExpiry: row.configuredExpiryDate ? instantFromDate(row.configuredExpiryDate) : null,
 			timezone: row.timezone,
 			carriedForward: carriedForward.has(row.id),
+			reviewDays: Math.round((review?.open ?? 0) * 100) / 100,
 		};
 		result.set(row.employeeId, [...(result.get(row.employeeId) ?? []), leave]);
 	}

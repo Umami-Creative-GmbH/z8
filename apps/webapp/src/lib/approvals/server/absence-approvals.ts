@@ -11,7 +11,14 @@ import {
 	timeRecord,
 } from "@/db/schema";
 import { notifyAbsenceDeputies } from "@/lib/absences/deputy-notifier";
-import { getAbsenceDays } from "@/lib/absences/absence-days-resolver";
+import {
+	type AbsenceDaysDatabase,
+	getAbsenceDays,
+} from "@/lib/absences/absence-days-resolver";
+import {
+	returnReleasedLeaveToReview,
+	snapshotLeaveHeldByAbsence,
+} from "@/lib/absences/leave-review";
 import { loadAbsenceEngagementRefusal } from "@/lib/absences/absence-engagement";
 import { ENGAGEMENT_CATEGORY_REFUSAL_MESSAGES } from "@/lib/absences/category-rules";
 import type { VacationOverrideSummary } from "@/lib/absences/sick-vacation-override";
@@ -1049,6 +1056,19 @@ function persistAbsenceStatus(
 				organizationId: currentEmployee.organizationId,
 				absenceId: entityId,
 			});
+			// A denial after a leave deadline returns the days the request protected to HR
+			// review instead of letting them lapse (#2081).
+			const heldBeforeDenial =
+				status === "rejected"
+					? await snapshotLeaveHeldByAbsence(
+							dbService.db as unknown as AbsenceDaysDatabase,
+							{
+								organizationId: currentEmployee.organizationId,
+								absenceId: entityId,
+								at: finalizedAt,
+							},
+						)
+					: null;
 			const updatedRows = await dbService.db
 				.update(absenceEntry)
 				.set({
@@ -1084,6 +1104,15 @@ function persistAbsenceStatus(
 			if (updatedRows.length !== 1 || updatedRows[0]?.id !== entityId) {
 				throw new Error("Scoped pending absence was not found");
 			}
+			await returnReleasedLeaveToReview(
+				dbService.db as unknown as AbsenceDaysDatabase,
+				heldBeforeDenial,
+				{
+					reason: "denied_after_deadline",
+					absenceId: entityId,
+					returnedBy: currentEmployee.userId,
+				},
+			);
 
 			const updatedAbsence = await dbService.db.query.absenceEntry.findFirst({
 				where: and(

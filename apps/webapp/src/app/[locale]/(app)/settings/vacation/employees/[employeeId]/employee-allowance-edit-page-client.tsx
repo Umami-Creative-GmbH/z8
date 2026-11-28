@@ -11,6 +11,7 @@ import {
 	OverdrawnVacationBadge,
 	VacationAllowanceExplanation,
 } from "@/components/absences/vacation-allowance-explanation";
+import { VacationLeaveReviewCard } from "@/components/absences/vacation-leave-review-card";
 import { VacationPolicyConfigurationMessage } from "@/components/absences/vacation-policy-configuration-message";
 import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { SettingsLoadError } from "@/components/settings/settings-load-error";
@@ -560,6 +561,9 @@ export function EmployeeAllowanceEditPageClient({
 						</form>
 					</CardContent>
 				</Card>
+				<div className="min-w-0 empty:hidden lg:col-span-3">
+					<VacationLeaveReviewCard employeeId={employeeId} onDecided={reload} />
+				</div>
 				{historicalAdminOrganizationId && (
 					// Supporting history below the allowance it explains.
 					<div className="min-w-0 lg:col-span-3">
