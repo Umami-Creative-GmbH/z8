@@ -165,6 +165,52 @@ describe("year-end keeps each earning year and its earning policy", () => {
 		]);
 	});
 
+	it("keeps restored and reviewed days undated when they join a stored row, and never forfeits them", () => {
+		const frozen = instant("2028-06-30T21:59:59.999Z");
+		const plan = planYearEndCarryover({
+			leave: [
+				leave({
+					key: "11111111-1111-1111-1111-111111111111",
+					earningYear: 2026,
+					capacity: 4,
+					protection: "policy_terms",
+					configuredExpiry: instant("2029-06-30T21:59:59.999Z"),
+				}),
+				leave({
+					key: "restored:22222222-2222-2222-2222-222222222222",
+					earningYear: 2026,
+					capacity: 5,
+					protection: "policy_terms",
+					undated: true,
+				}),
+				leave({
+					key: "review:11111111-1111-1111-1111-111111111111",
+					earningYear: 2026,
+					capacity: 2,
+					protection: "policy_terms",
+					undated: true,
+				}),
+			],
+			used: new Map(),
+			sourceYear: 2028,
+			yearEnd: instant("2028-12-31T22:59:59.999Z"),
+			allowCarryover: false,
+			maxCarryoverDays: null,
+			receivingExpiry: frozen,
+		});
+		// Carryover is disallowed: only the dated stored days are forfeited.
+		expect(plan.carried).toEqual([
+			expect.objectContaining({
+				key: "11111111-1111-1111-1111-111111111111",
+				days: 7,
+				undatedDays: 7,
+				forfeitedDays: 4,
+				// No dated day carries, so the row takes no deadline.
+				configuredExpiry: null,
+			}),
+		]);
+	});
+
 	it("applies the cap and permission only to leave governed by the policy terms", () => {
 		const plan = planYearEndCarryover({
 			leave: [
