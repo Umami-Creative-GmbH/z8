@@ -19,7 +19,8 @@ export interface LeaveExpiryClassification {
  * How expiry treats a piece of earning-year leave:
  * - `unclassified`: the earning policy has no designation; the days stay outstanding.
  * - `german_protection`: German leave-expiry rules; the policy's cap and deadline alone never
- *   establish lapse (later tickets add notice- and illness-based expiry).
+ *   establish lapse. HR's confirmation of continuous incapacity establishes the 15-month deadline
+ *   (#2085); notice-based expiry follows separately.
  * - `policy_terms`: HR chose the policy's own terms; cap, permission and deadline apply.
  * - `separate_terms`: extra contractual days for which HR recorded separate terms; they follow the
  *   policy's cap, permission and deadline.
@@ -58,6 +59,11 @@ export interface EarningYearLeave {
 	capacity: number;
 	/** The policy's frozen deadline (last valid instant); applies only where established. */
 	configuredExpiry: Temporal.Instant | null;
+	/**
+	 * The 15-month deadline of the earning year, set only once HR confirmed the employee's
+	 * continuous incapacity through it (#2085). Establishes the expiry of German-protected leave.
+	 */
+	incapacityExpiry?: Temporal.Instant | null;
 }
 
 /** Absence days charged on one organization-local calendar day (`YYYY-MM-DD`). */
@@ -74,7 +80,24 @@ export interface LeaveCharge {
 
 /** The deadline that applies to this leave, or null when none is established. */
 export function establishedExpiry(leave: EarningYearLeave): Temporal.Instant | null {
-	return establishesExpiry(leave.protection) ? leave.configuredExpiry : null;
+	if (establishesExpiry(leave.protection)) return leave.configuredExpiry;
+	if (leave.protection === "german_protection") return leave.incapacityExpiry ?? null;
+	return null;
+}
+
+/**
+ * The German 15-month rule (#2085): leave of a year the employee was continuously unable to work
+ * through lapses 15 months after that year ended, so it is valid through the last instant of
+ * 31 March two years later, in the organization's timezone.
+ */
+export function continuousIncapacityDeadline(
+	leaveYear: number,
+	timezone: string,
+): Temporal.Instant {
+	return Temporal.PlainDate.from({ year: leaveYear + 2, month: 4, day: 1 })
+		.toZonedDateTime(timezone)
+		.toInstant()
+		.subtract({ milliseconds: 1 });
 }
 
 const PORTION_ORDER: Record<EarningYearLeavePortion, number> = {

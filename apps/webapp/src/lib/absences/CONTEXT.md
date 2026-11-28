@@ -57,6 +57,8 @@ For expiry based on an employee notice, HR’s documented finding that the emplo
 **Continuous incapacity for leave expiry**:
 For the German 15-month rule, HR confirms that the employee was unable to work throughout the leave year and remained so through the deadline 15 months after the end of that year. If the employee worked part of the year or the evidence has a gap, the days remain outstanding for individual review.
 
+The deadline is the end of 31 March two years after the leave year, in the organization's timezone. HR can confirm continuous incapacity only after it has passed, with the evidence relied on; the confirmation is final and applies to that year's leave earned under a policy designated for German rules. It then counts as that leave's established expiry, so the charge order, timely-request protection and automatic expiry below apply to it.
+
 A vacation request submitted by the expiry deadline protects the requested days that fall on or before that deadline while approval is pending. Approval charges those days to the original balance. A denial after the deadline returns them to HR for individual review. If approved vacation is cancelled after its original expiry deadline, the returned days are restored to their original leave year and are available to request while HR reviews the circumstances.
 
 After the deadline has passed and HR has documented that the applicable expiry conditions are met, Z8 automatically expires the eligible unused days. Days protected by a timely pending request remain outstanding. See [ADR 0007](docs/adr/0007-timely-requests-protect-dated-leave-and-released-days-return-to-review.md).

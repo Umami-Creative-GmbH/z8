@@ -13,7 +13,7 @@
  * now uses the released days keeps them charged.
  */
 import "server-only";
-import { and, desc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import {
 	absenceEntry,
@@ -23,6 +23,7 @@ import {
 	type VacationLeaveReviewDecision,
 	type VacationLeaveReviewReason,
 	vacationCarryoverTransfer,
+	vacationContinuousIncapacityReview,
 	vacationEarningYearLeave,
 	vacationLeaveReview,
 } from "@/db/schema";
@@ -116,7 +117,27 @@ export async function snapshotLeaveHeldPastDeadline(
 				eq(vacationEarningYearLeave.organizationId, input.organizationId),
 				eq(vacationEarningYearLeave.employeeId, input.employeeId),
 				inArray(vacationEarningYearLeave.receivingYear, years),
-				lt(vacationEarningYearLeave.configuredExpiryDate, dateFromInstant(input.at)),
+				or(
+					lt(vacationEarningYearLeave.configuredExpiryDate, dateFromInstant(input.at)),
+					// The 15-month deadline HR established by confirming continuous incapacity (#2085).
+					exists(
+						database
+							.select({ id: vacationContinuousIncapacityReview.id })
+							.from(vacationContinuousIncapacityReview)
+							.where(
+								and(
+									eq(vacationContinuousIncapacityReview.organizationId, input.organizationId),
+									eq(vacationContinuousIncapacityReview.employeeId, input.employeeId),
+									eq(
+										vacationContinuousIncapacityReview.leaveYear,
+										vacationEarningYearLeave.earningYear,
+									),
+									eq(vacationContinuousIncapacityReview.finding, "continuous"),
+									lt(vacationContinuousIncapacityReview.deadline, dateFromInstant(input.at)),
+								),
+							),
+					),
+				),
 				gt(vacationEarningYearLeave.days, "0"),
 			),
 		)
