@@ -21,3 +21,8 @@ CREATE INDEX IF NOT EXISTS "vacation_leave_review_held_idx" ON "vacation_leave_r
 --    leave in full, so they never lost leave before its policy was classified. Earlier transfers
 --    (false) are the only ones the historical leave loss review (#2087) examines.
 ALTER TABLE "vacation_carryover_transfer" ADD COLUMN IF NOT EXISTS "earning_year_plan" boolean DEFAULT false NOT NULL;
+--> statement-breakpoint
+-- 4. When the employee submitted the vacation request (#2081): only a request submitted by a leave
+--    deadline protects its days on or before it. Absences recorded without a request (a manager's
+--    record, an import) have none, so only their dates decide which leave they use.
+ALTER TABLE "absence_entry" ADD COLUMN IF NOT EXISTS "request_submitted_at" timestamp with time zone;

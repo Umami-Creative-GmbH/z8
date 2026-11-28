@@ -113,6 +113,8 @@ export interface AbsenceWithCategory {
 	approvedAt: Date | null;
 	rejectionReason: string | null;
 	createdAt: Date;
+	/** When the employee submitted the request; null when recorded without one (#2081). */
+	requestSubmittedAt?: Date | null;
 }
 
 /** An absence with its absence days, resolved on the server (Absences ADR 0001). */

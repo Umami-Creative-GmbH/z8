@@ -150,7 +150,10 @@ export function vacationCharges(input: {
 	);
 	// Each request keeps its submission time: only a timely request protects dated leave (#2081).
 	const charges = charged.flatMap((absence) => {
-		const submittedAt = absence.createdAt ? instantFromDate(absence.createdAt) : undefined;
+		// A record made without a request (a manager's record, an import) is judged by its dates.
+		const submittedAt = absence.requestSubmittedAt
+			? instantFromDate(absence.requestSubmittedAt)
+			: undefined;
 		return chargesByDay([absence], input.year, (_, date) => {
 			const clipped = clipAbsenceDayRange(absence, { startDate: date, endDate: date });
 			return clipped ? countAbsenceDays(clipped, input.isWorkingDay) : 0;

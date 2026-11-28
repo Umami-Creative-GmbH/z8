@@ -322,6 +322,33 @@ describe("vacation requests are allocated and protect pending days (#2081)", () 
 		});
 	});
 
+	it("charges vacation a manager records after the deadline for days on or before it to the dated leave", async () => {
+		const { recordAbsenceForEmployee } = await import("@/app/[locale]/(app)/team/absences/actions");
+		// Recorded after the fact: the employee was on vacation on 26-28 June.
+		at("2028-07-03T08:00:00Z");
+		session.userId = managerUserId;
+		const recorded = await recordAbsenceForEmployee({
+			employeeId,
+			categoryId,
+			startDate: "2028-06-26",
+			endDate: "2028-06-28",
+			startPeriod: "full_day",
+			endPeriod: "full_day",
+		});
+		if (!recorded.success) throw new Error(recorded.error);
+		// The row's database default timestamp is the real clock; give it the recording time.
+		await fixture.pool.query(
+			"update absence_entry set created_at=$3 where organization_id=$1 and employee_id=$2",
+			[fixture.organizationId, employeeId, new Date("2028-07-03T08:00:00Z")],
+		);
+		expect(await expire(new Date("2028-07-03T09:00:00Z"))).toMatchObject({ daysExpired: 4 });
+		expect(await balance2028(new Date("2028-07-03T09:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			usedDays: 3,
+			remainingDays: 30,
+		});
+	});
+
 	it("does not protect days of a request submitted after the deadline", async () => {
 		at("2028-07-01T06:00:00Z");
 		await requestVacation("2028-06-26", "2028-06-28");

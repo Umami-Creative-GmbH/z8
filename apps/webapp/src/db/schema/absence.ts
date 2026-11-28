@@ -91,7 +91,9 @@ export const absenceCategoryNotice = pgTable(
 	},
 	(table) => [
 		unique("absenceCategoryNotice_categoryId_unique").on(table.categoryId),
-		index("absenceCategoryNotice_pending_idx").on(table.createdAt).where(sql`delivered_at IS NULL`),
+		index("absenceCategoryNotice_pending_idx")
+			.on(table.createdAt)
+			.where(sql`delivered_at IS NULL`),
 	],
 );
 
@@ -139,6 +141,11 @@ export const absenceEntry = pgTable(
 		approvedBy: uuid("approved_by").references(() => employee.id),
 		approvedAt: timestamp("approved_at"),
 		rejectionReason: text("rejection_reason"),
+		/**
+		 * When the employee submitted the request (#2081, migration 0354); null for an absence
+		 * recorded without a request, such as a manager's record or an import.
+		 */
+		requestSubmittedAt: timestamp("request_submitted_at", { withTimezone: true }),
 
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at")
@@ -220,10 +227,9 @@ export const absenceSetting = pgTable("absence_setting", {
 	workingWeekNoticeDismissedAt: timestamp("working_week_notice_dismissed_at", {
 		withTimezone: true,
 	}),
-	workingWeekNoticeDismissedBy: text("working_week_notice_dismissed_by").references(
-		() => user.id,
-		{ onDelete: "set null" },
-	),
+	workingWeekNoticeDismissedBy: text("working_week_notice_dismissed_by").references(() => user.id, {
+		onDelete: "set null",
+	}),
 	updatedAt: timestamp("updated_at", { withTimezone: true })
 		.defaultNow()
 		.$onUpdate(() => currentTimestamp())

@@ -424,6 +424,7 @@ export async function adjustVacationAbsencesForSickness(input: {
 					// The split-off part keeps the request's submission time, so a request made by a
 					// deadline still protects its days (#2081).
 					createdAt: vacation.createdAt,
+					requestSubmittedAt: vacation.requestSubmittedAt,
 					canonicalRecordId,
 				})
 				.returning({ id: absenceEntry.id });
