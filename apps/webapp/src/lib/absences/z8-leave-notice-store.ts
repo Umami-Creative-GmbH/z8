@@ -265,8 +265,6 @@ export async function prepareZ8LeaveNotice(
 		.select({
 			id: employee.id,
 			userId: employee.userId,
-			firstName: employee.firstName,
-			lastName: employee.lastName,
 			userName: user.name,
 			email: user.email,
 			organizationName: organization.name,
@@ -318,7 +316,8 @@ export async function prepareZ8LeaveNotice(
 			organizationId: input.organizationId,
 		}),
 		employeeName:
-			[target.firstName, target.lastName].filter(Boolean).join(" ").trim() || target.userName,
+			// The user's name is the employee's name source of truth (deprecated employee columns).
+			target.userName,
 		organizationName: target.organizationName,
 		leaveYear: input.leaveYear,
 		days,
