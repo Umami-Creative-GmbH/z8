@@ -43,6 +43,8 @@ import type { LeaveYearNoticeCoverage } from "@/lib/absences/leave-notice-covera
 import type { LeaveNoticeProposal } from "@/lib/absences/leave-notice-proposal";
 import type {
 	ExternalLeaveNoticeRecord,
+	LeaveExpiryHistoryEntry,
+	LeaveNoticeCorrectionRecord,
 	LeaveNoticeRefusalCode,
 	Z8LeaveNoticeRecord,
 } from "@/lib/absences/leave-notice-store";
@@ -53,6 +55,13 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import { runWithBusyState } from "../run-with-busy-state";
+import {
+	type CorrectableLeaveNotice,
+	CorrectLeaveNoticeDeadlinePanel,
+	LeaveExpiryHistoryList,
+	LeaveNoticeCorrectionControl,
+	LeaveNoticeCorrectionList,
+} from "./leave-notice-corrections";
 import {
 	PrepareZ8LeaveNoticePanel,
 	ReviewZ8LeaveNoticePanel,
@@ -66,6 +75,8 @@ interface LeaveNoticesView {
 	z8Notices: Z8LeaveNoticeRecord[];
 	proposals: LeaveNoticeProposal[];
 	coverage: LeaveYearNoticeCoverage[] | null;
+	corrections: LeaveNoticeCorrectionRecord[];
+	expiryHistory: LeaveExpiryHistoryEntry[];
 }
 
 /** What the opportunity assessment names: either kind of notice. */
@@ -131,6 +142,30 @@ const LEAVE_NOTICE_REFUSALS = {
 		"settings.vacation.leaveNotices.alreadyAcknowledged",
 		"This notice is already acknowledged.",
 	],
+	correction_basis_required: [
+		"settings.vacation.leaveNotices.correction.basisRequired",
+		"Record why the notice's deadline was wrong and the corrected one applies.",
+	],
+	deadline_unchanged: [
+		"settings.vacation.leaveNotices.correction.deadlineUnchanged",
+		"The corrected deadline must differ from the notice's deadline.",
+	],
+	already_corrected: [
+		"settings.vacation.leaveNotices.correction.alreadyCorrected",
+		"This notice's deadline is already corrected; its expired days were restored then.",
+	],
+	notice_suspended: [
+		"settings.vacation.leaveNotices.correction.noticeSuspended",
+		"This notice's deadline was corrected; document the opportunity on the corrected notice.",
+	],
+	correction_not_found: [
+		"settings.vacation.leaveNotices.correction.notFound",
+		"Deadline correction not found.",
+	],
+	correction_mismatch: [
+		"settings.vacation.leaveNotices.correction.mismatch",
+		"A corrected notice must cover the corrected notice's leave year and state the confirmed corrected deadline.",
+	],
 } satisfies RefusalMessages<LeaveNoticeRefusalCode>;
 
 function useDeliveryMethodLabel() {
@@ -158,6 +193,9 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 	const [assessing, setAssessing] = useState<AssessableLeaveNotice | null>(null);
 	const [prepareOpen, setPrepareOpen] = useState(false);
 	const [reviewing, setReviewing] = useState<Z8LeaveNoticeRecord | null>(null);
+	const [correcting, setCorrecting] = useState<CorrectableLeaveNotice | null>(null);
+	/** The correction a corrected notice being recorded or prepared gives (#2086). */
+	const [correctionFor, setCorrectionFor] = useState<LeaveNoticeCorrectionRecord | null>(null);
 	const generation = useRef(0);
 
 	const load = useCallback(async () => {
@@ -197,14 +235,24 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 					</CardDescription>
 				</div>
 				<div className="flex flex-wrap gap-2">
-					<Button type="button" onClick={() => setPrepareOpen(true)} disabled={!view}>
+					<Button
+						type="button"
+						onClick={() => {
+							setCorrectionFor(null);
+							setPrepareOpen(true);
+						}}
+						disabled={!view}
+					>
 						<IconMailPlus aria-hidden="true" className="mr-2 size-4" />
 						{t("settings.vacation.leaveNotices.z8.prepareAction", "Prepare notice")}
 					</Button>
 					<Button
 						type="button"
 						variant="outline"
-						onClick={() => setRecordOpen(true)}
+						onClick={() => {
+							setCorrectionFor(null);
+							setRecordOpen(true);
+						}}
 						disabled={!view}
 					>
 						<IconFilePlus aria-hidden="true" className="mr-2 size-4" />
@@ -216,16 +264,32 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 				{view ? (
 					<>
 						<LeaveNoticeCoverageTable coverage={view.coverage} />
+						<LeaveNoticeCorrectionList
+							corrections={view.corrections}
+							onRecordCorrectedNotice={(correction) => {
+								setCorrectionFor(correction);
+								setRecordOpen(true);
+							}}
+							onPrepareCorrectedNotice={(correction) => {
+								setCorrectionFor(correction);
+								setPrepareOpen(true);
+							}}
+						/>
 						<Z8LeaveNoticeList
 							notices={view.z8Notices}
+							correctedNoticeIds={new Set(view.corrections.map((row) => row.noticeId))}
 							onReview={setReviewing}
 							onAssess={setAssessing}
+							onCorrect={setCorrecting}
 						/>
 						<LeaveNoticeList
 							notices={view.notices}
+							correctedNoticeIds={new Set(view.corrections.map((row) => row.noticeId))}
 							showEmpty={view.z8Notices.length === 0}
 							onAssess={setAssessing}
+							onCorrect={setCorrecting}
 						/>
+						<LeaveExpiryHistoryList entries={view.expiryHistory} />
 					</>
 				) : loadFailed ? (
 					<SettingsLoadError
@@ -241,20 +305,23 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 			</CardContent>
 			{view ? (
 				<RecordExternalLeaveNoticePanel
+					key={correctionFor?.id ?? "new"}
 					open={recordOpen}
 					onOpenChange={setRecordOpen}
 					employeeId={employeeId}
 					defaultLeaveYear={view.year}
+					correction={correctionFor}
 					onRecorded={() => void load()}
 				/>
 			) : null}
 			{view ? (
 				<PrepareZ8LeaveNoticePanel
-					key={view.proposals.map((proposal) => proposal.leaveYear).join(",")}
+					key={`${view.proposals.map((proposal) => proposal.leaveYear).join(",")}:${correctionFor?.id ?? "new"}`}
 					open={prepareOpen}
 					onOpenChange={setPrepareOpen}
 					employeeId={employeeId}
 					proposals={view.proposals}
+					correction={correctionFor}
 					refusals={LEAVE_NOTICE_REFUSALS}
 					onPrepared={(notice) => {
 						setReviewing(notice);
@@ -279,6 +346,16 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 						if (!open) setAssessing(null);
 					}}
 					onDocumented={() => void load()}
+				/>
+			) : null}
+			{correcting ? (
+				<CorrectLeaveNoticeDeadlinePanel
+					notice={correcting}
+					refusals={LEAVE_NOTICE_REFUSALS}
+					onOpenChange={(open) => {
+						if (!open) setCorrecting(null);
+					}}
+					onCorrected={() => void load()}
 				/>
 			) : null}
 		</Card>
@@ -341,12 +418,17 @@ function LeaveNoticeCoverageTable({ coverage }: { coverage: LeaveYearNoticeCover
 
 function LeaveNoticeList({
 	notices,
+	correctedNoticeIds,
 	showEmpty,
 	onAssess,
+	onCorrect,
 }: {
 	notices: ExternalLeaveNoticeRecord[];
+	/** Notices whose deadline HR corrected (#2086): kept as given, but suspended. */
+	correctedNoticeIds: ReadonlySet<string>;
 	showEmpty: boolean;
 	onAssess: (notice: ExternalLeaveNoticeRecord) => void;
+	onCorrect: (notice: ExternalLeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
@@ -427,11 +509,23 @@ function LeaveNoticeList({
 								})}
 							</p>
 						</div>
-					) : (
+					) : correctedNoticeIds.has(notice.id) ? null : (
 						<Button type="button" size="sm" variant="outline" onClick={() => onAssess(notice)}>
 							{t("settings.vacation.leaveNotices.documentOpportunity", "Document opportunity")}
 						</Button>
 					)}
+					{notice.correctionId ? (
+						<p className="text-sm text-muted-foreground">
+							{t(
+								"settings.vacation.leaveNotices.correction.isCorrectedNotice",
+								"Corrected notice: replaces a notice whose deadline was wrong.",
+							)}
+						</p>
+					) : null}
+					<LeaveNoticeCorrectionControl
+						corrected={correctedNoticeIds.has(notice.id)}
+						onCorrect={() => onCorrect(notice)}
+					/>
 				</li>
 			))}
 		</ul>
@@ -451,26 +545,30 @@ function RecordExternalLeaveNoticePanel({
 	onOpenChange,
 	employeeId,
 	defaultLeaveYear,
+	correction,
 	onRecorded,
 }: {
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	employeeId: string;
 	defaultLeaveYear: number;
+	/** Recording the corrected notice of this deadline correction (#2086). */
+	correction: LeaveNoticeCorrectionRecord | null;
 	onRecorded: () => void;
 }) {
 	const { t } = useTranslate();
+	const displayContext = useDisplayContext();
 	const methodLabel = useDeliveryMethodLabel();
 	const [loading, setLoading] = useState(false);
 	const required = t("settings.vacation.leaveNotices.required", "Required");
 	const form = useForm({
 		defaultValues: {
-			leaveYear: String(defaultLeaveYear),
+			leaveYear: String(correction?.leaveYear ?? defaultLeaveYear),
 			days: "",
 			deliveredOn: "",
 			deliveryMethod: "letter" as ExternalLeaveNoticeDeliveryMethod,
 			deliveryDetails: "",
-			deadline: "",
+			deadline: correction?.correctedDeadlineDate ?? "",
 			supportingDocuments: "",
 			requestedToTakeLeave: false,
 			warnedOfLapse: false,
@@ -488,6 +586,7 @@ function RecordExternalLeaveNoticePanel({
 					requestedToTakeLeave: value.requestedToTakeLeave,
 					warnedOfLapse: value.warnedOfLapse,
 					supportingDocuments: value.supportingDocuments.trim() || null,
+					correctionId: correction?.id ?? null,
 				});
 				if (result.success) {
 					toast.success(t("settings.vacation.leaveNotices.recorded", "Leave notice recorded"));
@@ -512,13 +611,31 @@ function RecordExternalLeaveNoticePanel({
 			<ActionPanelContent>
 				<ActionPanelHeader>
 					<ActionPanelTitle>
-						{t("settings.vacation.leaveNotices.recordTitle", "Record a notice given outside Z8")}
+						{correction
+							? t(
+									"settings.vacation.leaveNotices.correction.recordTitle",
+									"Record the corrected notice given outside Z8",
+								)
+							: t("settings.vacation.leaveNotices.recordTitle", "Record a notice given outside Z8")}
 					</ActionPanelTitle>
 					<ActionPanelDescription>
-						{t(
-							"settings.vacation.leaveNotices.recordDescription",
-							"Your dated attestation of the notice. It is final; a notice that covers more days needs a new attestation.",
-						)}
+						{correction
+							? t(
+									"settings.vacation.leaveNotices.correction.recordDescription",
+									"Your dated attestation of the corrected notice for {year}. It must state the confirmed corrected deadline, {deadline}. Document the employee's opportunity to take the days afterwards.",
+									{
+										year: correction.leaveYear,
+										deadline: formatPlainDate(
+											parsePlainDate(correction.correctedDeadlineDate),
+											displayContext.locale,
+											"dateMedium",
+										),
+									},
+								)
+							: t(
+									"settings.vacation.leaveNotices.recordDescription",
+									"Your dated attestation of the notice. It is final; a notice that covers more days needs a new attestation.",
+								)}
 					</ActionPanelDescription>
 				</ActionPanelHeader>
 				<form
@@ -544,6 +661,7 @@ function RecordExternalLeaveNoticePanel({
 										<Input
 											id="leaveNoticeYear"
 											inputMode="numeric"
+											readOnly={correction !== null}
 											value={field.state.value}
 											onChange={(event) => field.handleChange(event.target.value)}
 											onBlur={field.handleBlur}
@@ -620,6 +738,7 @@ function RecordExternalLeaveNoticePanel({
 										<Input
 											id="leaveNoticeDeadline"
 											type="date"
+											readOnly={correction !== null}
 											value={field.state.value}
 											onChange={(event) => field.handleChange(event.target.value)}
 											onBlur={field.handleBlur}

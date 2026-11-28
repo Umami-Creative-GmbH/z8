@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+	boolean,
 	check,
 	decimal,
 	foreignKey,
@@ -11,9 +12,14 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
-import { organization } from "../auth-schema";
+import { organization, user } from "../auth-schema";
 import { employee } from "./organization";
-import { type EarningYearLeavePortion, vacationEarningYearLeave } from "./vacation";
+import {
+	type EarningYearLeavePortion,
+	vacationAllowance,
+	vacationEarningYearLeave,
+} from "./vacation";
+import { vacationLeaveNoticeCorrection } from "./vacation-leave-notice";
 
 /** Where the leave notice behind a notice-based expiry was given: outside Z8 or through Z8. */
 export type LeaveNoticeSource = "external" | "z8";
@@ -76,6 +82,67 @@ export const vacationLeaveNoticeExpiry = pgTable(
 		check(
 			"vacation_leave_notice_expiry_days_check",
 			sql`${table.expiredDays} >= 0 AND ${table.expiredDays} <= ${table.coveredDays}`,
+		),
+	],
+);
+
+/**
+ * The reversal of one notice-based expiry (#2086) after HR confirmed the notice's deadline was
+ * wrong: exactly the expired days return to their original earning year. While the earning-year
+ * row's receiving year is the current one and the row was not carried on, they go back onto the
+ * row (`restoredInPlace`: its `expired_days` and the receiving allowance's live total change
+ * back); otherwise they count as restored leave of that earning year, without a deadline, in
+ * `restoredIntoYear`. One per expiry, so the same days are never restored twice. Final (migration
+ * 0353).
+ */
+export const vacationLeaveNoticeExpiryReversal = pgTable(
+	"vacation_leave_notice_expiry_reversal",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		correctionId: uuid("correction_id").notNull(),
+		expiryId: uuid("expiry_id")
+			.notNull()
+			.references(() => vacationLeaveNoticeExpiry.id, { onDelete: "cascade" }),
+		leaveId: uuid("leave_id")
+			.notNull()
+			.references(() => vacationEarningYearLeave.id, { onDelete: "cascade" }),
+		earningYear: integer("earning_year").notNull(),
+		earningPolicyId: uuid("earning_policy_id").references(() => vacationAllowance.id, {
+			onDelete: "set null",
+		}),
+		portion: text("portion").$type<EarningYearLeavePortion>().notNull(),
+		restoredDays: decimal("restored_days").notNull(),
+		restoredIntoYear: integer("restored_into_year").notNull(),
+		restoredInPlace: boolean("restored_in_place").notNull(),
+		reversedBy: text("reversed_by").references(() => user.id, { onDelete: "set null" }),
+		reversedAt: timestamp("reversed_at", { withTimezone: true }).notNull(),
+	},
+	(table) => [
+		uniqueIndex("vacation_leave_notice_expiry_reversal_expiry_idx").on(table.expiryId),
+		index("vacation_leave_notice_expiry_reversal_employee_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.restoredIntoYear,
+		),
+		foreignKey({
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		foreignKey({
+			columns: [table.correctionId, table.organizationId],
+			foreignColumns: [
+				vacationLeaveNoticeCorrection.id,
+				vacationLeaveNoticeCorrection.organizationId,
+			],
+		}).onDelete("cascade"),
+		check("vacation_leave_notice_expiry_reversal_days_check", sql`${table.restoredDays} > 0`),
+		check(
+			"vacation_leave_notice_expiry_reversal_portion_check",
+			sql`${table.portion} IN ('all','statutory','extra')`,
 		),
 	],
 );

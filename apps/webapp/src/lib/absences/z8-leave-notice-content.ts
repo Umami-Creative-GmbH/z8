@@ -29,6 +29,11 @@ export async function composeZ8LeaveNotice(input: {
 	days: number;
 	/** Organization-local deadline, valid through its end. */
 	deadline: Temporal.PlainDate;
+	/**
+	 * A corrected notice (#2086): the incorrect deadline an earlier notice stated, which this notice
+	 * replaces.
+	 */
+	replacesDeadline?: Temporal.PlainDate;
 	/** Where the employee requests vacation. */
 	actionUrl: string;
 }): Promise<ComposedLeaveNotice> {
@@ -38,6 +43,9 @@ export async function composeZ8LeaveNotice(input: {
 		year: input.leaveYear,
 		days: input.days,
 		deadline,
+		previousDeadline: input.replacesDeadline
+			? formatPlainDate(input.replacesDeadline, locale, "weekdayDateLong")
+			: "",
 		organization: input.organizationName,
 		name: input.employeeName,
 	};
@@ -53,6 +61,15 @@ export async function composeZ8LeaveNotice(input: {
 			"You still have {days, plural, one {# day} other {# days}} of vacation from leave year {year}. {organization} asks you to request and take {days, plural, one {this day} other {these days}} by {deadline}.",
 			params,
 		),
+		...(input.replacesDeadline
+			? [
+					t(
+						"emails.vacationLeaveNotice.correction",
+						"This notice corrects an earlier notice that gave {previousDeadline} as the deadline. That date was wrong; the deadline is {deadline}.",
+						params,
+					),
+				]
+			: []),
 		t(
 			"emails.vacationLeaveNotice.warning",
 			"Vacation from leave year {year} that you have not taken by the end of {deadline} can lapse.",

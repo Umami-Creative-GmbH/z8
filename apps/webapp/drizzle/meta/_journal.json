@@ -2472,6 +2472,13 @@
       "when": 1815235200000,
       "tag": "0352_vacation_leave_notice_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 353,
+      "version": "7",
+      "when": 1815321600000,
+      "tag": "0353_vacation_leave_notice_correction",
+      "breakpoints": true
     }
   ]
 }
