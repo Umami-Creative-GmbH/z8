@@ -584,6 +584,30 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 			).toMatchObject({ success: false });
 		});
 
+		it("lists a deactivated policy whose carried leave awaits designation until HR designates it", async () => {
+			const { source } = await seedPolicies({ allowCarryover: false });
+			await carry2027();
+			const { deleteVacationPolicy } =
+				await import("@/app/[locale]/(app)/settings/vacation/actions");
+			const { listRetiredPoliciesAwaitingDesignation } =
+				await import("@/app/[locale]/(app)/settings/vacation/expiry-classification-actions");
+			const deleted = await deleteVacationPolicy(source.id);
+			if (!deleted.success) throw new Error(deleted.error);
+
+			expect(await listRetiredPoliciesAwaitingDesignation()).toMatchObject({
+				success: true,
+				data: [{ id: source.id, name: "Source 2027", earningYears: [2027] }],
+			});
+			session.userId = memberUserId;
+			expect((await listRetiredPoliciesAwaitingDesignation()).success).toBe(false);
+			session.userId = fixture.ownerUserId;
+			await classify(source.id, "german");
+			expect(await listRetiredPoliciesAwaitingDesignation()).toMatchObject({
+				success: true,
+				data: [],
+			});
+		});
+
 		it("refuses members and policies of another organization", async () => {
 			const { source } = await seedPolicies();
 			session.userId = memberUserId;

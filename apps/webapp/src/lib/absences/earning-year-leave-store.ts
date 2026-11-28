@@ -308,6 +308,61 @@ export async function loadReviewsHeldInYear(
 	return result;
 }
 
+/** A deactivated vacation policy whose carried leave is still unclassified (#2080). */
+export interface RetiredPolicyAwaitingDesignation {
+	id: string;
+	name: string;
+	/** The earning years of carried leave earned under it, oldest first. */
+	earningYears: number[];
+}
+
+/**
+ * Deactivated policies of the organization still named as the earning policy of carried leave and
+ * not yet designated. Their leave stays outstanding until HR designates them; the policies table
+ * lists only active policies, so these need their own place.
+ */
+export async function loadRetiredPoliciesAwaitingDesignation(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string },
+): Promise<RetiredPolicyAwaitingDesignation[]> {
+	const rows = await database
+		.selectDistinct({
+			id: vacationAllowance.id,
+			name: vacationAllowance.name,
+			earningYear: vacationEarningYearLeave.earningYear,
+		})
+		.from(vacationEarningYearLeave)
+		.innerJoin(
+			vacationAllowance,
+			and(
+				eq(vacationAllowance.id, vacationEarningYearLeave.earningPolicyId),
+				eq(vacationAllowance.organizationId, vacationEarningYearLeave.organizationId),
+			),
+		)
+		.leftJoin(
+			vacationPolicyExpiryClassification,
+			and(
+				eq(vacationPolicyExpiryClassification.policyId, vacationAllowance.id),
+				eq(vacationPolicyExpiryClassification.organizationId, input.organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(vacationEarningYearLeave.organizationId, input.organizationId),
+				eq(vacationAllowance.isActive, false),
+				isNull(vacationPolicyExpiryClassification.id),
+			),
+		)
+		.orderBy(asc(vacationAllowance.name), asc(vacationEarningYearLeave.earningYear));
+	const result = new Map<string, RetiredPolicyAwaitingDesignation>();
+	for (const row of rows) {
+		const policy = result.get(row.id) ?? { id: row.id, name: row.name, earningYears: [] };
+		policy.earningYears.push(row.earningYear);
+		result.set(row.id, policy);
+	}
+	return [...result.values()];
+}
+
 export type LeaveExpiryClassificationRefusalCode =
 	| "policy_not_found"
 	| "already_classified"

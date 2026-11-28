@@ -574,6 +574,9 @@ export const queryKeys = {
 		/** Identifiable leave lost before its earning policy was classified (#2087). */
 		historicalLeaveLosses: (orgId: string) =>
 			["vacation-policies", "historical-leave-losses", orgId] as const,
+		/** Deactivated policies whose carried leave awaits a designation (#2080). */
+		retiredAwaitingDesignation: (orgId: string) =>
+			["vacation-policies", "retired-awaiting-designation", orgId] as const,
 	},
 
 	// Vacation policy assignments (policies to org/team/employee)

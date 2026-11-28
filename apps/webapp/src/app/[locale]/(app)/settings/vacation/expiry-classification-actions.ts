@@ -4,10 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import {
 	LeaveExpiryClassificationRefused,
+	loadRetiredPoliciesAwaitingDesignation,
 	recordLeaveExpiryClassification,
 } from "@/lib/absences/earning-year-leave-store";
+import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
-import { organizationAction } from "@/lib/organization-action/organization-action";
 
 const classificationSchema = z.object({
 	policyId: z.string().uuid(),
@@ -45,4 +46,20 @@ export const classifyVacationPolicyExpiryRules = organizationAction(
 			revalidatePath("/[locale]/(app)/dashboard", "page");
 			return recorded;
 		}),
+);
+
+/**
+ * Deactivated vacation policies whose carried leave still awaits HR's designation (#2080), so HR can
+ * designate them although the policies table lists only active policies.
+ */
+export const listRetiredPoliciesAwaitingDesignation = organizationAction(
+	{
+		name: "vacation.listRetiredPoliciesAwaitingDesignation",
+		requires: "orgAdmin",
+		schema: noInput,
+	},
+	({ organizationId }) =>
+		storeStep("vacation.listRetiredPoliciesAwaitingDesignation", (db) =>
+			loadRetiredPoliciesAwaitingDesignation(db, { organizationId }),
+		),
 );
