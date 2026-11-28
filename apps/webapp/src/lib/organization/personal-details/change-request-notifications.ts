@@ -8,14 +8,16 @@ import { createLogger } from "@/lib/logger";
 import type { NotificationCopy } from "@/lib/notifications/notification-copy";
 import { translatedContent } from "@/lib/notifications/notification-copy";
 import { createNotification } from "@/lib/notifications/notification-service";
+import { myRequestHref } from "@/lib/time-tracking/period-submissions/blocker-navigation";
 import { loadChangeRequest } from "./change-request-store";
 
 /*
  * The standard approval notifications of a personal details change request
  * (#2072): its deciders hear of a new request, the employee of the outcome.
  * They name the part only, never a value or the rejection reason (a kiosk-only
- * employee's notifications are forwarded to their managers): the employee reads
- * the reason in their own settings. The mandatory "personal details changed"
+ * employee's notifications are forwarded to their managers): the outcome links
+ * to the request in the employee's own My requests, which shows the stored
+ * decision reason to the employee alone. The mandatory "personal details changed"
  * notice of an applied request is separate (`changed-notice.ts`).
  */
 
@@ -40,7 +42,7 @@ const REJECTED: NotificationCopy = {
 	titleDefault: "Bank account change rejected",
 	messageKey: "common:notifications.content.personalDetailsRequestRejected.message",
 	messageDefault:
-		"Your bank account change from {validFrom} was rejected. Your profile shows the reason.",
+		"Your bank account change from {validFrom} was rejected. Open the request to see why.",
 };
 
 /** After a request's commit: kicks approval delivery and notifies; never fails the request. */
@@ -113,7 +115,7 @@ export async function publishPersonalDetailsRequest(
 			metadata: { i18n: content.i18n },
 			entityType: "personal_details_change_request",
 			entityId: request.id,
-			actionUrl: "/settings/profile",
+			actionUrl: myRequestHref("personal_details_change", request.id),
 			idempotencyKey: `personal-details-request:${request.id}:${request.status}`,
 		});
 	} catch (error) {

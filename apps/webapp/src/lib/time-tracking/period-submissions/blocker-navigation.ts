@@ -81,8 +81,7 @@ export function periodBlockerHref(
 	period: { startDate: string; endDate: string },
 ): string {
 	const focus = periodSubmissionBlockerKey(blocker);
-	const inMyRequests = () =>
-		`/my-requests?${new URLSearchParams({ [MY_REQUESTS_FOCUS_PARAM]: focus })}`;
+	const inMyRequests = () => myRequestsFocusHref(focus);
 	const onTimeline = (work: WorkBlocker) =>
 		`/time-tracking?${new URLSearchParams({
 			date: periodBlockerWorkDate(work, period),
@@ -108,8 +107,14 @@ function parseFocusValue(value: unknown): { kind: string; id: string } | null {
 	return match ? { kind: match[1] as string, id: match[2] as string } : null;
 }
 
+/**
+ * The request kinds `/my-requests` can focus: a period blocker's pending correction or absence
+ * (#1349), and a personal details request a decision notification opens, decided or not (#2072).
+ */
+export type MyRequestsFocusSourceType = "time_correction" | "absence" | "personal_details_change";
+
 export interface MyRequestsFocus {
-	sourceType: "time_correction" | "absence";
+	sourceType: MyRequestsFocusSourceType;
 	sourceId: string;
 }
 
@@ -117,8 +122,23 @@ export interface MyRequestsFocus {
 export function parseMyRequestsFocus(value: unknown): MyRequestsFocus | null {
 	const parsed = parseFocusValue(value);
 	if (!parsed) return null;
-	if (parsed.kind !== "time_correction" && parsed.kind !== "absence") return null;
+	if (
+		parsed.kind !== "time_correction" &&
+		parsed.kind !== "absence" &&
+		parsed.kind !== "personal_details_change"
+	) {
+		return null;
+	}
 	return { sourceType: parsed.kind, sourceId: parsed.id };
+}
+
+function myRequestsFocusHref(focus: string): string {
+	return `/my-requests?${new URLSearchParams({ [MY_REQUESTS_FOCUS_PARAM]: focus })}`;
+}
+
+/** `/my-requests`, focused on one of the signed-in employee's requests. */
+export function myRequestHref(sourceType: MyRequestsFocusSourceType, sourceId: string): string {
+	return myRequestsFocusHref(blockerKey(sourceType, sourceId));
 }
 
 export interface TimeTrackingFocus {

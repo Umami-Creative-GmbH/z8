@@ -557,6 +557,46 @@ describe("personal details change requests", () => {
 			expect(JSON.stringify(rows)).not.toContain("someone else");
 		});
 
+		it("of the outcome with a link to that request in My requests, where the employee reads the reason", async () => {
+			const rejected = await request(worker, "2026-12-01", ERIKA);
+			await decide(admin, rejected.requestId, "reject", "Wrong holder");
+			const approved = await request(worker, "2027-01-01", MAX);
+			await decide(admin, approved.requestId, "approve");
+
+			const { rows } = await fixture.pool.query<{ type: string; action_url: string | null }>(
+				`select type, action_url from notification
+				 where user_id = $1 and organization_id = $2 and type::text like 'approval_request_%'
+				 order by type`,
+				[worker.userId, organizationId],
+			);
+			expect(rows).toEqual([
+				{
+					type: "approval_request_approved",
+					action_url: `/my-requests?request=personal_details_change%3A${approved.requestId}`,
+				},
+				{
+					type: "approval_request_rejected",
+					action_url: `/my-requests?request=personal_details_change%3A${rejected.requestId}`,
+				},
+			]);
+			// The linked view: the employee's own request list carries the stored reason.
+			const listed = await getSelfServiceRequests({
+				employeeId: worker.employeeId,
+				organizationId,
+				userId: worker.userId,
+				sources: ["personal_details_change"],
+				timeZone: "Europe/Berlin",
+			});
+			expect(listed.items).toContainEqual(
+				expect.objectContaining({
+					sourceType: "personal_details_change",
+					sourceId: rejected.requestId,
+					status: "rejected",
+					decisionReason: "Wrong holder",
+				}),
+			);
+		});
+
 		it("while deciders hear of a new request without its values", async () => {
 			const otherAdmin = await fixture.seedEmployee({ organizationId, role: "admin" });
 			await request(worker, "2026-12-01", ERIKA);
