@@ -22,6 +22,7 @@ import { loadCarriedEarningYearLeave } from "./earning-year-leave-store";
 import { outstandingDaysByLeaveYear } from "./leave-notice-coverage";
 import { type LeaveNoticeProposal, proposeLeaveNotices } from "./leave-notice-proposal";
 import { refuseUnlessCorrectionMatches } from "./leave-notice-correction-store";
+import { refuseUnlessDeadlineAfterLeaveYear } from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import type { VacationBalance } from "./types";
 import { loadVacationBalances } from "./vacation-balance-store";
@@ -67,12 +68,9 @@ export interface Z8LeaveNoticeRecord {
 	correctionId: string | null;
 }
 
-/** The last valid instant of an organization-local calendar date. */
-export function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {
-	return dateFromInstant(
-		date.add({ days: 1 }).toZonedDateTime(timezone).toInstant().subtract({ milliseconds: 1 }),
-	);
-}
+import { endOfLocalDate } from "./leave-notice-lookup";
+
+export { endOfLocalDate };
 
 /** Each notice's opportunity assessment, by the notice it documents. */
 export async function loadOpportunityAssessments(
@@ -267,6 +265,7 @@ export async function prepareZ8LeaveNotice(
 			"deadline_not_after_today",
 			"The deadline must be after today so the employee can still take the days.",
 		);
+	refuseUnlessDeadlineAfterLeaveYear(input.leaveYear, deadline);
 	const [target] = await database
 		.select({
 			id: employee.id,
@@ -383,6 +382,23 @@ export async function sendZ8LeaveNotice(
 		eq(vacationZ8LeaveNotice.id, input.noticeId),
 		eq(vacationZ8LeaveNotice.organizationId, input.organizationId),
 	);
+	// A notice delivered on or after its deadline gives no time to take the days (CJEU C-684/16:
+	// in time), so it is never sent; HR discards it and prepares a new one.
+	const [pending] = await database
+		.select({ deadline: vacationZ8LeaveNotice.deadline, timezone: vacationZ8LeaveNotice.timezone })
+		.from(vacationZ8LeaveNotice)
+		.where(and(scoped, eq(vacationZ8LeaveNotice.deliveryState, "prepared")));
+	if (
+		pending &&
+		Temporal.PlainDate.compare(
+			plainDateAt(instantFromDate(pending.deadline), pending.timezone),
+			plainDateAt(instantFromDate(clock()), pending.timezone),
+		) <= 0
+	)
+		throw new LeaveNoticeRefused(
+			"deadline_not_after_today",
+			"This notice's deadline is no longer ahead. Discard it and prepare a new notice.",
+		);
 	const [claimed] = await database
 		.update(vacationZ8LeaveNotice)
 		.set({ deliveryState: "queued", queuedAt: clock(), sentBy: input.sentBy })

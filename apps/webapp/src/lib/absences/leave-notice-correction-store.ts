@@ -23,15 +23,13 @@ import {
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
+import {
+	endOfLocalDate,
+	loadDeliveredLeaveNotice,
+	refuseUnlessDeadlineAfterLeaveYear,
+} from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import { roundLeaveDays as round2 } from "./leave-item-key";
-
-/** The last valid instant of an organization-local calendar date. */
-function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {
-	return dateFromInstant(
-		date.add({ days: 1 }).toZonedDateTime(timezone).toInstant().subtract({ milliseconds: 1 }),
-	);
-}
 
 /** Where a correction stands on the way back to notice-based expiry. */
 export type LeaveNoticeCorrectionStatus =
@@ -104,52 +102,6 @@ export type LeaveExpiryHistoryEntry =
 			reversedByName: string | null;
 	  };
 
-/** The delivered notice of the organization that `noticeId` names, external or Z8. */
-async function loadCorrectableNotice(
-	database: AbsenceDaysDatabase,
-	organizationId: string,
-	noticeId: string,
-) {
-	const [external] = await database
-		.select({
-			employeeId: vacationExternalLeaveNotice.employeeId,
-			leaveYear: vacationExternalLeaveNotice.leaveYear,
-			deadline: vacationExternalLeaveNotice.deadline,
-			timezone: vacationExternalLeaveNotice.timezone,
-		})
-		.from(vacationExternalLeaveNotice)
-		.where(
-			and(
-				eq(vacationExternalLeaveNotice.id, noticeId),
-				eq(vacationExternalLeaveNotice.organizationId, organizationId),
-			),
-		);
-	if (external) return { source: "external" as const, ...external };
-	const [z8] = await database
-		.select({
-			employeeId: vacationZ8LeaveNotice.employeeId,
-			leaveYear: vacationZ8LeaveNotice.leaveYear,
-			deadline: vacationZ8LeaveNotice.deadline,
-			timezone: vacationZ8LeaveNotice.timezone,
-			deliveryState: vacationZ8LeaveNotice.deliveryState,
-		})
-		.from(vacationZ8LeaveNotice)
-		.where(
-			and(
-				eq(vacationZ8LeaveNotice.id, noticeId),
-				eq(vacationZ8LeaveNotice.organizationId, organizationId),
-			),
-		);
-	if (!z8) throw new LeaveNoticeRefused("notice_not_found", "Leave notice not found.");
-	// Only a delivered notice gave the employee a deadline; any other one is simply prepared anew.
-	if (z8.deliveryState !== "delivered")
-		throw new LeaveNoticeRefused(
-			"notice_not_delivered",
-			"Only a notice whose delivery is confirmed can be corrected.",
-		);
-	return { source: "z8" as const, ...z8 };
-}
-
 /**
  * HR confirms that a delivered leave notice of the organization stated the wrong deadline (#2086).
  * The notice stays exactly as given, but it no longer counts as notice-based expiry evidence: its
@@ -177,15 +129,21 @@ export async function correctLeaveNoticeDeadline(
 			"correction_basis_required",
 			"Record why the notice's deadline was wrong and the corrected one applies.",
 		);
-	const notice = await loadCorrectableNotice(tx, input.organizationId, input.noticeId);
+	const notice = await loadDeliveredLeaveNotice(tx, {
+		organizationId: input.organizationId,
+		noticeId: input.noticeId,
+		// Any other Z8 notice gave the employee no deadline; it is simply prepared anew.
+		undeliveredMessage: "Only a notice whose delivery is confirmed can be corrected.",
+	});
 	const corrected = Temporal.PlainDate.from(input.correctedDeadline);
+	refuseUnlessDeadlineAfterLeaveYear(notice.leaveYear, corrected);
 	const now = instantFromDate(input.confirmedAt);
 	if (Temporal.PlainDate.compare(corrected, plainDateAt(now, input.timezone)) <= 0)
 		throw new LeaveNoticeRefused(
 			"deadline_not_after_today",
 			"The deadline must be after today so the employee can still take the days.",
 		);
-	if (corrected.equals(plainDateAt(instantFromDate(notice.deadline), notice.timezone)))
+	if (corrected.equals(notice.deadlineDate))
 		throw new LeaveNoticeRefused(
 			"deadline_unchanged",
 			"The corrected deadline must differ from the notice's deadline.",

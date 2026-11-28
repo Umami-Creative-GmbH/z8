@@ -320,6 +320,10 @@ describe("external leave notice and the opportunity to take leave (#2082)", () =
 			"delivered_in_future",
 		);
 		expect(await refusal({ leaveYear: 2029 })).toBe("leave_year_after_delivery");
+		// A deadline inside the leave year can date nothing (ADR 0010).
+		expect(await refusal({ leaveYear: 2028, deadline: "2028-12-31" })).toBe(
+			"deadline_in_leave_year",
+		);
 		expect(await refusal({ deliveryMethod: "other", deliveryDetails: " " })).toBe(
 			"delivery_details_required",
 		);

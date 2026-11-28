@@ -166,6 +166,14 @@ const LEAVE_NOTICE_REFUSALS = {
 		"settings.vacation.leaveNotices.correction.mismatch",
 		"A corrected notice must cover the corrected notice's leave year and state the confirmed corrected deadline.",
 	],
+	deadline_in_leave_year: [
+		"settings.vacation.leaveNotices.refusal.deadlineInLeaveYear",
+		"Choose a deadline after the leave year: the year's own days lapse only once carried into the year of the deadline.",
+	],
+	deadline_year_ended: [
+		"settings.vacation.leaveNotices.refusal.deadlineYearEnded",
+		"The year of this notice's deadline has ended and its days were carried on. Give a new notice for them.",
+	],
 } satisfies RefusalMessages<LeaveNoticeRefusalCode>;
 
 function useDeliveryMethodLabel() {

@@ -26,6 +26,10 @@ import {
 	refuseUnlessCorrectionMatches,
 } from "./leave-notice-correction-store";
 import type { LeaveNoticeProposal } from "./leave-notice-proposal";
+import {
+	loadDeliveredLeaveNotice,
+	refuseUnlessDeadlineAfterLeaveYear,
+} from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import { loadVacationBalances } from "./vacation-balance-store";
 import {
@@ -131,6 +135,7 @@ export async function recordExternalLeaveNotice(
 			"leave_year_after_delivery",
 			"A notice can only cover leave of its delivery year or earlier.",
 		);
+	refuseUnlessDeadlineAfterLeaveYear(input.leaveYear, deadline);
 	const [target] = await database
 		.select({ id: employee.id })
 		.from(employee)
@@ -197,41 +202,26 @@ export async function documentLeaveOpportunity(
 			"basis_required",
 			"Record why the employee could take the covered days by the deadline.",
 		);
-	const [notice] = await database
-		.select({
-			id: vacationExternalLeaveNotice.id,
-			employeeId: vacationExternalLeaveNotice.employeeId,
-		})
-		.from(vacationExternalLeaveNotice)
-		.where(
-			and(
-				eq(vacationExternalLeaveNotice.id, input.noticeId),
-				eq(vacationExternalLeaveNotice.organizationId, input.organizationId),
-			),
-		);
-	const z8Notice = notice
-		? undefined
-		: (
-				await database
-					.select({
-						id: vacationZ8LeaveNotice.id,
-						employeeId: vacationZ8LeaveNotice.employeeId,
-						deliveryState: vacationZ8LeaveNotice.deliveryState,
-					})
-					.from(vacationZ8LeaveNotice)
-					.where(
-						and(
-							eq(vacationZ8LeaveNotice.id, input.noticeId),
-							eq(vacationZ8LeaveNotice.organizationId, input.organizationId),
-						),
-					)
-			)[0];
-	const target = notice ?? z8Notice;
-	if (!target) throw new LeaveNoticeRefused("notice_not_found", "Leave notice not found.");
-	if (z8Notice && z8Notice.deliveryState !== "delivered")
-		throw new LeaveNoticeRefused(
-			"notice_not_delivered",
+	const target = await loadDeliveredLeaveNotice(database, {
+		organizationId: input.organizationId,
+		noticeId: input.noticeId,
+		undeliveredMessage:
 			"Only a notice whose delivery is confirmed can support the opportunity to take leave.",
+	});
+	// A notice must leave time to take the days before its deadline (CJEU C-684/16).
+	if (Temporal.PlainDate.compare(target.deadlineDate, target.deliveredOn) <= 0)
+		throw new LeaveNoticeRefused(
+			"deadline_not_after_delivery",
+			"This notice reached the employee on or after its deadline, so it cannot support expiry.",
+		);
+	// Once the deadline's year ended, its year-end carried the days on without a deadline; a new
+	// notice for the year now holding them is needed (ADR 0010).
+	if (
+		plainDateAt(instantFromDate(input.assessedAt), target.timezone).year > target.deadlineDate.year
+	)
+		throw new LeaveNoticeRefused(
+			"deadline_year_ended",
+			"The year of this notice's deadline has ended and its days were carried on. Give a new notice for them.",
 		);
 	if (
 		await isLeaveNoticeSuspended(database, {
@@ -247,8 +237,8 @@ export async function documentLeaveOpportunity(
 		.insert(vacationLeaveOpportunityAssessment)
 		.values({
 			organizationId: input.organizationId,
-			externalNoticeId: notice ? notice.id : null,
-			z8NoticeId: z8Notice ? z8Notice.id : null,
+			externalNoticeId: target.source === "external" ? target.id : null,
+			z8NoticeId: target.source === "z8" ? target.id : null,
 			basis,
 			assessedBy: input.assessedBy,
 			assessedAt: input.assessedAt,

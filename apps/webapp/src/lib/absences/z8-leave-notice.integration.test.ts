@@ -229,7 +229,8 @@ describe("Z8 leave notice: prepare, review and deliver (#2083)", () => {
 	it("proposes a notice per leave year with its outstanding days and deadline", async () => {
 		expect((await noticesView()).proposals).toEqual([
 			{ leaveYear: 2027, outstandingDays: 7, proposedDeadline: "2028-03-31" },
-			{ leaveYear: 2028, outstandingDays: 30, proposedDeadline: "2028-12-31" },
+			// This year's own leave lapses only through a notice dated after the year (ADR 0010).
+			{ leaveYear: 2028, outstandingDays: 30, proposedDeadline: "2029-03-31" },
 		]);
 	});
 
@@ -389,7 +390,21 @@ describe("Z8 leave notice: prepare, review and deliver (#2083)", () => {
 		expect(await refusal({ deadlineBasis: "  " })).toBe("deadline_basis_required");
 		expect(await refusal({ deadline: "2028-02-10" })).toBe("deadline_not_after_today");
 		expect(await refusal({ leaveYear: 2026 })).toBe("no_outstanding_days");
-		expect(await refusal({ leaveYear: 2029 })).toBe("no_outstanding_days");
+		expect(await refusal({ leaveYear: 2029, deadline: "2030-03-31" })).toBe("no_outstanding_days");
+		expect(await refusal({ leaveYear: 2028, deadline: "2028-12-31" })).toBe(
+			"deadline_in_leave_year",
+		);
+	});
+
+	it("refuses to send a notice once its deadline is no longer ahead", async () => {
+		const notice = await prepare();
+		vi.setSystemTime(new Date("2028-03-31T10:00:00Z"));
+		expect(await send(notice.id)).toMatchObject({
+			success: false,
+			refusal: "deadline_not_after_today",
+		});
+		expect((await noticesView()).z8Notices[0]).toMatchObject({ deliveryState: "prepared" });
+		expect(sendEmail).not.toHaveBeenCalled();
 	});
 
 	it("discards a prepared notice without sending it", async () => {

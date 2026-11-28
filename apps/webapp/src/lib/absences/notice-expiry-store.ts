@@ -60,6 +60,8 @@ async function loadEvidence(
 			days: vacationExternalLeaveNotice.days,
 			deliveredOn: vacationExternalLeaveNotice.deliveredOn,
 			deadline: vacationExternalLeaveNotice.deadline,
+			timezone: vacationExternalLeaveNotice.timezone,
+			assessedAt: vacationLeaveOpportunityAssessment.assessedAt,
 		})
 		.from(vacationExternalLeaveNotice)
 		.innerJoin(
@@ -85,6 +87,7 @@ async function loadEvidence(
 			deliveredAt: vacationZ8LeaveNotice.deliveredAt,
 			deadline: vacationZ8LeaveNotice.deadline,
 			timezone: vacationZ8LeaveNotice.timezone,
+			assessedAt: vacationLeaveOpportunityAssessment.assessedAt,
 		})
 		.from(vacationZ8LeaveNotice)
 		.innerJoin(
@@ -113,6 +116,8 @@ async function loadEvidence(
 			days: Number(row.days),
 			deliveredOn: row.deliveredOn,
 			deadline: instantFromDate(row.deadline),
+			timezone: row.timezone,
+			assessedAt: row.assessedAt,
 		})),
 		...z8.map((row) => ({
 			source: "z8" as const,
@@ -122,8 +127,31 @@ async function loadEvidence(
 			days: Number(row.days),
 			deliveredOn: plainDateAt(instantFromDate(row.deliveredAt as Date), row.timezone).toString(),
 			deadline: instantFromDate(row.deadline),
+			timezone: row.timezone,
+			assessedAt: row.assessedAt,
 		})),
-	];
+	]
+		.filter(isUsableEvidence)
+		.map(({ timezone: _timezone, assessedAt: _assessedAt, ...evidence }) => evidence);
+}
+
+/**
+ * Evidence only where the notice can date days (ADR 0010): its deadline falls after its leave year
+ * and after its delivery date, and HR documented the opportunity before the deadline's year ended.
+ */
+function isUsableEvidence(notice: {
+	leaveYear: number;
+	deliveredOn: string;
+	deadline: Instant;
+	timezone: string;
+	assessedAt: Date;
+}): boolean {
+	const deadline = plainDateAt(notice.deadline, notice.timezone);
+	return (
+		deadline.year > notice.leaveYear &&
+		deadline.toString() > notice.deliveredOn &&
+		plainDateAt(instantFromDate(notice.assessedAt), notice.timezone).year <= deadline.year
+	);
 }
 
 /**

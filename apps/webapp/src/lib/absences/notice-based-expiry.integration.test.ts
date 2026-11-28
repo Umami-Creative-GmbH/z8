@@ -457,6 +457,33 @@ describe("notice-based expiry of German-protected leave (#2084)", () => {
 		).toEqual([expect.objectContaining({ days: 2, remainingDays: 2, expiryDate: null })]);
 	});
 
+	it("refuses to document an opportunity once the deadline's year has ended", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		const noticeId = await recordNotice({ days: 7 });
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+
+		at("2029-01-02T09:00:00Z");
+		session.userId = fixture.ownerUserId;
+		expect(
+			await documentLeaveOpportunity({ noticeId, basis: "June was free after all." }),
+		).toMatchObject({ success: false, refusal: "deadline_year_ended" });
+		expect(await expire(new Date("2029-01-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-01-03T00:00:00Z"),
+		});
+		expect(
+			balances.balances
+				.get(employeeId)
+				?.earningYears?.filter((row) => row.earningYear === 2027)
+				.reduce((sum, row) => sum + row.remainingDays, 0),
+		).toBe(7);
+	});
+
 	async function takeApproved(startDate: string, endDate: string, submittedAt: string) {
 		await fixture.db.insert(absenceEntry).values({
 			organizationId: fixture.organizationId,
@@ -517,9 +544,9 @@ describe("notice-based expiry of German-protected leave (#2084)", () => {
 		// Two noticed days are taken; HR then grants two more days of 2028.
 		await takeApproved("2028-11-06", "2028-11-07", "2028-10-20T08:00:00Z");
 		await fixture.pool.query(
-			`insert into vacation_adjustment (id, employee_id, year, days, kind, reason, adjusted_by, created_at)
-			 values (gen_random_uuid(), $1, 2028, 2, 'manual', 'Bonus days', $2, now())`,
-			[employeeId, fixture.ownerEmployeeId],
+			`insert into vacation_adjustment (id, employee_id, year, days, kind, reason, accrual_month, created_at)
+			 values (gen_random_uuid(), $1, 2028, 2, 'accrual', 'Granted after the notice', 11, now())`,
+			[employeeId],
 		);
 		at("2029-01-01T00:00:00Z");
 		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
