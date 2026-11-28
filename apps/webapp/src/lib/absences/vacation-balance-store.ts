@@ -27,6 +27,7 @@ import {
 	type EarningYearLeave,
 	establishesExpiry,
 	establishedExpiry,
+	type LeaveCharge,
 } from "./earning-year-leave";
 import {
 	loadCarriedEarningYearLeave,
@@ -42,7 +43,7 @@ import {
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
-import { applyNoticeDeadlines } from "./notice-based-expiry";
+import { applyNoticeDeadlines, type NoticeExpiryEvidence } from "./notice-based-expiry";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import { loadNoticeExpiryEvidence } from "./notice-expiry-store";
 import { loadRestoredEarningYearLeave } from "./restored-leave-store";
@@ -95,6 +96,8 @@ export interface VacationBalances {
 			/** Charged with approved and pending vacation, as the balance counts it. */
 			used: Map<string, number>;
 			settledUsed: Map<string, number>;
+			/** The year's vacation charges, approved and pending, day by day. */
+			charges: LeaveCharge[];
 		}
 	>;
 }
@@ -107,7 +110,9 @@ export interface VacationBalances {
 function carriedLeaveForBalance(
 	stored: readonly StoredEarningYearLeave[],
 	liveDays: number,
-	notices: Parameters<typeof applyNoticeDeadlines>[1],
+	notices: Omit<Parameters<typeof applyNoticeDeadlines>[1], "usedBeforeDelivery">,
+	/** The year's other leave and its charges: what a notice's delivery date had already used. */
+	context: { otherLeave: readonly EarningYearLeave[]; charges: readonly LeaveCharge[] },
 ): CarriedEarningYearLeave[] {
 	const storedDays = round2(stored.reduce((sum, row) => sum + row.capacity, 0));
 	if (storedDays === round2(liveDays)) {
@@ -115,17 +120,27 @@ function carriedLeaveForBalance(
 		// rows have none, so their undated days stay in the row, open to notices (#2084).
 		const splitsUndated = (row: StoredEarningYearLeave) =>
 			row.undatedDays > 0 && establishesExpiry(row.protection);
+		const plain = stored.map((row) => ({
+			...row,
+			capacity: round2(row.capacity - row.reviewDays - (splitsUndated(row) ? row.undatedDays : 0)),
+			debited: row.expiredAt !== null,
+		}));
+		const usedBefore = new Map<string, ReadonlyMap<string, number>>();
 		// Days a leave notice covers with a documented opportunity follow its deadline (#2084).
-		const rows = applyNoticeDeadlines(
-			stored.map((row) => ({
-				...row,
-				capacity: round2(
-					row.capacity - row.reviewDays - (splitsUndated(row) ? row.undatedDays : 0),
-				),
-				debited: row.expiredAt !== null,
-			})),
-			notices,
-		)
+		const rows = applyNoticeDeadlines(plain, {
+			...notices,
+			usedBeforeDelivery: (deliveredOn) => {
+				const known = usedBefore.get(deliveredOn);
+				if (known) return known;
+				const used = allocateLeaveCharges(
+					[...plain, ...context.otherLeave],
+					context.charges.filter((charge) => charge.date < deliveredOn),
+					notices.timezone,
+				).used;
+				usedBefore.set(deliveredOn, used);
+				return used;
+			},
+		})
 			.map((item) => (item.notice ? { ...item, debited: item.notice.debited } : item))
 			// A row whose days are all undated reads as its undated item alone.
 			.filter(
@@ -200,6 +215,11 @@ export async function loadVacationBalances(
 		employeeEmploymentStartDateOverrides?: ReadonlyMap<string, string>;
 		accrualDaysOverrides?: ReadonlyMap<string, number>;
 		carryoverDaysOverrides?: ReadonlyMap<string, string>;
+		/**
+		 * False skips looking back at earlier years for the usage since a leave notice's delivery
+		 * (`leaveYearUsageSince`); that look-back itself reads earlier years without it.
+		 */
+		noticeUsageHistory?: boolean;
 		/** Reviewed aggregate proposed by an authorized historical-usage preview. */
 		previouslyTakenOverride?: { employeeId: string; days: number };
 		/** Proposed dated history uses the production calculator during reconciliation review. */
@@ -375,6 +395,19 @@ export async function loadVacationBalances(
 			.filter(([, rows]) => rows.some((row) => row.protection === "german_protection"))
 			.map(([employeeId]) => employeeId),
 	});
+	// A notice delivered in an earlier year no longer covers the days used since (#2084).
+	if (input.noticeUsageHistory !== false)
+		for (const [employeeId, notices] of noticeEvidence.notices)
+			noticeEvidence.notices.set(
+				employeeId,
+				await withUsageBeforeYear(database, {
+					organizationId,
+					employeeId,
+					year,
+					timezone: input.timezone,
+					notices,
+				}),
+			);
 	const restoredLeave = await loadRestoredEarningYearLeave(database, {
 		organizationId,
 		employeeIds,
@@ -431,22 +464,6 @@ export async function loadVacationBalances(
 					? Number(employeePolicy.statutoryMinimumDays) / Number(employeePolicy.defaultAnnualDays)
 					: 1,
 		};
-		// Rows that carried nothing (everything forfeited at year-end) stay history only.
-		const stored = frozenCarryover
-			? (carriedLeave.get(employeeId) ?? []).filter((row) => row.days > 0)
-			: [];
-		const carried = stored.length
-			? carriedLeaveForBalance(
-					stored,
-					Number(overrides.get(employeeId)?.customCarryoverDays ?? 0),
-					{
-						receivingYear: year,
-						timezone: input.timezone,
-						notices: noticeEvidence.notices.get(employeeId) ?? [],
-						debits: noticeEvidence.debits.get(employeeId) ?? [],
-					},
-				)
-			: [];
 		const previouslyTakenDays =
 			input.previouslyTakenOverride?.employeeId === employeeId
 				? input.previouslyTakenOverride.days
@@ -463,28 +480,40 @@ export async function loadVacationBalances(
 			...(restoredLeave.get(employeeId) ?? []),
 			...(heldReviews.get(employeeId) ?? []),
 		];
-		const leave = [
-			...carried,
-			...restored,
-			...ownYearLeave(year, allowanceDays + vacationAdjustmentTotal(sums), ownYear),
-		];
-		const chargesOf = (settledOnly: boolean) =>
-			allocateLeaveCharges(
-				leave,
-				vacationCharges({
-					absences: employeeAbsences,
-					year,
-					isWorkingDay: isWorkingDay ?? mondayToFriday,
-					previouslyTakenDays,
-					settledOnly,
-				}),
-				input.timezone,
-			).used;
+		const own = ownYearLeave(year, allowanceDays + vacationAdjustmentTotal(sums), ownYear);
+		const chargesFor = (settledOnly: boolean) =>
+			vacationCharges({
+				absences: employeeAbsences,
+				year,
+				isWorkingDay: isWorkingDay ?? mondayToFriday,
+				previouslyTakenDays,
+				settledOnly,
+			});
+		const charges = chargesFor(false);
+		// Rows that carried nothing (everything forfeited at year-end) stay history only.
+		const stored = frozenCarryover
+			? (carriedLeave.get(employeeId) ?? []).filter((row) => row.days > 0)
+			: [];
+		const carried = stored.length
+			? carriedLeaveForBalance(
+					stored,
+					Number(overrides.get(employeeId)?.customCarryoverDays ?? 0),
+					{
+						receivingYear: year,
+						timezone: input.timezone,
+						notices: noticeEvidence.notices.get(employeeId) ?? [],
+						debits: noticeEvidence.debits.get(employeeId) ?? [],
+					},
+					{ otherLeave: [...restored, ...own], charges },
+				)
+			: [];
+		const leave = [...carried, ...restored, ...own];
 		yearLeave.set(employeeId, {
 			carried,
 			leave,
-			used: chargesOf(false),
-			settledUsed: chargesOf(true),
+			used: allocateLeaveCharges(leave, charges, input.timezone).used,
+			settledUsed: allocateLeaveCharges(leave, chargesFor(true), input.timezone).used,
+			charges,
 		});
 		balances.set(
 			employeeId,
@@ -521,4 +550,81 @@ export async function loadVacationBalances(
 		externalContractors,
 		yearLeave,
 	};
+}
+
+/**
+ * The days of `leaveYear` the employee used from the organization-local date `since` until the
+ * start of `untilYear`, read from each of those years' balances in the charge order (#2084).
+ */
+export async function leaveYearUsageSince(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		employeeId: string;
+		leaveYear: number;
+		since: string;
+		untilYear: number;
+		timezone: string;
+	},
+): Promise<number> {
+	let used = 0;
+	// One after another: `database` may be one connection.
+	for (let year = Temporal.PlainDate.from(input.since).year; year < input.untilYear; year++) {
+		const balances = await loadVacationBalances(database, {
+			organizationId: input.organizationId,
+			employeeIds: [input.employeeId],
+			year,
+			timezone: input.timezone,
+			noticeUsageHistory: false,
+		});
+		const yearLeave = balances.yearLeave.get(input.employeeId);
+		if (!yearLeave) continue;
+		const before =
+			input.since > `${year}-01-01`
+				? allocateLeaveCharges(
+						yearLeave.leave,
+						yearLeave.charges.filter((charge) => charge.date < input.since),
+						input.timezone,
+					).used
+				: new Map<string, number>();
+		for (const item of yearLeave.leave)
+			if (item.earningYear === input.leaveYear)
+				used += (yearLeave.used.get(item.key) ?? 0) - (before.get(item.key) ?? 0);
+	}
+	return round2(Math.max(0, used));
+}
+
+/** Each notice delivered before `year` that dates leave in `year`, less its usage since. */
+async function withUsageBeforeYear(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		employeeId: string;
+		year: number;
+		timezone: string;
+		notices: readonly NoticeExpiryEvidence[];
+	},
+): Promise<NoticeExpiryEvidence[]> {
+	const result: NoticeExpiryEvidence[] = [];
+	for (const notice of input.notices) {
+		const applies =
+			notice.deliveredOn < `${input.year}-01-01` &&
+			notice.deadline.toZonedDateTimeISO(input.timezone).year === input.year;
+		result.push(
+			applies
+				? {
+						...notice,
+						usedBeforeYear: await leaveYearUsageSince(database, {
+							organizationId: input.organizationId,
+							employeeId: input.employeeId,
+							leaveYear: notice.leaveYear,
+							since: notice.deliveredOn,
+							untilYear: input.year,
+							timezone: input.timezone,
+						}),
+					}
+				: notice,
+		);
+	}
+	return result;
 }

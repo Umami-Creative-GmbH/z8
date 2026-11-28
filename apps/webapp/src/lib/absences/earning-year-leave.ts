@@ -76,6 +76,11 @@ export interface EarningYearLeave {
 	 * it in full, whatever the cap or permission.
 	 */
 	undated?: boolean;
+	/**
+	 * Organization-local date (`YYYY-MM-DD`) from which charges may use this leave: a notice covers
+	 * only days outstanding when it was delivered (#2084).
+	 */
+	availableFrom?: string;
 }
 
 /** The leave notice whose deadline establishes the expiry of German-protected days (#2084). */
@@ -193,6 +198,7 @@ export function allocateLeaveCharges(
 			if (open <= 0) break;
 			const deadline = lastDay.get(item.key);
 			if (deadline && charge.date > deadline) continue;
+			if (item.availableFrom && charge.date < item.availableFrom) continue;
 			const expiry = deadline ? establishedExpiry(item) : null;
 			if (expiry && charge.submittedAt && Temporal.Instant.compare(charge.submittedAt, expiry) > 0)
 				continue;
