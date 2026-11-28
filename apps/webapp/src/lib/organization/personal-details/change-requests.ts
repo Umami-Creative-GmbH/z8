@@ -747,8 +747,21 @@ export async function releaseLeavingPersonalDetailsDecider(
 					!assigned.has(decider.employeeId),
 			)?.employeeId;
 			if (!target) {
+				// Only an assignee who may still decide keeps the request reachable: earlier
+				// leavers' assignments stay pending, and a demoted assignee no longer decides.
+				const deciderEmployeeIds = new Set(
+					deciders.flatMap((decider) =>
+						decider.employeeId !== null && decider.employeeId !== locked.employeeId
+							? [decider.employeeId]
+							: [],
+					),
+				);
+				const keptByOthers = pending.some(
+					(assignment) =>
+						assignment.id !== leaving.id && deciderEmployeeIds.has(assignment.approverEmployeeId),
+				);
 				return {
-					outcome: pending.length > 1 ? "kept_by_others" : "no_reviewer",
+					outcome: keptByOthers ? "kept_by_others" : "no_reviewer",
 					requestId: locked.id,
 				};
 			}

@@ -351,6 +351,36 @@ describe("a personal details decider leaves", () => {
 		);
 	});
 
+	it("surfaces the request when the last two deciders leave one after the other", async () => {
+		// The owner asks; both admins are assigned. The first leaver's assignment stays
+		// pending, which must not count as someone still able to decide.
+		const first = await seed("admin");
+		const second = await seed("admin");
+		const { workflowId } = await request(owner);
+		expect(await pendingApprovers(workflowId)).toEqual(
+			[first.employeeId, second.employeeId].toSorted(),
+		);
+
+		const firstDeparture = await offboard(first);
+		await deliverAll(firstDeparture);
+		expect(await tasks(firstDeparture)).toEqual([
+			expect.objectContaining({ kind: "approval_release", status: "completed" }),
+		]);
+		expect(await reviews(firstDeparture)).toEqual([]);
+
+		const secondDeparture = await offboard(second);
+		await deliverAll(secondDeparture);
+		expect(await tasks(secondDeparture)).toEqual([
+			expect.objectContaining({ kind: "approval_release", status: "failed" }),
+		]);
+		expect(await reviews(secondDeparture)).toEqual([
+			expect.objectContaining({
+				status: "open",
+				metadata: expect.objectContaining({ reason: "no_reviewer", workflowId }),
+			}),
+		]);
+	});
+
 	it("surfaces a request no one is left to decide as an offboarding review until a retry re-routes it", async () => {
 		const leaving = await seed("admin");
 		const { workflowId } = await request(owner);
