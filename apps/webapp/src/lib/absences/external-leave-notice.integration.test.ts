@@ -13,6 +13,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),

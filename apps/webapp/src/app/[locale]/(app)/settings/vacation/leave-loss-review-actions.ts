@@ -1,7 +1,7 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 import {
 	HistoricalLeaveLossReviewRefused,
 	loadHistoricalLeaveLosses,
@@ -50,12 +50,7 @@ export const reviewHistoricalLeaveLoss = organizationAction(
 					}),
 				{ refusal: HistoricalLeaveLossReviewRefused },
 			);
-			if (reviewed.decision === "restored") {
-				revalidatePath("/[locale]/(app)/absences", "page");
-				revalidatePath("/[locale]/(app)/team/absences", "page");
-				revalidatePath("/[locale]/(app)/dashboard", "page");
-			}
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
+			revalidateLeaveRecordViews();
 			return reviewed;
 		}),
 );

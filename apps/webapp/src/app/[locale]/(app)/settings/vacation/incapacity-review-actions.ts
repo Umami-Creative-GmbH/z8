@@ -1,13 +1,13 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 import {
 	ContinuousIncapacityRefused,
 	loadEmployeeIncapacityReviews,
 	recordContinuousIncapacityReview as recordContinuousIncapacityReviewInStore,
 } from "@/lib/absences/continuous-incapacity-store";
-import { systemClock } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
@@ -57,9 +57,7 @@ export const recordContinuousIncapacityReview = organizationAction(
 					),
 				{ refusal: ContinuousIncapacityRefused },
 			);
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-			revalidatePath("/[locale]/(app)/absences", "page");
-			revalidatePath("/[locale]/(app)/dashboard", "page");
+			revalidateLeaveRecordViews();
 			return recorded;
 		}),
 );
@@ -85,7 +83,7 @@ export const getEmployeeIncapacityReviews = organizationAction(
 					organizationId,
 					employeeId,
 					timezone: await loadOrganizationTimezone(db, organizationId),
-					currentDate: new Date(),
+					currentDate: dateFromInstant(systemClock.nowInstant()),
 				}),
 			);
 		}),

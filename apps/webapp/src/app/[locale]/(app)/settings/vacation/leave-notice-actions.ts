@@ -1,7 +1,8 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
+import { plainDateInput, revalidateLeaveRecordViews } from "./leave-record-views";
 import {
 	documentLeaveOpportunity as documentLeaveOpportunityInStore,
 	LeaveNoticeRefused,
@@ -13,17 +14,16 @@ import { organizationAction } from "@/lib/organization-action/organization-actio
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { findManagedEmployee } from "./managed-employee";
 
-const plainDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const optionalText = z.string().max(2000).nullable();
 
 const externalNoticeSchema = z.object({
 	employeeId: z.string().uuid(),
 	leaveYear: z.number().int().min(2000).max(2100),
 	days: z.number().positive().max(366),
-	deliveredOn: plainDate,
+	deliveredOn: plainDateInput,
 	deliveryMethod: z.enum(["in_person", "letter", "email", "other"]),
 	deliveryDetails: optionalText,
-	deadline: plainDate,
+	deadline: plainDateInput,
 	requestedToTakeLeave: z.boolean(),
 	warnedOfLapse: z.boolean(),
 	supportingDocuments: optionalText,
@@ -35,10 +35,6 @@ const opportunitySchema = z.object({
 	noticeId: z.string().uuid(),
 	basis: z.string().max(4000),
 });
-
-function revalidateLeaveNoticeViews() {
-	revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-}
 
 /**
  * HR records a dated attestation of a leave notice given outside Z8 to an employee of the active
@@ -68,11 +64,11 @@ export const recordExternalLeaveNotice = organizationAction(
 						...input,
 						timezone: await loadOrganizationTimezone(db, organizationId),
 						attestedBy: actor.userId,
-						attestedAt: new Date(),
+						attestedAt: dateFromInstant(systemClock.nowInstant()),
 					}),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidateLeaveNoticeViews();
+			revalidateLeaveRecordViews();
 			return recorded;
 		}),
 );
@@ -97,11 +93,11 @@ export const documentLeaveOpportunity = organizationAction(
 						noticeId: input.noticeId,
 						basis: input.basis,
 						assessedBy: actor.userId,
-						assessedAt: new Date(),
+						assessedAt: dateFromInstant(systemClock.nowInstant()),
 					}),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidateLeaveNoticeViews();
+			revalidateLeaveRecordViews();
 			return assessed;
 		}),
 );
@@ -127,7 +123,7 @@ export const getEmployeeLeaveNotices = organizationAction(
 					organizationId,
 					employeeId,
 					timezone: await loadOrganizationTimezone(db, organizationId),
-					currentDate: new Date(),
+					currentDate: dateFromInstant(systemClock.nowInstant()),
 				}),
 			);
 		}),

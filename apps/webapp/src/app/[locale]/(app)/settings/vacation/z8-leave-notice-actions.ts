@@ -2,6 +2,8 @@
 import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
+import { plainDateInput, revalidateLeaveRecordViews } from "./leave-record-views";
 import { LeaveNoticeRefused } from "@/lib/absences/leave-notice-refusal";
 import {
 	acknowledgeLeaveNotice as acknowledgeLeaveNoticeInStore,
@@ -18,17 +20,13 @@ import { findManagedEmployee } from "./managed-employee";
 const prepareSchema = z.object({
 	employeeId: z.string().uuid(),
 	leaveYear: z.number().int().min(2000).max(2100),
-	deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	deadline: plainDateInput,
 	deadlineBasis: z.string().max(2000),
 	/** The deadline correction this notice gives as the corrected notice (#2086). */
 	correctionId: z.string().uuid().nullable().optional(),
 });
 
 const noticeSchema = z.object({ noticeId: z.string().uuid() });
-
-function revalidateLeaveNoticeViews() {
-	revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-}
 
 /**
  * Z8 prepares an employee's leave notice for one leave year of the active organization (#2083):
@@ -54,11 +52,11 @@ export const prepareZ8LeaveNotice = organizationAction(
 						...input,
 						timezone: await loadOrganizationTimezone(db, organizationId),
 						preparedBy: actor.userId,
-						preparedAt: new Date(),
+						preparedAt: dateFromInstant(systemClock.nowInstant()),
 					}),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidateLeaveNoticeViews();
+			revalidateLeaveRecordViews();
 			return prepared;
 		}),
 );
@@ -81,7 +79,7 @@ export const sendZ8LeaveNotice = organizationAction(
 					}),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidateLeaveNoticeViews();
+			revalidateLeaveRecordViews();
 			return sent;
 		}),
 );
@@ -98,11 +96,11 @@ export const discardZ8LeaveNotice = organizationAction(
 						organizationId,
 						noticeId: input.noticeId,
 						discardedBy: actor.userId,
-						discardedAt: new Date(),
+						discardedAt: dateFromInstant(systemClock.nowInstant()),
 					}),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidateLeaveNoticeViews();
+			revalidateLeaveRecordViews();
 			return discarded;
 		}),
 );
@@ -138,7 +136,7 @@ export const acknowledgeLeaveNotice = organizationAction(
 						organizationId,
 						employeeId,
 						noticeId: input.noticeId,
-						acknowledgedAt: new Date(),
+						acknowledgedAt: dateFromInstant(systemClock.nowInstant()),
 					});
 				},
 				{ refusal: LeaveNoticeRefused },

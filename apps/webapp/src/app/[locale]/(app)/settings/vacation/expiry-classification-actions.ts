@@ -1,7 +1,8 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 import {
 	LeaveExpiryClassificationRefused,
 	loadRetiredPoliciesAwaitingDesignation,
@@ -37,13 +38,11 @@ export const classifyVacationPolicyExpiryRules = organizationAction(
 						organizationId,
 						...input,
 						classifiedBy: actor.userId,
-						classifiedAt: new Date(),
+						classifiedAt: dateFromInstant(systemClock.nowInstant()),
 					}),
 				{ refusal: LeaveExpiryClassificationRefused },
 			);
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-			revalidatePath("/[locale]/(app)/absences", "page");
-			revalidatePath("/[locale]/(app)/dashboard", "page");
+			revalidateLeaveRecordViews();
 			return recorded;
 		}),
 );
