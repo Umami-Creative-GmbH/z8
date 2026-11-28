@@ -131,6 +131,8 @@ export enum AuditAction {
 	VACATION_CARRYOVER_APPLIED = "vacation.carryover_applied",
 	VACATION_CARRYOVER_EXPIRED = "vacation.carryover_expired",
 	VACATION_ALLOWANCE_UPDATED = "vacation.allowance_updated",
+	// HR restored historical leave or documented why its expiry stands (#2087)
+	VACATION_LEAVE_LOSS_REVIEWED = "vacation.leave_loss_reviewed",
 
 	// Authentication Operations
 	LOGIN_SUCCESS = "auth.login_success",

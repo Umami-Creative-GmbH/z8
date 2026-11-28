@@ -219,4 +219,27 @@ describe("year-end keeps each earning year and its earning policy", () => {
 			expect.objectContaining({ key: "older", days: 4, configuredExpiry: older }),
 		]);
 	});
+
+	it("carries restored historical leave in one row with the stored leave of its earning year", () => {
+		const plan = planYearEndCarryover({
+			leave: [
+				leave({ key: "restored:loss", earningYear: 2026, capacity: 17 }),
+				leave({ key: "stored", earningYear: 2026, capacity: 7 }),
+				leave({ key: "restored:other", earningYear: 2025, capacity: 3 }),
+				leave({ key: "own", capacity: 24 }),
+			],
+			used: new Map([["restored:other", 1]]),
+			sourceYear: 2027,
+			yearEnd,
+			allowCarryover: false,
+			maxCarryoverDays: null,
+			receivingExpiry: null,
+		});
+		expect(plan).toMatchObject({ remaining: 50, applied: 50 });
+		expect(plan.carried.map(({ key, earningYear, days }) => ({ key, earningYear, days }))).toEqual([
+			{ key: "restored:other", earningYear: 2025, days: 2 },
+			{ key: "stored", earningYear: 2026, days: 24 },
+			{ key: "own", earningYear: 2027, days: 24 },
+		]);
+	});
 });

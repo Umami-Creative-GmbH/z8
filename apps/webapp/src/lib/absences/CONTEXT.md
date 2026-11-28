@@ -64,6 +64,8 @@ After the deadline has passed and HR has documented that the applicable expiry c
 **Historical leave loss review**:
 An HR review of identifiable unused days lost before the earning policy was classified. It shows the affected year, number of days, and reason for the loss. HR can restore the days or document why the expiry stands. Previously lost days become available to request once HR restores them. Days still outstanding during an expiry review remain available through the usual vacation request and approval process.
 
+A loss is identifiable when Z8 still holds its evidence: carried days the expiry job debited, or a year-end transfer that carried less than the year's unused days because the policy disallowed or capped carryover. Restored days keep their original leave year and earning policy and count, without a deadline, in the vacation year of HR's decision. Each loss is decided once.
+
 **Vacation team eligibility**:
 The dates during which an employee belongs to a team for vacation policy selection. Leaving a team preserves its earlier eligibility; today's team does not establish unknown earlier membership.
 _Avoid_: compatibility team, reconstructed membership

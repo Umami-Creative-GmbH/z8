@@ -384,3 +384,70 @@ export const vacationEarningYearLeave = pgTable(
 		),
 	],
 );
+
+/** Why identifiable leave was lost before its earning policy was classified (#2087). */
+export type HistoricalLeaveLossReason = "expired" | "carryover_not_allowed" | "carryover_capped";
+
+/** HR's final decision on one historical leave loss. */
+export type HistoricalLeaveLossDecision = "restored" | "expiry_stands";
+
+/**
+ * HR's final review of one identifiable leave loss from before its earning policy was classified
+ * (#2087, migration 0348). `restored`: the lost days count again as leave of `earningYear` and
+ * `earningPolicyId` in `restoredIntoYear`. `expiry_stands`: HR documented why the loss stands. One
+ * row per `lossKey`; an update trigger refuses changes.
+ */
+export const vacationLeaveLossReview = pgTable(
+	"vacation_leave_loss_review",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		/** `expired:<earning-year leave id>` or `year_end:<transfer id>`. */
+		lossKey: text("loss_key").notNull(),
+		lossReason: text("loss_reason").$type<HistoricalLeaveLossReason>().notNull(),
+		earningYear: integer("earning_year").notNull(),
+		earningPolicyId: uuid("earning_policy_id").references(() => vacationAllowance.id, {
+			onDelete: "set null",
+		}),
+		portion: text("portion").$type<EarningYearLeavePortion>().notNull(),
+		lostDays: decimal("lost_days").notNull(),
+		decision: text("decision").$type<HistoricalLeaveLossDecision>().notNull(),
+		restoredDays: decimal("restored_days").default("0").notNull(),
+		restoredIntoYear: integer("restored_into_year"),
+		decisionReason: text("decision_reason"),
+		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
+		decidedAt: timestamp("decided_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("vacation_leave_loss_review_loss_idx").on(table.organizationId, table.lossKey),
+		index("vacation_leave_loss_review_restored_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.restoredIntoYear,
+		),
+		foreignKey({
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"vacation_leave_loss_review_loss_reason_check",
+			sql`${table.lossReason} IN ('expired','carryover_not_allowed','carryover_capped')`,
+		),
+		check(
+			"vacation_leave_loss_review_portion_check",
+			sql`${table.portion} IN ('all','statutory','extra')`,
+		),
+		check("vacation_leave_loss_review_lost_days_check", sql`${table.lostDays} > 0`),
+		check(
+			"vacation_leave_loss_review_decision_check",
+			sql`${table.decision} IN ('restored','expiry_stands')`,
+		),
+		check(
+			"vacation_leave_loss_review_outcome_check",
+			sql`(${table.decision} = 'restored' AND ${table.restoredDays} = ${table.lostDays} AND ${table.restoredIntoYear} > ${table.earningYear}) OR (${table.decision} = 'expiry_stands' AND ${table.restoredDays} = 0 AND ${table.restoredIntoYear} IS NULL AND length(btrim(coalesce(${table.decisionReason}, ''))) > 0)`,
+		),
+	],
+);

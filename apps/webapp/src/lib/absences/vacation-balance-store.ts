@@ -41,6 +41,7 @@ import {
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
+import { loadRestoredEarningYearLeave } from "./restored-leave-store";
 import { loadFrozenCarryoverTerms } from "./vacation-carryover-terms";
 import {
 	type EmployeeVacationPolicyPeriod,
@@ -317,6 +318,11 @@ export async function loadVacationBalances(
 		employeeIds,
 		receivingYear: year,
 	});
+	const restoredLeave = await loadRestoredEarningYearLeave(database, {
+		organizationId,
+		employeeIds,
+		year,
+	});
 	// The year's own leave is earned under the policy in effect on its last day.
 	const earningPolicyIds = new Map(
 		[...periods].map(([employeeId, employeePeriods]) => {
@@ -384,8 +390,11 @@ export async function loadVacationBalances(
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
 		});
+		// Historical leave HR restored into this year (#2087) keeps its own earning year and policy.
+		const restored = restoredLeave.get(employeeId) ?? [];
 		const leave = [
 			...carried,
+			...restored,
 			...ownYearLeave(year, allowanceDays + vacationAdjustmentTotal(sums), ownYear),
 		];
 		const chargesOf = (settledOnly: boolean) =>
@@ -410,7 +419,8 @@ export async function loadVacationBalances(
 			employeeId,
 			calculateVacationBalance({
 				frozenCarryover,
-				earningYearLeave: carried.length ? { carried, ownYear } : undefined,
+				earningYearLeave:
+					carried.length || restored.length ? { carried, restored, ownYear } : undefined,
 				legacyCarryoverProtected,
 				organizationAllowance: {
 					...employeePolicy,

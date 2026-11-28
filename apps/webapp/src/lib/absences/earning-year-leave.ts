@@ -192,25 +192,25 @@ export function planYearEndCarryover(input: {
 		forfeited.set(item.key, cut);
 		toForfeit = round2(toForfeit - cut);
 	}
-	const carried = unused
-		.map(({ item, days }) => {
-			const forfeitedDays = forfeited.get(item.key) ?? 0;
-			return {
-				key: item.key,
-				earningYear: item.earningYear,
-				earningPolicyId: item.earningPolicyId,
-				portion: item.portion,
-				days: round2(days - forfeitedDays),
-				forfeitedDays,
-				configuredExpiry:
-					item.earningYear === input.sourceYear ? input.receivingExpiry : item.configuredExpiry,
-			};
-		})
-		.filter((row) => row.days > 0 || row.forfeitedDays > 0)
-		.toSorted(
-			(a, b) =>
-				a.earningYear - b.earningYear || PORTION_ORDER[a.portion] - PORTION_ORDER[b.portion],
-		);
+	const carried = mergeRestoredLeave(
+		unused
+			.map(({ item, days }) => {
+				const forfeitedDays = forfeited.get(item.key) ?? 0;
+				return {
+					key: item.key,
+					earningYear: item.earningYear,
+					earningPolicyId: item.earningPolicyId,
+					portion: item.portion,
+					days: round2(days - forfeitedDays),
+					forfeitedDays,
+					configuredExpiry:
+						item.earningYear === input.sourceYear ? input.receivingExpiry : item.configuredExpiry,
+				};
+			})
+			.filter((row) => row.days > 0 || row.forfeitedDays > 0),
+	).toSorted(
+		(a, b) => a.earningYear - b.earningYear || PORTION_ORDER[a.portion] - PORTION_ORDER[b.portion],
+	);
 	const remaining = round2(unused.reduce((sum, row) => sum + row.days, 0));
 	const applied = round2(carried.reduce((sum, row) => sum + row.days, 0));
 	return {
@@ -219,6 +219,34 @@ export function planYearEndCarryover(input: {
 		applied,
 		capped: input.allowCarryover && round2(governedDays - keep) > 0,
 	};
+}
+
+/** The key prefix of historical leave HR restored into a year (#2087); never a stored row id. */
+export const RESTORED_LEAVE_KEY_PREFIX = "restored:";
+
+/**
+ * A year-end carries one row per earning year and portion. Restored historical leave (#2087) of an
+ * earning year that also carries stored leave joins that row and keeps its key and deadline.
+ */
+function mergeRestoredLeave(carried: CarriedLeave[]): CarriedLeave[] {
+	const merged: CarriedLeave[] = [];
+	for (const row of carried) {
+		const index = merged.findIndex(
+			(other) => other.earningYear === row.earningYear && other.portion === row.portion,
+		);
+		if (index < 0) {
+			merged.push(row);
+			continue;
+		}
+		const other = merged[index];
+		const kept = other.key.startsWith(RESTORED_LEAVE_KEY_PREFIX) ? row : other;
+		merged[index] = {
+			...kept,
+			days: round2(other.days + row.days),
+			forfeitedDays: round2(other.forfeitedDays + row.forfeitedDays),
+		};
+	}
+	return merged;
 }
 
 /**

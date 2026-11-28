@@ -47,6 +47,9 @@ vi.mock("@/components/settings/vacation/vacation-policies-table", () => ({
 vi.mock("@/components/settings/vacation/employee-sick-note-setting", () => ({
 	EmployeeSickNoteSetting: () => null,
 }));
+vi.mock("@/components/settings/vacation/historical-leave-loss-review", () => ({
+	HistoricalLeaveLossReview: () => null,
+}));
 vi.mock("@/components/settings/vacation/proration-notice", () => ({
 	ProrationNotice: () => null,
 }));
