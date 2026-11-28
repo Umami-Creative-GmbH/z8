@@ -388,6 +388,24 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 		});
 	});
 
+	it("keeps a custom allowance at the statutory minimum wholly statutory under separate terms", async () => {
+		const { source, receiving } = await seedPolicies({ allowCarryover: false });
+		await classify(source.id, "german", {
+			basis: "Employment contract §7: extra days lapse on 30 June",
+		});
+		await classify(receiving.id, "german");
+		// HR grants this employee exactly the statutory 20 days for 2027: no extra days exist.
+		await fixture.pool.query(
+			`insert into employee_vacation_allowance (id, employee_id, year, custom_annual_days, updated_at)
+			 values (gen_random_uuid(), $1, 2027, '20', now())`,
+			[employeeId],
+		);
+		expect(await carry2027()).toMatchObject({ previousYearRemaining: 20, carryoverApplied: 20 });
+		expect((await balance2028(AFTER_DEADLINE))?.earningYears).toEqual([
+			expect.objectContaining({ portion: "statutory", days: 20, remainingDays: 20 }),
+		]);
+	});
+
 	it("does not treat a general cap or deadline on a German policy as separate terms", async () => {
 		const { source, receiving } = await seedPolicies({ maxCarryoverDays: "2" });
 		await classify(source.id, "german");

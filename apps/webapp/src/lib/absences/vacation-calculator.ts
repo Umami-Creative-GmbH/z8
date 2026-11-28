@@ -80,8 +80,11 @@ export type CarriedEarningYearLeave = EarningYearLeave & {
 export interface OwnYearLeaveTerms {
 	earningPolicyId: string | null;
 	classification?: LeaveExpiryClassification;
-	/** Statutory minimum ÷ reference allowance of the year's policy, at most 1. */
-	statutoryRatio: number;
+	/**
+	 * The employee's statutory days of the year: the policy's statutory minimum, converted to the
+	 * working week and prorated like the allowance. A custom allowance never changes it.
+	 */
+	statutoryDays: number;
 }
 
 /** The year's own earned days as earning-year leave, split only under separate terms. */
@@ -100,7 +103,7 @@ export function ownYearLeave(
 		terms.classification?.expiryRules === "german" &&
 		terms.classification.extraDaysSeparateTerms
 	) {
-		const statutory = Math.min(own, round2(own * Math.min(1, Math.max(0, terms.statutoryRatio))));
+		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays)));
 		return [
 			{
 				...base,

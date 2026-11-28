@@ -476,14 +476,6 @@ export async function loadVacationBalances(
 				? frozenCarryovers.get(employeeId)
 				: undefined;
 		const earningPolicyId = earningPolicyIds.get(employeeId) ?? null;
-		const ownYear: OwnYearLeaveTerms = {
-			earningPolicyId,
-			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
-			statutoryRatio:
-				Number(employeePolicy.defaultAnnualDays) > 0
-					? Number(employeePolicy.statutoryMinimumDays) / Number(employeePolicy.defaultAnnualDays)
-					: 1,
-		};
 		const previouslyTakenDays =
 			input.previouslyTakenOverride?.employeeId === employeeId
 				? input.previouslyTakenOverride.days
@@ -495,6 +487,19 @@ export async function loadVacationBalances(
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
 		});
+		const statutoryMinimum = Number(employeePolicy.statutoryMinimumDays);
+		const ownYear: OwnYearLeaveTerms = {
+			earningPolicyId,
+			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
+			// A custom allowance is final and never prorated; the statutory days stay the policy's.
+			statutoryDays:
+				allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance"
+					? statutoryMinimum
+					: Number(employeePolicy.defaultAnnualDays) > 0
+						? (statutoryMinimum / Number(employeePolicy.defaultAnnualDays)) *
+							(allowanceDays + (sums.accrual ?? 0))
+						: statutoryMinimum,
+		};
 		// Historical leave HR restored into this year (#2087) keeps its own earning year and policy.
 		const restored = [
 			...(restoredLeave.get(employeeId) ?? []),
