@@ -41,7 +41,12 @@ import {
 	loadCanonicalCoverage,
 	validateAbsenceProposal,
 } from "./change-request-proposal";
+import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { AbsenceChangeError } from "./change-request-types";
+import {
+	returnReleasedLeaveToReview,
+	snapshotLeaveHeldByAbsence,
+} from "./leave-review";
 import type { AbsenceDeputyEvent } from "./deputy-notifications";
 import type { VacationOverrideSummary } from "./sick-vacation-override";
 import { adjustVacationAbsencesForSickness } from "./sick-vacation-override";
@@ -133,6 +138,17 @@ async function applyAbsenceChangeRecords(
 	at: Instant,
 ) {
 	const absence = await validateEffectiveAbsence(database, row, at);
+	// Days the approved vacation held beyond a passed leave deadline and no longer holds after the
+	// change return to HR review in their original year (#2081).
+	const heldBeforeChange = await snapshotLeaveHeldByAbsence(
+		database as unknown as AbsenceDaysDatabase,
+		{
+			organizationId: row.organizationId,
+			absenceId: row.absenceId,
+			at,
+			alsoDates: row.proposed ? [row.proposed] : [],
+		},
+	);
 	let vacationOverride: VacationOverrideSummary = {
 		updatedAbsenceIds: [],
 		createdAbsenceIds: [],
@@ -211,6 +227,15 @@ async function applyAbsenceChangeRecords(
 			updatedBy: actorUserId,
 		});
 	}
+	await returnReleasedLeaveToReview(
+		database as unknown as AbsenceDaysDatabase,
+		heldBeforeChange,
+		{
+			reason: "cancelled_after_deadline",
+			absenceId: row.absenceId,
+			returnedBy: actorUserId,
+		},
+	);
 	await markEmployeeWorkBalanceDirty(
 		{
 			organizationId: row.organizationId,

@@ -55,6 +55,11 @@ export interface EarningYearBalance {
 	expiryDate: Date | null;
 	/** The established deadline has passed; unused days no longer count. */
 	expired: boolean;
+	/**
+	 * Days a timely request held beyond their deadline, returned to HR review when it was denied
+	 * or cancelled (#2081). Requestable until HR decides; no deadline applies meanwhile.
+	 */
+	underReview?: boolean;
 }
 
 export interface AbsenceRequest {

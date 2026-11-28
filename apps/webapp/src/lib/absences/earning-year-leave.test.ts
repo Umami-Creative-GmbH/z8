@@ -104,6 +104,27 @@ describe("vacation is charged to the earliest established expiry, then the older
 		expect(Object.fromEntries(allocation.used)).toEqual({ "german-2027": 2 });
 	});
 
+	it("lets only a request submitted by the deadline use that leave for its days on or before it (#2081)", () => {
+		const deadline = instant("2028-06-30T21:59:59.999Z");
+		const allocation = allocateLeaveCharges(
+			[
+				leave({
+					key: "dated-2027",
+					protection: "policy_terms",
+					capacity: 7,
+					configuredExpiry: deadline,
+				}),
+				leave({ key: "own-2028", earningYear: 2028, capacity: 30 }),
+			],
+			[
+				{ date: "2028-06-27", days: 1, submittedAt: deadline },
+				{ date: "2028-06-28", days: 2, submittedAt: deadline.add({ milliseconds: 1 }) },
+			],
+			berlin,
+		);
+		expect(Object.fromEntries(allocation.used)).toEqual({ "dated-2027": 1, "own-2028": 2 });
+	});
+
 	it("uses separately termed extra days before statutory days of the same year", () => {
 		const allocation = allocateLeaveCharges(
 			[

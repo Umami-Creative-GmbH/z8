@@ -64,6 +64,12 @@ export interface EarningYearLeave {
 export interface LeaveCharge {
 	date: string;
 	days: number;
+	/**
+	 * When the vacation request was submitted (#2081). A request submitted after an established
+	 * deadline never uses that leave, even for its days on or before it. Without it (historical
+	 * usage) only the day counts.
+	 */
+	submittedAt?: Temporal.Instant;
 }
 
 /** The deadline that applies to this leave, or null when none is established. */
@@ -102,8 +108,9 @@ const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * Charges absence days, day by day, to the leave in charge order. A day after an established
- * deadline (in the deadline's organization-local date) can never use that leave. Days beyond every
- * capacity stay `unallocated` (overdrawn).
+ * deadline (in the deadline's organization-local date) can never use that leave, and neither can a
+ * request submitted after it (#2081): only a timely request protects its days. Days of one date go
+ * in submission order. Days beyond every capacity stay `unallocated` (overdrawn).
  */
 export function allocateLeaveCharges(
 	leave: readonly EarningYearLeave[],
@@ -122,12 +129,21 @@ export function allocateLeaveCharges(
 	);
 	const used = new Map<string, number>();
 	let unallocated = 0;
-	for (const charge of charges.toSorted((a, b) => a.date.localeCompare(b.date))) {
+	const bySubmission = (a: LeaveCharge, b: LeaveCharge) =>
+		a.submittedAt && b.submittedAt
+			? Temporal.Instant.compare(a.submittedAt, b.submittedAt)
+			: Number(Boolean(a.submittedAt)) - Number(Boolean(b.submittedAt));
+	for (const charge of charges.toSorted(
+		(a, b) => a.date.localeCompare(b.date) || bySubmission(a, b),
+	)) {
 		let open = charge.days;
 		for (const item of ordered) {
 			if (open <= 0) break;
 			const deadline = lastDay.get(item.key);
 			if (deadline && charge.date > deadline) continue;
+			const expiry = deadline ? establishedExpiry(item) : null;
+			if (expiry && charge.submittedAt && Temporal.Instant.compare(charge.submittedAt, expiry) > 0)
+				continue;
 			const free = round2(item.capacity - (used.get(item.key) ?? 0));
 			if (free <= 0) continue;
 			const take = Math.min(free, open);

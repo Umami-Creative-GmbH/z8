@@ -36,6 +36,7 @@ import {
 import {
 	type CarriedEarningYearLeave,
 	calculateVacationBalance,
+	LEAVE_REVIEW_KEY_PREFIX,
 	type OwnYearLeaveTerms,
 	ownYearLeave,
 	startingAllowanceDays,
@@ -106,7 +107,22 @@ function carriedLeaveForBalance(
 	const round2 = (value: number) => Math.round(value * 100) / 100;
 	const storedDays = round2(stored.reduce((sum, row) => sum + row.capacity, 0));
 	if (storedDays === round2(liveDays))
-		return stored.map((row) => ({ ...row, debited: row.expiredAt !== null }));
+		return stored.flatMap((row): CarriedEarningYearLeave[] => {
+			const debited = row.expiredAt !== null;
+			if (row.reviewDays <= 0) return [{ ...row, debited }];
+			// Days under HR review (#2081) keep their earning year but lose the row's deadline.
+			return [
+				{ ...row, capacity: round2(row.capacity - row.reviewDays), debited },
+				{
+					...row,
+					key: `${LEAVE_REVIEW_KEY_PREFIX}${row.key}`,
+					capacity: row.reviewDays,
+					configuredExpiry: null,
+					debited: false,
+					underReview: true,
+				},
+			];
+		});
 	const protectedRow = stored.find((row) => !establishesExpiry(row.protection));
 	const datedExpiry = stored
 		.map((row) => establishedExpiry(row))

@@ -25,6 +25,7 @@ import {
 } from "./earning-year-leave";
 import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
 import { loadVacationBalances } from "./vacation-balance-store";
+import { LEAVE_REVIEW_KEY_PREFIX } from "./vacation-calculator";
 import { carryoverExpiryInstant } from "./vacation-carryover-terms";
 import type { VacationPolicyResolution } from "./vacation-policy-history";
 import { loadEmployeeVacationPolicy } from "./vacation-policy-history";
@@ -313,7 +314,12 @@ export async function commitAnnualVacationCarryover(
 								? dateFromInstant(row.configuredExpiry)
 								: null,
 							timezone,
-							carriedFromId: storedKeys.has(row.key) ? row.key : null,
+							// Days under HR review (#2081) carry as a successor of their row.
+							carriedFromId: storedKeys.has(row.key)
+								? row.key.startsWith(LEAVE_REVIEW_KEY_PREFIX)
+									? row.key.slice(LEAVE_REVIEW_KEY_PREFIX.length)
+									: row.key
+								: null,
 							createdAt: committedAt,
 						})),
 					);

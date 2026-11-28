@@ -384,3 +384,69 @@ export const vacationEarningYearLeave = pgTable(
 		),
 	],
 );
+
+/** Why days a timely request protected beyond their deadline returned to HR review (#2081). */
+export type VacationLeaveReviewReason = "denied_after_deadline" | "cancelled_after_deadline";
+export type VacationLeaveReviewDecision = "kept" | "expired";
+
+/**
+ * Days of one earning-year row that a request submitted by the row's established deadline held
+ * beyond it, returned to HR review when the request was denied or its approved vacation cancelled
+ * after the deadline (#2081). They no longer follow the row's deadline: they stay requestable in
+ * their original earning year until HR keeps them or documents why expiry stands and expires the
+ * days still unused, once. Migration 0347.
+ */
+export const vacationLeaveReview = pgTable(
+	"vacation_leave_review",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		leaveId: uuid("leave_id")
+			.notNull()
+			.references(() => vacationEarningYearLeave.id, { onDelete: "cascade" }),
+		/** The denied or cancelled absence; no foreign key, since cancelling deletes it. */
+		absenceId: uuid("absence_id"),
+		reason: text("reason").$type<VacationLeaveReviewReason>().notNull(),
+		days: decimal("days").notNull(),
+		returnedAt: timestamp("returned_at", { withTimezone: true }).notNull(),
+		returnedBy: text("returned_by").references(() => user.id, { onDelete: "set null" }),
+		decision: text("decision").$type<VacationLeaveReviewDecision>(),
+		decisionBasis: text("decision_basis"),
+		expiredDays: decimal("expired_days").default("0").notNull(),
+		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
+		decidedAt: timestamp("decided_at", { withTimezone: true }),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		index("vacation_leave_review_employee_idx").on(table.organizationId, table.employeeId),
+		index("vacation_leave_review_leave_idx").on(table.leaveId),
+		foreignKey({
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"vacation_leave_review_reason_check",
+			sql`${table.reason} IN ('denied_after_deadline','cancelled_after_deadline')`,
+		),
+		check("vacation_leave_review_days_check", sql`${table.days} > 0`),
+		check(
+			"vacation_leave_review_decision_check",
+			sql`${table.decision} IS NULL OR ${table.decision} IN ('kept','expired')`,
+		),
+		check(
+			"vacation_leave_review_decided_check",
+			sql`(${table.decision} IS NULL) = (${table.decidedAt} IS NULL)`,
+		),
+		check(
+			"vacation_leave_review_expired_check",
+			sql`${table.expiredDays} >= 0 AND ${table.expiredDays} <= ${table.days} AND (${table.decision} = 'expired' OR ${table.expiredDays} = 0)`,
+		),
+		check(
+			"vacation_leave_review_basis_check",
+			sql`${table.decision} IS DISTINCT FROM 'expired' OR length(btrim(coalesce(${table.decisionBasis}, ''))) > 0`,
+		),
+	],
+);
