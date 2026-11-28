@@ -14,7 +14,10 @@ import { db } from "@/db";
 import { userSettings } from "@/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { readPersonalDetails } from "@/lib/organization/personal-details/personal-details";
+import {
+	listOwnPersonalDetailsRequests,
+	readPersonalDetails,
+} from "@/lib/organization/personal-details/personal-details";
 import { loadOwnSkills } from "@/lib/scheduling/own-skills";
 import { loadOwnWorkingStudentStatus } from "@/lib/statutory/working-student/views";
 import { getTranslate } from "@/tolgee/server";
@@ -40,36 +43,44 @@ export default async function ProfilePage() {
 			getOwnCustomFieldValues(),
 		]);
 	const ownEmployee = authContext.employee;
-	const [settings, ownSkills, ownWorkingStudent, ownPersonalDetails] = await Promise.all([
-		db.query.userSettings.findFirst({
-			where: eq(userSettings.userId, authContext.user.id),
-			columns: { helpImproveProduct: true },
-		}),
-		// Skill expiry reminders link the employee here (#1143).
-		ownEmployee
-			? loadOwnSkills(db, {
-					organizationId: ownEmployee.organizationId,
-					employeeId: ownEmployee.id,
-					now: systemClock.nowInstant(),
-				})
-			: null,
-		// #1991: only the signed-in employee's own, non-sensitive status.
-		ownEmployee
-			? loadOwnWorkingStudentStatus(db, {
-					organizationId: ownEmployee.organizationId,
-					employeeId: ownEmployee.id,
-					now: systemClock.nowInstant(),
-				})
-			: null,
-		// Their own bank account, in full and read-only (#2069).
-		ownEmployee
-			? readPersonalDetails({
-					organizationId: ownEmployee.organizationId,
-					actorUserId: authContext.user.id,
-					employeeId: ownEmployee.id,
-				})
-			: null,
-	]);
+	const [settings, ownSkills, ownWorkingStudent, ownPersonalDetails, ownRequests] =
+		await Promise.all([
+			db.query.userSettings.findFirst({
+				where: eq(userSettings.userId, authContext.user.id),
+				columns: { helpImproveProduct: true },
+			}),
+			// Skill expiry reminders link the employee here (#1143).
+			ownEmployee
+				? loadOwnSkills(db, {
+						organizationId: ownEmployee.organizationId,
+						employeeId: ownEmployee.id,
+						now: systemClock.nowInstant(),
+					})
+				: null,
+			// #1991: only the signed-in employee's own, non-sensitive status.
+			ownEmployee
+				? loadOwnWorkingStudentStatus(db, {
+						organizationId: ownEmployee.organizationId,
+						employeeId: ownEmployee.id,
+						now: systemClock.nowInstant(),
+					})
+				: null,
+			// Their own bank account, in full and read-only (#2069).
+			ownEmployee
+				? readPersonalDetails({
+						organizationId: ownEmployee.organizationId,
+						actorUserId: authContext.user.id,
+						employeeId: ownEmployee.id,
+					})
+				: null,
+			// Their own change requests (#2072); the card still shows without them.
+			ownEmployee
+				? listOwnPersonalDetailsRequests({
+						organizationId: ownEmployee.organizationId,
+						actorUserId: authContext.user.id,
+					}).catch(() => null)
+				: null,
+		]);
 	const user = {
 		...authContext.user,
 		helpImproveProduct: settings?.helpImproveProduct ?? true,
@@ -91,7 +102,7 @@ export default async function ProfilePage() {
 				{ownCustomFields.success ? <OwnCustomFieldsCard section={ownCustomFields.data} /> : null}
 
 				{ownPersonalDetails?.viewer.own ? (
-					<OwnPersonalDetailsCard view={ownPersonalDetails} />
+					<OwnPersonalDetailsCard view={ownPersonalDetails} requests={ownRequests} />
 				) : null}
 
 				{ownSkills && ownSkills.skills.length > 0 ? <OwnSkillsCard ownSkills={ownSkills} /> : null}

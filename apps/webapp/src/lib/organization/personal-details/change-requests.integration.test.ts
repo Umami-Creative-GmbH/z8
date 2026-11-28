@@ -19,6 +19,7 @@ import {
 	getApprovalInboxListFromSources,
 } from "@/lib/approvals/inbox/read-service";
 import { parseInstant } from "@/lib/datetime/temporal-core";
+import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import { sendEmail } from "@/lib/email/email-service";
 import {
 	createLifecycleDatabaseFixture,
@@ -751,5 +752,49 @@ describe("personal details change requests", () => {
 			});
 			expect(await bankAccountHistory(worker)).toEqual([["2026-12-01", ERIKA.iban]]);
 		});
+	});
+
+	it("lists the employee's requests with their status in My requests, without values", async () => {
+		const withdrawn = await request(worker, "2026-12-01", ERIKA);
+		await withdraw(worker, withdrawn.requestId);
+		const rejected = await request(worker, "2026-12-01", MAX);
+		await decide(admin, rejected.requestId, "reject", "Wrong holder");
+		const open = await request(worker, "2027-01-01", ERIKA);
+
+		const mine = await getSelfServiceRequests({
+			employeeId: worker.employeeId,
+			organizationId,
+			userId: worker.userId,
+			sources: ["personal_details_change"],
+			timeZone: "Europe/Berlin",
+		});
+
+		expect(mine.sourceErrors).toEqual([]);
+		expect(
+			mine.items.map((item) => [item.sourceId, item.status, item.decisionReason, item.details]),
+		).toEqual(
+			expect.arrayContaining([
+				[
+					open.requestId,
+					"pending",
+					null,
+					{ kind: "personal_details_change", part: "bank_account", validFrom: "2027-01-01" },
+				],
+				[
+					rejected.requestId,
+					"rejected",
+					"Wrong holder",
+					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
+				],
+				[
+					withdrawn.requestId,
+					"cancelled",
+					null,
+					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
+				],
+			]),
+		);
+		expect(mine.items).toHaveLength(3);
+		expect(JSON.stringify(mine)).not.toMatch(/0532013000|Mustermann/);
 	});
 });

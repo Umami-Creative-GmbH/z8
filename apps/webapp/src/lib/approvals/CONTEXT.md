@@ -11,7 +11,7 @@ The rollout stage of one approval kind in one organization: `legacy`, `shadow`, 
 _Avoid_: rollout mode, cutover state
 
 **Canonical-only kind**:
-An approval kind decided by canonical workflows from its first day in every organization (ADR-0002, period submissions): its lifecycle mode starts and stays `complete`, it has no cutover, and no legacy request is ever written for it. Declared in `workflow/kind-start.ts`.
+An approval kind decided by canonical workflows from its first day in every organization (ADR-0002; period submissions, absence change requests, personal details change requests): its lifecycle mode starts and stays `complete`, it has no cutover, and no legacy request is ever written for it. Declared in `workflow/kind-start.ts`. A personal details change request also routes by itself: its one stage names the employee's deciders, never approval policies or managers.
 _Avoid_: canonical-first, greenfield kind
 
 **Approval authority**:
@@ -55,7 +55,7 @@ _Avoid_: invitee (Organization's word for how they arrive), synthetic employee
 ### Deciding
 
 **Approval inbox**:
-The single workspace (`/approvals/inbox`) where authorized approvers review and decide pending requests across all supported approval kinds, including absences, absence change requests, time approvals, expense reports, earlier expense claims, period submissions, and ArbZG compliance exceptions.
+The single workspace (`/approvals/inbox`) where authorized approvers review and decide pending requests across all supported approval kinds, including absences, absence change requests, time approvals, expense reports, earlier expense claims, period submissions, ArbZG compliance exceptions, and personal details change requests (shown only to the approver they are assigned to).
 _Avoid_: legacy approvals page, approvals workspace, compliance settings queue
 
 **Compliance exception approval**:

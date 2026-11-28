@@ -61,6 +61,7 @@ vi.mock("@tabler/icons-react", () => {
 		IconBan: Icon,
 		IconHourglassEmpty: Icon,
 		IconShieldCheck: Icon,
+		IconBuildingBank: Icon,
 		IconCalendarEvent: Icon,
 		IconCheck: Icon,
 		IconClock: Icon,
@@ -959,6 +960,7 @@ describe("MyRequestsClient", () => {
 				"Expense report",
 				"Earlier claim",
 				"Compliance exception",
+				"Personal details",
 			]);
 
 			fireEvent.change(status, { target: { value: "expired" } });

@@ -52,6 +52,11 @@ import type {
 interface GetSelfServiceRequestsInput {
 	employeeId: string;
 	organizationId: string;
+	/**
+	 * The signed-in employee's user: personal details change requests (#2072) are read as theirs
+	 * by the personal details module. Without it they are not listed.
+	 */
+	userId?: string;
 	filters?: SelfServiceRequestFilters;
 	now?: Date;
 	/** The request sources to read; every source when omitted. */
@@ -173,6 +178,7 @@ const SOURCE_ERROR_MESSAGES: Record<SelfServiceRequestSourceType, string> = {
 	travel_expense: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
 	compliance_exception: "Compliance exceptions could not be loaded.",
+	personal_details_change: "Personal details requests could not be loaded.",
 };
 
 const SOURCE_QUERY_LIMIT = 100;
@@ -187,6 +193,7 @@ export async function getSelfServiceRequests(
 		travel_expense: () => loadTravelExpenses(input),
 		travel_expense_report: () => loadExpenseReports(input),
 		compliance_exception: () => loadComplianceExceptions(input),
+		personal_details_change: () => loadPersonalDetailsRequests(input),
 	};
 	const sources = input.sources ?? (Object.keys(loaders) as SelfServiceRequestSourceType[]);
 	const sourceResults = await Promise.all(
@@ -1071,6 +1078,55 @@ async function loadComplianceExceptions(
 				validFrom: row.validFrom,
 				validUntil: row.validUntil,
 				timeZone: input.timeZone,
+			},
+		};
+	});
+}
+
+/**
+ * The employee's personal details change requests (#2072), as the personal details module lists
+ * them for the employee themselves; withdrawn from the employee's own settings, where the asked
+ * values are shown. None for someone who no longer sees their own personal details.
+ */
+async function loadPersonalDetailsRequests(
+	input: GetSelfServiceRequestsInput,
+): Promise<SelfServiceRequestItem[]> {
+	if (!input.userId) return [];
+	const { listOwnPersonalDetailsRequests } =
+		await import("@/lib/organization/personal-details/personal-details");
+	const { PersonalDetailsRefusal } = await import("@/lib/organization/personal-details/types");
+	const requests = await listOwnPersonalDetailsRequests({
+		organizationId: input.organizationId,
+		actorUserId: input.userId,
+	}).catch((error: unknown) => {
+		if (error instanceof PersonalDetailsRefusal) return [];
+		throw error;
+	});
+	return requests.map((request) => {
+		const status: SelfServiceRequestStatus =
+			request.status === "open"
+				? "pending"
+				: request.status === "withdrawn"
+					? "cancelled"
+					: request.status;
+		return {
+			id: `personal_details_change:${request.id}`,
+			sourceType: "personal_details_change",
+			sourceId: request.id,
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			status,
+			submittedAt: new Date(request.submittedAt),
+			resolvedAt: request.decidedAt ? new Date(request.decidedAt) : null,
+			title: request.part,
+			subtitle: request.validFrom,
+			decisionReason: request.status === "rejected" ? request.decisionReason : null,
+			availableActions: ["view"],
+			sourceHref: "/settings/profile",
+			details: {
+				kind: "personal_details_change",
+				part: request.part,
+				validFrom: request.validFrom,
 			},
 		};
 	});

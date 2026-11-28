@@ -23,6 +23,9 @@ vi.mock("next/cache", async (original) =>
 vi.mock("@/lib/billing/guard", async () =>
 	(await import("@/test/integration-harness")).billingGuard(),
 );
+vi.mock("@/lib/approvals/delivery/kick", async () =>
+	(await import("@/test/integration-harness")).deliveryKick(),
+);
 vi.mock("@/lib/email/email-service", async (importOriginal) =>
 	(await import("@/test/integration-harness")).emailService(importOriginal),
 );
@@ -45,7 +48,9 @@ const {
 	changeEmployeeBankAccount,
 	changeEmployeeHealthInsurance,
 	endEmployeePersonalDetails,
+	requestOwnBankAccountChange,
 	revealEmployeePersonalDetails,
+	withdrawOwnPersonalDetailsRequest,
 } = await import("./personal-details-actions");
 
 const ERIKA = { accountHolder: "Erika Mustermann", iban: "DE89370400440532013000", bic: null };
@@ -151,5 +156,27 @@ describe("personal details actions for a member payroll access holder", () => {
 		]) {
 			expect(result.success).toBe(false);
 		}
+	});
+
+	it("requests a change to the holder's own bank account and withdraws it (#2072)", async () => {
+		const requested = await requestOwnBankAccountChange({
+			validFrom: "2099-01-01",
+			...ERIKA,
+			reason: "New bank",
+		});
+		expect(requested).toMatchObject({ success: true, data: { status: "open" } });
+		const requestId = requested.success ? requested.data.requestId : "";
+
+		await expect(
+			requestOwnBankAccountChange({ validFrom: "2099-02-01", ...ERIKA }),
+		).resolves.toMatchObject({ success: false, refusal: "request_open" });
+		await expect(withdrawOwnPersonalDetailsRequest({ requestId })).resolves.toMatchObject({
+			success: true,
+			data: { status: "withdrawn" },
+		});
+		await expect(withdrawOwnPersonalDetailsRequest({ requestId })).resolves.toMatchObject({
+			success: false,
+			refusal: "request_not_open",
+		});
 	});
 });

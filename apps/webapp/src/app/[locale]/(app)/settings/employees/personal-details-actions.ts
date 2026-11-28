@@ -8,6 +8,8 @@ import {
 	changePersonalDetails,
 	endPersonalDetails,
 	readPersonalDetails,
+	requestPersonalDetailsChange,
+	withdrawPersonalDetailsRequest,
 } from "@/lib/organization/personal-details/personal-details";
 import { HEALTH_INSURANCE_KINDS } from "@/lib/organization/personal-details/health-insurance";
 import {
@@ -149,6 +151,60 @@ export const revealEmployeePersonalDetails = organizationAction(
 				}
 				return view;
 			},
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/**
+ * The employee asks for a change to their own bank account from today or later
+ * (#2072): someone who may decide approves it as asked or rejects it.
+ */
+export const requestOwnBankAccountChange = organizationAction(
+	{
+		name: "personalDetails.requestBankAccountChange",
+		requires: "member",
+		schema: z.object({
+			validFrom: z.string().max(32),
+			accountHolder: z.string().max(500),
+			iban: z.string().max(200),
+			bic: z.string().max(100).nullable().optional(),
+			reason: z.string().max(4000).nullable().optional(),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.requestBankAccountChange",
+			(db) =>
+				requestPersonalDetailsChange(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						part: "bank_account",
+						validFrom: input.validFrom,
+						value: { accountHolder: input.accountHolder, iban: input.iban, bic: input.bic },
+						reason: input.reason,
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/** The employee withdraws their own open personal details change request. */
+export const withdrawOwnPersonalDetailsRequest = organizationAction(
+	{
+		name: "personalDetails.withdrawRequest",
+		requires: "member",
+		schema: z.object({ requestId: z.uuid() }),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.withdrawRequest",
+			(db) =>
+				withdrawPersonalDetailsRequest(
+					{ organizationId, actorUserId: actor.userId, requestId: input.requestId },
+					{ database: db },
+				),
 			{ refusal: PersonalDetailsRefusal },
 		),
 );

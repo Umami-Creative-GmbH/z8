@@ -3,17 +3,28 @@
 import { IconUserShield } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import type { PersonalDetailsView } from "@/lib/organization/personal-details/types";
+import type {
+	OwnPersonalDetailsRequest,
+	PersonalDetailsView,
+} from "@/lib/organization/personal-details/types";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
+import { OwnBankAccountRequest } from "./own-bank-account-request";
 
 /**
  * The employee's own personal details in their settings (#2069, #2070): what
  * their organization has on file, in full and read-only; no health insurance for
- * an External Contractor. Changes go through a
- * personal details change request (#2072).
+ * an External Contractor. Changes go through a personal details change request
+ * (#2072): the open one with withdraw, else a form to request one.
  */
-export function OwnPersonalDetailsCard({ view }: { view: PersonalDetailsView }) {
+export function OwnPersonalDetailsCard({
+	view,
+	requests,
+}: {
+	view: PersonalDetailsView;
+	/** The employee's own requests, latest first; none when they could not be read. */
+	requests: OwnPersonalDetailsRequest[] | null;
+}) {
 	const { t } = useTranslate();
 	return (
 		<Card>
@@ -35,6 +46,7 @@ export function OwnPersonalDetailsCard({ view }: { view: PersonalDetailsView }) 
 				</h3>
 				<CurrentBankAccount bankAccount={view.bankAccount} />
 				<BankAccountHistoryList bankAccount={view.bankAccount} on={view.on} />
+				{requests ? <OwnBankAccountRequest today={view.on} requests={requests} /> : null}
 				{view.healthInsurance ? (
 					<section className="space-y-4 border-t pt-4">
 						<h3 className="text-sm font-semibold">

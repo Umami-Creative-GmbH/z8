@@ -8,7 +8,8 @@ export type SelfServiceRequestSourceType =
 	| "absence"
 	| "travel_expense"
 	| "travel_expense_report"
-	| "compliance_exception";
+	| "compliance_exception"
+	| "personal_details_change";
 
 /**
  * `returned`: an expense report a reviewer sent back for changes, waiting for the employee.
@@ -73,7 +74,19 @@ export interface SelfServiceRequestItem {
 	details?:
 		| ComplianceExceptionRequestDetails
 		| ExpenseReportRequestDetails
-		| EarlierClaimRequestDetails;
+		| EarlierClaimRequestDetails
+		| PersonalDetailsChangeRequestDetails;
+}
+
+/**
+ * A personal details change request (#2072): the part it changes and the day it takes effect.
+ * Its values stay on the employee's own settings page, never in this list.
+ */
+export interface PersonalDetailsChangeRequestDetails {
+	kind: "personal_details_change";
+	part: "bank_account";
+	/** A plain calendar day, YYYY-MM-DD. */
+	validFrom: string;
 }
 
 /** What names an earlier claim, as the finance list does ("Earlier {type} claim"). */

@@ -4,6 +4,7 @@ import {
 	IconAlertTriangle,
 	IconArrowBackUp,
 	IconBan,
+	IconBuildingBank,
 	IconCalendarEvent,
 	IconCheck,
 	IconClock,
@@ -104,6 +105,10 @@ const sourceTypeLabelKeys: Record<SelfServiceRequestSourceType, { key: string; f
 			key: "myRequests:myRequests.types.complianceException",
 			fallback: "Compliance exception",
 		},
+		personal_details_change: {
+			key: "myRequests:myRequests.types.personalDetails",
+			fallback: "Personal details",
+		},
 	};
 
 /** The type filter's options, in the order they are offered. */
@@ -113,6 +118,7 @@ const SOURCE_TYPE_OPTIONS: SelfServiceRequestSourceType[] = [
 	"travel_expense_report",
 	"travel_expense",
 	"compliance_exception",
+	"personal_details_change",
 ];
 
 /** The status filter's options, in the order they are offered. */
@@ -133,6 +139,7 @@ const sourceTypeIcons: Record<SelfServiceRequestSourceType, TablerIcon> = {
 	travel_expense_report: IconFileDescription,
 	travel_expense: IconReceipt,
 	compliance_exception: IconShieldCheck,
+	personal_details_change: IconBuildingBank,
 };
 
 const complianceExceptionTitleKeys: Record<
@@ -280,6 +287,13 @@ function sourceErrorMessage(sourceType: SelfServiceRequestSourceType, t: Transla
 		);
 	}
 
+	if (sourceType === "personal_details_change") {
+		return t(
+			"myRequests:myRequests.sourceError.personalDetails",
+			"Personal details requests could not be loaded.",
+		);
+	}
+
 	return t("myRequests:myRequests.sourceError.absence", "Absence requests could not be loaded.");
 }
 
@@ -313,6 +327,13 @@ function requestTitle(item: SelfServiceRequestItem, t: Translate) {
 
 	if (item.details?.kind === "expense_report") {
 		return expenseReportName(item.title, item.details, t);
+	}
+
+	if (item.details?.kind === "personal_details_change") {
+		return t(
+			"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
+			"Bank account change request",
+		);
 	}
 
 	if (item.details?.kind === "compliance_exception") {
@@ -356,6 +377,12 @@ function requestSubtitle(item: SelfServiceRequestItem, locale: string, t: Transl
 
 	if (item.details?.kind === "compliance_exception") {
 		return formatComplianceExceptionSubtitle(item.details, locale, t);
+	}
+
+	if (item.details?.kind === "personal_details_change") {
+		return t("myRequests:myRequests.requests.personalDetails.subtitle", "From {date}", {
+			date: formatStoredDate(item.details.validFrom, locale) ?? item.details.validFrom,
+		});
 	}
 
 	return item.subtitle;
