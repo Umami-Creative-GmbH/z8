@@ -132,7 +132,7 @@ function LeaveReviewItem({
 				toast.success(
 					result.data.decision === "kept"
 						? t("settings.vacation.leaveReview.kept", "The days stay outstanding")
-						: t("settings.vacation.leaveReview.expired", "{count} unused days expired", {
+						: t("settings.vacation.leaveReview.expired", "{count, plural, one {# unused day} other {# unused days}} expired", {
 								count: result.data.expiredDays,
 							}),
 				);
@@ -164,7 +164,7 @@ function LeaveReviewItem({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="text-sm">
 					<p className="font-medium tabular-nums">
-						{t("settings.vacation.leaveReview.summary", "{count} days from {year}", {
+						{t("settings.vacation.leaveReview.summary", "{count, plural, one {# day} other {# days}} from {year}", {
 							count: review.days,
 							year: review.earningYear,
 						})}
@@ -189,7 +189,7 @@ function LeaveReviewItem({
 					</Badge>
 				) : review.decision === "expired" ? (
 					<Badge variant="secondary">
-						{t("settings.vacation.leaveReview.expiredBadge", "{count} days expired", {
+						{t("settings.vacation.leaveReview.expiredBadge", "{count, plural, one {# day} other {# days}} expired", {
 							count: review.expiredDays,
 						})}
 					</Badge>

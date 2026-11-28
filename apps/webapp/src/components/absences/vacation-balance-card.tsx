@@ -36,12 +36,10 @@ function EarningYearLeaveList({
 	rows,
 	locale,
 	timezone,
-	numberFormat,
 }: {
 	rows: readonly EarningYearBalance[];
 	locale: string;
 	timezone: string;
-	numberFormat: Intl.NumberFormat;
 }) {
 	const { t } = useTranslate();
 	return (
@@ -54,11 +52,11 @@ function EarningYearLeaveList({
 							"dateMedium",
 						)
 					: null;
-				const days = numberFormat.format(row.remainingDays);
+				const days = row.remainingDays;
 				const text = row.underReview
 					? t(
 							"absences.balance.earningYearUnderReview",
-							"From {year}: {count} days left, kept while your employer reviews a request decided after its deadline",
+							"From {year}: {count, plural, one {# day} other {# days}} left, kept while your employer reviews a request decided after its deadline",
 							{ year: row.earningYear, count: days },
 						)
 					: row.expired
@@ -69,18 +67,18 @@ function EarningYearLeaveList({
 						: deadline
 							? t(
 									"absences.balance.earningYearExpiring",
-									"From {year}: {count} days left, available until {date}",
+									"From {year}: {count, plural, one {# day} other {# days}} left, available until {date}",
 									{ year: row.earningYear, count: days, date: deadline },
 								)
 							: row.protection === "unclassified"
 								? t(
 										"absences.balance.earningYearOutstanding",
-										"From {year}: {count} days left, kept while your employer reviews the leave rules",
+										"From {year}: {count, plural, one {# day} other {# days}} left, kept while your employer reviews the leave rules",
 										{ year: row.earningYear, count: days },
 									)
 								: t(
 										"absences.balance.earningYearProtected",
-										"From {year}: {count} days left, with no set expiry date",
+										"From {year}: {count, plural, one {# day} other {# days}} left, with no set expiry date",
 										{ year: row.earningYear, count: days },
 									);
 				return (
@@ -215,7 +213,6 @@ export function VacationBalanceCard({ balance, now, timezone }: VacationBalanceC
 								rows={balance.earningYears}
 								locale={locale}
 								timezone={timezone}
-								numberFormat={numberFormat}
 							/>
 						) : null}
 						<div
