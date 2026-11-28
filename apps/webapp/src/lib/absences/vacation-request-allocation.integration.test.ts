@@ -562,6 +562,49 @@ describe("vacation requests are allocated and protect pending days (#2081)", () 
 		]);
 	});
 
+	it("returns approved dated days a sickness overrides after the deadline to review, keeping the rest charged", async () => {
+		at("2028-05-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-06-26", "2028-06-28");
+		at("2028-05-03T08:00:00Z");
+		await approve(absenceId);
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 4 });
+
+		// After the deadline, the employee reports the middle day as sick.
+		const [sick] = await fixture.db
+			.insert(absenceCategory)
+			.values({
+				organizationId: fixture.organizationId,
+				name: "Sick",
+				type: "sick",
+				countsAgainstVacation: false,
+				requiresApproval: false,
+			})
+			.returning();
+		at("2028-07-03T08:00:00Z");
+		session.userId = employeeUserId;
+		const reported = await requestAbsenceEffect({
+			categoryId: sick.id,
+			startDate: "2028-06-27",
+			endDate: "2028-06-27",
+			startPeriod: "full_day",
+			endPeriod: "full_day",
+			sickDetail: "without_certificate",
+		});
+		if (!reported.success) throw new Error(reported.error);
+
+		expect(await reviews()).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 1, reason: "cancelled_after_deadline" }),
+		]);
+		// The split-off 28 June keeps its timely submission, so it still uses the 2027 days.
+		expect(await balance2028(new Date("2028-07-03T09:00:00Z"))).toMatchObject({
+			usedDays: 2,
+			earningYears: expect.arrayContaining([
+				expect.objectContaining({ earningYear: 2027, usedDays: 2, expired: true }),
+				expect.objectContaining({ earningYear: 2027, underReview: true, remainingDays: 1 }),
+			]),
+		});
+	});
+
 	it("keeps the days outstanding when HR keeps them", async () => {
 		const absenceId = await protectThreeDaysThroughExpiry();
 		at("2028-07-03T08:00:00Z");

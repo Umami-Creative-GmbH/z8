@@ -5,7 +5,7 @@ import { proposeLeaveNotices } from "./leave-notice-proposal";
 const date = (value: string) => Temporal.PlainDate.from(value);
 
 describe("proposeLeaveNotices", () => {
-	it("proposes the policy deadline for carried leave and the end of the year for this year's leave", () => {
+	it("proposes the policy deadline for carried leave and next year's carryover end for this year's leave", () => {
 		expect(
 			proposeLeaveNotices({
 				outstanding: new Map([
@@ -17,7 +17,8 @@ describe("proposeLeaveNotices", () => {
 			}),
 		).toEqual([
 			{ leaveYear: 2027, outstandingDays: 7, proposedDeadline: "2028-03-31" },
-			{ leaveYear: 2028, outstandingDays: 30, proposedDeadline: "2028-12-31" },
+			// A deadline inside the leave year could date nothing (ADR 0010).
+			{ leaveYear: 2028, outstandingDays: 30, proposedDeadline: "2029-03-31" },
 		]);
 	});
 
@@ -64,6 +65,6 @@ describe("proposeLeaveNotices", () => {
 				configuredDeadlines: new Map(),
 				today: date("2028-02-10"),
 			}),
-		).toEqual([{ leaveYear: 2028, outstandingDays: 12.5, proposedDeadline: "2028-12-31" }]);
+		).toEqual([{ leaveYear: 2028, outstandingDays: 12.5, proposedDeadline: "2029-03-31" }]);
 	});
 });
