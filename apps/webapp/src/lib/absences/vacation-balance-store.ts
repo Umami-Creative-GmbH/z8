@@ -24,6 +24,7 @@ import {
 } from "./vacation-adjustments";
 import {
 	allocateLeaveCharges,
+	continuousIncapacityDeadline,
 	type EarningYearLeave,
 	establishesExpiry,
 	establishedExpiry,
@@ -112,7 +113,11 @@ function carriedLeaveForBalance(
 	liveDays: number,
 	notices: Omit<Parameters<typeof applyNoticeDeadlines>[1], "usedBeforeDelivery">,
 	/** The year's other leave and its charges: what a notice's delivery date had already used. */
-	context: { otherLeave: readonly EarningYearLeave[]; charges: readonly LeaveCharge[] },
+	context: {
+		otherLeave: readonly EarningYearLeave[];
+		charges: readonly LeaveCharge[];
+		incapacityAssumedAt?: Temporal.Instant;
+	},
 ): CarriedEarningYearLeave[] {
 	const storedDays = round2(stored.reduce((sum, row) => sum + row.capacity, 0));
 	if (storedDays === round2(liveDays)) {
@@ -142,6 +147,15 @@ function carriedLeaveForBalance(
 			},
 		})
 			.map((item) => (item.notice ? { ...item, debited: item.notice.debited } : item))
+			.map((item) => {
+				const assumedAt = context.incapacityAssumedAt;
+				if (!assumedAt || item.protection !== "german_protection") return item;
+				if (item.notice || item.incapacityExpiry) return item;
+				const deadline = continuousIncapacityDeadline(item.earningYear, notices.timezone);
+				return Temporal.Instant.compare(deadline, assumedAt) < 0
+					? { ...item, incapacityExpiry: deadline }
+					: item;
+			})
 			// A row whose days are all undated reads as its undated item alone.
 			.filter(
 				(item) =>
@@ -220,6 +234,12 @@ export async function loadVacationBalances(
 		 * (`leaveYearUsageSince`); that look-back itself reads earlier years without it.
 		 */
 		noticeUsageHistory?: boolean;
+		/**
+		 * The instant of a release (#2081, #2085): German-protected days whose 15-month deadline
+		 * passed by then are read as if HR had confirmed continuous incapacity, so days a timely
+		 * request held past that deadline go to review before HR's finding. Only for that check.
+		 */
+		incapacityAssumedAt?: Temporal.Instant;
 		/** Reviewed aggregate proposed by an authorized historical-usage preview. */
 		previouslyTakenOverride?: { employeeId: string; days: number };
 		/** Proposed dated history uses the production calculator during reconciliation review. */
@@ -504,7 +524,11 @@ export async function loadVacationBalances(
 						notices: noticeEvidence.notices.get(employeeId) ?? [],
 						debits: noticeEvidence.debits.get(employeeId) ?? [],
 					},
-					{ otherLeave: [...restored, ...own], charges },
+					{
+						otherLeave: [...restored, ...own],
+						charges,
+						incapacityAssumedAt: input.incapacityAssumedAt,
+					},
 				)
 			: [];
 		const leave = [...carried, ...restored, ...own];

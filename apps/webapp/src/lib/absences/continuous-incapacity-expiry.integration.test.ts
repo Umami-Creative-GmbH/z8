@@ -416,6 +416,39 @@ describe("continuous incapacity and the 15-month rule (#2085)", () => {
 		});
 	});
 
+	it("returns days denied after the 15-month deadline to review even before HR confirms incapacity", async () => {
+		at("2028-02-01T08:00:00Z");
+		const absenceId = await requestVacation("2028-03-27", "2028-03-29");
+
+		// Denied after the deadline, while HR has not reviewed the year yet.
+		at("2028-04-03T08:00:00Z");
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from approval_request where organization_id=$1 and entity_id=$2 and status='pending'",
+			[fixture.organizationId, absenceId],
+		);
+		session.userId = managerUserId;
+		const rejected = await rejectAbsenceEffect(absenceId, "Team is short-staffed", {
+			approvalRequestId: rows[0]?.id,
+		});
+		if (!rejected.success) throw new Error(rejected.error);
+
+		at("2028-04-05T08:00:00Z");
+		expect(await review()).toMatchObject({ success: true });
+		// The three released days stay for HR's review; only the 17 unused ones lapse.
+		expect(await expire(new Date("2028-04-05T09:00:00Z"))).toMatchObject({ daysExpired: 17 });
+		session.userId = fixture.ownerUserId;
+		expect(await getVacationLeaveReviews({ employeeId })).toMatchObject({
+			success: true,
+			data: [
+				expect.objectContaining({ earningYear: 2026, days: 3, reason: "denied_after_deadline" }),
+			],
+		});
+		expect(await balance2028(new Date("2028-04-05T09:00:00Z"))).toMatchObject({
+			totalDays: 43,
+			remainingDays: 43,
+		});
+	});
+
 	it("expires only the confirmed year's leave, and only through its own organization's run", async () => {
 		at("2028-04-01T08:00:00Z");
 		expect(await review()).toMatchObject({ success: true });

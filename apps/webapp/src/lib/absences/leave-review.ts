@@ -13,7 +13,7 @@
  * now uses the released days keeps them charged.
  */
 import "server-only";
-import { and, desc, eq, exists, gt, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import {
 	absenceEntry,
@@ -23,7 +23,6 @@ import {
 	type VacationLeaveReviewDecision,
 	type VacationLeaveReviewReason,
 	vacationCarryoverTransfer,
-	vacationContinuousIncapacityReview,
 	vacationEarningYearLeave,
 	vacationLeaveReview,
 } from "@/db/schema";
@@ -31,7 +30,7 @@ import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
-import { establishedExpiry } from "./earning-year-leave";
+import { continuousIncapacityDeadline, establishedExpiry } from "./earning-year-leave";
 import { hasPassedNoticeDeadline } from "./notice-expiry-store";
 import { loadVacationBalances } from "./vacation-balance-store";
 import {
@@ -70,6 +69,7 @@ async function heldPastDeadline(
 			year,
 			timezone: input.timezone,
 			currentDate: dateFromInstant(input.at),
+			incapacityAssumedAt: input.at,
 		});
 		const yearLeave = balances.yearLeave.get(input.employeeId);
 		for (const item of yearLeave?.carried ?? []) {
@@ -110,13 +110,20 @@ export async function snapshotLeaveHeldPastDeadline(
 	const years = [
 		...new Set(
 			input.dates.flatMap(({ startDate, endDate }) => {
-				const first = Number(startDate.slice(0, 4));
-				const last = Number(endDate.slice(0, 4));
+				const first = Temporal.PlainDate.from(startDate).year;
+				const last = Temporal.PlainDate.from(endDate).year;
 				return Array.from({ length: Math.max(0, last - first) + 1 }, (_, index) => first + index);
 			}),
 		),
 	];
 	if (!years.length) return null;
+	const timezone = await loadOrganizationTimezone(database, input.organizationId);
+	// The latest leave year whose 15-month deadline (#2085) passed before the release.
+	let lapsedYear = input.at.toZonedDateTimeISO(timezone).year - 1;
+	while (
+		Temporal.Instant.compare(continuousIncapacityDeadline(lapsedYear, timezone), input.at) >= 0
+	)
+		lapsedYear -= 1;
 	const [due] = await database
 		.select({ id: vacationEarningYearLeave.id })
 		.from(vacationEarningYearLeave)
@@ -127,24 +134,9 @@ export async function snapshotLeaveHeldPastDeadline(
 				inArray(vacationEarningYearLeave.receivingYear, years),
 				or(
 					lt(vacationEarningYearLeave.configuredExpiryDate, dateFromInstant(input.at)),
-					// The 15-month deadline HR established by confirming continuous incapacity (#2085).
-					exists(
-						database
-							.select({ id: vacationContinuousIncapacityReview.id })
-							.from(vacationContinuousIncapacityReview)
-							.where(
-								and(
-									eq(vacationContinuousIncapacityReview.organizationId, input.organizationId),
-									eq(vacationContinuousIncapacityReview.employeeId, input.employeeId),
-									eq(
-										vacationContinuousIncapacityReview.leaveYear,
-										vacationEarningYearLeave.earningYear,
-									),
-									eq(vacationContinuousIncapacityReview.finding, "continuous"),
-									lt(vacationContinuousIncapacityReview.deadline, dateFromInstant(input.at)),
-								),
-							),
-					),
+					// Leave past its 15-month deadline: confirmed continuous incapacity establishes it,
+					// and a release before HR's finding is checked as if confirmed (#2085).
+					lte(vacationEarningYearLeave.earningYear, lapsedYear),
 				),
 				gt(vacationEarningYearLeave.days, "0"),
 			),
@@ -158,7 +150,6 @@ export async function snapshotLeaveHeldPastDeadline(
 			and(eq(employee.organizationId, input.organizationId), eq(employee.id, input.employeeId)),
 		)
 		.for("update");
-	const timezone = await loadOrganizationTimezone(database, input.organizationId);
 	const held = await heldPastDeadline(database, { ...input, years, timezone });
 	if (!held.size) return null;
 	return { ...input, years, timezone, held };
