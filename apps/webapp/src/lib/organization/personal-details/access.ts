@@ -186,3 +186,27 @@ export function decidesPersonalDetailsSql(input: {
 			)
 	)`;
 }
+
+/**
+ * Whether the person decides personal details change requests of anyone in the
+ * organization now: the same rule (`decidesPersonalDetailsSql`) for some employee.
+ * It opens the approval inbox to them for those requests alone (#2072), whatever
+ * their employee role or approval rights.
+ */
+export async function decidesAnyPersonalDetails(
+	db: Pick<DatabaseClient, "execute">,
+	input: { organizationId: string; actorUserId: string },
+): Promise<boolean> {
+	const result = await db.execute<{ decides: boolean }>(
+		sql`select exists (
+			select 1 from employee pd_any
+			where pd_any.organization_id = ${input.organizationId}
+				and ${decidesPersonalDetailsSql({
+					organizationId: input.organizationId,
+					deciderUserId: sql`${input.actorUserId}`,
+					employeeId: sql`pd_any.id`,
+				})}
+		) as decides`,
+	);
+	return result.rows[0]?.decides === true;
+}

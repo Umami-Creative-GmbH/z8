@@ -23,6 +23,11 @@ const mockState = vi.hoisted(() => ({
 	},
 }));
 
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
+
 vi.mock("@/lib/approvals/deputy/deputy-decision-store", () => ({
 	loadInboxCovers: mockState.loadInboxCovers,
 }));

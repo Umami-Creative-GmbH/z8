@@ -11,15 +11,11 @@ import {
 	loadInboxCovers,
 } from "@/lib/approvals/deputy/deputy-decision-store";
 import { getAbility } from "@/lib/auth-helpers";
-import {
-	canAccessApprovalInbox,
-	canManageCompliance,
-	canOpenApprovalInbox,
-} from "@/lib/authorization";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { resolveComplianceExceptionInboxScope } from "./compliance-exception-inbox";
 import { markDecidedEarlierStageDetail } from "./covering-marks";
 import { ApprovalInboxBadRequestError } from "./current-actor";
+import { resolveApprovalInboxAccess } from "./inbox-access";
 import { markOwnRequestDetail } from "./own-request";
 import { getApprovalInboxDetail } from "./read-service";
 import { isSupportedInboxType } from "./source-adapters";
@@ -70,12 +66,16 @@ export async function loadAuthorizedApprovalDetail(input: {
 
 	// Check CASL permissions and approval scope after org ownership is verified.
 	const ability = await getAbility();
-	if (!ability || !canOpenApprovalInbox(ability, currentEmployee)) {
+	const access = ability
+		? await resolveApprovalInboxAccess({ ability, employee: currentEmployee })
+		: null;
+	if (!ability || !access) {
 		return { status: "forbidden" };
 	}
 	const canManageApprovals = ability.cannot("manage", "Approval") === false;
-	// Managing Compliance alone opens compliance exceptions, never an approval (#1977).
-	const approverAccess = canAccessApprovalInbox(ability, currentEmployee);
+	// Managing Compliance alone opens compliance exceptions, never an approval (#1977); deciding
+	// personal details alone opens only those requests (#2072).
+	const approverAccess = access.approver;
 
 	try {
 		if (!request) {
@@ -90,24 +90,27 @@ export async function loadAuthorizedApprovalDetail(input: {
 				: [];
 			// A compliance exception opens within the viewer's own scope (#1977, ADR-0005), from
 			// the eligibility read above when there was one.
+			// Without approver access only managing Compliance shows them (#2072).
 			const complianceExceptionScope =
-				input.kind === "canonical"
+				input.kind === "canonical" || (!approverAccess && !access.complianceExceptions)
 					? null
 					: await resolveComplianceExceptionInboxScope({
 							organizationId: currentEmployee.organizationId,
 							employeeId: currentEmployee.id,
-							canManageCompliance: canManageCompliance(ability),
+							canManageCompliance: access.complianceExceptions,
 							...(readsEligibility ? { eligibleApprovalScopes } : {}),
 						});
 			if (!approverAccess) {
-				if (!complianceExceptionScope) return { status: "not_found" };
-				const exception = await getApprovalInboxDetail({
+				if (!complianceExceptionScope && !access.personalDetails) return { status: "not_found" };
+				const limited = await getApprovalInboxDetail({
 					approvalId: input.approvalId,
 					organizationId: currentEmployee.organizationId,
-					complianceExceptionsOnly: true,
+					...(access.personalDetails
+						? { approverId: currentEmployee.id, currentRightKindsOnly: true }
+						: { complianceExceptionsOnly: true }),
 					complianceExceptionScope,
 				});
-				return { status: "found", detail: markOwnRequestDetail(exception, currentEmployee.id) };
+				return { status: "found", detail: markOwnRequestDetail(limited, currentEmployee.id) };
 			}
 			const detail = await getApprovalInboxDetail({
 				approvalId: input.approvalId,

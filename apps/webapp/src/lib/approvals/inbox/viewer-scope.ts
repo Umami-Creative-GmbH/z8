@@ -1,14 +1,10 @@
 import { db } from "@/db";
 import { loadInboxCovers } from "@/lib/approvals/deputy/deputy-decision-store";
 import { getEligibleApprovalScopesForManager } from "@/lib/approvals/policies/manager-eligibility-db";
-import {
-	type AppAbility,
-	canAccessApprovalInbox,
-	canManageCompliance,
-	canOpenApprovalInbox,
-} from "@/lib/authorization";
+import type { AppAbility } from "@/lib/authorization";
 import { type Clock, systemClock } from "@/lib/datetime/temporal-core";
 import { resolveComplianceExceptionInboxScope } from "./compliance-exception-inbox";
+import { type ApprovalInboxViewer, resolveApprovalInboxAccess } from "./inbox-access";
 import type { ApprovalInboxListParams } from "./read-service";
 
 /** What a viewer's Approval inbox reads: the same for its list, its badge and its summaries. */
@@ -20,18 +16,20 @@ export type ApprovalInboxViewerScope = Pick<
 	| "eligibleApprovalScopes"
 	| "covering"
 	| "complianceExceptionsOnly"
+	| "currentRightKindsOnly"
 	| "complianceExceptionScope"
 >;
 
 /**
  * The approvals and compliance exceptions this employee's inbox shows, or null when they may
- * not open it (#1977). With `manage Approval` every approval of the organization, else their
- * assignments, eligible manager scopes and the absent approvers they cover for; managing
- * Compliance alone shows only compliance exceptions.
+ * not open it (#1977, `resolveApprovalInboxAccess`). With `manage Approval` every approval of the
+ * organization, else their assignments, eligible manager scopes and the absent approvers they
+ * cover for. Without approver access, managing Compliance shows compliance exceptions, and
+ * deciding personal details (#2072) the personal details change requests they decide, nothing else.
  */
 export async function resolveApprovalInboxViewerScope(input: {
 	ability: AppAbility;
-	employee: { id: string; organizationId: string; role: "admin" | "manager" | "employee" };
+	employee: ApprovalInboxViewer;
 	clock?: Clock;
 	/**
 	 * False for a caller that shows no "Covering for" sections (the manager briefing, #1980): its
@@ -40,10 +38,10 @@ export async function resolveApprovalInboxViewerScope(input: {
 	includeCovering?: boolean;
 }): Promise<ApprovalInboxViewerScope | null> {
 	const { ability, employee } = input;
-	if (!canOpenApprovalInbox(ability, employee)) return null;
+	const access = await resolveApprovalInboxAccess({ ability, employee });
+	if (!access) return null;
 	const canManageApprovals = ability.cannot("manage", "Approval") === false;
-	// Managing Compliance alone reads compliance exceptions, never approvals.
-	const approverAccess = canAccessApprovalInbox(ability, employee);
+	const approverAccess = access.approver;
 	const readsEligibility = approverAccess && !canManageApprovals;
 	const eligibleApprovalScopes = readsEligibility
 		? await getEligibleApprovalScopesForManager({
@@ -66,14 +64,21 @@ export async function resolveApprovalInboxViewerScope(input: {
 						at: (input.clock ?? systemClock).nowInstant(),
 					})
 				: [],
-		...(approverAccess ? {} : { complianceExceptionsOnly: true }),
+		...(approverAccess
+			? {}
+			: access.personalDetails
+				? { currentRightKindsOnly: true }
+				: { complianceExceptionsOnly: true }),
 		// ArbZG compliance exceptions this employee sees (ADR-0005), from the eligibility read
-		// above when there was one.
-		complianceExceptionScope: await resolveComplianceExceptionInboxScope({
-			organizationId: employee.organizationId,
-			employeeId: employee.id,
-			canManageCompliance: canManageCompliance(ability),
-			...(readsEligibility ? { eligibleApprovalScopes } : {}),
-		}),
+		// above when there was one; without approver access only by managing Compliance.
+		complianceExceptionScope:
+			approverAccess || access.complianceExceptions
+				? await resolveComplianceExceptionInboxScope({
+						organizationId: employee.organizationId,
+						employeeId: employee.id,
+						canManageCompliance: access.complianceExceptions,
+						...(readsEligibility ? { eligibleApprovalScopes } : {}),
+					})
+				: null,
 	};
 }

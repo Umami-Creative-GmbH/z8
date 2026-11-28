@@ -6,6 +6,11 @@ import {
 	type PrincipalContext,
 } from "@/lib/authorization/ability";
 
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
+
 vi.mock("drizzle-orm", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("drizzle-orm")>();
 	return {

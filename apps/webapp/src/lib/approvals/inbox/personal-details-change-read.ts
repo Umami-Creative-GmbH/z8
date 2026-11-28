@@ -2,7 +2,7 @@ import { type SQL, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/access";
-import { ConflictError } from "@/lib/effect/errors";
+import { ConflictError, NotFoundError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
 	PersonalDetailsRequestCard,
@@ -347,6 +347,17 @@ export const personalDetailsChangeInboxRead: CanonicalInboxRead = {
 				reason: input.reason,
 			});
 		} catch (error) {
+			// Someone the rule does not let decide this request is answered as an unknown id: the
+			// inbox opens to anyone deciding some request (#2072), never telling them of others.
+			if (
+				error instanceof PersonalDetailsRefusal &&
+				(error.code === "not_found" || error.code === "not_allowed")
+			)
+				throw new NotFoundError({
+					message: "Approval not found",
+					entityType: "approval_request",
+					entityId: input.target.id,
+				});
 			if (error instanceof PersonalDetailsRefusal)
 				throw new ConflictError({
 					message: error.message,

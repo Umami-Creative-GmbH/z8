@@ -140,8 +140,12 @@ Outside departures, who may decide such a request follows the rule at read and
 decide time, not its assignments: the inbox shows it to every current decider
 but the requester, and a decider without a pending assignment takes one over
 through the same re-route when deciding (`decidePersonalDetailsRequest`), so a
-demoted admin or a revoked grant never strands it. The release still matters for
-notifying a new decider and for the `no_reviewer` review.
+demoted admin or a revoked grant never strands it. Every such decider can act:
+the approval inbox opens to anyone the rule makes a decider, whatever their
+employee role or approval rights, showing them that kind alone
+(`resolveApprovalInboxAccess`), so `kept_by_others` never rests on someone locked
+out of the inbox. The release still matters for notifying a new decider and for
+the `no_reviewer` review.
 
 ## Scoped manual retry
 

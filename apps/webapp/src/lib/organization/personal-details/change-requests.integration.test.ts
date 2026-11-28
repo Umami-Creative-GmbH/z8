@@ -28,6 +28,7 @@ import {
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 import {
+	decidesAnyPersonalDetails,
 	decidesPersonalDetailsSql,
 	listPersonalDetailsDeciders,
 	resolvePersonalDetailsRight,
@@ -730,6 +731,16 @@ describe("personal details change requests", () => {
 				).rows;
 				expect([kind, row?.decides]).toEqual([kind, decides[kind]]);
 			}
+			// Whether the rule makes them a decider for anyone: what opens the inbox to them.
+			const decidesAny = Object.fromEntries(
+				await Promise.all(
+					Object.entries(viewers).map(async ([kind, viewer]) => [
+						kind,
+						await decidesAnyPersonalDetails(db, { organizationId, actorUserId: viewer.userId }),
+					]),
+				),
+			);
+			expect(decidesAny).toEqual({ ...decides, holderOfAdmin: true });
 		});
 
 		it("lists an org admin among their own deciders, never a holder for their own", async () => {

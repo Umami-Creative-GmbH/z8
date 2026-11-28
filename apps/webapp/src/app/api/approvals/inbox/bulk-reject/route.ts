@@ -12,11 +12,11 @@ import { db } from "@/db";
 import { employee } from "@/db/schema";
 import { loadInboxCovers } from "@/lib/approvals/deputy/deputy-decision-store";
 import { bulkRejectApprovalInboxItems } from "@/lib/approvals/inbox/decision-service";
+import { resolveApprovalInboxAccess } from "@/lib/approvals/inbox/inbox-access";
 import { getEligibleApprovalScopesForManager } from "@/lib/approvals/policies/manager-eligibility-db";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
 import {
-	canAccessApprovalInbox,
 	canManageCompliance,
 	ForbiddenError,
 	toHttpError,
@@ -108,19 +108,26 @@ export async function POST(request: NextRequest) {
 			);
 		}
 
-		if (!canAccessApprovalInbox(ability, currentEmployee)) {
+		// Deciding personal details alone decides only those requests (#2072): no eligible manager
+		// scope, cover or other kind.
+		const access = await resolveApprovalInboxAccess({
+			ability,
+			employee: currentEmployee,
+		});
+		if (!access || (!access.approver && !access.personalDetails)) {
 			const error = new ForbiddenError("approve", "Approval");
 			const httpError = toHttpError(error);
 			return NextResponse.json(httpError.body, { status: httpError.status });
 		}
 
-		const eligibleApprovalScopes = canManageApprovals
-			? []
-			: await getEligibleApprovalScopesForManager({
-					db,
-					managerEmployeeId: currentEmployee.id,
-					organizationId: currentEmployee.organizationId,
-				});
+		const eligibleApprovalScopes =
+			canManageApprovals || !access.approver
+				? []
+				: await getEligibleApprovalScopesForManager({
+						db,
+						managerEmployeeId: currentEmployee.id,
+						organizationId: currentEmployee.organizationId,
+					});
 
 		const result = await bulkRejectApprovalInboxItems({
 			approvalIds,
@@ -128,18 +135,21 @@ export async function POST(request: NextRequest) {
 			...(body.fastLane !== undefined ? { fastLane: body.fastLane } : {}),
 			organizationId: currentEmployee.organizationId,
 			reason,
-			includeAllApprovers: canManageApprovals || undefined,
+			includeAllApprovers: (access.approver && canManageApprovals) || undefined,
 			eligibleApprovalScopes,
+			...(access.approver ? {} : { currentRightKindsOnly: true }),
 			// Which compliance exceptions the employee sees, to refuse them by name (#1977).
 			canManageCompliance: canManageCompliance(ability),
 			// Approvals of absent approvers this employee covers for (#1016).
-			coveredApproverIds: (
-				await loadInboxCovers(db, {
-					organizationId: currentEmployee.organizationId,
-					deputyEmployeeId: currentEmployee.id,
-					at: systemClock.nowInstant(),
-				})
-			).map((cover) => cover.approverId),
+			coveredApproverIds: access.approver
+				? (
+						await loadInboxCovers(db, {
+							organizationId: currentEmployee.organizationId,
+							deputyEmployeeId: currentEmployee.id,
+							at: systemClock.nowInstant(),
+						})
+					).map((cover) => cover.approverId)
+				: [],
 		});
 
 		logger.info(
