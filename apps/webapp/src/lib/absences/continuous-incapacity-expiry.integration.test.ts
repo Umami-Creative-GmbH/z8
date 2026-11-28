@@ -14,24 +14,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
-// Submission and decision instants come from the app clock (`Temporal.Now`), so it follows the
-// faked Date like in the unit project (`src/test/unit-setup.ts`).
-const realDate = vi.hoisted(() => Date);
-vi.mock("temporal-polyfill", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("temporal-polyfill")>();
-	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
-	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
-		...Object.getOwnPropertyDescriptors(actual.Temporal),
-		Now: {
-			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
-			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
-		},
-	});
-	return Object.create(Object.getPrototypeOf(actual), {
-		...Object.getOwnPropertyDescriptors(actual),
-		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
-	});
-});
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -68,10 +54,9 @@ vi.mock("@/lib/billing/guard", async () =>
 vi.mock("@/lib/email/email-service", async () =>
 	(await import("@/test/integration-harness")).emailService(),
 );
-vi.mock("@/lib/work-balance/service", async (original) => ({
-	...(await original<typeof import("@/lib/work-balance/service")>()),
-	markEmployeeWorkBalanceDirty: async () => undefined,
-}));
+vi.mock("@/lib/work-balance/service", async (original) =>
+	(await import("@/test/integration-harness")).workBalance(original),
+);
 
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 const { loadVacationBalances } = await import("./vacation-balance-store");

@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	absenceCategory,
+	absenceEntry,
 	employeeVacationAllowance,
 	vacationAllowance,
 	vacationCarryoverTransfer,
@@ -15,6 +16,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -529,6 +534,61 @@ describe("historical leave loss review (#2087)", () => {
 		await calculateAnnualCarryover(fixture.organizationId, 2027, fixture.ownerUserId, BERLIN);
 		reviewAt();
 		expect(await losses()).toEqual([]);
+	});
+
+	it("does not flag a planned year-end whose source year changed after it was committed", async () => {
+		await seedPolicies({ allowCarryover: false });
+		const absences = await fixture.db
+			.insert(absenceEntry)
+			.values([
+				{
+					organizationId: fixture.organizationId,
+					employeeId,
+					categoryId,
+					startDate: "2027-03-01",
+					endDate: "2027-03-26", // 20 working days
+					status: "approved" as const,
+				},
+				{
+					organizationId: fixture.organizationId,
+					employeeId,
+					categoryId,
+					startDate: "2027-06-01",
+					endDate: "2027-06-04", // 4 working days
+					status: "approved" as const,
+				},
+			])
+			.returning({ id: absenceEntry.id });
+		await calculateAnnualCarryover(fixture.organizationId, 2027, fixture.ownerUserId, BERLIN);
+		// The June vacation disappears after the year-end committed: nothing was lost then.
+		await fixture.pool.query("delete from absence_entry where id=$1", [absences[1].id]);
+		reviewAt();
+		expect(await losses()).toEqual([]);
+	});
+
+	it("refuses a decision on a loss whose days changed since HR saw them", async () => {
+		const { source, receiving } = await seedPolicies({ allowCarryover: false });
+		await historicalDisallowedYearEnd(source.id, receiving.id);
+		reviewAt();
+		const [loss] = await losses();
+		expect(loss).toMatchObject({ days: 24 });
+		await fixture.db.insert(absenceEntry).values({
+			organizationId: fixture.organizationId,
+			employeeId,
+			categoryId,
+			startDate: "2027-03-01",
+			endDate: "2027-03-03",
+			status: "approved" as const,
+		});
+		expect(
+			await reviewHistoricalLeaveLoss({
+				lossKey: loss.lossKey,
+				lostDays: loss.days,
+				decision: "restored",
+				reason: null,
+			}),
+		).toMatchObject({ success: false, refusal: "loss_changed" });
+		expect(await losses()).toEqual([expect.objectContaining({ days: 21, review: null })]);
 	});
 
 	it("keeps losses and decisions inside the organization and refuses members", async () => {

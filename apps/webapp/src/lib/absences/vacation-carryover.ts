@@ -302,6 +302,7 @@ export async function commitAnnualVacationCarryover(
 						timezone,
 						sourcePolicyId: sourcePolicy.id,
 						receivingPolicyId: destinationPolicy.id,
+						earningYearPlan: true,
 						createdAt: committedAt,
 					})
 					.returning({ id: vacationCarryoverTransfer.id });

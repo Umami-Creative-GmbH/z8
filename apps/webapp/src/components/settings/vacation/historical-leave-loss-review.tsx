@@ -58,6 +58,10 @@ const REVIEW_REFUSALS = {
 		"settings.vacation.leaveLossReview.notFound",
 		"This loss is no longer listed for review.",
 	],
+	loss_changed: [
+		"settings.vacation.leaveLossReview.lossChanged",
+		"The days of this loss changed since you opened it. Review it again.",
+	],
 	reason_required: [
 		"settings.vacation.leaveLossReview.reasonRequired",
 		"Document why the expiry stands.",
@@ -247,6 +251,7 @@ function LeaveLossDecisionPanel({
 			await runWithBusyState(setLoading, async () => {
 				const result = await reviewHistoricalLeaveLoss({
 					lossKey: loss.lossKey,
+					lostDays: loss.days,
 					decision: value.decision,
 					reason: value.reason.trim() || null,
 				});
@@ -265,7 +270,11 @@ function LeaveLossDecisionPanel({
 							"Failed to record the decision",
 						]),
 					);
-					if (result.refusal === "already_reviewed" || result.refusal === "loss_not_found")
+					if (
+						result.refusal === "already_reviewed" ||
+						result.refusal === "loss_not_found" ||
+						result.refusal === "loss_changed"
+					)
 						onDecided();
 				}
 			});

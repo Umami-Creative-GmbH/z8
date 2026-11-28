@@ -243,6 +243,11 @@ export const vacationCarryoverTransfer = pgTable(
 		sourcePolicyId: uuid("source_policy_id"),
 		receivingPolicyId: uuid("receiving_policy_id"),
 		performedBy: text("performed_by").notNull(),
+		/**
+		 * Committed by the earning-year planner (#2080), which never lost unclassified or protected
+		 * leave; only earlier transfers are examined for historical leave losses (migration 0354).
+		 */
+		earningYearPlan: boolean("earning_year_plan").default(false).notNull(),
 		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 		expiredBy: text("expired_by"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

@@ -16,3 +16,8 @@ ALTER TABLE "vacation_earning_year_leave" ADD CONSTRAINT "vacation_earning_year_
 ALTER TABLE "vacation_leave_review" ADD COLUMN IF NOT EXISTS "held_in_year" integer;
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "vacation_leave_review_held_idx" ON "vacation_leave_review" (organization_id,employee_id,held_in_year) WHERE held_in_year IS NOT NULL;
+--> statement-breakpoint
+-- 3. Transfers committed by the earning-year planner (#2080) carry unclassified and German-protected
+--    leave in full, so they never lost leave before its policy was classified. Earlier transfers
+--    (false) are the only ones the historical leave loss review (#2087) examines.
+ALTER TABLE "vacation_carryover_transfer" ADD COLUMN IF NOT EXISTS "earning_year_plan" boolean DEFAULT false NOT NULL;

@@ -38,7 +38,12 @@ import {
 	vacationPolicyExpiryClassification,
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
-import { calendarYearAt, dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
+import {
+	calendarYearAt,
+	dateFromInstant,
+	type Instant,
+	instantFromDate,
+} from "@/lib/datetime/temporal-core";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { planYearEndCarryover } from "./earning-year-leave";
@@ -165,6 +170,8 @@ async function identifyYearEndLosses(
 				eq(vacationCarryoverTransfer.organizationId, organizationId),
 				employeeFilter,
 				eq(vacationCarryoverTransfer.outcome, "generated"),
+				// The earning-year planner (#2080) never lost unclassified leave.
+				eq(vacationCarryoverTransfer.earningYearPlan, false),
 				or(
 					isNull(vacationPolicyExpiryClassification.classifiedAt),
 					gt(vacationPolicyExpiryClassification.classifiedAt, vacationCarryoverTransfer.createdAt),
@@ -370,6 +377,7 @@ export async function loadHistoricalLeaveLosses(
 
 export type HistoricalLeaveLossRefusalCode =
 	| "loss_not_found"
+	| "loss_changed"
 	| "already_reviewed"
 	| "reason_required";
 
@@ -430,12 +438,15 @@ export async function reviewHistoricalLeaveLoss(
 	input: {
 		organizationId: string;
 		lossKey: string;
+		/** The days HR was shown: a loss whose days changed since is refused, not recorded. */
+		lostDays?: number;
 		decision: HistoricalLeaveLossDecision;
 		reason: string | null;
 		decidedBy: string;
-		decidedAt: Date;
+		decidedAt: Instant;
 	},
 ) {
+	const decidedAt = dateFromInstant(input.decidedAt);
 	const reason = input.reason?.trim() || null;
 	if (input.decision === "expiry_stands" && !reason)
 		throw new HistoricalLeaveLossReviewRefused(
@@ -447,7 +458,7 @@ export async function reviewHistoricalLeaveLoss(
 	const employeeId = await lossEmployee(database, input.organizationId, input.lossKey);
 	if (!employeeId) throw notFound();
 	const timezone = await loadOrganizationTimezone(database, input.organizationId);
-	const restoredIntoYear = calendarYearAt(instantFromDate(input.decidedAt), timezone);
+	const restoredIntoYear = calendarYearAt(input.decidedAt, timezone);
 	return database.transaction(async (tx) => {
 		const [target] = await tx
 			.select({ id: employee.id })
@@ -459,6 +470,11 @@ export async function reviewHistoricalLeaveLoss(
 			await identifyLosses(tx, { organizationId: input.organizationId, employeeId })
 		).find((candidate) => candidate.lossKey === input.lossKey);
 		if (!loss) throw notFound();
+		if (input.lostDays !== undefined && round2(input.lostDays) !== round2(loss.days))
+			throw new HistoricalLeaveLossReviewRefused(
+				"loss_changed",
+				"The days of this loss changed since you opened it. Review it again.",
+			);
 		const restored = input.decision === "restored";
 		const [recorded] = await tx
 			.insert(vacationLeaveLossReview)
@@ -476,7 +492,7 @@ export async function reviewHistoricalLeaveLoss(
 				restoredIntoYear: restored ? restoredIntoYear : null,
 				decisionReason: reason,
 				decidedBy: input.decidedBy,
-				decidedAt: input.decidedAt,
+				decidedAt,
 			})
 			.onConflictDoNothing({
 				target: [vacationLeaveLossReview.organizationId, vacationLeaveLossReview.lossKey],
@@ -494,7 +510,7 @@ export async function reviewHistoricalLeaveLoss(
 			employeeId,
 			performedBy: input.decidedBy,
 			action: AuditAction.VACATION_LEAVE_LOSS_REVIEWED,
-			timestamp: input.decidedAt,
+			timestamp: decidedAt,
 			metadata: JSON.stringify({
 				lossKey: loss.lossKey,
 				lossReason: loss.reason,
