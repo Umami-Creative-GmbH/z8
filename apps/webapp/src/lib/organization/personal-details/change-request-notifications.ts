@@ -10,6 +10,7 @@ import { translatedContent } from "@/lib/notifications/notification-copy";
 import { createNotification } from "@/lib/notifications/notification-service";
 import { myRequestHref } from "@/lib/time-tracking/period-submissions/blocker-navigation";
 import { loadChangeRequest } from "./change-request-store";
+import type { PersonalDetailsPart } from "./types";
 
 /*
  * The standard approval notifications of a personal details change request
@@ -25,25 +26,58 @@ const logger = createLogger("PersonalDetailsRequestNotifications");
 
 type Database = typeof applicationDatabase;
 
-const SUBMITTED: NotificationCopy = {
-	titleKey: "common:notifications.content.personalDetailsRequestSubmitted.title",
-	titleDefault: "Bank account change awaiting approval",
-	messageKey: "common:notifications.content.personalDetailsRequestSubmitted.message",
-	messageDefault: "An employee asks to change their bank account from {validFrom}.",
-};
-const APPROVED: NotificationCopy = {
-	titleKey: "common:notifications.content.personalDetailsRequestApproved.title",
-	titleDefault: "Bank account change approved",
-	messageKey: "common:notifications.content.personalDetailsRequestApproved.message",
-	messageDefault: "Your bank account change from {validFrom} was approved.",
-};
-const REJECTED: NotificationCopy = {
-	titleKey: "common:notifications.content.personalDetailsRequestRejected.title",
-	titleDefault: "Bank account change rejected",
-	messageKey: "common:notifications.content.personalDetailsRequestRejected.message",
-	messageDefault:
-		"Your bank account change from {validFrom} was rejected. Open the request to see why.",
-};
+/** The standard approval notifications' copy, by the request's part. */
+const COPY = {
+	bank_account: {
+		submitted: {
+			titleKey: "common:notifications.content.personalDetailsRequestSubmitted.title",
+			titleDefault: "Bank account change awaiting approval",
+			messageKey: "common:notifications.content.personalDetailsRequestSubmitted.message",
+			messageDefault: "An employee asks to change their bank account from {validFrom}.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.title",
+			titleDefault: "Bank account change approved",
+			messageKey: "common:notifications.content.personalDetailsRequestApproved.message",
+			messageDefault: "Your bank account change from {validFrom} was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.title",
+			titleDefault: "Bank account change rejected",
+			messageKey: "common:notifications.content.personalDetailsRequestRejected.message",
+			messageDefault:
+				"Your bank account change from {validFrom} was rejected. Open the request to see why.",
+		},
+	},
+	health_insurance: {
+		submitted: {
+			titleKey:
+				"common:notifications.content.personalDetailsRequestSubmitted.healthInsurance.title",
+			titleDefault: "Health insurance change awaiting approval",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestSubmitted.healthInsurance.message",
+			messageDefault: "An employee asks to change their health insurance from {validFrom}.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.healthInsurance.title",
+			titleDefault: "Health insurance change approved",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestApproved.healthInsurance.message",
+			messageDefault: "Your health insurance change from {validFrom} was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.healthInsurance.title",
+			titleDefault: "Health insurance change rejected",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestRejected.healthInsurance.message",
+			messageDefault:
+				"Your health insurance change from {validFrom} was rejected. Open the request to see why.",
+		},
+	},
+} satisfies Record<
+	PersonalDetailsPart,
+	Record<"submitted" | "approved" | "rejected", NotificationCopy>
+>;
 
 /** After a request's commit: kicks approval delivery and notifies; never fails the request. */
 export async function publishPersonalDetailsRequest(
@@ -84,7 +118,7 @@ export async function publishPersonalDetailsRequest(
 						eq(approvalStageAssignment.status, "pending"),
 					),
 				);
-			const content = translatedContent(SUBMITTED, params);
+			const content = translatedContent(COPY[request.part].submitted, params);
 			await Promise.all(
 				assignees.map(({ userId, assignmentId }) =>
 					createNotification({
@@ -104,7 +138,7 @@ export async function publishPersonalDetailsRequest(
 			return;
 		}
 		if (request.status !== "approved" && request.status !== "rejected") return;
-		const content = translatedContent(request.status === "approved" ? APPROVED : REJECTED, params);
+		const content = translatedContent(COPY[request.part][request.status], params);
 		await createNotification({
 			organizationId: input.organizationId,
 			userId: request.submittedBy,

@@ -190,6 +190,42 @@ export const requestOwnBankAccountChange = organizationAction(
 		),
 );
 
+/**
+ * The employee requests a change to their own health insurance from today or
+ * later (#2073): an insurer still on the list, a typed statutory one, or a
+ * private one. External Contractors have none to change.
+ */
+export const requestOwnHealthInsuranceChange = organizationAction(
+	{
+		name: "personalDetails.requestHealthInsuranceChange",
+		requires: "member",
+		schema: healthInsuranceChangeSchema.omit({ employeeId: true }).extend({
+			reason: z.string().max(4000).nullable().optional(),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.requestHealthInsuranceChange",
+			(db) =>
+				requestPersonalDetailsChange(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						part: "health_insurance",
+						validFrom: input.validFrom,
+						value: {
+							kind: input.kind,
+							betriebsnummer: input.betriebsnummer,
+							insurerName: input.insurerName,
+						},
+						reason: input.reason,
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
 /** The employee withdraws their own open personal details change request. */
 export const withdrawOwnPersonalDetailsRequest = organizationAction(
 	{

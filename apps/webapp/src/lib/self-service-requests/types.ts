@@ -79,12 +79,12 @@ export interface SelfServiceRequestItem {
 }
 
 /**
- * A personal details change request (#2072): the part it changes and the day it takes effect.
+ * A personal details change request (#2072, #2073): the part it changes and the day it takes effect.
  * Its values stay on the employee's own settings page, never in this list.
  */
 export interface PersonalDetailsChangeRequestDetails {
 	kind: "personal_details_change";
-	part: "bank_account";
+	part: "bank_account" | "health_insurance";
 	/** A plain calendar day, YYYY-MM-DD. */
 	validFrom: string;
 }

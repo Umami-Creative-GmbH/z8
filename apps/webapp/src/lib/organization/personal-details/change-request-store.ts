@@ -4,6 +4,7 @@ import { and, desc, eq } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
 import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
 import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
+import { HEALTH_INSURANCE_KINDS, type HealthInsuranceValue } from "./health-insurance";
 import type { PersonalDetailsRequestStatus } from "./types";
 import type { BankAccountValue } from "./validation";
 
@@ -15,12 +16,18 @@ import type { BankAccountValue } from "./validation";
 type Database = typeof applicationDatabase;
 type Client = Pick<Database, "select" | "insert" | "update">;
 
-/** A request's part with the shape of its values. Health insurance follows in #2073. */
-export type ChangeRequestValues = {
-	part: "bank_account";
-	original: BankAccountValue | null;
-	proposed: BankAccountValue;
-};
+/** A request's part with the shape of its values. */
+export type ChangeRequestValues =
+	| {
+			part: "bank_account";
+			original: BankAccountValue | null;
+			proposed: BankAccountValue;
+	  }
+	| {
+			part: "health_insurance";
+			original: HealthInsuranceValue | null;
+			proposed: HealthInsuranceValue;
+	  };
 
 export type StoredChangeRequest = ChangeRequestValues & {
 	id: string;
@@ -49,15 +56,40 @@ function bankAccountValue(value: unknown): BankAccountValue {
 	};
 }
 
+function healthInsuranceValue(value: unknown): HealthInsuranceValue {
+	const record = value as Record<string, unknown>;
+	const kind = HEALTH_INSURANCE_KINDS.find((candidate) => candidate === record.kind);
+	if (!kind) throw new Error("A stored health insurance request has no valid kind");
+	return {
+		kind,
+		insurerName: String(record.insurerName),
+		betriebsnummer: typeof record.betriebsnummer === "string" ? record.betriebsnummer : null,
+	};
+}
+
+/** The row's values, decoded by its part. */
+function valuesOf(row: Row): ChangeRequestValues {
+	if (row.part === "health_insurance") {
+		return {
+			part: "health_insurance",
+			original: row.original ? healthInsuranceValue(row.original) : null,
+			proposed: healthInsuranceValue(row.proposed),
+		};
+	}
+	return {
+		part: "bank_account",
+		original: row.original ? bankAccountValue(row.original) : null,
+		proposed: bankAccountValue(row.proposed),
+	};
+}
+
 function stored(row: Row): StoredChangeRequest {
 	return {
 		id: row.id,
 		organizationId: row.organizationId,
 		employeeId: row.employeeId,
-		part: "bank_account",
+		...valuesOf(row),
 		status: row.status,
-		original: row.original ? bankAccountValue(row.original) : null,
-		proposed: bankAccountValue(row.proposed),
 		validFrom: row.validFrom,
 		reason: row.reason,
 		approvalWorkflowId: row.approvalWorkflowId,

@@ -28,8 +28,8 @@ import {
 } from "./health-insurance";
 import {
 	holdsHealthInsurance,
-	holdsHealthInsuranceForWrite,
 	loadHealthInsuranceHistory,
+	refuseUnlessHoldsHealthInsurance,
 	removeHealthInsuranceEntriesAfter,
 	writeHealthInsuranceEntry,
 } from "./health-insurance-store";
@@ -203,12 +203,7 @@ type PartScope = { organizationId: string; employeeId: string };
  * employee row until the write commits, so no conversion slips in between.
  */
 async function refuseUnlessPartHeld(tx: Transaction, part: PersonalDetailsPart, scope: PartScope) {
-	if (part === "health_insurance" && !(await holdsHealthInsuranceForWrite(tx, scope))) {
-		throw new PersonalDetailsRefusal(
-			"external_contractor",
-			"An External Contractor has no health insurance",
-		);
-	}
+	if (part === "health_insurance") await refuseUnlessHoldsHealthInsurance(tx, scope);
 }
 
 /** The part's history, latest valid-from first, values left out: enough to decide an end. */

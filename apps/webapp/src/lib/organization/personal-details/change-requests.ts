@@ -35,6 +35,7 @@ import {
 	recordPersonalDetailsChangedNotice,
 } from "./changed-notice";
 import {
+	type ChangeRequestValues,
 	hasOpenChangeRequest,
 	insertChangeRequest,
 	linkChangeRequestWorkflow,
@@ -46,11 +47,23 @@ import {
 } from "./change-request-store";
 import { publishPersonalDetailsRequest } from "./change-request-notifications";
 import {
+	type HealthInsuranceValue,
+	parseHealthInsurance,
+	type StatutoryInsurerList,
+} from "./health-insurance";
+import {
+	holdsHealthInsurance,
+	loadHealthInsuranceHistory,
+	refuseUnlessHoldsHealthInsurance,
+	writeHealthInsuranceEntry,
+} from "./health-insurance-store";
+import {
 	type BankAccountView,
 	type OwnPersonalDetailsRequest,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	type PersonalDetailsRequestCard,
 	PersonalDetailsRefusal,
+	type PersonalDetailsRefusalDetails,
 	type PersonalDetailsRequestInput,
 	type PersonalDetailsRequestStatus,
 } from "./types";
@@ -93,6 +106,8 @@ type RuntimeContext = Parameters<Parameters<Runtime["repository"]["withTransacti
 export type PersonalDetailsRequestDependencies = {
 	database?: Database;
 	clock?: Clock;
+	/** The statutory insurer list a health insurance request picks from; the bundled one by default. */
+	statutoryInsurers?: StatutoryInsurerList;
 };
 
 function runtimeOf(database: Database, clock: Clock): Runtime {
@@ -143,12 +158,41 @@ async function ownEmployee(
 	return record;
 }
 
+/** A request's parsed value, by part: what is stored and applied as asked. */
+type ParsedRequestValue =
+	| { part: "bank_account"; value: BankAccountValue }
+	| { part: "health_insurance"; value: HealthInsuranceValue };
+
+/**
+ * The asked value, checked as strictly as a direct change: a health insurance
+ * request picks only an insurer still on the list, and stores it with the name
+ * and Betriebsnummer it had when picked, so approval applies what the employee saw.
+ */
+function parseRequestValue(
+	input: PersonalDetailsRequestInput,
+	statutoryInsurers: StatutoryInsurerList | undefined,
+):
+	| { ok: true; parsed: ParsedRequestValue }
+	| { ok: false; errors: NonNullable<PersonalDetailsRefusalDetails["fields"]> } {
+	if (input.part === "bank_account") {
+		const value = parseBankAccount(input.value);
+		return value.ok
+			? { ok: true, parsed: { part: input.part, value: value.value } }
+			: { ok: false, errors: value.errors };
+	}
+	const value = parseHealthInsurance(input.value, statutoryInsurers);
+	return value.ok
+		? { ok: true, parsed: { part: input.part, value: value.value } }
+		: { ok: false, errors: value.errors };
+}
+
 function parseRequest(
 	input: PersonalDetailsRequestInput,
 	today: string,
-): { validFrom: string; value: BankAccountValue; reason: string | null } {
+	statutoryInsurers: StatutoryInsurerList | undefined,
+): { validFrom: string; value: ParsedRequestValue; reason: string | null } {
 	const validFrom = parseValidFrom(input.validFrom);
-	const value = parseBankAccount(input.value);
+	const value = parseRequestValue(input, statutoryInsurers);
 	const reason = parseReason(input.reason);
 	const validFromError = !validFrom.ok
 		? validFrom.code
@@ -163,7 +207,7 @@ function parseRequest(
 			},
 		});
 	}
-	return { validFrom: input.validFrom, value: value.value, reason };
+	return { validFrom: input.validFrom, value: value.parsed, reason };
 }
 
 /**
@@ -193,6 +237,29 @@ function routeOf(
 		);
 	}
 	return assignable;
+}
+
+/** The asked value next to the value in force on its valid-from day, as the request stores them. */
+async function requestValues(
+	tx: Transaction,
+	scope: { organizationId: string; employeeId: string },
+	asked: ParsedRequestValue,
+	validFrom: string,
+): Promise<ChangeRequestValues> {
+	const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
+		history.find((entry) => entry.validFrom <= validFrom)?.value ?? null;
+	if (asked.part === "health_insurance") {
+		return {
+			part: asked.part,
+			original: inForce(await loadHealthInsuranceHistory(tx, scope)),
+			proposed: asked.value,
+		};
+	}
+	return {
+		part: asked.part,
+		original: inForce(await loadBankAccountHistory(tx, scope)),
+		proposed: asked.value,
+	};
 }
 
 /** What one settled request did, to finish after commit. */
@@ -239,12 +306,24 @@ export async function settlePersonalDetailsChangeRequest(
 	if (input.status === "approved") {
 		const scope = { organizationId: request.organizationId, employeeId: request.employeeId };
 		const decider = input.actorUserId ?? request.submittedBy;
-		({ replaced: correction } = await writeBankAccountEntry(tx, {
-			...scope,
-			validFrom: request.validFrom,
-			actorUserId: decider,
-			value: request.proposed,
-		}));
+		if (request.part === "health_insurance") {
+			// Applying it is a health insurance write: never for an External Contractor,
+			// who may have become one while the request was open.
+			await refuseUnlessHoldsHealthInsurance(tx, scope);
+			({ replaced: correction } = await writeHealthInsuranceEntry(tx, {
+				...scope,
+				validFrom: request.validFrom,
+				actorUserId: decider,
+				value: request.proposed,
+			}));
+		} else {
+			({ replaced: correction } = await writeBankAccountEntry(tx, {
+				...scope,
+				validFrom: request.validFrom,
+				actorUserId: decider,
+				value: request.proposed,
+			}));
+		}
 		const [subject] = await tx
 			.select({ userId: employee.userId })
 			.from(employee)
@@ -263,8 +342,15 @@ export async function settlePersonalDetailsChangeRequest(
 				employeeUserId: subject.userId,
 				validFrom: request.validFrom,
 				changeId: randomUUID(),
-				part: "bank_account",
-				outcome: { kind: "changed", ibanLastFour: ibanLastFour(request.proposed.iban) },
+				...(request.part === "health_insurance"
+					? { part: "health_insurance" as const, outcome: { kind: "changed" as const } }
+					: {
+							part: "bank_account" as const,
+							outcome: {
+								kind: "changed" as const,
+								ibanLastFour: ibanLastFour(request.proposed.iban),
+							},
+						}),
 			},
 			input.at,
 		);
@@ -321,7 +407,7 @@ export async function requestPersonalDetailsChange(
 	const clock = dependencies.clock ?? systemClock;
 	const timezone = await loadOrganizationTimezone(database, input.organizationId);
 	const today = plainDateAt(clock.nowInstant(), timezone).toString();
-	const parsed = parseRequest(input, today);
+	const parsed = parseRequest(input, today, dependencies.statutoryInsurers);
 	const requester = await ownEmployee(database, input);
 	const runtime = runtimeOf(database, clock);
 	const scope = { organizationId: input.organizationId, employeeId: requester.id };
@@ -338,14 +424,13 @@ export async function requestPersonalDetailsChange(
 					"An open request for this part waits for its decision",
 				);
 			}
-			const history = await loadBankAccountHistory(tx, scope);
-			const original = history.find((entry) => entry.validFrom <= parsed.validFrom)?.value ?? null;
+			if (input.part === "health_insurance") {
+				await refuseUnlessHoldsHealthInsurance(tx, scope);
+			}
 			const now = clock.nowInstant();
 			const request = await insertChangeRequest(tx, {
 				...scope,
-				part: input.part,
-				original,
-				proposed: parsed.value,
+				...(await requestValues(tx, scope, parsed.value, parsed.validFrom)),
 				validFrom: parsed.validFrom,
 				reason: parsed.reason,
 				submittedBy: input.actorUserId,
@@ -929,18 +1014,21 @@ export async function listOwnPersonalDetailsRequests(
 		employeeId: requester.id,
 		limit: OWN_REQUESTS_LIMIT,
 	});
-	return requests.map((request) => ({
-		id: request.id,
-		part: request.part,
-		status: request.status,
-		validFrom: request.validFrom,
-		proposed: ownView(request.proposed),
-		reason: request.reason,
-		decisionReason: request.decisionReason,
-		selfApproved: request.selfApproved,
-		submittedAt: instantFromDate(request.createdAt).toString(),
-		decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
-	}));
+	return requests.map((request) => {
+		const fields = {
+			id: request.id,
+			status: request.status,
+			validFrom: request.validFrom,
+			reason: request.reason,
+			decisionReason: request.decisionReason,
+			selfApproved: request.selfApproved,
+			submittedAt: instantFromDate(request.createdAt).toString(),
+			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
+		};
+		return request.part === "health_insurance"
+			? { ...fields, part: request.part, proposed: request.proposed }
+			: { ...fields, part: request.part, proposed: ownView(request.proposed) };
+	});
 }
 
 function maskedView(value: BankAccountValue): BankAccountView {
@@ -949,8 +1037,10 @@ function maskedView(value: BankAccountValue): BankAccountView {
 
 /**
  * The open requests among `requestIds` the viewer may decide, as the approval
- * inbox shows them: the bank account in force today in the organization's
- * timezone next to the asked one, both IBANs masked. A request the viewer may
+ * inbox shows them: the part's value in force today in the organization's
+ * timezone next to the asked one, both IBANs masked; health insurance in full,
+ * none in force while the employee is an External Contractor (whose request can
+ * then only be rejected). A request the viewer may
  * not decide now (their payroll access no longer covers the employee) is left
  * out, even while an assignment of theirs is still pending. A null viewer is the
  * inbox's decision discovery, which finds an assignment's target and shows its
@@ -978,19 +1068,32 @@ export async function loadPersonalDetailsRequestCards(
 			});
 			if (right.kind !== "decider") continue;
 		}
-		const history = await loadBankAccountHistory(database, {
-			organizationId: input.organizationId,
-			employeeId: request.employeeId,
-		});
-		const current = history.find((entry) => entry.validFrom <= today)?.value ?? null;
-		cards.push({
+		const scope = { organizationId: input.organizationId, employeeId: request.employeeId };
+		const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
+			history.find((entry) => entry.validFrom <= today)?.value ?? null;
+		const fields = {
 			id: request.id,
 			employeeId: request.employeeId,
-			part: request.part,
 			validFrom: request.validFrom,
+			reason: request.reason,
+		};
+		if (request.part === "health_insurance") {
+			const held = await holdsHealthInsurance(database, scope);
+			cards.push({
+				...fields,
+				part: request.part,
+				current: held ? inForce(await loadHealthInsuranceHistory(database, scope)) : null,
+				proposed: request.proposed,
+				externalContractor: !held,
+			});
+			continue;
+		}
+		const current = inForce(await loadBankAccountHistory(database, scope));
+		cards.push({
+			...fields,
+			part: request.part,
 			current: current ? maskedView(current) : null,
 			proposed: maskedView(request.proposed),
-			reason: request.reason,
 		});
 	}
 	return cards;

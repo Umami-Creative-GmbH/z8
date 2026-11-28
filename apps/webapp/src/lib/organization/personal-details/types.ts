@@ -150,23 +150,28 @@ export type PersonalDetailsRequestStatus = (typeof PERSONAL_DETAILS_REQUEST_STAT
 /**
  * An employee's request to change their own personal details: a value in force
  * from a valid-from of today or later in the organization's timezone, plus an
- * optional note for the decider. Health insurance requests follow in #2073.
+ * optional note for the decider. One request per part may be open at a time.
  */
-export type PersonalDetailsRequestInput = {
-	part: "bank_account";
-	/** A plain calendar day, YYYY-MM-DD; today or later in the organization's timezone. */
-	validFrom: string;
-	value: BankAccountInput;
-	reason?: string | null;
-};
+export type PersonalDetailsRequestInput =
+	| {
+			part: "bank_account";
+			/** A plain calendar day, YYYY-MM-DD; today or later in the organization's timezone. */
+			validFrom: string;
+			value: BankAccountInput;
+			reason?: string | null;
+	  }
+	| {
+			part: "health_insurance";
+			/** A plain calendar day, YYYY-MM-DD; today or later in the organization's timezone. */
+			validFrom: string;
+			value: HealthInsuranceInput;
+			reason?: string | null;
+	  };
 
-/** One of the employee's own requests, as they see it: the asked value in full. */
-export type OwnPersonalDetailsRequest = {
+type OwnPersonalDetailsRequestFields = {
 	id: string;
-	part: "bank_account";
 	status: PersonalDetailsRequestStatus;
 	validFrom: string;
-	proposed: BankAccountView;
 	reason: string | null;
 	decisionReason: string | null;
 	/** Approved at once because no one else may decide. */
@@ -176,16 +181,41 @@ export type OwnPersonalDetailsRequest = {
 	decidedAt: string | null;
 };
 
-/**
- * A request as a decider sees it in the approval inbox: the value in force today
- * next to the asked one, IBANs masked to their last four characters.
- */
-export type PersonalDetailsRequestCard = {
+/** One of the employee's own requests, as they see it: the asked value in full. */
+export type OwnPersonalDetailsRequest = OwnPersonalDetailsRequestFields &
+	(
+		| { part: "bank_account"; proposed: BankAccountView }
+		| { part: "health_insurance"; proposed: HealthInsuranceView }
+	);
+
+type PersonalDetailsRequestCardFields = {
 	id: string;
 	employeeId: string;
-	part: "bank_account";
 	validFrom: string;
-	current: BankAccountView | null;
-	proposed: BankAccountView;
 	reason: string | null;
 };
+
+/**
+ * A request as a decider sees it in the approval inbox: the value in force today
+ * next to the asked one. IBANs are masked to their last four characters; health
+ * insurance is shown in full, as everywhere a decider sees it.
+ */
+export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
+	(
+		| {
+				part: "bank_account";
+				current: BankAccountView | null;
+				proposed: BankAccountView;
+		  }
+		| {
+				part: "health_insurance";
+				/** Null when none is in force, or while the employee is an External Contractor. */
+				current: HealthInsuranceView | null;
+				proposed: HealthInsuranceView;
+				/**
+				 * The employee became an External Contractor after asking: they hold no
+				 * health insurance, so the request can be rejected but not approved.
+				 */
+				externalContractor: boolean;
+		  }
+	);

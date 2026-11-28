@@ -49,6 +49,7 @@ const {
 	changeEmployeeHealthInsurance,
 	endEmployeePersonalDetails,
 	requestOwnBankAccountChange,
+	requestOwnHealthInsuranceChange,
 	revealEmployeePersonalDetails,
 	withdrawOwnPersonalDetailsRequest,
 } = await import("./personal-details-actions");
@@ -177,6 +178,40 @@ describe("personal details actions for a member payroll access holder", () => {
 		await expect(withdrawOwnPersonalDetailsRequest({ requestId })).resolves.toMatchObject({
 			success: false,
 			refusal: "request_not_open",
+		});
+	});
+
+	it("requests a change to the holder's own health insurance next to a bank account request (#2073)", async () => {
+		await requestOwnBankAccountChange({ validFrom: "2099-01-01", ...ERIKA });
+		const requested = await requestOwnHealthInsuranceChange({
+			validFrom: "2099-01-01",
+			kind: "statutory",
+			betriebsnummer: "15027365",
+			reason: "Switched to TK",
+		});
+		expect(requested).toMatchObject({ success: true, data: { status: "open" } });
+
+		await expect(
+			requestOwnHealthInsuranceChange({
+				validFrom: "2099-02-01",
+				kind: "private",
+				insurerName: "Allianz Private",
+			}),
+		).resolves.toMatchObject({ success: false, refusal: "request_open" });
+		const requestId = requested.success ? requested.data.requestId : "";
+		await expect(withdrawOwnPersonalDetailsRequest({ requestId })).resolves.toMatchObject({
+			success: true,
+		});
+		await expect(
+			requestOwnHealthInsuranceChange({
+				validFrom: "2099-02-01",
+				kind: "statutory",
+				betriebsnummer: "97352653",
+			}),
+		).resolves.toMatchObject({
+			success: false,
+			refusal: "invalid_input",
+			details: { fields: { betriebsnummer: "insurer_removed" } },
 		});
 	});
 });

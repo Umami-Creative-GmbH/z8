@@ -5,6 +5,7 @@ import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/a
 import { ConflictError, NotFoundError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
+	HealthInsuranceView,
 	PersonalDetailsRequestCard,
 } from "@/lib/organization/personal-details/types";
 import { PersonalDetailsRefusal } from "@/lib/organization/personal-details/types";
@@ -38,7 +39,8 @@ import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./t
  * assignments (their own when they hold one); deciding it moves that assignment
  * to them first (`decidePersonalDetailsRequest`). No manager of approvals,
  * eligible approver or covering deputy sees them otherwise. The module supplies
- * the card: the bank account in force today next to the asked one, IBANs masked.
+ * the card: the value in force today next to the asked one, IBANs masked,
+ * health insurance in full (none while the employee is an External Contractor).
  */
 
 async function personalDetails() {
@@ -176,6 +178,38 @@ const COPY = {
 	},
 } satisfies Record<string, ApprovalInboxLocalizedText>;
 
+const HEALTH_INSURANCE_COPY = {
+	title: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.title",
+		fallback: "Health insurance change",
+	},
+	none: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.none",
+		fallback: "No health insurance on file",
+	},
+	externalContractor: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.externalContractor",
+		fallback:
+			"Now an External Contractor, who has no health insurance: this request can only be rejected",
+	},
+	kind: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.kind",
+		fallback: "Insurance",
+	},
+	statutory: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.statutory",
+		fallback: "Statutory",
+	},
+	private: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.private",
+		fallback: "Private",
+	},
+	betriebsnummer: {
+		key: "approvals:approvals.personalDetailsChange.healthInsurance.betriebsnummer",
+		fallback: "Betriebsnummer",
+	},
+} satisfies Record<string, ApprovalInboxLocalizedText>;
+
 const masked = (lastFour: string) => `•••• ${lastFour}`;
 
 function accountRows(
@@ -188,6 +222,58 @@ function accountRows(
 		{ label: COPY.iban, value: masked(account.ibanLastFour) },
 		{ label: COPY.bic, value: account.bic ?? "—" },
 	];
+}
+
+/** An insurer in one line: its name, with the Betriebsnummer of a picked statutory insurer. */
+const insurer = (value: HealthInsuranceView) =>
+	value.betriebsnummer ? `${value.insurerName} · ${value.betriebsnummer}` : value.insurerName;
+
+function insuranceRows(
+	heading: ApprovalInboxLocalizedText,
+	insurance: HealthInsuranceView | null,
+	none: ApprovalInboxLocalizedText,
+): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
+	if (!insurance) return [{ label: heading, value: none }];
+	return [
+		{ label: heading, value: insurance.insurerName },
+		{ label: HEALTH_INSURANCE_COPY.kind, value: HEALTH_INSURANCE_COPY[insurance.kind] },
+		{ label: HEALTH_INSURANCE_COPY.betriebsnummer, value: insurance.betriebsnummer ?? "—" },
+	];
+}
+
+/** The card's title, one-line change and detail rows, by part. */
+function presentation(card: PersonalDetailsRequestCard): {
+	title: ApprovalInboxLocalizedText;
+	detail: string;
+	current: string | ApprovalInboxLocalizedText;
+	requested: string;
+	rows: Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"];
+} {
+	if (card.part === "health_insurance") {
+		const none = card.externalContractor
+			? HEALTH_INSURANCE_COPY.externalContractor
+			: HEALTH_INSURANCE_COPY.none;
+		return {
+			title: HEALTH_INSURANCE_COPY.title,
+			detail: `${card.current ? insurer(card.current) : "—"} → ${insurer(card.proposed)}`,
+			current: card.current ? insurer(card.current) : none,
+			requested: insurer(card.proposed),
+			rows: [
+				...insuranceRows(COPY.current, card.current, none),
+				...insuranceRows(COPY.requested, card.proposed, none),
+			],
+		};
+	}
+	return {
+		title: COPY.title,
+		detail: `${masked(card.current?.ibanLastFour ?? "—")} → ${masked(card.proposed.ibanLastFour)}`,
+		current: card.current ? masked(card.current.ibanLastFour) : COPY.none,
+		requested: masked(card.proposed.ibanLastFour),
+		rows: [
+			...accountRows(COPY.current, card.current),
+			...accountRows(COPY.requested, card.proposed),
+		],
+	};
 }
 
 function toApproval(
@@ -203,6 +289,7 @@ function toApproval(
 		requiresRejectReason: true,
 	};
 	const validFrom = { kind: "plain_date" as const, date: card.validFrom };
+	const shown = presentation(card);
 	const item = {
 		id: String(row.assignmentId),
 		type: "personal_details_change_request" as const,
@@ -216,21 +303,18 @@ function toApproval(
 			teamId: typeof row.teamId === "string" ? row.teamId : null,
 		},
 		summary: {
-			title: COPY.title.fallback,
+			title: shown.title.fallback,
 			subtitle: `From ${card.validFrom}`,
-			detail: `${masked(card.current?.ibanLastFour ?? "—")} → ${masked(card.proposed.ibanLastFour)}`,
+			detail: shown.detail,
 			badge: null,
 			stage: { name: String(row.stageLabel), order: Number(row.stageOrder) },
 			localized: {
-				title: COPY.title,
+				title: shown.title,
 				subtitle: { ...COPY.subtitle, params: { validFrom } },
 				detail: {
 					key: "approvals:approvals.personalDetailsChange.detail",
 					fallback: "{current} → {requested}",
-					params: {
-						current: card.current ? masked(card.current.ibanLastFour) : COPY.none,
-						requested: masked(card.proposed.ibanLastFour),
-					},
+					params: { current: shown.current, requested: shown.requested },
 				},
 			},
 		},
@@ -252,11 +336,10 @@ function toApproval(
 	const sections: ApprovalInboxDetailSection[] = [
 		{
 			type: "key_value",
-			title: COPY.title,
+			title: shown.title,
 			rows: [
 				{ label: COPY.validFrom, value: validFrom },
-				...accountRows(COPY.current, card.current),
-				...accountRows(COPY.requested, card.proposed),
+				...shown.rows,
 				...(card.reason ? [{ label: COPY.note, value: card.reason }] : []),
 			],
 		},

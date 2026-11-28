@@ -4,6 +4,7 @@ import { employeeHealthInsurance } from "@/db/schema/personal-details";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import type { HealthInsuranceValue } from "./health-insurance";
+import { PersonalDetailsRefusal } from "./types";
 
 /**
  * The health insurance history table, reached only through the personal details
@@ -42,6 +43,21 @@ export async function holdsHealthInsurance(db: Reader, scope: Scope): Promise<bo
 export async function holdsHealthInsuranceForWrite(tx: Reader, scope: Scope): Promise<boolean> {
 	const [row] = await engagementKindOf(tx, scope).for("share");
 	return isHeldBy(row);
+}
+
+/**
+ * Refuses a health insurance write for an External Contractor, who holds none:
+ * a change, an end, a request, and applying an approved request. Checks with
+ * `holdsHealthInsuranceForWrite`, so the employee row stays share-locked until
+ * the write commits.
+ */
+export async function refuseUnlessHoldsHealthInsurance(tx: Reader, scope: Scope): Promise<void> {
+	if (!(await holdsHealthInsuranceForWrite(tx, scope))) {
+		throw new PersonalDetailsRefusal(
+			"external_contractor",
+			"An External Contractor has no health insurance",
+		);
+	}
 }
 
 function engagementKindOf(db: Reader, scope: Scope) {
