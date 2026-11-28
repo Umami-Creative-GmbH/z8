@@ -58,6 +58,21 @@ export interface EarningYearLeave {
 	capacity: number;
 	/** The policy's frozen deadline (last valid instant); applies only where established. */
 	configuredExpiry: Temporal.Instant | null;
+	/**
+	 * German-protected days a leave notice covers with a documented opportunity to take them
+	 * (#2084): the notice's deadline establishes their expiry (`notice-based-expiry.ts`).
+	 */
+	notice?: NoticeDeadline;
+}
+
+/** The leave notice whose deadline establishes the expiry of German-protected days (#2084). */
+export interface NoticeDeadline {
+	source: "external" | "z8";
+	noticeId: string;
+	/** The notice's deadline: its last valid instant. */
+	deadline: Temporal.Instant;
+	/** The expiry job already debited the covered days still unused after the deadline. */
+	debited: boolean;
 }
 
 /** Absence days charged on one organization-local calendar day (`YYYY-MM-DD`). */
@@ -74,6 +89,7 @@ export interface LeaveCharge {
 
 /** The deadline that applies to this leave, or null when none is established. */
 export function establishedExpiry(leave: EarningYearLeave): Temporal.Instant | null {
+	if (leave.notice) return leave.notice.deadline;
 	return establishesExpiry(leave.protection) ? leave.configuredExpiry : null;
 }
 

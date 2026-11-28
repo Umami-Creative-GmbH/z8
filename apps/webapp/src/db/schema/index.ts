@@ -177,6 +177,8 @@ export * from "./user-settings";
 export * from "./vacation";
 // External leave notices and the opportunity to take leave (#2082, spec #2057)
 export * from "./vacation-leave-notice";
+// Notice-based expiry of German-protected leave (#2084, spec #2057)
+export * from "./vacation-leave-notice-expiry";
 export * from "./vacation-policy-history";
 export * from "./vacation-reconciliation";
 // Organization vehicles and their assigned drivers (#1118, spec #807)
