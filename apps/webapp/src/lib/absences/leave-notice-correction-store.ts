@@ -3,7 +3,9 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { Temporal } from "temporal-polyfill";
 import { user } from "@/db/auth-schema";
+import { AuditAction } from "@/lib/audit-logger";
 import {
+	auditLog,
 	employee,
 	employeeVacationAllowance,
 	type EarningYearLeavePortion,
@@ -188,6 +190,27 @@ export async function correctLeaveNoticeDeadline(
 		reversedBy: input.confirmedBy,
 		reversedAt: input.confirmedAt,
 	});
+	// The audit trail shows the reversal beside the expiry it undoes (#2086).
+	if (restoredDays > 0)
+		await tx.insert(auditLog).values({
+			organizationId: input.organizationId,
+			entityId: notice.employeeId,
+			entityType: "employee",
+			employeeId: notice.employeeId,
+			performedBy: input.confirmedBy,
+			action: AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED,
+			timestamp: input.confirmedAt,
+			metadata: JSON.stringify({
+				source: "leave_notice_correction",
+				correctionId: correction.id,
+				noticeSource: notice.source,
+				noticeId: notice.id,
+				leaveYear: notice.leaveYear,
+				correctedDeadline: input.correctedDeadline,
+				daysRestored: restoredDays,
+				basis,
+			}),
+		});
 	const records = await loadLeaveNoticeCorrections(tx, {
 		organizationId: input.organizationId,
 		employeeIds: [notice.employeeId],

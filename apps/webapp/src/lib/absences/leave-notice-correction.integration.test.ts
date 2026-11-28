@@ -485,6 +485,14 @@ describe("correcting a leave notice's deadline (#2086)", () => {
 			expect.objectContaining({ kind: "notice_expiry", days: 5 }),
 			expect.objectContaining({ kind: "notice_expiry_reversal", days: 5, restoredIntoYear: 2029 }),
 		]);
+		// The audit trail, and so the personal-data export, shows the reversal too.
+		const { rows: audited } = await fixture.pool.query<{ metadata: string }>(
+			"select metadata from audit_log where organization_id=$1 and employee_id=$2 and action='vacation.carryover_expiry_reversed'",
+			[fixture.organizationId, employeeId],
+		);
+		expect(audited.map((row) => JSON.parse(row.metadata))).toEqual([
+			expect.objectContaining({ daysRestored: 5, correctedDeadline: "2029-03-31" }),
+		]);
 
 		// The corrected notice can date all seven days the employee still holds.
 		const correctionId = (await leaveNotices()).corrections[0]?.id as string;
