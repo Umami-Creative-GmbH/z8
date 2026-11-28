@@ -17,6 +17,7 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
+import { loadCompanyDefaultVacationPolicy } from "./vacation-policy-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
 
 /** Each designated policy's leave-expiry classification; unclassified policies are absent. */
@@ -47,6 +48,38 @@ export async function loadLeaveExpiryClassifications(
 			{ expiryRules: row.expiryRules, extraDaysSeparateTerms: row.extraDaysSeparateTerms },
 		]),
 	);
+}
+
+/** Whether HR designated the vacation policy for its own carryover terms (#2080). */
+export async function designatedForPolicyTerms(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string; policyId: string | null | undefined },
+): Promise<boolean> {
+	if (!input.policyId) return false;
+	const classifications = await loadLeaveExpiryClassifications(database, {
+		organizationId: input.organizationId,
+		policyIds: [input.policyId],
+	});
+	return classifications.get(input.policyId)?.expiryRules === "policy_terms";
+}
+
+/**
+ * Whether legacy carryover (no committed transfer) into `receivingYear` follows the policy's own
+ * cap and deadline: only when HR designated the company default policy of the year the days were
+ * earned in, the source year, for them. Writer, readers and the expiry job all ask this (#2080).
+ */
+export async function legacyCarryoverFollowsPolicyTerms(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string; receivingYear: number },
+): Promise<boolean> {
+	const source = await loadCompanyDefaultVacationPolicy(database, {
+		organizationId: input.organizationId,
+		year: input.receivingYear - 1,
+	});
+	return designatedForPolicyTerms(database, {
+		organizationId: input.organizationId,
+		policyId: source?.id,
+	});
 }
 
 /**

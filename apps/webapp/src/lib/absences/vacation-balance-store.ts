@@ -32,6 +32,7 @@ import {
 } from "./earning-year-leave";
 import {
 	loadCarriedEarningYearLeave,
+	legacyCarryoverFollowsPolicyTerms,
 	loadLeaveExpiryClassifications,
 	loadReviewsHeldInYear,
 	type StoredEarningYearLeave,
@@ -447,11 +448,13 @@ export async function loadVacationBalances(
 	);
 	const classifications = await loadLeaveExpiryClassifications(database, {
 		organizationId,
-		policyIds: [...earningPolicyIds.values(), policy?.id],
+		policyIds: [...earningPolicyIds.values()],
 	});
-	const legacyCarryoverProtected = policy
-		? classifications.get(policy.id)?.expiryRules !== "policy_terms"
-		: true;
+	// Legacy carryover keeps the protection of the year it was earned in (#2080).
+	const legacyCarryoverProtected = !(await legacyCarryoverFollowsPolicyTerms(database, {
+		organizationId,
+		receivingYear: year,
+	}));
 
 	const effectiveAbsences: AbsenceWithCategory[] = (
 		absences as unknown as AbsenceWithCategory[]

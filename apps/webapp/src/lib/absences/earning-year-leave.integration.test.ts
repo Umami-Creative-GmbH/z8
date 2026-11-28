@@ -483,6 +483,64 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 		]);
 	});
 
+	it("reads legacy carryover by the protection of the year it was earned in", async () => {
+		await fixture.pool.query(
+			"update vacation_policy_rollout set calculations_enabled=false where organization_id=$1",
+			[fixture.organizationId],
+		);
+		const [, receiving] = await fixture.db
+			.insert(vacationAllowance)
+			.values([
+				{
+					organizationId: fixture.organizationId,
+					name: "Default 2027",
+					startDate: "2026-01-01",
+					validUntil: "2027-12-31",
+					isCompanyDefault: true,
+					defaultAnnualDays: "24",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					createdBy: fixture.ownerUserId,
+				},
+				{
+					organizationId: fixture.organizationId,
+					name: "Default 2028",
+					startDate: "2028-01-01",
+					isCompanyDefault: true,
+					defaultAnnualDays: "30",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					carryoverExpiryMonths: 3,
+					createdBy: fixture.ownerUserId,
+				},
+			])
+			.returning();
+		// Only the receiving year's default is designated for its own (no-carryover) terms.
+		await classify(receiving.id, "policy_terms");
+		const run = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2027,
+			fixture.ownerUserId,
+			BERLIN,
+		);
+		expect(run.results.find((row) => row.employeeId === employeeId)).toMatchObject({
+			carryoverApplied: 24,
+		});
+		// The unclassified 2027 days stay outstanding in 2028, past the 2028 policy's deadline too.
+		expect(await balance2028(new Date("2028-05-01T00:00:00Z"))).toMatchObject({
+			carryoverDays: 24,
+			totalDays: 54,
+		});
+		expect(
+			await expireCarryoverDays(
+				fixture.organizationId,
+				"system-automation",
+				new Date("2028-05-01T00:00:00Z"),
+				BERLIN,
+			),
+		).toMatchObject({ daysExpired: 0 });
+	});
+
 	describe("HR designation of an earning policy", () => {
 		it("records the designation once with its author and refuses to change it", async () => {
 			const { source } = await seedPolicies();

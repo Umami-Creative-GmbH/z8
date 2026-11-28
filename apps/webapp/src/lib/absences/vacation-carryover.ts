@@ -26,7 +26,10 @@ import {
 	type NoticeDeadline,
 	planYearEndCarryover,
 } from "./earning-year-leave";
-import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
+import {
+	legacyCarryoverFollowsPolicyTerms,
+	loadLeaveExpiryClassifications,
+} from "./earning-year-leave-store";
 import { isManualLeave, roundLeaveDays, storedLeaveRowId } from "./leave-item-key";
 import { loadDueNoticeExpiryTargets } from "./notice-expiry-store";
 import { loadVacationBalances } from "./vacation-balance-store";
@@ -450,10 +453,12 @@ export async function expireCommittedVacationCarryover(
 	]);
 	const classifications = await loadLeaveExpiryClassifications(db, {
 		organizationId,
-		policyIds: [...dueLeave.map((row) => row.earningPolicyId), policy?.id],
+		policyIds: dueLeave.map((row) => row.earningPolicyId),
 	});
+	// Legacy carryover keeps the protection of the year it was earned in (#2080).
 	const legacyExpiry =
-		policy?.allowCarryover && classifications.get(policy.id)?.expiryRules === "policy_terms"
+		policy?.allowCarryover &&
+		(await legacyCarryoverFollowsPolicyTerms(db, { organizationId, receivingYear: currentYear }))
 			? carryoverExpiryInstant(currentYear, policy.carryoverExpiryMonths, timezone)
 			: null;
 	const legacyDue =

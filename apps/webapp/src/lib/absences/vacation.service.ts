@@ -43,7 +43,7 @@ import {
 	commitAnnualVacationCarryover,
 	expireCommittedVacationCarryover,
 } from "./vacation-carryover";
-import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
+import { designatedForPolicyTerms } from "./earning-year-leave-store";
 import { vacationPolicyCalculationsEnabled } from "./vacation-policy-rollout";
 
 const logger = createLogger("vacation-service");
@@ -220,13 +220,10 @@ export async function calculateAnnualCarryover(
 
 	// Unless HR designated the policy for its own terms, unused leave stays outstanding: it carries
 	// in full, without the policy's cap or deadline (#2080).
-	const leaveProtected =
-		(
-			await loadLeaveExpiryClassifications(db, {
-				organizationId,
-				policyIds: [fromYearPolicy.id],
-			})
-		).get(fromYearPolicy.id)?.expiryRules !== "policy_terms";
+	const leaveProtected = !(await designatedForPolicyTerms(db, {
+		organizationId,
+		policyId: fromYearPolicy.id,
+	}));
 
 	if (!fromYearPolicy.allowCarryover && !leaveProtected) {
 		logger.info({ organizationId }, "Carryover not allowed by policy");
