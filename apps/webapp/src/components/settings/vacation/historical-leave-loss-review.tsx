@@ -22,6 +22,7 @@ import {
 	ActionPanelTitle,
 } from "@/components/ui/action-panel";
 import { Badge } from "@/components/ui/badge";
+import { SettingsLoadError } from "@/components/settings/settings-load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -35,6 +36,7 @@ import {
 	TableRow,
 } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import type {
 	HistoricalLeaveLoss,
 	HistoricalLeaveLossRefusalCode,
@@ -81,7 +83,12 @@ export function HistoricalLeaveLossReview({ organizationId }: { organizationId: 
 	const queryClient = useQueryClient();
 	const [reviewing, setReviewing] = useState<HistoricalLeaveLoss | null>(null);
 	const queryKey = queryKeys.vacationPolicies.historicalLeaveLosses(organizationId);
-	const { data: losses } = useQuery({
+	const {
+		data: losses,
+		isError,
+		isFetching,
+		refetch,
+	} = useQuery({
 		queryKey,
 		queryFn: async () => {
 			const result = await listHistoricalLeaveLosses();
@@ -90,6 +97,17 @@ export function HistoricalLeaveLossReview({ organizationId }: { organizationId: 
 		},
 	});
 
+	if (isError)
+		return (
+			<SettingsLoadError
+				message={t(
+					"settings.vacation.leaveLossReview.loadFailed",
+					"Historical leave losses could not be loaded.",
+				)}
+				onRetry={() => void refetch()}
+				isRetrying={isFetching}
+			/>
+		);
 	if (!losses?.length) return null;
 
 	const days = (value: number) =>
@@ -362,25 +380,21 @@ function LeaveLossDecisionPanel({
 							}}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="leaveLossReason">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{decision === "expiry_stands"
 											? t("settings.vacation.leaveLossReview.whyStands", "Why the expiry stands")
 											: t("settings.vacation.leaveLossReview.note", "Note (optional)")}
-									</Label>
-									<Textarea
-										id="leaveLossReason"
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-									/>
-									{field.state.meta.errors.length > 0 ? (
-										<p className="text-sm text-destructive" role="alert">
-											{String(field.state.meta.errors[0])}
-										</p>
-									) : null}
-								</div>
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Textarea
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+										/>
+									</TFormControl>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 					</ActionPanelBody>

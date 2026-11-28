@@ -23,12 +23,7 @@ import {
 } from "@/components/ui/action-panel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-	TFormControl,
-	TFormItem,
-	TFormLabel,
-	TFormMessage,
-} from "@/components/ui/tanstack-form";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { Textarea } from "@/components/ui/textarea";
 import type { AbsenceChangeKind } from "@/lib/absences/change-request-types";
 import type { AbsenceWithCategory, DayPeriod } from "@/lib/absences/types";
@@ -109,17 +104,12 @@ function useAbsenceChangeForm(
 					input.onError(engagementRefusalText(t, result.refusal) ?? result.error);
 					return;
 				}
-				toast.success(
-					t("absences.change.submitted", "Request sent for approval"),
-				);
+				toast.success(t("absences.change.submitted", "Request sent for approval"));
 				input.onChanged?.();
 				input.onOpenChange(false);
 			} catch {
 				input.onError(
-					t(
-						"absences.change.failed",
-						"Could not submit the request. Please try again.",
-					),
+					t("absences.change.failed", "Could not submit the request. Please try again."),
 				);
 			}
 		},
@@ -137,9 +127,7 @@ function DateFields({ form }: { form: ChangeForm }) {
 					name={name}
 					validators={{
 						onSubmit: ({ value }) =>
-							!value
-								? t("absences.change.dateRequired", "A date is required")
-								: undefined,
+							!value ? t("absences.change.dateRequired", "A date is required") : undefined,
 					}}
 				>
 					{(field) => {
@@ -177,9 +165,7 @@ function CoverageFields({ form }: { form: ChangeForm }) {
 	const { t } = useTranslate();
 	const periodOptions = (
 		<>
-			<option value="full_day">
-				{t("absences.change.fullDay", "Full day")}
-			</option>
+			<option value="full_day">{t("absences.change.fullDay", "Full day")}</option>
 			<option value="am">{t("absences.change.morning", "Morning")}</option>
 			<option value="pm">{t("absences.change.afternoon", "Afternoon")}</option>
 		</>
@@ -198,22 +184,14 @@ function CoverageFields({ form }: { form: ChangeForm }) {
 								className={SELECT_CLASS}
 								value={field.state.value}
 								onChange={(event) =>
-									field.handleChange(
-										event.target.value === "choose" ? "choose" : "keep",
-									)
+									field.handleChange(event.target.value === "choose" ? "choose" : "keep")
 								}
 							>
 								<option value="keep">
-									{t(
-										"absences.change.keepHours",
-										"Keep recorded hours and coverage",
-									)}
+									{t("absences.change.keepHours", "Keep recorded hours and coverage")}
 								</option>
 								<option value="choose">
-									{t(
-										"absences.change.chooseCoverage",
-										"Choose full-day or half-day coverage",
-									)}
+									{t("absences.change.chooseCoverage", "Choose full-day or half-day coverage")}
 								</option>
 							</select>
 						</TFormControl>
@@ -229,10 +207,7 @@ function CoverageFields({ form }: { form: ChangeForm }) {
 									{(field) => {
 										const label =
 											name === "startPeriod"
-												? t(
-														"absences.change.startCoverage",
-														"Start day coverage",
-													)
+												? t("absences.change.startCoverage", "Start day coverage")
 												: t("absences.change.endCoverage", "End day coverage");
 										return (
 											<TFormItem>
@@ -245,9 +220,7 @@ function CoverageFields({ form }: { form: ChangeForm }) {
 														className={SELECT_CLASS}
 														value={field.state.value}
 														onChange={(event) =>
-															field.handleChange(
-																event.target.value as DayPeriod,
-															)
+															field.handleChange(event.target.value as DayPeriod)
 														}
 													>
 														{periodOptions}
@@ -282,10 +255,7 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 		onError: setError,
 		focusInvalid: () => {
 			setTimeout(
-				() =>
-					formElement.current
-						?.querySelector<HTMLElement>("[aria-invalid='true']")
-						?.focus(),
+				() => formElement.current?.querySelector<HTMLElement>("[aria-invalid='true']")?.focus(),
 				0,
 			);
 		},
@@ -305,10 +275,7 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 					<ActionPanelHeader>
 						<ActionPanelTitle>
 							{kind === "cancel"
-								? t(
-										"absences.change.cancelTitle",
-										"Request absence cancellation",
-									)
+								? t("absences.change.cancelTitle", "Request absence cancellation")
 								: t("absences.change.title", "Request absence change")}
 						</ActionPanelTitle>
 						<ActionPanelDescription>
@@ -354,19 +321,13 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 							validators={{
 								onSubmit: ({ value }) =>
 									!value.trim()
-										? t(
-												"absences.change.reasonRequired",
-												"A reason is required",
-											)
+										? t("absences.change.reasonRequired", "A reason is required")
 										: undefined,
 							}}
 						>
 							{(field) => (
 								<TFormItem>
-									<TFormLabel
-										required
-										hasError={field.state.meta.errors.length > 0}
-									>
+									<TFormLabel required hasError={field.state.meta.errors.length > 0}>
 										{t("absences.change.reason", "Reason")}
 									</TFormLabel>
 									<TFormControl hasError={field.state.meta.errors.length > 0}>
@@ -375,9 +336,7 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 											autoComplete="off"
 											value={field.state.value}
 											maxLength={2000}
-											onChange={(event) =>
-												field.handleChange(event.target.value)
-											}
+											onChange={(event) => field.handleChange(event.target.value)}
 											onBlur={field.handleBlur}
 										/>
 									</TFormControl>
@@ -410,9 +369,7 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 											key={signature}
 											source={source}
 											onReviewed={(proof) => {
-												reconciliation.current = proof
-													? { signature, proof }
-													: null;
+												reconciliation.current = proof ? { signature, proof } : null;
 											}}
 										/>
 									);
@@ -421,11 +378,7 @@ export function AbsenceChangeDialog(props: AbsenceChangeDialogProps) {
 						) : null}
 					</ActionPanelBody>
 					<ActionPanelFooter>
-						<Button
-							type="button"
-							variant="outline"
-							onClick={() => onOpenChange(false)}
-						>
+						<Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
 							{t("common.cancel", "Cancel")}
 						</Button>
 						<form.Subscribe selector={(state) => state.isSubmitting}>

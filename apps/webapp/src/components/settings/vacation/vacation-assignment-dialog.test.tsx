@@ -1,22 +1,8 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	createVacationPolicyAssignment,
 	getVacationPolicies,
@@ -48,10 +34,7 @@ vi.mock("@/components/employee-select", () => ({
 	}) => (
 		<label>
 			{label}
-			<input
-				value={value ?? ""}
-				onChange={(event) => onChange(event.target.value)}
-			/>
+			<input value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
 		</label>
 	),
 }));
@@ -93,14 +76,10 @@ beforeEach(() => {
 		success: true,
 	} as never);
 });
-function renderDialog(
-	assignmentType: "organization" | "employee" = "employee",
-) {
+function renderDialog(assignmentType: "organization" | "employee" = "employee") {
 	return render(
 		<QueryClientProvider
-			client={
-				new QueryClient({ defaultOptions: { queries: { retry: false } } })
-			}
+			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
 		>
 			<VacationAssignmentDialog
 				open
@@ -135,8 +114,7 @@ describe("dated vacation assignments", () => {
 	it("uses the organization date and requires review before scheduling a historical replacement", async () => {
 		const user = userEvent.setup();
 		renderDialog();
-		const start =
-			await screen.findByLabelText<HTMLInputElement>("Effective from");
+		const start = await screen.findByLabelText<HTMLInputElement>("Effective from");
 		expect(start.value).toBe("2026-10-17");
 		expect(start.min).toBe("2026-01-01");
 		await user.click(screen.getByRole("combobox"));
@@ -146,9 +124,7 @@ describe("dated vacation assignments", () => {
 		});
 		fireEvent.change(start, { target: { value: "2026-07-01" } });
 		await user.click(screen.getByRole("button", { name: "Assign" }));
-		expect(
-			await screen.findByText("Review and confirm this backdated assignment."),
-		).toBeTruthy();
+		expect(await screen.findByText("Review and confirm this backdated assignment.")).toBeTruthy();
 		expect(createVacationPolicyAssignment).not.toHaveBeenCalled();
 		await user.click(screen.getByRole("checkbox", { name: /I reviewed/ }));
 		fireEvent.change(screen.getByLabelText("End date (optional)"), {

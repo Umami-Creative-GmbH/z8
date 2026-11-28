@@ -4,18 +4,11 @@ import { IconCircleCheck, IconCircleX, IconClock } from "@tabler/icons-react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { useTranslate } from "@tolgee/react";
 import { useState } from "react";
-import {
-	DataTable,
-	DataTablePagination,
-	DataTableToolbar,
-} from "@/components/data-table-server";
+import { DataTable, DataTablePagination, DataTableToolbar } from "@/components/data-table-server";
 import type { DataTableFeatures } from "@/components/data-table-server/data-table-features";
 import { Badge } from "@/components/ui/badge";
 import { formatDateRange, formatDays } from "@/lib/absences/date-utils";
-import {
-	getSickDetailLabel,
-	getSickDetailLabelKey,
-} from "@/lib/absences/sick-details";
+import { getSickDetailLabel, getSickDetailLabelKey } from "@/lib/absences/sick-details";
 import type { AbsenceWithDays, DayPeriod } from "@/lib/absences/types";
 import type { SickNoteMarker as SickNoteMarkerData } from "@/lib/personnel-file/sick-note-store";
 import { CategoryBadge } from "./category-badge";
@@ -44,10 +37,7 @@ function formatPeriod(period: DayPeriod, t: TranslateFn): string {
 }
 
 // Translate status for display
-function getStatusLabel(
-	status: "pending" | "approved" | "rejected",
-	t: TranslateFn,
-): string {
+function getStatusLabel(status: "pending" | "approved" | "rejected", t: TranslateFn): string {
 	switch (status) {
 		case "pending":
 			return t("absences.status.pending", "Pending");
@@ -58,10 +48,7 @@ function getStatusLabel(
 	}
 }
 
-export function AbsenceEntriesTable({
-	absences,
-	currentDate,
-}: AbsenceEntriesTableProps) {
+export function AbsenceEntriesTable({ absences, currentDate }: AbsenceEntriesTableProps) {
 	const { t } = useTranslate();
 	const [search, setSearch] = useState("");
 	const actions = useOwnAbsenceActions();
@@ -75,9 +62,7 @@ export function AbsenceEntriesTable({
 			(absence) =>
 				absence.category.name.toLocaleLowerCase().includes(searchLower) ||
 				absence.notes?.toLocaleLowerCase().includes(searchLower) ||
-				getStatusLabel(absence.status, t)
-					.toLocaleLowerCase()
-					.includes(searchLower),
+				getStatusLabel(absence.status, t).toLocaleLowerCase().includes(searchLower),
 		);
 	})();
 
@@ -101,16 +86,10 @@ export function AbsenceEntriesTable({
 		},
 		{
 			accessorKey: "days",
-			header: () => (
-				<div className="text-right">
-					{t("absences.table.headers.days", "Days")}
-				</div>
-			),
+			header: () => <div className="text-right">{t("absences.table.headers.days", "Days")}</div>,
 			cell: ({ row }) => {
 				return (
-					<div className="text-right tabular-nums">
-						{formatDays(row.original.absenceDays, t)}
-					</div>
+					<div className="text-right tabular-nums">{formatDays(row.original.absenceDays, t)}</div>
 				);
 			},
 		},
@@ -144,15 +123,10 @@ export function AbsenceEntriesTable({
 		{
 			id: "actions",
 			header: () => (
-				<div className="text-right">
-					{t("absences.table.headers.actions", "Actions")}
-				</div>
+				<div className="text-right">{t("absences.table.headers.actions", "Actions")}</div>
 			),
 			cell: ({ row }) => (
-				<OwnAbsenceEntryActions
-					absence={row.original}
-					currentDate={currentDate}
-				/>
+				<OwnAbsenceEntryActions absence={row.original} currentDate={currentDate} />
 			),
 		},
 	];
@@ -177,10 +151,7 @@ export function AbsenceEntriesTable({
 				pinLastColumn
 				emptyMessage={
 					search
-						? t(
-								"absences.table.noSearchResults",
-								"No absences match your search.",
-							)
+						? t("absences.table.noSearchResults", "No absences match your search.")
 						: t("absences.table.noRequests", "No absence requests found.")
 				}
 			>
@@ -197,8 +168,7 @@ const STATUS_BADGE = {
 	},
 	pending: {
 		icon: IconClock,
-		className:
-			"border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
+		className: "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400",
 	},
 	rejected: {
 		icon: IconCircleX,
@@ -221,8 +191,7 @@ function AbsenceStatusBadge({ status }: { status: AbsenceWithDays["status"] }) {
 function AbsenceDateRangeCell({ absence }: { absence: AbsenceWithDays }) {
 	const { t } = useTranslate();
 	const dateRangeText = formatDateRange(absence.startDate, absence.endDate);
-	const showPeriods =
-		absence.startPeriod !== "full_day" || absence.endPeriod !== "full_day";
+	const showPeriods = absence.startPeriod !== "full_day" || absence.endPeriod !== "full_day";
 	const startPeriod = formatPeriod(absence.startPeriod, t);
 	const endPeriod = formatPeriod(absence.endPeriod, t);
 
@@ -269,10 +238,7 @@ function AbsenceTypeCell({
 			/>
 			{absence.category.type === "sick" && absence.sickDetail && (
 				<span className="text-muted-foreground text-xs">
-					{t(
-						getSickDetailLabelKey(absence.sickDetail),
-						getSickDetailLabel(absence.sickDetail),
-					)}
+					{t(getSickDetailLabelKey(absence.sickDetail), getSickDetailLabel(absence.sickDetail))}
 				</span>
 			)}
 			{absence.category.type === "sick" ? (
@@ -283,9 +249,7 @@ function AbsenceTypeCell({
 			) : null}
 			{absence.deputy ? (
 				<span className="text-xs">
-					<span className="text-muted-foreground">
-						{t("absences.deputy.label", "Deputy")}
-					</span>{" "}
+					<span className="text-muted-foreground">{t("absences.deputy.label", "Deputy")}</span>{" "}
 					<DeputyName deputy={absence.deputy} className="font-medium" />
 				</span>
 			) : null}

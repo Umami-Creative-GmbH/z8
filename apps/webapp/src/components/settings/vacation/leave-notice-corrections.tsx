@@ -18,22 +18,26 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { useDisplayContext } from "@/hooks/use-display-context";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
 import type {
 	LeaveExpiryHistoryEntry,
 	LeaveNoticeCorrectionRecord,
 	LeaveNoticeCorrectionStatus,
 } from "@/lib/absences/leave-notice-correction-store";
 import type { LeaveNoticeRefusalCode } from "@/lib/absences/leave-notice-refusal";
-import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import { runWithBusyState } from "../run-with-busy-state";
+import { useLeaveNoticeFormat } from "./leave-notice-format";
 
 /** A delivered notice HR can correct: external, or Z8 with confirmed delivery. */
 export interface CorrectableLeaveNotice {
@@ -41,24 +45,6 @@ export interface CorrectableLeaveNotice {
 	days: number;
 	leaveYear: number;
 	deadlineDate: string;
-}
-
-function useDate() {
-	const displayContext = useDisplayContext();
-	return {
-		date: (value: string) =>
-			formatPlainDate(parsePlainDate(value), displayContext.locale, "dateMedium"),
-		instant: (value: Date) =>
-			formatInstant(instantFromDate(new Date(value)), displayContext, "dateTimeMedium"),
-	};
-}
-
-function FieldError({ errors }: { errors: readonly unknown[] }) {
-	return errors.length > 0 ? (
-		<p className="text-sm text-destructive" role="alert">
-			{String(errors[0])}
-		</p>
-	) : null;
 }
 
 /**
@@ -78,7 +64,7 @@ export function CorrectLeaveNoticeDeadlinePanel({
 	onCorrected: () => void;
 }) {
 	const { t } = useTranslate();
-	const { date } = useDate();
+	const { date } = useLeaveNoticeFormat();
 	const [loading, setLoading] = useState(false);
 	const required = t("settings.vacation.leaveNotices.required", "Required");
 	const form = useForm({
@@ -145,29 +131,29 @@ export function CorrectLeaveNoticeDeadlinePanel({
 							validators={{ onSubmit: ({ value }) => (value ? undefined : required) }}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="correctedNoticeDeadline">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{t(
 											"settings.vacation.leaveNotices.correction.deadline",
 											"Confirmed corrected deadline",
 										)}
-									</Label>
-									<Input
-										id="correctedNoticeDeadline"
-										type="date"
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-									/>
-									<p className="text-xs text-muted-foreground">
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Input
+											type="date"
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+										/>
+									</TFormControl>
+									<TFormDescription>
 										{t(
 											"settings.vacation.leaveNotices.z8.deadlineHint",
 											"Unused days can lapse after the end of this day in the organization's time zone.",
 										)}
-									</p>
-									<FieldError errors={field.state.meta.errors} />
-								</div>
+									</TFormDescription>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 						<form.Field
@@ -183,27 +169,27 @@ export function CorrectLeaveNoticeDeadlinePanel({
 							}}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="correctedNoticeBasis">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{t(
 											"settings.vacation.leaveNotices.correction.basis",
 											"Why the deadline was wrong",
 										)}
-									</Label>
-									<Textarea
-										id="correctedNoticeBasis"
-										rows={4}
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-										placeholder={t(
-											"settings.vacation.leaveNotices.correction.basisPlaceholder",
-											"For example: the employment contract carries leave until 30 September",
-										)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</div>
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Textarea
+											rows={4}
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+											placeholder={t(
+												"settings.vacation.leaveNotices.correction.basisPlaceholder",
+												"For example: the employment contract carries leave until 30 September",
+											)}
+										/>
+									</TFormControl>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 					</ActionPanelBody>
@@ -284,9 +270,8 @@ export function LeaveNoticeCorrectionList({
 	onPrepareCorrectedNotice: (correction: LeaveNoticeCorrectionRecord) => void;
 }) {
 	const { t } = useTranslate();
-	const { date, instant } = useDate();
+	const { date, instant, deletedUser } = useLeaveNoticeFormat();
 	const statusLabel = useCorrectionStatusLabel();
-	const deletedUser = t("settings.vacation.leaveNotices.deletedUser", "a deleted user");
 	if (corrections.length === 0) return null;
 	return (
 		<section className="space-y-3" aria-labelledby="leave-notice-corrections-heading">
@@ -370,7 +355,7 @@ export function LeaveNoticeCorrectionList({
  */
 export function LeaveExpiryHistoryList({ entries }: { entries: LeaveExpiryHistoryEntry[] }) {
 	const { t } = useTranslate();
-	const { date, instant } = useDate();
+	const { date, instant } = useLeaveNoticeFormat();
 	if (entries.length === 0) return null;
 	const describe = (entry: LeaveExpiryHistoryEntry) => {
 		switch (entry.kind) {

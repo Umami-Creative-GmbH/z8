@@ -4,7 +4,10 @@ import { IconFilePlus, IconLoader2, IconMailPlus } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useStore } from "@tanstack/react-store";
 import { useTranslate } from "@tolgee/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { queryKeys } from "@/lib/query/keys";
+import { useLeaveNoticeFormat } from "./leave-notice-format";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
 	documentLeaveOpportunity,
@@ -26,7 +29,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -37,6 +39,13 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHeaderRow, TableRow } from "@/components/ui/table";
 import { Textarea } from "@/components/ui/textarea";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { ExternalLeaveNoticeDeliveryMethod } from "@/db/schema/vacation-leave-notice";
 import type { LeaveYearNoticeCoverage } from "@/lib/absences/leave-notice-coverage";
@@ -48,8 +57,8 @@ import type {
 	LeaveNoticeRefusalCode,
 	Z8LeaveNoticeRecord,
 } from "@/lib/absences/leave-notice-store";
-import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
@@ -195,8 +204,22 @@ function useDeliveryMethodLabel() {
  */
 export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string }) {
 	const { t } = useTranslate();
-	const [view, setView] = useState<LeaveNoticesView | null>(null);
-	const [loadFailed, setLoadFailed] = useState(false);
+	const queryClient = useQueryClient();
+	const queryKey = queryKeys.vacationLeave.notices(employeeId);
+	const {
+		data: view,
+		isError: loadFailed,
+		isFetching,
+		refetch,
+	} = useQuery({
+		queryKey,
+		queryFn: async (): Promise<LeaveNoticesView> => {
+			const result = await getEmployeeLeaveNotices(employeeId);
+			if (!result.success) throw new Error(result.error);
+			return result.data;
+		},
+	});
+	const load = () => queryClient.invalidateQueries({ queryKey });
 	const [recordOpen, setRecordOpen] = useState(false);
 	const [assessing, setAssessing] = useState<AssessableLeaveNotice | null>(null);
 	const [prepareOpen, setPrepareOpen] = useState(false);
@@ -204,31 +227,6 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 	const [correcting, setCorrecting] = useState<CorrectableLeaveNotice | null>(null);
 	/** The correction a corrected notice being recorded or prepared gives (#2086). */
 	const [correctionFor, setCorrectionFor] = useState<LeaveNoticeCorrectionRecord | null>(null);
-	const generation = useRef(0);
-
-	const load = useCallback(async () => {
-		const current = ++generation.current;
-		setLoadFailed(false);
-		try {
-			const result = await getEmployeeLeaveNotices(employeeId);
-			if (current !== generation.current) return;
-			if (result.success) setView(result.data);
-			else setLoadFailed(true);
-		} catch {
-			if (current === generation.current) setLoadFailed(true);
-		}
-	}, [employeeId]);
-
-	useEffect(() => {
-		let active = true;
-		queueMicrotask(() => {
-			if (active) void load();
-		});
-		return () => {
-			active = false;
-			generation.current += 1;
-		};
-	}, [load]);
 
 	return (
 		<Card className="min-w-0">
@@ -305,7 +303,8 @@ export function EmployeeLeaveNoticesCard({ employeeId }: { employeeId: string })
 							"settings.vacation.leaveNotices.loadFailed",
 							"The employee's leave notices could not be loaded.",
 						)}
-						onRetry={() => void load()}
+						onRetry={() => void refetch()}
+						isRetrying={isFetching}
 					/>
 				) : (
 					<Skeleton aria-hidden="true" className="h-32 w-full" />
@@ -439,13 +438,8 @@ function LeaveNoticeList({
 	onCorrect: (notice: ExternalLeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
-	const displayContext = useDisplayContext();
 	const methodLabel = useDeliveryMethodLabel();
-	const date = (value: string) =>
-		formatPlainDate(parsePlainDate(value), displayContext.locale, "dateMedium");
-	const instant = (value: Date) =>
-		formatInstant(instantFromDate(new Date(value)), displayContext, "dateTimeMedium");
-	const deletedUser = t("settings.vacation.leaveNotices.deletedUser", "a deleted user");
+	const { date, instant, deletedUser } = useLeaveNoticeFormat();
 	if (notices.length === 0)
 		return showEmpty ? (
 			<p className="text-sm text-muted-foreground">
@@ -538,14 +532,6 @@ function LeaveNoticeList({
 			))}
 		</ul>
 	);
-}
-
-function FieldError({ errors }: { errors: readonly unknown[] }) {
-	return errors.length > 0 ? (
-		<p className="text-sm text-destructive" role="alert">
-			{String(errors[0])}
-		</p>
-	) : null;
 }
 
 function RecordExternalLeaveNoticePanel({
@@ -662,21 +648,21 @@ function RecordExternalLeaveNoticePanel({
 								}}
 							>
 								{(field) => (
-									<div className="space-y-2">
-										<Label htmlFor="leaveNoticeYear">
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
 											{t("settings.vacation.leaveNotices.leaveYear", "Leave year")}
-										</Label>
-										<Input
-											id="leaveNoticeYear"
-											inputMode="numeric"
-											readOnly={correction !== null}
-											value={field.state.value}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={field.handleBlur}
-											aria-invalid={field.state.meta.errors.length > 0}
-										/>
-										<FieldError errors={field.state.meta.errors} />
-									</div>
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												inputMode="numeric"
+												readOnly={correction !== null}
+												value={field.state.value}
+												onChange={(event) => field.handleChange(event.target.value)}
+												onBlur={field.handleBlur}
+											/>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
 								)}
 							</form.Field>
 							<form.Field
@@ -692,22 +678,22 @@ function RecordExternalLeaveNoticePanel({
 								}}
 							>
 								{(field) => (
-									<div className="space-y-2">
-										<Label htmlFor="leaveNoticeDays">
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
 											{t("settings.vacation.leaveNotices.days", "Days covered")}
-										</Label>
-										<Input
-											id="leaveNoticeDays"
-											type="number"
-											min="0.5"
-											step="0.5"
-											value={field.state.value}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={field.handleBlur}
-											aria-invalid={field.state.meta.errors.length > 0}
-										/>
-										<FieldError errors={field.state.meta.errors} />
-									</div>
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												type="number"
+												min="0.5"
+												step="0.5"
+												value={field.state.value}
+												onChange={(event) => field.handleChange(event.target.value)}
+												onBlur={field.handleBlur}
+											/>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
 								)}
 							</form.Field>
 							<form.Field
@@ -715,20 +701,20 @@ function RecordExternalLeaveNoticePanel({
 								validators={{ onSubmit: ({ value }) => (value ? undefined : required) }}
 							>
 								{(field) => (
-									<div className="space-y-2">
-										<Label htmlFor="leaveNoticeDeliveredOn">
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
 											{t("settings.vacation.leaveNotices.deliveredOn", "Given on")}
-										</Label>
-										<Input
-											id="leaveNoticeDeliveredOn"
-											type="date"
-											value={field.state.value}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={field.handleBlur}
-											aria-invalid={field.state.meta.errors.length > 0}
-										/>
-										<FieldError errors={field.state.meta.errors} />
-									</div>
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												type="date"
+												value={field.state.value}
+												onChange={(event) => field.handleChange(event.target.value)}
+												onBlur={field.handleBlur}
+											/>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
 								)}
 							</form.Field>
 							<form.Field
@@ -736,42 +722,44 @@ function RecordExternalLeaveNoticePanel({
 								validators={{ onSubmit: ({ value }) => (value ? undefined : required) }}
 							>
 								{(field) => (
-									<div className="space-y-2">
-										<Label htmlFor="leaveNoticeDeadline">
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
 											{t(
 												"settings.vacation.leaveNotices.deadline",
 												"Deadline stated in the notice",
 											)}
-										</Label>
-										<Input
-											id="leaveNoticeDeadline"
-											type="date"
-											readOnly={correction !== null}
-											value={field.state.value}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={field.handleBlur}
-											aria-invalid={field.state.meta.errors.length > 0}
-										/>
-										<FieldError errors={field.state.meta.errors} />
-									</div>
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												type="date"
+												readOnly={correction !== null}
+												value={field.state.value}
+												onChange={(event) => field.handleChange(event.target.value)}
+												onBlur={field.handleBlur}
+											/>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
 								)}
 							</form.Field>
 						</div>
 						<form.Field name="deliveryMethod">
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="leaveNoticeMethod">
+								<TFormItem>
+									<TFormLabel>
 										{t("settings.vacation.leaveNotices.methodLabel", "How the notice was given")}
-									</Label>
+									</TFormLabel>
 									<Select
 										value={field.state.value}
 										onValueChange={(value) =>
 											field.handleChange(value as ExternalLeaveNoticeDeliveryMethod)
 										}
 									>
-										<SelectTrigger id="leaveNoticeMethod">
-											<SelectValue />
-										</SelectTrigger>
+										<TFormControl>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+										</TFormControl>
 										<SelectContent>
 											{(["letter", "email", "in_person", "other"] as const).map((option) => (
 												<SelectItem key={option} value={option}>
@@ -780,7 +768,7 @@ function RecordExternalLeaveNoticePanel({
 											))}
 										</SelectContent>
 									</Select>
-								</div>
+								</TFormItem>
 							)}
 						</form.Field>
 						<form.Field
@@ -796,50 +784,57 @@ function RecordExternalLeaveNoticePanel({
 							}}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="leaveNoticeDetails">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{method === "other"
 											? t("settings.vacation.leaveNotices.detailsRequiredLabel", "Delivery details")
 											: t(
 													"settings.vacation.leaveNotices.detailsOptionalLabel",
 													"Delivery details (optional)",
 												)}
-									</Label>
-									<Input
-										id="leaveNoticeDetails"
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-										placeholder={t(
-											"settings.vacation.leaveNotices.detailsPlaceholder",
-											"For example: handed over in the team meeting",
-										)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</div>
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Input
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+											placeholder={t(
+												"settings.vacation.leaveNotices.detailsPlaceholder",
+												"For example: handed over in the team meeting",
+											)}
+										/>
+									</TFormControl>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 						<form.Field name="supportingDocuments">
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="leaveNoticeDocuments">
+								<TFormItem>
+									<TFormLabel>
 										{t(
 											"settings.vacation.leaveNotices.documentsLabel",
 											"Supporting documents (optional)",
 										)}
-									</Label>
-									<Textarea
-										id="leaveNoticeDocuments"
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										placeholder={t(
-											"settings.vacation.leaveNotices.documentsPlaceholder",
-											"For example: signed copy in the personnel file",
+									</TFormLabel>
+									<TFormControl>
+										<Textarea
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+											placeholder={t(
+												"settings.vacation.leaveNotices.documentsPlaceholder",
+												"For example: signed copy in the personnel file",
+											)}
+										/>
+									</TFormControl>
+									<TFormDescription>
+										{t(
+											"settings.vacation.leaveNotices.documentsHint",
+											"Where the documents are kept, such as the personnel file. Documents are optional.",
 										)}
-									/>
-								</div>
+									</TFormDescription>
+								</TFormItem>
 							)}
 						</form.Field>
 						{(
@@ -874,19 +869,18 @@ function RecordExternalLeaveNoticePanel({
 								}}
 							>
 								{(field) => (
-									<div className="space-y-2">
+									<TFormItem>
 										<div className="flex flex-row items-start gap-x-3 rounded-lg border p-4">
-											<Checkbox
-												id={`leaveNotice-${name}`}
-												checked={field.state.value}
-												onCheckedChange={(checked) => field.handleChange(checked === true)}
-											/>
-											<Label htmlFor={`leaveNotice-${name}`} className="leading-snug">
-												{label}
-											</Label>
+											<TFormControl hasError={field.state.meta.errors.length > 0}>
+												<Checkbox
+													checked={field.state.value}
+													onCheckedChange={(checked) => field.handleChange(checked === true)}
+												/>
+											</TFormControl>
+											<TFormLabel className="leading-snug">{label}</TFormLabel>
 										</div>
-										<FieldError errors={field.state.meta.errors} />
-									</div>
+										<TFormMessage field={field} />
+									</TFormItem>
 								)}
 							</form.Field>
 						))}
@@ -993,24 +987,24 @@ function DocumentLeaveOpportunityPanel({
 							}}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="leaveOpportunityBasis">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{t("settings.vacation.leaveNotices.basis", "Basis for the finding")}
-									</Label>
-									<Textarea
-										id="leaveOpportunityBasis"
-										rows={5}
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-										placeholder={t(
-											"settings.vacation.leaveNotices.basisPlaceholder",
-											"For example: no vacation block in the period, staffing planned around the requested weeks",
-										)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</div>
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Textarea
+											rows={5}
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+											placeholder={t(
+												"settings.vacation.leaveNotices.basisPlaceholder",
+												"For example: no vacation block in the period, staffing planned around the requested weeks",
+											)}
+										/>
+									</TFormControl>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 					</ActionPanelBody>

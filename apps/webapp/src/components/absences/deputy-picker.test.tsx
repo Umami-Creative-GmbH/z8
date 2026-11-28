@@ -13,7 +13,10 @@ import { DeputyPicker } from "./deputy-picker";
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
 		t: (_key: string, fallback?: string, params?: Record<string, string>) =>
-			(fallback ?? _key).replace(/\{(\w+)\}/g, (_match, name: string) => params?.[name] ?? `{${name}}`),
+			(fallback ?? _key).replace(
+				/\{(\w+)\}/g,
+				(_match, name: string) => params?.[name] ?? `{${name}}`,
+			),
 	}),
 }));
 

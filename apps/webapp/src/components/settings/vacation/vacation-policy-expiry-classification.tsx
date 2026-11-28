@@ -22,6 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import type { LeaveExpiryClassificationRefusalCode } from "@/lib/absences/earning-year-leave-store";
 import {
 	actionErrorMessage,
@@ -240,30 +241,26 @@ export function VacationPolicyExpiryClassificationPanel({
 										}}
 									>
 										{(field) => (
-											<div className="space-y-2">
-												<Label htmlFor="extraDaysTermsBasis">
+											<TFormItem>
+												<TFormLabel hasError={field.state.meta.errors.length > 0}>
 													{t(
 														"settings.vacation.expiryRules.basis",
 														"Where the separate terms are agreed",
 													)}
-												</Label>
-												<Textarea
-													id="extraDaysTermsBasis"
-													value={field.state.value}
-													onChange={(event) => field.handleChange(event.target.value)}
-													onBlur={field.handleBlur}
-													aria-invalid={field.state.meta.errors.length > 0}
-													placeholder={t(
-														"settings.vacation.expiryRules.basisPlaceholder",
-														"For example: employment contract, section 7",
-													)}
-												/>
-												{field.state.meta.errors.length > 0 ? (
-													<p className="text-sm text-destructive" role="alert">
-														{String(field.state.meta.errors[0])}
-													</p>
-												) : null}
-											</div>
+												</TFormLabel>
+												<TFormControl hasError={field.state.meta.errors.length > 0}>
+													<Textarea
+														value={field.state.value}
+														onChange={(event) => field.handleChange(event.target.value)}
+														onBlur={field.handleBlur}
+														placeholder={t(
+															"settings.vacation.expiryRules.basisPlaceholder",
+															"For example: employment contract, section 7",
+														)}
+													/>
+												</TFormControl>
+												<TFormMessage field={field} />
+											</TFormItem>
 										)}
 									</form.Field>
 								) : null}

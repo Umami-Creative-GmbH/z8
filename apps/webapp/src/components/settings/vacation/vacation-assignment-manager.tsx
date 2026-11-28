@@ -166,10 +166,7 @@ export function VacationAssignmentManager({
 	if (error) {
 		return (
 			<SettingsLoadError
-				message={t(
-					"settings.vacation.assignments.loadError",
-					"Failed to load policy assignments",
-				)}
+				message={t("settings.vacation.assignments.loadError", "Failed to load policy assignments")}
 				onRetry={retry}
 				isRetrying={isRefetching}
 			/>
@@ -776,10 +773,7 @@ function AssignmentPolicyDetails({
 			</div>
 			{assignment.effectiveEndDate && (
 				<div className="flex flex-wrap items-center gap-2 text-sm text-warning">
-					<Badge
-						variant="outline"
-						className="text-xs border-warning/50 text-current"
-					>
+					<Badge variant="outline" className="text-xs border-warning/50 text-current">
 						{t("settings.vacation.history.ends", "Ends")}
 					</Badge>
 					<span>
@@ -863,8 +857,8 @@ function VacationOrganizationAssignments({
 									{assignment.effectiveEndDate && today && assignment.effectiveEndDate <= today
 										? t("settings.vacation.history.endedStatus", "Ended")
 										: assignment.effectiveStartDate &&
-												today &&
-												assignment.effectiveStartDate > today
+											  today &&
+											  assignment.effectiveStartDate > today
 											? t("settings.vacation.history.scheduledStatus", "Scheduled")
 											: t("settings.vacation.current", "Current")}
 								</Badge>
