@@ -80,8 +80,93 @@ export const vacationExternalLeaveNotice = pgTable(
 );
 
 /**
+ * Where a Z8 leave notice's delivery stands. Only `delivered` (the email transport accepted the
+ * message) establishes notice; `queued` (claimed, no outcome yet), `failed` and `unknown` (the
+ * outcome was ambiguous) never do, and none of them is sent again automatically.
+ */
+export type Z8LeaveNoticeDeliveryState =
+	| "prepared"
+	| "discarded"
+	| "queued"
+	| "delivered"
+	| "failed"
+	| "unknown";
+
+/**
+ * A Z8 leave notice (#2083, spec #2057): the employee-specific notice Z8 prepared for one leave
+ * year, with the deadline and its basis HR confirmed, kept exactly as sent (subject, text, HTML,
+ * language, address), and its delivery. Content is final; delivery only moves forward and the
+ * employee's acknowledgement is optional (migration 0350).
+ */
+export const vacationZ8LeaveNotice = pgTable(
+	"vacation_z8_leave_notice",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		leaveYear: integer("leave_year").notNull(),
+		/** The outstanding days of the leave year the notice asks the employee to take. */
+		days: decimal("days").notNull(),
+		/** The deadline HR confirmed: its last valid instant in `timezone`. */
+		deadline: timestamp("deadline", { withTimezone: true }).notNull(),
+		timezone: text("timezone").notNull(),
+		/** The organization-local deadline Z8 proposed. */
+		proposedDeadline: date("proposed_deadline").notNull(),
+		/** HR's basis for the deadline. */
+		deadlineBasis: text("deadline_basis").notNull(),
+		recipientEmail: text("recipient_email").notNull(),
+		/** The recipient language the notice is written in. */
+		locale: text("locale").notNull(),
+		subject: text("subject").notNull(),
+		bodyText: text("body_text").notNull(),
+		bodyHtml: text("body_html").notNull(),
+		preparedBy: text("prepared_by").references(() => user.id, { onDelete: "set null" }),
+		preparedAt: timestamp("prepared_at", { withTimezone: true }).notNull(),
+		deliveryState: text("delivery_state")
+			.$type<Z8LeaveNoticeDeliveryState>()
+			.default("prepared")
+			.notNull(),
+		/** Why delivery failed, e.g. `transport_rejected` or `email_unavailable`. */
+		deliveryFailure: text("delivery_failure"),
+		sentBy: text("sent_by").references(() => user.id, { onDelete: "set null" }),
+		queuedAt: timestamp("queued_at", { withTimezone: true }),
+		/** Confirmed delivery: when the email transport accepted the notice. */
+		deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+		messageId: text("message_id"),
+		discardedBy: text("discarded_by").references(() => user.id, { onDelete: "set null" }),
+		discardedAt: timestamp("discarded_at", { withTimezone: true }),
+		/** The employee's optional acknowledgement; never needed to establish notice. */
+		acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+	},
+	(table) => [
+		uniqueIndex("vacation_z8_leave_notice_org_id_idx").on(table.id, table.organizationId),
+		index("vacation_z8_leave_notice_employee_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.leaveYear,
+		),
+		foreignKey({
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check("vacation_z8_leave_notice_days_check", sql`${table.days} > 0`),
+		check(
+			"vacation_z8_leave_notice_state_check",
+			sql`${table.deliveryState} IN ('prepared','discarded','queued','delivered','failed','unknown')`,
+		),
+		check(
+			"vacation_z8_leave_notice_delivered_check",
+			sql`(${table.deliveryState} = 'delivered') = (${table.deliveredAt} IS NOT NULL)`,
+		),
+	],
+);
+
+/**
  * HR's documented finding that the employee had a real opportunity to take the days a leave notice
- * covers before its deadline (#2082). One per notice; final.
+ * covers before its deadline (#2082). One per notice, external or delivered Z8 notice (#2083);
+ * final.
  */
 export const vacationLeaveOpportunityAssessment = pgTable(
 	"vacation_leave_opportunity_assessment",
@@ -90,7 +175,9 @@ export const vacationLeaveOpportunityAssessment = pgTable(
 		organizationId: text("organization_id")
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),
-		externalNoticeId: uuid("external_notice_id").notNull(),
+		/** Exactly one of `externalNoticeId` and `z8NoticeId` is set. */
+		externalNoticeId: uuid("external_notice_id"),
+		z8NoticeId: uuid("z8_notice_id"),
 		basis: text("basis").notNull(),
 		assessedBy: text("assessed_by").references(() => user.id, { onDelete: "set null" }),
 		assessedAt: timestamp("assessed_at", { withTimezone: true }).defaultNow().notNull(),
@@ -101,6 +188,16 @@ export const vacationLeaveOpportunityAssessment = pgTable(
 			columns: [table.externalNoticeId, table.organizationId],
 			foreignColumns: [vacationExternalLeaveNotice.id, vacationExternalLeaveNotice.organizationId],
 		}).onDelete("cascade"),
+		uniqueIndex("vacation_leave_opportunity_assessment_z8_notice_idx").on(table.z8NoticeId),
+		foreignKey({
+			name: "vacation_leave_opportunity_assessment_z8_notice_fk",
+			columns: [table.z8NoticeId, table.organizationId],
+			foreignColumns: [vacationZ8LeaveNotice.id, vacationZ8LeaveNotice.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"vacation_leave_opportunity_assessment_one_notice_check",
+			sql`num_nonnulls(${table.externalNoticeId}, ${table.z8NoticeId}) = 1`,
+		),
 		check(
 			"vacation_leave_opportunity_assessment_basis_check",
 			sql`length(btrim(${table.basis})) > 0`,
