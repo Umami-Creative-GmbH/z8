@@ -197,6 +197,31 @@ export async function decidesAnyPersonalDetails(
 	db: Pick<DatabaseClient, "execute">,
 	input: { organizationId: string; actorUserId: string },
 ): Promise<boolean> {
+	// Most viewers are neither an org admin nor a payroll access holder: two indexed
+	// lookups settle them before the per-employee rule scans the organization.
+	const candidate = await db.execute<{ candidate: boolean }>(
+		sql`select (
+			exists (
+				select 1 from member pd_member
+				where pd_member.organization_id = ${input.organizationId}
+					and pd_member.user_id = ${input.actorUserId}
+					and pd_member.status = 'approved'
+					and exists (
+						select 1 from unnest(string_to_array(pd_member.role, ',')) as pd_role(token)
+						where trim(pd_role.token) in ('owner', 'admin')
+					)
+			)
+			or exists (
+				select 1 from payroll_access_grant pd_grant
+				join employee pd_holder on pd_holder.id = pd_grant.payroll_employee_id
+					and pd_holder.organization_id = pd_grant.organization_id
+				where pd_grant.organization_id = ${input.organizationId}
+					and pd_grant.is_active = true
+					and pd_holder.user_id = ${input.actorUserId}
+			)
+		) as candidate`,
+	);
+	if (candidate.rows[0]?.candidate !== true) return false;
 	const result = await db.execute<{ decides: boolean }>(
 		sql`select exists (
 			select 1 from employee pd_any
