@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, lt, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -8,6 +8,7 @@ import {
 	employee,
 	employeeVacationAllowance,
 	vacationCarryoverTransfer,
+	vacationContinuousIncapacityReview,
 	vacationEarningYearLeave,
 	vacationLeaveNoticeExpiry,
 } from "@/db/schema";
@@ -404,8 +405,10 @@ export async function commitAnnualVacationCarryover(
  * Expires carried leave whose established deadline has passed (#2080). Committed transfers expire
  * per earning year: only leave whose earning policy establishes the deadline (policy terms, or
  * extra days under separately recorded terms) loses its unused days; unclassified and
- * German-protected leave stays outstanding. Each earning-year row expires once (`expired_at`) under
- * the employee row lock, whatever the retries or concurrent runs. Legacy carryover without a
+ * German-protected leave stays outstanding unless HR confirmed the employee's continuous
+ * incapacity through the year's 15-month deadline (#2085). Each earning-year row expires once
+ * (`expired_at`) under the employee row lock, whatever the retries or concurrent runs. Legacy
+ * carryover without a
  * transfer keeps its company-default treatment, but only once that policy is designated for its own
  * terms.
  */
@@ -454,15 +457,18 @@ export async function expireCommittedVacationCarryover(
 			: null;
 	const legacyDue =
 		legacyExpiry !== null && Temporal.Instant.compare(instant, instantFromDate(legacyExpiry)) > 0;
-	const establishedDue = dueLeave.filter((row) =>
-		establishesExpiry(
-			leaveProtectionOf(
-				row.portion,
-				row.earningPolicyId ? classifications.get(row.earningPolicyId) : undefined,
+	const establishedDue = [
+		...dueLeave.filter((row) =>
+			establishesExpiry(
+				leaveProtectionOf(
+					row.portion,
+					row.earningPolicyId ? classifications.get(row.earningPolicyId) : undefined,
+				),
 			),
 		),
-	);
-	// German-protected leave lapses only under a notice with a documented opportunity (#2084).
+		...(await loadIncapacityDueLeave(organizationId, currentDate)),
+	];
+	// German-protected leave lapses under a notice with a documented opportunity (#2084).
 	const noticeDue = await loadDueNoticeExpiryTargets(db, { organizationId, currentDate, timezone });
 	const details: ExpiryResult["details"] = [];
 	const targets = people.flatMap((person) =>
@@ -586,6 +592,51 @@ export async function expireCommittedVacationCarryover(
 }
 
 class ExpiryRaceLost extends Error {}
+
+/**
+ * German-protected earning-year rows still holding leave of a year whose 15-month deadline passed
+ * after HR confirmed the employee's continuous incapacity (#2085). Rows carried on to a later year
+ * are left to their successor.
+ */
+async function loadIncapacityDueLeave(organizationId: string, currentDate: Date) {
+	const rows = await db
+		.select({
+			employeeId: vacationEarningYearLeave.employeeId,
+			receivingYear: vacationEarningYearLeave.receivingYear,
+			earningPolicyId: vacationEarningYearLeave.earningPolicyId,
+			portion: vacationEarningYearLeave.portion,
+		})
+		.from(vacationEarningYearLeave)
+		.innerJoin(
+			vacationContinuousIncapacityReview,
+			and(
+				eq(vacationContinuousIncapacityReview.organizationId, organizationId),
+				eq(vacationContinuousIncapacityReview.employeeId, vacationEarningYearLeave.employeeId),
+				eq(vacationContinuousIncapacityReview.leaveYear, vacationEarningYearLeave.earningYear),
+				eq(vacationContinuousIncapacityReview.finding, "continuous"),
+				lt(vacationContinuousIncapacityReview.deadline, currentDate),
+			),
+		)
+		.where(
+			and(
+				eq(vacationEarningYearLeave.organizationId, organizationId),
+				isNull(vacationEarningYearLeave.expiredAt),
+				gt(vacationEarningYearLeave.days, "0"),
+				sql`not exists (select 1 from ${vacationEarningYearLeave} as successor where successor.carried_from_id = ${vacationEarningYearLeave.id})`,
+			),
+		);
+	const classifications = await loadLeaveExpiryClassifications(db, {
+		organizationId,
+		policyIds: rows.map((row) => row.earningPolicyId),
+	});
+	return rows.filter(
+		(row) =>
+			leaveProtectionOf(
+				row.portion,
+				row.earningPolicyId ? classifications.get(row.earningPolicyId) : undefined,
+			) === "german_protection",
+	);
+}
 
 /**
  * Debits the unused days of each due earning-year row of one transfer, once. The receiving year's

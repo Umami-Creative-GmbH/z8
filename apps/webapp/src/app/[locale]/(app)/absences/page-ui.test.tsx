@@ -13,12 +13,8 @@ const readers = vi.hoisted(() => ({
 }));
 vi.mock("next/server", () => ({ connection: async () => undefined }));
 vi.mock("@/tolgee/server", () => ({
-	getTranslate:
-		async () =>
-		(_key: string, fallback: string, params?: Record<string, unknown>) =>
-			fallback.replace(/\{(\w+)\}/g, (_, key) =>
-				String(params?.[key] ?? `{${key}}`),
-			),
+	getTranslate: async () => (_key: string, fallback: string, params?: Record<string, unknown>) =>
+		fallback.replace(/\{(\w+)\}/g, (_, key) => String(params?.[key] ?? `{${key}}`)),
 }));
 vi.mock("@/db", () => ({
 	db: {
@@ -59,11 +55,12 @@ vi.mock("@/components/absences/vacation-balance-card", () => ({
 vi.mock("@/components/statutory/on-call/on-call-status-card", () => ({
 	OnCallStatusCard: () => null,
 }));
+vi.mock("@/components/absences/my-leave-notices-card", () => ({
+	MyLeaveNoticesCard: () => null,
+}));
 
 /** Renders the page's streamed content for a URL query. */
-async function renderPage(
-	query: Record<string, string | string[] | undefined> = {},
-) {
+async function renderPage(query: Record<string, string | string[] | undefined> = {}) {
 	const page = AbsencesPage({ searchParams: Promise.resolve(query) });
 	render(await page.props.children.type(page.props.children.props));
 }
@@ -91,22 +88,14 @@ describe("Personal absences arrival", () => {
 	it("loads the linked view and year directly, keeping the balance on the current year", async () => {
 		await renderPage({ view: "table", year: "2027" });
 		expect(readers.entries).toHaveBeenCalledTimes(1);
-		expect(readers.entries).toHaveBeenCalledWith(
-			"employee-1",
-			"2027-01-01",
-			"2027-12-31",
-		);
+		expect(readers.entries).toHaveBeenCalledWith("employee-1", "2027-01-01", "2027-12-31");
 		// Calendar dates, not Berlin midnights: 2026-12-31T23:00Z read as 31 December 2026.
 		expect(readers.holidays).toHaveBeenCalledWith(
 			"employee-1",
 			new Date("2027-01-01T00:00:00.000Z"),
 			new Date("2027-12-31T00:00:00.000Z"),
 		);
-		expect(readers.balance).toHaveBeenCalledWith(
-			"employee-1",
-			2026,
-			"Europe/Berlin",
-		);
+		expect(readers.balance).toHaveBeenCalledWith("employee-1", 2026, "Europe/Berlin");
 		expect(readers.container).toHaveBeenCalledWith(
 			expect.objectContaining({
 				year: 2027,
@@ -117,20 +106,14 @@ describe("Personal absences arrival", () => {
 	});
 	it("falls back to the calendar for the current year on invalid parameters", async () => {
 		await renderPage({ view: "list", year: "2101" });
-		expect(readers.entries).toHaveBeenCalledWith(
-			"employee-1",
-			"2026-01-01",
-			"2026-12-31",
-		);
+		expect(readers.entries).toHaveBeenCalledWith("employee-1", "2026-01-01", "2026-12-31");
 		expect(readers.container).toHaveBeenCalledWith(
 			expect.objectContaining({ year: 2026, initialView: "calendar" }),
 		);
 	});
 	it("keeps personal records available beside an unavailable balance with one page-owned title", async () => {
 		await renderPage();
-		expect(
-			screen.getByRole("heading", { level: 1, name: "Absences" }),
-		).toBeTruthy();
+		expect(screen.getByRole("heading", { level: 1, name: "Absences" })).toBeTruthy();
 		expect(appPageOwnsHeading("/en/absences")).toBe(true);
 		expect(screen.getByText("Missing vacation policy")).toBeTruthy();
 		expect(screen.getByText("Personal absence records")).toBeTruthy();
@@ -154,9 +137,7 @@ describe("Personal absences arrival", () => {
 	it("keeps the page title when employee access is unavailable", async () => {
 		readers.employee.mockResolvedValue(null);
 		await renderPage();
-		expect(
-			screen.getByRole("heading", { name: "Absences", level: 1 }),
-		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Absences", level: 1 })).toBeTruthy();
 		expect(screen.queryByText("Personal absence records")).toBeNull();
 	});
 });

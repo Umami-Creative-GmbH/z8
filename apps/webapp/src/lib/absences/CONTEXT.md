@@ -44,7 +44,7 @@ Vacation days granted above the statutory minimum. Under a vacation policy desig
 When an employee takes vacation, days with the earliest established expiry date are used first. Days with no established expiry are used after dated days. When expiry dates match, or neither balance has an established expiry, the older leave year is used first.
 
 **Z8 leave notice**:
-In the first release, Z8 prepares the notice with the employee’s outstanding days and proposed deadline. HR reviews it and chooses when to send it. Before sending a German leave notice, HR confirms the expiry date and records why it applies to the covered days. Confirmed delivery to the employee establishes that the notice was given. Z8 retains the exact notice and delivery time. Employee acknowledgement is optional. Queued, failed, and unknown delivery states leave the notice unconfirmed.
+In the first release, Z8 prepares the notice with the employee’s outstanding days and proposed deadline. HR reviews it and chooses when to send it. Before sending a German leave notice, HR confirms the expiry date and records why it applies to the covered days. Confirmed delivery to the employee establishes that the notice was given. Z8 retains the exact notice and delivery time. Employee acknowledgement is optional. Queued, failed, and unknown delivery states leave the notice unconfirmed. Z8 sends the notice by email and counts delivery as confirmed when the organization's email transport accepts it; Z8 never resends a notice whose delivery is unconfirmed, so HR prepares a new one instead.
 
 **External leave notice**:
 A notice given outside Z8 and recorded through a dated HR attestation. HR identifies the employee, when and how the notice was given, the leave year, days covered, and deadline. HR confirms that the notice asked the employee to take those days and warned that unused days could lapse. Supporting documents are optional.
@@ -56,6 +56,8 @@ For expiry based on an employee notice, HR’s documented finding that the emplo
 
 **Continuous incapacity for leave expiry**:
 For the German 15-month rule, HR confirms that the employee was unable to work throughout the leave year and remained so through the deadline 15 months after the end of that year. If the employee worked part of the year or the evidence has a gap, the days remain outstanding for individual review.
+
+The deadline is the end of 31 March two years after the leave year, in the organization's timezone. HR can confirm continuous incapacity only after it has passed, with the evidence relied on; the confirmation is final and applies to that year's leave earned under a policy designated for German rules. It then counts as that leave's established expiry, so the charge order, timely-request protection and automatic expiry below apply to it.
 
 A vacation request submitted by the expiry deadline protects the requested days that fall on or before that deadline while approval is pending. Approval charges those days to the original balance. A denial after the deadline returns them to HR for individual review. If approved vacation is cancelled after its original expiry deadline, the returned days are restored to their original leave year and are available to request while HR reviews the circumstances.
 

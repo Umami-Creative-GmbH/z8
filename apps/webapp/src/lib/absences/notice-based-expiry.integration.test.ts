@@ -69,8 +69,8 @@ vi.mock("@/lib/approvals/delivery/kick", async () =>
 vi.mock("@/lib/billing/guard", async () =>
 	(await import("@/test/integration-harness")).billingGuard(),
 );
-vi.mock("@/lib/email/email-service", async () =>
-	(await import("@/test/integration-harness")).emailService(),
+vi.mock("@/lib/email/email-service", async (original) =>
+	(await import("@/test/integration-harness")).emailService(original),
 );
 vi.mock("@/lib/work-balance/service", async (original) => ({
 	...(await original<typeof import("@/lib/work-balance/service")>()),
@@ -86,6 +86,9 @@ const { recordExternalLeaveNotice, documentLeaveOpportunity } =
 const { requestAbsenceEffect } =
 	await import("@/app/[locale]/(app)/absences/request-absence-effect");
 const { rejectAbsenceEffect } = await import("@/lib/approvals/server/absence-approvals");
+const { prepareZ8LeaveNotice, sendZ8LeaveNotice } =
+	await import("@/app/[locale]/(app)/settings/vacation/z8-leave-notice-actions");
+const { sendEmail } = await import("@/lib/email/email-service");
 const { getVacationLeaveReviews } =
 	await import("@/app/[locale]/(app)/settings/vacation/leave-review-actions");
 
@@ -452,6 +455,41 @@ describe("notice-based expiry of German-protected leave (#2084)", () => {
 		expect(
 			balances.balances.get(employeeId)?.earningYears?.filter((row) => row.earningYear === 2027),
 		).toEqual([expect.objectContaining({ days: 2, remainingDays: 2, expiryDate: null })]);
+	});
+
+	it("counts a Z8 leave notice as evidence only once its delivery is confirmed", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		session.userId = fixture.ownerUserId;
+		at("2028-02-10T09:00:00Z");
+		const prepareAndSend = async (delivery: { success: boolean; error?: string }) => {
+			const prepared = await prepareZ8LeaveNotice({
+				employeeId,
+				leaveYear: 2027,
+				deadline: "2028-06-30",
+				deadlineBasis: "§ 7 Abs. 3 BUrlG; carryover agreed until 30 June",
+			});
+			if (!prepared.success) throw new Error(prepared.error);
+			vi.mocked(sendEmail).mockResolvedValueOnce({ ...delivery, messageId: "msg-1" });
+			const sent = await sendZ8LeaveNotice({ noticeId: prepared.data.id });
+			if (!sent.success) throw new Error(sent.error);
+			return sent.data;
+		};
+
+		const failed = await prepareAndSend({ success: false, error: "550 rejected" });
+		expect(failed).toMatchObject({ deliveryState: "failed" });
+		expect(
+			await documentLeaveOpportunity({ noticeId: failed.id, basis: "June was free." }),
+		).toMatchObject({ success: false });
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 0 });
+
+		at("2028-02-11T09:00:00Z");
+		const delivered = await prepareAndSend({ success: true });
+		expect(delivered).toMatchObject({ deliveryState: "delivered" });
+		await documentOpportunity(delivered.id);
+		expect(await expire(LAST_VALID_INSTANT)).toMatchObject({ daysExpired: 0 });
+		expect(await expire(new Date("2028-07-01T00:00:00Z"))).toMatchObject({ daysExpired: 7 });
+		expect(await expire(new Date("2028-07-02T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+		expect(outstanding2027(await balance2028(new Date("2028-07-02T00:00:00Z")))).toBe(0);
 	});
 
 	it("never expires another organization's notice evidence for this employee", async () => {

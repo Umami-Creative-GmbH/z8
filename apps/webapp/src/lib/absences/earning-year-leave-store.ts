@@ -1,8 +1,10 @@
 import "server-only";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Temporal } from "temporal-polyfill";
 import {
 	type LeaveExpiryRules,
 	vacationAllowance,
+	vacationContinuousIncapacityReview,
 	vacationEarningYearLeave,
 	vacationLeaveReview,
 	vacationPolicyExpiryClassification,
@@ -45,6 +47,38 @@ export async function loadLeaveExpiryClassifications(
 	);
 }
 
+/**
+ * The 15-month deadline of each leave year for which HR confirmed the employee's continuous
+ * incapacity (#2085), by employee and leave year. Other findings establish nothing.
+ */
+export async function loadContinuousIncapacityDeadlines(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string; employeeIds: readonly string[] },
+): Promise<Map<string, Map<number, Temporal.Instant>>> {
+	if (!input.employeeIds.length) return new Map();
+	const rows = await database
+		.select({
+			employeeId: vacationContinuousIncapacityReview.employeeId,
+			leaveYear: vacationContinuousIncapacityReview.leaveYear,
+			deadline: vacationContinuousIncapacityReview.deadline,
+		})
+		.from(vacationContinuousIncapacityReview)
+		.where(
+			and(
+				eq(vacationContinuousIncapacityReview.organizationId, input.organizationId),
+				inArray(vacationContinuousIncapacityReview.employeeId, [...input.employeeIds]),
+				eq(vacationContinuousIncapacityReview.finding, "continuous"),
+			),
+		);
+	const result = new Map<string, Map<number, Temporal.Instant>>();
+	for (const row of rows) {
+		const years = result.get(row.employeeId) ?? new Map<number, Temporal.Instant>();
+		years.set(row.leaveYear, instantFromDate(row.deadline));
+		result.set(row.employeeId, years);
+	}
+	return result;
+}
+
 /** A stored earning-year row with the protection its earning policy's designation gives it. */
 export interface StoredEarningYearLeave extends EarningYearLeave {
 	transferId: string;
@@ -80,6 +114,12 @@ export async function loadCarriedEarningYearLeave(
 				inArray(vacationEarningYearLeave.employeeId, [...input.employeeIds]),
 				eq(vacationEarningYearLeave.receivingYear, input.receivingYear),
 			),
+		)
+		// A stable order: an expiry debit rewrites a row, which must not reorder the balance's years.
+		.orderBy(
+			asc(vacationEarningYearLeave.earningYear),
+			asc(vacationEarningYearLeave.portion),
+			asc(vacationEarningYearLeave.id),
 		);
 	if (!rows.length) return new Map();
 	const successors = await database
@@ -124,6 +164,10 @@ export async function loadCarriedEarningYearLeave(
 		organizationId: input.organizationId,
 		policyIds: rows.map((row) => row.earningPolicyId),
 	});
+	const incapacity = await loadContinuousIncapacityDeadlines(database, {
+		organizationId: input.organizationId,
+		employeeIds: [...new Set(rows.map((row) => row.employeeId))],
+	});
 	const result = new Map<string, StoredEarningYearLeave[]>();
 	for (const row of rows) {
 		const days = Number(row.days);
@@ -144,6 +188,7 @@ export async function loadCarriedEarningYearLeave(
 			expiredAt: row.expiredAt,
 			capacity: Math.round((days - expiredDays - (review?.expired ?? 0)) * 100) / 100,
 			configuredExpiry: row.configuredExpiryDate ? instantFromDate(row.configuredExpiryDate) : null,
+			incapacityExpiry: incapacity.get(row.employeeId)?.get(row.earningYear) ?? null,
 			timezone: row.timezone,
 			carriedForward: carriedForward.has(row.id),
 			reviewDays: Math.round((review?.open ?? 0) * 100) / 100,

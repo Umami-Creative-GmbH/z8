@@ -83,7 +83,8 @@ export function applyNoticeDeadlines<T extends EarningYearLeave>(
 	);
 	const remaining = new Map([...openDays].map(([ref, notice]) => [ref, notice.days]));
 	return rows.flatMap((row): T[] => {
-		if (row.protection !== "german_protection" || row.notice) return [row];
+		// A confirmed continuous incapacity (#2085) already dates the whole row.
+		if (row.protection !== "german_protection" || row.notice || row.incapacityExpiry) return [row];
 		const items: T[] = [];
 		let base = row.capacity;
 		const dated = (

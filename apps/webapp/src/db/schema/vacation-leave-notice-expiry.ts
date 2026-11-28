@@ -23,7 +23,7 @@ export type LeaveNoticeSource = "external" | "z8";
  * opportunity to take leave HR documented, the expiry job debited `expiredDays` of the
  * `coveredDays` that notice covered on one German-protected earning-year row. One per (row,
  * notice), so a notice expires its days once across retries and concurrent runs; the covered days
- * the employee used stay charged under the notice's deadline. Final; migration 0350 refuses
+ * the employee used stay charged under the notice's deadline. Final; migration 0352 refuses
  * updates. A reversal (#2086) adds its own record.
  */
 export const vacationLeaveNoticeExpiry = pgTable(

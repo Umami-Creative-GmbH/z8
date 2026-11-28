@@ -128,6 +128,7 @@ function carriedLeaveForBalance(
 				key: `${LEAVE_REVIEW_KEY_PREFIX}${row.key}`,
 				capacity: row.reviewDays,
 				configuredExpiry: null,
+				incapacityExpiry: null,
 				debited: false,
 				underReview: true,
 			}));
@@ -147,6 +148,8 @@ function carriedLeaveForBalance(
 			protection: protectedRow?.protection ?? "policy_terms",
 			capacity: Math.max(0, round2(liveDays)),
 			configuredExpiry: protectedRow ? first.configuredExpiry : (datedExpiry ?? null),
+			// A manual amount is final: a confirmed incapacity deadline never dates it.
+			incapacityExpiry: null,
 			debited: false,
 		},
 	];
