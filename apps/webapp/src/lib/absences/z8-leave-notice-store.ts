@@ -21,6 +21,7 @@ import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { loadCarriedEarningYearLeave } from "./earning-year-leave-store";
 import { outstandingDaysByLeaveYear } from "./leave-notice-coverage";
 import { type LeaveNoticeProposal, proposeLeaveNotices } from "./leave-notice-proposal";
+import { refuseUnlessCorrectionMatches } from "./leave-notice-correction-store";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import type { VacationBalance } from "./types";
 import { loadVacationBalances } from "./vacation-balance-store";
@@ -61,6 +62,8 @@ export interface Z8LeaveNoticeRecord {
 	discardedAt: Date | null;
 	acknowledgedAt: Date | null;
 	opportunity: LeaveOpportunityAssessmentRecord | null;
+	/** The deadline correction (#2086) this notice gives as the corrected notice. */
+	correctionId: string | null;
 }
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
@@ -165,6 +168,7 @@ function z8NoticeRecord(
 		discardedAt: notice.discardedAt,
 		acknowledgedAt: notice.acknowledgedAt,
 		opportunity,
+		correctionId: notice.correctionId,
 	};
 }
 
@@ -243,6 +247,8 @@ export async function prepareZ8LeaveNotice(
 		leaveYear: number;
 		deadline: string;
 		deadlineBasis: string;
+		/** The deadline correction (#2086) this notice gives as the corrected notice. */
+		correctionId?: string | null;
 		timezone: string;
 		preparedBy: string;
 		preparedAt: Date;
@@ -279,6 +285,15 @@ export async function prepareZ8LeaveNotice(
 			and(eq(employee.id, input.employeeId), eq(employee.organizationId, input.organizationId)),
 		);
 	if (!target) throw new LeaveNoticeRefused("employee_not_found", "Employee not found.");
+	const correction = input.correctionId
+		? await refuseUnlessCorrectionMatches(database, {
+				organizationId: input.organizationId,
+				employeeId: target.id,
+				correctionId: input.correctionId,
+				leaveYear: input.leaveYear,
+				deadline,
+			})
+		: undefined;
 	const { balances } = await loadVacationBalances(database, {
 		organizationId: input.organizationId,
 		employeeIds: [target.id],
@@ -315,6 +330,7 @@ export async function prepareZ8LeaveNotice(
 		leaveYear: input.leaveYear,
 		days,
 		deadline,
+		replacesDeadline: correction?.originalDeadlineDate,
 		actionUrl: new URL("/absences", await getOrganizationBaseUrl(input.organizationId)).toString(),
 	});
 	const [prepared] = await database
@@ -335,6 +351,7 @@ export async function prepareZ8LeaveNotice(
 			bodyHtml: composed.bodyHtml,
 			preparedBy: input.preparedBy,
 			preparedAt: input.preparedAt,
+			correctionId: input.correctionId ?? null,
 		})
 		.returning({ id: vacationZ8LeaveNotice.id });
 	return loadZ8LeaveNotice(database, input.organizationId, prepared.id);

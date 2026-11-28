@@ -1,13 +1,14 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
-import { vacationLeaveLossReview } from "@/db/schema";
+import { vacationLeaveLossReview, vacationLeaveNoticeExpiryReversal } from "@/db/schema";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { leaveProtection, RESTORED_LEAVE_KEY_PREFIX } from "./earning-year-leave";
 import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
 
 /**
- * Historical leave HR restored into `year` (#2087): each restoration is leave of its original
+ * Leave HR restored into `year`: historical losses (#2087) and the days an incorrect leave notice
+ * expired from a row that was already carried on (#2086). Each restoration is leave of its original
  * earning year and earning policy, without a deadline, so it is requestable at once and later
  * year-ends carry it like any other earning-year leave.
  */
@@ -16,7 +17,7 @@ export async function loadRestoredEarningYearLeave(
 	input: { organizationId: string; employeeIds: readonly string[]; year: number },
 ): Promise<Map<string, CarriedEarningYearLeave[]>> {
 	if (!input.employeeIds.length) return new Map();
-	const rows = await database
+	const historical = await database
 		.select({
 			id: vacationLeaveLossReview.id,
 			employeeId: vacationLeaveLossReview.employeeId,
@@ -34,6 +35,26 @@ export async function loadRestoredEarningYearLeave(
 				eq(vacationLeaveLossReview.restoredIntoYear, input.year),
 			),
 		);
+	// Days an incorrect notice expired from a row already carried on (#2086) come back the same way.
+	const reversed = await database
+		.select({
+			id: vacationLeaveNoticeExpiryReversal.id,
+			employeeId: vacationLeaveNoticeExpiryReversal.employeeId,
+			earningYear: vacationLeaveNoticeExpiryReversal.earningYear,
+			earningPolicyId: vacationLeaveNoticeExpiryReversal.earningPolicyId,
+			portion: vacationLeaveNoticeExpiryReversal.portion,
+			restoredDays: vacationLeaveNoticeExpiryReversal.restoredDays,
+		})
+		.from(vacationLeaveNoticeExpiryReversal)
+		.where(
+			and(
+				eq(vacationLeaveNoticeExpiryReversal.organizationId, input.organizationId),
+				inArray(vacationLeaveNoticeExpiryReversal.employeeId, [...input.employeeIds]),
+				eq(vacationLeaveNoticeExpiryReversal.restoredInPlace, false),
+				eq(vacationLeaveNoticeExpiryReversal.restoredIntoYear, input.year),
+			),
+		);
+	const rows = [...historical, ...reversed];
 	if (!rows.length) return new Map();
 	const classifications = await loadLeaveExpiryClassifications(database, {
 		organizationId: input.organizationId,

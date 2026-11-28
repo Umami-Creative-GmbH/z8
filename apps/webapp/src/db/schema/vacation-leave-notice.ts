@@ -7,6 +7,7 @@ import {
 	foreignKey,
 	index,
 	integer,
+	type PgTableExtraConfigValue,
 	pgTable,
 	text,
 	timestamp,
@@ -51,9 +52,19 @@ export const vacationExternalLeaveNotice = pgTable(
 		supportingDocuments: text("supporting_documents"),
 		attestedBy: text("attested_by").references(() => user.id, { onDelete: "set null" }),
 		attestedAt: timestamp("attested_at", { withTimezone: true }).defaultNow().notNull(),
+		/** The correction (#2086) this notice gives as the corrected notice; set when recorded. */
+		correctionId: uuid("correction_id"),
 	},
-	(table) => [
+	(table): PgTableExtraConfigValue[] => [
 		uniqueIndex("vacation_external_leave_notice_org_id_idx").on(table.id, table.organizationId),
+		foreignKey({
+			name: "vacation_external_leave_notice_correction_fk",
+			columns: [table.correctionId, table.organizationId],
+			foreignColumns: [
+				vacationLeaveNoticeCorrection.id,
+				vacationLeaveNoticeCorrection.organizationId,
+			],
+		}).onDelete("cascade"),
 		index("vacation_external_leave_notice_employee_idx").on(
 			table.organizationId,
 			table.employeeId,
@@ -139,9 +150,19 @@ export const vacationZ8LeaveNotice = pgTable(
 		discardedAt: timestamp("discarded_at", { withTimezone: true }),
 		/** The employee's optional acknowledgement; never needed to establish notice. */
 		acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
+		/** The correction (#2086) this notice gives as the corrected notice; set when prepared. */
+		correctionId: uuid("correction_id"),
 	},
-	(table) => [
+	(table): PgTableExtraConfigValue[] => [
 		uniqueIndex("vacation_z8_leave_notice_org_id_idx").on(table.id, table.organizationId),
+		foreignKey({
+			name: "vacation_z8_leave_notice_correction_fk",
+			columns: [table.correctionId, table.organizationId],
+			foreignColumns: [
+				vacationLeaveNoticeCorrection.id,
+				vacationLeaveNoticeCorrection.organizationId,
+			],
+		}).onDelete("cascade"),
 		index("vacation_z8_leave_notice_employee_idx").on(
 			table.organizationId,
 			table.employeeId,
@@ -201,6 +222,70 @@ export const vacationLeaveOpportunityAssessment = pgTable(
 		check(
 			"vacation_leave_opportunity_assessment_basis_check",
 			sql`length(btrim(${table.basis})) > 0`,
+		),
+	],
+);
+
+/**
+ * HR's confirmation (#2086, spec #2057) that a delivered leave notice, external or Z8, stated the
+ * wrong deadline. The notice itself stays as it was given; expiry under it is suspended for good.
+ * `correctedDeadline` is the deadline HR confirmed instead: a corrected notice (`correctionId` on
+ * the notice) must state it, and only its own opportunity assessment lets the days lapse again. If
+ * the incorrect notice had already expired days, the correction restored them
+ * (`vacationLeaveNoticeExpiryReversal`). One per notice; final (migration 0353).
+ */
+export const vacationLeaveNoticeCorrection = pgTable(
+	"vacation_leave_notice_correction",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		/** Exactly one of `externalNoticeId` and `z8NoticeId` is set: the incorrect notice. */
+		externalNoticeId: uuid("external_notice_id"),
+		z8NoticeId: uuid("z8_notice_id"),
+		leaveYear: integer("leave_year").notNull(),
+		/** The incorrect notice's deadline, as it stated it. */
+		originalDeadline: timestamp("original_deadline", { withTimezone: true }).notNull(),
+		/** The deadline HR confirmed instead: its last valid instant in `timezone`. */
+		correctedDeadline: timestamp("corrected_deadline", { withTimezone: true }).notNull(),
+		timezone: text("timezone").notNull(),
+		/** Why the original deadline was wrong and the corrected one applies. */
+		basis: text("basis").notNull(),
+		confirmedBy: text("confirmed_by").references(() => user.id, { onDelete: "set null" }),
+		confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull(),
+	},
+	(table): PgTableExtraConfigValue[] => [
+		uniqueIndex("vacation_leave_notice_correction_org_id_idx").on(table.id, table.organizationId),
+		uniqueIndex("vacation_leave_notice_correction_external_idx").on(table.externalNoticeId),
+		uniqueIndex("vacation_leave_notice_correction_z8_idx").on(table.z8NoticeId),
+		index("vacation_leave_notice_correction_employee_idx").on(
+			table.organizationId,
+			table.employeeId,
+		),
+		foreignKey({
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "vacation_leave_notice_correction_external_fk",
+			columns: [table.externalNoticeId, table.organizationId],
+			foreignColumns: [vacationExternalLeaveNotice.id, vacationExternalLeaveNotice.organizationId],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "vacation_leave_notice_correction_z8_fk",
+			columns: [table.z8NoticeId, table.organizationId],
+			foreignColumns: [vacationZ8LeaveNotice.id, vacationZ8LeaveNotice.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"vacation_leave_notice_correction_one_notice_check",
+			sql`num_nonnulls(${table.externalNoticeId}, ${table.z8NoticeId}) = 1`,
+		),
+		check("vacation_leave_notice_correction_basis_check", sql`length(btrim(${table.basis})) > 0`),
+		check(
+			"vacation_leave_notice_correction_deadline_check",
+			sql`${table.correctedDeadline} <> ${table.originalDeadline}`,
 		),
 	],
 );

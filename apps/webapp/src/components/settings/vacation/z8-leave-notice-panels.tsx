@@ -42,7 +42,9 @@ import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
+import type { LeaveNoticeCorrectionRecord } from "@/lib/absences/leave-notice-correction-store";
 import { runWithBusyState } from "../run-with-busy-state";
+import { LeaveNoticeCorrectionControl } from "./leave-notice-corrections";
 
 type Refusals = RefusalMessages<LeaveNoticeRefusalCode>;
 
@@ -85,12 +87,17 @@ function DeliveryStateBadge({ state }: { state: Z8LeaveNoticeDeliveryState }) {
  */
 export function Z8LeaveNoticeList({
 	notices,
+	correctedNoticeIds,
 	onReview,
 	onAssess,
+	onCorrect,
 }: {
 	notices: Z8LeaveNoticeRecord[];
+	/** Delivered notices whose deadline HR corrected (#2086): kept as sent, but suspended. */
+	correctedNoticeIds: ReadonlySet<string>;
 	onReview: (notice: Z8LeaveNoticeRecord) => void;
 	onAssess: (notice: Z8LeaveNoticeRecord) => void;
+	onCorrect: (notice: Z8LeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
@@ -188,12 +195,28 @@ export function Z8LeaveNoticeList({
 									{t("settings.vacation.leaveNotices.z8.viewText", "View notice")}
 								</Button>
 							)}
-							{notice.deliveryState === "delivered" && !notice.opportunity ? (
+							{notice.deliveryState === "delivered" &&
+							!notice.opportunity &&
+							!correctedNoticeIds.has(notice.id) ? (
 								<Button type="button" size="sm" variant="outline" onClick={() => onAssess(notice)}>
 									{t("settings.vacation.leaveNotices.documentOpportunity", "Document opportunity")}
 								</Button>
 							) : null}
+							{notice.deliveryState === "delivered" ? (
+								<LeaveNoticeCorrectionControl
+									corrected={correctedNoticeIds.has(notice.id)}
+									onCorrect={() => onCorrect(notice)}
+								/>
+							) : null}
 						</div>
+						{notice.correctionId ? (
+							<p className="text-sm text-muted-foreground">
+								{t(
+									"settings.vacation.leaveNotices.correction.isCorrectedNotice",
+									"Corrected notice: replaces a notice whose deadline was wrong.",
+								)}
+							</p>
+						) : null}
 					</li>
 				))}
 			</ul>
@@ -209,7 +232,8 @@ export function PrepareZ8LeaveNoticePanel({
 	open,
 	onOpenChange,
 	employeeId,
-	proposals,
+	proposals: allProposals,
+	correction,
 	refusals,
 	onPrepared,
 }: {
@@ -217,12 +241,20 @@ export function PrepareZ8LeaveNoticePanel({
 	onOpenChange: (open: boolean) => void;
 	employeeId: string;
 	proposals: LeaveNoticeProposal[];
+	/** Preparing the corrected notice of this deadline correction (#2086). */
+	correction: LeaveNoticeCorrectionRecord | null;
 	refusals: Refusals;
 	onPrepared: (notice: Z8LeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
 	const [loading, setLoading] = useState(false);
+	// A corrected notice covers the correction's leave year and states its corrected deadline.
+	const proposals = correction
+		? allProposals
+				.filter((proposal) => proposal.leaveYear === correction.leaveYear)
+				.map((proposal) => ({ ...proposal, proposedDeadline: correction.correctedDeadlineDate }))
+		: allProposals;
 	const first = proposals[0];
 	const form = useForm({
 		defaultValues: {
@@ -237,6 +269,7 @@ export function PrepareZ8LeaveNoticePanel({
 					leaveYear: Number(value.leaveYear),
 					deadline: value.deadline,
 					deadlineBasis: value.deadlineBasis,
+					correctionId: correction?.id ?? null,
 				});
 				if (result.success) {
 					form.reset();
@@ -344,6 +377,7 @@ export function PrepareZ8LeaveNoticePanel({
 											<Input
 												id="z8NoticeDeadline"
 												type="date"
+												readOnly={correction !== null}
 												value={field.state.value}
 												onChange={(event) => field.handleChange(event.target.value)}
 												onBlur={field.handleBlur}

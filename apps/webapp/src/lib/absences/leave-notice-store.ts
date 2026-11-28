@@ -17,6 +17,14 @@ import {
 	leaveNoticeCoverage,
 	outstandingDaysByLeaveYear,
 } from "./leave-notice-coverage";
+import {
+	isLeaveNoticeSuspended,
+	type LeaveExpiryHistoryEntry,
+	type LeaveNoticeCorrectionRecord,
+	loadLeaveExpiryHistory,
+	loadLeaveNoticeCorrections,
+	refuseUnlessCorrectionMatches,
+} from "./leave-notice-correction-store";
 import type { LeaveNoticeProposal } from "./leave-notice-proposal";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
 import { loadVacationBalances } from "./vacation-balance-store";
@@ -29,6 +37,11 @@ import {
 	type Z8LeaveNoticeRecord,
 } from "./z8-leave-notice-store";
 
+export type {
+	LeaveExpiryHistoryEntry,
+	LeaveNoticeCorrectionRecord,
+	LeaveNoticeCorrectionStatus,
+} from "./leave-notice-correction-store";
 export { outstandingDaysByLeaveYear } from "./leave-notice-coverage";
 export { type LeaveNoticeRefusalCode, LeaveNoticeRefused } from "./leave-notice-refusal";
 export type {
@@ -56,6 +69,8 @@ export interface ExternalLeaveNoticeRecord {
 	attestedByName: string | null;
 	attestedAt: Date;
 	opportunity: LeaveOpportunityAssessmentRecord | null;
+	/** The deadline correction (#2086) this notice gives as the corrected notice. */
+	correctionId: string | null;
 }
 
 function trimmed(value: string | null | undefined): string | null {
@@ -84,6 +99,8 @@ export async function recordExternalLeaveNotice(
 		requestedToTakeLeave: boolean;
 		warnedOfLapse: boolean;
 		supportingDocuments: string | null;
+		/** The deadline correction (#2086) this notice gives as the corrected notice. */
+		correctionId?: string | null;
 		timezone: string;
 		attestedBy: string;
 		attestedAt: Date;
@@ -122,6 +139,14 @@ export async function recordExternalLeaveNotice(
 			and(eq(employee.id, input.employeeId), eq(employee.organizationId, input.organizationId)),
 		);
 	if (!target) throw new LeaveNoticeRefused("employee_not_found", "Employee not found.");
+	if (input.correctionId)
+		await refuseUnlessCorrectionMatches(database, {
+			organizationId: input.organizationId,
+			employeeId: target.id,
+			correctionId: input.correctionId,
+			leaveYear: input.leaveYear,
+			deadline,
+		});
 	const [recorded] = await database
 		.insert(vacationExternalLeaveNotice)
 		.values({
@@ -139,6 +164,7 @@ export async function recordExternalLeaveNotice(
 			supportingDocuments: trimmed(input.supportingDocuments),
 			attestedBy: input.attestedBy,
 			attestedAt: input.attestedAt,
+			correctionId: input.correctionId ?? null,
 		})
 		.returning({ id: vacationExternalLeaveNotice.id });
 	const notices = await loadExternalLeaveNotices(database, {
@@ -207,6 +233,16 @@ export async function documentLeaveOpportunity(
 		throw new LeaveNoticeRefused(
 			"notice_not_delivered",
 			"Only a notice whose delivery is confirmed can support the opportunity to take leave.",
+		);
+	if (
+		await isLeaveNoticeSuspended(database, {
+			organizationId: input.organizationId,
+			noticeId: target.id,
+		})
+	)
+		throw new LeaveNoticeRefused(
+			"notice_suspended",
+			"This notice's deadline was corrected; document the opportunity on the corrected notice.",
 		);
 	const [assessed] = await database
 		.insert(vacationLeaveOpportunityAssessment)
@@ -278,6 +314,7 @@ export async function loadExternalLeaveNotices(
 			attestedByName,
 			attestedAt: notice.attestedAt,
 			opportunity: byNotice.get(notice.id) ?? null,
+			correctionId: notice.correctionId,
 		};
 		result.set(notice.employeeId, [...(result.get(notice.employeeId) ?? []), record]);
 	}
@@ -287,12 +324,16 @@ export async function loadExternalLeaveNotices(
 /**
  * Every leave notice of each employee that can cover outstanding days: external notices and Z8
  * notices whose delivery is confirmed, delivered on the organization-local date of delivery.
- * Prepared, discarded, queued, failed and unknown Z8 notices never cover days.
+ * Prepared, discarded, queued, failed and unknown Z8 notices never cover days, and neither does a
+ * notice whose deadline HR corrected (`suspended`, #2086).
  */
 export function coverableLeaveNotices(
-	external: readonly ExternalLeaveNoticeRecord[],
-	z8: readonly Z8LeaveNoticeRecord[],
+	allExternal: readonly ExternalLeaveNoticeRecord[],
+	allZ8: readonly Z8LeaveNoticeRecord[],
+	suspended: ReadonlySet<string> = new Set(),
 ): CoverableLeaveNotice[] {
+	const external = allExternal.filter((notice) => !suspended.has(notice.id));
+	const z8 = allZ8.filter((notice) => !suspended.has(notice.id));
 	return [
 		...external.map((notice) => ({
 			id: notice.id,
@@ -337,12 +378,22 @@ export async function loadEmployeeLeaveNotices(
 	z8Notices: Z8LeaveNoticeRecord[];
 	proposals: LeaveNoticeProposal[];
 	coverage: LeaveYearNoticeCoverage[] | null;
+	/** Deadline corrections of the employee's notices (#2086). */
+	corrections: LeaveNoticeCorrectionRecord[];
+	/** Expiries of carried leave and their reversals, oldest first (#2086). */
+	expiryHistory: LeaveExpiryHistoryEntry[];
 }> {
 	const now = instantFromDate(input.currentDate);
 	const year = calendarYearAt(now, input.timezone);
 	const scope = { organizationId: input.organizationId, employeeIds: [input.employeeId] };
 	const notices = (await loadExternalLeaveNotices(database, scope)).get(input.employeeId) ?? [];
 	const z8Notices = (await loadZ8LeaveNotices(database, scope)).get(input.employeeId) ?? [];
+	const corrections =
+		(await loadLeaveNoticeCorrections(database, scope)).get(input.employeeId) ?? [];
+	const expiryHistory = await loadLeaveExpiryHistory(database, {
+		organizationId: input.organizationId,
+		employeeId: input.employeeId,
+	});
 	const { balances } = await loadVacationBalances(database, {
 		organizationId: input.organizationId,
 		employeeIds: [input.employeeId],
@@ -368,8 +419,14 @@ export async function loadEmployeeLeaveNotices(
 		coverage: balance
 			? leaveNoticeCoverage(
 					outstandingDaysByLeaveYear(balance),
-					coverableLeaveNotices(notices, z8Notices),
+					coverableLeaveNotices(
+						notices,
+						z8Notices,
+						new Set(corrections.map((correction) => correction.noticeId)),
+					),
 				)
 			: null,
+		corrections,
+		expiryHistory,
 	};
 }

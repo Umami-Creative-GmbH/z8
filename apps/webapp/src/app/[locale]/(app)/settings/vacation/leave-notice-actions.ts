@@ -27,6 +27,8 @@ const externalNoticeSchema = z.object({
 	requestedToTakeLeave: z.boolean(),
 	warnedOfLapse: z.boolean(),
 	supportingDocuments: optionalText,
+	/** The deadline correction this notice gives as the corrected notice (#2086). */
+	correctionId: z.string().uuid().nullable().optional(),
 });
 
 const opportunitySchema = z.object({

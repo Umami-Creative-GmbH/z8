@@ -20,6 +20,8 @@ const prepareSchema = z.object({
 	leaveYear: z.number().int().min(2000).max(2100),
 	deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
 	deadlineBasis: z.string().max(2000),
+	/** The deadline correction this notice gives as the corrected notice (#2086). */
+	correctionId: z.string().uuid().nullable().optional(),
 });
 
 const noticeSchema = z.object({ noticeId: z.string().uuid() });

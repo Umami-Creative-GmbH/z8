@@ -14,7 +14,14 @@ export type LeaveNoticeRefusalCode =
 	| "no_outstanding_days"
 	| "notice_not_prepared"
 	| "notice_not_delivered"
-	| "already_acknowledged";
+	| "already_acknowledged"
+	// Corrected leave notices (#2086)
+	| "correction_basis_required"
+	| "deadline_unchanged"
+	| "already_corrected"
+	| "notice_suspended"
+	| "correction_not_found"
+	| "correction_mismatch";
 
 /** A leave notice, its delivery, acknowledgement or opportunity assessment that cannot be recorded. */
 export class LeaveNoticeRefused extends Error {

@@ -1,8 +1,9 @@
 import "server-only";
-import { and, eq, inArray, isNotNull, lt, notExists, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, lt, notExists, or, type SQL } from "drizzle-orm";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import {
 	vacationExternalLeaveNotice,
+	vacationLeaveNoticeCorrection,
 	vacationLeaveNoticeExpiry,
 	vacationLeaveOpportunityAssessment,
 	vacationZ8LeaveNotice,
@@ -17,9 +18,30 @@ import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import type { NoticeExpiryDebit, NoticeExpiryEvidence } from "./notice-based-expiry";
 
 /**
+ * Not corrected (#2086): a notice whose deadline HR confirmed was wrong is suspended for good and
+ * dates no days, however its opportunity was documented.
+ */
+function uncorrected(database: AbsenceDaysDatabase, noticeColumn: AnyPgColumn, z8: boolean) {
+	return notExists(
+		database
+			.select({ id: vacationLeaveNoticeCorrection.id })
+			.from(vacationLeaveNoticeCorrection)
+			.where(
+				eq(
+					z8
+						? vacationLeaveNoticeCorrection.z8NoticeId
+						: vacationLeaveNoticeCorrection.externalNoticeId,
+					noticeColumn,
+				),
+			),
+	);
+}
+
+/**
  * The leave notices of the organization that count as notice-based expiry evidence (#2084): an
  * external notice, or a Z8 notice with confirmed delivery, each with a documented opportunity to
- * take leave. `where` narrows both by employee, deadline and the like.
+ * take leave and not suspended by a deadline correction (#2086). `where` narrows both by employee,
+ * deadline and the like.
  */
 async function loadEvidence(
 	database: AbsenceDaysDatabase,
@@ -50,6 +72,7 @@ async function loadEvidence(
 		.where(
 			and(
 				eq(vacationExternalLeaveNotice.organizationId, organizationId),
+				uncorrected(database, vacationExternalLeaveNotice.id, false),
 				where.external(vacationExternalLeaveNotice),
 			),
 		);
@@ -77,6 +100,7 @@ async function loadEvidence(
 				// Only confirmed delivery establishes a Z8 notice; queued, failed and unknown never do.
 				eq(vacationZ8LeaveNotice.deliveryState, "delivered"),
 				isNotNull(vacationZ8LeaveNotice.deliveredAt),
+				uncorrected(database, vacationZ8LeaveNotice.id, true),
 				where.z8(vacationZ8LeaveNotice),
 			),
 		);
@@ -129,6 +153,27 @@ export async function loadNoticeExpiryEvidence(
 			and(
 				eq(vacationLeaveNoticeExpiry.organizationId, input.organizationId),
 				inArray(vacationLeaveNoticeExpiry.employeeId, employeeIds),
+				// A corrected notice's expiries were reversed (#2086): its days are undated again.
+				notExists(
+					database
+						.select({ id: vacationLeaveNoticeCorrection.id })
+						.from(vacationLeaveNoticeCorrection)
+						.where(
+							or(
+								and(
+									eq(vacationLeaveNoticeExpiry.noticeSource, "external"),
+									eq(
+										vacationLeaveNoticeCorrection.externalNoticeId,
+										vacationLeaveNoticeExpiry.noticeId,
+									),
+								),
+								and(
+									eq(vacationLeaveNoticeExpiry.noticeSource, "z8"),
+									eq(vacationLeaveNoticeCorrection.z8NoticeId, vacationLeaveNoticeExpiry.noticeId),
+								),
+							),
+						),
+				),
 			),
 		);
 	for (const row of recorded)
