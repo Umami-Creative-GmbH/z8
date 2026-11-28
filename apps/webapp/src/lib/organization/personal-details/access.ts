@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, type SQL, sql } from "drizzle-orm";
 import { member } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { isFormerEmployee } from "@/lib/employee-lifecycle/current-roster";
@@ -6,6 +6,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access-level";
 import {
 	findCoveringPayrollAccessGrant,
+	holdsCoveringPayrollAccessGrant,
 	listCoveringPayrollAccessHolders,
 } from "@/lib/payroll-access/adjustment-coverage";
 import {
@@ -131,4 +132,54 @@ export async function listPersonalDetailsDeciders(
 		deciders.set(decider.userId, { userId: decider.userId, employeeId: decider.employeeId ?? null });
 	}
 	return [...deciders.values()].toSorted((left, right) => left.userId.localeCompare(right.userId));
+}
+
+/**
+ * `resolvePersonalDetailsRight(...).kind === "decider"` as an SQL expression, for
+ * a query that must keep only what the viewer may still decide before it pages
+ * and counts (the approval inbox, #2072). `deciderUserId` and `employeeId` are
+ * SQL expressions of the outer query. The same rule, piece by piece: an approved
+ * membership and not a former employee (`settingsAccessOf`); never the
+ * employee's own record; an owner or admin role token (`hasOrganizationRole`),
+ * or a covering payroll access grant (`holdsCoveringPayrollAccessGrant`). The
+ * routing integration test pins it to the single-viewer rule per viewer kind.
+ */
+export function decidesPersonalDetailsSql(input: {
+	organizationId: string;
+	deciderUserId: SQL;
+	employeeId: SQL;
+}): SQL<boolean> {
+	return sql<boolean>`exists (
+		select 1
+		from employee pd_target
+		join member pd_member on pd_member.organization_id = pd_target.organization_id
+			and pd_member.user_id = ${input.deciderUserId} and pd_member.status = 'approved'
+		left join lateral (
+			select pd_own.id, pd_own.is_active, pd_own.organization_id
+			from employee pd_own
+			where pd_own.organization_id = pd_target.organization_id and pd_own.user_id = pd_member.user_id
+			limit 1
+		) pd_decider on true
+		where pd_target.id = ${input.employeeId}
+			and pd_target.organization_id = ${input.organizationId}
+			and (
+				pd_decider.id is null
+				or (
+					pd_decider.id <> pd_target.id
+					and pd_decider.is_active = true
+					and not employee_departure_denies_access(pd_decider.organization_id, pd_decider.id, now())
+				)
+			)
+			and (
+				exists (
+					select 1 from unnest(string_to_array(pd_member.role, ',')) as pd_role(token)
+					where trim(pd_role.token) in ('owner', 'admin')
+				)
+				or ${holdsCoveringPayrollAccessGrant({
+					organizationId: input.organizationId,
+					holderUserId: sql`pd_member.user_id`,
+					employeeId: sql`pd_target.id`,
+				})}
+			)
+	)`;
 }

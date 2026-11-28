@@ -7,6 +7,7 @@
  * Local contract: pnpm --filter webapp test:integration src/lib/organization/personal-details
  */
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { CANONICAL_INBOX_READS } from "@/lib/approvals/inbox/canonical-inbox-reads";
@@ -26,7 +27,11 @@ import {
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
-import { listPersonalDetailsDeciders, resolvePersonalDetailsRight } from "./access";
+import {
+	decidesPersonalDetailsSql,
+	listPersonalDetailsDeciders,
+	resolvePersonalDetailsRight,
+} from "./access";
 import {
 	changePersonalDetails,
 	decidePersonalDetailsRequest,
@@ -632,6 +637,7 @@ describe("personal details change requests", () => {
 				holderOfAdmin,
 				manager,
 				colleague,
+				self: worker,
 			};
 
 			const listed = new Set(
@@ -668,11 +674,22 @@ describe("personal details change requests", () => {
 				holderOfAdmin: false,
 				manager: false,
 				colleague: false,
+				self: false,
 			});
 			for (const [kind, viewer] of Object.entries(viewers)) {
 				expect([kind, listed.has(viewer.userId)]).toEqual([kind, decides[kind]]);
+				// The inbox's SQL form of the rule, which pages and counts by it.
+				const [row] = (
+					await db.execute<{ decides: boolean }>(
+						sql`select ${decidesPersonalDetailsSql({
+							organizationId,
+							deciderUserId: sql`${viewer.userId}`,
+							employeeId: sql`${worker.employeeId}::uuid`,
+						})} as decides`,
+					)
+				).rows;
+				expect([kind, row?.decides]).toEqual([kind, decides[kind]]);
 			}
-			expect(listed.has(worker.userId)).toBe(false);
 		});
 
 		it("lists an org admin among their own deciders, never a holder for their own", async () => {
@@ -763,6 +780,42 @@ describe("personal details change requests", () => {
 				[holder.employeeId],
 			);
 			expect(await inboxOf(holder)).toEqual([]);
+		});
+
+		it("pages and counts only the requests the holder still decides, past older ones no longer covered", async () => {
+			const formerlyCovered = [
+				await fixture.seedEmployee({ organizationId }),
+				await fixture.seedEmployee({ organizationId }),
+			];
+			const holder = await payrollHolder([...formerlyCovered, worker]);
+			for (const [index, employee] of formerlyCovered.entries()) {
+				await requestPersonalDetailsChange(
+					{
+						organizationId,
+						actorUserId: employee.userId,
+						part: "bank_account",
+						validFrom: "2026-12-01",
+						value: ERIKA,
+					},
+					{ clock: { nowInstant: () => parseInstant(`2026-11-2${index}T10:00:00Z`) } },
+				);
+			}
+			const { requestId } = await request(worker, "2026-12-01", ERIKA);
+			await fixture.pool.query(
+				"delete from payroll_access_employee where employee_id = any($1::uuid[])",
+				[formerlyCovered.map((employee) => employee.employeeId)],
+			);
+
+			const page = await getApprovalInboxListFromSources({
+				sources: [],
+				params: { approverId: holder.employeeId, organizationId, limit: 1 },
+				canonicalReads: CANONICAL_INBOX_READS,
+				now: new Date("2026-11-28T10:00:00Z"),
+			});
+
+			expect(page.items.map((item) => item.entityId)).toEqual([requestId]);
+			expect(page.counts.personal_details_change_request).toBe(1);
+			expect(page.hasMore).toBe(false);
 		});
 
 		it("decides from the inbox: approval applies, a rejection needs a reason", async () => {

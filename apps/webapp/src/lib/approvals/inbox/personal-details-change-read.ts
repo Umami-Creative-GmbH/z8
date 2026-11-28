@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
+import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/access";
 import { ConflictError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
@@ -31,7 +32,8 @@ import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./t
  * Personal details change requests in the approval inbox (#2072): only the
  * viewer's own assignments, never another approver's (no manager of approvals,
  * eligible approver or covering deputy sees them), and only while the personal
- * details module still lets the viewer decide. The module supplies the card:
+ * details module still lets the viewer decide (`decidesPersonalDetailsSql`, in
+ * the query, so pages and counts hold only those). The module supplies the card:
  * the bank account in force today next to the asked one, IBANs masked.
  */
 
@@ -79,10 +81,25 @@ function candidateQuery(input: CanonicalInboxLoadInput, now: Date, limited: bool
 			and stage.status = 'pending' and assignment.status = 'pending'
 			and workflow.current_stage_order = stage.stage_order
 			and ${visibility(input)}
+			and ${decidesPersonalDetailsSql({
+				organizationId: input.organizationId,
+				deciderUserId: sql`approver.user_id`,
+				employeeId: sql`requester.id`,
+			})}
 			${canonicalInboxFilters(input.filters, now)} ${canonicalInboxTarget(input)}
 			${limited ? canonicalInboxCursor(input.cursor, now) : sql``}
 		order by ${canonicalInboxOrder(now)}
 		${limited ? sql`limit ${canonicalInboxLimit(input)}` : sql``}`;
+}
+
+/** How many assignments the viewer may still decide: the same rows, before any page. */
+async function countCandidates(input: CanonicalInboxCountInput, now: Date): Promise<number> {
+	const [row] = resultRows(
+		await (input.database ?? db).execute(
+			sql`select count(*)::int as "count" from (${candidateQuery(input, now, false)}) candidates`,
+		),
+	);
+	return Number(row?.count ?? 0);
 }
 
 const COPY = {
@@ -256,21 +273,10 @@ export const personalDetailsChangeInboxRead: CanonicalInboxRead = {
 			resultRows(await database.execute(candidateQuery(input, now, true))),
 			now,
 		);
-		const totalCount = (
-			await withCards(
-				input,
-				resultRows(await database.execute(candidateQuery(input, now, false))),
-				now,
-			)
-		).length;
-		return Object.assign(approvals, { totalCount });
+		return Object.assign(approvals, { totalCount: await countCandidates(input, now) });
 	},
 	async count(input) {
-		const now = input.now ?? dateFromInstant(systemClock.nowInstant());
-		const rows = resultRows(
-			await (input.database ?? db).execute(candidateQuery(input, now, false)),
-		);
-		return (await withCards(input, rows, now)).length;
+		return countCandidates(input, input.now ?? dateFromInstant(systemClock.nowInstant()));
 	},
 	async decide(input) {
 		const [actor] = resultRows(

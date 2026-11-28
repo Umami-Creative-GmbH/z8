@@ -104,6 +104,36 @@ export async function findCoveringPayrollAccessGrant(
 }
 
 /**
+ * The SQL form of `findCoveringPayrollAccessGrant`, for a query that checks
+ * coverage row by row (the personal details inbox, #2072): true when the user
+ * `holderUserId` holds an active grant covering the employee `employeeId`, the
+ * same holder and coverage rule. Both are SQL expressions of the outer query.
+ */
+export function holdsCoveringPayrollAccessGrant(input: {
+	organizationId: string;
+	holderUserId: SQL;
+	employeeId: SQL;
+}): SQL<boolean> {
+	return sql<boolean>`exists (
+		select 1
+		from payroll_access_grant g
+		join employee h on h.id = g.payroll_employee_id and h.organization_id = g.organization_id
+		join member m on m.user_id = h.user_id and m.organization_id = h.organization_id
+		cross join lateral (
+			select g.id, g.organization_id, g.scope, h.user_id as holder_user_id
+		) hg
+		join employee e on e.id = ${input.employeeId}
+		where g.organization_id = ${input.organizationId}
+			and g.is_active = true
+			and h.user_id = ${input.holderUserId}
+			and h.is_active = true
+			and m.status = 'approved'
+			and not employee_departure_denies_access(h.organization_id, h.id, now())
+			and ${grantCoversEmployee}
+	)`;
+}
+
+/**
  * Every holder of an active payroll access grant covering the employee, departed
  * or not, by their employee record: the list form of
  * `findCoveringPayrollAccessGrant`, the same holder and coverage rule. Never the
