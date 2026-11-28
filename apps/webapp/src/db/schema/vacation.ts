@@ -307,6 +307,10 @@ export const vacationPolicyExpiryClassification = pgTable(
 		uniqueIndex("vacation_policy_expiry_classification_policy_idx").on(table.policyId),
 		index("vacation_policy_expiry_classification_org_idx").on(table.organizationId),
 		check(
+			"vacation_policy_expiry_classification_expiry_rules_check",
+			sql`${table.expiryRules} IN ('german','policy_terms')`,
+		),
+		check(
 			"vacation_policy_expiry_classification_separate_terms_check",
 			sql`${table.expiryRules} = 'german' OR NOT ${table.extraDaysSeparateTerms}`,
 		),
@@ -384,6 +388,8 @@ export const vacationEarningYearLeave = pgTable(
 			"vacation_earning_year_leave_portion_check",
 			sql`${table.portion} IN ('all','statutory','extra')`,
 		),
+		check("vacation_earning_year_leave_days_check", sql`${table.days} >= 0`),
+		check("vacation_earning_year_leave_forfeited_days_check", sql`${table.forfeitedDays} >= 0`),
 		check(
 			"vacation_earning_year_leave_years_check",
 			sql`${table.earningYear} < ${table.receivingYear}`,
