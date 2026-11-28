@@ -806,4 +806,65 @@ describe("resolveApprovalStageReviewers", () => {
 			"Unsupported approver type.",
 		);
 	});
+
+	describe("a stage naming its reviewers (kind-supplied routing, #2072)", () => {
+		const named = (approverEmployeeIds: string[]) =>
+			stage({ approverType: "named_employees", approverEmployeeIds });
+
+		it("assigns every named active employee of the organization but the requester", () => {
+			expect(
+				resolveApprovalStageReviewers({
+					context: context(),
+					stage: named(["manager-b", "requester", "admin-a", "inactive", "foreign"]),
+					directory: directory(),
+				}),
+			).toEqual({ activationMode: "human", approverEmployeeIds: ["admin-a", "manager-b"] });
+		});
+
+		it("completes at once as the requester's own when the requester alone is named", () => {
+			expect(
+				resolveApprovalStageReviewers({
+					context: context(),
+					stage: named(["requester", "inactive"]),
+					directory: directory(),
+				}),
+			).toEqual({ activationMode: "requester_auto_approve", reason: "requester_is_approver" });
+		});
+
+		it("refuses a stage naming no one who can review, never falling back", () => {
+			expectActivationError(
+				() =>
+					resolveApprovalStageReviewers({
+						context: context(),
+						stage: { ...named(["inactive"]), fallbackBehavior: "organization_admin" },
+						directory: directory(),
+					}),
+				"invalid_stage_resolver",
+				"A stage naming its reviewers has no fallback.",
+			);
+			expectActivationError(
+				() =>
+					resolveApprovalStageReviewers({
+						context: context(),
+						stage: named(["inactive", "foreign"]),
+						directory: directory(),
+					}),
+				"no_eligible_reviewer",
+				"No eligible reviewer.",
+			);
+		});
+
+		it("refuses a named stage without its list", () => {
+			expectActivationError(
+				() =>
+					resolveApprovalStageReviewers({
+						context: context(),
+						stage: stage({ approverType: "named_employees" }),
+						directory: directory(),
+					}),
+				"invalid_stage_resolver",
+				"Unsupported named employees.",
+			);
+		});
+	});
 });

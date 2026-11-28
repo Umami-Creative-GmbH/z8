@@ -869,6 +869,44 @@ describe("startApprovalWorkflow", () => {
 		expect(fixture.bindSourceWorkflow).not.toHaveBeenCalled();
 	});
 
+	it("routes a kind-named stage without reading policies or a default approver", async () => {
+		const fixture = input();
+		fixture.execute.mockResolvedValue({ rows: [{ policies: [matchingPolicy()] }] });
+		const value = {
+			...fixture.value,
+			defaultApproverEmployeeId: null,
+			namedRoute: {
+				label: "Personal details",
+				approverEmployeeIds: [approverEmployeeId, requesterEmployeeId, approverEmployeeId],
+			},
+		};
+
+		const result = await startApprovalWorkflow(value);
+
+		expect(fixture.execute).not.toHaveBeenCalled();
+		expect(result.snapshot.policySnapshot).toEqual({ kind: "named" });
+		expect(result.snapshot.stages).toHaveLength(1);
+		expect(result.snapshot.stages[0]).toMatchObject({
+			label: "Personal details",
+			resolverSnapshot: {
+				approverType: "named_employees",
+				fallbackBehavior: "fail",
+				approverEmployeeIds: [approverEmployeeId, requesterEmployeeId].toSorted(),
+			},
+		});
+	});
+
+	it("refuses a kind-named stage with a malformed list before activation", async () => {
+		const fixture = input();
+		const value = {
+			...fixture.value,
+			namedRoute: { label: "Personal details", approverEmployeeIds: ["not-a-uuid"] },
+		};
+
+		await expect(startApprovalWorkflow(value)).rejects.toMatchObject({ code: "INVALID_INPUT" });
+		expect(fixture.resolve).not.toHaveBeenCalled();
+	});
+
 	it("uses the active matching policy with exact ordered labels and resolver snapshots", async () => {
 		const fixture = input();
 		fixture.execute.mockResolvedValue({
