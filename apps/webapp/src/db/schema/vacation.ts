@@ -394,7 +394,7 @@ export type VacationLeaveReviewDecision = "kept" | "expired";
  * beyond it, returned to HR review when the request was denied or its approved vacation cancelled
  * after the deadline (#2081). They no longer follow the row's deadline: they stay requestable in
  * their original earning year until HR keeps them or documents why expiry stands and expires the
- * days still unused, once. Migration 0347.
+ * days still unused, once. Migration 0348.
  */
 export const vacationLeaveReview = pgTable(
 	"vacation_leave_review",
