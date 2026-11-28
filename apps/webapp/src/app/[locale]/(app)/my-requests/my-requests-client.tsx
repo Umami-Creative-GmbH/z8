@@ -333,10 +333,15 @@ function requestTitle(item: SelfServiceRequestItem, t: Translate) {
 	}
 
 	if (item.details?.kind === "personal_details_change") {
-		return t(
-			"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
-			"Bank account change request",
-		);
+		return item.details.part === "health_insurance"
+			? t(
+					"myRequests:myRequests.requests.personalDetails.healthInsuranceTitle",
+					"Health insurance change request",
+				)
+			: t(
+					"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
+					"Bank account change request",
+				);
 	}
 
 	if (item.details?.kind === "compliance_exception") {

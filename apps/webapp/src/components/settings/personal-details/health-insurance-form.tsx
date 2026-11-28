@@ -5,13 +5,17 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { changeEmployeeHealthInsurance } from "@/app/[locale]/(app)/settings/employees/personal-details-actions";
+import {
+	changeEmployeeHealthInsurance,
+	requestOwnHealthInsuranceChange,
+} from "@/app/[locale]/(app)/settings/employees/personal-details-actions";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
 	TFormControl,
 	TFormDescription,
@@ -27,7 +31,10 @@ import {
 	parseHealthInsurance,
 	pickableStatutoryInsurers,
 } from "@/lib/organization/personal-details/health-insurance";
-import type { PersonalDetailsRefusalDetails } from "@/lib/organization/personal-details/types";
+import {
+	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
+	type PersonalDetailsRefusalDetails,
+} from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
 import {
 	fieldRefusalMessage,
@@ -42,9 +49,11 @@ type HealthInsuranceFormValues = {
 	typed: boolean;
 	betriebsnummer: string;
 	insurerName: string;
+	/** Request mode only: the employee's optional note for the decider. */
+	reason: string;
 };
 
-type FieldName = "validFrom" | "kind" | "betriebsnummer" | "insurerName";
+type FieldName = "validFrom" | "kind" | "betriebsnummer" | "insurerName" | "reason";
 
 const INSURER_OPTIONS = pickableStatutoryInsurers().map((insurer) => ({
 	code: insurer.betriebsnummer,
@@ -56,15 +65,20 @@ const INSURER_OPTIONS = pickableStatutoryInsurers().map((insurer) => ({
  * Records an employee's health insurance from a valid-from day (#2070): a
  * statutory insurer picked from the bundled list (name and Betriebsnummer), a
  * statutory one typed by name when missing from it, or a private one by name.
- * Checked as it is entered with the module's own rules; the server checks again.
+ * In request mode, the employee asks for a change to their own from today or
+ * later with an optional note (#2073). Checked as it is entered with the
+ * module's own rules; the server checks again.
  */
 export function HealthInsuranceForm({
-	employeeId,
 	today,
 	onSaved,
 	onCancel,
-}: {
-	employeeId: string;
+	...target
+}: (
+	| { mode?: "change"; employeeId: string }
+	/** The employee's own request: someone who may decide approves it. */
+	| { mode: "request" }
+) & {
 	/** Today in the organization's timezone, YYYY-MM-DD: the default valid-from. */
 	today: string;
 	onSaved: () => void;
@@ -72,13 +86,19 @@ export function HealthInsuranceForm({
 }) {
 	const { t } = useTranslate();
 	const id = useId();
+	const requesting = target.mode === "request";
 	const [error, setError] = useState<string | null>(null);
 	const [serverErrors, setServerErrors] = useState<Partial<Record<FieldName, string>>>({});
 	const failed = () =>
-		t(
-			"settings.personalDetails.healthInsurance.saveFailed",
-			"Could not save the health insurance. Try again.",
-		);
+		requesting
+			? t(
+					"settings.profile.personalDetails.request.failed",
+					"Could not send the request. Try again.",
+				)
+			: t(
+					"settings.personalDetails.healthInsurance.saveFailed",
+					"Could not save the health insurance. Try again.",
+				);
 
 	const form = useForm({
 		defaultValues: {
@@ -87,25 +107,39 @@ export function HealthInsuranceForm({
 			typed: false,
 			betriebsnummer: "",
 			insurerName: "",
+			reason: "",
 		} satisfies HealthInsuranceFormValues as HealthInsuranceFormValues,
 		onSubmit: async ({ value }) => {
 			setError(null);
 			setServerErrors({});
 			const picked = value.kind === "statutory" && !value.typed;
 			try {
-				const result = await changeEmployeeHealthInsurance({
-					employeeId,
+				const insurance = {
 					validFrom: value.validFrom,
 					kind: value.kind,
 					betriebsnummer: picked ? value.betriebsnummer : null,
 					insurerName: picked ? null : value.insurerName,
-				});
+				};
+				const result =
+					target.mode === "request"
+						? await requestOwnHealthInsuranceChange({ ...insurance, reason: value.reason })
+						: await changeEmployeeHealthInsurance({ ...insurance, employeeId: target.employeeId });
 				if (result.success) {
 					toast.success(
-						t(
-							"settings.personalDetails.healthInsurance.saved",
-							"Health insurance saved. The employee has been notified.",
-						),
+						target.mode !== "request"
+							? t(
+									"settings.personalDetails.healthInsurance.saved",
+									"Health insurance saved. The employee has been notified.",
+								)
+							: "status" in result.data && result.data.status === "approved"
+								? t(
+										"settings.profile.personalDetails.request.healthInsuranceApprovedAtOnce",
+										"Your health insurance was changed. No one else in your organization approves these requests, so it was approved at once.",
+									)
+								: t(
+										"settings.profile.personalDetails.request.sent",
+										"Request sent. You'll be told once it is decided.",
+									),
 					);
 					onSaved();
 					return;
@@ -133,10 +167,14 @@ export function HealthInsuranceForm({
 	return (
 		<form
 			noValidate
-			aria-label={t(
-				"settings.personalDetails.healthInsurance.changeTitle",
-				"Change health insurance",
-			)}
+			aria-label={
+				requesting
+					? t(
+							"settings.profile.personalDetails.request.healthInsuranceFormLabel",
+							"Request a health insurance change",
+						)
+					: t("settings.personalDetails.healthInsurance.changeTitle", "Change health insurance")
+			}
 			onSubmit={(event) => {
 				event.preventDefault();
 				void form.handleSubmit();
@@ -279,7 +317,10 @@ export function HealthInsuranceForm({
 							validators={{
 								onChange: ({ value }) => {
 									const parsed = parseValidFrom(value);
-									return parsed.ok ? undefined : fieldRefusalMessage(t, parsed.code);
+									if (!parsed.ok) return fieldRefusalMessage(t, parsed.code);
+									return requesting && value < today
+										? fieldRefusalMessage(t, "valid_from_past")
+										: undefined;
 								},
 							}}
 						>
@@ -293,21 +334,62 @@ export function HealthInsuranceForm({
 											name="validFrom"
 											type="date"
 											autoComplete="off"
+											min={requesting ? today : undefined}
 											value={field.state.value}
 											onChange={(event) => field.handleChange(event.target.value)}
 											onBlur={field.handleBlur}
 										/>
 									</TFormControl>
 									<TFormDescription>
-										{t(
-											"settings.personalDetails.validFromHelp",
-											"A past date corrects the history; the same date replaces that entry.",
-										)}
+										{requesting
+											? t(
+													"settings.profile.personalDetails.request.healthInsuranceValidFromHelp",
+													"Today or later: the day your new insurance starts.",
+												)
+											: t(
+													"settings.personalDetails.validFromHelp",
+													"A past date corrects the history; the same date replaces that entry.",
+												)}
 									</TFormDescription>
 									<TFormMessage field={field}>{serverErrors.validFrom}</TFormMessage>
 								</TFormItem>
 							)}
 						</form.Field>
+						{requesting ? (
+							<form.Field
+								name="reason"
+								validators={{
+									onChange: ({ value }) =>
+										value.trim().length > PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH
+											? fieldRefusalMessage(t, "reason_too_long")
+											: undefined,
+								}}
+							>
+								{(field) => (
+									<TFormItem className="sm:col-span-2">
+										<TFormLabel hasError={fieldHasError(field) || !!serverErrors.reason}>
+											{t("settings.profile.personalDetails.request.reason", "Note (optional)")}
+										</TFormLabel>
+										<TFormControl hasError={fieldHasError(field) || !!serverErrors.reason}>
+											<Textarea
+												name="reason"
+												rows={2}
+												value={field.state.value}
+												onChange={(event) => field.handleChange(event.target.value)}
+												onBlur={field.handleBlur}
+											/>
+										</TFormControl>
+										<TFormDescription>
+											{t(
+												"settings.profile.personalDetails.request.healthInsuranceReasonHelp",
+												"Anything the person approving it should know, such as why you're switching insurers.",
+											)}
+										</TFormDescription>
+										<TFormMessage field={field}>{serverErrors.reason}</TFormMessage>
+									</TFormItem>
+								)}
+							</form.Field>
+						) : null}
 					</div>
 				)}
 			</form.Subscribe>
@@ -326,7 +408,9 @@ export function HealthInsuranceForm({
 							{isSubmitting ? (
 								<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
 							) : null}
-							{t("settings.personalDetails.healthInsurance.save", "Save health insurance")}
+							{requesting
+								? t("settings.profile.personalDetails.request.submit", "Send request")
+								: t("settings.personalDetails.healthInsurance.save", "Save health insurance")}
 						</Button>
 					</div>
 				)}

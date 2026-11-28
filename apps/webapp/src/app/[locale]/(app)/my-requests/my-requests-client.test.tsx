@@ -760,7 +760,7 @@ describe("MyRequestsClient", () => {
 				sourceHref: "/settings/profile",
 				details: {
 					kind: "personal_details_change" as const,
-					part: "bank_account" as const,
+					part: "bank_account" as "bank_account" | "health_insurance",
 					validFrom: "2026-05-01",
 				},
 			};
@@ -791,6 +791,18 @@ describe("MyRequestsClient", () => {
 			await waitFor(() => expect(document.activeElement).toBe(card));
 			expect(card?.textContent).toContain("The account holder is someone else");
 			expect(screen.queryByRole("status")).toBeNull();
+		});
+
+		it("names a health insurance request by its part (#2073)", async () => {
+			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
+			renderFocused({
+				...request,
+				details: { ...request.details, part: "health_insurance" },
+			});
+
+			const decided = screen.getByRole("region", { name: "Recently decided" });
+			expect(within(decided).getByText("Health insurance change request")).toBeTruthy();
+			expect(within(decided).queryByText("Bank account change request")).toBeNull();
 		});
 
 		it("still shows the focused request with its reason once it is no longer recent", async () => {

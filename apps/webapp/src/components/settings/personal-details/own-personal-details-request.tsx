@@ -9,22 +9,41 @@ import { withdrawOwnPersonalDetailsRequest } from "@/app/[locale]/(app)/settings
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { OwnPersonalDetailsRequest } from "@/lib/organization/personal-details/types";
+import type {
+	OwnPersonalDetailsRequest,
+	PersonalDetailsPart,
+} from "@/lib/organization/personal-details/types";
 import { Link } from "@/navigation";
 import { BankAccountForm } from "./bank-account-form";
 import { CurrentBankAccount } from "./bank-account-history";
+import { HealthInsuranceForm } from "./health-insurance-form";
+import { CurrentHealthInsurance } from "./health-insurance-history";
 import { useFormatDay } from "./history-list";
 import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
+/** What the employee asked for, shown as the part's current value is. */
+function AskedValue({ request }: { request: OwnPersonalDetailsRequest }) {
+	if (request.part === "health_insurance") {
+		const current = { validFrom: request.validFrom, value: request.proposed };
+		return <CurrentHealthInsurance healthInsurance={{ current, history: [] }} />;
+	}
+	const current = { validFrom: request.validFrom, value: request.proposed };
+	return <CurrentBankAccount bankAccount={{ current, history: [] }} />;
+}
+
 /**
- * The employee's own bank account requests in their settings (#2072): the open
- * one with what was asked and a way to withdraw it, else a form to request a
- * change. A rejection's reason shows until the next request.
+ * The employee's own requests for one part of their personal details in their
+ * settings (#2072 bank account, #2073 health insurance): the open one with what
+ * was asked and a way to withdraw it, else a form to request a change. A
+ * rejection's reason shows until the next request. Each part has its own: one
+ * open request per part, both parts at once.
  */
-export function OwnBankAccountRequest({
+export function OwnPersonalDetailsRequestPanel({
+	part,
 	today,
 	requests,
 }: {
+	part: PersonalDetailsPart;
 	/** Today in the organization's timezone, YYYY-MM-DD. */
 	today: string;
 	/** The employee's requests, latest first. */
@@ -35,9 +54,9 @@ export function OwnBankAccountRequest({
 	const router = useRouter();
 	const [requesting, setRequesting] = useState(false);
 	const [withdrawing, startWithdraw] = useTransition();
-	const bankAccountRequests = requests.filter((request) => request.part === "bank_account");
-	const open = bankAccountRequests.find((request) => request.status === "open");
-	const latest = bankAccountRequests[0];
+	const partRequests = requests.filter((request) => request.part === part);
+	const open = partRequests.find((request) => request.status === "open");
+	const latest = partRequests[0];
 	const rejected = latest?.status === "rejected" ? latest : null;
 
 	const withdraw = (requestId: string) =>
@@ -70,7 +89,17 @@ export function OwnBankAccountRequest({
 	if (open) {
 		return (
 			<section
-				aria-label={t("settings.profile.personalDetails.request.openLabel", "Open request")}
+				aria-label={
+					part === "health_insurance"
+						? t(
+								"settings.profile.personalDetails.request.openHealthInsuranceLabel",
+								"Open health insurance request",
+							)
+						: t(
+								"settings.profile.personalDetails.request.openBankAccountLabel",
+								"Open bank account request",
+							)
+				}
 				className="space-y-3 rounded-lg border border-dashed p-4"
 			>
 				<div className="flex flex-wrap items-start justify-between gap-2">
@@ -97,12 +126,7 @@ export function OwnBankAccountRequest({
 						{t("settings.profile.personalDetails.request.withdraw", "Withdraw request")}
 					</Button>
 				</div>
-				<CurrentBankAccount
-					bankAccount={{
-						current: { validFrom: open.validFrom, value: open.proposed },
-						history: [],
-					}}
-				/>
+				<AskedValue request={open} />
 				{open.reason ? (
 					<p className="text-sm text-muted-foreground">
 						{t("settings.profile.personalDetails.request.yourNote", "Your note: {note}", {
@@ -129,22 +153,34 @@ export function OwnBankAccountRequest({
 				</Alert>
 			) : null}
 			{requesting ? (
-				<BankAccountForm
-					mode="request"
-					today={today}
-					onSaved={() => {
-						setRequesting(false);
-						router.refresh();
-					}}
-					onCancel={() => setRequesting(false)}
-				/>
+				part === "health_insurance" ? (
+					<HealthInsuranceForm
+						mode="request"
+						today={today}
+						onSaved={() => {
+							setRequesting(false);
+							router.refresh();
+						}}
+						onCancel={() => setRequesting(false)}
+					/>
+				) : (
+					<BankAccountForm
+						mode="request"
+						today={today}
+						onSaved={() => {
+							setRequesting(false);
+							router.refresh();
+						}}
+						onCancel={() => setRequesting(false)}
+					/>
+				)
 			) : (
 				<div className="flex flex-wrap items-center gap-3">
 					<Button type="button" variant="outline" size="sm" onClick={() => setRequesting(true)}>
 						<IconPencil className="size-4" aria-hidden="true" />
 						{t("settings.profile.personalDetails.request.start", "Request a change")}
 					</Button>
-					{bankAccountRequests.length > 0 ? (
+					{partRequests.length > 0 ? (
 						<Link href="/my-requests" className="text-sm text-muted-foreground underline">
 							{t("settings.profile.personalDetails.request.allRequests", "See your requests")}
 						</Link>

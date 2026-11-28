@@ -2,6 +2,7 @@
 
 import { IconUserShield } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
+import { useId } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type {
 	OwnPersonalDetailsRequest,
@@ -9,13 +10,13 @@ import type {
 } from "@/lib/organization/personal-details/types";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
-import { OwnBankAccountRequest } from "./own-bank-account-request";
+import { OwnPersonalDetailsRequestPanel } from "./own-personal-details-request";
 
 /**
  * The employee's own personal details in their settings (#2069, #2070): what
  * their organization has on file, in full and read-only; no health insurance for
  * an External Contractor. Changes go through a personal details change request
- * (#2072): the open one with withdraw, else a form to request one.
+ * per part (#2072, #2073): the open one with withdraw, else a form to request one.
  */
 export function OwnPersonalDetailsCard({
 	view,
@@ -26,6 +27,7 @@ export function OwnPersonalDetailsCard({
 	requests: OwnPersonalDetailsRequest[] | null;
 }) {
 	const { t } = useTranslate();
+	const id = useId();
 	return (
 		<Card>
 			<CardHeader>
@@ -41,19 +43,34 @@ export function OwnPersonalDetailsCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				<h3 className="text-sm font-semibold">
-					{t("settings.personalDetails.bankAccount.title", "Bank account")}
-				</h3>
-				<CurrentBankAccount bankAccount={view.bankAccount} />
-				<BankAccountHistoryList bankAccount={view.bankAccount} on={view.on} />
-				{requests ? <OwnBankAccountRequest today={view.on} requests={requests} /> : null}
+				<section aria-labelledby={`${id}-bank-account`} className="space-y-4">
+					<h3 id={`${id}-bank-account`} className="text-sm font-semibold">
+						{t("settings.personalDetails.bankAccount.title", "Bank account")}
+					</h3>
+					<CurrentBankAccount bankAccount={view.bankAccount} />
+					<BankAccountHistoryList bankAccount={view.bankAccount} on={view.on} />
+					{requests ? (
+						<OwnPersonalDetailsRequestPanel
+							part="bank_account"
+							today={view.on}
+							requests={requests}
+						/>
+					) : null}
+				</section>
 				{view.healthInsurance ? (
-					<section className="space-y-4 border-t pt-4">
-						<h3 className="text-sm font-semibold">
+					<section aria-labelledby={`${id}-health-insurance`} className="space-y-4 border-t pt-4">
+						<h3 id={`${id}-health-insurance`} className="text-sm font-semibold">
 							{t("settings.personalDetails.healthInsurance.title", "Health insurance")}
 						</h3>
 						<CurrentHealthInsurance healthInsurance={view.healthInsurance} />
 						<HealthInsuranceHistoryList healthInsurance={view.healthInsurance} on={view.on} />
+						{requests ? (
+							<OwnPersonalDetailsRequestPanel
+								part="health_insurance"
+								today={view.on}
+								requests={requests}
+							/>
+						) : null}
 					</section>
 				) : null}
 			</CardContent>
