@@ -99,11 +99,24 @@ export type PersonalDetailsRefusalCode =
 	| "nothing_to_end"
 	/** An External Contractor has no health insurance: it is neither recorded nor ended. */
 	| "external_contractor"
+	/** The employee already has an open request for this part: withdraw it or wait for its decision. */
+	| "request_open"
+	/** The request is no longer open: it was decided, withdrawn or cancelled. */
+	| "request_not_open"
+	/** No one may decide the request: no org admin or payroll access holder with an employee record. */
+	| "no_decider"
+	/** Rejecting a request needs a reason for the employee. */
+	| "reason_required"
 	/** The input is refused; `details` names each refused field. */
 	| "invalid_input";
 
 export type PersonalDetailsRefusalDetails = {
-	fields?: BankAccountErrors & HealthInsuranceErrors & { validFrom?: "valid_from_invalid" };
+	fields?: BankAccountErrors &
+		HealthInsuranceErrors & {
+			/** `valid_from_past`: a request takes effect today or later in the organization's timezone. */
+			validFrom?: "valid_from_invalid" | "valid_from_past";
+			reason?: "reason_too_long";
+		};
 };
 
 export class PersonalDetailsRefusal extends Error {
@@ -116,3 +129,58 @@ export class PersonalDetailsRefusal extends Error {
 		this.name = "PersonalDetailsRefusal";
 	}
 }
+
+/** The longest reason a request or a rejection may carry. */
+export const PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH = 2000;
+
+export const PERSONAL_DETAILS_REQUEST_STATUSES = [
+	"open",
+	"approved",
+	"rejected",
+	"withdrawn",
+	"cancelled",
+] as const;
+export type PersonalDetailsRequestStatus = (typeof PERSONAL_DETAILS_REQUEST_STATUSES)[number];
+
+/**
+ * An employee's request to change their own personal details: a value in force
+ * from a valid-from of today or later in the organization's timezone, plus an
+ * optional note for the decider. Health insurance requests follow in #2073.
+ */
+export type PersonalDetailsRequestInput = {
+	part: "bank_account";
+	/** A plain calendar day, YYYY-MM-DD; today or later in the organization's timezone. */
+	validFrom: string;
+	value: BankAccountInput;
+	reason?: string | null;
+};
+
+/** One of the employee's own requests, as they see it: the asked value in full. */
+export type OwnPersonalDetailsRequest = {
+	id: string;
+	part: "bank_account";
+	status: PersonalDetailsRequestStatus;
+	validFrom: string;
+	proposed: BankAccountView;
+	reason: string | null;
+	decisionReason: string | null;
+	/** Approved at once because no one else may decide. */
+	selfApproved: boolean;
+	/** ISO instants. */
+	submittedAt: string;
+	decidedAt: string | null;
+};
+
+/**
+ * A request as a decider sees it in the approval inbox: the value in force today
+ * next to the asked one, IBANs masked to their last four characters.
+ */
+export type PersonalDetailsRequestCard = {
+	id: string;
+	employeeId: string;
+	part: "bank_account";
+	validFrom: string;
+	current: BankAccountView | null;
+	proposed: BankAccountView;
+	reason: string | null;
+};

@@ -2,7 +2,7 @@ import "server-only";
 
 import { sql } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
-import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
+import { AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { type PersonalDetailsPart, PersonalDetailsRefusal } from "./types";
 
 /**
@@ -61,16 +61,65 @@ export async function inPersonalDetailsWriteTransaction<T>(
 	scope: PersonalDetailsWriteScope,
 	work: (tx: Transaction, audit: AuditTrail) => Promise<T>,
 ): Promise<T> {
-	const lockKey = `personal-details:${scope.organizationId}:${scope.employeeId}:${scope.part}`;
+	return inPersonalDetailsWrite(
+		scope,
+		(body) => database.transaction(body),
+		(tx) => tx,
+		work,
+	);
+}
+
+type LockClient = Pick<Transaction, "execute">;
+
+/**
+ * The same write boundary over a transaction another module opens, such as the
+ * approval runtime deciding a personal details change request (#2072): `open`
+ * runs its body in that transaction, `clientOf` names the transaction's database
+ * client. The lock, the audit trail and the value-free failure are the same.
+ */
+export async function inPersonalDetailsWrite<T, Context>(
+	scope: PersonalDetailsWriteScope,
+	open: <R>(body: (context: Context) => Promise<R>) => Promise<R>,
+	clientOf: (context: Context) => LockClient,
+	work: (context: Context, audit: AuditTrail) => Promise<T>,
+): Promise<T> {
 	try {
 		return await withAuditTrail((audit) =>
-			database.transaction(async (tx) => {
-				await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
-				return work(tx, audit);
+			open(async (context) => {
+				const client = clientOf(context);
+				await lockPersonalDetailsPart(client, scope);
+				auditTrails.set(client, audit);
+				return work(context, audit);
 			}),
 		);
 	} catch (error) {
 		if (error instanceof PersonalDetailsRefusal) throw error;
 		throw new PersonalDetailsWriteFailure(sqlStateOf(error));
 	}
+}
+
+/**
+ * Takes the write lock on one part of one employee's personal details until the
+ * transaction ends. Taking it again in the same transaction is a no-op, so a
+ * write reached from inside another write's transaction (an approval decision
+ * applying a request) may take it again.
+ */
+export async function lockPersonalDetailsPart(
+	client: LockClient,
+	scope: PersonalDetailsWriteScope,
+) {
+	const lockKey = `personal-details:${scope.organizationId}:${scope.employeeId}:${scope.part}`;
+	await client.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+}
+
+const auditTrails = new WeakMap<object, AuditTrail>();
+
+/**
+ * The audit trail of the write whose transaction `client` is: entries recorded
+ * in it reach the external audit service after commit. A transaction no write
+ * boundary opened gets a trail of its own; its entries are stored with the
+ * transaction but not forwarded.
+ */
+export function auditTrailOf(client: object): AuditTrail {
+	return auditTrails.get(client) ?? new AuditTrail();
 }

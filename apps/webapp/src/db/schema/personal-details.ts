@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
+	boolean,
 	check,
 	date,
 	foreignKey,
@@ -10,9 +11,11 @@ import {
 	text,
 	timestamp,
 	unique,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
+import { approvalWorkflow } from "./approval-workflow";
 import { employee } from "./organization";
 import { currentTimestamp } from "./timestamp";
 
@@ -204,3 +207,81 @@ export type PersonalDetailsChangedEmailNotice = {
 	actionUrl: string | null;
 	metadata: Record<string, unknown> | null;
 };
+
+/**
+ * An employee's request to change a part of their own personal details from a
+ * valid-from day (#2072, spec #2068), decided through its canonical approval
+ * workflow (`personal_details_change`). `original` is the value in force on the
+ * valid-from day when requested (null when none was), `proposed` the parsed
+ * value applied as asked on approval. One open request per employee and part.
+ * The values are the part's own shape (a bank account; health insurance from
+ * #2073), never reshaped per part.
+ */
+export const personalDetailsChangeRequest = pgTable(
+	"personal_details_change_request",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		part: text("part").$type<"bank_account" | "health_insurance">().notNull(),
+		status: text("status")
+			.$type<"open" | "approved" | "rejected" | "withdrawn" | "cancelled">()
+			.default("open")
+			.notNull(),
+		original: jsonb("original").$type<Record<string, unknown> | null>(),
+		proposed: jsonb("proposed").$type<Record<string, unknown>>().notNull(),
+		/** The plain calendar day the proposed value is in force from. */
+		validFrom: date("valid_from", { mode: "string" }).notNull(),
+		/** The employee's optional note for the decider. */
+		reason: text("reason"),
+		approvalWorkflowId: uuid("approval_workflow_id"),
+		submittedBy: text("submitted_by")
+			.notNull()
+			.references(() => user.id),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		decidedAt: timestamp("decided_at", { withTimezone: true }),
+		/** The decider; the requester for a self-approved request, null when cancelled by the system. */
+		decidedBy: text("decided_by").references(() => user.id),
+		decisionReason: text("decision_reason"),
+		/** Approved at once because no one but the requester may decide. */
+		selfApproved: boolean("self_approved").default(false).notNull(),
+	},
+	(table) => [
+		foreignKey({
+			name: "personalDetailsChangeRequest_employee_fk",
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "personalDetailsChangeRequest_workflow_fk",
+			columns: [table.approvalWorkflowId, table.organizationId],
+			foreignColumns: [approvalWorkflow.id, approvalWorkflow.organizationId],
+		}),
+		uniqueIndex("personalDetailsChangeRequest_open_idx")
+			.on(table.organizationId, table.employeeId, table.part)
+			.where(sql`${table.status} = 'open'`),
+		index("personalDetailsChangeRequest_employee_history_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.createdAt,
+		),
+		check(
+			"personalDetailsChangeRequest_part_check",
+			sql`${table.part} IN ('bank_account', 'health_insurance')`,
+		),
+		check(
+			"personalDetailsChangeRequest_status_check",
+			sql`${table.status} IN ('open', 'approved', 'rejected', 'withdrawn', 'cancelled')`,
+		),
+		check(
+			"personalDetailsChangeRequest_reason_check",
+			sql`${table.reason} IS NULL OR char_length(${table.reason}) BETWEEN 1 AND 2000`,
+		),
+		check(
+			"personalDetailsChangeRequest_decision_reason_check",
+			sql`${table.decisionReason} IS NULL OR char_length(${table.decisionReason}) <= 2000`,
+		),
+	],
+);

@@ -374,6 +374,14 @@ async function attemptChangedEmail(
 	}
 }
 
+export {
+	decidePersonalDetailsRequest,
+	listOwnPersonalDetailsRequests,
+	loadPersonalDetailsRequestCards,
+	requestPersonalDetailsChange,
+	withdrawPersonalDetailsRequest,
+} from "./change-requests";
+
 /**
  * Retries every "personal details changed" email that is due: failed ones after
  * their backoff, and ones whose attempt never finished (a crash after commit).

@@ -139,7 +139,9 @@ export type ApprovalType =
 	/** Canonical-only (#1059): no legacy handler. */
 	| "period_submission"
 	/** Adapter-backed (#1977, ADR-0005): no legacy handler, no approval request. */
-	| "compliance_exception";
+	| "compliance_exception"
+	/** Canonical-only (#2072): decided by the personal details module. */
+	| "personal_details_change_request";
 
 export type ApprovalDecisionAction = "approve" | "reject";
 

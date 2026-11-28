@@ -5,6 +5,7 @@ import {
 	loadOrdinaryCanonicalApprovals,
 } from "./ordinary-canonical-read";
 import { periodSubmissionInboxRead } from "./period-submission-read";
+import { personalDetailsChangeInboxRead } from "./personal-details-change-read";
 import { absenceInboxRead, timeCorrectionInboxRead } from "./v1-canonical-read";
 
 /** Manual time submissions and policy clock-outs, listed as time entries. */
@@ -28,4 +29,5 @@ export const CANONICAL_INBOX_READS: readonly CanonicalInboxRead[] = [
 	timeCorrectionInboxRead,
 	periodSubmissionInboxRead,
 	absenceChangeInboxRead,
+	personalDetailsChangeInboxRead,
 ];

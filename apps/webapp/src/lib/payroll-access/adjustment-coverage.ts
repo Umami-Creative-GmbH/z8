@@ -104,6 +104,37 @@ export async function findCoveringPayrollAccessGrant(
 }
 
 /**
+ * Every holder of an active payroll access grant covering the employee, departed
+ * or not, by their employee record: the list form of
+ * `findCoveringPayrollAccessGrant`, the same holder and coverage rule. Never the
+ * employee themselves. For routing personal details change requests (#2072).
+ */
+export async function listCoveringPayrollAccessHolders(
+	client: Reader,
+	input: { organizationId: string; employeeId: string },
+): Promise<Array<{ employeeId: string; userId: string }>> {
+	const result = await client.execute<{ employee_id: string; user_id: string }>(sql`
+		with holder_grant as (
+			select g.id, g.organization_id, g.scope, h.user_id as holder_user_id, h.id as holder_employee_id
+			from payroll_access_grant g
+			join employee h on h.id = g.payroll_employee_id and h.organization_id = g.organization_id
+			join member m on m.user_id = h.user_id and m.organization_id = h.organization_id
+			where g.organization_id = ${input.organizationId}
+				and g.is_active = true
+				and h.is_active = true
+				and m.status = 'approved'
+				and not employee_departure_denies_access(h.organization_id, h.id, now())
+		)
+		select distinct hg.holder_employee_id as employee_id, hg.holder_user_id as user_id
+		from holder_grant hg
+		join employee e on e.id = ${input.employeeId}
+		where ${grantCoversEmployee}
+		order by 1
+	`);
+	return result.rows.map((row) => ({ employeeId: row.employee_id, userId: row.user_id }));
+}
+
+/**
  * The actor's active payroll access grant when it covers the employee for
  * balance adjustments; otherwise null.
  */

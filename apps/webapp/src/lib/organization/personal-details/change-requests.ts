@@ -1,0 +1,735 @@
+import "server-only";
+
+import { randomUUID } from "node:crypto";
+import { and, eq } from "drizzle-orm";
+import { db as applicationDatabase } from "@/db";
+import { approvalStageAssignment, employee } from "@/db/schema";
+import { createCanonicalSourceApprovalRuntime } from "@/lib/approvals/server/period-submission-runtime";
+import { startApprovalWorkflow } from "@/lib/approvals/workflow/start-workflow";
+import type { JsonObject } from "@/lib/approvals/workflow/ports";
+import type { ApprovalWorkflowCommand } from "@/lib/approvals/workflow/state-machine";
+import { AuditAction } from "@/lib/audit-logger";
+import {
+	type Clock,
+	type Instant,
+	instantFromDate,
+	plainDateAt,
+	systemClock,
+} from "@/lib/datetime/temporal-core";
+import { createLogger } from "@/lib/logger";
+import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { isUuid } from "@/lib/validations/uuid";
+import { listPersonalDetailsDeciders, resolvePersonalDetailsRight } from "./access";
+import { loadBankAccountHistory, writeBankAccountEntry } from "./bank-account-store";
+import {
+	deliverPersonalDetailsChangedEmail,
+	type PendingChangedEmail,
+	recordPersonalDetailsChangedNotice,
+} from "./changed-notice";
+import {
+	hasOpenChangeRequest,
+	insertChangeRequest,
+	linkChangeRequestWorkflow,
+	countLinkedChangeRequests,
+	loadChangeRequest,
+	loadEmployeeChangeRequests,
+	type StoredChangeRequest,
+	settleChangeRequest,
+} from "./change-request-store";
+import { publishPersonalDetailsRequest } from "./change-request-notifications";
+import {
+	type BankAccountView,
+	type OwnPersonalDetailsRequest,
+	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
+	type PersonalDetailsRequestCard,
+	PersonalDetailsRefusal,
+	type PersonalDetailsRequestInput,
+	type PersonalDetailsRequestStatus,
+} from "./types";
+import {
+	type BankAccountValue,
+	ibanLastFour,
+	parseBankAccount,
+	parseValidFrom,
+} from "./validation";
+import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from "./write-transaction";
+
+/*
+ * Personal details change requests (#2072, spec #2068): an employee asks for a
+ * change to their own personal details from today or later; one of the people
+ * who may decide (`listPersonalDetailsDeciders`) approves it as asked or rejects
+ * it with a reason, through the canonical-only approval kind
+ * `personal_details_change`. The kind fixes its own route: one stage assigned to
+ * every decider but the requester; the first decision settles it. When only the
+ * requester may decide, the request is approved at once (self-approved).
+ *
+ * An approved request applies in the decision's transaction, under the part's
+ * write lock, with the mandatory "personal details changed" notice, as any change.
+ */
+
+const logger = createLogger("PersonalDetailsRequests");
+
+export const PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE = "personal_details_change" as const;
+export const PERSONAL_DETAILS_CHANGE_SOURCE_TYPE = "personal_details_change_request" as const;
+const STAGE_LABEL = "Personal details";
+const OWN_REQUESTS_LIMIT = 50;
+
+type Database = typeof applicationDatabase;
+type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
+type Runtime = ReturnType<typeof createCanonicalSourceApprovalRuntime>;
+type RuntimeContext = Parameters<Parameters<Runtime["repository"]["withTransaction"]>[0]>[0];
+
+export type PersonalDetailsRequestDependencies = {
+	database?: Database;
+	clock?: Clock;
+};
+
+function runtimeOf(database: Database, clock: Clock): Runtime {
+	return createCanonicalSourceApprovalRuntime(database, {
+		clock,
+		workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+	});
+}
+
+function txOf(context: RuntimeContext): Transaction {
+	return context.dbService.db as unknown as Transaction;
+}
+
+/** The request as the approval workflow carries it; never a value in its snapshots. */
+export type PersonalDetailsChangeApprovalSource = StoredChangeRequest;
+
+function parseReason(reason: string | null | undefined): string | null {
+	const trimmed = reason?.trim() ?? "";
+	if (trimmed.length > PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH) {
+		throw new PersonalDetailsRefusal("invalid_input", "The reason is too long", {
+			fields: { reason: "reason_too_long" },
+		});
+	}
+	return trimmed.length > 0 ? trimmed : null;
+}
+
+/** The actor's own employee record in the organization; refused unless they see their own details. */
+async function ownEmployee(
+	client: Pick<Transaction, "select" | "execute">,
+	input: { organizationId: string; actorUserId: string },
+): Promise<{ id: string; userId: string }> {
+	const [record] = await client
+		.select({ id: employee.id, userId: employee.userId })
+		.from(employee)
+		.where(
+			and(
+				eq(employee.organizationId, input.organizationId),
+				eq(employee.userId, input.actorUserId),
+			),
+		)
+		.limit(1);
+	const right = record
+		? await resolvePersonalDetailsRight(client, { ...input, employeeId: record.id })
+		: null;
+	if (!record || right?.kind !== "own") {
+		throw new PersonalDetailsRefusal("not_found", "Employee not found");
+	}
+	return record;
+}
+
+function parseRequest(
+	input: PersonalDetailsRequestInput,
+	today: string,
+): { validFrom: string; value: BankAccountValue; reason: string | null } {
+	const validFrom = parseValidFrom(input.validFrom);
+	const value = parseBankAccount(input.value);
+	const reason = parseReason(input.reason);
+	const validFromError = !validFrom.ok
+		? validFrom.code
+		: validFrom.value.toString() < today
+			? ("valid_from_past" as const)
+			: null;
+	if (!value.ok || validFromError) {
+		throw new PersonalDetailsRefusal("invalid_input", "The request is not valid", {
+			fields: {
+				...(value.ok ? {} : value.errors),
+				...(validFromError ? { validFrom: validFromError } : {}),
+			},
+		});
+	}
+	return { validFrom: input.validFrom, value: value.value, reason };
+}
+
+/** What one settled request did, to finish after commit. */
+type Settlement = { email: PendingChangedEmail | null };
+
+/**
+ * Settles an open request in the deciding transaction: an approval applies the
+ * proposed value from its valid-from with the mandatory notice; every outcome is
+ * audited without values. Called by the approval kind's adapter when its
+ * workflow ends, and for a self-approved request when it starts.
+ */
+export async function settlePersonalDetailsChangeRequest(
+	tx: Transaction,
+	input: {
+		request: StoredChangeRequest;
+		status: Exclude<PersonalDetailsRequestStatus, "open">;
+		/** The decider, the requester (withdrawn, self-approved), or null for the system. */
+		actorUserId: string | null;
+		decisionReason: string | null;
+		at: Instant;
+		selfApproved?: boolean;
+	},
+): Promise<Settlement> {
+	const { request } = input;
+	await lockPersonalDetailsPart(tx, {
+		organizationId: request.organizationId,
+		employeeId: request.employeeId,
+		part: request.part,
+	});
+	const audit = auditTrailOf(tx);
+	const settled = await settleChangeRequest(tx, {
+		organizationId: request.organizationId,
+		id: request.id,
+		status: input.status,
+		at: input.at,
+		decidedBy: input.actorUserId,
+		decisionReason: input.decisionReason,
+		selfApproved: input.selfApproved,
+	});
+	if (!settled)
+		throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
+	let email: PendingChangedEmail | null = null;
+	let correction = false;
+	if (input.status === "approved") {
+		const scope = { organizationId: request.organizationId, employeeId: request.employeeId };
+		const decider = input.actorUserId ?? request.submittedBy;
+		({ replaced: correction } = await writeBankAccountEntry(tx, {
+			...scope,
+			validFrom: request.validFrom,
+			actorUserId: decider,
+			value: request.proposed,
+		}));
+		const [subject] = await tx
+			.select({ userId: employee.userId })
+			.from(employee)
+			.where(
+				and(
+					eq(employee.id, request.employeeId),
+					eq(employee.organizationId, request.organizationId),
+				),
+			)
+			.limit(1);
+		if (!subject) throw new PersonalDetailsRefusal("not_found", "Employee not found");
+		email = await recordPersonalDetailsChangedNotice(
+			tx,
+			{
+				...scope,
+				employeeUserId: subject.userId,
+				validFrom: request.validFrom,
+				changeId: randomUUID(),
+				part: "bank_account",
+				outcome: { kind: "changed", ibanLastFour: ibanLastFour(request.proposed.iban) },
+			},
+			input.at,
+		);
+	}
+	await audit.record(tx, {
+		organizationId: request.organizationId,
+		action: SETTLED_ACTIONS[input.status],
+		actorUserId: input.actorUserId ?? request.submittedBy,
+		targetType: "employee",
+		targetId: request.employeeId,
+		employeeId: request.employeeId,
+		// Never the values: the audit log must not hold another copy of them.
+		metadata: {
+			part: request.part,
+			validFrom: request.validFrom,
+			requestId: request.id,
+			...(input.status === "approved"
+				? { selfApproved: input.selfApproved === true, correction }
+				: {}),
+			...(input.actorUserId === null ? { bySystem: true } : {}),
+		},
+	});
+	return { email };
+}
+
+const SETTLED_ACTIONS = {
+	approved: AuditAction.PERSONAL_DETAILS_REQUEST_APPROVED,
+	rejected: AuditAction.PERSONAL_DETAILS_REQUEST_REJECTED,
+	withdrawn: AuditAction.PERSONAL_DETAILS_REQUEST_WITHDRAWN,
+	cancelled: AuditAction.PERSONAL_DETAILS_REQUEST_CANCELLED,
+} as const;
+
+/** The request an approval workflow of the kind decides, or null. */
+export function loadPersonalDetailsChangeApprovalSource(
+	client: Pick<Transaction, "select">,
+	input: { organizationId: string; id: string },
+): Promise<PersonalDetailsChangeApprovalSource | null> {
+	return loadChangeRequest(client, input);
+}
+
+/**
+ * An employee requests a change to their own personal details from a valid-from
+ * of today or later in the organization's timezone, validated as a direct
+ * change is. At most one request per part is open. It goes to everyone who may
+ * decide but the requester; when that is no one but the requester, it is
+ * approved at once and audited as self-approved, and the employee is told as
+ * for any change.
+ */
+export async function requestPersonalDetailsChange(
+	input: { organizationId: string; actorUserId: string } & PersonalDetailsRequestInput,
+	dependencies: PersonalDetailsRequestDependencies = {},
+): Promise<{ requestId: string; status: "open" | "approved" }> {
+	const database = dependencies.database ?? applicationDatabase;
+	const clock = dependencies.clock ?? systemClock;
+	const timezone = await loadOrganizationTimezone(database, input.organizationId);
+	const today = plainDateAt(clock.nowInstant(), timezone).toString();
+	const parsed = parseRequest(input, today);
+	const requester = await ownEmployee(database, input);
+	const runtime = runtimeOf(database, clock);
+	const scope = { organizationId: input.organizationId, employeeId: requester.id };
+	const result = await inPersonalDetailsWrite(
+		{ ...scope, part: input.part },
+		(body) => runtime.repository.withTransaction(body),
+		txOf,
+		async (context, audit) => {
+			const tx = txOf(context);
+			await ownEmployee(tx, input);
+			if (await hasOpenChangeRequest(tx, { ...scope, part: input.part })) {
+				throw new PersonalDetailsRefusal(
+					"request_open",
+					"An open request for this part waits for its decision",
+				);
+			}
+			const history = await loadBankAccountHistory(tx, scope);
+			const original = history.find((entry) => entry.validFrom <= parsed.validFrom)?.value ?? null;
+			const now = clock.nowInstant();
+			const request = await insertChangeRequest(tx, {
+				...scope,
+				part: input.part,
+				original,
+				proposed: parsed.value,
+				validFrom: parsed.validFrom,
+				reason: parsed.reason,
+				submittedBy: input.actorUserId,
+				at: now,
+			});
+			const deciders = await listPersonalDetailsDeciders(tx, scope);
+			if (!deciders.some((decider) => decider.employeeId !== requester.id)) {
+				if (!deciders.some((decider) => decider.employeeId === requester.id)) {
+					throw new PersonalDetailsRefusal("no_decider", "No one may decide this request");
+				}
+			}
+			const routingContext = {
+				organizationId: input.organizationId,
+				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+				source: { type: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE, id: request.id },
+				requesterEmployeeId: requester.id,
+				teamIds: [],
+				locationId: null,
+				absenceCategoryId: null,
+				travelExpenseAmount: null,
+				overtimeRisk: null,
+				employeeGroupIds: [],
+			};
+			const link = (workflowId: string, affectedRows: number) => ({
+				organizationId: input.organizationId,
+				sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+				sourceId: request.id,
+				workflowId,
+				affectedRows,
+			});
+			const started = await startApprovalWorkflow({
+				nowInstant: () => now,
+				context,
+				organizationId: input.organizationId,
+				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+				sourceIdentity: {
+					organizationId: input.organizationId,
+					workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+					sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+					sourceId: request.id,
+				},
+				requesterEmployeeId: requester.id,
+				actor: { kind: "employee", employeeId: requester.id, userId: input.actorUserId },
+				submissionKey: `personal-details-change:${request.id}`,
+				defaultApproverEmployeeId: null,
+				namedRoute: {
+					label: STAGE_LABEL,
+					approverEmployeeIds: deciders.map((decider) => decider.employeeId),
+				},
+				routingContext,
+				// The workflow's snapshots carry no value: only what the request is about.
+				contextSnapshot: { ...routingContext },
+				displayProjection: {
+					displayPayload: { part: request.part, validFrom: request.validFrom },
+					searchText: "personal details",
+				},
+				bindSourceWorkflow: async (workflowId) =>
+					link(
+						workflowId,
+						await linkChangeRequestWorkflow(tx, {
+							organizationId: input.organizationId,
+							id: request.id,
+							workflowId,
+						}),
+					),
+				verifySourceWorkflow: async (workflowId) =>
+					link(
+						workflowId,
+						await countLinkedChangeRequests(tx, {
+							organizationId: input.organizationId,
+							id: request.id,
+							workflowId,
+						}),
+					),
+			});
+			await audit.record(tx, {
+				organizationId: input.organizationId,
+				action: AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
+				actorUserId: input.actorUserId,
+				targetType: "employee",
+				targetId: requester.id,
+				employeeId: requester.id,
+				metadata: { part: request.part, validFrom: request.validFrom, requestId: request.id },
+			});
+			if (!started.terminal) {
+				return {
+					requestId: request.id,
+					workflowId: started.snapshot.id,
+					status: "open" as const,
+					email: null,
+				};
+			}
+			if (started.status !== "approved") {
+				throw new Error("A personal details change request ended at its start without approval");
+			}
+			const { email } = await settlePersonalDetailsChangeRequest(tx, {
+				request,
+				status: "approved",
+				actorUserId: input.actorUserId,
+				decisionReason: null,
+				at: now,
+				selfApproved: true,
+			});
+			return {
+				requestId: request.id,
+				workflowId: started.snapshot.id,
+				status: "approved" as const,
+				email,
+			};
+		},
+	);
+	await afterCommit(database, clock, {
+		organizationId: input.organizationId,
+		requestId: result.requestId,
+		workflowId: result.workflowId,
+		email: result.email,
+	});
+	return { requestId: result.requestId, status: result.status };
+}
+
+/** The open request, loaded to learn its part before the part's write lock is taken. */
+async function openRequestScope(
+	database: Database,
+	input: { organizationId: string; requestId: string },
+) {
+	if (!isUuid(input.requestId)) throw new PersonalDetailsRefusal("not_found", "Request not found");
+	const request = await loadChangeRequest(database, {
+		organizationId: input.organizationId,
+		id: input.requestId,
+	});
+	if (!request) throw new PersonalDetailsRefusal("not_found", "Request not found");
+	return {
+		organizationId: request.organizationId,
+		employeeId: request.employeeId,
+		part: request.part,
+	};
+}
+
+/** Loads the request again under the lock and refuses unless it is still open. */
+async function lockedOpenRequest(
+	tx: Transaction,
+	input: { organizationId: string; requestId: string },
+) {
+	const request = await loadChangeRequest(tx, {
+		organizationId: input.organizationId,
+		id: input.requestId,
+		lock: true,
+	});
+	if (!request?.approvalWorkflowId)
+		throw new PersonalDetailsRefusal("not_found", "Request not found");
+	return request as StoredChangeRequest & { approvalWorkflowId: string };
+}
+
+function refuseUnlessOpen(request: StoredChangeRequest) {
+	if (request.status !== "open") {
+		throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
+	}
+}
+
+/** The employee withdraws their own open request; a decided one can no longer be withdrawn. */
+export async function withdrawPersonalDetailsRequest(
+	input: { organizationId: string; actorUserId: string; requestId: string },
+	dependencies: PersonalDetailsRequestDependencies = {},
+): Promise<{ status: "withdrawn" }> {
+	const database = dependencies.database ?? applicationDatabase;
+	const clock = dependencies.clock ?? systemClock;
+	const scope = await openRequestScope(database, input);
+	const runtime = runtimeOf(database, clock);
+	const result = await inPersonalDetailsWrite(
+		scope,
+		(body) => runtime.repository.withTransaction(body),
+		txOf,
+		async (context) => {
+			const tx = txOf(context);
+			const requester = await ownEmployee(tx, input);
+			const request = await lockedOpenRequest(tx, input);
+			if (request.employeeId !== requester.id) {
+				throw new PersonalDetailsRefusal("not_found", "Request not found");
+			}
+			refuseUnlessOpen(request);
+			const snapshot = await context.repository.loadSnapshot({
+				organizationId: input.organizationId,
+				workflowId: request.approvalWorkflowId,
+			});
+			await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
+				organizationId: input.organizationId,
+				workflowId: snapshot.id,
+				expectedVersion: snapshot.version,
+				idempotencyKey: `personal-details-change-withdraw:${request.id}`,
+				principal: { kind: "employee", userId: input.actorUserId },
+				command: { type: "cancel", reason: "Withdrawn by the employee" },
+			});
+			return { workflowId: snapshot.id, requestId: request.id };
+		},
+	);
+	await afterCommit(database, clock, {
+		organizationId: input.organizationId,
+		...result,
+		email: null,
+	});
+	return { status: "withdrawn" };
+}
+
+/**
+ * Someone who may decide approves the request as asked, or rejects it with a
+ * reason for the employee. Deciders cannot amend it. The first decision settles
+ * it: anyone else's assignment ends with it.
+ */
+export async function decidePersonalDetailsRequest(
+	input: {
+		organizationId: string;
+		actorUserId: string;
+		requestId: string;
+		decision: "approve" | "reject";
+		reason?: string | null;
+	},
+	dependencies: PersonalDetailsRequestDependencies = {},
+): Promise<{ status: "approved" | "rejected" }> {
+	const reason = parseReason(input.reason);
+	if (input.decision === "reject" && reason === null) {
+		throw new PersonalDetailsRefusal("reason_required", "Rejecting a request needs a reason");
+	}
+	const database = dependencies.database ?? applicationDatabase;
+	const clock = dependencies.clock ?? systemClock;
+	const scope = await openRequestScope(database, input);
+	const runtime = runtimeOf(database, clock);
+	const result = await inPersonalDetailsWrite(
+		scope,
+		(body) => runtime.repository.withTransaction(body),
+		txOf,
+		async (context) => {
+			const tx = txOf(context);
+			const request = await lockedOpenRequest(tx, input);
+			const right = await resolvePersonalDetailsRight(tx, {
+				organizationId: input.organizationId,
+				actorUserId: input.actorUserId,
+				employeeId: request.employeeId,
+			});
+			if (right.kind === "none") throw new PersonalDetailsRefusal("not_found", "Request not found");
+			if (right.kind === "own") {
+				throw new PersonalDetailsRefusal(
+					"own_details",
+					"No one decides a request for their own personal details",
+				);
+			}
+			refuseUnlessOpen(request);
+			const [assignment] = await tx
+				.select({ id: approvalStageAssignment.id, stageId: approvalStageAssignment.stageId })
+				.from(approvalStageAssignment)
+				.innerJoin(
+					employee,
+					and(
+						eq(employee.id, approvalStageAssignment.approverEmployeeId),
+						eq(employee.organizationId, approvalStageAssignment.organizationId),
+					),
+				)
+				.where(
+					and(
+						eq(approvalStageAssignment.organizationId, input.organizationId),
+						eq(approvalStageAssignment.workflowId, request.approvalWorkflowId),
+						eq(approvalStageAssignment.status, "pending"),
+						eq(employee.userId, input.actorUserId),
+					),
+				)
+				.limit(1);
+			if (!assignment) {
+				throw new PersonalDetailsRefusal("not_allowed", "The request is not assigned to you");
+			}
+			const snapshot = await context.repository.loadSnapshot({
+				organizationId: input.organizationId,
+				workflowId: request.approvalWorkflowId,
+			});
+			const command: Extract<ApprovalWorkflowCommand, { type: "approve" | "reject" }> =
+				input.decision === "approve"
+					? { type: "approve", stageId: assignment.stageId, assignmentId: assignment.id }
+					: {
+							type: "reject",
+							stageId: assignment.stageId,
+							assignmentId: assignment.id,
+							reason: reason ?? "",
+						};
+			const execution = await runtime.transitionEngine.executeInTransactionWithDisposition(
+				context,
+				{
+					organizationId: input.organizationId,
+					workflowId: snapshot.id,
+					expectedVersion: snapshot.version,
+					idempotencyKey: `personal-details-change-decision:${assignment.id}:${input.decision}`,
+					principal: { kind: "employee", userId: input.actorUserId },
+					command,
+				},
+			);
+			const email = pendingEmailOf(execution.finalization?.workOutcome);
+			return {
+				requestId: request.id,
+				workflowId: snapshot.id,
+				status: input.decision === "approve" ? ("approved" as const) : ("rejected" as const),
+				email,
+			};
+		},
+	);
+	await afterCommit(database, clock, {
+		organizationId: input.organizationId,
+		requestId: result.requestId,
+		workflowId: result.workflowId,
+		email: result.email,
+	});
+	return { status: result.status };
+}
+
+/** The work outcome an approved request's finalization reports: the notice's pending email. */
+export function changedEmailOutcome(email: PendingChangedEmail | null): JsonObject {
+	return email ? { changedEmail: { organizationId: email.organizationId, id: email.id } } : {};
+}
+
+function pendingEmailOf(outcome: unknown): PendingChangedEmail | null {
+	if (typeof outcome !== "object" || outcome === null) return null;
+	const email = (outcome as { changedEmail?: unknown }).changedEmail;
+	if (typeof email !== "object" || email === null) return null;
+	const { organizationId, id } = email as Record<string, unknown>;
+	return typeof organizationId === "string" && typeof id === "string"
+		? { organizationId, id }
+		: null;
+}
+
+/** Emails the notice of an applied request and tells deciders or the employee; never fails the request. */
+async function afterCommit(
+	database: Database,
+	clock: Clock,
+	input: {
+		organizationId: string;
+		requestId: string;
+		workflowId: string;
+		email: PendingChangedEmail | null;
+	},
+) {
+	if (input.email) {
+		try {
+			await deliverPersonalDetailsChangedEmail(database, input.email, clock);
+		} catch (error) {
+			logger.error(
+				{ error, organizationId: input.organizationId, deliveryId: input.email.id },
+				"Failed to attempt the personal details changed email",
+			);
+		}
+	}
+	await publishPersonalDetailsRequest(database, input);
+}
+
+function ownView(value: BankAccountValue): BankAccountView {
+	return { ...value, ibanLastFour: ibanLastFour(value.iban) };
+}
+
+/** The employee's own requests, latest first, with the asked values in full. */
+export async function listOwnPersonalDetailsRequests(
+	input: { organizationId: string; actorUserId: string },
+	dependencies: PersonalDetailsRequestDependencies = {},
+): Promise<OwnPersonalDetailsRequest[]> {
+	const database = dependencies.database ?? applicationDatabase;
+	const requester = await ownEmployee(database, input);
+	const requests = await loadEmployeeChangeRequests(database, {
+		organizationId: input.organizationId,
+		employeeId: requester.id,
+		limit: OWN_REQUESTS_LIMIT,
+	});
+	return requests.map((request) => ({
+		id: request.id,
+		part: request.part,
+		status: request.status,
+		validFrom: request.validFrom,
+		proposed: ownView(request.proposed),
+		reason: request.reason,
+		decisionReason: request.decisionReason,
+		selfApproved: request.selfApproved,
+		submittedAt: instantFromDate(request.createdAt).toString(),
+		decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
+	}));
+}
+
+function maskedView(value: BankAccountValue): BankAccountView {
+	return { ...value, iban: null, ibanLastFour: ibanLastFour(value.iban) };
+}
+
+/**
+ * The open requests among `requestIds` the viewer may decide, as the approval
+ * inbox shows them: the bank account in force today in the organization's
+ * timezone next to the asked one, both IBANs masked. A request the viewer may
+ * no longer decide (their payroll access no longer covers the employee) is left
+ * out, even while an assignment of theirs is still pending.
+ */
+export async function loadPersonalDetailsRequestCards(
+	input: { organizationId: string; viewerUserId: string; requestIds: readonly string[] },
+	dependencies: PersonalDetailsRequestDependencies = {},
+): Promise<PersonalDetailsRequestCard[]> {
+	const database = dependencies.database ?? applicationDatabase;
+	const clock = dependencies.clock ?? systemClock;
+	const ids = [...new Set(input.requestIds)].filter(isUuid);
+	if (ids.length === 0) return [];
+	const timezone = await loadOrganizationTimezone(database, input.organizationId);
+	const today = plainDateAt(clock.nowInstant(), timezone).toString();
+	const cards: PersonalDetailsRequestCard[] = [];
+	for (const id of ids) {
+		const request = await loadChangeRequest(database, { organizationId: input.organizationId, id });
+		if (request?.status !== "open") continue;
+		const right = await resolvePersonalDetailsRight(database, {
+			organizationId: input.organizationId,
+			actorUserId: input.viewerUserId,
+			employeeId: request.employeeId,
+		});
+		if (right.kind !== "decider") continue;
+		const history = await loadBankAccountHistory(database, {
+			organizationId: input.organizationId,
+			employeeId: request.employeeId,
+		});
+		const current = history.find((entry) => entry.validFrom <= today)?.value ?? null;
+		cards.push({
+			id: request.id,
+			employeeId: request.employeeId,
+			part: request.part,
+			validFrom: request.validFrom,
+			current: current ? maskedView(current) : null,
+			proposed: maskedView(request.proposed),
+			reason: request.reason,
+		});
+	}
+	return cards;
+}

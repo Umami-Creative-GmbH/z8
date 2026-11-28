@@ -1,8 +1,13 @@
 import { and, eq } from "drizzle-orm";
+import { member } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
+import { isFormerEmployee } from "@/lib/employee-lifecycle/current-roster";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access-level";
-import { findCoveringPayrollAccessGrant } from "@/lib/payroll-access/adjustment-coverage";
+import {
+	findCoveringPayrollAccessGrant,
+	listCoveringPayrollAccessHolders,
+} from "@/lib/payroll-access/adjustment-coverage";
 import {
 	loadSettingsAccessFacts,
 	settingsAccessOf,
@@ -66,4 +71,59 @@ export async function resolvePersonalDetailsRight(
 	});
 	if (grant) return { kind: "decider", employeeUserId: target.userId };
 	return { kind: "none" };
+}
+
+/** Someone who decides an employee's personal details change requests, by their employee record. */
+export type PersonalDetailsDecider = { employeeId: string; userId: string };
+
+/**
+ * Everyone `resolvePersonalDetailsRight` makes a decider for the employee, as a
+ * list: the routing of a personal details change request (#2072). Org admins
+ * and owners count only with an employee record, the one thing an approval can
+ * be assigned to. The employee is listed too when they would decide for others
+ * (an org admin): they never decide their own, but a request no one else may
+ * decide is approved at once (`requestPersonalDetailsChange`).
+ */
+export async function listPersonalDetailsDeciders(
+	db: Reader,
+	input: { organizationId: string; employeeId: string },
+): Promise<PersonalDetailsDecider[]> {
+	if (!isUuid(input.employeeId)) return [];
+	const [target] = await db
+		.select({ id: employee.id })
+		.from(employee)
+		.where(
+			and(eq(employee.id, input.employeeId), eq(employee.organizationId, input.organizationId)),
+		)
+		.limit(1);
+	if (!target) return [];
+	const members = await db
+		.select({
+			membershipRole: member.role,
+			employeeId: employee.id,
+			userId: employee.userId,
+			role: employee.role,
+			former: isFormerEmployee(employee),
+		})
+		.from(member)
+		.innerJoin(
+			employee,
+			and(eq(employee.userId, member.userId), eq(employee.organizationId, member.organizationId)),
+		)
+		.where(and(eq(member.organizationId, input.organizationId), eq(member.status, "approved")));
+	const admins = members.filter((candidate) => {
+		const access = settingsAccessOf({
+			membershipRole: candidate.membershipRole,
+			employee: { id: candidate.employeeId, role: candidate.role, former: candidate.former },
+		});
+		return access !== null && meetsSettingsAccess(access, "orgAdmin");
+	});
+	const holders = await listCoveringPayrollAccessHolders(db, input);
+	const deciders = new Map<string, PersonalDetailsDecider>();
+	for (const decider of [...admins, ...holders]) {
+		deciders.set(decider.employeeId, { employeeId: decider.employeeId, userId: decider.userId });
+	}
+	return [...deciders.values()].toSorted((left, right) =>
+		left.employeeId.localeCompare(right.employeeId),
+	);
 }

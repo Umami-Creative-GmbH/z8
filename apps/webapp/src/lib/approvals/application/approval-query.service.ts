@@ -41,6 +41,8 @@ const ZERO_APPROVAL_COUNTS: Record<ApprovalType, number> = {
 	period_submission: 0,
 	// Listed by the Approval inbox's adapter only (#1977); this query never loads them.
 	compliance_exception: 0,
+	// Listed by its canonical inbox read only (#2072).
+	personal_details_change_request: 0,
 };
 
 function compareApprovalItems(a: UnifiedApprovalItem, b: UnifiedApprovalItem) {

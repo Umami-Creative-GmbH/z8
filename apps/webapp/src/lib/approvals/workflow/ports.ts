@@ -798,6 +798,7 @@ export interface ApprovalWorkflowSourceMap {
 	shift_request: unknown;
 	compliance_exception: unknown;
 	period_submission: PeriodSubmissionApprovalSource;
+	personal_details_change: import("../domain-adapters/personal-details-change.adapter").PersonalDetailsChangeApprovalSource;
 }
 
 /** Loads a source only from the transaction-scoped canonical workflow identity. */

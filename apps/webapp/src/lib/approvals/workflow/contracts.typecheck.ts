@@ -233,6 +233,7 @@ interface TestSourceMap {
 	shift_request: { kind: "shift_request" };
 	compliance_exception: { kind: "compliance_exception" };
 	period_submission: { kind: "period_submission" };
+	personal_details_change: { kind: "personal_details_change" };
 }
 type _DefaultSourceMapIsComplete = Assert<
 	Equal<keyof ApprovalWorkflowSourceMap, keyof TestSourceMap>

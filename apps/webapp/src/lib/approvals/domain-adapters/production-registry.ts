@@ -1,6 +1,7 @@
 import type { Clock } from "@/lib/datetime/temporal-core";
 import { createAbsenceChangeApprovalAdapter } from "./absence-change.adapter";
 import { createPeriodSubmissionApprovalAdapter } from "./period-submission.adapter";
+import { createPersonalDetailsChangeApprovalAdapter } from "./personal-details-change.adapter";
 import type { PeriodSubmissionApprovalSource } from "./period-submission-contract";
 import { createApprovalDomainAdapterRegistry } from "./registry";
 import type { ApprovalDomainAdapter } from "./types";
@@ -102,5 +103,7 @@ export function createProductionApprovalDomainAdapterRegistry(input: {
 			"compliance_exception"
 		),
 		period_submission: periodSubmission,
+		// Canonical-only and self-contained (#2072): the personal details module decides.
+		personal_details_change: createPersonalDetailsChangeApprovalAdapter(),
 	});
 }

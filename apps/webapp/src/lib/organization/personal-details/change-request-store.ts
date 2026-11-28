@@ -1,0 +1,231 @@
+import "server-only";
+
+import { and, desc, eq } from "drizzle-orm";
+import type { db as applicationDatabase } from "@/db";
+import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
+import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
+import type { PersonalDetailsRequestStatus } from "./types";
+import type { BankAccountValue } from "./validation";
+
+/*
+ * Table access for personal details change requests (#2072). Internal to the
+ * personal details module: only `change-requests.ts` calls it.
+ */
+
+type Database = typeof applicationDatabase;
+type Client = Pick<Database, "select" | "insert" | "update">;
+
+/** A request's part with the shape of its values. Health insurance follows in #2073. */
+export type ChangeRequestValues = {
+	part: "bank_account";
+	original: BankAccountValue | null;
+	proposed: BankAccountValue;
+};
+
+export type StoredChangeRequest = ChangeRequestValues & {
+	id: string;
+	organizationId: string;
+	employeeId: string;
+	status: PersonalDetailsRequestStatus;
+	validFrom: string;
+	reason: string | null;
+	approvalWorkflowId: string | null;
+	submittedBy: string;
+	createdAt: Date;
+	decidedAt: Date | null;
+	decidedBy: string | null;
+	decisionReason: string | null;
+	selfApproved: boolean;
+};
+
+type Row = typeof personalDetailsChangeRequest.$inferSelect;
+
+function bankAccountValue(value: unknown): BankAccountValue {
+	const record = value as Record<string, unknown>;
+	return {
+		accountHolder: String(record.accountHolder),
+		iban: String(record.iban),
+		bic: typeof record.bic === "string" ? record.bic : null,
+	};
+}
+
+function stored(row: Row): StoredChangeRequest {
+	return {
+		id: row.id,
+		organizationId: row.organizationId,
+		employeeId: row.employeeId,
+		part: "bank_account",
+		status: row.status,
+		original: row.original ? bankAccountValue(row.original) : null,
+		proposed: bankAccountValue(row.proposed),
+		validFrom: row.validFrom,
+		reason: row.reason,
+		approvalWorkflowId: row.approvalWorkflowId,
+		submittedBy: row.submittedBy,
+		createdAt: row.createdAt,
+		decidedAt: row.decidedAt,
+		decidedBy: row.decidedBy,
+		decisionReason: row.decisionReason,
+		selfApproved: row.selfApproved,
+	};
+}
+
+type Scope = { organizationId: string; employeeId: string };
+
+export async function hasOpenChangeRequest(
+	client: Client,
+	scope: Scope & { part: ChangeRequestValues["part"] },
+): Promise<boolean> {
+	const [open] = await client
+		.select({ id: personalDetailsChangeRequest.id })
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.organizationId, scope.organizationId),
+				eq(personalDetailsChangeRequest.employeeId, scope.employeeId),
+				eq(personalDetailsChangeRequest.part, scope.part),
+				eq(personalDetailsChangeRequest.status, "open"),
+			),
+		)
+		.limit(1);
+	return open !== undefined;
+}
+
+export async function insertChangeRequest(
+	client: Client,
+	input: Scope &
+		ChangeRequestValues & {
+			validFrom: string;
+			reason: string | null;
+			submittedBy: string;
+			at: Instant;
+		},
+): Promise<StoredChangeRequest> {
+	const [row] = await client
+		.insert(personalDetailsChangeRequest)
+		.values({
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			part: input.part,
+			original: input.original,
+			proposed: input.proposed,
+			validFrom: input.validFrom,
+			reason: input.reason,
+			submittedBy: input.submittedBy,
+			createdAt: dateFromInstant(input.at),
+		})
+		.returning();
+	return stored(row);
+}
+
+export async function linkChangeRequestWorkflow(
+	client: Client,
+	input: { organizationId: string; id: string; workflowId: string },
+): Promise<number> {
+	const updated = await client
+		.update(personalDetailsChangeRequest)
+		.set({ approvalWorkflowId: input.workflowId })
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.id, input.id),
+				eq(personalDetailsChangeRequest.organizationId, input.organizationId),
+			),
+		)
+		.returning({ id: personalDetailsChangeRequest.id });
+	return updated.length;
+}
+
+export async function countLinkedChangeRequests(
+	client: Client,
+	input: { organizationId: string; id: string; workflowId: string },
+): Promise<number> {
+	const linked = await client
+		.select({ id: personalDetailsChangeRequest.id })
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.id, input.id),
+				eq(personalDetailsChangeRequest.organizationId, input.organizationId),
+				eq(personalDetailsChangeRequest.approvalWorkflowId, input.workflowId),
+			),
+		);
+	return linked.length;
+}
+
+/** The organization's request with this id; `lock` holds it until the transaction ends. */
+export async function loadChangeRequest(
+	client: Pick<Database, "select">,
+	input: { organizationId: string; id: string; lock?: boolean },
+): Promise<StoredChangeRequest | null> {
+	const query = client
+		.select()
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.id, input.id),
+				eq(personalDetailsChangeRequest.organizationId, input.organizationId),
+			),
+		);
+	const [row] = input.lock ? await query.for("update") : await query;
+	return row ? stored(row) : null;
+}
+
+/** Settles an open request; false when it was no longer open. */
+export async function settleChangeRequest(
+	client: Client,
+	input: {
+		organizationId: string;
+		id: string;
+		status: Exclude<PersonalDetailsRequestStatus, "open">;
+		at: Instant;
+		decidedBy: string | null;
+		decisionReason: string | null;
+		selfApproved?: boolean;
+	},
+): Promise<boolean> {
+	const updated = await client
+		.update(personalDetailsChangeRequest)
+		.set({
+			status: input.status,
+			decidedAt: dateFromInstant(input.at),
+			decidedBy: input.decidedBy,
+			decisionReason: input.decisionReason,
+			selfApproved: input.selfApproved ?? false,
+		})
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.id, input.id),
+				eq(personalDetailsChangeRequest.organizationId, input.organizationId),
+				eq(personalDetailsChangeRequest.status, "open"),
+			),
+		)
+		.returning({ id: personalDetailsChangeRequest.id });
+	return updated.length === 1;
+}
+
+/** The employee's requests, latest first; open ones are never cut off by the limit. */
+export async function loadEmployeeChangeRequests(
+	client: Pick<Database, "select">,
+	scope: Scope & { limit: number },
+): Promise<StoredChangeRequest[]> {
+	const ofEmployee = and(
+		eq(personalDetailsChangeRequest.organizationId, scope.organizationId),
+		eq(personalDetailsChangeRequest.employeeId, scope.employeeId),
+	);
+	// One after another: `client` may be a transaction, which is one connection.
+	const open = await client
+		.select()
+		.from(personalDetailsChangeRequest)
+		.where(and(ofEmployee, eq(personalDetailsChangeRequest.status, "open")))
+		.orderBy(desc(personalDetailsChangeRequest.createdAt));
+	const recent = await client
+		.select()
+		.from(personalDetailsChangeRequest)
+		.where(ofEmployee)
+		.orderBy(desc(personalDetailsChangeRequest.createdAt), desc(personalDetailsChangeRequest.id))
+		.limit(scope.limit);
+	const rows = new Map([...open, ...recent].map((row) => [row.id, row]));
+	return [...rows.values()]
+		.map(stored)
+		.toSorted((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+}

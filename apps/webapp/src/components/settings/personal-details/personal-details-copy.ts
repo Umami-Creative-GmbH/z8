@@ -35,12 +35,33 @@ export const PERSONAL_DETAILS_REFUSALS = {
 		"settings.personalDetails.refusals.invalidInput",
 		"Check the highlighted fields and try again.",
 	],
+	request_open: [
+		"settings.personalDetails.refusals.requestOpen",
+		"You already have an open request for this. Withdraw it or wait for its decision.",
+	],
+	request_not_open: [
+		"settings.personalDetails.refusals.requestNotOpen",
+		"This request was already decided or withdrawn.",
+	],
+	no_decider: [
+		"settings.personalDetails.refusals.noDecider",
+		"No one in your organization can approve this request yet. Ask an administrator.",
+	],
+	reason_required: [
+		"settings.personalDetails.refusals.reasonRequired",
+		"Give the employee a reason for the rejection.",
+	],
 } satisfies RefusalMessages<PersonalDetailsRefusalCode>;
 
 /** The message for one refused field; one static `t()` call per key for the extractor. */
 export function fieldRefusalMessage(
 	t: Translate,
-	code: BankAccountRefusal | HealthInsuranceRefusal | ValidFromRefusal,
+	code:
+		| BankAccountRefusal
+		| HealthInsuranceRefusal
+		| ValidFromRefusal
+		| "valid_from_past"
+		| "reason_too_long",
 ): string {
 	switch (code) {
 		case "account_holder_required":
@@ -104,6 +125,16 @@ export function fieldRefusalMessage(
 			);
 		case "valid_from_invalid":
 			return t("settings.personalDetails.fields.validFromInvalid", "Enter a valid date.");
+		case "valid_from_past":
+			return t(
+				"settings.personalDetails.fields.validFromPast",
+				"A request can take effect today or later.",
+			);
+		case "reason_too_long":
+			return t(
+				"settings.personalDetails.fields.reasonTooLong",
+				"The note can have at most 2,000 characters.",
+			);
 	}
 }
 

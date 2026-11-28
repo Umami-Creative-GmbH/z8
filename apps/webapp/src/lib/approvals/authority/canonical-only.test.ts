@@ -144,7 +144,8 @@ describe("a canonical-only approval kind", () => {
 		expect(modes.get("compliance_exception")).toEqual(["complete", "canonical"]);
 		expect(modes.get("absence")).toEqual(["legacy", "legacy"]);
 		expect(modes.get("absence_change")).toEqual(["complete", "canonical"]);
-		expect(modes.size).toBe(9);
+		expect(modes.get("personal_details_change")).toEqual(["complete", "canonical"]);
+		expect(modes.size).toBe(10);
 	});
 
 	it("refuses to enter shadow before touching the database", async () => {

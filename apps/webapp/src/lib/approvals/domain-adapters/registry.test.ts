@@ -54,6 +54,7 @@ function completeAdapters() {
 		shift_request: adapter("shift_request", false),
 		compliance_exception: adapter("compliance_exception", false),
 		period_submission: adapter("period_submission", false),
+		personal_details_change: adapter("personal_details_change", false),
 	};
 }
 

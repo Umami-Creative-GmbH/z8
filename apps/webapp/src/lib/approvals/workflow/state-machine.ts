@@ -140,6 +140,7 @@ const WORKFLOW_TYPES = new Set([
 	"compliance_exception",
 	"period_submission",
 	"absence_change",
+	"personal_details_change",
 ]);
 const STAGE_STATUSES = new Set([
 	"waiting",

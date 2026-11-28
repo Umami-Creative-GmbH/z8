@@ -21,6 +21,8 @@ export const SUPPORTED_APPROVAL_INBOX_TYPES = [
 	"period_submission",
 	// Adapter-backed (#1977, ADR-0005): listed from `compliance_exception` rows.
 	"compliance_exception",
+	// Canonical-only (#2072): listed by its canonical read, decided by the personal details module.
+	"personal_details_change_request",
 ] as const;
 
 export type ApprovalInboxType = (typeof SUPPORTED_APPROVAL_INBOX_TYPES)[number];

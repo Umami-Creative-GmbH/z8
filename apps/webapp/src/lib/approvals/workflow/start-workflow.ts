@@ -131,6 +131,7 @@ const WORKFLOW_TYPES = new Set<ApprovalWorkflowType>([
 	"shift_request",
 	"compliance_exception",
 	"period_submission",
+	"personal_details_change",
 ]);
 
 function fail(

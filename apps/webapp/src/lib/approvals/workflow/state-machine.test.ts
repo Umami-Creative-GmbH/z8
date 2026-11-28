@@ -82,6 +82,10 @@ function createAuthorizationRegistry() {
 			"compliance_exception"
 		),
 		period_submission: adapter("period_submission", "period_submission"),
+		personal_details_change: adapter(
+			"personal_details_change",
+			"personal_details_change_request",
+		),
 	});
 }
 
