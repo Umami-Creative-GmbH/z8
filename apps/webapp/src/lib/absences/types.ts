@@ -1,3 +1,5 @@
+import type { EarningYearLeavePortion } from "@/db/schema/vacation";
+import type { LeaveProtection } from "./earning-year-leave";
 import type { ProratedAllowance } from "./prorated-allowance";
 
 // Legacy half-day compatibility period for absence forms and stored requests.
@@ -42,9 +44,9 @@ export interface EarningYearBalance {
 	earningYear: number;
 	/** The vacation policy the days were earned under; null when it is no longer known. */
 	earningPolicyId: string | null;
-	portion: "all" | "statutory" | "extra";
+	portion: EarningYearLeavePortion;
 	/** `unclassified`/`german_protection` days stay outstanding; the others follow the policy terms. */
-	protection: "unclassified" | "german_protection" | "policy_terms" | "separate_terms";
+	protection: LeaveProtection;
 	/** Days carried into this year, after any expiry already applied. */
 	days: number;
 	/** Vacation of this year charged to these days. */

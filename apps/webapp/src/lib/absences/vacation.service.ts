@@ -45,6 +45,7 @@ import {
 } from "./vacation-carryover";
 import { designatedForPolicyTerms } from "./earning-year-leave-store";
 import { vacationPolicyCalculationsEnabled } from "./vacation-policy-rollout";
+import { instantFromDate } from "@/lib/datetime/temporal-core";
 
 const logger = createLogger("vacation-service");
 
@@ -159,8 +160,8 @@ function enhanceVacationBalance(input: {
 	let carryoverExpiring = 0;
 	let carryoverExpiryDaysRemaining: number | null = null;
 	if (balance.carryoverDays && balance.carryoverDays > 0 && balance.carryoverExpiryDate) {
-		const expiry = Temporal.Instant.from(balance.carryoverExpiryDate.toISOString());
-		const current = Temporal.Instant.from(input.currentDate.toISOString());
+		const expiry = instantFromDate(balance.carryoverExpiryDate);
+		const current = instantFromDate(input.currentDate);
 		if (Temporal.Instant.compare(current, expiry) <= 0) {
 			// Only the unused days of the leave due at that deadline lapse with it (#2080).
 			carryoverExpiring = balance.earningYears
@@ -168,7 +169,8 @@ function enhanceVacationBalance(input: {
 						.filter(
 							(row) =>
 								!row.expired &&
-								row.expiryDate?.getTime() === balance.carryoverExpiryDate?.getTime(),
+								row.expiryDate !== null &&
+								instantFromDate(row.expiryDate).equals(expiry),
 						)
 						.reduce((sum, row) => sum + row.remainingDays, 0)
 				: balance.carryoverDays;

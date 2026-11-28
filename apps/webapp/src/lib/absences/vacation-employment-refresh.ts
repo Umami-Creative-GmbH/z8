@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import {
 	auditLog,
+	type EarningYearLeavePortion,
 	employee,
 	employeeVacationAllowance,
 	vacationAdjustment,
@@ -40,7 +41,7 @@ export type EmploymentVacationRefresh = {
 		/** The days of each earning year and portion the corrected transfer carries (#2080). */
 		earningYears?: Array<{
 			earningYear: number;
-			portion: string;
+			portion: EarningYearLeavePortion;
 			days: string;
 			/** Of `days`, those without the configured deadline (migration 0354). */
 			undatedDays?: string;
@@ -390,7 +391,7 @@ async function correctEarningYearLeave(
 		transferId: string;
 		earningYears: ReadonlyArray<{
 			earningYear: number;
-			portion: string;
+			portion: EarningYearLeavePortion;
 			days: string;
 			undatedDays?: string;
 		}>;

@@ -237,11 +237,7 @@ export async function commitAnnualVacationCarryover(
 						sourcePolicy.maxCarryoverDays === null ? null : Number(sourcePolicy.maxCarryoverDays),
 					receivingExpiry: expiryDate ? instantFromDate(expiryDate) : null,
 				});
-				const calculated = {
-					remaining: plan.remaining,
-					capped: plan.capped,
-				};
-				const applied = plan.applied;
+				const { applied } = plan;
 				const protectionOf = new Map(yearLeave.leave.map((item) => [item.key, item]));
 				const establishedDeadline = plan.carried
 					.filter((row) => row.days > 0)
@@ -340,9 +336,9 @@ export async function commitAnnualVacationCarryover(
 							performedBy,
 							fromYear,
 							toYear,
-							remaining: calculated.remaining,
+							remaining: plan.remaining,
 							carryoverApplied: applied,
-							carryoverCapped: calculated.capped,
+							carryoverCapped: plan.capped,
 							expiryDate: resultExpiry?.toISOString() ?? null,
 							configuredExpiryDate: expiryDate?.toISOString() ?? null,
 							earningYears: plan.carried.map((row) => ({
@@ -358,9 +354,9 @@ export async function commitAnnualVacationCarryover(
 				return {
 					employeeId: person.id,
 					employeeName: person.name,
-					previousYearRemaining: calculated.remaining,
+					previousYearRemaining: plan.remaining,
 					carryoverApplied: applied,
-					carryoverCapped: calculated.capped,
+					carryoverCapped: plan.capped,
 					expiryDate: resultExpiry,
 				};
 			});
@@ -742,6 +738,7 @@ async function expireEarningYearLeave(
 		.from(vacationEarningYearLeave)
 		.where(
 			and(
+				eq(vacationEarningYearLeave.organizationId, input.organizationId),
 				eq(vacationEarningYearLeave.transferId, input.transferId),
 				isNull(vacationEarningYearLeave.expiredAt),
 			),
