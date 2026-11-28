@@ -68,6 +68,10 @@ const INCAPACITY_REFUSALS = {
 		"settings.vacation.incapacity.alreadyConfirmed",
 		"Continuous incapacity for this leave year is already confirmed.",
 	],
+	deadline_year_ended: [
+		"settings.vacation.incapacity.deadlineYearEnded",
+		"The year of the 15-month deadline has ended and its days were carried on. Confirm continuous incapacity before that year-end.",
+	],
 } satisfies RefusalMessages<ContinuousIncapacityRefusalCode>;
 
 /**

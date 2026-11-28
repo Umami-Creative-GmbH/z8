@@ -449,6 +449,14 @@ describe("continuous incapacity and the 15-month rule (#2085)", () => {
 		});
 	});
 
+	it("refuses to confirm continuous incapacity once the deadline's year has ended", async () => {
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+		at("2029-01-02T08:00:00Z");
+		expect(await review()).toMatchObject({ success: false, refusal: "deadline_year_ended" });
+		expect(await expire(new Date("2029-01-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+	});
+
 	it("expires only the confirmed year's leave, and only through its own organization's run", async () => {
 		at("2028-04-01T08:00:00Z");
 		expect(await review()).toMatchObject({ success: true });

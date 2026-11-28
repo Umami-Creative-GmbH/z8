@@ -16,6 +16,7 @@ import { user } from "@/db/auth-schema";
 import {
 	type ContinuousIncapacityFinding,
 	employee,
+	vacationCarryoverTransfer,
 	vacationContinuousIncapacityReview,
 } from "@/db/schema";
 import {
@@ -36,7 +37,8 @@ export type ContinuousIncapacityRefusalCode =
 	| "leave_year_not_ended"
 	| "confirmation_incomplete"
 	| "deadline_not_passed"
-	| "already_confirmed";
+	| "already_confirmed"
+	| "deadline_year_ended";
 
 /** An incapacity review HR cannot record as given. */
 export class ContinuousIncapacityRefused extends Error {
@@ -139,6 +141,27 @@ export async function recordContinuousIncapacityReview(
 		)
 		.for("update");
 	if (!target) throw new ContinuousIncapacityRefused("employee_not_found", "Employee not found.");
+	// Once the year holding the deadline closed, its year-end carried the days on and charged that
+	// year's vacation without the deadline; a confirmation can no longer date them consistently.
+	if (continuous) {
+		const deadlineYear = plainDateAt(deadline, input.timezone).year;
+		const [closed] = await database
+			.select({ id: vacationCarryoverTransfer.id })
+			.from(vacationCarryoverTransfer)
+			.where(
+				and(
+					eq(vacationCarryoverTransfer.organizationId, input.organizationId),
+					eq(vacationCarryoverTransfer.employeeId, target.id),
+					eq(vacationCarryoverTransfer.sourceYear, deadlineYear),
+				),
+			)
+			.limit(1);
+		if (closed)
+			throw new ContinuousIncapacityRefused(
+				"deadline_year_ended",
+				"The year of the 15-month deadline has ended and its days were carried on. Confirm continuous incapacity before that year-end.",
+			);
+	}
 	const [confirmed] = await database
 		.select({ id: vacationContinuousIncapacityReview.id })
 		.from(vacationContinuousIncapacityReview)
