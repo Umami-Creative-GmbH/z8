@@ -336,6 +336,33 @@ describe("personal data export: absences, planning and approvals (#1168)", () =>
 		]);
 	});
 
+	it("exports the employee's leave notices with the exact text sent, and none of another organization", async () => {
+		await admin.query(
+			`insert into vacation_external_leave_notice (organization_id, employee_id, leave_year, days, delivered_on, delivery_method, deadline, timezone, requested_to_take_leave, warned_of_lapse, attested_by, attested_at)
+			 values ($1, $2, 2025, 5, '2026-02-01', 'letter', '2026-06-30T21:59:59.999Z', 'Europe/Berlin', true, true, 't1168-olga', '2026-02-02T09:00:00Z'),
+			        ($3, $4, 2025, 9, '2026-02-01', 'letter', '2026-06-30T21:59:59.999Z', 'Europe/Berlin', true, true, null, '2026-02-02T09:00:00Z')`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaOther],
+		);
+		await admin.query(
+			`insert into vacation_z8_leave_notice (organization_id, employee_id, leave_year, days, deadline, timezone, proposed_deadline, deadline_basis, recipient_email, locale, subject, body_text, body_html, prepared_by, prepared_at)
+			 values ($1, $2, 2025, 5, '2026-06-30T21:59:59.999Z', 'Europe/Berlin', '2026-03-31', 'Carryover agreed', 'ada@example.test', 'en', 'Please take your leave', 'Take 5 days by 30 June.', '<p>Take 5 days by 30 June.</p>', 't1168-olga', '2026-02-03T09:00:00Z')`,
+			[ORG, ids.ada],
+		);
+		const { absences } = await collectAll(scopeFor("employee"));
+		expect(table(absences, "vacation_external_leave_notices")).toEqual([
+			expect.objectContaining({ leave_year: 2025, days: "5", attested_by: "Olga Owner" }),
+		]);
+		expect(table(absences, "vacation_z8_leave_notices")).toEqual([
+			expect.objectContaining({
+				subject: "Please take your leave",
+				body_text: "Take 5 days by 30 June.",
+				recipient_email: "ada@example.test",
+				delivery_state: "prepared",
+				prepared_by: "Olga Owner",
+			}),
+		]);
+	});
+
 	it("exports the employee's shifts and shift requests, naming a swap partner only", async () => {
 		const { planning } = await collectAll(scopeFor("employee"));
 

@@ -11,10 +11,7 @@ import { drivingImpedimentReport } from "@/db/schema/driving-licence-impediments
 import { drivingLicenceIntendedDriverAssignment } from "@/db/schema/driving-licence-intended-drivers";
 import { drivingLicencePolicyRevision } from "@/db/schema/driving-licence-policy";
 import { drivingLicenceReminderDelivery } from "@/db/schema/driving-licence-reminders";
-import {
-	drivingLicenceHold,
-	drivingLicenceRetention,
-} from "@/db/schema/driving-licence-retention";
+import { drivingLicenceHold, drivingLicenceRetention } from "@/db/schema/driving-licence-retention";
 import { drivingLicenceTask } from "@/db/schema/driving-licence-tasks";
 import { drivingLicenceVerifierGrant } from "@/db/schema/driving-licence-verifiers";
 import { type PersonalDataCollector, tablePart } from "../collector";
@@ -437,8 +434,7 @@ export const drivingLicenceCollector: PersonalDataCollector = {
 						author_name: s.authorName,
 						reason: s.reason,
 						field: s.correction.field,
-						class_code:
-							"classCode" in s.correction ? s.correction.classCode : null,
+						class_code: "classCode" in s.correction ? s.correction.classCode : null,
 						value: s.correction.value,
 					})),
 				),

@@ -35,12 +35,7 @@ import {
 	recordPart,
 	tablePart,
 } from "../collector";
-import {
-	instantText,
-	loadSubjectEmployee,
-	loadUserNames,
-	nameOf,
-} from "../values";
+import { instantText, loadSubjectEmployee, loadUserNames, nameOf } from "../values";
 import { integrationsFieldGuide } from "./integrations-fields";
 
 const CALENDAR_COLUMNS = [
@@ -108,91 +103,81 @@ async function collectIntegrations(
 	const { organizationId, employeeId } = scope;
 	await loadSubjectEmployee(database, scope);
 
-	const [
-		calendars,
-		feeds,
-		{ pin, pinSetters },
-		chatAccounts,
-		pinEvents,
-		refusals,
-		fobs,
-	] = await Promise.all([
-		database
-			.select({
-				provider: calendarConnection.provider,
-				account: calendarConnection.providerAccountId,
-				calendarId: calendarConnection.calendarId,
-				isActive: calendarConnection.isActive,
-				pushEnabled: calendarConnection.pushEnabled,
-				conflictDetectionEnabled: calendarConnection.conflictDetectionEnabled,
-				lastSyncAt: calendarConnection.lastSyncAt,
-				createdAt: calendarConnection.createdAt,
-				updatedAt: calendarConnection.updatedAt,
-			})
-			.from(calendarConnection)
-			.where(
-				and(
-					eq(calendarConnection.organizationId, organizationId),
-					eq(calendarConnection.employeeId, employeeId),
-				),
-			)
-			.orderBy(asc(calendarConnection.createdAt), asc(calendarConnection.id)),
-
-		database
-			.select({
-				includeApproved: icsFeed.includeApproved,
-				includePending: icsFeed.includePending,
-				createdAt: icsFeed.createdAt,
-				lastUsedAt: icsFeed.lastUsedAt,
-				revokedAt: icsFeed.revokedAt,
-			})
-			.from(icsFeed)
-			.where(
-				and(
-					eq(icsFeed.organizationId, organizationId),
-					eq(icsFeed.employeeId, employeeId),
-					eq(icsFeed.feedType, "user"),
-				),
-			)
-			.orderBy(asc(icsFeed.createdAt), asc(icsFeed.id)),
-		(async () => {
-			const [pin] = await database
+	const [calendars, feeds, { pin, pinSetters }, chatAccounts, pinEvents, refusals, fobs] =
+		await Promise.all([
+			database
 				.select({
-					updatedAt: employeeKioskPin.updatedAt,
-					setByUserId: employeeKioskPin.setByUserId,
+					provider: calendarConnection.provider,
+					account: calendarConnection.providerAccountId,
+					calendarId: calendarConnection.calendarId,
+					isActive: calendarConnection.isActive,
+					pushEnabled: calendarConnection.pushEnabled,
+					conflictDetectionEnabled: calendarConnection.conflictDetectionEnabled,
+					lastSyncAt: calendarConnection.lastSyncAt,
+					createdAt: calendarConnection.createdAt,
+					updatedAt: calendarConnection.updatedAt,
 				})
-				.from(employeeKioskPin)
+				.from(calendarConnection)
 				.where(
 					and(
-						eq(employeeKioskPin.organizationId, organizationId),
-						eq(employeeKioskPin.employeeId, employeeId),
+						eq(calendarConnection.organizationId, organizationId),
+						eq(calendarConnection.employeeId, employeeId),
 					),
 				)
-				.limit(1);
-			const pinSetters = await loadUserNames(database, [pin?.setByUserId]);
-			return { pin, pinSetters };
-		})(),
-		chatAccountRows(database, scope),
-		database
-			.select({
-				kind: employeeKioskPinEvent.kind,
-				occurredAt: employeeKioskPinEvent.occurredAt,
-				offline: employeeKioskPinEvent.offline,
-			})
-			.from(employeeKioskPinEvent)
-			.where(
-				and(
-					eq(employeeKioskPinEvent.organizationId, organizationId),
-					eq(employeeKioskPinEvent.employeeId, employeeId),
-				),
-			)
-			.orderBy(
-				asc(employeeKioskPinEvent.occurredAt),
-				asc(employeeKioskPinEvent.sequence),
-			),
-		kioskRefusalRows(database, scope),
-		kioskFobRows(database, scope),
-	]);
+				.orderBy(asc(calendarConnection.createdAt), asc(calendarConnection.id)),
+
+			database
+				.select({
+					includeApproved: icsFeed.includeApproved,
+					includePending: icsFeed.includePending,
+					createdAt: icsFeed.createdAt,
+					lastUsedAt: icsFeed.lastUsedAt,
+					revokedAt: icsFeed.revokedAt,
+				})
+				.from(icsFeed)
+				.where(
+					and(
+						eq(icsFeed.organizationId, organizationId),
+						eq(icsFeed.employeeId, employeeId),
+						eq(icsFeed.feedType, "user"),
+					),
+				)
+				.orderBy(asc(icsFeed.createdAt), asc(icsFeed.id)),
+			(async () => {
+				const [pin] = await database
+					.select({
+						updatedAt: employeeKioskPin.updatedAt,
+						setByUserId: employeeKioskPin.setByUserId,
+					})
+					.from(employeeKioskPin)
+					.where(
+						and(
+							eq(employeeKioskPin.organizationId, organizationId),
+							eq(employeeKioskPin.employeeId, employeeId),
+						),
+					)
+					.limit(1);
+				const pinSetters = await loadUserNames(database, [pin?.setByUserId]);
+				return { pin, pinSetters };
+			})(),
+			chatAccountRows(database, scope),
+			database
+				.select({
+					kind: employeeKioskPinEvent.kind,
+					occurredAt: employeeKioskPinEvent.occurredAt,
+					offline: employeeKioskPinEvent.offline,
+				})
+				.from(employeeKioskPinEvent)
+				.where(
+					and(
+						eq(employeeKioskPinEvent.organizationId, organizationId),
+						eq(employeeKioskPinEvent.employeeId, employeeId),
+					),
+				)
+				.orderBy(asc(employeeKioskPinEvent.occurredAt), asc(employeeKioskPinEvent.sequence)),
+			kioskRefusalRows(database, scope),
+			kioskFobRows(database, scope),
+		]);
 
 	return {
 		category: "integrations",
@@ -275,10 +260,7 @@ async function collectIntegrations(
  * registered at (null once that kiosk is gone). The full serial number is the
  * employee's own data, so it is exported.
  */
-function kioskFobRows(
-	database: PersonalDataExportDatabase,
-	scope: PersonalDataExportScope,
-) {
+function kioskFobRows(database: PersonalDataExportDatabase, scope: PersonalDataExportScope) {
 	return database
 		.select({
 			serialNumber: employeeKioskFob.serialNumber,
@@ -305,10 +287,7 @@ function kioskFobRows(
 }
 
 /** The employee's refused offline kiosk clockings (#1290); the frozen command is not exported. */
-function kioskRefusalRows(
-	database: PersonalDataExportDatabase,
-	scope: PersonalDataExportScope,
-) {
+function kioskRefusalRows(database: PersonalDataExportDatabase, scope: PersonalDataExportScope) {
 	return database
 		.select({
 			kiosk: kiosk.name,
@@ -384,11 +363,7 @@ async function chatAccountRows(
 			.orderBy(asc(discordUserMapping.createdAt)),
 	]);
 
-	const times = (row: {
-		isActive: boolean;
-		createdAt: Date;
-		lastSeenAt: Date | null;
-	}) => ({
+	const times = (row: { isActive: boolean; createdAt: Date; lastSeenAt: Date | null }) => ({
 		is_active: row.isActive,
 		linked_at: instantText(row.createdAt),
 		last_seen_at: instantText(row.lastSeenAt),
