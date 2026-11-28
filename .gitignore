@@ -74,6 +74,9 @@ apps/webapp/public/uploads/
 
 # claude tmp files
 tmpclaude*-cwd
+
+# compiled modules written by *.compiled.test.ts suites
+apps/webapp/.tmp/
 nul
 .claude/settings.local.json
 
