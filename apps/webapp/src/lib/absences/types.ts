@@ -60,6 +60,8 @@ export interface EarningYearBalance {
 	 * or cancelled (#2081). Requestable until HR decides; no deadline applies meanwhile.
 	 */
 	underReview?: boolean;
+	/** The leave notice whose deadline dates these days (#2084); absent for other leave. */
+	noticeId?: string;
 }
 
 export interface AbsenceRequest {

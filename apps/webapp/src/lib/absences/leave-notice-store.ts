@@ -13,10 +13,13 @@ import { calendarYearAt, instantFromDate, plainDateAt } from "@/lib/datetime/tem
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import {
 	type CoverableLeaveNotice,
+	engineAlignedLeaveNoticeCoverage,
 	type LeaveYearNoticeCoverage,
-	leaveNoticeCoverage,
 	outstandingDaysByLeaveYear,
+	type WeighedLeaveNotice,
 } from "./leave-notice-coverage";
+import { loadNoticeExpiryEvidence } from "./notice-expiry-store";
+import type { VacationBalance } from "./types";
 import {
 	isLeaveNoticeSuspended,
 	type LeaveExpiryHistoryEntry,
@@ -31,7 +34,7 @@ import {
 	refuseUnlessDeadlineAfterLeaveYear,
 } from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
-import { loadVacationBalances } from "./vacation-balance-store";
+import { leaveYearUsageSince, loadVacationBalances } from "./vacation-balance-store";
 import {
 	endOfLocalDate,
 	type LeaveOpportunityAssessmentRecord,
@@ -406,16 +409,68 @@ export async function loadEmployeeLeaveNotices(
 				})
 			: [],
 		coverage: balance
-			? leaveNoticeCoverage(
-					outstandingDaysByLeaveYear(balance),
-					coverableLeaveNotices(
+			? await coverageAlignedWithExpiry(database, {
+					organizationId: input.organizationId,
+					employeeId: input.employeeId,
+					timezone: input.timezone,
+					balance,
+					coverable: coverableLeaveNotices(
 						notices,
 						z8Notices,
 						new Set(corrections.map((correction) => correction.noticeId)),
 					),
-				)
+				})
 			: null,
 		corrections,
 		expiryHistory,
 	};
+}
+
+/**
+ * Which outstanding days the employee's notices cover, as the expiry job will date them (#2084):
+ * the balance's notice-dated days for notices due this year, and a projection for the others.
+ */
+async function coverageAlignedWithExpiry(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		employeeId: string;
+		timezone: string;
+		balance: VacationBalance;
+		coverable: readonly CoverableLeaveNotice[];
+	},
+): Promise<LeaveYearNoticeCoverage[]> {
+	const { debits } = await loadNoticeExpiryEvidence(database, {
+		organizationId: input.organizationId,
+		employeeIds: [input.employeeId],
+	});
+	const spent = new Set((debits.get(input.employeeId) ?? []).map((debit) => debit.noticeId));
+	const dated = new Map<string, number>();
+	for (const row of input.balance.earningYears ?? [])
+		if (row.noticeId && !row.expired)
+			dated.set(row.noticeId, round2((dated.get(row.noticeId) ?? 0) + row.remainingDays));
+	const weighed: WeighedLeaveNotice[] = [];
+	// One after another: `database` may be one connection.
+	for (const notice of input.coverable)
+		weighed.push({
+			...notice,
+			spent: spent.has(notice.id),
+			usedSinceDelivery: spent.has(notice.id)
+				? 0
+				: await leaveYearUsageSince(database, {
+						organizationId: input.organizationId,
+						employeeId: input.employeeId,
+						leaveYear: notice.leaveYear,
+						since: notice.deliveredOn,
+						untilYear: input.balance.year + 1,
+						timezone: input.timezone,
+					}),
+		});
+	return engineAlignedLeaveNoticeCoverage({
+		year: input.balance.year,
+		timezone: input.timezone,
+		outstanding: outstandingDaysByLeaveYear(input.balance),
+		dated,
+		notices: weighed,
+	});
 }

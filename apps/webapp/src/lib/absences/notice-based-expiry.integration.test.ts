@@ -81,7 +81,7 @@ const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacati
 const { loadVacationBalances } = await import("./vacation-balance-store");
 const { classifyVacationPolicyExpiryRules } =
 	await import("@/app/[locale]/(app)/settings/vacation/expiry-classification-actions");
-const { recordExternalLeaveNotice, documentLeaveOpportunity } =
+const { recordExternalLeaveNotice, documentLeaveOpportunity, getEmployeeLeaveNotices } =
 	await import("@/app/[locale]/(app)/settings/vacation/leave-notice-actions");
 const { requestAbsenceEffect } =
 	await import("@/app/[locale]/(app)/absences/request-absence-effect");
@@ -504,6 +504,32 @@ describe("notice-based expiry of German-protected leave (#2084)", () => {
 
 		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 4 });
 		expect(outstanding2027(await balance2028(new Date("2028-07-02T00:00:00Z")))).toBe(0);
+	});
+
+	async function coverage2027(instant: string) {
+		at(instant);
+		session.userId = fixture.ownerUserId;
+		const view = await getEmployeeLeaveNotices(employeeId);
+		if (!view.success) throw new Error(view.error);
+		return view.data.coverage?.find((row) => row.leaveYear === 2027);
+	}
+
+	it("shows HR as covered exactly the days the expiry job dates, and nothing under a spent notice", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		await takeApproved("2028-01-10", "2028-01-12", "2028-01-03T08:00:00Z");
+		await documentOpportunity(await recordNotice({ days: 2 }));
+		expect(await coverage2027("2028-03-01T09:00:00Z")).toMatchObject({
+			outstandingDays: 4,
+			coveredDays: 2,
+			uncoveredDays: 2,
+		});
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 2 });
+		// The spent notice covers nothing more: the two days left need a new notice.
+		expect(await coverage2027("2028-07-02T09:00:00Z")).toMatchObject({
+			outstandingDays: 2,
+			coveredDays: 0,
+			uncoveredDays: 2,
+		});
 	});
 
 	it("never dates days added to a leave year after its notice was delivered", async () => {

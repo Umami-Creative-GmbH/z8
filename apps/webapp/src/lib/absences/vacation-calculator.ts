@@ -185,6 +185,7 @@ function carriedLeaveBalances(
 			expiryDate: expiry ? dateFromInstant(expiry) : null,
 			expired,
 			...(item.underReview ? { underReview: true } : {}),
+			...(item.notice ? { noticeId: item.notice.noticeId } : {}),
 		});
 	}
 	return { days: round2(days), rows };
