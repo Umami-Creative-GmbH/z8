@@ -47,6 +47,10 @@ export const PERSONAL_DETAILS_REFUSALS = {
 		"settings.personalDetails.refusals.noDecider",
 		"No one in your organization can approve this request yet. Ask an administrator.",
 	],
+	decider_without_employee_record: [
+		"settings.personalDetails.refusals.deciderWithoutEmployeeRecord",
+		"Your request can't be sent yet: the administrators who approve it have no employee record. Ask HR to set one up for them.",
+	],
 	reason_required: [
 		"settings.personalDetails.refusals.reasonRequired",
 		"Give the employee a reason for the rejection.",

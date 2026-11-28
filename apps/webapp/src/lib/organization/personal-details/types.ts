@@ -103,8 +103,13 @@ export type PersonalDetailsRefusalCode =
 	| "request_open"
 	/** The request is no longer open: it was decided, withdrawn or cancelled. */
 	| "request_not_open"
-	/** No one may decide the request: no org admin or payroll access holder with an employee record. */
+	/** No one may decide the request: no org admin or covering payroll access holder. */
 	| "no_decider"
+	/**
+	 * Someone else may decide the request, but none of them has an employee
+	 * record, the one thing an approval can be assigned to: HR sets one up first.
+	 */
+	| "decider_without_employee_record"
 	/** Rejecting a request needs a reason for the employee. */
 	| "reason_required"
 	/** The input is refused; `details` names each refused field. */

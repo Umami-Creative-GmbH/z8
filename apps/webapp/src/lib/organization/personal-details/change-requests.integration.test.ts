@@ -306,6 +306,21 @@ describe("personal details change requests", () => {
 		return holder;
 	}
 
+	/** An org admin of the organization with an approved membership but no employee record. */
+	async function adminWithoutEmployeeRecord(role: "admin" | "owner" = "admin") {
+		const userId = randomUUID();
+		await fixture.pool.query(
+			`insert into "user" (id, name, email, created_at, updated_at) values ($1, 'Admin', $2, now(), now())`,
+			[userId, `${userId}@lifecycle.test`],
+		);
+		await fixture.pool.query(
+			`insert into member (id, organization_id, user_id, role, status, created_at)
+			 values ($1, $2, $3, $4, 'approved', now())`,
+			[randomUUID(), organizationId, userId, role],
+		);
+		return { userId };
+	}
+
 	async function scopedManagerOf(target: SeededEmployee) {
 		const manager = await fixture.seedEmployee({ organizationId });
 		await fixture.pool.query("update employee set role = 'manager' where id = $1", [
@@ -439,6 +454,27 @@ describe("personal details change requests", () => {
 			]);
 			expect(emailsTo(admin)).toHaveLength(1);
 			expect(emailsTo(admin)[0]?.html).toContain("3000");
+		});
+
+		it("never approves an org admin's own request while another org admin may decide, even one without an employee record", async () => {
+			await adminWithoutEmployeeRecord();
+
+			await expect(request(admin, "2026-12-01", ERIKA)).rejects.toMatchObject({
+				code: "decider_without_employee_record",
+			});
+			expect(await ownRequests(admin)).toEqual([]);
+			expect(await bankAccountHistory(admin)).toEqual([]);
+		});
+
+		it("refuses an employee's request whose only deciders have no employee record, asking for one", async () => {
+			organizationId = await fixture.createOrganization();
+			const alone = await fixture.seedEmployee({ organizationId });
+			await adminWithoutEmployeeRecord();
+
+			await expect(request(alone, "2026-12-01", ERIKA)).rejects.toMatchObject({
+				code: "decider_without_employee_record",
+			});
+			expect(await ownRequests(alone)).toEqual([]);
 		});
 
 		it("refuses a request no one may decide, storing nothing", async () => {
@@ -583,9 +619,13 @@ describe("personal details change requests", () => {
 			const holderOfAdmin = await payrollHolder([admin]);
 			const manager = await scopedManagerOf(worker);
 			const colleague = await fixture.seedEmployee({ organizationId });
+			const adminWithoutRecord = await adminWithoutEmployeeRecord();
+			const ownerWithoutRecord = await adminWithoutEmployeeRecord("owner");
 			const viewers = {
 				admin,
 				owner,
+				adminWithoutRecord,
+				ownerWithoutRecord,
 				formerAdmin,
 				holderOfAll,
 				holderOfWorker,
@@ -620,6 +660,8 @@ describe("personal details change requests", () => {
 			expect(decides).toEqual({
 				admin: true,
 				owner: true,
+				adminWithoutRecord: true,
+				ownerWithoutRecord: true,
 				formerAdmin: false,
 				holderOfAll: true,
 				holderOfWorker: true,

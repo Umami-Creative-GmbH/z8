@@ -19,7 +19,11 @@ import {
 import { createLogger } from "@/lib/logger";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { isUuid } from "@/lib/validations/uuid";
-import { listPersonalDetailsDeciders, resolvePersonalDetailsRight } from "./access";
+import {
+	listPersonalDetailsDeciders,
+	type PersonalDetailsDecider,
+	resolvePersonalDetailsRight,
+} from "./access";
 import { loadBankAccountHistory, writeBankAccountEntry } from "./bank-account-store";
 import {
 	deliverPersonalDetailsChangedEmail,
@@ -61,7 +65,8 @@ import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from ".
  * it with a reason, through the canonical-only approval kind
  * `personal_details_change`. The kind fixes its own route: one stage assigned to
  * every decider but the requester; the first decision settles it. When only the
- * requester may decide, the request is approved at once (self-approved).
+ * requester may decide, the request is approved at once (self-approved); when
+ * others may decide but none has an employee record, it is refused (`routeOf`).
  *
  * An approved request applies in the decision's transaction, under the part's
  * write lock, with the mandatory "personal details changed" notice, as any change.
@@ -153,6 +158,35 @@ function parseRequest(
 		});
 	}
 	return { validFrom: input.validFrom, value: value.value, reason };
+}
+
+/**
+ * Whom a request is assigned to: every decider but the requester. The requester
+ * alone is named only when no one else may decide at all, which approves the
+ * request at once. Deciders are found by membership, as the single-viewer rule
+ * finds them, but an approval is assigned to an employee record: when others
+ * may decide yet none of them has one, the request is refused rather than
+ * approved by the requester.
+ */
+function routeOf(
+	deciders: readonly PersonalDetailsDecider[],
+	requester: { id: string; userId: string },
+): string[] {
+	const others = deciders.filter((decider) => decider.userId !== requester.userId);
+	if (others.length === 0) {
+		if (deciders.length === 0) {
+			throw new PersonalDetailsRefusal("no_decider", "No one may decide this request");
+		}
+		return [requester.id];
+	}
+	const assignable = others.flatMap((decider) => (decider.employeeId ? [decider.employeeId] : []));
+	if (assignable.length === 0) {
+		throw new PersonalDetailsRefusal(
+			"decider_without_employee_record",
+			"No one who may decide this request has an employee record to assign it to",
+		);
+	}
+	return assignable;
 }
 
 /** What one settled request did, to finish after commit. */
@@ -311,12 +345,10 @@ export async function requestPersonalDetailsChange(
 				submittedBy: input.actorUserId,
 				at: now,
 			});
-			const deciders = await listPersonalDetailsDeciders(tx, scope);
-			if (!deciders.some((decider) => decider.employeeId !== requester.id)) {
-				if (!deciders.some((decider) => decider.employeeId === requester.id)) {
-					throw new PersonalDetailsRefusal("no_decider", "No one may decide this request");
-				}
-			}
+			const approverEmployeeIds = routeOf(
+				await listPersonalDetailsDeciders(tx, scope),
+				requester,
+			);
 			const routingContext = {
 				organizationId: input.organizationId,
 				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
@@ -353,7 +385,7 @@ export async function requestPersonalDetailsChange(
 				defaultApproverEmployeeId: null,
 				namedRoute: {
 					label: STAGE_LABEL,
-					approverEmployeeIds: deciders.map((decider) => decider.employeeId),
+					approverEmployeeIds,
 				},
 				routingContext,
 				// The workflow's snapshots carry no value: only what the request is about.

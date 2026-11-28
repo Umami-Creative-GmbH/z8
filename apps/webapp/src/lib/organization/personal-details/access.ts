@@ -73,14 +73,18 @@ export async function resolvePersonalDetailsRight(
 	return { kind: "none" };
 }
 
-/** Someone who decides an employee's personal details change requests, by their employee record. */
-export type PersonalDetailsDecider = { employeeId: string; userId: string };
+/**
+ * Someone who decides an employee's personal details change requests. An org
+ * admin needs no employee record to decide (`resolvePersonalDetailsRight`), but
+ * an approval can only be assigned to an employee record: `employeeId` is null
+ * for an org admin without one.
+ */
+export type PersonalDetailsDecider = { userId: string; employeeId: string | null };
 
 /**
  * Everyone `resolvePersonalDetailsRight` makes a decider for the employee, as a
- * list: the routing of a personal details change request (#2072). Org admins
- * and owners count only with an employee record, the one thing an approval can
- * be assigned to. The employee is listed too when they would decide for others
+ * list, by the same membership rule: the routing of a personal details change
+ * request (#2072). The employee is listed too when they would decide for others
  * (an org admin): they never decide their own, but a request no one else may
  * decide is approved at once (`requestPersonalDetailsChange`).
  */
@@ -100,13 +104,13 @@ export async function listPersonalDetailsDeciders(
 	const members = await db
 		.select({
 			membershipRole: member.role,
+			userId: member.userId,
 			employeeId: employee.id,
-			userId: employee.userId,
 			role: employee.role,
 			former: isFormerEmployee(employee),
 		})
 		.from(member)
-		.innerJoin(
+		.leftJoin(
 			employee,
 			and(eq(employee.userId, member.userId), eq(employee.organizationId, member.organizationId)),
 		)
@@ -114,16 +118,17 @@ export async function listPersonalDetailsDeciders(
 	const admins = members.filter((candidate) => {
 		const access = settingsAccessOf({
 			membershipRole: candidate.membershipRole,
-			employee: { id: candidate.employeeId, role: candidate.role, former: candidate.former },
+			employee:
+				candidate.employeeId && candidate.role
+					? { id: candidate.employeeId, role: candidate.role, former: candidate.former === true }
+					: null,
 		});
-		return access !== null && meetsSettingsAccess(access, "orgAdmin");
+		return meetsSettingsAccess(access, "orgAdmin");
 	});
 	const holders = await listCoveringPayrollAccessHolders(db, input);
 	const deciders = new Map<string, PersonalDetailsDecider>();
 	for (const decider of [...admins, ...holders]) {
-		deciders.set(decider.employeeId, { employeeId: decider.employeeId, userId: decider.userId });
+		deciders.set(decider.userId, { userId: decider.userId, employeeId: decider.employeeId ?? null });
 	}
-	return [...deciders.values()].toSorted((left, right) =>
-		left.employeeId.localeCompare(right.employeeId),
-	);
+	return [...deciders.values()].toSorted((left, right) => left.userId.localeCompare(right.userId));
 }
