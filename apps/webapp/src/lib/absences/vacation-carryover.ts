@@ -10,6 +10,7 @@ import {
 	vacationCarryoverTransfer,
 	vacationContinuousIncapacityReview,
 	vacationEarningYearLeave,
+	vacationLeaveNoticeExpiry,
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
@@ -22,11 +23,14 @@ import {
 	establishedExpiry,
 	establishesExpiry,
 	leaveProtection as leaveProtectionOf,
+	type NoticeDeadline,
 	planYearEndCarryover,
 } from "./earning-year-leave";
 import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
+import { earningYearRowId } from "./notice-based-expiry";
+import { loadDueNoticeExpiryTargets } from "./notice-expiry-store";
 import { loadVacationBalances } from "./vacation-balance-store";
-import { LEAVE_REVIEW_KEY_PREFIX } from "./vacation-calculator";
+import type { CarriedEarningYearLeave } from "./vacation-calculator";
 import { carryoverExpiryInstant } from "./vacation-carryover-terms";
 import type { VacationPolicyResolution } from "./vacation-policy-history";
 import { loadEmployeeVacationPolicy } from "./vacation-policy-history";
@@ -316,11 +320,7 @@ export async function commitAnnualVacationCarryover(
 								: null,
 							timezone,
 							// Days under HR review (#2081) carry as a successor of their row.
-							carriedFromId: storedKeys.has(row.key)
-								? row.key.startsWith(LEAVE_REVIEW_KEY_PREFIX)
-									? row.key.slice(LEAVE_REVIEW_KEY_PREFIX.length)
-									: row.key
-								: null,
+							carriedFromId: storedKeys.has(row.key) ? earningYearRowId(row.key) : null,
 							createdAt: committedAt,
 						})),
 					);
@@ -468,6 +468,8 @@ export async function expireCommittedVacationCarryover(
 		),
 		...(await loadIncapacityDueLeave(organizationId, currentDate)),
 	];
+	// German-protected leave lapses under a notice with a documented opportunity (#2084).
+	const noticeDue = await loadDueNoticeExpiryTargets(db, { organizationId, currentDate, timezone });
 	const details: ExpiryResult["details"] = [];
 	const targets = people.flatMap((person) =>
 		[
@@ -476,6 +478,7 @@ export async function expireCommittedVacationCarryover(
 				...establishedDue
 					.filter((row) => row.employeeId === person.id)
 					.map((row) => row.receivingYear),
+				...noticeDue.filter((row) => row.employeeId === person.id).map((row) => row.year),
 			]),
 		].map((year) => ({ person, year })),
 	);
@@ -667,17 +670,42 @@ async function expireEarningYearLeave(
 		return (
 			!item.key.startsWith("manual:") &&
 			!item.debited &&
-			!item.carriedForward &&
+			// A notice's days are never carried past the year holding its deadline, so they still
+			// expire on their row once the row's undated rest was carried forward (#2084).
+			(!item.carriedForward || item.notice !== undefined) &&
 			expiry !== null &&
 			Temporal.Instant.compare(input.instant, expiry) > 0
 		);
 	});
 	let days = 0;
 	let expiryDate: Date | undefined;
-	const earningYears: { earningYear: number; portion: string; daysExpired: number }[] = [];
+	const earningYears: {
+		earningYear: number;
+		portion: string;
+		daysExpired: number;
+		noticeId?: string;
+	}[] = [];
 	for (const item of due) {
 		const unused =
 			Math.round(Math.max(0, item.capacity - (yearLeave.used.get(item.key) ?? 0)) * 100) / 100;
+		if (item.notice) {
+			const expired = await expireNoticeCoveredLeave(tx, {
+				...input,
+				item: { ...item, notice: item.notice },
+				unused,
+			});
+			if (!expired) continue;
+			days += unused;
+			const expiry = dateFromInstant(item.notice.deadline);
+			if (!expiryDate || expiry < expiryDate) expiryDate = expiry;
+			earningYears.push({
+				earningYear: item.earningYear,
+				portion: item.portion,
+				daysExpired: unused,
+				noticeId: item.notice.noticeId,
+			});
+			continue;
+		}
 		const [marked] = await tx
 			.update(vacationEarningYearLeave)
 			.set({
@@ -727,4 +755,59 @@ async function expireEarningYearLeave(
 				),
 			);
 	return { days: Math.round(days * 100) / 100, expiryDate, earningYears };
+}
+
+/**
+ * Records the notice-based expiry of the days one leave notice covers on one German-protected
+ * earning-year row (#2084) and debits the unused ones from the row, once per (row, notice): a retry
+ * or concurrent run finds the record and debits nothing. Even a covered day count fully used is
+ * recorded, so the notice is spent. False when another run already recorded it.
+ */
+async function expireNoticeCoveredLeave(
+	tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+	input: {
+		organizationId: string;
+		employeeId: string;
+		currentDate: Date;
+		timezone: string;
+		performedBy: string;
+		item: CarriedEarningYearLeave & { notice: NoticeDeadline };
+		unused: number;
+	},
+): Promise<boolean> {
+	const leaveId = earningYearRowId(input.item.key);
+	const [recorded] = await tx
+		.insert(vacationLeaveNoticeExpiry)
+		.values({
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			leaveId,
+			noticeSource: input.item.notice.source,
+			noticeId: input.item.notice.noticeId,
+			earningYear: input.item.earningYear,
+			portion: input.item.portion,
+			deadline: dateFromInstant(input.item.notice.deadline),
+			timezone: input.timezone,
+			coveredDays: String(input.item.capacity),
+			expiredDays: String(input.unused),
+			expiredAt: input.currentDate,
+			expiredBy: input.performedBy,
+		})
+		.onConflictDoNothing()
+		.returning({ id: vacationLeaveNoticeExpiry.id });
+	if (!recorded) return false;
+	if (input.unused > 0)
+		await tx
+			.update(vacationEarningYearLeave)
+			.set({
+				expiredDays: sql`${vacationEarningYearLeave.expiredDays} + ${String(input.unused)}::numeric`,
+			})
+			.where(
+				and(
+					eq(vacationEarningYearLeave.id, leaveId),
+					eq(vacationEarningYearLeave.organizationId, input.organizationId),
+					eq(vacationEarningYearLeave.employeeId, input.employeeId),
+				),
+			);
+	return true;
 }

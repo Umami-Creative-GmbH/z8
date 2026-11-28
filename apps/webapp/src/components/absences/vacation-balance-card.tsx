@@ -85,7 +85,8 @@ function EarningYearLeaveList({
 									);
 				return (
 					<li
-						key={`${row.earningYear}-${row.portion}${row.underReview ? "-review" : ""}`}
+						// A leave notice (#2084) can split one earning year into dated and undated days.
+						key={`${row.earningYear}-${row.portion}${row.underReview ? "-review" : ""}-${row.expiryDate ? new Date(row.expiryDate).getTime() : "undated"}`}
 						className="tabular-nums"
 					>
 						{text}

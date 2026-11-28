@@ -42,6 +42,8 @@ import {
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
+import { applyNoticeDeadlines } from "./notice-based-expiry";
+import { loadNoticeExpiryEvidence } from "./notice-expiry-store";
 import { loadRestoredEarningYearLeave } from "./restored-leave-store";
 import { loadFrozenCarryoverTerms } from "./vacation-carryover-terms";
 import {
@@ -104,27 +106,34 @@ export interface VacationBalances {
 function carriedLeaveForBalance(
 	stored: readonly StoredEarningYearLeave[],
 	liveDays: number,
+	notices: Parameters<typeof applyNoticeDeadlines>[1],
 ): CarriedEarningYearLeave[] {
 	const round2 = (value: number) => Math.round(value * 100) / 100;
 	const storedDays = round2(stored.reduce((sum, row) => sum + row.capacity, 0));
-	if (storedDays === round2(liveDays))
-		return stored.flatMap((row): CarriedEarningYearLeave[] => {
-			const debited = row.expiredAt !== null;
-			if (row.reviewDays <= 0) return [{ ...row, debited }];
-			// Days under HR review (#2081) keep their earning year but lose the row's deadline.
-			return [
-				{ ...row, capacity: round2(row.capacity - row.reviewDays), debited },
-				{
-					...row,
-					key: `${LEAVE_REVIEW_KEY_PREFIX}${row.key}`,
-					capacity: row.reviewDays,
-					configuredExpiry: null,
-					incapacityExpiry: null,
-					debited: false,
-					underReview: true,
-				},
-			];
-		});
+	if (storedDays === round2(liveDays)) {
+		// Days a leave notice covers with a documented opportunity follow its deadline (#2084).
+		const rows = applyNoticeDeadlines(
+			stored.map((row) => ({
+				...row,
+				capacity: round2(row.capacity - row.reviewDays),
+				debited: row.expiredAt !== null,
+			})),
+			notices,
+		).map((item) => (item.notice ? { ...item, debited: item.notice.debited } : item));
+		// Days under HR review (#2081) keep their earning year but lose the row's deadline.
+		const reviews = stored
+			.filter((row) => row.reviewDays > 0)
+			.map((row): CarriedEarningYearLeave => ({
+				...row,
+				key: `${LEAVE_REVIEW_KEY_PREFIX}${row.key}`,
+				capacity: row.reviewDays,
+				configuredExpiry: null,
+				incapacityExpiry: null,
+				debited: false,
+				underReview: true,
+			}));
+		return [...rows, ...reviews];
+	}
 	const protectedRow = stored.find((row) => !establishesExpiry(row.protection));
 	const datedExpiry = stored
 		.map((row) => establishedExpiry(row))
@@ -337,6 +346,13 @@ export async function loadVacationBalances(
 		employeeIds,
 		receivingYear: year,
 	});
+	// Only German-protected carried leave can lapse through a leave notice (#2084).
+	const noticeEvidence = await loadNoticeExpiryEvidence(database, {
+		organizationId,
+		employeeIds: [...carriedLeave]
+			.filter(([, rows]) => rows.some((row) => row.protection === "german_protection"))
+			.map(([employeeId]) => employeeId),
+	});
 	const restoredLeave = await loadRestoredEarningYearLeave(database, {
 		organizationId,
 		employeeIds,
@@ -396,7 +412,16 @@ export async function loadVacationBalances(
 			? (carriedLeave.get(employeeId) ?? []).filter((row) => row.days > 0)
 			: [];
 		const carried = stored.length
-			? carriedLeaveForBalance(stored, Number(overrides.get(employeeId)?.customCarryoverDays ?? 0))
+			? carriedLeaveForBalance(
+					stored,
+					Number(overrides.get(employeeId)?.customCarryoverDays ?? 0),
+					{
+						receivingYear: year,
+						timezone: input.timezone,
+						notices: noticeEvidence.notices.get(employeeId) ?? [],
+						debits: noticeEvidence.debits.get(employeeId) ?? [],
+					},
+				)
 			: [];
 		const previouslyTakenDays =
 			input.previouslyTakenOverride?.employeeId === employeeId

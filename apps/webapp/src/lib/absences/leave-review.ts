@@ -32,6 +32,8 @@ import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { establishedExpiry } from "./earning-year-leave";
+import { earningYearRowId } from "./notice-based-expiry";
+import { hasPassedNoticeDeadline } from "./notice-expiry-store";
 import { loadVacationBalances } from "./vacation-balance-store";
 import { LEAVE_REVIEW_KEY_PREFIX } from "./vacation-calculator";
 
@@ -78,7 +80,9 @@ async function heldPastDeadline(
 				Temporal.Instant.compare(input.at, expiry) <= 0
 			)
 				continue;
-			held.set(item.key, yearLeave?.used.get(item.key) ?? 0);
+			// The days a leave notice covers (#2084) belong to their earning-year row.
+			const leaveId = earningYearRowId(item.key);
+			held.set(leaveId, round2((held.get(leaveId) ?? 0) + (yearLeave?.used.get(item.key) ?? 0)));
 		}
 	}
 	return held;
@@ -142,7 +146,7 @@ export async function snapshotLeaveHeldPastDeadline(
 			),
 		)
 		.limit(1);
-	if (!due) return null;
+	if (!due && !(await hasPassedNoticeDeadline(database, input))) return null;
 	await database
 		.select({ id: employee.id })
 		.from(employee)
