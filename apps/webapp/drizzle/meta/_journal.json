@@ -2435,7 +2435,14 @@
       "idx": 347,
       "version": "7",
       "when": 1814803200000,
-      "tag": "0347_vacation_leave_loss_review",
+      "tag": "0347_vacation_external_leave_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 348,
+      "version": "7",
+      "when": 1814889600000,
+      "tag": "0348_vacation_leave_loss_review",
       "breakpoints": true
     }
   ]

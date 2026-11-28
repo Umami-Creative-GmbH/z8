@@ -393,7 +393,7 @@ export type HistoricalLeaveLossDecision = "restored" | "expiry_stands";
 
 /**
  * HR's final review of one identifiable leave loss from before its earning policy was classified
- * (#2087, migration 0347). `restored`: the lost days count again as leave of `earningYear` and
+ * (#2087, migration 0348). `restored`: the lost days count again as leave of `earningYear` and
  * `earningPolicyId` in `restoredIntoYear`. `expiry_stands`: HR documented why the loss stands. One
  * row per `lossKey`; an update trigger refuses changes.
  */
