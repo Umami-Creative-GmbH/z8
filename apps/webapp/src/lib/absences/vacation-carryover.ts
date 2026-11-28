@@ -23,6 +23,7 @@ import {
 	establishedExpiry,
 	establishesExpiry,
 	leaveProtection as leaveProtectionOf,
+	leaveYearEnd,
 	type NoticeDeadline,
 	planYearEndCarryover,
 } from "./earning-year-leave";
@@ -144,12 +145,8 @@ export async function commitAnnualVacationCarryover(
 					});
 					return;
 				}
-				const currentDate = new Date(
-					Temporal.PlainDate.from({ year: fromYear + 1, month: 1, day: 1 })
-						.toZonedDateTime(timezone)
-						.toInstant()
-						.subtract({ milliseconds: 1 }).epochMilliseconds,
-				);
+				const yearEnd = leaveYearEnd(fromYear, timezone);
+				const currentDate = dateFromInstant(yearEnd);
 				const source = await loadVacationBalances(tx, {
 					organizationId,
 					employeeIds: [person.id],
@@ -234,7 +231,7 @@ export async function commitAnnualVacationCarryover(
 					sourceYear: fromYear,
 					leave: yearLeave.leave,
 					used: yearLeave.settledUsed,
-					yearEnd: instantFromDate(currentDate),
+					yearEnd,
 					allowCarryover: sourcePolicy.allowCarryover,
 					maxCarryoverDays:
 						sourcePolicy.maxCarryoverDays === null ? null : Number(sourcePolicy.maxCarryoverDays),

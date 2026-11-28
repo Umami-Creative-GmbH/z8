@@ -22,7 +22,6 @@
  */
 import "server-only";
 import { and, eq, gt, inArray, isNull, or, type SQL } from "drizzle-orm";
-import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import {
@@ -38,15 +37,10 @@ import {
 	vacationPolicyExpiryClassification,
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
-import {
-	calendarYearAt,
-	dateFromInstant,
-	type Instant,
-	instantFromDate,
-} from "@/lib/datetime/temporal-core";
+import { calendarYearAt, dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
-import { planYearEndCarryover } from "./earning-year-leave";
+import { leaveYearEnd, planYearEndCarryover } from "./earning-year-leave";
 import { loadVacationBalances } from "./vacation-balance-store";
 import { roundLeaveDays as round2 } from "./leave-item-key";
 
@@ -202,10 +196,7 @@ async function identifyYearEndLosses(
 	// Sequential: a transaction client runs one query at a time.
 	for (const group of groups.values()) {
 		const { sourceYear, timezone } = group[0];
-		const yearEnd = Temporal.PlainDate.from({ year: sourceYear + 1, month: 1, day: 1 })
-			.toZonedDateTime(timezone)
-			.toInstant()
-			.subtract({ milliseconds: 1 });
+		const yearEnd = leaveYearEnd(sourceYear, timezone);
 		const balances = await loadVacationBalances(database, {
 			organizationId,
 			employeeIds: [...new Set(group.map((transfer) => transfer.employeeId))],
