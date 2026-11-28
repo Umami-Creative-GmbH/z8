@@ -345,10 +345,7 @@ export async function requestPersonalDetailsChange(
 				submittedBy: input.actorUserId,
 				at: now,
 			});
-			const approverEmployeeIds = routeOf(
-				await listPersonalDetailsDeciders(tx, scope),
-				requester,
-			);
+			const approverEmployeeIds = routeOf(await listPersonalDetailsDeciders(tx, scope), requester);
 			const routingContext = {
 				organizationId: input.organizationId,
 				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,

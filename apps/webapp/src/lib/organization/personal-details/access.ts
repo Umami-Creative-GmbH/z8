@@ -129,7 +129,10 @@ export async function listPersonalDetailsDeciders(
 	const holders = await listCoveringPayrollAccessHolders(db, input);
 	const deciders = new Map<string, PersonalDetailsDecider>();
 	for (const decider of [...admins, ...holders]) {
-		deciders.set(decider.userId, { userId: decider.userId, employeeId: decider.employeeId ?? null });
+		deciders.set(decider.userId, {
+			userId: decider.userId,
+			employeeId: decider.employeeId ?? null,
+		});
 	}
 	return [...deciders.values()].toSorted((left, right) => left.userId.localeCompare(right.userId));
 }
