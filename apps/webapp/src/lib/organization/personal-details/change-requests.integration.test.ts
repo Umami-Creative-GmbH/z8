@@ -858,6 +858,139 @@ describe("personal details change requests", () => {
 			expect(page.hasMore).toBe(false);
 		});
 
+		async function setOrganizationRole(viewer: SeededEmployee, role: "admin" | "member") {
+			await fixture.pool.query(
+				"update member set role = $1 where organization_id = $2 and user_id = $3",
+				[role, organizationId, viewer.userId],
+			);
+		}
+
+		it("follows who decides now, not who was assigned: a demoted assignee loses it, an admin promoted later decides it", async () => {
+			const otherAdmin = await fixture.seedEmployee({ organizationId, role: "admin" });
+			const colleague = await fixture.seedEmployee({ organizationId });
+			const { requestId } = await request(worker, "2026-12-01", ERIKA);
+
+			await setOrganizationRole(admin, "member");
+			await setOrganizationRole(colleague, "admin");
+
+			expect(await inboxOf(admin)).toEqual([]);
+			await expect(decide(admin, requestId, "approve")).rejects.toMatchObject({
+				code: "not_found",
+			});
+			// One card per request, whoever holds its assignments.
+			for (const decider of [otherAdmin, colleague]) {
+				expect((await inboxOf(decider)).map((item) => item.entityId)).toEqual([requestId]);
+			}
+			const [item] = await inboxOf(colleague);
+			if (!item) throw new Error("Missing inbox item");
+			const detail = await getApprovalInboxDetail({
+				approvalId: item.id,
+				organizationId,
+				approverId: colleague.employeeId,
+			});
+			expect(JSON.stringify(detail)).toContain("•••• 3000");
+			expect(JSON.stringify(detail)).not.toContain(ERIKA.iban);
+
+			await approveApprovalInboxItem({
+				approvalId: item.id,
+				organizationId,
+				actorEmployeeId: colleague.employeeId,
+			});
+
+			expect(await bankAccountHistory(worker)).toEqual([["2026-12-01", ERIKA.iban]]);
+			expect(await ownRequests(worker)).toEqual([
+				expect.objectContaining({ id: requestId, status: "approved" }),
+			]);
+			for (const decider of [otherAdmin, colleague]) expect(await inboxOf(decider)).toEqual([]);
+		});
+
+		it("reaches a decider no longer stuck behind a sole assignee who was demoted", async () => {
+			organizationId = await fixture.createOrganization();
+			await adminWithoutEmployeeRecord("owner");
+			const assigned = await fixture.seedEmployee({ organizationId, role: "admin" });
+			const employee = await fixture.seedEmployee({ organizationId });
+			const { requestId } = await requestPersonalDetailsChange(
+				{
+					organizationId,
+					actorUserId: employee.userId,
+					part: "bank_account",
+					validFrom: "2026-12-01",
+					value: ERIKA,
+				},
+				{ clock },
+			);
+			await setOrganizationRole(assigned, "member");
+			const promoted = await fixture.seedEmployee({ organizationId });
+			await setOrganizationRole(promoted, "admin");
+
+			expect(await inboxOf(assigned)).toEqual([]);
+			await expect(decide(promoted, requestId, "reject", "Not your account")).resolves.toEqual({
+				status: "rejected",
+			});
+			expect(
+				await listOwnPersonalDetailsRequests(
+					{ organizationId, actorUserId: employee.userId },
+					{ clock },
+				),
+			).toEqual([expect.objectContaining({ id: requestId, status: "rejected" })]);
+		});
+
+		it("lets a current holder decide once the assigned holder's grant is revoked, never the revoked one", async () => {
+			organizationId = await fixture.createOrganization();
+			await adminWithoutEmployeeRecord("owner");
+			const employee = await fixture.seedEmployee({ organizationId });
+			const revoked = await payrollHolder([employee]);
+			const { requestId } = await requestPersonalDetailsChange(
+				{
+					organizationId,
+					actorUserId: employee.userId,
+					part: "bank_account",
+					validFrom: "2026-12-01",
+					value: ERIKA,
+				},
+				{ clock },
+			);
+			await fixture.pool.query(
+				"update payroll_access_grant set is_active = false where payroll_employee_id = $1",
+				[revoked.employeeId],
+			);
+			const current = await payrollHolder([employee]);
+
+			expect(await inboxOf(revoked)).toEqual([]);
+			await expect(decide(revoked, requestId, "approve")).rejects.toMatchObject({
+				code: "not_found",
+			});
+			const [item] = await inboxOf(current);
+			expect(item?.entityId).toBe(requestId);
+			if (!item) throw new Error("Missing inbox item");
+			await rejectApprovalInboxItem({
+				approvalId: item.id,
+				organizationId,
+				actorEmployeeId: current.employeeId,
+				reason: "Wrong holder",
+			});
+			expect(await inboxOf(current)).toEqual([]);
+		});
+
+		it("never offers the requester their own request, though another decider sees it", async () => {
+			const otherAdmin = await fixture.seedEmployee({ organizationId, role: "admin" });
+			const { requestId } = await request(admin, "2026-12-01", ERIKA);
+
+			expect(await inboxOf(admin)).toEqual([]);
+			expect(await inboxOf(admin, { includeAllApprovers: true })).toEqual([]);
+			const [item] = await inboxOf(otherAdmin);
+			expect(item?.entityId).toBe(requestId);
+			if (!item) throw new Error("Missing inbox item");
+			await expect(
+				approveApprovalInboxItem({
+					approvalId: item.id,
+					organizationId,
+					actorEmployeeId: admin.employeeId,
+				}),
+			).rejects.toThrow();
+			expect(await bankAccountHistory(admin)).toEqual([]);
+		});
+
 		it("decides from the inbox: approval applies, a rejection needs a reason", async () => {
 			const first = await request(worker, "2026-12-01", ERIKA);
 			const [item] = await inboxOf(admin);

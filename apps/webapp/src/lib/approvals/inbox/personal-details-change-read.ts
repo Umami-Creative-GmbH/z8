@@ -1,4 +1,4 @@
-import { sql } from "drizzle-orm";
+import { type SQL, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/access";
@@ -29,12 +29,16 @@ import { buildInboxTriage } from "./triage";
 import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./types";
 
 /*
- * Personal details change requests in the approval inbox (#2072): only the
- * viewer's own assignments, never another approver's (no manager of approvals,
- * eligible approver or covering deputy sees them), and only while the personal
- * details module still lets the viewer decide (`decidesPersonalDetailsSql`, in
- * the query, so pages and counts hold only those). The module supplies the card:
- * the bank account in force today next to the asked one, IBANs masked.
+ * Personal details change requests in the approval inbox (#2072): a request
+ * reaches whoever the personal details module lets decide it now
+ * (`decidesPersonalDetailsSql`, in the query, so pages and counts hold only
+ * those), never the requester, whether or not they hold one of its assignments:
+ * assignees fixed at submission may since have lost the right, and others
+ * gained it. Each such viewer sees the request once, as one of its pending
+ * assignments (their own when they hold one); deciding it moves that assignment
+ * to them first (`decidePersonalDetailsRequest`). No manager of approvals,
+ * eligible approver or covering deputy sees them otherwise. The module supplies
+ * the card: the bank account in force today next to the asked one, IBANs masked.
  */
 
 async function personalDetails() {
@@ -44,23 +48,64 @@ async function personalDetails() {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
- * Whose assignments: the viewer's own only. The inbox's decision discovery
- * (every approver, named assignments) is the one exception: it finds an
- * assignment's target, and the card is still checked against its own approver.
+ * Who views: an employee by id, or the inbox's decision discovery (every
+ * approver, named assignments), which only finds an assignment's target; the
+ * decision checks the actor's right itself. Anything else sees nothing.
  */
-function visibility(input: CanonicalInboxLoadInput) {
-	if (UUID.test(input.approverId)) {
-		return sql`assignment.approver_employee_id = ${input.approverId}::uuid`;
-	}
+function viewerOf(input: CanonicalInboxLoadInput): "viewer" | "discovery" | "none" {
+	if (UUID.test(input.approverId)) return "viewer";
 	const discovery =
 		input.includeAllApprovers === true &&
 		(input.assignmentId !== undefined || (input.assignmentIds?.length ?? 0) > 0);
-	return discovery ? sql`true` : sql`false`;
+	return discovery ? "discovery" : "none";
+}
+
+/**
+ * A viewer's rows: requests they decide now, not their own, each once through
+ * one pending assignment of its stage: the viewer's own, else preferably one
+ * whose holder no longer decides (the one a decision would move first).
+ */
+function viewerVisibility(organizationId: string): SQL {
+	const holderDecides = decidesPersonalDetailsSql({
+		organizationId,
+		deciderUserId: sql`holder.user_id`,
+		employeeId: sql`requester.id`,
+	});
+	return sql`workflow.requester_employee_id <> viewer.id
+		and ${decidesPersonalDetailsSql({
+			organizationId,
+			deciderUserId: sql`viewer.user_id`,
+			employeeId: sql`requester.id`,
+		})}
+		and assignment.id = (
+			select pick.id
+			from approval_stage_assignment pick
+			join employee holder on holder.id = pick.approver_employee_id and holder.organization_id = pick.organization_id
+			where pick.organization_id = projection.organization_id and pick.workflow_id = workflow.id
+				and pick.stage_id = stage.id and pick.status = 'pending'
+			order by (pick.approver_employee_id = viewer.id) desc, ${holderDecides} asc, pick.id
+			limit 1
+		)`;
 }
 
 function candidateQuery(input: CanonicalInboxLoadInput, now: Date, limited: boolean) {
+	const viewer = viewerOf(input);
+	const viewerJoin =
+		viewer === "viewer"
+			? sql`join employee viewer on viewer.id = ${input.approverId}::uuid and viewer.organization_id = projection.organization_id`
+			: sql``;
+	const viewerColumns =
+		viewer === "viewer"
+			? sql`viewer.id as "viewerId", viewer.user_id as "viewerUserId"`
+			: sql`null::uuid as "viewerId", null::text as "viewerUserId"`;
+	const visibility =
+		viewer === "viewer"
+			? viewerVisibility(input.organizationId)
+			: viewer === "discovery"
+				? sql`true`
+				: sql`false`;
 	return sql`select assignment.id as "assignmentId", assignment.approver_employee_id as "approverId",
-			approver.user_id as "approverUserId", workflow.id as "workflowId",
+			${viewerColumns}, workflow.id as "workflowId",
 			workflow.organization_id as "organizationId", workflow.requester_employee_id as "requesterId",
 			workflow.submitted_at as "submittedAt", workflow.source_id as "requestId",
 			stage.label as "stageLabel", stage.stage_order as "stageOrder", requester.team_id as "teamId",
@@ -70,9 +115,9 @@ function candidateQuery(input: CanonicalInboxLoadInput, now: Date, limited: bool
 		join approval_workflow workflow on workflow.id = projection.workflow_id and workflow.organization_id = projection.organization_id
 		join approval_workflow_stage stage on stage.id = projection.active_stage_id and stage.workflow_id = workflow.id and stage.organization_id = projection.organization_id
 		join approval_stage_assignment assignment on assignment.stage_id = stage.id and assignment.workflow_id = workflow.id and assignment.organization_id = projection.organization_id
-		join employee approver on approver.id = assignment.approver_employee_id and approver.organization_id = projection.organization_id
 		join employee requester on requester.id = workflow.requester_employee_id and requester.organization_id = projection.organization_id
 		join "user" requester_user on requester_user.id = requester.user_id
+		${viewerJoin}
 		where projection.organization_id = ${input.organizationId}
 			and projection.source_type = 'personal_details_change_request'
 			and workflow.source_type = 'personal_details_change_request'
@@ -80,19 +125,14 @@ function candidateQuery(input: CanonicalInboxLoadInput, now: Date, limited: bool
 			and projection.status = 'pending' and workflow.status = 'pending'
 			and stage.status = 'pending' and assignment.status = 'pending'
 			and workflow.current_stage_order = stage.stage_order
-			and ${visibility(input)}
-			and ${decidesPersonalDetailsSql({
-				organizationId: input.organizationId,
-				deciderUserId: sql`approver.user_id`,
-				employeeId: sql`requester.id`,
-			})}
+			and ${visibility}
 			${canonicalInboxFilters(input.filters, now)} ${canonicalInboxTarget(input)}
 			${limited ? canonicalInboxCursor(input.cursor, now) : sql``}
 		order by ${canonicalInboxOrder(now)}
 		${limited ? sql`limit ${canonicalInboxLimit(input)}` : sql``}`;
 }
 
-/** How many assignments the viewer may still decide: the same rows, before any page. */
+/** How many requests the viewer may decide now: the same rows, before any page. */
 async function countCandidates(input: CanonicalInboxCountInput, now: Date): Promise<number> {
 	const [row] = resultRows(
 		await (input.database ?? db).execute(
@@ -230,7 +270,8 @@ function toApproval(
 			entityType: "personal_details_change_request",
 			entityId: card.id,
 			organizationId: String(row.organizationId),
-			approverId: String(row.approverId),
+			// The viewer decides it (their assignment once they do); discovery names its holder.
+			approverId: String(row.viewerId ?? row.approverId),
 			requesterEmployeeId: item.requester.id,
 			status: "pending",
 			workflowKind: "personal_details_change",
@@ -238,26 +279,31 @@ function toApproval(
 	};
 }
 
-/** The rows with the card the module gives their approver; rows it refuses are left out. */
+/**
+ * The rows with the card the module gives their viewer; rows it refuses are left
+ * out. The decision discovery has no viewer: its cards are shown to no one.
+ */
 async function withCards(
 	input: CanonicalInboxCountInput,
 	rows: Record<string, unknown>[],
 	now: Date,
 ): Promise<CanonicalInboxApproval[]> {
 	const details = await personalDetails();
+	const viewerOf = (row: Record<string, unknown>) =>
+		typeof row.viewerUserId === "string" ? row.viewerUserId : null;
 	const cards = new Map<string, PersonalDetailsRequestCard>();
-	for (const approverUserId of new Set(rows.map((row) => String(row.approverUserId)))) {
-		const own = rows.filter((row) => String(row.approverUserId) === approverUserId);
+	for (const viewerUserId of new Set(rows.map(viewerOf))) {
+		const own = rows.filter((row) => viewerOf(row) === viewerUserId);
 		for (const card of await details.loadPersonalDetailsRequestCards({
 			organizationId: input.organizationId,
-			viewerUserId: approverUserId,
+			viewerUserId,
 			requestIds: own.map((row) => String(row.requestId)),
 		})) {
-			cards.set(`${approverUserId}:${card.id}`, card);
+			cards.set(`${viewerUserId}:${card.id}`, card);
 		}
 	}
 	return rows.flatMap((row) => {
-		const card = cards.get(`${String(row.approverUserId)}:${String(row.requestId)}`);
+		const card = cards.get(`${viewerOf(row)}:${String(row.requestId)}`);
 		return card ? [toApproval(row, card, now)] : [];
 	});
 }
@@ -265,6 +311,7 @@ async function withCards(
 export const personalDetailsChangeInboxRead: CanonicalInboxRead = {
 	type: "personal_details_change_request",
 	workflowTypes: ["personal_details_change"],
+	decidesByCurrentRight: true,
 	async load(input) {
 		const now = input.now ?? dateFromInstant(systemClock.nowInstant());
 		const database = input.database ?? db;

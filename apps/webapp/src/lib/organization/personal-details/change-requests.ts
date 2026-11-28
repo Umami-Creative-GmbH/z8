@@ -3,7 +3,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db as applicationDatabase } from "@/db";
-import { approvalStageAssignment, approvalWorkflow, employee } from "@/db/schema";
+import { approvalWorkflow, employee } from "@/db/schema";
 import { createCanonicalSourceApprovalRuntime } from "@/lib/approvals/server/period-submission-runtime";
 import { startApprovalWorkflow } from "@/lib/approvals/workflow/start-workflow";
 import type {
@@ -68,7 +68,9 @@ import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from ".
  * who may decide (`listPersonalDetailsDeciders`) approves it as asked or rejects
  * it with a reason, through the canonical-only approval kind
  * `personal_details_change`. The kind fixes its own route: one stage assigned to
- * every decider but the requester; the first decision settles it. When only the
+ * every decider but the requester; the first decision settles it. Who decides
+ * follows the rule at read and decide time, not those assignments: a decider
+ * without one takes one over when deciding. When only the
  * requester may decide, the request is approved at once (self-approved); when
  * others may decide but none has an employee record, it is refused (`routeOf`).
  *
@@ -543,9 +545,109 @@ export async function withdrawPersonalDetailsRequest(
 }
 
 /**
- * Someone who may decide approves the request as asked, or rejects it with a
- * reason for the employee. Deciders cannot amend it. The first decision settles
- * it: anyone else's assignment ends with it.
+ * The decider's own pending assignment of an open request, made theirs first
+ * when they hold none. Who decides follows the decider rule now, not who was
+ * assigned at submission: assignees may since have lost the right (an org admin
+ * demoted, a grant revoked or narrowed) and others gained it. So a decider
+ * without an assignment takes one over through the owner re-route
+ * (`APPROVAL_OWNER_REROUTE_SYSTEM_ID`), preferring one whose holder no longer
+ * decides, and decides on it in the same transaction, under the part's lock.
+ * The caller has checked the actor's right; an assignment needs an employee
+ * record, so a decider without one cannot decide.
+ */
+async function assignmentOfDecider(
+	context: RuntimeContext,
+	runtime: Runtime,
+	input: {
+		organizationId: string;
+		actorUserId: string;
+		request: StoredChangeRequest & { approvalWorkflowId: string };
+	},
+) {
+	const tx = txOf(context);
+	const { organizationId, request } = input;
+	const load = () =>
+		context.repository.loadSnapshot({ organizationId, workflowId: request.approvalWorkflowId });
+	const pendingOf = (snapshot: Awaited<ReturnType<typeof load>>) => {
+		const stage =
+			snapshot.status === "pending"
+				? snapshot.stages.find((candidate) => candidate.status === "pending")
+				: undefined;
+		const pending = stage?.assignments.filter((assignment) => assignment.status === "pending");
+		if (!stage || !pending?.length) {
+			throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
+		}
+		return { stageId: stage.id, pending };
+	};
+	const [actor] = await tx
+		.select({ id: employee.id })
+		.from(employee)
+		.where(and(eq(employee.organizationId, organizationId), eq(employee.userId, input.actorUserId)))
+		.limit(1);
+	if (!actor) {
+		throw new PersonalDetailsRefusal(
+			"not_allowed",
+			"Deciding a request needs an employee record to assign it to",
+		);
+	}
+	const snapshot = await load();
+	const { stageId, pending } = pendingOf(snapshot);
+	const own = pending.find((assignment) => assignment.approverEmployeeId === actor.id);
+	if (own) return { snapshot, assignment: { id: own.id, stageId } };
+
+	let source = pending[0];
+	for (const assignment of pending) {
+		const [holder] = await tx
+			.select({ userId: employee.userId })
+			.from(employee)
+			.where(
+				and(
+					eq(employee.organizationId, organizationId),
+					eq(employee.id, assignment.approverEmployeeId),
+				),
+			)
+			.limit(1);
+		const right = holder
+			? await resolvePersonalDetailsRight(tx, {
+					organizationId,
+					actorUserId: holder.userId,
+					employeeId: request.employeeId,
+				})
+			: null;
+		if (right?.kind !== "decider") {
+			source = assignment;
+			break;
+		}
+	}
+	if (!source)
+		throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
+	await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
+		organizationId,
+		workflowId: snapshot.id,
+		expectedVersion: snapshot.version,
+		idempotencyKey: `personal-details-change-decider:${source.id}:${actor.id}`,
+		principal: { kind: "system", systemId: APPROVAL_OWNER_REROUTE_SYSTEM_ID },
+		command: {
+			type: "reassign",
+			stageId,
+			fromEmployeeId: source.approverEmployeeId,
+			toEmployeeId: actor.id,
+		},
+	});
+	const moved = await load();
+	const taken = pendingOf(moved).pending.find(
+		(assignment) => assignment.approverEmployeeId === actor.id,
+	);
+	if (!taken) throw new Error("A re-routed personal details assignment was not found");
+	return { snapshot: moved, assignment: { id: taken.id, stageId } };
+}
+
+/**
+ * Someone who may decide now approves the request as asked, or rejects it with
+ * a reason for the employee, whether or not they were assigned it at submission
+ * (`assignmentOfDecider`); an assignee who no longer decides cannot. Deciders
+ * cannot amend it. The first decision settles it: anyone else's assignment ends
+ * with it.
  */
 export async function decidePersonalDetailsRequest(
 	input: {
@@ -585,31 +687,10 @@ export async function decidePersonalDetailsRequest(
 				);
 			}
 			refuseUnlessOpen(request);
-			const [assignment] = await tx
-				.select({ id: approvalStageAssignment.id, stageId: approvalStageAssignment.stageId })
-				.from(approvalStageAssignment)
-				.innerJoin(
-					employee,
-					and(
-						eq(employee.id, approvalStageAssignment.approverEmployeeId),
-						eq(employee.organizationId, approvalStageAssignment.organizationId),
-					),
-				)
-				.where(
-					and(
-						eq(approvalStageAssignment.organizationId, input.organizationId),
-						eq(approvalStageAssignment.workflowId, request.approvalWorkflowId),
-						eq(approvalStageAssignment.status, "pending"),
-						eq(employee.userId, input.actorUserId),
-					),
-				)
-				.limit(1);
-			if (!assignment) {
-				throw new PersonalDetailsRefusal("not_allowed", "The request is not assigned to you");
-			}
-			const snapshot = await context.repository.loadSnapshot({
+			const { assignment, snapshot } = await assignmentOfDecider(context, runtime, {
 				organizationId: input.organizationId,
-				workflowId: request.approvalWorkflowId,
+				actorUserId: input.actorUserId,
+				request,
 			});
 			const command: Extract<ApprovalWorkflowCommand, { type: "approve" | "reject" }> =
 				input.decision === "approve"
@@ -870,11 +951,13 @@ function maskedView(value: BankAccountValue): BankAccountView {
  * The open requests among `requestIds` the viewer may decide, as the approval
  * inbox shows them: the bank account in force today in the organization's
  * timezone next to the asked one, both IBANs masked. A request the viewer may
- * no longer decide (their payroll access no longer covers the employee) is left
- * out, even while an assignment of theirs is still pending.
+ * not decide now (their payroll access no longer covers the employee) is left
+ * out, even while an assignment of theirs is still pending. A null viewer is the
+ * inbox's decision discovery, which finds an assignment's target and shows its
+ * card to no one: the decision checks the actor's right itself.
  */
 export async function loadPersonalDetailsRequestCards(
-	input: { organizationId: string; viewerUserId: string; requestIds: readonly string[] },
+	input: { organizationId: string; viewerUserId: string | null; requestIds: readonly string[] },
 	dependencies: PersonalDetailsRequestDependencies = {},
 ): Promise<PersonalDetailsRequestCard[]> {
 	const database = dependencies.database ?? applicationDatabase;
@@ -887,12 +970,14 @@ export async function loadPersonalDetailsRequestCards(
 	for (const id of ids) {
 		const request = await loadChangeRequest(database, { organizationId: input.organizationId, id });
 		if (request?.status !== "open") continue;
-		const right = await resolvePersonalDetailsRight(database, {
-			organizationId: input.organizationId,
-			actorUserId: input.viewerUserId,
-			employeeId: request.employeeId,
-		});
-		if (right.kind !== "decider") continue;
+		if (input.viewerUserId !== null) {
+			const right = await resolvePersonalDetailsRight(database, {
+				organizationId: input.organizationId,
+				actorUserId: input.viewerUserId,
+				employeeId: request.employeeId,
+			});
+			if (right.kind !== "decider") continue;
+		}
 		const history = await loadBankAccountHistory(database, {
 			organizationId: input.organizationId,
 			employeeId: request.employeeId,

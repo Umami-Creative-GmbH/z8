@@ -1217,6 +1217,9 @@ function canDecideRequest({
 	if (request.approverId === actorEmployeeId || includeAllApprovers === true) {
 		return true;
 	}
+	if (canonicalDeciderOf(request)?.decidesByCurrentRight === true) {
+		return true;
+	}
 	if (
 		coveredApproverIds?.includes(request.approverId) &&
 		isDeputyDecisionEntityType(request.entityType)

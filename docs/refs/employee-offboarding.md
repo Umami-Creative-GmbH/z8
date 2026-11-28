@@ -136,6 +136,13 @@ leaver (`releaseLeavingPersonalDetailsDecider`), under the request's part lock:
   decide (an org admin with an employee record, or a covering payroll access
   grant), retrying the failed task re-routes the request and resolves the review.
 
+Outside departures, who may decide such a request follows the rule at read and
+decide time, not its assignments: the inbox shows it to every current decider
+but the requester, and a decider without a pending assignment takes one over
+through the same re-route when deciding (`decidePersonalDetailsRequest`), so a
+demoted admin or a revoked grant never strands it. The release still matters for
+notifying a new decider and for the `no_reviewer` review.
+
 ## Scoped manual retry
 
 **Retry** on a failed follow-up item queues exactly that task of that

@@ -21,7 +21,8 @@ vi.mock("@/db", () => ({
 
 // The kind's inbox type has no legacy handler.
 vi.mock("@/lib/approvals/inbox/source-adapters", () => ({
-	isSupportedInboxType: (type: string) => type === "time_entry" || type === "travel_expense_claim",
+	isSupportedInboxType: (type: string) =>
+		["time_entry", "travel_expense_claim", "personal_details_change_request"].includes(type),
 	getSupportedInboxHandler: () => null,
 }));
 
@@ -47,7 +48,26 @@ vi.mock("@/lib/approvals/inbox/canonical-inbox-reads", () => {
 		count: async () => 1,
 		decide: decideMock,
 	};
-	return { CANONICAL_INBOX_READS: [read], ordinaryWorkPeriodInboxRead: null };
+	// A kind whose decision follows the actor's current right, not the listed assignment (#2072).
+	const byRight = {
+		...target,
+		id: "assignment-7",
+		entityType: "personal_details_change_request",
+		entityId: "source-7",
+		workflowKind: "personal_details_change",
+	};
+	const byRightRead = {
+		type: "personal_details_change_request",
+		workflowTypes: ["personal_details_change"],
+		decidesByCurrentRight: true,
+		load: async (input: { assignmentId?: string; assignmentIds?: string[] }) =>
+			input.assignmentId === byRight.id || input.assignmentIds?.includes(byRight.id)
+				? [{ item: { id: byRight.id }, decisionTarget: byRight }]
+				: [],
+		count: async () => 1,
+		decide: decideMock,
+	};
+	return { CANONICAL_INBOX_READS: [read, byRightRead], ordinaryWorkPeriodInboxRead: null };
 });
 
 vi.mock("@/lib/logger", () => ({ createLogger: () => ({ error: vi.fn() }) }));
@@ -105,6 +125,48 @@ describe("deciding a registered canonical kind in the inbox", () => {
 				actorEmployeeId: "employee-1",
 				organizationId: "org-1",
 				includeAllApprovers: true,
+			}),
+		).rejects.toThrow();
+		expect(decideMock).not.toHaveBeenCalled();
+	});
+
+	it("refuses someone who holds no listed assignment of a kind deciding by assignment", async () => {
+		await expect(
+			approveApprovalInboxItem({
+				approvalId: "assignment-9",
+				actorEmployeeId: "someone-else",
+				organizationId: "org-1",
+			}),
+		).rejects.toThrow("Approval not found");
+		const bulk = await bulkApproveApprovalInboxItems({
+			approvalIds: ["assignment-9"],
+			actorEmployeeId: "someone-else",
+			organizationId: "org-1",
+		});
+		expect(bulk.failed).toEqual([expect.objectContaining({ code: "not_found" })]);
+		expect(decideMock).not.toHaveBeenCalled();
+	});
+
+	it("leaves the right to a kind deciding by the actor's current right, never the requester", async () => {
+		await expect(
+			approveApprovalInboxItem({
+				approvalId: "assignment-7",
+				actorEmployeeId: "someone-else",
+				organizationId: "org-1",
+			}),
+		).resolves.toMatchObject({ id: "assignment-7", status: "approved" });
+		expect(decideMock).toHaveBeenCalledWith(
+			expect.objectContaining({
+				actorEmployeeId: "someone-else",
+				target: expect.objectContaining({ approverId: "manager-1" }),
+			}),
+		);
+		decideMock.mockClear();
+		await expect(
+			approveApprovalInboxItem({
+				approvalId: "assignment-7",
+				actorEmployeeId: "employee-1",
+				organizationId: "org-1",
 			}),
 		).rejects.toThrow();
 		expect(decideMock).not.toHaveBeenCalled();

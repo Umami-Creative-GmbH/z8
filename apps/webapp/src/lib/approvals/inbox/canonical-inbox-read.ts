@@ -120,4 +120,12 @@ export interface CanonicalInboxRead {
 	 * type's legacy handler decides (the ordinary work-period kinds).
 	 */
 	decide?(input: CanonicalInboxDecisionInput): Promise<void>;
+	/**
+	 * Who may decide follows the actor's current right, not who holds the listed
+	 * assignment (personal details, #2072): `decide` judges that right itself and
+	 * decides through any pending assignment of the workflow, so the inbox does
+	 * not require the actor to hold the one it lists. Its own pre-checks (no
+	 * self-decision, a decidable target, a rejection reason) still apply.
+	 */
+	readonly decidesByCurrentRight?: boolean;
 }
