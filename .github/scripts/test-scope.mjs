@@ -40,6 +40,7 @@ export function checkTestResults(needs, { integrationEnabled = true } = {}) {
   const jobs = {
     "unit-tests": Object.values(scopes).some(Boolean),
     "integration-tests": scopes.webapp && integrationEnabled,
+    typecheck: scopes.webapp,
   };
   const summary = [];
   for (const [job, selected] of Object.entries(jobs)) {

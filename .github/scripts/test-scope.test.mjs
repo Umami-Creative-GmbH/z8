@@ -35,12 +35,23 @@ function results(scopes = all) {
     changes: { result: "success", outputs: Object.fromEntries(Object.entries(scopes).map(([name, value]) => [name, String(value)])) },
     "unit-tests": { result: Object.values(scopes).some(Boolean) ? "success" : "skipped" },
     "integration-tests": { result: scopes.webapp ? "success" : "skipped" },
+    typecheck: { result: scopes.webapp ? "success" : "skipped" },
   };
 }
+test("the required check rejects a failed, cancelled, missing or unexpectedly selected typecheck", () => {
+  for (const result of ["failure", "cancelled", "skipped", undefined]) {
+    const needs = results();
+    needs.typecheck.result = result;
+    assert.throws(() => checkTestResults(needs), /typecheck/);
+  }
+  const unselected = results({ ...none, workspace: true });
+  unselected.typecheck.result = "success";
+  assert.throws(() => checkTestResults(unselected), /typecheck/);
+});
 test("the required check accepts success and deliberately unselected groups", () => {
-  assert.deepEqual(checkTestResults(results()), ["unit-tests: success", "integration-tests: success"]);
-  assert.deepEqual(checkTestResults(results({ ...none, workspace: true })), ["unit-tests: success", "integration-tests: skipped"]);
-  assert.deepEqual(checkTestResults(results(none)), ["unit-tests: skipped", "integration-tests: skipped"]);
+  assert.deepEqual(checkTestResults(results()), ["unit-tests: success", "integration-tests: success", "typecheck: success"]);
+  assert.deepEqual(checkTestResults(results({ ...none, workspace: true })), ["unit-tests: success", "integration-tests: skipped", "typecheck: skipped"]);
+  assert.deepEqual(checkTestResults(results(none)), ["unit-tests: skipped", "integration-tests: skipped", "typecheck: skipped"]);
 });
 test("the required check rejects failed, cancelled, missing or unexpectedly skipped jobs", () => {
   for (const job of ["unit-tests", "integration-tests"]) {

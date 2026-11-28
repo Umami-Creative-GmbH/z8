@@ -21,9 +21,9 @@ test("actual PostgreSQL condition requires successful combined shards except exp
     assert.equal(Boolean(evaluate(needs, { event_name: event, event: { pull_request: { draft } } }, { diagnose_integration: override }, () => cancelled, { POSTGRES_INTEGRATION_TESTS_ENABLED: enabled })), expected, JSON.stringify({ enabled, webapp, unit, changes, event, override, cancelled, draft }));
   }
 });
-test("the required summary receives scope selection and both test results", () => {
+test("the required summary receives scope selection and every test result", () => {
   const summary = tests.split("  tests:\n")[1].split("    runs-on:")[0];
-  assert.match(summary, /needs: \[changes, unit-tests, integration-tests\]/);
+  assert.match(summary, /needs: \[changes, unit-tests, integration-tests, typecheck\]/);
 });
 test("privileged cleanup executes trusted default-branch code with no producer checkout", () => {
   assert.match(maintenance, /pull_request_target:\s+types: \[closed\]/);
