@@ -1,6 +1,6 @@
 import { and, eq, gte, inArray, lte } from "drizzle-orm";
 import { DateTime } from "luxon";
-import { approvalRequest, auditLog, type auditPackRequest, db, timeEntry } from "@/db";
+import { approvalRequest, type auditPackRequest, db, timeEntry } from "@/db";
 import { auditExportOrchestrator, type HardenExportResult } from "@/lib/audit-export";
 import type { AppendAssuranceReport } from "@/lib/time-tracking/append-assurance";
 import {
@@ -22,6 +22,7 @@ import { assembleAuditPackZip } from "../domain/bundle-assembler";
 import { buildCorrectionClosure } from "../domain/correction-lineage-builder";
 import { buildEntryChainEvidence } from "../domain/entry-chain-builder";
 import type { CorrectionLinkNode, LineageLinkNode } from "../domain/types";
+import { loadAuditPackAuditEvents } from "./audit-pack-audit-events";
 import { auditPackRequestRepository } from "./request-repository";
 
 export type AuditPackExecutionStatus =
@@ -402,16 +403,10 @@ const defaultDependencies: AuditPackOrchestratorDependencies = {
 			organizationId,
 		);
 
-		const auditLogs = await db.query.auditLog.findMany({
-			where: and(
-				eq(auditLog.organizationId, organizationId),
-				gte(auditLog.timestamp, typedExpanded.request.startDate),
-				lte(auditLog.timestamp, typedExpanded.request.endDate),
-			),
-			columns: {
-				id: true,
-				timestamp: true,
-			},
+		const auditLogs = await loadAuditPackAuditEvents(db, {
+			organizationId,
+			start: typedExpanded.request.startDate,
+			end: typedExpanded.request.endDate,
 		});
 
 		const timelineEvents = buildAuditTimeline([

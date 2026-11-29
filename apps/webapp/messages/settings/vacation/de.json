@@ -351,6 +351,7 @@
         "notFound": "Die Person oder der Zeitraum wurde nicht gefunden.",
         "openEnded": "Ab {from}, unbefristet",
         "overlap": "Der Zeitraum überschneidet sich mit einem anderen Zeitraum dieser Person.",
+        "pageTitle": "Schwerbehindertenstatus",
         "removed": "Zeitraum der Schwerbehinderung gelöscht",
         "save": "Zeitraum speichern",
         "saved": "Zeitraum der Schwerbehinderung gespeichert",

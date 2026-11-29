@@ -1,3 +1,4 @@
+import { Temporal } from "temporal-polyfill";
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { SevereDisabilityDates } from "./types";
 

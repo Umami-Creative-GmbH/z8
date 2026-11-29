@@ -32,6 +32,7 @@ import {
 } from "@/db";
 import { balanceAdjustment, customer, organizationVehicle, projectTask } from "@/db/schema";
 import { env } from "@/env";
+import { withoutSevereDisabilityAuditEntries } from "@/lib/absences/severe-disability/audit-filter";
 import { loadWorkPoliciesForExport } from "@/lib/work-policy/policy-queries";
 import {
 	type AuthUserDisplayNameInput,
@@ -1194,7 +1195,11 @@ export async function* streamAuditLogs(organizationId: string): AsyncGenerator<
 
 	while (hasMore) {
 		const batch = await db.query.auditLog.findMany({
-			where: eq(auditLog.organizationId, organizationId),
+			// Never the severe disability record's entries, in any data export (#2138).
+			where: and(
+				eq(auditLog.organizationId, organizationId),
+				withoutSevereDisabilityAuditEntries(),
+			),
 			limit: BATCH_SIZE,
 			offset,
 			// The id tiebreaker keeps offset pages stable when timestamps collide.

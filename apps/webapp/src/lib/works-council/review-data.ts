@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, lt, lte, ne } from "drizzle-orm";
+import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import {
@@ -11,7 +11,7 @@ import {
 	type WorksCouncilAbsenceVisibility,
 	type WorksCouncilIdentityVisibility,
 } from "@/db/schema";
-import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
+import { withoutSevereDisabilityAuditEntries } from "@/lib/absences/severe-disability/audit-filter";
 import { dateFromInstant, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
@@ -201,7 +201,7 @@ async function queryAuditChanges({
 				gte(auditLog.timestamp, dateRangeStart),
 				lte(auditLog.timestamp, dateRangeEnd),
 				// The severe disability record's entries reach only holders of its permission (#2138).
-				ne(auditLog.entityType, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE),
+				withoutSevereDisabilityAuditEntries(),
 			),
 		);
 }

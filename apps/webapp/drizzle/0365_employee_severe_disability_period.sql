@@ -45,7 +45,9 @@ CREATE INDEX IF NOT EXISTS "employeeSevereDisabilityPeriod_org_employee_idx" ON 
 DO $$
 BEGIN
 	IF NOT EXISTS (
-		SELECT 1 FROM pg_constraint WHERE conname = 'employee_severe_disability_period_no_overlap'
+		SELECT 1 FROM pg_constraint
+		WHERE conname = 'employee_severe_disability_period_no_overlap'
+			AND conrelid = 'public.employee_severe_disability_period'::regclass
 	) THEN
 		ALTER TABLE "employee_severe_disability_period"
 			ADD CONSTRAINT "employee_severe_disability_period_no_overlap"

@@ -85,6 +85,24 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		expect(upgraded.releaseOverlap).toContain("pre_exam_day");
 	});
 
+	it("adds the severe disability exclusion even when another table has a constraint of that name (#2138)", async () => {
+		await pool.query(`ALTER TABLE "employee_severe_disability_period"
+			DROP CONSTRAINT "employee_severe_disability_period_no_overlap"`);
+		await pool.query(`ALTER TABLE "organization_statutory_preference"
+			ADD CONSTRAINT "employee_severe_disability_period_no_overlap" CHECK (true)`);
+		try {
+			await installStatutoryFoundation(pool);
+			const { rows } = await pool.query<{ table: string }>(
+				`SELECT conrelid::regclass::text AS table FROM pg_constraint
+				 WHERE conname = 'employee_severe_disability_period_no_overlap' AND contype = 'x'`,
+			);
+			expect(rows).toEqual([{ table: "employee_severe_disability_period" }]);
+		} finally {
+			await pool.query(`ALTER TABLE "organization_statutory_preference"
+				DROP CONSTRAINT IF EXISTS "employee_severe_disability_period_no_overlap"`);
+		}
+	});
+
 	it("adds the severe disability periods' overlap exclusion to a pushed table (#2138)", async () => {
 		const before = await snapshot();
 		await pool.query(`ALTER TABLE "employee_severe_disability_period"

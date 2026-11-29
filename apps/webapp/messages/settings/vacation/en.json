@@ -351,6 +351,7 @@
         "notFound": "The employee or period was not found.",
         "openEnded": "From {from}, open-ended",
         "overlap": "The period overlaps another period of this employee.",
+        "pageTitle": "Severe disability status",
         "removed": "Severe disability period deleted",
         "save": "Save period",
         "saved": "Severe disability period saved",

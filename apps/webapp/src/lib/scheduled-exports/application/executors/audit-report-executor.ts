@@ -6,6 +6,7 @@
  */
 import { and, eq, gte, lte } from "drizzle-orm";
 import { auditLog, db } from "@/db";
+import { withoutSevereDisabilityAuditEntries } from "@/lib/absences/severe-disability/audit-filter";
 import { dateFromInstant } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { uploadExport } from "@/lib/storage/export-s3-client";
@@ -60,6 +61,8 @@ export class AuditReportExecutor implements IReportExecutor {
 				eq(auditLog.organizationId, organizationId),
 				gte(auditLog.timestamp, dateFromInstant(dateRange.start.toInstant())),
 				lte(auditLog.timestamp, dateFromInstant(dateRange.end.toInstant())),
+				// The report goes to recipients outside Z8: never the severe disability record (#2138).
+				withoutSevereDisabilityAuditEntries(),
 			];
 
 			// Fetch audit logs
