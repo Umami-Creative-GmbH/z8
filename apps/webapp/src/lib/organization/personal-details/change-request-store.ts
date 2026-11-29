@@ -41,10 +41,11 @@ export type DatedChangeRequestValues = (
 /**
  * A child request (#2109): one action on one child, with no valid-from. A
  * correction or removal names its child and keeps the child as recorded when
- * asked (`original`), so it stays readable once the child is removed.
+ * asked (`original`), so it stays readable once the child is removed. An
+ * addition names the child it created once approved, and none before.
  */
 export type ChildChangeRequestValues = { part: "child"; validFrom: null } & (
-	| { childAction: "add"; childId: null; original: null; proposed: ChildValue }
+	| { childAction: "add"; childId: string | null; original: null; proposed: ChildValue }
 	| { childAction: "correct"; childId: string; original: ChildValue; proposed: ChildValue }
 	| { childAction: "remove"; childId: string; original: ChildValue; proposed: null }
 );
@@ -122,7 +123,7 @@ function childValuesOf(row: Row): ChildChangeRequestValues {
 			part: "child",
 			validFrom: null,
 			childAction: "add",
-			childId: null,
+			childId: row.childId,
 			original: null,
 			proposed: childValue(row.proposed),
 		};
@@ -377,6 +378,24 @@ export async function settleChangeRequest(
 		)
 		.returning({ id: personalDetailsChangeRequest.id });
 	return updated.length === 1;
+}
+
+/** Records on an approved addition the child its approval created. */
+export async function recordAddedChild(
+	client: Client,
+	input: { organizationId: string; id: string; childId: string },
+): Promise<void> {
+	await client
+		.update(personalDetailsChangeRequest)
+		.set({ childId: input.childId })
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.id, input.id),
+				eq(personalDetailsChangeRequest.organizationId, input.organizationId),
+				eq(personalDetailsChangeRequest.childAction, "add"),
+				eq(personalDetailsChangeRequest.status, "approved"),
+			),
+		);
 }
 
 /** The employee's requests, latest first; open ones are never cut off by the limit. */

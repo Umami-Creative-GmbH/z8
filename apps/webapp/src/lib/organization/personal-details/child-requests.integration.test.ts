@@ -395,6 +395,27 @@ describe("child requests", () => {
 			]);
 		});
 
+		it("keeps the id of the child an approved addition created, and none for an addition not approved", async () => {
+			const approved = await request(worker, { action: "add", value: LENA });
+			const rejected = await request(worker, { action: "add", value: LENA });
+			await decide(admin, approved.requestId, "approve");
+			await decide(admin, rejected.requestId, "reject", "Asked twice");
+
+			const [lena] = (await childrenOf(worker)) ?? [];
+			expect(lena?.id).toEqual(expect.any(String));
+			const requests = await ownRequests(worker);
+			expect(requests.find((entry) => entry.id === approved.requestId)).toMatchObject({
+				action: "add",
+				status: "approved",
+				childId: lena?.id,
+			});
+			expect(requests.find((entry) => entry.id === rejected.requestId)).toMatchObject({
+				action: "add",
+				status: "rejected",
+				childId: null,
+			});
+		});
+
 		it("approves at once when no one but the requester may decide", async () => {
 			organizationId = await fixture.createOrganization();
 			const sole = await fixture.seedEmployee({ organizationId, role: "admin" });

@@ -364,7 +364,7 @@ export const personalDetailsChangeRequest = pgTable(
 		validFrom: date("valid_from", { mode: "string" }),
 		/** A child request's action; null for every other part. */
 		childAction: text("child_action").$type<"add" | "correct" | "remove">(),
-		/** The child a correction or removal is about. */
+		/** The child a correction or removal is about, or the child an approved addition created. */
 		childId: uuid("child_id"),
 		/** The employee's optional note for the decider; required for a child removal. */
 		reason: text("reason"),
@@ -395,7 +395,7 @@ export const personalDetailsChangeRequest = pgTable(
 		uniqueIndex("personalDetailsChangeRequest_open_idx")
 			.on(table.organizationId, table.employeeId, table.part)
 			.where(sql`${table.status} = 'open' AND ${table.part} <> 'child'`),
-		// One open request per recorded child; an addition names none, so any number may be open.
+		// One open request per recorded child; an open addition names none, so any number may be open.
 		uniqueIndex("personalDetailsChangeRequest_open_child_idx")
 			.on(table.organizationId, table.childId)
 			.where(sql`${table.status} = 'open' AND ${table.childId} IS NOT NULL`),
@@ -413,7 +413,7 @@ export const personalDetailsChangeRequest = pgTable(
 			sql`(${table.part} <> 'child' AND ${table.childAction} IS NULL AND ${table.childId} IS NULL
 					AND ${table.validFrom} IS NOT NULL AND ${table.proposed} IS NOT NULL)
 				OR (${table.part} = 'child' AND ${table.validFrom} IS NULL AND (
-					(${table.childAction} IS NOT DISTINCT FROM 'add' AND ${table.childId} IS NULL AND ${table.proposed} IS NOT NULL)
+					(${table.childAction} IS NOT DISTINCT FROM 'add' AND (${table.childId} IS NULL OR ${table.status} = 'approved') AND ${table.proposed} IS NOT NULL)
 					OR (${table.childAction} IS NOT DISTINCT FROM 'correct' AND ${table.childId} IS NOT NULL AND ${table.proposed} IS NOT NULL)
 					OR (${table.childAction} IS NOT DISTINCT FROM 'remove' AND ${table.childId} IS NOT NULL AND ${table.proposed} IS NULL AND ${table.reason} IS NOT NULL)))`,
 		),
