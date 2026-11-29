@@ -44,7 +44,10 @@ describe("youth minimum vacation allowance (#2135)", () => {
 		);
 	}
 
-	async function vacationPolicy(expiryRules: "german" | "policy_terms" | null) {
+	async function vacationPolicy(
+		expiryRules: "german" | "policy_terms" | null,
+		options: { annualDays?: string; separateTerms?: boolean } = {},
+	) {
 		const [created] = await fixture.db
 			.insert(vacationAllowance)
 			.values({
@@ -52,7 +55,7 @@ describe("youth minimum vacation allowance (#2135)", () => {
 				name: `Vacation ${crypto.randomUUID()}`,
 				startDate: "2027-01-01",
 				isCompanyDefault: false,
-				defaultAnnualDays: "20",
+				defaultAnnualDays: options.annualDays ?? "20",
 				statutoryMinimumDays: "20",
 				accrualType: "annual",
 				createdBy: fixture.ownerUserId,
@@ -63,6 +66,9 @@ describe("youth minimum vacation allowance (#2135)", () => {
 				organizationId: fixture.organizationId,
 				policyId: created.id,
 				expiryRules,
+				...(options.separateTerms
+					? { extraDaysSeparateTerms: true, extraDaysTermsBasis: "Contract § 7" }
+					: {}),
 				classifiedBy: fixture.ownerUserId,
 			});
 		}
@@ -122,8 +128,50 @@ describe("youth minimum vacation allowance (#2135)", () => {
 		for (const employeeId of [unclassified, ownTerms]) {
 			const balance = await allowanceOf(employeeId);
 			expect(balance?.allowanceDays).toBe(20);
-			expect(balance?.allowance.statutoryMinimum).toBeUndefined();
+			expect(balance?.allowance.statutoryMinimum).toEqual({
+				policyDays: 20,
+				youth: null,
+				days: 20,
+			});
 		}
+	});
+
+	it("reports an adult's effective statutory minimum without a youth minimum", async () => {
+		const policyId = await vacationPolicy("german");
+		const employeeId = await minorUnder(policyId);
+		await fixture.pool.query("update employee set birthday=$1 where id=$2", [
+			new Date("1990-06-01T00:00:00.000Z"),
+			employeeId,
+		]);
+		await admit();
+
+		expect((await allowanceOf(employeeId))?.allowance.statutoryMinimum).toEqual({
+			policyDays: 20,
+			youth: null,
+			days: 20,
+		});
+	});
+
+	it("counts the youth minimum as statutory, not extra, leave under separate terms", async () => {
+		const ownLeave = async (annualDays: string) => {
+			const policyId = await vacationPolicy("german", { annualDays, separateTerms: true });
+			const employeeId = await minorUnder(policyId);
+			await admit();
+			const { yearLeave } = await loadVacationBalances(fixture.db, {
+				organizationId: fixture.organizationId,
+				employeeIds: [employeeId],
+				year: 2027,
+				timezone: "UTC",
+			});
+			return Object.fromEntries(
+				(yearLeave.get(employeeId)?.leave ?? [])
+					.filter((item) => item.earningYear === 2027)
+					.map((item) => [item.portion, item.capacity]),
+			);
+		};
+
+		expect(await ownLeave("24")).toEqual({ statutory: 25, extra: 0 });
+		expect(await ownLeave("30")).toEqual({ statutory: 25, extra: 5 });
 	});
 
 	it("keeps the policy allowance while the rollout gate is closed", async () => {

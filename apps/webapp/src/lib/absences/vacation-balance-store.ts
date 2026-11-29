@@ -42,6 +42,7 @@ import {
 	calculateVacationBalance,
 	type OwnYearLeaveTerms,
 	ownYearLeave,
+	ownYearStatutoryDays,
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
@@ -339,7 +340,7 @@ export async function loadVacationBalances(
 	// German statutory entitlement (#2135) follows the policies' German designation, behind the gate.
 	const germanStatutoryPolicyIds = policyCalculationsEnabled
 		? await loadGermanStatutoryPolicyIds(database, { organizationId, periods })
-		: new Set<string>();
+		: undefined;
 	const policies = new Map<string, WeightedVacationPolicy>();
 	const configurations = new Map<string, VacationBalanceConfiguration>();
 	for (const [employeeId, employeePeriods] of periods) {
@@ -495,18 +496,15 @@ export async function loadVacationBalances(
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
 		});
-		const statutoryMinimum = Number(employeePolicy.statutoryMinimumDays);
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
 			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
-			// A custom allowance is final and never prorated; the statutory days stay the policy's.
-			statutoryDays:
-				allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance"
-					? statutoryMinimum
-					: Number(employeePolicy.defaultAnnualDays) > 0
-						? (statutoryMinimum / Number(employeePolicy.defaultAnnualDays)) *
-							(allowanceDays + (sums.accrual ?? 0))
-						: statutoryMinimum,
+			// The effective statutory minimum's share, so a youth minimum is never extra days (#2135).
+			statutoryDays: ownYearStatutoryDays({
+				policy: employeePolicy,
+				allowance,
+				earnedDays: allowanceDays + (sums.accrual ?? 0),
+			}),
 		};
 		// Historical leave HR restored into this year (#2087) keeps its own earning year and policy.
 		const restored = [

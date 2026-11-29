@@ -87,6 +87,39 @@ export interface OwnYearLeaveTerms {
 	statutoryDays: number;
 }
 
+/**
+ * The statutory days of the year's own leave (`OwnYearLeaveTerms.statutoryDays`): the share of
+ * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
+ * is that minimum's share of the full allowance, applied to the earned days, all of a floored
+ * prorated allowance, and never more than the earned days; a youth minimum is statutory, never
+ * extra contractual leave. Without one, the policy's ratio of statutory to annual days applies.
+ * A custom allowance is final, so its statutory days stay the statutory minimum.
+ */
+export function ownYearStatutoryDays(input: {
+	policy: { defaultAnnualDays: string; statutoryMinimumDays: string };
+	allowance: ProratedAllowance;
+	/** The year's earned own days: the allowance and the accrual to date. */
+	earnedDays: number;
+}): number {
+	const { allowance, earnedDays } = input;
+	const custom = allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance";
+	const effective = allowance.statutoryMinimum;
+	if (effective?.youth) {
+		if (custom) return effective.days;
+		const floored =
+			allowance.reason.kind === "prorated" &&
+			allowance.reason.employments.some((employment) => employment.floorApplied);
+		const share =
+			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
+		const statutory = floored ? effective.days : share * earnedDays;
+		return round2(Math.max(0, Math.min(earnedDays, statutory)));
+	}
+	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
+	const annual = Number(input.policy.defaultAnnualDays);
+	if (custom) return statutoryMinimum;
+	return annual > 0 ? (statutoryMinimum / annual) * earnedDays : statutoryMinimum;
+}
+
 /** The year's own earned days as earning-year leave, split only under separate terms. */
 export function ownYearLeave(
 	year: number,

@@ -34,7 +34,8 @@ export function resolveWeightedVacationPolicy(
 		workingWeeks?: readonly WorkingWeekPeriod[];
 		/**
 		 * The policies designated for German leave rules (#2057, #2080), whose periods get German
-		 * statutory entitlement such as the youth minimum (#2135). Only behind the rollout gate.
+		 * statutory entitlement such as the youth minimum (#2135). Passed only behind the rollout
+		 * gate, which also makes the allowance report its effective statutory minimum.
 		 */
 		germanStatutoryPolicyIds?: ReadonlySet<string>;
 	},
@@ -144,6 +145,7 @@ export function resolveWeightedVacationPolicy(
 			defaultAnnualDays: annual.toFixed(2),
 			statutoryMinimumDays: minimum.toFixed(2),
 			allowanceRates,
+			...(input.germanStatutoryPolicyIds ? { statutoryMinimumAssessed: true } : {}),
 		},
 		configuration: { status: resolved ? "resolved" : "legacy" },
 	};

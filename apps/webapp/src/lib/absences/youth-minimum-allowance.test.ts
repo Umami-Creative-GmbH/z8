@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { createTestTolgee } from "@/test/render-with-translations";
 import { explainVacationAllowance } from "./prorated-allowance-explanation";
+import { ownYearStatutoryDays } from "./vacation-calculator";
 import {
 	type AllowanceRate,
 	type EmploymentStint,
@@ -126,8 +127,8 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			birthday: "2010-06-01",
 			employments: [stint("2026-09-01")],
 		});
-		// 4 months of the 25-day youth minimum: 8.33 days.
-		expect(allowance.days).toBe(8.33);
+		// 4 months of the 25-day youth minimum: 8.333…, rounded up once to 8.34 days.
+		expect(allowance.days).toBe(8.34);
 	});
 
 	it("does not apply to a policy period without the German designation", () => {
@@ -137,6 +138,150 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 		});
 		expect(allowance.days).toBe(20);
 		expect(allowance.statutoryMinimum).toBeUndefined();
+	});
+
+	describe("a year only partly under a German-designated policy", () => {
+		const halves = (referenceAnnualDays: number) => [
+			germanRate("2026-01-01", "2026-06-30", 5, { referenceAnnualDays }),
+			germanRate("2026-07-01", "2026-12-31", 5, {
+				referenceAnnualDays,
+				germanStatutoryEntitlement: false,
+			}),
+		];
+
+		it("floors only the German share: 12.5 + 10 = 22.5 days on a 20-day policy", () => {
+			const allowance = allowanceOf({ birthday: "2010-06-01", rates: halves(20) });
+			expect(allowance.days).toBe(22.5);
+			expect(allowance.statutoryMinimum).toMatchObject({
+				days: 22.5,
+				youth: { days: 12.5, raisedAllowance: true, coversEmployedDates: false },
+			});
+		});
+
+		it("keeps the non-German share's own amount: 12.5 + 5 = 17.5 days on a 10-day policy", () => {
+			expect(allowanceOf({ birthday: "2010-06-01", rates: halves(10) }).days).toBe(17.5);
+		});
+	});
+
+	describe("rounding once at the end", () => {
+		it("prorates the unrounded youth rate: hired 1 November, 25 × 5/6 × 2/12 = 3.4722 → 3.48", () => {
+			const allowance = allowanceOf({
+				birthday: "2008-06-01",
+				employments: [stint("2026-11-01")],
+			});
+			expect(allowance.days).toBe(3.48);
+		});
+
+		it("rounds a prorated leaver's youth share up once: 16.67 × 6/12 → 8.34 on a 4-day week", () => {
+			const allowance = allowanceOf({
+				birthday: "2008-06-01",
+				rates: [germanRate("2026-01-01", "2026-12-31", 4)],
+				employments: [stint("2020-01-01", "2026-06-30")],
+			});
+			expect(allowance.reason.kind).toBe("prorated");
+			expect(allowance.days).toBe(8.34);
+		});
+
+		it("still rounds a fraction of ½ day or more up to a whole day", () => {
+			// 27 Werktage × 5/6 = 22.5 × 1/12 = 1.875 → 2 (BUrlG § 5 Abs. 2).
+			const allowance = allowanceOf({
+				birthday: "2009-06-01",
+				employments: [stint("2026-12-01")],
+			});
+			expect(allowance.days).toBe(2);
+		});
+
+		it("keeps an exact two-decimal youth share: 25 × 3/12 = 6.25", () => {
+			const allowance = allowanceOf({
+				birthday: "2010-06-01",
+				employments: [stint("2026-10-01")],
+			});
+			expect(allowance.days).toBe(6.25);
+		});
+	});
+
+	describe("the effective statutory minimum", () => {
+		const assessed = (birthday: string | null, rates: AllowanceRate[]) =>
+			resolveVacationAllowance({
+				policy: {
+					defaultAnnualDays: "20",
+					accrualType: "annual",
+					prorateInStartAndExitYear: true,
+					statutoryMinimumDays: "20",
+					allowanceRates: rates,
+					statutoryMinimumAssessed: true,
+				},
+				employments: [stint("2020-01-01")],
+				birthday: birthday ? parsePlainDate(birthday) : null,
+				year: 2026,
+			});
+
+		it("is reported for an adult, without a youth minimum", () => {
+			expect(
+				assessed("1990-01-01", [germanRate("2026-01-01", "2026-12-31")]).statutoryMinimum,
+			).toEqual({ policyDays: 20, youth: null, days: 20 });
+		});
+
+		it("is reported for a minor under a policy without the German designation", () => {
+			expect(
+				assessed("2010-06-01", [
+					germanRate("2026-01-01", "2026-12-31", 5, { germanStatutoryEntitlement: false }),
+				]).statutoryMinimum,
+			).toEqual({ policyDays: 20, youth: null, days: 20 });
+		});
+	});
+
+	describe("the statutory share of the year's own leave", () => {
+		const shareOf = (referenceAnnualDays: number, employments?: EmploymentStint[]) => {
+			const allowance = allowanceOf({
+				birthday: "2010-06-01",
+				rates: [germanRate("2026-01-01", "2026-12-31", 5, { referenceAnnualDays })],
+				employments,
+			});
+			return ownYearStatutoryDays({
+				policy: {
+					defaultAnnualDays: String(referenceAnnualDays),
+					statutoryMinimumDays: "20",
+				},
+				allowance,
+				earnedDays: allowance.days,
+			});
+		};
+
+		it("counts the whole youth minimum as statutory on a 24-day policy", () => {
+			expect(shareOf(24)).toBe(25);
+		});
+
+		it("counts the youth minimum, not the policy's 20 days, as statutory on a 30-day policy", () => {
+			expect(shareOf(30)).toBe(25);
+		});
+
+		it("prorates the statutory share with a part-year allowance", () => {
+			// Hired 1 March on a 30-day policy: 10/12 × 30 = 25 earned, 10/12 × 25 statutory.
+			expect(shareOf(30, [stint("2026-03-01")])).toBe(20.83);
+		});
+
+		it("keeps an adult's statutory share at the policy's ratio", () => {
+			const allowance = resolveVacationAllowance({
+				policy: {
+					defaultAnnualDays: "30",
+					accrualType: "annual",
+					prorateInStartAndExitYear: true,
+					statutoryMinimumDays: "20",
+				},
+				// Hired 1 August: 5/12 × 30 = 12.5 → 13 days, 20/30 of them statutory.
+				employments: [stint("2026-08-01")],
+				year: 2026,
+			});
+			expect(allowance.days).toBe(13);
+			expect(
+				ownYearStatutoryDays({
+					policy: { defaultAnnualDays: "30", statutoryMinimumDays: "20" },
+					allowance,
+					earnedDays: allowance.days,
+				}),
+			).toBeCloseTo(8.67, 2);
+		});
 	});
 
 	it("does not apply to leave years before 2026", () => {
@@ -186,6 +331,22 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 				),
 			).toContain(
 				"youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 6 working days per week from 1 Jan 2026 to 30 Jun 2026, 3 working days per week from 1 Jul 2026 to 31 Dec 2026 = 22.5 days",
+			);
+		});
+
+		it("dates the German-designated share when it does not cover the whole year", () => {
+			expect(
+				explain(
+					allowanceOf({
+						birthday: "2010-06-01",
+						rates: [
+							germanRate("2026-01-01", "2026-06-30"),
+							germanRate("2026-07-01", "2026-12-31", 5, { germanStatutoryEntitlement: false }),
+						],
+					}),
+				),
+			).toBe(
+				"22.5 days: youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week from 1 Jan 2026 to 30 Jun 2026 = 12.5 days",
 			);
 		});
 

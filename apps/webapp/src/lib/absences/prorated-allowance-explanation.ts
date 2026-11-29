@@ -106,20 +106,25 @@ function explainYouthMinimum(youth: YouthMinimum, locale: string, t: Translate):
 		"youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days",
 		{
 			werktage: youth.werktage,
-			weeks: explainWeeks(youth.periods, locale, t),
+			// Dated whenever only part of the employed year is German-designated.
+			weeks: explainWeeks(youth.periods, locale, t, !youth.coversEmployedDates),
 			days: youth.days,
 		},
 	);
 }
 
-/** "4 working days per week", with the dates of each working week when it changes. */
+/**
+ * "4 working days per week", with the dates of each working week when it changes, or always with
+ * `dated`.
+ */
 function explainWeeks(
 	periods: WorkingWeekConversion["periods"],
 	locale: string,
 	t: Translate,
+	dated = false,
 ): string {
 	const [only, ...more] = periods;
-	return only && more.length === 0
+	return only && more.length === 0 && !dated
 		? workingDaysPerWeek(only.workingDaysPerWeek, t)
 		: periods
 				.map((period) =>
