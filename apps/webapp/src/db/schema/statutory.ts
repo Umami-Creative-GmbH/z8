@@ -16,6 +16,11 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
 import { employeeEmploymentPeriod } from "./employee-lifecycle";
+import {
+	type MaternityProtectionRecordKind,
+	type MaternityWorkBanKind,
+	maternityProtectionRecordKinds,
+} from "@/lib/statutory/maternity/protection-record-kinds";
 import { employee } from "./organization";
 
 // German statutory foundation (#1988, spec #1934). Migration: 0333_statutory_foundation.sql.
@@ -317,6 +322,50 @@ export const employeeApprenticeRelease = pgTable(
 		check("employee_apprentice_release_void_check", voidCheckSql),
 	],
 );
+
+/**
+ * Maternity protection records (#2115, spec #2058, migration 0361): an org admin's effective
+ * restriction for an employee, inclusive dates in the organization's calendar. A `work_ban`
+ * (`mandatory` or `waivable`) or a `limits_period` (§§ 4–6 MuSchG). No health facts, no note, and a
+ * void records who and when only. Voided, never edited: a changed date is a void and a new record.
+ */
+export const employeeMaternityProtection = pgTable(
+	"employee_maternity_protection",
+	{
+		...contextColumns,
+		recordKind: text("record_kind").$type<MaternityProtectionRecordKind>().notNull(),
+		workBanKind: text("work_ban_kind").$type<MaternityWorkBanKind>(),
+		startsOn: date("starts_on", { mode: "string" }).notNull(),
+		endsOn: date("ends_on", { mode: "string" }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_protection_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.startsOn,
+		),
+		...contextForeignKeys("employee_maternity_protection", table),
+		check(
+			"employee_maternity_protection_kind_check",
+			textIn("record_kind", maternityProtectionRecordKinds),
+		),
+		check(
+			"employee_maternity_protection_work_ban_kind_check",
+			sql`("record_kind" = 'work_ban' AND "work_ban_kind" IN ('mandatory', 'waivable')) OR ("record_kind" <> 'work_ban' AND "work_ban_kind" IS NULL)`,
+		),
+		check("employee_maternity_protection_date_range_check", sql`"ends_on" >= "starts_on"`),
+		check(
+			"employee_maternity_protection_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
+export type EmployeeMaternityProtection = typeof employeeMaternityProtection.$inferSelect;
 
 export type OrganizationStatutoryPreference = typeof organizationStatutoryPreference.$inferSelect;
 export type EmployeeStatutoryOffset = typeof employeeStatutoryOffset.$inferSelect;

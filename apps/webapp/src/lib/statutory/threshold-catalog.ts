@@ -12,6 +12,8 @@ export const statutoryDomains = [
 	"on_call",
 	"youth_protection",
 	"apprenticeship",
+	// #2058 MuSchG: protection records judged like youth limits, but never named to restricted readers.
+	"maternity_protection",
 ] as const;
 export type StatutoryDomain = (typeof statutoryDomains)[number];
 

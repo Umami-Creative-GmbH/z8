@@ -117,6 +117,9 @@ export enum AuditAction {
 	// German statutory compliance (#2017): an org admin changed the organization's statutory
 	// preferences (warning tiers, JArbSchG publish block, working-student daytime band).
 	STATUTORY_PREFERENCES_UPDATED = "statutory.preferences_updated",
+	// Maternity protection records (#2115): logged with event type, actor, time and record id only.
+	STATUTORY_PROTECTION_RECORD_CREATED = "statutory.protection_record_created",
+	STATUTORY_PROTECTION_RECORD_VOIDED = "statutory.protection_record_voided",
 
 	// Approval Escalation Management
 	APPROVAL_ESCALATION_POLICY_UPDATED = "approval_escalation.policy_updated",
@@ -539,7 +542,9 @@ export interface AuditLogEntry {
 		| "deactivation_follow_up"
 		/** A manual confirmation of an implementation checklist item (#1516). */
 		| "implementation_checklist_item"
-		| "chat_installation";
+		| "chat_installation"
+		/** A per-employee statutory context record whose kind the log must not reveal (#2115). */
+		| "statutory_context";
 	organizationId: string;
 	metadata?: Record<string, unknown>;
 	changes?: Record<string, unknown>; // Before/after changes for updates

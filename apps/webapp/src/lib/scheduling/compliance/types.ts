@@ -2,6 +2,22 @@ import type { PlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryFindingSummary, StatutorySeverity } from "@/lib/statutory/finding";
 import type { StatutoryDomain } from "@/lib/statutory/threshold-catalog";
 
+/**
+ * The statutory area a Scheduling finding names. Maternity protection (#2058) is never named
+ * outside its org-admin review domain: Scheduling, Staffing, publish refusals and clock-out read
+ * it as a neutral `work_restriction` (`lib/statutory/maternity/work-restriction.ts`).
+ */
+export type StatutoryComplianceDomain =
+	| Exclude<StatutoryDomain, "maternity_protection">
+	| "work_restriction";
+
+/**
+ * The operative limit of a neutral work-restriction finding, the only thing restricted readers
+ * learn about why it conflicts. `no_work`: no work may be planned in this period (#2115). Later
+ * limits (a daily maximum, no work after 20:00…) add their own value here.
+ */
+export type WorkRestrictionLimit = "no_work";
+
 export type ScheduleComplianceFindingType = "restTime" | "maxHours" | "overtime" | "statutory";
 
 export interface ScheduleComplianceRegulation {
@@ -79,7 +95,7 @@ export interface StatutoryComplianceFinding {
 	findingId: string;
 	/** Monitor-specific kind, e.g. `minijob_monthly_cap`. */
 	statutoryKind: string;
-	domain: StatutoryDomain;
+	domain: StatutoryComplianceDomain;
 	severity: StatutorySeverity;
 	subjectKey: string;
 	legalReference: string;
@@ -99,6 +115,8 @@ export interface StatutoryComplianceFinding {
 	 * minor's age, which no sector exception covers. Minutes, never money.
 	 */
 	beyondSectorHours?: number;
+	/** A neutral work restriction's operative limit (`domain: "work_restriction"` only). */
+	restriction?: WorkRestrictionLimit;
 	/** Null when the finding cannot be acknowledged. */
 	acknowledgementStatus: "none" | "current" | "stale" | null;
 	/** True when the organization blocks publishing this finding (JArbSchG hard limits). */

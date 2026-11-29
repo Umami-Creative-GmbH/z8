@@ -2,6 +2,7 @@ import type { Instant } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { attachAcknowledgementStates } from "../acknowledgements";
+import { isWorkRestrictionFinding, workRestrictionProjection } from "../maternity/work-restriction";
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { restrictedSummary } from "../redaction";
@@ -14,6 +15,7 @@ import { statutoryScheduleContributors } from "./contributors";
 import { isPastVisibleLimit, statutoryFindingChangeKey, statutoryPublishKey } from "./finding-key";
 import type { StatutoryFindingPeriod } from "./findings-list";
 import { memoizedReader } from "./read-memo";
+import type { StatutoryDomain } from "../threshold-catalog";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
@@ -33,12 +35,15 @@ export interface StatutoryScheduleRequest {
 export function toStatutoryComplianceFinding(
 	finding: StatutoryFinding,
 ): StatutoryComplianceFinding {
+	// Maternity protection reaches Scheduling only as a neutral work restriction (#2115).
+	if (isWorkRestrictionFinding(finding)) return workRestrictionProjection(finding);
+	const domain = finding.domain as Exclude<StatutoryDomain, "maternity_protection">;
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
 		findingId: finding.id,
 		statutoryKind: finding.kind,
-		domain: finding.domain,
+		domain,
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
 		legalReference: finding.legalReference,

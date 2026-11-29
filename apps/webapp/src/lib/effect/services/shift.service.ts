@@ -31,7 +31,7 @@ import { isNewShiftCallIn } from "@/lib/scheduling/shift-assignment-change";
 import type { SkillValidationResult } from "@/lib/scheduling/skill-validation";
 import {
 	STATUTORY_PUBLICATION_BLOCKED,
-	STATUTORY_SHIFT_EDIT_REFUSAL_MESSAGE,
+	statutoryShiftEditRefusalMessage,
 	statutoryPublicationRefusal,
 } from "@/lib/statutory/scheduling/publication-block";
 import { StatutoryPublicationBlockedError } from "@/lib/statutory/scheduling/publication-blocked-error";
@@ -627,7 +627,7 @@ export const ShiftServiceLive = Layer.effect(
 							.catch((error: unknown) => {
 								// The publish block refused the edit; the transaction rolled back.
 								if (error instanceof PublishedShiftEditBlocked) {
-									return { kind: "statutory_blocked" } as const;
+									return { kind: "statutory_blocked", blocking: error.blocking } as const;
 								}
 								throw error;
 							}),
@@ -650,7 +650,7 @@ export const ShiftServiceLive = Layer.effect(
 					if (outcome.kind === "statutory_blocked") {
 						return yield* Effect.fail(
 							new ValidationError({
-								message: STATUTORY_SHIFT_EDIT_REFUSAL_MESSAGE,
+								message: statutoryShiftEditRefusalMessage(outcome.blocking),
 								field: "shift",
 								refusal: STATUTORY_PUBLICATION_BLOCKED,
 							}),

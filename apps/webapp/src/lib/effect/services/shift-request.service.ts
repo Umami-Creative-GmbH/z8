@@ -37,7 +37,7 @@ import {
 } from "@/lib/scheduling/skill-override";
 import {
 	STATUTORY_PUBLICATION_BLOCKED,
-	STATUTORY_SHIFT_EDIT_REFUSAL_MESSAGE,
+	statutoryShiftEditRefusalMessage,
 } from "@/lib/statutory/scheduling/publication-block";
 import {
 	guardPublishedShiftEdit,
@@ -296,7 +296,7 @@ async function approvePendingRequest(
 		if (error instanceof PublishedShiftEditBlocked) {
 			abort(
 				new ValidationError({
-					message: STATUTORY_SHIFT_EDIT_REFUSAL_MESSAGE,
+					message: statutoryShiftEditRefusalMessage(error.blocking),
 					field: "shift",
 					refusal: STATUTORY_PUBLICATION_BLOCKED,
 				}),
