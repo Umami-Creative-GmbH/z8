@@ -34,6 +34,7 @@ import {
 	type ManualVacationAdjustment,
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
+import { revealAdditionalLeave } from "@/lib/absences/severe-disability/additional-leave-visibility";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -1202,17 +1203,25 @@ export const getEmployeeVacationBalance = organizationAction(
 				async (): Promise<EmployeeVacationBalanceView> => {
 					const timezone = await loadOrganizationTimezone(dbService.db, organizationId);
 					const year = calendarYearAt(systemClock.nowInstant(), timezone);
-					const { policies, balances, configurations } = await loadVacationBalances(dbService.db, {
-						organizationId,
-						employeeIds: [employeeId],
-						year,
-						timezone,
-					});
+					const { policies, balances, configurations, additionalLeave } =
+						await loadVacationBalances(dbService.db, {
+							organizationId,
+							employeeIds: [employeeId],
+							year,
+							timezone,
+						});
 					const policy = policies.get(employeeId);
 					return {
 						timezone,
 						year,
-						balance: balances.get(employeeId) ?? null,
+						// The § 208 line only for permission holders (#2139); managers see totals.
+						balance: await revealAdditionalLeave(dbService.db, {
+							organizationId,
+							viewerUserId: actor.userId,
+							employeeId,
+							balance: balances.get(employeeId) ?? null,
+							additionalLeave: additionalLeave.get(employeeId),
+						}),
 						configuration: configurations.get(employeeId) ?? null,
 						policy: policy
 							? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }

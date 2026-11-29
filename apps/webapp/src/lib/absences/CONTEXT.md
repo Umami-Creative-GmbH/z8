@@ -100,6 +100,10 @@ _Avoid_: legal allowance, minimum vacation
 The periods in which an employee's recognised severe disability (§ 208 SGB IX) applies, from a valid-from date through an optional valid-until date, the last eligible day. One employee's periods never overlap, and valid-from may lie in the past. Only recognised severe disability counts: equal status (Gleichstellung, § 151 Abs. 3 SGB IX) does not. Z8 keeps the dates only, never a degree of disability, diagnosis, document or note. Only holders of the severe disability permission (owners, admins and custom roles granting it; never managers by their role) see the periods and their audit entries; nobody else learns that they exist. The periods are part of the employee's personal data export.
 _Avoid_: disability flag, GdB, handicap
 
+**Additional leave for severe disability**:
+The § 208 SGB IX leave an employee gets on top of their whole basic entitlement, including policy leave above the statutory minimum, a custom allowance and the youth minimum, for the dates on which their severe disability status, their employment and a vacation policy designated for German leave rules all hold. It is one working week a leave year: 5 days on a five-day week, converted by working days per week ÷ 5 like the reference allowance. With the status on every day of the year, it is prorated once for part-year employment exactly like the prorated allowance, including the full week after the waiting period (hired 1 October: 3/12 × 5 = 1.25 days). With the status for part of the year, each full month in which status, employment and designation hold, counted like an employment month from the latest of their starts, gives 1/12 of the working week over that month; the months are summed and rounded once, a fraction of ½ day or more up to a whole day and a smaller one kept to two decimals (six months: 2.5 → 3 days), and the result is not reduced again for part-year employment. It applies from leave year 2026, behind the vacation policy calculation rollout gate. It is statutory leave: under separate terms for extra contractual days it counts as statutory days, with their expiry protections and consumption order. It is derived from the records when read, never written into an adjustment. Only the employee and holders of the severe disability permission see it as a line of the balance; everyone else sees only totals.
+_Avoid_: disability bonus, extra week
+
 **Overdrawn vacation**:
 Vacation an employee has already taken beyond their prorated allowance. It is shown but never reclaimed.
 _Avoid_: negative balance, vacation debt
@@ -109,7 +113,7 @@ The annual allowance combined from an employee's effective vacation policy perio
 _Avoid_: final policy allowance, latest policy for the whole year
 
 **Vacation balance**:
-An employee's vacation allowance plus carryover and adjustments, minus the absence days of their approved and pending vacation in that year. On an accrual policy it starts at 0 instead of the allowance, and the accrual adjustments carry the allowance. The policy applicable to the employee supplies their allowance; a missing policy or conflicting team policies require review.
+An employee's vacation allowance plus their additional leave for severe disability, carryover and adjustments, minus the absence days of their approved and pending vacation in that year. On an accrual policy it starts at 0 instead of the allowance, and the accrual adjustments carry the allowance; the additional leave stays a component of its own on both kinds of policy, counted once, and is part of the year's own leave that requests, carryover and expiry draw from. The policy applicable to the employee supplies their allowance; a missing policy or conflicting team policies require review.
 _Avoid_: remaining vacation, leave account
 
 **Accrual policy**:

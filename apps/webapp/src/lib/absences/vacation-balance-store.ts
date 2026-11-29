@@ -16,6 +16,8 @@ import {
 	loadEmployeeVacationOverrides,
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
+import type { AdditionalLeave } from "./severe-disability/additional-leave";
+import { loadAdditionalLeave } from "./severe-disability/additional-leave-store";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -102,6 +104,13 @@ export interface VacationBalances {
 			charges: LeaveCharge[];
 		}
 	>;
+	/**
+	 * Each balance's additional leave for severe disability (#2139), already in its totals and its
+	 * own-year leave; only employees with any are keys. Never on the balance itself: a reader shows
+	 * it only to the employee and to holders of the severe disability permission
+	 * (`revealAdditionalLeave`); everyone else sees only totals.
+	 */
+	additionalLeave: Map<string, AdditionalLeave>;
 }
 
 /**
@@ -269,13 +278,15 @@ export async function loadVacationBalances(
 		: [];
 	// An External Contractor has no vacation in a year without an employee day (#1996).
 	const externalContractors = new Set<string>();
-	if (organizationEmployeeIds.length > 0) {
-		for (const [employeeId, employments] of await loadEmployeeEmployments(database, {
-			organizationId,
-			employeeIds: organizationEmployeeIds,
-		})) {
-			if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
-		}
+	const employmentsByEmployee: Awaited<ReturnType<typeof loadEmployeeEmployments>> =
+		organizationEmployeeIds.length > 0
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds: organizationEmployeeIds,
+				})
+			: new Map();
+	for (const [employeeId, employments] of employmentsByEmployee) {
+		if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
 	}
 	const employeeIds = organizationEmployeeIds.filter((id) => !externalContractors.has(id));
 	if (employeeIds.length === 0) {
@@ -289,6 +300,7 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
 		};
 	}
 
@@ -357,6 +369,7 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
 		};
 	const overrides = await loadEmployeeVacationOverrides(database, {
 		organizationId,
@@ -378,6 +391,22 @@ export async function loadVacationBalances(
 		policies,
 		overrides,
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+	});
+	// Additional leave for severe disability (#2139): a statutory component derived when read.
+	const additionalLeave = await loadAdditionalLeave(database, {
+		organizationId,
+		year,
+		policyCalculationsEnabled,
+		periods,
+		policies,
+		// An employment-date correction preview proposes its start dates here as well.
+		employments: input.employeeEmploymentStartDateOverrides?.size
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds,
+					employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+				})
+			: employmentsByEmployee,
 	});
 	const absences = await database.query.absenceEntry.findMany({
 		where: and(
@@ -493,6 +522,7 @@ export async function loadVacationBalances(
 		const statutoryMinimum = Number(employeePolicy.statutoryMinimumDays);
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
+			additionalLeaveDays: additionalLeave.get(employeeId)?.days ?? 0,
 			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
 			// A custom allowance is final and never prorated; the statutory days stay the policy's.
 			statutoryDays:
@@ -568,6 +598,7 @@ export async function loadVacationBalances(
 				adjustmentTotal: vacationAdjustmentTotal(sums),
 				previouslyTakenDays,
 				timezone: input.timezone,
+				additionalLeave: additionalLeave.get(employeeId),
 			}),
 		);
 	}
@@ -581,6 +612,7 @@ export async function loadVacationBalances(
 		adjustments,
 		externalContractors,
 		yearLeave,
+		additionalLeave,
 	};
 }
 

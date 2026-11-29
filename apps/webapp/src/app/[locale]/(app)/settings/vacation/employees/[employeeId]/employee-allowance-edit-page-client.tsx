@@ -884,6 +884,20 @@ function AllowanceBalanceSummary({
 					)}
 				</div>
 			)}
+			{/* Only permission holders receive the component (#2139); managers see the totals. */}
+			{balance.additionalLeave && (
+				<div className="space-y-1">
+					<div className="text-sm text-muted-foreground">
+						{t(
+							"settings.vacation.employees.detail.additionalLeave",
+							"Additional leave (§ 208 SGB IX)",
+						)}
+					</div>
+					<div className={`text-2xl font-bold tabular-nums ${POSITIVE_DAYS_CLASS}`}>
+						+{balance.additionalLeave.days}
+					</div>
+				</div>
+			)}
 			<div className="space-y-1">
 				<div className="text-sm text-muted-foreground">
 					{t("settings.vacation.employees.detail.carryover", "Carryover")}

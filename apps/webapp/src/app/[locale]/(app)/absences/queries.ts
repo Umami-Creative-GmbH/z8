@@ -24,9 +24,11 @@ import { holidayCalendarDate } from "@/lib/holidays/recurrence";
 import { mapAbsenceWithCategory } from "./mappers";
 
 /**
- * One employee's vacation balance for a calendar year, from the same computation as the admin
- * vacation pages (`loadVacationBalances`, #1111). Null when policy configuration cannot produce
- * a reliable balance. Callers check that the viewer may see the employee.
+ * One employee's own vacation balance for a calendar year, from the same computation as the
+ * admin vacation pages (`loadVacationBalances`, #1111). Null when policy configuration cannot
+ * produce a reliable balance. Callers check that the viewer is the employee: the balance shows
+ * their additional leave for severe disability (#2139), which only they and holders of the
+ * severe disability permission see.
  */
 export async function getVacationBalance(
 	employeeId: string,
@@ -55,14 +57,18 @@ export async function getVacationBalanceResult(
 		return { balance: null, configuration: null, externalContractor: false };
 	}
 
-	const { balances, configurations, externalContractors } = await loadVacationBalances(db, {
-		organizationId: emp.organizationId,
-		employeeIds: [employeeId],
-		year,
-		timezone,
-	});
+	const { balances, configurations, externalContractors, additionalLeave } =
+		await loadVacationBalances(db, {
+			organizationId: emp.organizationId,
+			employeeIds: [employeeId],
+			year,
+			timezone,
+		});
+	const balance = balances.get(employeeId) ?? null;
+	const leave = additionalLeave.get(employeeId);
 	return {
-		balance: balances.get(employeeId) ?? null,
+		// The viewer is the employee, who sees their § 208 line (#2139).
+		balance: balance && leave ? { ...balance, additionalLeave: leave } : balance,
 		configuration: configurations.get(employeeId) ?? null,
 		externalContractor: externalContractors.has(employeeId),
 	};

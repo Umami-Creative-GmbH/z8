@@ -8,6 +8,7 @@ import type { EarningYearBalance, VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { cn } from "@/lib/utils";
+import { AdditionalLeaveExplanation } from "./additional-leave-explanation";
 import { VacationAllowanceExplanation } from "./vacation-allowance-explanation";
 
 interface VacationBalanceCardProps {
@@ -146,6 +147,10 @@ export function VacationBalanceCard({ balance, now, timezone }: VacationBalanceC
 						allowance={balance.allowance}
 						year={balance.year}
 						className="mt-1"
+					/>
+					<AdditionalLeaveExplanation
+						additionalLeave={balance.additionalLeave}
+						className="mt-1 text-muted-foreground text-sm"
 					/>
 				</div>
 

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { db as applicationDatabase } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -109,6 +109,34 @@ export async function loadPeriodsBetween(
 		.where(
 			and(
 				scopeOf(scope),
+				lte(employeeSevereDisabilityPeriod.validFrom, scope.until),
+				or(
+					isNull(employeeSevereDisabilityPeriod.validUntil),
+					gte(employeeSevereDisabilityPeriod.validUntil, scope.from),
+				),
+			),
+		)
+		.orderBy(asc(employeeSevereDisabilityPeriod.validFrom));
+}
+
+/** `loadPeriodsBetween` for several employees of the organization at once, for the balance (#2139). */
+export async function loadEmployeesPeriodsBetween(
+	db: Reader,
+	scope: { organizationId: string; employeeIds: readonly string[]; from: string; until: string },
+): Promise<Array<StoredSevereDisabilityPeriod & { employeeId: string }>> {
+	if (scope.employeeIds.length === 0) return [];
+	return db
+		.select({
+			id: employeeSevereDisabilityPeriod.id,
+			employeeId: employeeSevereDisabilityPeriod.employeeId,
+			validFrom: employeeSevereDisabilityPeriod.validFrom,
+			validUntil: employeeSevereDisabilityPeriod.validUntil,
+		})
+		.from(employeeSevereDisabilityPeriod)
+		.where(
+			and(
+				eq(employeeSevereDisabilityPeriod.organizationId, scope.organizationId),
+				inArray(employeeSevereDisabilityPeriod.employeeId, [...scope.employeeIds]),
 				lte(employeeSevereDisabilityPeriod.validFrom, scope.until),
 				or(
 					isNull(employeeSevereDisabilityPeriod.validUntil),

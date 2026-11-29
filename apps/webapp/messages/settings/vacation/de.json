@@ -47,6 +47,7 @@
           "accruedOfAnnualDays": "von {days} Tagen pro Jahr",
           "accruedToDate": "Bis heute erworben",
           "addManualAdjustment": "Manuelle Anpassung hinzufügen",
+          "additionalLeave": "Zusatzurlaub (§ 208 SGB IX)",
           "addManualAdjustmentDescription": "Erstellen Sie einen neuen Anpassungseintrag für besondere Umstände (z. B. Bonustage, Korrekturen). Jede Anpassung wird im Audit-Log protokolliert.",
           "adjustmentDays": "Anpassungstage",
           "adjustmentDaysDescription": "Verwenden Sie positive Zahlen zum Hinzufügen von Tagen, negative zum Abziehen",

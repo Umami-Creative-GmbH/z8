@@ -23,6 +23,7 @@ import {
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import type { ProratedAllowance } from "./prorated-allowance";
+import type { AdditionalLeave } from "./severe-disability/additional-leave";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
@@ -85,6 +86,11 @@ export interface OwnYearLeaveTerms {
 	 * working week and prorated like the allowance. A custom allowance never changes it.
 	 */
 	statutoryDays: number;
+	/**
+	 * The year's additional leave for severe disability (§ 208 SGB IX, #2139), on top of `days`:
+	 * statutory leave with the statutory days' protection, never extra contractual days.
+	 */
+	additionalLeaveDays?: number;
 }
 
 /** The year's own earned days as earning-year leave, split only under separate terms. */
@@ -93,7 +99,8 @@ export function ownYearLeave(
 	days: number,
 	terms: OwnYearLeaveTerms,
 ): EarningYearLeave[] {
-	const own = Math.max(0, round2(days));
+	const additional = Math.max(0, terms.additionalLeaveDays ?? 0);
+	const own = Math.max(0, round2(days + additional));
 	const base = {
 		earningYear: year,
 		earningPolicyId: terms.earningPolicyId,
@@ -103,7 +110,7 @@ export function ownYearLeave(
 		terms.classification?.expiryRules === "german" &&
 		terms.classification.extraDaysSeparateTerms
 	) {
-		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays)));
+		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays) + additional));
 		return [
 			{
 				...base,
@@ -220,7 +227,14 @@ export function calculateVacationBalance({
 	timezone = "UTC",
 	earningYearLeave,
 	legacyCarryoverProtected = false,
+	additionalLeave,
 }: {
+	/**
+	 * The year's additional leave for severe disability (#2139): a statutory component of its own
+	 * on top of the whole basic entitlement, on annual and accrual policies alike. Never part of
+	 * the accrual adjustments, so it counts exactly once here.
+	 */
+	additionalLeave?: AdditionalLeave | null;
 	organizationAllowance: VacationAllowanceData;
 	/** Persisted terms of a newly committed transfer, including explicit no-expiry. */
 	frozenCarryover?: {
@@ -270,7 +284,8 @@ export function calculateVacationBalance({
 		allowance,
 		employeeAllowance,
 	});
-	let totalDays = allowanceDays;
+	const additionalLeaveDays = additionalLeave?.days ?? 0;
+	let totalDays = allowanceDays + additionalLeaveDays;
 
 	// 2. Add carryover days from previous year (if not expired)
 	let carryoverDays = 0;
@@ -280,7 +295,10 @@ export function calculateVacationBalance({
 	const restored = earningYearLeave?.restored ?? [];
 	const chargedTo = (items: readonly CarriedEarningYearLeave[], ownYear: OwnYearLeaveTerms) =>
 		allocateLeaveCharges(
-			[...items, ...ownYearLeave(year, allowanceDays + adjustmentTotal, ownYear)],
+			[
+				...items,
+				...ownYearLeave(year, allowanceDays + adjustmentTotal, { ...ownYear, additionalLeaveDays }),
+			],
 			vacationCharges({ absences, year, isWorkingDay, previouslyTakenDays }),
 			timezone,
 		).used;

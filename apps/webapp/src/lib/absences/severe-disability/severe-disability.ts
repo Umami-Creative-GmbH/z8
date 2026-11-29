@@ -43,7 +43,8 @@ import {
  * entries are as good as absent. Each write records a dates-only audit entry in
  * its own transaction.
  *
- * The balance (#2139) reads an employee's periods of a leave year through
+ * The balance (#2139) reads employees' periods of a leave year through
+ * `loadAdditionalLeave` (`additional-leave-store.ts`), and one employee's through
  * `severeDisabilityPeriodsInLeaveYear`, server-side and without an actor: what
  * it derives from them is the employee's own entitlement, not the record.
  * Per-year "already granted days" (#2140) belong under the same permission.
