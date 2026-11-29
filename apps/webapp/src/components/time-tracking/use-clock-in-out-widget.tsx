@@ -205,7 +205,17 @@ export function useClockInOutWidget(initialWorkPeriod: ActiveWorkPeriodData | nu
 			toast.success(t("timeTracking.clockOutSuccess", "Clocked out successfully"));
 			if ("data" in result && result.data) {
 				for (const warning of result.data.complianceWarnings ?? []) {
-					if (warning.severity === "violation") {
+					if (warning.type === "work_restriction") {
+						// Neutral by design (#2115): never names why the work is restricted.
+						toast.warning(t("timeTracking.compliance.violation", "Compliance Violation"), {
+							description: t(
+								"timeTracking.compliance.workRestriction",
+								"This work conflicts with a work restriction: no work may be planned in this period.",
+							),
+							duration: 8000,
+							icon: <IconAlertTriangle className="size-5 text-orange-500" />,
+						});
+					} else if (warning.severity === "violation") {
 						toast.warning(t("timeTracking.compliance.violation", "Compliance Violation"), {
 							description: warning.message,
 							duration: 8000,

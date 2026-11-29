@@ -76,7 +76,11 @@ export interface EffectiveWorkPolicy {
 }
 
 export interface ComplianceWarning {
-	type: "max_daily" | "max_weekly" | "max_uninterrupted" | "break_required";
+	/**
+	 * `work_restriction`: work in a period a statutory record restricts (maternity protection,
+	 * #2115), named neutrally; only the clock-out adds it, never the work policy check.
+	 */
+	type: "max_daily" | "max_weekly" | "max_uninterrupted" | "break_required" | "work_restriction";
 	message: string;
 	actualValue: number;
 	limitValue: number;

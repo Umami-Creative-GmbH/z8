@@ -21,6 +21,7 @@ import {
 	WorkPolicyService,
 } from "@/lib/effect/services/work-policy.service";
 import { createLogger } from "@/lib/logger";
+import { workRestrictionWarningsAfterClockOut } from "@/lib/statutory/maternity/clock-out";
 import { recordJarbschgViolationsAfterClockOut } from "@/lib/statutory/youth/clock-out";
 import {
 	checkProjectBudgetWarnings,
@@ -121,7 +122,29 @@ export async function checkComplianceAfterClockOut(
 		logger.error({ error }, "Failed to check compliance after clock-out");
 	}
 	if (options.youthProtection !== false) await recordYouthProtectionAfterClockOut(input, options);
-	return warnings;
+	return [...warnings, ...(await workRestrictionWarnings(input, options))];
+}
+
+/**
+ * Maternity protection (#2115): work in a work-ban period is recorded, and the clock-out warns
+ * neutrally. Applies whatever the work policy; it writes nothing, so a retry is safe.
+ */
+async function workRestrictionWarnings(
+	input: ClockOutComplianceInput,
+	options: { throwOnError?: boolean },
+): Promise<ComplianceWarning[]> {
+	try {
+		return await workRestrictionWarningsAfterClockOut(db, {
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			workPeriodId: input.workPeriodId,
+			work: input.work,
+		});
+	} catch (error) {
+		if (options.throwOnError) throw error;
+		logger.error({ error }, "Failed to check work restrictions after clock-out");
+		return [];
+	}
 }
 
 /**

@@ -1,0 +1,100 @@
+/**
+ * #2115: clock-out inside a mandatory work-ban period (real PostgreSQL). The work is recorded and
+ * the clock-out answers with a neutral warning: that the work conflicts with a work restriction,
+ * and the operative limit, never the law, a rule, the record kind or its reason.
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { runtime } from "@/lib/effect/runtime";
+import { checkComplianceAfterClockOut } from "@/lib/time-tracking/clock-out-effects";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { youthSeed } from "../youth/testing/youth-seed";
+import { recordMaternityWorkBan } from "./protection-records";
+
+vi.mock("@/lib/effect/runtime", async () => {
+	const { Layer } = await import("effect");
+	const { DatabaseServiceLive } = await import("@/lib/effect/services/database.service");
+	const { WorkPolicyServiceLive } = await import("@/lib/effect/services/work-policy.service");
+	return (await import("@/test/effect-runtime")).runtimeModuleOver(
+		WorkPolicyServiceLive.pipe(Layer.provide(DatabaseServiceLive)),
+	);
+});
+
+const REVEALING = /muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
+
+describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2115co");
+	const seed = youthSeed(admin);
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+	});
+	afterAll(async () => {
+		try {
+			await fx.cleanup();
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	async function clockOut(who: FixtureEmployee, date: string, time: string, minutes: number) {
+		const work = await seed.work(org, who, date, time, minutes);
+		const warnings = await checkComplianceAfterClockOut(
+			{
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				workPeriodId: work.id,
+				work,
+				timezone: org.timezone,
+			},
+			{ throwOnError: true },
+		);
+		return { work, warnings };
+	}
+
+	it("records the work and warns neutrally when it falls in a work-ban period", async () => {
+		const employee = await fx.employee(org, "protected");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-03-03",
+			endsOn: "2027-04-20",
+		});
+
+		const { work, warnings } = await clockOut(employee, "2027-03-04", "09:00", 150);
+		expect(warnings).toContainEqual({
+			type: "work_restriction",
+			message: "This work conflicts with a work restriction: no work may be planned in this period.",
+			actualValue: 150,
+			limitValue: 0,
+			severity: "violation",
+		});
+		expect(JSON.stringify(warnings)).not.toMatch(REVEALING);
+		const { rows } = await admin.query("select id from work_period where id = $1", [work.id]);
+		expect(rows).toHaveLength(1);
+
+		// Work before the period: no warning.
+		const before = await clockOut(employee, "2027-03-02", "09:00", 60);
+		expect(before.warnings.filter((warning) => warning.type === "work_restriction")).toEqual([]);
+	});
+
+	it("warns nobody without a record", async () => {
+		const employee = await fx.employee(org, "unprotected");
+		const { warnings } = await clockOut(employee, "2027-03-04", "09:00", 150);
+		expect(warnings.filter((warning) => warning.type === "work_restriction")).toEqual([]);
+	});
+});
