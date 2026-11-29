@@ -55,8 +55,11 @@ import { inPersonalDetailsWriteTransaction } from "./write-transaction";
  * The personal details module (spec #2068): an employee's bank account and
  * health insurance (#2070) in one organization, each a date-effective history.
  * An External Contractor has no health insurance: theirs is neither read nor
- * written, but kept for when they are an employee again. Its operations are the only way to read or change them; who may see
- * and change is resolved by `resolvePersonalDetailsRight` alone.
+ * written, but kept for when they are an employee again. Its operations are the
+ * only way to read or change them; who may see and change is resolved by
+ * `resolvePersonalDetailsRight` alone. The one exception is the personal data
+ * export's read (`export-read.ts`), which reads the employee's own data for
+ * their export without a viewer.
  *
  * Every applied change records a value-free audit entry, an in-app notice and a
  * pending email in its own transaction (`inPersonalDetailsWriteTransaction`, so a

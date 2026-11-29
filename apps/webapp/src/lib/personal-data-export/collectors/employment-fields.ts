@@ -851,7 +851,7 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 		),
 		approval_workflow_id: t(
 			"personalDataExport.readme.fields.employment.personalDetailsRequests.approvalWorkflowId",
-			"The approval the request went through (its id in approvals.json, approval_workflows).",
+			"The approval the request went through (its id in approvals.json, workflows).",
 		),
 	});
 
