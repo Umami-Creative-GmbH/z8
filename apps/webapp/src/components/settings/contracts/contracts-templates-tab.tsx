@@ -76,6 +76,7 @@ import {
 	validateCustomDaysGrid,
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
+import { NightWorkerNote } from "./night-worker-note";
 
 const NO_VALUE = "__none__";
 
@@ -388,6 +389,7 @@ function TemplateEditorForm({
 			defaultCurrency: string;
 			defaultEmploymentProfile: EmploymentProfile | "";
 			defaultArbzgScope: ArbzgScope | "";
+			defaultArbzgNightWorker: "yes" | "no" | "";
 			defaultOnCallHoursKind: OnCallHoursKind | "";
 			defaultOnCallWeeklyHours: string;
 			defaultOnCallDailyMinutes: string;
@@ -410,6 +412,8 @@ function TemplateEditorForm({
 				defaultEmploymentProfile: (values.defaultEmploymentProfile ||
 					null) as EmploymentProfile | null,
 				defaultArbzgScope: (values.defaultArbzgScope || null) as ArbzgScope | null,
+				defaultArbzgNightWorker:
+					values.defaultArbzgNightWorker === "" ? null : values.defaultArbzgNightWorker === "yes",
 				defaultOnCallHoursKind:
 					values.scheduleSource === "on_call"
 						? ((values.defaultOnCallHoursKind || null) as OnCallHoursKind | null)
@@ -484,6 +488,11 @@ function TemplateEditorForm({
 				| EmploymentProfile
 				| "",
 			defaultArbzgScope: (latest?.defaultArbzgScope ?? "standard") as ArbzgScope | "",
+			defaultArbzgNightWorker: (latest?.defaultArbzgNightWorker == null
+				? ""
+				: latest.defaultArbzgNightWorker
+					? "yes"
+					: "no") as "yes" | "no" | "",
 			defaultOnCallHoursKind: (latest?.defaultOnCallHoursKind ?? "") as OnCallHoursKind | "",
 			defaultOnCallWeeklyHours: integerMinutesToHoursInput(latest?.defaultOnCallWeeklyMinutes),
 			defaultOnCallDailyMinutes:
@@ -846,6 +855,37 @@ function TemplateEditorForm({
 									</SelectContent>
 								</Select>
 								<ExecutiveExemptNote id="template-arbzg-hint" />
+							</div>
+						)}
+					</form.Field>
+
+					<form.Field name="defaultArbzgNightWorker">
+						{(field) => (
+							<div className="space-y-1.5">
+								<Label htmlFor="template-night-worker">
+									{t("settings.contracts.fields.arbzgNightWorker", "Night worker")}
+								</Label>
+								<Select
+									value={field.state.value || NO_VALUE}
+									onValueChange={(v) =>
+										field.handleChange(v === NO_VALUE ? "" : (v as "yes" | "no"))
+									}
+								>
+									<SelectTrigger
+										id="template-night-worker"
+										aria-describedby="template-night-worker-hint"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value={NO_VALUE}>
+											{t("settings.contracts.values.notSet", "Not set")}
+										</SelectItem>
+										<SelectItem value="no">{labels.arbzgNightWorker(false)}</SelectItem>
+										<SelectItem value="yes">{labels.arbzgNightWorker(true)}</SelectItem>
+									</SelectContent>
+								</Select>
+								<NightWorkerNote id="template-night-worker-hint" />
 							</div>
 						)}
 					</form.Field>

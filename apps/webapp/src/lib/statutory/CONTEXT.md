@@ -47,6 +47,15 @@ payroll credit rule cannot allocate (stored minutes that disagree with the inter
 **unresolvable records** for each week, not judged, while the rest of the roster still is. The week's last employee day decides whether the ArbZG applies; contractors and minors are
 never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
 clock-out. A rolling window can be stricter than the period an employer applies.
+**Night worker** (§ 2 Abs. 5, § 6 Abs. 2 ArbZG, #2129): an employer-confirmed, effective-dated
+flag on employment history (`arbzg_night_worker`, with a contract template default), never derived
+from time entries; a single night shift does not make one. The status in effect on the window's
+closing Sunday picks the rule: a night worker's week is judged over the **night-worker window**
+(4 weeks, a statutory baseline) when that window holds **night work**, a night with more than two
+hours of completed work between 23:00 and 06:00 at the clock-in's stored offset (breaks split no
+night; only night time inside the window counts). Without night work the standard window applies,
+history requirement included (§ 6 Abs. 2 Satz 3). The finding names its rule.
+_Avoid_: calling every employee with a night shift a night worker
 _Avoid_: calling the 48-hour week a statutory weekly limit
 
 **Statutory context**:

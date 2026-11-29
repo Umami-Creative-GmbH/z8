@@ -63,6 +63,8 @@ export const statutoryThresholdCatalog = {
 	de_arbzg_average_daily_minutes: { domain: "arbzg_working_time", unit: "minutes" },
 	/** § 3 Satz 2 ArbZG: the standard averaging window, in whole weeks (24). */
 	de_arbzg_average_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
+	/** § 6 Abs. 2 ArbZG: the averaging window of night workers, in whole weeks (4). */
+	de_arbzg_night_worker_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

@@ -210,9 +210,19 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 		<div className="space-y-2 text-sm">
 			<p className="text-muted-foreground">
 				{t(
-					"settings.contracts.arbzgWorkingTime.reviews.window",
-					"{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week standard window).",
+					"settings.contracts.arbzgWorkingTime.reviews.windowRule",
+					"{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week {rule}).",
 					{
+						rule:
+							average.rule === "night_worker"
+								? t(
+										"settings.contracts.arbzgWorkingTime.reviews.rule.nightWorker",
+										"night-worker window (§ 6 Abs. 2 ArbZG)",
+									)
+								: t(
+										"settings.contracts.arbzgWorkingTime.reviews.rule.standard",
+										"standard window (§ 3 ArbZG)",
+									),
 						range: formatPlainDateRange(
 							parsePlainDate(average.windowStart),
 							parsePlainDate(average.windowEnd),

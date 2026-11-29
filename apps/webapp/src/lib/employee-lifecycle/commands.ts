@@ -1102,6 +1102,7 @@ async function correctPastDepartureDate(
 								sourceBatchItemId: null,
 								employmentProfile: finalTerm.employmentProfile,
 								arbzgScope: finalTerm.arbzgScope,
+								arbzgNightWorker: finalTerm.arbzgNightWorker,
 								onCallHoursKind: finalTerm.onCallHoursKind,
 								onCallWeeklyMinutes: finalTerm.onCallWeeklyMinutes,
 								onCallDailyMinutes: finalTerm.onCallDailyMinutes,

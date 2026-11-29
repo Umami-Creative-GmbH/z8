@@ -52,6 +52,7 @@ import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { daysOf } from "../on-call/facts";
 import { loadOnCallReleasedDays } from "../on-call/released-days";
+import type { StatutoryThresholdKey } from "../threshold-catalog";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { loadEmployeeBirthdays } from "../youth/youth-facts";
@@ -63,11 +64,13 @@ import {
 	arbzgWorkingTimeWindowOf,
 	judgeArbzgWorkingTimeWindow,
 } from "./average";
+import { hasNightWorkInWindow } from "./night-work";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
 export const ARBZG_AVERAGE_DAILY_KEY = "de_arbzg_average_daily_minutes";
 export const ARBZG_AVERAGE_WINDOW_KEY = "de_arbzg_average_window_weeks";
+export const ARBZG_NIGHT_WORKER_WINDOW_KEY = "de_arbzg_night_worker_window_weeks";
 export const ARBZG_WORKING_TIME_FINDING_KIND = "arbzg_working_time_average";
 export type ArbzgWorkingTimeFindingKind = typeof ARBZG_WORKING_TIME_FINDING_KIND;
 
@@ -102,15 +105,56 @@ export interface ArbzgWorkingTimeRequest {
 
 interface JudgedWeek {
 	readonly monday: PlainDate;
+	readonly averageDailyMinutes: number;
+	/**
+	 * The window length of each rule on the week's Sunday; null where no baseline covers it. A
+	 * § 7 deviation (#2130) replaces these lengths for the organization.
+	 */
+	readonly windowWeeks: Readonly<Record<ArbzgWorkingTimeRule, number | null>>;
+}
+
+/** The rule and window length of one employee's week. */
+interface WeekRule {
 	readonly rule: ArbzgWorkingTimeRule;
 	readonly windowWeeks: number;
-	readonly averageDailyMinutes: number;
 }
 
 /**
- * The rule and baselines of each judged week, read for its Sunday. Weeks no baseline covers are
- * not judged. Night workers (§ 6 Abs. 2, #2129) and a § 7 deviation (#2130) pick their own rule
- * and window length here.
+ * Which rule judges an employee's week (§ 6 Abs. 2 ArbZG, #2129). A night worker confirmed on
+ * employment history for the window's closing Sunday is judged by the night-worker window, but
+ * only while that window holds night work: without it (§ 6 Abs. 2 Satz 3) the standard window
+ * applies, history requirement included. Null: no baseline covers the week.
+ */
+function weekRuleOf(
+	week: JudgedWeek,
+	nightWorker: boolean,
+	hasNightWork: (window: { windowStart: string; windowEnd: string }) => boolean,
+): WeekRule | null {
+	const nightWeeks = week.windowWeeks.night_worker;
+	if (nightWorker && nightWeeks !== null) {
+		const window = arbzgWorkingTimeWindowOf({
+			weekStart: week.monday,
+			windowWeeks: nightWeeks,
+			rule: "night_worker",
+		});
+		if (hasNightWork(window)) return { rule: "night_worker", windowWeeks: nightWeeks };
+	}
+	const standardWeeks = week.windowWeeks.standard;
+	return standardWeeks === null ? null : { rule: "standard", windowWeeks: standardWeeks };
+}
+
+function windowWeeksOn(
+	thresholds: StatutoryThresholdTable,
+	key: StatutoryThresholdKey,
+	sunday: string,
+): number | null {
+	const weeks = thresholds.valueOn(key, sunday);
+	return weeks !== null && weeks >= 1 ? weeks : null;
+}
+
+/**
+ * The baselines of each judged week, read for its Sunday. Weeks without the daily average or any
+ * window length are not judged.
  */
 function judgedWeeksOf(
 	thresholds: StatutoryThresholdTable,
@@ -123,10 +167,14 @@ function judgedWeeksOf(
 		monday = monday.add({ weeks: 1 })
 	) {
 		const sunday = monday.add({ days: 6 }).toString();
-		const windowWeeks = thresholds.valueOn(ARBZG_AVERAGE_WINDOW_KEY, sunday);
 		const averageDailyMinutes = thresholds.valueOn(ARBZG_AVERAGE_DAILY_KEY, sunday);
-		if (windowWeeks === null || averageDailyMinutes === null || windowWeeks < 1) continue;
-		judged.push({ monday, rule: "standard", windowWeeks, averageDailyMinutes });
+		const windowWeeks = {
+			standard: windowWeeksOn(thresholds, ARBZG_AVERAGE_WINDOW_KEY, sunday),
+			night_worker: windowWeeksOn(thresholds, ARBZG_NIGHT_WORKER_WINDOW_KEY, sunday),
+		};
+		if (averageDailyMinutes === null) continue;
+		if (windowWeeks.standard === null && windowWeeks.night_worker === null) continue;
+		judged.push({ monday, windowWeeks, averageDailyMinutes });
 	}
 	return judged;
 }
@@ -167,13 +215,17 @@ export async function evaluateArbzgWorkingTime(
 	if (request.employeeIds.length === 0 || weeksFrom.until(weeksUntil).sign <= 0) return [];
 
 	const thresholds = await loadStatutoryThresholds(db, {
-		keys: [ARBZG_AVERAGE_DAILY_KEY, ARBZG_AVERAGE_WINDOW_KEY],
+		keys: [ARBZG_AVERAGE_DAILY_KEY, ARBZG_AVERAGE_WINDOW_KEY, ARBZG_NIGHT_WORKER_WINDOW_KEY],
 		from: weeksFrom.toString(),
 		until: weeksUntil.add({ weeks: 1 }).toString(),
 	});
 	const weeks = judgedWeeksOf(thresholds, { from: weeksFrom, toExclusive: weeksUntil });
 	if (weeks.length === 0) return [];
-	const longest = Math.max(...weeks.map((week) => week.windowWeeks));
+	const longest = Math.max(
+		...weeks.flatMap((week) =>
+			Object.values(week.windowWeeks).filter((length): length is number => length !== null),
+		),
+	);
 	const from = weeksFrom.subtract({ weeks: longest - 1 });
 	const lastMonday = weeks.at(-1)?.monday ?? weeksFrom;
 	const untilExclusive = lastMonday.add({ weeks: 1 });
@@ -250,7 +302,8 @@ export async function evaluateArbzgWorkingTime(
 		const contracts = contractsByEmployee.get(employeeId) ?? new Map();
 		const birthday = birthdays.get(employeeId) ?? null;
 		const releasedDays = released.get(employeeId);
-		const worked = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
+		const employeePeriods = periodsByEmployee.get(employeeId) ?? [];
+		const worked = workedMinutesByDate(employeePeriods, {
 			startDate: fromKey,
 			throughDate: lastKey,
 		});
@@ -282,9 +335,16 @@ export async function evaluateArbzgWorkingTime(
 				.toReversed()
 				.find((day) => facts.get(day.toString())?.employed);
 			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
+			const sunday = week.monday.add({ days: 6 }).toString();
+			const weekRule = weekRuleOf(
+				week,
+				contracts.get(sunday)?.arbzgNightWorker ?? false,
+				(nightWindow) => hasNightWorkInWindow(employeePeriods, nightWindow),
+			);
+			if (!weekRule) continue;
 			// An unresolvable record (stored minutes that disagree with its interval) leaves only
 			// the weeks whose window holds it unjudged, never the employee's other weeks.
-			const window = arbzgWorkingTimeWindowOf({ ...week, weekStart: week.monday });
+			const window = arbzgWorkingTimeWindowOf({ ...weekRule, weekStart: week.monday });
 			if (
 				[...worked.unresolvableDates].some(
 					(date) => date >= window.windowStart && date <= window.windowEnd,
@@ -295,9 +355,9 @@ export async function evaluateArbzgWorkingTime(
 			}
 			const result = judgeArbzgWorkingTimeWindow({
 				weekStart: week.monday,
-				windowWeeks: week.windowWeeks,
+				windowWeeks: weekRule.windowWeeks,
 				averageDailyMinutes: week.averageDailyMinutes,
-				rule: week.rule,
+				rule: weekRule.rule,
 				days: facts,
 			});
 			results.push(result);
@@ -402,7 +462,8 @@ function findingOf(
 		subjectKey,
 		periodStart: result.windowStart,
 		periodEnd: parsePlainDate(result.windowEnd).add({ days: 1 }).toString(),
-		legalReference: "§ 3 Satz 2 ArbZG",
+		legalReference:
+			result.rule === "night_worker" ? "§ 3 Satz 2, § 6 Abs. 2 ArbZG" : "§ 3 Satz 2 ArbZG",
 		summary: {
 			tier: "exceeded",
 			// A window without Werktage (all neutral, Sunday work only) has a zero limit: no

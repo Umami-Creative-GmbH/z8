@@ -91,6 +91,7 @@ export interface BulkTermsUpdateChanges {
 	readonly currency?: string;
 	readonly employmentProfile?: EmploymentProfile;
 	readonly arbzgScope?: ArbzgScope;
+	readonly arbzgNightWorker?: boolean;
 	readonly onCallHoursKind?: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes?: number | null;
 	readonly onCallDailyMinutes?: number | null;
@@ -579,6 +580,7 @@ interface PriorSparseOperationalState {
 	readonly currency: string;
 	readonly employmentProfile: EmploymentProfile;
 	readonly arbzgScope: ArbzgScope;
+	readonly arbzgNightWorker: boolean;
 	readonly divergedFields: ReadonlySet<OperationalDivergenceField>;
 }
 
@@ -658,6 +660,7 @@ async function loadPriorSparseStateInTx(
 		currency: resolved.currency,
 		employmentProfile: resolved.employmentProfile ?? "regular",
 		arbzgScope: resolved.arbzgScope,
+		arbzgNightWorker: resolved.arbzgNightWorker,
 		divergedFields,
 	};
 }
@@ -693,6 +696,7 @@ interface LoadedTemplateVersionSnapshot {
 	readonly defaultContractType: ContractType | null;
 	readonly defaultEmploymentProfile: EmploymentProfile | null;
 	readonly defaultArbzgScope: ArbzgScope | null;
+	readonly defaultArbzgNightWorker: boolean | null;
 	readonly defaultOnCallHoursKind: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes: number | null;
 	readonly defaultOnCallDailyMinutes: number | null;
@@ -744,6 +748,7 @@ async function loadTemplateVersionSnapshot(
 		defaultContractType: version.defaultContractType,
 		defaultEmploymentProfile: version.defaultEmploymentProfile,
 		defaultArbzgScope: version.defaultArbzgScope,
+		defaultArbzgNightWorker: version.defaultArbzgNightWorker,
 		defaultOnCallHoursKind: version.defaultOnCallHoursKind,
 		defaultOnCallWeeklyMinutes: version.defaultOnCallWeeklyMinutes,
 		defaultOnCallDailyMinutes: version.defaultOnCallDailyMinutes,
@@ -1091,7 +1096,8 @@ async function executeSparseContractMutationInTx(
 		(c.hourlyRate !== undefined && c.hourlyRate !== prior.hourlyRate) ||
 		(c.currency !== undefined && c.currency !== prior.currency) ||
 		(c.employmentProfile !== undefined && c.employmentProfile !== prior.employmentProfile) ||
-		(c.arbzgScope !== undefined && c.arbzgScope !== prior.arbzgScope)
+		(c.arbzgScope !== undefined && c.arbzgScope !== prior.arbzgScope) ||
+		(c.arbzgNightWorker !== undefined && c.arbzgNightWorker !== prior.arbzgNightWorker)
 	) {
 		appliedAnyChange = true;
 	}
@@ -1130,6 +1136,7 @@ async function executeSparseContractMutationInTx(
 		currency: c.currency,
 		employmentProfile: c.employmentProfile,
 		arbzgScope: c.arbzgScope,
+		arbzgNightWorker: c.arbzgNightWorker,
 		onCallHoursKind: nextOnCallHoursKind,
 		onCallWeeklyMinutes: nextOnCallWeeklyMinutes,
 		onCallDailyMinutes: nextOnCallDailyMinutes,
@@ -1192,6 +1199,9 @@ function buildTemplateChanges(
 			: {}),
 		...(templateVersion.defaultArbzgScope !== null
 			? { arbzgScope: templateVersion.defaultArbzgScope }
+			: {}),
+		...(templateVersion.defaultArbzgNightWorker !== null
+			? { arbzgNightWorker: templateVersion.defaultArbzgNightWorker }
 			: {}),
 		...(templateVersion.scheduleSource === "on_call"
 			? {

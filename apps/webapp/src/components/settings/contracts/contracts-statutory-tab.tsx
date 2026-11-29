@@ -237,6 +237,11 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			);
 		case "de_arbzg_average_window_weeks":
 			return t("settings.contracts.statutory.key.arbzgAverageWindow", "Averaging window");
+		case "de_arbzg_night_worker_window_weeks":
+			return t(
+				"settings.contracts.statutory.key.arbzgNightWorkerWindow",
+				"Averaging window for night workers",
+			);
 	}
 }
 
