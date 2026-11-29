@@ -22,7 +22,15 @@ export type EmergencyContactsView = {
 	emergencyContacts: EmergencyContact[];
 	/** None unless the employee chose to give one. */
 	privatePhoneNumber: string | null;
+	/**
+	 * What is stored now, as a token the form saves against: a save from a form
+	 * opened before someone else's change is refused (`stale`) instead of undoing it.
+	 */
+	revision: string;
 };
+
+/** What a save did: whether anything changed, and whether the employee was told of it. */
+export type EmergencyContactsSaveOutcome = { changed: boolean; notified: boolean };
 
 export type EmergencyContactsRefusalCode =
 	/** No such employee for this viewer: unknown, another organization's, or no right to see. */
@@ -31,6 +39,8 @@ export type EmergencyContactsRefusalCode =
 	| "not_allowed"
 	/** The employee has left: their emergency contacts are deleted and none are recorded. */
 	| "former_employee"
+	/** They changed since the form was opened: reload, then change them again. */
+	| "stale"
 	/** An employee has at most two emergency contacts. */
 	| "too_many_contacts"
 	/** The input is refused; `details` names each refused field. */

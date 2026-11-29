@@ -4,14 +4,21 @@ import { randomUUID } from "node:crypto";
 import { db as applicationDatabase } from "@/db";
 import { AuditAction } from "@/lib/audit-logger";
 import type { AuditTrail } from "@/lib/audit-trail";
-import { resolveEmergencyContactsRight } from "./access";
+import { type Clock, systemClock } from "@/lib/datetime/temporal-core";
+import { createLogger } from "@/lib/logger";
 import {
-	type EmergencyContactsChangedNotice,
-	notifyEmergencyContactsChanged,
-} from "./changed-notice";
-import { changedAnything, changeOf, type EmergencyContactsChange } from "./changes";
-import { loadEmergencyContacts, replaceEmergencyContacts } from "./store";
-import { EmergencyContactsRefusal, type EmergencyContactsView } from "./types";
+	deliverPersonalDetailsChangedEmail,
+	type PendingChangedEmail,
+} from "@/lib/organization/personal-details/changed-notice";
+import { resolveEmergencyContactsRight } from "./access";
+import { recordEmergencyContactsChangedNotice } from "./changed-notice";
+import { changedAnything, changeOf, type EmergencyContactsChange, storedIdsOf } from "./changes";
+import { loadEmergencyContacts, replaceEmergencyContacts, revisionOf } from "./store";
+import {
+	EmergencyContactsRefusal,
+	type EmergencyContactsSaveOutcome,
+	type EmergencyContactsView,
+} from "./types";
 import { type EmergencyContactsInput, parseEmergencyContactsInput } from "./validation";
 import { inEmergencyContactsWriteTransaction, type Transaction } from "./write-transaction";
 
@@ -24,18 +31,19 @@ import { inEmergencyContactsWriteTransaction, type Transaction } from "./write-t
  *
  * Every applied change records value-free audit entries in its own
  * transaction (`inEmergencyContactsWriteTransaction`), and someone else's
- * change tells the employee after commit. Employment ending (#2111) deletes
+ * change records the employee's notice in that same transaction. Employment ending (#2111) deletes
  * them inside the cause's transaction under the same lock
  * (`lockEmergencyContacts`, then `deleteEmergencyContactsOf`); the personal
  * data export reads them with `loadEmergencyContacts`.
  */
 
+const logger = createLogger("EmergencyContacts");
+
 export type EmergencyContactsDatabase = typeof applicationDatabase;
 
 export type EmergencyContactsDependencies = {
 	database?: EmergencyContactsDatabase;
-	/** Tells the employee of someone else's committed change; in-app and by email by default. */
-	notify?: (notice: EmergencyContactsChangedNotice) => Promise<void>;
+	clock?: Clock;
 };
 
 type Scope = {
@@ -60,20 +68,29 @@ export async function readEmergencyContacts(
 	const stored = await loadEmergencyContacts(database, input);
 	return {
 		employeeId: input.employeeId,
-		viewer: { own: right.kind === "own", mayChange: right.kind !== "reader" },
+		viewer: {
+			own: right.kind === "own",
+			// Nothing is recorded for a former employee, so nobody is offered a change.
+			mayChange: right.kind !== "reader" && !right.employeeLeft,
+		},
 		...stored,
+		revision: revisionOf(stored),
 	};
 }
 
 /**
  * Replaces the employee's emergency contacts and private phone number with the
  * ones given, in their order: the employee for themselves, or an org admin.
+ * `revision` is the one the form was opened with: once anyone changed them
+ * since, the save is refused (`stale`) rather than silently undoing that change.
+ * Each contact the form loaded comes back with its id; one without is new.
  */
 export async function saveEmergencyContacts(
-	input: Scope & EmergencyContactsInput,
+	input: Scope & EmergencyContactsInput & { revision: string },
 	dependencies: EmergencyContactsDependencies = {},
-): Promise<void> {
+): Promise<EmergencyContactsSaveOutcome> {
 	const database = dependencies.database ?? applicationDatabase;
+	const clock = dependencies.clock ?? systemClock;
 	const parsed = parseEmergencyContactsInput(input);
 	if (!parsed.ok) {
 		throw parsed.code === "too_many_contacts"
@@ -83,7 +100,7 @@ export async function saveEmergencyContacts(
 				});
 	}
 	const scope = { organizationId: input.organizationId, employeeId: input.employeeId };
-	const notice = await inEmergencyContactsWriteTransaction(database, scope, async (tx, audit) => {
+	const saved = await inEmergencyContactsWriteTransaction(database, scope, async (tx, audit) => {
 		const right = await resolveEmergencyContactsRight(tx, input);
 		if (right.kind === "none")
 			throw new EmergencyContactsRefusal("not_found", "Employee not found");
@@ -99,21 +116,54 @@ export async function saveEmergencyContacts(
 				"No emergency contacts are recorded for an employee who has left",
 			);
 		}
-		const change = changeOf(await loadEmergencyContacts(tx, scope), parsed.value);
-		if (!changedAnything(change)) return null;
-		await replaceEmergencyContacts(tx, {
-			...scope,
-			actorUserId: input.actorUserId,
-			value: parsed.value,
-		});
+		const stored = await loadEmergencyContacts(tx, scope);
+		if (revisionOf(stored) !== input.revision) {
+			throw new EmergencyContactsRefusal(
+				"stale",
+				"The emergency contacts changed since they were opened",
+			);
+		}
+		const ids = storedIdsOf(stored, parsed.value);
+		const value = {
+			...parsed.value,
+			emergencyContacts: parsed.value.emergencyContacts.map(({ id: _id, ...contact }, index) => ({
+				...contact,
+				...(ids[index] ? { id: ids[index] } : {}),
+			})),
+		};
+		const change = changeOf(stored, value);
+		if (!changedAnything(change)) return { changed: false, email: null, notified: false };
+		await replaceEmergencyContacts(tx, { ...scope, actorUserId: input.actorUserId, value });
 		await recordAudit(tx, audit, { ...scope, actorUserId: input.actorUserId }, change);
 		// The employee is told only of someone else's change.
-		if (right.kind === "own") return null;
-		return { ...scope, employeeUserId: right.employeeUserId, changeId: randomUUID(), change };
+		if (right.kind === "own") return { changed: true, email: null, notified: false };
+		const email = await recordEmergencyContactsChangedNotice(
+			tx,
+			{ ...scope, employeeUserId: right.employeeUserId, changeId: randomUUID(), change },
+			clock.nowInstant(),
+		);
+		return { changed: true, email, notified: true };
 	});
-	if (notice) await (dependencies.notify ?? notifyEmergencyContactsChanged)(notice);
+	if (saved.email) await attemptChangedEmail(database, saved.email, clock);
+	return { changed: saved.changed, notified: saved.notified };
 }
 
+/** Emails the notice of a committed change; one that fails now is retried by the sweep. */
+async function attemptChangedEmail(
+	database: EmergencyContactsDatabase,
+	email: PendingChangedEmail,
+	clock: Clock,
+) {
+	// The change stands either way.
+	try {
+		await deliverPersonalDetailsChangedEmail(database, email, clock);
+	} catch (error) {
+		logger.error(
+			{ error, organizationId: email.organizationId, deliveryId: email.id },
+			"Failed to attempt the emergency contacts changed email",
+		);
+	}
+}
 /** Value-free: which kind of entry changed and how, never a name, relationship or number. */
 async function recordAudit(
 	tx: Transaction,

@@ -22,6 +22,10 @@ export const EMERGENCY_CONTACTS_REFUSALS = {
 		"settings.emergencyContacts.refusals.formerEmployee",
 		"This employee has left. No emergency contacts are kept for them.",
 	],
+	stale: [
+		"settings.emergencyContacts.refusals.stale",
+		"These emergency contacts were changed meanwhile. Reload the page to see the current ones, then make your change again.",
+	],
 	too_many_contacts: [
 		"settings.emergencyContacts.refusals.tooManyContacts",
 		"An employee can have at most two emergency contacts.",

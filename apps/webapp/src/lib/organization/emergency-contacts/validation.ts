@@ -42,6 +42,8 @@ export const EMERGENCY_CONTACT_NAME_MAX_LENGTH = 100;
 export const EMERGENCY_CONTACT_RELATIONSHIP_MAX_LENGTH = 50;
 
 export type EmergencyContactInput = {
+	/** A stored contact's id when the contact is one the form loaded; none for a new one. */
+	id?: string;
 	name: string;
 	/** Free text, such as "partner" or "mother". */
 	relationship: string;
@@ -85,7 +87,12 @@ export function parseEmergencyContact(input: EmergencyContactInput): ParsedConta
 	if (name.ok && relationship.ok && phoneNumber.ok) {
 		return {
 			ok: true,
-			value: { name: name.value, relationship: relationship.value, phoneNumber: phoneNumber.value },
+			value: {
+				...(input.id === undefined ? {} : { id: input.id }),
+				name: name.value,
+				relationship: relationship.value,
+				phoneNumber: phoneNumber.value,
+			},
 		};
 	}
 	return {
@@ -98,7 +105,10 @@ export function parseEmergencyContact(input: EmergencyContactInput): ParsedConta
 	};
 }
 
-/** Everything one save replaces: the contacts in their order, and the private phone number. */
+/**
+ * Everything one save replaces: the contacts in their order (each loaded one with
+ * its id), and the private phone number.
+ */
 export type EmergencyContactsInput = {
 	emergencyContacts: EmergencyContactInput[];
 	privatePhoneNumber?: string | null;

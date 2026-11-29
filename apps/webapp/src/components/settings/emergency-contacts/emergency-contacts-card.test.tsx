@@ -1,6 +1,7 @@
 /* @vitest-environment jsdom */
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { toast } from "sonner";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EmergencyContactsView } from "@/lib/organization/emergency-contacts/types";
 import { EmergencyContactsCard } from "./emergency-contacts-card";
@@ -34,6 +35,7 @@ function viewOf(viewer: EmergencyContactsView["viewer"]): EmergencyContactsView 
 			},
 		],
 		privatePhoneNumber: "030 1234567",
+		revision: "rev-1",
 	};
 }
 
@@ -56,7 +58,10 @@ describe("EmergencyContactsCard", () => {
 	});
 
 	it("lets the employee add a second contact and save, then refreshes", async () => {
-		saveEmployeeEmergencyContacts.mockResolvedValue({ success: true, data: undefined });
+		saveEmployeeEmergencyContacts.mockResolvedValue({
+			success: true,
+			data: { changed: true, notified: false },
+		});
 		render(<EmergencyContactsCard view={viewOf({ own: true, mayChange: true })} />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Change" }));
@@ -78,13 +83,110 @@ describe("EmergencyContactsCard", () => {
 
 		expect(saveEmployeeEmergencyContacts).toHaveBeenCalledWith({
 			employeeId: EMPLOYEE_ID,
+			revision: "rev-1",
 			emergencyContacts: [
-				{ name: "Erika Mustermann", relationship: "partner", phoneNumber: "+49 171 2345678" },
+				{
+					id: "c1",
+					name: "Erika Mustermann",
+					relationship: "partner",
+					phoneNumber: "+49 171 2345678",
+				},
 				{ name: "Max Mustermann", relationship: "father", phoneNumber: "0171 9876543" },
 			],
 			privatePhoneNumber: "030 1234567",
 		});
+		expect(toast.success).toHaveBeenCalledWith("Emergency contacts saved.");
 		expect(refresh).toHaveBeenCalled();
+	});
+
+	async function saveAs(viewer: EmergencyContactsView["viewer"], data: unknown) {
+		saveEmployeeEmergencyContacts.mockResolvedValue({ success: true, data });
+		render(<EmergencyContactsCard view={viewOf(viewer)} />);
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Save emergency contacts" }));
+		});
+	}
+
+	it("says the employee was notified only when a notice went out", async () => {
+		await saveAs({ own: false, mayChange: true }, { changed: true, notified: true });
+		expect(toast.success).toHaveBeenCalledWith(
+			"Emergency contacts saved. The employee has been notified.",
+		);
+	});
+
+	it("says nothing changed when the save changed nothing, and notified no one", async () => {
+		await saveAs({ own: false, mayChange: true }, { changed: false, notified: false });
+		expect(toast.success).toHaveBeenCalledWith("Nothing changed.");
+		expect(refresh).toHaveBeenCalled();
+	});
+
+	it("asks to reload when someone else changed them since the form opened", async () => {
+		saveEmployeeEmergencyContacts.mockResolvedValue({
+			success: false,
+			error: "Changed meanwhile",
+			code: "ValidationError",
+			refusal: "stale",
+		});
+		render(<EmergencyContactsCard view={viewOf({ own: false, mayChange: true })} />);
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Save emergency contacts" }));
+		});
+
+		expect(screen.getByRole("alert").textContent).toBe(
+			"These emergency contacts were changed meanwhile. Reload the page to see the current ones, then make your change again.",
+		);
+	});
+
+	it("drops the server's message for a field once that field is changed", async () => {
+		saveEmployeeEmergencyContacts.mockResolvedValue({
+			success: false,
+			error: "The emergency contacts are not valid",
+			code: "ValidationError",
+			refusal: "invalid_input",
+			details: {
+				fields: {
+					emergencyContacts: { 0: { name: "name_required" } },
+					privatePhoneNumber: "phone_number_format",
+				},
+			},
+		});
+		render(<EmergencyContactsCard view={viewOf({ own: false, mayChange: true })} />);
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Save emergency contacts" }));
+		});
+		expect(screen.getAllByText("Enter the contact's name.")).toHaveLength(1);
+		expect(screen.getAllByText("Use only digits, spaces, +, -, / and parentheses.")).toHaveLength(
+			1,
+		);
+
+		fireEvent.change(screen.getByRole("textbox", { name: /^Name/ }), {
+			target: { value: "Erika M." },
+		});
+		expect(screen.queryByText("Enter the contact's name.")).toBeNull();
+		expect(screen.getAllByText("Use only digits, spaces, +, -, / and parentheses.")).toHaveLength(
+			1,
+		);
+
+		fireEvent.change(screen.getByLabelText(/Private phone number/), {
+			target: { value: "030 7654321" },
+		});
+		expect(screen.queryByText("Use only digits, spaces, +, -, / and parentheses.")).toBeNull();
+	});
+
+	it("checks every field on save, untouched ones included, before asking the server", async () => {
+		render(<EmergencyContactsCard view={viewOf({ own: true, mayChange: true })} />);
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		fireEvent.click(screen.getByRole("button", { name: "Add emergency contact" }));
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Save emergency contacts" }));
+		});
+
+		expect(await screen.findByText("Enter the contact's name.")).toBeTruthy();
+		expect(screen.getByText("Enter a phone number.")).toBeTruthy();
+		expect(saveEmployeeEmergencyContacts).not.toHaveBeenCalled();
 	});
 
 	it("words a phone number with other characters next to its field, as typed", async () => {

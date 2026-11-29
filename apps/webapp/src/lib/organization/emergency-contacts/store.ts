@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import {
 	employeeEmergencyContact,
@@ -55,7 +56,27 @@ export async function loadEmergencyContacts(
 	return { emergencyContacts: contacts, privatePhoneNumber: phone?.phoneNumber ?? null };
 }
 
-/** Replaces everything stored for the employee with `value`, in its order. */
+/**
+ * What is stored, as a token that changes with any change: the ids, the values
+ * and their order. A digest, so it holds no name or number itself.
+ */
+export function revisionOf(stored: StoredEmergencyContacts): string {
+	const canonical = JSON.stringify([
+		stored.emergencyContacts.map((contact) => [
+			contact.id,
+			contact.name,
+			contact.relationship,
+			contact.phoneNumber,
+		]),
+		stored.privatePhoneNumber,
+	]);
+	return createHash("sha256").update(canonical).digest("base64url");
+}
+
+/**
+ * Replaces everything stored for the employee with `value`, in its order. A
+ * contact with an `id` (one already stored, checked by the caller) keeps it.
+ */
 export async function replaceEmergencyContacts(
 	tx: Writer,
 	scope: EmployeeScope & { actorUserId: string; value: EmergencyContactsValue },
@@ -64,6 +85,7 @@ export async function replaceEmergencyContacts(
 	if (scope.value.emergencyContacts.length > 0) {
 		await tx.insert(employeeEmergencyContact).values(
 			scope.value.emergencyContacts.map((contact, index) => ({
+				...(contact.id === undefined ? {} : { id: contact.id }),
 				organizationId: scope.organizationId,
 				employeeId: scope.employeeId,
 				position: index + 1,

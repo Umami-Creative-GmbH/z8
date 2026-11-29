@@ -1,16 +1,23 @@
 import "server-only";
 
-import { createLogger } from "@/lib/logger";
+import type { Instant } from "@/lib/datetime/temporal-core";
+import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import {
+	forwardedNotification,
+	resolveNotificationRecipients,
+} from "@/lib/notifications/kiosk-only-recipients";
 import { type NotificationCopy, translatedContent } from "@/lib/notifications/notification-copy";
 import {
 	fillNotificationTemplate,
 	resolveIcuSelects,
 } from "@/lib/notifications/notification-params";
-import { createNotification } from "@/lib/notifications/notification-service";
+import { insertInAppNotification } from "@/lib/notifications/notification-service";
 import type { CreateNotificationParams } from "@/lib/notifications/types";
+import {
+	type PendingChangedEmail,
+	recordChangedEmail,
+} from "@/lib/organization/personal-details/changed-notice";
 import type { EmergencyContactsChange } from "./changes";
-
-const logger = createLogger("EmergencyContactsChangedNotice");
 
 /** The employee's own settings page, where they see and change their emergency contacts. */
 export const OWN_EMERGENCY_CONTACTS_PATH = "/settings/profile";
@@ -48,7 +55,7 @@ function changedKind(change: EmergencyContactsChange): "contacts" | "phone" | "b
  */
 export function buildEmergencyContactsChangedNotice(
 	notice: EmergencyContactsChangedNotice,
-): CreateNotificationParams {
+): CreateNotificationParams & { type: "emergency_contacts_changed" } {
 	const changed = changedKind(notice.change);
 	const params = { changed };
 	return {
@@ -69,19 +76,41 @@ export function buildEmergencyContactsChangedNotice(
 	};
 }
 
+type Writer = Pick<DatabaseClient, "select" | "insert">;
+
 /**
- * Tells the employee, in-app and by email whatever their preferences, after the
- * change committed. The change stands whether or not the notice goes out.
+ * Records the notice inside the change's own transaction, so the change never
+ * commits without it, whatever the employee's preferences: the in-app notice,
+ * and the email as a pending delivery (one per change, by the personal details
+ * changed-email outbox) that the caller attempts after commit and the
+ * `cron:personal-details-changed-emails` sweep retries until it is sent. A
+ * kiosk-only employee can be reached by no channel, so their managers get the
+ * in-app notice instead and no email is recorded.
  */
-export async function notifyEmergencyContactsChanged(
+export async function recordEmergencyContactsChangedNotice(
+	tx: Writer,
 	notice: EmergencyContactsChangedNotice,
-): Promise<void> {
-	try {
-		await createNotification(buildEmergencyContactsChangedNotice(notice), { throwOnError: true });
-	} catch (error) {
-		logger.error(
-			{ error, organizationId: notice.organizationId, employeeId: notice.employeeId },
-			"Failed to tell the employee their emergency contacts changed",
-		);
+	now: Instant,
+): Promise<PendingChangedEmail | null> {
+	const params = buildEmergencyContactsChangedNotice(notice);
+	const client = tx as Parameters<typeof insertInAppNotification>[1];
+	const recipients = await resolveNotificationRecipients(
+		tx as Parameters<typeof resolveNotificationRecipients>[0],
+		{ userId: params.userId, organizationId: params.organizationId },
+	);
+	if (recipients.kind === "forwarded") {
+		for (const userId of recipients.userIds) {
+			await insertInAppNotification(
+				forwardedNotification(params, recipients.employee, userId),
+				client,
+			);
+		}
+		return null;
 	}
+	await insertInAppNotification(params, client);
+	return recordChangedEmail(
+		tx,
+		{ employeeId: notice.employeeId, changeId: notice.changeId, notice: params },
+		now,
+	);
 }

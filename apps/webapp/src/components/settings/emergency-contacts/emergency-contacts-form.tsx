@@ -19,6 +19,7 @@ import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type {
 	EmergencyContactsRefusalDetails,
+	EmergencyContactsSaveOutcome,
 	EmergencyContactsView,
 } from "@/lib/organization/emergency-contacts/types";
 import {
@@ -38,7 +39,7 @@ type FormValues = {
 	privatePhoneNumber: string;
 };
 
-type ContactField = keyof EmergencyContactInput;
+type ContactField = keyof EmergencyContactErrors;
 
 const EMPTY_CONTACT: EmergencyContactInput = { name: "", relationship: "", phoneNumber: "" };
 
@@ -65,10 +66,20 @@ export function EmergencyContactsForm({
 	}>({});
 	const failed = () =>
 		t("settings.emergencyContacts.saveFailed", "Could not save the emergency contacts. Try again.");
+	const savedMessage = (outcome: EmergencyContactsSaveOutcome) => {
+		if (!outcome.changed) return t("settings.emergencyContacts.unchanged", "Nothing changed.");
+		return outcome.notified
+			? t(
+					"settings.emergencyContacts.saved",
+					"Emergency contacts saved. The employee has been notified.",
+				)
+			: t("settings.emergencyContacts.savedOwn", "Emergency contacts saved.");
+	};
 
 	const form = useForm({
 		defaultValues: {
-			emergencyContacts: view.emergencyContacts.map(({ name, relationship, phoneNumber }) => ({
+			emergencyContacts: view.emergencyContacts.map(({ id, name, relationship, phoneNumber }) => ({
+				id,
 				name,
 				relationship,
 				phoneNumber,
@@ -81,18 +92,12 @@ export function EmergencyContactsForm({
 			try {
 				const result = await saveEmployeeEmergencyContacts({
 					employeeId: view.employeeId,
+					revision: view.revision,
 					emergencyContacts: value.emergencyContacts,
 					privatePhoneNumber: value.privatePhoneNumber,
 				});
 				if (result.success) {
-					toast.success(
-						view.viewer.own
-							? t("settings.emergencyContacts.savedOwn", "Emergency contacts saved.")
-							: t(
-									"settings.emergencyContacts.saved",
-									"Emergency contacts saved. The employee has been notified.",
-								),
-					);
+					toast.success(savedMessage(result.data));
 					onSaved();
 					return;
 				}
@@ -112,6 +117,19 @@ export function EmergencyContactsForm({
 		},
 	});
 
+	// A server message stands for the value it refused: editing the field drops it.
+	const clearServerError = (index: number, name: ContactField) =>
+		setServerErrors((current) => {
+			const contact = current.emergencyContacts?.[index];
+			if (!contact?.[name]) return current;
+			return {
+				...current,
+				emergencyContacts: {
+					...current.emergencyContacts,
+					[index]: { ...contact, [name]: undefined },
+				},
+			};
+		});
 	const serverError = (index: number, name: ContactField) => {
 		const code = serverErrors.emergencyContacts?.[index]?.[name];
 		return code ? emergencyContactFieldMessage(t, code) : undefined;
@@ -200,7 +218,10 @@ export function EmergencyContactsForm({
 															}
 															maxLength={name === "phoneNumber" ? 60 : 200}
 															value={field.state.value}
-															onChange={(event) => field.handleChange(event.target.value)}
+															onChange={(event) => {
+																field.handleChange(event.target.value);
+																clearServerError(index, name);
+															}}
 															onBlur={field.handleBlur}
 														/>
 													</TFormControl>
@@ -259,7 +280,10 @@ export function EmergencyContactsForm({
 								maxLength={60}
 								className="sm:max-w-xs"
 								value={field.state.value}
-								onChange={(event) => field.handleChange(event.target.value)}
+								onChange={(event) => {
+									field.handleChange(event.target.value);
+									setServerErrors((current) => ({ ...current, privatePhoneNumber: undefined }));
+								}}
 								onBlur={field.handleBlur}
 							/>
 						</TFormControl>

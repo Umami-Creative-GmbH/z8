@@ -9,12 +9,15 @@
  * Local contract: pnpm --filter webapp test:integration src/lib/organization/emergency-contacts
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { RESERVED_EMAIL_DOMAIN } from "@/lib/auth/reserved-email";
+import { parseInstant } from "@/lib/datetime/temporal-core";
 import { sendEmail } from "@/lib/email/email-service";
 import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import { retryPersonalDetailsChangedEmails } from "@/lib/organization/personal-details/personal-details";
 import { readEmergencyContacts, saveEmergencyContacts } from "./emergency-contacts";
 
 vi.mock("@/lib/email/email-service", async (importOriginal) =>
@@ -44,20 +47,34 @@ describe("emergency contacts", () => {
 		worker = await fixture.seedEmployee({ organizationId });
 	});
 
-	function save(
+	const clock = { nowInstant: () => parseInstant("2026-11-28T10:00:00Z") };
+
+	/** Saves as a form opened just now would: with the current revision, unless one is given. */
+	async function save(
 		actor: SeededEmployee,
 		target: SeededEmployee,
 		input: {
-			emergencyContacts: { name: string; relationship: string; phoneNumber: string }[];
+			emergencyContacts: {
+				id?: string;
+				name: string;
+				relationship: string;
+				phoneNumber: string;
+			}[];
 			privatePhoneNumber?: string | null;
 		},
+		options: { revision?: string } = {},
 	) {
-		return saveEmergencyContacts({
-			organizationId,
-			actorUserId: actor.userId,
-			employeeId: target.employeeId,
-			...input,
-		});
+		const revision = options.revision ?? (await read(admin, target))?.revision ?? "";
+		return saveEmergencyContacts(
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: target.employeeId,
+				revision,
+				...input,
+			},
+			{ clock },
+		);
 	}
 
 	function read(actor: SeededEmployee, target: SeededEmployee) {
@@ -66,6 +83,11 @@ describe("emergency contacts", () => {
 			actorUserId: actor.userId,
 			employeeId: target.employeeId,
 		});
+	}
+
+	/** The employee's stored contacts with their ids, as a form submits the ones it kept. */
+	async function storedContacts(target: SeededEmployee) {
+		return (await read(admin, target))?.emergencyContacts ?? [];
 	}
 
 	it("lets the employee record their own emergency contacts and private phone number", async () => {
@@ -144,7 +166,49 @@ describe("emergency contacts", () => {
 		await expect(save(admin, worker, { emergencyContacts: [ERIKA] })).rejects.toMatchObject({
 			code: "former_employee",
 		});
-		expect(contactsOf(await read(admin, worker))).toEqual([]);
+		const view = await read(admin, worker);
+		expect(contactsOf(view)).toEqual([]);
+		// So the admin is offered no change it would be refused.
+		expect(view?.viewer).toEqual({ own: false, mayChange: false });
+	});
+
+	it("refuses a save from a form opened before someone else's change, keeping that change", async () => {
+		const opened = await read(admin, worker);
+		await save(worker, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
+
+		await expect(
+			save(admin, worker, { emergencyContacts: [MAX] }, { revision: opened?.revision }),
+		).rejects.toMatchObject({ code: "stale" });
+		const view = await read(worker, worker);
+		expect(contactsOf(view)).toEqual([ERIKA]);
+		expect(view?.privatePhoneNumber).toBe("0171 1");
+
+		// Reloaded, the same change goes through.
+		await save(admin, worker, { emergencyContacts: [MAX] }, { revision: view?.revision });
+		expect(contactsOf(await read(worker, worker))).toEqual([MAX]);
+	});
+
+	it("keeps a kept contact's id when the one before it is removed", async () => {
+		await save(worker, worker, { emergencyContacts: [ERIKA, MAX] });
+		const [, max] = await storedContacts(worker);
+		await save(worker, worker, { emergencyContacts: [max!] });
+		expect(await storedContacts(worker)).toEqual([max]);
+	});
+
+	it("says whether the save changed anything and whether the employee was told", async () => {
+		await expect(save(worker, worker, { emergencyContacts: [ERIKA] })).resolves.toEqual({
+			changed: true,
+			notified: false,
+		});
+		await expect(
+			save(admin, worker, { emergencyContacts: await storedContacts(worker) }),
+		).resolves.toEqual({ changed: false, notified: false });
+		await expect(
+			save(admin, worker, {
+				emergencyContacts: await storedContacts(worker),
+				privatePhoneNumber: "0171 1",
+			}),
+		).resolves.toEqual({ changed: true, notified: true });
 	});
 
 	describe("audit", () => {
@@ -167,8 +231,9 @@ describe("emergency contacts", () => {
 
 		it("records who changed which kind of entry for whom, never names or phone numbers", async () => {
 			await save(worker, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
+			const [erika] = await storedContacts(worker);
 			await save(admin, worker, {
-				emergencyContacts: [{ ...ERIKA, phoneNumber: "0171 2" }, MAX],
+				emergencyContacts: [{ ...erika!, phoneNumber: "0171 2" }, MAX],
 				privatePhoneNumber: null,
 			});
 
@@ -215,13 +280,28 @@ describe("emergency contacts", () => {
 		it("records nothing when a save changes nothing", async () => {
 			await save(worker, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
 			const before = await auditOf();
-			await save(admin, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: " 0171 1 " });
+			await save(admin, worker, {
+				emergencyContacts: await storedContacts(worker),
+				privatePhoneNumber: " 0171 1 ",
+			});
 			expect(await auditOf()).toEqual(before);
 		});
 
 		it("counts a removed contact", async () => {
 			await save(worker, worker, { emergencyContacts: [ERIKA, MAX] });
-			await save(worker, worker, { emergencyContacts: [ERIKA] });
+			const [erika] = await storedContacts(worker);
+			await save(worker, worker, { emergencyContacts: [erika!] });
+			expect(JSON.parse((await auditOf()).at(-1)?.metadata ?? "null")).toEqual({
+				added: 0,
+				changed: 0,
+				removed: 1,
+			});
+		});
+
+		it("counts removing the first contact as one removal, not a change and a removal", async () => {
+			await save(worker, worker, { emergencyContacts: [ERIKA, MAX] });
+			const [, max] = await storedContacts(worker);
+			await save(worker, worker, { emergencyContacts: [max!] });
 			expect(JSON.parse((await auditOf()).at(-1)?.metadata ?? "null")).toEqual({
 				added: 0,
 				changed: 0,
@@ -281,7 +361,10 @@ describe("emergency contacts", () => {
 
 		it("names only the kind of entry that changed", async () => {
 			await save(worker, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
-			await save(admin, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 2" });
+			await save(admin, worker, {
+				emergencyContacts: await storedContacts(worker),
+				privatePhoneNumber: "0171 2",
+			});
 			await save(admin, worker, { emergencyContacts: [MAX], privatePhoneNumber: "0171 2" });
 
 			expect((await inbox(worker)).map((notice) => notice.message)).toEqual([
@@ -292,11 +375,77 @@ describe("emergency contacts", () => {
 
 		it("tells nobody when the employee changed them, or when nothing changed", async () => {
 			await save(worker, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
-			await save(admin, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" });
+			await save(admin, worker, {
+				emergencyContacts: await storedContacts(worker),
+				privatePhoneNumber: "0171 1",
+			});
 
 			expect(await inbox(worker)).toEqual([]);
 			expect(await inbox(admin)).toEqual([]);
 			expect(emailsTo(worker)).toEqual([]);
+		});
+
+		it("tells a kiosk-only employee's managers in the app instead, with no values", async () => {
+			const manager = await fixture.seedEmployee({ organizationId });
+			await fixture.pool.query(
+				`insert into employee_managers (employee_id, manager_id, is_primary, assigned_by)
+				 values ($1, $2, true, $3)`,
+				[worker.employeeId, manager.employeeId, admin.userId],
+			);
+			await fixture.pool.query(`update "user" set email = $1 where id = $2`, [
+				`kiosk-${worker.userId}@${RESERVED_EMAIL_DOMAIN}`,
+				worker.userId,
+			]);
+
+			await expect(save(admin, worker, { emergencyContacts: [ERIKA] })).resolves.toEqual({
+				changed: true,
+				notified: true,
+			});
+
+			expect(await inbox(worker)).toEqual([]);
+			const [notice, ...others] = await inbox(manager);
+			expect(others).toEqual([]);
+			expect(notice).toMatchObject({
+				type: "emergency_contacts_changed",
+				action_url: `/settings/employees/${worker.employeeId}`,
+			});
+			expect(notice?.title).toMatch(/: Your emergency contacts changed$/);
+			expect(JSON.stringify(notice)).not.toContain(ERIKA.name);
+			const { rows } = await fixture.pool.query(
+				"select 1 from personal_details_changed_email where organization_id = $1",
+				[organizationId],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("records the notice with the change and emails it again after a failed delivery", async () => {
+			vi.mocked(sendEmail).mockResolvedValueOnce({ success: false, error: "smtp_unreachable" });
+
+			await expect(
+				save(admin, worker, { emergencyContacts: [ERIKA], privatePhoneNumber: "0171 1" }),
+			).resolves.toEqual({ changed: true, notified: true });
+			expect(await inbox(worker)).toHaveLength(1);
+			expect(emailsTo(worker)).toHaveLength(1);
+
+			// A failed delivery waits before it is tried again, then is sent once.
+			await retryPersonalDetailsChangedEmails({ clock });
+			expect(emailsTo(worker)).toHaveLength(1);
+			const later = { nowInstant: () => parseInstant("2026-11-28T11:00:00Z") };
+			await retryPersonalDetailsChangedEmails({ clock: later });
+			await retryPersonalDetailsChangedEmails({ clock: later });
+
+			const emails = emailsTo(worker);
+			expect(emails).toHaveLength(2);
+			expect(emails[1]?.subject).toBe("Your emergency contacts changed");
+			expect(await inbox(worker)).toHaveLength(1);
+			const { rows } = await fixture.pool.query<{ notice: unknown }>(
+				"select notice from personal_details_changed_email where organization_id = $1",
+				[organizationId],
+			);
+			const recorded = JSON.stringify([rows, emails]);
+			for (const value of [ERIKA.name, ERIKA.relationship, ERIKA.phoneNumber, "0171 1"]) {
+				expect(recorded).not.toContain(value);
+			}
 		});
 	});
 
@@ -387,6 +536,7 @@ describe("emergency contacts", () => {
 					organizationId: otherOrganizationId,
 					actorUserId: otherAdmin.userId,
 					employeeId: worker.employeeId,
+					revision: "",
 					emergencyContacts: [],
 				}),
 			).rejects.toMatchObject({ code: "not_found" });
