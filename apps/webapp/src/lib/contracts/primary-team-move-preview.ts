@@ -98,6 +98,8 @@ export interface PreviewPrimaryTeamMoveResult {
 		/** Null for an External Contractor, who has no employee statutory profile (#1996). */
 		readonly employmentProfile: EmploymentProfile | null;
 		readonly arbzgScope: ArbzgScope;
+		/** The employer-confirmed § 2 Abs. 5 ArbZG night-worker status (#2129). */
+		readonly arbzgNightWorker: boolean;
 		readonly onCallTerms: ResolvedOnCallTerms | null;
 	};
 	readonly mismatchWarning: WeeklyHoursMismatchWarning | null;
@@ -879,6 +881,7 @@ export async function previewPrimaryTeamMove(
 			contractType: projectedContract.contractType,
 			employmentProfile: projectedContract.employmentProfile,
 			arbzgScope: projectedContract.arbzgScope,
+			arbzgNightWorker: projectedContract.arbzgNightWorker,
 			onCallTerms: projectedContract.onCallTerms,
 		},
 		mismatchWarning: projectedContract.mismatchWarning,

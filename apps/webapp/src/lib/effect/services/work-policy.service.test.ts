@@ -109,8 +109,10 @@ function makeContractWithPolicy(options: {
 		contractType: "fixed",
 		hourlyRate: null,
 		currency: "EUR",
+		engagementKind: "employee",
 		employmentProfile: "regular",
 		arbzgScope: "standard",
+		arbzgNightWorker: false,
 		onCallTerms: null,
 		migratedLegacyTerms: false,
 	};

@@ -1107,6 +1107,7 @@ describe("contract defaults, templates, employee divergence & fixed-term command
 				contractType: "hourly",
 				employmentProfile: "working_student",
 				arbzgScope: "standard",
+				arbzgNightWorker: false,
 			});
 			expect(movePreview.projectedContract.hourlyRate).toBe(32.5);
 
