@@ -83,6 +83,7 @@ import {
 	workCategorySetAssignment,
 	workPolicy,
 } from "@/db/schema";
+import { readEmergencyContactsForExport } from "@/lib/organization/emergency-contacts/export-read";
 import { listEmployeeWorkPolicyAssignmentsForPersonalDataExport } from "@/lib/work-policy/policy-queries";
 import {
 	type CollectedCategory,
@@ -101,11 +102,7 @@ import {
 	plainDateText,
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
-import {
-	emergencyContactsParts,
-	emergencyContactsUserIds,
-	loadEmergencyContacts,
-} from "./employment-emergency-contacts";
+import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-emergency-contacts";
 import { employmentFieldGuide } from "./employment-fields";
 import {
 	loadPersonalDetails,
@@ -685,7 +682,7 @@ async function collectEmployment(
 
 	const contractor = await loadContractorEngagement(database, scope);
 	const personalDetails = await loadPersonalDetails(database, scope);
-	const emergencyContacts = await loadEmergencyContacts(database, scope);
+	const emergencyContacts = await readEmergencyContactsForExport(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
 		actorNameLookup(database, organizationId, [

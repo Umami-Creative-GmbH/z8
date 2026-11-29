@@ -1,6 +1,7 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import type { Temporal } from "temporal-polyfill";
 import { db as applicationDatabase } from "@/db";
 import { AuditAction } from "@/lib/audit-logger";
 import { type Clock, type Instant, systemClock } from "@/lib/datetime/temporal-core";
@@ -64,8 +65,8 @@ function refuseUnlessDecider(right: PersonalDetailsRight) {
 	return right;
 }
 
-/** A child as entered, checked against `today` (YYYY-MM-DD in the organization's timezone). */
-export function checkedChild(value: ChildInput, today: string): ChildValue {
+/** A child as entered, checked against `today` in the organization's timezone. */
+export function checkedChild(value: ChildInput, today: Temporal.PlainDate): ChildValue {
 	const parsed = parseChild(value, today);
 	if (!parsed.ok) {
 		throw new PersonalDetailsRefusal("invalid_input", "The child is not valid", {
@@ -82,7 +83,7 @@ export async function parseChildInput(
 	clock: Clock,
 ): Promise<ChildValue> {
 	const today = await organizationToday(database, input.organizationId, clock);
-	return checkedChild(input.value, today.toString());
+	return checkedChild(input.value, today);
 }
 
 /**
@@ -93,7 +94,7 @@ export async function parseChildInput(
 export function correctedChild(
 	recorded: ChildValue,
 	changes: ChildChanges,
-	today: string,
+	today: Temporal.PlainDate,
 ): { corrected: ChildValue; changed: Partial<ChildValue> } {
 	const corrected = checkedChild(withChildChanges(recorded, changes), today);
 	const changed = changedChildFields(recorded, corrected);
@@ -204,7 +205,7 @@ export async function correctChild(
 ): Promise<Record<string, never>> {
 	const database = dependencies.database ?? applicationDatabase;
 	const clock = dependencies.clock ?? systemClock;
-	const today = (await organizationToday(database, input.organizationId, clock)).toString();
+	const today = await organizationToday(database, input.organizationId, clock);
 	const email = await inChildWrite(database, input, async (tx, audit, right) => {
 		const { changed } = correctedChild(await lockedChild(tx, input), input.changes, today);
 		await updateChild(tx, { ...input, value: changed });

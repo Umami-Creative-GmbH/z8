@@ -3,7 +3,8 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Temporal } from "temporal-polyfill";
 import {
 	addEmployeeChild,
 	correctEmployeeChild,
@@ -68,6 +69,8 @@ export function ChildForm({
 	const requesting = target.mode === "requestAdd" || target.mode === "requestCorrect";
 	const child = target.mode === "correct" || target.mode === "requestCorrect" ? target.child : null;
 	const { error, serverErrors, submit } = usePersonalDetailsSubmit<FieldName>(onSaved);
+	// The prop is the server's calendar day as text; the rules take it as a day.
+	const latestDateOfBirth = useMemo(() => Temporal.PlainDate.from(today), [today]);
 	const failed = () =>
 		requesting
 			? t(
@@ -152,7 +155,7 @@ export function ChildForm({
 		}: {
 			fieldApi: { form: { state: { values: ChildFormValues } } };
 		}) => {
-			const parsed = parseChild(fieldApi.form.state.values, today);
+			const parsed = parseChild(fieldApi.form.state.values, latestDateOfBirth);
 			const code = parsed.ok ? undefined : parsed.errors[name];
 			return code ? fieldRefusalMessage(t, code) : undefined;
 		};

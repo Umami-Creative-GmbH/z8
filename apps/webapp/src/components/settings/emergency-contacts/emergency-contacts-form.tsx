@@ -23,10 +23,13 @@ import type {
 	EmergencyContactsView,
 } from "@/lib/organization/emergency-contacts/types";
 import {
+	EMERGENCY_CONTACT_NAME_MAX_LENGTH,
+	EMERGENCY_CONTACT_RELATIONSHIP_MAX_LENGTH,
 	EMERGENCY_CONTACTS_MAX,
 	type EmergencyContactErrors,
 	type EmergencyContactInput,
 	parseEmergencyContact,
+	PHONE_NUMBER_MAX_LENGTH,
 	parsePrivatePhoneNumber,
 } from "@/lib/organization/emergency-contacts/validation";
 import {
@@ -42,6 +45,13 @@ type FormValues = {
 type ContactField = keyof EmergencyContactErrors;
 
 const EMPTY_CONTACT: EmergencyContactInput = { name: "", relationship: "", phoneNumber: "" };
+
+/** The longest value each field accepts, as the module checks it. */
+const CONTACT_FIELD_MAX_LENGTH: Record<ContactField, number> = {
+	name: EMERGENCY_CONTACT_NAME_MAX_LENGTH,
+	relationship: EMERGENCY_CONTACT_RELATIONSHIP_MAX_LENGTH,
+	phoneNumber: PHONE_NUMBER_MAX_LENGTH,
+};
 
 /**
  * Changes an employee's emergency contacts (at most two) and private phone
@@ -225,7 +235,7 @@ export function EmergencyContactsForm({
 																		)
 																	: undefined
 															}
-															maxLength={name === "phoneNumber" ? 60 : 200}
+															maxLength={CONTACT_FIELD_MAX_LENGTH[name]}
 															value={field.state.value}
 															onChange={(event) => {
 																field.handleChange(event.target.value);
@@ -286,7 +296,7 @@ export function EmergencyContactsForm({
 								type="tel"
 								inputMode="tel"
 								autoComplete="tel"
-								maxLength={60}
+								maxLength={PHONE_NUMBER_MAX_LENGTH}
 								className="sm:max-w-xs"
 								value={field.state.value}
 								onChange={(event) => {
