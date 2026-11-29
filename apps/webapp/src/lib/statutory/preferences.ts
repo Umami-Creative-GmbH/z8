@@ -19,7 +19,6 @@ import {
  * warning < critical), the JArbSchG shift-publish block, whether minor contractors are judged
  * under JArbSchG, the working-student daytime band and the § 7 ArbZG averaging deviation.
  */
-
 export interface StatutoryPreferences {
 	readonly warningThresholdPercent: number;
 	readonly criticalThresholdPercent: number;

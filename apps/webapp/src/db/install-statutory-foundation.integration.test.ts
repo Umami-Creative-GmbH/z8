@@ -506,21 +506,22 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 				[null, null, null, true],
 				["MTV Metall NRW, § 3 Nr. 2", 1, 52, true],
 				["MTV Metall NRW, § 3 Nr. 2", 52, 1, true],
-				["\t x\n", 26, 8, true],
+				["\t\u00a0x\n", 26, 8, true],
 				// Letters and backslashes of the escapes are themselves ordinary characters.
 				["t", 26, 8, true],
 				["u", 26, 8, true],
 				["\\", 26, 8, true],
 				// JavaScript's trim() keeps a zero-width space.
-				["​", 26, 8, true],
+				["\u200b", 26, 8, true],
 				["x".repeat(500), 26, 8, true],
 				[` ${"x".repeat(500)} `, 26, 8, true],
 				["x".repeat(501), 26, 8, false],
 				["", 26, 8, false],
-				...[..."\t\n\v\f\r             ", ..."     　﻿"].map(
-					(blank) => [blank, 26, 8, false] as const,
-				),
-				[" \t\r\n ﻿", 26, 8, false],
+				...[
+					..."\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009",
+					..."\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
+				].map((blank) => [blank, 26, 8, false] as const),
+				[" \t\r\n\u2003\ufeff", 26, 8, false],
 				["MTV", 0, 8, false],
 				["MTV", 53, 8, false],
 				["MTV", 26, 0, false],
