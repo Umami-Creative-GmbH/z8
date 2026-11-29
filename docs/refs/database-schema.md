@@ -54,3 +54,15 @@ no baselines. To repair a database already pushed:
 ```bash
 phase run -- pnpm --dir apps/webapp run db:install-statutory-foundation
 ```
+
+`db:push` finally re-applies the guard triggers of the vacation leave records (spec #2057,
+migrations `0346`–`0353`): HR's designations, leave notices, opportunity assessments, loss
+reviews, incapacity findings, notice expiries, corrections and reversals are final, and only
+these SQL triggers enforce that. The installer runs only their idempotent `CREATE OR REPLACE
+FUNCTION`, `DROP TRIGGER IF EXISTS` and `CREATE TRIGGER` statements. Their CHECK constraints are
+declared in Drizzle under the migrations' names, so push builds them. To repair a database
+already pushed:
+
+```bash
+phase run -- pnpm --dir apps/webapp run db:install-vacation-leave-guards
+```

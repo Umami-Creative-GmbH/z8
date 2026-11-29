@@ -466,6 +466,10 @@ export function createRequestedAbsenceRecordsInTransaction(params: {
 						deputyEmployeeId,
 						deputyAssignedAt: deputyEmployeeId ? currentTimestamp() : null,
 						status: "pending",
+						// The submission instant: only a request submitted by a leave deadline
+						// protects its days on or before it (#2081).
+						createdAt: dateFromInstant(params.admission.now),
+						requestSubmittedAt: dateFromInstant(params.admission.now),
 					})
 					.returning();
 				// A requested absence in a submitted period sends it back (#1062); the sick

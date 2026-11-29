@@ -1,12 +1,10 @@
+import type { EarningYearLeavePortion } from "@/db/schema/vacation";
+import type { LeaveProtection } from "./earning-year-leave";
 import type { ProratedAllowance } from "./prorated-allowance";
 
 // Legacy half-day compatibility period for absence forms and stored requests.
 export type DayPeriod = "full_day" | "am" | "pm";
-export type SickDetail =
-	| "child_sick"
-	| "with_certificate"
-	| "without_certificate"
-	| "other";
+export type SickDetail = "child_sick" | "with_certificate" | "without_certificate" | "other";
 
 export type AbsenceDurationKind = "full_day" | "partial_day";
 
@@ -34,6 +32,38 @@ export interface VacationBalance {
 	carryoverExpiryTimezone?: string; // When carryover expires
 	/** The vacation allowance in `totalDays` and why it is prorated or full (#1110). */
 	allowance?: ProratedAllowance;
+	/**
+	 * Leave carried in from earlier years, one entry per earning year and portion, in charge order
+	 * (#2080). Present when committed transfers carry earning-year leave into this year.
+	 */
+	earningYears?: EarningYearBalance[];
+}
+
+/** Carried leave of one earning year (and portion) in a vacation year (#2080). */
+export interface EarningYearBalance {
+	earningYear: number;
+	/** The vacation policy the days were earned under; null when it is no longer known. */
+	earningPolicyId: string | null;
+	portion: EarningYearLeavePortion;
+	/** `unclassified`/`german_protection` days stay outstanding; the others follow the policy terms. */
+	protection: LeaveProtection;
+	/** Days carried into this year, after any expiry already applied. */
+	days: number;
+	/** Vacation of this year charged to these days. */
+	usedDays: number;
+	/** Days still available to request from this earning year. */
+	remainingDays: number;
+	/** The established deadline (last valid instant); null when none is established. */
+	expiryDate: Date | null;
+	/** The established deadline has passed; unused days no longer count. */
+	expired: boolean;
+	/**
+	 * Days a timely request held beyond their deadline, returned to HR review when it was denied
+	 * or cancelled (#2081). Requestable until HR decides; no deadline applies meanwhile.
+	 */
+	underReview?: boolean;
+	/** The leave notice whose deadline dates these days (#2084); absent for other leave. */
+	noticeId?: string;
 }
 
 export interface AbsenceRequest {
@@ -85,6 +115,8 @@ export interface AbsenceWithCategory {
 	approvedAt: Date | null;
 	rejectionReason: string | null;
 	createdAt: Date;
+	/** When the employee submitted the request; null when recorded without one (#2081). */
+	requestSubmittedAt?: Date | null;
 }
 
 /** An absence with its absence days, resolved on the server (Absences ADR 0001). */

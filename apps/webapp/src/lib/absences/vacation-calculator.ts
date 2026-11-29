@@ -12,8 +12,18 @@ import {
 	type IsWorkingDay,
 	mondayToFriday,
 } from "./absence-days";
+import {
+	allocateLeaveCharges,
+	chargesByDay,
+	type EarningYearLeave,
+	establishedExpiry,
+	type LeaveCharge,
+	type LeaveExpiryClassification,
+	leaveProtection,
+} from "./earning-year-leave";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import type { ProratedAllowance } from "./prorated-allowance";
-import type { AbsenceWithCategory, VacationBalance } from "./types";
+import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
 /** The fields of a vacation policy (`vacation_allowance`) a balance reads. */
@@ -53,6 +63,140 @@ export function overdrawnVacationDays(usedDays: number, totalDays: number): numb
 	return Math.max(0, Math.round((usedDays - totalDays) * 100) / 100);
 }
 
+/** Carried earning-year leave as the balance reads it (#2080). */
+export type CarriedEarningYearLeave = EarningYearLeave & {
+	/** The expiry job already removed this leave's unused days (`expired_at` set). */
+	debited: boolean;
+	/** Carried again at a later year-end; the successor holds the unused days. */
+	carriedForward?: boolean;
+	/**
+	 * Days returned to HR review after their deadline (#2081): requestable without that deadline
+	 * until HR decides. Keyed `review:<earning-year row id>`.
+	 */
+	underReview?: boolean;
+};
+
+/** The vacation year's own leave: its earning policy and how much of it is statutory. */
+export interface OwnYearLeaveTerms {
+	earningPolicyId: string | null;
+	classification?: LeaveExpiryClassification;
+	/**
+	 * The employee's statutory days of the year: the policy's statutory minimum, converted to the
+	 * working week and prorated like the allowance. A custom allowance never changes it.
+	 */
+	statutoryDays: number;
+}
+
+/** The year's own earned days as earning-year leave, split only under separate terms. */
+export function ownYearLeave(
+	year: number,
+	days: number,
+	terms: OwnYearLeaveTerms,
+): EarningYearLeave[] {
+	const own = Math.max(0, round2(days));
+	const base = {
+		earningYear: year,
+		earningPolicyId: terms.earningPolicyId,
+		configuredExpiry: null,
+	};
+	if (
+		terms.classification?.expiryRules === "german" &&
+		terms.classification.extraDaysSeparateTerms
+	) {
+		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays)));
+		return [
+			{
+				...base,
+				key: leaveItemKey({ kind: "own", year, portion: "statutory" }),
+				portion: "statutory",
+				protection: leaveProtection("statutory", terms.classification),
+				capacity: statutory,
+			},
+			{
+				...base,
+				key: leaveItemKey({ kind: "own", year, portion: "extra" }),
+				portion: "extra",
+				protection: leaveProtection("extra", terms.classification),
+				capacity: round2(own - statutory),
+			},
+		];
+	}
+	return [
+		{
+			...base,
+			key: leaveItemKey({ kind: "own", year, portion: "all" }),
+			portion: "all",
+			protection: leaveProtection("all", terms.classification),
+			capacity: own,
+		},
+	];
+}
+
+/**
+ * The vacation days of each day of the year, from approved (and unless `settledOnly`, pending)
+ * vacation, with historical usage charged on 1 January.
+ */
+export function vacationCharges(input: {
+	absences: readonly AbsenceWithCategory[];
+	year: number;
+	isWorkingDay: IsWorkingDay;
+	previouslyTakenDays: number;
+	settledOnly?: boolean;
+}): LeaveCharge[] {
+	const charged = input.absences.filter(
+		(absence) =>
+			absence.category.countsAgainstVacation &&
+			(absence.status === "approved" || (!input.settledOnly && absence.status === "pending")),
+	);
+	// Each request keeps its submission time: only a timely request protects dated leave (#2081).
+	const charges = charged.flatMap((absence) => {
+		// A record made without a request (a manager's record, an import) is judged by its dates.
+		const submittedAt = absence.requestSubmittedAt
+			? instantFromDate(absence.requestSubmittedAt)
+			: undefined;
+		return chargesByDay([absence], input.year, (_, date) => {
+			const clipped = clipAbsenceDayRange(absence, { startDate: date, endDate: date });
+			return clipped ? countAbsenceDays(clipped, input.isWorkingDay) : 0;
+		}).map((charge) => (submittedAt ? { ...charge, submittedAt } : charge));
+	});
+	if (input.previouslyTakenDays > 0)
+		charges.push({ date: `${input.year}-01-01`, days: input.previouslyTakenDays });
+	return charges;
+}
+
+/** Carried leave's days in the balance at `now`, and its per-year view. */
+function carriedLeaveBalances(
+	carried: readonly CarriedEarningYearLeave[],
+	used: ReadonlyMap<string, number>,
+	now: Instant,
+): { days: number; rows: EarningYearBalance[] } {
+	let days = 0;
+	const rows: EarningYearBalance[] = [];
+	for (const item of carried) {
+		const expiry = establishedExpiry(item);
+		const expired = Boolean(expiry) && compareInstants(now, expiry as Instant) > 0;
+		const usedDays = used.get(item.key) ?? 0;
+		// A passed deadline leaves only the days used by it, whether or not the job already ran:
+		// days a timely request held and later released go to HR review, never back here (#2081).
+		const counted = expired ? usedDays : item.capacity;
+		days += counted;
+		rows.push({
+			earningYear: item.earningYear,
+			earningPolicyId: item.earningPolicyId,
+			portion: item.portion,
+			protection: item.protection,
+			days: round2(counted),
+			usedDays,
+			remainingDays: expired ? 0 : round2(Math.max(0, item.capacity - usedDays)),
+			expiryDate: expiry ? dateFromInstant(expiry) : null,
+			expired,
+			...(item.underReview ? { underReview: true } : {}),
+			...(item.notice ? { noticeId: item.notice.noticeId } : {}),
+		});
+	}
+	return { days: round2(days), rows };
+}
+
 /**
  * Calculate vacation balance for an employee
  *
@@ -74,6 +218,8 @@ export function calculateVacationBalance({
 	adjustmentTotal = 0,
 	previouslyTakenDays = 0,
 	timezone = "UTC",
+	earningYearLeave,
+	legacyCarryoverProtected = false,
 }: {
 	organizationAllowance: VacationAllowanceData;
 	/** Persisted terms of a newly committed transfer, including explicit no-expiry. */
@@ -96,6 +242,25 @@ export function calculateVacationBalance({
 	previouslyTakenDays?: number;
 	adjustmentTotal?: number; // Sum of all vacation adjustment events
 	timezone?: string;
+	/**
+	 * Earning-year leave carried into the year by committed transfers (#2080). Replaces
+	 * `frozenCarryover`: each earning year counts by its own protection and deadline.
+	 */
+	earningYearLeave?: {
+		carried: readonly CarriedEarningYearLeave[];
+		/**
+		 * Historical leave HR restored into this year (#2087): leave of its original earning year
+		 * without a deadline. It counts beside `frozenCarryover` or legacy carryover when nothing
+		 * else is carried.
+		 */
+		restored?: readonly CarriedEarningYearLeave[];
+		ownYear: OwnYearLeaveTerms;
+	};
+	/**
+	 * Legacy carryover (no committed transfer) whose earning policy is not designated for the
+	 * policy's own terms: it stays outstanding regardless of the policy's permission or deadline.
+	 */
+	legacyCarryoverProtected?: boolean;
 }): VacationBalance {
 	const currentInstant = currentDate instanceof Date ? instantFromDate(currentDate) : currentDate;
 
@@ -111,7 +276,35 @@ export function calculateVacationBalance({
 	let carryoverDays = 0;
 	let carryoverExpiryDate: Date | undefined;
 
-	if (frozenCarryover) {
+	let earningYears: EarningYearBalance[] | undefined;
+	const restored = earningYearLeave?.restored ?? [];
+	const chargedTo = (items: readonly CarriedEarningYearLeave[], ownYear: OwnYearLeaveTerms) =>
+		allocateLeaveCharges(
+			[...items, ...ownYearLeave(year, allowanceDays + adjustmentTotal, ownYear)],
+			vacationCharges({ absences, year, isWorkingDay, previouslyTakenDays }),
+			timezone,
+		).used;
+	if (earningYearLeave?.carried.length) {
+		const items = [...earningYearLeave.carried, ...restored];
+		const carried = carriedLeaveBalances(
+			items,
+			chargedTo(items, earningYearLeave.ownYear),
+			currentInstant,
+		);
+		carryoverDays = carried.days;
+		totalDays += carried.days;
+		earningYears = carried.rows;
+		const upcoming = carried.rows
+			.filter((row) => row.expiryDate && !row.expired && row.remainingDays > 0)
+			.map((row) => row.expiryDate as Date)
+			.toSorted((a, b) => a.getTime() - b.getTime())[0];
+		carryoverExpiryDate =
+			upcoming ??
+			carried.rows
+				.filter((row) => row.expiryDate && row.expired)
+				.map((row) => row.expiryDate as Date)
+				.toSorted((a, b) => b.getTime() - a.getTime())[0];
+	} else if (frozenCarryover) {
 		carryoverExpiryDate = frozenCarryover.expiryDate ?? undefined;
 		if (
 			!frozenCarryover.expiredAt &&
@@ -121,10 +314,13 @@ export function calculateVacationBalance({
 			carryoverDays = Number(employeeAllowance?.customCarryoverDays ?? 0);
 			totalDays += carryoverDays;
 		}
-	} else if (organizationAllowance.allowCarryover && employeeAllowance?.customCarryoverDays) {
+	} else if (
+		(organizationAllowance.allowCarryover || legacyCarryoverProtected) &&
+		employeeAllowance?.customCarryoverDays
+	) {
 		const carryover = parseFloat(employeeAllowance.customCarryoverDays);
 
-		if (organizationAllowance.carryoverExpiryMonths) {
+		if (organizationAllowance.carryoverExpiryMonths && !legacyCarryoverProtected) {
 			const carryoverExpiryInstant = Temporal.PlainDate.from({
 				year,
 				month: 1,
@@ -148,6 +344,17 @@ export function calculateVacationBalance({
 			carryoverDays = carryover;
 			totalDays += carryover;
 		}
+	}
+	// Restored historical leave without carried earning-year leave beside it (#2087).
+	if (earningYearLeave && !earningYearLeave.carried.length && restored.length) {
+		const restoredBalance = carriedLeaveBalances(
+			restored,
+			chargedTo(restored, earningYearLeave.ownYear),
+			currentInstant,
+		);
+		carryoverDays = round2(carryoverDays + restoredBalance.days);
+		totalDays += restoredBalance.days;
+		earningYears = restoredBalance.rows;
 	}
 
 	// 3. Add adjustments (sum of manual and accrual adjustment events)
@@ -187,6 +394,7 @@ export function calculateVacationBalance({
 			? { carryoverExpiryTimezone: frozenCarryover?.timezone ?? timezone }
 			: {}),
 		...(allowance ? { allowance } : {}),
+		...(earningYears?.length ? { earningYears } : {}),
 	};
 }
 

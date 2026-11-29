@@ -28,11 +28,17 @@ describe("isPolicySuperseded", () => {
 
 		// Berlin, one minute before local midnight: 31 March is still valid.
 		expect(
-			isPolicySuperseded(validUntil, organizationToday("Europe/Berlin", at("2026-03-31T21:59:00Z"))),
+			isPolicySuperseded(
+				validUntil,
+				organizationToday("Europe/Berlin", at("2026-03-31T21:59:00Z")),
+			),
 		).toBe(false);
 		// Berlin, local midnight: UTC still says 31 March, but the organization is in 1 April.
 		expect(
-			isPolicySuperseded(validUntil, organizationToday("Europe/Berlin", at("2026-03-31T22:00:00Z"))),
+			isPolicySuperseded(
+				validUntil,
+				organizationToday("Europe/Berlin", at("2026-03-31T22:00:00Z")),
+			),
 		).toBe(true);
 	});
 

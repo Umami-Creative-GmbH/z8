@@ -95,9 +95,8 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
-const { assignmentRangesOverlap, buildPresetLocationConflictConditions } = await import(
-	"./holiday-preset-scheduling"
-);
+const { assignmentRangesOverlap, buildPresetLocationConflictConditions } =
+	await import("./holiday-preset-scheduling");
 const actions = await import("./holiday-preset-actions");
 
 const dialect = new PgDialect();

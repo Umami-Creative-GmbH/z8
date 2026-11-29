@@ -21,6 +21,11 @@ const {
 vi.mock("@/lib/time-tracking/period-submissions/submission-send-back", () => ({
 	sendBackChangedPeriodSubmissions: vi.fn(async () => ({ withdrawn: [], outdated: [] })),
 }));
+// Returning released leave to HR review (#2081) has its own PostgreSQL suite; here nothing is held.
+vi.mock("@/lib/absences/leave-review", () => ({
+	snapshotLeaveHeldByAbsence: vi.fn(async () => null),
+	returnReleasedLeaveToReview: vi.fn(async () => []),
+}));
 // The closed-month check (#762) has its own PostgreSQL suites; here it never refuses.
 vi.mock("@/lib/time-tracking/closed-months/store", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@/lib/time-tracking/closed-months/store")>()),

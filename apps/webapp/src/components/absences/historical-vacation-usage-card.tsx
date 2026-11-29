@@ -12,13 +12,7 @@ import type { HistoricalVacationReview } from "@/lib/absences/historical-vacatio
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardHeader,
-	CardTitle,
-	CardDescription,
-	CardContent,
-} from "@/components/ui/card";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from "@/components/ui/card";
 import {
 	HistoricalDatedHistoryAcknowledgement,
 	HistoricalVacationReviewPanel,
@@ -46,16 +40,10 @@ export function HistoricalVacationUsageCard({
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() || "en";
-	const dateLabel = (date: string) =>
-		formatPlainDate(parsePlainDate(date), locale, "dateMedium");
+	const dateLabel = (date: string) => formatPlainDate(parsePlainDate(date), locale, "dateMedium");
 	const [year, setYear] = useState(initialYear);
 	const queryClient = useQueryClient();
-	const queryKey = [
-		"historical-vacation-context",
-		organizationId,
-		employeeId,
-		year,
-	];
+	const queryKey = ["historical-vacation-context", organizationId, employeeId, year];
 	const contextQuery = useQuery({
 		queryKey,
 		enabled: Number.isInteger(year) && year >= 1900 && year <= 9998,
@@ -74,9 +62,7 @@ export function HistoricalVacationUsageCard({
 	const [review, setReview] = useState<HistoricalVacationReview | null>(null);
 	const [message, setMessage] = useState("");
 	const [busy, setBusy] = useState(false);
-	const [acknowledgedContext, setAcknowledgedContext] = useState<string | null>(
-		null,
-	);
+	const [acknowledgedContext, setAcknowledgedContext] = useState<string | null>(null);
 	const form = useForm({
 		defaultValues: {
 			year: String(initialYear),
@@ -95,8 +81,7 @@ export function HistoricalVacationUsageCard({
 					days: Number(value.days),
 					reason: value.reason,
 					excludesListedDatedHistory:
-						value.excludesListedDatedHistory &&
-						acknowledgedContext === context?.fingerprint,
+						value.excludesListedDatedHistory && acknowledgedContext === context?.fingerprint,
 				});
 				if (!result.success) {
 					setMessage(result.error);
@@ -123,10 +108,7 @@ export function HistoricalVacationUsageCard({
 				setReview(result.data);
 			} catch {
 				setMessage(
-					t(
-						"settings.vacation.historical.reviewFailed",
-						"Could not review the total. Try again.",
-					),
+					t("settings.vacation.historical.reviewFailed", "Could not review the total. Try again."),
 				);
 			}
 			setBusy(false);
@@ -152,12 +134,7 @@ export function HistoricalVacationUsageCard({
 				setBusy(false);
 				return;
 			}
-			setMessage(
-				t(
-					"settings.vacation.historical.saved",
-					"Previously taken vacation saved.",
-				),
-			);
+			setMessage(t("settings.vacation.historical.saved", "Previously taken vacation saved."));
 			setReview(null);
 			queryClient.setQueryData(queryKey, {
 				...result.data,
@@ -201,21 +178,14 @@ export function HistoricalVacationUsageCard({
 						name="year"
 						validators={{
 							onChange: ({ value }) =>
-								Number.isInteger(Number(value)) &&
-								Number(value) >= 1900 &&
-								Number(value) <= 9998
+								Number.isInteger(Number(value)) && Number(value) >= 1900 && Number(value) <= 9998
 									? undefined
-									: t(
-											"settings.vacation.historical.invalidYear",
-											"Choose a valid calendar year.",
-										),
+									: t("settings.vacation.historical.invalidYear", "Choose a valid calendar year."),
 						}}
 					>
 						{(field) => (
 							<TFormItem>
-								<TFormLabel>
-									{t("settings.vacation.historical.year", "Calendar year")}
-								</TFormLabel>
+								<TFormLabel>{t("settings.vacation.historical.year", "Calendar year")}</TFormLabel>
 								<TFormControl>
 									<Input
 										type="number"
@@ -311,10 +281,7 @@ export function HistoricalVacationUsageCard({
 						{(field) => (
 							<TFormItem className="md:col-span-2">
 								<TFormLabel>
-									{t(
-										"settings.vacation.historical.reason",
-										"Source and review reason",
-									)}
+									{t("settings.vacation.historical.reason", "Source and review reason")}
 								</TFormLabel>
 								<TFormControl>
 									<Textarea
@@ -356,13 +323,9 @@ export function HistoricalVacationUsageCard({
 					)}
 					{context?.lastReason && (
 						<p className="break-words text-sm text-muted-foreground md:col-span-2">
-							{t(
-								"settings.vacation.historical.lastReview",
-								"Last review: {reason}",
-								{
-									reason: context.lastReason,
-								},
-							)}
+							{t("settings.vacation.historical.lastReview", "Last review: {reason}", {
+								reason: context.lastReason,
+							})}
 						</p>
 					)}
 
@@ -372,17 +335,12 @@ export function HistoricalVacationUsageCard({
 								<HistoricalDatedHistoryAcknowledgement
 									context={context}
 									busy={busy}
-									checked={
-										field.state.value &&
-										acknowledgedContext === context.fingerprint
-									}
+									checked={field.state.value && acknowledgedContext === context.fingerprint}
 									name={field.name}
 									onBlur={field.handleBlur}
 									onCheckedChange={(checked) => {
 										field.handleChange(checked);
-										setAcknowledgedContext(
-											checked ? context.fingerprint : null,
-										);
+										setAcknowledgedContext(checked ? context.fingerprint : null);
 										setReview(null);
 									}}
 								/>

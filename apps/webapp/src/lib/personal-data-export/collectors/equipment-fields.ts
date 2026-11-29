@@ -1,7 +1,4 @@
-import {
-	commonFieldExplanations,
-	type PersonalDataFieldGuide,
-} from "../collector";
+import { commonFieldExplanations, type PersonalDataFieldGuide } from "../collector";
 
 export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 	const evidence = {
@@ -31,10 +28,7 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 			),
 			fields: {
 				...commonFieldExplanations(t, ["id"]),
-				type: t(
-					"personalDataExport.readme.fields.equipment.type",
-					"The equipment type's name.",
-				),
+				type: t("personalDataExport.readme.fields.equipment.type", "The equipment type's name."),
 				tracking_mode: t(
 					"personalDataExport.readme.fields.equipment.trackingMode",
 					"Individual identifies one physical item; quantity counts interchangeable items.",

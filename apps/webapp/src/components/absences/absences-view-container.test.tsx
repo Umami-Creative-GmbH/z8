@@ -1,13 +1,6 @@
 /* @vitest-environment jsdom */
 
-import {
-	act,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-	within,
-} from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ComponentProps } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AbsenceChangeSummary } from "@/lib/absences/change-request-types";
@@ -55,22 +48,14 @@ vi.mock("./change-deputy-dialog", () => ({
 	),
 }));
 vi.mock("./absence-change-dialog", () => ({
-	AbsenceChangeDialog: ({
-		absence,
-		kind,
-	}: {
-		absence: { id: string };
-		kind: string;
-	}) => <div>{`requesting ${kind} of ${absence.id}`}</div>,
+	AbsenceChangeDialog: ({ absence, kind }: { absence: { id: string }; kind: string }) => (
+		<div>{`requesting ${kind} of ${absence.id}`}</div>
+	),
 }));
 
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
-		t: (
-			_key: string,
-			fallback?: string,
-			params?: Record<string, unknown>,
-		) =>
+		t: (_key: string, fallback?: string, params?: Record<string, unknown>) =>
 			(fallback ?? _key).replace(/\{(\w+)\}/g, (_match, name: string) =>
 				String(params?.[name] ?? `{${name}}`),
 			),
@@ -158,9 +143,7 @@ const baseProps = {
 
 /** One calendar day button, by its YYYY-MM-DD date. */
 function getCalendarDay(date: string) {
-	const day = document.querySelector<HTMLButtonElement>(
-		`button[data-date="${date}"]`,
-	);
+	const day = document.querySelector<HTMLButtonElement>(`button[data-date="${date}"]`);
 	if (!day) throw new Error(`Calendar day ${date} is missing`);
 	return day;
 }
@@ -252,15 +235,23 @@ describe("absence day popover (#1863)", () => {
 	});
 
 	it("offers each absence on the day the actions of its table row", async () => {
-		ownChanges.current.data = [
-			changeRequest({ absenceId: "approved", kind: "change" }),
-		];
+		ownChanges.current.data = [changeRequest({ absenceId: "approved", kind: "change" })];
 		render(
 			<AbsencesViewContainer
 				{...baseProps}
 				absences={[
-					absence({ id: "approved", status: "approved", startDate: "2026-07-14", endDate: "2026-07-14" }),
-					absence({ id: "pending", status: "pending", startDate: "2026-07-14", endDate: "2026-07-14" }),
+					absence({
+						id: "approved",
+						status: "approved",
+						startDate: "2026-07-14",
+						endDate: "2026-07-14",
+					}),
+					absence({
+						id: "pending",
+						status: "pending",
+						startDate: "2026-07-14",
+						endDate: "2026-07-14",
+					}),
 				]}
 			/>,
 		);
@@ -277,12 +268,8 @@ describe("absence day popover (#1863)", () => {
 		}) as HTMLButtonElement;
 		expect(requestChange.disabled).toBe(true);
 		// Only the pending request can be withdrawn directly; both still change their deputy.
-		expect(
-			within(popover).getAllByRole("button", { name: "Cancel absence" }),
-		).toHaveLength(1);
-		expect(
-			within(popover).getAllByRole("button", { name: "Change deputy" }),
-		).toHaveLength(2);
+		expect(within(popover).getAllByRole("button", { name: "Cancel absence" })).toHaveLength(1);
+		expect(within(popover).getAllByRole("button", { name: "Change deputy" })).toHaveLength(2);
 	});
 
 	it("offers sick leave its sick-note actions and lists the day's holidays", async () => {
@@ -300,7 +287,13 @@ describe("absence day popover (#1863)", () => {
 				{...baseProps}
 				absences={[
 					// Ended before today: no deputy change any more, but notes still go on.
-					absence({ id: "sick", status: "approved", category: sickCategory, startDate: "2026-05-04", endDate: "2026-05-04" }),
+					absence({
+						id: "sick",
+						status: "approved",
+						category: sickCategory,
+						startDate: "2026-05-04",
+						endDate: "2026-05-04",
+					}),
 				]}
 				holidays={[holiday("h", "Labour Day", "2026-05-04")]}
 			/>,
@@ -313,16 +306,15 @@ describe("absence day popover (#1863)", () => {
 
 		expect(within(popover).getByText("Labour Day")).toBeTruthy();
 		expect(within(popover).queryByRole("button", { name: "Change deputy" })).toBeNull();
-		fireEvent.click(
-			within(popover).getByRole("button", { name: "Sick note attached (1)" }),
-		);
+		fireEvent.click(within(popover).getByRole("button", { name: "Sick note attached (1)" }));
 		expect(screen.getByText("sick notes of sick")).toBeTruthy();
 
 		fireEvent.click(getCalendarDay("2026-05-04"));
 		fireEvent.click(
-			within(
-				await screen.findByRole("dialog", { name: "Monday, May 4, 2026" }),
-			).getByRole("button", { name: "Attach sick note" }),
+			within(await screen.findByRole("dialog", { name: "Monday, May 4, 2026" })).getByRole(
+				"button",
+				{ name: "Attach sick note" },
+			),
 		);
 		expect(screen.getByText("attaching to sick")).toBeTruthy();
 	});
@@ -339,15 +331,11 @@ describe("absence day popover (#1863)", () => {
 		const popover = await screen.findByRole("dialog", {
 			name: "Tuesday, July 14, 2026",
 		});
-		fireEvent.click(
-			within(popover).getByRole("button", { name: "Request cancellation" }),
-		);
+		fireEvent.click(within(popover).getByRole("button", { name: "Request cancellation" }));
 
 		expect(screen.getByText("requesting cancel of absence-1")).toBeTruthy();
 		await waitFor(() =>
-			expect(
-				screen.queryByRole("dialog", { name: "Tuesday, July 14, 2026" }),
-			).toBeNull(),
+			expect(screen.queryByRole("dialog", { name: "Tuesday, July 14, 2026" })).toBeNull(),
 		);
 	});
 
@@ -365,9 +353,7 @@ describe("absence day popover (#1863)", () => {
 		const popover = await screen.findByRole("dialog", {
 			name: "Tuesday, July 14, 2026",
 		});
-		await waitFor(() =>
-			expect(popover.contains(document.activeElement)).toBe(true),
-		);
+		await waitFor(() => expect(popover.contains(document.activeElement)).toBe(true));
 
 		fireEvent.keyDown(document.activeElement as Element, { key: "Escape" });
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -378,7 +364,14 @@ describe("absence day popover (#1863)", () => {
 		render(
 			<AbsencesViewContainer
 				{...baseProps}
-				absences={[absence({ status: "pending", startDate: "2026-07-14", endDate: "2026-07-14", endPeriod: "am" })]}
+				absences={[
+					absence({
+						status: "pending",
+						startDate: "2026-07-14",
+						endDate: "2026-07-14",
+						endPeriod: "am",
+					}),
+				]}
 			/>,
 		);
 
@@ -429,25 +422,15 @@ describe("absence day popover (#1863)", () => {
 		const popover = await screen.findByRole("dialog", {
 			name: "Tuesday, July 14, 2026",
 		});
-		fireEvent.click(
-			within(popover).getByRole("button", { name: "Cancel absence" }),
-		);
-		fireEvent.click(
-			await screen.findByRole("button", { name: "Yes, cancel absence" }),
-		);
+		fireEvent.click(within(popover).getByRole("button", { name: "Cancel absence" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Yes, cancel absence" }));
 
-		await waitFor(() =>
-			expect(mockCancelAbsenceRequest).toHaveBeenCalledWith("absence-1"),
-		);
-		await waitFor(() =>
-			expect(getCalendarDay("2026-07-14").dataset.state).toBe("none"),
-		);
+		await waitFor(() => expect(mockCancelAbsenceRequest).toHaveBeenCalledWith("absence-1"));
+		await waitFor(() => expect(getCalendarDay("2026-07-14").dataset.state).toBe("none"));
 	});
 });
 
-function changeRequest(
-	overrides: Partial<AbsenceChangeSummary> = {},
-): AbsenceChangeSummary {
+function changeRequest(overrides: Partial<AbsenceChangeSummary> = {}): AbsenceChangeSummary {
 	return {
 		id: "change-1",
 		absenceId: "absence-1",
@@ -488,9 +471,9 @@ describe("AbsencesViewContainer", () => {
 		ownChanges.current.data = [changeRequest()];
 		render(<AbsencesViewContainer {...baseProps} />);
 
-		expect(
-			screen.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(screen.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
 		const withdraw = screen.getByRole("button", { name: "Withdraw request" });
 		expect(withdraw.closest('[role="tabpanel"]')).toBeNull();
 		expect(withdraw.closest("details")?.open).toBe(true);
@@ -536,9 +519,7 @@ describe("AbsencesViewContainer", () => {
 			}),
 		);
 		const { rerender } = render(<AbsencesViewContainer {...baseProps} />);
-		fireEvent.click(
-			screen.getByRole("button", { name: "Simulate request success" }),
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Simulate request success" }));
 		rerender(
 			<AbsencesViewContainer
 				{...baseProps}
@@ -552,24 +533,18 @@ describe("AbsencesViewContainer", () => {
 	});
 
 	it("retains the last loaded year when another year's read fails and offers retry", async () => {
-		mockGetAbsenceCalendarYearData.mockRejectedValueOnce(
-			new Error("Unavailable"),
-		);
+		mockGetAbsenceCalendarYearData.mockRejectedValueOnce(new Error("Unavailable"));
 		render(<AbsencesViewContainer {...baseProps} />);
 		fireEvent.click(screen.getByRole("button", { name: "Next year" }));
 		expect(await screen.findByRole("alert")).toBeTruthy();
-		expect(
-			screen.getByRole("heading", { name: "2026", level: 2 }),
-		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "2026", level: 2 })).toBeTruthy();
 		mockGetAbsenceCalendarYearData.mockResolvedValueOnce({
 			absences: [],
 			holidays: [],
 		});
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		await waitFor(() =>
-			expect(
-				screen.getByRole("heading", { name: "2027", level: 2 }),
-			).toBeTruthy(),
+			expect(screen.getByRole("heading", { name: "2027", level: 2 })).toBeTruthy(),
 		);
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
@@ -628,19 +603,13 @@ describe("AbsencesViewContainer", () => {
 	it("keeps the selected year's data and open request when fresh server props arrive", async () => {
 		mockGetAbsenceCalendarYearData.mockResolvedValue({
 			absences: [],
-			holidays: [
-				holiday("holiday-2027", "Selected year holiday", "2027-01-06"),
-			],
+			holidays: [holiday("holiday-2027", "Selected year holiday", "2027-01-06")],
 		});
 		const { rerender } = render(<AbsencesViewContainer {...baseProps} />);
 		fireEvent.click(screen.getByRole("button", { name: "Next year" }));
-		await waitFor(() =>
-			expect(getCalendarDay("2027-01-06").dataset.state).toBe("holiday"),
-		);
+		await waitFor(() => expect(getCalendarDay("2027-01-06").dataset.state).toBe("holiday"));
 		fireEvent.click(screen.getByRole("button", { name: "Request absence" }));
-		rerender(
-			<AbsencesViewContainer {...baseProps} absences={[]} holidays={[]} />,
-		);
+		rerender(<AbsencesViewContainer {...baseProps} absences={[]} holidays={[]} />);
 		expect(getCalendarDay("2027-01-06").dataset.state).toBe("holiday");
 		expect(requestDialog().dataset.open).toBe("true");
 	});
@@ -655,9 +624,7 @@ describe("AbsencesViewContainer", () => {
 
 		expect(getCalendarDay("2026-05-20").dataset.state).toBe("none");
 
-		fireEvent.click(
-			screen.getByRole("button", { name: "Simulate request success" }),
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Simulate request success" }));
 
 		await waitFor(() => {
 			expect(mockGetAbsenceCalendarYearData).toHaveBeenCalledWith(2026);
@@ -683,14 +650,10 @@ describe("absences view and year in the URL (#1864)", () => {
 
 	it("arrives on the linked view and year without a client read", () => {
 		window.history.replaceState(null, "", "/en/absences?view=table&year=2027");
-		render(
-			<AbsencesViewContainer {...baseProps} year={2027} initialView="table" />,
-		);
+		render(<AbsencesViewContainer {...baseProps} year={2027} initialView="table" />);
 
 		expect(screen.getByRole("heading", { name: "2027", level: 2 })).toBeTruthy();
-		expect(
-			screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
 		expect(screen.getByRole("button", { name: "This year" })).toBeTruthy();
 		expect(mockGetAbsenceCalendarYearData).not.toHaveBeenCalled();
 	});
@@ -718,9 +681,7 @@ describe("absences view and year in the URL (#1864)", () => {
 		render(<AbsencesViewContainer {...baseProps} initialView="table" />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Next year" }));
-		await waitFor(() =>
-			expect(currentSearch()).toBe("?utm=mail&view=table&year=2027"),
-		);
+		await waitFor(() => expect(currentSearch()).toBe("?utm=mail&view=table&year=2027"));
 		expect(screen.getByRole("heading", { name: "2027", level: 2 })).toBeTruthy();
 
 		fireEvent.click(screen.getByRole("button", { name: "This year" }));
@@ -728,9 +689,7 @@ describe("absences view and year in the URL (#1864)", () => {
 	});
 
 	it("leaves the URL on the shown year while another year fails to load", async () => {
-		mockGetAbsenceCalendarYearData.mockRejectedValueOnce(
-			new Error("Unavailable"),
-		);
+		mockGetAbsenceCalendarYearData.mockRejectedValueOnce(new Error("Unavailable"));
 		render(<AbsencesViewContainer {...baseProps} />);
 
 		fireEvent.click(screen.getByRole("button", { name: "Next year" }));
@@ -740,9 +699,7 @@ describe("absences view and year in the URL (#1864)", () => {
 
 	it("takes a fresh server snapshot for a linked year", () => {
 		window.history.replaceState(null, "", "/en/absences?year=2027");
-		const { rerender } = render(
-			<AbsencesViewContainer {...baseProps} year={2027} />,
-		);
+		const { rerender } = render(<AbsencesViewContainer {...baseProps} year={2027} />);
 		rerender(
 			<AbsencesViewContainer
 				{...baseProps}
@@ -781,9 +738,9 @@ describe("absences view and year in the URL (#1864)", () => {
 		});
 
 		expect(screen.getByRole("heading", { name: "2026", level: 2 })).toBeTruthy();
-		expect(
-			screen.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(screen.getByRole("tab", { name: "Calendar" }).getAttribute("aria-selected")).toBe(
+			"true",
+		);
 		expect(getCalendarDay("2026-06-01").dataset.state).toBe("holiday");
 		expect(screen.queryByRole("status")).toBeNull();
 		expect(currentSearch()).toBe("");
@@ -799,9 +756,7 @@ describe("absences view and year in the URL (#1864)", () => {
 
 		render(<AbsencesViewContainer {...baseProps} />);
 
-		expect(
-			screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected"),
-		).toBe("true");
+		expect(screen.getByRole("tab", { name: "Table" }).getAttribute("aria-selected")).toBe("true");
 		await waitFor(() =>
 			expect(screen.getByRole("heading", { name: "2027", level: 2 })).toBeTruthy(),
 		);
@@ -811,20 +766,14 @@ describe("absences view and year in the URL (#1864)", () => {
 
 	it("stops year navigation at the edges of the supported range", () => {
 		window.history.replaceState(null, "", "/en/absences?year=2100");
-		const { unmount } = render(
-			<AbsencesViewContainer {...baseProps} year={2100} />,
-		);
-		expect(
-			screen.getByRole("button", { name: "Next year" }).hasAttribute("disabled"),
-		).toBe(true);
+		const { unmount } = render(<AbsencesViewContainer {...baseProps} year={2100} />);
+		expect(screen.getByRole("button", { name: "Next year" }).hasAttribute("disabled")).toBe(true);
 		unmount();
 		window.history.replaceState(null, "", "/en/absences?year=1900");
 		render(<AbsencesViewContainer {...baseProps} year={1900} />);
-		expect(
-			screen
-				.getByRole("button", { name: "Previous year" })
-				.hasAttribute("disabled"),
-		).toBe(true);
+		expect(screen.getByRole("button", { name: "Previous year" }).hasAttribute("disabled")).toBe(
+			true,
+		);
 	});
 });
 
@@ -836,12 +785,7 @@ describe("AbsenceYearCalendar", () => {
 
 	it("keeps all twelve months and day request controls available", () => {
 		render(
-			<AbsenceYearCalendar
-				absences={[]}
-				holidays={[]}
-				year={2026}
-				currentDate="2026-05-20"
-			/>,
+			<AbsenceYearCalendar absences={[]} holidays={[]} year={2026} currentDate="2026-05-20" />,
 		);
 
 		expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(12);
