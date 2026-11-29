@@ -338,15 +338,23 @@ function requestTitle(item: SelfServiceRequestItem, t: Translate) {
 	}
 
 	if (item.details?.kind === "personal_details_change") {
-		return item.details.part === "health_insurance"
-			? t(
+		switch (item.details.part) {
+			case "health_insurance":
+				return t(
 					"myRequests:myRequests.requests.personalDetails.healthInsuranceTitle",
 					"Health insurance change request",
-				)
-			: t(
+				);
+			case "home_address":
+				return t(
+					"myRequests:myRequests.requests.personalDetails.homeAddressTitle",
+					"Home address change request",
+				);
+			case "bank_account":
+				return t(
 					"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
 					"Bank account change request",
 				);
+		}
 	}
 
 	if (item.details?.kind === "compliance_exception") {

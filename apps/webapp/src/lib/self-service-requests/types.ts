@@ -86,7 +86,7 @@ export interface SelfServiceRequestItem {
  */
 export interface PersonalDetailsChangeRequestDetails {
 	kind: "personal_details_change";
-	part: "bank_account" | "health_insurance";
+	part: "bank_account" | "health_insurance" | "home_address";
 	/** A plain calendar day, YYYY-MM-DD. */
 	validFrom: string;
 }

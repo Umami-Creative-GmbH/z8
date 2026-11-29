@@ -9,6 +9,7 @@ import { loadBankAccountHistory } from "./bank-account-store";
 import { ownEmployee, type PersonalDetailsRequestDependencies } from "./change-request-runtime";
 import { loadChangeRequest, loadEmployeeChangeRequests } from "./change-request-store";
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
+import { loadHomeAddressHistory } from "./home-address-store";
 import { entryInForce } from "./parts";
 import type {
 	BankAccountView,
@@ -61,9 +62,18 @@ export async function listOwnPersonalDetailsRequests(
 			submittedAt: instantFromDate(request.createdAt).toString(),
 			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
 		};
-		return request.part === "health_insurance"
-			? { ...fields, part: request.part, proposed: holdsInsurance ? request.proposed : null }
-			: { ...fields, part: request.part, proposed: ownView(request.proposed) };
+		switch (request.part) {
+			case "health_insurance":
+				return {
+					...fields,
+					part: request.part,
+					proposed: holdsInsurance ? request.proposed : null,
+				};
+			case "home_address":
+				return { ...fields, part: request.part, proposed: request.proposed };
+			case "bank_account":
+				return { ...fields, part: request.part, proposed: ownView(request.proposed) };
+		}
 	});
 }
 
@@ -76,7 +86,7 @@ function maskedView(value: BankAccountValue): BankAccountView {
  * inbox shows them: the part's value in force on the request's valid-from, the
  * one an approval would replace, next to the asked one, both IBANs masked; health insurance in full,
  * but neither value while the employee is an External Contractor (whose request
- * can then only be rejected). A request the viewer may
+ * can then only be rejected); a home address in full. A request the viewer may
  * not decide now (their payroll access no longer covers the employee) is left
  * out, even while an assignment of theirs is still pending. A null viewer is the
  * inbox's decision discovery, which finds an assignment's target and shows its
@@ -128,6 +138,15 @@ export async function loadPersonalDetailsRequestCards(
 							proposed: null,
 						},
 			);
+			continue;
+		}
+		if (request.part === "home_address") {
+			cards.push({
+				...fields,
+				part: request.part,
+				current: inForce(await loadHomeAddressHistory(database, scope)),
+				proposed: request.proposed,
+			});
 			continue;
 		}
 		const current = inForce(await loadBankAccountHistory(database, scope));

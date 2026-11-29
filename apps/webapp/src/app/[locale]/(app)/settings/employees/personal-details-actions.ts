@@ -20,7 +20,8 @@ import {
 } from "@/lib/organization/personal-details/types";
 
 /**
- * Personal details on the employee page (#2069, #2070, #2071, spec #2068). Any member may
+ * Personal details on the employee page (#2069, #2070, #2071, spec #2068; the home address
+ * #2108, spec #2107). Any member may
  * call these: the personal details module alone decides who sees and changes an
  * employee's personal details, so these actions never widen or narrow it.
  * Refusals carry only their code (`PersonalDetailsRefusal`); the client words them.
@@ -117,6 +118,58 @@ export const changeEmployeeHealthInsurance = organizationAction(
 						part: "health_insurance",
 						validFrom: input.validFrom,
 						value: healthInsuranceOf(input),
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+const homeAddressChangeSchema = z.object({
+	employeeId: employeeIdSchema,
+	validFrom: z.string().max(32),
+	street: z.string().max(500).nullable().optional(),
+	additionalLine: z.string().max(500).nullable().optional(),
+	postalCode: z.string().max(100),
+	city: z.string().max(500),
+	country: z.string().max(16),
+});
+
+/** The home address a change or a request enters, as the module takes it. */
+function homeAddressOf(
+	input: Pick<
+		z.infer<typeof homeAddressChangeSchema>,
+		"street" | "additionalLine" | "postalCode" | "city" | "country"
+	>,
+) {
+	return {
+		street: input.street,
+		additionalLine: input.additionalLine,
+		postalCode: input.postalCode,
+		city: input.city,
+		country: input.country,
+	};
+}
+
+/** A decider records the employee's home address from a valid-from day (#2108): the whole address at once. */
+export const changeEmployeeHomeAddress = organizationAction(
+	{
+		name: "personalDetails.changeHomeAddress",
+		requires: "member",
+		schema: homeAddressChangeSchema,
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.changeHomeAddress",
+			(db) =>
+				changePersonalDetails(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						employeeId: input.employeeId,
+						part: "home_address",
+						validFrom: input.validFrom,
+						value: homeAddressOf(input),
 					},
 					{ database: db },
 				),
@@ -232,6 +285,38 @@ export const requestOwnHealthInsuranceChange = organizationAction(
 						part: "health_insurance",
 						validFrom: input.validFrom,
 						value: healthInsuranceOf(input),
+						reason: input.reason,
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/**
+ * The employee requests a change to their own home address from today or later
+ * (#2108): a move changes the whole address from one day. External Contractors
+ * may request one too.
+ */
+export const requestOwnHomeAddressChange = organizationAction(
+	{
+		name: "personalDetails.requestHomeAddressChange",
+		requires: "member",
+		schema: homeAddressChangeSchema.omit({ employeeId: true }).extend({
+			reason: requestReasonSchema,
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.requestHomeAddressChange",
+			(db) =>
+				requestPersonalDetailsChange(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						part: "home_address",
+						validFrom: input.validFrom,
+						value: homeAddressOf(input),
 						reason: input.reason,
 					},
 					{ database: db },

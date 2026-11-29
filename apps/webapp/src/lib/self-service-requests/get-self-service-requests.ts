@@ -1087,6 +1087,7 @@ async function loadComplianceExceptions(
 const PERSONAL_DETAILS_REQUEST_TITLES = {
 	bank_account: "Bank account change request",
 	health_insurance: "Health insurance change request",
+	home_address: "Home address change request",
 } as const;
 
 /**

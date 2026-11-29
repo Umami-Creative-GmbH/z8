@@ -5,6 +5,13 @@ import {
 	INSURER_NAME_MAX_LENGTH,
 } from "@/lib/organization/personal-details/health-insurance";
 import {
+	ADDITIONAL_LINE_MAX_LENGTH,
+	CITY_MAX_LENGTH,
+	type HomeAddressRefusal,
+	POSTAL_CODE_MAX_LENGTH,
+	STREET_MAX_LENGTH,
+} from "@/lib/organization/personal-details/home-address";
+import {
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	type PersonalDetailsRefusalCode,
 } from "@/lib/organization/personal-details/types";
@@ -68,6 +75,7 @@ export function fieldRefusalMessage(
 	code:
 		| BankAccountRefusal
 		| HealthInsuranceRefusal
+		| HomeAddressRefusal
 		| ValidFromRefusal
 		| "valid_from_past"
 		| "reason_too_long",
@@ -134,6 +142,43 @@ export function fieldRefusalMessage(
 				"The insurer's name can have at most {max, number} characters.",
 				{ max: INSURER_NAME_MAX_LENGTH },
 			);
+		case "street_too_long":
+			return t(
+				"settings.personalDetails.fields.streetTooLong",
+				"The street and house number can have at most {max, number} characters.",
+				{ max: STREET_MAX_LENGTH },
+			);
+		case "additional_line_too_long":
+			return t(
+				"settings.personalDetails.fields.additionalLineTooLong",
+				"The additional line can have at most {max, number} characters.",
+				{ max: ADDITIONAL_LINE_MAX_LENGTH },
+			);
+		case "postal_code_required":
+			return t("settings.personalDetails.fields.postalCodeRequired", "Enter the postal code.");
+		case "postal_code_too_long":
+			return t(
+				"settings.personalDetails.fields.postalCodeTooLong",
+				"The postal code can have at most {max, number} characters.",
+				{ max: POSTAL_CODE_MAX_LENGTH },
+			);
+		case "postal_code_format":
+			return t(
+				"settings.personalDetails.fields.postalCodeFormat",
+				"A German postal code has five digits.",
+			);
+		case "city_required":
+			return t("settings.personalDetails.fields.cityRequired", "Enter the city.");
+		case "city_too_long":
+			return t(
+				"settings.personalDetails.fields.cityTooLong",
+				"The city can have at most {max, number} characters.",
+				{ max: CITY_MAX_LENGTH },
+			);
+		case "country_required":
+			return t("settings.personalDetails.fields.countryRequired", "Choose the country.");
+		case "country_unknown":
+			return t("settings.personalDetails.fields.countryUnknown", "Choose a country from the list.");
 		case "valid_from_invalid":
 			return t("settings.personalDetails.fields.validFromInvalid", "Enter a valid date.");
 		case "valid_from_past":

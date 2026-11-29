@@ -161,6 +161,13 @@ async function requestValues(
 			proposed: asked.value,
 		};
 	}
+	if (asked.part === "home_address") {
+		return {
+			part: asked.part,
+			original: inForce(await loadPartHistory(tx, asked.part, scope)),
+			proposed: asked.value,
+		};
+	}
 	return {
 		part: asked.part,
 		original: inForce(await loadPartHistory(tx, asked.part, scope)),
