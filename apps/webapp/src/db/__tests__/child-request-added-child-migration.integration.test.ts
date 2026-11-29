@@ -173,6 +173,8 @@ describe("0364 child request added child", () => {
 					{ n: 14 },
 					// A rejected addition names no child.
 					{ n: 15, status: "rejected" },
+					// The audit row's child is no uuid.
+					{ n: 17 },
 				],
 				audits: [
 					{ metadata: approvalAudit(11, id(111)) },
@@ -181,6 +183,7 @@ describe("0364 child request added child", () => {
 					{ employeeId: BEN, metadata: approvalAudit(13, id(131)) },
 					{ metadata: approvalAudit(14, null) },
 					{ action: "personal_details.request_rejected", metadata: approvalAudit(15, id(151)) },
+					{ metadata: approvalAudit(17, "not-a-uuid") },
 					// Other audit rows' metadata is not necessarily JSON.
 					{ action: "something.else", metadata: "not json" },
 					{ action: "something.else", metadata: null },
@@ -195,6 +198,7 @@ describe("0364 child request added child", () => {
 					[id(13)]: null,
 					[id(14)]: null,
 					[id(15)]: null,
+					[id(17)]: null,
 				});
 			},
 		);
