@@ -11,13 +11,13 @@ import { isUuid } from "@/lib/validations/uuid";
 
 /**
  * A viewer's right to one employee's emergency contacts and private phone
- * number in one organization: `own` for the employee, `admin` for org admins
+ * number in one organization: `own` for the employee, `orgAdmin` for org admins
  * (both see and change), `reader` for those who only see, else none.
  */
 export type EmergencyContactsRight =
 	| { kind: "none" }
 	| {
-			kind: "own" | "admin" | "reader";
+			kind: "own" | "orgAdmin" | "reader";
 			employeeUserId: string;
 			/** The employee has left: nothing is recorded for them any more (#2111 deletes it). */
 			employeeLeft: boolean;
@@ -47,7 +47,7 @@ export async function resolveEmergencyContactsRight(
 	if (access === null) return { kind: "none" };
 	const of = { employeeUserId: target.userId, employeeLeft: target.former === true };
 	if (facts.employee?.id === target.id) return { kind: "own", ...of };
-	if (meetsSettingsAccess(access, "orgAdmin")) return { kind: "admin", ...of };
+	if (meetsSettingsAccess(access, "orgAdmin")) return { kind: "orgAdmin", ...of };
 	// `settingsAccessOf` already refused a former employee; a current one reads
 	// through a reporting line or as the lead of one of the employee's teams.
 	if (
@@ -61,7 +61,10 @@ export async function resolveEmergencyContactsRight(
 
 /**
  * Whether `managerId` is one of the employee's managers (`employee_managers`)
- * or the team lead (`team.primary_manager_id`) of one of their teams.
+ * or the team lead (`team.primary_manager_id`) of one of their teams: a
+ * `team_membership` team or the primary team on `employee.team_id`, which
+ * invitation provisioning sets without a membership row (the same teams
+ * approvals' manager eligibility counts).
  */
 async function managesOrLeads(
 	db: Pick<DatabaseClient, "execute">,
@@ -84,6 +87,14 @@ async function managesOrLeads(
 			where ec_membership.organization_id = ${organizationId}
 				and ec_membership.employee_id = ${employeeId}
 				and ec_team.primary_manager_id = ${managerId}
+		)
+		or exists (
+			select 1 from employee ec_member
+			join team ec_primary_team on ec_primary_team.id = ec_member.team_id
+				and ec_primary_team.organization_id = ec_member.organization_id
+			where ec_member.id = ${employeeId}
+				and ec_member.organization_id = ${organizationId}
+				and ec_primary_team.primary_manager_id = ${managerId}
 		)
 	) as reads`);
 	return result.rows[0]?.reads === true;
