@@ -32,6 +32,21 @@ changing it makes that week's acknowledgement stale (changing it back makes it c
 it decides the week's core minutes, the finding's breach depth.
 _Avoid_: core hours, hardcoding 06:00–18:00
 
+**Working-time average** (§ 3 Satz 2 ArbZG, #2128):
+Eight hours per Werktag on average over a rolling window of whole weeks (24 by default, a
+statutory baseline) ending on an ISO week's Sunday; one finding per employee and week, subject key
+the week (`2026-W48`), review domain `arbzg_working_time`. Total completed work (breaks excluded,
+allocated to employee-local days by the payroll credit rule at each clock-in's stored offset) is
+compared with `480 × eligible Werktage`, unrounded; only a greater total is a finding, always
+critical, never in warning tiers. A Werktag is Monday to Saturday, free Saturdays included, minus
+assigned public holidays; work on Sundays and holidays still counts. Days outside an employee stint,
+outside the ArbZG (executive exempt, a minor) and approved absences without work are neutral: in
+neither total. A week whose window starts before the employment is **insufficient history**, not
+judged. The week's last employee day decides whether the ArbZG applies; contractors and minors are
+never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
+clock-out. A rolling window can be stricter than the period an employer applies.
+_Avoid_: calling the 48-hour week a statutory weekly limit
+
 **Statutory context**:
 Per-employee facts a monitor needs beyond Z8's own records: external or prior-employment offsets,
 lecture-free periods, apprentice school and exam releases. Voided, never edited.

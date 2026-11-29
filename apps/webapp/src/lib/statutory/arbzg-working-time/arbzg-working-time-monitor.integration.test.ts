@@ -1,0 +1,292 @@
+/**
+ * #2128: the § 3 ArbZG working-time average against PostgreSQL. One critical, acknowledgeable
+ * finding per employee and ISO week whose 24-week window averages above 8 hours per Werktag,
+ * standard-scope employees only, in the review inbox under its own domain, never across
+ * organizations.
+ */
+import { Temporal } from "temporal-polyfill";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { integrationAdminPool } from "@/test/integration-database";
+import type { FixtureEmployee } from "@/test/statutory-fixtures";
+import { statutoryFixture } from "@/test/statutory-fixtures";
+import { type OnCallOrganization, onCallFixture } from "../on-call/__tests__/on-call-fixture";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import {
+	acknowledgeArbzgWorkingTimeFinding,
+	evaluateArbzgWorkingTime,
+	listArbzgWorkingTimeReviewItems,
+} from "./monitor";
+
+/** Monday of ISO week 2026-W49, at noon in Berlin. */
+const NOW = Temporal.Instant.from("2026-11-30T11:00:00Z");
+/** ISO week 2026-W48; its 24-week window runs from 15 June to 29 November 2026. */
+const W48 = "2026-11-23";
+const W48_KEY = "2026-W48";
+
+/** Every date from `from` to `through` (inclusive) whose ISO weekday is in `weekdays`. */
+function datesOf(from: string, through: string, weekdays: readonly number[]): string[] {
+	const dates: string[] = [];
+	for (
+		let day = Temporal.PlainDate.from(from);
+		Temporal.PlainDate.compare(day, Temporal.PlainDate.from(through)) <= 0;
+		day = day.add({ days: 1 })
+	) {
+		if (weekdays.includes(day.dayOfWeek)) dates.push(day.toString());
+	}
+	return dates;
+}
+
+const MON_FRI = [1, 2, 3, 4, 5];
+
+describe("ArbZG working-time average monitor (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 240_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2128-average");
+	const onCall = onCallFixture(admin, fx);
+
+	beforeEach(fx.cleanup);
+	afterAll(fx.cleanup);
+
+	async function employee(
+		org: OnCallOrganization,
+		key: string,
+		options: { birthday?: string; arbzgScope?: "standard" | "executive_exempt" } = {},
+	): Promise<FixtureEmployee> {
+		const who = await fx.employee(org, key, { birthday: options.birthday ?? "1990-01-01" });
+		await onCall.regularTerms(org, who);
+		if (options.arbzgScope === "executive_exempt") {
+			await admin.query(
+				`UPDATE employee_employment_history SET arbzg_scope = 'executive_exempt' WHERE employee_id = $1`,
+				[who.employeeId],
+			);
+		}
+		return who;
+	}
+
+	async function workOn(
+		org: OnCallOrganization,
+		who: FixtureEmployee,
+		dates: readonly string[],
+		startTime: string,
+		endTime: string,
+	) {
+		for (const date of dates) await onCall.work(org, who, { date, startTime, endTime });
+	}
+
+	/** Ten-hour weekdays from 1 June through 29 November 2026. */
+	const tenHourWeekdays = (org: OnCallOrganization, who: FixtureEmployee) =>
+		workOn(org, who, datesOf("2026-06-01", "2026-11-29", MON_FRI), "07:00", "17:00");
+
+	function w48Of(items: Awaited<ReturnType<typeof listArbzgWorkingTimeReviewItems>>, id: string) {
+		return items.find(
+			(item) => item.finding.employeeId === id && item.finding.subjectKey === W48_KEY,
+		);
+	}
+
+	it("flags a week whose 24-week window averages above 8 hours per Werktag, listing the long days", async () => {
+		const org = await onCall.organization("a");
+		const long = await employee(org, "long");
+		// An unworked public holiday is no Werktag; a week of vacation is neutral.
+		const off = (date: string) =>
+			date === "2026-10-05" || (date >= "2026-08-10" && date <= "2026-08-15");
+		await workOn(
+			org,
+			long,
+			datesOf("2026-06-01", "2026-11-29", MON_FRI).filter((date) => !off(date)),
+			"07:00",
+			"17:00",
+		);
+		await onCall.holiday(org, long, "2026-10-05");
+		await onCall.absence(org, long, {
+			type: "vacation",
+			startDate: "2026-08-10",
+			endDate: "2026-08-15",
+		});
+
+		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+
+		// 24 weeks × 5 days, less 5 vacation days and the holiday: 114 ten-hour days.
+		// 24 × 6 Werktage, less the vacation week's 6 and the holiday: 137.
+		const item = w48Of(items, long.employeeId);
+		expect(item?.employeeName).toBe("long");
+		expect(item?.finding).toMatchObject({
+			id: `arbzg_working_time_average:${long.employeeId}:${W48_KEY}`,
+			organizationId: org.id,
+			domain: "arbzg_working_time",
+			kind: "arbzg_working_time_average",
+			severity: "critical",
+			subjectKey: W48_KEY,
+			periodStart: "2026-06-15",
+			periodEnd: "2026-11-30",
+			acknowledgementKind: "arbzg_working_time_average_review",
+			acknowledgement: { status: "none" },
+			summary: {
+				tier: "exceeded",
+				used: { unit: "minutes", value: 68_400 },
+				limit: { unit: "minutes", value: 65_760 },
+			},
+			average: {
+				rule: "standard",
+				windowWeeks: 24,
+				windowStart: "2026-06-15",
+				windowEnd: "2026-11-29",
+				workedMinutes: 68_400,
+				eligibleDays: 137,
+				averageDailyMinutes: 480,
+				limitMinutes: 65_760,
+			},
+		});
+		expect(item?.finding.average.daysAboveAverage).toHaveLength(114);
+		expect(item?.finding.average.daysAboveAverage[0]).toEqual({
+			date: "2026-06-15",
+			workedMinutes: 600,
+			excessMinutes: 120,
+		});
+	});
+
+	it("leaves a compensated 60-hour week, exempt employees, minors and contractors without findings", async () => {
+		const org = await onCall.organization("b");
+		const compensated = await employee(org, "compensated");
+		await workOn(org, compensated, datesOf("2026-06-01", "2026-11-15", MON_FRI), "08:00", "16:00");
+		await workOn(
+			org,
+			compensated,
+			datesOf("2026-11-16", "2026-11-21", [1, 2, 3, 4, 5, 6]),
+			"07:00",
+			"17:00",
+		);
+		const exempt = await employee(org, "exempt", { arbzgScope: "executive_exempt" });
+		await tenHourWeekdays(org, exempt);
+		const minor = await employee(org, "minor", { birthday: "2010-06-01" });
+		await tenHourWeekdays(org, minor);
+		const contractor = await fx.employee(org, "contractor");
+		await fx.stint(contractor, "contractor", "2025-01-01T00:00:00Z");
+		await tenHourWeekdays(org, contractor);
+
+		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+
+		expect(items).toEqual([]);
+	});
+
+	it("reports insufficient history until employment covers the whole window", async () => {
+		const org = await onCall.organization("c");
+		const recent = await employee(org, "recent");
+		await onCall.employmentPeriod(org, recent, "2026-09-01T00:00:00Z");
+		await workOn(org, recent, datesOf("2026-09-01", "2026-11-29", MON_FRI), "06:00", "18:00");
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [recent.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		expect(evaluation?.results).toEqual([
+			{
+				status: "insufficient_history",
+				subjectKey: W48_KEY,
+				rule: "standard",
+				windowWeeks: 24,
+				windowStart: "2026-06-15",
+				windowEnd: "2026-11-29",
+			},
+		]);
+		expect(evaluation?.findings).toEqual([]);
+	});
+
+	it("acknowledges a week, goes stale when its work changes, and shows in the inbox of its organization only", async () => {
+		const org = await onCall.organization("d");
+		const other = await onCall.organization("e");
+		const adminUser = await fx.user("d-admin");
+		const long = await employee(org, "long");
+		await tenHourWeekdays(org, long);
+		const elsewhere = await employee(other, "elsewhere");
+		await tenHourWeekdays(other, elsewhere);
+
+		const [before] = (
+			await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW })
+		).filter((item) => item.finding.subjectKey === W48_KEY);
+		if (!before) throw new Error("expected the W48 finding");
+
+		await expect(
+			acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: other.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: before.finding.inputFingerprint,
+				reason: "Seasonal peak agreed with the works council",
+				now: NOW,
+			}),
+		).rejects.toThrow();
+		const record = await acknowledgeArbzgWorkingTimeFinding(db, {
+			organizationId: org.id,
+			actorUserId: adminUser.userId,
+			employeeId: long.employeeId,
+			weekStart: W48,
+			expectedInputFingerprint: before.finding.inputFingerprint,
+			reason: "Seasonal peak agreed with the works council",
+			now: NOW,
+		});
+		expect(record).toMatchObject({
+			kind: "arbzg_working_time_average_review",
+			findingKind: "arbzg_working_time_average",
+			subjectKey: W48_KEY,
+			inputFingerprint: before.finding.inputFingerprint,
+		});
+
+		const acknowledged = await listArbzgWorkingTimeReviewItems(db, {
+			organizationId: org.id,
+			now: NOW,
+		});
+		expect(w48Of(acknowledged, long.employeeId)?.finding.acknowledgement?.status).toBe("current");
+
+		let inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		expect(inbox.items.filter((item) => item.subjectKey === W48_KEY)).toEqual([]);
+		inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			includeResolved: true,
+		});
+		expect(inbox.items).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					reviewDomain: "arbzg_working_time",
+					employeeId: long.employeeId,
+					subjectKey: W48_KEY,
+					severity: "critical",
+					acknowledgementStatus: "current",
+					acknowledgeable: true,
+					source: "review",
+				}),
+			]),
+		);
+		expect(inbox.items.some((item) => item.employeeId === elsewhere.employeeId)).toBe(false);
+
+		// A Saturday worked in the window changes its inputs: the acknowledgement is stale.
+		await onCall.work(org, long, { date: "2026-11-28", startTime: "09:00", endTime: "12:00" });
+		const changed = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		expect(w48Of(changed, long.employeeId)?.finding.acknowledgement?.status).toBe("stale");
+		await expect(
+			acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: before.finding.inputFingerprint,
+				reason: "Seasonal peak agreed with the works council",
+				now: NOW,
+			}),
+		).rejects.toMatchObject({ refusal: "arbzg_working_time_finding_changed" });
+
+		inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		expect(inbox.domains).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({ domain: "arbzg_working_time", status: "loaded" }),
+			]),
+		);
+		const summary = inbox.domains.find((domain) => domain.domain === "arbzg_working_time");
+		expect(summary?.staleAcknowledgements).toBeGreaterThanOrEqual(1);
+		expect(summary?.critical).toBeGreaterThanOrEqual(1);
+	});
+});

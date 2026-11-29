@@ -5,7 +5,8 @@
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
  * decides what needs an org admin's review (Minijob exceedance months, Berufsmäßigkeit prompts,
- * working-student weeks, on-call findings, JArbSchG sector exceptions), plus the monitor findings
+ * working-student weeks, on-call findings, JArbSchG sector exceptions, ArbZG working-time
+ * averages), plus the monitor findings
  * no review list carries because they cannot be acknowledged (Minijob tiers and the rolling
  * 12-month cap, short-term day and month limits, JArbSchG hard limits, apprentice release
  * conflicts) within the planning horizon (`review-window.ts`), which every review list covers.
@@ -26,6 +27,7 @@ import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-his
 import type { StatutoryAcknowledgementKind } from "./acknowledgement-kinds";
 import { employeeDisplayNames } from "./employee-display-names";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
+import { listArbzgWorkingTimeReviewItems } from "./arbzg-working-time/monitor";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
 import {
 	evaluateMinijobReviewFindings,
@@ -332,6 +334,15 @@ const domainLoaders: Record<
 			...minorContractors.map((finding) => itemOf(finding, "", "review")),
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
+	},
+	async arbzg_working_time(db, context) {
+		const items = await listArbzgWorkingTimeReviewItems(db, {
+			organizationId: context.organizationId,
+			now: context.now,
+			withNames: context.withNames,
+			roster: await context.roster(),
+		});
+		return items.map((item) => itemOf(item.finding, item.employeeName, "review"));
 	},
 };
 

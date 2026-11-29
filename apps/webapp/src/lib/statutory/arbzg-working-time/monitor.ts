@@ -1,0 +1,523 @@
+/**
+ * Read-only § 3 ArbZG working-time average monitor (#2128, spec #2060). For each employee and ISO
+ * week it judges the rolling window of whole weeks ending on that week's Sunday
+ * (`judgeArbzgWorkingTimeWindow`): completed work against 480 minutes per eligible Werktag. One
+ * critical, acknowledgeable finding per exceeded week. Advisory, like every statutory monitor: it
+ * never blocks clocking or publication, and it does not run at clock-out.
+ *
+ * Day facts follow the § 12 TzBfG reference period (`on-call/reference-period.ts`): the canonical
+ * contract resolution says whether a day is an employee day and under which ArbZG scope, the
+ * released-days reader gives approved absences and assigned public holidays, and completed work is
+ * allocated to employee-local days by the payroll credit rule. Each work period is allocated at the
+ * UTC offset its clock-in entry stored (`docs/refs/timekeeping.md`), so a viewer's or a later
+ * timezone never moves work between days.
+ */
+import { and, eq, gt, inArray, isNotNull, lt } from "drizzle-orm";
+import { employee, timeEntry, workPeriod } from "@/db/schema";
+import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
+import type { EffectiveContractOnDay } from "@/lib/contracts/types";
+import {
+	dateFromInstant,
+	type Instant,
+	type PlainDate,
+	parsePlainDate,
+	plainDateAt,
+} from "@/lib/datetime/temporal-core";
+import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
+import { ValidationError } from "@/lib/effect/errors";
+import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
+import {
+	loadEmployeeTime,
+	loadEmploymentPeriodSnapshots,
+} from "@/lib/engagement/engagement-stints";
+import { employeePayrollWindow } from "@/lib/payroll-allocation/protected-minutes";
+import { completedWorkPeriodCondition } from "@/lib/reports/completed-work";
+import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { allocateTrackedDailyWorkMinutes } from "@/lib/work-balance/tracked-work";
+import {
+	attachAcknowledgementStates,
+	recordStatutoryAcknowledgement,
+	type StatutoryAcknowledgementRecord,
+	statutoryAcknowledgementSubjectOf,
+} from "../acknowledgements";
+import { employeeDisplayNames } from "../employee-display-names";
+import { loadEmployeeInOrganization } from "../employee-scope";
+import { employeeWorkRows } from "../employee-time";
+import { type StatutoryFinding, statutoryFindingId } from "../finding";
+import { statutoryInputFingerprint } from "../fingerprint";
+import { daysOf } from "../on-call/facts";
+import { loadOnCallReleasedDays } from "../on-call/released-days";
+import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
+import { isMinorOn } from "../youth/age";
+import { loadEmployeeBirthdays } from "../youth/youth-facts";
+import { mondayOf } from "../working-student/weeks";
+import {
+	type ArbzgWorkingTimeDay,
+	type ArbzgWorkingTimeResult,
+	type ArbzgWorkingTimeRule,
+	judgeArbzgWorkingTimeWindow,
+} from "./average";
+
+type Reader = Pick<DatabaseClient, "select" | "query">;
+
+export const ARBZG_AVERAGE_DAILY_KEY = "de_arbzg_average_daily_minutes";
+export const ARBZG_AVERAGE_WINDOW_KEY = "de_arbzg_average_window_weeks";
+export const ARBZG_WORKING_TIME_FINDING_KIND = "arbzg_working_time_average";
+export type ArbzgWorkingTimeFindingKind = typeof ARBZG_WORKING_TIME_FINDING_KIND;
+
+/** Weeks before the current one Reviews & Conflicts judges. */
+const REVIEW_PAST_WEEKS = 7;
+
+/** The judged window of an exceeded week, as an org admin reviews it. */
+export type ArbzgWorkingTimeAverage = Omit<
+	Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
+	"status" | "exceeded" | "subjectKey"
+>;
+
+export interface ArbzgWorkingTimeFinding extends StatutoryFinding<ArbzgWorkingTimeFindingKind> {
+	/** Hours, never money: the window, the rule and every day above eight hours. */
+	readonly average: ArbzgWorkingTimeAverage;
+}
+
+export interface ArbzgWorkingTimeEvaluation {
+	readonly employeeId: string;
+	/** One per judged week in date order; weeks the ArbZG does not apply to are left out. */
+	readonly results: readonly ArbzgWorkingTimeResult[];
+	readonly findings: readonly ArbzgWorkingTimeFinding[];
+}
+
+export interface ArbzgWorkingTimeRequest {
+	readonly organizationId: string;
+	/** Employees the caller has scoped to the organization. */
+	readonly employeeIds: readonly string[];
+	/** Mondays of the judged ISO weeks, `[from, toExclusive)`. */
+	readonly weeks: { readonly from: string; readonly toExclusive: string };
+}
+
+interface JudgedWeek {
+	readonly monday: PlainDate;
+	readonly rule: ArbzgWorkingTimeRule;
+	readonly windowWeeks: number;
+	readonly averageDailyMinutes: number;
+}
+
+/**
+ * The rule and baselines of each judged week, read for its Sunday. Weeks no baseline covers are
+ * not judged. Night workers (§ 6 Abs. 2, #2129) and a § 7 deviation (#2130) pick their own rule
+ * and window length here.
+ */
+function judgedWeeksOf(
+	thresholds: StatutoryThresholdTable,
+	weeks: { readonly from: PlainDate; readonly toExclusive: PlainDate },
+): JudgedWeek[] {
+	const judged: JudgedWeek[] = [];
+	for (
+		let monday = weeks.from;
+		monday.until(weeks.toExclusive).sign > 0;
+		monday = monday.add({ weeks: 1 })
+	) {
+		const sunday = monday.add({ days: 6 }).toString();
+		const windowWeeks = thresholds.valueOn(ARBZG_AVERAGE_WINDOW_KEY, sunday);
+		const averageDailyMinutes = thresholds.valueOn(ARBZG_AVERAGE_DAILY_KEY, sunday);
+		if (windowWeeks === null || averageDailyMinutes === null || windowWeeks < 1) continue;
+		judged.push({ monday, rule: "standard", windowWeeks, averageDailyMinutes });
+	}
+	return judged;
+}
+
+/** An employee day under the ArbZG: an employee stint, standard scope, an adult. */
+function arbzgAppliesOn(
+	contract: EffectiveContractOnDay | undefined,
+	birthday: PlainDate | null,
+	day: PlainDate,
+): boolean {
+	return (
+		contract !== undefined &&
+		isEmployeeDay(contract) &&
+		contract.arbzgScope === "standard" &&
+		// A minor is judged by the JArbSchG instead (§ 18 Abs. 2 ArbZG).
+		!isMinorOn(birthday, day)
+	);
+}
+
+function isEmployeeDay(contract: EffectiveContractOnDay | undefined): boolean {
+	return Boolean(contract?.isEmployedOnDay && contract.engagementKind === "employee");
+}
+
+/**
+ * Judges the weeks `[from, toExclusive)` for each employee: an explicit insufficient-history
+ * result when employment does not cover a week's window, otherwise the judged window, with a
+ * finding when it is exceeded. A week whose last employee day is outside the ArbZG (executive
+ * exempt, a minor) or that has no employee day at all (a contractor, a former employee) is not
+ * judged. Batched: one contract resolution, one absence and holiday read and one work read for all
+ * of them; employees still minors at the end are not evaluated at all. Reads only.
+ */
+export async function evaluateArbzgWorkingTime(
+	db: Reader,
+	request: ArbzgWorkingTimeRequest,
+): Promise<ArbzgWorkingTimeEvaluation[]> {
+	const weeksFrom = mondayOf(parsePlainDate(request.weeks.from));
+	const weeksUntil = parsePlainDate(request.weeks.toExclusive);
+	if (request.employeeIds.length === 0 || weeksFrom.until(weeksUntil).sign <= 0) return [];
+
+	const thresholds = await loadStatutoryThresholds(db, {
+		keys: [ARBZG_AVERAGE_DAILY_KEY, ARBZG_AVERAGE_WINDOW_KEY],
+		from: weeksFrom.toString(),
+		until: weeksUntil.add({ weeks: 1 }).toString(),
+	});
+	const weeks = judgedWeeksOf(thresholds, { from: weeksFrom, toExclusive: weeksUntil });
+	if (weeks.length === 0) return [];
+	const longest = Math.max(...weeks.map((week) => week.windowWeeks));
+	const from = weeksFrom.subtract({ weeks: longest - 1 });
+	const lastMonday = weeks.at(-1)?.monday ?? weeksFrom;
+	const untilExclusive = lastMonday.add({ weeks: 1 });
+	const days = daysOf(from, untilExclusive);
+	const fromKey = from.toString();
+	const lastKey = untilExclusive.subtract({ days: 1 }).toString();
+
+	// Someone still a minor on the last loaded day is one on every judged day (JArbSchG instead,
+	// § 18 Abs. 2 ArbZG): nothing more is read for them.
+	const birthdays = await loadEmployeeBirthdays(db, {
+		organizationId: request.organizationId,
+		employeeIds: request.employeeIds,
+	});
+	const lastDay = parsePlainDate(lastKey);
+	// Ids once each, in one order, and the stints as `loadEmployeeTime` reads them: a
+	// request-scoped `memoizedReader` (the review inbox) then reads them once for every monitor.
+	const employeeIds = [...new Set(request.employeeIds)]
+		.filter((employeeId) => !isMinorOn(birthdays.get(employeeId) ?? null, lastDay))
+		.sort();
+	if (employeeIds.length === 0) return [];
+	const periods = await loadEmploymentPeriodSnapshots(db, request.organizationId, employeeIds);
+	const [contractsByEmployee, released, employeeTime] = await Promise.all([
+		loadEffectiveContractsBatch(db, {
+			organizationId: request.organizationId,
+			employeeIds,
+			dates: days,
+			preloadedPeriods: periods,
+		}),
+		loadOnCallReleasedDays(db, {
+			organizationId: request.organizationId,
+			employeeIds,
+			from,
+			untilExclusive,
+		}),
+		// Employee time only (#2010): a contractor stint's work is no ArbZG working time.
+		loadEmployeeTime(db, request.organizationId, employeeIds),
+	]);
+
+	// One read wide enough for every offset (±14 h) around the employee-local window.
+	const readWindow = employeePayrollWindow(fromKey, lastKey, "UTC");
+	const storedPeriods = await db
+		.select({
+			employeeId: workPeriod.employeeId,
+			startTime: workPeriod.startTime,
+			endTime: workPeriod.endTime,
+			durationMinutes: workPeriod.durationMinutes,
+			offsetMinutes: timeEntry.utcOffsetMinutes,
+		})
+		.from(workPeriod)
+		.innerJoin(
+			timeEntry,
+			and(
+				eq(timeEntry.id, workPeriod.clockInId),
+				eq(timeEntry.organizationId, workPeriod.organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(workPeriod.organizationId, request.organizationId),
+				inArray(workPeriod.employeeId, employeeIds),
+				completedWorkPeriodCondition(),
+				isNotNull(workPeriod.endTime),
+				isNotNull(workPeriod.durationMinutes),
+				lt(workPeriod.startTime, dateFromInstant(readWindow.endExclusive.add({ hours: 15 }))),
+				gt(workPeriod.endTime, dateFromInstant(readWindow.start.subtract({ hours: 15 }))),
+			),
+		);
+	const periodsByEmployee = Map.groupBy(
+		employeeWorkRows(employeeTime, storedPeriods),
+		(row) => row.employeeId,
+	);
+
+	return employeeIds.map((employeeId) => {
+		const contracts = contractsByEmployee.get(employeeId) ?? new Map();
+		const birthday = birthdays.get(employeeId) ?? null;
+		const releasedDays = released.get(employeeId);
+		const minutesByDate = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
+			startDate: fromKey,
+			throughDate: lastKey,
+		});
+		const facts = new Map<string, ArbzgWorkingTimeDay>();
+		for (const day of days) {
+			const date = day.toString();
+			const contract = contracts.get(date);
+			const reason = releasedDays?.reasonByDay.get(date);
+			facts.set(date, {
+				date,
+				employed: isEmployeeDay(contract),
+				arbzgApplies: arbzgAppliesOn(contract, birthday, day),
+				publicHoliday: releasedDays?.holidays.has(date) ?? false,
+				approvedAbsence: reason === "paid_absence" || reason === "unpaid_absence",
+				workedMinutes: minutesByDate.get(date) ?? 0,
+			});
+		}
+
+		const results: ArbzgWorkingTimeResult[] = [];
+		const findings: ArbzgWorkingTimeFinding[] = [];
+		for (const week of weeks) {
+			// The week's last employee day decides whether the ArbZG applies to it.
+			const lastEmployeeDay = daysOf(week.monday, week.monday.add({ weeks: 1 }))
+				.toReversed()
+				.find((day) => facts.get(day.toString())?.employed);
+			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
+			const result = judgeArbzgWorkingTimeWindow({
+				weekStart: week.monday,
+				windowWeeks: week.windowWeeks,
+				averageDailyMinutes: week.averageDailyMinutes,
+				rule: week.rule,
+				days: facts,
+			});
+			results.push(result);
+			if (result.status === "judged" && result.exceeded) {
+				findings.push(findingOf(request.organizationId, employeeId, result, facts));
+			}
+		}
+		return { employeeId, results, findings };
+	});
+}
+
+/**
+ * Completed minutes per employee-local day by the payroll credit rule, each work period allocated
+ * at its clock-in's stored offset.
+ */
+function workedMinutesByDate(
+	periods: readonly {
+		readonly startTime: Date;
+		readonly endTime: Date | null;
+		readonly durationMinutes: number | null;
+		readonly offsetMinutes: number;
+	}[],
+	range: { readonly startDate: string; readonly throughDate: string },
+): Map<string, number> {
+	const total = new Map<string, number>();
+	for (const [offsetMinutes, own] of Map.groupBy(periods, (period) => period.offsetMinutes)) {
+		const { minutesByDate } = allocateTrackedDailyWorkMinutes(own, {
+			...range,
+			timezone: offsetMinutesToTimeZoneId(offsetMinutes),
+		});
+		for (const [date, minutes] of Object.entries(minutesByDate)) {
+			if (minutes > 0) total.set(date, (total.get(date) ?? 0) + minutes);
+		}
+	}
+	return total;
+}
+
+function findingOf(
+	organizationId: string,
+	employeeId: string,
+	result: Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
+	facts: ReadonlyMap<string, ArbzgWorkingTimeDay>,
+): ArbzgWorkingTimeFinding {
+	const { subjectKey } = result;
+	const average: ArbzgWorkingTimeAverage = {
+		rule: result.rule,
+		windowWeeks: result.windowWeeks,
+		windowStart: result.windowStart,
+		windowEnd: result.windowEnd,
+		workedMinutes: result.workedMinutes,
+		eligibleDays: result.eligibleDays,
+		limitMinutes: result.limitMinutes,
+		averageDailyMinutes: result.averageDailyMinutes,
+		daysAboveAverage: result.daysAboveAverage,
+	};
+	// Everything the decision depends on: the rule, the baselines and every day's facts.
+	const inputDays = daysOf(
+		parsePlainDate(result.windowStart),
+		parsePlainDate(result.windowEnd).add({ days: 1 }),
+	)
+		.map((day) => facts.get(day.toString()))
+		.filter((day): day is ArbzgWorkingTimeDay => day !== undefined)
+		.map((day) => [
+			day.date,
+			day.employed,
+			day.arbzgApplies,
+			day.publicHoliday,
+			day.approvedAbsence,
+			day.workedMinutes,
+		]);
+	return {
+		id: statutoryFindingId(ARBZG_WORKING_TIME_FINDING_KIND, employeeId, subjectKey),
+		organizationId,
+		employeeId,
+		domain: "arbzg_working_time",
+		kind: ARBZG_WORKING_TIME_FINDING_KIND,
+		severity: "critical",
+		subjectKey,
+		periodStart: result.windowStart,
+		periodEnd: parsePlainDate(result.windowEnd).add({ days: 1 }).toString(),
+		legalReference: "§ 3 Satz 2 ArbZG",
+		summary: {
+			tier: "exceeded",
+			usedPercent: Math.max(101, Math.floor((result.workedMinutes * 100) / result.limitMinutes)),
+			used: { unit: "minutes", value: result.workedMinutes },
+			limit: { unit: "minutes", value: result.limitMinutes },
+		},
+		adminDetail: {
+			facts: {
+				rule: result.rule,
+				windowWeeks: result.windowWeeks,
+				windowStart: result.windowStart,
+				windowEnd: result.windowEnd,
+				eligibleDays: result.eligibleDays,
+				averageDailyMinutes: result.averageDailyMinutes,
+			},
+		},
+		inputFingerprint: statutoryInputFingerprint({
+			rule: result.rule,
+			windowWeeks: result.windowWeeks,
+			averageDailyMinutes: result.averageDailyMinutes,
+			days: inputDays,
+		}),
+		acknowledgementKind: "arbzg_working_time_average_review",
+		average,
+	};
+}
+
+/** The organization's current roster, read once. */
+async function currentRoster(db: Reader, organizationId: string, now: Instant): Promise<string[]> {
+	const rows = await db
+		.select({ id: employee.id })
+		.from(employee)
+		.where(onCurrentRoster(organizationId, employee, now));
+	return rows.map((row) => row.id);
+}
+
+export interface ArbzgWorkingTimeReviewItem {
+	readonly employeeName: string;
+	readonly finding: ArbzgWorkingTimeFinding;
+}
+
+/**
+ * ArbZG working-time findings for Settings → Contracts → Reviews & Conflicts (org admins): the
+ * current roster's current compliance week and the seven before it, with acknowledgement states,
+ * the most recent first.
+ */
+export async function listArbzgWorkingTimeReviewItems(
+	db: Reader,
+	input: {
+		readonly organizationId: string;
+		readonly now: Instant;
+		/** False: leave names empty (counts only). */
+		readonly withNames?: boolean;
+		/** The organization's current roster, when the caller has read it already. */
+		readonly roster?: readonly string[];
+	},
+): Promise<ArbzgWorkingTimeReviewItem[]> {
+	const timezone = await loadOrganizationTimezone(db, input.organizationId);
+	const monday = mondayOf(plainDateAt(input.now, timezone));
+	const employeeIds = input.roster ?? (await currentRoster(db, input.organizationId, input.now));
+	const evaluations = await evaluateArbzgWorkingTime(db, {
+		organizationId: input.organizationId,
+		employeeIds,
+		weeks: {
+			from: monday.subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
+			toExclusive: monday.add({ weeks: 1 }).toString(),
+		},
+	});
+	const findings = await attachAcknowledgementStates(
+		db,
+		input.organizationId,
+		evaluations.flatMap((evaluation) => evaluation.findings),
+	);
+	if (findings.length === 0) return [];
+	const names =
+		input.withNames === false
+			? new Map<string, string>()
+			: await employeeDisplayNames(db, input.organizationId, [
+					...new Set(findings.map((finding) => finding.employeeId)),
+				]);
+	return findings
+		.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
+		.sort(
+			(a, b) =>
+				b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
+				a.employeeName.localeCompare(b.employeeName),
+		);
+}
+
+export type ArbzgWorkingTimeAcknowledgementRefusal =
+	| "arbzg_working_time_invalid_week"
+	| "arbzg_working_time_finding_not_found"
+	/** The window's figures changed since the admin saw them: review them again. */
+	| "arbzg_working_time_finding_changed";
+
+function refuse(refusal: ArbzgWorkingTimeAcknowledgementRefusal, message: string, field: string) {
+	return new ValidationError({ message, refusal, field });
+}
+
+/**
+ * Records an org admin's reasoned acknowledgement of an exceeded week. The week is judged again
+ * here and must still carry the fingerprint the admin was shown, so nobody acknowledges figures
+ * they never saw; the stored fingerprint is always the server's own.
+ */
+export async function acknowledgeArbzgWorkingTimeFinding(
+	db: Pick<DatabaseClient, "select" | "insert" | "query">,
+	input: {
+		readonly organizationId: string;
+		readonly actorUserId: string;
+		readonly employeeId: string;
+		/** Monday of the judged ISO week. */
+		readonly weekStart: string;
+		readonly expectedInputFingerprint: string;
+		readonly reason: string;
+		readonly legalNote?: string | null;
+		readonly now: Instant;
+	},
+): Promise<StatutoryAcknowledgementRecord> {
+	let monday: PlainDate;
+	try {
+		monday = parsePlainDate(input.weekStart);
+	} catch {
+		throw refuse("arbzg_working_time_invalid_week", "Dates must use YYYY-MM-DD", "weekStart");
+	}
+	if (monday.dayOfWeek !== 1) {
+		throw refuse(
+			"arbzg_working_time_invalid_week",
+			"A compliance week starts on Monday",
+			"weekStart",
+		);
+	}
+	await loadEmployeeInOrganization(db, input);
+	const [evaluation] = await evaluateArbzgWorkingTime(db, {
+		organizationId: input.organizationId,
+		employeeIds: [input.employeeId],
+		weeks: { from: monday.toString(), toExclusive: monday.add({ weeks: 1 }).toString() },
+	});
+	const finding = evaluation?.findings[0];
+	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
+	if (!finding || !subject) {
+		throw refuse(
+			"arbzg_working_time_finding_not_found",
+			"This week no longer has the finding; reload the reviews",
+			"weekStart",
+		);
+	}
+	if (finding.inputFingerprint !== input.expectedInputFingerprint) {
+		throw refuse(
+			"arbzg_working_time_finding_changed",
+			"The window's figures changed since you opened the reviews; reload and review them again",
+			"expectedInputFingerprint",
+		);
+	}
+	return recordStatutoryAcknowledgement(db, {
+		...subject,
+		organizationId: input.organizationId,
+		actorUserId: input.actorUserId,
+		inputFingerprint: finding.inputFingerprint,
+		reason: input.reason,
+		legalNote: input.legalNote,
+		metadata: { severity: finding.severity, summary: finding.summary, rule: finding.average.rule },
+	});
+}
