@@ -10,8 +10,8 @@ import type { BankAccountValue } from "./validation";
 
 /*
  * Table access for personal details change requests (#2072). Internal to the
- * personal details module: only `change-requests.ts` and the export read
- * (`export-read.ts`) call it.
+ * personal details module: only the change request files (`change-requests.ts`
+ * and the files split from it) and the export read (`export-read.ts`) call it.
  */
 
 type Database = typeof applicationDatabase;

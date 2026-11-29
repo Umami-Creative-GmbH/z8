@@ -1050,6 +1050,7 @@ describe("MyRequestsClient", () => {
 				"Approved",
 				"Rejected",
 				"Expired",
+				"Withdrawn",
 				"Cancelled",
 			]);
 			const type = screen.getByLabelText("Type") as HTMLSelectElement;
