@@ -22,7 +22,7 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
-import type { ProratedAllowance, ProratedEmployment } from "./prorated-allowance";
+import { type ProratedAllowance, type ProratedEmployment, roundDaysUp } from "./prorated-allowance";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
@@ -115,7 +115,10 @@ export function ownYearStatutoryDays(input: {
 			allowance.reason.kind === "prorated"
 				? statutoryDaysOfEmployments(allowance.reason.employments, effective.days)
 				: share * earnedDays;
-		return round2(Math.max(0, Math.min(earnedDays, statutory)));
+		const clamped = Math.max(0, Math.min(earnedDays, statutory));
+		// Rounded like the allowance: upwards once where the youth minimum raised it, so an
+		// allowance that is all youth minimum never leaves 0.01 day as extra leave.
+		return effective.youth.raisedAllowance ? roundDaysUp(clamped) : round2(clamped);
 	}
 	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
 	const annual = Number(input.policy.defaultAnnualDays);

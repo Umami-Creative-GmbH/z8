@@ -735,9 +735,10 @@ function prorateEmployment(input: {
 			days,
 			floorApplied,
 			floorEligible,
-			// Full precision, from the unrounded days: the year sums, caps and rounds once.
+			// Full precision, from the unrounded days: the year sums, caps and rounds once. A
+			// floor-eligible employment owes the whole floor, capped at its days, never less.
 			statutoryDays: floorEligible
-				? Math.min(combinedDays, floor)
+				? Math.min(days, floor)
 				: combinedDays *
 					(input.fullAllowance > 0
 						? Math.min(1, input.statutoryMinimum / input.fullAllowance)
@@ -790,7 +791,7 @@ function roundDays(days: number): number {
 }
 
 /** Rounded upwards to two decimals; float noise below 1e-6 of a hundredth does not round up. */
-function roundDaysUp(days: number): number {
+export function roundDaysUp(days: number): number {
 	// Never -0, which would render as "-0" (a zero share of a mid-December hire).
 	if (days <= 0) return 0;
 	return Math.ceil(days * 100 - 1e-6) / 100;
