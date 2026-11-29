@@ -5,7 +5,7 @@
  */
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
-import { pdfQrCodeTexts, pdfTexts } from "./label-pdf.test.fixture";
+import { pdfPageTexts, pdfQrCodeTexts } from "./label-pdf.test.fixture";
 
 const session = vi.hoisted(() => ({
 	userId: "t2105i-owner",
@@ -166,11 +166,39 @@ it("prints the selected items' labels with QR codes of their locale-free item UR
 	expect(pdfQrCodeTexts(pdf).toSorted()).toEqual(
 		items.map((id) => `https://app.z8.example/equipment/items/${id}`).toSorted(),
 	);
-	const texts = pdfTexts(pdf);
-	expect(texts).toEqual(
-		expect.arrayContaining(["LAP-01", "LAP-02", "Notebook Größe M", "Bäckerei Müller GmbH"]),
+	const [text] = await pdfPageTexts(pdf);
+	for (const shown of ["LAP-01", "LAP-02", "Notebook Größe M", "Bäckerei Müller GmbH"])
+		expect(text).toContain(shown);
+	expect(text).not.toContain("Person holder");
+});
+
+it("prints every authorized label in request order when the IDs arrive in mixed case", async () => {
+	const { items } = await register(["LAP-01", "LAP-02", "LAP-03"]);
+	const [first, second, third] = items as [string, string, string];
+
+	const mixed = `${second.slice(0, 8).toUpperCase()}${second.slice(8)}`;
+	const result = await print([third.toUpperCase(), first, mixed, third], "single");
+
+	// One page per label, in the order requested; the repeated ID prints once.
+	expect(await pdfPageTexts(pdfOf(result))).toEqual([
+		expect.stringContaining("LAP-03"),
+		expect.stringContaining("LAP-01"),
+		expect.stringContaining("LAP-02"),
+	]);
+	expect(pdfQrCodeTexts(pdfOf(result)).toSorted()).toEqual(
+		[third, first, second].map((id) => `https://app.z8.example/equipment/items/${id}`).toSorted(),
 	);
-	expect(texts.join(" ")).not.toContain("Person holder");
+});
+
+it("refuses an identifier the label fonts cannot draw, naming the character", async () => {
+	const { items } = await register(["LAP-01", "LAP 😀 02"]);
+
+	expect(await print(items)).toMatchObject({
+		success: false,
+		code: "ValidationError",
+		refusal: "unprintable_characters",
+		details: { characters: ["U+1F600"] },
+	});
 });
 
 it("names a single item's label file after its identifier", async () => {
@@ -232,6 +260,17 @@ it("refuses while equipment tracking is off and rejects malformed requests", asy
 	});
 	expect(await print([])).toMatchObject({ success: false, code: "ValidationError" });
 	expect(await print(["not-a-uuid"])).toMatchObject({ success: false, code: "ValidationError" });
+	// Over the cap, the refusal names the limit instead of reading as a stale selection.
+	const tooMany = Array.from(
+		{ length: 241 },
+		(_, index) => `21050000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+	);
+	expect(await print(tooMany)).toMatchObject({
+		success: false,
+		code: "ValidationError",
+		refusal: "too_many_labels",
+		details: { max: 240 },
+	});
 	await pool.query("update organization set equipment_enabled=false where id='t2105i-org'");
 	expect(await print(items)).toMatchObject(refused);
 });

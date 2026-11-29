@@ -23,7 +23,7 @@ import {
 	readEquipmentItem,
 } from "./custody";
 import { equipmentLabelPrintSchema } from "./label-contracts";
-import { readEquipmentLabels, renderEquipmentLabels } from "./labels";
+import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -301,10 +301,7 @@ export async function printEquipmentLabels(input: unknown) {
 		Effect.gen(function* () {
 			const actor = yield* equipmentActor;
 			const parsed = equipmentLabelPrintSchema.safeParse(input);
-			if (!parsed.success)
-				return yield* Effect.fail(
-					new ValidationError({ message: "Invalid label request." }),
-				);
+			if (!parsed.success) return yield* Effect.fail(labelRequestRefusal(parsed.error));
 			const database = yield* DatabaseService;
 			const labels = yield* database
 				.query("equipment.labels", () =>
@@ -316,12 +313,14 @@ export async function printEquipmentLabels(input: unknown) {
 					),
 				);
 			const t = yield* Effect.promise(() => getTranslate());
-			return yield* Effect.promise(() =>
+			const printed = yield* Effect.promise(() =>
 				renderEquipmentLabels(labels, parsed.data, {
 					origin: getDefaultAppBaseUrl(),
 					title: t("settings.equipment.labels.pdfTitle", "Equipment labels"),
 				}),
 			);
+			if (printed instanceof ValidationError) return yield* Effect.fail(printed);
+			return printed;
 		}),
 	);
 }

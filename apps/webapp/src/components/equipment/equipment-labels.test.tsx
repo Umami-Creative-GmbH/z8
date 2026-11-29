@@ -3,7 +3,7 @@
  * #2105: the label dialog. Staff pick the layout and, on an A4 sheet, where the
  * first label goes; the server renders the PDF for exactly the selected items.
  */
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PrintLabelsButton } from "./equipment-labels";
@@ -100,6 +100,48 @@ describe("Equipment label dialog (#2105)", () => {
 		});
 	});
 
+	it("drops labels still being created when the panel closes, so a new selection never offers them", async () => {
+		let finishLaptop: (result: typeof printed) => void = () => {};
+		api.print
+			.mockReturnValueOnce(
+				new Promise((resolve) => {
+					finishLaptop = resolve;
+				}),
+			)
+			.mockResolvedValueOnce({
+				success: true,
+				data: {
+					filename: "equipment-label-phone-01.pdf",
+					pdf: Buffer.from("%PDF-1.3 phone").toString("base64"),
+				},
+			});
+		const user = userEvent.setup();
+		const { rerender } = render(<PrintLabelsButton items={[laptop]} />);
+
+		await user.click(screen.getByRole("button", { name: "Print label" }));
+		await user.click(screen.getByRole("button", { name: "Create PDF" }));
+		await user.keyboard("{Escape}");
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Print equipment labels" })).toBeNull(),
+		);
+		rerender(<PrintLabelsButton items={[phone]} />);
+		await user.click(screen.getByRole("button", { name: "Print label" }));
+		await act(async () => finishLaptop(printed));
+
+		expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
+		expect(createObjectURL).not.toHaveBeenCalled();
+		await user.click(screen.getByRole("button", { name: "Create PDF" }));
+		expect(api.print).toHaveBeenLastCalledWith({
+			itemIds: [phone.id],
+			layout: "sheet",
+			startPosition: 1,
+		});
+		const download = await screen.findByRole("link", { name: "Download PDF" });
+		expect(download.getAttribute("download")).toBe("equipment-label-phone-01.pdf");
+		const blob = (createObjectURL.mock.calls[0] as unknown as [Blob])[0];
+		expect(await blob.text()).toBe("%PDF-1.3 phone");
+	});
+
 	it("marks the sheet positions the labels will fill", async () => {
 		const user = userEvent.setup();
 		render(<PrintLabelsButton items={[laptop, phone]} />);
@@ -126,6 +168,64 @@ describe("Equipment label dialog (#2105)", () => {
 		);
 		expect(screen.getByRole("dialog", { name: "Print equipment labels" })).toBeTruthy();
 		expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
+	});
+
+	it("names the limit and how many to deselect above 240 items, and cannot create the PDF", async () => {
+		const many = Array.from({ length: 245 }, (_, index) => ({
+			id: `21050000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+			identifier: `LAP-${index}`,
+		}));
+		const user = userEvent.setup();
+		render(<PrintLabelsButton items={many} />);
+
+		await user.click(screen.getByRole("button", { name: "Print labels (245)" }));
+		const panel = screen.getByRole("dialog", { name: "Print equipment labels" });
+		expect(
+			within(panel).getByText("You can print up to 240 labels at a time. Deselect 5 items."),
+		).toBeTruthy();
+		expect(within(panel).getByRole("button", { name: "Create PDF" })).toHaveProperty(
+			"disabled",
+			true,
+		);
+		expect(api.print).not.toHaveBeenCalled();
+	});
+
+	it("names the limit when the server refuses too many labels", async () => {
+		api.print.mockResolvedValue({
+			success: false,
+			code: "ValidationError",
+			refusal: "too_many_labels",
+			details: { max: 240 },
+			error: "no",
+		});
+		const user = userEvent.setup();
+		render(<PrintLabelsButton items={[laptop]} />);
+
+		await user.click(screen.getByRole("button", { name: "Print label" }));
+		await user.click(screen.getByRole("button", { name: "Create PDF" }));
+
+		expect(api.toast.error).toHaveBeenCalledWith(
+			"Labels could not be printed. You can print up to 240 labels at a time.",
+		);
+	});
+
+	it("names the characters no label font can print", async () => {
+		api.print.mockResolvedValue({
+			success: false,
+			code: "ValidationError",
+			refusal: "unprintable_characters",
+			details: { characters: ["U+1F600", "U+1F4BB"] },
+			error: "no",
+		});
+		const user = userEvent.setup();
+		render(<PrintLabelsButton items={[laptop]} />);
+
+		await user.click(screen.getByRole("button", { name: "Print label" }));
+		await user.click(screen.getByRole("button", { name: "Create PDF" }));
+
+		expect(api.toast.error).toHaveBeenCalledWith(
+			"Labels could not be printed. The label font cannot print 😀 (U+1F600), 💻 (U+1F4BB). Change the identifier, type or organization name and try again.",
+		);
 	});
 
 	it("cannot be opened without a selection", () => {

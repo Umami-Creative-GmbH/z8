@@ -5,9 +5,40 @@
  * `renderEquipmentLabelPdf` writes, and fails loudly on anything else.
  */
 import jsQR from "jsqr";
-import { numberIn, streamsOf } from "@/lib/time-tracking/kiosk/badge-pdf.test.fixture";
+import { pdfPageTextItems } from "@/lib/pdf/pdf-text.test.fixture";
+import {
+	type PdfStream,
+	numberIn,
+	streamsOf,
+} from "@/lib/time-tracking/kiosk/badge-pdf.test.fixture";
 
-export { pdfTexts } from "@/lib/time-tracking/kiosk/badge-pdf.test.fixture";
+/**
+ * What a reader extracts from each page, the text items joined without spaces,
+ * so an identifier wrapped over several lines reads as one string.
+ */
+export async function pdfPageTexts(pdf: Buffer): Promise<string[]> {
+	return (await pdfPageTextItems(pdf)).map((items) => items.join(""));
+}
+
+/** The base names of the fonts the PDF uses, e.g. an embedded subset `ABCDEF+NotoSans`. */
+export function pdfFontNames(pdf: Buffer): string[] {
+	const names = [...pdf.toString("latin1").matchAll(/\/BaseFont \/([^\s/>]+)/g)].map(
+		(match) => match[1] ?? "",
+	);
+	return [...new Set(names)];
+}
+
+/** An embedded font program or its Unicode map: neither draws on the page. */
+function isFontData(stream: PdfStream) {
+	const head = stream.data.subarray(0, 4).toString("latin1");
+	return (
+		/\/Length1\b|\/Subtype \/(?:CIDFontType0C|OpenType)/.test(stream.dictionary) ||
+		head === "\0\x01\0\0" ||
+		head === "true" ||
+		head === "OTTO" ||
+		stream.data.includes("begincmap")
+	);
+}
 
 const POINTS_PER_MM = 72 / 25.4;
 const mm = (points: number) => Math.round((points / POINTS_PER_MM) * 10) / 10;
@@ -31,7 +62,7 @@ export function pdfImagePlacements(
 ): { x: number; y: number; width: number; height: number }[][] {
 	const pageHeights = pdfPageSizes(pdf).map((size) => size.height * POINTS_PER_MM);
 	const contents = streamsOf(pdf)
-		.filter((stream) => !/\/Subtype \/Image/.test(stream.dictionary))
+		.filter((stream) => !/\/Subtype \/Image/.test(stream.dictionary) && !isFontData(stream))
 		.map((stream) => stream.data.toString("latin1"))
 		.filter((content) => /\bDo\b|\bTJ\b/.test(content));
 	if (contents.length !== pageHeights.length)

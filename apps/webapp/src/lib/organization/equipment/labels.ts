@@ -1,21 +1,45 @@
 import "server-only";
 import { and, eq, inArray } from "drizzle-orm";
+import type { z } from "zod";
 import type { db as database } from "@/db";
 import { organization } from "@/db/auth-schema";
 import { equipmentItem, equipmentType } from "@/db/schema/equipment";
-import { AuthorizationError } from "@/lib/effect/errors";
+import { AuthorizationError, ValidationError } from "@/lib/effect/errors";
+import { PdfFontCoverageError } from "@/lib/pdf/pdf-fonts";
 import {
 	type EquipmentActor,
 	equipmentAccess,
 	equipmentItemScope,
 	lockEquipmentContext,
 } from "./access";
-import type { EquipmentLabelPdf, EquipmentLabelPrint } from "./label-contracts";
+import {
+	EQUIPMENT_LABEL_MAX_ITEMS,
+	type EquipmentLabelPdf,
+	type EquipmentLabelPrint,
+	type EquipmentLabelRefusal,
+} from "./label-contracts";
 import { renderEquipmentLabelPdf } from "./label-pdf";
 
 /** The permanent, locale-free URL an item's label opens (Q36, Organization ADR 0014). */
 export function equipmentItemLabelUrl(origin: string, itemId: string) {
 	return `${origin.replace(/\/+$/, "")}/equipment/items/${itemId}`;
+}
+
+/**
+ * Why a label request is malformed. Over `EQUIPMENT_LABEL_MAX_ITEMS` items it
+ * refuses as `too_many_labels` with the limit, so the form can say how many to
+ * deselect; anything else is a generic invalid request.
+ */
+export function labelRequestRefusal(error: z.ZodError) {
+	const tooMany = error.issues.some(
+		(issue) => issue.code === "too_big" && issue.path.length === 1 && issue.path[0] === "itemIds",
+	);
+	if (!tooMany) return new ValidationError({ message: "Invalid label request." });
+	return new ValidationError({
+		message: `A print holds at most ${EQUIPMENT_LABEL_MAX_ITEMS} labels.`,
+		refusal: "too_many_labels" satisfies EquipmentLabelRefusal,
+		value: { max: EQUIPMENT_LABEL_MAX_ITEMS },
+	});
 }
 
 const refused = () =>
@@ -37,7 +61,9 @@ export async function readEquipmentLabels(
 	actor: EquipmentActor,
 	itemIds: string[],
 ) {
-	const requested = [...new Set(itemIds)];
+	// PostgreSQL reads a UUID in any case but returns it in lower case: normalize first, so
+	// duplicates collapse and every authorized row is found again in request order.
+	const requested = [...new Set(itemIds.map((id) => id.toLowerCase()))];
 	return db.transaction(async (tx) => {
 		await lockEquipmentContext(tx, actor);
 		const access = await equipmentAccess(tx, actor);
@@ -91,22 +117,35 @@ function labelFilename(items: { identifier: string }[]) {
 	return slug ? `equipment-label-${slug}.pdf` : "equipment-labels.pdf";
 }
 
-/** Renders the authorized items' labels in the chosen layout, in the order they were selected. */
+/**
+ * Renders the authorized items' labels in the chosen layout, in the order they
+ * were selected. A text the label fonts cannot draw refuses the whole print as
+ * `unprintable_characters`, naming the characters, instead of printing gaps.
+ */
 export async function renderEquipmentLabels(
 	labels: Awaited<ReturnType<typeof readEquipmentLabels>>,
 	request: EquipmentLabelPrint,
 	options: { origin: string; title: string },
-): Promise<EquipmentLabelPdf> {
-	const pdf = await renderEquipmentLabelPdf({
-		layout: request.layout,
-		startPosition: request.startPosition,
-		organizationName: labels.organizationName,
-		title: options.title,
-		labels: labels.items.map((item) => ({
-			url: equipmentItemLabelUrl(options.origin, item.id),
-			identifier: item.identifier,
-			typeName: item.typeName,
-		})),
-	});
-	return { filename: labelFilename(labels.items), pdf: pdf.toString("base64") };
+): Promise<EquipmentLabelPdf | ValidationError> {
+	try {
+		const pdf = await renderEquipmentLabelPdf({
+			layout: request.layout,
+			startPosition: request.startPosition,
+			organizationName: labels.organizationName,
+			title: options.title,
+			labels: labels.items.map((item) => ({
+				url: equipmentItemLabelUrl(options.origin, item.id),
+				identifier: item.identifier,
+				typeName: item.typeName,
+			})),
+		});
+		return { filename: labelFilename(labels.items), pdf: pdf.toString("base64") };
+	} catch (error) {
+		if (!(error instanceof PdfFontCoverageError)) throw error;
+		return new ValidationError({
+			message: "The label fonts cannot draw some characters of these labels.",
+			refusal: "unprintable_characters" satisfies EquipmentLabelRefusal,
+			value: { characters: error.codePoints },
+		});
+	}
 }

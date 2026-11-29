@@ -22,5 +22,13 @@ export const equipmentLabelPrintSchema = z.strictObject({
 });
 export type EquipmentLabelPrint = z.infer<typeof equipmentLabelPrintSchema>;
 
+/**
+ * Why a well-formed print is refused, as `ValidationError.refusal`:
+ * - `too_many_labels`: more than `EQUIPMENT_LABEL_MAX_ITEMS` items; details `{ max }`.
+ * - `unprintable_characters`: a text the label fonts cannot draw; details
+ *   `{ characters }`, the code points as `U+XXXX`.
+ */
+export type EquipmentLabelRefusal = "too_many_labels" | "unprintable_characters";
+
 /** A printable label PDF, base64, as the print action returns it. */
 export type EquipmentLabelPdf = { filename: string; pdf: string };

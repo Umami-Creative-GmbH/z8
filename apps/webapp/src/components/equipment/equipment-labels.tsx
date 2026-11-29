@@ -3,7 +3,7 @@
 import { IconDownload, IconExternalLink, IconLoader2, IconPrinter } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	ActionPanel,
@@ -19,10 +19,12 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { printEquipmentLabels } from "@/lib/organization/equipment/actions";
 import {
+	EQUIPMENT_LABEL_MAX_ITEMS,
 	EQUIPMENT_LABEL_SHEET,
 	EQUIPMENT_LABEL_SHEET_POSITIONS,
 	type EquipmentLabelLayout,
 	type EquipmentLabelPdf,
+	type EquipmentLabelPrint,
 } from "@/lib/organization/equipment/label-contracts";
 import {
 	type ActionMessage,
@@ -34,12 +36,37 @@ import { cn } from "@/lib/utils";
 /** An item whose label can be printed: its identity, and its identifier for people. */
 export type LabelItem = { id: string; identifier: string };
 
+/** `U+1F600` code points as the character beside its code, so people can find it either way. */
+function unprintableCharacters(codePoints: unknown) {
+	if (!Array.isArray(codePoints)) return "";
+	return codePoints
+		.flatMap((code) => {
+			const value = typeof code === "string" ? Number.parseInt(code.replace(/^U\+/, ""), 16) : NaN;
+			return Number.isInteger(value) && value <= 0x10ffff
+				? [`${String.fromCodePoint(value)} (${code})`]
+				: [];
+		})
+		.join(", ");
+}
+
 const NOT_IN_SCOPE: ActionMessage = [
 	"settings.equipment.labels.notAllowed",
 	"Labels could not be printed. You may only print labels for items in your scope.",
 ];
 const LABEL_REFUSALS = {
 	AuthorizationError: NOT_IN_SCOPE,
+	too_many_labels: (t, failure) =>
+		t(
+			"settings.equipment.labels.tooMany",
+			"Labels could not be printed. You can print up to {max} labels at a time.",
+			{ max: Number(failure.details?.max ?? EQUIPMENT_LABEL_MAX_ITEMS) },
+		),
+	unprintable_characters: (t, failure) =>
+		t(
+			"settings.equipment.labels.unprintable",
+			"Labels could not be printed. The label font cannot print {characters}. Change the identifier, type or organization name and try again.",
+			{ characters: unprintableCharacters(failure.details?.characters) },
+		),
 	ValidationError: [
 		"settings.equipment.labels.invalid",
 		"Labels could not be printed. Reload equipment and select the items again.",
@@ -50,12 +77,20 @@ const LABEL_FAILED: ActionMessage = [
 	"Labels could not be printed. Try again.",
 ];
 
-type LabelFile = { url: string; filename: string };
+/** A created PDF, and which items, in which order, it holds labels for. */
+type LabelFile = { url: string; filename: string; itemIds: string };
 
-function pdfFile(printed: EquipmentLabelPdf): LabelFile {
+/** A print's result, or null once it no longer belongs to the open panel. */
+type PrintLabels = (
+	request: EquipmentLabelPrint,
+) => Promise<Awaited<ReturnType<typeof printEquipmentLabels>> | null>;
+
+const itemIdsOf = (items: LabelItem[]) => items.map((item) => item.id).join(",");
+
+function pdfFile(printed: EquipmentLabelPdf, itemIds: string): LabelFile {
 	const bytes = Uint8Array.from(atob(printed.pdf), (character) => character.charCodeAt(0));
 	const url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
-	return { url, filename: printed.filename };
+	return { url, filename: printed.filename, itemIds };
 }
 
 const positions = Array.from({ length: EQUIPMENT_LABEL_SHEET_POSITIONS }, (_, index) => index + 1);
@@ -147,28 +182,32 @@ function StartPositionField({
 
 function LabelForm({
 	items,
+	print,
 	onPrinted,
 	onCancel,
 }: {
 	items: LabelItem[];
+	print: PrintLabels;
 	onPrinted: (file: LabelFile) => void;
 	onCancel: () => void;
 }) {
 	const { t } = useTranslate();
+	const overCap = items.length - EQUIPMENT_LABEL_MAX_ITEMS;
 	const form = useForm({
 		defaultValues: { layout: "sheet" as EquipmentLabelLayout, startPosition: 1 },
 		onSubmit: async ({ value }) => {
 			try {
-				const result = await printEquipmentLabels({
+				const result = await print({
 					itemIds: items.map((item) => item.id),
 					layout: value.layout,
 					startPosition: value.layout === "sheet" ? value.startPosition : 1,
 				});
+				if (!result) return;
 				if (!result.success) {
 					toast.error(actionErrorMessage(t, result, LABEL_REFUSALS, LABEL_FAILED));
 					return;
 				}
-				onPrinted(pdfFile(result.data));
+				onPrinted(pdfFile(result.data, itemIdsOf(items)));
 			} catch {
 				toast.error(actionErrorMessage(t, null, {}, LABEL_FAILED));
 			}
@@ -248,6 +287,15 @@ function LabelForm({
 									) : null
 								}
 							</form.Subscribe>
+							{overCap > 0 ? (
+								<p className="text-sm font-medium text-destructive tabular-nums">
+									{t(
+										"settings.equipment.labels.overCap",
+										"You can print up to {max} labels at a time. Deselect {count, plural, one {# item} other {# items}}.",
+										{ max: EQUIPMENT_LABEL_MAX_ITEMS, count: overCap },
+									)}
+								</p>
+							) : null}
 							<p className="text-sm text-muted-foreground">
 								{t(
 									"settings.equipment.labels.contentHelp",
@@ -259,7 +307,7 @@ function LabelForm({
 							<Button type="button" variant="outline" disabled={pending} onClick={onCancel}>
 								{t("common.cancel", "Cancel")}
 							</Button>
-							<Button type="submit" disabled={pending} aria-busy={pending}>
+							<Button type="submit" disabled={pending || overCap > 0} aria-busy={pending}>
 								{pending ? (
 									<IconLoader2 className="size-4 animate-spin" aria-hidden="true" />
 								) : (
@@ -331,10 +379,26 @@ export function PrintLabelsButton({
 		if (!file) return;
 		return () => URL.revokeObjectURL(file.url);
 	}, [file]);
+	// Every request and every close starts a new generation: a response that
+	// arrives for an older one belongs to a panel or selection that is gone.
+	const generation = useRef(0);
+	const print: PrintLabels = async (request) => {
+		const ticket = ++generation.current;
+		try {
+			const result = await printEquipmentLabels(request);
+			return ticket === generation.current ? result : null;
+		} catch (error) {
+			if (ticket !== generation.current) return null;
+			throw error;
+		}
+	};
 	const close = () => {
+		generation.current += 1;
 		setOpen(false);
 		setFile(null);
 	};
+	// Only the labels of exactly these items, in this order, are offered.
+	const printed = file?.itemIds === itemIdsOf(items) ? file : null;
 	const [only] = items;
 	return (
 		<>
@@ -377,10 +441,10 @@ export function PrintLabelsButton({
 							)}
 						</ActionPanelDescription>
 					</ActionPanelHeader>
-					{file ? (
-						<PrintedLabels file={file} onDone={close} />
+					{printed ? (
+						<PrintedLabels file={printed} onDone={close} />
 					) : (
-						<LabelForm items={items} onPrinted={setFile} onCancel={close} />
+						<LabelForm items={items} print={print} onPrinted={setFile} onCancel={close} />
 					)}
 				</ActionPanelContent>
 			</ActionPanel>

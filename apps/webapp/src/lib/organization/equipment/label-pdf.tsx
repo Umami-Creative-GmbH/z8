@@ -1,7 +1,17 @@
 import "server-only";
 
-import { Document, Image, Page, renderToBuffer, StyleSheet, Text, View } from "@react-pdf/renderer";
+import {
+	Document,
+	Font,
+	Image,
+	Page,
+	renderToBuffer,
+	StyleSheet,
+	Text,
+	View,
+} from "@react-pdf/renderer";
 import QRCode from "qrcode";
+import { loadPdfTextFonts, type PdfTextFonts } from "@/lib/pdf/pdf-fonts";
 import {
 	EQUIPMENT_LABEL_SHEET,
 	EQUIPMENT_LABEL_SHEET_POSITIONS,
@@ -33,13 +43,96 @@ const SINGLE_LABEL = { width: 62 * MM, height: 29 * MM };
 // 3 × 70 mm fill the sheet's width; 8 × 37 mm leave half a millimetre above and below.
 const SHEET_TOP = (A4.height - EQUIPMENT_LABEL_SHEET.rows * SHEET_LABEL.height) / 2;
 const QR_PIXELS = 300;
+const LINE_HEIGHT = 1.2;
+const TYPE_GAP = 2;
+const ORGANIZATION_GAP = 3;
+/** Kerning and rounding can set a line slightly wider than its glyph advances add up to. */
+const WIDTH_SLACK = 0.96;
+/** An identifier never breaks into hyphenated syllables: a hyphen it lacks would misread it. */
+const keepWords = (word: string) => [word];
 
+/** Each layout's spacing and font sizes; `identifier` is the largest the identifier is set at. */
 const sizes = {
 	sheet: { padding: 3 * MM, qr: 28 * MM, gap: 2.5 * MM, identifier: 10, detail: 7.5, small: 6.5 },
 	single: { padding: 2 * MM, qr: 25 * MM, gap: 2 * MM, identifier: 9, detail: 7, small: 6 },
 } as const;
+const MIN_IDENTIFIER_SIZE = 2;
 
-function labelStyles(layout: EquipmentLabelLayout) {
+/** Break opportunities: after a space, hyphen, slash, underscore or full stop. */
+const SEGMENTS = /[^\s\-/_.]*[\s\-/_.]?/gu;
+
+/**
+ * `text` in lines no wider than `width` at `fontSize`: broken after a space or
+ * separator where one fits, else between characters. Every character is kept.
+ */
+function wrapLines(fonts: PdfTextFonts, text: string, width: number, fontSize: number): string[] {
+	const fits = (line: string) => fonts.widthOf(line.trimEnd(), fontSize) <= width;
+	const lines: string[] = [];
+	let line = "";
+	for (const segment of text.match(SEGMENTS) ?? []) {
+		if (!segment) continue;
+		if (fits(line + segment)) {
+			line += segment;
+			continue;
+		}
+		if (line) lines.push(line.trimEnd());
+		line = "";
+		for (const character of segment) {
+			if (line && !fits(line + character)) {
+				lines.push(line);
+				line = "";
+			}
+			line += character;
+		}
+	}
+	if (line.trimEnd()) lines.push(line.trimEnd());
+	return lines;
+}
+
+type LabelText = {
+	identifier: { lines: string[]; fontSize: number };
+	typeLines: number;
+	organizationLines: number;
+};
+
+/**
+ * The identifier at the largest size, from the layout's maximum down, at which
+ * all of it fits beside the QR code above the type and organization (each at
+ * most two lines). It is always printed in full, never cut with an ellipsis.
+ */
+function fitLabelText(
+	fonts: PdfTextFonts,
+	layout: EquipmentLabelLayout,
+	content: EquipmentLabelContent,
+	organizationName: string,
+): LabelText {
+	const size = sizes[layout];
+	const box = layout === "sheet" ? SHEET_LABEL : SINGLE_LABEL;
+	const width = (box.width - 2 * size.padding - size.qr - size.gap) * WIDTH_SLACK;
+	const typeLines = Math.min(2, wrapLines(fonts, content.typeName, width, size.detail).length);
+	const organizationLines = Math.min(
+		2,
+		wrapLines(fonts, organizationName, width, size.small).length,
+	);
+	const budget =
+		box.height -
+		2 * size.padding -
+		typeLines * size.detail * LINE_HEIGHT -
+		organizationLines * size.small * LINE_HEIGHT -
+		TYPE_GAP -
+		ORGANIZATION_GAP;
+	let fontSize: number = size.identifier;
+	let lines = wrapLines(fonts, content.identifier, width, fontSize);
+	// react-pdf silently drops lines that overflow their box, so keep shrinking
+	// rather than stop at a pleasant size.
+	while (fontSize > MIN_IDENTIFIER_SIZE && lines.length * fontSize * LINE_HEIGHT > budget) {
+		fontSize -= 0.25;
+		lines = wrapLines(fonts, content.identifier, width, fontSize);
+	}
+	return { identifier: { lines, fontSize }, typeLines, organizationLines };
+}
+
+function labelStyles(layout: EquipmentLabelLayout, families: string[]) {
 	const size = sizes[layout];
 	const box = layout === "sheet" ? SHEET_LABEL : SINGLE_LABEL;
 	return StyleSheet.create({
@@ -49,22 +142,33 @@ function labelStyles(layout: EquipmentLabelLayout) {
 			padding: size.padding,
 			flexDirection: "row",
 			alignItems: "center",
-			fontFamily: "Helvetica",
+			fontFamily: families,
 			color: "#172033",
 		},
 		qr: { width: size.qr, height: size.qr },
 		details: { flex: 1, marginLeft: size.gap, justifyContent: "center" },
-		identifier: {
-			fontSize: size.identifier,
-			fontFamily: "Helvetica-Bold",
-			marginBottom: 2,
-			maxLines: 3,
+		identifier: { color: "#0b1220", marginBottom: TYPE_GAP },
+		type: {
+			...textSize(size.detail),
+			marginBottom: ORGANIZATION_GAP,
+			maxLines: 2,
 			textOverflow: "ellipsis",
 		},
-		type: { fontSize: size.detail, marginBottom: 3, maxLines: 2, textOverflow: "ellipsis" },
-		organization: { fontSize: size.small, color: "#475569", maxLines: 2, textOverflow: "ellipsis" },
+		organization: {
+			...textSize(size.small),
+			color: "#475569",
+			maxLines: 2,
+			textOverflow: "ellipsis",
+		},
 	});
 }
+
+/**
+ * A font size with its line height. react-pdf resolves a unitless line height
+ * against the font size of the same style (18 pt when it has none), so the two
+ * always go together.
+ */
+const textSize = (fontSize: number) => ({ fontSize, lineHeight: LINE_HEIGHT });
 
 function qrPng(url: string): Promise<Buffer> {
 	return QRCode.toBuffer(url, {
@@ -78,11 +182,13 @@ function qrPng(url: string): Promise<Buffer> {
 
 function Label({
 	content,
+	text,
 	qr,
 	organizationName,
 	styles,
 }: {
 	content: EquipmentLabelContent;
+	text: LabelText;
 	qr: Buffer;
 	organizationName: string;
 	styles: ReturnType<typeof labelStyles>;
@@ -91,9 +197,18 @@ function Label({
 		<View style={styles.label} wrap={false}>
 			<Image style={styles.qr} src={{ data: qr, format: "png" }} />
 			<View style={styles.details}>
-				<Text style={styles.identifier}>{content.identifier}</Text>
-				<Text style={styles.type}>{content.typeName}</Text>
-				<Text style={styles.organization}>{organizationName}</Text>
+				<Text
+					style={[styles.identifier, textSize(text.identifier.fontSize)]}
+					hyphenationCallback={keepWords}
+				>
+					{text.identifier.lines.join("\n")}
+				</Text>
+				<Text style={styles.type} hyphenationCallback={keepWords}>
+					{content.typeName}
+				</Text>
+				<Text style={styles.organization} hyphenationCallback={keepWords}>
+					{organizationName}
+				</Text>
 			</View>
 		</View>
 	);
@@ -113,15 +228,29 @@ function sheetPages<T>(labels: T[], startPosition: number): (T | null)[][] {
  * identified item, a QR code of its permanent item URL beside its identifier,
  * type and the organization's name. On A4 sheets the labels fill positions left
  * to right, top to bottom from `startPosition`, continuing on further sheets.
+ *
+ * Text is set in the embedded Noto Sans (with Droid Sans Fallback), so any
+ * script they cover prints; a character neither covers rejects the whole print
+ * with `PdfFontCoverageError`. The identifier is never cut: it shrinks and
+ * wraps until it fits its label.
  */
 export async function renderEquipmentLabelPdf(input: EquipmentLabelPdfInput): Promise<Buffer> {
-	const styles = labelStyles(input.layout);
+	const fonts = await loadPdfTextFonts(Font, [
+		input.organizationName,
+		...input.labels.flatMap((content) => [content.identifier, content.typeName]),
+	]);
+	const styles = labelStyles(input.layout, fonts.families);
 	const labels = await Promise.all(
-		input.labels.map(async (content) => ({ content, qr: await qrPng(content.url) })),
+		input.labels.map(async (content) => ({
+			content,
+			text: fitLabelText(fonts, input.layout, content, input.organizationName),
+			qr: await qrPng(content.url),
+		})),
 	);
 	const label = (entry: (typeof labels)[number]) => (
 		<Label
 			content={entry.content}
+			text={entry.text}
 			qr={entry.qr}
 			organizationName={input.organizationName}
 			styles={styles}
