@@ -340,6 +340,96 @@ describe("admin export (#1166)", () => {
 		expect(files["README.txt"]).toContain("An administrator of Acme GmbH");
 	});
 
+	it("holds the personal details with their full history, like the employee export (#2074)", async () => {
+		await admin.query(
+			`insert into employee_bank_account (organization_id, employee_id, valid_from, account_holder, iban, bic,
+			   created_by, updated_by)
+			 values
+			   ($1, $2, '2021-01-01', 'Ada Lovelace', 'DE89370400440532013000', null, 't1166-owner', 't1166-owner'),
+			   ($1, $2, '2023-01-01', null, null, null, 't1166-owner', 't1166-owner'),
+			   ($1, $2, '2023-02-01', 'Ada King', 'DE02120300000000202051', 'COBADEFFXXX', 't1166-owner', 't1166-owner')`,
+			[ORG, ids.ada],
+		);
+		await admin.query(
+			`insert into employee_health_insurance (organization_id, employee_id, valid_from, kind, insurer_name,
+			   insurer_betriebsnummer)
+			 values ($1, $2, '2021-01-01', 'statutory', 'AOK Bayern', '87880235')`,
+			[ORG, ids.ada],
+		);
+		await admin.query(
+			`insert into personal_details_change_request (organization_id, employee_id, part, original, proposed,
+			   valid_from, reason, submitted_by)
+			 values ($1, $2, 'bank_account',
+			   '{"accountHolder":"Ada King","iban":"DE02120300000000202051","bic":"COBADEFFXXX"}',
+			   '{"accountHolder":"Ada King","iban":"DE75512108001245126199","bic":null}',
+			   '2099-01-01', 'New bank t1166', 't1166-ada')`,
+			[ORG, ids.ada],
+		);
+
+		signIn("ada");
+		const requested = await requestMyPersonalDataExport();
+		if (!requested.success) throw new Error(requested.error);
+		await processPersonalDataExport(db, { organizationId: ORG, exportId: requested.data.exportId });
+		const own = await zipFiles(requested.data.exportId);
+		const byAdmin = await zipFiles(await adminExport("owner", ids.ada));
+
+		for (const [kind, files] of [
+			["employee", own],
+			["admin", byAdmin],
+		] as const) {
+			const employment = JSON.parse(files["employment.json"] as string);
+			expect(
+				employment.bank_accounts.map((row: Record<string, unknown>) => [
+					row.valid_from,
+					row.in_force,
+					row.ended,
+					row.iban,
+				]),
+				kind,
+			).toEqual([
+				["2021-01-01", false, false, "DE89370400440532013000"],
+				["2023-01-01", false, true, null],
+				["2023-02-01", true, false, "DE02120300000000202051"],
+			]);
+			expect(employment.health_insurances, kind).toEqual([
+				expect.objectContaining({
+					valid_from: "2021-01-01",
+					in_force: true,
+					kind: "statutory",
+					insurer_name: "AOK Bayern",
+					betriebsnummer: "87880235",
+				}),
+			]);
+			expect(employment.bank_account_change_requests, kind).toEqual([
+				expect.objectContaining({
+					status: "open",
+					requested_iban: "DE75512108001245126199",
+					reason: "New bank t1166",
+				}),
+			]);
+			for (const csv of [
+				"employment/bank_accounts.csv",
+				"employment/health_insurances.csv",
+				"employment/bank_account_change_requests.csv",
+			]) {
+				expect(files[csv], `${kind} ${csv}`).toBeDefined();
+			}
+			expect(files["employment/health_insurance_change_requests.csv"], kind).toBeUndefined();
+			expect(files["README.txt"], kind).toContain("bank_accounts");
+		}
+
+		// Bob has no personal details: no personal details file in his export, only the
+		// empty tables the Employment JSON keeps (the README's rule for empty files).
+		const bobs = await zipFiles(await adminExport("owner", ids.bob));
+		const personalDetailsFiles = Object.keys(bobs).filter((path) =>
+			/bank_account|health_insurance/.test(path),
+		);
+		expect(personalDetailsFiles).toEqual([]);
+		const bobsEmployment = JSON.parse(bobs["employment.json"] as string);
+		expect(bobsEmployment.bank_accounts).toEqual([]);
+		expect(bobsEmployment.health_insurances).toEqual([]);
+	});
+
 	it("leaves every withheld record out of the employee export", async () => {
 		signIn("ada");
 		const requested = await requestMyPersonalDataExport();

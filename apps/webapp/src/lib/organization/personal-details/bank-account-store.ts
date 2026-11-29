@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { employeeBankAccount } from "@/db/schema/personal-details";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { BankAccountValue } from "./validation";
@@ -15,6 +15,14 @@ type Deleter = Pick<DatabaseClient, "delete">;
 export type StoredBankAccountEntry = {
 	validFrom: string;
 	value: BankAccountValue | null;
+};
+
+/** Who recorded an entry and when: the personal data export shows it (#2074). */
+export type StoredEntryRecord = {
+	createdAt: Date;
+	createdBy: string | null;
+	updatedAt: Date;
+	updatedBy: string | null;
 };
 
 /** The employee's bank account history in the organization, latest valid-from first. */
@@ -43,6 +51,39 @@ export async function loadBankAccountHistory(
 			row.accountHolder !== null && row.iban !== null
 				? { accountHolder: row.accountHolder, iban: row.iban, bic: row.bic }
 				: null,
+	}));
+}
+
+/**
+ * The employee's bank account history in the organization with who recorded each
+ * entry, earliest valid-from first: for the personal data export (#2074).
+ */
+export async function loadBankAccountRecords(
+	db: Reader,
+	scope: { organizationId: string; employeeId: string },
+): Promise<(StoredBankAccountEntry & StoredEntryRecord)[]> {
+	const rows = await db
+		.select({
+			validFrom: employeeBankAccount.validFrom,
+			accountHolder: employeeBankAccount.accountHolder,
+			iban: employeeBankAccount.iban,
+			bic: employeeBankAccount.bic,
+			createdAt: employeeBankAccount.createdAt,
+			createdBy: employeeBankAccount.createdBy,
+			updatedAt: employeeBankAccount.updatedAt,
+			updatedBy: employeeBankAccount.updatedBy,
+		})
+		.from(employeeBankAccount)
+		.where(
+			and(
+				eq(employeeBankAccount.organizationId, scope.organizationId),
+				eq(employeeBankAccount.employeeId, scope.employeeId),
+			),
+		)
+		.orderBy(asc(employeeBankAccount.validFrom));
+	return rows.map(({ accountHolder, iban, bic, ...record }) => ({
+		...record,
+		value: accountHolder !== null && iban !== null ? { accountHolder, iban, bic } : null,
 	}));
 }
 
