@@ -106,7 +106,7 @@ test("base dependency warming cannot execute arbitrary PR refs or repeat an exac
   }
 });
 test("draft PRs skip every validation job, including setup and summary", () => {
-  const guardJobs = ["ci-workflow-contracts", "tests", "desktop-windows", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime"];
+  const guardJobs = ["ci-workflow-contracts", "tests", "desktop-windows", "check-package-lock-sync", "react-doctor", "work-records-integration", "next-runtime", "typecheck"];
   for (const name of guardJobs) {
     const source = workflow(name);
     assert.match(source, /types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]/);
@@ -127,6 +127,14 @@ test("draft PRs skip every validation job, including setup and summary", () => {
       assert.equal(Boolean(evaluate(needs, {event_name:"workflow_dispatch",event:{}}, {}, ()=>true, ()=>false, {POSTGRES_INTEGRATION_TESTS_ENABLED:"true"})), true, name + "/" + id + " manual");
     }
   }
+});
+
+test("web-app typecheck runs on PRs into dev and main, independent of the main-only Tests workflow", () => {
+  const source = workflow("typecheck");
+  assert.match(source, /pull_request:\s+types: \[opened, synchronize, reopened, ready_for_review, converted_to_draft\]\s+branches: \[dev, main\]\n/);
+  assert.match(source, /- "apps\/webapp\/\*\*"/);
+  assert.match(source, /run: pnpm --filter webapp typecheck/);
+  assert.doesNotMatch(source, /continue-on-error|\|\| true/);
 });
 
 test("work records PostgreSQL suites run on every ready PR into dev, regardless of the global PostgreSQL switch", () => {
