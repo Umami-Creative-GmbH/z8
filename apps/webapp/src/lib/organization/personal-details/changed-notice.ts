@@ -49,9 +49,31 @@ const healthInsuranceEndedCopy = {
 		"Your health insurance was ended from {validFrom}. No health insurance is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
 } as const satisfies NotificationCopy;
 
+const homeAddressChangedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.homeAddressChanged",
+	messageDefault:
+		"Your home address was changed from {validFrom}. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const homeAddressEndedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.homeAddressEnded",
+	messageDefault:
+		"Your home address was ended from {validFrom}. No home address is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+/** The copy of a part that names no value, by part and outcome. */
+const VALUE_FREE_COPY = {
+	health_insurance: { changed: healthInsuranceChangedCopy, ended: healthInsuranceEndedCopy },
+	home_address: { changed: homeAddressChangedCopy, ended: homeAddressEndedCopy },
+} as const;
+
 /**
  * What happened to the part: a new value or an end. Of a new bank account only
- * the IBAN's last four show; of a health insurance nothing, not even the insurer.
+ * the IBAN's last four show; of a health insurance or a home address nothing.
  */
 export type PersonalDetailsChangeOutcome =
 	| { kind: "changed"; /** The only part of an IBAN a notice ever shows. */ ibanLastFour: string }
@@ -68,13 +90,17 @@ export type PersonalDetailsChange = {
 	changeId: string;
 } & (
 	| { part: "bank_account"; outcome: PersonalDetailsChangeOutcome }
-	| { part: "health_insurance"; outcome: { kind: "changed" } | { kind: "ended" } }
+	| {
+			part: "health_insurance" | "home_address";
+			outcome: { kind: "changed" } | { kind: "ended" };
+	  }
 );
 
 /**
  * The mandatory "personal details changed" notice (#2069): the safeguard against
  * payroll diversion. Never more of the IBAN than its last four characters, and
- * never the insurer (#2070). An end (#2071) has its own wording and names no value.
+ * never the insurer (#2070) or the address (#2108). An end (#2071) has its own
+ * wording and names no value.
  */
 function buildPersonalDetailsChangedNotice(
 	change: PersonalDetailsChange,
@@ -85,11 +111,8 @@ function buildPersonalDetailsChangedNotice(
 		preset: "dateMedium",
 	} as const;
 	const content =
-		change.part === "health_insurance"
-			? translatedContent(
-					change.outcome.kind === "ended" ? healthInsuranceEndedCopy : healthInsuranceChangedCopy,
-					{ validFrom },
-				)
+		change.part !== "bank_account"
+			? translatedContent(VALUE_FREE_COPY[change.part][change.outcome.kind], { validFrom })
 			: change.outcome.kind === "ended"
 				? translatedContent(bankAccountEndedCopy, { validFrom })
 				: translatedContent(bankAccountChangedCopy, {

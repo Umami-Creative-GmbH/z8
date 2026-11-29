@@ -7,10 +7,11 @@ import type {
 	HealthInsuranceInput,
 	HealthInsuranceValue,
 } from "./health-insurance";
+import type { HomeAddressErrors, HomeAddressInput, HomeAddressValue } from "./home-address";
 import type { BankAccountErrors, BankAccountInput } from "./validation";
 
 /** The parts of an employee's personal details. */
-export const PERSONAL_DETAILS_PARTS = ["bank_account", "health_insurance"] as const;
+export const PERSONAL_DETAILS_PARTS = ["bank_account", "health_insurance", "home_address"] as const;
 export type PersonalDetailsPart = (typeof PERSONAL_DETAILS_PARTS)[number];
 
 /**
@@ -30,6 +31,12 @@ export type BankAccountView = {
  * had when picked; a typed one has no Betriebsnummer.
  */
 export type HealthInsuranceView = HealthInsuranceValue;
+
+/**
+ * A home address as a viewer sees it (#2108): in full for everyone who sees it,
+ * External Contractors' included.
+ */
+export type HomeAddressView = HomeAddressValue;
 
 /** One row of a part's history: in force from `validFrom`; no value means ended. */
 export type PersonalDetailsEntry<Value> = {
@@ -66,6 +73,7 @@ export type PersonalDetailsView = {
 	 * history is kept and shows again once they are an employee again.
 	 */
 	healthInsurance: PersonalDetailsHistory<HealthInsuranceView> | null;
+	homeAddress: PersonalDetailsHistory<HomeAddressView>;
 };
 
 export type PersonalDetailsChangeInput =
@@ -80,6 +88,12 @@ export type PersonalDetailsChangeInput =
 			/** A plain calendar day, YYYY-MM-DD; past days correct history. */
 			validFrom: string;
 			value: HealthInsuranceInput;
+	  }
+	| {
+			part: "home_address";
+			/** A plain calendar day, YYYY-MM-DD; past days correct history. */
+			validFrom: string;
+			value: HomeAddressInput;
 	  };
 
 export type PersonalDetailsEndInput = {
@@ -117,7 +131,8 @@ export type PersonalDetailsRefusalCode =
 
 export type PersonalDetailsRefusalDetails = {
 	fields?: BankAccountErrors &
-		HealthInsuranceErrors & {
+		HealthInsuranceErrors &
+		HomeAddressErrors & {
 			/** `valid_from_past`: a request takes effect today or later in the organization's timezone. */
 			validFrom?: "valid_from_invalid" | "valid_from_past";
 			reason?: "reason_too_long";
@@ -166,6 +181,13 @@ export type PersonalDetailsRequestInput =
 			validFrom: string;
 			value: HealthInsuranceInput;
 			reason?: string | null;
+	  }
+	| {
+			part: "home_address";
+			/** A plain calendar day, YYYY-MM-DD; today or later in the organization's timezone. */
+			validFrom: string;
+			value: HomeAddressInput;
+			reason?: string | null;
 	  };
 
 type OwnPersonalDetailsRequestFields = {
@@ -194,6 +216,7 @@ export type OwnPersonalDetailsRequest = OwnPersonalDetailsRequestFields &
 				/** Null while the employee is an External Contractor. */
 				proposed: HealthInsuranceView | null;
 		  }
+		| { part: "home_address"; proposed: HomeAddressView }
 	);
 
 type PersonalDetailsRequestCardFields = {
@@ -233,5 +256,11 @@ export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
 				externalContractor: true;
 				current: null;
 				proposed: null;
+		  }
+		| {
+				part: "home_address";
+				/** Null when none is in force on the valid-from. Shown in full. */
+				current: HomeAddressView | null;
+				proposed: HomeAddressView;
 		  }
 	);

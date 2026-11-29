@@ -22,15 +22,16 @@ export function EmployeePersonalDetailsPage({
 }) {
 	const { t } = useTranslate();
 	const title = t("settings.personalDetails.title", "Personal details");
-	// An External Contractor holds no health insurance: the card shows none.
+	// An External Contractor holds no health insurance: the card shows none, but
+	// every employee holds a home address (#2108).
 	const description = view.healthInsurance
 		? t(
-				"settings.personalDetails.pageDescriptionWithHealthInsurance",
-				"The bank account and health insurance on file for this employee. The employee is told about every change.",
+				"settings.personalDetails.pageDescriptionWithHealthInsuranceAndHomeAddress",
+				"The bank account, health insurance and home address on file for this employee. The employee is told about every change.",
 			)
 		: t(
-				"settings.personalDetails.pageDescription",
-				"The bank account on file for this employee. The employee is told about every change.",
+				"settings.personalDetails.pageDescriptionWithHomeAddress",
+				"The bank account and home address on file for this employee. The employee is told about every change.",
 			);
 	return (
 		<div className="page-frame">

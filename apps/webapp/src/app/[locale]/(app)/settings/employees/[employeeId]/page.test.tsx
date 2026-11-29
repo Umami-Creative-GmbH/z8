@@ -257,24 +257,26 @@ describe("EmployeeDetailPage viewer settings access", () => {
 			mockState.readPersonalDetails.mockResolvedValueOnce({
 				...deciderView,
 				healthInsurance: { current: null, history: [] },
+				homeAddress: { current: null, history: [] },
 			});
 			const { unmount } = render(await content());
 			expect(
 				screen.getByText(
-					"The bank account and health insurance on file for this employee. The employee is told about every change.",
+					"The bank account, health insurance and home address on file for this employee. The employee is told about every change.",
 				),
 			).toBeTruthy();
 			unmount();
 
-			// An External Contractor has no health insurance: the card shows none.
+			// An External Contractor has no health insurance but holds a home address (#2108).
 			mockState.readPersonalDetails.mockResolvedValueOnce({
 				...deciderView,
 				healthInsurance: null,
+				homeAddress: { current: null, history: [] },
 			});
 			render(await content());
 			expect(
 				screen.getByText(
-					"The bank account on file for this employee. The employee is told about every change.",
+					"The bank account and home address on file for this employee. The employee is told about every change.",
 				),
 			).toBeTruthy();
 		});
