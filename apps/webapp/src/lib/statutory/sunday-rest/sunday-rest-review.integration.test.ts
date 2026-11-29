@@ -3,6 +3,7 @@
  * work (also unscheduled) and published shifts only, the roster published through the last
  * published shift, acknowledgements with a reason, wage-free for restricted readers.
  */
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { ValidationError } from "@/lib/effect/errors";
@@ -226,5 +227,91 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 			},
 		});
 		expect(JSON.stringify(redacted)).not.toMatch(/cents|wage|hourly/i);
+	});
+
+	it("keeps last year's finding open for review through 31 March", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const worker = await fx.employee(org, "worker");
+		await workSundays(org, worker, 38);
+		const listed = async (now: typeof NOW) =>
+			(
+				await listSundayRestReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now,
+				})
+			).map((item) => item.finding);
+
+		// Mid-February 2027: the 2026 finding is still listed and can be documented.
+		const february = localInstant("2027-02-15", "11:00", "Europe/Berlin");
+		const [shown] = await listed(february);
+		expect(shown).toMatchObject({ subjectKey: "2026", severity: "critical" });
+		if (!shown) throw new Error("no finding shown");
+		await acknowledgeSundayRestFinding(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			actorUserId: hr.userId,
+			employeeId: worker.employeeId,
+			findingKind: "arbzg_free_sundays_annual",
+			subjectKey: "2026",
+			expectedFingerprint: shown.inputFingerprint,
+			reason: "Reviewed after year end",
+			now: february,
+		});
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: february,
+			includeResolved: true,
+		});
+		expect(
+			inbox.items
+				.filter((item) => item.reviewDomain === "sunday_holiday_rest")
+				.map((item) => [item.subjectKey, item.acknowledgementStatus]),
+		).toEqual([["2026", "current"]]);
+
+		// The grace period ends with 31 March.
+		expect(
+			(await listed(localInstant("2027-03-31", "23:00", "Europe/Berlin"))).map((f) => f.subjectKey),
+		).toEqual(["2026"]);
+		expect(await listed(localInstant("2027-04-01", "00:30", "Europe/Berlin"))).toEqual([]);
+	});
+
+	it("judges an employee on a policy with regulations disabled against the baseline of 15", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const worker = await fx.employee(org, "worker");
+		// An organization-wide policy whose current version has regulations switched off.
+		const policyId = randomUUID();
+		await admin.query(
+			`insert into work_policy (id, organization_id, name, schedule_enabled, created_by, updated_at)
+			 values ($1, $2, 'Unregulated', false, $3, now())`,
+			[policyId, org.id, hr.userId],
+		);
+		await admin.query(
+			`insert into work_policy_version
+			 (policy_id, organization_id, version_number, effective_from_date, schedule_enabled,
+			  regulation_enabled, presence_enabled, is_legacy_baseline, created_by)
+			 values ($1, $2, 1, '1970-01-01', false, false, false, true, $3)`,
+			[policyId, org.id, hr.userId],
+		);
+		await admin.query(
+			`insert into work_policy_assignment
+			 (policy_id, organization_id, assignment_type, priority, created_by, updated_at)
+			 values ($1, $2, 'organization', 0, $3, now())`,
+			[policyId, org.id, hr.userId],
+		);
+		await workSundays(org, worker, 38);
+
+		const [item] = await listSundayRestReviewItems(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now: NOW,
+		});
+		expect(item?.finding).toMatchObject({
+			severity: "critical",
+			summary: { used: { value: 38 }, limit: { value: 37 } },
+			adminDetail: { facts: { requiredFreeSundays: 15, coveredSundays: 52 } },
+		});
 	});
 });

@@ -1,6 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import { type Instant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { sundaysOfYear } from "./annual";
 import { type SundayRestPlannedShift, type SundayRestWork, sundayRestDays } from "./days";
 
 const ZONE = "Europe/Berlin";
@@ -203,5 +204,43 @@ describe("sundayRestDays", () => {
 		});
 		expect(days.statusOn(day("2026-06-13"))).toBe("worked");
 		expect(days.statusOn(day("2026-06-14"))).toBe("worked");
+	});
+
+	it("judges an employee-year of about 500 work periods quickly", () => {
+		// Two periods every weekday and Saturday of 2026 up to `now`, plus ten Sundays, each day on
+		// its own shift; the year's remaining Sundays planned. Judging every Sunday of the year once must stay well inside a
+		// request's budget (it took over a second before each interval's days were precomputed).
+		const now = at("2026-11-18", "11:00");
+		const periods: SundayRestWork[] = [];
+		const shifts: SundayRestPlannedShift[] = [];
+		let sundaysWorked = 0;
+		for (let date = day("2026-01-01"); date.year === 2026; date = date.add({ days: 1 })) {
+			const iso = date.toString();
+			if (Temporal.Instant.compare(at(iso, "18:00"), now) > 0) {
+				if (date.dayOfWeek === 7) shifts.push(shift(`s-${iso}`, iso, "08:00", "12:00"));
+				continue;
+			}
+			if (date.dayOfWeek === 7 && sundaysWorked >= 10) continue;
+			if (date.dayOfWeek === 7) sundaysWorked += 1;
+			shifts.push(shift(`s-${iso}`, iso, "08:00", "17:30"));
+			periods.push(work(at(iso, "08:00"), at(iso, "12:00")));
+			periods.push(work(at(iso, "13:00"), at(iso, "17:30")));
+		}
+		expect(periods.length).toBeGreaterThan(500);
+
+		const started = performance.now();
+		const days = sundayRestDays({
+			work: periods,
+			shifts,
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-11-18", endExclusive: "2027-01-01" },
+		});
+		const statuses = sundaysOfYear(2026).map((sunday) => days.statusOn(sunday));
+		const elapsed = performance.now() - started;
+
+		expect(statuses.filter((status) => status === "worked")).toHaveLength(16);
+		expect(statuses.filter((status) => status === "free")).toHaveLength(36);
+		expect(elapsed).toBeLessThan(150);
 	});
 });

@@ -3,10 +3,11 @@
  * work and published shifts of the organization's current roster, drafts never counted, so a
  * Sunday worked without any shift is caught too. A future day is covered by a roster up to the
  * organization's last published shift ("roster published through"); later days are unknown.
+ * Through 31 March it also judges the previous calendar year, whose annual finding is final then.
  * Org admins only: the items carry full findings with their input fingerprints.
  */
 import { employee } from "@/db/schema";
-import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
@@ -20,6 +21,19 @@ export interface SundayRestReviewItem {
 	/** Empty when listed without names (counts only). */
 	readonly employeeName: string;
 	readonly finding: SundayRestFinding;
+}
+
+/** The last month (March) in which the previous calendar year's annual finding is still judged. */
+const ANNUAL_REVIEW_GRACE_LAST_MONTH = 3;
+
+/**
+ * The days the review projection judges: the inbox's horizon, and through 31 March also the
+ * previous calendar year, so its final annual finding stays listed and can be documented.
+ */
+function sundayRestReviewWindow(today: PlainDate): { start: string; endExclusive: string } {
+	const window = statutoryReviewWindow(today);
+	if (today.month > ANNUAL_REVIEW_GRACE_LAST_MONTH) return window;
+	return { ...window, start: today.with({ year: today.year - 1, month: 1, day: 1 }).toString() };
 }
 
 /** The review projection's findings for `employeeIds` (null: the current roster), no acknowledgements. */
@@ -50,7 +64,7 @@ export async function evaluateSundayRestReviewFindings(
 	return evaluateSundayRestFindings(db, {
 		organizationId: input.organizationId,
 		timezone: input.timezone,
-		window: statutoryReviewWindow(today),
+		window: sundayRestReviewWindow(today),
 		employeeIds,
 		shiftStatuses: ["published"],
 		coveredFuture: { start: today.toString(), endExclusive: coveredEnd.toString() },

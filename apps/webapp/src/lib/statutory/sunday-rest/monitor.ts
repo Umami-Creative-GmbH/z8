@@ -135,8 +135,9 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
 		// minimum. Not `now`, and not which Sundays are still unknown: a roster covering them with
-		// free days changes nothing documented, and Scheduling (its schedule) and the review inbox
-		// (the published roster) see the same worked Sundays alike.
+		// free days changes nothing documented. Scheduling also counts draft shifts and proposals as
+		// worked, so a Sunday planned there is new evidence: an acknowledgement given in the review
+		// inbox (published shifts only) shows stale in Scheduling until it is documented again.
 		inputFingerprint: statutoryInputFingerprint({
 			kind,
 			employeeId: base.employeeId,

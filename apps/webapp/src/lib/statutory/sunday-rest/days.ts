@@ -26,8 +26,10 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
-import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
-import { workMatchesShift } from "@/lib/scheduling/shift-occasion";
+import {
+	SHIFT_WORK_ASSOCIATION_LEAD_MINUTES,
+	workMatchesShift,
+} from "@/lib/scheduling/shift-occasion";
 
 /** A not deleted work period with the offsets captured on its clock-in and clock-out. */
 export interface SundayRestWork {
@@ -60,28 +62,69 @@ interface OffsetInterval {
 	readonly closingOffsetMinutes: number;
 }
 
-function localMidnight(day: PlainDate, offsetMinutes: number): Instant {
-	return day.toZonedDateTime({ timeZone: offsetMinutesToTimeZoneId(offsetMinutes) }).toInstant();
-}
+// Event-local days are counted in plain arithmetic, exact to the nanosecond: a fixed offset needs
+// no time zone rules, and the monitor judges a whole year of work per employee.
+const MILLISECONDS_PER_MINUTE = 60_000;
+const MILLISECONDS_PER_DAY = 1440 * MILLISECONDS_PER_MINUTE;
+const NANOSECONDS_PER_MINUTE = BigInt(60_000_000_000);
+const NANOSECONDS_PER_DAY = BigInt(1440) * NANOSECONDS_PER_MINUTE;
+const EPOCH_DATE = parsePlainDate("1970-01-01");
 
-function overlapsRecordedDay(interval: OffsetInterval, day: PlainDate): boolean {
-	const opens = localMidnight(day, interval.openingOffsetMinutes);
-	const closes = localMidnight(day.add({ days: 1 }), interval.closingOffsetMinutes);
-	return (
-		compareInstants(interval.start, interval.end) < 0 &&
-		compareInstants(interval.start, closes) < 0 &&
-		compareInstants(interval.end, opens) > 0
+/** Days since 1970-01-01 of the local date of `instant` at `offsetMinutes`. */
+function localEpochDay(instant: Instant, offsetMinutes: number): number {
+	// `epochMilliseconds` rounds down, so the day it floors to is the instant's own.
+	return Math.floor(
+		(instant.epochMilliseconds + offsetMinutes * MILLISECONDS_PER_MINUTE) / MILLISECONDS_PER_DAY,
 	);
 }
 
-function overlapsRange(
+/** Local midnight opening epoch day `day` at `offsetMinutes`, in epoch nanoseconds. */
+function localMidnight(day: number, offsetMinutes: number): bigint {
+	return BigInt(day) * NANOSECONDS_PER_DAY - BigInt(offsetMinutes) * NANOSECONDS_PER_MINUTE;
+}
+
+function epochDayOf(day: PlainDate): number {
+	return EPOCH_DATE.until(day, { largestUnit: "days" }).days;
+}
+
+/**
+ * The event-local days a recorded interval overlaps by a positive amount: day D opens at local
+ * midnight of the clock-in's offset and closes at local midnight of D + 1 by the clock-out's.
+ */
+function addRecordedDays(interval: OffsetInterval, into: Set<number>): void {
+	if (compareInstants(interval.start, interval.end) >= 0) return;
+	const start = interval.start.epochNanoseconds;
+	const end = interval.end.epochNanoseconds;
+	// Two days either side: the two offsets may lie up to 28 hours apart.
+	const first = localEpochDay(interval.start, interval.openingOffsetMinutes) - 2;
+	const last = localEpochDay(interval.end, interval.closingOffsetMinutes) + 2;
+	for (let day = first; day <= last; day += 1) {
+		const opens = localMidnight(day, interval.openingOffsetMinutes);
+		const closes = localMidnight(day + 1, interval.closingOffsetMinutes);
+		if (start < closes && end > opens) into.add(day);
+	}
+}
+
+/** The organization-local days (the shift's calendar) a planned interval overlaps. */
+function addPlannedDays(
 	interval: { readonly start: Instant; readonly end: Instant },
-	range: { readonly start: Instant; readonly endExclusive: Instant },
-): boolean {
-	return (
-		compareInstants(interval.start, range.endExclusive) < 0 &&
-		compareInstants(interval.end, range.start) > 0
-	);
+	timezone: string,
+	into: Set<string>,
+): void {
+	const last = plainDateAt(interval.end, timezone).add({ days: 1 });
+	for (
+		let day = plainDateAt(interval.start, timezone).subtract({ days: 1 });
+		comparePlainDates(day, last) <= 0;
+		day = day.add({ days: 1 })
+	) {
+		const range = localDayRange(day.toString(), timezone);
+		if (
+			compareInstants(interval.start, range.endExclusive) < 0 &&
+			compareInstants(interval.end, range.start) > 0
+		) {
+			into.add(day.toString());
+		}
+	}
 }
 
 export function sundayRestDays(input: {
@@ -98,35 +141,52 @@ export function sundayRestDays(input: {
 	const coveredStart = parsePlainDate(input.coveredFuture.start);
 	const coveredEnd = parsePlainDate(input.coveredFuture.endExclusive);
 
-	const recorded: OffsetInterval[] = [];
+	// Each interval's days are worked out once; judging a day is then a lookup.
+	const recordedDays = new Set<number>();
 	const workedShifts = new Set<SundayRestPlannedShift>();
+	// A cheap millisecond bound on `workMatchesShift` (clock-in from the association lead before
+	// the shift's start until its end) skips shifts nowhere near the clock-in; the rule decides.
+	const leadMilliseconds = SHIFT_WORK_ASSOCIATION_LEAD_MINUTES * 60_000;
+	const shiftBounds = input.shifts.map((shift) => ({
+		shift,
+		from: shift.start.epochMilliseconds - leadMilliseconds - 1,
+		until: shift.end.epochMilliseconds + 1,
+	}));
 	for (const record of input.work) {
-		const shift = input.shifts.find((candidate) => workMatchesShift(candidate, record));
+		const clockIn = record.start.epochMilliseconds;
+		const shift = shiftBounds.find(
+			(bounds) =>
+				clockIn >= bounds.from && clockIn < bounds.until && workMatchesShift(bounds.shift, record),
+		)?.shift;
 		if (shift) workedShifts.add(shift);
-		recorded.push({
-			start: record.start,
-			// A running clock-in counts up to now; the rest of its shift stays planned below.
-			end: record.end ?? now,
-			openingOffsetMinutes: record.clockInOffsetMinutes,
-			closingOffsetMinutes: record.clockOutOffsetMinutes ?? record.clockInOffsetMinutes,
-		});
+		addRecordedDays(
+			{
+				start: record.start,
+				// A running clock-in counts up to now; the rest of its shift stays planned below.
+				end: record.end ?? now,
+				openingOffsetMinutes: record.clockInOffsetMinutes,
+				closingOffsetMinutes: record.clockOutOffsetMinutes ?? record.clockInOffsetMinutes,
+			},
+			recordedDays,
+		);
 	}
 
-	const planned: { start: Instant; end: Instant }[] = [];
+	const plannedDays = new Set<string>();
 	for (const shift of input.shifts) {
 		if (compareInstants(shift.end, now) <= 0) continue;
 		// Work already belongs to it: only what is still ahead remains planned.
-		planned.push(
+		addPlannedDays(
 			workedShifts.has(shift) ? { start: laterInstant(shift.start, now), end: shift.end } : shift,
+			timezone,
+			plannedDays,
 		);
 	}
 
 	return {
 		statusOn(day) {
-			if (recorded.some((interval) => overlapsRecordedDay(interval, day))) return "worked";
+			if (recordedDays.has(epochDayOf(day))) return "worked";
 			if (comparePlainDates(day, today) < 0) return "free";
-			const range = localDayRange(day.toString(), timezone);
-			if (planned.some((interval) => overlapsRange(interval, range))) return "worked";
+			if (plannedDays.has(day.toString())) return "worked";
 			const covered =
 				comparePlainDates(day, coveredStart) >= 0 && comparePlainDates(day, coveredEnd) < 0;
 			return covered ? "free" : "unknown";
