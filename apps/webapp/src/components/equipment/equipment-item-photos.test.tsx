@@ -128,7 +128,7 @@ describe("EquipmentItemPhotos", () => {
 			code: "ValidationError",
 			refusal: "photo_limit",
 			details: { remaining: 1 },
-			error: "An item has at most 10 photos.",
+			error: "The photo limit is reached: a type has one photo and an item at most 10.",
 		});
 		const fetch = vi.fn();
 		vi.stubGlobal("fetch", fetch);

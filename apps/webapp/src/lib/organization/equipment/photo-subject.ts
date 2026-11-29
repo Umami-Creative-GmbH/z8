@@ -105,7 +105,7 @@ export const denied = () =>
 const REFUSAL_MESSAGES = {
 	not_found: "This photo or equipment is no longer available.",
 	archived: "Archived equipment keeps its photos, but they can no longer be changed.",
-	photo_limit: `An item has at most ${MAX_EQUIPMENT_ITEM_PHOTOS} photos.`,
+	photo_limit: `The photo limit is reached: a type has one photo and an item at most ${MAX_EQUIPMENT_ITEM_PHOTOS}.`,
 	upload_not_found: "This upload is no longer available.",
 	upload_expired: "This upload expired.",
 	request_conflict: "These photo uploads conflict with an earlier request.",
