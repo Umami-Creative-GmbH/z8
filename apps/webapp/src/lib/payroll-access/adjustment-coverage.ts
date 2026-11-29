@@ -165,17 +165,6 @@ export async function listCoveringPayrollAccessHolders(
 }
 
 /**
- * The actor's active payroll access grant when it covers the employee for
- * balance adjustments; otherwise null.
- */
-export function findBalanceAdjustmentGrant(
-	client: Reader,
-	input: { organizationId: string; actorUserId: string; employeeId: string },
-): Promise<{ grantId: string } | null> {
-	return findCoveringPayrollAccessGrant(client, input);
-}
-
-/**
  * The actor's active payroll access grant in the organization, whatever it
  * covers; null without one. For organization-wide actions such as the bulk
  * opening balance upload (#999), which then check each employee.
