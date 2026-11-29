@@ -39,8 +39,7 @@ END $$;
 CREATE INDEX IF NOT EXISTS "employeeChild_org_employee_idx" ON "employee_child" USING btree ("organization_id","employee_id");
 --> statement-breakpoint
 -- A personal details change request may now add, correct or remove one child: it has
--- an action and no valid-from, and a removal asks for no value. An addition names its
--- child only once approved: the child the approval created.
+-- an action and no valid-from, and a removal asks for no value.
 ALTER TABLE "personal_details_change_request" ADD COLUMN IF NOT EXISTS "child_action" text;
 --> statement-breakpoint
 ALTER TABLE "personal_details_change_request" ADD COLUMN IF NOT EXISTS "child_id" uuid;
@@ -58,7 +57,7 @@ ALTER TABLE "personal_details_change_request" DROP CONSTRAINT IF EXISTS "persona
 ALTER TABLE "personal_details_change_request" ADD CONSTRAINT "personalDetailsChangeRequest_shape_check" CHECK (("part" <> 'child' AND "child_action" IS NULL AND "child_id" IS NULL
 					AND "valid_from" IS NOT NULL AND "proposed" IS NOT NULL)
 				OR ("part" = 'child' AND "valid_from" IS NULL AND (
-					("child_action" IS NOT DISTINCT FROM 'add' AND ("child_id" IS NULL OR "status" = 'approved') AND "proposed" IS NOT NULL)
+					("child_action" IS NOT DISTINCT FROM 'add' AND "child_id" IS NULL AND "proposed" IS NOT NULL)
 					OR ("child_action" IS NOT DISTINCT FROM 'correct' AND "child_id" IS NOT NULL AND "proposed" IS NOT NULL)
 					OR ("child_action" IS NOT DISTINCT FROM 'remove' AND "child_id" IS NOT NULL AND "proposed" IS NULL AND "reason" IS NOT NULL))));
 --> statement-breakpoint
