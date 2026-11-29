@@ -319,16 +319,20 @@ export async function readEquipmentNavigation(
 export async function withEquipmentAdministration<T>(
 	db: typeof database,
 	actor: EquipmentActor,
-	read: (tx: EquipmentTransaction) => Promise<T>,
+	read: (
+		tx: EquipmentTransaction,
+		access: Awaited<ReturnType<typeof equipmentAccess>>,
+	) => Promise<T>,
 ) {
 	return db.transaction(async (tx) => {
 		await lockEquipmentContext(tx, actor);
-		if (!(await equipmentAccess(tx, actor)).canAdminister)
+		const access = await equipmentAccess(tx, actor);
+		if (!access.canAdminister)
 			throw new AuthorizationError({
 				message: "Equipment setup is not available.",
 				resource: "equipment",
 				action: "manage",
 			});
-		return read(tx);
+		return read(tx, access);
 	});
 }
