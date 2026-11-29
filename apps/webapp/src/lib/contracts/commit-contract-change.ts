@@ -78,6 +78,8 @@ export interface CommitContractChangeInput {
 	readonly currency?: string;
 	readonly employmentProfile?: EmploymentProfile;
 	readonly arbzgScope?: ArbzgScope;
+	/** Employer-confirmed night worker (§ 2 Abs. 5 ArbZG); carried forward when omitted. */
+	readonly arbzgNightWorker?: boolean;
 	readonly onCallHoursKind?: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes?: number | null;
 	readonly onCallDailyMinutes?: number | null;
@@ -362,6 +364,7 @@ export async function commitContractChangeInTx(
 	const employmentProfile: EmploymentProfile =
 		input.employmentProfile ?? priorConfirmed?.employmentProfile ?? "regular";
 	const arbzgScope: ArbzgScope = input.arbzgScope ?? priorConfirmed?.arbzgScope ?? "standard";
+	const arbzgNightWorker = input.arbzgNightWorker ?? priorConfirmed?.arbzgNightWorker ?? false;
 	const status: EmploymentStatus = input.status ?? priorConfirmed?.status ?? "active";
 
 	// 6. Validate sparse operational fields & remote presence default
@@ -482,6 +485,7 @@ export async function commitContractChangeInTx(
 			sourceBatchItemId: input.sourceBatchItemId ?? null,
 			employmentProfile,
 			arbzgScope,
+			arbzgNightWorker,
 			onCallHoursKind: onCall.onCallHoursKind,
 			onCallWeeklyMinutes: onCall.onCallWeeklyMinutes,
 			onCallDailyMinutes: onCall.onCallDailyMinutes,

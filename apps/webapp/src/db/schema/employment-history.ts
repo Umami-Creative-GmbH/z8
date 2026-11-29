@@ -77,6 +77,8 @@ export const employeeEmploymentHistory = pgTable(
 			.default("regular")
 			.notNull(),
 		arbzgScope: text("arbzg_scope").$type<ArbzgScope>().default("standard").notNull(),
+		/** Employer-confirmed night worker under § 2 Abs. 5 ArbZG; never derived from time entries. */
+		arbzgNightWorker: boolean("arbzg_night_worker").default(false).notNull(),
 		/** Employee-owned § 12 TzBfG on-call terms. */
 		onCallHoursKind: text("on_call_hours_kind").$type<OnCallHoursKind>(),
 		onCallWeeklyMinutes: integer("on_call_weekly_minutes"),

@@ -43,6 +43,8 @@ export interface ContractTemplateVersionFields {
 	readonly defaultContractType?: ContractType | null;
 	readonly defaultEmploymentProfile?: EmploymentProfile | null;
 	readonly defaultArbzgScope?: ArbzgScope | null;
+	/** Null: applying the template keeps the employee's night-worker status. */
+	readonly defaultArbzgNightWorker?: boolean | null;
 	readonly defaultOnCallHoursKind?: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes?: number | null;
 	readonly defaultOnCallDailyMinutes?: number | null;
@@ -83,6 +85,7 @@ export interface HydratedContractTemplateVersion {
 	readonly defaultContractType: ContractType | null;
 	readonly defaultEmploymentProfile: EmploymentProfile | null;
 	readonly defaultArbzgScope: ArbzgScope | null;
+	readonly defaultArbzgNightWorker: boolean | null;
 	readonly defaultOnCallHoursKind: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes: number | null;
 	readonly defaultOnCallDailyMinutes: number | null;
@@ -133,6 +136,7 @@ export interface PreviewTemplateApplicationResult {
 		readonly currency: string;
 		readonly employmentProfile: EmploymentProfile;
 		readonly arbzgScope: ArbzgScope;
+		readonly arbzgNightWorker: boolean;
 		readonly onCallHoursKind: OnCallHoursKind | null;
 		readonly onCallWeeklyMinutes: number | null;
 		readonly onCallDailyMinutes: number | null;
@@ -189,6 +193,7 @@ function validateTemplateVersionInput(input: ContractTemplateVersionFields) {
 		defaultContractType,
 		defaultEmploymentProfile: input.defaultEmploymentProfile ?? null,
 		defaultArbzgScope: input.defaultArbzgScope ?? null,
+		defaultArbzgNightWorker: input.defaultArbzgNightWorker ?? null,
 		defaultOnCallHoursKind: onCall.onCallHoursKind,
 		defaultOnCallWeeklyMinutes: onCall.onCallWeeklyMinutes,
 		defaultOnCallDailyMinutes: onCall.onCallDailyMinutes,
@@ -305,6 +310,7 @@ export async function createContractTemplateInTx(
 			defaultContractType: validated.defaultContractType,
 			defaultEmploymentProfile: validated.defaultEmploymentProfile,
 			defaultArbzgScope: validated.defaultArbzgScope,
+			defaultArbzgNightWorker: validated.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: validated.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: validated.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: validated.defaultOnCallDailyMinutes,
@@ -464,6 +470,7 @@ export async function publishContractTemplateVersionInTx(
 			defaultContractType: validated.defaultContractType,
 			defaultEmploymentProfile: validated.defaultEmploymentProfile,
 			defaultArbzgScope: validated.defaultArbzgScope,
+			defaultArbzgNightWorker: validated.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: validated.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: validated.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: validated.defaultOnCallDailyMinutes,
@@ -562,6 +569,7 @@ async function hydrateTemplateVersions(
 			defaultContractType: contractTemplateVersion.defaultContractType,
 			defaultEmploymentProfile: contractTemplateVersion.defaultEmploymentProfile,
 			defaultArbzgScope: contractTemplateVersion.defaultArbzgScope,
+			defaultArbzgNightWorker: contractTemplateVersion.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: contractTemplateVersion.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: contractTemplateVersion.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: contractTemplateVersion.defaultOnCallDailyMinutes,
@@ -841,6 +849,7 @@ export async function previewTemplateApplication(
 		currency: v.defaultCurrency ?? currentContract.currency,
 		employmentProfile: v.defaultEmploymentProfile ?? currentContract.employmentProfile ?? "regular",
 		arbzgScope: v.defaultArbzgScope ?? currentContract.arbzgScope,
+		arbzgNightWorker: v.defaultArbzgNightWorker ?? currentContract.arbzgNightWorker,
 		onCallHoursKind:
 			nextScheduleSource === "on_call"
 				? (v.defaultOnCallHoursKind ?? currentContract.onCallTerms?.hoursKind ?? null)
