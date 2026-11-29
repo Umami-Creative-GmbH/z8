@@ -26,6 +26,10 @@ export const workingStudentQueryKeys = {
 		["contracts", "working-student-reviews", organizationId] as const,
 };
 
+/** The § 3 ArbZG working-time average review list (#2128). */
+export const arbzgWorkingTimeReviewsQueryKey = (organizationId: string) =>
+	["contracts", "arbzg-working-time-reviews", organizationId] as const;
+
 export interface StatutoryAcknowledgementHistorySubject {
 	readonly employeeId: string;
 	readonly acknowledgementKind: StatutoryAcknowledgementKind;

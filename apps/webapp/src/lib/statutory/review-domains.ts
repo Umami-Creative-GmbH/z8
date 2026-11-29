@@ -1,6 +1,7 @@
 /**
  * The statutory domains of the unified Reviews inbox (#1994). Client-safe: no server imports.
- * JArbSchG youth protection and BBiG apprentice release share one domain.
+ * JArbSchG youth protection and BBiG apprentice release share one domain; the § 3 ArbZG
+ * working-time average (#2128) has its own.
  */
 import type { StatutoryDomain } from "./threshold-catalog";
 
@@ -10,6 +11,7 @@ export const statutoryReviewDomains = [
 	"working_student",
 	"on_call",
 	"youth_apprentice",
+	"arbzg_working_time",
 ] as const;
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
 
@@ -23,6 +25,7 @@ export function statutoryReviewDomainOf(domain: StatutoryDomain): StatutoryRevie
 		case "short_term":
 		case "working_student":
 		case "on_call":
+		case "arbzg_working_time":
 			return domain;
 		case "youth_protection":
 		case "apprenticeship":
