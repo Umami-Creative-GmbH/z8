@@ -142,6 +142,9 @@ export const NOTIFICATION_TYPES = [
 	// The employee's personal details changed, whoever changed them (#2069): the
 	// payroll-diversion safeguard, delivered in-app and by email whatever the preferences.
 	"personal_details_changed",
+	// Someone other than the employee changed their emergency contacts or private phone
+	// number (#2110): in-app and by email whatever the preferences, with no values.
+	"emergency_contacts_changed",
 ] as const;
 
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
@@ -158,17 +161,34 @@ export function hasMandatoryInbox(type: NotificationType): boolean {
 		type === "automatic_clock_out" ||
 		type === "driving_licence_reminder" ||
 		type === "driving_authorization_suspended" ||
-		type === "personal_details_changed"
+		type === "personal_details_changed" ||
+		type === "emergency_contacts_changed"
 	);
 }
 
 /**
  * Types always emailed whatever the recipient's preferences: a change to the
  * employee's personal details (#2069), so a hijacked account cannot redirect a
- * salary unnoticed by first switching the notice off.
+ * salary unnoticed by first switching the notice off, and someone else's change
+ * to their emergency contacts or private phone number (#2110).
  */
 export function hasMandatoryEmail(type: NotificationType): boolean {
-	return type === "personal_details_changed";
+	return type === "personal_details_changed" || type === "emergency_contacts_changed";
+}
+
+/**
+ * Types delivered only to the inbox and by email, never by push or a chat app,
+ * so a preference for another channel would mean nothing: the driving reminders
+ * and the changed-details notices (#2069, #2110), which are recorded in-app and
+ * in the changed-email outbox with no fan-out.
+ */
+export function isDeliveredOnlyInAppAndByEmail(type: NotificationType): boolean {
+	return (
+		type === "driving_licence_reminder" ||
+		type === "driving_authorization_suspended" ||
+		type === "personal_details_changed" ||
+		type === "emergency_contacts_changed"
+	);
 }
 
 /** Types delivered only to the inbox until the user turns on another channel. */

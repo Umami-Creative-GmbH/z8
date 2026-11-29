@@ -230,6 +230,7 @@ export const employeeHomeAddress = pgTable(
  * per change; it is attempted right after commit and retried by the
  * `cron:personal-details-changed-emails` sweep until it is sent or no email can
  * reach the employee. Only the IBAN's last four characters are in `notice`.
+ * The emergency contacts notice (#2110) uses it too, with no values at all.
  */
 export const personalDetailsChangedEmail = pgTable(
 	"personal_details_changed_email",
@@ -273,7 +274,8 @@ export const personalDetailsChangedEmail = pgTable(
 );
 
 export type PersonalDetailsChangedEmailNotice = {
-	type: "personal_details_changed";
+	/** Also someone else's change to the employee's emergency contacts (#2110), by the same outbox. */
+	type: "personal_details_changed" | "emergency_contacts_changed";
 	title: string;
 	message: string;
 	actionUrl: string | null;
