@@ -687,7 +687,7 @@ function customDaysEqual(a: readonly CustomWorkDay[], b: readonly CustomWorkDay[
 	return true;
 }
 
-interface LoadedTemplateVersionSnapshot {
+export interface LoadedTemplateVersionSnapshot {
 	readonly id: string;
 	readonly workPolicyId: string | null;
 	readonly weeklyContractMinutes: number | null;
@@ -1169,7 +1169,7 @@ async function executeSparseContractMutationInTx(
 	return { status: "completed", result: completedResult, alreadyTerminal: false };
 }
 
-function buildTemplateChanges(
+export function buildTemplateChanges(
 	templateVersion: LoadedTemplateVersionSnapshot,
 	changeReason: string | null,
 ): BulkTermsUpdateChanges {

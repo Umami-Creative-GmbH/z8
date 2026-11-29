@@ -17,6 +17,7 @@ import {
 	commitCsvImportBatch,
 	createContractTemplate,
 	getContractTemplate,
+	previewBulkContractAction,
 	previewCsvContractImport,
 	previewTemplateApplication,
 	resolveEffectiveContractOnDay,
@@ -336,6 +337,73 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 		});
 		expect(receipt.batch.status).toBe("completed");
 		expect(await frameOn(employeeId, "2026-07-10")).toEqual(overnight);
+	});
+
+	it("previews a template's on-call frame and terms as changes exactly when the engine applies them", async () => {
+		const { employeeId: framed } = await seedEmployee("pv-framed", "F-P1");
+		const { employeeId: frameless } = await seedEmployee("pv-frameless", "F-P2");
+		await onCallTerms(framed, "2026-02-01", overnight);
+		await onCallTerms(frameless, "2026-02-01");
+		const withFrame = await createContractTemplate(db, {
+			organizationId: ORG_ID,
+			actorUserId: ADMIN_USER_ID,
+			name: "On-call nights preview",
+			scheduleSource: "on_call",
+			defaultOnCallHoursKind: "unspecified",
+			defaultOnCallFrame: overnight,
+		});
+		const withHours = await createContractTemplate(db, {
+			organizationId: ORG_ID,
+			actorUserId: ADMIN_USER_ID,
+			name: "On-call minimum hours preview",
+			scheduleSource: "on_call",
+			defaultOnCallHoursKind: "minimum",
+			defaultOnCallWeeklyMinutes: 600,
+		});
+		const preview = async (templateVersionId: string) => {
+			const result = await previewBulkContractAction(db, {
+				organizationId: ORG_ID,
+				actionKind: "apply_template_version",
+				templateVersionId,
+				effectiveFromDate: "2026-07-01",
+				overwritePersonalDivergences: true,
+				target: { employeeIds: [framed, frameless] },
+			});
+			return Object.fromEntries(
+				result.employees.map((e) => [
+					e.employeeId,
+					{ status: e.status, onCall: e.changedFields.includes("onCallTerms") },
+				]),
+			);
+		};
+
+		// The frame-less employee gains the template's frame; the framed one already has it.
+		expect(await preview(withFrame.templateVersionId)).toEqual({
+			[framed]: { status: "unchanged", onCall: false },
+			[frameless]: { status: "will_update", onCall: true },
+		});
+		// A different hours kind changes both, and a template without a frame keeps theirs.
+		expect(await preview(withHours.templateVersionId)).toEqual({
+			[framed]: { status: "will_update", onCall: true },
+			[frameless]: { status: "will_update", onCall: true },
+		});
+
+		const receipt = await submitBulkContractAction(db, {
+			organizationId: ORG_ID,
+			actorUserId: ADMIN_USER_ID,
+			actionKind: "apply_template_version",
+			templateVersionId: withFrame.templateVersionId,
+			effectiveFromDate: "2026-07-01",
+			overwritePersonalDivergences: true,
+			target: { employeeIds: [framed, frameless] },
+			runnerOptions: { skipBalanceDirtyNotification: true },
+		});
+		expect(receipt.batch.status).toBe("completed");
+		expect(await frameOn(frameless, "2026-07-10")).toEqual(overnight);
+		expect(await preview(withFrame.templateVersionId)).toEqual({
+			[framed]: { status: "unchanged", onCall: false },
+			[frameless]: { status: "unchanged", onCall: false },
+		});
 	});
 
 	it("keeps CSV formats frame-free: imported new terms have none and unrelated updates keep it", async () => {
