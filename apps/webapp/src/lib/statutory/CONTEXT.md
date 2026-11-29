@@ -152,6 +152,22 @@ growing once it has ended. The § 12 Abs. 4–5 TzBfG reference period that pays
 day, so it splits work at local midnight (`allocateTrackedDailyWorkMinutes`) and ignores shifts.
 _Avoid_: bucketing on-call band work by its start day alone
 
+**On-call frame** (on-call, Zeitrahmen):
+The reference days and reference hours the employer sets, within which it may call the employee
+in (§ 12 Abs. 3 Satz 1 TzBfG). A call outside it does not oblige the employee: it is voluntary, not
+unlawful. Recorded on the versioned on-call terms (`on_call_frame`, and as a template default
+`default_on_call_frame`) as weekly slots: an ISO weekday (1 = Monday … 7 = Sunday) and a half-open
+organization-timezone wall-clock interval [start, end) at minute precision, 00:00 ≤ start < end ≤
+24:00. Slots on one weekday never overlap; touching slots, Sunday 24:00 and Monday 00:00 included,
+are one continuous frame, so an overnight frame is two slots split at midnight. An empty slot set
+means **not recorded**: Z8 holds no frame, which does not show the employer never set one. Every
+existing, imported and new terms row starts not recorded, and Z8 never infers a frame. Employer
+data per contract, not a statutory baseline; only org admins edit it, through the versioned terms
+writer. `lib/statutory/on-call/frame.ts` validates it; the contract resolver exposes the effective
+frame as `onCallTerms.frame`. Distinct from the **pay reference period** of § 12 Abs. 4–5 TzBfG
+(`reference-period.ts`), which looks back at hours worked to pay released days.
+_Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
+
 **Block-week training allowance**:
 In a full block-release week (at least 25 hours of lessons on at least five days), additional
 in-company training events of up to two hours a week are allowed (§ 9 Abs. 1 Nr. 3 JArbSchG,

@@ -6,6 +6,7 @@
  */
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
 import { employeeEmploymentHistory } from "@/db/schema";
+import type { OnCallFrame } from "@/db/schema/contract-types";
 import { resolveEffectiveContractOnDay } from "@/lib/contracts/resolve-contract";
 import {
 	comparePlainDates,
@@ -46,6 +47,8 @@ export interface OnCallTermsView {
 	readonly hoursKind: "exact" | "minimum" | "maximum" | "unspecified";
 	readonly weeklyMinutes: number | null;
 	readonly dailyMinutes: number | null;
+	/** Employer-defined frame (§ 12 Abs. 3 TzBfG) in organization wall-clock time; `[]` = not recorded. */
+	readonly frame: OnCallFrame;
 }
 
 export type OnCallFindingView = OnCallFinding | RedactedStatutoryFinding<OnCallFindingKind>;
@@ -122,6 +125,8 @@ export interface OnCallEmployeeStatus {
 	readonly findings: readonly OnCallFindingView[];
 	readonly referenceEvents: readonly OnCallReferenceEvent[];
 	readonly method: OnCallReferenceMethod;
+	/** The organization timezone the frame's wall-clock times are in. */
+	readonly timezone: string;
 }
 
 /** The employee's on-call findings in the review window, with their acknowledgement states. */
@@ -192,6 +197,7 @@ export async function loadOnCallEmployeeStatus(
 		findings: [],
 		referenceEvents: [],
 		method: input.method,
+		timezone: input.timezone,
 	};
 	if (!anyTerms) return empty;
 
@@ -220,6 +226,7 @@ export async function loadOnCallEmployeeStatus(
 					hoursKind: contract.onCallTerms.hoursKind,
 					weeklyMinutes: contract.onCallTerms.weeklyMinutes,
 					dailyMinutes: contract.onCallTerms.dailyMinutes,
+					frame: contract.onCallTerms.frame,
 				}
 			: null;
 	return {
@@ -229,6 +236,7 @@ export async function loadOnCallEmployeeStatus(
 		findings: redactStatutoryFindings(findings, input.audience),
 		referenceEvents,
 		method: input.method,
+		timezone: input.timezone,
 	};
 }
 

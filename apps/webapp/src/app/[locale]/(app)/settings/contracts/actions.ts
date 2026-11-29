@@ -64,6 +64,17 @@ const employmentProfileSchema = z.enum([
 ]);
 const arbzgScopeSchema = z.enum(["standard", "executive_exempt"]);
 const onCallHoursKindSchema = z.enum(["exact", "minimum", "maximum", "unspecified"]);
+/** Shape only; `validateOnCallTerms` applies the frame rules (ranges, overlaps, on-call source). */
+const onCallFrameSchema = z
+	.array(
+		z.strictObject({
+			weekday: z.number().int().min(1).max(7),
+			startMinute: z.number().int().min(0).max(1439),
+			endMinute: z.number().int().min(1).max(1440),
+		}),
+	)
+	.max(70)
+	.readonly();
 const agreementKindSchema = z.enum(["permanent", "fixed_term"]);
 const departureSyncActionSchema = z.enum([
 	"update_leaving_date",
@@ -100,6 +111,7 @@ const templateVersionFieldsShape = {
 	defaultOnCallHoursKind: onCallHoursKindSchema.nullable().optional(),
 	defaultOnCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	defaultOnCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+	defaultOnCallFrame: onCallFrameSchema.nullable().optional(),
 	defaultHourlyRate: z.number().min(0).nullable().optional(),
 	defaultCurrency: z.string().min(1).max(10).nullable().optional(),
 };
@@ -138,6 +150,7 @@ const commitEmployeeContractChangeSchema = z.strictObject({
 	onCallHoursKind: onCallHoursKindSchema.nullable().optional(),
 	onCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	onCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+	onCallFrame: onCallFrameSchema.nullable().optional(),
 	probationStartsOn: z.date().nullable().optional(),
 	probationEndsOn: z.date().nullable().optional(),
 	changeReason: z.string().max(500).nullable().optional(),

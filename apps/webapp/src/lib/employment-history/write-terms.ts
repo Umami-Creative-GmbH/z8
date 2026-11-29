@@ -10,6 +10,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -96,6 +97,8 @@ export type EmploymentTermsInput = {
 	onCallHoursKind?: OnCallHoursKind | null;
 	onCallWeeklyMinutes?: number | null;
 	onCallDailyMinutes?: number | null;
+	/** Employer-defined on-call frame; omitted means "not recorded" (`[]`). */
+	onCallFrame?: OnCallFrame;
 	migratedLegacyTerms?: boolean;
 };
 
@@ -319,6 +322,7 @@ async function insertTerms(
 		onCallHoursKind: terms.onCallHoursKind ?? null,
 		onCallWeeklyMinutes: terms.onCallWeeklyMinutes ?? null,
 		onCallDailyMinutes: terms.onCallDailyMinutes ?? null,
+		onCallFrame: terms.onCallFrame ?? [],
 		migratedLegacyTerms: terms.migratedLegacyTerms ?? false,
 		hourlyRate: wageForContract(terms.contractType, terms.hourlyRate),
 		currency: terms.currency,
@@ -603,6 +607,7 @@ export async function changeHourlyWage(
 			onCallHoursKind: inForce.onCallHoursKind,
 			onCallWeeklyMinutes: inForce.onCallWeeklyMinutes,
 			onCallDailyMinutes: inForce.onCallDailyMinutes,
+			onCallFrame: inForce.onCallFrame,
 			migratedLegacyTerms: inForce.migratedLegacyTerms,
 			hourlyRate: input.hourlyRate,
 			currency: inForce.currency,

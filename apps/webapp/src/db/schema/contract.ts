@@ -33,6 +33,7 @@ import {
 	contractDefaultScopes,
 	contractTemplateKinds,
 	type EmploymentProfile,
+	type OnCallFrame,
 	type OnCallHoursKind,
 	type PresenceOverride,
 	presenceOverrides,
@@ -59,6 +60,8 @@ export type {
 	ContractTemplateKind,
 	EmploymentProfile,
 	EmploymentTermAgreementKind,
+	OnCallFrame,
+	OnCallFrameSlot,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -140,6 +143,11 @@ export const contractTemplateVersion = pgTable(
 		defaultOnCallHoursKind: text("default_on_call_hours_kind").$type<OnCallHoursKind>(),
 		defaultOnCallWeeklyMinutes: integer("default_on_call_weekly_minutes"),
 		defaultOnCallDailyMinutes: integer("default_on_call_daily_minutes"),
+		/** Default on-call frame copied into terms created from this version; `[]` = none. */
+		defaultOnCallFrame: jsonb("default_on_call_frame")
+			.$type<OnCallFrame>()
+			.default(sql`'[]'::jsonb`)
+			.notNull(),
 		defaultHourlyRate: numeric("default_hourly_rate", {
 			precision: 10,
 			scale: 2,
@@ -200,6 +208,10 @@ export const contractTemplateVersion = pgTable(
 		check(
 			"contract_template_version_on_call_check",
 			sql`((("schedule_source" IS DISTINCT FROM 'on_call' AND "default_on_call_hours_kind" IS NULL AND "default_on_call_weekly_minutes" IS NULL AND "default_on_call_daily_minutes" IS NULL) OR ("schedule_source" = 'on_call' AND ("default_on_call_hours_kind" IS NULL OR ("default_on_call_hours_kind" = 'unspecified' AND "default_on_call_weekly_minutes" IS NULL) OR ("default_on_call_hours_kind" IN ('exact', 'minimum', 'maximum') AND "default_on_call_weekly_minutes" BETWEEN 1 AND 10080)) AND ("default_on_call_daily_minutes" IS NULL OR "default_on_call_daily_minutes" BETWEEN 1 AND 1440))) IS TRUE)`,
+		),
+		check(
+			"contract_template_version_on_call_frame_check",
+			sql`"default_on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("default_on_call_frame") AND ("schedule_source" = 'on_call' OR "default_on_call_frame" = '[]'::jsonb)`,
 		),
 	],
 );

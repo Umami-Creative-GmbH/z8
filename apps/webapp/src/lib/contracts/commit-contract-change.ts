@@ -11,6 +11,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -81,6 +82,12 @@ export interface CommitContractChangeInput {
 	readonly onCallHoursKind?: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes?: number | null;
 	readonly onCallDailyMinutes?: number | null;
+	/**
+	 * Employer-defined on-call frame (§ 12 Abs. 3 TzBfG). Omitted (undefined) keeps the frame of the
+	 * confirmed terms in force when both they and the new terms are on-call, so unrelated edits never
+	 * clear it; `[]` or null records "not recorded".
+	 */
+	readonly onCallFrame?: OnCallFrame | null;
 	readonly probationStartsOn?: Date | null;
 	readonly probationEndsOn?: Date | null;
 	readonly changeReason?: string | null;
@@ -384,6 +391,12 @@ export async function commitContractChangeInTx(
 		onCallHoursKind: input.onCallHoursKind,
 		onCallWeeklyMinutes: input.onCallWeeklyMinutes,
 		onCallDailyMinutes: input.onCallDailyMinutes,
+		onCallFrame:
+			input.onCallFrame !== undefined
+				? input.onCallFrame
+				: scheduleSource === "on_call" && priorConfirmed?.scheduleSource === "on_call"
+					? priorConfirmed.onCallFrame
+					: null,
 		requireKindWhenOnCall: true,
 	});
 
@@ -485,6 +498,7 @@ export async function commitContractChangeInTx(
 			onCallHoursKind: onCall.onCallHoursKind,
 			onCallWeeklyMinutes: onCall.onCallWeeklyMinutes,
 			onCallDailyMinutes: onCall.onCallDailyMinutes,
+			onCallFrame: onCall.onCallFrame,
 			migratedLegacyTerms: input.migratedLegacyTerms ?? false,
 			hourlyRate,
 			currency,
@@ -662,6 +676,7 @@ export async function resetEmployeeContractDivergencesInTx(
 		onCallHoursKind: preserveOnCall ? current.onCallTerms.hoursKind : null,
 		onCallWeeklyMinutes: preserveOnCall ? current.onCallTerms.weeklyMinutes : null,
 		onCallDailyMinutes: preserveOnCall ? current.onCallTerms.dailyMinutes : null,
+		onCallFrame: preserveOnCall ? current.onCallTerms.frame : null,
 		migratedLegacyTerms: false,
 		changeReason: input.changeReason ?? "Reset operational terms to organization/team default",
 		sourceBatchItemId: input.sourceBatchItemId ?? null,
@@ -796,6 +811,7 @@ export async function adoptContractDefaultInTx(
 		onCallHoursKind: keepOnCall ? current.onCallTerms.hoursKind : null,
 		onCallWeeklyMinutes: keepOnCall ? current.onCallTerms.weeklyMinutes : null,
 		onCallDailyMinutes: keepOnCall ? current.onCallTerms.dailyMinutes : null,
+		onCallFrame: keepOnCall ? current.onCallTerms.frame : null,
 		migratedLegacyTerms: false,
 		changeReason: input.changeReason ?? "Adopted organization/primary-team default contract",
 		sourceBatchItemId: input.sourceBatchItemId ?? null,
@@ -836,6 +852,7 @@ export async function previewEmployeeContractChange(
 		onCallHoursKind: input.onCallHoursKind,
 		onCallWeeklyMinutes: input.onCallWeeklyMinutes,
 		onCallDailyMinutes: input.onCallDailyMinutes,
+		onCallFrame: input.onCallFrame,
 		requireKindWhenOnCall: true,
 	});
 
