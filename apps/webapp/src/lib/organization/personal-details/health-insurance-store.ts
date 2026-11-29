@@ -1,8 +1,9 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { employee } from "@/db/schema";
 import { employeeHealthInsurance } from "@/db/schema/personal-details";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
+import type { StoredEntryRecord } from "./bank-account-store";
 import type { HealthInsuranceValue } from "./health-insurance";
 import { PersonalDetailsRefusal } from "./types";
 
@@ -100,6 +101,40 @@ export async function loadHealthInsuranceHistory(
 			row.kind !== null && row.insurerName !== null
 				? { kind: row.kind, insurerName: row.insurerName, betriebsnummer: row.betriebsnummer }
 				: null,
+	}));
+}
+
+/**
+ * The employee's health insurance history in the organization with who recorded
+ * each entry, earliest valid-from first: for the personal data export (#2074).
+ * Not checked against the engagement kind: an External Contractor's is included.
+ */
+export async function loadHealthInsuranceRecords(
+	db: Reader,
+	scope: Scope,
+): Promise<(StoredHealthInsuranceEntry & StoredEntryRecord)[]> {
+	const rows = await db
+		.select({
+			validFrom: employeeHealthInsurance.validFrom,
+			kind: employeeHealthInsurance.kind,
+			insurerName: employeeHealthInsurance.insurerName,
+			betriebsnummer: employeeHealthInsurance.insurerBetriebsnummer,
+			createdAt: employeeHealthInsurance.createdAt,
+			createdBy: employeeHealthInsurance.createdBy,
+			updatedAt: employeeHealthInsurance.updatedAt,
+			updatedBy: employeeHealthInsurance.updatedBy,
+		})
+		.from(employeeHealthInsurance)
+		.where(
+			and(
+				eq(employeeHealthInsurance.organizationId, scope.organizationId),
+				eq(employeeHealthInsurance.employeeId, scope.employeeId),
+			),
+		)
+		.orderBy(asc(employeeHealthInsurance.validFrom));
+	return rows.map(({ kind, insurerName, betriebsnummer, ...record }) => ({
+		...record,
+		value: kind !== null && insurerName !== null ? { kind, insurerName, betriebsnummer } : null,
 	}));
 }
 

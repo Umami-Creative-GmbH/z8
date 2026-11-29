@@ -259,4 +259,58 @@ describe("personal data export: whom an audit row is about (#811 review)", () =>
 		const byAdmin = await auditLogCollector.collect(db, scopeOf("bob", ids.bob, "admin"));
 		expect(JSON.stringify(byAdmin)).toContain(ids.hrOnlyNote);
 	});
+
+	it("shows the employee every change and request audited on their personal details (#2074)", async () => {
+		const requestId = "81100000-0000-4000-8000-0000000000d1";
+		const rows = [
+			["personal_details.changed", "t811a-olga", { part: "bank_account", validFrom: "2026-04-01" }],
+			[
+				"personal_details.ended",
+				"t811a-olga",
+				{ part: "health_insurance", validFrom: "2026-04-02" },
+			],
+			["personal_details.request_submitted", "t811a-bob", { part: "bank_account", requestId }],
+			["personal_details.request_withdrawn", "t811a-bob", { part: "bank_account", requestId }],
+			["personal_details.request_approved", "t811a-olga", { part: "bank_account", requestId }],
+			["personal_details.request_rejected", "t811a-olga", { part: "bank_account", requestId }],
+			["personal_details.request_cancelled", "t811a-bob", { part: "bank_account", bySystem: true }],
+		] as const;
+		for (const [index, [action, performedBy, metadata]] of rows.entries()) {
+			await audit({
+				entityType: "employee",
+				entityId: ids.bob,
+				action,
+				performedBy,
+				employeeId: ids.bob,
+				metadata,
+				timestamp: `2026-04-0${index + 1}T08:00:00Z`,
+			});
+		}
+
+		const own = await auditLogCollector.collect(db, scopeOf("bob", ids.bob, "employee"));
+		expect(
+			table(own, "entries")
+				.filter((row) => String(row.action).startsWith("personal_details."))
+				.map((row) => [row.action, row.performed_by]),
+		).toEqual(
+			rows.map(([action, performedBy]) => [
+				action,
+				performedBy === "t811a-olga" ? "Olga Owner" : "Bob Builder",
+			]),
+		);
+
+		// The decider's own export holds them only as actions on a colleague.
+		const decider = await auditLogCollector.collect(db, scopeOf("olga", ids.olga, "employee"));
+		expect(
+			table(decider, "actions_on_others")
+				.filter((row) => String(row.action).startsWith("personal_details."))
+				.map((row) => row.action),
+		).toEqual([
+			"personal_details.changed",
+			"personal_details.ended",
+			"personal_details.request_approved",
+			"personal_details.request_rejected",
+		]);
+		expect(JSON.stringify(decider)).not.toContain("Bob");
+	});
 });

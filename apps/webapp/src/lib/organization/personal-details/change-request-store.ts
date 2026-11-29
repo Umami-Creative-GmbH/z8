@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
 import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
 import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
@@ -10,7 +10,8 @@ import type { BankAccountValue } from "./validation";
 
 /*
  * Table access for personal details change requests (#2072). Internal to the
- * personal details module: only `change-requests.ts` calls it.
+ * personal details module: only `change-requests.ts` and the export read
+ * (`export-read.ts`) call it.
  */
 
 type Database = typeof applicationDatabase;
@@ -260,4 +261,22 @@ export async function loadEmployeeChangeRequests(
 	return [...rows.values()]
 		.map(stored)
 		.toSorted((left, right) => right.createdAt.getTime() - left.createdAt.getTime());
+}
+
+/** Every request of the employee, earliest first: for the personal data export (#2074). */
+export async function loadEveryEmployeeChangeRequest(
+	client: Pick<Database, "select">,
+	scope: Scope,
+): Promise<StoredChangeRequest[]> {
+	const rows = await client
+		.select()
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.organizationId, scope.organizationId),
+				eq(personalDetailsChangeRequest.employeeId, scope.employeeId),
+			),
+		)
+		.orderBy(asc(personalDetailsChangeRequest.createdAt), asc(personalDetailsChangeRequest.id));
+	return rows.map(stored);
 }

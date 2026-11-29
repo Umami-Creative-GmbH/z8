@@ -5,7 +5,12 @@
  * "Field guide" in `../collector.ts`.
  */
 
-import { commonFieldExplanations, type PersonalDataFieldGuide } from "../collector";
+import {
+	commonFieldExplanations,
+	type PersonalDataFieldGuide,
+	type PersonalDataPartGuide,
+} from "../collector";
+import type { ReadmeTranslate } from "../readme";
 
 export const employmentFieldGuide: PersonalDataFieldGuide = (t) => {
 	const common = (...names: Parameters<typeof commonFieldExplanations>[1]) =>
@@ -341,6 +346,7 @@ export const employmentFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		...personalDetailsFieldGuide(t),
 		teams: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.teams.summary",
@@ -793,3 +799,176 @@ export const employmentFieldGuide: PersonalDataFieldGuide = (t) => {
 		},
 	};
 };
+
+/** The personal details parts (#2074): bank accounts, health insurance and the change requests. */
+function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalDataPartGuide> {
+	const common = (...names: Parameters<typeof commonFieldExplanations>[1]) =>
+		commonFieldExplanations(t, names);
+	const validFrom = () =>
+		t(
+			"personalDataExport.readme.fields.employment.personalDetails.validFrom",
+			"The first day this entry applies (YYYY-MM-DD). It applies until the valid_from of the next entry.",
+		);
+	const inForce = () =>
+		t(
+			"personalDataExport.readme.fields.employment.personalDetails.inForce",
+			"Whether this entry applied on the day the export was made.",
+		);
+	const ended = () =>
+		t(
+			"personalDataExport.readme.fields.employment.personalDetails.ended",
+			"Whether this entry ended the previous one: from valid_from no value applies, so its other fields are empty.",
+		);
+	const request = () => ({
+		...common("id", "created_at"),
+		status: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.status",
+			"Where the request stands: open, approved, rejected, withdrawn (by you) or cancelled (by the app, for example when your employment ended).",
+		),
+		valid_from: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.validFrom",
+			"The first day you asked the change to apply from (YYYY-MM-DD).",
+		),
+		reason: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.reason",
+			"The note you added to the request.",
+		),
+		decided_at: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.decidedAt",
+			"When the request was approved, rejected, withdrawn or cancelled; empty while it is open.",
+		),
+		decided_by: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.decidedBy",
+			"Who approved, rejected or withdrew the request; empty while it is open or when the app cancelled it.",
+		),
+		decision_reason: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.decisionReason",
+			"The reason the person who decided the request gave; a rejection always has one.",
+		),
+		self_approved: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.selfApproved",
+			"Whether the request was approved at once because no one else could decide it.",
+		),
+		approval_workflow_id: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.approvalWorkflowId",
+			"The approval the request went through (its id in approvals.json, approval_workflows).",
+		),
+	});
+
+	return {
+		bank_accounts: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.bankAccounts.summary",
+				"The bank account your salary is paid to, as recorded by the organization over time: every entry, ended and future ones included.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				valid_from: validFrom(),
+				in_force: inForce(),
+				ended: ended(),
+				account_holder: t(
+					"personalDataExport.readme.fields.employment.bankAccounts.accountHolder",
+					"The account holder's name.",
+				),
+				iban: t(
+					"personalDataExport.readme.fields.employment.bankAccounts.iban",
+					"The account's IBAN, in full, without spaces.",
+				),
+				bic: t(
+					"personalDataExport.readme.fields.employment.bankAccounts.bic",
+					"The bank's BIC, if one was recorded.",
+				),
+			},
+		},
+		health_insurances: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.healthInsurances.summary",
+				"Your health insurance as recorded by the organization over time: every entry, ended and future ones included. It is kept while you work as an External Contractor, but none applies then.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				valid_from: validFrom(),
+				in_force: inForce(),
+				ended: ended(),
+				kind: t(
+					"personalDataExport.readme.fields.employment.healthInsurances.kind",
+					"Whether you are insured statutorily (statutory) or privately (private).",
+				),
+				insurer_name: t(
+					"personalDataExport.readme.fields.employment.healthInsurances.insurerName",
+					"The insurer's name.",
+				),
+				betriebsnummer: t(
+					"personalDataExport.readme.fields.employment.healthInsurances.betriebsnummer",
+					"The statutory insurer's Betriebsnummer (company number), copied from the statutory health insurers list of the GKV-Spitzenverband when the insurer was picked; empty for a private insurer or an insurer whose name was typed.",
+				),
+			},
+		},
+		bank_account_change_requests: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.bankAccountChangeRequests.summary",
+				"Every change to your bank account you asked for, with its decision.",
+			),
+			fields: {
+				...request(),
+				original_account_holder: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.originalAccountHolder",
+					"The account holder of the bank account that applied on valid_from when you asked; empty when none did.",
+				),
+				original_iban: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.originalIban",
+					"The IBAN of the bank account that applied on valid_from when you asked.",
+				),
+				original_bic: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.originalBic",
+					"The BIC of the bank account that applied on valid_from when you asked.",
+				),
+				requested_account_holder: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.requestedAccountHolder",
+					"The account holder you asked for.",
+				),
+				requested_iban: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.requestedIban",
+					"The IBAN you asked for.",
+				),
+				requested_bic: t(
+					"personalDataExport.readme.fields.employment.bankAccountChangeRequests.requestedBic",
+					"The BIC you asked for, if any.",
+				),
+			},
+		},
+		health_insurance_change_requests: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.summary",
+				"Every change to your health insurance you asked for, with its decision.",
+			),
+			fields: {
+				...request(),
+				original_kind: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.originalKind",
+					"The kind (statutory or private) of the health insurance that applied on valid_from when you asked; empty when none did.",
+				),
+				original_insurer_name: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.originalInsurerName",
+					"The insurer that applied on valid_from when you asked.",
+				),
+				original_betriebsnummer: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.originalBetriebsnummer",
+					"That insurer's Betriebsnummer, if it was picked from the list.",
+				),
+				requested_kind: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.requestedKind",
+					"The kind of health insurance you asked for: statutory or private.",
+				),
+				requested_insurer_name: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.requestedInsurerName",
+					"The insurer you asked for.",
+				),
+				requested_betriebsnummer: t(
+					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.requestedBetriebsnummer",
+					"The Betriebsnummer of the insurer you picked from the list; empty for a typed or private insurer.",
+				),
+			},
+		},
+	};
+}

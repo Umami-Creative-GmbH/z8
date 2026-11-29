@@ -370,6 +370,13 @@ async function attemptChangedEmail(
 }
 
 export {
+	type PersonalDetailsExport,
+	type PersonalDetailsExportEntry,
+	type PersonalDetailsExportRequest,
+	readPersonalDetailsForExport,
+} from "./export-read";
+
+export {
 	decidePersonalDetailsRequest,
 	listOwnPersonalDetailsRequests,
 	loadPersonalDetailsRequestCards,
