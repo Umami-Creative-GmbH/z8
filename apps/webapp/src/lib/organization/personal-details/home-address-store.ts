@@ -1,6 +1,7 @@
-import { and, desc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, sql } from "drizzle-orm";
 import { employeeHomeAddress } from "@/db/schema/personal-details";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import type { StoredEntryRecord } from "./bank-account-store";
 import type { HomeAddressValue } from "./home-address";
 
 /**
@@ -60,6 +61,35 @@ export async function loadHomeAddressHistory(
 		.where(ofEmployee(scope))
 		.orderBy(desc(employeeHomeAddress.validFrom));
 	return rows.map((row) => ({ validFrom: row.validFrom, value: valueOf(row) }));
+}
+
+/**
+ * The employee's home address history in the organization with who recorded
+ * each entry, earliest valid-from first: for the personal data export (#2111).
+ */
+export async function loadHomeAddressRecords(
+	db: Reader,
+	scope: Scope,
+): Promise<(StoredHomeAddressEntry & StoredEntryRecord)[]> {
+	const rows = await db
+		.select({
+			...columns,
+			createdAt: employeeHomeAddress.createdAt,
+			createdBy: employeeHomeAddress.createdBy,
+			updatedAt: employeeHomeAddress.updatedAt,
+			updatedBy: employeeHomeAddress.updatedBy,
+		})
+		.from(employeeHomeAddress)
+		.where(ofEmployee(scope))
+		.orderBy(asc(employeeHomeAddress.validFrom));
+	return rows.map((row) => ({
+		validFrom: row.validFrom,
+		value: valueOf(row),
+		createdAt: row.createdAt,
+		createdBy: row.createdBy,
+		updatedAt: row.updatedAt,
+		updatedBy: row.updatedBy,
+	}));
 }
 
 /**

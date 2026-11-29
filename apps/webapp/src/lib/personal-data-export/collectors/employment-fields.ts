@@ -800,7 +800,11 @@ export const employmentFieldGuide: PersonalDataFieldGuide = (t) => {
 	};
 };
 
-/** The personal details parts (#2074): bank accounts, health insurance and the change requests. */
+/**
+ * The personal details parts (#2074): bank accounts, health insurance and the
+ * change requests; home addresses, children and their requests, emergency
+ * contacts and the private phone number (#2111).
+ */
 function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalDataPartGuide> {
 	const common = (...names: Parameters<typeof commonFieldExplanations>[1]) =>
 		commonFieldExplanations(t, names);
@@ -819,15 +823,12 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 			"personalDataExport.readme.fields.employment.personalDetails.ended",
 			"Whether this entry ended the previous one: from valid_from no value applies, so its other fields are empty.",
 		);
-	const request = () => ({
+	// A child request (#2111) has every field of a dated part's request but valid_from.
+	const requestWithoutValidFrom = () => ({
 		...common("id", "created_at"),
 		status: t(
 			"personalDataExport.readme.fields.employment.personalDetailsRequests.status",
 			"Where the request stands: open, approved, rejected, withdrawn (by you) or cancelled (by the app, for example when your employment ended).",
-		),
-		valid_from: t(
-			"personalDataExport.readme.fields.employment.personalDetailsRequests.validFrom",
-			"The first day you asked the change to apply from (YYYY-MM-DD).",
 		),
 		reason: t(
 			"personalDataExport.readme.fields.employment.personalDetailsRequests.reason",
@@ -852,6 +853,13 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 		approval_workflow_id: t(
 			"personalDataExport.readme.fields.employment.personalDetailsRequests.approvalWorkflowId",
 			"The approval the request went through (its id in approvals.json, workflows).",
+		),
+	});
+	const request = () => ({
+		...requestWithoutValidFrom(),
+		valid_from: t(
+			"personalDataExport.readme.fields.employment.personalDetailsRequests.validFrom",
+			"The first day you asked the change to apply from (YYYY-MM-DD).",
 		),
 	});
 
@@ -967,6 +975,200 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				requested_betriebsnummer: t(
 					"personalDataExport.readme.fields.employment.healthInsuranceChangeRequests.requestedBetriebsnummer",
 					"The Betriebsnummer of the insurer you picked from the list; empty for a typed or private insurer.",
+				),
+			},
+		},
+		home_addresses: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.homeAddresses.summary",
+				"Your home address as recorded by the organization over time: every entry, ended and future ones included.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				valid_from: validFrom(),
+				in_force: inForce(),
+				ended: ended(),
+				street: t(
+					"personalDataExport.readme.fields.employment.homeAddresses.street",
+					"The street and house number, if recorded.",
+				),
+				additional_line: t(
+					"personalDataExport.readme.fields.employment.homeAddresses.additionalLine",
+					"An additional address line, such as c/o or a building, if recorded.",
+				),
+				postal_code: t(
+					"personalDataExport.readme.fields.employment.homeAddresses.postalCode",
+					"The postal code.",
+				),
+				city: t("personalDataExport.readme.fields.employment.homeAddresses.city", "The city."),
+				country: t(
+					"personalDataExport.readme.fields.employment.homeAddresses.country",
+					"The country, as a two-letter ISO 3166-1 code (for example DE).",
+				),
+			},
+		},
+		home_address_change_requests: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.homeAddressChangeRequests.summary",
+				"Every change to your home address you asked for, with its decision.",
+			),
+			fields: {
+				...request(),
+				original_street: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.originalStreet",
+					"The street and house number of the home address that applied on valid_from when you asked; empty when none did.",
+				),
+				original_additional_line: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.originalAdditionalLine",
+					"The additional line of that home address, if it had one.",
+				),
+				original_postal_code: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.originalPostalCode",
+					"The postal code of that home address.",
+				),
+				original_city: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.originalCity",
+					"The city of that home address.",
+				),
+				original_country: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.originalCountry",
+					"The country of that home address, as a two-letter ISO 3166-1 code.",
+				),
+				requested_street: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.requestedStreet",
+					"The street and house number you asked for, if any.",
+				),
+				requested_additional_line: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.requestedAdditionalLine",
+					"The additional line you asked for, if any.",
+				),
+				requested_postal_code: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.requestedPostalCode",
+					"The postal code you asked for.",
+				),
+				requested_city: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.requestedCity",
+					"The city you asked for.",
+				),
+				requested_country: t(
+					"personalDataExport.readme.fields.employment.homeAddressChangeRequests.requestedCountry",
+					"The country you asked for, as a two-letter ISO 3166-1 code.",
+				),
+			},
+		},
+		children: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.children.summary",
+				"Your children as the organization records them now. A removed child is no longer listed here; your requests below keep what they asked about. They are kept while you work as an External Contractor, though not shown in the app then.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				id: t(
+					"personalDataExport.readme.fields.employment.children.id",
+					"The child's identifier; child_change_requests names it in child_id.",
+				),
+				first_name: t(
+					"personalDataExport.readme.fields.employment.children.firstName",
+					"The child's first name.",
+				),
+				last_name: t(
+					"personalDataExport.readme.fields.employment.children.lastName",
+					"The child's last name, if recorded.",
+				),
+				date_of_birth: t(
+					"personalDataExport.readme.fields.employment.children.dateOfBirth",
+					"The child's date of birth (YYYY-MM-DD).",
+				),
+				gender: t(
+					"personalDataExport.readme.fields.employment.children.gender",
+					"The child's gender (male, female or other), if recorded.",
+				),
+			},
+		},
+		child_change_requests: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.childChangeRequests.summary",
+				"Every child you asked to add, correct or remove, with its decision. Such a request has no valid-from: an approved one applies at once.",
+			),
+			fields: {
+				...requestWithoutValidFrom(),
+				action: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.action",
+					"What you asked for: add a child, correct a recorded child, or remove one.",
+				),
+				child_id: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.childId",
+					"The recorded child a correction or removal is about (its id in children, while it is recorded); empty for an addition.",
+				),
+				original_first_name: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.originalFirstName",
+					"The child's first name as recorded when you asked; empty for an addition.",
+				),
+				original_last_name: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.originalLastName",
+					"The child's last name as recorded when you asked, if one was.",
+				),
+				original_date_of_birth: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.originalDateOfBirth",
+					"The child's date of birth as recorded when you asked (YYYY-MM-DD).",
+				),
+				original_gender: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.originalGender",
+					"The child's gender as recorded when you asked, if one was.",
+				),
+				requested_first_name: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.requestedFirstName",
+					"The first name you asked for; empty for a removal.",
+				),
+				requested_last_name: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.requestedLastName",
+					"The last name you asked for, if any.",
+				),
+				requested_date_of_birth: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.requestedDateOfBirth",
+					"The date of birth you asked for (YYYY-MM-DD); empty for a removal.",
+				),
+				requested_gender: t(
+					"personalDataExport.readme.fields.employment.childChangeRequests.requestedGender",
+					"The gender you asked for, if any.",
+				),
+			},
+		},
+		emergency_contacts: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.emergencyContacts.summary",
+				"The people to call if something happens to you at work, at most two, as you or an administrator entered them. They are deleted when your employment ends.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				position: t(
+					"personalDataExport.readme.fields.employment.emergencyContacts.position",
+					"1 or 2: the order you gave your emergency contacts in.",
+				),
+				name: t(
+					"personalDataExport.readme.fields.employment.emergencyContacts.name",
+					"The contact's name.",
+				),
+				relationship: t(
+					"personalDataExport.readme.fields.employment.emergencyContacts.relationship",
+					"How the contact relates to you, for example partner or mother.",
+				),
+				phone_number: t(
+					"personalDataExport.readme.fields.employment.emergencyContacts.phoneNumber",
+					"The contact's phone number.",
+				),
+			},
+		},
+		private_phone_number: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",
+				"The private phone number you chose to give the organization, if any. It is deleted when your employment ends.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				phone_number: t(
+					"personalDataExport.readme.fields.employment.privatePhoneNumber.phoneNumber",
+					"The phone number.",
 				),
 			},
 		},
