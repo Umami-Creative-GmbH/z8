@@ -9,3 +9,34 @@ ALTER TABLE "personal_details_change_request" ADD CONSTRAINT "personalDetailsCha
 					("child_action" IS NOT DISTINCT FROM 'add' AND ("child_id" IS NULL OR "status" = 'approved') AND "proposed" IS NOT NULL)
 					OR ("child_action" IS NOT DISTINCT FROM 'correct' AND "child_id" IS NOT NULL AND "proposed" IS NOT NULL)
 					OR ("child_action" IS NOT DISTINCT FROM 'remove' AND "child_id" IS NOT NULL AND "proposed" IS NULL AND "reason" IS NOT NULL))));
+--> statement-breakpoint
+-- Additions approved under 0363 kept no child id. Their approval audited the request
+-- id and the child it created in one row: take the child from the one approval row of
+-- the request's organization and employee, and leave it unknown when there is none or
+-- more than one. Only approval rows are read as JSON (other rows' metadata need not be).
+WITH "approval" AS MATERIALIZED (
+	SELECT "organization_id", "employee_id", "metadata"
+	FROM "audit_log"
+	WHERE "action" = 'personal_details.request_approved'
+		AND "entity_type" = 'employee'
+		AND "employee_id" IS NOT NULL
+		AND "metadata" IS NOT NULL
+), "added_child" AS (
+	SELECT "organization_id", "employee_id",
+		"metadata"::jsonb ->> 'requestId' AS "request_id",
+		min("metadata"::jsonb ->> 'childId') AS "child_id"
+	FROM "approval"
+	GROUP BY 1, 2, 3
+	HAVING count(*) = 1
+)
+UPDATE "personal_details_change_request" AS "request"
+SET "child_id" = "added_child"."child_id"::uuid
+FROM "added_child"
+WHERE "request"."part" = 'child'
+	AND "request"."child_action" = 'add'
+	AND "request"."status" = 'approved'
+	AND "request"."child_id" IS NULL
+	AND "added_child"."organization_id" = "request"."organization_id"
+	AND "added_child"."employee_id" = "request"."employee_id"
+	AND "added_child"."request_id" = "request"."id"::text
+	AND "added_child"."child_id" ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';

@@ -21,10 +21,14 @@ import {
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import {
+	ADDITIONAL_LINE_MAX_LENGTH,
+	CITY_MAX_LENGTH,
 	HOME_ADDRESS_COUNTRIES,
 	type HomeAddressErrors,
 	type HomeAddressInput,
+	POSTAL_CODE_MAX_LENGTH,
 	parseHomeAddress,
+	STREET_MAX_LENGTH,
 } from "@/lib/organization/personal-details/home-address";
 import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
@@ -202,12 +206,12 @@ export function HomeAddressForm({
 				{textField(
 					"street",
 					t("settings.personalDetails.homeAddress.street", "Street and house number"),
-					{ autoComplete: "address-line1", maxLength: 200, wide: true },
+					{ autoComplete: "address-line1", maxLength: STREET_MAX_LENGTH, wide: true },
 				)}
 				{textField(
 					"additionalLine",
 					t("settings.personalDetails.homeAddress.additionalLine", "Additional line (optional)"),
-					{ autoComplete: "address-line2", maxLength: 200, wide: true },
+					{ autoComplete: "address-line2", maxLength: ADDITIONAL_LINE_MAX_LENGTH, wide: true },
 				)}
 				{textField(
 					"postalCode",
@@ -215,13 +219,13 @@ export function HomeAddressForm({
 					{
 						required: true,
 						autoComplete: "postal-code",
-						maxLength: 40,
+						maxLength: POSTAL_CODE_MAX_LENGTH,
 					},
 				)}
 				{textField("city", t("settings.personalDetails.homeAddress.city", "City"), {
 					required: true,
 					autoComplete: "address-level2",
-					maxLength: 200,
+					maxLength: CITY_MAX_LENGTH,
 				})}
 				<form.Field name="country" validators={addressValidators("country")}>
 					{(field) => (
