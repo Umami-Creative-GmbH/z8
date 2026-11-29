@@ -4,7 +4,7 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization, user } from "@/db/auth-schema";
-import { employee, employeeEmploymentPeriod } from "@/db/schema";
+import { employee, employeeEmploymentPeriod, team } from "@/db/schema";
 import {
 	equipmentAssignment,
 	equipmentCaseHoldEvent,
@@ -54,6 +54,11 @@ import {
 	effectiveHandover,
 } from "./corrections";
 import { effectiveEquipmentDeadline } from "./deadlines";
+import {
+	equipmentPickerColumns,
+	equipmentPickerPerson,
+	equipmentPickerTeamJoin,
+} from "./picker-person";
 import { equipmentCoversContext, readEquipmentEndingContexts } from "./endings";
 import { applyItemReadiness, readItemReadiness } from "./readiness";
 import {
@@ -1177,18 +1182,18 @@ export async function readEquipment(
 		const detail = scope.kind === "assignment";
 		const employees = await tx
 			.select({
+				...equipmentPickerColumns,
 				id: employee.id,
-				userId: employee.userId,
 				firstName: user.firstName,
 				lastName: user.lastName,
 				name: user.name,
-				image: user.image,
 				current: employeeHasOrganizationAccess(calendar.now),
 				currentScope: equipmentSubjectScope(access, calendar.now, false),
 				deactivatedAt: employee.deactivatedAt,
 			})
 			.from(employee)
 			.innerJoin(user, eq(user.id, employee.userId))
+			.leftJoin(team, equipmentPickerTeamJoin)
 			.where(
 				and(
 					eq(employee.organizationId, actor.organizationId),
@@ -1205,10 +1210,7 @@ export async function readEquipment(
 			employees.map((e) => [
 				e.id,
 				{
-					id: e.id,
-					userId: e.userId,
-					name: buildAuthUserDisplayName(e),
-					image: e.image ?? null,
+					...equipmentPickerPerson({ ...e, name: buildAuthUserDisplayName(e) }),
 					former: !e.current,
 					canIssue: staffView && e.current && e.currentScope,
 				},
@@ -1771,17 +1773,7 @@ export async function readEquipment(
 			today: today.toString(),
 			assignments,
 			availableItems,
-			employees: staffView
-				? [...employeeMap.values()].map(
-						({ id, name, image, former, canIssue }) => ({
-							id,
-							name,
-							image,
-							former,
-							canIssue,
-						}),
-					)
-				: [],
+			employees: staffView ? [...employeeMap.values()] : [],
 			types,
 		};
 	});

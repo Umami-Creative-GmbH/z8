@@ -20,6 +20,7 @@ import {
 	heldAssignment,
 	ids,
 	issue,
+	pickerEmployee,
 	stubLayoutApis,
 	view,
 } from "./testing/equipment-view.test-fixture";
@@ -66,7 +67,7 @@ const transferView: EquipmentView = {
 	...view,
 	employees: [
 		...view.employees,
-		{ id: ids.jamie, name: "Jamie New", image: null, former: false },
+		pickerEmployee(ids.jamie, "Jamie New", false),
 	],
 	assignments: [
 		{
