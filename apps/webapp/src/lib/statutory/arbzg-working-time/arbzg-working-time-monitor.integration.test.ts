@@ -842,6 +842,160 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			]);
 		});
 
+		it("shows and acknowledges the same finding of a window longer than 24 weeks", async () => {
+			const org = await onCall.organization("s7w");
+			const adminUser = await fx.user("s7w-admin");
+			const long = await employee(org, "long");
+			// Exactly 480 minutes per Werktag over the last 24 weeks (576 on five weekdays); only the
+			// two ten-hour weeks before them, 1 to 14 June, exceed the average over 26.
+			await workOn(org, long, datesOf("2026-06-01", "2026-06-14", MON_FRI), "07:00", "17:00");
+			await workOn(org, long, datesOf("2026-06-15", "2026-11-29", MON_FRI), "07:00", "16:36");
+			const listed = async () =>
+				w48Of(
+					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+					long.employeeId,
+				)?.finding;
+			expect(await listed()).toBeUndefined();
+
+			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
+
+			const finding = await listed();
+			if (!finding) throw new Error("expected the W48 finding");
+			expect(finding).toMatchObject({
+				periodStart: "2026-06-01",
+				periodEnd: "2026-11-30",
+				average: {
+					rule: "standard",
+					windowWeeks: 26,
+					windowStart: "2026-06-01",
+					workedMinutes: 75_120,
+					eligibleDays: 156,
+					limitMinutes: 74_880,
+				},
+			});
+			const inboxItem = async (includeResolved: boolean) =>
+				(
+					await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, includeResolved })
+				).items.find(
+					(item) =>
+						item.reviewDomain === "arbzg_working_time" &&
+						item.employeeId === long.employeeId &&
+						item.subjectKey === W48_KEY,
+				);
+			expect(await inboxItem(false)).toMatchObject({
+				acknowledgementStatus: "none",
+				periodStart: "2026-06-01",
+			});
+
+			// The inbox reads eight weeks, the acknowledgement one: both load the whole window.
+			const record = await acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: finding.inputFingerprint,
+				reason: "Reviewed under the agreement",
+				now: NOW,
+			});
+
+			expect(record.inputFingerprint).toBe(finding.inputFingerprint);
+			expect((await listed())?.acknowledgement?.status).toBe("current");
+			expect(await inboxItem(false)).toBeUndefined();
+			expect(await inboxItem(true)).toMatchObject({ acknowledgementStatus: "current" });
+		});
+
+		it("judges a flagged night worker over an agreed window longer than four weeks", async () => {
+			const org = await onCall.organization("s7e");
+			const nightWorker = await employee(org, "night", { nightWorker: true });
+			const unflagged = await employee(org, "unflagged");
+			// Ten-hour nights in the first four of the eight agreed weeks, exactly 480 minutes per
+			// Werktag in the last four: the statutory four weeks are not exceeded.
+			for (const who of [nightWorker, unflagged]) {
+				await workOn(org, who, datesOf("2026-10-05", "2026-10-30", MON_FRI), "21:00", "07:00");
+				await workOn(org, who, datesOf("2026-11-02", "2026-11-27", MON_FRI), "21:00", "06:36");
+			}
+			const list = () => listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+			expect(w48Of(await list(), nightWorker.employeeId)).toBeUndefined();
+
+			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
+
+			const items = await list();
+			expect(w48Of(items, nightWorker.employeeId)?.finding).toMatchObject({
+				periodStart: "2026-10-05",
+				periodEnd: "2026-11-30",
+				legalReference: "§ 3 Satz 2, § 6 Abs. 2, § 7 ArbZG",
+				adminDetail: {
+					facts: { rule: "night_worker", windowWeeks: 8, agreementReference: METALL },
+				},
+				average: {
+					rule: "night_worker",
+					windowWeeks: 8,
+					windowStart: "2026-10-05",
+					workedMinutes: 23_520,
+					eligibleDays: 48,
+					limitMinutes: 23_040,
+				},
+			});
+			expect(w48Of(items, unflagged.employeeId)).toBeUndefined();
+		});
+
+		it("loads the whole night-worker window when it is longer than the standard one", async () => {
+			const org = await onCall.organization("s7h");
+			const adminUser = await fx.user("s7h-admin");
+			const nightWorker = await employee(org, "night", { nightWorker: true });
+			// Ten-hour nights only before the four standard weeks, exactly 480 minutes per Werktag
+			// within them: only the whole twelve weeks are exceeded.
+			await workOn(
+				org,
+				nightWorker,
+				datesOf("2026-09-07", "2026-10-30", MON_FRI),
+				"21:00",
+				"07:00",
+			);
+			await workOn(
+				org,
+				nightWorker,
+				datesOf("2026-11-02", "2026-11-27", MON_FRI),
+				"21:00",
+				"06:36",
+			);
+			await deviate(org, { standardWindowWeeks: 4, nightWorkerWindowWeeks: 12 });
+
+			// One judged week: nothing but the longest window sets how far back it reads.
+			const [evaluation] = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [nightWorker.employeeId],
+				weeks: { from: W48, toExclusive: "2026-11-30" },
+			});
+
+			const finding = evaluation?.findings[0];
+			expect(finding?.average).toMatchObject({
+				rule: "night_worker",
+				windowWeeks: 12,
+				windowStart: "2026-09-07",
+				workedMinutes: 35_520,
+				eligibleDays: 72,
+				limitMinutes: 34_560,
+			});
+			const listed = w48Of(
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+				nightWorker.employeeId,
+			);
+			if (!listed) throw new Error("expected the W48 finding");
+			expect(listed.finding.inputFingerprint).toBe(finding?.inputFingerprint);
+			await expect(
+				acknowledgeArbzgWorkingTimeFinding(db, {
+					organizationId: org.id,
+					actorUserId: adminUser.userId,
+					employeeId: nightWorker.employeeId,
+					weekStart: W48,
+					expectedInputFingerprint: listed.finding.inputFingerprint,
+					reason: "Reviewed under the agreement",
+					now: NOW,
+				}),
+			).resolves.toMatchObject({ subjectKey: W48_KEY });
+		});
+
 		it("makes acknowledgements stale when the deviation changes, even only its agreement reference", async () => {
 			const org = await onCall.organization("s7a");
 			const adminUser = await fx.user("s7a-admin");

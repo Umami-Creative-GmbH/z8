@@ -45,6 +45,7 @@ import {
 	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
+import type { ArbzgAveragingDeviation } from "../arbzg-deviation";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
 import { employeeWorkRows } from "../employee-time";
@@ -52,7 +53,7 @@ import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { daysOf } from "../on-call/facts";
 import { loadOnCallReleasedDays } from "../on-call/released-days";
-import { type ArbzgAveragingDeviation, loadOrganizationStatutoryPreferences } from "../preferences";
+import { loadOrganizationStatutoryPreferences } from "../preferences";
 import type { StatutoryThresholdKey } from "../threshold-catalog";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";

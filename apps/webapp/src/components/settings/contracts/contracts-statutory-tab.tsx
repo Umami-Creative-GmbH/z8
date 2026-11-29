@@ -62,19 +62,18 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import {
-	formatMinuteOfDayForPreference,
-	MINUTES_PER_DAY,
-	WORKING_STUDENT_DAYTIME_STEP_MINUTES,
-} from "@/lib/statutory/daytime-band";
-import {
 	ARBZG_DEVIATION_MAX_WEEKS,
 	ARBZG_DEVIATION_MIN_WEEKS,
 	ARBZG_DEVIATION_REFERENCE_MAX_LENGTH,
 	type ArbzgAveragingDeviation,
 	isArbzgDeviationWindowWeeks,
-	type StatutoryPreferenceRefusal,
-	type StatutoryPreferences,
-} from "@/lib/statutory/preferences";
+} from "@/lib/statutory/arbzg-deviation";
+import {
+	formatMinuteOfDayForPreference,
+	MINUTES_PER_DAY,
+	WORKING_STUDENT_DAYTIME_STEP_MINUTES,
+} from "@/lib/statutory/daytime-band";
+import type { StatutoryPreferenceRefusal, StatutoryPreferences } from "@/lib/statutory/preferences";
 import { invalidateOrganizationStatutoryFindings } from "./statutory-review-query-keys";
 import type { StatutoryBaselineView } from "@/lib/statutory/settings-overview";
 import type {

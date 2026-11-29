@@ -6,10 +6,12 @@ import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
-import { isWorkingStudentDaytimeMinute } from "@/lib/statutory/daytime-band";
 import {
 	ARBZG_DEVIATION_REFERENCE_MAX_LENGTH,
 	isArbzgDeviationWindowWeeks,
+} from "@/lib/statutory/arbzg-deviation";
+import { isWorkingStudentDaytimeMinute } from "@/lib/statutory/daytime-band";
+import {
 	type StatutoryPreferences,
 	saveOrganizationStatutoryPreferences,
 } from "@/lib/statutory/preferences";
