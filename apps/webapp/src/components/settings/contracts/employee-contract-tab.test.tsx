@@ -25,6 +25,7 @@ vi.mock("@tolgee/react", () => ({
 				fallback,
 			),
 	}),
+	useTolgee: () => ({ getLanguage: () => "en" }),
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
