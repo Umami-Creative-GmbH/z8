@@ -31,6 +31,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 			isDefault: true,
 		});
 	});
@@ -49,6 +50,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 		});
 		const saved = await saveOrganizationStatutoryPreferences(db, {
 			organizationId: orgA.id,
@@ -59,6 +61,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 420,
 			workingStudentDaytimeEndMinute: 1140,
+			arbzgDeviation: null,
 		});
 
 		// The audit log records what the save replaced.
@@ -66,6 +69,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			warningThresholdPercent: 70,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 			isDefault: false,
 		});
 		expect(await loadOrganizationStatutoryPreferences(db, orgA.id)).toEqual({
@@ -75,6 +79,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 420,
 			workingStudentDaytimeEndMinute: 1140,
+			arbzgDeviation: null,
 			isDefault: false,
 		});
 		expect(await loadOrganizationStatutoryPreferences(db, orgB.id)).toMatchObject({
@@ -83,6 +88,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 			isDefault: true,
 		});
 	});
@@ -101,6 +107,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: true,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 		});
 
 		expect(saved.previous).toMatchObject({ applyJarbschgToMinorContractors: false });
@@ -124,11 +131,13 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			criticalThresholdPercent: 95,
 			blockJarbschgShiftPublish: false,
 			applyJarbschgToMinorContractors: false,
+			arbzgDeviation: null,
 		};
 		await saveOrganizationStatutoryPreferences(db, {
 			...base,
 			workingStudentDaytimeStartMinute: 420,
 			workingStudentDaytimeEndMinute: 1140,
+			arbzgDeviation: null,
 		});
 
 		for (const [start, end, refusal] of [
@@ -153,6 +162,94 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 		expect(await loadOrganizationStatutoryPreferences(db, org.id)).toMatchObject({
 			workingStudentDaytimeStartMinute: 420,
 			workingStudentDaytimeEndMinute: 1140,
+			arbzgDeviation: null,
+		});
+	});
+
+	describe("§ 7 ArbZG averaging deviation (#2130)", () => {
+		const statutory = {
+			warningThresholdPercent: 80,
+			criticalThresholdPercent: 95,
+			blockJarbschgShiftPublish: false,
+			applyJarbschgToMinorContractors: false,
+			workingStudentDaytimeStartMinute: 360,
+			workingStudentDaytimeEndMinute: 1080,
+		};
+		const metall = {
+			agreementReference: "MTV Metall NRW, § 3 Nr. 2",
+			standardWindowWeeks: 52,
+			nightWorkerWindowWeeks: 8,
+		};
+
+		it("stores both periods and the agreement per organization, returning the one it replaced", async () => {
+			const orgA = await fx.organization("a");
+			const orgB = await fx.organization("b");
+			const admin = await fx.user("admin");
+
+			const first = await saveOrganizationStatutoryPreferences(db, {
+				...statutory,
+				organizationId: orgA.id,
+				actorUserId: admin.userId,
+				arbzgDeviation: { ...metall, agreementReference: "  MTV Metall NRW, § 3 Nr. 2  " },
+			});
+			expect(first.previous.arbzgDeviation).toBeNull();
+			expect(first.arbzgDeviation).toEqual(metall);
+
+			const second = await saveOrganizationStatutoryPreferences(db, {
+				...statutory,
+				organizationId: orgA.id,
+				actorUserId: admin.userId,
+				arbzgDeviation: { ...metall, standardWindowWeeks: 26 },
+			});
+			expect(second.previous.arbzgDeviation).toEqual(metall);
+			expect((await loadOrganizationStatutoryPreferences(db, orgA.id)).arbzgDeviation).toEqual({
+				...metall,
+				standardWindowWeeks: 26,
+			});
+			expect((await loadOrganizationStatutoryPreferences(db, orgB.id)).arbzgDeviation).toBeNull();
+
+			// Removing the deviation returns to the statutory windows.
+			const removed = await saveOrganizationStatutoryPreferences(db, {
+				...statutory,
+				organizationId: orgA.id,
+				actorUserId: admin.userId,
+				arbzgDeviation: null,
+			});
+			expect(removed.previous.arbzgDeviation).toEqual({ ...metall, standardWindowWeeks: 26 });
+			expect((await loadOrganizationStatutoryPreferences(db, orgA.id)).arbzgDeviation).toBeNull();
+		});
+
+		it("refuses a deviation without a reference or outside 1–52 weeks, keeping the stored one", async () => {
+			const org = await fx.organization("a");
+			const admin = await fx.user("admin");
+			const base = { ...statutory, organizationId: org.id, actorUserId: admin.userId };
+			await saveOrganizationStatutoryPreferences(db, { ...base, arbzgDeviation: metall });
+
+			for (const [arbzgDeviation, refusal] of [
+				[{ ...metall, agreementReference: " " }, "statutory_arbzg_deviation_reference_invalid"],
+				[{ ...metall, standardWindowWeeks: 53 }, "statutory_arbzg_deviation_weeks_out_of_range"],
+				[{ ...metall, nightWorkerWindowWeeks: 0 }, "statutory_arbzg_deviation_weeks_out_of_range"],
+			] as const) {
+				await expect(
+					saveOrganizationStatutoryPreferences(db, { ...base, arbzgDeviation }),
+				).rejects.toMatchObject({ refusal });
+			}
+			// The table's own check holds the same rule for writes that bypass the module.
+			for (const update of [
+				"arbzg_deviation_standard_window_weeks = 53",
+				"arbzg_deviation_agreement_reference = NULL",
+				"arbzg_deviation_agreement_reference = ' '",
+			]) {
+				await expect(
+					pool.query(
+						`UPDATE organization_statutory_preference SET ${update} WHERE organization_id = $1`,
+						[org.id],
+					),
+				).rejects.toThrow(/organization_statutory_preference_arbzg_deviation_check/);
+			}
+			expect((await loadOrganizationStatutoryPreferences(db, org.id)).arbzgDeviation).toEqual(
+				metall,
+			);
 		});
 	});
 
@@ -200,6 +297,7 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			applyJarbschgToMinorContractors: false,
 			workingStudentDaytimeStartMinute: 360,
 			workingStudentDaytimeEndMinute: 1080,
+			arbzgDeviation: null,
 		});
 
 		await expect(attempt).rejects.toBeInstanceOf(ValidationError);
