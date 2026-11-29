@@ -266,6 +266,26 @@ export function equipmentItemScope(
  and (not ${equipmentItem.inCustody} or not ea.received) and (${equipmentAssignmentScope(access, sql`ea`)}))`;
 }
 
+/** Authority over one item: the same decision that governs its availability controls. */
+export async function equipmentCoversItem(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	access: Awaited<ReturnType<typeof equipmentAccess>>,
+	itemId: string,
+) {
+	const [covered] = await tx
+		.select({ id: equipmentItem.id })
+		.from(equipmentItem)
+		.where(
+			and(
+				eq(equipmentItem.organizationId, actor.organizationId),
+				eq(equipmentItem.id, itemId),
+				equipmentItemScope(access),
+			),
+		);
+	return !!covered;
+}
+
 /** Navigation consumes the same live authority without loading any equipment history. */
 export async function readEquipmentNavigation(
 	db: typeof database,

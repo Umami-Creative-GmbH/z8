@@ -249,3 +249,16 @@ it("explains an empty record", () => {
 	expect(screen.getByText("No equipment recorded")).toBeTruthy();
 	expect(screen.queryByRole("heading", { name: "To return" })).toBeNull();
 });
+
+it("opens the assignment a holder's label scan was sent to (#2103)", () => {
+	render(
+		<PersonalEquipment
+			data={{ ...personal, assignments: [own({}), returned] }}
+			openAssignmentId="returned"
+		/>,
+	);
+	expect(screen.getByRole("button", { name: /L-RETURNED/ }).getAttribute("aria-expanded")).toBe(
+		"true",
+	);
+	expect(screen.getByRole("button", { name: /L-02/ }).getAttribute("aria-expanded")).toBe("false");
+});

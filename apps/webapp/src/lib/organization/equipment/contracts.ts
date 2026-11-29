@@ -558,6 +558,14 @@ export interface EquipmentView {
 	}[];
 	types: { id: string; name: string }[];
 }
+/**
+ * One individually identified item's page (#2103): staff with authority over the
+ * item get its facts and its retained, in-scope assignments; its current holder
+ * without that authority is pointed to their own assignment instead.
+ */
+export type EquipmentItemRead =
+	| { kind: "item"; item: EquipmentReadinessItemView; view: EquipmentView }
+	| { kind: "holder"; assignmentId: string };
 
 export const equipmentOfficerChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({

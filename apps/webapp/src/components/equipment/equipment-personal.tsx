@@ -33,15 +33,21 @@ import {
 function PersonalRow({
 	assignment,
 	data,
+	defaultOpen,
 }: {
 	assignment: EquipmentAssignmentView;
 	data: EquipmentView;
+	defaultOpen?: boolean;
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
 	const corrections = assignment.corrections ?? [];
 	return (
-		<Collapsible render={<li />} className="[content-visibility:auto]">
+		<Collapsible
+			render={<li />}
+			defaultOpen={defaultOpen}
+			className="[content-visibility:auto]"
+		>
 			<CollapsibleTrigger className="group grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 text-left hover:bg-muted/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-6 @4xl/main:grid-cols-[minmax(0,1fr)_9rem_10rem_10rem_auto]">
 				<span className="min-w-0 [&_.truncate]:whitespace-normal [&_.truncate]:wrap-anywhere">
 					<ItemIdentity assignment={assignment} />
@@ -160,10 +166,12 @@ function PersonalGroup({
 	title,
 	assignments,
 	data,
+	openAssignmentId,
 }: {
 	title: string;
 	assignments: EquipmentAssignmentView[];
 	data: EquipmentView;
+	openAssignmentId?: string;
 }) {
 	const { t } = useTranslate();
 	if (!assignments.length) return null;
@@ -186,6 +194,7 @@ function PersonalGroup({
 							key={assignment.id}
 							assignment={assignment}
 							data={data}
+							defaultOpen={assignment.id === openAssignmentId}
 						/>
 					))}
 				</ul>
@@ -197,9 +206,16 @@ function PersonalGroup({
 /**
  * The employee's own equipment (#1572), read-only: what to return and by when,
  * what is theirs to keep, and what came back or was closed. Each row opens its
- * handover history in place.
+ * handover history in place. `openAssignmentId` opens one row, such as the
+ * assignment a holder's equipment label scan was sent to (#2103).
  */
-export function PersonalEquipment({ data }: { data: EquipmentView }) {
+export function PersonalEquipment({
+	data,
+	openAssignmentId,
+}: {
+	data: EquipmentView;
+	openAssignmentId?: string;
+}) {
 	const { t } = useTranslate();
 	const locale = useLocale();
 	const groups = groupPersonalAssignments(data.assignments, locale);
@@ -213,11 +229,13 @@ export function PersonalEquipment({ data }: { data: EquipmentView }) {
 							title={t("settings.equipment.personal.toReturn", "To return")}
 							assignments={groups.toReturn}
 							data={data}
+							openAssignmentId={openAssignmentId}
 						/>
 						<PersonalGroup
 							title={t("settings.equipment.personal.keep", "Yours to keep")}
 							assignments={groups.keep}
 							data={data}
+							openAssignmentId={openAssignmentId}
 						/>
 						<PersonalGroup
 							title={t(
@@ -226,6 +244,7 @@ export function PersonalEquipment({ data }: { data: EquipmentView }) {
 							)}
 							assignments={groups.closed}
 							data={data}
+							openAssignmentId={openAssignmentId}
 						/>
 					</>
 				) : (

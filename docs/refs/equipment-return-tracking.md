@@ -12,6 +12,13 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
 - The full CI-mode webapp production build passed with `CIRCLE_NODE_TOTAL=3` (two prerender workers). Compilation, TypeScript and all prerendering completed. Existing `my-documents` prerender logs occurred without failing the build. The default machine-wide worker count consumed excessive memory, so the bounded build was used without changing application configuration.
 - Authenticated live application and real delivery smoke checks, and remote Tolgee sync/pull, remain unrun because Phase/auth, delivery and Tolgee system credentials are unavailable. English defaults and local extraction checks are verified. No live retention cleanup ran.
 
+## Item page implementation (#2103)
+
+- `/equipment/items/[itemId]` is the permanent label target (ADR 0014). The proxy's usual locale redirect opens the bare path in the reader's language; `equipmentItemHref` builds it, and `equipmentReturnPath` accepts it so an assignment opened from the page leads back to it. Items tab rows open it.
+- `getEquipmentItem` reads through `readEquipment`'s `item` scope, inside the same locked transaction. Authority is `equipmentCoversItem`, the item-scope decision behind the availability controls. Without it, a reader whose employee holds the item (an unreceived assignment) gets `{ kind: "holder", assignmentId }`, and the page redirects to `/my-equipment?assignment=<id>`, which opens that row. Everything else, including equipment switched off, is `AuthorizationError`, so the page reads as not found.
+- The view lists the item's retained assignments within the reader's assignment scope, the item's readiness row and, when it is issuable, only that item in `availableItems`. It offers no quantity types, registration types or historical entry. Issue (preselected), record receipt, clear, mark unavailable and retire reuse `changeEquipment` and the existing forms, so self-receipt, readiness and chronology rules still apply. `EquipmentItemDetail` takes `photos` and `labelAction` slots for #2104 and #2105.
+- `item-read.integration.test.ts` drives the public read against PostgreSQL: scope and the fence, foreign organization, missing item, switched-off feature, holder redirect, issue/receipt, self-receipt, retired/archived and cleaned history. Route, component, Items-row, My equipment and proxy tests cover the page.
+
 ## Return settlement (#1591)
 
 - `organization/equipment/settlement.ts` derives the outstanding return, receivable quantity and received flag. Commands apply receipts and closures through the module. Correction replay settles effective records through the same invariant check. Both persist the resulting counters.

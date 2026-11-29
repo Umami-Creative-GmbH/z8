@@ -15,7 +15,11 @@ import {
 	equipmentFiltersSchema,
 	equipmentSetupDetailSchema,
 } from "./contracts";
-import { applyEquipmentChange, readEquipment } from "./custody";
+import {
+	applyEquipmentChange,
+	readEquipment,
+	readEquipmentItem,
+} from "./custody";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -244,6 +248,35 @@ export async function getEquipmentAssignment(assignmentId: unknown) {
 						kind: "assignment",
 						assignmentId: parsed.data,
 					}),
+				)
+				.pipe(
+					Effect.mapError((error) =>
+						error.cause instanceof AuthorizationError ? error.cause : error,
+					),
+				);
+		}),
+	);
+}
+
+/**
+ * One individually identified item's page (#2103), the target of its label.
+ * Another organization's, an out-of-scope or a missing item, and equipment
+ * switched off, come back as `AuthorizationError`; its current holder without
+ * authority over it gets `{ kind: "holder" }` with their own assignment.
+ */
+export async function getEquipmentItem(itemId: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const parsed = z.uuid().safeParse(itemId);
+			if (!parsed.success)
+				return yield* Effect.fail(
+					new ValidationError({ message: "Invalid item reference." }),
+				);
+			const database = yield* DatabaseService;
+			return yield* database
+				.query("equipment.item", () =>
+					readEquipmentItem(database.db, actor, parsed.data),
 				)
 				.pipe(
 					Effect.mapError((error) =>
