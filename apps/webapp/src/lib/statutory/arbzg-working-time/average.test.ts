@@ -23,7 +23,7 @@ function window(pattern: DayPattern) {
 			employed: true,
 			arbzgApplies: true,
 			publicHoliday: false,
-			approvedAbsence: false,
+			approvedAbsence: "none",
 			workedMinutes: 0,
 			...pattern(day),
 		});
@@ -133,20 +133,39 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 		const result = judge(
 			window((date) =>
 				vacation(date)
-					? { approvedAbsence: true }
+					? { approvedAbsence: "full_day" }
 					: { workedMinutes: date.dayOfWeek <= 5 ? 600 : 0 },
 			),
 		);
 		expect(result).toMatchObject({ workedMinutes: 22 * 3_000, eligibleDays: 22 * 6 });
 	});
 
-	it("counts a day with partial absence and completed work like any other day", () => {
+	it("counts an absence day with completed work like any other day", () => {
+		for (const approvedAbsence of ["partial_day", "full_day"] as const) {
+			const result = judge(
+				window((date) =>
+					date.toString() === "2026-11-23" ? { approvedAbsence, workedMinutes: 240 } : {},
+				),
+			);
+			expect(result).toMatchObject({ workedMinutes: 240, eligibleDays: 144 });
+		}
+	});
+
+	it("counts a half-day absence without work as a Werktag with no worked minutes", () => {
+		// Only an approved full-day absence is neutral: a half day off still leaves a Werktag.
 		const result = judge(
 			window((date) =>
-				date.toString() === "2026-11-23" ? { approvedAbsence: true, workedMinutes: 240 } : {},
+				date.toString() === "2026-11-23"
+					? { approvedAbsence: "partial_day" }
+					: { workedMinutes: date.dayOfWeek <= 5 ? 576 : 0 },
 			),
 		);
-		expect(result).toMatchObject({ workedMinutes: 240, eligibleDays: 144 });
+		expect(result).toMatchObject({
+			workedMinutes: 69_120 - 576,
+			eligibleDays: 144,
+			limitMinutes: 69_120,
+			exceeded: false,
+		});
 	});
 
 	it("leaves days outside employment and outside the ArbZG out of both totals", () => {

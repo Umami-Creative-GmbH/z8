@@ -226,6 +226,7 @@
       },
       "domain": {
         "apprenticeship": "Freistellung von Auszubildenden (BBiG)",
+        "arbzgWorkingTime": "Arbeitszeitdurchschnitt (§ 3 ArbZG)",
         "minijob": "Minijob-Grenze",
         "onCall": "Arbeit auf Abruf (§ 12 TzBfG)",
         "shortTerm": "Grenze für kurzfristige Beschäftigung",

@@ -40,9 +40,11 @@ allocated to employee-local days by the payroll credit rule at each clock-in's s
 compared with `480 × eligible Werktage`, unrounded; only a greater total is a finding, always
 critical, never in warning tiers. A Werktag is Monday to Saturday, free Saturdays included, minus
 assigned public holidays; work on Sundays and holidays still counts. Days outside an employee stint,
-outside the ArbZG (executive exempt, a minor) and approved absences without work are neutral: in
-neither total. A week whose window starts before the employment is **insufficient history**, not
-judged. The week's last employee day decides whether the ArbZG applies; contractors and minors are
+outside the ArbZG (executive exempt, a minor) and approved full-day absences without work are
+neutral: in neither total; a half day off still counts as a Werktag. A week whose window starts
+before the employment is **insufficient history**, not judged; an employee whose recorded work the
+payroll credit rule cannot allocate (stored minutes that disagree with the interval) gets
+**unresolvable records** for each week, not judged, while the rest of the roster still is. The week's last employee day decides whether the ArbZG applies; contractors and minors are
 never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
 clock-out. A rolling window can be stricter than the period an employer applies.
 _Avoid_: calling the 48-hour week a statutory weekly limit

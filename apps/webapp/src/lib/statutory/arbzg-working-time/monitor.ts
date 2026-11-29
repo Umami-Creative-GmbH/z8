@@ -56,6 +56,7 @@ import {
 	type ArbzgWorkingTimeDay,
 	type ArbzgWorkingTimeResult,
 	type ArbzgWorkingTimeRule,
+	arbzgWorkingTimeWindowOf,
 	judgeArbzgWorkingTimeWindow,
 } from "./average";
 
@@ -245,10 +246,17 @@ export async function evaluateArbzgWorkingTime(
 		const contracts = contractsByEmployee.get(employeeId) ?? new Map();
 		const birthday = birthdays.get(employeeId) ?? null;
 		const releasedDays = released.get(employeeId);
-		const minutesByDate = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
-			startDate: fromKey,
-			throughDate: lastKey,
-		});
+		// One unresolvable record (stored minutes that disagree with its interval) leaves only this
+		// employee's weeks unjudged, never the rest of the roster.
+		let minutesByDate: ReadonlyMap<string, number> | null;
+		try {
+			minutesByDate = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
+				startDate: fromKey,
+				throughDate: lastKey,
+			});
+		} catch {
+			minutesByDate = null;
+		}
 		const facts = new Map<string, ArbzgWorkingTimeDay>();
 		for (const day of days) {
 			const date = day.toString();
@@ -259,8 +267,13 @@ export async function evaluateArbzgWorkingTime(
 				employed: isEmployeeDay(contract),
 				arbzgApplies: arbzgAppliesOn(contract, birthday, day),
 				publicHoliday: releasedDays?.holidays.has(date) ?? false,
-				approvedAbsence: reason === "paid_absence" || reason === "unpaid_absence",
-				workedMinutes: minutesByDate.get(date) ?? 0,
+				approvedAbsence:
+					reason !== "paid_absence" && reason !== "unpaid_absence"
+						? "none"
+						: releasedDays?.partialAbsenceDays.has(date)
+							? "partial_day"
+							: "full_day",
+				workedMinutes: minutesByDate?.get(date) ?? 0,
 			});
 		}
 
@@ -272,6 +285,13 @@ export async function evaluateArbzgWorkingTime(
 				.toReversed()
 				.find((day) => facts.get(day.toString())?.employed);
 			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
+			if (minutesByDate === null) {
+				results.push({
+					...arbzgWorkingTimeWindowOf({ ...week, weekStart: week.monday }),
+					status: "unresolvable_records",
+				});
+				continue;
+			}
 			const result = judgeArbzgWorkingTimeWindow({
 				weekStart: week.monday,
 				windowWeeks: week.windowWeeks,
@@ -360,7 +380,16 @@ function findingOf(
 		legalReference: "§ 3 Satz 2 ArbZG",
 		summary: {
 			tier: "exceeded",
-			usedPercent: Math.max(101, Math.floor((result.workedMinutes * 100) / result.limitMinutes)),
+			// A window without Werktage (all neutral, Sunday work only) has a zero limit: no
+			// percentage of it, the used and limit minutes say it all.
+			...(result.limitMinutes > 0
+				? {
+						usedPercent: Math.max(
+							101,
+							Math.floor((result.workedMinutes * 100) / result.limitMinutes),
+						),
+					}
+				: {}),
 			used: { unit: "minutes", value: result.workedMinutes },
 			limit: { unit: "minutes", value: result.limitMinutes },
 		},

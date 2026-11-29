@@ -35,6 +35,7 @@ import type {
 } from "@/lib/statutory/arbzg-working-time/monitor";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { exactHoursAndMinutes } from "./arbzg-working-time-format";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	arbzgWorkingTimeReviewsQueryKey,
@@ -44,7 +45,6 @@ import {
 	InvalidatedAcknowledgementNotice,
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
-import { hours } from "./working-student-format";
 import { AcknowledgementBadge } from "./working-student-monitor-card";
 
 const ACKNOWLEDGE_REFUSALS = {
@@ -211,7 +211,7 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 			<p className="text-muted-foreground">
 				{t(
 					"settings.contracts.arbzgWorkingTime.reviews.window",
-					"{range}: {worked} hours worked against {limit} hours allowed ({days} Werktage × {daily} hours, {weeks}-week standard window).",
+					"{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week standard window).",
 					{
 						range: formatPlainDateRange(
 							parsePlainDate(average.windowStart),
@@ -219,10 +219,10 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 							locale,
 							"dateMedium",
 						),
-						worked: hours(average.workedMinutes, locale),
-						limit: hours(average.limitMinutes, locale),
+						worked: exactHoursAndMinutes(average.workedMinutes, locale),
+						limit: exactHoursAndMinutes(average.limitMinutes, locale),
 						days: average.eligibleDays,
-						daily: hours(average.averageDailyMinutes, locale),
+						daily: exactHoursAndMinutes(average.averageDailyMinutes, locale),
 						weeks: average.windowWeeks,
 					},
 				)}
@@ -240,14 +240,10 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 						<li key={day.date} className="flex justify-between gap-2 tabular-nums">
 							<span>{formatPlainDate(parsePlainDate(day.date), locale, "dateMedium")}</span>
 							<span>
-								{t(
-									"settings.contracts.arbzgWorkingTime.reviews.dayAbove",
-									"{worked} h (+{excess} h)",
-									{
-										worked: hours(day.workedMinutes, locale),
-										excess: hours(day.excessMinutes, locale),
-									},
-								)}
+								{t("settings.contracts.arbzgWorkingTime.reviews.dayAbove", "{worked} (+{excess})", {
+									worked: exactHoursAndMinutes(day.workedMinutes, locale),
+									excess: exactHoursAndMinutes(day.excessMinutes, locale),
+								})}
 							</span>
 						</li>
 					))}

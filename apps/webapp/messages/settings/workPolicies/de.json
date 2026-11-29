@@ -31,6 +31,28 @@
         "executiveExemptNote": "Leitende Angestellte (im Sinne von § 5 Abs. 3 BetrVG, § 18 Abs. 1 Nr. 1 ArbZG): Keine Prüfungen nach dem ArbZG für Erwachsene, keine automatischen Pausenabzüge oder Pausenerinnerungen. Verwenden Sie dies nur für Mitarbeitende, die diese Definition erfüllen; Teamleiter und andere Führungskräfte tun dies in der Regel nicht. Der Jugendarbeitsschutz (JArbSchG) gilt weiterhin, solange die Person unter 18 Jahre alt ist.",
         "standard": "Standard (ArbZG gilt)"
       },
+      "arbzgWorkingTime": {
+        "loadFailed": "Die Prüfungen zum Arbeitszeitdurchschnitt konnten nicht geladen werden.",
+        "reviews": {
+          "acknowledge": "Bestätigen",
+          "acknowledged": "Woche bestätigt",
+          "changed": "Die Zahlen des Zeitraums haben sich seit dem Öffnen der Prüfungen geändert. Prüfen Sie die aktualisierten Zahlen und bestätigen Sie erneut.",
+          "dayAbove": "{worked} (+{excess})",
+          "daysAbove": "{count, plural, one {# Tag über 8 Stunden} other {# Tage über 8 Stunden}}",
+          "description": "Wochen, deren gleitender 24-Wochen-Zeitraum im Durchschnitt mehr als 8 Stunden je Werktag ergibt (§ 3 ArbZG). Der gleitende Zeitraum kann strenger sein als der Ausgleichszeitraum Ihres Unternehmens; bestätigen Sie eine Woche, sobald Sie sie geprüft haben.",
+          "empty": "Keine Woche über dem Arbeitszeitdurchschnitt zur Prüfung vorhanden.",
+          "legalNote": "Rechtlicher Hinweis (optional)",
+          "notFound": "Diese Woche weist die Auffälligkeit nicht mehr auf. Laden Sie die Prüfungen neu.",
+          "reason": "Grund",
+          "reasonPlaceholder": "z. B. innerhalb des im Unternehmen angewandten Sechsmonatszeitraums ausgeglichen",
+          "reasonRequired": "Begründen Sie, warum diese Woche bestätigt wird.",
+          "title": "Arbeitszeitdurchschnitt über 8 Stunden je Werktag",
+          "window": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger Standardzeitraum)."
+        },
+        "severity": {
+          "critical": "Kritisch"
+        }
+      },
       "balanceMode": {
         "excluded": "Ausgeschlossen (Externer Auftragnehmer, kein Arbeitszeitkonto)",
         "tracked": "Erfasster Saldo",
@@ -484,6 +506,7 @@
         "dismiss": "Verwerfen",
         "domain": {
           "all": "Alle",
+          "arbzgWorkingTime": "Arbeitszeitdurchschnitt",
           "label": "Bereich",
           "migrationDeparture": "Migration & Austritt",
           "minijob": "Minijob",
@@ -715,6 +738,7 @@
         },
         "domain": {
           "apprenticeship": "Auszubildende (BBiG)",
+          "arbzgWorkingTime": "Arbeitszeitdurchschnitt (§ 3 ArbZG)",
           "minijob": "Minijob (§ 8 SGB IV)",
           "onCall": "Arbeit auf Abruf (§ 12 TzBfG)",
           "shortTerm": "Kurzfristige Beschäftigung",
@@ -725,6 +749,8 @@
         "effectiveRange": "{from} – {until}",
         "empty": "Keine gesetzlichen Vorgaben verfügbar.",
         "key": {
+          "arbzgAverageDaily": "Durchschnittliche Arbeitszeit je Werktag",
+          "arbzgAverageWindow": "Ausgleichszeitraum",
           "minijobMonthlyLimit": "Monatliche Verdienstgrenze",
           "minijobUnforeseeableMonths": "Unvorhersehbare Überschreitungsmonate pro 12 Monate",
           "minijobUnforeseeableMultiplier": "Maximaler Verdienst in einem Überschreitungsmonat",

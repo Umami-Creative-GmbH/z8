@@ -31,6 +31,28 @@
         "executiveExemptNote": "Executive exempt (leitende Angestellte as defined in § 5 Abs. 3 BetrVG, § 18 Abs. 1 Nr. 1 ArbZG): no adult ArbZG checks, automatic break deductions or break reminders. Use it only for employees who meet that definition; team leads and other managers usually do not. Youth protection (JArbSchG) still applies while the employee is under 18.",
         "standard": "Standard (ArbZG applies)"
       },
+      "arbzgWorkingTime": {
+        "loadFailed": "Could not load the working-time average reviews.",
+        "reviews": {
+          "acknowledge": "Acknowledge",
+          "acknowledged": "Week acknowledged",
+          "changed": "The window's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
+          "dayAbove": "{worked} (+{excess})",
+          "daysAbove": "{count, plural, one {# day above 8 hours} other {# days above 8 hours}}",
+          "description": "Weeks whose rolling 24-week window averages more than 8 hours per Werktag (§ 3 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
+          "empty": "No week above the working-time average to review.",
+          "legalNote": "Legal note (optional)",
+          "notFound": "This week no longer has the finding. Reload the reviews.",
+          "reason": "Reason",
+          "reasonPlaceholder": "e.g. compensated within the six-month period the company applies",
+          "reasonRequired": "Explain why this week is acknowledged.",
+          "title": "Working-time average above 8 hours per Werktag",
+          "window": "{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week standard window)."
+        },
+        "severity": {
+          "critical": "Critical"
+        }
+      },
       "balanceMode": {
         "excluded": "Excluded (External Contractor, no work balance)",
         "tracked": "Tracked balance",
@@ -484,6 +506,7 @@
         "dismiss": "Dismiss",
         "domain": {
           "all": "All",
+          "arbzgWorkingTime": "Working-Time Average",
           "label": "Area",
           "migrationDeparture": "Migration & Departure",
           "minijob": "Minijob",
@@ -715,6 +738,7 @@
         },
         "domain": {
           "apprenticeship": "Apprentices (BBiG)",
+          "arbzgWorkingTime": "Working-time average (§ 3 ArbZG)",
           "minijob": "Minijob (§ 8 SGB IV)",
           "onCall": "On-call work (§ 12 TzBfG)",
           "shortTerm": "Short-term employment",
@@ -725,6 +749,8 @@
         "effectiveRange": "{from} – {until}",
         "empty": "No statutory baselines are available.",
         "key": {
+          "arbzgAverageDaily": "Average working time per Werktag",
+          "arbzgAverageWindow": "Averaging window",
           "minijobMonthlyLimit": "Monthly earnings limit",
           "minijobUnforeseeableMonths": "Unforeseeable exceedance months per 12 months",
           "minijobUnforeseeableMultiplier": "Maximum earnings in an exceedance month",

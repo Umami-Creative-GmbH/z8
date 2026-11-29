@@ -194,6 +194,122 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		expect(evaluation?.findings).toEqual([]);
 	});
 
+	it("counts a half day off without work as a Werktag and a full day off as neutral", async () => {
+		const org = await onCall.organization("f");
+		const halves = await employee(org, "halves");
+		// 576 minutes on five weekdays is exactly 480 per Werktag.
+		const off = (date: string) =>
+			date === "2026-11-16" || date === "2026-11-17" || date === "2026-11-23";
+		await workOn(
+			org,
+			halves,
+			datesOf("2026-06-01", "2026-11-29", MON_FRI).filter((date) => !off(date)),
+			"07:00",
+			"16:36",
+		);
+		// An afternoon off on the 16th, the whole 17th; a single morning off on the 23rd.
+		await onCall.absence(org, halves, {
+			type: "vacation",
+			startDate: "2026-11-16",
+			startPeriod: "pm",
+			endDate: "2026-11-17",
+		});
+		await onCall.absence(org, halves, {
+			type: "vacation",
+			startDate: "2026-11-23",
+			startPeriod: "am",
+			endDate: "2026-11-23",
+			endPeriod: "am",
+		});
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [halves.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		// 144 Werktage less the full-day 17th; the half days on the 16th and 23rd still count.
+		expect(evaluation?.results).toEqual([
+			expect.objectContaining({
+				status: "judged",
+				eligibleDays: 143,
+				workedMinutes: 69_120 - 3 * 576,
+				exceeded: false,
+			}),
+		]);
+	});
+
+	it("isolates an unresolvable work record to its employee and still judges everyone else", async () => {
+		const org = await onCall.organization("g");
+		const broken = await employee(org, "broken");
+		await tenHourWeekdays(org, broken);
+		// 22:00–06:00 is 480 minutes, stored as 420: the payroll rule cannot split it across days.
+		await onCall.work(org, broken, {
+			date: "2026-11-28",
+			startTime: "22:00",
+			endTime: "06:00",
+			durationMinutes: 420,
+		});
+		const long = await employee(org, "long");
+		await tenHourWeekdays(org, long);
+
+		const evaluations = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [broken.employeeId, long.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		const brokenEvaluation = evaluations.find((e) => e.employeeId === broken.employeeId);
+		expect(brokenEvaluation).toEqual({
+			employeeId: broken.employeeId,
+			results: [
+				{
+					status: "unresolvable_records",
+					subjectKey: W48_KEY,
+					rule: "standard",
+					windowWeeks: 24,
+					windowStart: "2026-06-15",
+					windowEnd: "2026-11-29",
+				},
+			],
+			findings: [],
+		});
+		const longEvaluation = evaluations.find((e) => e.employeeId === long.employeeId);
+		expect(longEvaluation?.findings.map((finding) => finding.subjectKey)).toEqual([W48_KEY]);
+
+		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		expect(w48Of(items, long.employeeId)).toBeDefined();
+		expect(items.some((item) => item.finding.employeeId === broken.employeeId)).toBe(false);
+	});
+
+	it("reports a window without Werktage but with Sunday work without a percentage of its zero limit", async () => {
+		const org = await onCall.organization("h");
+		const sundays = await employee(org, "sundays");
+		// Parental leave over the whole window; four hours on its last Sunday.
+		await onCall.absence(org, sundays, {
+			type: "parental",
+			startDate: "2026-06-01",
+			endDate: "2026-11-29",
+		});
+		await onCall.work(org, sundays, { date: "2026-11-29", startTime: "10:00", endTime: "14:00" });
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [sundays.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		expect(evaluation?.results).toEqual([
+			expect.objectContaining({ eligibleDays: 0, limitMinutes: 0, workedMinutes: 240 }),
+		]);
+		// No percentage of a zero limit: used and limit say it all.
+		expect(evaluation?.findings[0]?.summary).toEqual({
+			tier: "exceeded",
+			used: { unit: "minutes", value: 240 },
+			limit: { unit: "minutes", value: 0 },
+		});
+	});
+
 	it("acknowledges a week, goes stale when its work changes, and shows in the inbox of its organization only", async () => {
 		const org = await onCall.organization("d");
 		const other = await onCall.organization("e");

@@ -161,7 +161,13 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 		async work(
 			org: OnCallOrganization,
 			who: FixtureEmployee,
-			input: { date: string; startTime: string; endTime: string },
+			input: {
+				date: string;
+				startTime: string;
+				endTime: string;
+				/** Stored minutes that disagree with the interval (an unresolvable record). */
+				durationMinutes?: number;
+			},
 		): Promise<void> {
 			const start = localInstant(input.date, input.startTime, org.timezone);
 			let end = localInstant(input.date, input.endTime, org.timezone);
@@ -201,7 +207,7 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 						clockInId,
 						asDate(start),
 						asDate(end),
-						start.until(end).total("minutes"),
+						input.durationMinutes ?? start.until(end).total("minutes"),
 					],
 				),
 			);
@@ -252,6 +258,9 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 				status?: "approved" | "pending";
 				/** Sick absences only; null like legacy sick leave when omitted. */
 				sickDetail?: "child_sick" | "with_certificate" | "without_certificate" | "other";
+				/** Half days: `pm` starts at noon, `am` ends at noon; full days when omitted. */
+				startPeriod?: "full_day" | "am" | "pm";
+				endPeriod?: "full_day" | "am" | "pm";
 			},
 		): Promise<void> {
 			const categoryId = randomUUID();
@@ -261,14 +270,16 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 				[categoryId, org.id, input.type, input.type, input.type === "home_office"],
 			);
 			await admin.query(
-				`INSERT INTO absence_entry (employee_id, organization_id, category_id, start_date, end_date, status, sick_detail, updated_at)
-				 VALUES ($1, $2, $3, $4, $5, $6, $7, now())`,
+				`INSERT INTO absence_entry (employee_id, organization_id, category_id, start_date, start_period, end_date, end_period, status, sick_detail, updated_at)
+				 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, now())`,
 				[
 					who.employeeId,
 					org.id,
 					categoryId,
 					input.startDate,
+					input.startPeriod ?? "full_day",
 					input.endDate,
+					input.endPeriod ?? "full_day",
 					input.status ?? "approved",
 					input.sickDetail ?? null,
 				],

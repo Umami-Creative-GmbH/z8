@@ -35,9 +35,40 @@ export interface OnCallReleasedDays {
 	readonly sickLeaves: readonly { readonly startDate: string; readonly endDate: string }[];
 	/** Assigned public holidays in the range. */
 	readonly holidays: ReadonlySet<string>;
+	/**
+	 * Absence days of the range that only a morning or afternoon half released: no absence covers
+	 * the whole day. The on-call readers release them whole; the ArbZG average does not.
+	 */
+	readonly partialAbsenceDays: ReadonlySet<string>;
 }
 
-const NONE: OnCallReleasedDays = { reasonByDay: new Map(), sickLeaves: [], holidays: new Set() };
+const NONE: OnCallReleasedDays = {
+	reasonByDay: new Map(),
+	sickLeaves: [],
+	holidays: new Set(),
+	partialAbsenceDays: new Set(),
+};
+
+/**
+ * Whether an absence covers only half of `day`: a single day with one half (`am`/`am` or
+ * `pm`/`pm`), an afternoon start or a morning end, as `countAbsenceDays` counts it.
+ */
+function isHalfDayOf(
+	absence: {
+		readonly startDate: string;
+		readonly endDate: string;
+		readonly startPeriod: string;
+		readonly endPeriod: string;
+	},
+	day: string,
+): boolean {
+	if (absence.startDate === absence.endDate) {
+		return absence.startPeriod !== "full_day" && absence.startPeriod === absence.endPeriod;
+	}
+	if (day === absence.startDate) return absence.startPeriod === "pm";
+	if (day === absence.endDate) return absence.endPeriod === "am";
+	return false;
+}
 
 /**
  * How far past the range follow-up sick leave is read. The § 3 Abs. 3 EFZG claim arises at most
@@ -105,7 +136,9 @@ export async function loadOnCallReleasedDays(
 		.select({
 			employeeId: absenceEntry.employeeId,
 			startDate: absenceEntry.startDate,
+			startPeriod: absenceEntry.startPeriod,
 			endDate: absenceEntry.endDate,
+			endPeriod: absenceEntry.endPeriod,
 			sickDetail: absenceEntry.sickDetail,
 			type: absenceCategory.type,
 			requiresWorkTime: absenceCategory.requiresWorkTime,
@@ -162,6 +195,11 @@ export async function loadOnCallReleasedDays(
 			}
 			return days;
 		};
+		const halfDays = new Set<string>();
+		const fullDays = new Set<string>();
+		const markCoverage = (absence: (typeof absences)[number], days: readonly string[]) => {
+			for (const day of days) (isHalfDayOf(absence, day) ? halfDays : fullDays).add(day);
+		};
 		const sickLeaves: { startDate: string; endDate: string }[] = [];
 		const childSickDays: string[] = [];
 		const own = absencesByEmployee.get(employeeId) ?? [];
@@ -174,14 +212,18 @@ export async function loadOnCallReleasedDays(
 			// replaces it. It is not their own illness, so no § 3 EFZG continued pay and no
 			// § 12 Abs. 4 TzBfG event.
 			if (absence.type === "sick" && absence.sickDetail === "child_sick") {
-				childSickDays.push(...daysOfAbsence(absence));
+				const days = daysOfAbsence(absence);
+				childSickDays.push(...days);
+				markCoverage(absence, days);
 				continue;
 			}
 			const reason = UNPAID_ABSENCE_TYPES.has(absence.type) ? "unpaid_absence" : "paid_absence";
 			if (absence.type === "sick") {
 				sickLeaves.push({ startDate: absence.startDate, endDate: absence.endDate });
 			}
-			for (const day of daysOfAbsence(absence)) release(day, reason);
+			const days = daysOfAbsence(absence);
+			markCoverage(absence, days);
+			for (const day of days) release(day, reason);
 		}
 		sickLeaves.push(
 			...followUpsOf(
@@ -203,7 +245,12 @@ export async function loadOnCallReleasedDays(
 			employeeId,
 			reasonByDay.size === 0 && sickLeaves.length === 0
 				? NONE
-				: { reasonByDay, sickLeaves, holidays },
+				: {
+						reasonByDay,
+						sickLeaves,
+						holidays,
+						partialAbsenceDays: new Set([...halfDays].filter((day) => !fullDays.has(day))),
+					},
 		);
 	}
 	return result;

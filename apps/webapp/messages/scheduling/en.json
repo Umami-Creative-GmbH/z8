@@ -226,6 +226,7 @@
       },
       "domain": {
         "apprenticeship": "Apprentice release (BBiG)",
+        "arbzgWorkingTime": "Working-time average (§ 3 ArbZG)",
         "minijob": "Minijob limit",
         "onCall": "On-call work (§ 12 TzBfG)",
         "shortTerm": "Short-term employment limit",
