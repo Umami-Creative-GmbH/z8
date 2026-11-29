@@ -42,7 +42,15 @@ export function explainVacationAllowance(input: {
 	const youthMinimum = youth?.raisedAllowance ? explainYouthMinimum(youth, input.locale, t) : null;
 	if (reason.kind === "none") {
 		// The youth minimum replaces the policy allowance, so its conversion is the one that matters.
-		const details = youthMinimum ?? conversion;
+		const raisedCustom =
+			youthMinimum && allowance.customAllowanceDays !== undefined
+				? t(
+						"common.vacationAllowance.customAllowanceRaised",
+						"custom allowance of {custom} days raised to the {youthMinimum}",
+						{ custom: allowance.customAllowanceDays, youthMinimum },
+					)
+				: null;
+		const details = raisedCustom ?? youthMinimum ?? conversion;
 		return details
 			? t("common.vacationAllowance.convertedSummary", "{allowance} days: {conversion}", {
 					allowance: allowance.days,
@@ -172,6 +180,41 @@ function explainEmployment(employment: ProratedEmployment, locale: string, t: Tr
 		parts.push(t("common.vacationAllowance.statutoryMinimumApplies", "statutory minimum applies"));
 	}
 	return parts.join(", ");
+}
+
+/**
+ * For HR only (#2137): the youth minimum could not be assessed because no birthday is recorded.
+ * Null when it was assessed or does not apply. Never shown to the employee.
+ */
+export function explainYouthMinimumAssessment(input: {
+	allowance: ProratedAllowance;
+	t: Translate;
+}): string | null {
+	if (!input.allowance.statutoryMinimum?.youthNotAssessed) return null;
+	return input.t(
+		"common.vacationAllowance.youthMinimumNotAssessed",
+		"Youth minimum (§ 19 Abs. 2 JArbSchG) not assessed: no birthday is recorded. Add it if the employee may be under 18.",
+	);
+}
+
+/**
+ * The warning beside a custom allowance below the year's youth floor (#2137): saving still
+ * succeeds, and the balance reads the allowance as the floor. Null when it is not below.
+ */
+export function explainCustomAllowanceBelowYouthFloor(input: {
+	/** The entered custom allowance; empty when none is set. */
+	customAnnualDays: string;
+	allowance: ProratedAllowance | undefined;
+	t: Translate;
+}): string | null {
+	const floor = input.allowance?.youthFloorDays;
+	const custom = Number.parseFloat(input.customAnnualDays);
+	if (floor === undefined || !Number.isFinite(custom) || custom >= floor) return null;
+	return input.t(
+		"common.vacationAllowance.customBelowYouthMinimum",
+		"Below the youth minimum (§ 19 Abs. 2 JArbSchG) of {floor} days. You can save it, but the balance uses {floor} days.",
+		{ floor },
+	);
 }
 
 /** "2 days overdrawn": approved vacation beyond the balance. Null when nothing is overdrawn. */

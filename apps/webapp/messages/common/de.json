@@ -565,6 +565,8 @@
     "vacationAllowance": {
       "cappedAtFullAllowance": "auf den vollen Anspruch begrenzt",
       "convertedSummary": "{allowance} Tage: {conversion}",
+      "customAllowanceRaised": "individueller Anspruch von {custom} Tagen angehoben auf den {youthMinimum}",
+      "customBelowYouthMinimum": "Unter dem Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) von {floor} Tagen. Speichern ist möglich, der Saldo verwendet aber {floor} Tage.",
       "employmentMonths": "{months, plural, one {# voller Beschäftigungsmonat} other {# volle Beschäftigungsmonate}}",
       "lastWorkingDay": "letzter Arbeitstag {date}",
       "notEmployed": "{allowance} von {fullAllowance} Tagen: nicht beschäftigt im Jahr {year}",
@@ -576,7 +578,8 @@
       "workingDaysPerWeek": "{days, plural, one {# Arbeitstag pro Woche} other {# Arbeitstage pro Woche}}",
       "workingWeekConversion": "{reference} Referenztage umgerechnet in {weeks}",
       "workingWeekPeriod": "{week} von {start} bis {end}",
-      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage"
+      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage",
+      "youthMinimumNotAssessed": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) nicht geprüft: Es ist kein Geburtsdatum hinterlegt. Bitte ergänzen, falls die Person unter 18 sein könnte."
     },
     "validate": "Validieren",
     "validationError": "Validierungsfehler",

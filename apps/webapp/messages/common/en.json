@@ -565,6 +565,8 @@
     "vacationAllowance": {
       "cappedAtFullAllowance": "capped at the full allowance",
       "convertedSummary": "{allowance} days: {conversion}",
+      "customAllowanceRaised": "custom allowance of {custom} days raised to the {youthMinimum}",
+      "customBelowYouthMinimum": "Below the youth minimum (§ 19 Abs. 2 JArbSchG) of {floor} days. You can save it, but the balance uses {floor} days.",
       "employmentMonths": "{months, plural, one {# full employment month} other {# full employment months}}",
       "lastWorkingDay": "last working day {date}",
       "notEmployed": "{allowance} of {fullAllowance} days: not employed in {year}",
@@ -576,7 +578,8 @@
       "workingDaysPerWeek": "{days, plural, one {# working day per week} other {# working days per week}}",
       "workingWeekConversion": "{reference} reference days converted to {weeks}",
       "workingWeekPeriod": "{week} from {start} to {end}",
-      "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days"
+      "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days",
+      "youthMinimumNotAssessed": "Youth minimum (§ 19 Abs. 2 JArbSchG) not assessed: no birthday is recorded. Add it if the employee may be under 18."
     },
     "validate": "Validate",
     "validationError": "Validation error",

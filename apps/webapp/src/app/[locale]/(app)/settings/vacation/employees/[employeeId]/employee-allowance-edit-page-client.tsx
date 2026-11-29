@@ -1,6 +1,11 @@
 "use client";
 
-import { IconAlertCircle, IconDeviceFloppy, IconLoader2 } from "@tabler/icons-react";
+import {
+	IconAlertCircle,
+	IconAlertTriangle,
+	IconDeviceFloppy,
+	IconLoader2,
+} from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { use, useCallback, useEffect, useId, useRef, useState } from "react";
@@ -44,6 +49,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/user-avatar";
 import { useDisplayContext } from "@/hooks/use-display-context";
+import type { ProratedAllowance } from "@/lib/absences/prorated-allowance";
+import { explainCustomAllowanceBelowYouthFloor } from "@/lib/absences/prorated-allowance-explanation";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -145,6 +152,11 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 	const [balanceView, setBalanceView] =
 		useState<EmployeeVacationBalanceView | null>(null);
 	const currentYear = balanceView?.year ?? null;
+	// The loaded allowance, read when a save completes (#2137).
+	const allowanceRef = useRef<ProratedAllowance | undefined>(undefined);
+	useEffect(() => {
+		allowanceRef.current = balanceView?.balance?.allowance;
+	}, [balanceView]);
 	const [adjustmentSummary, setAdjustmentSummary] =
 		useState<EmployeeAdjustmentSummary>(EMPTY_ADJUSTMENT_SUMMARY);
 	// What each save step wrote since the last complete save, so a retry skips it.
@@ -245,6 +257,13 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 							"Employee allowance updated successfully",
 						),
 					);
+					// Saved, but below the youth minimum the balance applies instead (#2137).
+					const floorWarning = explainCustomAllowanceBelowYouthFloor({
+						customAnnualDays: value.customAnnualDays,
+						allowance: allowanceRef.current,
+						t,
+					});
+					if (floorWarning) toast.warning(floorWarning);
 					router.push("/settings/vacation/employees");
 				},
 				() => setLoading(false),
@@ -490,6 +509,7 @@ export function EmployeeAllowanceEditPageClient({
 									<VacationAllowanceExplanation
 										allowance={balance.allowance}
 										year={currentYear}
+										hrNotes
 									/>
 									<OverdrawnVacationBadge
 										overdrawnDays={balance.overdrawnDays}
@@ -522,6 +542,7 @@ export function EmployeeAllowanceEditPageClient({
 								policies={policies}
 								currentAssignment={currentAssignment}
 								defaultDays={defaultDays}
+								allowance={balance?.allowance}
 							/>
 
 							<Separator />
@@ -598,11 +619,14 @@ function AllowanceSettingsFields({
 	policies,
 	currentAssignment,
 	defaultDays,
+	allowance,
 }: {
 	form: EmployeeAllowanceFormApi;
 	policies: EmployeeAllowanceEditorState["policies"];
 	currentAssignment: EmployeeAllowanceEditorState["currentAssignment"];
 	defaultDays: string;
+	/** The year's allowance, whose youth floor a custom allowance is read as never below (#2137). */
+	allowance?: ProratedAllowance;
 }) {
 	const { t } = useTranslate();
 	const assignedPolicyId = useId();
@@ -701,6 +725,10 @@ function AllowanceSettingsFields({
 								{ days: defaultDays },
 							)}
 						</p>
+						<CustomAllowanceFloorWarning
+							customAnnualDays={field.state.value}
+							allowance={allowance}
+						/>
 						{field.state.meta.errors.length > 0 && (
 							<p className="text-sm text-destructive">
 								{field.state.meta.errors[0]}
@@ -743,6 +771,31 @@ function AllowanceSettingsFields({
 				)}
 			</form.Field>
 		</>
+	);
+}
+
+/**
+ * A warning, not a block (#2137): the entered custom allowance is below the year's youth minimum,
+ * which the balance applies instead.
+ */
+export function CustomAllowanceFloorWarning({
+	customAnnualDays,
+	allowance,
+}: {
+	customAnnualDays: string;
+	allowance: ProratedAllowance | undefined;
+}) {
+	const { t } = useTranslate();
+	const warning = explainCustomAllowanceBelowYouthFloor({ customAnnualDays, allowance, t });
+	if (!warning) return null;
+	return (
+		<p
+			role="status"
+			className="flex items-start gap-1.5 text-sm text-amber-700 dark:text-amber-400"
+		>
+			<IconAlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+			{warning}
+		</p>
 	);
 }
 

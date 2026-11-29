@@ -113,6 +113,11 @@ export interface EffectiveStatutoryMinimum {
 	 * when the youth minimum raises it. Equals `policyDays` without a youth minimum.
 	 */
 	days: number;
+	/**
+	 * No birthday is recorded although an employed date of the year is German-designated, so the
+	 * youth minimum could not be assessed (`ageOn` returns null, #2137). Only HR is told.
+	 */
+	youthNotAssessed?: true;
 }
 
 /** Werktage of the youth minimum by age on 1 January (§ 19 Abs. 2 JArbSchG), youngest first. */
@@ -147,7 +152,10 @@ export interface WorkingWeekConversion {
 export type FullAllowanceCause =
 	/** Employed for the whole year. */
 	| "full_year"
-	/** The employee has a custom allowance for the year, which is final. */
+	/**
+	 * The employee has a custom allowance for the year: the contractual amount, never prorated, but
+	 * never below the youth floor (`ProratedAllowance.youthFloorDays`, #2137).
+	 */
 	| "custom_allowance"
 	/** The policy's "Prorate in start and exit year" switch is off. */
 	| "proration_off"
@@ -211,10 +219,20 @@ export interface ProratedAllowance {
 	/**
 	 * The effective statutory minimum of the employee and year (#2135), for an employed year from
 	 * 2026 behind the rollout gate (`statutoryMinimumAssessed`), and whenever a youth minimum
-	 * applies. Also next to a custom allowance and on an accrual policy, which it does not floor
-	 * yet (#2137 and #2136 do). Absent, the policy's statutory minimum applies.
+	 * applies. Also next to a custom allowance (floored through `youthFloorDays`, #2137) and on an
+	 * accrual policy, which it does not floor yet (#2136 does). Absent, the policy's statutory
+	 * minimum applies.
 	 */
 	statutoryMinimum?: EffectiveStatutoryMinimum;
+	/**
+	 * The statutory days the youth minimum guarantees in the year (#2137): the statutory part of the
+	 * policy's allowance with the youth minimum, prorated like it in a year the employee joins or
+	 * leaves. A custom allowance is read as never less. Present whenever a youth minimum applies on
+	 * an annual policy, so HR can be warned before saving a custom allowance below it.
+	 */
+	youthFloorDays?: number;
+	/** The stored custom allowance, present when the youth floor raised it (#2137). */
+	customAllowanceDays?: number;
 }
 
 /** An `employee_employment_period` row. */
@@ -347,16 +365,16 @@ const WAITING_PERIOD_MONTHS = 6;
 /**
  * The vacation allowance of an employee for a year.
  *
- * A custom allowance is final. Otherwise the policy's allowance is prorated in a year the
- * employee joins or leaves: 1/12 per full employment month, a fraction of ½ day or more rounded up
- * (BUrlG §5(2)), and never below the statutory minimum once the waiting period is complete and
- * the employee does not leave by 30 June. Each employment is prorated on its own; together they
- * never exceed the full allowance.
+ * A custom allowance is the contractual amount: never prorated, but read as never below the
+ * youth floor of the year (#2137), without rewriting what is stored. Otherwise the policy's
+ * allowance is prorated in a year the employee joins or leaves: 1/12 per full employment month,
+ * a fraction of ½ day or more rounded up (BUrlG §5(2)), and never below the statutory minimum
+ * once the waiting period is complete and the employee does not leave by 30 June. Each
+ * employment is prorated on its own; together they never exceed the full allowance.
  *
  * The statutory minimum is the effective statutory minimum (#2135): the larger of the policy's
  * and the youth minimum (§ 19 Abs. 2 JArbSchG) over German-designated rates. It also floors the
- * full-year allowance. A custom allowance (#2137) and an accrual policy's allowance (#2136) are
- * not floored yet.
+ * full-year allowance. An accrual policy's allowance (#2136) is not floored yet.
  */
 export function resolveVacationAllowance(input: {
 	policy: ProrationPolicy;
@@ -388,10 +406,23 @@ export function resolveVacationAllowance(input: {
 			: null;
 
 	if (input.customAnnualDays != null && input.customAnnualDays !== "") {
-		const custom = full(Number.parseFloat(input.customAnnualDays), "custom_allowance");
+		const customDays = Number.parseFloat(input.customAnnualDays);
+		const custom = full(customDays, "custom_allowance");
 		if (input.year < FIRST_WORKING_WEEK_YEAR) return custom;
-		const { statutoryMinimum } = policyAllowance(input, youthWerktage);
-		return statutoryMinimum ? { ...custom, statutoryMinimum } : custom;
+		const policy = policyAllowance(input, youthWerktage);
+		const statutoryMinimum = withYouthAssessment(input, policy.statutoryMinimum);
+		if (!statutoryMinimum) return custom;
+		// The custom allowance is read as never below the youth floor; the stored value stays (#2137).
+		const youthFloorDays = youthFloorOf(input.policy, policy);
+		const raised = youthFloorDays !== undefined && youthFloorDays > customDays;
+		return {
+			...(raised ? full(youthFloorDays, "custom_allowance") : custom),
+			statutoryMinimum: statutoryMinimum.youth
+				? { ...statutoryMinimum, youth: { ...statutoryMinimum.youth, raisedAllowance: raised } }
+				: statutoryMinimum,
+			...(youthFloorDays !== undefined ? { youthFloorDays } : {}),
+			...(raised ? { customAllowanceDays: customDays } : {}),
+		};
 	}
 
 	if (input.year < FIRST_PRORATED_YEAR) {
@@ -399,16 +430,83 @@ export function resolveVacationAllowance(input: {
 	}
 
 	const allowance = policyAllowance(input, youthWerktage);
-	const youth = allowance.statutoryMinimum?.youth;
-	if (!youth || !allowance.statutoryMinimum) return allowance;
+	const assessed = withYouthAssessment(input, allowance.statutoryMinimum);
+	const youth = assessed?.youth;
+	if (!youth || !assessed)
+		return assessed ? { ...allowance, statutoryMinimum: assessed } : allowance;
 	// The youth minimum raised the allowance when the policy alone gives less.
 	const policyOnly = policyAllowance(input, null);
 	const raisedAllowance =
 		allowance.days > policyOnly.days || allowance.fullAllowance > policyOnly.fullAllowance;
+	const youthFloorDays = youthFloorOf(input.policy, allowance);
 	return {
 		...allowance,
-		statutoryMinimum: { ...allowance.statutoryMinimum, youth: { ...youth, raisedAllowance } },
+		statutoryMinimum: { ...assessed, youth: { ...youth, raisedAllowance } },
+		...(youthFloorDays !== undefined ? { youthFloorDays } : {}),
 	};
+}
+
+/**
+ * Marks the effective statutory minimum when no birthday is recorded but an employed date of the
+ * year is German-designated: the youth minimum could not be assessed (#2137).
+ */
+function withYouthAssessment(
+	input: Parameters<typeof resolveVacationAllowance>[0],
+	statutoryMinimum: EffectiveStatutoryMinimum | undefined,
+): EffectiveStatutoryMinimum | undefined {
+	if (!statutoryMinimum || input.birthday != null) return statutoryMinimum;
+	if (input.year < FIRST_WORKING_WEEK_YEAR) return statutoryMinimum;
+	const yearStart = Temporal.PlainDate.from({ year: input.year, month: 1, day: 1 });
+	const yearEnd = Temporal.PlainDate.from({ year: input.year, month: 12, day: 31 });
+	const inYear = employmentsInYear(input.employments, input.year);
+	const employed = inYear.length
+		? inYear.map((employment) => employedRange(employment, yearStart, yearEnd))
+		: [[yearStart, yearEnd] as const];
+	const german = (input.policy.allowanceRates ?? []).some(
+		(rate) =>
+			rate.germanStatutoryEntitlement &&
+			employed.some(
+				([from, through]) =>
+					comparePlainDates(parsePlainDate(rate.startDate), through) <= 0 &&
+					comparePlainDates(parsePlainDate(rate.endDate), from) >= 0,
+			),
+	);
+	return german ? { ...statutoryMinimum, youthNotAssessed: true } : statutoryMinimum;
+}
+
+/**
+ * The youth floor of the year (#2137): the statutory days of the policy's allowance with the
+ * youth minimum, by the same rules as that allowance (proration, waiting period, 30 June, one
+ * statutory minimum per year), rounded once upwards. Undefined without a youth minimum and on an
+ * accrual policy, whose floor is the accrual floor (#2136).
+ */
+function youthFloorOf(policy: ProrationPolicy, allowance: ProratedAllowance): number | undefined {
+	const effective = allowance.statutoryMinimum;
+	if (!effective?.youth || isAccrualPolicy(policy)) return undefined;
+	if (allowance.reason.kind === "not_employed") return 0;
+	if (allowance.reason.kind === "none") return effective.days;
+	const statutory = statutoryDaysOfEmployments(allowance.reason.employments, effective.days);
+	return roundDaysUp(Math.max(0, Math.min(allowance.days, statutory)));
+}
+
+/**
+ * The statutory days of a prorated year's employments: their statutory parts summed, but never
+ * more than one statutory minimum for the year (§ 6 Abs. 1 BUrlG rules out a second statutory
+ * entitlement in the same calendar year). That minimum is the year's effective statutory minimum,
+ * or a floor-eligible employment's own full minimum when it is larger. Unrounded.
+ */
+export function statutoryDaysOfEmployments(
+	employments: readonly ProratedEmployment[],
+	yearMinimum: number,
+): number {
+	const sum = employments.reduce((total, employment) => total + employment.statutoryDays, 0);
+	const flooredMinimum = Math.max(
+		0,
+		...employments
+			.filter((employment) => employment.floorEligible)
+			.map((employment) => employment.statutoryDays),
+	);
+	return Math.min(sum, Math.max(yearMinimum, flooredMinimum));
 }
 
 /**

@@ -523,7 +523,7 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 		});
 	});
 
-	it("leaves a custom allowance final but reports the effective minimum", () => {
+	it("floors a custom allowance at the youth minimum and reports the effective minimum (#2137)", () => {
 		const allowance = resolveVacationAllowance({
 			policy: {
 				defaultAnnualDays: "20",
@@ -537,7 +537,8 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			birthday: parsePlainDate("2010-06-01"),
 			year: 2026,
 		});
-		expect(allowance.days).toBe(18);
+		expect(allowance.days).toBe(25);
+		expect(allowance.customAllowanceDays).toBe(18);
 		expect(allowance.statutoryMinimum?.days).toBe(25);
 	});
 });
