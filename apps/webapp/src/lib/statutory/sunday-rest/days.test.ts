@@ -34,6 +34,27 @@ function shift(id: string, date: string, start: string, end: string): SundayRest
 	return { id, start: startAt, end: endAt };
 }
 
+/**
+ * `records` with every read of a start or end counted: how often the judgement looks at the work
+ * and plans it was given, a measure no machine's load can change.
+ */
+function counted<T extends { readonly start: Instant; readonly end: Instant | null }>(
+	records: readonly T[],
+	reads: { count: number },
+): T[] {
+	return records.map((record) => ({
+		...record,
+		get start() {
+			reads.count += 1;
+			return record.start;
+		},
+		get end() {
+			reads.count += 1;
+			return record.end;
+		},
+	}));
+}
+
 const day = parsePlainDate;
 const NOW = at("2026-02-11", "12:00"); // a Wednesday
 const NO_COVER = { start: "2026-02-11", endExclusive: "2026-02-11" };
@@ -206,10 +227,11 @@ describe("sundayRestDays", () => {
 		expect(days.statusOn(day("2026-06-14"))).toBe("worked");
 	});
 
-	it("judges an employee-year of about 500 work periods quickly", () => {
+	it("reads an employee-year of about 500 work periods once, not once per judged day", () => {
 		// Two periods every weekday and Saturday of 2026 up to `now`, plus ten Sundays, each day on
-		// its own shift; the year's remaining Sundays planned. Judging every Sunday of the year once must stay well inside a
-		// request's budget (it took over a second before each interval's days were precomputed).
+		// its own shift; the year's remaining Sundays planned. Each interval's days are worked out
+		// once: judging every Sunday of the year looks at no interval again (it took over a second
+		// when each day looked at all of them).
 		const now = at("2026-11-18", "11:00");
 		const periods: SundayRestWork[] = [];
 		const shifts: SundayRestPlannedShift[] = [];
@@ -228,23 +250,24 @@ describe("sundayRestDays", () => {
 		}
 		expect(periods.length).toBeGreaterThan(500);
 
-		const started = performance.now();
+		const reads = { count: 0 };
 		const days = sundayRestDays({
-			work: periods,
-			shifts,
+			work: counted(periods, reads),
+			shifts: counted(shifts, reads),
 			now,
 			timezone: ZONE,
 			coveredFuture: { start: "2026-11-18", endExclusive: "2027-01-01" },
 		});
+		const readsToPrepare = reads.count;
 		const statuses = sundaysOfYear(2026).map((sunday) => days.statusOn(sunday));
-		const elapsed = performance.now() - started;
 
 		expect(statuses.filter((status) => status === "worked")).toHaveLength(16);
 		expect(statuses.filter((status) => status === "free")).toHaveLength(36);
-		expect(elapsed).toBeLessThan(150);
+		expect(readsToPrepare).toBeGreaterThan(0);
+		expect(reads.count).toBe(readsToPrepare);
 	});
 
-	it("judges two years of a roster with a shift every day quickly", () => {
+	it("matches two years of work to a roster with a shift every day without trying every shift", () => {
 		// Through 31 March the review inbox judges the previous year too: a shift on every day of
 		// 2026 and 2027, two periods recorded on each day up to `now`. Matching work to its shift
 		// must not grow with work × shifts.
@@ -259,26 +282,18 @@ describe("sundayRestDays", () => {
 			periods.push(work(at(iso, "13:00"), at(iso, "17:30")));
 		}
 		const sundays = [...sundaysOfYear(2026), ...sundaysOfYear(2027)];
-		const judge = () => {
-			const days = sundayRestDays({
-				work: periods,
-				shifts,
-				now,
-				timezone: ZONE,
-				coveredFuture: { start: "2027-02-18", endExclusive: "2028-01-01" },
-			});
-			return sundays.map((sunday) => days.statusOn(sunday));
-		};
-		expect(judge().every((status) => status === "worked")).toBe(true);
-
-		// The best of a few runs, so a garbage collection pause does not decide it. About 20 ms
-		// here, against 33 ms when every period was matched against every shift.
-		let best = Number.POSITIVE_INFINITY;
-		for (let run = 0; run < 5; run += 1) {
-			const started = performance.now();
-			judge();
-			best = Math.min(best, performance.now() - started);
-		}
-		expect(best).toBeLessThan(60);
+		const reads = { count: 0 };
+		const days = sundayRestDays({
+			work: counted(periods, reads),
+			shifts: counted(shifts, reads),
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2027-02-18", endExclusive: "2028-01-01" },
+		});
+		expect(sundays.every((sunday) => days.statusOn(sunday) === "worked")).toBe(true);
+		// A handful of reads per period and shift; trying every shift for every period takes a
+		// thousand times as many.
+		expect(periods.length * shifts.length).toBeGreaterThan(500_000);
+		expect(reads.count).toBeLessThan(15 * (periods.length + shifts.length));
 	});
 });

@@ -14,6 +14,7 @@ import {
 	isNull,
 	lt,
 	lte,
+	min,
 	ne,
 	notInArray,
 	or,
@@ -30,6 +31,7 @@ import {
 	instantFromDate,
 	type PlainDate,
 	parsePlainDate,
+	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { type EmployeeTime, loadEmployeeTime } from "@/lib/engagement/engagement-stints";
@@ -308,6 +310,46 @@ async function loadSundayRestWork(
 		result.set(row.employeeId, records);
 	}
 	return result;
+}
+
+/**
+ * The day before which each employee worked on no day: the organization-local date of their first
+ * recorded work, two days earlier (event-local days may sit up to a day off). Employees without
+ * recorded work have no entry.
+ */
+export async function loadFirstRecordedWorkDays(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+	},
+): Promise<Map<string, PlainDate>> {
+	if (input.employeeIds.length === 0) return new Map();
+	const rows = await db
+		.select({ employeeId: workPeriod.employeeId, first: min(workPeriod.startTime) })
+		.from(workPeriod)
+		.where(
+			and(
+				eq(workPeriod.organizationId, input.organizationId),
+				inArray(workPeriod.employeeId, canonicalIds(input.employeeIds)),
+				isNull(workPeriod.deletedAt),
+			),
+		)
+		.groupBy(workPeriod.employeeId)
+		.orderBy(asc(workPeriod.employeeId));
+	return new Map(
+		rows.flatMap(({ employeeId, first }) =>
+			first
+				? [
+						[
+							employeeId,
+							plainDateAt(instantFromDate(first), input.timezone).subtract({ days: 2 }),
+						] as const,
+					]
+				: [],
+		),
+	);
 }
 
 /**

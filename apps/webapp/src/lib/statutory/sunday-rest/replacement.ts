@@ -12,6 +12,14 @@
  * window's end, each taking the earliest free day left in its window. Run first with unknown days
  * (no roster yet) as not free: a worked day matched then is **replaced**. A worked day matched only
  * when unknown days count as free is **provisional**, one matched neither way **missing**.
+ *
+ * A worked day competes with every worked day before it whose days it shares, and those with the
+ * ones before them, however far back; one whose window ends later never takes a day from it. A
+ * judgement over a part of the days is therefore **settled** only when nothing before that part can
+ * change it. Taking days away from the matching only ever makes a worked day's match later or lost
+ * (each step takes the earliest day left, so whoever had a day before finds it taken or takes a
+ * later one). The truth lies between two matchings: one where the worked days not read take no day,
+ * and one where they take every day they could reach. Where the two agree, it is the truth.
  */
 import { comparePlainDates, type PlainDate } from "@/lib/datetime/temporal-core";
 import type { SundayRestDayStatus } from "./days";
@@ -46,6 +54,11 @@ export interface ReplacementJudgement extends ReplacementObligation {
 	/** The day that replaces the worked day; null unless replaced. */
 	readonly replacement: PlainDate | null;
 	/**
+	 * Whether the outcome and the replacement day hold whatever was worked on days not read
+	 * (`unreadBefore`). Always true when every worked day was given.
+	 */
+	readonly settled: boolean;
+	/**
 	 * The dates `[start, endExclusive)` the judgement knows: the window up to its first unknown day
 	 * that could be a replacement day, or the whole window.
 	 */
@@ -66,10 +79,15 @@ function candidateOf(day: PlainDate, facts: ReplacementDayFacts | null): Candida
  * The replacement day of each obligation, in the order given. `dayOn` returns null for a day
  * nothing is known about (outside the days read): it never replaces anything. Each day is asked
  * about once; matching runs on day offsets, so a year of weekly Sundays stays cheap.
+ *
+ * `unreadBefore` says that worked days before `day` were not given and have windows of at most
+ * `windowDays`, and that days before it are not known. An obligation whose window starts before it
+ * may have been replaced there: it only competes, and its own judgement is never settled.
  */
 export function judgeReplacementDays(input: {
 	readonly obligations: readonly ReplacementObligation[];
 	readonly dayOn: (day: PlainDate) => ReplacementDayFacts | null;
+	readonly unreadBefore?: { readonly day: PlainDate; readonly windowDays: number } | null;
 }): ReplacementJudgement[] {
 	if (input.obligations.length === 0) return [];
 	// Day offsets from the earliest window start.
@@ -94,10 +112,18 @@ export function judgeReplacementDays(input: {
 		(a, b) => a.last - b.last || a.start - b.start || a.index - b.index,
 	);
 
-	const match = (unknownIsFree: boolean): (number | null)[] => {
+	// The first offset read, and the last one a worked day before it could take.
+	const unread = input.unreadBefore;
+	const readFrom = unread ? first.until(unread.day, { largestUnit: "days" }).days : null;
+	const unreadReach = unread && readFrom !== null ? readFrom - 1 + (unread.windowDays - 1) : null;
+
+	/** `unreadTakes`: whether what was not read takes every day it could, or none. */
+	const match = (unknownIsFree: boolean, unreadTakes: boolean): (number | null)[] => {
 		const taken = new Uint8Array(span);
+		if (unreadTakes && unreadReach !== null) taken.fill(1, 0, Math.max(0, unreadReach + 1));
 		const matched: (number | null)[] = judged.map(() => null);
 		for (const { index, start, last } of order) {
+			if (!unreadTakes && readFrom !== null && start < readFrom) continue;
 			for (let offset = start; offset <= last; offset += 1) {
 				const candidate = candidates[offset];
 				if (!candidate || (candidate === "unknown" && !unknownIsFree) || taken[offset]) continue;
@@ -109,9 +135,19 @@ export function judgeReplacementDays(input: {
 		return matched;
 	};
 
-	const known = match(false);
-	// Adding unknown days as free never unmatches a worked day the known days matched.
-	const hoped = known.every((offset) => offset !== null) ? known : match(true);
+	/** The days matched from known days, and then also from unknown ones. */
+	const matchBoth = (unreadTakes: boolean) => {
+		const known = match(false, unreadTakes);
+		// Adding unknown days as free never unmatches a worked day the known days matched.
+		const hoped = known.every((offset) => offset !== null) ? known : match(true, unreadTakes);
+		return { known, hoped };
+	};
+	const { known, hoped } = matchBoth(false);
+	const pressed = unread ? matchBoth(true) : { known, hoped };
+	const isSettled = (index: number, start: number) =>
+		(readFrom === null || start >= readFrom) &&
+		known[index] === pressed.known[index] &&
+		(hoped[index] === null) === (pressed.hoped[index] === null);
 	const dateAt = (offset: number) => first.add({ days: offset });
 	return judged.map(({ index, start, last }) => {
 		const obligation = input.obligations[index] as ReplacementObligation;
@@ -129,6 +165,7 @@ export function judgeReplacementDays(input: {
 			outcome:
 				replacement !== null ? "replaced" : hoped[index] !== null ? "provisional" : "missing",
 			replacement: replacement === null ? null : dateAt(replacement),
+			settled: isSettled(index, start),
 			evidence: {
 				start: dateAt(start).toString(),
 				endExclusive: dateAt(firstUnknown).toString(),

@@ -37,12 +37,18 @@ export function sundayRestSeed(admin: Pool) {
 
 		/**
 		 * A preset (country or region) assigned to the whole organization, with holidays on
-		 * `month`/`day` every year of the imported `holidayType` ("public", "school", …).
+		 * `month`/`day` every year of the imported `holidayType` ("public", "school", …), in a new
+		 * category of `category` when given, as a bulk import with a category stores them.
 		 */
 		async presetHolidays(
 			org: FixtureOrganization,
 			creator: { userId: string },
-			holidays: readonly { month: number; day: number; holidayType: string | null }[],
+			holidays: readonly {
+				month: number;
+				day: number;
+				holidayType: string | null;
+				category?: "public_holiday" | "company_holiday";
+			}[],
 		): Promise<void> {
 			const presetId = randomUUID();
 			await admin.query(
@@ -51,15 +57,24 @@ export function sundayRestSeed(admin: Pool) {
 				[presetId, org.id, `Preset ${presetId}`, creator.userId],
 			);
 			for (const holiday of holidays) {
+				const categoryId = holiday.category ? randomUUID() : null;
+				if (categoryId) {
+					await admin.query(
+						`insert into holiday_category (id, organization_id, type, name, blocks_time_entry, updated_at)
+						 values ($1, $2, $3, $4, false, now())`,
+						[categoryId, org.id, holiday.category, `${holiday.category} ${categoryId}`],
+					);
+				}
 				await admin.query(
-					`insert into holiday_preset_holiday (preset_id, name, month, day, holiday_type)
-					 values ($1, $2, $3, $4, $5)`,
+					`insert into holiday_preset_holiday (preset_id, name, month, day, holiday_type, category_id)
+					 values ($1, $2, $3, $4, $5, $6)`,
 					[
 						presetId,
 						`Preset day ${holiday.month}-${holiday.day}`,
 						holiday.month,
 						holiday.day,
 						holiday.holidayType,
+						categoryId,
 					],
 				);
 			}

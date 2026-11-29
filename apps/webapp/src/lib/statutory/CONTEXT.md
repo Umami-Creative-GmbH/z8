@@ -460,8 +460,8 @@ before or after it, across year boundaries. Only **covered** worked days need on
 Sundays: adult employee, not `executive_exempt`, not an External Contractor day). Public holidays
 are the employee's assigned statutory ones (`loadHolidayDateKeys` with `publicOnly`): an
 organization's own holiday counts when its category is a public holiday, a preset (country or
-region) holiday unless its category says otherwise or it was imported as another type (school
-holiday, observance); company holidays never count. A Werktag holiday, Saturday included, triggers
+region) holiday unless it was imported as another type (school holiday, observance), whatever
+category the import gave it, or its category says otherwise; company holidays never count. A Werktag holiday, Saturday included, triggers
 the holiday rule; a Sunday holiday is a Sunday and triggers only the Sunday rule. A replacement day
 is free of work (a **free** day as for Sundays: past days without recorded work, future days only
 where a roster covers them), no public holiday, no day of any approved absence (vacation, sick and
@@ -476,9 +476,15 @@ subject the worked date (`arbzg_sunday_replacement_missing`, § 11 Abs. 3 Satz 1
 `arbzg_holiday_replacement_missing`, § 11 Abs. 3 Satz 2), `evidence` the window up to its first
 unknown day that could replace it. Its fingerprint covers the worked day, the window length and the
 outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
-window reaches the judged days is judged; the worked days one window further back are matched too,
-for their competition, from the days read (the judged days widened by three windows back and two
-ahead). The review inbox judges replacement days over its horizon only: the 31 March grace is for
+window reaches the judged days is judged, and for the same facts its outcome and replacement day are
+the same whatever days are judged: a worked day competes with the ones before it whose days it
+shares, and those with the ones before them, so a look-back of fixed length is never enough. The days
+read (the judged days widened by four windows back and two ahead) **settle** a worked day when it is
+matched to the same day whether the worked days not read take none of the days they could reach or
+all of them; that is what happens once a few free days to spare, an absence or another gap lies
+between. Employees with a worked day that is not settled are read again together, twice as far back
+each time, until it is, or until their first recorded work. A worked day whose window ends later never
+takes a day from one whose window ends earlier, so two windows ahead are enough. The review inbox judges replacement days over its horizon only: the 31 March grace is for
 the annual finding, and a replacement finding leaves the inbox a week after its window closed.
 #2125 lets a § 12 arrangement set its own holiday window or none (`replacementWindowDaysOn`).
 _Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public

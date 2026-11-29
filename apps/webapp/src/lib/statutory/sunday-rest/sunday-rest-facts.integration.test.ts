@@ -11,6 +11,7 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
+import { loadHolidayDateKeys } from "../holiday-days";
 import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { loadSundayRestFacts } from "./facts";
 import { sundayRestSeed } from "./testing/sunday-rest-seed";
@@ -22,8 +23,13 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 	const seed = youthSeed(admin);
 	const rest = sundayRestSeed(admin);
 
-	beforeEach(fx.cleanup);
-	afterAll(fx.cleanup);
+	const cleanup = async () => {
+		// Preset holidays keep their category from being deleted with the organization.
+		await admin.query("delete from holiday_preset where organization_id like 't2123-facts-org-%'");
+		await fx.cleanup();
+	};
+	beforeEach(cleanup);
+	afterAll(cleanup);
 
 	async function workOf(org: FixtureOrganization, who: FixtureEmployee, year: number) {
 		return (await factsOf(org, who, year)).workByEmployee.get(who.employeeId) ?? [];
@@ -88,6 +94,39 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 		expect([...(facts.publicHolidaysByEmployee.get(worker.employeeId) ?? [])].sort()).toEqual([
 			"2026-05-01",
 			"2026-10-03",
+			"2026-12-26",
+		]);
+	});
+
+	it("never reads a school holiday as public, whatever category the import gave it", async () => {
+		const org = await fx.organization("a");
+		const owner = await fx.user("owner");
+		const worker = await fx.employee(org, "worker");
+		await rest.presetHolidays(org, owner, [
+			{ month: 7, day: 20, holidayType: "school", category: "public_holiday" },
+			{ month: 9, day: 1, holidayType: "observance", category: "public_holiday" },
+			{ month: 10, day: 3, holidayType: "public", category: "public_holiday" },
+			{ month: 12, day: 26, holidayType: null, category: "public_holiday" },
+			{ month: 12, day: 24, holidayType: "public", category: "company_holiday" },
+		]);
+
+		const facts = await factsOf(org, worker, 2026);
+		expect([...(facts.publicHolidaysByEmployee.get(worker.employeeId) ?? [])].sort()).toEqual([
+			"2026-10-03",
+			"2026-12-26",
+		]);
+		// The JArbSchG and on-call monitors read every assigned holiday, as ever.
+		const all = await loadHolidayDateKeys(db, {
+			organizationId: org.id,
+			employeeIds: [worker.employeeId],
+			from: "2026-01-01",
+			until: "2027-01-01",
+		});
+		expect([...(all.get(worker.employeeId) ?? [])].sort()).toEqual([
+			"2026-07-20",
+			"2026-09-01",
+			"2026-10-03",
+			"2026-12-24",
 			"2026-12-26",
 		]);
 	});

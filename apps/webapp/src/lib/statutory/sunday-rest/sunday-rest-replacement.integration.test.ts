@@ -4,6 +4,7 @@
  * inbox recorded work (also unscheduled) and published shifts only. Public holidays only, approved
  * absences are no replacement days, findings advisory, acknowledgeable and wage-free.
  */
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import type { Instant } from "@/lib/datetime/temporal-core";
@@ -35,6 +36,12 @@ const REPLACEMENT_KINDS = new Set([
 	"arbzg_holiday_replacement_missing",
 ]);
 
+interface ScheduleOptions {
+	readonly window?: { readonly start: string; readonly endExclusive: string };
+	readonly now?: Instant;
+	readonly reader?: typeof db;
+}
+
 describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
 	const admin = integrationAdminPool();
@@ -57,13 +64,55 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		}
 	}
 
-	async function schedule(org: FixtureOrganization, employeeIds: string[]) {
+	async function schedule(
+		org: FixtureOrganization,
+		employeeIds: string[],
+		{ window = WINDOW, now = NOW, reader = db }: ScheduleOptions = {},
+	) {
 		const result = await evaluateStatutoryScheduleWindow(
-			db,
-			{ organizationId: org.id, timezone: org.timezone, window: WINDOW, employeeIds, now: NOW },
+			reader,
+			{ organizationId: org.id, timezone: org.timezone, window, employeeIds, now },
 			[sundayRestScheduleContributor],
 		);
 		return result.findings.filter((finding) => REPLACEMENT_KINDS.has(finding.statutoryKind));
+	}
+
+	/** The schedule findings of `day` alone, judged once all of it is past. */
+	async function onDay(org: FixtureOrganization, who: FixtureEmployee, day: string) {
+		const endExclusive = parsePlainDate(day).add({ days: 1 }).toString();
+		return (
+			await schedule(org, [who.employeeId], {
+				window: { start: day, endExclusive },
+				now: localInstant("2026-12-31", "09:00", org.timezone),
+			})
+		).map((finding) => [finding.subjectKey, finding.severity]);
+	}
+
+	/**
+	 * Every Sunday `first` … `last` worked; the Monday after each one but the last the only days
+	 * that could replace any of them (approved absences cover every other day around). One Monday
+	 * fewer than Sundays, so the last one misses its day, and only the whole chain shows it.
+	 */
+	async function chainOfSundays(
+		org: FixtureOrganization,
+		who: FixtureEmployee,
+		first: string,
+		last: string,
+	) {
+		const sundays: string[] = [];
+		const absent = (startDate: string, endDate: string) =>
+			rest.absence(org, who, { type: "unpaid", startDate, endDate });
+		const start = parsePlainDate(first);
+		const end = parsePlainDate(last);
+		await absent(start.subtract({ days: 20 }).toString(), first);
+		for (let sunday = start; sunday.until(end).sign >= 0; sunday = sunday.add({ days: 7 })) {
+			sundays.push(sunday.toString());
+			await seed.work(org, who, sunday.toString(), "10:00", 240);
+			// Tuesday to the next Sunday.
+			await absent(sunday.add({ days: 2 }).toString(), sunday.add({ days: 7 }).toString());
+		}
+		await absent(end.add({ days: 1 }).toString(), end.add({ days: 20 }).toString());
+		return sundays;
 	}
 
 	async function reviewItems(org: FixtureOrganization, now: Instant = NOW) {
@@ -347,5 +396,77 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 				provisional: false,
 			}),
 		]);
+	});
+
+	it("judges a worked Sunday by the whole chain of Sundays competing for its days, in a one-day window too", async () => {
+		const org = await fx.organization("a");
+		const worker = await fx.employee(org, "worker");
+		// 23 worked Sundays, 22 free Mondays: the first 22 Sundays take one each.
+		const sundays = await chainOfSundays(org, worker, "2026-06-28", "2026-11-29");
+		expect(sundays).toHaveLength(23);
+
+		const whole = await schedule(org, [worker.employeeId], {
+			window: { start: "2026-06-01", endExclusive: "2026-12-20" },
+			now: localInstant("2026-12-31", "09:00", org.timezone),
+		});
+		expect(whole.map((finding) => [finding.subjectKey, finding.severity])).toEqual([
+			["2026-11-29", "critical"],
+		]);
+		// A window of one day shows the same finding where the Sunday's days reach it, else none: the
+		// Sundays before 2026-11-29 keep their days whatever competes for them later.
+		expect(await onDay(org, worker, "2026-11-29")).toEqual([["2026-11-29", "critical"]]);
+		expect(await onDay(org, worker, "2026-11-16")).toEqual([["2026-11-29", "critical"]]);
+		expect(await onDay(org, worker, "2026-11-15")).toEqual([]);
+		expect(await onDay(org, worker, "2026-06-28")).toEqual([]);
+	});
+
+	it("follows a chain of more than a year, reading once more for everyone it concerns", async () => {
+		const org = await fx.organization("a");
+		const chained: FixtureEmployee[] = [];
+		for (const name of ["one", "two", "three"]) {
+			const who = await fx.employee(org, name);
+			const sundays = await chainOfSundays(org, who, "2025-06-01", "2026-11-29");
+			expect(sundays).toHaveLength(79);
+			chained.push(who);
+		}
+		const [one] = chained as [FixtureEmployee];
+		expect(await onDay(org, one, "2026-11-29")).toEqual([["2026-11-29", "critical"]]);
+		expect(await onDay(org, one, "2026-11-15")).toEqual([]);
+
+		/** The Sunday rest work reads of judging 2026-11-29 for `who`, with the findings expected. */
+		const workReads = async (who: FixtureEmployee[], missing: FixtureEmployee[]) => {
+			let reads = 0;
+			const reader = drizzle({
+				client: db.$client,
+				schema: db._.fullSchema,
+				logger: {
+					logQuery: (query) => {
+						if (query.includes("sunday_rest_clock_in")) reads += 1;
+					},
+				},
+			}) as typeof db;
+			const findings = await schedule(
+				org,
+				who.map(({ employeeId }) => employeeId),
+				{
+					window: { start: "2026-11-29", endExclusive: "2026-11-30" },
+					now: localInstant("2026-12-31", "09:00", org.timezone),
+					reader,
+				},
+			);
+			expect(findings.map((finding) => finding.employeeId).toSorted()).toEqual(
+				missing.map(({ employeeId }) => employeeId).toSorted(),
+			);
+			return reads;
+		};
+		// Batched over the employees, and the days read double each time.
+		const reads = await workReads([one], [one]);
+		expect(reads).toBe(3);
+		expect(await workReads(chained, chained)).toBe(reads);
+
+		// Someone whose days nobody else competes for is settled by the first read.
+		const other = await fx.employee(org, "other");
+		await seed.work(org, other, "2026-11-29", "10:00", 240);
+		expect(await workReads([other], [])).toBe(1);
 	});
 });
