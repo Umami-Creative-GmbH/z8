@@ -147,6 +147,8 @@ describe("0364 child request added child", () => {
 				audits: [
 					{ metadata: "not json" },
 					{ metadata: "[1, 2]" },
+					// Valid JSON that jsonb can't hold: the number overflows numeric.
+					{ metadata: '{"extra":1e200000}' },
 					{ metadata: approvalAudit(16, child) },
 				],
 			},

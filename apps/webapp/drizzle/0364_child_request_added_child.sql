@@ -33,7 +33,10 @@ WITH "candidate" AS MATERIALIZED (
 		AND "audit"."organization_id" = "candidate"."organization_id"
 		AND "audit"."employee_id" = "candidate"."employee_id"
 	WHERE "audit"."action" = 'personal_details.request_approved'
+		-- Neither check casts, so a row jsonb can't hold (e.g. a number out of numeric
+		-- range, which IS JSON accepts) is skipped instead of aborting the migration.
 		AND "audit"."metadata" IS JSON OBJECT
+		AND pg_input_is_valid("audit"."metadata", 'jsonb')
 ), "added_child" AS (
 	SELECT "organization_id", "employee_id",
 		"metadata"::jsonb ->> 'requestId' AS "request_id",
