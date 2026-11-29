@@ -3,6 +3,7 @@
 import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getDefaultAppBaseUrl } from "@/lib/app-url";
 import { requireActiveOrganizationActionActor } from "@/lib/auth/organization-action-authorization";
 import { AuthorizationError, ValidationError } from "@/lib/effect/errors";
 import { runServerActionSafe } from "@/lib/effect/result";
@@ -10,6 +11,7 @@ import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { resolveEmployeeOrganizationAccess } from "@/lib/employee-lifecycle/access";
 import { canAccessOrganization } from "@/lib/organization-mfa/organization-access";
+import { getTranslate } from "@/tolgee/server";
 import { withEquipmentAdministration } from "./access";
 import {
 	equipmentFiltersSchema,
@@ -20,6 +22,8 @@ import {
 	readEquipment,
 	readEquipmentItem,
 } from "./custody";
+import { equipmentLabelPrintSchema } from "./label-contracts";
+import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -283,6 +287,40 @@ export async function getEquipmentItem(itemId: unknown) {
 						error.cause instanceof AuthorizationError ? error.cause : error,
 					),
 				);
+		}),
+	);
+}
+
+/**
+ * Equipment labels of the selected items as a printable PDF (#2105). Refused as
+ * `AuthorizationError` unless the reader's authority covers every item, and
+ * while equipment tracking is off.
+ */
+export async function printEquipmentLabels(input: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const parsed = equipmentLabelPrintSchema.safeParse(input);
+			if (!parsed.success) return yield* Effect.fail(labelRequestRefusal(parsed.error));
+			const database = yield* DatabaseService;
+			const labels = yield* database
+				.query("equipment.labels", () =>
+					readEquipmentLabels(database.db, actor, parsed.data.itemIds),
+				)
+				.pipe(
+					Effect.mapError((error) =>
+						error.cause instanceof AuthorizationError ? error.cause : error,
+					),
+				);
+			const t = yield* Effect.promise(() => getTranslate());
+			const printed = yield* Effect.promise(() =>
+				renderEquipmentLabels(labels, parsed.data, {
+					origin: getDefaultAppBaseUrl(),
+					title: t("settings.equipment.labels.pdfTitle", "Equipment labels"),
+				}),
+			);
+			if (printed instanceof ValidationError) return yield* Effect.fail(printed);
+			return printed;
 		}),
 	);
 }
