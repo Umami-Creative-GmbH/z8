@@ -3,79 +3,63 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { db as applicationDatabase } from "@/db";
-import { approvalWorkflow, employee } from "@/db/schema";
-import { createCanonicalSourceApprovalRuntime } from "@/lib/approvals/server/period-submission-runtime";
+import { employee } from "@/db/schema";
 import { startApprovalWorkflow } from "@/lib/approvals/workflow/start-workflow";
-import type {
-	ApprovalReleaseInput,
-	ApprovalReleaseOutcome,
-} from "@/lib/approvals/workflow/owner-routed-kinds";
-import { kickApprovalDelivery } from "@/lib/approvals/delivery/kick";
-import {
-	APPROVAL_OWNER_REROUTE_SYSTEM_ID,
-	type JsonObject,
-	PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON,
-	PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID,
-} from "@/lib/approvals/workflow/ports";
+import { APPROVAL_OWNER_REROUTE_SYSTEM_ID, type JsonObject } from "@/lib/approvals/workflow/ports";
 import type { ApprovalWorkflowCommand } from "@/lib/approvals/workflow/state-machine";
 import { AuditAction } from "@/lib/audit-logger";
-import type { AuditTrail } from "@/lib/audit-trail";
-import {
-	type Clock,
-	type Instant,
-	instantFromDate,
-	plainDateAt,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
-import { createLogger } from "@/lib/logger";
+import { type Instant, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import { isUuid } from "@/lib/validations/uuid";
 import {
 	listPersonalDetailsDeciders,
 	type PersonalDetailsDecider,
 	resolvePersonalDetailsRight,
 } from "./access";
 import { loadBankAccountHistory, writeBankAccountEntry } from "./bank-account-store";
+import { type PendingChangedEmail, recordPersonalDetailsChangedNotice } from "./changed-notice";
 import {
-	deliverPersonalDetailsChangedEmail,
-	type PendingChangedEmail,
-	recordPersonalDetailsChangedNotice,
-} from "./changed-notice";
+	afterCommit,
+	employmentEndingCancellations,
+	lockedOpenRequest,
+	openRequestScope,
+	ownEmployee,
+	PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+	PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+	type PersonalDetailsRequestDependencies,
+	parseReason,
+	pendingEmailOf,
+	refuseUnlessOpen,
+	type Runtime,
+	type RuntimeContext,
+	runtimeOf,
+	type Transaction,
+	txOf,
+} from "./change-request-runtime";
 import {
 	type ChangeRequestValues,
+	countLinkedChangeRequests,
 	hasOpenChangeRequest,
 	insertChangeRequest,
 	linkChangeRequestWorkflow,
-	countLinkedChangeRequests,
 	loadChangeRequest,
-	loadEmployeeChangeRequests,
-	openChangeRequestsOfEmployee,
 	type StoredChangeRequest,
 	settleChangeRequest,
 } from "./change-request-store";
-import { publishPersonalDetailsRequest } from "./change-request-notifications";
 import {
 	type HealthInsuranceValue,
 	parseHealthInsurance,
 	type StatutoryInsurerList,
 } from "./health-insurance";
 import {
-	holdsHealthInsurance,
 	loadHealthInsuranceHistory,
 	refuseUnlessHoldsHealthInsurance,
 	writeHealthInsuranceEntry,
 } from "./health-insurance-store";
 import {
-	type BankAccountView,
-	type OwnPersonalDetailsRequest,
-	PERSONAL_DETAILS_PARTS,
-	type PersonalDetailsPart,
-	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
-	type PersonalDetailsRequestCard,
-	PersonalDetailsRefusal,
 	type PersonalDetailsRefusalDetails,
 	type PersonalDetailsRequestInput,
 	type PersonalDetailsRequestStatus,
+	PersonalDetailsRefusal,
 } from "./types";
 import {
 	type BankAccountValue,
@@ -83,12 +67,7 @@ import {
 	parseBankAccount,
 	parseValidFrom,
 } from "./validation";
-import {
-	auditTrailOf,
-	inPersonalDetailsWrite,
-	inPersonalDetailsWriteWithin,
-	lockPersonalDetailsPart,
-} from "./write-transaction";
+import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from "./write-transaction";
 
 /*
  * Personal details change requests (#2072, spec #2068): an employee asks for a
@@ -106,72 +85,10 @@ import {
  * write lock, with the mandatory "personal details changed" notice, as any change.
  */
 
-const logger = createLogger("PersonalDetailsRequests");
-
-export const PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE = "personal_details_change" as const;
-export const PERSONAL_DETAILS_CHANGE_SOURCE_TYPE = "personal_details_change_request" as const;
 const STAGE_LABEL = "Personal details";
-const OWN_REQUESTS_LIMIT = 50;
-
-type Database = typeof applicationDatabase;
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-type Runtime = ReturnType<typeof createCanonicalSourceApprovalRuntime>;
-type RuntimeContext = Parameters<Parameters<Runtime["repository"]["withTransaction"]>[0]>[0];
-
-export type PersonalDetailsRequestDependencies = {
-	database?: Database;
-	clock?: Clock;
-	/** The statutory insurer list a health insurance request picks from; the bundled one by default. */
-	statutoryInsurers?: StatutoryInsurerList;
-};
-
-function runtimeOf(database: Database, clock: Clock): Runtime {
-	return createCanonicalSourceApprovalRuntime(database, {
-		clock,
-		workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
-	});
-}
-
-function txOf(context: RuntimeContext): Transaction {
-	return context.dbService.db as unknown as Transaction;
-}
 
 /** The request as the approval workflow carries it; never a value in its snapshots. */
 export type PersonalDetailsChangeApprovalSource = StoredChangeRequest;
-
-function parseReason(reason: string | null | undefined): string | null {
-	const trimmed = reason?.trim() ?? "";
-	if (trimmed.length > PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH) {
-		throw new PersonalDetailsRefusal("invalid_input", "The reason is too long", {
-			fields: { reason: "reason_too_long" },
-		});
-	}
-	return trimmed.length > 0 ? trimmed : null;
-}
-
-/** The actor's own employee record in the organization; refused unless they see their own details. */
-async function ownEmployee(
-	client: Pick<Transaction, "select" | "execute">,
-	input: { organizationId: string; actorUserId: string },
-): Promise<{ id: string; userId: string }> {
-	const [record] = await client
-		.select({ id: employee.id, userId: employee.userId })
-		.from(employee)
-		.where(
-			and(
-				eq(employee.organizationId, input.organizationId),
-				eq(employee.userId, input.actorUserId),
-			),
-		)
-		.limit(1);
-	const right = record
-		? await resolvePersonalDetailsRight(client, { ...input, employeeId: record.id })
-		: null;
-	if (!record || right?.kind !== "own") {
-		throw new PersonalDetailsRefusal("not_found", "Employee not found");
-	}
-	return record;
-}
 
 /** A request's parsed value, by part: what is stored and applied as asked. */
 type ParsedRequestValue =
@@ -567,45 +484,6 @@ export async function requestPersonalDetailsChange(
 	return { requestId: result.requestId, status: result.status };
 }
 
-/** The open request, loaded to learn its part before the part's write lock is taken. */
-async function openRequestScope(
-	database: Database,
-	input: { organizationId: string; requestId: string },
-) {
-	if (!isUuid(input.requestId)) throw new PersonalDetailsRefusal("not_found", "Request not found");
-	const request = await loadChangeRequest(database, {
-		organizationId: input.organizationId,
-		id: input.requestId,
-	});
-	if (!request) throw new PersonalDetailsRefusal("not_found", "Request not found");
-	return {
-		organizationId: request.organizationId,
-		employeeId: request.employeeId,
-		part: request.part,
-	};
-}
-
-/** Loads the request again under the lock and refuses unless it is still open. */
-async function lockedOpenRequest(
-	tx: Transaction,
-	input: { organizationId: string; requestId: string },
-) {
-	const request = await loadChangeRequest(tx, {
-		organizationId: input.organizationId,
-		id: input.requestId,
-		lock: true,
-	});
-	if (!request?.approvalWorkflowId)
-		throw new PersonalDetailsRefusal("not_found", "Request not found");
-	return request as StoredChangeRequest & { approvalWorkflowId: string };
-}
-
-function refuseUnlessOpen(request: StoredChangeRequest) {
-	if (request.status !== "open") {
-		throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
-	}
-}
-
 /** The employee withdraws their own open request; a decided one can no longer be withdrawn. */
 export async function withdrawPersonalDetailsRequest(
 	input: { organizationId: string; actorUserId: string; requestId: string },
@@ -648,112 +526,6 @@ export async function withdrawPersonalDetailsRequest(
 		email: null,
 	});
 	return { status: "withdrawn" };
-}
-
-/** One of an employee's personal details change requests, by its part; never a value. */
-export type PersonalDetailsRequestReference = { requestId: string; part: PersonalDetailsPart };
-
-/**
- * The employee's open personal details change requests, at most one per part:
- * what Employment ending would cancel now (#2075).
- */
-export function openPersonalDetailsRequestsOfEmployee(
-	reader: Pick<Transaction, "select">,
-	scope: { organizationId: string; employeeId: string },
-): Promise<PersonalDetailsRequestReference[]> {
-	return openChangeRequestsOfEmployee(reader, scope);
-}
-
-/** Who and what an Employment ending cancellation is audited under, by its transaction. */
-const employmentEndingCancellations = new WeakMap<
-	object,
-	{ actorUserId: string; auditMetadata: Readonly<Record<string, unknown>> }
->();
-
-/**
- * Employment ending (#2075): the employee's open personal details change
- * requests of every part are cancelled, inside the cause's transaction (`tx`),
- * which holds the organization and employee rows. Each part is cancelled under
- * its write lock, through its approval workflow (the narrow capability
- * `PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID`), so it leaves the deciders'
- * inboxes; the request settles as `cancelled` and is audited without values
- * under the ending's actor, with `auditMetadata` naming the cause. The open
- * requests are read again under the lock, so a request submitted while the
- * ending ran is either cancelled too or, waiting for the lock, refused once the
- * employee has left. Personal details stay as they are; nobody is notified.
- * A second run finds nothing open and cancels nothing.
- */
-export async function cancelPersonalDetailsRequestsAtEmploymentEnd(
-	tx: Transaction,
-	input: {
-		organizationId: string;
-		employeeId: string;
-		actorUserId: string;
-		auditMetadata: Readonly<Record<string, unknown>>;
-		audit: AuditTrail;
-		now: Instant;
-	},
-): Promise<{ cancelled: PersonalDetailsRequestReference[]; workflowIds: string[] }> {
-	// The approval runtime's database type is the root client; the transaction serves it.
-	const runtime = runtimeOf(tx as unknown as Database, { nowInstant: () => input.now });
-	const cancelled: PersonalDetailsRequestReference[] = [];
-	const workflowIds: string[] = [];
-	// One part after another: the transaction is one connection.
-	for (const part of PERSONAL_DETAILS_PARTS) {
-		const scope = { organizationId: input.organizationId, employeeId: input.employeeId, part };
-		const ended = await inPersonalDetailsWriteWithin(
-			input.audit,
-			scope,
-			(body) => runtime.repository.withTransaction(body),
-			txOf,
-			async (context) => {
-				const client = txOf(context);
-				const [open] = await openChangeRequestsOfEmployee(client, scope);
-				if (!open) return null;
-				const request = await lockedOpenRequest(client, {
-					organizationId: input.organizationId,
-					requestId: open.requestId,
-				});
-				refuseUnlessOpen(request);
-				const snapshot = await context.repository.loadSnapshot({
-					organizationId: input.organizationId,
-					workflowId: request.approvalWorkflowId,
-				});
-				employmentEndingCancellations.set(client, {
-					actorUserId: input.actorUserId,
-					auditMetadata: input.auditMetadata,
-				});
-				await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
-					organizationId: input.organizationId,
-					workflowId: snapshot.id,
-					expectedVersion: snapshot.version,
-					idempotencyKey: `personal-details-change-employment-ending:${request.id}`,
-					principal: { kind: "system", systemId: PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID },
-					command: { type: "cancel", reason: PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON },
-				});
-				return { request: { requestId: request.id, part }, workflowId: snapshot.id };
-			},
-		);
-		if (ended) {
-			cancelled.push(ended.request);
-			workflowIds.push(ended.workflowId);
-		}
-	}
-	return { cancelled, workflowIds };
-}
-
-/**
- * After the commit of an Employment ending that cancelled requests: the fast
- * path of the approval delivery for their workflows (the scheduled pass
- * recovers it). Nobody is notified of the cancellation.
- */
-export function afterPersonalDetailsRequestsCancelled(input: {
-	organizationId: string;
-	workflowIds: readonly string[];
-}): void {
-	for (const workflowId of input.workflowIds) {
-		kickApprovalDelivery({ organizationId: input.organizationId, workflowId });
-	}
 }
 
 /**
@@ -942,301 +714,18 @@ export async function decidePersonalDetailsRequest(
 	return { status: result.status };
 }
 
-/**
- * Releases a decider who left (a departure or deactivation took effect) from
- * one pending assignment of a request (#2072). The kind fixes its own route, so
- * the assignment is never handed over to the departure's replacement: it moves
- * to someone the decider rule names now (`listPersonalDetailsDeciders`, never
- * the requester) who does not decide it yet. With no one new, it stays while
- * others still decide the request; when none is left, `no_reviewer` asks an
- * admin to make someone a decider (the offboarding review). A person who may
- * decide again (rehired) keeps it. Serialized with deciding and withdrawing by
- * the part's write lock; the engine's re-route capability is the only grant.
- */
-export async function releaseLeavingPersonalDetailsDecider(
-	input: ApprovalReleaseInput,
-	dependencies: PersonalDetailsRequestDependencies = {},
-): Promise<ApprovalReleaseOutcome> {
-	const database = dependencies.database ?? applicationDatabase;
-	const clock = dependencies.clock ?? systemClock;
-	const [workflow] = await database
-		.select({ requestId: approvalWorkflow.sourceId })
-		.from(approvalWorkflow)
-		.where(
-			and(
-				eq(approvalWorkflow.organizationId, input.organizationId),
-				eq(approvalWorkflow.id, input.workflowId),
-				eq(approvalWorkflow.workflowType, PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE),
-				eq(approvalWorkflow.sourceType, PERSONAL_DETAILS_CHANGE_SOURCE_TYPE),
-			),
-		)
-		.limit(1);
-	if (!workflow) return "source_resolved";
-	const request = { organizationId: input.organizationId, requestId: workflow.requestId };
-	let scope: Awaited<ReturnType<typeof openRequestScope>>;
-	try {
-		scope = await openRequestScope(database, request);
-	} catch (error) {
-		if (error instanceof PersonalDetailsRefusal) return "source_resolved";
-		throw error;
-	}
-	const runtime = runtimeOf(database, clock);
-	const result = await inPersonalDetailsWrite(
-		scope,
-		(body) => runtime.repository.withTransaction(body),
-		txOf,
-		async (context): Promise<{ outcome: ApprovalReleaseOutcome; requestId: string }> => {
-			const tx = txOf(context);
-			const locked = await loadChangeRequest(tx, {
-				organizationId: input.organizationId,
-				id: request.requestId,
-				lock: true,
-			});
-			const unchanged = { outcome: "source_resolved" as const, requestId: request.requestId };
-			if (locked?.status !== "open" || locked.approvalWorkflowId !== input.workflowId) {
-				return unchanged;
-			}
-			const snapshot = await context.repository.loadSnapshot({
-				organizationId: input.organizationId,
-				workflowId: input.workflowId,
-			});
-			const stage = snapshot.stages.find(
-				(candidate) => candidate.id === input.stageId && candidate.status === "pending",
-			);
-			const pending = stage?.assignments.filter((assignment) => assignment.status === "pending");
-			const leaving = pending?.find((assignment) => assignment.id === input.assignmentId);
-			if (snapshot.status !== "pending" || !stage || !pending || !leaving) return unchanged;
-
-			const [leaver] = await tx
-				.select({ userId: employee.userId })
-				.from(employee)
-				.where(
-					and(
-						eq(employee.organizationId, input.organizationId),
-						eq(employee.id, leaving.approverEmployeeId),
-					),
-				)
-				.limit(1);
-			const leaverRight = leaver
-				? await resolvePersonalDetailsRight(tx, {
-						organizationId: input.organizationId,
-						actorUserId: leaver.userId,
-						employeeId: locked.employeeId,
-					})
-				: null;
-			if (leaverRight?.kind === "decider") {
-				return { outcome: "still_reviews", requestId: locked.id };
-			}
-
-			const assigned = new Set(pending.map((assignment) => assignment.approverEmployeeId));
-			const deciders = await listPersonalDetailsDeciders(tx, {
-				organizationId: input.organizationId,
-				employeeId: locked.employeeId,
-			});
-			const target = deciders.find(
-				(decider) =>
-					decider.employeeId !== null &&
-					decider.employeeId !== locked.employeeId &&
-					!assigned.has(decider.employeeId),
-			)?.employeeId;
-			if (!target) {
-				// Only an assignee who may still decide keeps the request reachable: earlier
-				// leavers' assignments stay pending, and a demoted assignee no longer decides.
-				const deciderEmployeeIds = new Set(
-					deciders.flatMap((decider) =>
-						decider.employeeId !== null && decider.employeeId !== locked.employeeId
-							? [decider.employeeId]
-							: [],
-					),
-				);
-				const keptByOthers = pending.some(
-					(assignment) =>
-						assignment.id !== leaving.id && deciderEmployeeIds.has(assignment.approverEmployeeId),
-				);
-				return {
-					outcome: keptByOthers ? "kept_by_others" : "no_reviewer",
-					requestId: locked.id,
-				};
-			}
-			await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
-				organizationId: input.organizationId,
-				workflowId: input.workflowId,
-				expectedVersion: snapshot.version,
-				idempotencyKey: `personal-details-change-release:${leaving.id}:${target}`,
-				principal: { kind: "system", systemId: APPROVAL_OWNER_REROUTE_SYSTEM_ID },
-				command: {
-					type: "reassign",
-					stageId: stage.id,
-					fromEmployeeId: leaving.approverEmployeeId,
-					toEmployeeId: target,
-				},
-			});
-			return { outcome: "rerouted", requestId: locked.id };
-		},
-	);
-	if (result.outcome === "rerouted") {
-		// The new decider hears of the request as every decider did at submission.
-		await afterCommit(database, clock, {
-			organizationId: input.organizationId,
-			requestId: result.requestId,
-			workflowId: input.workflowId,
-			email: null,
-		});
-	}
-	return result.outcome;
-}
-
 /** The work outcome an approved request's finalization reports: the notice's pending email. */
 export function changedEmailOutcome(email: PendingChangedEmail | null): JsonObject {
 	return email ? { changedEmail: { organizationId: email.organizationId, id: email.id } } : {};
 }
 
-function pendingEmailOf(outcome: unknown): PendingChangedEmail | null {
-	if (typeof outcome !== "object" || outcome === null) return null;
-	const email = (outcome as { changedEmail?: unknown }).changedEmail;
-	if (typeof email !== "object" || email === null) return null;
-	const { organizationId, id } = email as Record<string, unknown>;
-	return typeof organizationId === "string" && typeof id === "string"
-		? { organizationId, id }
-		: null;
-}
-
-/** Emails the notice of an applied request and tells deciders or the employee; never fails the request. */
-async function afterCommit(
-	database: Database,
-	clock: Clock,
-	input: {
-		organizationId: string;
-		requestId: string;
-		workflowId: string;
-		email: PendingChangedEmail | null;
-	},
-) {
-	if (input.email) {
-		try {
-			await deliverPersonalDetailsChangedEmail(database, input.email, clock);
-		} catch (error) {
-			logger.error(
-				{ error, organizationId: input.organizationId, deliveryId: input.email.id },
-				"Failed to attempt the personal details changed email",
-			);
-		}
-	}
-	await publishPersonalDetailsRequest(database, input);
-}
-
-function ownView(value: BankAccountValue): BankAccountView {
-	return { ...value, ibanLastFour: ibanLastFour(value.iban) };
-}
-
-/**
- * The employee's own requests, latest first, with the asked values in full;
- * health insurance values hidden while they are an External Contractor.
- */
-export async function listOwnPersonalDetailsRequests(
-	input: { organizationId: string; actorUserId: string },
-	dependencies: PersonalDetailsRequestDependencies = {},
-): Promise<OwnPersonalDetailsRequest[]> {
-	const database = dependencies.database ?? applicationDatabase;
-	const requester = await ownEmployee(database, input);
-	const requests = await loadEmployeeChangeRequests(database, {
-		organizationId: input.organizationId,
-		employeeId: requester.id,
-		limit: OWN_REQUESTS_LIMIT,
-	});
-	const holdsInsurance =
-		requests.some((request) => request.part === "health_insurance") &&
-		(await holdsHealthInsurance(database, {
-			organizationId: input.organizationId,
-			employeeId: requester.id,
-		}));
-	return requests.map((request) => {
-		const fields = {
-			id: request.id,
-			status: request.status,
-			validFrom: request.validFrom,
-			reason: request.reason,
-			decisionReason: request.decisionReason,
-			selfApproved: request.selfApproved,
-			submittedAt: instantFromDate(request.createdAt).toString(),
-			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
-		};
-		return request.part === "health_insurance"
-			? { ...fields, part: request.part, proposed: holdsInsurance ? request.proposed : null }
-			: { ...fields, part: request.part, proposed: ownView(request.proposed) };
-	});
-}
-
-function maskedView(value: BankAccountValue): BankAccountView {
-	return { ...value, iban: null, ibanLastFour: ibanLastFour(value.iban) };
-}
-
-/**
- * The open requests among `requestIds` the viewer may decide, as the approval
- * inbox shows them: the part's value in force on the request's valid-from, the
- * one an approval would replace, next to the asked one, both IBANs masked; health insurance in full,
- * but neither value while the employee is an External Contractor (whose request
- * can then only be rejected). A request the viewer may
- * not decide now (their payroll access no longer covers the employee) is left
- * out, even while an assignment of theirs is still pending. A null viewer is the
- * inbox's decision discovery, which finds an assignment's target and shows its
- * card to no one: the decision checks the actor's right itself.
- */
-export async function loadPersonalDetailsRequestCards(
-	input: { organizationId: string; viewerUserId: string | null; requestIds: readonly string[] },
-	dependencies: PersonalDetailsRequestDependencies = {},
-): Promise<PersonalDetailsRequestCard[]> {
-	const database = dependencies.database ?? applicationDatabase;
-	const ids = [...new Set(input.requestIds)].filter(isUuid);
-	if (ids.length === 0) return [];
-	const cards: PersonalDetailsRequestCard[] = [];
-	for (const id of ids) {
-		const request = await loadChangeRequest(database, { organizationId: input.organizationId, id });
-		if (request?.status !== "open") continue;
-		if (input.viewerUserId !== null) {
-			const right = await resolvePersonalDetailsRight(database, {
-				organizationId: input.organizationId,
-				actorUserId: input.viewerUserId,
-				employeeId: request.employeeId,
-			});
-			if (right.kind !== "decider") continue;
-		}
-		const scope = { organizationId: input.organizationId, employeeId: request.employeeId };
-		const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
-			history.find((entry) => entry.validFrom <= request.validFrom)?.value ?? null;
-		const fields = {
-			id: request.id,
-			employeeId: request.employeeId,
-			validFrom: request.validFrom,
-			reason: request.reason,
-		};
-		if (request.part === "health_insurance") {
-			cards.push(
-				(await holdsHealthInsurance(database, scope))
-					? {
-							...fields,
-							part: request.part,
-							externalContractor: false,
-							current: inForce(await loadHealthInsuranceHistory(database, scope)),
-							proposed: request.proposed,
-						}
-					: {
-							...fields,
-							part: request.part,
-							externalContractor: true,
-							current: null,
-							proposed: null,
-						},
-			);
-			continue;
-		}
-		const current = inForce(await loadBankAccountHistory(database, scope));
-		cards.push({
-			...fields,
-			part: request.part,
-			current: current ? maskedView(current) : null,
-			proposed: maskedView(request.proposed),
-		});
-	}
-	return cards;
-}
+export {
+	PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+	PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+	type PersonalDetailsRequestDependencies,
+} from "./change-request-runtime";
+export {
+	listOwnPersonalDetailsRequests,
+	loadPersonalDetailsRequestCards,
+} from "./change-request-reads";
+export { releaseLeavingPersonalDetailsDecider } from "./decider-leaving";
