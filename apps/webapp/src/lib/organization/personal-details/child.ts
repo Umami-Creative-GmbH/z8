@@ -89,10 +89,43 @@ export function parseChild(
 	};
 }
 
+/**
+ * A correction: only the fields it changes, as entered. A field it leaves out
+ * keeps its recorded value, so a correction made from a form opened before
+ * someone else changed another field never undoes that change.
+ */
+export type ChildChanges = Partial<ChildInput>;
+
+const CHILD_FIELDS = ["firstName", "lastName", "dateOfBirth", "gender"] as const;
+
+/** The recorded child with a correction's fields entered over it, to check as a whole. */
+export function withChildChanges(recorded: ChildValue, changes: ChildChanges): ChildInput {
+	const merged: ChildInput = { ...recorded };
+	for (const key of CHILD_FIELDS) {
+		const value = changes[key];
+		if (value !== undefined) Object.assign(merged, { [key]: value });
+	}
+	return merged;
+}
+
+type ChildFormFields = Record<(typeof CHILD_FIELDS)[number], string>;
+
+/** The fields of a child form entered differently from those it started with. */
+export function enteredChildChanges(
+	started: ChildFormFields,
+	entered: ChildFormFields,
+): Partial<ChildFormFields> {
+	const changed: Partial<ChildFormFields> = {};
+	for (const key of CHILD_FIELDS) {
+		if (entered[key] !== started[key]) changed[key] = entered[key];
+	}
+	return changed;
+}
+
 /** The fields a correction asks to change: those where `asked` differs from what it captured. */
 export function changedChildFields(captured: ChildValue, asked: ChildValue): Partial<ChildValue> {
 	const changed: Partial<ChildValue> = {};
-	for (const key of ["firstName", "lastName", "dateOfBirth", "gender"] as const) {
+	for (const key of CHILD_FIELDS) {
 		if (captured[key] !== asked[key]) Object.assign(changed, { [key]: asked[key] });
 	}
 	return changed;

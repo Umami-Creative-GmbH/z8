@@ -6,7 +6,14 @@ import { AuditAction } from "@/lib/audit-logger";
 import { type Clock, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { type PersonalDetailsRight, resolvePersonalDetailsRight } from "./access";
-import { type ChildInput, type ChildValue, changedChildFields, parseChild } from "./child";
+import {
+	type ChildChanges,
+	type ChildInput,
+	type ChildValue,
+	changedChildFields,
+	parseChild,
+	withChildChanges,
+} from "./child";
 import {
 	deleteChild,
 	insertChild,
@@ -57,6 +64,17 @@ function refuseUnlessDecider(right: PersonalDetailsRight) {
 	return right;
 }
 
+/** A child as entered, checked against `today` (YYYY-MM-DD in the organization's timezone). */
+export function checkedChild(value: ChildInput, today: string): ChildValue {
+	const parsed = parseChild(value, today);
+	if (!parsed.ok) {
+		throw new PersonalDetailsRefusal("invalid_input", "The child is not valid", {
+			fields: parsed.errors,
+		});
+	}
+	return parsed.value;
+}
+
 /** A child as entered, checked against today in the organization's timezone. */
 export async function parseChildInput(
 	database: Pick<Database, "select">,
@@ -64,13 +82,25 @@ export async function parseChildInput(
 	clock: Clock,
 ): Promise<ChildValue> {
 	const today = await organizationToday(database, input.organizationId, clock);
-	const parsed = parseChild(input.value, today.toString());
-	if (!parsed.ok) {
-		throw new PersonalDetailsRefusal("invalid_input", "The child is not valid", {
-			fields: parsed.errors,
-		});
+	return checkedChild(input.value, today.toString());
+}
+
+/**
+ * A correction of the recorded child, checked as a whole: the recorded child
+ * with only the corrected fields entered over it. Refused when it changes
+ * nothing (`child_unchanged`).
+ */
+export function correctedChild(
+	recorded: ChildValue,
+	changes: ChildChanges,
+	today: string,
+): { corrected: ChildValue; changed: Partial<ChildValue> } {
+	const corrected = checkedChild(withChildChanges(recorded, changes), today);
+	const changed = changedChildFields(recorded, corrected);
+	if (Object.keys(changed).length === 0) {
+		throw new PersonalDetailsRefusal("child_unchanged", "The correction changes nothing");
 	}
-	return parsed.value;
+	return { corrected, changed };
 }
 
 /** The recorded child, held until the transaction ends; refused when it is not recorded. */
@@ -164,22 +194,19 @@ export async function addChild(
 }
 
 /**
- * A decider corrects a recorded child: its values become the given ones. A
- * correction that changes nothing is refused (`child_unchanged`). The employee
- * is always told.
+ * A decider corrects a recorded child: only the fields given change, so a
+ * change made since their form was opened stays. A correction that changes
+ * nothing is refused (`child_unchanged`). The employee is always told.
  */
 export async function correctChild(
-	input: Scope & { childId: string; value: ChildInput },
+	input: Scope & { childId: string; changes: ChildChanges },
 	dependencies: ChildrenDependencies = {},
 ): Promise<Record<string, never>> {
 	const database = dependencies.database ?? applicationDatabase;
 	const clock = dependencies.clock ?? systemClock;
-	const value = await parseChildInput(database, input, clock);
+	const today = (await organizationToday(database, input.organizationId, clock)).toString();
 	const email = await inChildWrite(database, input, async (tx, audit, right) => {
-		const changed = changedChildFields(await lockedChild(tx, input), value);
-		if (Object.keys(changed).length === 0) {
-			throw new PersonalDetailsRefusal("child_unchanged", "The correction changes nothing");
-		}
+		const { changed } = correctedChild(await lockedChild(tx, input), input.changes, today);
 		await updateChild(tx, { ...input, value: changed });
 		await audit.record(tx, {
 			organizationId: input.organizationId,

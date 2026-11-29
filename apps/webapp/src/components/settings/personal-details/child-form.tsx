@@ -3,6 +3,7 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
+import { useState } from "react";
 import {
 	addEmployeeChild,
 	correctEmployeeChild,
@@ -18,6 +19,7 @@ import {
 	CHILD_GENDERS,
 	CHILD_NAME_MAX_LENGTH,
 	type ChildErrors,
+	enteredChildChanges,
 	parseChild,
 } from "@/lib/organization/personal-details/child";
 import {
@@ -42,7 +44,7 @@ type ChildField = keyof ChildErrors;
 /**
  * Adds or corrects one child (#2109): a decider directly, or the employee by a
  * request with an optional note. A correction starts from the child as
- * recorded. Each field is checked as it is entered with the module's own rules
+ * recorded and sends only the fields changed. Each field is checked as it is entered with the module's own rules
  * (a date of birth not after today in the organization's timezone); the server
  * checks again.
  */
@@ -74,14 +76,16 @@ export function ChildForm({
 				)
 			: t("settings.personalDetails.children.saveFailed", "Could not save the child. Try again.");
 
+	// The values the form opened with, kept while it is open: a correction sends what differs.
+	const [started] = useState<ChildFormValues>(() => ({
+		firstName: child?.firstName ?? "",
+		lastName: child?.lastName ?? "",
+		dateOfBirth: child?.dateOfBirth ?? "",
+		gender: child?.gender ?? "",
+		reason: "",
+	}));
 	const form = useForm({
-		defaultValues: {
-			firstName: child?.firstName ?? "",
-			lastName: child?.lastName ?? "",
-			dateOfBirth: child?.dateOfBirth ?? "",
-			gender: child?.gender ?? "",
-			reason: "",
-		} satisfies ChildFormValues as ChildFormValues,
+		defaultValues: started,
 		onSubmit: async ({ value }) => {
 			const entered = {
 				firstName: value.firstName,
@@ -89,6 +93,10 @@ export function ChildForm({
 				dateOfBirth: value.dateOfBirth,
 				gender: value.gender === "" ? null : value.gender,
 			};
+			// A correction sends only the fields changed here: one someone else changed
+			// since this form opened keeps their value.
+			const { gender, ...changed } = enteredChildChanges(started, value);
+			const changes = gender === undefined ? changed : { ...changed, gender: gender || null };
 			await submit(
 				async () => {
 					switch (target.mode) {
@@ -96,7 +104,7 @@ export function ChildForm({
 							return await addEmployeeChild({ ...entered, employeeId: target.employeeId });
 						case "correct":
 							return await correctEmployeeChild({
-								...entered,
+								...changes,
 								employeeId: target.employeeId,
 								childId: target.child.id,
 							});
@@ -108,7 +116,7 @@ export function ChildForm({
 							});
 						case "requestCorrect":
 							return await requestOwnChildChange({
-								...entered,
+								...changes,
 								action: "correct",
 								childId: target.child.id,
 								reason: value.reason,

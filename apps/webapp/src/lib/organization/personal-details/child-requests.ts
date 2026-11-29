@@ -2,10 +2,9 @@ import "server-only";
 
 import { db as applicationDatabase } from "@/db";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import type { ChildInput, ChildValue } from "./child";
-import { changedChildFields } from "./child";
+import type { ChildChanges, ChildInput, ChildValue } from "./child";
 import { refuseUnlessHoldsChildren } from "./child-store";
-import { lockedChild, parseChildInput } from "./children";
+import { checkedChild, correctedChild, lockedChild } from "./children";
 import {
 	afterCommit,
 	ownEmployee,
@@ -20,6 +19,7 @@ import {
 	insertChangeRequest,
 } from "./change-request-store";
 import { startChangeRequest } from "./change-requests";
+import { organizationToday } from "./organization-today";
 import { PersonalDetailsRefusal } from "./types";
 import { inPersonalDetailsWrite } from "./write-transaction";
 
@@ -34,7 +34,8 @@ import { inPersonalDetailsWrite } from "./write-transaction";
 /** What the employee asks for: one action on one child. */
 export type ChildRequestInput =
 	| { action: "add"; value: ChildInput; reason?: string | null }
-	| { action: "correct"; childId: string; value: ChildInput; reason?: string | null }
+	/** Only the fields to change: those left out keep their recorded value. */
+	| { action: "correct"; childId: string; changes: ChildChanges; reason?: string | null }
 	/** A removal always needs a reason for the decider. */
 	| { action: "remove"; childId: string; reason: string | null };
 
@@ -55,14 +56,9 @@ export async function requestChildChange(
 			fields: { reason: "reason_required" },
 		});
 	}
-	const asked: ChildValue | null =
-		input.action === "remove"
-			? null
-			: await parseChildInput(
-					database,
-					{ organizationId: input.organizationId, value: input.value },
-					clock,
-				);
+	const today = (await organizationToday(database, input.organizationId, clock)).toString();
+	// An addition is checked at once; a correction once its fields meet the recorded child.
+	const added: ChildValue | null = input.action === "add" ? checkedChild(input.value, today) : null;
 	const requester = await ownEmployee(database, input);
 	const runtime = runtimeOf(database, clock);
 	const scope = { organizationId: input.organizationId, employeeId: requester.id };
@@ -76,14 +72,14 @@ export async function requestChildChange(
 			await refuseUnlessHoldsChildren(tx, scope);
 			let values: ChildChangeRequestValues;
 			if (input.action === "add") {
-				if (!asked) throw new Error("An added child has no value");
+				if (!added) throw new Error("An added child has no value");
 				values = {
 					part: "child",
 					validFrom: null,
 					childAction: "add",
 					childId: null,
 					original: null,
-					proposed: asked,
+					proposed: added,
 				};
 			} else {
 				const { id: childId, ...recorded } = await lockedChild(tx, {
@@ -106,17 +102,16 @@ export async function requestChildChange(
 						proposed: null,
 					};
 				} else {
-					if (!asked) throw new Error("A corrected child has no value");
-					if (Object.keys(changedChildFields(recorded, asked)).length === 0) {
-						throw new PersonalDetailsRefusal("child_unchanged", "The correction changes nothing");
-					}
+					// The child as recorded now with only the asked fields over it: approving
+					// applies just those fields (where `proposed` differs from `original`), so a
+					// decider's change made before or after this request stays.
 					values = {
 						part: "child",
 						validFrom: null,
 						childAction: "correct",
 						childId,
 						original: recorded,
-						proposed: asked,
+						proposed: correctedChild(recorded, input.changes, today).corrected,
 					};
 				}
 			}

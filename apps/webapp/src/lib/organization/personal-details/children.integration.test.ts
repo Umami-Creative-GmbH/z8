@@ -15,7 +15,7 @@ import {
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
-import type { ChildInput } from "./child";
+import type { ChildChanges, ChildInput } from "./child";
 import { addChild, correctChild, readPersonalDetails, removeChild } from "./personal-details";
 
 vi.mock("@/lib/email/email-service", async (importOriginal) =>
@@ -79,11 +79,17 @@ describe("employees' children", () => {
 	function correct(
 		target: SeededEmployee,
 		childId: string,
-		value: ChildInput,
+		changes: ChildChanges,
 		actor: SeededEmployee = admin,
 	) {
 		return correctChild(
-			{ organizationId, actorUserId: actor.userId, employeeId: target.employeeId, childId, value },
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: target.employeeId,
+				childId,
+				changes,
+			},
 			{ clock },
 		);
 	}
@@ -171,6 +177,21 @@ describe("employees' children", () => {
 		await expect(
 			correct(worker, lena, { ...LENA, firstName: "Lenna", gender: "" }),
 		).rejects.toMatchObject({ code: "child_unchanged" });
+	});
+
+	it("corrects only the fields named, keeping another decider's correction made since the form was opened", async () => {
+		const { childId: lena } = await add(worker, LENA);
+		await correct(worker, lena, { dateOfBirth: "2019-04-30" });
+
+		await correct(worker, lena, { firstName: "Lenna" });
+
+		expect(await childrenSeenBy(admin)).toEqual([
+			{ id: lena, ...LENA, firstName: "Lenna", dateOfBirth: "2019-04-30" },
+		]);
+		await expect(correct(worker, lena, { firstName: "" })).rejects.toMatchObject({
+			code: "invalid_input",
+			details: { fields: { firstName: "first_name_required" } },
+		});
 	});
 
 	it("removes one child only, and only with a reason", async () => {

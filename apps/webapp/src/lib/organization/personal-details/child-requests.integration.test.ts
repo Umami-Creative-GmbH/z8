@@ -202,7 +202,7 @@ describe("child requests", () => {
 			const correction = await request(worker, {
 				action: "correct",
 				childId: lena,
-				value: { ...LENA, firstName: "Lenna" },
+				changes: { ...LENA, firstName: "Lenna" },
 			});
 			await expect(
 				request(worker, { action: "remove", childId: lena, reason: "Entered twice" }),
@@ -229,7 +229,7 @@ describe("child requests", () => {
 				request(worker, {
 					action: "correct",
 					childId: lena,
-					value: { ...LENA, lastName: " Mustermann " },
+					changes: { ...LENA, lastName: " Mustermann " },
 				}),
 			).rejects.toMatchObject({ code: "child_unchanged" });
 			await expect(
@@ -255,7 +255,7 @@ describe("child requests", () => {
 			const { requestId } = await request(worker, {
 				action: "correct",
 				childId: lena,
-				value: { ...LENA, firstName: "Lenna" },
+				changes: { ...LENA, firstName: "Lenna" },
 			});
 			// Meanwhile HR corrects the gender, which the request did not ask about.
 			await correctChild(
@@ -264,7 +264,7 @@ describe("child requests", () => {
 					actorUserId: admin.userId,
 					employeeId: worker.employeeId,
 					childId: lena,
-					value: { ...LENA, gender: "other" },
+					changes: { gender: "other" },
 				},
 				{ clock },
 			);
@@ -280,6 +280,40 @@ describe("child requests", () => {
 					gender: "other",
 				},
 				{ id: ben, firstName: "Ben", lastName: null, dateOfBirth: "2023-08-15", gender: null },
+			]);
+		});
+
+		it("keeps a decider's correction made before the employee sent theirs, which asked only for other fields", async () => {
+			const lena = await record(worker, LENA);
+			// The employee opens the correction form; meanwhile HR corrects the date of birth.
+			await correctChild(
+				{
+					organizationId,
+					actorUserId: admin.userId,
+					employeeId: worker.employeeId,
+					childId: lena,
+					changes: { dateOfBirth: "2019-04-30" },
+				},
+				{ clock },
+			);
+			// The employee's form, opened before, sends only the first name it changed.
+			const { requestId } = await request(worker, {
+				action: "correct",
+				childId: lena,
+				changes: { firstName: "Lenna" },
+			});
+
+			expect(await ownRequests(worker)).toEqual([
+				expect.objectContaining({
+					id: requestId,
+					child: { ...LENA, dateOfBirth: "2019-04-30" },
+					proposed: { ...LENA, firstName: "Lenna", dateOfBirth: "2019-04-30" },
+				}),
+			]);
+			await decide(admin, requestId, "approve");
+
+			expect(await childrenOf(worker)).toEqual([
+				{ id: lena, ...LENA, firstName: "Lenna", dateOfBirth: "2019-04-30" },
 			]);
 		});
 
@@ -303,7 +337,7 @@ describe("child requests", () => {
 			const correction = await request(worker, {
 				action: "correct",
 				childId: lena,
-				value: { ...LENA, firstName: "Lenna" },
+				changes: { ...LENA, firstName: "Lenna" },
 			});
 			const removal = await request(worker, { action: "remove", childId: ben, reason: "Twice" });
 			for (const childId of [lena, ben]) {
@@ -403,6 +437,29 @@ describe("child requests", () => {
 				["child", "withdrawn", null],
 			]);
 		});
+
+		it("hides the reason of their child requests once they are one, keeping the request to withdraw", async () => {
+			const lena = await record(worker, LENA);
+			const removal = await request(worker, {
+				action: "remove",
+				childId: lena,
+				reason: "Lena lives with her father",
+			});
+			await convert(worker, "contractor", "2026-11-01");
+
+			expect(await ownRequests(worker)).toEqual([
+				expect.objectContaining({
+					id: removal.requestId,
+					status: "open",
+					reason: null,
+					child: null,
+					proposed: null,
+					externalContractor: true,
+				}),
+			]);
+			expect(JSON.stringify(await ownRequests(worker))).not.toContain("father");
+			await expect(withdraw(worker, removal.requestId)).resolves.toEqual({ status: "withdrawn" });
+		});
 	});
 
 	describe("the approval inbox", () => {
@@ -449,7 +506,7 @@ describe("child requests", () => {
 			await request(worker, {
 				action: "correct",
 				childId: lena,
-				value: { ...LENA, firstName: "Lenna" },
+				changes: { ...LENA, firstName: "Lenna" },
 			});
 
 			const { item } = await shownTo(admin, "Correct a child");
@@ -487,6 +544,21 @@ describe("child requests", () => {
 			await convert(worker, "contractor", "2026-11-01");
 
 			const { item, text } = await shownTo(admin, "Add a child");
+			expect(text).not.toContain("Lena");
+			expect(item.capabilities).toMatchObject({ canApprove: false, canReject: true });
+		});
+
+		it("shows no reason of a child request of someone who has since become an External Contractor", async () => {
+			const lena = await record(worker, LENA);
+			await request(worker, {
+				action: "remove",
+				childId: lena,
+				reason: "Lena lives with her father",
+			});
+			await convert(worker, "contractor", "2026-11-01");
+
+			const { item, text } = await shownTo(admin, "Remove a child");
+			expect(text).not.toContain("father");
 			expect(text).not.toContain("Lena");
 			expect(item.capabilities).toMatchObject({ canApprove: false, canReject: true });
 		});
@@ -577,7 +649,7 @@ describe("child requests", () => {
 			const corrected = await request(worker, {
 				action: "correct",
 				childId: lena,
-				value: { ...LENA, dateOfBirth: "2019-04-30" },
+				changes: { ...LENA, dateOfBirth: "2019-04-30" },
 			});
 			const rejected = await request(worker, { action: "add", value: MAX });
 			await decide(admin, added.requestId, "approve");

@@ -15,6 +15,7 @@ import {
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
 } from "@/lib/organization/personal-details/personal-details";
+import type { ChildChanges } from "@/lib/organization/personal-details/child";
 import { HEALTH_INSURANCE_KINDS } from "@/lib/organization/personal-details/health-insurance";
 import {
 	CHILD_REMOVAL_REASONS,
@@ -337,6 +338,9 @@ const childSchema = z.object({
 	gender: z.string().max(32).nullable().optional(),
 });
 
+/** A correction: only the fields it changes; those left out keep their recorded value. */
+const childChangesSchema = childSchema.partial();
+
 /** The child a change or a request enters, as the module takes it. */
 function childOf(input: z.infer<typeof childSchema>) {
 	return {
@@ -345,6 +349,16 @@ function childOf(input: z.infer<typeof childSchema>) {
 		dateOfBirth: input.dateOfBirth,
 		gender: input.gender,
 	};
+}
+
+/** The fields a correction enters, as the module takes them: none it left out. */
+function childChangesOf(input: z.infer<typeof childChangesSchema>): ChildChanges {
+	const changes: ChildChanges = {};
+	if (input.firstName !== undefined) changes.firstName = input.firstName;
+	if (input.lastName !== undefined) changes.lastName = input.lastName;
+	if (input.dateOfBirth !== undefined) changes.dateOfBirth = input.dateOfBirth;
+	if (input.gender !== undefined) changes.gender = input.gender;
+	return changes;
 }
 
 /** A decider records a child of the employee (#2109). */
@@ -376,7 +390,7 @@ export const correctEmployeeChild = organizationAction(
 	{
 		name: "personalDetails.correctChild",
 		requires: "member",
-		schema: childSchema.extend({ employeeId: employeeIdSchema, childId: z.uuid() }),
+		schema: childChangesSchema.extend({ employeeId: employeeIdSchema, childId: z.uuid() }),
 	},
 	({ actor, organizationId, input }) =>
 		storeStep(
@@ -388,7 +402,7 @@ export const correctEmployeeChild = organizationAction(
 						actorUserId: actor.userId,
 						employeeId: input.employeeId,
 						childId: input.childId,
-						value: childOf(input),
+						changes: childChangesOf(input),
 					},
 					{ database: db },
 				),
@@ -435,7 +449,7 @@ export const requestOwnChildChange = organizationAction(
 		requires: "member",
 		schema: z.discriminatedUnion("action", [
 			childSchema.extend({ action: z.literal("add"), reason: requestReasonSchema }),
-			childSchema.extend({
+			childChangesSchema.extend({
 				action: z.literal("correct"),
 				childId: z.uuid(),
 				reason: requestReasonSchema,
@@ -457,7 +471,7 @@ export const requestOwnChildChange = organizationAction(
 								? {
 										action: input.action,
 										childId: input.childId,
-										value: childOf(input),
+										changes: childChangesOf(input),
 										reason: input.reason,
 									}
 								: { action: input.action, value: childOf(input), reason: input.reason }),

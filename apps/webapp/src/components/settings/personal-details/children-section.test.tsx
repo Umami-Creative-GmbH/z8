@@ -134,7 +134,7 @@ describe("EmployeeChildrenSection", () => {
 		expect(refresh).toHaveBeenCalled();
 	});
 
-	it("corrects one child, starting from its recorded values", async () => {
+	it("corrects one child, starting from its recorded values and sending only the fields changed", async () => {
 		correctEmployeeChild.mockResolvedValueOnce({ success: true, data: {} });
 		renderSection();
 
@@ -146,13 +146,11 @@ describe("EmployeeChildrenSection", () => {
 			fireEvent.click(screen.getByRole("button", { name: "Save child" }));
 		});
 
+		// Only the first name: a field changed by someone else since the form opened stays theirs.
 		expect(correctEmployeeChild).toHaveBeenCalledWith({
 			employeeId: EMPLOYEE_ID,
 			childId: LENA.id,
 			firstName: "Lenna",
-			lastName: "Mustermann",
-			dateOfBirth: "2019-04-03",
-			gender: "female",
 		});
 	});
 
@@ -267,6 +265,30 @@ describe("OwnChildrenSection", () => {
 			action: "remove",
 			childId: BEN.id,
 			reason: "Recorded twice",
+		});
+	});
+
+	it("requests a correction of a child with only the fields changed and an optional note", async () => {
+		requestOwnChildChange.mockResolvedValueOnce({ success: true, data: { status: "open" } });
+		render(<OwnChildrenSection recordedChildren={[LENA, BEN]} today="2026-11-28" requests={[]} />);
+
+		const [lena] = screen.getAllByRole("listitem") as HTMLElement[];
+		fireEvent.click(
+			within(lena as HTMLElement).getByRole("button", { name: "Request a correction" }),
+		);
+		fireEvent.change(textbox(/First name/), { target: { value: "Lenna" } });
+		fireEvent.change(screen.getByRole("combobox", { name: /Gender/ }), { target: { value: "" } });
+		fireEvent.change(textbox(/Note/), { target: { value: "Typo" } });
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Send request" }));
+		});
+
+		expect(requestOwnChildChange).toHaveBeenCalledWith({
+			action: "correct",
+			childId: LENA.id,
+			firstName: "Lenna",
+			gender: null,
+			reason: "Typo",
 		});
 	});
 

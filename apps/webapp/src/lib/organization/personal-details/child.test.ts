@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHILD_NAME_MAX_LENGTH, parseChild } from "./child";
+import { CHILD_NAME_MAX_LENGTH, enteredChildChanges, parseChild, withChildChanges } from "./child";
 
 /** 28 November 2026 in the organization's timezone. */
 const TODAY = "2026-11-28";
@@ -92,5 +92,41 @@ describe("parseChild", () => {
 		expect(
 			parseChild({ firstName: "Sam", dateOfBirth: "2020-01-01", gender: "diverse" }, TODAY),
 		).toEqual({ ok: false, errors: { gender: "gender_invalid" } });
+	});
+});
+
+describe("withChildChanges", () => {
+	const LENA = {
+		firstName: "Lena",
+		lastName: "Mustermann",
+		dateOfBirth: "2019-04-03",
+		gender: "female" as const,
+	};
+
+	it("changes only the fields a correction names, keeping the rest as recorded", () => {
+		expect(withChildChanges(LENA, { firstName: "Lenna" })).toEqual({ ...LENA, firstName: "Lenna" });
+		expect(withChildChanges(LENA, { firstName: undefined, dateOfBirth: undefined })).toEqual(LENA);
+	});
+
+	it("clears an optional field a correction names as blank or none", () => {
+		expect(withChildChanges(LENA, { lastName: "", gender: null })).toEqual({
+			...LENA,
+			lastName: "",
+			gender: null,
+		});
+	});
+});
+
+describe("enteredChildChanges", () => {
+	it("names only the fields entered differently from those the form started with", () => {
+		const started = { firstName: "Lena", lastName: "", dateOfBirth: "2019-04-03", gender: "" };
+		expect(enteredChildChanges(started, { ...started, firstName: "Lenna" })).toEqual({
+			firstName: "Lenna",
+		});
+		expect(enteredChildChanges(started, { ...started, gender: "female", lastName: "M" })).toEqual({
+			lastName: "M",
+			gender: "female",
+		});
+		expect(enteredChildChanges(started, started)).toEqual({});
 	});
 });
