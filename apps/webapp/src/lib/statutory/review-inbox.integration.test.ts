@@ -500,6 +500,49 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		);
 	});
 
+	it("lists terms with no on-call frame for review without counting them as open (#2133)", async () => {
+		const org = await domains.onCall.organization("frames");
+		const worker = await fx.employee(org, "frames-worker", { contractType: "hourly" });
+		// From next week on, so the notice is the only finding.
+		const terms = await domains.onCall.onCallTerms(org, worker, {
+			kind: "unspecified",
+			from: "2026-11-23",
+		});
+		const notice = expect.objectContaining({
+			kind: "on_call_frame_unrecorded",
+			severity: "info",
+			subjectKey: `terms:${terms}`,
+			acknowledgementKind: null,
+			acknowledgementStatus: null,
+			acknowledgeable: false,
+		});
+		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
+		expect(reviews.map((item) => item.finding.subjectKey)).toEqual([`terms:${terms}`]);
+
+		for (const countsOnly of [false, true]) {
+			const inbox = await loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now,
+				countsOnly,
+			});
+			expect(inbox.items).toEqual([]);
+			expect(inbox.domains).toContainEqual({
+				domain: "on_call",
+				status: "loaded",
+				critical: 0,
+				warning: 0,
+				pendingAcknowledgements: 0,
+				staleAcknowledgements: 0,
+			});
+		}
+		const all = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			includeResolved: true,
+		});
+		expect(all.items).toEqual([notice]);
+	});
+
 	it("never shows one organization's findings or acknowledgements in another's inbox", async () => {
 		const a = await domains.seed("a");
 		domains.reset();

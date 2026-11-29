@@ -451,7 +451,7 @@
         "acknowledge": "Vereinbarung dokumentieren",
         "acknowledged": "Vereinbarung dokumentiert",
         "changed": "Die Schicht wurde seit dem Laden dieser Liste geändert. Überprüfen Sie sie erneut, bevor Sie die Vereinbarung dokumentieren.",
-        "description": "Kurzfristige Abrufe, Abrufe unterhalb des Minimums und Wochen außerhalb des Abrufkorridors in den letzten und nächsten vier Wochen. Die Zeiterfassung wird niemals blockiert.",
+        "description": "Kurzfristige Abrufe, Abrufe unterhalb des Minimums, Wochen außerhalb des Abrufkorridors und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten und nächsten vier Wochen. Die Zeiterfassung wird niemals blockiert.",
         "documented": "Vereinbarung dokumentiert: {reason}",
         "draft": "Noch nicht veröffentlicht. Veröffentlichen Sie die Schicht, bevor Sie das Einverständnis des Mitarbeiters dokumentieren.",
         "empty": "Keine Auffälligkeiten zur Abrufarbeit zu überprüfen.",
@@ -460,6 +460,8 @@
         "reason": "Freiwilliges Einverständnis des Mitarbeiters (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschreiben Sie, wie der Mitarbeiter der kurzfristigen Ankündigung zugestimmt hat.",
         "stale": "Die Schicht wurde nach der Dokumentation der Vereinbarung geändert. Dokumentieren Sie sie erneut, falls sie weiterhin gilt.",
+        "termsFrom": "Abrufbedingungen ab {from}",
+        "termsPeriod": "Abrufbedingungen {period}",
         "title": "Arbeit auf Abruf (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Gesetzlicher Mindestabruf gilt",

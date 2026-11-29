@@ -7,6 +7,8 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
+import { statutoryAcknowledgementSubjectOf } from "../acknowledgements";
+import { acknowledgeOnCallShortNotice } from "./acknowledge";
 import { evaluateOnCallFindings } from "./monitor";
 import { localInstant, onCallFixture } from "./__tests__/on-call-fixture";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./views";
@@ -1452,6 +1454,128 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 				JSON.stringify(FRAME),
 			]);
 			expect((await unrecorded(org.id)).map((f) => f.subjectKey)).toEqual([`terms:${ended}`]);
+		});
+
+		it("ends the notice's period at a mid-window conversion to a contractor", async () => {
+			const org = await onCall.organization("a");
+			const converted = await fx.employee(org, "converted", { contractType: "hourly" });
+			const employeeStint = await fx.stint(converted, "employee", "2024-12-31T23:00:00Z");
+			const conversion = localInstant("2026-03-10", "00:00", org.timezone).toString();
+			await fx.endStint(employeeStint, conversion);
+			await fx.stint(converted, "contractor", conversion);
+			const terms = await onCall.onCallTerms(org, converted, { kind: "unspecified" });
+
+			expect(await unrecorded(org.id)).toEqual([
+				{
+					employeeId: converted.employeeId,
+					subjectKey: `terms:${terms}`,
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-10",
+				},
+			]);
+			// Once only contractor days are left in the window, nothing is missing any more.
+			expect(await unrecorded(org.id, { start: "2026-03-10", endExclusive: "2026-03-23" })).toEqual(
+				[],
+			);
+		});
+
+		it("ends the notice's period when the employment ends inside the window", async () => {
+			const org = await onCall.organization("a");
+			const leaver = await fx.employee(org, "leaver", { contractType: "hourly" });
+			const employmentPeriodId = await fx.stint(
+				leaver,
+				"employee",
+				"2024-12-31T23:00:00Z",
+				localInstant("2026-03-07", "00:00", org.timezone).toString(),
+			);
+			const terms = await onCall.onCallTerms(org, leaver, {
+				kind: "unspecified",
+				employmentPeriodId,
+			});
+
+			expect(await unrecorded(org.id)).toEqual([
+				{
+					employeeId: leaver.employeeId,
+					subjectKey: `terms:${terms}`,
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-07",
+				},
+			]);
+		});
+
+		it("takes no acknowledgement: the server refuses while only the notice is open", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			// From next week on, so no week below the band is judged yet.
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-03-09" });
+			const shiftId = await onCall.shift(org, {
+				employeeId: worker.employeeId,
+				date: "2026-03-12",
+				startTime: "09:00",
+				endTime: "13:00",
+				publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+			});
+			const items = await listOnCallReviewItems(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now: NOW,
+			});
+			expect(items.map((item) => item.finding.kind)).toEqual(["on_call_frame_unrecorded"]);
+			const [{ finding: notice }] = items;
+
+			expect(statutoryAcknowledgementSubjectOf(notice)).toBeNull();
+			await expect(
+				acknowledgeOnCallShortNotice(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					actorUserId: org.plannerUserId,
+					shiftId,
+					expectedFingerprint: notice.inputFingerprint,
+					reason: "Dismiss the notice",
+					now: NOW,
+				}),
+			).rejects.toMatchObject({ refusal: "on_call_notice_finding_not_open" });
+			const { rows } = await admin.query(
+				`SELECT id FROM contract_review_acknowledgement WHERE employee_id = $1`,
+				[worker.employeeId],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("gives reviewers the terms' own dates, which do not move with the window", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", until: "2026-03-09" });
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-03-09" });
+			const notices = async (now: Temporal.Instant) =>
+				(
+					await listOnCallReviewItems(db, {
+						organizationId: org.id,
+						timezone: org.timezone,
+						now,
+					})
+				).filter((item) => item.finding.kind === "on_call_frame_unrecorded");
+
+			const today = await notices(NOW);
+			const tomorrow = await notices(NOW.add({ hours: 24 }));
+
+			expect(today.map((item) => item.terms)).toEqual([
+				{ validFrom: "2025-01-01", validUntil: "2026-03-09" },
+				{ validFrom: "2026-03-09", validUntil: null },
+			]);
+			const stable = (items: typeof today) =>
+				items.map(({ terms, finding }) => [finding.id, finding.inputFingerprint, terms]);
+			expect(stable(tomorrow)).toEqual(stable(today));
+			// Findings on weeks and shifts carry no terms.
+			const others = (
+				await listOnCallReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: NOW,
+				})
+			).filter((item) => item.finding.kind !== "on_call_frame_unrecorded");
+			expect(others.length).toBeGreaterThan(0);
+			expect(others.every((item) => item.terms === null)).toBe(true);
 		});
 
 		it("lists the notice for review without an acknowledgement until a frame is recorded", async () => {

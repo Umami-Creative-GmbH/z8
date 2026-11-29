@@ -68,6 +68,31 @@ function shortNotice(employeeName: string, shiftId: string, fingerprint: string)
 	};
 }
 
+/** The notice of terms with no frame recorded, judged in a window that moves every day. */
+function frameUnrecorded(historyId: string, validFrom: string, validUntil: string | null) {
+	return {
+		employeeId: "Cem-id",
+		employeeName: "Cem",
+		finding: {
+			id: `finding-${historyId}`,
+			organizationId: "org",
+			employeeId: "Cem-id",
+			domain: "on_call",
+			kind: "on_call_frame_unrecorded",
+			severity: "info",
+			subjectKey: `terms:${historyId}`,
+			periodStart: "2026-10-28",
+			periodEnd: "2026-12-24",
+			legalReference: "§ 12 Abs. 3 TzBfG",
+			summary: {},
+			inputFingerprint: "v1:n",
+			acknowledgementKind: null,
+			adminDetail: null,
+		},
+		terms: { validFrom, validUntil },
+	};
+}
+
 describe("OnCallReviewsSection (#1992)", () => {
 	afterEach(cleanup);
 	beforeEach(() => {
@@ -157,6 +182,28 @@ describe("OnCallReviewsSection (#1992)", () => {
 			),
 		).toBeTruthy();
 		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(screen.queryByRole("button", { name: "Document agreement" })).toBeNull();
+	});
+
+	it("names the terms that need a frame by their own dates, not the moving review window (#2133)", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [
+				frameUnrecorded("h1", "2025-01-01", "2026-11-16"),
+				frameUnrecorded("h2", "2026-11-16", null),
+			],
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		// The stored end is exclusive: the first terms applied through 15 November.
+		expect(await screen.findByText(/^Terms Jan 1, 2025\s–\sNov 15, 2026$/)).toBeTruthy();
+		expect(screen.getByText("Terms from Nov 16, 2026")).toBeTruthy();
+		expect(screen.queryByText(/Oct 28, 2026/)).toBeNull();
 		expect(screen.queryByRole("button", { name: "Document agreement" })).toBeNull();
 	});
 

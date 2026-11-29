@@ -27,6 +27,7 @@ import {
 } from "@/app/[locale]/(app)/settings/contracts/bulk-actions";
 import { listTeams } from "@/app/[locale]/(app)/settings/teams/actions";
 import { getWorkPolicies } from "@/app/[locale]/(app)/settings/work-policies/actions";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -351,6 +352,7 @@ export function ContractsTemplatesTab({
 									void queryClient.invalidateQueries({
 										queryKey: ["contracts", "batches", organizationId],
 									});
+									void invalidateOnCallViews(queryClient, organizationId);
 								}}
 								onCancel={() => setApplyTarget(null)}
 							/>

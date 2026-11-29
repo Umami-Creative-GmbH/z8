@@ -57,6 +57,41 @@ export interface OnCallReviewItem {
 	readonly employeeId: string;
 	readonly employeeName: string;
 	readonly finding: OnCallFinding;
+	/**
+	 * The terms period a `terms:<employment history id>` finding is about, `validUntil` exclusive
+	 * (null: open-ended); null for findings on a shift, call or week.
+	 */
+	readonly terms: { readonly validFrom: string; readonly validUntil: string | null } | null;
+}
+
+const TERMS_SUBJECT_PREFIX = "terms:";
+
+/** The terms' own dates per finding subject (`terms:<employment history id>`). */
+async function termsPeriodsBySubject(
+	db: Reader,
+	organizationId: string,
+	findings: readonly OnCallFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewItem["terms"]>> {
+	const ids = findings
+		.filter((finding) => finding.subjectKey.startsWith(TERMS_SUBJECT_PREFIX))
+		.map((finding) => finding.subjectKey.slice(TERMS_SUBJECT_PREFIX.length));
+	if (ids.length === 0) return new Map();
+	const rows = await db
+		.select({
+			id: employeeEmploymentHistory.id,
+			validFrom: employeeEmploymentHistory.validFromDate,
+			validUntil: employeeEmploymentHistory.validUntilDate,
+		})
+		.from(employeeEmploymentHistory)
+		.where(
+			and(
+				eq(employeeEmploymentHistory.organizationId, organizationId),
+				inArray(employeeEmploymentHistory.id, ids),
+			),
+		);
+	return new Map(
+		rows.map(({ id, ...period }) => [`${TERMS_SUBJECT_PREFIX}${id}`, period] as const),
+	);
 }
 
 function reviewWindow(now: Instant, timezone: string) {
@@ -79,7 +114,7 @@ export async function listOnCallReviewItems(
 		readonly organizationId: string;
 		readonly timezone: string;
 		readonly now: Instant;
-		/** False: leave names empty (counts only). */
+		/** False: leave names and terms dates out (counts only). */
 		readonly withNames?: boolean;
 	},
 ): Promise<OnCallReviewItem[]> {
@@ -105,11 +140,16 @@ export async function listOnCallReviewItems(
 			: await employeeDisplayNames(db, input.organizationId, [
 					...new Set(findings.map((finding) => finding.employeeId)),
 				]);
+	const terms =
+		input.withNames === false
+			? new Map<string, OnCallReviewItem["terms"]>()
+			: await termsPeriodsBySubject(db, input.organizationId, findings);
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,
 			employeeName: names.get(finding.employeeId) || finding.employeeId,
 			finding,
+			terms: terms.get(finding.subjectKey) ?? null,
 		}))
 		.toSorted(
 			(a, b) =>

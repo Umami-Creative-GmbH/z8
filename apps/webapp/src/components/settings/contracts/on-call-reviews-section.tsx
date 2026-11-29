@@ -10,7 +10,7 @@ import {
 	listOnCallReviewItemsAction,
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
 import {
-	onCallQueryScope,
+	invalidateOnCallViews,
 	onCallReviewsQueryKey,
 } from "@/components/statutory/on-call/on-call-query-keys";
 import { onCallFindingText } from "@/components/statutory/on-call/on-call-text";
@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TFormTextareaField } from "@/components/ui/tanstack-form-textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatPlainDate } from "@/lib/datetime/temporal-format";
+import { formatPlainDate, formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
@@ -74,7 +74,7 @@ function AcknowledgeShortNoticeForm({
 		onSuccess: () => {
 			toast.success(t("common.onCall.reviews.acknowledged", "Agreement documented"));
 			// Reviews & Conflicts and every Employee Detail status show these findings.
-			void queryClient.invalidateQueries({ queryKey: onCallQueryScope(organizationId) });
+			void invalidateOnCallViews(queryClient, organizationId);
 			void invalidateStatutoryReviewViews(queryClient, organizationId);
 		},
 		onError: (error) => {
@@ -134,6 +134,30 @@ function AcknowledgeShortNoticeForm({
 	);
 }
 
+/**
+ * What the row is about: the day or week judged, or for a notice on the terms themselves (no frame
+ * recorded, #2133) the terms' own dates. Its judged period is cut to the review window, whose first
+ * day moves daily.
+ */
+function ReviewPeriod({ item }: { readonly item: OnCallReviewItem }) {
+	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
+	if (!item.terms) return day(item.finding.periodStart);
+	const { validFrom, validUntil } = item.terms;
+	if (validUntil === null) {
+		return t("common.onCall.reviews.termsFrom", "Terms from {from}", { from: day(validFrom) });
+	}
+	return t("common.onCall.reviews.termsPeriod", "Terms {period}", {
+		period: formatPlainDateRange(
+			parsePlainDate(validFrom),
+			parsePlainDate(validUntil).subtract({ days: 1 }),
+			locale,
+			"dateMedium",
+		),
+	});
+}
+
 function ReviewRow({
 	organizationId,
 	item,
@@ -142,7 +166,6 @@ function ReviewRow({
 	readonly item: OnCallReviewItem;
 }) {
 	const { t } = useTranslate();
-	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const { finding } = item;
 	const status = finding.acknowledgement?.status ?? null;
 	const shiftId = finding.subjectKey.startsWith("shift:") ? finding.subjectKey.slice(6) : null;
@@ -157,7 +180,7 @@ function ReviewRow({
 					{item.employeeName}
 				</Link>
 				<Badge variant={finding.severity === "critical" ? "destructive" : "secondary"}>
-					{formatPlainDate(parsePlainDate(finding.periodStart), locale, "dateMedium")}
+					<ReviewPeriod item={item} />
 				</Badge>
 				<span>{onCallFindingText(finding, t)}</span>
 				<span className="text-muted-foreground">{finding.legalReference}</span>
@@ -253,7 +276,7 @@ export function OnCallReviewsSection({
 				<CardDescription>
 					{t(
 						"common.onCall.reviews.description",
-						"Short-notice call-ins, calls below the minimum and weeks outside the call-off band in the last and next four weeks. Clocking is never blocked.",
+						"Short-notice call-ins, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
 			</CardHeader>
