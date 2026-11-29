@@ -934,6 +934,10 @@ describe("Employment ending participants", () => {
 		const opened = await emergencyContacts.readEmergencyContacts(scope);
 		const ending = await fixture.pool.connect();
 		try {
+			const { rows: endingBackend } = await ending.query<{ pid: number }>(
+				"select pg_backend_pid() as pid",
+			);
+			const endingPid = endingBackend[0]?.pid;
 			await ending.query("begin");
 			await ending.query("select id from organization where id = $1 for update", [
 				fixture.organizationId,
@@ -951,12 +955,15 @@ describe("Employment ending participants", () => {
 					() => null,
 					(error: unknown) => error,
 				);
-			// The save waits for the ending's organization row lock.
+			// The save waits for the ending's organization row lock: some session is
+			// blocked by the ending's own connection, not by anything else.
 			let waiting = false;
 			for (let attempt = 0; attempt < 200 && !waiting; attempt += 1) {
 				const { rows } = await fixture.pool.query<{ waiting: number }>(
 					`select count(*)::int as waiting from pg_stat_activity
-					 where datname = current_database() and wait_event_type = 'Lock'`,
+					 where datname = current_database()
+					   and $1::int = any(pg_blocking_pids(pid))`,
+					[endingPid],
 				);
 				waiting = (rows[0]?.waiting ?? 0) > 0;
 				if (!waiting) await new Promise((resolve) => setTimeout(resolve, 25));
