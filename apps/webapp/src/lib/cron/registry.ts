@@ -494,6 +494,15 @@ export const CRON_JOBS = {
 			(await import("@/lib/jobs/vehicle-photo-cleanup")).runVehiclePhotoCleanupJob(),
 		defaultJobOptions: { attempts: 2, priority: 9 },
 	},
+
+	"cron:equipment-photo-cleanup": {
+		schedule: "*/15 * * * *",
+		description:
+			"Remove private equipment photos from failed, abandoned uploads and removed photos",
+		processor: async () =>
+			(await import("@/lib/jobs/equipment-photo-cleanup")).runEquipmentPhotoCleanupJob(),
+		defaultJobOptions: { attempts: 2, priority: 9 },
+	},
 	"cron:travel-expense-receipt-cleanup": {
 		schedule: "*/15 * * * *", // Every 15 minutes
 		description:

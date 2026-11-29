@@ -46,6 +46,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import {
 	Table,
@@ -62,10 +63,11 @@ import type {
 	EquipmentReadinessItemView,
 } from "@/lib/organization/equipment/contracts";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import { useRouter } from "@/navigation";
+import { Link, useRouter } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import type { EquipmentTranslate } from "./equipment-copy";
 import { useCommandIdentity } from "./equipment-handovers";
+import { PrintLabelsButton } from "./equipment-labels";
 import {
 	hasPendingCustodyReceipt,
 	ITEM_VIEWS,
@@ -73,14 +75,16 @@ import {
 	itemMatchesView,
 	itemViewCounts,
 } from "./equipment-list";
+import { equipmentItemHref } from "./equipment-list-state";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 import { useEquipmentDates } from "./equipment-status";
 
-type ReadinessKind = Extract<
+export type ReadinessKind = Extract<
 	EquipmentChange,
 	{ kind: "clear_item" | "mark_item_unavailable" | "retire_item" }
 >["kind"];
 
-function readinessLabel(
+export function readinessLabel(
 	kind: "clearance" | "unavailable" | "retired",
 	t: EquipmentTranslate,
 ) {
@@ -94,7 +98,7 @@ function readinessLabel(
 	}
 }
 
-function hasCustodyWork(item: EquipmentReadinessItemView) {
+export function hasCustodyWork(item: EquipmentReadinessItemView) {
 	return !!item.canProposeCustodyReceipt || hasPendingCustodyReceipt(item);
 }
 
@@ -118,6 +122,7 @@ export function EquipmentReadiness({
 	onViewChange: (view: ItemView) => void;
 }) {
 	const { t } = useTranslate();
+	const router = useRouter();
 	const dates = useEquipmentDates(timezone);
 	const [confirmation, setConfirmation] = useState<{
 		item: EquipmentReadinessItemView;
@@ -128,6 +133,23 @@ export function EquipmentReadiness({
 	const [reviewing, setReviewing] = useState(false);
 	const counts = itemViewCounts(items);
 	const visible = items.filter((item) => itemMatchesView(item, view));
+	// Label printing (#2105): the selection, in the order the list shows it. Only
+	// shown items stay selected: a view or filter that hides one drops it.
+	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+	const selected = visible.filter((item) => selectedIds.has(item.id));
+	if (selected.length !== selectedIds.size)
+		setSelectedIds(new Set(selected.map((item) => item.id)));
+	const allShownSelected =
+		visible.length > 0 && visible.every((item) => selectedIds.has(item.id));
+	const select = (ids: string[], checked: boolean) =>
+		setSelectedIds((current) => {
+			const next = new Set(current);
+			for (const id of ids) {
+				if (checked) next.add(id);
+				else next.delete(id);
+			}
+			return next;
+		});
 	const custodyWork = items.filter(hasCustodyWork);
 	const awaiting = items.filter(hasPendingCustodyReceipt).length;
 	const viewLabel: Record<ItemView, string> = {
@@ -176,13 +198,29 @@ export function EquipmentReadiness({
 						</ToggleGroupItem>
 					))}
 				</ToggleGroup>
+				<PrintLabelsButton items={selected} size="sm" />
 			</CardHeader>
 			{visible.length ? (
 				<CardContent className="border-t px-0">
 					<Table mobileLayout="stacked">
 						<TableHeader>
 							<TableRow className="hover:bg-transparent">
-								<TableHead className="pl-6">
+								<TableHead className="w-10 pl-6">
+									<Checkbox
+										checked={allShownSelected}
+										onCheckedChange={(checked) =>
+											select(
+												visible.map((item) => item.id),
+												checked === true,
+											)
+										}
+										aria-label={t(
+											"settings.equipment.labels.selectAll",
+											"Select all shown items",
+										)}
+									/>
+								</TableHead>
+								<TableHead>
 									{t("settings.equipment.list.item", "Item")}
 								</TableHead>
 								<TableHead>
@@ -207,23 +245,48 @@ export function EquipmentReadiness({
 								return (
 									<TableRow
 										key={`${item.id}:${item.revision}`}
-										className="[content-visibility:auto]"
+										className="cursor-pointer [content-visibility:auto]"
+										onClick={() => router.push(equipmentItemHref(item.id))}
 									>
-										<TableCell className="max-w-64 pl-6">
-											<span
-												className="block truncate font-medium"
-												translate="no"
-											>
-												{item.identifier}
-											</span>
-											{item.serialNumber ? (
-												<span
-													className="block truncate text-xs text-muted-foreground"
-													translate="no"
-												>
-													{item.serialNumber}
-												</span>
-											) : null}
+										{/* Selecting for labels does not open the row. */}
+										<TableCell
+											className="w-10 pl-6"
+											onClick={(event) => event.stopPropagation()}
+										>
+											<Checkbox
+												checked={selectedIds.has(item.id)}
+												onCheckedChange={(checked) =>
+													select([item.id], checked === true)
+												}
+												aria-label={t(
+													"settings.equipment.labels.select",
+													"Select {identifier}",
+													{ identifier: item.identifier },
+												)}
+											/>
+										</TableCell>
+										<TableCell className="max-w-64">
+											<div className="flex min-w-0 items-center gap-3">
+												<EquipmentPhotoThumbnail photo={item.photo} />
+												<div className="min-w-0">
+													<Link
+														href={equipmentItemHref(item.id)}
+														className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+														translate="no"
+														onClick={(event) => event.stopPropagation()}
+													>
+														{item.identifier}
+													</Link>
+													{item.serialNumber ? (
+														<span
+															className="block truncate text-xs text-muted-foreground"
+															translate="no"
+														>
+															{item.serialNumber}
+														</span>
+													) : null}
+												</div>
+											</div>
 										</TableCell>
 										<TableCell>{item.typeName}</TableCell>
 										<TableCell>
@@ -238,7 +301,11 @@ export function EquipmentReadiness({
 												"—"
 											)}
 										</TableCell>
-										<TableCell className="pr-4 text-right">
+										{/* The menu acts on the row without opening it. */}
+										<TableCell
+											className="pr-4 text-right"
+											onClick={(event) => event.stopPropagation()}
+										>
 											<ItemMenu
 												item={item}
 												onConfirm={(kind) => setConfirmation({ item, kind })}
@@ -354,7 +421,7 @@ export function EquipmentReadiness({
 	);
 }
 
-function CleanedHistoryNote() {
+export function CleanedHistoryNote() {
 	const { t } = useTranslate();
 	return (
 		<p className="text-sm text-muted-foreground">
@@ -366,7 +433,11 @@ function CleanedHistoryNote() {
 	);
 }
 
-function ItemAvailability({ item }: { item: EquipmentReadinessItemView }) {
+export function ItemAvailability({
+	item,
+}: {
+	item: EquipmentReadinessItemView;
+}) {
 	const { t } = useTranslate();
 	return (
 		<span className="flex flex-wrap gap-1.5">
@@ -520,7 +591,7 @@ function ItemHistory({
 }
 
 /** One-step confirmation; an uncertain result keeps it open and retries with the same request. */
-function ReadinessConfirmation({
+export function ReadinessConfirmation({
 	confirmation,
 	onClose,
 }: {

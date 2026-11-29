@@ -6,12 +6,19 @@ const api = vi.hoisted(() => ({
 	personal: vi.fn(),
 	employee: vi.fn(),
 	assignment: vi.fn(),
+	item: vi.fn(),
 }));
+const redirect = vi.hoisted(() =>
+	vi.fn((target: unknown) => {
+		throw new Error(`redirect:${JSON.stringify(target)}`);
+	}),
+);
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	getEquipmentOverview: api.overview,
 	getMyEquipment: api.personal,
 	getEmployeeEquipment: api.employee,
 	getEquipmentAssignment: api.assignment,
+	getEquipmentItem: api.item,
 }));
 vi.mock("next/navigation", () => ({
 	notFound: () => {
@@ -22,6 +29,7 @@ vi.mock("@/tolgee/server", () => ({
 	getTranslate: async () => (_key: string, fallback: string) => fallback,
 }));
 vi.mock("@/navigation", () => ({
+	redirect,
 	useRouter: () => ({ refresh: vi.fn() }),
 	Link: ({ children, ...props }: React.ComponentProps<"a">) => (
 		<a {...props}>{children}</a>
@@ -35,7 +43,20 @@ vi.mock("./equipment-workspace", () => ({
 	EquipmentOverview: ({ query }: { query: unknown }) => (
 		<p>Equipment overview {JSON.stringify(query)}</p>
 	),
-	PersonalEquipment: () => <p>Own retained equipment history</p>,
+	PersonalEquipment: ({ openAssignmentId }: { openAssignmentId?: string }) => (
+		<p>Own retained equipment history open={openAssignmentId ?? "none"}</p>
+	),
+	EquipmentItemDetail: ({
+		item,
+		labelAction,
+	}: {
+		item: { identifier: string };
+		labelAction?: React.ReactNode;
+	}) => (
+		<p>
+			Item detail {item.identifier} {labelAction}
+		</p>
+	),
 	EmployeeEquipment: ({ variant }: { variant: string }) => (
 		<p>Scoped employee equipment {variant}</p>
 	),
@@ -43,9 +64,15 @@ vi.mock("./equipment-workspace", () => ({
 		<p>Assignment detail back={back}</p>
 	),
 }));
+vi.mock("./equipment-labels", () => ({
+	PrintLabelsButton: ({ items }: { items: { id: string; identifier: string }[] }) => (
+		<button type="button">Print label for {items.map((item) => `${item.identifier}=${item.id}`).join(",")}</button>
+	),
+}));
 
 import AssignmentPage from "@/app/[locale]/(app)/equipment/assignments/[assignmentId]/page";
 import EmployeePage from "@/app/[locale]/(app)/equipment/employees/[employeeId]/page";
+import ItemPage from "@/app/[locale]/(app)/equipment/items/[itemId]/page";
 import OverviewPage from "@/app/[locale]/(app)/equipment/page";
 import PersonalPage from "@/app/[locale]/(app)/my-equipment/page";
 
@@ -204,6 +231,69 @@ describe("assignment page", () => {
 
 	it("shows a load failure without pretending the assignment is missing", async () => {
 		api.assignment.mockResolvedValue({ success: false, code: "DatabaseError" });
+		const html = await content(page());
+		expect(html).toContain("Equipment could not be loaded.");
+		expect(html).toContain('aria-label="Reload equipment"');
+		expect(html.match(/<h1\b/g)).toHaveLength(1);
+	});
+});
+
+it("opens the assignment My equipment was sent to", async () => {
+	api.personal.mockResolvedValue({ success: true, data: {} });
+	const html = await content(
+		PersonalPage({ searchParams: Promise.resolve({ assignment: assignmentId }) }),
+	);
+	expect(html).toContain(`open=${assignmentId}`);
+	expect(
+		await content(PersonalPage({ searchParams: Promise.resolve({ assignment: "x" }) })),
+	).toContain("open=none");
+});
+
+describe("item page (#2103)", () => {
+	const itemId = "21030000-0000-4000-8000-000000000040";
+	const page = () => ItemPage({ params: Promise.resolve({ locale: "de", itemId }) });
+
+	it("opens one item through its own read", async () => {
+		api.item.mockResolvedValue({
+			success: true,
+			data: { kind: "item", item: { identifier: "L-01" }, view: {} },
+		});
+		expect(await content(page())).toContain("Item detail L-01");
+		expect(api.item).toHaveBeenCalledWith(itemId);
+	});
+
+	it("offers printing that item's label (#2105)", async () => {
+		api.item.mockResolvedValue({
+			success: true,
+			data: { kind: "item", item: { id: itemId, identifier: "L-01" }, view: {} },
+		});
+		expect(await content(page())).toContain(`Print label for L-01=${itemId}`);
+	});
+
+	it("sends the holder without staff authority to their assignment in My equipment, in their locale", async () => {
+		api.item.mockResolvedValue({
+			success: true,
+			data: { kind: "holder", assignmentId },
+		});
+		await expect(content(page())).rejects.toThrow("redirect:");
+		expect(redirect).toHaveBeenCalledWith({
+			href: `/my-equipment?assignment=${assignmentId}`,
+			locale: "de",
+		});
+	});
+
+	it.each([
+		["another organization's, an out-of-scope or a missing item", "AuthorizationError"],
+		["equipment switched off", "AuthorizationError"],
+		["an invalid reference", "ValidationError"],
+	])("reads %s as not found", async (_case, code) => {
+		api.item.mockResolvedValue({ success: false, code });
+		await expect(content(page())).rejects.toThrow("not_found");
+		expect(redirect).not.toHaveBeenCalled();
+	});
+
+	it("shows a load failure without pretending the item is missing", async () => {
+		api.item.mockResolvedValue({ success: false, code: "DatabaseError" });
 		const html = await content(page());
 		expect(html).toContain("Equipment could not be loaded.");
 		expect(html).toContain('aria-label="Reload equipment"');

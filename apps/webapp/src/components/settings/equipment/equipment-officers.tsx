@@ -13,8 +13,8 @@ import { toast } from "sonner";
 import {
 	EmployeeMultiSelect,
 	EmployeeSingleSelect,
-	toSelectableEmployee,
 } from "@/components/employee-select";
+import { toEquipmentPickerEmployee } from "@/components/equipment/equipment-picker-employee";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -529,9 +529,8 @@ function OfficerGrantForm({
 									<EmployeeSingleSelect
 										className="space-y-0"
 										employees={candidates.map((employee) =>
-											toSelectableEmployee({
-												id: employee.id,
-												name: employee.name,
+											toEquipmentPickerEmployee(employee, {
+												former: !employee.current,
 											}),
 										)}
 										value={field.state.value || null}
@@ -638,11 +637,8 @@ function OfficerGrantForm({
 														field.state.value.includes(employee.id),
 												)
 												.map((employee) =>
-													toSelectableEmployee({
-														id: employee.id,
-														name: employee.name,
-														isActive: employee.current,
-														isFormer: !employee.current,
+													toEquipmentPickerEmployee(employee, {
+														former: !employee.current,
 													}),
 												)}
 											value={field.state.value}
