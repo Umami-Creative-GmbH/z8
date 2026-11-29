@@ -170,7 +170,20 @@ frame as `onCallTerms.frame`. Distinct from the **pay reference period** of § 1
 in the review window with no frame recorded raises one `info` notice, `on_call_frame_unrecorded`
 (subject `terms:<employment history id>`), with or without planned calls. It takes no
 acknowledgement, clears once a frame is recorded or the period leaves the window, and stays out
-of Scheduling, which judges shifts.
+of Scheduling, which judges shifts. A **call outside the frame** (`on_call_outside_frame`, per shift,
+`warning`) is a planned call (draft, published or a Staffing proposal) with elapsed minutes outside
+the frame of the terms in effect on its shift day, a call across midnight included; `used` is those
+minutes, `limit` 0. Recorded work is never judged against the frame, nor a shift entered once it had
+ended. The frame's slots resolve by the same DST rule as shift times (`outside-frame.ts`). It never
+blocks publishing or clocking.
+
+**Employee agreement** (on-call):
+The employee's voluntary agreement to a published call they need not work, recorded by an org admin
+with a reason: `on_call_short_notice_agreement` or `on_call_outside_frame_agreement`, one per finding.
+A draft or a proposal announces nothing to agree to. The frame agreement covers the assignee, the
+shift day and resolved times, the frame, the timezone and the last announcement; a change of any of
+them makes it stale, and moving the call back once re-announced does not revive it.
+_Avoid_: acknowledging the warning (the planner's publish acknowledgement, which records no agreement)
 _Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
 
 **Block-week training allowance**:

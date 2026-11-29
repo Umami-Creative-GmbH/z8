@@ -272,7 +272,10 @@ function OnCallFindingsSection({
 								{day(finding.periodStart)}
 							</Badge>
 							<span>{onCallFindingText(finding, t)}</span>
-							<OnCallAcknowledgementBadge status={finding.acknowledgement?.status} />
+							<OnCallAcknowledgementBadge
+								kind={finding.kind}
+								status={finding.acknowledgement?.status}
+							/>
 						</li>
 					))}
 				</ul>
@@ -282,8 +285,10 @@ function OnCallFindingsSection({
 }
 
 function OnCallAcknowledgementBadge({
+	kind,
 	status,
 }: {
+	readonly kind: OnCallStatus["findings"][number]["kind"];
 	readonly status:
 		| NonNullable<OnCallStatus["findings"][number]["acknowledgement"]>["status"]
 		| undefined;
@@ -299,7 +304,12 @@ function OnCallAcknowledgementBadge({
 	if (status === "stale") {
 		return (
 			<Badge variant="outline">
-				{t("common.onCall.agreementStale", "Shift changed since the agreement")}
+				{kind === "on_call_outside_frame"
+					? t(
+							"common.onCall.agreementStaleFrame",
+							"Shift or time frame changed since the agreement",
+						)
+					: t("common.onCall.agreementStale", "Shift changed since the agreement")}
 			</Badge>
 		);
 	}

@@ -20,6 +20,7 @@ vi.mock("@/lib/effect/runtime", async () => {
 });
 
 const {
+	acknowledgeOnCallOutsideFrameAction,
 	acknowledgeOnCallShortNoticeAction,
 	getEmployeeOnCallStatusAction,
 	getOnCallReferencePeriodAction,
@@ -126,6 +127,62 @@ describe("on-call actions (PostgreSQL)", () => {
 						.acknowledgement
 				: null,
 		).toMatchObject({ status: "current", reason: "Worker asked for the extra call" });
+	});
+
+	it("lets only an org admin record the employee's agreement to a call outside the frame", async () => {
+		const { owner, worker, manager, shiftId, as } = await scenario();
+		// 08:00–11:00 every day: the 09:00–13:00 call runs two hours past it.
+		await admin.query(
+			`UPDATE employee_employment_history SET on_call_frame = $2 WHERE employee_id = $1`,
+			[
+				worker.employeeId,
+				JSON.stringify(
+					[1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+						weekday,
+						startMinute: 480,
+						endMinute: 660,
+					})),
+				),
+			],
+		);
+		as(owner, "owner", null);
+		const outsideFrame = async () => {
+			const listed = await listOnCallReviewItemsAction();
+			return listed.success
+				? listed.data.find((item) => item.finding.kind === "on_call_outside_frame")?.finding
+				: undefined;
+		};
+		const shown = await outsideFrame();
+		expect(shown).toMatchObject({
+			subjectKey: `shift:${shiftId}`,
+			summary: { used: { unit: "minutes", value: 120 } },
+			acknowledgement: { status: "none" },
+		});
+		const input = {
+			shiftId,
+			expectedFingerprint: shown?.inputFingerprint ?? "",
+			reason: "Worker offered to stay longer",
+		};
+
+		for (const who of [manager, worker]) {
+			as(who, "member", { id: who.employeeId, role: "employee", former: false });
+			expect(await acknowledgeOnCallOutsideFrameAction(input)).toMatchObject({
+				success: false,
+				code: "AuthorizationError",
+			});
+		}
+
+		as(owner, "owner", null);
+		expect(await acknowledgeOnCallOutsideFrameAction({ ...input, reason: "  " })).toMatchObject({
+			success: false,
+		});
+		expect((await outsideFrame())?.acknowledgement).toMatchObject({ status: "none" });
+
+		expect(await acknowledgeOnCallOutsideFrameAction(input)).toMatchObject({ success: true });
+		expect((await outsideFrame())?.acknowledgement).toMatchObject({
+			status: "current",
+			reason: "Worker offered to stay longer",
+		});
 	});
 
 	it("refuses review listing and acknowledgement below org admin", async () => {

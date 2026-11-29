@@ -14,6 +14,9 @@
  *   `unspecified` exactly the statutory default (20 h, § 12 Abs. 1 Satz 3). A running clock-in
  *   counts up to now. Days of approved absence and public holidays that were not worked are paid
  *   by § 12 Abs. 4–5 instead of called: the band is prorated to the remaining days.
+ * - **Frame** (§ 12 Abs. 3 Satz 2): a planned call outside the employer-defined frame of the terms
+ *   in effect on its shift day does not oblige the employee, who may decline it (#2134). An org
+ *   admin documents the employee's agreement as an `on_call_outside_frame_agreement`.
  * - **Frame not recorded** (§ 12 Abs. 3 Satz 1): an informational notice per terms period in the
  *   window that has no on-call frame recorded (#2133). It states only what Z8 lacks.
  *
@@ -54,8 +57,9 @@ import {
 	overlapMinutes,
 	shiftMinutes,
 } from "./facts";
-import { isOnCallFrameRecorded } from "./frame";
+import { canonicalOnCallFrame, isOnCallFrameRecorded, type OnCallFrame } from "./frame";
 import { fullNoticeDays, notificationDay, shiftNotificationInstant } from "./notice";
+import { minutesOutsideOnCallFrame } from "./outside-frame";
 
 export const onCallFindingKinds = [
 	"on_call_short_notice",
@@ -63,6 +67,7 @@ export const onCallFindingKinds = [
 	"on_call_short_work_call",
 	"on_call_weekly_over_band",
 	"on_call_weekly_under_band",
+	"on_call_outside_frame",
 	"on_call_frame_unrecorded",
 ] as const;
 export type OnCallFindingKind = (typeof onCallFindingKinds)[number];
@@ -139,6 +144,23 @@ function shiftSubject(shift: OnCallShift): string {
 	return shift.id ? `shift:${shift.id}` : `proposed:${shift.date}T${shift.startTime}`;
 }
 
+/**
+ * When the employee learns of the planned call, or null when nothing calls them in: work recorded
+ * or planned after the fact is not a call-in, so a shift assigned once it has ended (a correction of
+ * who worked it) calls nobody in, whether on its own day or later. One assigned while it runs still is.
+ */
+function callInInstant(shift: OnCallShift, timezone: string, now: Instant): Instant | null {
+	const notifiedAt = shiftNotificationInstant(
+		{
+			status: shift.status,
+			publishedAt: shift.publishedAt,
+			assignmentChangedAt: shift.assignmentChangedAt ?? now,
+		},
+		now,
+	);
+	return compareInstants(notifiedAt, shiftInterval(shift, timezone).end) < 0 ? notifiedAt : null;
+}
+
 function noticeFinding(
 	base: Base,
 	shift: OnCallShift,
@@ -148,18 +170,8 @@ function noticeFinding(
 ): OnCallFinding | null {
 	const required = facts.thresholds.valueOn("de_on_call_notice_full_days", shift.date.toString());
 	if (required === null) return null;
-	const notifiedAt = shiftNotificationInstant(
-		{
-			status: shift.status,
-			publishedAt: shift.publishedAt,
-			assignmentChangedAt: shift.assignmentChangedAt ?? now,
-		},
-		now,
-	);
-	// Work recorded or planned after the fact is not a call-in: a shift assigned once it has ended
-	// (a correction of who worked it) calls nobody in, whether on its own day or later. One assigned
-	// while it runs still is.
-	if (compareInstants(notifiedAt, shiftInterval(shift, timezone).end) >= 0) return null;
+	const notifiedAt = callInInstant(shift, timezone, now);
+	if (notifiedAt === null) return null;
 	const notifiedOn = notificationDay(notifiedAt, timezone);
 	const fullDays = Math.max(0, fullNoticeDays(notifiedOn, shift.date));
 	if (fullDays >= required) return null;
@@ -194,6 +206,56 @@ function noticeFinding(
 		// nothing yet, and its notice would run from whenever it is published. It warns the planner
 		// but takes no agreement, so none goes stale as the days pass before publication.
 		acknowledgementKind: shift.status === "published" ? "on_call_short_notice_agreement" : null,
+	});
+}
+
+/**
+ * A planned call outside the frame of the terms in effect on its shift day (a call across midnight
+ * included). The employee may decline it: it is voluntary, not unlawful, so it only warns.
+ */
+function outsideFrameFinding(
+	base: Base,
+	shift: OnCallShift,
+	termsFrame: OnCallFrame,
+	timezone: string,
+	now: Instant,
+): OnCallFinding | null {
+	if (!isOnCallFrameRecorded(termsFrame)) return null;
+	if (callInInstant(shift, timezone, now) === null) return null;
+	const frame = canonicalOnCallFrame(termsFrame);
+	const outsideMinutes = minutesOutsideOnCallFrame(shift, frame, timezone);
+	if (outsideMinutes <= 0) return null;
+	const subjectKey = shiftSubject(shift);
+	const interval = shiftInterval(shift, timezone);
+	return finding(base, {
+		kind: "on_call_outside_frame",
+		severity: "warning",
+		subjectKey,
+		periodStart: shift.date.toString(),
+		periodEnd: shift.date.add({ days: 1 }).toString(),
+		legalReference: FRAME_REFERENCE,
+		// Every uncovered minute is past the limit, so the planner's publish acknowledgement goes
+		// stale when they change.
+		summary: {
+			used: { unit: "minutes", value: outsideMinutes },
+			limit: { unit: "minutes", value: 0 },
+			limitDirection: "ceiling",
+		},
+		// What the employee agrees to: this call, at these times, outside this frame, as it was last
+		// announced to them. Moving it away and back announces it anew, so the agreement stays stale.
+		inputFingerprint: statutoryInputFingerprint({
+			kind: "on_call_outside_frame",
+			employeeId: base.employeeId,
+			subjectKey,
+			date: shift.date.toString(),
+			start: interval.start,
+			end: interval.end,
+			frame: frame.map((slot) => [slot.weekday, slot.startMinute, slot.endMinute]),
+			timezone,
+			announcedBy: shift.assignmentChangedAt,
+		}),
+		// As for short notice: a draft or a proposal announces nothing the employee could agree to.
+		acknowledgementKind: shift.status === "published" ? "on_call_outside_frame_agreement" : null,
 	});
 }
 
@@ -736,8 +798,8 @@ function keptByAssignee(
 }
 
 /**
- * The on-call findings of the window: notice and minimum-call findings for shifts and work on
- * its days, band findings for every compliance week touching it.
+ * The on-call findings of the window: notice, frame and minimum-call findings for shifts and work
+ * on its days, band findings for every compliance week touching it.
  */
 export async function evaluateOnCallFindings(
 	db: OnCallReader,
@@ -791,9 +853,18 @@ export async function evaluateOnCallFindings(
 
 		for (const shift of shifts) {
 			if (!inWindow(shift.date, windowStart, windowEnd)) continue;
-			if (!terms.has(shift.date.toString())) continue;
+			const dayTerms = terms.get(shift.date.toString());
+			if (!dayTerms) continue;
 			const notice = noticeFinding(base, shift, facts, request.timezone, request.now);
 			if (notice) findings.push(notice);
+			const outside = outsideFrameFinding(
+				base,
+				shift,
+				dayTerms.frame,
+				request.timezone,
+				request.now,
+			);
+			if (outside) findings.push(outside);
 		}
 
 		for (const call of plannedCalls(shifts, request.timezone)) {

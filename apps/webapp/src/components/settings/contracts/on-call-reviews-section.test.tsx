@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
 	listOnCallReviewItemsAction: vi.fn(),
 	acknowledgeOnCallShortNoticeAction: vi.fn(),
+	acknowledgeOnCallOutsideFrameAction: vi.fn(),
 	listStatutoryAcknowledgementHistoryAction: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
@@ -40,6 +41,7 @@ vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () =
 vi.mock("@/app/[locale]/(app)/settings/contracts/on-call-actions", () => ({
 	listOnCallReviewItemsAction: mocks.listOnCallReviewItemsAction,
 	acknowledgeOnCallShortNoticeAction: mocks.acknowledgeOnCallShortNoticeAction,
+	acknowledgeOnCallOutsideFrameAction: mocks.acknowledgeOnCallOutsideFrameAction,
 }));
 
 const { OnCallReviewsSection } = await import("./on-call-reviews-section");
@@ -64,6 +66,25 @@ function shortNotice(employeeName: string, shiftId: string, fingerprint: string)
 			acknowledgementKind: "on_call_short_notice_agreement",
 			adminDetail: null,
 			acknowledgement: { status: "none" },
+		},
+	};
+}
+
+/** A call 90 minutes outside the frame, on the same shift as `shortNotice`. */
+function outsideFrame(employeeName: string, shiftId: string, fingerprint: string) {
+	const item = shortNotice(employeeName, shiftId, fingerprint);
+	return {
+		...item,
+		finding: {
+			...item.finding,
+			id: `finding-frame-${shiftId}`,
+			kind: "on_call_outside_frame",
+			summary: {
+				used: { unit: "minutes", value: 90 },
+				limit: { unit: "minutes", value: 0 },
+				limitDirection: "ceiling",
+			},
+			acknowledgementKind: "on_call_outside_frame_agreement",
 		},
 	};
 }
@@ -183,6 +204,86 @@ describe("OnCallReviewsSection (#1992)", () => {
 		).toBeTruthy();
 		expect(screen.queryByRole("textbox")).toBeNull();
 		expect(screen.queryByRole("button", { name: "Document agreement" })).toBeNull();
+	});
+
+	it("records the employee's agreement to a call outside the frame, apart from its short notice (#2134)", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const shiftId = "11111111-1111-4111-8111-111111111111";
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [
+				shortNotice("Alice", shiftId, "v1:notice"),
+				outsideFrame("Alice", shiftId, "v1:frame"),
+			],
+		});
+		mocks.acknowledgeOnCallOutsideFrameAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack", acknowledgedAt: "2026-11-23T10:00:00Z" },
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		fireEvent.change(await screen.findByRole("textbox", { name: /outside the time frame/ }), {
+			target: { value: "Offered to stay" },
+		});
+		expect(
+			screen.getByText(/Confirming the warning when publishing does not record this agreement/),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Record employee agreement" }));
+
+		await waitFor(() =>
+			expect(mocks.acknowledgeOnCallOutsideFrameAction).toHaveBeenCalledWith({
+				shiftId,
+				expectedFingerprint: "v1:frame",
+				reason: "Offered to stay",
+			}),
+		);
+		expect(mocks.acknowledgeOnCallShortNoticeAction).not.toHaveBeenCalled();
+	});
+
+	it("asks for the reason before recording an agreement to a call outside the frame", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [outsideFrame("Alice", "11111111-1111-4111-8111-111111111111", "v1:frame")],
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Record employee agreement" }));
+		expect(
+			await screen.findByText("Describe how the employee agreed to work outside the time frame."),
+		).toBeTruthy();
+		expect(mocks.acknowledgeOnCallOutsideFrameAction).not.toHaveBeenCalled();
+	});
+
+	it("offers no agreement for a draft outside the frame", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const draft = outsideFrame("Alice", "11111111-1111-4111-8111-111111111111", "v1:draft");
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [
+				{
+					...draft,
+					finding: { ...draft.finding, acknowledgementKind: null, acknowledgement: undefined },
+				},
+			],
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		expect(await screen.findByText(/^If called as planned/)).toBeTruthy();
+		expect(screen.getByText(/^Not published yet\./)).toBeTruthy();
+		expect(screen.queryByRole("textbox")).toBeNull();
 	});
 
 	it("names the terms that need a frame by their own dates, not the moving review window (#2133)", async () => {

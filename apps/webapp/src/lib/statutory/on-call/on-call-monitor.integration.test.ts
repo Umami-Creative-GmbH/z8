@@ -1615,6 +1615,249 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 		});
 	});
 
+	describe("calls outside the on-call frame (§ 12 Abs. 3 Satz 2 TzBfG)", () => {
+		const NOW = Temporal.Instant.from("2026-03-04T10:00:00Z");
+		const ANNOUNCED = Temporal.Instant.from("2026-02-01T09:00:00Z");
+		const slot = (weekday: number, start: number, end: number) => ({
+			weekday,
+			startMinute: start * 60,
+			endMinute: end * 60,
+		});
+		/** Saturday 08:00–14:00; 2026-03-07 is a Saturday. */
+		const SATURDAY = [slot(6, 8, 14)];
+
+		async function evaluate(
+			organizationId: string,
+			window = { start: "2026-03-02", endExclusive: "2026-03-16" },
+		) {
+			return evaluateOnCallFindings(db, {
+				organizationId,
+				timezone: "Europe/Berlin",
+				window,
+				now: NOW,
+			});
+		}
+		async function outsideFrame(...args: Parameters<typeof evaluate>) {
+			return (await evaluate(...args)).filter((f) => f.kind === "on_call_outside_frame");
+		}
+		async function worker(frame?: readonly ReturnType<typeof slot>[]) {
+			const org = await onCall.organization("a");
+			const who = await fx.employee(org, "worker", { contractType: "hourly" });
+			await onCall.onCallTerms(org, who, { kind: "unspecified", frame });
+			return { org, who };
+		}
+		const shiftOf = (
+			org: Awaited<ReturnType<typeof onCall.organization>>,
+			employeeId: string,
+			date: string,
+			startTime: string,
+			endTime: string,
+			more: { status?: "draft" | "published"; assignmentChangedAt?: Temporal.Instant } = {},
+		) =>
+			onCall.shift(org, {
+				employeeId,
+				date,
+				startTime,
+				endTime,
+				publishedAt: more.status === "draft" ? null : ANNOUNCED,
+				...more,
+			});
+
+		it("warns of the elapsed minutes outside the frame, for draft and published shifts", async () => {
+			const { org, who } = await worker([...SATURDAY, slot(1, 8, 14)]);
+			await shiftOf(org, who.employeeId, "2026-03-07", "08:00", "14:00");
+			const partly = await shiftOf(org, who.employeeId, "2026-03-14", "12:00", "15:30");
+			const draft = await shiftOf(org, who.employeeId, "2026-03-09", "14:00", "18:00", {
+				status: "draft",
+			});
+
+			const findings = await outsideFrame(org.id);
+
+			expect(
+				findings
+					.map((f) => [f.subjectKey, f.summary, f.acknowledgementKind] as const)
+					.toSorted((a, b) => (a[1].used?.value ?? 0) - (b[1].used?.value ?? 0)),
+			).toEqual([
+				[
+					`shift:${partly}`,
+					{
+						used: { unit: "minutes", value: 90 },
+						limit: { unit: "minutes", value: 0 },
+						limitDirection: "ceiling",
+					},
+					"on_call_outside_frame_agreement",
+				],
+				[
+					`shift:${draft}`,
+					{
+						used: { unit: "minutes", value: 240 },
+						limit: { unit: "minutes", value: 0 },
+						limitDirection: "ceiling",
+					},
+					// A draft announces nothing the employee could have agreed to.
+					null,
+				],
+			]);
+			expect(findings.find((f) => f.subjectKey === `shift:${partly}`)).toMatchObject({
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				domain: "on_call",
+				severity: "warning",
+				periodStart: "2026-03-14",
+				periodEnd: "2026-03-15",
+				legalReference: "§ 12 Abs. 3 TzBfG",
+				adminDetail: null,
+			});
+			expect(findings.some((f) => f.blocksPublication)).toBe(false);
+		});
+
+		it("raises both findings for a call announced late and placed outside the frame", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const shiftId = await shiftOf(org, who.employeeId, "2026-03-07", "13:00", "17:00", {
+				assignmentChangedAt: Temporal.Instant.from("2026-03-04T09:00:00Z"),
+			});
+
+			expect(
+				(await evaluate(org.id))
+					.filter((f) => f.subjectKey === `shift:${shiftId}`)
+					.map((f) => [f.kind, f.summary.used, f.acknowledgementKind])
+					.toSorted(),
+			).toEqual([
+				[
+					"on_call_outside_frame",
+					{ unit: "minutes", value: 180 },
+					"on_call_outside_frame_agreement",
+				],
+				["on_call_short_notice", { unit: "days", value: 2 }, "on_call_short_notice_agreement"],
+			]);
+		});
+
+		it("judges a call across midnight by the terms of its shift day, Sunday into Monday", async () => {
+			const org = await onCall.organization("a");
+			const who = await fx.employee(org, "worker", { contractType: "hourly" });
+			// Sunday night to Monday morning, until Monday 2026-03-09; then no such slots.
+			await onCall.onCallTerms(org, who, {
+				kind: "unspecified",
+				until: "2026-03-09",
+				frame: [slot(7, 22, 24), slot(1, 0, 6)],
+			});
+			await onCall.onCallTerms(org, who, {
+				kind: "unspecified",
+				from: "2026-03-09",
+				frame: [slot(3, 8, 12)],
+			});
+			await shiftOf(org, who.employeeId, "2026-03-08", "22:00", "06:00");
+			const later = await shiftOf(org, who.employeeId, "2026-03-15", "22:00", "06:00");
+
+			expect(
+				(await outsideFrame(org.id)).map((f) => [f.subjectKey, f.summary.used?.value]),
+			).toEqual([[`shift:${later}`, 480]]);
+		});
+
+		it("measures a DST-change day in elapsed minutes of the organization timezone", async () => {
+			const { org, who } = await worker([slot(7, 1, 4)]);
+			// 02:00–03:00 does not exist on 2026-03-29.
+			await shiftOf(org, who.employeeId, "2026-03-29", "00:00", "05:00");
+
+			expect(
+				(await outsideFrame(org.id, { start: "2026-03-29", endExclusive: "2026-03-30" })).map(
+					(f) => f.summary.used?.value,
+				),
+			).toEqual([120]);
+		});
+
+		it("judges no call while the terms have no frame recorded", async () => {
+			const { org, who } = await worker();
+			await shiftOf(org, who.employeeId, "2026-03-07", "20:00", "23:00");
+
+			const findings = await evaluate(org.id);
+			expect(findings.some((f) => f.kind === "on_call_outside_frame")).toBe(false);
+			expect(findings.some((f) => f.kind === "on_call_frame_unrecorded")).toBe(true);
+		});
+
+		it("judges no contractor, and only the requested organization", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const contractor = await fx.employee(org, "contractor", { contractType: "hourly" });
+			await fx.stint(contractor, "contractor", "2024-12-31T23:00:00Z");
+			await onCall.onCallTerms(org, contractor, { kind: "unspecified", frame: SATURDAY });
+			const otherOrg = await onCall.organization("b");
+			const stranger = await fx.employee(otherOrg, "stranger", { contractType: "hourly" });
+			await onCall.onCallTerms(otherOrg, stranger, { kind: "unspecified", frame: SATURDAY });
+			const own = await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(org, contractor.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(otherOrg, stranger.employeeId, "2026-03-07", "18:00", "22:00");
+
+			expect((await outsideFrame(org.id)).map((f) => f.subjectKey)).toEqual([`shift:${own}`]);
+		});
+
+		it("raises nothing for recorded work, with or without a shift", async () => {
+			const { org, who } = await worker([slot(1, 8, 14), slot(2, 8, 14)]);
+			// Unplanned work on Monday night, and Tuesday's planned call worked past its end.
+			await onCall.work(org, who, { date: "2026-03-02", startTime: "18:00", endTime: "22:00" });
+			await shiftOf(org, who.employeeId, "2026-03-03", "10:00", "14:00");
+			await onCall.work(org, who, { date: "2026-03-03", startTime: "10:00", endTime: "16:00" });
+
+			expect(await outsideFrame(org.id)).toEqual([]);
+		});
+
+		it("raises nothing for a shift entered once it had ended: it called nobody in", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const day = { start: "2026-02-28", endExclusive: "2026-03-01" };
+			const shiftId = await shiftOf(org, who.employeeId, "2026-02-28", "18:00", "22:00", {
+				assignmentChangedAt: Temporal.Instant.from("2026-03-01T09:00:00Z"),
+			});
+			expect(await outsideFrame(org.id, day)).toEqual([]);
+
+			// Announced beforehand, it stays listed once it is over.
+			await admin.query(`UPDATE shift SET assignment_changed_at = published_at WHERE id = $1`, [
+				shiftId,
+			]);
+			expect((await outsideFrame(org.id, day)).map((f) => f.summary.used?.value)).toEqual([240]);
+		});
+
+		it("shows the employee published calls only, with the minutes but no fingerprint", async () => {
+			const { org, who } = await worker(SATURDAY);
+			await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(org, who.employeeId, "2026-03-14", "18:00", "22:00", { status: "draft" });
+
+			const status = await loadOnCallEmployeeStatus(db, {
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				timezone: org.timezone,
+				now: NOW,
+				audience: "restricted",
+				selfView: true,
+				method: "three_months",
+			});
+
+			expect(
+				status.findings
+					.filter((f) => f.kind === "on_call_outside_frame")
+					.map((f) => [f.periodStart, f.summary.used?.value, f.inputFingerprint]),
+			).toEqual([["2026-03-07", 240, null]]);
+		});
+
+		it("lists the finding for review with its agreement state", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const shiftId = await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+
+			const items = await listOnCallReviewItems(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now: NOW,
+			});
+			expect(
+				items
+					.filter((item) => item.finding.kind === "on_call_outside_frame")
+					.map((item) => [
+						item.finding.subjectKey,
+						item.finding.acknowledgement?.status,
+						item.terms,
+					]),
+			).toEqual([[`shift:${shiftId}`, "none", null]]);
+		});
+	});
+
 	describe("employee status: drafts stay with the planners", () => {
 		// Wednesday of ISO week 2026-W10; the draft call is on Saturday 2026-03-07.
 		const NOW = Temporal.Instant.from("2026-03-04T10:00:00Z");

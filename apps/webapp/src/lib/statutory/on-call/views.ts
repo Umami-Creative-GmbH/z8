@@ -105,8 +105,8 @@ function reviewWindow(now: Instant, timezone: string) {
 /**
  * Open on-call findings of the organization for Settings → Contracts → Reviews & Conflicts (org
  * admins: full detail). Informational under-band weeks still running are left out, but the notice of
- * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice findings
- * carry their acknowledgement state.
+ * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice and
+ * outside-frame findings carry their acknowledgement state.
  */
 export async function listOnCallReviewItems(
 	db: Reader,

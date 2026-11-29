@@ -1,6 +1,7 @@
 import type { useTranslate } from "@tolgee/react";
 import { Temporal } from "temporal-polyfill";
 import type { OnCallFrame } from "@/db/schema/contract-types";
+import type { StatutoryAcknowledgementKind } from "@/lib/statutory/acknowledgement-kinds";
 import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
 import { canonicalOnCallFrame, formatFrameMinute } from "@/lib/statutory/on-call/frame";
 import type { OnCallReferenceExclusionReason } from "@/lib/statutory/on-call/reference-period";
@@ -47,7 +48,12 @@ function value(summary: StatutoryFindingSummary, part: "used" | "limit"): number
 
 /** Wage-free text of an on-call finding (§ 12 TzBfG) for Employee Detail, Reviews and profiles. */
 export function onCallFindingText(
-	finding: { readonly kind: string; readonly summary: StatutoryFindingSummary },
+	finding: {
+		readonly kind: string;
+		readonly summary: StatutoryFindingSummary;
+		/** Null while the call is a draft, which announces nothing the employee could agree to. */
+		readonly acknowledgementKind: StatutoryAcknowledgementKind | null;
+	},
 	t: Translate,
 ): string {
 	const { summary } = finding;
@@ -105,6 +111,21 @@ export function onCallFindingText(
 					limit: formatOnCallMinutes(value(summary, "limit")),
 				},
 			);
+		case "on_call_outside_frame": {
+			// Voluntary, never unlawful; a draft calls nobody in yet.
+			const duration = formatOnCallMinutes(value(summary, "used"));
+			return finding.acknowledgementKind === null
+				? t(
+						"common.onCall.finding.outsideFrameDraft",
+						"If called as planned, the employee may decline this shift: {duration} is outside the on-call time frame. Working it would require their voluntary agreement.",
+						{ duration },
+					)
+				: t(
+						"common.onCall.finding.outsideFrame",
+						"{duration} of this call is outside the on-call time frame. The employee may decline it; working it requires their voluntary agreement.",
+						{ duration },
+					);
+		}
 		case "on_call_frame_unrecorded":
 			// Z8 only knows that no frame is recorded, not whether the employer set one.
 			return t(

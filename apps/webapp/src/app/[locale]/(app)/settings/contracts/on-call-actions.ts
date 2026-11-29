@@ -10,7 +10,10 @@ import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { getActivePayrollAccessGrantScope } from "@/lib/payroll-access/permissions";
 import { resolvePeriodEmployeeIds } from "@/lib/payroll-period/read-period";
-import { acknowledgeOnCallShortNotice } from "@/lib/statutory/on-call/acknowledge";
+import {
+	acknowledgeOnCallOutsideFrame,
+	acknowledgeOnCallShortNotice,
+} from "@/lib/statutory/on-call/acknowledge";
 import {
 	calculateOnCallReferencePeriod,
 	onCallReferenceMethods,
@@ -57,21 +60,48 @@ export const listOnCallReviewItemsAction = organizationAction(
 		),
 );
 
+const agreementSchema = z.strictObject({
+	shiftId: z.uuid(),
+	/** The finding's fingerprint as shown: a precondition, never recorded from the client. */
+	expectedFingerprint: z.string().min(1).max(200),
+	reason: z.string().trim().min(1).max(2000),
+	legalNote: z.string().trim().max(2000).optional(),
+});
+
 export const acknowledgeOnCallShortNoticeAction = organizationAction(
 	{
 		name: "contracts.onCall.acknowledgeShortNotice",
 		requires: "orgAdmin",
-		schema: z.strictObject({
-			shiftId: z.uuid(),
-			/** The finding's fingerprint as shown: a precondition, never recorded from the client. */
-			expectedFingerprint: z.string().min(1).max(200),
-			reason: z.string().trim().min(1).max(2000),
-			legalNote: z.string().trim().max(2000).optional(),
-		}),
+		schema: agreementSchema,
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("contracts.onCall.acknowledgeShortNotice", async (db) =>
 			acknowledgeOnCallShortNotice(db, {
+				organizationId,
+				timezone: await loadOrganizationTimezone(db, organizationId),
+				actorUserId: actor.userId,
+				shiftId: input.shiftId,
+				expectedFingerprint: input.expectedFingerprint,
+				reason: input.reason,
+				legalNote: input.legalNote ?? null,
+				now: systemClock.nowInstant(),
+			}).then((record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt })),
+		),
+);
+
+/**
+ * Records the employee's voluntary agreement to a published call outside the on-call frame (#2134).
+ * Not the planner's publish acknowledgement of the same warning, which documents no agreement.
+ */
+export const acknowledgeOnCallOutsideFrameAction = organizationAction(
+	{
+		name: "contracts.onCall.acknowledgeOutsideFrame",
+		requires: "orgAdmin",
+		schema: agreementSchema,
+	},
+	({ actor, organizationId, input }) =>
+		storeStep("contracts.onCall.acknowledgeOutsideFrame", async (db) =>
+			acknowledgeOnCallOutsideFrame(db, {
 				organizationId,
 				timezone: await loadOrganizationTimezone(db, organizationId),
 				actorUserId: actor.userId,

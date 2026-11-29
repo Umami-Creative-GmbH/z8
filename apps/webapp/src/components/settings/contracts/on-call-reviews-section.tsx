@@ -4,8 +4,10 @@ import { IconInfoCircle, IconPhoneCall } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
+import { useId } from "react";
 import { toast } from "sonner";
 import {
+	acknowledgeOnCallOutsideFrameAction,
 	acknowledgeOnCallShortNoticeAction,
 	listOnCallReviewItemsAction,
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
@@ -35,11 +37,54 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 
-function AcknowledgeShortNoticeForm({
+/** The findings an org admin records an employee's agreement for; the rest are only listed. */
+type AgreementFindingKind = "on_call_short_notice" | "on_call_outside_frame";
+
+function isAgreementFindingKind(kind: string): kind is AgreementFindingKind {
+	return kind === "on_call_short_notice" || kind === "on_call_outside_frame";
+}
+
+/** What the agreement form of one finding kind records and how it reads. */
+function useAgreementForm(kind: AgreementFindingKind) {
+	const { t } = useTranslate();
+	if (kind === "on_call_outside_frame") {
+		return {
+			action: acknowledgeOnCallOutsideFrameAction,
+			label: t(
+				"common.onCall.reviews.frameReason",
+				"Employee's voluntary agreement to work outside the time frame (§ 12 Abs. 3 TzBfG)",
+			),
+			reasonRequired: t(
+				"common.onCall.reviews.frameReasonRequired",
+				"Describe how the employee agreed to work outside the time frame.",
+			),
+			// Not the planner's publish acknowledgement, which records no agreement.
+			hint: t(
+				"common.onCall.reviews.frameHint",
+				"Records that the employee agreed to this published call. Confirming the warning when publishing does not record this agreement.",
+			),
+			submit: t("common.onCall.reviews.frameAcknowledge", "Record employee agreement"),
+		};
+	}
+	return {
+		action: acknowledgeOnCallShortNoticeAction,
+		label: t("common.onCall.reviews.reason", "Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)"),
+		reasonRequired: t(
+			"common.onCall.reviews.reasonRequired",
+			"Describe how the employee agreed to the short notice.",
+		),
+		hint: null,
+		submit: t("common.onCall.reviews.acknowledge", "Document agreement"),
+	};
+}
+
+function EmployeeAgreementForm({
+	kind,
 	organizationId,
 	shiftId,
 	fingerprint,
 }: {
+	readonly kind: AgreementFindingKind;
 	readonly organizationId: string;
 	readonly shiftId: string;
 	/** The fingerprint of the finding shown: the server refuses if the shift changed since. */
@@ -47,6 +92,8 @@ function AcknowledgeShortNoticeForm({
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
+	const agreement = useAgreementForm(kind);
+	const hintId = useId();
 	const refusals: RefusalMessages<OnCallAcknowledgementRefusal> = {
 		on_call_notice_shift_not_published: [
 			"common.onCall.reviews.notPublished",
@@ -60,10 +107,22 @@ function AcknowledgeShortNoticeForm({
 			"common.onCall.reviews.changed",
 			"The shift changed since this list was loaded. Review it again before documenting the agreement.",
 		],
+		on_call_frame_shift_not_published: [
+			"common.onCall.reviews.notPublished",
+			"The shift is not published yet. Publish it before documenting the employee's agreement.",
+		],
+		on_call_frame_finding_not_open: [
+			"common.onCall.reviews.frameNotOpen",
+			"The shift is no longer outside the time frame.",
+		],
+		on_call_frame_finding_changed: [
+			"common.onCall.reviews.frameChanged",
+			"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
+		],
 	};
 	const acknowledge = useMutation({
 		mutationFn: async (reason: string) => {
-			const result = await acknowledgeOnCallShortNoticeAction({
+			const result = await agreement.action({
 				shiftId,
 				expectedFingerprint: fingerprint,
 				reason,
@@ -104,13 +163,7 @@ function AcknowledgeShortNoticeForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) =>
-						value.trim()
-							? undefined
-							: t(
-									"common.onCall.reviews.reasonRequired",
-									"Describe how the employee agreed to the short notice.",
-								),
+					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
 				}}
 			>
 				{(field) => (
@@ -120,15 +173,23 @@ function AcknowledgeShortNoticeForm({
 						rows={2}
 						maxLength={2000}
 						required
-						label={t(
-							"common.onCall.reviews.reason",
-							"Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)",
-						)}
+						label={agreement.label}
 					/>
 				)}
 			</form.Field>
-			<Button type="submit" size="sm" variant="outline" disabled={acknowledge.isPending}>
-				{t("common.onCall.reviews.acknowledge", "Document agreement")}
+			{agreement.hint ? (
+				<p id={hintId} className="text-muted-foreground text-xs">
+					{agreement.hint}
+				</p>
+			) : null}
+			<Button
+				type="submit"
+				size="sm"
+				variant="outline"
+				disabled={acknowledge.isPending}
+				aria-describedby={agreement.hint ? hintId : undefined}
+			>
+				{agreement.submit}
 			</Button>
 		</form>
 	);
@@ -194,10 +255,15 @@ function ReviewRow({
 			) : null}
 			{status === "stale" ? (
 				<InvalidatedAcknowledgementNotice className="mt-1 text-sm">
-					{t(
-						"common.onCall.reviews.stale",
-						"The shift changed after the agreement was documented. Document it again if it still holds.",
-					)}
+					{finding.kind === "on_call_outside_frame"
+						? t(
+								"common.onCall.reviews.frameStale",
+								"The shift, its announcement or the time frame changed after the agreement was recorded. Record it again if the employee agrees to the call as it is now.",
+							)
+						: t(
+								"common.onCall.reviews.stale",
+								"The shift changed after the agreement was documented. Document it again if it still holds.",
+							)}
 				</InvalidatedAcknowledgementNotice>
 			) : null}
 			{finding.acknowledgementKind ? (
@@ -213,17 +279,18 @@ function ReviewRow({
 					currentStatus={status}
 				/>
 			) : null}
-			{finding.kind === "on_call_short_notice" &&
+			{isAgreementFindingKind(finding.kind) &&
 			finding.acknowledgementKind &&
 			shiftId &&
 			status !== "current" ? (
-				<AcknowledgeShortNoticeForm
+				<EmployeeAgreementForm
+					kind={finding.kind}
 					organizationId={organizationId}
 					shiftId={shiftId}
 					fingerprint={finding.inputFingerprint}
 				/>
 			) : null}
-			{finding.kind === "on_call_short_notice" && !finding.acknowledgementKind ? (
+			{isAgreementFindingKind(finding.kind) && !finding.acknowledgementKind ? (
 				// A draft announces no call yet: there is no agreement to document until it is published.
 				<p className="mt-1 text-muted-foreground text-sm">
 					{t(
@@ -238,7 +305,8 @@ function ReviewRow({
 
 /**
  * § 12 TzBfG on-call findings of the last and next four weeks in Settings → Contracts → Reviews &
- * Conflicts (#1992), with short-notice agreements. Org admins only.
+ * Conflicts (#1992), with the employee's agreements to short-notice calls and to calls outside the
+ * on-call frame (#2134). Org admins only.
  */
 export function OnCallReviewsSection({
 	organizationId,
@@ -246,7 +314,7 @@ export function OnCallReviewsSection({
 	showWhenEmpty = false,
 }: {
 	readonly organizationId: string;
-	/** Also list short-notice call-ins whose agreement is documented (current). */
+	/** Also list calls whose agreement is documented (current). */
 	readonly includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
 	readonly showWhenEmpty?: boolean;
@@ -276,7 +344,7 @@ export function OnCallReviewsSection({
 				<CardDescription>
 					{t(
 						"common.onCall.reviews.description",
-						"Short-notice call-ins, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
+						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
 			</CardHeader>
