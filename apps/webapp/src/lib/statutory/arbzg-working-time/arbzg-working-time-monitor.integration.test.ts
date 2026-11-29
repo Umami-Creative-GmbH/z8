@@ -51,10 +51,20 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 	async function employee(
 		org: OnCallOrganization,
 		key: string,
-		options: { birthday?: string; arbzgScope?: "standard" | "executive_exempt" } = {},
+		options: {
+			birthday?: string;
+			arbzgScope?: "standard" | "executive_exempt";
+			nightWorker?: boolean;
+		} = {},
 	): Promise<FixtureEmployee> {
 		const who = await fx.employee(org, key, { birthday: options.birthday ?? "1990-01-01" });
 		await onCall.regularTerms(org, who);
+		if (options.nightWorker) {
+			await admin.query(
+				`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+				[who.employeeId],
+			);
+		}
 		if (options.arbzgScope === "executive_exempt") {
 			await admin.query(
 				`UPDATE employee_employment_history SET arbzg_scope = 'executive_exempt' WHERE employee_id = $1`,
@@ -77,6 +87,13 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 	/** Ten-hour weekdays from 1 June through 29 November 2026. */
 	const tenHourWeekdays = (org: OnCallOrganization, who: FixtureEmployee) =>
 		workOn(org, who, datesOf("2026-06-01", "2026-11-29", MON_FRI), "07:00", "17:00");
+
+	/**
+	 * Ten-hour nights (21:00 to 07:00, seven hours of night time) starting Monday to Friday in the
+	 * four weeks 2 to 29 November 2026: 12,000 minutes against 24 Werktage × 480 = 11,520.
+	 */
+	const tenHourNights = (org: OnCallOrganization, who: FixtureEmployee) =>
+		workOn(org, who, datesOf("2026-11-02", "2026-11-27", MON_FRI), "21:00", "07:00");
 
 	function w48Of(items: Awaited<ReturnType<typeof listArbzgWorkingTimeReviewItems>>, id: string) {
 		return items.find(
@@ -484,5 +501,134 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const summary = inbox.domains.find((domain) => domain.domain === "arbzg_working_time");
 		expect(summary?.staleAcknowledgements).toBeGreaterThanOrEqual(1);
 		expect(summary?.critical).toBeGreaterThanOrEqual(1);
+	});
+
+	describe("night workers (§ 6 Abs. 2 ArbZG, #2129)", () => {
+		it("judges a flagged night worker over four weeks, and an unflagged employee with the same nights over 24", async () => {
+			const org = await onCall.organization("n");
+			const nightWorker = await employee(org, "night", { nightWorker: true });
+			await tenHourNights(org, nightWorker);
+			const unflagged = await employee(org, "unflagged");
+			await tenHourNights(org, unflagged);
+
+			const items = await listArbzgWorkingTimeReviewItems(db, {
+				organizationId: org.id,
+				now: NOW,
+			});
+
+			expect(w48Of(items, nightWorker.employeeId)?.finding).toMatchObject({
+				subjectKey: W48_KEY,
+				periodStart: "2026-11-02",
+				periodEnd: "2026-11-30",
+				summary: {
+					used: { unit: "minutes", value: 12_000 },
+					limit: { unit: "minutes", value: 11_520 },
+				},
+				adminDetail: { facts: { rule: "night_worker", windowWeeks: 4 } },
+				average: {
+					rule: "night_worker",
+					windowWeeks: 4,
+					windowStart: "2026-11-02",
+					windowEnd: "2026-11-29",
+					workedMinutes: 12_000,
+					eligibleDays: 24,
+					limitMinutes: 11_520,
+				},
+			});
+			expect(w48Of(items, unflagged.employeeId)).toBeUndefined();
+		});
+
+		it("falls back to the standard 24-week window, history requirement included, for a window without night work", async () => {
+			const org = await onCall.organization("o");
+			// Two hours of night time (21:00 to 01:00) is no night work.
+			const twoHours = await employee(org, "two-hours", { nightWorker: true });
+			await workOn(org, twoHours, datesOf("2026-06-01", "2026-11-29", MON_FRI), "15:00", "01:00");
+			const recent = await employee(org, "recent", { nightWorker: true });
+			await onCall.employmentPeriod(org, recent, "2026-09-01T00:00:00Z");
+			await workOn(org, recent, datesOf("2026-09-01", "2026-11-29", MON_FRI), "07:00", "17:00");
+
+			const evaluations = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [twoHours.employeeId, recent.employeeId],
+				weeks: { from: W48, toExclusive: "2026-11-30" },
+			});
+			const of = (id: string) => evaluations.find((evaluation) => evaluation.employeeId === id);
+
+			expect(of(twoHours.employeeId)?.results).toEqual([
+				expect.objectContaining({
+					status: "judged",
+					rule: "standard",
+					windowWeeks: 24,
+					windowStart: "2026-06-15",
+					exceeded: true,
+				}),
+			]);
+			expect(of(twoHours.employeeId)?.findings[0]?.average).toMatchObject({
+				rule: "standard",
+				windowWeeks: 24,
+			});
+			expect(of(recent.employeeId)?.results).toEqual([
+				{
+					status: "insufficient_history",
+					subjectKey: W48_KEY,
+					rule: "standard",
+					windowWeeks: 24,
+					windowStart: "2026-06-15",
+					windowEnd: "2026-11-29",
+				},
+			]);
+		});
+
+		it("applies the night-worker status in effect on the window's closing Sunday, per organization", async () => {
+			const org = await onCall.organization("p");
+			const other = await onCall.organization("q");
+			const who = await employee(org, "dated");
+			await tenHourNights(org, who);
+			// Confirmed a night worker from Sunday 29 November 2026 on.
+			await admin.query(
+				`UPDATE employee_employment_history SET valid_until = '2026-11-29', valid_until_date = '2026-11-29'
+				 WHERE employee_id = $1`,
+				[who.employeeId],
+			);
+			await admin.query(
+				`INSERT INTO employee_employment_history (
+					employee_id, organization_id, valid_from, valid_from_date, contract_type,
+					weekly_contract_minutes, schedule_source, arbzg_night_worker, review_state, created_by,
+					updated_at
+				 ) VALUES ($1, $2, '2026-11-29', '2026-11-29', 'fixed', 2400, 'published_shifts', true,
+					'confirmed', $3, now())`,
+				[who.employeeId, org.id, org.plannerUserId],
+			);
+			// Another organization's employee with the same nights is never flagged by it.
+			const elsewhere = await employee(other, "elsewhere");
+			await tenHourNights(other, elsewhere);
+
+			const [evaluation] = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [who.employeeId],
+				weeks: { from: "2026-11-16", toExclusive: "2026-11-30" },
+			});
+
+			expect(
+				evaluation?.results.map((result) => [result.subjectKey, result.rule, result.windowWeeks]),
+			).toEqual([
+				["2026-W47", "standard", 24],
+				["2026-W48", "night_worker", 4],
+			]);
+			expect(evaluation?.findings.map((finding) => finding.subjectKey)).toEqual([W48_KEY]);
+			// The other organization cannot evaluate this employee, and its own stays standard.
+			expect(
+				await evaluateArbzgWorkingTime(db, {
+					organizationId: other.id,
+					employeeIds: [who.employeeId],
+					weeks: { from: W48, toExclusive: "2026-11-30" },
+				}),
+			).toEqual([expect.objectContaining({ results: [], findings: [] })]);
+			const otherItems = await listArbzgWorkingTimeReviewItems(db, {
+				organizationId: other.id,
+				now: NOW,
+			});
+			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
+		});
 	});
 });

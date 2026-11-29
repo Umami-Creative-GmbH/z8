@@ -7,10 +7,10 @@ import type { PlainDate } from "@/lib/datetime/temporal-core";
 import { isoWeekKey } from "../working-student/weeks";
 
 /**
- * The rule that chose the window length. Only `standard` (24 weeks) exists yet; the night-worker
- * window (§ 6 Abs. 2 ArbZG, #2129) and a § 7 deviation (#2130) add theirs.
+ * The rule that chose the window length: `standard` (§ 3, 24 weeks) or `night_worker` (§ 6 Abs. 2,
+ * 4 weeks, #2129). A § 7 deviation (#2130) adds its own.
  */
-export type ArbzgWorkingTimeRule = "standard";
+export type ArbzgWorkingTimeRule = "standard" | "night_worker";
 
 export type ArbzgAbsence = "none" | "partial_day" | "full_day";
 
