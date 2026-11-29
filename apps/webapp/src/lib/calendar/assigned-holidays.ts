@@ -28,6 +28,11 @@ export interface AssignedHolidayRange {
 	startDate: Date;
 	endDate: Date;
 	categoryId?: string | null;
+	/**
+	 * A preset (country or region) holiday's imported type ("public", "school", …); null when it
+	 * has none. Absent on custom holidays, whose category's type says what they are.
+	 */
+	presetHolidayType?: string | null;
 	color?: string | null;
 	description?: string | null;
 	metadata?: Partial<HolidayEvent["metadata"]>;
@@ -70,7 +75,7 @@ type HolidayPresetAssignmentWithPreset = {
 				typeof holidayPreset.$inferSelect,
 				"id" | "name" | "organizationId" | "color" | "isActive"
 		  > & {
-				holidays: Pick<
+				holidays: (Pick<
 					typeof holidayPresetHoliday.$inferSelect,
 					| "id"
 					| "name"
@@ -80,7 +85,8 @@ type HolidayPresetAssignmentWithPreset = {
 					| "durationDays"
 					| "categoryId"
 					| "isActive"
-				>[];
+				> &
+					Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>)[];
 		  })
 		| null;
 };
@@ -197,7 +203,8 @@ function expandPresetHolidayForYear(params: {
 	presetHoliday: Pick<
 		typeof holidayPresetHoliday.$inferSelect,
 		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId"
-	>;
+	> &
+		Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>;
 	year: number;
 }): AssignedHolidayRange | null {
 	let startDate: PlainDate;
@@ -224,6 +231,7 @@ function expandPresetHolidayForYear(params: {
 		startDate: range.startDate,
 		endDate: range.endDate,
 		categoryId: params.presetHoliday.categoryId,
+		presetHolidayType: params.presetHoliday.holidayType ?? null,
 		color: params.presetColor,
 		description: params.presetHoliday.description,
 		metadata: {
@@ -552,6 +560,7 @@ export async function getAssignedHolidaysForEmployees(params: {
 							day: true,
 							durationDays: true,
 							categoryId: true,
+							holidayType: true,
 							isActive: true,
 						},
 					},

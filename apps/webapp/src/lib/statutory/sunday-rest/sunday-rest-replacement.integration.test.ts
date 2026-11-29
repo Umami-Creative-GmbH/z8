@@ -1,0 +1,280 @@
+/**
+ * #2124: replacement rest days (§ 11 Abs. 3 ArbZG) through both projections of the Sunday and
+ * holiday rest monitor. Scheduling judges recorded work plus draft and published shifts; the review
+ * inbox recorded work (also unscheduled) and published shifts only. Public holidays only, approved
+ * absences are no replacement days, findings advisory, acknowledgeable and wage-free.
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import type { Instant } from "@/lib/datetime/temporal-core";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { redactStatutoryFinding } from "../redaction";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import { evaluateStatutoryScheduleWindow } from "../scheduling/evaluate";
+import { localInstant, youthSeed } from "../youth/testing/youth-seed";
+import { acknowledgeSundayRestFinding } from "./acknowledge";
+import { sundayRestScheduleContributor } from "./contributor";
+import { sundayRestSeed } from "./testing/sunday-rest-seed";
+import { listSundayRestReviewItems } from "./views";
+
+// Wednesday 2026-11-18, 11:00 in Berlin. Scheduling judges the two weeks from Monday 2026-11-16.
+const NOW = localInstant("2026-11-18", "11:00", "Europe/Berlin");
+const WINDOW = { start: "2026-11-16", endExclusive: "2026-11-30" };
+
+const REPLACEMENT_KINDS = new Set([
+	"arbzg_sunday_replacement_missing",
+	"arbzg_holiday_replacement_missing",
+]);
+
+describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2124-replacement");
+	const seed = youthSeed(admin);
+	const rest = sundayRestSeed(admin);
+
+	beforeEach(fx.cleanup);
+	afterAll(fx.cleanup);
+
+	/** Four hours of recorded work on every day `[from, until)`. */
+	async function workEveryDay(
+		org: FixtureOrganization,
+		who: FixtureEmployee,
+		from: string,
+		until: string,
+	) {
+		for (let day = parsePlainDate(from); day.toString() < until; day = day.add({ days: 1 })) {
+			await seed.work(org, who, day.toString(), "10:00", 240);
+		}
+	}
+
+	async function schedule(org: FixtureOrganization, employeeIds: string[]) {
+		const result = await evaluateStatutoryScheduleWindow(
+			db,
+			{ organizationId: org.id, timezone: org.timezone, window: WINDOW, employeeIds, now: NOW },
+			[sundayRestScheduleContributor],
+		);
+		return result.findings.filter((finding) => REPLACEMENT_KINDS.has(finding.statutoryKind));
+	}
+
+	async function reviewItems(org: FixtureOrganization, now: Instant = NOW) {
+		const items = await listSundayRestReviewItems(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now,
+		});
+		return items.filter((item) => REPLACEMENT_KINDS.has(item.finding.kind));
+	}
+
+	it("judges planned drafts in Scheduling and only recorded and published work in the inbox", async () => {
+		const org = await fx.organization("a");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const other = await fx.organization("b");
+		const elsewhere = await fx.employee(other, "elsewhere");
+		const subareaId = await seed.subarea(org, planner);
+		// Recorded work every day 2026-11-02 … 2026-11-17, Sunday the 15th included, without any
+		// shift. Sunday the 8th keeps the free week before it; the 15th's window is 2026-11-02 … 28.
+		for (const who of [
+			[org, worker],
+			[other, elsewhere],
+		] as const) {
+			await workEveryDay(who[0], who[1], "2026-11-02", "2026-11-18");
+		}
+		// Drafts on every remaining Werktag of the 15th's window.
+		for (const date of [
+			"2026-11-18",
+			"2026-11-19",
+			"2026-11-20",
+			"2026-11-21",
+			"2026-11-23",
+			"2026-11-24",
+			"2026-11-25",
+			"2026-11-26",
+			"2026-11-27",
+			"2026-11-28",
+		]) {
+			await seed.shift(org, worker, {
+				subareaId,
+				creatorUserId: planner.userId,
+				date,
+				startTime: "08:00",
+				endTime: "12:00",
+			});
+		}
+
+		expect(await schedule(org, [worker.employeeId])).toEqual([
+			expect.objectContaining({
+				employeeId: worker.employeeId,
+				domain: "sunday_holiday_rest",
+				statutoryKind: "arbzg_sunday_replacement_missing",
+				subjectKey: "2026-11-15",
+				severity: "critical",
+				legalReference: "§ 11 Abs. 3 Satz 1 ArbZG",
+				provisional: false,
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
+				acknowledgementStatus: "none",
+				blocksPublication: false,
+			}),
+		]);
+
+		// The inbox ignores the drafts: no roster is published, so the days from today are unknown
+		// and could still hold the replacement day.
+		const items = await reviewItems(org);
+		expect(items.map((item) => item.finding)).toEqual([
+			expect.objectContaining({
+				organizationId: org.id,
+				employeeId: worker.employeeId,
+				kind: "arbzg_sunday_replacement_missing",
+				subjectKey: "2026-11-15",
+				severity: "warning",
+				provisional: true,
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-18" },
+				acknowledgementKind: "arbzg_sunday_rest_review",
+			}),
+		]);
+		expect(items[0]?.finding.blocksPublication).toBeFalsy();
+	});
+
+	it("needs a replacement day after a Saturday holiday and a Sunday holiday, never after a company holiday", async () => {
+		const org = await fx.organization("a");
+		const owner = await fx.user("owner");
+		const worker = await fx.employee(org, "worker");
+		// Saturday 2026-10-03 (window 2026-08-09 … 2026-11-27), Sunday 2026-11-01 (2026-10-19 …
+		// 2026-11-14), and a company holiday on Wednesday 2026-10-14.
+		await rest.holiday(org, owner, "2026-10-03");
+		await rest.holiday(org, owner, "2026-11-01");
+		await rest.holiday(org, owner, "2026-10-14", "company_holiday");
+		for (const date of ["2026-10-03", "2026-11-01", "2026-10-14"]) {
+			await seed.work(org, worker, date, "10:00", 240);
+		}
+		// Approved vacation and sick leave cover every other day of both windows; a pending absence
+		// would not.
+		await rest.absence(org, worker, {
+			type: "vacation",
+			startDate: "2026-08-01",
+			endDate: "2026-10-15",
+		});
+		await rest.absence(org, worker, {
+			type: "sick",
+			startDate: "2026-10-16",
+			endDate: "2026-12-31",
+		});
+
+		const items = await reviewItems(org);
+		expect(
+			items.map(({ finding }) => [
+				finding.kind,
+				finding.subjectKey,
+				finding.severity,
+				finding.legalReference,
+			]),
+		).toEqual([
+			["arbzg_holiday_replacement_missing", "2026-10-03", "critical", "§ 11 Abs. 3 Satz 2 ArbZG"],
+			["arbzg_sunday_replacement_missing", "2026-11-01", "critical", "§ 11 Abs. 3 Satz 1 ArbZG"],
+		]);
+	});
+
+	it("documents a review with a reason, which never counts as a replacement day, and stays wage-free", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const worker = await fx.employee(org, "worker");
+		await seed.work(org, worker, "2026-11-08", "10:00", 240);
+		await rest.absence(org, worker, {
+			type: "vacation",
+			startDate: "2026-10-26",
+			endDate: "2026-11-21",
+		});
+		const [shown] = await reviewItems(org);
+		expect(shown?.finding).toMatchObject({ subjectKey: "2026-11-08", severity: "critical" });
+		if (!shown) return;
+
+		const redacted = redactStatutoryFinding(shown.finding, "restricted");
+		expect(redacted).toMatchObject({
+			adminDetail: null,
+			inputFingerprint: null,
+			provisional: false,
+			evidence: { start: "2026-10-26", endExclusive: "2026-11-22" },
+		});
+		expect(JSON.stringify(redacted)).not.toMatch(/cents|wage|hourly/i);
+
+		await acknowledgeSundayRestFinding(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			actorUserId: hr.userId,
+			employeeId: worker.employeeId,
+			findingKind: "arbzg_sunday_replacement_missing",
+			subjectKey: "2026-11-08",
+			expectedFingerprint: shown.finding.inputFingerprint,
+			reason: "Replacement day agreed for December with the employee",
+			now: NOW,
+		});
+		const [documented] = await reviewItems(org);
+		expect(documented?.finding).toMatchObject({
+			subjectKey: "2026-11-08",
+			severity: "critical",
+			acknowledgement: { status: "current" },
+		});
+
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		expect(inbox.items.filter((item) => item.kind === "arbzg_sunday_replacement_missing")).toEqual(
+			[],
+		);
+	});
+
+	it("judges replacement days across New Year by the horizon, without last year's grace", async () => {
+		const org = await fx.organization("a");
+		const worker = await fx.employee(org, "worker");
+		// Sunday 2026-12-27: its window reaches Saturday 2027-01-09. Sunday 2026-06-14 is long closed.
+		for (const date of ["2026-06-14", "2026-12-27"]) {
+			await seed.work(org, worker, date, "10:00", 240);
+		}
+		await rest.absence(org, worker, {
+			type: "vacation",
+			startDate: "2026-06-01",
+			endDate: "2026-06-27",
+		});
+		await rest.absence(org, worker, {
+			type: "vacation",
+			startDate: "2026-12-14",
+			endDate: "2027-01-09",
+		});
+
+		const items = await reviewItems(org, localInstant("2027-01-12", "09:00", org.timezone));
+		expect(items.map(({ finding }) => [finding.subjectKey, finding.severity])).toEqual([
+			["2026-12-27", "critical"],
+		]);
+	});
+
+	it("owes no replacement day for executive-exempt, minor or External Contractor work", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const exempt = await fx.employee(org, "exempt");
+		await seed.terms(exempt, {
+			from: "2020-01-01",
+			createdBy: hr.userId,
+			arbzgScope: "executive_exempt",
+		});
+		const minor = await fx.employee(org, "minor", { birthday: "2010-03-01" });
+		const contractor = await fx.employee(org, "contractor");
+		await fx.stint(contractor, "contractor", "2025-12-31T23:00:00Z");
+		const adult = await fx.employee(org, "adult");
+		for (const who of [exempt, minor, contractor, adult]) {
+			await seed.work(org, who, "2026-11-08", "10:00", 240);
+			await rest.absence(org, who, {
+				type: "vacation",
+				startDate: "2026-10-26",
+				endDate: "2026-11-21",
+			});
+		}
+
+		const items = await reviewItems(org);
+		expect(items.map((item) => item.employeeId)).toEqual([adult.employeeId]);
+	});
+});

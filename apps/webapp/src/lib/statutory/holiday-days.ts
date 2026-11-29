@@ -1,8 +1,11 @@
 /**
  * Assigned public holidays of many employees over local days `[from, until)`, as date keys. Shared
- * by the statutory monitors (JArbSchG holidays, on-call released days). Read-only.
+ * by the statutory monitors (JArbSchG holidays, on-call released days, ArbZG § 11). Read-only.
  */
+import { and, eq, inArray } from "drizzle-orm";
+import { holidayCategory } from "@/db/schema";
 import {
+	type AssignedHolidayRange,
 	getAssignedHolidayDateKeys,
 	getAssignedHolidaysForEmployees,
 } from "@/lib/calendar/assigned-holidays";
@@ -12,6 +15,12 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 /**
  * Public holiday date keys (`YYYY-MM-DD`) per employee over `[from, until)`; every employee asked
  * for has an entry. The holiday reader needs the relational query API; it only reads.
+ *
+ * `publicOnly` keeps statutory public holidays only (ArbZG § 11, #2124): an organization's own
+ * holiday counts when its category is a public holiday, never a company holiday, training day or
+ * custom category; a preset (country or region) holiday counts unless its category says otherwise
+ * or it was imported as another type (a school holiday, an observance). Without it every assigned
+ * holiday counts, as the JArbSchG and on-call monitors have always read them.
  */
 export async function loadHolidayDateKeys(
 	db: Pick<DatabaseClient, "select">,
@@ -20,6 +29,7 @@ export async function loadHolidayDateKeys(
 		readonly employeeIds: readonly string[];
 		readonly from: string;
 		readonly until: string;
+		readonly publicOnly?: boolean;
 	},
 ): Promise<Map<string, Set<string>>> {
 	if (input.employeeIds.length === 0) return new Map();
@@ -30,10 +40,45 @@ export async function loadHolidayDateKeys(
 		endDate: new Date(`${parsePlainDate(input.until).subtract({ days: 1 })}T23:59:59.999Z`),
 		database: db as DatabaseClient,
 	});
+	const counts = input.publicOnly
+		? await publicHolidayFilter(db, input.organizationId, [...holidays.values()].flat())
+		: () => true;
 	return new Map(
 		input.employeeIds.map((employeeId) => [
 			employeeId,
-			getAssignedHolidayDateKeys(holidays.get(employeeId) ?? []),
+			getAssignedHolidayDateKeys((holidays.get(employeeId) ?? []).filter(counts)),
 		]),
 	);
+}
+
+/** Whether an assigned holiday is a statutory public holiday (see `loadHolidayDateKeys`). */
+async function publicHolidayFilter(
+	db: Pick<DatabaseClient, "select">,
+	organizationId: string,
+	holidays: readonly AssignedHolidayRange[],
+): Promise<(holiday: AssignedHolidayRange) => boolean> {
+	const categoryIds = [
+		...new Set(holidays.flatMap((holiday) => (holiday.categoryId ? [holiday.categoryId] : []))),
+	].sort();
+	const categoryTypes = new Map(
+		categoryIds.length === 0
+			? []
+			: (
+					await db
+						.select({ id: holidayCategory.id, type: holidayCategory.type })
+						.from(holidayCategory)
+						.where(
+							and(
+								eq(holidayCategory.organizationId, organizationId),
+								inArray(holidayCategory.id, categoryIds),
+							),
+						)
+				).map((row) => [row.id, row.type] as const),
+	);
+	return (holiday) => {
+		if (holiday.categoryId) return categoryTypes.get(holiday.categoryId) === "public_holiday";
+		// Only preset holidays may lack a category.
+		const isPreset = holiday.presetHolidayType !== undefined || holiday.metadata?.presetId;
+		return Boolean(isPreset) && (holiday.presetHolidayType ?? "public") === "public";
+	};
 }

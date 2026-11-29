@@ -31,15 +31,16 @@ export function documentedReviewOf(
 }
 
 /**
- * Current while the fingerprint matches, and also while the newest acknowledgement documents the
- * same covered Sundays and requirement and every Sunday worked now: fewer worked Sundays never
- * make a review stale, a worked Sunday it never saw does.
+ * Current while the fingerprint matches, and for an annual finding also while the newest
+ * acknowledgement documents the same covered Sundays and requirement and every Sunday worked now:
+ * fewer worked Sundays never make a review stale, a worked Sunday it never saw does. Other findings
+ * (`judged` null: a missing replacement day) follow the fingerprint alone.
  */
 export function sundayRestAcknowledgementStatus(
-	judged: SundayRestDocumentedReview,
+	judged: SundayRestDocumentedReview | null,
 	state: StatutoryAcknowledgementState,
 ): StatutoryAcknowledgementState["status"] {
-	if (state.status !== "stale") return state.status;
+	if (state.status !== "stale" || !judged) return state.status;
 	const documented = documentedReviewOf(state.latest.metadata);
 	if (
 		!documented ||

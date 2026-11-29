@@ -3,7 +3,9 @@
  * work and published shifts of the organization's current roster, drafts never counted, so a
  * Sunday worked without any shift is caught too. A future day is covered by a roster up to the
  * organization's last published shift ("roster published through"); later days are unknown.
- * Through 31 March it also judges the previous calendar year, whose annual finding is final then.
+ * Through 31 March it also judges the previous calendar year, whose annual finding is final then;
+ * replacement rest days are judged over the horizon alone: each is its own finding, dated by its
+ * worked day, and drops out of the inbox a week after its window closed, like any other day.
  * Org admins only: the items carry full findings with their input fingerprints.
  */
 import { employee } from "@/db/schema";
@@ -81,6 +83,7 @@ async function sundayRestReviewRequest(
 		organizationId: input.organizationId,
 		timezone: input.timezone,
 		window: sundayRestReviewWindow(today),
+		replacementWindow: statutoryReviewWindow(today),
 		employeeIds,
 		shiftStatuses: ["published"],
 		coveredFuture: { start: today.toString(), endExclusive: coveredEnd.toString() },

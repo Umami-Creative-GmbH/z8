@@ -1,5 +1,5 @@
 /**
- * Documents an org admin's review of an ArbZG § 11 Sunday rest finding (#2123) with a reason. The
+ * Documents an org admin's review of an ArbZG § 11 Sunday rest finding (#2123, #2124) with a reason. The
  * finding is recomputed here in the review projection (recorded work and published shifts) and its
  * own subject and fingerprint are recorded; the client's fingerprint is only a precondition, so
  * nobody documents figures they never saw. An acknowledgement documents a review: it never counts
@@ -48,7 +48,7 @@ export async function acknowledgeSundayRestFinding(
 				candidate.kind === input.findingKind && candidate.subjectKey === input.subjectKey,
 		) ?? {};
 	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !review || !subject) {
+	if (!finding || review === undefined || !subject) {
 		throw new ValidationError({
 			message: "This Sunday rest finding is no longer open",
 			field: "subjectKey",
@@ -75,7 +75,7 @@ export async function acknowledgeSundayRestFinding(
 			provisional: finding.provisional ?? false,
 			workedSundays: finding.summary.used?.value ?? null,
 			workableSundays: finding.summary.limit?.value ?? null,
-			// What the review documents: a worked Sunday beyond these makes it stale.
+			// What an annual review documents: a worked Sunday beyond these makes it stale.
 			...review,
 		},
 	});

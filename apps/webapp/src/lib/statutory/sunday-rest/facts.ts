@@ -13,17 +13,19 @@ import {
 	inArray,
 	isNull,
 	lt,
+	lte,
 	ne,
 	notInArray,
 	or,
 	sql,
 } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
-import { shift, timeEntry, workPeriod } from "@/db/schema";
+import { absenceEntry, shift, timeEntry, workPeriod } from "@/db/schema";
 import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
+	comparePlainDates,
 	dateFromInstant,
 	instantFromDate,
 	type PlainDate,
@@ -34,8 +36,7 @@ import { type EmployeeTime, loadEmployeeTime } from "@/lib/engagement/engagement
 import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeShiftRows, employeeWorkRows } from "../employee-time";
-import type { StatutoryThresholdTable } from "../thresholds";
-import { loadStatutoryThresholds } from "../thresholds";
+import { loadHolidayDateKeys } from "../holiday-days";
 import { isMinorOn } from "../youth/age";
 import { loadEmployeeBirthdays } from "../youth/youth-facts";
 import type { SundayRestPlannedShift, SundayRestWork } from "./days";
@@ -45,7 +46,11 @@ export type SundayRestReader = Pick<DatabaseClient, "select" | "query">;
 export type SundayRestShiftStatus = "draft" | "published";
 
 /** The baselines this monitor reads. */
-export const SUNDAY_REST_THRESHOLD_KEYS = ["de_arbzg_min_free_sundays_per_year"] as const;
+export const SUNDAY_REST_THRESHOLD_KEYS = [
+	"de_arbzg_min_free_sundays_per_year",
+	"de_arbzg_sunday_replacement_window_days",
+	"de_arbzg_holiday_replacement_window_days",
+] as const;
 
 export interface SundayRestFacts {
 	/** The employees that can be judged at all; others have no contracts, work or shifts here. */
@@ -54,9 +59,12 @@ export interface SundayRestFacts {
 	readonly birthdays: ReadonlyMap<string, PlainDate | null>;
 	/** Per employee, the effective contract on each judged date (`YYYY-MM-DD`). */
 	readonly contracts: ReadonlyMap<string, ReadonlyMap<string, EffectiveContractOnDay>>;
-	readonly thresholds: StatutoryThresholdTable;
 	readonly workByEmployee: ReadonlyMap<string, readonly SundayRestWork[]>;
 	readonly shiftsByEmployee: ReadonlyMap<string, readonly SundayRestPlannedShift[]>;
+	/** The employee's assigned statutory public holidays (`YYYY-MM-DD`), never company holidays. */
+	readonly publicHolidaysByEmployee: ReadonlyMap<string, ReadonlySet<string>>;
+	/** Days (`YYYY-MM-DD`) of any approved absence, full or partial: never replacement days. */
+	readonly absenceDaysByEmployee: ReadonlyMap<string, ReadonlySet<string>>;
 }
 
 const canonicalIds = (ids: readonly string[]) => [...new Set(ids)].sort();
@@ -91,7 +99,10 @@ export async function loadSundayRestFacts(
 		/** Organization-local days whose work and plans are judged, `[from, until)`. */
 		readonly from: string;
 		readonly until: string;
-		/** The dates each employee's effective contract is resolved on (the judged Sundays). */
+		/**
+		 * The dates each employee's effective contract is resolved on (the judged Sundays), besides
+		 * the employee's public holidays.
+		 */
 		readonly contractDates: readonly string[];
 		readonly shiftStatuses: readonly SundayRestShiftStatus[];
 		readonly replacesShiftId?: string | null;
@@ -119,29 +130,85 @@ export async function loadSundayRestFacts(
 	const employeeIds = adults.filter(
 		(employeeId) => employeeTime.within(employeeId, range).length > 0,
 	);
+	const publicHolidaysByEmployee = await loadHolidayDateKeys(db, {
+		organizationId: input.organizationId,
+		employeeIds,
+		from: input.from,
+		until: input.until,
+		publicOnly: true,
+	});
+	// The judged Sundays, and the public holidays: a worked holiday is judged on its own day.
+	const holidayDates = [...publicHolidaysByEmployee.values()].flatMap((dates) => [...dates]);
 	const contracts = await loadEffectiveContractsBatch(db, {
 		organizationId: input.organizationId,
 		employeeIds,
-		dates: [...new Set(input.contractDates)].sort(),
+		dates: [...new Set([...input.contractDates, ...holidayDates])].sort(),
 		organizationTimezone: input.timezone,
 		timezoneOverride: input.timezone,
 	});
-	const thresholds = await loadStatutoryThresholds(db, {
-		keys: SUNDAY_REST_THRESHOLD_KEYS,
-		from: input.from,
-		until: input.until,
-	});
 	const workByEmployee = await loadSundayRestWork(db, { ...input, employeeIds, employeeTime });
 	const shiftsByEmployee = await loadSundayRestShifts(db, { ...input, employeeIds, employeeTime });
+	const absenceDaysByEmployee = await loadApprovedAbsenceDays(db, { ...input, employeeIds });
 	return {
 		employeeIds,
 		employeeTime,
 		birthdays,
 		contracts,
-		thresholds,
 		workByEmployee,
 		shiftsByEmployee,
+		publicHolidaysByEmployee,
+		absenceDaysByEmployee,
 	};
+}
+
+/**
+ * The days `[from, until)` of every approved absence (any type, half days too) per employee. Absence
+ * days are calendar days: no time zone applies.
+ */
+async function loadApprovedAbsenceDays(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly employeeIds: readonly string[];
+		readonly from: string;
+		readonly until: string;
+	},
+): Promise<Map<string, Set<string>>> {
+	const result = new Map<string, Set<string>>();
+	if (input.employeeIds.length === 0) return result;
+	const last = parsePlainDate(input.until).subtract({ days: 1 });
+	const rows = await db
+		.select({
+			employeeId: absenceEntry.employeeId,
+			startDate: absenceEntry.startDate,
+			endDate: absenceEntry.endDate,
+		})
+		.from(absenceEntry)
+		.where(
+			and(
+				eq(absenceEntry.organizationId, input.organizationId),
+				inArray(absenceEntry.employeeId, [...input.employeeIds]),
+				eq(absenceEntry.status, "approved"),
+				lte(absenceEntry.startDate, last.toString()),
+				gte(absenceEntry.endDate, input.from),
+			),
+		)
+		.orderBy(asc(absenceEntry.employeeId), asc(absenceEntry.startDate), asc(absenceEntry.id));
+	const from = parsePlainDate(input.from);
+	for (const row of rows) {
+		const days = result.get(row.employeeId) ?? new Set<string>();
+		const start = parsePlainDate(row.startDate);
+		const end = parsePlainDate(row.endDate);
+		for (
+			let day = comparePlainDates(start, from) > 0 ? start : from;
+			comparePlainDates(day, end) <= 0 && comparePlainDates(day, last) <= 0;
+			day = day.add({ days: 1 })
+		) {
+			days.add(day.toString());
+		}
+		result.set(row.employeeId, days);
+	}
+	return result;
 }
 
 /**
