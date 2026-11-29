@@ -25,10 +25,16 @@ const mockState = vi.hoisted(() => ({
 	coversCurrentApprover: vi.fn(async () => false),
 	findComplianceExceptionDecisionTarget: vi.fn(async (): Promise<unknown> => null),
 	decideComplianceExceptionForActor: vi.fn(),
+	decidesByCurrentRight: vi.fn((_request: unknown) => false),
+	decidesAnyPersonalDetails: vi.fn(async () => false),
 	logger: {
 		info: vi.fn(),
 		error: vi.fn(),
 	},
+}));
+
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: mockState.decidesAnyPersonalDetails,
 }));
 
 vi.mock("@/lib/approvals/inbox/compliance-exception-inbox", () => ({
@@ -96,6 +102,7 @@ vi.mock("@/db/schema", () => ({
 
 vi.mock("@/lib/approvals/inbox/decision-service", () => ({
 	approveApprovalInboxItem: mockState.approveApprovalInboxItem,
+	decidesByCurrentRight: mockState.decidesByCurrentRight,
 	loadApprovalInboxDecisionTarget: mockState.findApprovalRequest,
 	canAttemptApprovalInboxDecisionTarget: ({
 		status,
@@ -108,7 +115,12 @@ vi.mock("@/lib/approvals/inbox/decision-service", () => ({
 
 vi.mock("@/lib/approvals/inbox/source-adapters", () => ({
 	isSupportedInboxType: (type: string) =>
-		["absence_entry", "time_entry", "travel_expense_claim"].includes(type),
+		[
+			"absence_entry",
+			"time_entry",
+			"travel_expense_claim",
+			"personal_details_change_request",
+		].includes(type),
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -155,6 +167,8 @@ function createManagerAbility() {
 describe("POST /api/approvals/inbox/[id]/approve", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockState.decidesByCurrentRight.mockReturnValue(false);
+		mockState.decidesAnyPersonalDetails.mockResolvedValue(false);
 		mockState.isEligibleManagerForApprovalRequest.mockResolvedValue(false);
 		mockState.coversCurrentApprover.mockResolvedValue(false);
 		mockState.headers.mockResolvedValue(new Headers());
@@ -353,6 +367,127 @@ describe("POST /api/approvals/inbox/[id]/approve", () => {
 			expect(response.status).toBe(403);
 			expect(mockState.approveApprovalInboxItem).not.toHaveBeenCalled();
 			expect(mockState.coversCurrentApprover).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("personal details deciders (#2072)", () => {
+		const personalDetailsTarget = {
+			id: "assignment-1",
+			targetType: "canonical_assignment",
+			entityId: "request-1",
+			entityType: "personal_details_change_request",
+			workflowKind: "personal_details_change",
+			approverId: "employee-2",
+			requesterEmployeeId: "requester-1",
+			organizationId: "org-1",
+			status: "pending",
+		};
+
+		function employeeAbility() {
+			return defineAbilityFor({
+				userId: "user-1",
+				isPlatformAdmin: false,
+				activeOrganizationId: "org-1",
+				orgMembership: { organizationId: "org-1", role: "member", status: "active" },
+				employee: { id: "employee-1", organizationId: "org-1", role: "employee", teamId: null },
+				permissions: { orgWide: null, byTeamId: new Map() },
+				managedEmployeeIds: [],
+				customRoles: [],
+			} satisfies PrincipalContext);
+		}
+
+		beforeEach(() => {
+			mockState.decidesByCurrentRight.mockImplementation(
+				(request) =>
+					(request as { workflowKind?: string }).workflowKind === "personal_details_change",
+			);
+			mockState.findApprovalRequest.mockResolvedValue(personalDetailsTarget);
+		});
+
+		it("lets a manager without the listed assignment attempt it, the kind judging their right", async () => {
+			mockState.getAbility.mockResolvedValue(createManagerAbility());
+
+			const response = await POST(createRequest(), {
+				params: Promise.resolve({ id: "assignment-1" }),
+			});
+
+			expect(response.status).toBe(200);
+			expect(mockState.approveApprovalInboxItem).toHaveBeenCalledWith({
+				approvalId: "assignment-1",
+				actorEmployeeId: "employee-1",
+				organizationId: "org-1",
+				eligibleApprovalScopes: [],
+			});
+			expect(mockState.isEligibleManagerForApprovalRequest).not.toHaveBeenCalled();
+			expect(mockState.coversCurrentApprover).not.toHaveBeenCalled();
+		});
+
+		it("lets an employee-role decider attempt it as that kind alone", async () => {
+			mockState.getAbility.mockResolvedValue(employeeAbility());
+			mockState.findEmployee.mockResolvedValue({
+				id: "employee-1",
+				userId: "user-1",
+				organizationId: "org-1",
+				role: "employee",
+			});
+			mockState.decidesAnyPersonalDetails.mockResolvedValue(true);
+
+			const response = await POST(createRequest(), {
+				params: Promise.resolve({ id: "assignment-1" }),
+			});
+
+			expect(response.status).toBe(200);
+			expect(mockState.approveApprovalInboxItem).toHaveBeenCalledWith({
+				approvalId: "assignment-1",
+				actorEmployeeId: "employee-1",
+				organizationId: "org-1",
+				eligibleApprovalScopes: [],
+				currentRightKindsOnly: true,
+			});
+		});
+
+		it("answers any other kind to an employee-role decider as unknown, even their own assignment", async () => {
+			mockState.getAbility.mockResolvedValue(employeeAbility());
+			mockState.findEmployee.mockResolvedValue({
+				id: "employee-1",
+				userId: "user-1",
+				organizationId: "org-1",
+				role: "employee",
+			});
+			mockState.decidesAnyPersonalDetails.mockResolvedValue(true);
+			mockState.findApprovalRequest.mockResolvedValue({
+				id: "approval-1",
+				targetType: "compatibility_request",
+				entityId: "entity-1",
+				entityType: "absence_entry",
+				approverId: "employee-1",
+				organizationId: "org-1",
+				status: "pending",
+			});
+
+			const response = await POST(createRequest(), {
+				params: Promise.resolve({ id: "approval-1" }),
+			});
+
+			expect(response.status).toBe(404);
+			expect(mockState.approveApprovalInboxItem).not.toHaveBeenCalled();
+		});
+
+		it("refuses an employee who decides no one's personal details", async () => {
+			mockState.getAbility.mockResolvedValue(employeeAbility());
+			mockState.findEmployee.mockResolvedValue({
+				id: "employee-1",
+				userId: "user-1",
+				organizationId: "org-1",
+				role: "employee",
+			});
+
+			const response = await POST(createRequest(), {
+				params: Promise.resolve({ id: "assignment-1" }),
+			});
+
+			expect(response.status).toBe(403);
+			expect(mockState.findApprovalRequest).not.toHaveBeenCalled();
 		});
 	});
 

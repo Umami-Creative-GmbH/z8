@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	myRequestHref,
 	parseMyRequestsFocus,
 	parseTimeTrackingFocus,
 	periodBlockerHref,
@@ -92,12 +93,28 @@ describe("periodSubmissionBlockerKey", () => {
 });
 
 describe("focus parameters", () => {
-	it("reads a request focus for corrections and absences only", () => {
+	it("links to one request in My requests", () => {
+		expect(myRequestHref("personal_details_change", "6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a")).toBe(
+			"/my-requests?request=personal_details_change%3A6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a",
+		);
+		expect(
+			parseMyRequestsFocus("personal_details_change:6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a"),
+		).toEqual({
+			sourceType: "personal_details_change",
+			sourceId: "6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a",
+		});
+	});
+
+	it("reads a request focus for corrections, absences and personal details requests only", () => {
 		expect(parseMyRequestsFocus("time_correction:w-1")).toEqual({
 			sourceType: "time_correction",
 			sourceId: "w-1",
 		});
 		expect(parseMyRequestsFocus("absence:a-1")).toEqual({ sourceType: "absence", sourceId: "a-1" });
+		expect(parseMyRequestsFocus("personal_details_change:r-1")).toEqual({
+			sourceType: "personal_details_change",
+			sourceId: "r-1",
+		});
 		expect(parseMyRequestsFocus("travel_expense:t-1")).toBeNull();
 		expect(parseMyRequestsFocus("manual_work:w-1")).toBeNull();
 	});

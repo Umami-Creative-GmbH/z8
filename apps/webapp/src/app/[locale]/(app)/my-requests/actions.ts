@@ -13,13 +13,10 @@ import type {
 } from "@/lib/self-service-requests/types";
 import { getEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 
-const UUID =
-	/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CANCELLATION_ERROR = "Request could not be cancelled.";
 
-export async function getMyRequests(
-	filters?: SelfServiceRequestFilters,
-): Promise<
+export async function getMyRequests(filters?: SelfServiceRequestFilters): Promise<
 	| {
 			success: true;
 			data: SelfServiceRequestResult;
@@ -44,6 +41,7 @@ export async function getMyRequests(
 		const data = await getSelfServiceRequests({
 			employeeId: authContext.employee.id,
 			organizationId: authContext.employee.organizationId,
+			userId: authContext.user.id,
 			filters,
 			timeZone,
 		});

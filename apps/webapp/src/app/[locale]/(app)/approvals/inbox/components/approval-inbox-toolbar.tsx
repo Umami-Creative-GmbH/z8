@@ -37,6 +37,7 @@ const APPROVAL_TYPES: { value: ApprovalInboxType; label: string }[] = [
 	{ value: "travel_expense_report", label: "Expense Reports" },
 	{ value: "period_submission", label: "Period Submissions" },
 	{ value: "compliance_exception", label: "Compliance Exceptions" },
+	{ value: "personal_details_change_request", label: "Personal Details" },
 ];
 
 export function ApprovalInboxToolbar({

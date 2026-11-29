@@ -15,6 +15,7 @@ import {
 	employeeDepartureTask,
 	employeeEmploymentPeriod,
 } from "@/db/schema/employee-lifecycle";
+import { handedOverWorkflowSql } from "@/lib/approvals/workflow/owner-routed-kinds";
 import { AuditAction } from "@/lib/audit-logger";
 import {
 	type CappedPolicyAssignmentRecord,
@@ -1657,10 +1658,12 @@ async function assertReplacementChoice(
 		return;
 	}
 	if (input.acknowledgeUnassignedDuties) return;
+	// Duties of owner-routed kinds are re-routed by their module, never handed over.
 	const duties = await tx.execute(sql`
-		SELECT 1 FROM approval_stage_assignment
-		WHERE organization_id = ${organizationId} AND approver_employee_id = ${targetId}
-			AND status = 'pending'
+		SELECT 1 FROM approval_stage_assignment a
+		JOIN approval_workflow w ON w.id = a.workflow_id AND w.organization_id = a.organization_id
+		WHERE a.organization_id = ${organizationId} AND a.approver_employee_id = ${targetId}
+			AND a.status = 'pending' AND ${handedOverWorkflowSql("w")}
 		LIMIT 1
 	`);
 	if (duties.rows.length > 0) throw new DepartureCommandError("replacement_required");

@@ -99,9 +99,7 @@ it("renders nothing when the employee has no change requests", () => {
 it("reports a failed load and retries it", () => {
 	mocks.changes.isError = true;
 	renderSection();
-	expect(screen.getByRole("alert").textContent).toContain(
-		"Could not load change requests.",
-	);
+	expect(screen.getByRole("alert").textContent).toContain("Could not load change requests.");
 	fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 	expect(mocks.changes.refetch).toHaveBeenCalledOnce();
 });

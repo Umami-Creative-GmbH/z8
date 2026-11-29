@@ -65,11 +65,11 @@ import {
 } from "../redaction";
 import { withoutStorageReferences } from "../storage-references";
 import {
+	actorNameLookup,
 	instantText,
 	jsonObject,
 	loadSubjectEmployee,
 	type NameLookup,
-	userNameLookup,
 } from "../values";
 import { auditLogFieldGuide } from "./audit-log-fields";
 
@@ -144,6 +144,8 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.VACATION_CARRYOVER_APPLIED,
 	AuditAction.VACATION_CARRYOVER_EXPIRED,
 	AuditAction.VACATION_ALLOWANCE_UPDATED,
+	AuditAction.VACATION_LEAVE_LOSS_REVIEWED,
+	AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED,
 	AuditAction.LOGIN_SUCCESS,
 	AuditAction.LOGIN_FAILED,
 	AuditAction.LOGOUT,
@@ -205,6 +207,15 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.KIOSK_BADGE_REVOKED,
 	AuditAction.KIOSK_FOB_REGISTERED,
 	AuditAction.KIOSK_FOB_ENDED,
+	// Personal details (#2074): value-free (part, valid-from, request id), and the
+	// employee sees the details and their requests in full anyway.
+	AuditAction.PERSONAL_DETAILS_CHANGED,
+	AuditAction.PERSONAL_DETAILS_ENDED,
+	AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
+	AuditAction.PERSONAL_DETAILS_REQUEST_WITHDRAWN,
+	AuditAction.PERSONAL_DETAILS_REQUEST_APPROVED,
+	AuditAction.PERSONAL_DETAILS_REQUEST_REJECTED,
+	AuditAction.PERSONAL_DETAILS_REQUEST_CANCELLED,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
@@ -337,8 +348,9 @@ async function collectAuditLog(
 	const withheldDocument = (documentId: string) =>
 		visibility !== null && !visibility.sharedDocumentIds.has(documentId);
 
-	const byUser = await userNameLookup(
+	const byUser = await actorNameLookup(
 		database,
+		organizationId,
 		visibleAbout.map((row) => row.performedBy),
 	);
 	return {

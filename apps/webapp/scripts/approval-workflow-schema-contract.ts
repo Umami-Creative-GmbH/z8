@@ -163,6 +163,7 @@ const enums = {
 		"compliance_exception",
 		"period_submission",
 		"absence_change",
+		"personal_details_change",
 	],
 	shift_request_status: ["pending", "approved", "rejected", "cancelled"],
 } as const;

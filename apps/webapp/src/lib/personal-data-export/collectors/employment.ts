@@ -11,7 +11,11 @@
  * values, and go-live exclusions with their reason (#1513). For an External
  * Contractor (#2001): the engagement kind of the person and of each period, the
  * contracting details and the contractor compensation terms, their own pay like
- * the hourly wage, never withheld (`employment-contractor.ts`).
+ * the hourly wage, never withheld (`employment-contractor.ts`). The personal
+ * details (#2074): bank accounts and health insurance with their full history
+ * and the employee's personal details change requests, in full and never
+ * withheld, read through the personal details module
+ * (`employment-personal-details.ts`).
  *
  * Assignments that reach the employee through a team or the organization
  * default are exported for the employee's own teams (current and past) and
@@ -88,14 +92,19 @@ import {
 	tablePart,
 } from "../collector";
 import {
+	actorNameLookup,
 	employeeNameLookup,
 	instantText,
 	PersonalDataSubjectNotFoundError,
 	plainDateText,
-	userNameLookup,
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { employmentFieldGuide } from "./employment-fields";
+import {
+	loadPersonalDetails,
+	personalDetailsParts,
+	personalDetailsUserIds,
+} from "./employment-personal-details";
 import { collectWithheldEmploymentParts } from "./employment-withheld";
 
 /** The subject employee's own profile columns (the `employee` row of this organization). */
@@ -668,11 +677,13 @@ async function collectEmployment(
 	}
 
 	const contractor = await loadContractorEngagement(database, scope);
+	const personalDetails = await loadPersonalDetails(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
-		userNameLookup(database, [
+		actorNameLookup(database, organizationId, [
 			contractor.details?.updatedBy,
 			...contractor.terms.flatMap((row) => [row.createdBy, row.updatedBy]),
+			...personalDetailsUserIds(personalDetails),
 			...departureEvents.map((row) => row.actorUserId),
 			...memberships.map((row) => row.createdBy),
 			...periods.map((row) => row.createdBy),
@@ -873,6 +884,7 @@ async function collectEmployment(
 					updated_by: byUser(row.updatedBy),
 				})),
 			),
+			...personalDetailsParts(personalDetails, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

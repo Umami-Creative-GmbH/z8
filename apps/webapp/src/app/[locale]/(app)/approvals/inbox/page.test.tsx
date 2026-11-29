@@ -28,6 +28,11 @@ const auth = vi.hoisted(() => ({
 	/** Holds the session read open, as while the guard is still deciding. */
 	pending: false,
 }));
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
+
 vi.mock("@/lib/auth-helpers", () => ({
 	getAuthContext: () =>
 		auth.pending ? new Promise<never>(() => {}) : Promise.resolve(auth.context),

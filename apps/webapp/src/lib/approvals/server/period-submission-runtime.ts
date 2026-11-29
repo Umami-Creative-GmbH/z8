@@ -27,7 +27,7 @@ export function createCanonicalSourceApprovalRuntime(
 	database: ApprovalWorkflowDatabase,
 	input: {
 		clock: Clock;
-		workflowType: "period_submission" | "absence_change";
+		workflowType: "period_submission" | "absence_change" | "personal_details_change";
 		canManageApproval?: (actorEmployeeId: string) => Promise<boolean>;
 	},
 ) {

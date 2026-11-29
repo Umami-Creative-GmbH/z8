@@ -64,7 +64,6 @@ import type {
 	PersonalDataReadmeAccess,
 	PersonalDataReadmeRetention,
 } from "./readme";
-import { loadEmployeeNames } from "./values";
 
 export interface PersonalDataReadmeFacts {
 	access: PersonalDataReadmeAccess;
@@ -150,7 +149,7 @@ export async function loadPersonalDataReadmeFacts(
 	] = await Promise.all([
 		loadOwnersAndAdmins(database, { organizationId, employeeId, now }),
 		loadManagers(database, { organizationId, employeeId, teamIds, people }),
-		loadPersonnelFileOfficers(database, { organizationId, subject, now }),
+		loadPersonnelFileOfficers(database, { organizationId, subject, now, people }),
 		loadPayrollOfficers(database, {
 			organizationId,
 			employeeId,
@@ -287,6 +286,7 @@ async function loadPersonnelFileOfficers(
 		organizationId: string;
 		subject: { id: string; teamIds: readonly string[] };
 		now?: Instant;
+		people: People;
 	},
 ): Promise<PersonalDataReadmeAccess["personnelFileOfficers"]> {
 	const { organizationId, subject } = input;
@@ -324,14 +324,10 @@ async function loadPersonnelFileOfficers(
 		}),
 	);
 	const covering = resolved.filter((entry) => entry !== null);
-	const names = await loadEmployeeNames(
-		database,
-		organizationId,
-		covering.map((entry) => entry.employeeId),
-	);
+	const found = await input.people(covering.map((entry) => entry.employeeId));
 	return byName(
 		covering.flatMap((entry) => {
-			const name = names.get(entry.employeeId);
+			const name = found.get(entry.employeeId)?.name;
 			return name ? [{ name, categories: entry.categories }] : [];
 		}),
 	);

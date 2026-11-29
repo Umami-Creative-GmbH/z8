@@ -1,15 +1,16 @@
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { PageHeader } from "@/components/ui/page-header";
 import { getAbility, getAuthContext } from "@/lib/auth-helpers";
-import { canOpenApprovalInbox } from "@/lib/authorization";
+import { resolveApprovalInboxAccess } from "@/lib/approvals/inbox/inbox-access";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getTranslate } from "@/tolgee/server";
 import { ApprovalInboxView } from "./approval-inbox-view";
 
 /**
- * Server guard for `/approvals/inbox` (#1976): the same `canOpenApprovalInbox`
- * check as the inbox API, for the active organization's employee. Everyone else
- * leaves before the inbox shell renders.
+ * Server guard for `/approvals/inbox` (#1976): the same `resolveApprovalInboxAccess`
+ * decision as the inbox API (approvers, Compliance managers and personal details
+ * deciders, #2072), for the active organization's employee. Everyone else leaves
+ * before the inbox shell renders.
  */
 export async function ApprovalInboxGate() {
 	const [authContext, ability] = await Promise.all([getAuthContext(), getAbility()]);
@@ -24,7 +25,13 @@ export async function ApprovalInboxGate() {
 			</div>
 		);
 	}
-	if (!ability || !canOpenApprovalInbox(ability, currentEmployee)) {
+	if (
+		!ability ||
+		!(await resolveApprovalInboxAccess({
+			ability,
+			employee: { ...currentEmployee, userId: authContext.user.id },
+		}))
+	) {
 		return redirectWithLocale("/");
 	}
 

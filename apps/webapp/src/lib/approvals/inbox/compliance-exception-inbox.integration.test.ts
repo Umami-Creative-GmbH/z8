@@ -1198,7 +1198,7 @@ describe("compliance exceptions in the Approval inbox on PostgreSQL", () => {
 	) {
 		return resolveApprovalInboxViewerScope({
 			ability: abilityFor(viewer, access),
-			employee: { id: viewer.employeeId, organizationId, role: access.role },
+			employee: { id: viewer.employeeId, userId: viewer.userId, organizationId, role: access.role },
 			clock: AT_NOW,
 		});
 	}

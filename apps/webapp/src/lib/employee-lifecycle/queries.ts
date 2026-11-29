@@ -9,6 +9,7 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
+import { handedOverWorkflowSql } from "@/lib/approvals/workflow/owner-routed-kinds";
 import { isEngagementKind } from "@/lib/engagement/engagement-kind";
 import { equipmentDepartureDeadline } from "@/lib/organization/equipment/deadlines";
 import { readEquipmentDepartureReturns } from "@/lib/organization/equipment/lifecycle";
@@ -601,7 +602,7 @@ export async function previewEmployeeDeparture(
 			WHERE a.organization_id = ${input.organizationId}
 				AND a.approver_employee_id = ${input.employeeId}::uuid AND a.status = 'pending'
 				AND w.status = 'pending' AND s.status = 'pending' AND s.activation_mode = 'human'
-				AND s.stage_order = w.current_stage_order
+				AND s.stage_order = w.current_stage_order AND ${handedOverWorkflowSql("w")}
 		)
 		SELECT
 			(SELECT count(*)::int FROM duties) AS canonical_duties,
@@ -824,7 +825,7 @@ export async function previewPastDeparture(
 			WHERE a.organization_id = ${input.organizationId}
 				AND a.approver_employee_id = ${input.employeeId}::uuid AND a.status = 'pending'
 				AND w.status = 'pending' AND s.status = 'pending' AND s.activation_mode = 'human'
-				AND s.stage_order = w.current_stage_order
+				AND s.stage_order = w.current_stage_order AND ${handedOverWorkflowSql("w")}
 		)
 		SELECT
 			(SELECT count(*)::int FROM duties) AS canonical_duties,

@@ -32,6 +32,7 @@ export type ReactivationChecklistGroup =
 	| "shifts"
 	| "absences"
 	| "documentRequests"
+	| "personalDetailsRequests"
 	| "shareLinks";
 
 /** One thing the deactivation ended. Names are null when the plan was not stored. */
@@ -102,6 +103,13 @@ export type ReactivationChecklistItem =
 	| {
 			group: "documentRequests";
 			kind: "document_requests";
+			count: number;
+			href: string;
+	  }
+	/** Open personal details change requests that were cancelled (#2075). */
+	| {
+			group: "personalDetailsRequests";
+			kind: "personal_details_requests";
 			count: number;
 			href: string;
 	  }

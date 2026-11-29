@@ -9,6 +9,8 @@ export const APPROVAL_WORKFLOW_TYPES = [
 	// Canonical-only from day one (Approvals ADR-0002, #805).
 	"period_submission",
 	"absence_change",
+	// Routed by the kind itself to the employee's personal details deciders (#2072).
+	"personal_details_change",
 ] as const;
 
 export type ApprovalWorkflowType = (typeof APPROVAL_WORKFLOW_TYPES)[number];

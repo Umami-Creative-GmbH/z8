@@ -21,6 +21,10 @@ const mockState = vi.hoisted(() => ({
 }));
 
 vi.mock("@/db", () => ({ db: {} }));
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
 vi.mock("@/env", () => ({ env: { BILLING_ENABLED: "false" } }));
 vi.mock("@/lib/auth/render-context", () => ({
 	getRenderAuthContext: vi.fn(async () => ({

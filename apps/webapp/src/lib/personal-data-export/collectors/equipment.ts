@@ -16,16 +16,10 @@ import {
 	equipmentItem,
 	equipmentType,
 } from "@/db/schema/equipment";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
-import {
-	effectiveException,
-	effectiveHandover,
-} from "@/lib/organization/equipment/corrections";
+import { buildAuthUserName } from "@/lib/auth/derived-user-name";
+import { effectiveException, effectiveHandover } from "@/lib/organization/equipment/corrections";
 import { effectiveEquipmentDeadline } from "@/lib/organization/equipment/deadlines";
-import {
-	assignmentSettlement,
-	outstandingQuantity,
-} from "@/lib/organization/equipment/settlement";
+import { assignmentSettlement, outstandingQuantity } from "@/lib/organization/equipment/settlement";
 import { type PersonalDataCollector, tablePart } from "../collector";
 import { instantText, jsonText, loadSubjectEmployee } from "../values";
 import { equipmentFieldGuide } from "./equipment-fields";
@@ -63,10 +57,7 @@ export const equipmentCollector: PersonalDataCollector = {
 									.select({ id: employee.id })
 									.from(employee)
 									.where(
-										and(
-											eq(employee.organizationId, organizationId),
-											eq(employee.userId, user.id),
-										),
+										and(eq(employee.organizationId, organizationId), eq(employee.userId, user.id)),
 									),
 							),
 							exists(
@@ -77,6 +68,7 @@ export const equipmentCollector: PersonalDataCollector = {
 										and(
 											eq(member.organizationId, organizationId),
 											eq(member.userId, user.id),
+											eq(member.status, "approved"),
 										),
 									),
 							),
@@ -93,7 +85,7 @@ export const equipmentCollector: PersonalDataCollector = {
 						firstName: string | null;
 						lastName: string | null;
 					} | null,
-				) => (value ? buildAuthUserDisplayName(value) || null : null);
+				) => (value ? buildAuthUserName(value) || null : null);
 				const assignments = await tx
 					.select({
 						assignment: equipmentAssignment,
@@ -120,9 +112,7 @@ export const equipmentCollector: PersonalDataCollector = {
 						ending: {
 							at: employeeDeactivation.deactivatedAt,
 							// Read only the captured zone, never the plan's unrelated personal details.
-							timezone: sql<
-								string | null
-							>`${employeeDeactivation.plan}->>'timeZone'`,
+							timezone: sql<string | null>`${employeeDeactivation.plan}->>'timeZone'`,
 							reactivatedAt: employeeDeactivation.reactivatedAt,
 						},
 					})
@@ -144,10 +134,7 @@ export const equipmentCollector: PersonalDataCollector = {
 					.leftJoin(
 						employeeEmploymentPeriod,
 						and(
-							eq(
-								employeeEmploymentPeriod.id,
-								equipmentAssignment.employmentPeriodId,
-							),
+							eq(employeeEmploymentPeriod.id, equipmentAssignment.employmentPeriodId),
 							eq(employeeEmploymentPeriod.organizationId, organizationId),
 							eq(employeeEmploymentPeriod.employeeId, employeeId),
 						),
@@ -176,55 +163,31 @@ export const equipmentCollector: PersonalDataCollector = {
 					.from(equipmentHandover)
 					.innerJoin(
 						equipmentAssignment,
-						assignmentJoin(
-							equipmentHandover.assignmentId,
-							equipmentHandover.organizationId,
-						),
+						assignmentJoin(equipmentHandover.assignmentId, equipmentHandover.organizationId),
 					)
 					.leftJoin(user, actorJoin(equipmentHandover.actorId))
-					.where(
-						and(subject, eq(equipmentHandover.organizationId, organizationId)),
-					)
+					.where(and(subject, eq(equipmentHandover.organizationId, organizationId)))
 					.orderBy(asc(equipmentHandover.sequence));
 				const exceptions = await tx
 					.select({ record: equipmentException, actor })
 					.from(equipmentException)
 					.innerJoin(
 						equipmentAssignment,
-						assignmentJoin(
-							equipmentException.assignmentId,
-							equipmentException.organizationId,
-						),
+						assignmentJoin(equipmentException.assignmentId, equipmentException.organizationId),
 					)
 					.leftJoin(user, actorJoin(equipmentException.actorId))
-					.where(
-						and(subject, eq(equipmentException.organizationId, organizationId)),
-					)
-					.orderBy(
-						asc(equipmentException.recordedAt),
-						asc(equipmentException.id),
-					);
+					.where(and(subject, eq(equipmentException.organizationId, organizationId)))
+					.orderBy(asc(equipmentException.recordedAt), asc(equipmentException.id));
 				const corrections = await tx
 					.select({ record: equipmentCorrection, actor })
 					.from(equipmentCorrection)
 					.innerJoin(
 						equipmentAssignment,
-						assignmentJoin(
-							equipmentCorrection.assignmentId,
-							equipmentCorrection.organizationId,
-						),
+						assignmentJoin(equipmentCorrection.assignmentId, equipmentCorrection.organizationId),
 					)
 					.leftJoin(user, actorJoin(equipmentCorrection.actorId))
-					.where(
-						and(
-							subject,
-							eq(equipmentCorrection.organizationId, organizationId),
-						),
-					)
-					.orderBy(
-						asc(equipmentCorrection.recordedAt),
-						asc(equipmentCorrection.id),
-					);
+					.where(and(subject, eq(equipmentCorrection.organizationId, organizationId)))
+					.orderBy(asc(equipmentCorrection.recordedAt), asc(equipmentCorrection.id));
 				const holds = await tx
 					.select({ record: equipmentCaseHoldEvent, actor })
 					.from(equipmentCaseHoldEvent)
@@ -236,30 +199,14 @@ export const equipmentCollector: PersonalDataCollector = {
 						),
 					)
 					.leftJoin(user, actorJoin(equipmentCaseHoldEvent.actorId))
-					.where(
-						and(
-							subject,
-							eq(equipmentCaseHoldEvent.organizationId, organizationId),
-						),
-					)
-					.orderBy(
-						asc(equipmentCaseHoldEvent.recordedAt),
-						asc(equipmentCaseHoldEvent.id),
-					);
+					.where(and(subject, eq(equipmentCaseHoldEvent.organizationId, organizationId)))
+					.orderBy(asc(equipmentCaseHoldEvent.recordedAt), asc(equipmentCaseHoldEvent.id));
 				return {
 					category: "equipment" as const,
 					parts: [
 						tablePart(
 							"case_holds",
-							[
-								"id",
-								"assignment_id",
-								"kind",
-								"reason",
-								"revision",
-								"recorded_by",
-								"recorded_at",
-							],
+							["id", "assignment_id", "kind", "reason", "revision", "recorded_by", "recorded_at"],
 							holds.map(({ record: r, actor }) => ({
 								id: r.id,
 								assignment_id: r.assignmentId,
@@ -303,44 +250,40 @@ export const equipmentCollector: PersonalDataCollector = {
 								"deactivation_timezone",
 								"reactivated_at",
 							],
-							assignments.map(
-								({ assignment: a, type, item, period, departure, ending }) => ({
-									id: a.id,
-									type: type.name,
-									tracking_mode: type.mode,
-									identifier: item?.identifier ?? null,
-									serial_number: item?.serial ?? null,
-									quantity: a.quantity,
-									return_required: a.returnRequired,
-									physically_received_quantity: a.receivedQuantity,
-									lost_quantity: a.lostQuantity,
-									waived_quantity: a.waivedQuantity,
-									exception_received_quantity: a.exceptionReceivedQuantity,
-									outstanding_quantity: outstandingQuantity(
-										assignmentSettlement(a),
-									),
-									explicit_deadline: a.explicitDeadline,
-									departure_deadline: a.departureDeadline,
-									effective_deadline: effectiveEquipmentDeadline(
-										a.explicitDeadline,
-										a.departureDeadline,
-									),
-									employment_period_id: a.employmentPeriodId,
-									period_status: period?.status ?? null,
-									period_started_at: instantText(period?.startedAt),
-									period_ended_at: instantText(period?.endedAt),
-									departure_id: a.departureId,
-									departure_mode: departure?.mode ?? null,
-									departure_status: departure?.status ?? null,
-									last_working_day: departure?.day ?? null,
-									departure_timezone: departure?.timezone ?? null,
-									departure_cutoff_at: instantText(departure?.cutoff),
-									deactivation_id: a.deactivationId,
-									deactivated_at: instantText(ending?.at),
-									deactivation_timezone: ending?.timezone ?? null,
-									reactivated_at: instantText(ending?.reactivatedAt),
-								}),
-							),
+							assignments.map(({ assignment: a, type, item, period, departure, ending }) => ({
+								id: a.id,
+								type: type.name,
+								tracking_mode: type.mode,
+								identifier: item?.identifier ?? null,
+								serial_number: item?.serial ?? null,
+								quantity: a.quantity,
+								return_required: a.returnRequired,
+								physically_received_quantity: a.receivedQuantity,
+								lost_quantity: a.lostQuantity,
+								waived_quantity: a.waivedQuantity,
+								exception_received_quantity: a.exceptionReceivedQuantity,
+								outstanding_quantity: outstandingQuantity(assignmentSettlement(a)),
+								explicit_deadline: a.explicitDeadline,
+								departure_deadline: a.departureDeadline,
+								effective_deadline: effectiveEquipmentDeadline(
+									a.explicitDeadline,
+									a.departureDeadline,
+								),
+								employment_period_id: a.employmentPeriodId,
+								period_status: period?.status ?? null,
+								period_started_at: instantText(period?.startedAt),
+								period_ended_at: instantText(period?.endedAt),
+								departure_id: a.departureId,
+								departure_mode: departure?.mode ?? null,
+								departure_status: departure?.status ?? null,
+								last_working_day: departure?.day ?? null,
+								departure_timezone: departure?.timezone ?? null,
+								departure_cutoff_at: instantText(departure?.cutoff),
+								deactivation_id: a.deactivationId,
+								deactivated_at: instantText(ending?.at),
+								deactivation_timezone: ending?.timezone ?? null,
+								reactivated_at: instantText(ending?.reactivatedAt),
+							})),
 						),
 						tablePart(
 							"handovers",

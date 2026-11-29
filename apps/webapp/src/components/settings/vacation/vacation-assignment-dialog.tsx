@@ -108,15 +108,9 @@ function validateAssignment(
 ): FieldErrors {
 	const errors: FieldErrors = {};
 	if (!value.policyId)
-		errors.policyId = t(
-			"settings.vacation.history.selectPolicyError",
-			"Please select a policy.",
-		);
+		errors.policyId = t("settings.vacation.history.selectPolicyError", "Please select a policy.");
 	if (type === "team" && !value.teamId)
-		errors.teamId = t(
-			"settings.vacation.history.selectTeamError",
-			"Please select a team.",
-		);
+		errors.teamId = t("settings.vacation.history.selectTeamError", "Please select a team.");
 	if (type === "employee" && !value.employeeId)
 		errors.employeeId = t(
 			"settings.vacation.history.selectEmployeeError",
@@ -129,10 +123,7 @@ function validateAssignment(
 				"settings.vacation.history.baselineError",
 				"Assignments must start on or after 1 January 2026.",
 			);
-		if (
-			value.effectiveUntil &&
-			Temporal.PlainDate.compare(value.effectiveUntil, start) <= 0
-		)
+		if (value.effectiveUntil && Temporal.PlainDate.compare(value.effectiveUntil, start) <= 0)
 			errors.effectiveUntil = t(
 				"settings.vacation.history.endError",
 				"The end date must be after the start date.",
@@ -143,10 +134,7 @@ function validateAssignment(
 				"Review and confirm this backdated assignment.",
 			);
 	} catch {
-		errors.effectiveFrom = t(
-			"settings.vacation.history.dateError",
-			"Enter a valid date.",
-		);
+		errors.effectiveFrom = t("settings.vacation.history.dateError", "Enter a valid date.");
 	}
 	return errors;
 }
@@ -154,10 +142,7 @@ function assignmentCopy(type: VacationAssignmentType, t: Translate) {
 	switch (type) {
 		case "organization":
 			return {
-				title: t(
-					"settings.vacation.history.assignOrganization",
-					"Assign Organization Policy",
-				),
+				title: t("settings.vacation.history.assignOrganization", "Assign Organization Policy"),
 				description: t(
 					"settings.vacation.history.organizationDescription",
 					"Set a dated organization policy. Employee and team assignments take precedence.",
@@ -165,10 +150,7 @@ function assignmentCopy(type: VacationAssignmentType, t: Translate) {
 			};
 		case "team":
 			return {
-				title: t(
-					"settings.vacation.assignments.assignTeamPolicy",
-					"Assign Team Policy",
-				),
+				title: t("settings.vacation.assignments.assignTeamPolicy", "Assign Team Policy"),
 				description: t(
 					"settings.vacation.history.teamDescription",
 					"Set a dated policy for a team. Employee assignments take precedence.",
@@ -176,10 +158,7 @@ function assignmentCopy(type: VacationAssignmentType, t: Translate) {
 			};
 		case "employee":
 			return {
-				title: t(
-					"settings.vacation.assignments.assignEmployeePolicy",
-					"Assign Employee Policy",
-				),
+				title: t("settings.vacation.assignments.assignEmployeePolicy", "Assign Employee Policy"),
 				description: t(
 					"settings.vacation.history.employeeDescription",
 					"Set a dated employee policy ahead of team and organization policies.",
@@ -205,9 +184,7 @@ export function VacationAssignmentDialog({
 		queryFn: async () => {
 			const result = await getVacationPolicies();
 			if (!result.success) throw new Error(result.error);
-			return (result.data as PolicyOption[]).filter(
-				(policy) => policy.isActive,
-			);
+			return (result.data as PolicyOption[]).filter((policy) => policy.isActive);
 		},
 	});
 	const teams = useQuery({
@@ -225,8 +202,7 @@ export function VacationAssignmentDialog({
 				policyId: value.policyId,
 				assignmentType,
 				teamId: assignmentType === "team" ? value.teamId : undefined,
-				employeeId:
-					assignmentType === "employee" ? value.employeeId : undefined,
+				employeeId: assignmentType === "employee" ? value.employeeId : undefined,
 				effectiveFrom: value.effectiveFrom,
 				effectiveUntil: value.effectiveUntil || undefined,
 				reviewedBackdate: value.reviewedBackdate,
@@ -241,9 +217,7 @@ export function VacationAssignmentDialog({
 				);
 				return;
 			}
-			toast.success(
-				t("settings.vacation.assignments.created", "Policy assignment created"),
-			);
+			toast.success(t("settings.vacation.assignments.created", "Policy assignment created"));
 			void queryClient.invalidateQueries({
 				queryKey: queryKeys.vacationPolicyAssignments.list(organizationId),
 			});
@@ -252,36 +226,22 @@ export function VacationAssignmentDialog({
 		},
 		onError: () =>
 			toast.error(
-				t(
-					"settings.vacation.assignments.createFailed",
-					"Failed to create policy assignment",
-				),
+				t("settings.vacation.assignments.createFailed", "Failed to create policy assignment"),
 			),
 	});
-	const form = useAssignmentForm(
-		assignmentType,
-		initialTargetId,
-		async (value) => {
-			if (!context.data) return;
-			const payload = {
-				...value,
-				effectiveFrom: value.effectiveFrom || context.data.today,
-			};
-			const nextErrors = validateAssignment(
-				payload,
-				assignmentType,
-				context.data.today,
-				t,
-			);
-			setErrors(nextErrors);
-			if (Object.keys(nextErrors).length === 0) create.mutate(payload);
-		},
-	);
+	const form = useAssignmentForm(assignmentType, initialTargetId, async (value) => {
+		if (!context.data) return;
+		const payload = {
+			...value,
+			effectiveFrom: value.effectiveFrom || context.data.today,
+		};
+		const nextErrors = validateAssignment(payload, assignmentType, context.data.today, t);
+		setErrors(nextErrors);
+		if (Object.keys(nextErrors).length === 0) create.mutate(payload);
+	});
 	const copy = assignmentCopy(assignmentType, t);
 	const isLoading =
-		policies.isLoading ||
-		(assignmentType === "team" && teams.isLoading) ||
-		context.isLoading;
+		policies.isLoading || (assignmentType === "team" && teams.isLoading) || context.isLoading;
 	return (
 		<ActionPanel
 			open={open}
@@ -312,11 +272,7 @@ export function VacationAssignmentDialog({
 						}}
 					>
 						<ActionPanelBody className="space-y-4">
-							<VacationPolicyField
-								form={form}
-								errors={errors}
-								policies={policies.data ?? []}
-							/>
+							<VacationPolicyField form={form} errors={errors} policies={policies.data ?? []} />
 							<VacationTargetField
 								form={form}
 								errors={errors}
@@ -348,15 +304,10 @@ export function VacationAssignmentDialog({
 							</Button>
 							<Button
 								type="submit"
-								disabled={
-									create.isPending || !policies.data?.length || !context.data
-								}
+								disabled={create.isPending || !policies.data?.length || !context.data}
 							>
 								{create.isPending ? (
-									<IconLoader2
-										aria-hidden="true"
-										className="mr-2 size-4 animate-spin"
-									/>
+									<IconLoader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />
 								) : null}
 								{t("common.assign", "Assign")}
 							</Button>
@@ -382,17 +333,12 @@ function VacationPolicyField({
 		<form.Field name="policyId">
 			{(field) => (
 				<TFormItem>
-					<TFormLabel>
-						{t("settings.vacation.assignments.policy", "Vacation Policy")}
-					</TFormLabel>
+					<TFormLabel>{t("settings.vacation.assignments.policy", "Vacation Policy")}</TFormLabel>
 					<Select value={field.state.value} onValueChange={field.handleChange}>
 						<TFormControl hasError={!!errors.policyId}>
 							<SelectTrigger className="w-full">
 								<SelectValue
-									placeholder={t(
-										"settings.vacation.assignments.selectPolicy",
-										"Select a policy",
-									)}
+									placeholder={t("settings.vacation.assignments.selectPolicy", "Select a policy")}
 								/>
 							</SelectTrigger>
 						</TFormControl>
@@ -400,12 +346,12 @@ function VacationPolicyField({
 							{policies.map((policy) => (
 								<SelectItem key={policy.id} value={policy.id}>
 									<span>
-										{policy.name} · {policy.defaultAnnualDays}{" "}
-										{t("settings.vacation.days", "days")} ·{" "}
-										{Temporal.PlainDate.from(policy.startDate).toLocaleString(
-											locale,
-											{ month: "short", year: "numeric" },
-										)}
+										{policy.name} · {policy.defaultAnnualDays} {t("settings.vacation.days", "days")}{" "}
+										·{" "}
+										{Temporal.PlainDate.from(policy.startDate).toLocaleString(locale, {
+											month: "short",
+											year: "numeric",
+										})}
 									</span>
 									{policy.isCompanyDefault ? (
 										<span className="rounded bg-primary px-1 text-xs text-primary-foreground">
@@ -459,10 +405,7 @@ function VacationTargetField({
 						value={field.state.value || null}
 						onChange={(value) => field.handleChange(value || "")}
 						label={t("settings.vacation.assignments.employee", "Employee")}
-						placeholder={t(
-							"settings.vacation.assignments.selectEmployee",
-							"Select an employee",
-						)}
+						placeholder={t("settings.vacation.assignments.selectEmployee", "Select an employee")}
 						error={errors.employeeId}
 					/>
 				)}
@@ -472,17 +415,12 @@ function VacationTargetField({
 		<form.Field name="teamId">
 			{(field) => (
 				<TFormItem>
-					<TFormLabel>
-						{t("settings.vacation.assignments.team", "Team")}
-					</TFormLabel>
+					<TFormLabel>{t("settings.vacation.assignments.team", "Team")}</TFormLabel>
 					<Select value={field.state.value} onValueChange={field.handleChange}>
 						<TFormControl hasError={!!errors.teamId}>
 							<SelectTrigger className="w-full">
 								<SelectValue
-									placeholder={t(
-										"settings.vacation.assignments.selectTeam",
-										"Select a team",
-									)}
+									placeholder={t("settings.vacation.assignments.selectTeam", "Select a team")}
 								/>
 							</SelectTrigger>
 						</TFormControl>
@@ -510,10 +448,8 @@ function VacationAssignmentDates({
 	today: string;
 }) {
 	const { t } = useTranslate();
-	const start =
-		useStore(form.store, (state) => state.values.effectiveFrom) || today;
-	const isBackdated =
-		!!start && !!today && Temporal.PlainDate.compare(start, today) < 0;
+	const start = useStore(form.store, (state) => state.values.effectiveFrom) || today;
+	const isBackdated = !!start && !!today && Temporal.PlainDate.compare(start, today) < 0;
 	return (
 		<>
 			<p className="text-sm text-muted-foreground">
@@ -552,10 +488,7 @@ function VacationAssignmentDates({
 					{(field) => (
 						<TFormItem>
 							<TFormLabel>
-								{t(
-									"settings.vacation.history.effectiveUntil",
-									"End date (optional)",
-								)}
+								{t("settings.vacation.history.effectiveUntil", "End date (optional)")}
 							</TFormLabel>
 							<TFormControl hasError={!!errors.effectiveUntil}>
 								<Input
@@ -563,11 +496,7 @@ function VacationAssignmentDates({
 									name={field.name}
 									autoComplete="off"
 									min={
-										start
-											? Temporal.PlainDate.from(start)
-													.add({ days: 1 })
-													.toString()
-											: undefined
+										start ? Temporal.PlainDate.from(start).add({ days: 1 }).toString() : undefined
 									}
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
@@ -593,9 +522,7 @@ function VacationAssignmentDates({
 								<TFormControl hasError={!!errors.reviewedBackdate}>
 									<Checkbox
 										checked={field.state.value}
-										onCheckedChange={(checked) =>
-											field.handleChange(checked === true)
-										}
+										onCheckedChange={(checked) => field.handleChange(checked === true)}
 									/>
 								</TFormControl>
 								<TFormLabel>

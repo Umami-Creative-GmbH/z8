@@ -76,9 +76,7 @@ vi.mock("./absence-change-history", () => ({
 	AbsenceChangeHistory: () => <div>change history</div>,
 }));
 vi.mock("./absence-change-dialog", () => ({
-	AbsenceChangeDialog: ({ kind }: { kind: string }) => (
-		<div>{`requesting ${kind}`}</div>
-	),
+	AbsenceChangeDialog: ({ kind }: { kind: string }) => <div>{`requesting ${kind}`}</div>,
 }));
 
 vi.mock("./sick-notes/attach-sick-note-dialog", () => ({
@@ -130,9 +128,7 @@ describe("AbsenceEntriesTable", () => {
 	});
 
 	it("explains why change actions are unavailable while a change request is pending", () => {
-		ownChanges.data = [
-			{ id: "change-1", absenceId: "absence-1", status: "pending" },
-		];
+		ownChanges.data = [{ id: "change-1", absenceId: "absence-1", status: "pending" }];
 		render(
 			<AbsenceEntriesTable
 				currentDate="2026-05-20"
@@ -161,10 +157,9 @@ describe("AbsenceEntriesTable", () => {
 				]}
 			/>,
 		);
-		fireEvent.change(
-			screen.getByPlaceholderText("Search by type, status, or notes…"),
-			{ target: { value: "approv" } },
-		);
+		fireEvent.change(screen.getByPlaceholderText("Search by type, status, or notes…"), {
+			target: { value: "approv" },
+		});
 		expect(screen.getByText("Approved one")).toBeTruthy();
 		expect(screen.queryByText("Pending one")).toBeNull();
 	});
@@ -184,9 +179,7 @@ describe("AbsenceEntriesTable", () => {
 		expect(screen.queryByText("History record 12")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Go to next page" }));
 		expect(screen.getByText("History record 12")).toBeTruthy();
-		fireEvent.click(
-			screen.getByRole("button", { name: "Go to previous page" }),
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Go to previous page" }));
 		expect(screen.getByText("History record 1")).toBeTruthy();
 	});
 
@@ -205,9 +198,7 @@ describe("AbsenceEntriesTable", () => {
 			/>,
 		);
 		expect(screen.getByRole("button", { name: "Request change" })).toBeTruthy();
-		expect(
-			screen.getByRole("button", { name: "Request cancellation" }),
-		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Request cancellation" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Cancel absence" })).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "Request change" }));
 		expect(screen.getByText("requesting change")).toBeTruthy();
@@ -333,9 +324,7 @@ describe("AbsenceEntriesTable", () => {
 		);
 
 		expect(screen.getAllByLabelText("Cancel absence")).toHaveLength(1);
-		expect(
-			screen.getByRole("button", { name: "Request cancellation" }),
-		).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Request cancellation" })).toBeTruthy();
 	});
 
 	it("hides cancel actions for approved absences starting today or earlier", () => {
@@ -389,17 +378,13 @@ describe("AbsenceEntriesTable", () => {
 		render(
 			<AbsenceEntriesTable
 				currentDate="2026-05-20"
-				absences={[
-					buildAbsence({ id: "absence-cancellable", status: "pending" }),
-				]}
+				absences={[buildAbsence({ id: "absence-cancellable", status: "pending" })]}
 				onUpdate={onUpdate}
 			/>,
 		);
 
 		fireEvent.click(screen.getByLabelText("Cancel absence"));
-		fireEvent.click(
-			screen.getByRole("button", { name: "Yes, cancel absence" }),
-		);
+		fireEvent.click(screen.getByRole("button", { name: "Yes, cancel absence" }));
 
 		await waitFor(() => {
 			expect(onUpdate).toHaveBeenCalledTimes(1);
@@ -412,17 +397,13 @@ describe("AbsenceEntriesTable", () => {
 		render(
 			<AbsenceEntriesTable
 				currentDate="2026-05-20"
-				absences={[
-					buildAbsence({ id: "absence-cancellable", status: "pending" }),
-				]}
+				absences={[buildAbsence({ id: "absence-cancellable", status: "pending" })]}
 			/>,
 		);
 
 		fireEvent.focus(screen.getByLabelText("Cancel absence"));
 
-		expect(
-			(await screen.findAllByText("Cancel absence")).length,
-		).toBeGreaterThan(0);
+		expect((await screen.findAllByText("Cancel absence")).length).toBeGreaterThan(0);
 	});
 
 	describe("sick notes (#982)", () => {
@@ -496,17 +477,13 @@ describe("AbsenceEntriesTable", () => {
 					]}
 				/>,
 			);
-			fireEvent.click(
-				screen.getByRole("button", { name: "Sick note attached ({count})" }),
-			);
+			fireEvent.click(screen.getByRole("button", { name: "Sick note attached ({count})" }));
 			expect(screen.getByText("sick notes of sick-own")).toBeTruthy();
 			// A note the viewer cannot open is a marker only.
-			expect(screen.getAllByText("Sick note attached ({count})")).toHaveLength(
-				2,
+			expect(screen.getAllByText("Sick note attached ({count})")).toHaveLength(2);
+			expect(screen.getAllByRole("button", { name: "Sick note attached ({count})" })).toHaveLength(
+				1,
 			);
-			expect(
-				screen.getAllByRole("button", { name: "Sick note attached ({count})" }),
-			).toHaveLength(1);
 		});
 	});
 
@@ -514,16 +491,13 @@ describe("AbsenceEntriesTable", () => {
 		render(
 			<AbsenceEntriesTable
 				currentDate="2026-05-20"
-				absences={[
-					buildAbsence({ id: "absence-cancellable", status: "pending" }),
-				]}
+				absences={[buildAbsence({ id: "absence-cancellable", status: "pending" })]}
 			/>,
 		);
 
-		expect(
-			screen.getByPlaceholderText("Search by type, status, or notes…")
-				.className,
-		).toContain("bg-card");
+		expect(screen.getByPlaceholderText("Search by type, status, or notes…").className).toContain(
+			"bg-card",
+		);
 	});
 
 	it("shows the deputy and offers to change it until the absence has ended (#1011)", () => {
@@ -590,9 +564,9 @@ describe("AbsenceEntriesTable", () => {
 			/>,
 		);
 
-		expect(
-			screen.getByRole("link", { name: "Ben Example" }).getAttribute("href"),
-		).toBe("/settings/employees/employee-2");
+		expect(screen.getByRole("link", { name: "Ben Example" }).getAttribute("href")).toBe(
+			"/settings/employees/employee-2",
+		);
 		expect(screen.queryByRole("link", { name: "Cleo Example" })).toBeNull();
 		expect(screen.getByText("Cleo Example")).toBeTruthy();
 	});

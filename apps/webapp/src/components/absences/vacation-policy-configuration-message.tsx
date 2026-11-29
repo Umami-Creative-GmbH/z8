@@ -17,24 +17,14 @@ export function VacationPolicyConfigurationMessage({
 	label?: string;
 }) {
 	const { t } = useTranslate();
-	if (
-		configuration?.status !== "missing" &&
-		configuration?.status !== "conflict"
-	)
-		return null;
+	if (configuration?.status !== "missing" && configuration?.status !== "conflict") return null;
 	return (
 		<p className={className}>
 			{label ? `${label}: ` : null}
 			{hasZeroWorkingDaysSchedule(configuration)
-				? t(
-						"common:vacationBalance.zeroWorkingDays",
-						"Work schedule without working days",
-					)
+				? t("common:vacationBalance.zeroWorkingDays", "Work schedule without working days")
 				: configuration.status === "conflict"
-					? t(
-							"common:vacationBalance.conflictingPolicies",
-							"Conflicting vacation policies",
-						)
+					? t("common:vacationBalance.conflictingPolicies", "Conflicting vacation policies")
 					: t("common:vacationBalance.missingPolicy", "Missing vacation policy")}
 		</p>
 	);

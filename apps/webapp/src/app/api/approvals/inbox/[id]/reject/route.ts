@@ -9,7 +9,6 @@ import { headers } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { employee } from "@/db/schema";
-import { coversCurrentApprover } from "@/lib/approvals/deputy/deputy-decision-store";
 import {
 	decideComplianceExceptionForActor,
 	findComplianceExceptionDecisionTarget,
@@ -24,14 +23,13 @@ import {
 	loadApprovalInboxDecisionTarget,
 	rejectApprovalInboxItem,
 } from "@/lib/approvals/inbox/decision-service";
+import { authorizeApprovalInboxDecisionTarget } from "@/lib/approvals/inbox/decision-target-authorization";
+import { resolveApprovalInboxAccess } from "@/lib/approvals/inbox/inbox-access";
 import { isSupportedInboxType } from "@/lib/approvals/inbox/source-adapters";
-import { isEligibleManagerForApprovalRequest } from "@/lib/approvals/policies/manager-eligibility-db";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
 import {
-	canAccessApprovalInbox,
 	canManageCompliance,
-	canOpenApprovalInbox,
 	ForbiddenError,
 	toHttpError,
 } from "@/lib/authorization";
@@ -41,7 +39,6 @@ import {
 	NotFoundError,
 	ValidationError,
 } from "@/lib/effect/errors";
-import { systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 
 // Ensure handlers are registered
@@ -121,7 +118,11 @@ export async function POST(
 		}
 
 		const canManageApprovals = ability.cannot("manage", "Approval") === false;
-		if (!canOpenApprovalInbox(ability, currentEmployee)) {
+		const access = await resolveApprovalInboxAccess({
+			ability,
+			employee: currentEmployee,
+		});
+		if (!access) {
 			const error = new ForbiddenError("approve", "Approval");
 			const httpError = toHttpError(error);
 			return NextResponse.json(httpError.body, { status: httpError.status });
@@ -162,8 +163,9 @@ export async function POST(
 			return NextResponse.json({ success: true, result });
 		}
 
-		// Managing Compliance alone decides compliance exceptions, never an approval (#1977).
-		if (!canAccessApprovalInbox(ability, currentEmployee)) {
+		// Managing Compliance alone decides compliance exceptions, never an approval (#1977);
+		// deciding personal details alone decides only those requests (#2072).
+		if (!access.approver && !access.personalDetails) {
 			const error = new ForbiddenError("approve", "Approval");
 			const httpError = toHttpError(error);
 			return NextResponse.json(httpError.body, { status: httpError.status });
@@ -190,33 +192,13 @@ export async function POST(
 		}
 
 		decisionStage = "target_authorization";
-		const isAssignedApprover = approvalReq.approverId === currentEmployee.id;
-		const isEligibleManager = isAssignedApprover
-			? true
-			: approvalReq.targetType === "compatibility_request"
-				? await isEligibleManagerForApprovalRequest({
-						db,
-						approvalRequestId: approvalReq.id,
-						managerEmployeeId: currentEmployee.id,
-						organizationId: currentEmployee.organizationId,
-					})
-				: false;
-
-		// The absent approver's covering deputy (#1016); the owners judge the
-		// right again inside the decision transaction.
-		const isCoveringDeputy =
-			!isAssignedApprover &&
-			!isEligibleManager &&
-			!canManageApprovals &&
-			(await coversCurrentApprover(db, {
-				organizationId: currentEmployee.organizationId,
-				entityType: approvalReq.entityType,
-				approverEmployeeId: approvalReq.approverId,
-				actorEmployeeId: currentEmployee.id,
-				at: systemClock.nowInstant(),
-			}));
-
-		if (!isAssignedApprover && !isEligibleManager && !canManageApprovals && !isCoveringDeputy) {
+		const visibility = await authorizeApprovalInboxDecisionTarget({
+			access,
+			canManageApprovals,
+			actor: currentEmployee,
+			request: approvalReq,
+		});
+		if (!visibility) {
 			return NextResponse.json(
 				{ error: "Approval not found" },
 				{ status: 404 },
@@ -253,20 +235,7 @@ export async function POST(
 			actorEmployeeId: currentEmployee.id,
 			organizationId: currentEmployee.organizationId,
 			reason,
-			includeAllApprovers: canManageApprovals || undefined,
-			eligibleApprovalScopes:
-				!canManageApprovals && isEligibleManager
-					? [
-							{
-								requesterEmployeeId: approvalReq.requesterEmployeeId,
-								eligibleApproverIds: [
-									approvalReq.approverId,
-									currentEmployee.id,
-								],
-							},
-						]
-					: [],
-			...(isCoveringDeputy ? { coveredApproverIds: [approvalReq.approverId] } : {}),
+			...visibility,
 		});
 
 		logger.info(

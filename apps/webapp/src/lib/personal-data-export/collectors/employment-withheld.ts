@@ -22,7 +22,7 @@ import {
 	type PersonalDataPart,
 	tablePart,
 } from "../collector";
-import { instantText, userNameLookup } from "../values";
+import { actorNameLookup, instantText } from "../values";
 
 export async function collectWithheldEmploymentParts(
 	database: PersonalDataExportDatabase,
@@ -100,7 +100,7 @@ export async function collectWithheldEmploymentParts(
 			.orderBy(asc(employeeDepartureReview.createdAt)),
 	]);
 
-	const byUser = await userNameLookup(database, [
+	const byUser = await actorNameLookup(database, organizationId, [
 		...billableRates.flatMap((row) => [row.createdBy, row.updatedBy]),
 		...costRates.flatMap((row) => [row.createdBy, row.updatedBy]),
 		...reviews.map((row) => row.resolvedBy),

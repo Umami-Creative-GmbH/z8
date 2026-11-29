@@ -47,6 +47,14 @@ describe("renderPersonalDataExportReadme", () => {
 		expect(readme).not.toContain("time.json");
 	});
 
+	it("says people who acted on the records are named by name only, never by email address", () => {
+		const readme = renderPersonalDataExportReadme({ ...base, kind: "employee" });
+
+		expect(readme).toContain(
+			"People who acted on your records are named by their name only, never by email address. The name is empty when none is on record, or when the person never belonged to Acme GmbH.",
+		);
+	});
+
 	it("says an administrator created an admin export", () => {
 		const readme = renderPersonalDataExportReadme({ ...base, kind: "admin" });
 

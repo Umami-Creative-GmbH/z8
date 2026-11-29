@@ -296,6 +296,8 @@ release credit and the release-conflict warning in Staffing and Reviews & Confli
 
 ## Short-term employment
 
+Agricultural declarations identify the employing period and its Betriebsnummer. Each change has an effective date and an admin author. A same-date correction appends a revision. The latest revision for that date governs. The annual monitor reports cumulative usage against the limit for the employment on the assessment day (last counted day or agreed start). Earlier effective dates keep their declarations. From 1 January 2026 an eligible employment uses 90 working days, 15 consecutive weeks for one stint, or 105 actual calendar days for combined stints. Prior-employer offsets entered in months keep their existing 30-calendar-day or general working-day equivalent because they do not identify an agricultural establishment.
+
 § 8 Abs. 1 Nr. 2 SGB IV (*kurzfristige Beschäftigung*), judged per calendar year in the
 organization's calendar timezone.
 
@@ -388,3 +390,85 @@ enters the fingerprint by its minutes: an open clock-in outside any shift counts
 shift whose clock-in is still open past its end is not over yet. Its growth shows in the total;
 the clock-out that fixes its minutes may make the acknowledgement stale. A shift worked a few
 minutes off its plan (early in, late out, a break) keeps it.
+
+## Maternity protection (MuSchG)
+
+Decided in triage of #2058 (2026-11-28). §§ 3–6 MuSchG for pregnant and breastfeeding employees,
+judged like the JArbSchG limits through the same findings, acknowledgements and publish check.
+Health facts stay out of Z8: it stores only the effective restriction an org admin enters.
+
+**Protection record**:
+Statutory context (voided, never edited) an org admin enters for an employee, in two kinds. A
+**limits period** (start and end date, both required) says §§ 4–6 apply; it does not say whether
+the employee is pregnant or breastfeeding, since the same limits apply to both. A **work-ban period**
+(start and end date) says no work may be planned; it is **mandatory** (§ 3 Abs. 2 after birth, or a
+total § 16 ban) or **waivable** (§ 3 Abs. 1 before birth, § 3 Abs. 5 after a pregnancy loss from the
+13th week), and nothing else says which § 3 case it is. Z8 stores no due date, birth date, pregnancy
+week, child count, disability, diagnosis, certificate or note, and computes no period: the admin
+enters the dates, guided by the statutory durations in the form (6 weeks before; 8 or 12 weeks
+after, plus days lost through an early delivery; 2, 6 or 8 weeks after a loss from the 13th, 17th or
+20th week). A changed date is a void and a new record.
+_Avoid_: pregnancy flag, miscarriage flag, storing the due date
+
+**Willingness declaration**:
+The employee's express declaration that she is willing to work during a waivable work-ban period
+(§ 3 Abs. 1 Satz 1, Abs. 5). Recorded as an append-only event with its work-ban period, effective
+instant, who recorded it and when, and whether the employee declared it in Z8 or an org admin
+attested it. A **revocation** is a later event with its own effective instant; it has effect for the
+future only. The employee can revoke in Z8 herself, effective immediately. A mandatory period accepts
+no willingness.
+
+**Who sees what**:
+Only org admins create, void and read protection records, and only they see the MuSchG detail of a
+finding (Reviews & Conflicts, review domain Maternity protection). The employee reads her own
+records and declarations. Everyone else in the restricted audience (planners, scoped managers,
+workforce admins, the employee at clock-out) gets a neutral restriction finding: that a shift
+conflicts with a work restriction and the operative limit (no work may be planned in this period,
+at most 8.5 hours a day, no work after 20:00), never the law, a rule ID, the record kind or its
+reason. The projection is applied on the server, on every surface (scheduling banner, publish
+dialog and refusal, Staffing, APIs, exports, notifications, counts).
+_Avoid_: naming MuSchG, pregnancy or a § to planners
+
+**Enforcement**:
+Every organization judges recorded protection the same way; there is no opt-out preference,
+because entering a protection record is the organization's decision to protect that employee.
+Publication is refused for a shift in a mandatory work-ban period, in a waivable one without
+current willingness, or past a § 4 day or double-week limit, the 11-hour rest, § 5 night work or
+§ 6 Sunday and public-holiday work, unless a current acknowledgement documents a lawful exception.
+The § 4 monthly average only warns. Recording actual work is never blocked; clock-out warns.
+A revocation, a voided record or an expired authorization re-judges published future shifts as
+findings; it does not unpublish them.
+
+**Maternity exception acknowledgement**:
+An org admin's acknowledgement that lets a §§ 5–6 or § 4 breach be published:
+- § 5 work from 20:00 to 22:00 (§ 28): the admin confirms the employee's express willingness, a
+  medical clearance, a risk assessment ruling out unacceptable lone work, and the date the complete
+  application reached the authority; it stops applying when the admin records a refusal or a
+  provisional prohibition.
+- § 6 Sunday and public-holiday work (§ 6 Abs. 1): the admin confirms willingness, an ArbZG § 10
+  ground, and no unacceptable lone work; it stops applying for a week in which Z8 finds no
+  work-free substitute day.
+- § 29 Abs. 3 authorization (overtime past § 4 limits, night work 22:00 to 06:00): the admin records
+  the authority, the decision date and its validity; it covers only shifts inside that validity.
+Nothing acknowledges a work-ban period (only willingness lifts a waivable one) or the 11-hour rest.
+
+**Maternity working-time limits** (§ 4):
+At most 8.5 hours on a local day and 90 hours in any 14 consecutive days, Sundays included; under 18,
+8 and 80 hours (the JArbSchG monitor still runs independently). At least 11 hours uninterrupted rest
+after the day's work. On monthly average, no more than the contractual weekly hours from the
+effective terms (calendar month, warning only; with no contractual weekly hours a review item says
+so). Work for other employers is not known and not judged. The values are statutory baselines in the
+`maternity_protection` domain.
+
+**Maternity retention**:
+An employee's protection records, willingness events, acknowledgements and authorizations are kept
+until two years after the later of the last record's end date and the last substantive change to
+any of them (§ 27 Abs. 5 MuSchG is the minimum), then deleted by a scheduled job. Reading and
+recomputing do not extend the period. Audit log entries keep only the event type, actor, time and
+an opaque record id: no dates, kinds, rule names or fingerprints. Legal holds follow #2064.
+
+**Out of scope** (#2058): a maternity-protection absence category and its payroll mapping
+(follow-up), § 3 Abs. 4 early return after a child's death, partial § 16 bans, § 7 nursing breaks,
+§§ 9–13 risk assessment and unsuitable working conditions, § 27 notices to the authority, maternity
+benefits and employer allowance, dismissal protection, BEEG parental leave, and work for other
+employers.

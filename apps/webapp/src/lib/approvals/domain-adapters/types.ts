@@ -7,6 +7,7 @@ import type {
 	ApprovalOutboxWriter,
 	ApprovalProjectionWriter,
 	ApprovalSourceIdentity,
+	ApprovalWorkflowPrincipal,
 	ApprovalWorkflowSnapshot,
 	ApprovalWorkflowSourceMap,
 	ApprovalWorkflowStatus,
@@ -28,6 +29,14 @@ export type ApprovalDomainCommand =
 	| { kind: "approve"; reason: string | null }
 	| { kind: "reject"; reason: string }
 	| { kind: "cancel"; reason: string | null };
+
+/** A move of one pending assignment to another reviewer, as the engine is asked for it. */
+export type ApprovalDomainReassignment = {
+	kind: "reassign" | "escalate";
+	stageId: string;
+	fromEmployeeId: string;
+	toEmployeeId: string;
+};
 
 export interface ApprovalDomainAdapterContext<TSource> {
 	organizationId: string;
@@ -151,6 +160,17 @@ export interface ApprovalDomainAdapter<TSource> {
 		input: ApprovalDomainAdapterContext<TSource> & {
 			command: ApprovalDomainCommand;
 			proposedStatus: ApprovalWorkflowStatus;
+		},
+	): Promise<void>;
+	/**
+	 * Optional gate on moving an assignment (`reassign`, `escalate`) to another
+	 * reviewer: a kind that fixes its own reviewers refuses every move it did not
+	 * make itself (#2072). Without it, the engine's authorization alone decides.
+	 */
+	preflightReassignment?(
+		input: ApprovalDomainAdapterContext<TSource> & {
+			command: ApprovalDomainReassignment;
+			principal: ApprovalWorkflowPrincipal;
 		},
 	): Promise<void>;
 	preflightTerminal(

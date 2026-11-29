@@ -110,7 +110,8 @@ function decodeResolverSnapshot(
 		!nonEmptyString(value.approverType) ||
 		!nonEmptyString(value.fallbackBehavior) ||
 		("approverEmployeeId" in value &&
-			typeof value.approverEmployeeId !== "string")
+			typeof value.approverEmployeeId !== "string") ||
+		("approverEmployeeIds" in value && !stringArray(value.approverEmployeeIds))
 	) {
 		return invalid("Malformed approval stage resolver snapshot.");
 	}
@@ -120,6 +121,9 @@ function decodeResolverSnapshot(
 		fallbackBehavior: value.fallbackBehavior,
 		...(typeof value.approverEmployeeId === "string"
 			? { approverEmployeeId: value.approverEmployeeId }
+			: {}),
+		...(stringArray(value.approverEmployeeIds)
+			? { approverEmployeeIds: [...value.approverEmployeeIds] }
 			: {}),
 	};
 }

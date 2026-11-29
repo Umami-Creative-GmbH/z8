@@ -11,14 +11,11 @@ import { drivingImpedimentReport } from "@/db/schema/driving-licence-impediments
 import { drivingLicenceIntendedDriverAssignment } from "@/db/schema/driving-licence-intended-drivers";
 import { drivingLicencePolicyRevision } from "@/db/schema/driving-licence-policy";
 import { drivingLicenceReminderDelivery } from "@/db/schema/driving-licence-reminders";
-import {
-	drivingLicenceHold,
-	drivingLicenceRetention,
-} from "@/db/schema/driving-licence-retention";
+import { drivingLicenceHold, drivingLicenceRetention } from "@/db/schema/driving-licence-retention";
 import { drivingLicenceTask } from "@/db/schema/driving-licence-tasks";
 import { drivingLicenceVerifierGrant } from "@/db/schema/driving-licence-verifiers";
 import { type PersonalDataCollector, tablePart } from "../collector";
-import { instantText, loadSubjectEmployee, userNameLookup } from "../values";
+import { actorNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { drivingLicenceFieldGuide } from "./driving-licence-fields";
 
 /** Read-only personal data collection, independent of live verifier privileges or active employment.
@@ -249,7 +246,7 @@ export const drivingLicenceCollector: PersonalDataCollector = {
 					)
 					.orderBy(asc(drivingLicencePolicyRevision.version))
 			: [];
-		const name = await userNameLookup(database, [
+		const name = await actorNameLookup(database, organizationId, [
 			...holds.flatMap(({ hold }) => [hold.placedBy, hold.releasedBy]),
 			...tasks.map((t) => t.completedBy),
 			...deliveries.map((d) => d.recipientUserId),
@@ -437,8 +434,7 @@ export const drivingLicenceCollector: PersonalDataCollector = {
 						author_name: s.authorName,
 						reason: s.reason,
 						field: s.correction.field,
-						class_code:
-							"classCode" in s.correction ? s.correction.classCode : null,
+						class_code: "classCode" in s.correction ? s.correction.classCode : null,
 						value: s.correction.value,
 					})),
 				),

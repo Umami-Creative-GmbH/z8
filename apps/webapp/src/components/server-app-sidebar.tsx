@@ -8,7 +8,7 @@ import {
 	getRenderSettingsAccess,
 	getRenderUserOrganizations as getUserOrganizations,
 } from "@/lib/auth/render-context";
-import { canOpenApprovalInbox } from "@/lib/authorization";
+import { resolveApprovalInboxAccess } from "@/lib/approvals/inbox/inbox-access";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { canCreateOrganizationsForDeployment } from "@/lib/organization/creation-policy.server";
 import { readDrivingLicenceVisibilityForIdentity } from "@/lib/organization/driving-licence/visibility";
@@ -268,11 +268,17 @@ async function resolveSidebarAccess(showWorksCouncilNav: boolean) {
 				: { personal: false, staff: false },
 			{ personal: false, staff: false },
 		),
-		// The /approvals/inbox guard's decision, so custom-role approvers find the inbox (#1976).
+		// The /approvals/inbox guard's decision, so custom-role approvers (#1976) and personal
+		// details deciders (#2072) find the inbox.
 		capability(
-			activeEmployee
+			activeEmployee && authContext
 				? getRenderAbility().then(
-						(ability) => !!ability && canOpenApprovalInbox(ability, activeEmployee),
+						async (ability) =>
+							!!ability &&
+							!!(await resolveApprovalInboxAccess({
+								ability,
+								employee: { ...activeEmployee, userId: authContext.user.id },
+							})),
 					)
 				: false,
 			false,

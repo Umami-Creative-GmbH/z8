@@ -1,7 +1,15 @@
 {
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
-		"incremental": false
+		"incremental": false,
+		// src/data/licenses.json is gitignored and produced by `generate-licenses` (needs network).
+		// Resolve the generated file first and fall back to an empty fixture only when it is absent,
+		// so typecheck works in a fresh checkout and still checks the real data once generated.
+		// Only this typecheck config carries the fallback; Next builds never see it.
+		"paths": {
+			"@/data/licenses.json": ["./src/data/licenses.json", "./src/test/licenses-fallback.json"],
+			"@/*": ["./src/*"]
+		}
 	},
 	"include": ["next-env.d.ts", "src/**/*.ts", "src/**/*.tsx", ".next/types/**/*.ts"],
 	"exclude": ["node_modules", ".next/dev", "**/*.test.ts", "**/*.test.tsx"]

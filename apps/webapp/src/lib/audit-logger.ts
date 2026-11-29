@@ -131,6 +131,10 @@ export enum AuditAction {
 	VACATION_CARRYOVER_APPLIED = "vacation.carryover_applied",
 	VACATION_CARRYOVER_EXPIRED = "vacation.carryover_expired",
 	VACATION_ALLOWANCE_UPDATED = "vacation.allowance_updated",
+	// HR restored historical leave or documented why its expiry stands (#2087)
+	VACATION_LEAVE_LOSS_REVIEWED = "vacation.leave_loss_reviewed",
+	/** A leave notice's deadline was corrected and the days it expired restored (#2086). */
+	VACATION_CARRYOVER_EXPIRY_REVERSED = "vacation.carryover_expiry_reversed",
 
 	// Authentication Operations
 	LOGIN_SUCCESS = "auth.login_success",
@@ -248,6 +252,17 @@ export enum AuditAction {
 	// Personal data exports (#811): who started or downloaded whose export, and which kind
 	PERSONAL_DATA_EXPORT_REQUESTED = "personal_data_export.requested",
 	PERSONAL_DATA_EXPORT_DOWNLOADED = "personal_data_export.downloaded",
+
+	// Personal details (#2069, spec #2068): who changed or ended which part of whose details
+	// from which day, never the values (no IBAN, BIC, account holder or insurer)
+	PERSONAL_DETAILS_CHANGED = "personal_details.changed",
+	PERSONAL_DETAILS_ENDED = "personal_details.ended",
+	// Personal details change requests (#2072): part, valid-from and outcome, never the values
+	PERSONAL_DETAILS_REQUEST_SUBMITTED = "personal_details.request_submitted",
+	PERSONAL_DETAILS_REQUEST_WITHDRAWN = "personal_details.request_withdrawn",
+	PERSONAL_DETAILS_REQUEST_APPROVED = "personal_details.request_approved",
+	PERSONAL_DETAILS_REQUEST_REJECTED = "personal_details.request_rejected",
+	PERSONAL_DETAILS_REQUEST_CANCELLED = "personal_details.request_cancelled",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",

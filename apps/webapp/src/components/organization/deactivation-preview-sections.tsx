@@ -64,6 +64,7 @@ function hasConsequences(plan: DeactivationPreview): boolean {
 			endedGrantKinds(employmentEnding),
 			employmentEnding.drivingLicence.authorizations,
 			employmentEnding.documentRequests.requestIds,
+			employmentEnding.personalDetailsRequests.requests,
 			employmentEnding.kioskBadges.badgeIds,
 			employmentEnding.kioskFobs.fobIds,
 			employmentEnding.reportShareLinks.links,
@@ -461,6 +462,7 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 	const grantKinds = endedGrantKinds(ending);
 	const drivingAuthorizations = ending.drivingLicence.authorizations;
 	const documentRequests = ending.documentRequests.requestIds;
+	const personalDetailsRequests = ending.personalDetailsRequests.requests;
 	const kioskBadges = ending.kioskBadges.badgeIds;
 	const kioskFobs = ending.kioskFobs.fobIds;
 	const shareLinks = ending.reportShareLinks.links;
@@ -468,6 +470,7 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 		grantKinds.length +
 			drivingAuthorizations.length +
 			documentRequests.length +
+			personalDetailsRequests.length +
 			kioskBadges.length +
 			kioskFobs.length +
 			shareLinks.length ===
@@ -499,6 +502,15 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 							"settings.employees.lifecycle.deactivationPreview.documentRequests",
 							"{count, plural, one {# open document request is cancelled} other {# open document requests are cancelled}}",
 							{ count: documentRequests.length },
+						)}
+					</li>
+				)}
+				{personalDetailsRequests.length > 0 && (
+					<li>
+						{t(
+							"settings.employees.lifecycle.deactivationPreview.personalDetailsRequests",
+							"{count, plural, one {# open personal details change request is cancelled} other {# open personal details change requests are cancelled}}",
+							{ count: personalDetailsRequests.length },
 						)}
 					</li>
 				)}

@@ -28,7 +28,8 @@ export type OffboardingFollowUpTaskKind =
 	| "clock_repair"
 	| "approval_handover"
 	| "notify_deputy_release"
-	| "notify_data_export_reminder";
+	| "notify_data_export_reminder"
+	| "approval_release";
 
 export interface EmployeeOffboardingView {
 	employeeId: string;

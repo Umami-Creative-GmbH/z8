@@ -4,25 +4,20 @@ import { and, eq } from "drizzle-orm";
 import { Effect, Exit } from "effect";
 import { enqueueVacationOverrideCalendarSyncJobs } from "@/app/[locale]/(app)/absences/request-absence-effect-helpers";
 import { member } from "@/db/auth-schema";
-import {
-	absenceEntry,
-	approvalRequest,
-	employee,
-	timeRecord,
-} from "@/db/schema";
+import { absenceEntry, approvalRequest, employee, timeRecord } from "@/db/schema";
 import { notifyAbsenceDeputies } from "@/lib/absences/deputy-notifier";
 import { getAbsenceDays } from "@/lib/absences/absence-days-resolver";
+import {
+	returnReleasedLeaveToReview,
+	snapshotLeaveHeldByAbsence,
+} from "@/lib/absences/leave-review";
 import { loadAbsenceEngagementRefusal } from "@/lib/absences/absence-engagement";
 import { ENGAGEMENT_CATEGORY_REFUSAL_MESSAGES } from "@/lib/absences/category-rules";
 import type { VacationOverrideSummary } from "@/lib/absences/sick-vacation-override";
 import { adjustVacationAbsencesForSickness } from "@/lib/absences/sick-vacation-override";
 import { getAbility } from "@/lib/auth-helpers";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
-import {
-	dateFromInstant,
-	type Instant,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
+import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { failureOfCause } from "@/lib/effect/cause-failure";
 import {
 	type AnyAppError,
@@ -31,10 +26,7 @@ import {
 	NotFoundError,
 	ValidationError,
 } from "@/lib/effect/errors";
-import {
-	runServerActionSafe,
-	type ServerActionResult,
-} from "@/lib/effect/result";
+import { runServerActionSafe, type ServerActionResult } from "@/lib/effect/result";
 import { runtime as effectRuntime } from "@/lib/effect/runtime";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
@@ -44,10 +36,7 @@ import {
 } from "@/lib/approvals/delivery/intents";
 import { kickApprovalDelivery } from "@/lib/approvals/delivery/kick";
 import { createLogger } from "@/lib/logger";
-import {
-	onAbsenceRequestApproved,
-	onAbsenceRequestRejected,
-} from "@/lib/notifications/triggers";
+import { onAbsenceRequestApproved, onAbsenceRequestRejected } from "@/lib/notifications/triggers";
 import { addCalendarSyncJob } from "@/lib/queue";
 import { markEmployeeWorkBalanceDirty } from "@/lib/work-balance/service";
 import { assertReviewBindingAuthority } from "../authority";
@@ -103,10 +92,7 @@ import {
 	loadLegacySubmittedRevisionSource,
 	loadReviewBinding,
 } from "../evidence/store";
-import {
-	ApprovalAuditLogger,
-	createApprovalAuditLogger,
-} from "../infrastructure/audit-logger";
+import { ApprovalAuditLogger, createApprovalAuditLogger } from "../infrastructure/audit-logger";
 import {
 	type ResolvePolicyAndCreateApprovalResult,
 	resolvePolicyAndCreateApproval,
@@ -127,12 +113,7 @@ import {
 	deleteCancelledTimeCorrectionsInTransaction,
 	finalizeTimeCorrectionTerminalInTransaction,
 } from "./time-correction-approvals";
-import type {
-	ApprovalAction,
-	ApprovalDatabase,
-	ApprovalDbService,
-	CurrentApprover,
-} from "./types";
+import type { ApprovalAction, ApprovalDatabase, ApprovalDbService, CurrentApprover } from "./types";
 import { finalizeOrdinaryWorkPeriodTerminalFromWorkflowTransaction } from "./work-period-approvals";
 import { assertAbsenceOpenById } from "@/lib/time-tracking/closed-months/store";
 import { sendBackChangedPeriodSubmissions } from "@/lib/time-tracking/period-submissions/submission-send-back";
@@ -279,14 +260,11 @@ interface ExecuteAbsenceDecisionInput {
 export function createAbsenceApprovalManagementAuthorization(input: {
 	currentEmployee: CurrentApprover;
 	canManageOrganizationApproval(): Promise<boolean>;
-}): Parameters<
-	typeof createProductionApprovalWorkflowRuntime
->[0]["canManageApproval"] {
+}): Parameters<typeof createProductionApprovalWorkflowRuntime>[0]["canManageApproval"] {
 	return async (authorizationInput) => {
 		const { workflow, command } = authorizationInput;
 		if (
-			authorizationInput.organizationId !==
-				input.currentEmployee.organizationId ||
+			authorizationInput.organizationId !== input.currentEmployee.organizationId ||
 			authorizationInput.actorEmployeeId !== input.currentEmployee.id ||
 			workflow.organizationId !== authorizationInput.organizationId
 		) {
@@ -299,9 +277,7 @@ export function createAbsenceApprovalManagementAuthorization(input: {
 				stage.id === command.stageId &&
 				stage.sequence === workflow.currentStageOrder &&
 				stage.status === "pending" &&
-				stage.assignments.some(
-					(assignment) => assignment.id === command.assignmentId,
-				),
+				stage.assignments.some((assignment) => assignment.id === command.assignmentId),
 		);
 		const stage = stages[0];
 		if (stages.length !== 1 || !stage?.legacyApprovalRequestId) return false;
@@ -337,8 +313,7 @@ function absenceInvocationCommand(input: {
 
 function requireInvocationBinding(bindingId: string | undefined): string {
 	// Only bound commands carry invocation identity.
-	if (bindingId === undefined)
-		throw new ApprovalEvidenceError("binding_mismatch");
+	if (bindingId === undefined) throw new ApprovalEvidenceError("binding_mismatch");
 	return bindingId;
 }
 
@@ -366,18 +341,14 @@ function rejectionReasonFingerprint(reason: string | undefined): string {
 		.digest("hex");
 }
 
-export async function executeAbsenceDecisionInTransaction(
-	input: ExecuteAbsenceDecisionInput,
-) {
+export async function executeAbsenceDecisionInTransaction(input: ExecuteAbsenceDecisionInput) {
 	return await input.runtime.repository.withTransaction(async (context) => {
-		const transactionDb = context.dbService
-			.db as unknown as ApprovalDbService["db"];
+		const transactionDb = context.dbService.db as unknown as ApprovalDbService["db"];
 		const dbService: ApprovalDbService = {
 			db: transactionDb,
 			query:
 				input.query ??
-				(<T>(_name: string, operation: () => Promise<T>) =>
-					Effect.promise(operation)),
+				(<T>(_name: string, operation: () => Promise<T>) => Effect.promise(operation)),
 		};
 		const transactionActors = await transactionDb.query.employee.findMany({
 			where: and(
@@ -426,10 +397,7 @@ export async function executeAbsenceDecisionInTransaction(
 			workflowType: "absence",
 		});
 		if (input.shortcutGuard) {
-			await acquireExclusiveOrganizationConfigurationGuard(
-				transactionDb,
-				input.organizationId,
-			);
+			await acquireExclusiveOrganizationConfigurationGuard(transactionDb, input.organizationId);
 			await input.shortcutGuard(transactionDb);
 		}
 		// The legacy coordinator and the transition engine rebind the
@@ -463,9 +431,7 @@ export async function executeAbsenceDecisionInTransaction(
 						actorEmployeeId: currentEmployee.id,
 						actorUserId: currentEmployee.userId,
 						invocation: input.invocation,
-						reviewedBindingId: requireInvocationBinding(
-							input.reviewedBindingId,
-						),
+						reviewedBindingId: requireInvocationBinding(input.reviewedBindingId),
 						action: input.action,
 						reason: input.reason,
 					}),
@@ -478,10 +444,7 @@ export async function executeAbsenceDecisionInTransaction(
 			// Receipt before fresh checks: an exact committed invocation returns
 			// its original evidence even if authority, revision or rollout moved.
 			await lockApprovalInvocation(transactionDb, invocation.identity);
-			const evidence = await findCommittedInvocationDecision(
-				transactionDb,
-				invocation,
-			);
+			const evidence = await findCommittedInvocationDecision(transactionDb, invocation);
 			if (evidence) {
 				// The command fingerprint includes the binding, whose authority is
 				// fixed, so the committed evidence belongs to that authority.
@@ -499,14 +462,11 @@ export async function executeAbsenceDecisionInTransaction(
 			}
 			// A fresh invocation needs current admission, read under the rollout
 			// gate: pausing a provider stops cards that were already sent.
-			const presentationMode = await readApprovalPresentationMode(
-				transactionDb,
-				{
-					organizationId: input.organizationId,
-					workflowType: "absence",
-					provider: approvalInvocationProvider(invocation.identity.scheme),
-				},
-			);
+			const presentationMode = await readApprovalPresentationMode(transactionDb, {
+				organizationId: input.organizationId,
+				workflowType: "absence",
+				provider: approvalInvocationProvider(invocation.identity.scheme),
+			});
 			if (presentationMode !== "actionable") {
 				throw new ApprovalInvocationNotAdmittedError();
 			}
@@ -562,8 +522,7 @@ export async function executeAbsenceDecisionInTransaction(
 					throw new ApprovalEvidenceError("binding_mismatch", { field: "revision" });
 				}
 			}
-			const legacyEvidence =
-				input.legacyEvidence ?? defaultLegacyDecisionEvidence;
+			const legacyEvidence = input.legacyEvidence ?? defaultLegacyDecisionEvidence;
 			const evidenceActor = {
 				employeeId: currentEmployee.id,
 				userId: currentEmployee.userId,
@@ -671,8 +630,7 @@ export async function executeAbsenceDecisionInTransaction(
 				actor,
 				idempotencyKey,
 				captureState,
-				mutate: () =>
-					input.processLegacy(dbService, currentEmployee, "existing"),
+				mutate: () => input.processLegacy(dbService, currentEmployee, "existing"),
 				afterMirror: async (mirrored) => {
 					observed = mirrored;
 				},
@@ -783,21 +741,20 @@ export async function executeAbsenceDecisionInTransaction(
 		const idempotencyKey =
 			invocation?.key ??
 			`absence:${input.organizationId}:${workflow.id}:${input.approvalRequestId}:${input.action}:${rejectionReasonFingerprint(input.reason)}`;
-		const commandResult =
-			await input.runtime.transitionEngine.executeInTransaction(
-				decisionContext,
-				{
-					organizationId: input.organizationId,
-					workflowId: workflow.id,
-					expectedVersion: workflow.version,
-					idempotencyKey,
-					principal: { kind: "employee", userId: currentEmployee.userId },
-					command,
-					...(input.reviewedBindingId === undefined
-						? {}
-						: { reviewedBindingId: input.reviewedBindingId }),
-				},
-			);
+		const commandResult = await input.runtime.transitionEngine.executeInTransaction(
+			decisionContext,
+			{
+				organizationId: input.organizationId,
+				workflowId: workflow.id,
+				expectedVersion: workflow.version,
+				idempotencyKey,
+				principal: { kind: "employee", userId: currentEmployee.userId },
+				command,
+				...(input.reviewedBindingId === undefined
+					? {}
+					: { reviewedBindingId: input.reviewedBindingId }),
+			},
+		);
 		// A covering deputy's decision: the acting-for record and audit (#1016).
 		const actingFor = await recordCanonicalDeputyDecisionOf(transactionDb, {
 			organizationId: input.organizationId,
@@ -953,9 +910,7 @@ function queueApprovedAbsenceCalendarSync(result: ApprovedAbsenceResult) {
 }
 
 function markWorkBalanceDirtyAfterCommit(mark?: WorkBalanceDirtyMark) {
-	return mark
-		? Effect.promise(() => markEmployeeWorkBalanceDirtyIfNeeded(mark))
-		: Effect.void;
+	return mark ? Effect.promise(() => markEmployeeWorkBalanceDirtyIfNeeded(mark)) : Effect.void;
 }
 
 function ensureAbsenceRecord(
@@ -1012,11 +967,7 @@ function updateAbsenceStatus(
 ) {
 	const stintCheck =
 		status === "approved"
-			? refuseAbsenceOffItsStints(
-					dbService,
-					currentEmployee.organizationId,
-					entityId,
-				)
+			? refuseAbsenceOffItsStints(dbService, currentEmployee.organizationId, entityId)
 			: Effect.void;
 	return stintCheck.pipe(
 		Effect.andThen(() =>
@@ -1049,6 +1000,16 @@ function persistAbsenceStatus(
 				organizationId: currentEmployee.organizationId,
 				absenceId: entityId,
 			});
+			// A denial after a leave deadline returns the days the request protected to HR
+			// review instead of letting them lapse (#2081).
+			const heldBeforeDenial =
+				status === "rejected"
+					? await snapshotLeaveHeldByAbsence(dbService.db, {
+							organizationId: currentEmployee.organizationId,
+							absenceId: entityId,
+							at: finalizedAt,
+						})
+					: null;
 			const updatedRows = await dbService.db
 				.update(absenceEntry)
 				.set({
@@ -1067,14 +1028,8 @@ function persistAbsenceStatus(
 						eq(absenceEntry.status, "pending"),
 						...(expectedLinks
 							? [
-									eq(
-										absenceEntry.approvalWorkflowId,
-										expectedLinks.approvalWorkflowId,
-									),
-									eq(
-										absenceEntry.canonicalRecordId,
-										expectedLinks.canonicalRecordId,
-									),
+									eq(absenceEntry.approvalWorkflowId, expectedLinks.approvalWorkflowId),
+									eq(absenceEntry.canonicalRecordId, expectedLinks.canonicalRecordId),
 								]
 							: []),
 					),
@@ -1084,6 +1039,11 @@ function persistAbsenceStatus(
 			if (updatedRows.length !== 1 || updatedRows[0]?.id !== entityId) {
 				throw new Error("Scoped pending absence was not found");
 			}
+			await returnReleasedLeaveToReview(dbService.db, heldBeforeDenial, {
+				reason: "denied_after_deadline",
+				absenceId: entityId,
+				returnedBy: currentEmployee.userId,
+			});
 
 			const updatedAbsence = await dbService.db.query.absenceEntry.findFirst({
 				where: and(
@@ -1097,13 +1057,10 @@ function persistAbsenceStatus(
 			});
 			if (
 				expectedLinks &&
-				(updatedAbsence?.approvalWorkflowId !==
-					expectedLinks.approvalWorkflowId ||
+				(updatedAbsence?.approvalWorkflowId !== expectedLinks.approvalWorkflowId ||
 					updatedAbsence.canonicalRecordId !== expectedLinks.canonicalRecordId)
 			) {
-				throw new Error(
-					"Scoped pending absence links changed during finalization",
-				);
+				throw new Error("Scoped pending absence links changed during finalization");
 			}
 			// A decided absence in a submitted period sends it back (#1062). Submitting is
 			// refused while the absence is pending, so this finds nothing in practice.
@@ -1134,15 +1091,11 @@ function persistAbsenceStatus(
 		})
 		.pipe(
 			Effect.flatMap((result) =>
-				ensureAbsenceRecord(
-					result.absence as unknown as AbsenceRecord | null,
-				).pipe(
-					Effect.map(
-						(absence): AbsenceStatusUpdateResult => ({
-							absence,
-							workBalanceDirtyMark: result.workBalanceDirtyMark,
-						}),
-					),
+				ensureAbsenceRecord(result.absence as unknown as AbsenceRecord | null).pipe(
+					Effect.map((absence): AbsenceStatusUpdateResult => ({
+						absence,
+						workBalanceDirtyMark: result.workBalanceDirtyMark,
+					})),
 				),
 			),
 		);
@@ -1185,13 +1138,8 @@ async function syncCanonicalAbsenceApprovalStateAt(
 			),
 		)
 		.returning({ id: timeRecord.id });
-	if (
-		updatedRows.length !== 1 ||
-		updatedRows[0]?.id !== input.canonicalRecordId
-	) {
-		throw new Error(
-			"Canonical absence parity update affected an unexpected row count",
-		);
+	if (updatedRows.length !== 1 || updatedRows[0]?.id !== input.canonicalRecordId) {
+		throw new Error("Canonical absence parity update affected an unexpected row count");
 	}
 }
 
@@ -1242,75 +1190,62 @@ export function createAbsenceApprovalWorkflow(
 					new ValidationError({
 						message: "No manager assigned to approve absence requests",
 						field:
-							(failure.error instanceof ValidationError
-								? failure.error.field
-								: undefined) ?? "managerId",
+							(failure.error instanceof ValidationError ? failure.error.field : undefined) ??
+							"managerId",
 					}),
 				);
 			}
 			const { approverEmployeeId: defaultApproverId, disposition } = fallback;
-			return dbService.query(
-				"createDefaultAbsenceApprovalFallback",
-				async () => {
-					const [approval] = await dbService.db
-						.insert(approvalRequest)
-						.values({
-							organizationId: input.absence.organizationId,
-							entityType: "absence_entry",
-							entityId: input.absence.id,
-							requestedBy: input.absence.employeeId,
-							approverId: defaultApproverId,
-							status:
-								disposition.kind === "auto_approve" ? "approved" : "pending",
-							approvedAt:
-								disposition.kind === "auto_approve"
-									? currentTimestamp()
-									: undefined,
-							metadata:
-								disposition.kind === "auto_approve"
-									? { autoApproval: { reason: disposition.reason } }
-									: undefined,
-						})
-						.returning({ id: approvalRequest.id });
+			return dbService.query("createDefaultAbsenceApprovalFallback", async () => {
+				const [approval] = await dbService.db
+					.insert(approvalRequest)
+					.values({
+						organizationId: input.absence.organizationId,
+						entityType: "absence_entry",
+						entityId: input.absence.id,
+						requestedBy: input.absence.employeeId,
+						approverId: defaultApproverId,
+						status: disposition.kind === "auto_approve" ? "approved" : "pending",
+						approvedAt: disposition.kind === "auto_approve" ? currentTimestamp() : undefined,
+						metadata:
+							disposition.kind === "auto_approve"
+								? { autoApproval: { reason: disposition.reason } }
+								: undefined,
+					})
+					.returning({ id: approvalRequest.id });
 
-					const approvalRequestId = approval?.id ?? input.absence.id;
-					return disposition.kind === "auto_approve"
-						? ({
-								kind: "auto_completed",
-								chainInstanceId: null,
-								approvalRequestId,
-								reason: disposition.reason,
-							} as const)
-						: ({ kind: "default_created", approvalRequestId } as const);
-				},
-			);
+				const approvalRequestId = approval?.id ?? input.absence.id;
+				return disposition.kind === "auto_approve"
+					? ({
+							kind: "auto_completed",
+							chainInstanceId: null,
+							approvalRequestId,
+							reason: disposition.reason,
+						} as const)
+					: ({ kind: "default_created", approvalRequestId } as const);
+			});
 		},
 	});
 
 	return resolveApproval.pipe(
-		Effect.flatMap(
-			(
-				result,
-			): Effect.Effect<AbsenceApprovalWorkflowResult, AnyAppError, never> =>
-				result.kind === "auto_completed"
-					? loadAutoApprovalRequester(
-							dbService,
-							input.absence.employeeId,
-							input.absence.organizationId,
-						).pipe(
-							Effect.flatMap((requester) =>
-								persistApprovedAbsence(dbService, input.absence.id, requester),
-							),
-							Effect.map((autoCompletion) => ({ ...result, autoCompletion })),
-						)
-					: Effect.succeed(result),
+		Effect.flatMap((result): Effect.Effect<AbsenceApprovalWorkflowResult, AnyAppError, never> =>
+			result.kind === "auto_completed"
+				? loadAutoApprovalRequester(
+						dbService,
+						input.absence.employeeId,
+						input.absence.organizationId,
+					).pipe(
+						Effect.flatMap((requester) =>
+							persistApprovedAbsence(dbService, input.absence.id, requester),
+						),
+						Effect.map((autoCompletion) => ({ ...result, autoCompletion })),
+					)
+				: Effect.succeed(result),
 		),
 	);
 }
 
-export async function runAutoCompletedAbsenceMaintenance(
-	result: ApprovedAbsenceResult,
-) {
+export async function runAutoCompletedAbsenceMaintenance(result: ApprovedAbsenceResult) {
 	await markEmployeeWorkBalanceDirtyIfNeeded(result.workBalanceDirtyMark);
 	queueApprovedAbsenceCalendarSync(result);
 }
@@ -1462,12 +1397,7 @@ function persistApprovedAbsence(
 	entityId: string,
 	currentEmployee: CurrentApprover,
 ) {
-	return persistApprovedAbsenceAt(
-		dbService,
-		entityId,
-		currentEmployee,
-		systemClock.nowInstant(),
-	);
+	return persistApprovedAbsenceAt(dbService, entityId, currentEmployee, systemClock.nowInstant());
 }
 
 function persistApprovedAbsenceAt(
@@ -1488,17 +1418,12 @@ function persistApprovedAbsenceAt(
 			expectedLinks,
 		);
 		const vacationOverrideSummary = yield* Effect.promise(() =>
-			applySickVacationOverrideOnApproval(
-				dbService,
-				absence,
-				currentEmployee,
-			),
+			applySickVacationOverrideOnApproval(dbService, absence, currentEmployee),
 		);
 		yield* Effect.promise(() =>
 			syncCanonicalAbsenceApprovalStateAt(dbService, {
 				organizationId: absence.organizationId,
-				canonicalRecordId:
-					expectedLinks?.canonicalRecordId ?? absence.canonicalRecordId,
+				canonicalRecordId: expectedLinks?.canonicalRecordId ?? absence.canonicalRecordId,
 				approvalState: "approved",
 				updatedBy: currentEmployee.user.id,
 				finalizedAt,
@@ -1516,12 +1441,7 @@ function handleApprovedAbsence(
 ) {
 	return persistApprovedAbsence(dbService, entityId, currentEmployee).pipe(
 		Effect.tap((result) =>
-			completeApprovedAbsenceAfterCommit(
-				dbService,
-				entityId,
-				currentEmployee,
-				result,
-			),
+			completeApprovedAbsenceAfterCommit(dbService, entityId, currentEmployee, result),
 		),
 	);
 }
@@ -1536,12 +1456,7 @@ function completeApprovedAbsenceAfterCommit(
 		[
 			markWorkBalanceDirtyAfterCommit(result.workBalanceDirtyMark),
 			Effect.sync(() => queueApprovedAbsenceCalendarSync(result)),
-			notifyApprovedAbsenceAfterCommit(
-				dbService,
-				entityId,
-				currentEmployee,
-				result,
-			),
+			notifyApprovedAbsenceAfterCommit(dbService, entityId, currentEmployee, result),
 			Effect.promise(() => notifyDeputiesOfApprovedAbsence(dbService, result)),
 		],
 		{ concurrency: 4 },
@@ -1573,10 +1488,7 @@ async function completeCanonicalAbsenceTerminalAfterCommit(
 	terminal: CanonicalAbsenceTerminal,
 ): Promise<void> {
 	if (terminal.transition.kind === "approve") {
-		await notifyDeputiesOfApprovedAbsence(
-			dbService,
-			terminal.result as ApprovedAbsenceResult,
-		);
+		await notifyDeputiesOfApprovedAbsence(dbService, terminal.result as ApprovedAbsenceResult);
 	}
 }
 
@@ -1621,8 +1533,7 @@ function persistRejectedAbsence(
 		yield* Effect.promise(() =>
 			syncCanonicalAbsenceApprovalStateAt(dbService, {
 				organizationId: absence.organizationId,
-				canonicalRecordId:
-					expectedLinks?.canonicalRecordId ?? absence.canonicalRecordId,
+				canonicalRecordId: expectedLinks?.canonicalRecordId ?? absence.canonicalRecordId,
 				approvalState: "rejected",
 				updatedBy: currentEmployee.user.id,
 				finalizedAt: decisionAt,
@@ -1645,9 +1556,7 @@ export async function finalizeAbsenceTerminalInTransaction(input: {
 	finalizedAt: Instant;
 }): Promise<ApprovedAbsenceResult | RejectedAbsenceResult> {
 	if (!input.expectedApprovalWorkflowId || !input.expectedCanonicalRecordId) {
-		throw new Error(
-			"Expected absence links are required for terminal finalization",
-		);
+		throw new Error("Expected absence links are required for terminal finalization");
 	}
 	const actor = {
 		id: input.actorEmployeeId,
@@ -1709,13 +1618,7 @@ function completeRejectedAbsenceAfterCommit(
 	return Effect.all(
 		[
 			markWorkBalanceDirtyAfterCommit(result.workBalanceDirtyMark),
-			notifyRejectedAbsenceAfterCommit(
-				dbService,
-				entityId,
-				currentEmployee,
-				reason,
-				result,
-			),
+			notifyRejectedAbsenceAfterCommit(dbService, entityId, currentEmployee, reason, result),
 		],
 		{ concurrency: 2 },
 	).pipe(Effect.map(() => undefined));
@@ -1727,20 +1630,9 @@ function handleRejectedAbsence(
 	currentEmployee: CurrentApprover,
 	reason: string,
 ) {
-	return persistRejectedAbsence(
-		dbService,
-		entityId,
-		currentEmployee,
-		reason,
-	).pipe(
+	return persistRejectedAbsence(dbService, entityId, currentEmployee, reason).pipe(
 		Effect.tap((result) =>
-			completeRejectedAbsenceAfterCommit(
-				dbService,
-				entityId,
-				currentEmployee,
-				reason,
-				result,
-			),
+			completeRejectedAbsenceAfterCommit(dbService, entityId, currentEmployee, reason, result),
 		),
 	);
 }
@@ -1749,12 +1641,7 @@ export async function approveAbsenceEffect(
 	absenceId: string,
 	options?: ApprovalActionOptions,
 ): Promise<ServerActionResult<void>> {
-	return processAuthenticatedAbsenceDecision(
-		absenceId,
-		"approve",
-		undefined,
-		options,
-	);
+	return processAuthenticatedAbsenceDecision(absenceId, "approve", undefined, options);
 }
 
 export async function rejectAbsenceEffect(
@@ -1762,12 +1649,7 @@ export async function rejectAbsenceEffect(
 	reason: string,
 	options?: ApprovalActionOptions,
 ): Promise<ServerActionResult<void>> {
-	return processAuthenticatedAbsenceDecision(
-		absenceId,
-		"reject",
-		reason,
-		options,
-	);
+	return processAuthenticatedAbsenceDecision(absenceId, "reject", reason, options);
 }
 
 /** The legacy-authoritative absence decision, run inside the caller's transaction. */
@@ -1777,11 +1659,7 @@ export function createLegacyAbsenceDecisionProcessor(input: {
 	reason?: string;
 	options?: ApprovalActionOptions;
 }): ExecuteAbsenceDecisionInput["processLegacy"] {
-	return async (
-		transactionDbService,
-		transactionEmployee,
-		transactionBehavior,
-	) => {
+	return async (transactionDbService, transactionEmployee, transactionBehavior) => {
 		const exit = await Effect.runPromiseExit(
 			processApprovalWithCurrentEmployee(
 				transactionDbService,
@@ -1793,21 +1671,13 @@ export function createLegacyAbsenceDecisionProcessor(input: {
 				input.action === "approve"
 					? persistApprovedAbsence
 					: (service, entityId, approver) =>
-							persistRejectedAbsence(
-								service,
-								entityId,
-								approver,
-								input.reason ?? "",
-							),
+							persistRejectedAbsence(service, entityId, approver, input.reason ?? ""),
 				undefined,
 				{ ...input.options, transactional: true },
 				undefined,
 				transactionBehavior,
 			).pipe(
-				Effect.provideService(
-					ApprovalAuditLogger,
-					createApprovalAuditLogger(transactionDbService),
-				),
+				Effect.provideService(ApprovalAuditLogger, createApprovalAuditLogger(transactionDbService)),
 			),
 		);
 		if (Exit.isSuccess(exit)) return exit.value;
@@ -1848,9 +1718,7 @@ function authenticatedAbsenceDecisionEffect(
 			})
 			.pipe(
 				Effect.flatMap((actor) =>
-					actor &&
-					actor.organizationId === organizationId &&
-					actor.userId === session.user.id
+					actor && actor.organizationId === organizationId && actor.userId === session.user.id
 						? Effect.succeed(actor as CurrentApprover)
 						: Effect.fail(
 								new NotFoundError({
@@ -1908,9 +1776,7 @@ function authenticatedAbsenceDecisionEffect(
 			catch: (error) => translateAbsenceDecisionError(error) as AnyAppError,
 		});
 
-		if (
-			execution.authority === "legacy" && execution.domainResult
-		) {
+		if (execution.authority === "legacy" && execution.domainResult) {
 			// Requester-facing text names a deputy as "Y (deputy for X)" (#1016).
 			const decider = yield* Effect.promise(() =>
 				asDeputyDecider(dbService.db, execution.actor, execution.actingFor),
@@ -1950,9 +1816,7 @@ function authenticatedAbsenceDecisionEffect(
 				),
 			);
 		}
-		if (
-			execution.authority === "canonical" || execution.deliveryIntent
-		) {
+		if (execution.authority === "canonical" || execution.deliveryIntent) {
 			// Refreshes of delivered cards were committed as intents with the
 			// transition (or the legacy decision, #384); this only runs them sooner.
 			kickApprovalDelivery({ organizationId });
@@ -1960,9 +1824,7 @@ function authenticatedAbsenceDecisionEffect(
 	});
 }
 
-type AbsenceDecisionDatabase = Parameters<
-	typeof createProductionApprovalWorkflowRuntime
->[0]["db"];
+type AbsenceDecisionDatabase = Parameters<typeof createProductionApprovalWorkflowRuntime>[0]["db"];
 
 /** The production decision runtime shared by the web and bot decision paths. */
 export function createAbsenceDecisionRuntime(input: {
@@ -1994,20 +1856,16 @@ export function createAbsenceDecisionRuntime(input: {
 					return result;
 				},
 				deleteCancelledAbsence: async () => {
-					throw new Error(
-						"Absence cancellation is not wired into the decision runtime",
-					);
+					throw new Error("Absence cancellation is not wired into the decision runtime");
 				},
 			},
 			timeCorrection: {
 				clock: systemClock,
-				finalizeTimeCorrectionTerminal:
-					finalizeTimeCorrectionTerminalInTransaction,
+				finalizeTimeCorrectionTerminal: finalizeTimeCorrectionTerminalInTransaction,
 				deleteCancelledCorrections: deleteCancelledTimeCorrectionsInTransaction,
 			},
 			ordinaryWorkPeriod: {
-				finalizeTerminal:
-					finalizeOrdinaryWorkPeriodTerminalFromWorkflowTransaction,
+				finalizeTerminal: finalizeOrdinaryWorkPeriodTerminalFromWorkflowTransaction,
 			},
 		},
 		canManageApproval: input.canManageApproval,
@@ -2026,13 +1884,7 @@ export type BoundAbsenceInvocationResult =
 	  }
 	| {
 			status: "review_required";
-			reason:
-				| "binding"
-				| "reassigned"
-				| "stale"
-				| "material_change"
-				| "evidence"
-				| "not_admitted";
+			reason: "binding" | "reassigned" | "stale" | "material_change" | "evidence" | "not_admitted";
 	  }
 	| { status: "conflict" }
 	| { status: "not_found" };
@@ -2111,10 +1963,8 @@ export async function decideBoundAbsenceInvocation(input: {
 		.limit(2);
 	const source = sources[0];
 	if (sources.length !== 1 || !source) return { status: "not_found" };
-	const query: ApprovalDbService["query"] = <T>(
-		_name: string,
-		operation: () => Promise<T>,
-	) => Effect.promise(operation);
+	const query: ApprovalDbService["query"] = <T>(_name: string, operation: () => Promise<T>) =>
+		Effect.promise(operation);
 	let canonicalTerminal: CanonicalAbsenceTerminal | null = null;
 	const runtime = createAbsenceDecisionRuntime({
 		db: input.database,
@@ -2254,14 +2104,14 @@ export async function decideBoundLegacyAbsenceInvocation(input: {
 	const absences = await database
 		.select({ id: absenceEntry.id })
 		.from(absenceEntry)
-		.where(and(eq(absenceEntry.organizationId, input.organizationId), eq(absenceEntry.id, absenceId)))
+		.where(
+			and(eq(absenceEntry.organizationId, input.organizationId), eq(absenceEntry.id, absenceId)),
+		)
 		.limit(1);
 	// Ordinary cancellation deleted the absence: its cards decide nothing.
 	if (absences.length !== 1) return { status: "review_required", reason: "stale" };
-	const query: ApprovalDbService["query"] = <T>(
-		_name: string,
-		operation: () => Promise<T>,
-	) => Effect.promise(operation);
+	const query: ApprovalDbService["query"] = <T>(_name: string, operation: () => Promise<T>) =>
+		Effect.promise(operation);
 	const runtime = createAbsenceDecisionRuntime({
 		db: input.database,
 		query,
@@ -2323,12 +2173,14 @@ export async function decideBoundLegacyAbsenceInvocation(input: {
 						input.reason ?? "",
 						execution.domainResult as RejectedAbsenceResult,
 					);
-		await effectRuntime.runPromise(postCommit).catch((error) =>
-			logger.error(
-				{ error, absenceId, organizationId: input.organizationId },
-				"Absence card decision after-commit work failed",
-			),
-		);
+		await effectRuntime
+			.runPromise(postCommit)
+			.catch((error) =>
+				logger.error(
+					{ error, absenceId, organizationId: input.organizationId },
+					"Absence card decision after-commit work failed",
+				),
+			);
 	}
 	if (execution.deliveryIntent) {
 		kickApprovalDelivery({ organizationId: input.organizationId });
@@ -2360,9 +2212,7 @@ function classifyBoundLegacyAbsenceError(
 	return classified;
 }
 
-function classifyBoundAbsenceError(
-	error: unknown,
-): BoundAbsenceInvocationResult {
+function classifyBoundAbsenceError(error: unknown): BoundAbsenceInvocationResult {
 	if (error instanceof ApprovalAssignmentReassignedError) {
 		return { status: "review_required", reason: "reassigned" };
 	}
@@ -2421,19 +2271,12 @@ export async function processAuthenticatedAbsenceDecision(
 	reason?: string,
 	options?: ApprovalActionOptions,
 ): Promise<ServerActionResult<void>> {
-	const effect = authenticatedAbsenceDecisionEffect(
-		absenceId,
-		action,
-		reason,
-		options,
-	);
+	const effect = authenticatedAbsenceDecisionEffect(absenceId, action, reason, options);
 
 	return runServerActionSafe(effect);
 }
 
-async function markEmployeeWorkBalanceDirtyIfNeeded(
-	mark?: WorkBalanceDirtyMark,
-) {
+async function markEmployeeWorkBalanceDirtyIfNeeded(mark?: WorkBalanceDirtyMark) {
 	if (!mark) return;
 	try {
 		await markEmployeeWorkBalanceDirty(mark);

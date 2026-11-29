@@ -5,6 +5,7 @@ import {
 	IconCalendarCheck,
 	IconCalendarOff,
 	IconClockEdit,
+	IconBuildingBank,
 	IconReceipt,
 	IconShieldCheck,
 } from "@tabler/icons-react";
@@ -48,6 +49,7 @@ const TYPE_ICONS: Record<
 	travel_expense_report: IconReceipt,
 	period_submission: IconCalendarCheck,
 	compliance_exception: IconShieldCheck,
+	personal_details_change_request: IconBuildingBank,
 };
 
 const RISK_BADGE_VARIANTS: Record<

@@ -337,6 +337,8 @@ export const notificationTypeEnum = pgEnum("notification_type", [
 	"former_employee_needs_rehire",
 	// A kiosk fob was registered to the employee at a kiosk; kiosk-only: their managers (#1507)
 	"kiosk_fob_registered",
+	// The employee's personal details changed; mandatory in-app and email (#2069)
+	"personal_details_changed",
 ]);
 
 export const notificationChannelEnum = pgEnum("notification_channel", [

@@ -119,6 +119,20 @@ export interface ApprovalInboxListParams extends ApprovalQueryParams {
 	 * no approval source, canonical read or "Covering for" section, only compliance exceptions.
 	 */
 	complianceExceptionsOnly?: boolean;
+	/**
+	 * The viewer opens the inbox without approver access, by a right the kind's own read judges
+	 * (#2072, `decidesByCurrentRight`, personal details change requests): only those reads list
+	 * and count, never an approval source, another canonical read or a "Covering for" section.
+	 * Compliance exceptions still follow `complianceExceptionScope`.
+	 */
+	currentRightKindsOnly?: boolean;
+}
+
+/** The canonical reads a viewer without approver access still reads (#2072). */
+function currentRightReads<Read extends { decidesByCurrentRight?: boolean }>(
+	reads: readonly Read[],
+): Read[] {
+	return reads.filter((read) => read.decidesByCurrentRight === true);
 }
 
 interface GetApprovalInboxListFromSourcesInput {
@@ -366,8 +380,9 @@ export async function getApprovalInboxListFromSources({
 	countsOnly = false,
 	complianceExceptionRead,
 }: GetApprovalInboxListFromSourcesInput): Promise<ApprovalInboxListResult> {
-	// Managing Compliance alone is no approver right (#1977): no approvals, only exceptions.
-	const approverAccess = !params.complianceExceptionsOnly;
+	// Managing Compliance alone is no approver right (#1977): no approvals, only exceptions. Nor
+	// is deciding by a kind's own current right (#2072): only that kind's reads.
+	const approverAccess = !params.complianceExceptionsOnly && !params.currentRightKindsOnly;
 	const sources = approverAccess ? approvalSources : [];
 	// Covered approvals are listed in their "Covering for" sections, not here.
 	const covers = coversByApprover(
@@ -386,7 +401,9 @@ export async function getApprovalInboxListFromSources({
 				load: loadCanonicalOrdinaryApprovals,
 				count: countCanonicalOrdinaryApprovals,
 			})
-		: [];
+		: params.currentRightKindsOnly
+			? currentRightReads(canonicalReads)
+			: [];
 	// A read listed under a legacy source's type follows that source's selection.
 	const selectedReads = reads.filter(
 		(read) =>
@@ -1076,6 +1093,7 @@ export async function getApprovalInboxDetail({
 	loadTriageEvidence,
 	complianceExceptionScope,
 	complianceExceptionsOnly,
+	currentRightKindsOnly,
 	now,
 }: {
 	approvalId: string;
@@ -1084,6 +1102,11 @@ export async function getApprovalInboxDetail({
 	complianceExceptionScope?: ComplianceExceptionInboxScope | null;
 	/** The viewer only manages Compliance (#1977): nothing but a compliance exception opens. */
 	complianceExceptionsOnly?: boolean;
+	/**
+	 * The viewer has no approver access but decides by a kind's own current right (#2072): only
+	 * that kind's assignments open (and compliance exceptions within their scope).
+	 */
+	currentRightKindsOnly?: boolean;
 	now?: Date;
 	triagePolicy?: ApprovalTriagePolicy;
 	loadTriageEvidence?: ApprovalInboxTriageEvidenceLoader;
@@ -1123,10 +1146,12 @@ export async function getApprovalInboxDetail({
 		if (!approverId || complianceExceptionsOnly) {
 			throw new ApprovalInboxBadRequestError("Approval not found");
 		}
-		const covers = coversByApprover(covering, approverId);
-		const reads = canonicalReadsWithOrdinaryStandIns(canonicalReads, {
-			load: loadCanonicalOrdinaryApprovals,
-		});
+		const covers = coversByApprover(currentRightKindsOnly ? undefined : covering, approverId);
+		const reads = currentRightKindsOnly
+			? currentRightReads(canonicalReads)
+			: canonicalReadsWithOrdinaryStandIns(canonicalReads, {
+					load: loadCanonicalOrdinaryApprovals,
+				});
 		// An assignment belongs to one kind: the first read that lists it opens it.
 		for (const read of reads) {
 			const canonical = await read.load({
@@ -1166,7 +1191,7 @@ export async function getApprovalInboxDetail({
 		}
 		throw new ApprovalInboxBadRequestError("Approval not found");
 	}
-	if (complianceExceptionsOnly) {
+	if (complianceExceptionsOnly || currentRightKindsOnly) {
 		throw new ApprovalInboxBadRequestError("Approval not found");
 	}
 	if (

@@ -111,6 +111,14 @@ const employmentEndingSchema = z
 			),
 		}),
 		documentRequests: z.object({ cancelledRequestIds: ids }),
+		personalDetailsRequests: z.object({
+			cancelledRequests: z.array(
+				z.object({
+					requestId: z.string(),
+					part: z.enum(["bank_account", "health_insurance"]),
+				}),
+			),
+		}),
 		kioskBadges: z.object({ revokedBadgeIds: ids }),
 		kioskFobs: z.object({ endedFobIds: ids }),
 		reportShareLinks: z.object({ revokedLinkIds: ids }),

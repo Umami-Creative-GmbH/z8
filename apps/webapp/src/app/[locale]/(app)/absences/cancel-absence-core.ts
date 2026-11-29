@@ -34,6 +34,10 @@ import {
 } from "@/lib/approvals/workflow/ports";
 import type { ApprovalWorkflowDatabase } from "@/lib/approvals/workflow/repository";
 import { createProductionApprovalWorkflowRuntime } from "@/lib/approvals/workflow/runtime";
+import {
+	returnReleasedLeaveToReview,
+	snapshotLeaveHeldByAbsence,
+} from "@/lib/absences/leave-review";
 import { type Clock, dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { deleteSickNotesOfCancelledAbsence } from "@/lib/personnel-file/sick-note-store";
 import { assertAbsenceOpenById } from "@/lib/time-tracking/closed-months/store";
@@ -117,6 +121,12 @@ export async function deleteScopedAbsence(
 		absenceId: input.absence.id,
 		actorUserId: input.actorUserId,
 	});
+	// Days the absence held beyond a passed leave deadline return to HR review (#2081).
+	const heldBeforeCancellation = await snapshotLeaveHeldByAbsence(transactionDb, {
+		organizationId: input.organizationId,
+		absenceId: input.absence.id,
+		at: systemClock.nowInstant(),
+	});
 	const deleted = await transactionDb
 		.delete(absenceEntry)
 		.where(
@@ -153,6 +163,11 @@ export async function deleteScopedAbsence(
 	) {
 		fail("Absence changed before cancellation could complete");
 	}
+	await returnReleasedLeaveToReview(transactionDb, heldBeforeCancellation, {
+		reason: "cancelled_after_deadline",
+		absenceId: input.absence.id,
+		returnedBy: input.actorUserId,
+	});
 	// A cancelled absence in a submitted period sends it back to the employee (#1062).
 	await sendBackChangedPeriodSubmissions(transactionDb, {
 		organizationId: input.organizationId,

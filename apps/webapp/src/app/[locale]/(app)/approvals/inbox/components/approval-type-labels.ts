@@ -17,6 +17,10 @@ export function getApprovalItemTypeLabels(
 		travel_expense_report: t("approvals:sprint.types.travelExpenseReport", "Expense report"),
 		period_submission: t("approvals:sprint.types.periodSubmission", "Period submission"),
 		compliance_exception: t("approvals:sprint.types.complianceException", "Compliance exception"),
+		personal_details_change_request: t(
+			"approvals:sprint.types.personalDetailsChangeRequest",
+			"Personal details change request",
+		),
 	};
 }
 
@@ -40,6 +44,10 @@ export function getApprovalTypeLabels(
 		compliance_exception: t(
 			"approvals:approvals.types.compliance_exception",
 			"Compliance Exceptions",
+		),
+		personal_details_change_request: t(
+			"approvals:approvals.types.personal_details_change_request",
+			"Personal Details",
 		),
 	};
 }

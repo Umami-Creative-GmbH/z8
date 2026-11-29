@@ -385,11 +385,13 @@ export function canAccessApprovalInbox(
 }
 
 /**
- * Who may open the Approval inbox page and its navigation entry: approvers
+ * Who may open the Approval inbox by their ability alone: approvers
  * (`canAccessApprovalInbox`) and, for the organization's compliance exceptions (#1977,
  * Approvals ADR-0005), whoever manages Compliance. It grants no approval: every ordinary
  * source, decision and bulk action still requires `canAccessApprovalInbox`, and approver
- * selection (deputies, escalation) keeps it too.
+ * selection (deputies, escalation) keeps it too. The inbox page, its navigation entry and
+ * its routes ask `resolveApprovalInboxAccess`, which also opens the inbox to personal details
+ * deciders for those requests alone (#2072).
  */
 export function canOpenApprovalInbox(
 	ability: AppAbility,
@@ -409,7 +411,11 @@ export function canManageCompliance(ability: Pick<AppAbility, "cannot">): boolea
 	return ability.cannot("manage", "Compliance") === false;
 }
 
-function hasEmployeePrincipal(
+/**
+ * The ability is this employee's own: their session acts as them in their organization. Every way
+ * into the Approval inbox needs it.
+ */
+export function hasEmployeePrincipal(
 	ability: AppAbility,
 	employee: Pick<EmployeeInfo, "id" | "organizationId">,
 ): boolean {

@@ -43,6 +43,7 @@ export function emptyEmploymentEndingPlan(
 		drivingLicence: { authorizations: [], verifierGrantIds: [] },
 		officerGrants: { grants: [] },
 		documentRequests: { requestIds: [] },
+		personalDetailsRequests: { requests: [] },
 		kioskBadges: { badgeIds: [] },
 		kioskFobs: { fobIds: [] },
 		reportShareLinks: { links: [] },

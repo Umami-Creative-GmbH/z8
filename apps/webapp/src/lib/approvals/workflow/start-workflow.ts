@@ -79,6 +79,13 @@ export interface StartApprovalWorkflowInput {
 	actor: ApprovalEventActorIdentity;
 	submissionKey: string;
 	defaultApproverEmployeeId: string | null;
+	/**
+	 * Routing fixed by the kind (#2072): one stage reviewed by every named active
+	 * employee but the requester, the requester included in the list when they
+	 * would review others'. Approval policies and the default approver are not
+	 * read. Without it the organization's policies, else the default approver, route.
+	 */
+	namedRoute?: ApprovalNamedRoute;
 	routingContext: ApprovalRoutingContext;
 	/** Detached private domain evidence persisted with the workflow. */
 	contextSnapshot?: JsonObject;
@@ -94,6 +101,11 @@ export interface StartApprovalWorkflowInput {
 	verifySourceWorkflow(
 		workflowId: string
 	): Promise<ApprovalSourceWorkflowLinkEvidence>;
+}
+
+export interface ApprovalNamedRoute {
+	label: string;
+	approverEmployeeIds: readonly string[];
 }
 
 export interface StartApprovalWorkflowResult {
@@ -119,6 +131,7 @@ const WORKFLOW_TYPES = new Set<ApprovalWorkflowType>([
 	"shift_request",
 	"compliance_exception",
 	"period_submission",
+	"personal_details_change",
 ]);
 
 function fail(
@@ -203,6 +216,7 @@ type PlanningInput = Pick<
 	| "requesterEmployeeId"
 	| "submissionKey"
 	| "defaultApproverEmployeeId"
+	| "namedRoute"
 	| "routingContext"
 	| "contextSnapshot"
 >;
@@ -229,6 +243,12 @@ function hasPlanningShape(input: PlanningInput): boolean {
 		!nonEmpty(input.submissionKey) ||
 		(input.defaultApproverEmployeeId !== null &&
 			!canonicalUuid(input.defaultApproverEmployeeId)) ||
+		(input.namedRoute !== undefined &&
+			(!isRecord(input.namedRoute) ||
+				!exactKeys(input.namedRoute, ["label", "approverEmployeeIds"]) ||
+				!nonEmpty(input.namedRoute.label) ||
+				!Array.isArray(input.namedRoute.approverEmployeeIds) ||
+				!input.namedRoute.approverEmployeeIds.every(canonicalUuid))) ||
 		!isRecord(routing) ||
 		!exactKeys(routing, [
 			"organizationId",
@@ -588,6 +608,19 @@ function defaultStages(input: {
 	];
 }
 
+function namedStages(route: ApprovalNamedRoute): StartStageDraft[] {
+	return [
+		{
+			label: route.label,
+			resolverSnapshot: {
+				approverType: "named_employees",
+				fallbackBehavior: "fail",
+				approverEmployeeIds: [...new Set(route.approverEmployeeIds)].toSorted(),
+			},
+		},
+	];
+}
+
 function identityResolutions(
 	organizationId: string,
 	workflowId: string,
@@ -790,6 +823,7 @@ export async function startApprovalWorkflow(
 		requesterEmployeeId: input.requesterEmployeeId,
 		submissionKey: input.submissionKey,
 		defaultApproverEmployeeId: input.defaultApproverEmployeeId,
+		...(input.namedRoute ? { namedRoute: input.namedRoute } : {}),
 		routingContext: input.routingContext,
 		contextSnapshot: submissionContextSnapshot,
 		displaySnapshot: submissionDisplaySnapshot,
@@ -884,6 +918,7 @@ export type PlanApprovalWorkflowStartInput = Pick<
 	| "requesterEmployeeId"
 	| "submissionKey"
 	| "defaultApproverEmployeeId"
+	| "namedRoute"
 	| "routingContext"
 > & {
 	context: Pick<ApprovalWorkflowTransactionContext, "dbService" | "activationResolver">;
@@ -1007,17 +1042,21 @@ export async function planApprovalWorkflowStart(
 ): Promise<{ snapshot: ApprovalWorkflowSnapshot; events: ApprovalWorkflowEventSnapshot[] }> {
 	// A read-only caller plans without a start's own validation in front of it.
 	validatePlanningInput(input);
-	const policies =
-		input.policies ??
-		(await loadApprovalWorkflowStartPolicies(input.context.dbService.db, input));
-	let matchedPolicy: ApprovalPolicyDraft | null;
-	try {
-		matchedPolicy = findMatchingRoutingPolicy(input.routingContext, [...policies]);
-	} catch (error) {
-		if (error instanceof ApprovalWorkflowStartError) throw error;
-		return fail("INVALID_POLICY", {}, error);
+	let matchedPolicy: ApprovalPolicyDraft | null = null;
+	if (!input.namedRoute) {
+		const policies =
+			input.policies ??
+			(await loadApprovalWorkflowStartPolicies(input.context.dbService.db, input));
+		try {
+			matchedPolicy = findMatchingRoutingPolicy(input.routingContext, [...policies]);
+		} catch (error) {
+			if (error instanceof ApprovalWorkflowStartError) throw error;
+			return fail("INVALID_POLICY", {}, error);
+		}
 	}
-	const stages: StartStageDraft[] = matchedPolicy
+	const stages: StartStageDraft[] = input.namedRoute
+		? namedStages(input.namedRoute)
+		: matchedPolicy
 		? matchedPolicy.stages.map((stage) => ({
 				label: stage.label,
 				resolverSnapshot: {
@@ -1046,12 +1085,14 @@ export async function planApprovalWorkflowStart(
 		status: "pending",
 		currentStageOrder: 1,
 		version: 0,
-		policySnapshot: matchedPolicy
-			? (cloneJson(matchedPolicy) as JsonObject)
-			: {
-					kind: "default",
-					defaultApproverEmployeeId: input.defaultApproverEmployeeId,
-				},
+		policySnapshot: input.namedRoute
+			? { kind: "named" }
+			: matchedPolicy
+				? (cloneJson(matchedPolicy) as JsonObject)
+				: {
+						kind: "default",
+						defaultApproverEmployeeId: input.defaultApproverEmployeeId,
+					},
 		contextSnapshot: cloneJson(input.contextSnapshot) as JsonObject,
 		displaySnapshot: cloneJson(input.displaySnapshot) as JsonObject,
 		submittedAt: input.now,

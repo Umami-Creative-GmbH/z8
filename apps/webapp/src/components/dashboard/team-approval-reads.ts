@@ -135,7 +135,10 @@ export async function loadPendingApprovalsForSubject(
 	if (!subject.employee) throw new Error("Employee access required");
 	const ability = await getAbility();
 	if (!ability) throw new Error("Approval inbox access required");
-	const scope = await resolveApprovalInboxViewerScope({ ability, employee: subject.employee });
+	const scope = await resolveApprovalInboxViewerScope({
+		ability,
+		employee: { ...subject.employee, userId: subject.userId },
+	});
 	if (!scope) return null;
 	// One inbox read; triage evidence only for the items that can reach the preview.
 	return pendingApprovalsData(
