@@ -38,7 +38,7 @@ import {
 	validateWeeklyContractMinutes,
 } from "./contract-validation";
 import { loadEffectiveContractsBatch } from "./resolve-contract";
-import type { CustomWorkDay, EffectiveContractOnDay } from "./types";
+import type { EffectiveContractOnDay } from "./types";
 
 const PREVIEW_CHUNK_SIZE = 1000;
 const DEFAULT_SAMPLE_LIMIT = 200;
@@ -646,8 +646,7 @@ function evaluateEmployeeAgainstAction(
 	// the next source is on-call, independently of the preserved schedule source divergence.
 	if (nextScheduleSource === "on_call") {
 		const prior = current.onCallTerms;
-		const { onCallHoursKind, onCallWeeklyMinutes, onCallDailyMinutes, onCallFrame } =
-			targetChanges;
+		const { onCallHoursKind, onCallWeeklyMinutes, onCallDailyMinutes, onCallFrame } = targetChanges;
 		if (
 			(onCallHoursKind !== undefined && onCallHoursKind !== (prior?.hoursKind ?? null)) ||
 			(onCallWeeklyMinutes !== undefined &&
