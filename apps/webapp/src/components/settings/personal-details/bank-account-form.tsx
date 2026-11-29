@@ -3,8 +3,6 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useState } from "react";
-import { toast } from "sonner";
 import {
 	changeEmployeeBankAccount,
 	requestOwnBankAccountChange,
@@ -20,18 +18,15 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
-import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import {
-	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
-	type PersonalDetailsRefusalDetails,
-} from "@/lib/organization/personal-details/types";
+import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import {
 	parseAccountHolder,
 	parseBic,
 	parseIban,
 	parseValidFrom,
 } from "@/lib/organization/personal-details/validation";
-import { fieldRefusalMessage, PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
+import { fieldRefusalMessage } from "./personal-details-copy";
+import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
 type BankAccountFormValues = {
 	validFrom: string;
@@ -67,8 +62,17 @@ export function BankAccountForm({
 }) {
 	const { t } = useTranslate();
 	const requesting = target.mode === "request";
-	const [error, setError] = useState<string | null>(null);
-	const [serverErrors, setServerErrors] = useState<Partial<Record<FieldName, string>>>({});
+	const { error, serverErrors, submit } = usePersonalDetailsSubmit<FieldName>(onSaved);
+	const failed = () =>
+		requesting
+			? t(
+					"settings.profile.personalDetails.request.failed",
+					"Could not send the request. Try again.",
+				)
+			: t(
+					"settings.personalDetails.bankAccount.saveFailed",
+					"Could not save the bank account. Try again.",
+				);
 
 	const form = useForm({
 		defaultValues: {
@@ -79,27 +83,25 @@ export function BankAccountForm({
 			reason: "",
 		} satisfies BankAccountFormValues as BankAccountFormValues,
 		onSubmit: async ({ value }) => {
-			setError(null);
-			setServerErrors({});
 			const account = {
 				validFrom: value.validFrom,
 				accountHolder: value.accountHolder,
 				iban: value.iban,
 				bic: value.bic,
 			};
-			try {
-				const result =
+			await submit(
+				async () =>
 					target.mode === "request"
 						? await requestOwnBankAccountChange({ ...account, reason: value.reason })
-						: await changeEmployeeBankAccount({ ...account, employeeId: target.employeeId });
-				if (result.success) {
-					toast.success(
-						target.mode !== "request"
+						: await changeEmployeeBankAccount({ ...account, employeeId: target.employeeId }),
+				{
+					saved: (data) =>
+						!requesting
 							? t(
 									"settings.personalDetails.bankAccount.saved",
 									"Bank account saved. The employee has been notified.",
 								)
-							: "status" in result.data && result.data.status === "approved"
+							: "status" in data && data.status === "approved"
 								? t(
 										"settings.profile.personalDetails.request.approvedAtOnce",
 										"Your bank account was changed. No one else in your organization approves these requests, so it was approved at once.",
@@ -108,42 +110,9 @@ export function BankAccountForm({
 										"settings.profile.personalDetails.request.sent",
 										"Request sent. You'll be told once it is decided.",
 									),
-					);
-					onSaved();
-					return;
-				}
-				const fields = (result.details as PersonalDetailsRefusalDetails | undefined)?.fields;
-				if (fields) {
-					setServerErrors(
-						Object.fromEntries(
-							Object.entries(fields).map(([name, code]) => [name, fieldRefusalMessage(t, code)]),
-						),
-					);
-				}
-				setError(
-					requesting
-						? actionErrorMessage(t, result, PERSONAL_DETAILS_REFUSALS, [
-								"settings.profile.personalDetails.request.failed",
-								"Could not send the request. Try again.",
-							])
-						: actionErrorMessage(t, result, PERSONAL_DETAILS_REFUSALS, [
-								"settings.personalDetails.bankAccount.saveFailed",
-								"Could not save the bank account. Try again.",
-							]),
-				);
-			} catch {
-				setError(
-					requesting
-						? t(
-								"settings.profile.personalDetails.request.failed",
-								"Could not send the request. Try again.",
-							)
-						: t(
-								"settings.personalDetails.bankAccount.saveFailed",
-								"Could not save the bank account. Try again.",
-							),
-				);
-			}
+					failed,
+				},
+			);
 		},
 	});
 

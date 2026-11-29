@@ -3,8 +3,7 @@
 import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import { useId, useState } from "react";
-import { toast } from "sonner";
+import { useId } from "react";
 import {
 	changeEmployeeHealthInsurance,
 	requestOwnHealthInsuranceChange,
@@ -24,23 +23,16 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
-import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import {
 	type HealthInsuranceKind,
 	INSURER_NAME_MAX_LENGTH,
 	parseHealthInsurance,
 	pickableStatutoryInsurers,
 } from "@/lib/organization/personal-details/health-insurance";
-import {
-	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
-	type PersonalDetailsRefusalDetails,
-} from "@/lib/organization/personal-details/types";
+import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
-import {
-	fieldRefusalMessage,
-	healthInsuranceKindLabel,
-	PERSONAL_DETAILS_REFUSALS,
-} from "./personal-details-copy";
+import { fieldRefusalMessage, healthInsuranceKindLabel } from "./personal-details-copy";
+import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
 type HealthInsuranceFormValues = {
 	validFrom: string;
@@ -87,8 +79,7 @@ export function HealthInsuranceForm({
 	const { t } = useTranslate();
 	const id = useId();
 	const requesting = target.mode === "request";
-	const [error, setError] = useState<string | null>(null);
-	const [serverErrors, setServerErrors] = useState<Partial<Record<FieldName, string>>>({});
+	const { error, serverErrors, submit } = usePersonalDetailsSubmit<FieldName>(onSaved);
 	const failed = () =>
 		requesting
 			? t(
@@ -110,28 +101,26 @@ export function HealthInsuranceForm({
 			reason: "",
 		} satisfies HealthInsuranceFormValues as HealthInsuranceFormValues,
 		onSubmit: async ({ value }) => {
-			setError(null);
-			setServerErrors({});
 			const picked = value.kind === "statutory" && !value.typed;
-			try {
-				const insurance = {
-					validFrom: value.validFrom,
-					kind: value.kind,
-					betriebsnummer: picked ? value.betriebsnummer : null,
-					insurerName: picked ? null : value.insurerName,
-				};
-				const result =
+			const insurance = {
+				validFrom: value.validFrom,
+				kind: value.kind,
+				betriebsnummer: picked ? value.betriebsnummer : null,
+				insurerName: picked ? null : value.insurerName,
+			};
+			await submit(
+				async () =>
 					target.mode === "request"
 						? await requestOwnHealthInsuranceChange({ ...insurance, reason: value.reason })
-						: await changeEmployeeHealthInsurance({ ...insurance, employeeId: target.employeeId });
-				if (result.success) {
-					toast.success(
-						target.mode !== "request"
+						: await changeEmployeeHealthInsurance({ ...insurance, employeeId: target.employeeId }),
+				{
+					saved: (data) =>
+						!requesting
 							? t(
 									"settings.personalDetails.healthInsurance.saved",
 									"Health insurance saved. The employee has been notified.",
 								)
-							: "status" in result.data && result.data.status === "approved"
+							: "status" in data && data.status === "approved"
 								? t(
 										"settings.profile.personalDetails.request.healthInsuranceApprovedAtOnce",
 										"Your health insurance was changed. No one else in your organization approves these requests, so it was approved at once.",
@@ -140,22 +129,9 @@ export function HealthInsuranceForm({
 										"settings.profile.personalDetails.request.sent",
 										"Request sent. You'll be told once it is decided.",
 									),
-					);
-					onSaved();
-					return;
-				}
-				const fields = (result.details as PersonalDetailsRefusalDetails | undefined)?.fields;
-				if (fields) {
-					setServerErrors(
-						Object.fromEntries(
-							Object.entries(fields).map(([name, code]) => [name, fieldRefusalMessage(t, code)]),
-						),
-					);
-				}
-				setError(actionErrorMessage(t, result, PERSONAL_DETAILS_REFUSALS, failed));
-			} catch {
-				setError(failed());
-			}
+					failed,
+				},
+			);
 		},
 	});
 

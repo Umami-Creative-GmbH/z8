@@ -44,6 +44,13 @@ const bankAccountChangeSchema = z.object({
 	bic: z.string().max(100).nullable().optional(),
 });
 
+/** The bank account a change or a request enters, as the module takes it. */
+function bankAccountOf(
+	input: Pick<z.infer<typeof bankAccountChangeSchema>, "accountHolder" | "iban" | "bic">,
+) {
+	return { accountHolder: input.accountHolder, iban: input.iban, bic: input.bic };
+}
+
 /** A decider records the employee's bank account from a valid-from day. */
 export const changeEmployeeBankAccount = organizationAction(
 	{
@@ -62,7 +69,7 @@ export const changeEmployeeBankAccount = organizationAction(
 						employeeId: input.employeeId,
 						part: "bank_account",
 						validFrom: input.validFrom,
-						value: { accountHolder: input.accountHolder, iban: input.iban, bic: input.bic },
+						value: bankAccountOf(input),
 					},
 					{ database: db },
 				),
@@ -77,6 +84,16 @@ const healthInsuranceChangeSchema = z.object({
 	betriebsnummer: z.string().max(32).nullable().optional(),
 	insurerName: z.string().max(500).nullable().optional(),
 });
+
+/** The health insurance a change or a request enters, as the module takes it. */
+function healthInsuranceOf(
+	input: Pick<
+		z.infer<typeof healthInsuranceChangeSchema>,
+		"kind" | "betriebsnummer" | "insurerName"
+	>,
+) {
+	return { kind: input.kind, betriebsnummer: input.betriebsnummer, insurerName: input.insurerName };
+}
 
 /**
  * A decider records the employee's health insurance from a valid-from day: a
@@ -99,11 +116,7 @@ export const changeEmployeeHealthInsurance = organizationAction(
 						employeeId: input.employeeId,
 						part: "health_insurance",
 						validFrom: input.validFrom,
-						value: {
-							kind: input.kind,
-							betriebsnummer: input.betriebsnummer,
-							insurerName: input.insurerName,
-						},
+						value: healthInsuranceOf(input),
 					},
 					{ database: db },
 				),
@@ -172,11 +185,7 @@ export const requestOwnBankAccountChange = organizationAction(
 	{
 		name: "personalDetails.requestBankAccountChange",
 		requires: "member",
-		schema: z.object({
-			validFrom: z.string().max(32),
-			accountHolder: z.string().max(500),
-			iban: z.string().max(200),
-			bic: z.string().max(100).nullable().optional(),
+		schema: bankAccountChangeSchema.omit({ employeeId: true }).extend({
 			reason: requestReasonSchema,
 		}),
 	},
@@ -190,7 +199,7 @@ export const requestOwnBankAccountChange = organizationAction(
 						actorUserId: actor.userId,
 						part: "bank_account",
 						validFrom: input.validFrom,
-						value: { accountHolder: input.accountHolder, iban: input.iban, bic: input.bic },
+						value: bankAccountOf(input),
 						reason: input.reason,
 					},
 					{ database: db },
@@ -222,11 +231,7 @@ export const requestOwnHealthInsuranceChange = organizationAction(
 						actorUserId: actor.userId,
 						part: "health_insurance",
 						validFrom: input.validFrom,
-						value: {
-							kind: input.kind,
-							betriebsnummer: input.betriebsnummer,
-							insurerName: input.insurerName,
-						},
+						value: healthInsuranceOf(input),
 						reason: input.reason,
 					},
 					{ database: db },
