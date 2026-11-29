@@ -104,7 +104,7 @@ export function useEquipmentSubmit() {
 }
 
 export type EquipmentPanelSelection =
-	| { kind: "issue"; employeeId?: string }
+	| { kind: "issue"; employeeId?: string; itemId?: string }
 	| { kind: "historical"; employeeId?: string }
 	| { kind: "receipt"; assignmentId: string }
 	| { kind: "transfer"; assignmentId: string }
@@ -269,6 +269,7 @@ function IssuancePanelForm({
 				key={issuanceKey}
 				data={data}
 				employeeId={selection.employeeId}
+				itemId={selection.itemId}
 				{...actions}
 			/>
 		) : null;

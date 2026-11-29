@@ -2,6 +2,7 @@
 import { IconPencil } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
+import type { ComponentProps } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
@@ -9,6 +10,7 @@ import {
 	comparePlainDates,
 	parsePlainDate,
 } from "@/lib/datetime/temporal-core";
+import type { EquipmentExceptionView } from "@/lib/organization/equipment/contracts";
 import { conditionLabel } from "./equipment-copy";
 import {
 	type HistoryAssignment,
@@ -50,6 +52,26 @@ function AmendedBadge() {
 			<IconPencil className="size-3" aria-hidden="true" />
 			{t("settings.equipment.history.amended", "Amended")}
 		</Badge>
+	);
+}
+
+/** Opens the receipt of a loss (recovery) or of a waiver (waived receipt). */
+export function ExceptionReceiptButton({
+	exception,
+	...props
+}: {
+	exception: Pick<EquipmentExceptionView, "kind">;
+} & Omit<ComponentProps<typeof Button>, "children" | "variant">) {
+	const { t } = useTranslate();
+	return (
+		<Button variant="outline" {...props}>
+			{exception.kind === "lost"
+				? t("settings.equipment.exception.recover", "Record recovery")
+				: t(
+						"settings.equipment.exception.receiveWaived",
+						"Record waived receipt",
+					)}
+		</Button>
 	);
 }
 
@@ -166,23 +188,13 @@ export function EquipmentHistory({
 							</p>
 							<p>{recorded(exception.actorName, exception.recordedAt)}</p>
 							{exception.canReceive && onReceiveException ? (
-								<Button
-									variant="outline"
+								<ExceptionReceiptButton
+									exception={exception}
 									size="sm"
 									className="mt-2"
 									disabled={pending}
 									onClick={() => onReceiveException(exception.id)}
-								>
-									{exception.kind === "lost"
-										? t(
-												"settings.equipment.exception.recover",
-												"Record recovery",
-											)
-										: t(
-												"settings.equipment.exception.receiveWaived",
-												"Record waived receipt",
-											)}
-								</Button>
+								/>
 							) : null}
 						</TimelineItem>
 					);

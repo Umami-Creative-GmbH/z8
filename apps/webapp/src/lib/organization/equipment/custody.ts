@@ -41,6 +41,7 @@ import {
 	type EquipmentExceptionView,
 	type EquipmentFilters,
 	type EquipmentHandoverView,
+	type EquipmentItemRead,
 	type EquipmentOutcome,
 	type EquipmentView,
 	equipmentChangeSchema,
@@ -99,6 +100,7 @@ import {
 	equipmentAssignmentScope,
 	equipmentCoversAssignment,
 	equipmentCoversEmployee,
+	equipmentCoversItem,
 	equipmentItemScope,
 	equipmentSubjectScope,
 	lockEquipmentContext,
@@ -1103,10 +1105,39 @@ const unreadable = () =>
 		action: "read",
 	});
 
+/** The reader holds the item but has no authority over it: their own assignment is the answer. */
+class HeldByReader extends Error {
+	constructor(readonly assignmentId: string) {
+		super("The reader holds this item.");
+	}
+}
+
 /**
- * Staff overview, scoped employee history, self history and one assignment share
- * one permission/read model. An assignment outside the organization or the reader's
- * scope reads as unauthorized, never as an empty view.
+ * One item's page (#2103). Its availability authority decides; the current
+ * holder without it is pointed to their assignment. Another organization's, an
+ * out-of-scope or a missing item, and equipment switched off, are unauthorized.
+ */
+export async function readEquipmentItem(
+	db: typeof database,
+	actor: EquipmentActor,
+	itemId: string,
+): Promise<EquipmentItemRead> {
+	try {
+		const view = await readEquipment(db, actor, { kind: "item", itemId });
+		const [item] = view.readinessItems;
+		if (!item) throw unreadable();
+		return { kind: "item", item, view };
+	} catch (error) {
+		if (error instanceof HeldByReader)
+			return { kind: "holder", assignmentId: error.assignmentId };
+		throw error;
+	}
+}
+
+/**
+ * Staff overview, scoped employee history, self history, one assignment and one
+ * item share one permission/read model. An assignment or item outside the
+ * organization or the reader's scope reads as unauthorized, never as an empty view.
  */
 export async function readEquipment(
 	db: typeof database,
@@ -1115,6 +1146,7 @@ export async function readEquipment(
 		| { kind: "overview"; filters: EquipmentFilters }
 		| { kind: "employee"; employeeId: string }
 		| { kind: "assignment"; assignmentId: string }
+		| { kind: "item"; itemId: string }
 		| { kind: "personal" },
 ): Promise<EquipmentView> {
 	return db.transaction(async (tx) => {
@@ -1136,6 +1168,7 @@ export async function readEquipment(
 					: scope.kind === "assignment"
 						? (target?.employeeId ?? undefined)
 						: undefined;
+		const itemId = scope.kind === "item" ? scope.itemId : undefined;
 		const coversSubject =
 			scope.kind === "assignment"
 				? access.canManage &&
@@ -1145,10 +1178,29 @@ export async function readEquipment(
 						access,
 						scope.assignmentId,
 					))
-				: employeeId
+				: itemId
 					? access.canManage &&
-						(await equipmentCoversEmployee(tx, actor, access, employeeId))
-					: false;
+						(await equipmentCoversItem(tx, actor, access, itemId))
+					: employeeId
+						? access.canManage &&
+							(await equipmentCoversEmployee(tx, actor, access, employeeId))
+						: false;
+		if (itemId && !coversSubject) {
+			const [holding] = access.employeeId
+				? await tx
+						.select({ id: equipmentAssignment.id })
+						.from(equipmentAssignment)
+						.where(
+							and(
+								eq(equipmentAssignment.organizationId, actor.organizationId),
+								eq(equipmentAssignment.itemId, itemId),
+								eq(equipmentAssignment.employeeId, access.employeeId),
+								eq(equipmentAssignment.received, false),
+							),
+						)
+				: [];
+			throw holding ? new HeldByReader(holding.id) : unreadable();
+		}
 		if (
 			(scope.kind === "overview" && !access.canManage) ||
 			(scope.kind === "assignment" &&
@@ -1180,6 +1232,8 @@ export async function readEquipment(
 			(scope.kind === "overview" ? access.canManage : coversSubject);
 		// One assignment's page offers no issuance and no item availability.
 		const detail = scope.kind === "assignment";
+		// One item's page offers that item alone: no other issuance, no historical entry.
+		const lists = !detail && !itemId;
 		const employees = await tx
 			.select({
 				...equipmentPickerColumns,
@@ -1259,6 +1313,7 @@ export async function readEquipment(
 								scope.kind === "assignment"
 									? eq(equipmentAssignment.id, scope.assignmentId)
 									: undefined,
+								itemId ? eq(equipmentAssignment.itemId, itemId) : undefined,
 							),
 						)
 						.orderBy(
@@ -1620,6 +1675,7 @@ export async function readEquipment(
 						.where(
 							and(
 								eq(equipmentItem.organizationId, actor.organizationId),
+								itemId ? eq(equipmentItem.id, itemId) : undefined,
 								eq(equipmentItem.inCustody, false),
 								eq(equipmentItem.status, "available"),
 								sql`${equipmentItem.archivedAt} is null`,
@@ -1630,7 +1686,7 @@ export async function readEquipment(
 						.orderBy(asc(equipmentItem.identifier))
 				: [];
 		const availableQuantityTypes =
-			staffView && policyConfigured && !detail
+			staffView && policyConfigured && lists
 				? await tx
 						.select({
 							id: equipmentType.id,
@@ -1649,7 +1705,7 @@ export async function readEquipment(
 						.orderBy(asc(equipmentType.name), asc(equipmentType.id))
 				: [];
 		const employmentPeriods =
-			staffView && employeeMap.size && !detail
+			staffView && employeeMap.size && lists
 				? await tx
 						.select()
 						.from(employeeEmploymentPeriod)
@@ -1688,7 +1744,7 @@ export async function readEquipment(
 			}
 		}
 
-		if (staffView && !detail)
+		if (staffView && lists)
 			for (const person of employees.filter(
 				(person) => !employmentPeriods.some((p) => p.employeeId === person.id),
 			)) {
@@ -1742,7 +1798,9 @@ export async function readEquipment(
 					? await readItemReadiness(
 							tx,
 							actor.organizationId,
-							equipmentItemScope(access),
+							itemId
+								? sql<boolean>`(${equipmentItemScope(access)}) and ${equipmentItem.id} = ${itemId}`
+								: equipmentItemScope(access),
 							actor.userId,
 							access.all,
 						)
@@ -1751,7 +1809,7 @@ export async function readEquipment(
 			canManage: staffView,
 			canAdminister: access.canAdminister && scope.kind !== "personal",
 			registrationTypes:
-				staffView && policyConfigured && !detail
+				staffView && policyConfigured && lists
 					? await tx
 							.select({
 								id: equipmentType.id,

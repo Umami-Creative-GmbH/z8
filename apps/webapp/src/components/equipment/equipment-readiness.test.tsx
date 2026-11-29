@@ -487,3 +487,11 @@ it("offers anonymous receipt confirmation only to an independent authorized acto
 		screen.queryByRole("button", { name: "Confirm physical receipt" }),
 	).toBeNull();
 });
+
+it("opens each item's own page from its row (#2103)", async () => {
+	const user = userEvent.setup();
+	await openItems(user, view);
+	expect(
+		within(itemRow("L-DAMAGED")).getByRole("link", { name: "L-DAMAGED" }).getAttribute("href"),
+	).toBe(`/equipment/items/${damaged.id}`);
+});

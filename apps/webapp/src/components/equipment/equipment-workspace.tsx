@@ -5,5 +5,6 @@
  */
 export { EquipmentAssignmentDetail } from "./equipment-assignment-detail";
 export { EmployeeEquipment } from "./equipment-employee";
+export { EquipmentItemDetail } from "./equipment-item-detail";
 export { EquipmentOverview } from "./equipment-overview";
 export { PersonalEquipment } from "./equipment-personal";

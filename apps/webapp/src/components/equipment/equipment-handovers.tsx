@@ -283,28 +283,31 @@ function useIssueEquipmentForm({
 	mode,
 	data,
 	employeeId,
+	itemId,
 	submit,
 }: {
 	mode: IssueMode;
 	data: EquipmentView;
 	employeeId?: string;
+	itemId?: string;
 	submit: SubmitHandover;
 }) {
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
+	const preselected = data.availableItems.find((item) => item.id === itemId);
 	const form = useForm({
 		defaultValues: {
 			...handoverDefaults,
 			unknownDate: false,
 			employmentPeriodId: "",
 			endingContext: "",
-			itemId: "",
+			itemId: preselected?.id ?? "",
 			typeId: "",
 			identifier: "",
 			serialNumber: "",
 			quantity: "1",
 			employeeId: employeeId ?? "",
-			returnRequired: true,
+			returnRequired: preselected?.defaultReturnRequired ?? true,
 			explicitDeadline: "",
 		},
 		onSubmitInvalid: () =>
@@ -406,6 +409,8 @@ function useIssueEquipmentForm({
 type IssueFormProps = HandoverActions & {
 	data: EquipmentView;
 	employeeId?: string;
+	/** An available item to preselect, such as on that item's page. */
+	itemId?: string;
 };
 export function IssueEquipmentForm(props: IssueFormProps) {
 	return <EquipmentIssueForm {...props} mode="new" />;
@@ -417,6 +422,7 @@ function EquipmentIssueForm({
 	mode,
 	data,
 	employeeId,
+	itemId,
 	submit,
 	pending,
 	onCancel,
@@ -426,6 +432,7 @@ function EquipmentIssueForm({
 		mode,
 		data,
 		employeeId,
+		itemId,
 		submit,
 	});
 	return (

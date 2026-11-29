@@ -62,7 +62,7 @@ import type {
 	EquipmentReadinessItemView,
 } from "@/lib/organization/equipment/contracts";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import { useRouter } from "@/navigation";
+import { Link, useRouter } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import type { EquipmentTranslate } from "./equipment-copy";
 import { useCommandIdentity } from "./equipment-handovers";
@@ -73,14 +73,15 @@ import {
 	itemMatchesView,
 	itemViewCounts,
 } from "./equipment-list";
+import { equipmentItemHref } from "./equipment-list-state";
 import { useEquipmentDates } from "./equipment-status";
 
-type ReadinessKind = Extract<
+export type ReadinessKind = Extract<
 	EquipmentChange,
 	{ kind: "clear_item" | "mark_item_unavailable" | "retire_item" }
 >["kind"];
 
-function readinessLabel(
+export function readinessLabel(
 	kind: "clearance" | "unavailable" | "retired",
 	t: EquipmentTranslate,
 ) {
@@ -94,7 +95,7 @@ function readinessLabel(
 	}
 }
 
-function hasCustodyWork(item: EquipmentReadinessItemView) {
+export function hasCustodyWork(item: EquipmentReadinessItemView) {
 	return !!item.canProposeCustodyReceipt || hasPendingCustodyReceipt(item);
 }
 
@@ -118,6 +119,7 @@ export function EquipmentReadiness({
 	onViewChange: (view: ItemView) => void;
 }) {
 	const { t } = useTranslate();
+	const router = useRouter();
 	const dates = useEquipmentDates(timezone);
 	const [confirmation, setConfirmation] = useState<{
 		item: EquipmentReadinessItemView;
@@ -207,15 +209,18 @@ export function EquipmentReadiness({
 								return (
 									<TableRow
 										key={`${item.id}:${item.revision}`}
-										className="[content-visibility:auto]"
+										className="cursor-pointer [content-visibility:auto]"
+										onClick={() => router.push(equipmentItemHref(item.id))}
 									>
 										<TableCell className="max-w-64 pl-6">
-											<span
-												className="block truncate font-medium"
+											<Link
+												href={equipmentItemHref(item.id)}
+												className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
 												translate="no"
+												onClick={(event) => event.stopPropagation()}
 											>
 												{item.identifier}
-											</span>
+											</Link>
 											{item.serialNumber ? (
 												<span
 													className="block truncate text-xs text-muted-foreground"
@@ -238,7 +243,11 @@ export function EquipmentReadiness({
 												"—"
 											)}
 										</TableCell>
-										<TableCell className="pr-4 text-right">
+										{/* The menu acts on the row without opening it. */}
+										<TableCell
+											className="pr-4 text-right"
+											onClick={(event) => event.stopPropagation()}
+										>
 											<ItemMenu
 												item={item}
 												onConfirm={(kind) => setConfirmation({ item, kind })}
@@ -354,7 +363,7 @@ export function EquipmentReadiness({
 	);
 }
 
-function CleanedHistoryNote() {
+export function CleanedHistoryNote() {
 	const { t } = useTranslate();
 	return (
 		<p className="text-sm text-muted-foreground">
@@ -366,7 +375,11 @@ function CleanedHistoryNote() {
 	);
 }
 
-function ItemAvailability({ item }: { item: EquipmentReadinessItemView }) {
+export function ItemAvailability({
+	item,
+}: {
+	item: EquipmentReadinessItemView;
+}) {
 	const { t } = useTranslate();
 	return (
 		<span className="flex flex-wrap gap-1.5">
@@ -520,7 +533,7 @@ function ItemHistory({
 }
 
 /** One-step confirmation; an uncertain result keeps it open and retries with the same request. */
-function ReadinessConfirmation({
+export function ReadinessConfirmation({
 	confirmation,
 	onClose,
 }: {
