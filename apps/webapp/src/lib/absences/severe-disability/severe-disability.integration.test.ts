@@ -530,6 +530,31 @@ describe("severe disability status", () => {
 			}
 		});
 
+		it("names the custom-role holders of the permission in the readme's access section", async () => {
+			const { loadPersonalDataReadmeFacts } =
+				await import("@/lib/personal-data-export/readme-facts");
+			const hr = await fixture.seedEmployee({ organizationId });
+			await grantPermission(hr);
+			await fixture.pool.query(`update "user" set name = 'Hanna HR' where id = $1`, [hr.userId]);
+			// Holding it themselves, the employee is never listed; a manager without it is not either.
+			await grantPermission(worker);
+			await seedManager();
+			// A holder in another organization is not listed.
+			const otherOrganizationId = await fixture.createOrganization();
+			const elsewhere = await fixture.seedEmployee({ organizationId: otherOrganizationId });
+			await fixture.pool.query(
+				`insert into custom_role (id, organization_id, name, created_by, updated_at)
+				 values ($1, $2, 'HR elsewhere', $3, now())`,
+				[randomUUID(), otherOrganizationId, elsewhere.userId],
+			);
+
+			const facts = await loadPersonalDataReadmeFacts(db, {
+				organizationId,
+				employeeId: worker.employeeId,
+			});
+			expect(facts.access.severeDisabilityStatusHolders).toEqual([{ name: "Hanna HR" }]);
+		});
+
 		it("includes the record's audit entries in the employee's own export", async () => {
 			await record(admin, "2026-01-01", null);
 			const collected = await auditLogCollector.collect(db, {

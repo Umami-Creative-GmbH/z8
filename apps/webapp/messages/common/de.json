@@ -2384,6 +2384,7 @@
       "accessPayrollOfficers": "Lohnbuchhaltungszugriff (Ihre Arbeitszeiten und Abwesenheiten, exportiert für die Lohnabrechnung):",
       "accessPayrollTeam": "Ihr Team",
       "accessPersonnelFileOfficers": "Personalaktenbeauftragte (die Dokumente in Ihrer Personalakte dieser Kategorien):",
+      "accessSevereDisabilityStatus": "Schwerbehindertenstatus, neben Inhabern und Administratoren (die Zeiträume einer anerkannten Schwerbehinderung, falls für Sie welche erfasst sind):",
       "accessTitle": "Wer auf Ihre Daten zugreifen kann",
       "category": {
         "absences": "Ihre Abwesenheiten, Urlaubsansprüche und Urlaubsanpassungen.",

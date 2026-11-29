@@ -29,6 +29,31 @@ export const SEVERE_DISABILITY_PERMISSION = {
 
 type Reader = Pick<DatabaseClient, "select">;
 
+/**
+ * The employees of the organization granted the permission through an active custom role, for
+ * the personal data export's README (#2138). Owners and admins hold it by their role and are
+ * listed there as such. Callers still keep only people with organization access now.
+ */
+export async function listSevereDisabilityPermissionGrantees(
+	db: Pick<DatabaseClient, "selectDistinct">,
+	input: { organizationId: string },
+): Promise<string[]> {
+	const rows = await db
+		.selectDistinct({ employeeId: employeeCustomRole.employeeId })
+		.from(employeeCustomRole)
+		.innerJoin(customRole, eq(employeeCustomRole.customRoleId, customRole.id))
+		.innerJoin(customRolePermission, eq(customRolePermission.customRoleId, customRole.id))
+		.where(
+			and(
+				eq(customRole.organizationId, input.organizationId),
+				eq(customRole.isActive, true),
+				eq(customRolePermission.action, SEVERE_DISABILITY_PERMISSION.action),
+				eq(customRolePermission.subject, SEVERE_DISABILITY_PERMISSION.subject),
+			),
+		);
+	return rows.map((row) => row.employeeId);
+}
+
 export async function holdsSevereDisabilityPermission(
 	db: Reader,
 	input: { organizationId: string; userId: string },

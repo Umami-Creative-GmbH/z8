@@ -2384,6 +2384,7 @@
       "accessPayrollOfficers": "Payroll access (your working time and absences, exported for payroll):",
       "accessPayrollTeam": "your team",
       "accessPersonnelFileOfficers": "Personnel file officers (the documents in your personnel file of these categories):",
+      "accessSevereDisabilityStatus": "Severe disability status, besides owners and administrators (the periods of a recognised severe disability, if any are recorded for you):",
       "accessTitle": "Who can access your data",
       "category": {
         "absences": "Your absences, vacation allowances and vacation adjustments.",
