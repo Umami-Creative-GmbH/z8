@@ -375,6 +375,7 @@
       "agreementDocumented": "Agreement documented",
       "agreementStale": "Shift changed since the agreement",
       "finding": {
+        "frameUnrecorded": "Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
         "nearBand": "Week called for {used}, approaching the call-off band's limit of {limit}",
         "other": "On-call rule at risk",
         "overBand": "Week called for {used}, above the call-off band of {limit}",

@@ -69,8 +69,9 @@ function reviewWindow(now: Instant, timezone: string) {
 
 /**
  * Open on-call findings of the organization for Settings → Contracts → Reviews & Conflicts (org
- * admins: full detail). Informational under-band weeks still running are left out; short-notice
- * findings carry their acknowledgement state.
+ * admins: full detail). Informational under-band weeks still running are left out, but the notice of
+ * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice findings
+ * carry their acknowledgement state.
  */
 export async function listOnCallReviewItems(
 	db: Reader,
@@ -94,7 +95,9 @@ export async function listOnCallReviewItems(
 				preferences,
 				now: input.now,
 			})
-		).filter((finding) => finding.severity !== "info"),
+		).filter(
+			(finding) => finding.severity !== "info" || finding.kind === "on_call_frame_unrecorded",
+		),
 	);
 	const names =
 		input.withNames === false

@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { onCallWarningText } from "@/components/scheduling/on-call-warning-text";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
+import deCommon from "../../../../messages/common/de.json";
+import enCommon from "../../../../messages/common/en.json";
 import { formatOnCallFrame, onCallFindingText } from "./on-call-text";
 
 /** Returns the key, so the test sees which text was chosen. */
@@ -57,5 +59,22 @@ describe("on-call frame text (#2132)", () => {
 
 	it("has no text for a frame that is not recorded", () => {
 		expect(formatOnCallFrame([], "en")).toBeNull();
+	});
+});
+
+describe("on-call frame not recorded notice (#2133)", () => {
+	it("has its own text, not the generic rule-at-risk fallback", () => {
+		expect(onCallFindingText({ kind: "on_call_frame_unrecorded", summary: {} }, t)).toBe(
+			"common.onCall.finding.frameUnrecorded",
+		);
+	});
+
+	it("says in English and German that Z8 has no frame recorded, never that the employer set none", () => {
+		expect(enCommon.common.onCall.finding.frameUnrecorded).toBe(
+			"Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
+		);
+		expect(deCommon.common.onCall.finding.frameUnrecorded).toBe(
+			"In Z8 ist für diese Abrufbedingungen kein Zeitrahmen (Referenztage und -stunden) erfasst, daher kann Z8 Abrufe nicht daran prüfen. Erfassen Sie den Zeitrahmen, den der Arbeitgeber festgelegt hat.",
+		);
 	});
 });

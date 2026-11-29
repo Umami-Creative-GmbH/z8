@@ -375,6 +375,7 @@
       "agreementDocumented": "Vereinbarung dokumentiert",
       "agreementStale": "Schicht seit der Vereinbarung geändert",
       "finding": {
+        "frameUnrecorded": "In Z8 ist für diese Abrufbedingungen kein Zeitrahmen (Referenztage und -stunden) erfasst, daher kann Z8 Abrufe nicht daran prüfen. Erfassen Sie den Zeitrahmen, den der Arbeitgeber festgelegt hat.",
         "nearBand": "Woche mit {used} abgerufen, nähert sich der Grenze des Abrufrahmens von {limit}",
         "other": "Regel zur Arbeit auf Abruf gefährdet",
         "overBand": "Woche mit {used} abgerufen, über dem Abrufrahmen von {limit}",

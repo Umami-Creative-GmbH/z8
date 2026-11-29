@@ -166,7 +166,11 @@ existing, imported and new terms row starts not recorded, and Z8 never infers a 
 data per contract, not a statutory baseline; only org admins edit it, through the versioned terms
 writer. `lib/statutory/on-call/frame.ts` validates it; the contract resolver exposes the effective
 frame as `onCallTerms.frame`. Distinct from the **pay reference period** of § 12 Abs. 4–5 TzBfG
-(`reference-period.ts`), which looks back at hours worked to pay released days.
+(`reference-period.ts`), which looks back at hours worked to pay released days. Each terms period
+in the review window with no frame recorded raises one `info` notice, `on_call_frame_unrecorded`
+(subject `terms:<employment history id>`), with or without planned calls. It takes no
+acknowledgement, clears once a frame is recorded or the period leaves the window, and stays out
+of Scheduling, which judges shifts.
 _Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
 
 **Block-week training allowance**:

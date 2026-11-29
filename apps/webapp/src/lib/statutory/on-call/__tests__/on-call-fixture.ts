@@ -54,7 +54,10 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 			return { ...org, subareaId, plannerUserId: planner.userId };
 		},
 
-		/** Confirmed on-call terms from `from` (inclusive) until `until` (exclusive, optional). */
+		/**
+		 * Confirmed on-call terms from `from` (inclusive) until `until` (exclusive, optional); returns
+		 * the employment history id.
+		 */
 		async onCallTerms(
 			org: OnCallOrganization,
 			who: FixtureEmployee,
@@ -68,16 +71,19 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 				/** Employer-defined frame slots; omitted = not recorded. */
 				frame?: readonly { weekday: number; startMinute: number; endMinute: number }[];
 			},
-		): Promise<void> {
+		): Promise<string> {
 			const from = terms.from ?? "2025-01-01";
-			await admin.query(
+			const {
+				rows: [row],
+			} = await admin.query<{ id: string }>(
 				`INSERT INTO employee_employment_history (
 					employee_id, organization_id, employment_period_id, valid_from, valid_from_date,
 					valid_until, valid_until_date, contract_type, hourly_rate, schedule_source,
 					on_call_hours_kind, on_call_weekly_minutes, on_call_daily_minutes, on_call_frame,
 					review_state, created_by, updated_at
 				 ) VALUES ($1, $2, $3, $4::date, $4, $5::date, $5, 'hourly', 15.00, 'on_call', $6, $7, $8,
-					$10::jsonb, 'confirmed', $9, now())`,
+					$10::jsonb, 'confirmed', $9, now())
+				 RETURNING id`,
 				[
 					who.employeeId,
 					org.id,
@@ -91,6 +97,7 @@ export function onCallFixture(admin: Pool, fx: StatutoryFixture) {
 					JSON.stringify(terms.frame ?? []),
 				],
 			);
+			return row.id;
 		},
 
 		/** Regular (non on-call) confirmed terms. */

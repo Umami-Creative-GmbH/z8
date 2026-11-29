@@ -75,6 +75,37 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		expect(statutoryScheduleContributors).toContain(onCallScheduleContributor);
 	});
 
+	it("keeps the notice of terms with no frame recorded out of Scheduling: it judges no shift", async () => {
+		const org = await onCall.organization("a");
+		const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+		await onCall.onCallTerms(org, worker, { kind: "unspecified" });
+		await onCall.shift(org, {
+			employeeId: worker.employeeId,
+			date: "2026-03-07",
+			startTime: "09:00",
+			endTime: "13:00",
+			publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+		});
+		const request = {
+			organizationId: org.id,
+			timezone: org.timezone,
+			window: { start: "2026-03-02", endExclusive: "2026-03-09" },
+			employeeIds: [worker.employeeId],
+			now: Temporal.Instant.from("2026-03-04T10:00:00Z"),
+		};
+
+		expect(
+			(await evaluateOnCallFindings(db, request)).some(
+				(f) => f.kind === "on_call_frame_unrecorded",
+			),
+		).toBe(true);
+		expect(
+			(await evaluateStatutoryScheduleFindings(db, request, [onCallScheduleContributor])).some(
+				(f) => f.statutoryKind === "on_call_frame_unrecorded",
+			),
+		).toBe(false);
+	});
+
 	it("records a voluntary short-notice agreement that goes stale when the shift is moved", async () => {
 		const org = await onCall.organization("a");
 		const hr = await fx.user("hr");

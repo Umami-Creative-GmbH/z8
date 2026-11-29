@@ -105,6 +105,12 @@ export function onCallFindingText(
 					limit: formatOnCallMinutes(value(summary, "limit")),
 				},
 			);
+		case "on_call_frame_unrecorded":
+			// Z8 only knows that no frame is recorded, not whether the employer set one.
+			return t(
+				"common.onCall.finding.frameUnrecorded",
+				"Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
+			);
 		default:
 			return t("common.onCall.finding.other", "On-call rule at risk");
 	}
