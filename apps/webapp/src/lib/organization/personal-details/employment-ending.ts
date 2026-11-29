@@ -20,15 +20,19 @@ import {
 	txOf,
 } from "./change-request-runtime";
 import { openChangeRequestsOfEmployee } from "./change-request-store";
-import { PERSONAL_DETAILS_PARTS, type PersonalDetailsPart } from "./types";
+import { PERSONAL_DETAILS_REQUEST_PARTS, type PersonalDetailsRequestPart } from "./types";
 import { inPersonalDetailsWriteWithin } from "./write-transaction";
 
 /** One of an employee's personal details change requests, by its part; never a value. */
-export type PersonalDetailsRequestReference = { requestId: string; part: PersonalDetailsPart };
+export type PersonalDetailsRequestReference = {
+	requestId: string;
+	part: PersonalDetailsRequestPart;
+};
 
 /**
- * The employee's open personal details change requests, at most one per part:
- * what Employment ending would cancel now (#2075).
+ * The employee's open personal details change requests: at most one per dated
+ * part, any number of child requests (#2109). What Employment ending would
+ * cancel now (#2075).
  */
 export function openPersonalDetailsRequestsOfEmployee(
 	reader: Pick<Transaction, "select">,
@@ -66,7 +70,7 @@ export async function cancelPersonalDetailsRequestsAtEmploymentEnd(
 	const cancelled: PersonalDetailsRequestReference[] = [];
 	const workflowIds: string[] = [];
 	// One part after another: the transaction is one connection.
-	for (const part of PERSONAL_DETAILS_PARTS) {
+	for (const part of PERSONAL_DETAILS_REQUEST_PARTS) {
 		const scope = { organizationId: input.organizationId, employeeId: input.employeeId, part };
 		const ended = await inPersonalDetailsWriteWithin(
 			input.audit,
@@ -75,35 +79,38 @@ export async function cancelPersonalDetailsRequestsAtEmploymentEnd(
 			txOf,
 			async (context) => {
 				const client = txOf(context);
-				const [open] = await openChangeRequestsOfEmployee(client, scope);
-				if (!open) return null;
-				const request = await lockedOpenRequest(client, {
-					organizationId: input.organizationId,
-					requestId: open.requestId,
-				});
-				refuseUnlessOpen(request);
-				const snapshot = await context.repository.loadSnapshot({
-					organizationId: input.organizationId,
-					workflowId: request.approvalWorkflowId,
-				});
-				employmentEndingCancellations.set(client, {
-					actorUserId: input.actorUserId,
-					auditMetadata: input.auditMetadata,
-				});
-				await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
-					organizationId: input.organizationId,
-					workflowId: snapshot.id,
-					expectedVersion: snapshot.version,
-					idempotencyKey: `personal-details-change-employment-ending:${request.id}`,
-					principal: { kind: "system", systemId: PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID },
-					command: { type: "cancel", reason: PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON },
-				});
-				return { request: { requestId: request.id, part }, workflowId: snapshot.id };
+				const results: { request: PersonalDetailsRequestReference; workflowId: string }[] = [];
+				// Every open request of the part: one per dated part, any number of a child.
+				for (const open of await openChangeRequestsOfEmployee(client, scope)) {
+					const request = await lockedOpenRequest(client, {
+						organizationId: input.organizationId,
+						requestId: open.requestId,
+					});
+					refuseUnlessOpen(request);
+					const snapshot = await context.repository.loadSnapshot({
+						organizationId: input.organizationId,
+						workflowId: request.approvalWorkflowId,
+					});
+					employmentEndingCancellations.set(client, {
+						actorUserId: input.actorUserId,
+						auditMetadata: input.auditMetadata,
+					});
+					await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
+						organizationId: input.organizationId,
+						workflowId: snapshot.id,
+						expectedVersion: snapshot.version,
+						idempotencyKey: `personal-details-change-employment-ending:${request.id}`,
+						principal: { kind: "system", systemId: PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID },
+						command: { type: "cancel", reason: PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON },
+					});
+					results.push({ request: { requestId: request.id, part }, workflowId: snapshot.id });
+				}
+				return results;
 			},
 		);
-		if (ended) {
-			cancelled.push(ended.request);
-			workflowIds.push(ended.workflowId);
+		for (const { request, workflowId } of ended) {
+			cancelled.push(request);
+			workflowIds.push(workflowId);
 		}
 	}
 	return { cancelled, workflowIds };
@@ -129,7 +136,8 @@ export type PersonalDetailsRequestsEndingApplied = {
 };
 
 /**
- * The employee's open personal details change requests (both parts) end with
+ * The employee's open personal details change requests (every part, children's
+ * included) end with
  * the employment (#2075, spec #2068), for every cause, through their approval
  * workflows, so they leave the deciders' inboxes. The personal details
  * themselves stay as they are. Nobody is told: like cancelled document

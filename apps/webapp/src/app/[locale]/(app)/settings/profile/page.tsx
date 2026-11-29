@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { OwnCustomFieldsCard } from "@/components/settings/custom-fields/own-custom-fields-card";
+import { EmergencyContactsCard } from "@/components/settings/emergency-contacts/emergency-contacts-card";
 import { ApprenticeReleaseCard } from "@/components/settings/employees/apprentice-release-card";
 import { OwnSkillsCard } from "@/components/settings/own-skills-card";
 import { OwnWorkingStudentCard } from "@/components/settings/own-working-student-card";
@@ -14,6 +15,7 @@ import { db } from "@/db";
 import { userSettings } from "@/db/schema";
 import { requireUser } from "@/lib/auth-helpers";
 import { systemClock } from "@/lib/datetime/temporal-core";
+import { readEmergencyContacts } from "@/lib/organization/emergency-contacts/emergency-contacts";
 import {
 	listOwnPersonalDetailsRequests,
 	readPersonalDetails,
@@ -43,44 +45,58 @@ export default async function ProfilePage() {
 			getOwnCustomFieldValues(),
 		]);
 	const ownEmployee = authContext.employee;
-	const [settings, ownSkills, ownWorkingStudent, ownPersonalDetails, ownRequests] =
-		await Promise.all([
-			db.query.userSettings.findFirst({
-				where: eq(userSettings.userId, authContext.user.id),
-				columns: { helpImproveProduct: true },
-			}),
-			// Skill expiry reminders link the employee here (#1143).
-			ownEmployee
-				? loadOwnSkills(db, {
-						organizationId: ownEmployee.organizationId,
-						employeeId: ownEmployee.id,
-						now: systemClock.nowInstant(),
-					})
-				: null,
-			// #1991: only the signed-in employee's own, non-sensitive status.
-			ownEmployee
-				? loadOwnWorkingStudentStatus(db, {
-						organizationId: ownEmployee.organizationId,
-						employeeId: ownEmployee.id,
-						now: systemClock.nowInstant(),
-					})
-				: null,
-			// Their own bank account, in full and read-only (#2069).
-			ownEmployee
-				? readPersonalDetails({
-						organizationId: ownEmployee.organizationId,
-						actorUserId: authContext.user.id,
-						employeeId: ownEmployee.id,
-					})
-				: null,
-			// Their own change requests (#2072); the card still shows without them.
-			ownEmployee
-				? listOwnPersonalDetailsRequests({
-						organizationId: ownEmployee.organizationId,
-						actorUserId: authContext.user.id,
-					}).catch(() => null)
-				: null,
-		]);
+	const [
+		settings,
+		ownSkills,
+		ownWorkingStudent,
+		ownPersonalDetails,
+		ownRequests,
+		ownEmergencyContacts,
+	] = await Promise.all([
+		db.query.userSettings.findFirst({
+			where: eq(userSettings.userId, authContext.user.id),
+			columns: { helpImproveProduct: true },
+		}),
+		// Skill expiry reminders link the employee here (#1143).
+		ownEmployee
+			? loadOwnSkills(db, {
+					organizationId: ownEmployee.organizationId,
+					employeeId: ownEmployee.id,
+					now: systemClock.nowInstant(),
+				})
+			: null,
+		// #1991: only the signed-in employee's own, non-sensitive status.
+		ownEmployee
+			? loadOwnWorkingStudentStatus(db, {
+					organizationId: ownEmployee.organizationId,
+					employeeId: ownEmployee.id,
+					now: systemClock.nowInstant(),
+				})
+			: null,
+		// Their own bank account, in full and read-only (#2069).
+		ownEmployee
+			? readPersonalDetails({
+					organizationId: ownEmployee.organizationId,
+					actorUserId: authContext.user.id,
+					employeeId: ownEmployee.id,
+				})
+			: null,
+		// Their own change requests (#2072); the card still shows without them.
+		ownEmployee
+			? listOwnPersonalDetailsRequests({
+					organizationId: ownEmployee.organizationId,
+					actorUserId: authContext.user.id,
+				}).catch(() => null)
+			: null,
+		// Their own emergency contacts and private phone number, saved directly (#2110).
+		ownEmployee
+			? readEmergencyContacts({
+					organizationId: ownEmployee.organizationId,
+					actorUserId: authContext.user.id,
+					employeeId: ownEmployee.id,
+				})
+			: null,
+	]);
 	const user = {
 		...authContext.user,
 		helpImproveProduct: settings?.helpImproveProduct ?? true,
@@ -103,6 +119,10 @@ export default async function ProfilePage() {
 
 				{ownPersonalDetails?.viewer.own ? (
 					<OwnPersonalDetailsCard view={ownPersonalDetails} requests={ownRequests} />
+				) : null}
+
+				{ownEmergencyContacts?.viewer.own ? (
+					<EmergencyContactsCard view={ownEmergencyContacts} />
 				) : null}
 
 				{ownSkills && ownSkills.skills.length > 0 ? <OwnSkillsCard ownSkills={ownSkills} /> : null}

@@ -68,9 +68,11 @@ function getNotificationStyle(type: NotificationType): {
 			};
 
 		// A kiosk fob was registered at a kiosk (#1507): a security notice, styled like one.
-		// So is a change to the employee's personal details (#2069).
+		// So is a change to the employee's personal details (#2069) or, by someone else, to
+		// their emergency contacts (#2110).
 		case "kiosk_fob_registered":
 		case "personal_details_changed":
+		case "emergency_contacts_changed":
 			return {
 				icon: <IconNfc className="size-4" />,
 				bgColor: "bg-slate-100 dark:bg-slate-900/30",

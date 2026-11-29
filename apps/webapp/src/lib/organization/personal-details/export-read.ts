@@ -4,20 +4,24 @@ import type { db as applicationDatabase } from "@/db";
 import { type Clock, systemClock } from "@/lib/datetime/temporal-core";
 import { loadBankAccountRecords, type StoredEntryRecord } from "./bank-account-store";
 import { loadEveryEmployeeChangeRequest, type StoredChangeRequest } from "./change-request-store";
+import { loadChildRecords } from "./child-store";
 import type { HealthInsuranceValue } from "./health-insurance";
 import { holdsHealthInsurance, loadHealthInsuranceRecords } from "./health-insurance-store";
+import type { HomeAddressValue } from "./home-address";
+import { loadHomeAddressRecords } from "./home-address-store";
 import { organizationToday } from "./organization-today";
+import type { ChildView } from "./types";
 import type { BankAccountValue } from "./validation";
 
 /*
  * The personal details module's read for the personal data export (#2074, spec
- * #2068). Not a viewer's read: the export pipeline has already decided who may
- * export whose data (the employee themselves, or an org admin), and the export
- * is the complete answer to a request for access. So it returns everything the
- * organization keeps, in full: no masking, every entry of every history
- * (ended and future ones), every change request, and the health insurance an
- * External Contractor keeps hidden (in history and requests), since it is
- * still data held about them.
+ * #2068; home address and children #2111, spec #2107). Not a viewer's read:
+ * the export pipeline has already decided who may export whose data (the
+ * employee themselves, or an org admin), and the export is the complete answer
+ * to a request for access. So it returns everything the organization keeps, in
+ * full: no masking, every entry of every history (ended and future ones), every
+ * change request, and the health insurance and children an External Contractor
+ * keeps hidden (records and requests), since they are still data held about them.
  */
 
 type Reader = Pick<typeof applicationDatabase, "select">;
@@ -41,15 +45,27 @@ export type PersonalDetailsExport = {
 	 * none is in force: a contractor has no health insurance.
 	 */
 	healthInsurance: PersonalDetailsExportEntry<HealthInsuranceValue>[];
+	/** Earliest valid-from first (#2111); External Contractors' included. */
+	homeAddresses: PersonalDetailsExportEntry<HomeAddressValue>[];
 	/**
-	 * The employee's personal details change requests, earliest first, whatever
-	 * their status, with the value in force when asked (`original`), the
-	 * requested value, their note and the decision.
+	 * The children recorded now, oldest first (#2111): a removed child is gone,
+	 * its requests keep what they captured. Kept for an External Contractor too,
+	 * who has none in the app.
+	 */
+	children: PersonalDetailsExportChild[];
+	/**
+	 * The employee's personal details change requests of every part (children's
+	 * included), earliest first, whatever their status, with the value in force
+	 * (or the child as recorded) when asked (`original`), the requested value,
+	 * their note and the decision.
 	 */
 	requests: PersonalDetailsExportRequest[];
 };
 
 export type PersonalDetailsExportRequest = StoredChangeRequest;
+
+/** One recorded child with who recorded it. */
+export type PersonalDetailsExportChild = ChildView & StoredEntryRecord;
 
 /**
  * Marks the entry in force on `on` of a history ordered earliest valid-from
@@ -82,11 +98,15 @@ export async function readPersonalDetailsForExport(
 	const bankAccounts = await loadBankAccountRecords(database, scope);
 	const healthInsurance = await loadHealthInsuranceRecords(database, scope);
 	const holdsOne = await holdsHealthInsurance(database, scope);
+	const homeAddresses = await loadHomeAddressRecords(database, scope);
+	const children = await loadChildRecords(database, scope);
 	const requests = await loadEveryEmployeeChangeRequest(database, scope);
 	return {
 		on,
 		bankAccounts: withInForce(bankAccounts, on),
 		healthInsurance: withInForce(healthInsurance, holdsOne ? on : null),
+		homeAddresses: withInForce(homeAddresses, on),
+		children,
 		requests,
 	};
 }

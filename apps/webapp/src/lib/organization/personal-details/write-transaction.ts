@@ -3,7 +3,7 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import type { db as applicationDatabase } from "@/db";
 import { AuditTrail, withAuditTrail } from "@/lib/audit-trail";
-import { type PersonalDetailsPart, PersonalDetailsRefusal } from "./types";
+import { type PersonalDetailsRequestPart, PersonalDetailsRefusal } from "./types";
 
 /**
  * A personal details write the database refused. It names at most the
@@ -40,11 +40,14 @@ function sqlStateOf(error: unknown): string | undefined {
 	return undefined;
 }
 
-/** The one part of one employee's personal details a write changes. */
+/**
+ * The one part of one employee's personal details a write changes. Every write
+ * of any of an employee's children takes the one `child` lock.
+ */
 export type PersonalDetailsWriteScope = {
 	organizationId: string;
 	employeeId: string;
-	part: PersonalDetailsPart;
+	part: PersonalDetailsRequestPart;
 };
 
 /**

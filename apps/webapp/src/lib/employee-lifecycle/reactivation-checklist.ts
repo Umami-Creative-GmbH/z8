@@ -33,6 +33,7 @@ export type ReactivationChecklistGroup =
 	| "absences"
 	| "documentRequests"
 	| "personalDetailsRequests"
+	| "emergencyContacts"
 	| "shareLinks";
 
 /** One thing the deactivation ended. Names are null when the plan was not stored. */
@@ -113,6 +114,15 @@ export type ReactivationChecklistItem =
 			count: number;
 			href: string;
 	  }
+	/** Emergency contacts that were deleted (#2111): the employee enters them again. */
+	| {
+			group: "emergencyContacts";
+			kind: "emergency_contacts";
+			count: number;
+			href: string;
+	  }
+	/** The private phone number that was deleted (#2111). */
+	| { group: "emergencyContacts"; kind: "private_phone_number"; href: string }
 	| { group: "shareLinks"; kind: "share_links"; count: number; href: string };
 
 /** The checklist of the employee's latest reactivated deactivation, until dismissed. */

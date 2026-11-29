@@ -225,12 +225,14 @@ Its participants run in this fixed order (`participants.ts`):
    (`employment-ending/officer-grants.ts`)
 4. open and submitted document requests, cancelled silently
    (`personnel-file/document-request-employment-ending.ts`)
-5. open personal details change requests of both parts, cancelled silently
-   (`organization/personal-details/employment-ending.ts`, #2075)
-6. kiosk badges (`time-tracking/kiosk/badge-employment-ending.ts`)
-7. kiosk fobs (`time-tracking/kiosk/fob-employment-ending.ts`)
-8. report share links (`projects/report-share/employment-ending.ts`)
-9. deputy assignments (`employment-ending/deputy-assignments.ts`)
+5. open personal details change requests of every part, cancelled silently
+   (`organization/personal-details/employment-ending.ts`, #2075, #2111)
+6. emergency contacts and private phone number, deleted silently
+   (`organization/emergency-contacts/employment-ending.ts`, #2111)
+7. kiosk badges (`time-tracking/kiosk/badge-employment-ending.ts`)
+8. kiosk fobs (`time-tracking/kiosk/fob-employment-ending.ts`)
+9. report share links (`projects/report-share/employment-ending.ts`)
+10. deputy assignments (`employment-ending/deputy-assignments.ts`)
 
 - **Interface.** `endEmployment(tx, ctx)` returns `{ applied, afterCommit }`:
   the participants' after-commit steps (a deactivation's deputy notices), in
@@ -264,9 +266,10 @@ Its participants run in this fixed order (`participants.ts`):
   order outside a lifecycle transaction.
 - **Checklist.** Officer, equipment officer and verifier grants, kiosk badges,
   driving authorizations, cancelled document requests (linked to the personnel
-  file), cancelled personal details change requests (linked to the employee's
-  page) and share links have items; kiosk fobs, deputy assignments and
-  equipment returns have none.
+  file), cancelled personal details change requests and deleted emergency
+  contacts and private phone number (linked to the employee's page) and share
+  links have items; kiosk fobs, deputy assignments and equipment returns have
+  none.
 - **Causes.** Departure, deactivation and the non-interactive deactivation
   (which the backfill and the follow-up deactivation of member removal and SCIM
   deprovisioning run) all call it; none calls a participant directly.
@@ -292,12 +295,14 @@ Its participants run in this fixed order (`participants.ts`):
 ### Personal details change requests
 
 The personal details module's participant cancels the employee's open
-personal details change requests (bank account and health insurance; at most
-one each) through their approval workflows, so they leave the deciders'
-inboxes. It runs the approval engine in the cause's transaction with the narrow
-capability `personal-details-employment-ending` (only `cancel` on a pending
+personal details change requests (bank account, health insurance and home
+address, at most one each; any number of child requests) through their approval
+workflows, so they leave the deciders' inboxes. It runs the approval engine in
+the cause's transaction with the narrow capability
+`personal-details-employment-ending` (only `cancel` on a pending
 `personal_details_change` workflow, with its fixed reason), one part at a time
-under the part's write lock, and re-reads the open requests under that lock.
+under the part's write lock, and re-reads every open request of the part under
+that lock.
 The requests settle as `cancelled`; each is audited value-free
 (`personal_details.request_cancelled`, `bySystem`) under the ending's actor with
 the cause's reason and ids. The personal details themselves stay unchanged.
@@ -312,6 +317,23 @@ holding that row instead of deadlocking against the ending. A request that
 waited is then refused, since the employee has left. A decider's pending
 `approval_release` task for a request that was cancelled meanwhile resolves as
 `source_resolved`.
+
+### Emergency contacts and private phone number
+
+The emergency contacts module's participant (#2111, spec #2107) deletes the
+employee's emergency contacts and private phone number, so the organization
+keeps no third party's contact data it no longer needs. It takes the module's
+write lock (`lockEmergencyContacts`: the organization row `FOR KEY SHARE`, then
+the per-employee advisory lock, the order every save takes) inside the cause's
+transaction and deletes whatever is stored then, not only what the plan
+counted. A save that waited for the cause finds the employee gone and is
+refused (`former_employee`). Each deletion is audited value-free under the
+ending's actor with the cause's reason and ids: `emergency_contacts.changed`
+with the removed count, `private_phone_number.changed` with `outcome:
+"removed"`; nothing is audited when nothing was stored. Nobody is notified. The
+plan and the ledger record only how many contacts and whether a phone number
+were deleted. Reactivation brings nothing back; the checklist names the deleted
+contacts and phone number, so the employee enters them again.
 
 ## Deactivation
 
