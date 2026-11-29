@@ -39,7 +39,7 @@
           "changed": "The window's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
           "dayAbove": "{worked} (+{excess})",
           "daysAbove": "{count, plural, one {# day above 8 hours} other {# days above 8 hours}}",
-          "description": "Weeks whose rolling 24-week window averages more than 8 hours per Werktag (§ 3 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
+          "descriptionWindows": "Weeks whose rolling window averages more than 8 hours per Werktag: 24 weeks by default (§ 3 ArbZG), 4 weeks for night workers when the window holds night work (§ 6 Abs. 2 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
           "empty": "No week above the working-time average to review.",
           "legalNote": "Legal note (optional)",
           "notFound": "This week no longer has the finding. Reload the reviews.",

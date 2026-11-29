@@ -308,8 +308,8 @@ export function ArbzgWorkingTimeReviewsSection({
 				</CardTitle>
 				<CardDescription>
 					{t(
-						"settings.contracts.arbzgWorkingTime.reviews.description",
-						"Weeks whose rolling 24-week window averages more than 8 hours per Werktag (§ 3 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
+						"settings.contracts.arbzgWorkingTime.reviews.descriptionWindows",
+						"Weeks whose rolling window averages more than 8 hours per Werktag: 24 weeks by default (§ 3 ArbZG), 4 weeks for night workers when the window holds night work (§ 6 Abs. 2 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
 					)}
 				</CardDescription>
 			</CardHeader>

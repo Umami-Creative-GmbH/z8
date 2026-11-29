@@ -39,7 +39,7 @@
           "changed": "Die Zahlen des Zeitraums haben sich seit dem Öffnen der Prüfungen geändert. Prüfen Sie die aktualisierten Zahlen und bestätigen Sie erneut.",
           "dayAbove": "{worked} (+{excess})",
           "daysAbove": "{count, plural, one {# Tag über 8 Stunden} other {# Tage über 8 Stunden}}",
-          "description": "Wochen, deren gleitender 24-Wochen-Zeitraum im Durchschnitt mehr als 8 Stunden je Werktag ergibt (§ 3 ArbZG). Der gleitende Zeitraum kann strenger sein als der Ausgleichszeitraum Ihres Unternehmens; bestätigen Sie eine Woche, sobald Sie sie geprüft haben.",
+          "descriptionWindows": "Wochen, deren gleitender Zeitraum im Durchschnitt mehr als 8 Stunden je Werktag ergibt: standardmäßig 24 Wochen (§ 3 ArbZG), für Nachtarbeitnehmer 4 Wochen, wenn der Zeitraum Nachtarbeit enthält (§ 6 Abs. 2 ArbZG). Der gleitende Zeitraum kann strenger sein als der Ausgleichszeitraum Ihres Unternehmens; bestätigen Sie eine Woche, sobald Sie sie geprüft haben.",
           "empty": "Keine Woche über dem Arbeitszeitdurchschnitt zur Prüfung vorhanden.",
           "legalNote": "Rechtlicher Hinweis (optional)",
           "notFound": "Diese Woche weist die Auffälligkeit nicht mehr auf. Laden Sie die Prüfungen neu.",
