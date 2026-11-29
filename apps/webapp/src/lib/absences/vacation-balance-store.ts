@@ -495,6 +495,8 @@ export async function loadVacationBalances(
 			policy: employeePolicy,
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
+			// The youth floor tops up the posted accrual on read (#2136).
+			accrualDays: sums.accrual ?? 0,
 		});
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
@@ -569,6 +571,7 @@ export async function loadVacationBalances(
 				currentDate,
 				year,
 				adjustmentTotal: vacationAdjustmentTotal(sums),
+				accrualDays: sums.accrual ?? 0,
 				previouslyTakenDays,
 				timezone: input.timezone,
 			}),

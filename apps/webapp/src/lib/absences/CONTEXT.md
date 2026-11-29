@@ -113,7 +113,7 @@ The annual allowance combined from an employee's effective vacation policy perio
 _Avoid_: final policy allowance, latest policy for the whole year
 
 **Vacation balance**:
-An employee's vacation allowance plus carryover and adjustments, minus the absence days of their approved and pending vacation in that year. On an accrual policy it starts at 0 instead of the allowance, and the accrual adjustments carry the allowance. The policy applicable to the employee supplies their allowance; a missing policy or conflicting team policies require review.
+An employee's vacation allowance plus carryover and adjustments, minus the absence days of their approved and pending vacation in that year. On an accrual policy it starts at 0 instead of the allowance, and the accrual adjustments carry the allowance. For a minor with a youth minimum, the accrual adjustments count as at least the year's effective statutory minimum, prorated like an allowance: in full for an employment that completes the waiting period and does not leave by 30 June (so a minor who leaves in July keeps the whole minimum, not seven monthly shares), otherwise 1/12 per full employment month with the half-day rule, and once per year across employments. The floor is derived when the balance is read: no accrual or manual adjustment is written for it, it adds nothing once the posted monthly shares reach it, and manual adjustments come on top. Request validation, carryover and expiry read the floored balance. The policy applicable to the employee supplies their allowance; a missing policy or conflicting team policies require review.
 _Avoid_: remaining vacation, leave account
 
 **Accrual policy**:
