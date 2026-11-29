@@ -182,6 +182,16 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			expect(allowance.days).toBe(8.34);
 		});
 
+		it("rounds the youth shares of several employments in the year once, after summing", () => {
+			// 25 × 5/6 × 2/12 = 3.4722 twice: 6.9444 → 6.95, not 3.48 + 3.48.
+			const allowance = allowanceOf({
+				birthday: "2008-06-01",
+				employments: [stint("2020-01-01", "2026-02-28"), stint("2026-11-01")],
+			});
+			expect(allowance.reason.kind).toBe("prorated");
+			expect(allowance.days).toBe(6.95);
+		});
+
 		it("still rounds a fraction of ½ day or more up to a whole day", () => {
 			// 27 Werktage × 5/6 = 22.5 × 1/12 = 1.875 → 2 (BUrlG § 5 Abs. 2).
 			const allowance = allowanceOf({
@@ -256,9 +266,18 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			expect(shareOf(30)).toBe(25);
 		});
 
-		it("prorates the statutory share with a part-year allowance", () => {
-			// Hired 1 March on a 30-day policy: 10/12 × 30 = 25 earned, 10/12 × 25 statutory.
-			expect(shareOf(30, [stint("2026-03-01")])).toBe(20.83);
+		it("counts the full youth minimum as statutory once the waiting period is complete", () => {
+			// Hired 1 March on a 30-day policy: 10/12 × 30 = 25 earned, all statutory.
+			expect(shareOf(30, [stint("2026-03-01")])).toBe(25);
+			// Hired 1 February: 11/12 × 30 = 27.5 → 28 earned, 25 statutory and 3 extra.
+			expect(shareOf(30, [stint("2026-02-01")])).toBe(25);
+		});
+
+		it("prorates the statutory share for a hire still in the waiting period at year-end", () => {
+			// Hired 1 August: 5/12 × 30 = 12.5 → 13 earned, 25/30 of them statutory.
+			expect(shareOf(30, [stint("2026-08-01")])).toBe(10.83);
+			// Hired 1 September: 4/12 × 30 = 10 earned, 25/30 of them statutory.
+			expect(shareOf(30, [stint("2026-09-01")])).toBe(8.33);
 		});
 
 		it("keeps an adult's statutory share at the policy's ratio", () => {

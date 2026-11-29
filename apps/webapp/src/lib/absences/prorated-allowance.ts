@@ -172,6 +172,11 @@ export interface ProratedEmployment {
 	days: number;
 	/** The statutory minimum raised the days of this employment. */
 	floorApplied: boolean;
+	/**
+	 * The employment completes the waiting period in the year and does not end by 30 June, so its
+	 * full effective statutory minimum is due, whether or not it raised the days (#2135).
+	 */
+	floorEligible: boolean;
 }
 
 export type ProrationReason =
@@ -329,6 +334,8 @@ export function outsideVacationInYear(
 export const FIRST_PRORATED_YEAR = 2026;
 
 const MONTHS_PER_YEAR = 12;
+/** A fraction of at least this much becomes a whole day (§ 5 Abs. 2 BUrlG). */
+const HALF_DAY = 0.5;
 const WAITING_PERIOD_MONTHS = 6;
 
 /**
@@ -465,8 +472,11 @@ function policyAllowance(
 		return withConversion(full(fullAllowance, "full_year"));
 	}
 
-	const prorated = employments.filter((employment) => employment !== null);
-	const sum = roundDays(prorated.reduce((total, employment) => total + employment.days, 0));
+	const shares = employments.filter((share) => share !== null);
+	const prorated = shares.map((share) => share.employment);
+	// A youth-raised share below ½ day stays unrounded until the year's sum, rounded once (#2135).
+	const total = shares.reduce((sum, share) => sum + share.combinedDays, 0);
+	const sum = shares.some((share) => share.roundUp) ? roundDaysUp(total) : roundDays(total);
 	return withConversion({
 		fullAllowance,
 		days: Math.min(sum, fullAllowance),
@@ -682,7 +692,7 @@ function prorateEmployment(input: {
 	roundUp: boolean;
 	/** The employment's converted effective statutory minimum. */
 	statutoryMinimum: number;
-}): ProratedEmployment | null {
+}): ProratedShare | null {
 	const { employment, yearStart, yearEnd } = input;
 	const startsInYear = comparePlainDates(employment.startDate, yearStart) > 0;
 	const leavesInYear =
@@ -692,10 +702,10 @@ function prorateEmployment(input: {
 	const countFrom = startsInYear ? employment.startDate : yearStart;
 	const countTo = leavesInYear ? (employment.lastWorkingDay as PlainDate) : yearEnd;
 	const employmentMonths = fullMonthsBetween(countFrom, countTo);
-	const earned = roundHalfDayUp(
-		(input.prorationRate * employmentMonths) / MONTHS_PER_YEAR,
-		input.roundUp,
-	);
+	const share = (input.prorationRate * employmentMonths) / MONTHS_PER_YEAR;
+	// § 19 Abs. 4 JArbSchG applies § 5 Abs. 2 BUrlG to minors too: a share of ½ day or more
+	// becomes a whole day, which never gives less than the youth minimum's exact share.
+	const earned = roundHalfDayUp(share, input.roundUp);
 
 	const waitingPeriodEnd = employmentMonthEnd(employment.startDate, WAITING_PERIOD_MONTHS);
 	const firstHalfEnd = Temporal.PlainDate.from({ year: input.year, month: 6, day: 30 });
@@ -705,14 +715,32 @@ function prorateEmployment(input: {
 	const floor = Math.min(input.statutoryMinimum, input.fullAllowance);
 	const floorApplied = floorEligible && floor > earned;
 
+	const days = floorApplied ? floor : earned;
+	const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
 	return {
-		kind: startsInYear && leavesInYear ? "start_and_exit" : startsInYear ? "start" : "exit",
-		startDate: startsInYear ? employment.startDate.toString() : null,
-		lastWorkingDay: leavesInYear ? countTo.toString() : null,
-		employmentMonths,
-		days: floorApplied ? floor : earned,
-		floorApplied,
+		employment: {
+			kind: startsInYear && leavesInYear ? "start_and_exit" : startsInYear ? "start" : "exit",
+			startDate: startsInYear ? employment.startDate.toString() : null,
+			lastWorkingDay: leavesInYear ? countTo.toString() : null,
+			employmentMonths,
+			days,
+			floorApplied,
+			floorEligible,
+		},
+		// A youth-raised share the half-day rule and the floor leave fractional joins the year's sum
+		// unrounded, so the sum rounds once.
+		combinedDays: input.roundUp && !floorApplied && !halfDayRounded ? share : days,
+		roundUp: input.roundUp,
 	};
+}
+
+/** One employment's share with what the year's sum adds for it. */
+interface ProratedShare {
+	employment: ProratedEmployment;
+	/** The days the year's sum adds: `employment.days`, or its unrounded youth share. */
+	combinedDays: number;
+	/** The share is youth-raised, so the sum rounds upwards. */
+	roundUp: boolean;
 }
 
 /** Full employment months from `from` (their first day) that end on or before `to`. */
@@ -739,7 +767,7 @@ function employmentMonthEnd(start: PlainDate, count: number): PlainDate {
  */
 function roundHalfDayUp(days: number, roundUp = false): number {
 	const whole = Math.floor(days);
-	if (days - whole >= 0.5 - 1e-9) return whole + 1;
+	if (days - whole >= HALF_DAY - 1e-9) return whole + 1;
 	return roundUp ? roundDaysUp(days) : roundDays(days);
 }
 

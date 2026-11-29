@@ -21,6 +21,8 @@ import type { NotEmployedPeriod, ScheduledWorkingWeek, WorkingWeekPeriod } from 
  */
 export type WeightedVacationPolicy = VacationPolicy & {
 	allowanceRates: AllowanceRate[];
+	/** Set behind the rollout gate: the allowance reports its effective statutory minimum (#2135). */
+	statutoryMinimumAssessed?: boolean;
 };
 
 export function resolveWeightedVacationPolicy(

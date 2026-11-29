@@ -90,8 +90,9 @@ export interface OwnYearLeaveTerms {
 /**
  * The statutory days of the year's own leave (`OwnYearLeaveTerms.statutoryDays`): the share of
  * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
- * is that minimum's share of the full allowance, applied to the earned days, all of a floored
- * prorated allowance, and never more than the earned days; a youth minimum is statutory, never
+ * is that minimum's share of the full allowance, applied to the earned days, or the whole minimum
+ * once an employment of the year is floor-eligible (waiting period complete, not leaving by
+ * 30 June), and never more than the earned days; a youth minimum is statutory, never
  * extra contractual leave. Without one, the policy's ratio of statutory to annual days applies.
  * A custom allowance is final, so its statutory days stay the statutory minimum.
  */
@@ -106,12 +107,13 @@ export function ownYearStatutoryDays(input: {
 	const effective = allowance.statutoryMinimum;
 	if (effective?.youth) {
 		if (custom) return effective.days;
-		const floored =
+		// After the waiting period the full effective minimum is due, whether or not it raised the days.
+		const fullMinimumDue =
 			allowance.reason.kind === "prorated" &&
-			allowance.reason.employments.some((employment) => employment.floorApplied);
+			allowance.reason.employments.some((employment) => employment.floorEligible);
 		const share =
 			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
-		const statutory = floored ? effective.days : share * earnedDays;
+		const statutory = fullMinimumDue ? effective.days : share * earnedDays;
 		return round2(Math.max(0, Math.min(earnedDays, statutory)));
 	}
 	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
