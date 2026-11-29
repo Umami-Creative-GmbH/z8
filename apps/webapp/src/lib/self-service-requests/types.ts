@@ -81,15 +81,23 @@ export interface SelfServiceRequestItem {
 }
 
 /**
- * A personal details change request (#2072, #2073): the part it changes and the day it takes effect.
- * Its values stay on the employee's own settings page, never in this list.
+ * A personal details change request (#2072, #2073): the part it changes and the day it takes effect,
+ * or a child request's action (#2109), which has no day. Its values stay on the employee's own
+ * settings page, never in this list.
  */
-export interface PersonalDetailsChangeRequestDetails {
-	kind: "personal_details_change";
-	part: "bank_account" | "health_insurance" | "home_address";
-	/** A plain calendar day, YYYY-MM-DD. */
-	validFrom: string;
-}
+export type PersonalDetailsChangeRequestDetails =
+	| {
+			kind: "personal_details_change";
+			part: "bank_account" | "health_insurance" | "home_address";
+			/** A plain calendar day, YYYY-MM-DD. */
+			validFrom: string;
+	  }
+	| {
+			kind: "personal_details_change";
+			part: "child";
+			validFrom: null;
+			action: "add" | "correct" | "remove";
+	  };
 
 /** What names an earlier claim, as the finance list does ("Earlier {type} claim"). */
 export interface EarlierClaimRequestDetails {

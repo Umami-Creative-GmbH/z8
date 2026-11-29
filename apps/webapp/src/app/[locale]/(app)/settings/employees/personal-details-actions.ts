@@ -5,14 +5,20 @@ import { NotFoundError } from "@/lib/effect/errors";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	addChild,
 	changePersonalDetails,
+	correctChild,
 	endPersonalDetails,
 	readPersonalDetails,
+	removeChild,
+	requestChildChange,
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
 } from "@/lib/organization/personal-details/personal-details";
+import type { ChildChanges } from "@/lib/organization/personal-details/child";
 import { HEALTH_INSURANCE_KINDS } from "@/lib/organization/personal-details/health-insurance";
 import {
+	CHILD_REMOVAL_REASONS,
 	PERSONAL_DETAILS_PARTS,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	PersonalDetailsRefusal,
@@ -21,7 +27,7 @@ import {
 
 /**
  * Personal details on the employee page (#2069, #2070, #2071, spec #2068; the home address
- * #2108, spec #2107). Any member may
+ * #2108 and children #2109, spec #2107). Any member may
  * call these: the personal details module alone decides who sees and changes an
  * employee's personal details, so these actions never widen or narrow it.
  * Refusals carry only their code (`PersonalDetailsRefusal`); the client words them.
@@ -318,6 +324,157 @@ export const requestOwnHomeAddressChange = organizationAction(
 						validFrom: input.validFrom,
 						value: homeAddressOf(input),
 						reason: input.reason,
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+const childSchema = z.object({
+	firstName: z.string().max(500),
+	lastName: z.string().max(500).nullable().optional(),
+	dateOfBirth: z.string().max(32),
+	gender: z.string().max(32).nullable().optional(),
+});
+
+/** A correction: only the fields it changes; those left out keep their recorded value. */
+const childChangesSchema = childSchema.partial();
+
+/** The child a change or a request enters, as the module takes it. */
+function childOf(input: z.infer<typeof childSchema>) {
+	return {
+		firstName: input.firstName,
+		lastName: input.lastName,
+		dateOfBirth: input.dateOfBirth,
+		gender: input.gender,
+	};
+}
+
+/** The fields a correction enters, as the module takes them: none it left out. */
+function childChangesOf(input: z.infer<typeof childChangesSchema>): ChildChanges {
+	const changes: ChildChanges = {};
+	if (input.firstName !== undefined) changes.firstName = input.firstName;
+	if (input.lastName !== undefined) changes.lastName = input.lastName;
+	if (input.dateOfBirth !== undefined) changes.dateOfBirth = input.dateOfBirth;
+	if (input.gender !== undefined) changes.gender = input.gender;
+	return changes;
+}
+
+/** A decider records a child of the employee (#2109). */
+export const addEmployeeChild = organizationAction(
+	{
+		name: "personalDetails.addChild",
+		requires: "member",
+		schema: childSchema.extend({ employeeId: employeeIdSchema }),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.addChild",
+			(db) =>
+				addChild(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						employeeId: input.employeeId,
+						value: childOf(input),
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/** A decider corrects one recorded child of the employee (#2109). */
+export const correctEmployeeChild = organizationAction(
+	{
+		name: "personalDetails.correctChild",
+		requires: "member",
+		schema: childChangesSchema.extend({ employeeId: employeeIdSchema, childId: z.uuid() }),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.correctChild",
+			(db) =>
+				correctChild(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						employeeId: input.employeeId,
+						childId: input.childId,
+						changes: childChangesOf(input),
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/** A decider removes one recorded child of the employee, giving a reason (#2109). */
+export const removeEmployeeChild = organizationAction(
+	{
+		name: "personalDetails.removeChild",
+		requires: "member",
+		schema: z.object({
+			employeeId: employeeIdSchema,
+			childId: z.uuid(),
+			reason: z.enum(CHILD_REMOVAL_REASONS),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.removeChild",
+			(db) =>
+				removeChild(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						employeeId: input.employeeId,
+						childId: input.childId,
+						reason: input.reason,
+					},
+					{ database: db },
+				),
+			{ refusal: PersonalDetailsRefusal },
+		),
+);
+
+/**
+ * The employee requests one change to one of their own children (#2109): add
+ * one, correct one or remove one with a reason. External Contractors have none.
+ */
+export const requestOwnChildChange = organizationAction(
+	{
+		name: "personalDetails.requestChildChange",
+		requires: "member",
+		schema: z.discriminatedUnion("action", [
+			childSchema.extend({ action: z.literal("add"), reason: requestReasonSchema }),
+			childChangesSchema.extend({
+				action: z.literal("correct"),
+				childId: z.uuid(),
+				reason: requestReasonSchema,
+			}),
+			z.object({ action: z.literal("remove"), childId: z.uuid(), reason: requestReasonSchema }),
+		]),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"personalDetails.requestChildChange",
+			(db) =>
+				requestChildChange(
+					{
+						organizationId,
+						actorUserId: actor.userId,
+						...(input.action === "remove"
+							? { action: input.action, childId: input.childId, reason: input.reason ?? null }
+							: input.action === "correct"
+								? {
+										action: input.action,
+										childId: input.childId,
+										changes: childChangesOf(input),
+										reason: input.reason,
+									}
+								: { action: input.action, value: childOf(input), reason: input.reason }),
 					},
 					{ database: db },
 				),

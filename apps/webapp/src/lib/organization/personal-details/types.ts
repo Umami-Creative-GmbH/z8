@@ -7,12 +7,34 @@ import type {
 	HealthInsuranceInput,
 	HealthInsuranceValue,
 } from "./health-insurance";
+import type { ChildErrors, ChildValue } from "./child";
 import type { HomeAddressErrors, HomeAddressInput, HomeAddressValue } from "./home-address";
 import type { BankAccountErrors, BankAccountInput } from "./validation";
 
-/** The parts of an employee's personal details. */
+/** The dated parts of an employee's personal details: each one value with a valid-from history. */
 export const PERSONAL_DETAILS_PARTS = ["bank_account", "health_insurance", "home_address"] as const;
 export type PersonalDetailsPart = (typeof PERSONAL_DETAILS_PARTS)[number];
+
+/**
+ * What a personal details change request is about: a dated part, or one child
+ * (#2109). Children are not a dated part (ADR 0015): each is its own record.
+ */
+export const PERSONAL_DETAILS_REQUEST_PARTS = [...PERSONAL_DETAILS_PARTS, "child"] as const;
+export type PersonalDetailsRequestPart = (typeof PERSONAL_DETAILS_REQUEST_PARTS)[number];
+
+/** A child as a viewer sees it (#2109): in full for everyone who sees it. */
+export type ChildView = ChildValue & { id: string };
+
+/** What a child request asks for: exactly one child added, corrected or removed. */
+export const CHILD_REQUEST_ACTIONS = ["add", "correct", "remove"] as const;
+export type ChildRequestAction = (typeof CHILD_REQUEST_ACTIONS)[number];
+
+/**
+ * Why a decider removed a child directly. A code, not free text: the audit
+ * entry is the removal's only trail, and it never holds a child's name.
+ */
+export const CHILD_REMOVAL_REASONS = ["recorded_by_mistake", "duplicate", "other"] as const;
+export type ChildRemovalReason = (typeof CHILD_REMOVAL_REASONS)[number];
 
 /**
  * A bank account as a viewer sees it. `iban` is null while masked: a decider
@@ -74,6 +96,12 @@ export type PersonalDetailsView = {
 	 */
 	healthInsurance: PersonalDetailsHistory<HealthInsuranceView> | null;
 	homeAddress: PersonalDetailsHistory<HomeAddressView>;
+	/**
+	 * The employee's children, oldest first (#2109). Null for an External
+	 * Contractor, who has none: their records are kept and show again once they
+	 * are an employee again.
+	 */
+	children: ChildView[] | null;
 };
 
 export type PersonalDetailsChangeInput =
@@ -111,8 +139,12 @@ export type PersonalDetailsRefusalCode =
 	| "own_details"
 	/** No value is in force on or after the end day: there is nothing to end. */
 	| "nothing_to_end"
-	/** An External Contractor has no health insurance: it is neither recorded nor ended. */
+	/** An External Contractor has no health insurance and no children: neither is recorded or requested. */
 	| "external_contractor"
+	/** The child is not recorded for this employee: unknown, or removed since. */
+	| "child_not_found"
+	/** A correction that asks for no change to the child. */
+	| "child_unchanged"
 	/** The employee already has an open request for this part: withdraw it or wait for its decision. */
 	| "request_open"
 	/** The request is no longer open: it was decided, withdrawn or cancelled. */
@@ -132,10 +164,12 @@ export type PersonalDetailsRefusalCode =
 export type PersonalDetailsRefusalDetails = {
 	fields?: BankAccountErrors &
 		HealthInsuranceErrors &
-		HomeAddressErrors & {
+		HomeAddressErrors &
+		ChildErrors & {
 			/** `valid_from_past`: a request takes effect today or later in the organization's timezone. */
 			validFrom?: "valid_from_invalid" | "valid_from_past";
-			reason?: "reason_too_long";
+			/** `reason_required`: removing a child needs a reason. */
+			reason?: "reason_too_long" | "reason_required";
 		};
 };
 
@@ -161,6 +195,8 @@ export const PERSONAL_DETAILS_REQUEST_STATUSES = [
 	"cancelled",
 ] as const;
 export type PersonalDetailsRequestStatus = (typeof PERSONAL_DETAILS_REQUEST_STATUSES)[number];
+
+export type { ChildInput, ChildValue } from "./child";
 
 /**
  * An employee's request to change their own personal details: a value in force
@@ -193,7 +229,6 @@ export type PersonalDetailsRequestInput =
 type OwnPersonalDetailsRequestFields = {
 	id: string;
 	status: PersonalDetailsRequestStatus;
-	validFrom: string;
 	reason: string | null;
 	decisionReason: string | null;
 	/** Approved at once because no one else may decide. */
@@ -210,19 +245,40 @@ type OwnPersonalDetailsRequestFields = {
  */
 export type OwnPersonalDetailsRequest = OwnPersonalDetailsRequestFields &
 	(
-		| { part: "bank_account"; proposed: BankAccountView }
-		| {
-				part: "health_insurance";
-				/** Null while the employee is an External Contractor. */
-				proposed: HealthInsuranceView | null;
-		  }
-		| { part: "home_address"; proposed: HomeAddressView }
+		| ((
+				| { part: "bank_account"; proposed: BankAccountView }
+				| {
+						part: "health_insurance";
+						/** Null while the employee is an External Contractor. */
+						proposed: HealthInsuranceView | null;
+				  }
+				| { part: "home_address"; proposed: HomeAddressView }
+		  ) & { /** A plain calendar day, YYYY-MM-DD. */ validFrom: string })
+		| OwnChildRequest
 	);
+
+/**
+ * One of the employee's own child requests (#2109): its action on one child,
+ * readable after the child is removed. No values while the employee is an
+ * External Contractor, whose children are hidden (the request can still be
+ * withdrawn).
+ */
+export type OwnChildRequest = {
+	part: "child";
+	validFrom: null;
+	action: ChildRequestAction;
+	/** The child a correction or removal is about; null for an addition. */
+	childId: string | null;
+	/** The child as recorded when asked; null for an addition. */
+	child: ChildValue | null;
+	/** The asked child of an addition or a correction; null for a removal. */
+	proposed: ChildValue | null;
+	externalContractor: boolean;
+};
 
 type PersonalDetailsRequestCardFields = {
 	id: string;
 	employeeId: string;
-	validFrom: string;
 	reason: string | null;
 };
 
@@ -233,34 +289,57 @@ type PersonalDetailsRequestCardFields = {
  * employee is an External Contractor: then none is shown.
  */
 export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
-	(
-		| {
-				part: "bank_account";
-				current: BankAccountView | null;
-				proposed: BankAccountView;
-		  }
-		| {
-				part: "health_insurance";
-				externalContractor: false;
-				/** Null when none is in force on the valid-from. */
-				current: HealthInsuranceView | null;
-				proposed: HealthInsuranceView;
-		  }
-		| {
-				part: "health_insurance";
-				/**
-				 * The employee became an External Contractor after asking: their health
-				 * insurance is hidden, current and asked alike, and the request can be
-				 * rejected but not approved.
-				 */
-				externalContractor: true;
-				current: null;
-				proposed: null;
-		  }
-		| {
-				part: "home_address";
-				/** Null when none is in force on the valid-from. Shown in full. */
-				current: HomeAddressView | null;
-				proposed: HomeAddressView;
-		  }
-	);
+	((DatedPersonalDetailsRequestCard & { validFrom: string }) | PersonalDetailsChildRequestCard);
+
+/**
+ * A child request as a decider sees it (#2109): the action, then the asked
+ * child for an addition, before and after for a correction (the child as now
+ * recorded, and with the asked fields applied), or the child for a removal, all
+ * in full. A correction or removal of a child removed since shows what the
+ * request captured and can only be rejected, as can any child request once the
+ * employee is an External Contractor (then no values are shown).
+ */
+export type PersonalDetailsChildRequestCard = {
+	part: "child";
+	validFrom: null;
+	action: ChildRequestAction;
+	childId: string | null;
+	/** The child before: none for an addition. */
+	current: ChildValue | null;
+	/** The child after: none for a removal. */
+	proposed: ChildValue | null;
+	/** The child was removed since the request was made. */
+	childRemoved: boolean;
+	externalContractor: boolean;
+};
+
+type DatedPersonalDetailsRequestCard =
+	| {
+			part: "bank_account";
+			current: BankAccountView | null;
+			proposed: BankAccountView;
+	  }
+	| {
+			part: "health_insurance";
+			externalContractor: false;
+			/** Null when none is in force on the valid-from. */
+			current: HealthInsuranceView | null;
+			proposed: HealthInsuranceView;
+	  }
+	| {
+			part: "health_insurance";
+			/**
+			 * The employee became an External Contractor after asking: their health
+			 * insurance is hidden, current and asked alike, and the request can be
+			 * rejected but not approved.
+			 */
+			externalContractor: true;
+			current: null;
+			proposed: null;
+	  }
+	| {
+			part: "home_address";
+			/** Null when none is in force on the valid-from. Shown in full. */
+			current: HomeAddressView | null;
+			proposed: HomeAddressView;
+	  };

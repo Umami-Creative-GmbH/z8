@@ -23,8 +23,11 @@ import { HomeAddressForm } from "./home-address-form";
 import { CurrentHomeAddress } from "./home-address-history";
 import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
+/** A request for a dated part, which takes effect from its valid-from. */
+type OwnDatedRequest = Exclude<OwnPersonalDetailsRequest, { part: "child" }>;
+
 /** What the employee asked for, shown as the part's current value is. */
-function AskedValue({ request }: { request: OwnPersonalDetailsRequest }) {
+function AskedValue({ request }: { request: OwnDatedRequest }) {
 	const { t } = useTranslate();
 	if (request.part === "health_insurance") {
 		if (!request.proposed) {
@@ -116,7 +119,9 @@ export function OwnPersonalDetailsRequestPanel({
 	const router = useRouter();
 	const [requesting, setRequesting] = useState(false);
 	const [withdrawing, startWithdraw] = useTransition();
-	const partRequests = requests.filter((request) => request.part === part);
+	const partRequests = requests.filter(
+		(request): request is OwnDatedRequest => request.part === part,
+	);
 	const open = partRequests.find((request) => request.status === "open");
 	const latest = partRequests[0];
 	const rejected = latest?.status === "rejected" ? latest : null;

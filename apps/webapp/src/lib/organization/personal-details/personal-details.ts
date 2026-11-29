@@ -16,6 +16,7 @@ import {
 	retryPersonalDetailsChangedEmails as retryChangedEmails,
 } from "./changed-notice";
 import type { StatutoryInsurerList } from "./health-insurance";
+import { holdsChildren, loadChildren } from "./child-store";
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
 import { loadHomeAddressHistory } from "./home-address-store";
 import { organizationToday } from "./organization-today";
@@ -131,6 +132,9 @@ export async function readPersonalDetails(
 		? historyOf(await loadHealthInsuranceHistory(database, input), on)
 		: null;
 	const homeAddress = historyOf(await loadHomeAddressHistory(database, input), on);
+	const children = (await holdsChildren(database, input))
+		? await loadChildren(database, input)
+		: null;
 	return {
 		employeeId: input.employeeId,
 		on: on.toString(),
@@ -141,6 +145,7 @@ export async function readPersonalDetails(
 		),
 		healthInsurance,
 		homeAddress,
+		children,
 	};
 }
 
@@ -341,6 +346,9 @@ export {
 	type PersonalDetailsExportRequest,
 	readPersonalDetailsForExport,
 } from "./export-read";
+
+export { type ChildRequestInput, requestChildChange } from "./child-requests";
+export { addChild, correctChild, removeChild } from "./children";
 
 export {
 	decidePersonalDetailsRequest,

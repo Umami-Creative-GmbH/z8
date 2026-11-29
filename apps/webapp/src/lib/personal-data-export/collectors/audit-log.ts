@@ -211,6 +211,10 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// employee sees the details and their requests in full anyway.
 	AuditAction.PERSONAL_DETAILS_CHANGED,
 	AuditAction.PERSONAL_DETAILS_ENDED,
+	// Children (#2109): the child's id, changed field names or a removal reason code, never a value.
+	AuditAction.PERSONAL_DETAILS_CHILD_ADDED,
+	AuditAction.PERSONAL_DETAILS_CHILD_CORRECTED,
+	AuditAction.PERSONAL_DETAILS_CHILD_REMOVED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_WITHDRAWN,
 	AuditAction.PERSONAL_DETAILS_REQUEST_APPROVED,

@@ -338,6 +338,25 @@ function requestTitle(item: SelfServiceRequestItem, t: Translate) {
 	}
 
 	if (item.details?.kind === "personal_details_change") {
+		if (item.details.part === "child") {
+			switch (item.details.action) {
+				case "add":
+					return t(
+						"myRequests:myRequests.requests.personalDetails.childAddTitle",
+						"Request to add a child",
+					);
+				case "correct":
+					return t(
+						"myRequests:myRequests.requests.personalDetails.childCorrectTitle",
+						"Request to correct a child",
+					);
+				case "remove":
+					return t(
+						"myRequests:myRequests.requests.personalDetails.childRemoveTitle",
+						"Request to remove a child",
+					);
+			}
+		}
 		switch (item.details.part) {
 			case "health_insurance":
 				return t(
@@ -401,6 +420,10 @@ function requestSubtitle(item: SelfServiceRequestItem, locale: string, t: Transl
 	}
 
 	if (item.details?.kind === "personal_details_change") {
+		// A child request has no day (ADR 0015): its title names the action.
+		if (item.details.part === "child") {
+			return t("myRequests:myRequests.requests.personalDetails.childSubtitle", "Children");
+		}
 		return t("myRequests:myRequests.requests.personalDetails.subtitle", "From {date}", {
 			date: formatStoredDate(item.details.validFrom, locale) ?? item.details.validFrom,
 		});
