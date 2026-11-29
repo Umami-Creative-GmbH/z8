@@ -284,9 +284,8 @@ function RecordIncapacityReviewPanel({
 			incapableThroughDeadline: false,
 			basis: "",
 		},
-		onSubmit: async ({ value }) => {
-			setBusy(true);
-			try {
+		onSubmit: ({ value }) => {
+			async function recordFinding() {
 				const continuous = value.finding === "continuous";
 				const result = await recordContinuousIncapacityReview({
 					employeeId,
@@ -308,9 +307,10 @@ function RecordIncapacityReviewPanel({
 						]),
 					);
 				}
-			} finally {
-				setBusy(false);
 			}
+
+			setBusy(true);
+			return recordFinding().finally(() => setBusy(false));
 		},
 	});
 	const finding = useStore(form.store, (state) => state.values.finding);

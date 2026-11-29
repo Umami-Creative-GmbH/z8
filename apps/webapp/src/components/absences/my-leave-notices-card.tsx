@@ -41,30 +41,30 @@ export function MyLeaveNoticesCard() {
 
 	if (notices.length === 0) return null;
 
-	async function acknowledge(noticeId: string) {
+	async function acknowledgeAndRefresh(noticeId: string) {
+		const result = await acknowledgeLeaveNotice({ noticeId });
+		if (result.success)
+			toast.success(t("absences.leaveNotices.acknowledgedToast", "Notice acknowledged"));
+		else
+			toast.error(
+				actionErrorMessage(
+					t,
+					result,
+					{
+						already_acknowledged: [
+							"absences.leaveNotices.alreadyAcknowledged",
+							"This notice is already acknowledged.",
+						],
+					},
+					["absences.leaveNotices.acknowledgeFailed", "Failed to acknowledge the notice"],
+				),
+			);
+		await load();
+	}
+
+	function acknowledge(noticeId: string) {
 		setBusy(noticeId);
-		try {
-			const result = await acknowledgeLeaveNotice({ noticeId });
-			if (result.success)
-				toast.success(t("absences.leaveNotices.acknowledgedToast", "Notice acknowledged"));
-			else
-				toast.error(
-					actionErrorMessage(
-						t,
-						result,
-						{
-							already_acknowledged: [
-								"absences.leaveNotices.alreadyAcknowledged",
-								"This notice is already acknowledged.",
-							],
-						},
-						["absences.leaveNotices.acknowledgeFailed", "Failed to acknowledge the notice"],
-					),
-				);
-			await load();
-		} finally {
-			setBusy(null);
-		}
+		return acknowledgeAndRefresh(noticeId).finally(() => setBusy(null));
 	}
 
 	return (
