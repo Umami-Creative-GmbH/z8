@@ -46,6 +46,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Empty, EmptyDescription, EmptyHeader } from "@/components/ui/empty";
 import {
 	Table,
@@ -66,6 +67,7 @@ import { Link, useRouter } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import type { EquipmentTranslate } from "./equipment-copy";
 import { useCommandIdentity } from "./equipment-handovers";
+import { PrintLabelsButton } from "./equipment-labels";
 import {
 	hasPendingCustodyReceipt,
 	ITEM_VIEWS,
@@ -130,6 +132,20 @@ export function EquipmentReadiness({
 	const [reviewing, setReviewing] = useState(false);
 	const counts = itemViewCounts(items);
 	const visible = items.filter((item) => itemMatchesView(item, view));
+	// Label printing (#2105): the selection, in the order the list shows it.
+	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+	const selected = items.filter((item) => selectedIds.has(item.id));
+	const allShownSelected =
+		visible.length > 0 && visible.every((item) => selectedIds.has(item.id));
+	const select = (ids: string[], checked: boolean) =>
+		setSelectedIds((current) => {
+			const next = new Set(current);
+			for (const id of ids) {
+				if (checked) next.add(id);
+				else next.delete(id);
+			}
+			return next;
+		});
 	const custodyWork = items.filter(hasCustodyWork);
 	const awaiting = items.filter(hasPendingCustodyReceipt).length;
 	const viewLabel: Record<ItemView, string> = {
@@ -178,13 +194,29 @@ export function EquipmentReadiness({
 						</ToggleGroupItem>
 					))}
 				</ToggleGroup>
+				<PrintLabelsButton items={selected} size="sm" />
 			</CardHeader>
 			{visible.length ? (
 				<CardContent className="border-t px-0">
 					<Table mobileLayout="stacked">
 						<TableHeader>
 							<TableRow className="hover:bg-transparent">
-								<TableHead className="pl-6">
+								<TableHead className="w-10 pl-6">
+									<Checkbox
+										checked={allShownSelected}
+										onCheckedChange={(checked) =>
+											select(
+												visible.map((item) => item.id),
+												checked === true,
+											)
+										}
+										aria-label={t(
+											"settings.equipment.labels.selectAll",
+											"Select all shown items",
+										)}
+									/>
+								</TableHead>
+								<TableHead>
 									{t("settings.equipment.list.item", "Item")}
 								</TableHead>
 								<TableHead>
@@ -212,7 +244,24 @@ export function EquipmentReadiness({
 										className="cursor-pointer [content-visibility:auto]"
 										onClick={() => router.push(equipmentItemHref(item.id))}
 									>
-										<TableCell className="max-w-64 pl-6">
+										{/* Selecting for labels does not open the row. */}
+										<TableCell
+											className="w-10 pl-6"
+											onClick={(event) => event.stopPropagation()}
+										>
+											<Checkbox
+												checked={selectedIds.has(item.id)}
+												onCheckedChange={(checked) =>
+													select([item.id], checked === true)
+												}
+												aria-label={t(
+													"settings.equipment.labels.select",
+													"Select {identifier}",
+													{ identifier: item.identifier },
+												)}
+											/>
+										</TableCell>
+										<TableCell className="max-w-64">
 											<Link
 												href={equipmentItemHref(item.id)}
 												className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"

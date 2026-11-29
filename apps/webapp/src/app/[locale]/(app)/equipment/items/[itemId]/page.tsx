@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EquipmentRefreshButton } from "@/components/equipment/equipment-header-actions";
+import { PrintLabelsButton } from "@/components/equipment/equipment-labels";
 import { EquipmentLoading } from "@/components/equipment/equipment-loading";
 import { EquipmentItemDetail } from "@/components/equipment/equipment-workspace";
 import { PageHeader } from "@/components/ui/page-header";
@@ -34,7 +35,15 @@ async function ItemContent({ params }: Props) {
 	return (
 		<div className="@container/main page-frame flex flex-1 flex-col gap-6">
 			{read ? (
-				<EquipmentItemDetail item={read.item} data={read.view} />
+				<EquipmentItemDetail
+					item={read.item}
+					data={read.view}
+					labelAction={
+						<PrintLabelsButton
+							items={[{ id: read.item.id, identifier: read.item.identifier }]}
+						/>
+					}
+				/>
 			) : (
 				<div className="space-y-2">
 					<PageHeader title={t("settings.equipment.title", "Equipment")} />
