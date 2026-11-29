@@ -131,6 +131,7 @@ const STATUS_OPTIONS: SelfServiceRequestStatus[] = [
 	"approved",
 	"rejected",
 	"expired",
+	"withdrawn",
 	"cancelled",
 ];
 
@@ -185,6 +186,10 @@ const statusLabelKeys: Record<SelfServiceRequestStatus, { key: string; fallback:
 	rejected: {
 		key: "myRequests:myRequests.status.rejected",
 		fallback: "Rejected",
+	},
+	withdrawn: {
+		key: "myRequests:myRequests.status.withdrawn",
+		fallback: "Withdrawn",
 	},
 	cancelled: {
 		key: "myRequests:myRequests.status.cancelled",
@@ -1335,6 +1340,10 @@ const statusBadgeStyles: Record<SelfServiceRequestStatus, { className: string; I
 		expired: {
 			className: "text-muted-foreground",
 			Icon: IconHourglassEmpty,
+		},
+		withdrawn: {
+			className: "text-muted-foreground",
+			Icon: IconArrowBackUp,
 		},
 		cancelled: {
 			className: "text-muted-foreground",

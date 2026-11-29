@@ -14,6 +14,7 @@ export type SelfServiceRequestSourceType =
 /**
  * `returned`: an expense report a reviewer sent back for changes, waiting for the employee.
  * `expired`: a compliance exception whose 24-hour validity window passed undecided.
+ * `withdrawn`: a personal details change request the employee took back before its decision.
  */
 export type SelfServiceRequestStatus =
 	| "pending"
@@ -21,6 +22,7 @@ export type SelfServiceRequestStatus =
 	| "approved"
 	| "rejected"
 	| "expired"
+	| "withdrawn"
 	| "cancelled";
 
 export type SelfServiceRequestAction = "view" | "fix" | "cancel";

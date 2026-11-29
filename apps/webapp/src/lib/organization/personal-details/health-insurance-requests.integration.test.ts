@@ -706,6 +706,23 @@ describe("health insurance change requests", () => {
 				],
 			].toSorted(),
 		);
+		expect(mine.items.map((item) => [item.title, item.subtitle]).toSorted()).toEqual(
+			[
+				["Health insurance change request", "From 2027-01-01"],
+				["Bank account change request", "From 2026-12-01"],
+			].toSorted(),
+		);
 		expect(JSON.stringify(mine)).not.toContain(TK.name);
+
+		// Named as other requests are, so a search finds a request by what it changes.
+		const searched = await getSelfServiceRequests({
+			employeeId: worker.employeeId,
+			organizationId,
+			userId: worker.userId,
+			sources: ["personal_details_change"],
+			filters: { search: "health insurance" },
+			timeZone: "Europe/Berlin",
+		});
+		expect(searched.items.map((item) => item.sourceId)).toEqual([open.requestId]);
 	});
 });

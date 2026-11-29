@@ -1083,6 +1083,12 @@ async function loadComplianceExceptions(
 	});
 }
 
+/** What a personal details request is named by, in the base language, as `requestTitle` names it. */
+const PERSONAL_DETAILS_REQUEST_TITLES = {
+	bank_account: "Bank account change request",
+	health_insurance: "Health insurance change request",
+} as const;
+
 /**
  * The employee's personal details change requests (#2072), as the personal details module lists
  * them for the employee themselves; withdrawn from the employee's own settings, where the asked
@@ -1103,12 +1109,7 @@ async function loadPersonalDetailsRequests(
 		throw error;
 	});
 	return requests.map((request) => {
-		const status: SelfServiceRequestStatus =
-			request.status === "open"
-				? "pending"
-				: request.status === "withdrawn"
-					? "cancelled"
-					: request.status;
+		const status: SelfServiceRequestStatus = request.status === "open" ? "pending" : request.status;
 		return {
 			id: `personal_details_change:${request.id}`,
 			sourceType: "personal_details_change",
@@ -1118,8 +1119,9 @@ async function loadPersonalDetailsRequests(
 			status,
 			submittedAt: new Date(request.submittedAt),
 			resolvedAt: request.decidedAt ? new Date(request.decidedAt) : null,
-			title: request.part,
-			subtitle: request.validFrom,
+			title: PERSONAL_DETAILS_REQUEST_TITLES[request.part],
+			// The stored day, as other requests carry theirs; My requests words it per locale.
+			subtitle: `From ${request.validFrom}`,
 			decisionReason: request.status === "rejected" ? request.decisionReason : null,
 			availableActions: ["view"],
 			sourceHref: "/settings/profile",

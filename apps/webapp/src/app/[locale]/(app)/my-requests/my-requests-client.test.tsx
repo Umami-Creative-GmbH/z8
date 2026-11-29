@@ -753,8 +753,8 @@ describe("MyRequestsClient", () => {
 				status: "rejected" as const,
 				submittedAt: new Date(resolvedAt.getTime() - 86_400_000),
 				resolvedAt,
-				title: "bank_account",
-				subtitle: "2026-05-01",
+				title: "Bank account change request",
+				subtitle: "From 2026-05-01",
 				decisionReason: "The account holder is someone else",
 				availableActions: ["view" as const],
 				sourceHref: "/settings/profile",
@@ -803,6 +803,28 @@ describe("MyRequestsClient", () => {
 			const decided = screen.getByRole("region", { name: "Recently decided" });
 			expect(within(decided).getByText("Health insurance change request")).toBeTruthy();
 			expect(within(decided).queryByText("Bank account change request")).toBeNull();
+		});
+
+		it("tells a withdrawn request from a cancelled one (spec #2068 story 28)", () => {
+			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
+			render(
+				<QueryClientProvider client={new QueryClient()}>
+					<MyRequestsClient
+						initialResult={createResult({
+							items: [
+								...createResult().items,
+								{ ...request, status: "withdrawn", decisionReason: null },
+							],
+						})}
+					/>
+				</QueryClientProvider>,
+			);
+
+			const row = within(screen.getByRole("region", { name: "All requests" }))
+				.getByText("Bank account change request")
+				.closest("tr") as HTMLElement;
+			expect(within(row).getByText("Withdrawn")).toBeTruthy();
+			expect(within(row).queryByText("Cancelled")).toBeNull();
 		});
 
 		it("still shows the focused request with its reason once it is no longer recent", async () => {

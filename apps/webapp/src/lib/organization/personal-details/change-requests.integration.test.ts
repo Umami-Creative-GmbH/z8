@@ -1067,7 +1067,7 @@ describe("personal details change requests", () => {
 				],
 				[
 					withdrawn.requestId,
-					"cancelled",
+					"withdrawn",
 					null,
 					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
 				],
