@@ -40,6 +40,7 @@ function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkRestrict
 
 export function workRestrictionProjection(finding: StatutoryFinding): StatutoryComplianceFinding {
 	const restriction = operativeLimitOf(finding);
+	const { limit } = restrictedSummary(finding);
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
@@ -54,7 +55,8 @@ export function workRestrictionProjection(finding: StatutoryFinding): StatutoryC
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
 		legalReference: "",
-		summary: restrictedSummary(finding),
+		// The limit only: the minutes inside the restriction would tell where it starts or ends.
+		summary: limit ? { limit } : {},
 		restriction,
 		day: finding.periodStart,
 		// Nothing a planner can do documents a work restriction.

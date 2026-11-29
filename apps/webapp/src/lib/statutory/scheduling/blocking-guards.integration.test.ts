@@ -68,10 +68,11 @@ describe("publish block guards evaluate only blocking monitors (PostgreSQL)", ()
 			spies.filter(({ spy }) => spy.mock.calls.length > 0).map(({ contributor }) => contributor);
 	}
 
-	it("lists the youth and apprentice-release monitors as the blocking ones", () => {
+	it("lists the youth, apprentice-release and maternity monitors as the blocking ones", () => {
 		expect(statutoryBlockingScheduleContributors.map((contributor) => contributor.domain)).toEqual([
 			"youth_protection",
 			"apprenticeship",
+			"maternity_protection",
 		]);
 		for (const contributor of statutoryBlockingScheduleContributors) {
 			expect(statutoryScheduleContributors).toContain(contributor);

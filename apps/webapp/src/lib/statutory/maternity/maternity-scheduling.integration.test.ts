@@ -28,7 +28,12 @@ import {
 import { youthSeed } from "../youth/testing/youth-seed";
 import { recordMaternityWorkBan, voidMaternityProtectionRecord } from "./protection-records";
 
-const caller = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+const caller = vi.hoisted(() => ({
+	userId: "",
+	organizationId: "",
+	membershipRole: "owner" as "owner" | "member",
+	employee: null as null | { id: string; role: "manager" },
+}));
 
 vi.mock("@/lib/effect/runtime", async () => {
 	const { Layer } = await import("effect");
@@ -41,8 +46,8 @@ vi.mock("@/lib/effect/runtime", async () => {
 		() => ({
 			userId: caller.userId,
 			activeOrganizationId: caller.organizationId,
-			membershipRole: "owner",
-			employee: null,
+			membershipRole: caller.membershipRole,
+			employee: caller.employee,
 		}),
 		{ db },
 	);
@@ -54,7 +59,7 @@ vi.mock("@/lib/effect/runtime", async () => {
 });
 
 const { fetchShifts } = await import("@/lib/export/data-fetchers");
-const { publishShifts, upsertShift } =
+const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -88,6 +93,8 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		subareaId = await seed.subarea(org, owner);
 		caller.userId = owner.userId;
 		caller.organizationId = org.id;
+		caller.membershipRole = "owner";
+		caller.employee = null;
 	});
 	afterAll(fx.cleanup);
 
@@ -158,8 +165,6 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 				legalReference: "",
 				restriction: "no_work",
 				summary: {
-					tier: "exceeded",
-					used: { unit: "minutes", value: 360 },
 					limit: { unit: "minutes", value: 0 },
 				},
 				acknowledgementStatus: null,
@@ -275,6 +280,44 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		expect(JSON.stringify(warningsOf(employee))).toMatch(/work_restriction/);
 		expect(warningsOf(colleague)).toEqual([]);
 		expect(JSON.stringify(suggestions)).not.toMatch(REVEALING);
+	});
+
+	it("refuses a night shift on the range's last day that runs into a period starting the day after", async () => {
+		const employee = await fx.employee(org, "night");
+		await ban(employee, "2027-03-08", "2027-04-20");
+		const night = await shift(employee, "2027-03-07", "22:00", "06:00");
+		expect(await publishShifts(WEEK)).toMatchObject({ success: false, code: "ValidationError" });
+		expect(await shiftStatus(night)).toBe("draft");
+	});
+
+	it("gives a scoped manager's findings list and refusal nothing but the neutral restriction", async () => {
+		const employee = await fx.employee(org, "managed");
+		await fx.membership(org, employee, "member");
+		const manager = await fx.employee(org, "manager", { role: "manager" });
+		await fx.membership(org, manager, "member");
+		await admin.query(
+			`insert into employee_managers (employee_id, manager_id, is_primary, assigned_by)
+			 values ($1, $2, true, $3)`,
+			[employee.employeeId, manager.employeeId, owner.userId],
+		);
+		const record = await ban(employee, "2027-02-17", "2027-04-21");
+		await shift(employee, "2027-03-04", "08:00", "14:00");
+		caller.userId = manager.userId;
+		caller.membershipRole = "member";
+		caller.employee = { id: manager.employeeId, role: "manager" };
+
+		const summary = await getScheduleComplianceSummary(WEEK);
+		const refusal = await publishShifts(WEEK);
+		expect(summary).toMatchObject({ success: true });
+		expect(refusal).toMatchObject({ success: false, code: "ValidationError" });
+		for (const response of [summary, refusal]) {
+			const payload = JSON.stringify(response);
+			expect(payload).toContain("work_restriction");
+			expect(payload).not.toMatch(REVEALING);
+			// Neither the record nor its dates, nor how far the shift overlaps it.
+			expect(payload).not.toContain(record.id);
+			expect(payload).not.toMatch(/2027-02-17|2027-04-21|"used"/);
+		}
 	});
 
 	it("judges no work for a voided record and none outside the employee's organization", async () => {

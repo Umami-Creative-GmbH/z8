@@ -61,7 +61,10 @@ export async function workRestrictionWarningsAfterClockOut(
 		{
 			type: "work_restriction",
 			message: WORK_RESTRICTION_NO_WORK_MESSAGE,
-			actualValue: finding.coveredMinutes ?? 0,
+			// The work itself, which she knows; the minutes inside the period would tell its edge.
+			actualValue: Math.round(
+				(input.work.end.epochMilliseconds - input.work.start.epochMilliseconds) / 60_000,
+			),
 			limitValue: 0,
 			severity: "violation",
 		},

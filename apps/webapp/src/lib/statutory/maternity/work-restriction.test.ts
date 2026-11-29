@@ -43,8 +43,6 @@ describe("the neutral work-restriction projection", () => {
 			subjectKey: "shift:a",
 			legalReference: "",
 			summary: {
-				tier: "exceeded",
-				used: { unit: "minutes", value: 360 },
 				limit: { unit: "minutes", value: 0 },
 			},
 			restriction: "no_work",

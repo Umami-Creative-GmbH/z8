@@ -28,10 +28,10 @@ import { schedulingActionErrorMessage } from "../scheduling-action-error";
 import { assignedEmployeeIdOf } from "./shift-request-assignee";
 
 const APPROVAL_REFUSALS = {
-	// Approving reassigns a published shift: the JArbSchG publish block can refuse it (#1993).
+	// Approving reassigns a published shift: the publish block can refuse it (#1993, #2115); the text names no law.
 	[STATUTORY_PUBLICATION_BLOCKED]: [
-		"scheduling:scheduling.shiftRequests.statutoryBlocked",
-		"Approving this request would break youth protection limits (JArbSchG) for the employee taking the shift. Reject the request or ask someone else to take the shift.",
+		"scheduling:scheduling.shiftRequests.limitsBlocked",
+		"Approving this request would break a statutory limit or conflict with a work restriction for the employee taking the shift. Reject the request or ask someone else to take the shift.",
 	],
 } satisfies RefusalMessages<typeof STATUTORY_PUBLICATION_BLOCKED>;
 

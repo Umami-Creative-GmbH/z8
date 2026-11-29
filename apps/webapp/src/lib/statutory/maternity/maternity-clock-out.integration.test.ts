@@ -89,6 +89,12 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		const { rows } = await admin.query("select id from work_period where id = $1", [work.id]);
 		expect(rows).toHaveLength(1);
 
+		// A night shift into the period: the warning gives the whole work, not the overlap with it.
+		const night = await clockOut(employee, "2027-03-02", "22:00", 480);
+		expect(night.warnings).toContainEqual(
+			expect.objectContaining({ type: "work_restriction", actualValue: 480, limitValue: 0 }),
+		);
+
 		// Work before the period: no warning.
 		const before = await clockOut(employee, "2027-03-02", "09:00", 60);
 		expect(before.warnings.filter((warning) => warning.type === "work_restriction")).toEqual([]);

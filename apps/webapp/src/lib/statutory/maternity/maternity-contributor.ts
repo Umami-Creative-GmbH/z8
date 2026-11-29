@@ -36,7 +36,9 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 	const bans = await loadActiveWorkBans(context.db, {
 		organizationId: context.organizationId,
 		employeeIds: context.employeeIds,
-		...range,
+		from: range.from,
+		// The day after too: a night shift on the window's last day runs into it.
+		until: parsePlainDate(range.until).add({ days: 1 }).toString(),
 	});
 	const protectedEmployees = [...bans.keys()];
 	if (protectedEmployees.length === 0) return [];

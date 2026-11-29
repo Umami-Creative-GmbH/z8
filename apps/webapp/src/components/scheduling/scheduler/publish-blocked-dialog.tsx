@@ -24,7 +24,7 @@ interface PublishBlockedDialogProps {
 }
 
 /**
- * The JArbSchG publish block's refusal (#2026): which employee, which limit and which day blocks
+ * The publish block's refusal (#2026), naming no law (#2115): which employee, which limit and which day blocks
  * publishing, so the planner knows what to change. Every blocking finding concerns a planned
  * shift, so each links to the employee's shifts, also one the calendar has not loaded yet (e.g.
  * another planner's new draft).
@@ -50,8 +50,8 @@ export function PublishBlockedDialog({
 					</ActionPanelTitle>
 					<ActionPanelDescription>
 						{t(
-							"scheduling.scheduler.publish.statutoryBlocked",
-							"Some shifts break youth protection limits (JArbSchG). Change the shifts or acknowledge a statutory sector exception before publishing.",
+							"scheduling.scheduler.publish.limitsBlocked",
+							"Some shifts break a statutory limit or conflict with a work restriction. Change or reassign the shifts before publishing; some statutory limits allow an acknowledged sector exception.",
 						)}
 					</ActionPanelDescription>
 				</ActionPanelHeader>
