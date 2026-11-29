@@ -19,7 +19,13 @@ export type { OnCallFrame, OnCallFrameSlot };
 
 export const MINUTES_PER_DAY = 1440;
 
-export type OnCallFrameIssue = "invalid_on_call_frame_slot" | "on_call_frame_slots_overlap";
+/** Most slots one frame may hold (ten per weekday); the editors, the server and the database share it. */
+export const MAX_ON_CALL_FRAME_SLOTS = 70;
+
+export type OnCallFrameIssue =
+	| "invalid_on_call_frame_slot"
+	| "on_call_frame_slots_overlap"
+	| "too_many_on_call_frame_slots";
 
 function isSlot(value: unknown): value is OnCallFrameSlot {
 	if (typeof value !== "object" || value === null) return false;
@@ -44,6 +50,7 @@ function compareSlots(a: OnCallFrameSlot, b: OnCallFrameSlot): number {
 export function findOnCallFrameIssue(value: unknown): OnCallFrameIssue | null {
 	if (!Array.isArray(value)) return "invalid_on_call_frame_slot";
 	if (!value.every(isSlot)) return "invalid_on_call_frame_slot";
+	if (value.length > MAX_ON_CALL_FRAME_SLOTS) return "too_many_on_call_frame_slots";
 	const sorted = [...value].sort(compareSlots);
 	for (let i = 1; i < sorted.length; i++) {
 		const prev = sorted[i - 1];
@@ -59,6 +66,7 @@ const issueMessages: Record<OnCallFrameIssue, string> = {
 	invalid_on_call_frame_slot:
 		"Each on-call frame slot needs an ISO weekday from 1 to 7 and whole-minute times with 00:00 ≤ start < end ≤ 24:00.",
 	on_call_frame_slots_overlap: "On-call frame slots on the same weekday must not overlap.",
+	too_many_on_call_frame_slots: `An on-call frame may have at most ${MAX_ON_CALL_FRAME_SLOTS} slots.`,
 };
 
 /**

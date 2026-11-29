@@ -254,6 +254,40 @@ describe("EmployeeContractTab & ScopedManagerPolicyCard (#1930)", () => {
 		expect(hint?.textContent).toMatch(exemptNote);
 	});
 
+	it("sends the on-call frame with a change only after it was edited (#2132)", async () => {
+		mocks.getEmployeeEffectiveContractAction.mockResolvedValue({
+			success: true,
+			data: {
+				...sampleEffectiveContract,
+				onCallTerms: {
+					...sampleEffectiveContract.onCallTerms,
+					frame: [{ weekday: 1, startMinute: 480, endMinute: 720 }],
+				},
+			},
+		});
+		renderWithQuery(
+			<EmployeeContractTab
+				organizationId="org-1"
+				organizationTimezone="Europe/Berlin"
+				employeeId="emp-1"
+				workPolicies={[]}
+				employmentHistory={[]}
+			/>,
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Change contract" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Preview change" }));
+		await waitFor(() => expect(mocks.previewEmployeeContractChangeAction).toHaveBeenCalledTimes(1));
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[0][0].onCallFrame).toBeUndefined();
+
+		fireEvent.change(screen.getByLabelText("Until"), { target: { value: "13:00" } });
+		fireEvent.click(screen.getByRole("button", { name: "Preview change" }));
+		await waitFor(() => expect(mocks.previewEmployeeContractChangeAction).toHaveBeenCalledTimes(2));
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[1][0].onCallFrame).toEqual([
+			{ weekday: 1, startMinute: 480, endMinute: 780 },
+		]);
+	});
+
 	it("shows no executive exemption note for standard ArbZG terms (#2023)", async () => {
 		renderWithQuery(
 			<EmployeeContractTab

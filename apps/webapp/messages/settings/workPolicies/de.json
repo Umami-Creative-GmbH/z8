@@ -461,7 +461,8 @@
         "employeeLegend": "Vom Arbeitgeber festgelegter Zeitrahmen für Abrufe (Referenztage und -stunden)",
         "errors": {
           "invalidSlot": "Zeiten als HH:MM eingeben, Beginn vor Ende, zwischen 00:00 und 24:00. Einen Zeitrahmen über Mitternacht in zwei Zeitfenster aufteilen.",
-          "overlap": "Zeitfenster am selben Wochentag dürfen sich nicht überschneiden. Aneinandergrenzende Zeitfenster sind erlaubt."
+          "overlap": "Zeitfenster am selben Wochentag dürfen sich nicht überschneiden. Aneinandergrenzende Zeitfenster sind erlaubt.",
+          "tooManySlots": "Ein Zeitrahmen kann höchstens {max} Zeitfenster haben."
         },
         "fixValidation": "Bitte den Zeitrahmen für Abrufe vor dem Speichern korrigieren.",
         "from": "Von",

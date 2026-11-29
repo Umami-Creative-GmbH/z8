@@ -3,6 +3,7 @@ import {
 	findOnCallFrameIssue,
 	formatFrameMinute,
 	isOnCallFrameRecorded,
+	MAX_ON_CALL_FRAME_SLOTS,
 	normalizeOnCallFrame,
 	parseFrameTime,
 } from "./frame";
@@ -33,6 +34,22 @@ describe("on-call frame (§ 12 Abs. 3 TzBfG reference days and hours)", () => {
 		);
 		expect(findOnCallFrameIssue([slot(2, "08:00", "12:00"), slot(2, "08:00", "12:00")])).toBe(
 			"on_call_frame_slots_overlap",
+		);
+	});
+
+	it("accepts up to the slot limit and rejects one slot more", () => {
+		// Ten one-hour slots on each of the seven weekdays is 70 slots.
+		const atLimit = Array.from({ length: 70 }, (_, i) => ({
+			weekday: (i % 7) + 1,
+			startMinute: Math.floor(i / 7) * 60,
+			endMinute: Math.floor(i / 7) * 60 + 60,
+		}));
+		expect(MAX_ON_CALL_FRAME_SLOTS).toBe(70);
+		expect(findOnCallFrameIssue(atLimit)).toBeNull();
+		const overLimit = [...atLimit, { weekday: 1, startMinute: 1380, endMinute: 1440 }];
+		expect(findOnCallFrameIssue(overLimit)).toBe("too_many_on_call_frame_slots");
+		expect(() => normalizeOnCallFrame(overLimit)).toThrow(
+			expect.objectContaining({ refusal: "too_many_on_call_frame_slots" }),
 		);
 	});
 

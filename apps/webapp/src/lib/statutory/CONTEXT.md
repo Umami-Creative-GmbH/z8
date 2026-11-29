@@ -159,7 +159,8 @@ unlawful. Recorded on the versioned on-call terms (`on_call_frame`, and as a tem
 `default_on_call_frame`) as weekly slots: an ISO weekday (1 = Monday … 7 = Sunday) and a half-open
 organization-timezone wall-clock interval [start, end) at minute precision, 00:00 ≤ start < end ≤
 24:00. Slots on one weekday never overlap; touching slots, Sunday 24:00 and Monday 00:00 included,
-are one continuous frame, so an overnight frame is two slots split at midnight. An empty slot set
+are one continuous frame, so an overnight frame is two slots split at midnight. A frame holds at
+most 70 slots (`MAX_ON_CALL_FRAME_SLOTS`). An empty slot set
 means **not recorded**: Z8 holds no frame, which does not show the employer never set one. Every
 existing, imported and new terms row starts not recorded, and Z8 never infers a frame. Employer
 data per contract, not a statutory baseline; only org admins edit it, through the versioned terms

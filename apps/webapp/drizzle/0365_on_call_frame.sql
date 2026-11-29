@@ -6,7 +6,9 @@
 -- [startMinute, endMinute) with 0 <= startMinute < endMinute <= 1440 (1440 = 24:00). Slots on the
 -- same weekday must not overlap; touching slots are allowed, so an overnight frame is two slots
 -- split at midnight. The empty array means "not recorded": every existing row migrates to it and
--- Z8 never infers a frame. A recorded frame is only allowed with schedule_source = 'on_call'.
+-- Z8 never infers a frame. A recorded frame is only allowed with schedule_source = 'on_call' (a NULL
+-- schedule_source is not on-call, so the check uses IS NOT DISTINCT FROM, never a NULL result). A
+-- frame holds at most 70 slots (MAX_ON_CALL_FRAME_SLOTS).
 -- `lib/statutory/on-call/frame.ts` applies the same rules before writing.
 CREATE OR REPLACE FUNCTION "z8_on_call_frame_is_valid"("frame" jsonb)
 RETURNS boolean
@@ -21,6 +23,9 @@ DECLARE
 	end_minute numeric;
 BEGIN
 	IF frame IS NULL OR jsonb_typeof(frame) <> 'array' THEN
+		RETURN false;
+	END IF;
+	IF jsonb_array_length(frame) > 70 THEN
 		RETURN false;
 	END IF;
 	FOR slot IN SELECT value FROM jsonb_array_elements(frame) LOOP
@@ -69,11 +74,11 @@ ALTER TABLE "employee_employment_history"
 --> statement-breakpoint
 ALTER TABLE "employee_employment_history"
 	ADD CONSTRAINT "employee_employment_history_on_call_frame_check"
-	CHECK ("on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("on_call_frame") AND ("schedule_source" = 'on_call' OR "on_call_frame" = '[]'::jsonb));
+	CHECK ("on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("on_call_frame") AND ("schedule_source" IS NOT DISTINCT FROM 'on_call' OR "on_call_frame" = '[]'::jsonb));
 --> statement-breakpoint
 ALTER TABLE "contract_template_version"
 	DROP CONSTRAINT IF EXISTS "contract_template_version_on_call_frame_check";
 --> statement-breakpoint
 ALTER TABLE "contract_template_version"
 	ADD CONSTRAINT "contract_template_version_on_call_frame_check"
-	CHECK ("default_on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("default_on_call_frame") AND ("schedule_source" = 'on_call' OR "default_on_call_frame" = '[]'::jsonb));
+	CHECK ("default_on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("default_on_call_frame") AND ("schedule_source" IS NOT DISTINCT FROM 'on_call' OR "default_on_call_frame" = '[]'::jsonb));

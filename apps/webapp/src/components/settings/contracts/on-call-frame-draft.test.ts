@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { draftRowsToOnCallFrame, onCallFrameToDraftRows } from "./on-call-frame-draft";
+import {
+	changedOnCallFrame,
+	draftRowsToOnCallFrame,
+	onCallFrameToDraftRows,
+} from "./on-call-frame-draft";
 
 describe("on-call frame editor rows", () => {
 	it("turns a stored frame into HH:MM rows and back", () => {
@@ -32,5 +36,46 @@ describe("on-call frame editor rows", () => {
 				{ weekday: "2", start: "11:00", end: "13:00" },
 			]).issue,
 		).toBe("on_call_frame_slots_overlap");
+	});
+
+	it("reports a frame with more slots than the limit", () => {
+		const rows = Array.from({ length: 71 }, (_, i) => ({
+			weekday: String((i % 7) + 1),
+			start: `${String(Math.floor(i / 7)).padStart(2, "0")}:00`,
+			end: `${String(Math.floor(i / 7)).padStart(2, "0")}:30`,
+		}));
+		expect(draftRowsToOnCallFrame(rows).issue).toBe("too_many_on_call_frame_slots");
+	});
+});
+
+describe("submitting the frame of a dated contract change", () => {
+	const prefilled = onCallFrameToDraftRows([{ weekday: 1, startMinute: 480, endMinute: 720 }]);
+
+	it("leaves an untouched prefilled frame out, so the terms in force at the change date keep theirs", () => {
+		expect(changedOnCallFrame(prefilled, prefilled)).toBeUndefined();
+	});
+
+	it("leaves the frame out when rows are only reordered", () => {
+		const initial = onCallFrameToDraftRows([
+			{ weekday: 1, startMinute: 480, endMinute: 720 },
+			{ weekday: 2, startMinute: 480, endMinute: 720 },
+		]);
+		expect(changedOnCallFrame([initial[1], initial[0]], initial)).toBeUndefined();
+	});
+
+	it("submits an edited frame", () => {
+		expect(changedOnCallFrame([{ weekday: "1", start: "08:00", end: "13:00" }], prefilled)).toEqual(
+			[{ weekday: 1, startMinute: 480, endMinute: 780 }],
+		);
+	});
+
+	it("submits a cleared frame as not recorded", () => {
+		expect(changedOnCallFrame([], prefilled)).toEqual([]);
+	});
+
+	it("submits a frame added where none was prefilled", () => {
+		expect(changedOnCallFrame([{ weekday: "3", start: "09:00", end: "10:00" }], [])).toEqual([
+			{ weekday: 3, startMinute: 540, endMinute: 600 },
+		]);
 	});
 });

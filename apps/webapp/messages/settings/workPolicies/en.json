@@ -461,7 +461,8 @@
         "employeeLegend": "Employer-defined time frame for calls (reference days and hours)",
         "errors": {
           "invalidSlot": "Enter times as HH:MM with the start before the end, between 00:00 and 24:00. Split a frame that runs past midnight into two slots.",
-          "overlap": "Slots on the same weekday must not overlap. Slots that only touch are fine."
+          "overlap": "Slots on the same weekday must not overlap. Slots that only touch are fine.",
+          "tooManySlots": "A time frame can have at most {max} slots."
         },
         "fixValidation": "Fix the on-call time frame before saving.",
         "from": "From",

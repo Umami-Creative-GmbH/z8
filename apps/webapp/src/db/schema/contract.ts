@@ -211,7 +211,7 @@ export const contractTemplateVersion = pgTable(
 		),
 		check(
 			"contract_template_version_on_call_frame_check",
-			sql`"default_on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("default_on_call_frame") AND ("schedule_source" = 'on_call' OR "default_on_call_frame" = '[]'::jsonb)`,
+			sql`"default_on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("default_on_call_frame") AND ("schedule_source" IS NOT DISTINCT FROM 'on_call' OR "default_on_call_frame" = '[]'::jsonb)`,
 		),
 	],
 );

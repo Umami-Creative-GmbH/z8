@@ -4,6 +4,7 @@ import {
 	findOnCallFrameIssue,
 	formatFrameMinute,
 	type OnCallFrameIssue,
+	onCallFramesEqual,
 	parseFrameTime,
 } from "@/lib/statutory/on-call/frame";
 
@@ -37,4 +38,21 @@ export function draftRowsToOnCallFrame(rows: readonly OnCallFrameDraftRow[]): {
 	const issue = findOnCallFrameIssue(slots);
 	if (issue) return { frame: [], issue };
 	return { frame: canonicalOnCallFrame(slots as OnCallFrame), issue: null };
+}
+
+/**
+ * The frame to submit with a dated contract change: undefined when the rows still describe the
+ * prefilled frame, so the writer keeps the frame of the terms in force at the change's valid-from
+ * date instead of copying the frame shown for the as-of date over a newer one.
+ */
+export function changedOnCallFrame(
+	rows: readonly OnCallFrameDraftRow[],
+	initialRows: readonly OnCallFrameDraftRow[],
+): OnCallFrame | undefined {
+	const current = draftRowsToOnCallFrame(rows);
+	const initial = draftRowsToOnCallFrame(initialRows);
+	if (!current.issue && !initial.issue && onCallFramesEqual(current.frame, initial.frame)) {
+		return undefined;
+	}
+	return current.frame;
 }

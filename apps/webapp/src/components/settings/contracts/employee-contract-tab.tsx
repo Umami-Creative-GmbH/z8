@@ -85,7 +85,7 @@ import {
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
 import {
-	draftRowsToOnCallFrame,
+	changedOnCallFrame,
 	type OnCallFrameDraftRow,
 	onCallFrameToDraftRows,
 } from "./on-call-frame-draft";
@@ -115,7 +115,15 @@ interface ChangePanelFormValues {
 	changeReason: string;
 }
 
-function buildChangePayload(employeeId: string, values: ChangePanelFormValues) {
+/**
+ * `initialFrameRows` are the frame rows the form was prefilled with (the terms shown for the as-of
+ * date); an unchanged frame is omitted so the writer keeps the frame in force at `validFromDate`.
+ */
+function buildChangePayload(
+	employeeId: string,
+	values: ChangePanelFormValues,
+	initialFrameRows: readonly OnCallFrameDraftRow[],
+) {
 	const isOnCall = values.scheduleSource === "on_call";
 	const weeklyMinutes = hoursInputToIntegerMinutes(values.weeklyHours);
 	const onCallWeeklyMinutes =
@@ -151,7 +159,7 @@ function buildChangePayload(employeeId: string, values: ChangePanelFormValues) {
 		onCallHoursKind: isOnCall ? values.onCallHoursKind : null,
 		onCallWeeklyMinutes,
 		onCallDailyMinutes,
-		onCallFrame: isOnCall ? draftRowsToOnCallFrame(values.onCallFrameRows).frame : [],
+		onCallFrame: isOnCall ? changedOnCallFrame(values.onCallFrameRows, initialFrameRows) : [],
 		changeReason: values.changeReason.trim() || null,
 	};
 }
@@ -884,7 +892,11 @@ function EmployeeContractChangeForm({
 
 	const previewMutation = useMutation({
 		mutationFn: async (values: ChangePanelFormValues) => {
-			const payload = buildChangePayload(employeeId, values);
+			const payload = buildChangePayload(
+				employeeId,
+				values,
+				onCallFrameToDraftRows(effective?.onCallTerms?.frame),
+			);
 			const result = await previewEmployeeContractChangeAction(payload);
 			if (!result.success) throw new Error(result.error || "Failed to preview contract change");
 			return { data: result.data, snapshot: JSON.stringify(values) };
@@ -904,7 +916,11 @@ function EmployeeContractChangeForm({
 
 	const commitMutation = useMutation({
 		mutationFn: async (values: ChangePanelFormValues) => {
-			const payload = buildChangePayload(employeeId, values);
+			const payload = buildChangePayload(
+				employeeId,
+				values,
+				onCallFrameToDraftRows(effective?.onCallTerms?.frame),
+			);
 			const result = await commitEmployeeContractChangeAction(payload);
 			if (!result.success) throw new Error(result.error || "Failed to save contract change");
 			return result.data;

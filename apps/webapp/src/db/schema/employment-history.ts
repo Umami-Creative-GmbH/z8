@@ -170,7 +170,7 @@ export const employeeEmploymentHistory = pgTable(
 		),
 		check(
 			"employee_employment_history_on_call_frame_check",
-			sql`"on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("on_call_frame") AND ("schedule_source" = 'on_call' OR "on_call_frame" = '[]'::jsonb)`,
+			sql`"on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("on_call_frame") AND ("schedule_source" IS NOT DISTINCT FROM 'on_call' OR "on_call_frame" = '[]'::jsonb)`,
 		),
 		check(
 			"employee_employment_history_date_range_check",

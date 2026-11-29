@@ -39,6 +39,7 @@ import {
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
 import { storeStep } from "@/lib/organization-action/store-step";
+import { MAX_ON_CALL_FRAME_SLOTS } from "@/lib/statutory/on-call/frame";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	markEmployeeWorkBalanceDirty,
@@ -73,7 +74,7 @@ const onCallFrameSchema = z
 			endMinute: z.number().int().min(1).max(1440),
 		}),
 	)
-	.max(70)
+	.max(MAX_ON_CALL_FRAME_SLOTS)
 	.readonly();
 const agreementKindSchema = z.enum(["permanent", "fixed_term"]);
 const departureSyncActionSchema = z.enum([

@@ -13,7 +13,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import type { OnCallFrameIssue } from "@/lib/statutory/on-call/frame";
+import { MAX_ON_CALL_FRAME_SLOTS, type OnCallFrameIssue } from "@/lib/statutory/on-call/frame";
 import { draftRowsToOnCallFrame, type OnCallFrameDraftRow } from "./on-call-frame-draft";
 
 const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const;
@@ -40,15 +40,24 @@ function weekdayLabel(weekday: string, t: Translate): string {
 }
 
 function frameIssueMessage(issue: OnCallFrameIssue, t: Translate): string {
-	return issue === "on_call_frame_slots_overlap"
-		? t(
+	switch (issue) {
+		case "on_call_frame_slots_overlap":
+			return t(
 				"settings.contracts.onCallFrame.errors.overlap",
 				"Slots on the same weekday must not overlap. Slots that only touch are fine.",
-			)
-		: t(
+			);
+		case "too_many_on_call_frame_slots":
+			return t(
+				"settings.contracts.onCallFrame.errors.tooManySlots",
+				"A time frame can have at most {max} slots.",
+				{ max: MAX_ON_CALL_FRAME_SLOTS },
+			);
+		default:
+			return t(
 				"settings.contracts.onCallFrame.errors.invalidSlot",
 				"Enter times as HH:MM with the start before the end, between 00:00 and 24:00. Split a frame that runs past midnight into two slots.",
 			);
+	}
 }
 
 /** Form-level check for the frame rows, for a TanStack field validator. */

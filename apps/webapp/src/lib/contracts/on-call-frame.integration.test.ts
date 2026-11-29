@@ -4,6 +4,8 @@
  * existing rows migrate to, the terms writer and resolver, template copying and CSV preservation.
  */
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as authSchema from "@/db/auth-schema";
@@ -120,7 +122,7 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 
 	it("enforces slot validity and the on-call source restriction in database constraints", async () => {
 		const { employeeId } = await seedEmployee("db", "F-DB");
-		const insertTerms = (scheduleSource: string, frame: unknown, kind: string | null) =>
+		const insertTerms = (scheduleSource: string | null, frame: unknown, kind: string | null) =>
 			admin.query(
 				`INSERT INTO employee_employment_history (
 					employee_id, organization_id, valid_from, valid_from_date, contract_type, hourly_rate,
@@ -156,6 +158,8 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 			[{ weekday: 1, startMinute: 0 }],
 			[{ weekday: 1, startMinute: 0, endMinute: 60, note: "x" }],
 			{ weekday: 1, startMinute: 0, endMinute: 60 },
+			// One slot over MAX_ON_CALL_FRAME_SLOTS (70): 71 one-minute slots on Monday.
+			Array.from({ length: 71 }, (_, i) => ({ weekday: 1, startMinute: i, endMinute: i + 1 })),
 		];
 		for (const frame of rejected) {
 			await expect(
@@ -167,6 +171,11 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 			/employee_employment_history_on_call_frame_check/,
 		);
 		await expect(insertTerms("published_shifts", [], null)).resolves.toBeDefined();
+		// Terms without a schedule source are not on-call either, so they cannot carry a frame.
+		await expect(insertTerms(null, weekdayMornings, null)).rejects.toThrow(
+			/employee_employment_history_on_call_frame_check/,
+		);
+		await expect(insertTerms(null, [], null)).resolves.toBeDefined();
 
 		const {
 			rows: [template],
@@ -369,5 +378,62 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 			[ORG_ID],
 		);
 		expect(await frameOn(created.rows[0].id, "2026-07-10")).toEqual([]);
+	});
+});
+
+describe("0365 on-call frame migration over existing rows (PostgreSQL, #2132)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const SCHEMA = "t2132_frame_migration";
+	const admin = integrationAdminPool();
+	const migration = readFileSync(join(process.cwd(), "drizzle/0365_on_call_frame.sql"), "utf8");
+
+	afterAll(async () => {
+		await admin.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
+	});
+
+	it("gives terms and template versions that existed before it the empty frame", async () => {
+		const client = await admin.connect();
+		try {
+			await client.query(`DROP SCHEMA IF EXISTS ${SCHEMA} CASCADE`);
+			await client.query(`CREATE SCHEMA ${SCHEMA}`);
+			await client.query(`SET search_path TO ${SCHEMA}, public`);
+			// The columns the migration reads, as they stand before it.
+			await client.query(
+				`CREATE TABLE employee_employment_history (id integer PRIMARY KEY, schedule_source text)`,
+			);
+			await client.query(
+				`CREATE TABLE contract_template_version (
+					id integer PRIMARY KEY, schedule_source text DEFAULT 'policy' NOT NULL)`,
+			);
+			await client.query(
+				`INSERT INTO employee_employment_history VALUES (1, 'on_call'), (2, 'policy'), (3, NULL)`,
+			);
+			await client.query(
+				`INSERT INTO contract_template_version VALUES (1, 'on_call'), (2, 'policy')`,
+			);
+
+			for (const statement of migration.split("--> statement-breakpoint")) {
+				await client.query(statement);
+			}
+
+			const terms = await client.query(
+				"SELECT id, on_call_frame FROM employee_employment_history ORDER BY id",
+			);
+			expect(terms.rows).toEqual([
+				{ id: 1, on_call_frame: [] },
+				{ id: 2, on_call_frame: [] },
+				{ id: 3, on_call_frame: [] },
+			]);
+			const versions = await client.query(
+				"SELECT id, default_on_call_frame FROM contract_template_version ORDER BY id",
+			);
+			expect(versions.rows).toEqual([
+				{ id: 1, default_on_call_frame: [] },
+				{ id: 2, default_on_call_frame: [] },
+			]);
+		} finally {
+			await client.query("RESET search_path");
+			client.release();
+		}
 	});
 });
