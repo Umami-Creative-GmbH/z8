@@ -56,7 +56,7 @@ const image = (name = "laptop.png") => new File(["png"], name, { type: "image/pn
 
 describe("EquipmentItemPhotos", () => {
 	it("marks the cover and makes another photo the cover", async () => {
-		api.cover.mockResolvedValue({ success: true, data: { ok: true } });
+		api.cover.mockResolvedValue({ success: true, data: { photoId: photo(2).id } });
 		show();
 		const photos = screen.getAllByRole("listitem");
 		expect(within(photos[0]).getByText("Cover")).toBeTruthy();
@@ -69,7 +69,7 @@ describe("EquipmentItemPhotos", () => {
 	});
 
 	it("removes a photo for good after confirmation", async () => {
-		api.remove.mockResolvedValue({ success: true, data: { ok: true, removed: true } });
+		api.remove.mockResolvedValue({ success: true, data: { removed: true } });
 		show();
 		await userEvent.click(screen.getByRole("button", { name: "Remove photo 2" }));
 		const dialog = await screen.findByRole("alertdialog");
@@ -82,7 +82,7 @@ describe("EquipmentItemPhotos", () => {
 	it("uploads chosen photos for this item, asking for the equipment and offering the camera", async () => {
 		api.initiate.mockImplementation(async ({ uploadIds }: { uploadIds: string[] }) => ({
 			success: true,
-			data: { ok: true, uploadIds },
+			data: { uploadIds },
 		}));
 		const fetch = vi.fn(async () => Response.json({ ok: true, photo: photo(3) }));
 		vi.stubGlobal("fetch", fetch);
@@ -100,6 +100,50 @@ describe("EquipmentItemPhotos", () => {
 			expect.objectContaining({ method: "POST" }),
 		);
 		expect(await screen.findByText("Saved laptop.png.")).toBeTruthy();
+	});
+
+	it("words a refused removal and keeps the confirmation open", async () => {
+		api.remove.mockResolvedValue({
+			success: false,
+			code: "ValidationError",
+			refusal: "archived",
+			error: "Archived equipment keeps its photos.",
+		});
+		show();
+		await userEvent.click(screen.getByRole("button", { name: "Remove photo 2" }));
+		const dialog = await screen.findByRole("alertdialog");
+		await userEvent.click(within(dialog).getByRole("button", { name: "Remove photo" }));
+		await waitFor(() =>
+			expect(api.toast.error).toHaveBeenCalledWith(
+				"Archived equipment keeps its photos, but they can no longer be changed.",
+			),
+		);
+		expect(api.refresh).not.toHaveBeenCalled();
+		expect(screen.getByRole("alertdialog")).toBeTruthy();
+	});
+
+	it("says how many slots remain when the reservation is refused, without offering a retry", async () => {
+		api.initiate.mockResolvedValue({
+			success: false,
+			code: "ValidationError",
+			refusal: "photo_limit",
+			details: { remaining: 1 },
+			error: "An item has at most 10 photos.",
+		});
+		const fetch = vi.fn();
+		vi.stubGlobal("fetch", fetch);
+		show();
+		await userEvent.upload(screen.getByTestId("equipment-photo-library"), [
+			image(),
+			image("back.png"),
+		]);
+		expect(
+			await screen.findAllByText("Only 1 photo slot remains. Choose fewer photos.", {
+				exact: false,
+			}),
+		).toHaveLength(2);
+		expect(fetch).not.toHaveBeenCalled();
+		expect(screen.queryByRole("button", { name: /Retry/ })).toBeNull();
 	});
 
 	it("words a full gallery and refuses HEIC before sending it", async () => {

@@ -69,9 +69,9 @@ const image = (name = "laptop.png") => new File(["png"], name, { type: "image/pn
 function acceptUploads() {
 	api.initiate.mockImplementation(async ({ uploadIds }: { uploadIds: string[] }) => ({
 		success: true,
-		data: { ok: true, uploadIds },
+		data: { uploadIds },
 	}));
-	api.cover.mockResolvedValue({ success: true, data: { ok: true } });
+	api.cover.mockResolvedValue({ success: true, data: { photoId: "cover" } });
 	const fetch = vi.fn(async () => Response.json({ ok: true }));
 	vi.stubGlobal("fetch", fetch);
 	return fetch;
@@ -149,7 +149,13 @@ it("makes the photo marked as cover the new item's cover once it is saved", asyn
 it.each([
 	[
 		"refused",
-		() => api.cover.mockResolvedValue({ success: true, data: { ok: false, reason: "archived" } }),
+		() =>
+			api.cover.mockResolvedValue({
+				success: false,
+				code: "ValidationError",
+				refusal: "archived",
+				error: "Archived",
+			}),
 	],
 	["failed", () => api.cover.mockResolvedValue({ success: false, code: "AuthorizationError" })],
 	["rejected", () => api.cover.mockRejectedValue(new Error("network"))],
@@ -230,7 +236,7 @@ it("replaces or removes an existing type photo", async () => {
 		...laptop,
 		photo: { id: "21040000-0000-4000-8000-000000000030", url: "/p", width: 8, height: 8 },
 	};
-	api.remove.mockResolvedValue({ success: true, data: { ok: true, removed: true } });
+	api.remove.mockResolvedValue({ success: true, data: { removed: true } });
 	api.read.mockResolvedValue({ success: true, data: setup() });
 	render(<EquipmentSettings initialData={setup(photographed)} />);
 	await user.click(screen.getByRole("button", { name: "Actions for type Laptop" }));

@@ -700,6 +700,7 @@ export async function previewEmployeeDeparture(
 					cutoff.timezone,
 					input.lastWorkingDay === null ? "immediate" : "scheduled",
 				),
+				{ userId: input.actorUserId },
 			),
 			lastWorkingDay: cutoff.lastWorkingDay,
 			cutoff: cutoff.cutoff.toString(),
@@ -889,6 +890,7 @@ export async function previewPastDeparture(
 			database,
 			input,
 			equipmentDepartureDeadline(cutoff.cutoff, cutoff.timezone, "retrospective"),
+			{ userId: input.actorUserId },
 		),
 	]);
 

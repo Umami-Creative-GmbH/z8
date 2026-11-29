@@ -5,7 +5,7 @@ import type { EquipmentItemPhotos, EquipmentPhotoRef } from "./photo-types";
 /** The photo a type or item shows (#2104): its cover, else its type's, else none (an icon). */
 type DisplayPhoto = { photo?: EquipmentPhotoRef | null };
 
-export type EquipmentDepartureReturn = {
+export type EquipmentDepartureReturn = DisplayPhoto & {
 	assignmentId: string;
 	identifier: string;
 	typeName: string;

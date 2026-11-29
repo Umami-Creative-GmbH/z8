@@ -47,8 +47,10 @@ export const equipmentPhotoReferenceSchema = z.strictObject({ photoId: z.uuid() 
 export const equipmentPhotoUploadReferenceSchema = z.strictObject({ uploadId: z.uuid() });
 
 /**
- * Why a photo change was refused. Missing authority is an `AuthorizationError`
- * instead, so an item outside the reader's scope is indistinguishable from none.
+ * Why a photo change was refused: a photo action's `ValidationError` carries it
+ * as `refusal` (`photo_limit` also carries `details.remaining`). Missing
+ * authority is an `AuthorizationError` instead, so an item outside the reader's
+ * scope is indistinguishable from none.
  */
 export type EquipmentPhotoRefusal =
 	| "not_found"
@@ -57,7 +59,3 @@ export type EquipmentPhotoRefusal =
 	| "upload_not_found"
 	| "upload_expired"
 	| "request_conflict";
-
-export type EquipmentPhotoOutcome<T extends object = object> =
-	| ({ ok: true } & T)
-	| { ok: false; reason: EquipmentPhotoRefusal; remaining?: number };

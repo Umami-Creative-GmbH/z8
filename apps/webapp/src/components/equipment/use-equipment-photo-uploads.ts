@@ -2,6 +2,7 @@
 
 import { useTranslate } from "@tolgee/react";
 import { useRef, useState } from "react";
+import type { ServerActionResult } from "@/lib/effect/result";
 import {
 	initiateEquipmentPhotoUpload,
 	reconcileEquipmentPhoto,
@@ -9,15 +10,14 @@ import {
 } from "@/lib/organization/equipment/photo-actions";
 import type { EquipmentPhotoSubject } from "@/lib/organization/equipment/photo-types";
 import { equipmentPhotoUrl } from "@/lib/organization/equipment/photo-types";
-import {
-	type ActionFailure,
-	actionErrorMessage,
-} from "@/lib/organization-action/action-error-message";
+import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { MAX_PRIVATE_PHOTO_BYTES, PRIVATE_PHOTO_TYPES } from "@/lib/storage/private-photo-limits";
 import {
 	EQUIPMENT_PHOTO_REFUSALS,
 	isRetryablePhotoRefusal,
 	PHOTO_UPLOAD_FAILED,
+	type PhotoFailure,
+	photoFailure,
 } from "./equipment-photo-refusals";
 
 export type EquipmentPhotoUpload = {
@@ -31,28 +31,24 @@ export type EquipmentPhotoUpload = {
 };
 
 /** `undefined` is a failure without a refusal: worded as a generic upload failure. */
-type Outcome = { ok: true } | { ok: false; failure?: ActionFailure };
+type Outcome = { ok: true } | { ok: false; failure?: PhotoFailure };
+/** One photo of a selection: its stable upload identity and its file. */
+type Selected = { id: string; file: File };
 
 const accepted: readonly string[] = PRIVATE_PHOTO_TYPES;
 
 /** What the browser can refuse before sending anything. */
-function precheck(file: File): ActionFailure | null {
+function precheck(file: File): PhotoFailure | null {
 	if (!accepted.includes(file.type)) return { refusal: "unsupported_image" };
 	if (file.size > MAX_PRIVATE_PHOTO_BYTES) return { refusal: "photo_too_large" };
 	return null;
 }
 
-/** Reserve upload identities for one selection. */
-async function reserve(subject: EquipmentPhotoSubject, uploadIds: string[]): Promise<Outcome> {
-	const reserved = await initiateEquipmentPhotoUpload({ subject, uploadIds }).catch(() => null);
-	if (!reserved) return { ok: false };
-	if (!reserved.success) return { ok: false, failure: reserved };
-	if (!reserved.data.ok)
-		return {
-			ok: false,
-			failure: { refusal: reserved.data.reason, details: { remaining: reserved.data.remaining } },
-		};
-	return { ok: true };
+/** A photo action's result as a step outcome; a rejected call has no refusal. */
+async function step(call: () => Promise<ServerActionResult<unknown>>): Promise<Outcome> {
+	const result = await call().catch(() => null);
+	if (!result) return { ok: false };
+	return result.success ? { ok: true } : { ok: false, failure: photoFailure(result) };
 }
 
 /** Send one reserved photo's binary to the authenticated route. */
@@ -67,10 +63,43 @@ async function transfer(uploadId: string, file: File): Promise<Outcome> {
 		if (response.ok && outcome.ok) return { ok: true };
 		if (response.status === 401 || response.status === 403)
 			return { ok: false, failure: { code: "AuthorizationError" } };
-		return { ok: false, failure: response.status >= 500 ? undefined : { refusal: outcome.reason } };
+		return {
+			ok: false,
+			failure: response.status >= 500 ? undefined : photoFailure({ refusal: outcome.reason }),
+		};
 	} catch {
 		return { ok: false };
 	}
+}
+
+/**
+ * The one upload pipeline: refuse what the browser can, reserve the rest as one
+ * selection, then send each binary in parallel. `settle` hears every photo's
+ * outcome: the browser's refusals first, then a refused reservation, then each
+ * transfer as it ends. `onReserved` runs once the selection is reserved.
+ */
+async function sendSelection<T extends Selected>(
+	subject: EquipmentPhotoSubject,
+	selection: T[],
+	settle: (photo: T, outcome: Outcome) => void,
+	onReserved?: (eligible: T[]) => void,
+): Promise<void> {
+	const eligible = selection.filter((photo) => {
+		const refused = precheck(photo.file);
+		if (refused) settle(photo, { ok: false, failure: refused });
+		return !refused;
+	});
+	if (!eligible.length) return;
+	const uploadIds = eligible.map((photo) => photo.id);
+	const reserved = await step(() => initiateEquipmentPhotoUpload({ subject, uploadIds }));
+	if (!reserved.ok) {
+		for (const photo of eligible) settle(photo, reserved);
+		return;
+	}
+	onReserved?.(eligible);
+	await Promise.all(
+		eligible.map(async (photo) => settle(photo, await transfer(photo.id, photo.file))),
+	);
 }
 
 /**
@@ -85,32 +114,35 @@ export async function uploadEquipmentPhotoFiles(
 	files: File[],
 	cover?: File,
 ) {
-	const failures: (ActionFailure | undefined)[] = [];
-	const eligible = files.filter((file) => {
-		const refused = precheck(file);
-		if (refused) failures.push(refused);
-		return !refused;
-	});
-	const ids = eligible.map(() => crypto.randomUUID());
-	let saved = 0;
+	const selection = files.map((file): Selected => ({ id: crypto.randomUUID(), file }));
+	const outcomes = new Map<Selected, Outcome>();
+	// Failures before anything was sent come first, then transfers in selection order.
+	const early: (PhotoFailure | undefined)[] = [];
+	let sending = false;
+	await sendSelection(
+		subject,
+		selection,
+		(photo, outcome) => {
+			outcomes.set(photo, outcome);
+			if (!outcome.ok && !sending) early.push(outcome.failure);
+		},
+		() => {
+			sending = true;
+		},
+	);
+	const sent = selection.map((photo) => outcomes.get(photo));
+	const saved = sent.filter((outcome) => outcome?.ok).length;
+	const failure =
+		early.length > 0
+			? early[0]
+			: sent.flatMap((outcome) => (outcome && !outcome.ok ? [outcome.failure] : []))[0];
+	const chosen = selection.find((photo) => photo.file === cover);
 	let coverFailed = false;
-	if (eligible.length) {
-		const reserved = await reserve(subject, ids);
-		if (!reserved.ok) failures.push(reserved.failure);
-		else {
-			const outcomes = await Promise.all(eligible.map((file, i) => transfer(ids[i], file)));
-			for (const outcome of outcomes) {
-				if (outcome.ok) saved++;
-				else failures.push(outcome.failure);
-			}
-			const chosen = cover ? eligible.indexOf(cover) : -1;
-			if (saved > 1 && chosen >= 0 && outcomes[chosen].ok) {
-				const chose = await setEquipmentPhotoCover({ photoId: ids[chosen] }).catch(() => null);
-				coverFailed = !chose?.success || !chose.data.ok;
-			}
-		}
+	if (saved > 1 && chosen && outcomes.get(chosen)?.ok) {
+		const chose = await step(() => setEquipmentPhotoCover({ photoId: chosen.id }));
+		coverFailed = !chose.ok;
 	}
-	return { saved, failed: files.length - saved, failure: failures[0], coverFailed };
+	return { saved, failed: files.length - saved, failure, coverFailed };
 }
 
 /**
@@ -152,25 +184,18 @@ export function useEquipmentPhotoUploads({ onSaved }: { onSaved?: () => void } =
 		}));
 		queue.current.push(...selected);
 		setEntries(queue.current.map((item) => ({ ...item })));
-		const eligible = selected.filter((entry) => {
-			const refused = precheck(entry.file);
-			if (refused) settle(entry, { ok: false, failure: refused });
-			return !refused;
-		});
-		if (!eligible.length) return;
-		const reserved = await reserve(
+		let saved = false;
+		await sendSelection(
 			subject,
-			eligible.map((entry) => entry.id),
+			selected,
+			(entry, outcome) => {
+				if (settle(entry, outcome)) saved = true;
+			},
+			(eligible) => {
+				for (const entry of eligible) update(entry, { reserved: true });
+			},
 		);
-		if (!reserved.ok) {
-			for (const entry of eligible) settle(entry, reserved);
-			return;
-		}
-		for (const entry of eligible) update(entry, { reserved: true });
-		const saved = await Promise.all(
-			eligible.map(async (entry) => settle(entry, await transfer(entry.id, entry.file))),
-		);
-		if (saved.some(Boolean)) onSaved?.();
+		if (saved) onSaved?.();
 	}
 	async function retry(id: string) {
 		const entry = queue.current.find((candidate) => candidate.id === id);
@@ -183,15 +208,10 @@ export function useEquipmentPhotoUploads({ onSaved }: { onSaved?: () => void } =
 		update(entry, { status: "uploading", message: undefined });
 		const known = await reconcileEquipmentPhoto({ uploadId: entry.id }).catch(() => null);
 		if (!known?.success) {
-			settle(entry, { ok: false, failure: known ?? undefined });
+			settle(entry, { ok: false, failure: known ? photoFailure(known) : undefined });
 			return;
 		}
-		const outcome = known.data;
-		if (!outcome.ok) {
-			settle(entry, { ok: false, failure: { refusal: outcome.reason } });
-			return;
-		}
-		if (settle(entry, outcome.photo ? { ok: true } : await transfer(entry.id, entry.file)))
+		if (settle(entry, known.data.photo ? { ok: true } : await transfer(entry.id, entry.file)))
 			onSaved?.();
 	}
 	return {

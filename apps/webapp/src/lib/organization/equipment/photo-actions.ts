@@ -5,36 +5,30 @@ import { revalidatePath } from "next/cache";
 import type { z } from "zod";
 import { ValidationError } from "@/lib/effect/errors";
 import { runServerActionSafe } from "@/lib/effect/result";
-import { DatabaseService } from "@/lib/effect/services/database.service";
-import { equipmentActor, surfaceAuthorization } from "./equipment-actor";
+import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { storeStep } from "@/lib/organization-action/store-step";
 import type { EquipmentActor } from "./access";
+import { equipmentActor } from "./equipment-actor";
+import { chooseEquipmentPhotoCover, removeEquipmentPhoto } from "./photo-commands";
 import {
 	equipmentPhotoReferenceSchema,
 	equipmentPhotoUploadReferenceSchema,
 	initiateEquipmentPhotoSchema,
 } from "./photo-types";
-import {
-	chooseEquipmentPhotoCover,
-	initiateEquipmentPhotoUploads,
-	reconcileEquipmentPhotoUpload,
-	removeEquipmentPhoto,
-} from "./photos";
+import { initiateEquipmentPhotoUploads, reconcileEquipmentPhotoUpload } from "./photo-uploads";
 
 /**
  * Equipment photo actions (#2104). Each resolves the caller and active
  * organization, then decides type or item authority inside its transaction:
  * missing authority, another organization and equipment switched off are an
- * `AuthorizationError`; other refusals are `{ ok: false, reason }`. The binary
- * itself goes to `/api/organization/equipment/photos/[photoId]`.
+ * `AuthorizationError`; any other refusal is a `ValidationError` whose `refusal`
+ * is an `EquipmentPhotoRefusal` (and, for `photo_limit`, `details.remaining`).
+ * The binary itself goes to `/api/organization/equipment/photos/[photoId]`.
  */
-function photoAction<S extends z.ZodType, T extends { ok: boolean }>(
+function photoAction<S extends z.ZodType, T>(
 	name: string,
 	schema: S,
-	run: (
-		db: Parameters<typeof removeEquipmentPhoto>[0],
-		actor: EquipmentActor,
-		input: z.infer<S>,
-	) => Promise<T>,
+	run: (db: DatabaseClient, actor: EquipmentActor, input: z.infer<S>) => Promise<T>,
 ) {
 	return (input: unknown) =>
 		runServerActionSafe(
@@ -43,15 +37,11 @@ function photoAction<S extends z.ZodType, T extends { ok: boolean }>(
 				const parsed = schema.safeParse(input);
 				if (!parsed.success)
 					return yield* Effect.fail(new ValidationError({ message: "Invalid equipment photo." }));
-				const database = yield* DatabaseService;
-				const outcome = yield* database
-					.query(name, () => run(database.db, actor, parsed.data))
-					.pipe(Effect.mapError(surfaceAuthorization));
-				if (outcome.ok) {
-					revalidatePath("/equipment", "layout");
-					revalidatePath("/my-equipment");
-					revalidatePath("/settings/equipment");
-				}
+				// The store's tagged refusals and authorization errors surface as themselves.
+				const outcome = yield* storeStep(name, (db) => run(db, actor, parsed.data));
+				revalidatePath("/equipment", "layout");
+				revalidatePath("/my-equipment");
+				revalidatePath("/settings/equipment");
 				return outcome;
 			}),
 		);
