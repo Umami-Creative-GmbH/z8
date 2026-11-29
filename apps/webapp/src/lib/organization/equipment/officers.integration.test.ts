@@ -121,8 +121,81 @@ beforeEach(async () => {
 		"delete from equipment_command where organization_id='t1539-org'",
 	);
 	await pool.query(
-		"update employee set is_active=true, team_id=null where organization_id='t1539-org'",
+		"update employee set is_active=true, team_id=null, position=null where organization_id='t1539-org'",
 	);
+	await pool.query('update "user" set image=null where id like $1', [
+		"t1539-%",
+	]);
+});
+
+/** The picker fields of a seeded employee (#2102); none set unless a test sets them. */
+function pickerPerson(
+	name: "officer" | "subject" | "other",
+	extra: Record<string, unknown> = {},
+) {
+	return {
+		id: ids[name],
+		userId: `t1539-${name}`,
+		name: `t1539-${name}`,
+		image: null,
+		position: null,
+		role: "manager",
+		team: null,
+		...extra,
+	};
+}
+
+it("supplies avatar, position, team and role to every staff picker, within this organization (#2102)", async () => {
+	await pool.query('update "user" set image=$1 where id=$2', [
+		"https://img.example.test/subject.png",
+		"t1539-subject",
+	]);
+	await pool.query("update employee set position=$1, team_id=$2 where id=$3", [
+		"Field technician",
+		ids.team,
+		ids.subject,
+	]);
+	const subject = pickerPerson("subject", {
+		image: "https://img.example.test/subject.png",
+		position: "Field technician",
+		team: { id: ids.team, name: "Operations" },
+	});
+
+	const overview = await actions.getEquipmentOverview();
+	if (!overview.success) throw new Error("overview failed");
+	expect(overview.data.employees).toEqual(
+		expect.arrayContaining([
+			{ ...subject, former: false, canIssue: true },
+			{ ...pickerPerson("other"), former: false, canIssue: true },
+		]),
+	);
+	const officers = await actions.getEquipmentOfficerGrants();
+	if (!officers.success) throw new Error("officer read failed");
+	expect(officers.data.employees).toEqual(
+		expect.arrayContaining([
+			{ ...subject, current: true },
+			{ ...pickerPerson("other"), current: true },
+		]),
+	);
+	expect(
+		officers.data.employees.map((employee) => employee.id),
+	).not.toContain(ids.foreign);
+
+	// A selected-scope officer is still offered only the employees they cover.
+	await grant({ scope: "selected", employeeIds: [ids.subject] });
+	session.userId = "t1539-officer";
+	const scoped = await actions.getEquipmentOverview();
+	if (!scoped.success) throw new Error("scoped overview failed");
+	expect(scoped.data.employees).toEqual([
+		{ ...subject, former: false, canIssue: true },
+	]);
+
+	// Personal views list nobody.
+	session.userId = "t1539-subject";
+	expect(await actions.getMyEquipment()).toMatchObject({
+		success: true,
+		data: { employees: [] },
+	});
 });
 
 it("revokes live authority before replay, while preserving self-history and owner fallback", async () => {
@@ -323,9 +396,9 @@ it("revalidates selected teams and employees on every read, and uses only captur
 		data: {
 			employees: expect.arrayContaining([
 				{
-					id: ids.subject,
-					name: "t1539-subject",
-					image: null,
+					...pickerPerson("subject", {
+						team: { id: ids.team, name: "Operations" },
+					}),
 					former: false,
 					canIssue: true,
 				},
@@ -373,9 +446,9 @@ it("revalidates selected teams and employees on every read, and uses only captur
 		data: {
 			employees: expect.arrayContaining([
 				{
-					id: ids.subject,
-					name: "t1539-subject",
-					image: null,
+					...pickerPerson("subject", {
+						team: { id: ids.team, name: "Operations" },
+					}),
 					former: true,
 					canIssue: false,
 				},

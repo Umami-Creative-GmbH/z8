@@ -1,8 +1,9 @@
 "use client";
 
-import { IconArchive, IconDots, IconPencil } from "@tabler/icons-react";
+import { IconArchive, IconDots, IconPencil, IconPhoto } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
+import { EquipmentPhotoThumbnail } from "@/components/equipment/equipment-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -85,11 +86,14 @@ export function EquipmentTypeList({
 	types,
 	pending,
 	onEdit,
+	onPhoto,
 	onArchive,
 }: {
 	types: EquipmentTypeView[];
 	pending: boolean;
 	onEdit: (type: EquipmentTypeView) => void;
+	/** Add, replace or remove the type's photo (#2104). */
+	onPhoto: (type: EquipmentTypeView) => void;
 	onArchive: (type: EquipmentTypeView) => void;
 }) {
 	const { t } = useTranslate();
@@ -119,6 +123,7 @@ export function EquipmentTypeList({
 						<TableRow key={type.id}>
 							<TableCell className="whitespace-normal px-4">
 								<div className="flex min-w-0 flex-wrap items-center gap-2">
+									<EquipmentPhotoThumbnail photo={type.photo} size="sm" />
 									<span className="break-words font-medium">{type.name}</span>
 									{type.archived ? <ArchivedBadge /> : null}
 								</div>
@@ -155,6 +160,12 @@ export function EquipmentTypeList({
 										)}
 									>
 										<EquipmentEditMenuItem onClick={() => onEdit(type)} />
+										<DropdownMenuItem onClick={() => onPhoto(type)}>
+											<IconPhoto className="size-4" aria-hidden="true" />
+											{type.photo
+												? t("settings.equipment.photos.typeChange", "Change photo")
+												: t("settings.equipment.photos.addOne", "Add photo")}
+										</DropdownMenuItem>
 										<ArchiveMenuItem onClick={() => onArchive(type)} />
 									</EquipmentRowMenu>
 								) : null}
@@ -230,6 +241,7 @@ export function EquipmentItemList({
 						<TableRow key={item.id}>
 							<TableCell className="whitespace-normal px-4">
 								<div className="flex min-w-0 flex-wrap items-center gap-2">
+									<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
 									<span className="break-all font-medium" translate="no">
 										{item.identifier}
 									</span>

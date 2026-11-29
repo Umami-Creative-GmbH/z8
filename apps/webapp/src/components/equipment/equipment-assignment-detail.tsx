@@ -32,6 +32,7 @@ import {
 	type EquipmentPanelSelection,
 	useEquipmentPanels,
 } from "./equipment-panels";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 import { EquipmentRetention } from "./equipment-retention";
 import {
 	AssignmentStatusBadge,
@@ -301,7 +302,12 @@ export function EquipmentAssignmentDetail({
 				</BackLink>
 			</div>
 			<PageHeader
-				title={<span translate="no">{assignment.identifier}</span>}
+				title={
+					<span className="inline-flex items-center gap-3">
+						<EquipmentPhotoThumbnail photo={assignment.photo} size="lg" />
+						<span translate="no">{assignment.identifier}</span>
+					</span>
+				}
 				scope={
 					<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 						<HolderIdentity
