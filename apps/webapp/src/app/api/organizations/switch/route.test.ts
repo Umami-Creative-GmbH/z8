@@ -15,6 +15,8 @@ const mockState = vi.hoisted(() => {
 		setActiveOrganization: vi.fn(),
 		logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
 		select,
+		insert: vi.fn(),
+		transaction: vi.fn(),
 		from,
 		where,
 		limit,
@@ -51,6 +53,8 @@ vi.mock("@/lib/organization-mfa/organization-access", () => ({
 vi.mock("@/db", () => ({
 	db: {
 		select: mockState.select,
+		insert: mockState.insert,
+		transaction: mockState.transaction,
 	},
 }));
 
@@ -291,7 +295,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 
 		const response = await POST(createRequest({}, { organizationId: "org-2" }));
 
-		// The mocked database only reads, so any employee write would fail the request.
 		expect(response.status).toBe(200);
 		expect(await response.json()).toEqual({
 			success: true,
@@ -302,6 +305,8 @@ describe("POST /api/organizations/switch bearer access", () => {
 			headers: mockState.resolvedHeaders,
 			body: { organizationId: "org-2" },
 		});
+		expect(mockState.insert).not.toHaveBeenCalled();
+		expect(mockState.transaction).not.toHaveBeenCalled();
 		expect(mockState.logger.warn).not.toHaveBeenCalled();
 	});
 
