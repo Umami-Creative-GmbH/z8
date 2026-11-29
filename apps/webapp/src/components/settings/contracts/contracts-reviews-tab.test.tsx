@@ -58,6 +58,9 @@ vi.mock("./youth-sector-exceptions-section", () => ({
 vi.mock("./minor-contractor-reviews-section", () => ({
 	MinorContractorReviewsSection: stub("minor_contractors"),
 }));
+vi.mock("./sunday-rest-reviews-section", () => ({
+	SundayRestReviewsSection: stub("sunday_holiday_rest"),
+}));
 vi.mock("./statutory-monitor-findings-section", () => ({
 	StatutoryMonitorFindingsSection: stub("monitor"),
 }));
@@ -70,6 +73,7 @@ const statutorySections = [
 	"working_student",
 	"on_call",
 	"youth_apprentice",
+	"sunday_holiday_rest",
 ] as const;
 
 function renderTab(search = "") {

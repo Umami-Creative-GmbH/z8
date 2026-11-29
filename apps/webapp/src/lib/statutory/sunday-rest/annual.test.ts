@@ -117,9 +117,7 @@ describe("judgeAnnualFreeSundays", () => {
 	});
 
 	it("leaves out a year without covered Sundays", () => {
-		expect(
-			judgeAnnualFreeSundays({ year: 2026, tiers: TIERS, sundayOn: () => null }),
-		).toBeNull();
+		expect(judgeAnnualFreeSundays({ year: 2026, tiers: TIERS, sundayOn: () => null })).toBeNull();
 	});
 
 	it("is provisional while unknown Sundays could still change it, with the evidence up to the first unknown Sunday", () => {

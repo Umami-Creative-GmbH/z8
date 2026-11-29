@@ -7,7 +7,11 @@ import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
-import { type FixtureEmployee, type FixtureOrganization, statutoryFixture } from "@/test/statutory-fixtures";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
 import {
 	statutoryBlockingScheduleContributors,
 	statutoryScheduleContributors,
@@ -170,7 +174,11 @@ describe("ArbZG § 11 free Sundays in Scheduling (PostgreSQL)", () => {
 		const org = await fx.organization("a");
 		const hr = await fx.user("hr");
 		const exempt = await fx.employee(org, "exempt");
-		await seed.terms(exempt, { from: "2020-01-01", createdBy: hr.userId, arbzgScope: "executive_exempt" });
+		await seed.terms(exempt, {
+			from: "2020-01-01",
+			createdBy: hr.userId,
+			arbzgScope: "executive_exempt",
+		});
 		const minor = await fx.employee(org, "minor", { birthday: "2010-03-01" });
 		const contractor = await fx.employee(org, "contractor");
 		await fx.stint(contractor, "contractor", "2025-12-31T23:00:00Z");

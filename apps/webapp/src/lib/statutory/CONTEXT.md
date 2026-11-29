@@ -1,8 +1,8 @@
 # Statutory Compliance
 
 Monitors German statutory employment limits (Minijob, short-term employment, working students,
-§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release) against recorded work
-and planned shifts. Advisory: it warns and documents decisions; it never blocks clocking, changes
+§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release, adult ArbZG § 11
+Sunday and holiday rest) against recorded work and planned shifts. Advisory: it warns and documents decisions; it never blocks clocking, changes
 contracts or touches payroll.
 
 ## Language
@@ -74,7 +74,7 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
@@ -390,6 +390,65 @@ enters the fingerprint by its minutes: an open clock-in outside any shift counts
 shift whose clock-in is still open past its end is not over yet. Its growth shows in the total;
 the clock-out that fixes its minutes may make the acknowledgement stale. A shift worked a few
 minutes off its plan (early in, late out, a break) keeps it.
+
+## Sunday and holiday rest (ArbZG § 11)
+
+Spec #2059, decided in triage (2026-11-28) and by the orchestrator's decisions of 2026-11-29.
+Adult employees under § 11 ArbZG: the annual minimum of free Sundays (#2123); replacement rest days
+(#2124), § 12 collective arrangements (#2125) and § 11 Abs. 4 adjacency (#2126) extend the same
+monitor (`sunday-rest/`). Advisory everywhere: no finding blocks publication, and JArbSchG stays
+the only Sunday and holiday rule for minors.
+
+**Worked day** (Sunday, holiday):
+A local calendar day (00:00–24:00) that any work overlaps by a positive amount of time, the Sunday
+part of an overnight interval included. Recorded work is placed by its event-local offsets: the day
+opens at local midnight of the clock-in's offset and closes at local midnight of the clock-out's
+offset (see the Timekeeping Reference), so work across a DST change or abroad counts on its own
+Sunday. Shifts and Staffing proposals use the shift's calendar (the organization zone). Recorded work
+and plans count nothing twice: a shift counts only while it has not ended, and once work belongs to
+it only its part after now; a running clock-in counts to now, or to its shift's end when later.
+_Avoid_: classifying recorded work by the organization's or the viewer's zone
+
+**Free Sunday**:
+A **covered Sunday** that is not a worked day. A Sunday before today (organization calendar)
+without recorded work is free, whatever was planned: a plan nobody worked was not worked. From
+today on, a Sunday without work is free only where a roster covers it; elsewhere it is **unknown**,
+never free. An acknowledgement never makes a Sunday free.
+_Avoid_: counting a day without a plan as a day off
+
+**Covered Sunday**:
+A Sunday on which the employee is judged: employed (effective contract), on an employee stint (not
+an External Contractor), not `executive_exempt`, and 18 or older (an 18th birthday within the year
+covers only the Sundays from it). Uncovered Sundays are neither free nor worked and require nothing.
+
+**Roster coverage**:
+Which future days a roster covers, per projection. Scheduling: every day of the evaluated schedule
+range; later days hold only what is planned or proposed on them. Review inbox: days up to the
+organization's last published shift ("roster published through"); drafts never cover or count.
+
+**Annual free-Sunday minimum** (§ 11 Abs. 1 ArbZG):
+Per employee and calendar year (subject `2026`), `ceil(Σ minimum of each covered Sunday ÷ Sundays
+in the year)` Sundays must stay free, rounded once at the end: 15 for a whole year at the statutory
+baseline, 8 for the second half (7.5), and a minimum that changes mid-year never reaches back. The
+minimum is the platform baseline `de_arbzg_min_free_sundays_per_year` on that Sunday (#2125 lets a
+§ 12 arrangement replace it); a policy with regulations disabled keeps the baseline. The count reads
+the whole calendar year to date and ahead, not just the window judged. **Critical** once the minimum
+is unreachable even if every Sunday not known to be worked stays free; **warning** at the
+organization's warning tiers of the Sundays that may be worked (covered − required); nothing below
+them. The summary holds worked Sundays (`used`) against Sundays that may be worked (`limit`).
+**Provisional** while unknown Sundays could still raise the severity (an unreachable minimum is
+definite); `evidence` holds the dates the finding knows, up to the first unknown Sunday. Neither
+lowers a severity. The fingerprint covers the worked Sundays, covered Sundays and the requirement,
+not which Sundays are still unknown, so a roster covering them with free days, or Scheduling and the
+inbox seeing different rosters, leaves an acknowledgement current; another worked Sunday makes it
+stale. An org admin documents a review with a reason (`arbzg_sunday_rest_review`).
+
+**Projections**:
+One monitor, two projections. Scheduling and Staffing judge recorded work plus draft and published
+shifts and proposals (`sundayRestScheduleContributor`, never in the publish block's list). The
+review inbox (review domain Sunday & holiday rest) judges recorded work and published shifts of the
+whole current roster, so Sunday work without any shift is caught. Restricted readers see days and
+dates only; the admin detail holds the required, covered, free and unknown Sundays.
 
 ## Maternity protection (MuSchG)
 

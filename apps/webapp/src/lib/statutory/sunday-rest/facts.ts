@@ -22,6 +22,7 @@ import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeShiftRows, employeeWorkRows } from "../employee-time";
 import type { StatutoryThresholdTable } from "../thresholds";
 import { loadStatutoryThresholds } from "../thresholds";
+import { isMinorOn } from "../youth/age";
 import { loadEmployeeBirthdays } from "../youth/youth-facts";
 import type { SundayRestPlannedShift, SundayRestWork } from "./days";
 
@@ -33,6 +34,8 @@ export type SundayRestShiftStatus = "draft" | "published";
 export const SUNDAY_REST_THRESHOLD_KEYS = ["de_arbzg_min_free_sundays_per_year"] as const;
 
 export interface SundayRestFacts {
+	/** The employees that can be judged at all; others have no contracts, work or shifts here. */
+	readonly employeeIds: readonly string[];
 	readonly employeeTime: EmployeeTime;
 	readonly birthdays: ReadonlyMap<string, PlainDate | null>;
 	/** Per employee, the effective contract on each judged date (`YYYY-MM-DD`). */
@@ -43,6 +46,13 @@ export interface SundayRestFacts {
 }
 
 const canonicalIds = (ids: readonly string[]) => [...new Set(ids)].sort();
+
+// Built once: a request-scoped `memoizedReader` keys a read by its selected columns' identity, and
+// an alias hands out a new column object on every call and property read.
+const clockIn = alias(timeEntry, "sunday_rest_clock_in");
+const clockOut = alias(timeEntry, "sunday_rest_clock_out");
+const clockInOffset = clockIn.utcOffsetMinutes;
+const clockOutOffset = clockOut.utcOffsetMinutes;
 
 export async function loadSundayRestFacts(
 	db: SundayRestReader,
@@ -60,13 +70,27 @@ export async function loadSundayRestFacts(
 		readonly excludedShiftIds?: readonly string[];
 	},
 ): Promise<SundayRestFacts> {
-	const employeeIds = canonicalIds(input.employeeIds);
-	// One after another: `db` may be a transaction (one connection).
-	const employeeTime = await loadEmployeeTime(db, input.organizationId, employeeIds);
+	// One after another: `db` may be a transaction (one connection). Birthdays first: someone who
+	// is a minor all through the range is JArbSchG's alone, so their stints are never read here.
+	const everyone = canonicalIds(input.employeeIds);
 	const birthdays = await loadEmployeeBirthdays(db, {
 		organizationId: input.organizationId,
-		employeeIds,
+		employeeIds: everyone,
 	});
+	const lastDay = parsePlainDate(input.until).subtract({ days: 1 });
+	const adults = everyone.filter(
+		(employeeId) => !isMinorOn(birthdays.get(employeeId) ?? null, lastDay),
+	);
+	const employeeTime = await loadEmployeeTime(db, input.organizationId, adults);
+	// Only who has some employee time in the range (External Contractors have none) needs a
+	// contract resolved or work read.
+	const range = {
+		start: localDayRange(input.from, input.timezone).start,
+		endExclusive: localDayRange(input.until, input.timezone).start,
+	};
+	const employeeIds = adults.filter(
+		(employeeId) => employeeTime.within(employeeId, range).length > 0,
+	);
 	const contracts = await loadEffectiveContractsBatch(db, {
 		organizationId: input.organizationId,
 		employeeIds,
@@ -81,7 +105,15 @@ export async function loadSundayRestFacts(
 	});
 	const workByEmployee = await loadSundayRestWork(db, { ...input, employeeIds, employeeTime });
 	const shiftsByEmployee = await loadSundayRestShifts(db, { ...input, employeeIds, employeeTime });
-	return { employeeTime, birthdays, contracts, thresholds, workByEmployee, shiftsByEmployee };
+	return {
+		employeeIds,
+		employeeTime,
+		birthdays,
+		contracts,
+		thresholds,
+		workByEmployee,
+		shiftsByEmployee,
+	};
 }
 
 /**
@@ -104,8 +136,6 @@ async function loadSundayRestWork(
 	// A day earlier and later: event-local days may sit up to a day off the organization's.
 	const startsFrom = parsePlainDate(input.from).subtract({ days: 2 }).toString();
 	const startsUntil = parsePlainDate(input.until).add({ days: 1 }).toString();
-	const clockIn = alias(timeEntry, "sunday_rest_clock_in");
-	const clockOut = alias(timeEntry, "sunday_rest_clock_out");
 	const stored = await db
 		.select({
 			id: workPeriod.id,
@@ -114,13 +144,16 @@ async function loadSundayRestWork(
 			endTime: workPeriod.endTime,
 			durationMinutes: workPeriod.durationMinutes,
 			isActive: workPeriod.isActive,
-			clockInOffsetMinutes: clockIn.utcOffsetMinutes,
-			clockOutOffsetMinutes: clockOut.utcOffsetMinutes,
+			clockInOffsetMinutes: clockInOffset,
+			clockOutOffsetMinutes: clockOutOffset,
 		})
 		.from(workPeriod)
 		.innerJoin(
 			clockIn,
-			and(eq(clockIn.id, workPeriod.clockInId), eq(clockIn.organizationId, workPeriod.organizationId)),
+			and(
+				eq(clockIn.id, workPeriod.clockInId),
+				eq(clockIn.organizationId, workPeriod.organizationId),
+			),
 		)
 		.leftJoin(
 			clockOut,

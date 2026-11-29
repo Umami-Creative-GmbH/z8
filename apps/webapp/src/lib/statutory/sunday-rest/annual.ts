@@ -57,7 +57,7 @@ export interface AnnualSundayJudgement {
 export function sundaysOfYear(year: number): PlainDate[] {
 	const first = Temporal.PlainDate.from({ year, month: 1, day: 1 });
 	const sundays: PlainDate[] = [];
-	for (let day = first.add({ days: (7 - first.dayOfWeek) % 7 }); day.year === year; ) {
+	for (let day = first.add({ days: (7 - first.dayOfWeek) % 7 }); day.year === year;) {
 		sundays.push(day);
 		day = day.add({ days: 7 });
 	}
@@ -68,7 +68,10 @@ export function judgeAnnualFreeSundays(input: {
 	readonly year: number;
 	/** The covered Sunday on this date, or null when the employee is not covered on it. */
 	readonly sundayOn: (sunday: PlainDate) => CoveredSunday | null;
-	readonly tiers: Pick<StatutoryPreferences, "warningThresholdPercent" | "criticalThresholdPercent">;
+	readonly tiers: Pick<
+		StatutoryPreferences,
+		"warningThresholdPercent" | "criticalThresholdPercent"
+	>;
 }): AnnualSundayJudgement | null {
 	const sundays = sundaysOfYear(input.year);
 	let covered = 0;

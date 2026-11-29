@@ -68,6 +68,10 @@ export const COMPLIANCE_COMMAND_CENTER_I18N = {
 		key: "compliance.commandCenter.links.statutoryDomain.youth_apprentice",
 		default: "Youth & apprentices: {count} open",
 	},
+	linkStatutoryDomainSundayHolidayRest: {
+		key: "compliance.commandCenter.links.statutoryDomain.sunday_holiday_rest",
+		default: "Sunday & holiday rest: {count} open",
+	},
 	statutoryReviewsHeading: {
 		key: "compliance.commandCenter.sections.workforceCompliance.statutoryReviews",
 		default: "Statutory reviews",

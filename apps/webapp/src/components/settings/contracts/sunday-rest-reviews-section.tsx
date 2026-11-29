@@ -1,0 +1,328 @@
+"use client";
+
+import { IconCalendarOff, IconInfoCircle, IconLoader2, IconShieldCheck } from "@tabler/icons-react";
+import { useForm } from "@tanstack/react-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTolgee, useTranslate } from "@tolgee/react";
+import { useState } from "react";
+import { toast } from "sonner";
+import {
+	acknowledgeSundayRestFindingAction,
+	listSundayRestReviewsAction,
+} from "@/app/[locale]/(app)/settings/contracts/sunday-rest-review-actions";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { formatPlainDate } from "@/lib/datetime/temporal-format";
+import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
+import { cn } from "@/lib/utils";
+import { invalidatedItemClassName } from "./statutory-review-labels";
+import {
+	invalidateStatutoryReviewViews,
+	sundayRestReviewQueryKey,
+} from "./statutory-review-query-keys";
+import {
+	InvalidatedAcknowledgementNotice,
+	StatutoryAcknowledgementHistory,
+} from "./statutory-review-shared";
+import { sundayRestReviewRefusals } from "./sunday-rest-review-refusals";
+
+/**
+ * Adult ArbZG § 11 Sunday rest findings (#2123): employees whose worked Sundays put the annual
+ * minimum of free Sundays at risk or out of reach, from recorded work and published shifts. An
+ * org admin documents a review with a reason; the documentation never counts as a free Sunday and
+ * goes stale once another Sunday is worked.
+ */
+export function SundayRestReviewsSection({
+	organizationId,
+	includeResolved = false,
+	showWhenEmpty = false,
+}: {
+	organizationId: string;
+	/** Also list findings a current acknowledgement documents. */
+	includeResolved?: boolean;
+	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
+	showWhenEmpty?: boolean;
+}) {
+	const { t } = useTranslate();
+	const query = useQuery({
+		queryKey: [...sundayRestReviewQueryKey(organizationId), includeResolved],
+		queryFn: async (): Promise<SundayRestReview[]> => {
+			const result = await listSundayRestReviewsAction({ includeAcknowledged: includeResolved });
+			if (!result.success) throw new Error(actionErrorMessage(t, result));
+			return result.data;
+		},
+	});
+	const reviews = query.data ?? [];
+	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
+
+	return (
+		<Card>
+			<CardHeader>
+				<CardTitle className="flex items-center gap-2">
+					<IconCalendarOff className="size-5" aria-hidden="true" />
+					{t("settings.contracts.reviews.sundayRest.title", "Sunday and holiday rest (§ 11 ArbZG)")}
+				</CardTitle>
+				<CardDescription>
+					{t(
+						"settings.contracts.reviews.sundayRest.description",
+						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year. Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
+					)}
+				</CardDescription>
+			</CardHeader>
+			<CardContent>
+				{query.isError ? (
+					<p className="text-destructive text-sm">
+						{t(
+							"settings.contracts.reviews.sundayRest.loadFailed",
+							"Could not load the Sunday rest findings.",
+						)}
+					</p>
+				) : reviews.length === 0 ? (
+					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
+						<IconInfoCircle className="size-4" aria-hidden="true" />
+						{t(
+							"settings.contracts.reviews.sundayRest.empty",
+							"No employee's free Sundays are at risk.",
+						)}
+					</div>
+				) : (
+					<ul className="divide-y rounded-md border">
+						{reviews.map((review) => (
+							<SundayRestReviewItem
+								key={review.findingId}
+								organizationId={organizationId}
+								review={review}
+							/>
+						))}
+					</ul>
+				)}
+			</CardContent>
+		</Card>
+	);
+}
+
+function SundayRestReviewItem({
+	organizationId,
+	review,
+}: {
+	organizationId: string;
+	review: SundayRestReview;
+}) {
+	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	return (
+		<li
+			className={cn(
+				"flex flex-col gap-3 p-3",
+				invalidatedItemClassName(review.acknowledgementStatus),
+			)}
+		>
+			<div className="flex flex-wrap items-center gap-2">
+				<span className="font-medium">{review.employeeName}</span>
+				{review.severity === "critical" ? (
+					<Badge variant="destructive">
+						{t(
+							"settings.contracts.reviews.sundayRest.unreachable",
+							"Annual minimum of free Sundays unreachable",
+						)}
+					</Badge>
+				) : (
+					<Badge variant="outline" className="border-warning/60 text-warning">
+						{t(
+							"settings.contracts.reviews.sundayRest.atRisk",
+							"Annual minimum of free Sundays at risk",
+						)}
+					</Badge>
+				)}
+				{review.acknowledgementStatus === "current" ? (
+					<Badge variant="secondary">
+						{t("settings.contracts.reviews.sundayRest.documented", "Review documented")}
+					</Badge>
+				) : null}
+				<span className="text-muted-foreground text-xs">{review.legalReference}</span>
+			</div>
+			<p className="text-sm tabular-nums">
+				{t(
+					"settings.contracts.reviews.sundayRest.counts",
+					"{year}: {worked} of {workable} Sundays that can be worked are worked or published. {required, plural, one {# Sunday} other {# Sundays}} must stay free.",
+					{
+						year: review.subjectKey,
+						worked: review.workedSundays,
+						workable: review.workableSundays,
+						required: review.requiredFreeSundays ?? 0,
+					},
+				)}
+			</p>
+			{review.provisional && review.evidence ? (
+				<p className="text-muted-foreground text-sm">
+					{t(
+						"settings.contracts.reviews.sundayRest.provisional",
+						"Provisional: no published roster from {date}. Sundays from then on are unknown, not free.",
+						{
+							date: formatPlainDate(
+								parsePlainDate(review.evidence.endExclusive),
+								locale,
+								"dateMedium",
+							),
+						},
+					)}
+				</p>
+			) : null}
+			{review.acknowledgementStatus === "stale" ? <InvalidatedAcknowledgementNotice /> : null}
+			<StatutoryAcknowledgementHistory
+				organizationId={organizationId}
+				subject={{
+					employeeId: review.employeeId,
+					acknowledgementKind: "arbzg_sunday_rest_review",
+					findingKind: review.kind,
+					subjectKey: review.subjectKey,
+				}}
+				currentInputFingerprint={review.inputFingerprint}
+				currentStatus={review.acknowledgementStatus}
+			/>
+			<SundayRestAcknowledgement organizationId={organizationId} review={review} />
+		</li>
+	);
+}
+
+/**
+ * Documents the admin's review of one finding. Mounted with its item, so what was entered survives
+ * closing and reopening the form.
+ */
+function SundayRestAcknowledgement({
+	organizationId,
+	review,
+}: {
+	organizationId: string;
+	review: SundayRestReview;
+}) {
+	const { t } = useTranslate();
+	const queryClient = useQueryClient();
+	const [open, setOpen] = useState(false);
+	const mutation = useMutation({
+		mutationFn: async (value: { reason: string; legalNote: string }) => {
+			const result = await acknowledgeSundayRestFindingAction({
+				employeeId: review.employeeId,
+				findingKind: review.kind,
+				subjectKey: review.subjectKey,
+				expectedFingerprint: review.inputFingerprint,
+				reason: value.reason,
+				legalNote: value.legalNote.trim() || null,
+			});
+			if (!result.success) {
+				throw new Error(actionErrorMessage(t, result, sundayRestReviewRefusals));
+			}
+		},
+		onSuccess: () => {
+			toast.success(t("settings.contracts.reviews.sundayRest.acknowledged", "Review documented"));
+			setOpen(false);
+		},
+		onError: (error) => toast.error(error.message),
+		// A refused (changed) finding is refetched too, so the admin sees what changed.
+		onSettled: () =>
+			Promise.all([
+				queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
+				invalidateStatutoryReviewViews(queryClient, organizationId),
+			]),
+	});
+	const form = useForm({
+		defaultValues: { reason: "", legalNote: "" },
+		onSubmit: async ({ value }) => {
+			// A refusal is shown by onError; the form keeps what was entered.
+			await mutation.mutateAsync(value).catch(() => undefined);
+		},
+	});
+
+	if (review.acknowledgementStatus === "current") return null;
+	if (!open) {
+		return (
+			<div>
+				<Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>
+					<IconShieldCheck className="mr-1.5 size-4" aria-hidden="true" />
+					{t("settings.contracts.reviews.sundayRest.acknowledge", "Document review…")}
+				</Button>
+			</div>
+		);
+	}
+	return (
+		<form
+			className="grid gap-3 sm:grid-cols-2"
+			onSubmit={(event) => {
+				event.preventDefault();
+				event.stopPropagation();
+				void form.handleSubmit();
+			}}
+		>
+			<p className="text-muted-foreground text-sm sm:col-span-2">
+				{t(
+					"settings.contracts.reviews.sundayRest.hint",
+					"Documenting a review does not count as a free Sunday. Plan free Sundays to bring the employee back within the minimum.",
+				)}
+			</p>
+			<form.Field
+				name="reason"
+				validators={{
+					onSubmit: ({ value }) =>
+						value.trim()
+							? undefined
+							: t(
+									"settings.contracts.reviews.sundayRest.reasonRequired",
+									"Explain what you reviewed and why.",
+								),
+				}}
+			>
+				{(field) => (
+					<div className="space-y-1.5 sm:col-span-2">
+						<Label htmlFor={`sunday-rest-reason-${review.findingId}`}>
+							{t("settings.contracts.reviews.sundayRest.reason", "What you reviewed and why")}
+						</Label>
+						<Textarea
+							id={`sunday-rest-reason-${review.findingId}`}
+							value={field.state.value}
+							onChange={(event) => field.handleChange(event.target.value)}
+							maxLength={1000}
+							aria-invalid={field.state.meta.errors.length > 0}
+						/>
+						{field.state.meta.errors.length > 0 ? (
+							<p className="text-destructive text-xs">{field.state.meta.errors.join(" ")}</p>
+						) : null}
+					</div>
+				)}
+			</form.Field>
+			<form.Field name="legalNote">
+				{(field) => (
+					<div className="space-y-1.5 sm:col-span-2">
+						<Label htmlFor={`sunday-rest-legal-${review.findingId}`}>
+							{t("settings.contracts.reviews.sundayRest.legalNote", "Legal note (optional)")}
+						</Label>
+						<Input
+							id={`sunday-rest-legal-${review.findingId}`}
+							value={field.state.value}
+							onChange={(event) => field.handleChange(event.target.value)}
+							maxLength={500}
+						/>
+					</div>
+				)}
+			</form.Field>
+			<div className="flex gap-2 sm:col-span-2">
+				<Button type="submit" size="sm" disabled={mutation.isPending}>
+					{mutation.isPending ? (
+						<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+					) : (
+						<IconShieldCheck className="mr-1.5 size-4" aria-hidden="true" />
+					)}
+					{t("settings.contracts.reviews.sundayRest.confirm", "Document review")}
+				</Button>
+				<Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
+					{t("common.cancel", "Cancel")}
+				</Button>
+			</div>
+		</form>
+	);
+}

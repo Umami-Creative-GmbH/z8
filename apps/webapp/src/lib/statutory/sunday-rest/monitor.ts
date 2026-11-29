@@ -27,11 +27,7 @@ import type { StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { type AnnualSundayJudgement, judgeAnnualFreeSundays, sundaysOfYear } from "./annual";
 import { type SundayRestPlannedShift, sundayRestDays } from "./days";
-import {
-	loadSundayRestFacts,
-	type SundayRestReader,
-	type SundayRestShiftStatus,
-} from "./facts";
+import { loadSundayRestFacts, type SundayRestReader, type SundayRestShiftStatus } from "./facts";
 
 export const sundayRestFindingKinds = ["arbzg_free_sundays_annual"] as const;
 export type SundayRestFindingKind = (typeof sundayRestFindingKinds)[number];
@@ -137,8 +133,10 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 				unknownSundays: judgement.unknownSundays,
 			},
 		},
-		// What the decision rests on: which Sundays are worked or still unknown, and the minimum.
-		// Not `now`: a Sunday passing as planned changes nothing.
+		// What the decision rests on: which Sundays are worked, of how many covered, against which
+		// minimum. Not `now`, and not which Sundays are still unknown: a roster covering them with
+		// free days changes nothing documented, and Scheduling (its schedule) and the review inbox
+		// (the published roster) see the same worked Sundays alike.
 		inputFingerprint: statutoryInputFingerprint({
 			kind,
 			employeeId: base.employeeId,
@@ -146,7 +144,6 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 			coveredSundays: judgement.coveredSundays,
 			requiredFreeSundays: judgement.requiredFreeSundays,
 			worked: judgement.worked.map(String),
-			unknown: judgement.unknown.map(String),
 		}),
 		acknowledgementKind: "arbzg_sunday_rest_review",
 		provisional: judgement.provisional,
@@ -194,7 +191,7 @@ export async function evaluateSundayRestFindings(
 	const tiers = request.preferences ?? DEFAULT_STATUTORY_PREFERENCES;
 
 	const findings: SundayRestFinding[] = [];
-	for (const employeeId of [...new Set(request.employeeIds)].sort()) {
+	for (const employeeId of facts.employeeIds) {
 		const contracts = facts.contracts.get(employeeId);
 		const birthday = facts.birthdays.get(employeeId) ?? null;
 		const proposals = employeeProposedShifts(

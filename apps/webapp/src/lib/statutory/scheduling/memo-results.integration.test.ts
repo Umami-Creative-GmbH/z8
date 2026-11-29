@@ -107,6 +107,13 @@ describe("memoized statutory runs find what unmemoized runs find (PostgreSQL)", 
 			endsOn: "2027-03-03",
 		});
 		const candidates = [minijobber, seasonal, student, onCallWorker, minor, apprentice];
+		// ArbZG § 11 (#2123): an adult employed from 1 January to 14 March 2027 (11 Sundays, 4 to
+		// stay free) who worked 8 of them, so the annual minimum is out of reach.
+		const sundayWorker = await fx.employee(org, "sundays");
+		await fx.stint(sundayWorker, "employee", "2026-12-31T23:00:00Z", "2027-03-14T23:00:00Z");
+		for (const sunday of ["01-03", "01-10", "01-17", "01-24", "01-31", "02-07", "02-14", "02-21"]) {
+			await youth.work(org, sundayWorker, `2027-${sunday}`, "10:00", 240);
+		}
 
 		// Published, except the minor's Thursday and Friday and the apprentice's exam-day shift. The
 		// minor's 11 h shift spans exceed 10 h.
@@ -145,7 +152,7 @@ describe("memoized statutory runs find what unmemoized runs find (PostgreSQL)", 
 			organizationId: org.id,
 			timezone: org.timezone,
 			window: WINDOW,
-			employeeIds: candidates.map((who) => who.employeeId),
+			employeeIds: [...candidates, sundayWorker].map((who) => who.employeeId),
 			now,
 		};
 		// An org admin acknowledges the working student's lecture week as shown.

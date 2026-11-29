@@ -1,0 +1,163 @@
+/**
+ * The review-inbox projection of the ArbZG § 11 Sunday and holiday rest monitor (#2123): recorded
+ * work and published shifts of the organization's current roster, drafts never counted, so a
+ * Sunday worked without any shift is caught too. A future day is covered by a roster up to the
+ * organization's last published shift ("roster published through"); later days are unknown.
+ * Org admins only: the items carry full findings with their input fingerprints.
+ */
+import { employee } from "@/db/schema";
+import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
+import { attachAcknowledgementStates } from "../acknowledgements";
+import { employeeDisplayNames } from "../employee-display-names";
+import { loadOrganizationStatutoryPreferences } from "../preferences";
+import { statutoryReviewWindow } from "../review-window";
+import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
+import { evaluateSundayRestFindings, type SundayRestFinding } from "./monitor";
+
+export interface SundayRestReviewItem {
+	readonly employeeId: string;
+	/** Empty when listed without names (counts only). */
+	readonly employeeName: string;
+	readonly finding: SundayRestFinding;
+}
+
+/** The review projection's findings for `employeeIds` (null: the current roster), no acknowledgements. */
+export async function evaluateSundayRestReviewFindings(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly now: Instant;
+		readonly employeeIds?: readonly string[] | null;
+	},
+): Promise<SundayRestFinding[]> {
+	const employeeIds =
+		input.employeeIds ??
+		(
+			await db
+				.select({ id: employee.id })
+				.from(employee)
+				.where(onCurrentRoster(input.organizationId, employee, input.now))
+		).map((row) => row.id);
+	if (employeeIds.length === 0) return [];
+	const today = plainDateAt(input.now, input.timezone);
+	const publishedThrough = await loadRosterPublishedThrough(db, input);
+	const coveredEnd =
+		publishedThrough && publishedThrough.until(today).sign <= 0
+			? publishedThrough.add({ days: 1 })
+			: today;
+	return evaluateSundayRestFindings(db, {
+		organizationId: input.organizationId,
+		timezone: input.timezone,
+		window: statutoryReviewWindow(today),
+		employeeIds,
+		shiftStatuses: ["published"],
+		coveredFuture: { start: today.toString(), endExclusive: coveredEnd.toString() },
+		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
+		now: input.now,
+	});
+}
+
+/**
+ * Open (and documented) Sunday rest findings for Settings → Contracts → Reviews & Conflicts, with
+ * their acknowledgement state, ordered by period and name.
+ */
+export async function listSundayRestReviewItems(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly now: Instant;
+		/** The current roster when the caller has read it; read here otherwise. */
+		readonly employeeIds?: readonly string[] | null;
+		/** False: leave names empty (counts only). */
+		readonly withNames?: boolean;
+	},
+): Promise<SundayRestReviewItem[]> {
+	const findings = await attachAcknowledgementStates(
+		db,
+		input.organizationId,
+		await evaluateSundayRestReviewFindings(db, input),
+	);
+	const names =
+		input.withNames === false
+			? new Map<string, string>()
+			: await employeeDisplayNames(db, input.organizationId, [
+					...new Set(findings.map((finding) => finding.employeeId)),
+				]);
+	return findings
+		.map((finding) => ({
+			employeeId: finding.employeeId,
+			employeeName:
+				input.withNames === false ? "" : names.get(finding.employeeId) || finding.employeeId,
+			finding,
+		}))
+		.toSorted(
+			(a, b) =>
+				a.finding.periodStart.localeCompare(b.finding.periodStart) ||
+				a.employeeName.localeCompare(b.employeeName) ||
+				a.finding.id.localeCompare(b.finding.id),
+		);
+}
+
+/** One Sunday rest finding as Reviews & Conflicts shows it to org admins: days and dates only. */
+export interface SundayRestReview {
+	readonly findingId: string;
+	readonly employeeId: string;
+	readonly employeeName: string;
+	readonly kind: SundayRestFinding["kind"];
+	readonly subjectKey: string;
+	readonly severity: SundayRestFinding["severity"];
+	readonly legalReference: string;
+	readonly workedSundays: number;
+	readonly workableSundays: number;
+	readonly requiredFreeSundays: number | null;
+	readonly coveredSundays: number | null;
+	readonly unknownSundays: number | null;
+	readonly provisional: boolean;
+	readonly evidence: { readonly start: string; readonly endExclusive: string } | null;
+	readonly acknowledgementStatus: "none" | "current" | "stale";
+	readonly inputFingerprint: string;
+}
+
+function factNumber(finding: SundayRestFinding, name: string): number | null {
+	const value = finding.adminDetail?.facts?.[name];
+	return typeof value === "number" ? value : null;
+}
+
+/** The org-admin review list of Settings → Contracts → Reviews & Conflicts. */
+export async function listSundayRestReviews(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly now: Instant;
+		/** Also list findings a current acknowledgement documents. */
+		readonly includeAcknowledged?: boolean;
+	},
+): Promise<SundayRestReview[]> {
+	const items = await listSundayRestReviewItems(db, input);
+	return items
+		.filter(
+			(item) => input.includeAcknowledged || item.finding.acknowledgement?.status !== "current",
+		)
+		.map(({ employeeName, finding }) => ({
+			findingId: finding.id,
+			employeeId: finding.employeeId,
+			employeeName,
+			kind: finding.kind,
+			subjectKey: finding.subjectKey,
+			severity: finding.severity,
+			legalReference: finding.legalReference,
+			workedSundays: finding.summary.used?.value ?? 0,
+			workableSundays: finding.summary.limit?.value ?? 0,
+			requiredFreeSundays: factNumber(finding, "requiredFreeSundays"),
+			coveredSundays: factNumber(finding, "coveredSundays"),
+			unknownSundays: factNumber(finding, "unknownSundays"),
+			provisional: finding.provisional ?? false,
+			evidence: finding.evidence ?? null,
+			acknowledgementStatus: finding.acknowledgement?.status ?? "none",
+			inputFingerprint: finding.inputFingerprint,
+		}));
+}
