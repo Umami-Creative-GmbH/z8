@@ -183,6 +183,59 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		expect((await sundayItems(org)).items[0]).toMatchObject({ acknowledgementStatus: "stale" });
 	});
 
+	it("keeps a finding documented when a planned Sunday is not worked, until a new one is", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		await workSundays(org, worker, 38);
+		const publishSunday = (date: string) =>
+			seed.shift(org, worker, {
+				subareaId,
+				creatorUserId: planner.userId,
+				date,
+				startTime: "08:00",
+				endTime: "12:00",
+				status: "published",
+			});
+		await publishSunday("2026-11-22");
+		const [shown] = await listSundayRestReviewItems(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now: NOW,
+		});
+		if (!shown) throw new Error("no finding shown");
+		expect(shown.finding.summary.used).toMatchObject({ value: 39 });
+		await acknowledgeSundayRestFinding(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			actorUserId: hr.userId,
+			employeeId: worker.employeeId,
+			findingKind: "arbzg_free_sundays_annual",
+			subjectKey: "2026",
+			expectedFingerprint: shown.finding.inputFingerprint,
+			reason: "Trade fair season agreed with the works council",
+			now: NOW,
+		});
+
+		// The planned Sunday passed without work (the employee was sick): fewer worked Sundays.
+		const nextWeek = localInstant("2026-11-25", "11:00", "Europe/Berlin");
+		const status = async () =>
+			(
+				await listSundayRestReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: nextWeek,
+				})
+			).map((item) => [item.finding.summary.used?.value, item.finding.acknowledgement?.status]);
+		expect(await status()).toEqual([[38, "current"]]);
+
+		// A Sunday the acknowledgement never saw is planned: it documents other figures now.
+		await publishSunday("2026-11-29");
+		expect(await status()).toEqual([[39, "stale"]]);
+	});
+
 	it("refuses to document a finding the monitor no longer reports", async () => {
 		const org = await fx.organization("a");
 		const hr = await fx.user("hr");

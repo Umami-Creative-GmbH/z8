@@ -440,7 +440,10 @@ them. The summary holds worked Sundays (`used`) against Sundays that may be work
 definite); `evidence` holds the dates the finding knows, up to the first unknown Sunday. Neither
 lowers a severity. The fingerprint covers the worked Sundays, covered Sundays and the requirement,
 not which Sundays are still unknown, so a roster covering them with free days leaves an
-acknowledgement current; another worked Sunday makes it stale. Scheduling also counts draft shifts
+acknowledgement current. The acknowledgement records the worked Sundays it documents: fewer worked
+Sundays leave it current (a planned Sunday nobody worked, say when the employee was sick, is free
+once it passed), a worked Sunday it never saw makes it stale, and so does a change of the covered
+Sundays or the requirement. Scheduling also counts draft shifts
 and proposals as worked: a Sunday planned there is new evidence, so an acknowledgement given in the
 inbox shows stale in Scheduling until it is reviewed again. An org admin documents a review with a
 reason (`arbzg_sunday_rest_review`). The review inbox judges the previous calendar year too

@@ -9,12 +9,17 @@
 import { employee } from "@/db/schema";
 import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
-import { attachAcknowledgementStates } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
-import { evaluateSundayRestFindings, type SundayRestFinding } from "./monitor";
+import {
+	evaluateSundayRestFindings,
+	type JudgedSundayRestFinding,
+	judgeSundayRestFindings,
+	type SundayRestEvaluationRequest,
+	type SundayRestFinding,
+} from "./monitor";
 
 export interface SundayRestReviewItem {
 	readonly employeeId: string;
@@ -36,16 +41,27 @@ function sundayRestReviewWindow(today: PlainDate): { start: string; endExclusive
 	return { ...window, start: today.with({ year: today.year - 1, month: 1, day: 1 }).toString() };
 }
 
-/** The review projection's findings for `employeeIds` (null: the current roster), no acknowledgements. */
-export async function evaluateSundayRestReviewFindings(
+interface SundayRestReviewInput {
+	readonly organizationId: string;
+	readonly timezone: string;
+	readonly now: Instant;
+	/** The current roster when null or left out. */
+	readonly employeeIds?: readonly string[] | null;
+}
+
+/** The review projection's findings, without acknowledgement states, with what a review documents. */
+export async function judgeSundayRestReviewFindings(
 	db: SundayRestReader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly employeeIds?: readonly string[] | null;
-	},
-): Promise<SundayRestFinding[]> {
+	input: SundayRestReviewInput,
+): Promise<JudgedSundayRestFinding[]> {
+	const request = await sundayRestReviewRequest(db, input);
+	return request ? judgeSundayRestFindings(db, request) : [];
+}
+
+async function sundayRestReviewRequest(
+	db: SundayRestReader,
+	input: SundayRestReviewInput,
+): Promise<SundayRestEvaluationRequest | null> {
 	const employeeIds =
 		input.employeeIds ??
 		(
@@ -54,14 +70,14 @@ export async function evaluateSundayRestReviewFindings(
 				.from(employee)
 				.where(onCurrentRoster(input.organizationId, employee, input.now))
 		).map((row) => row.id);
-	if (employeeIds.length === 0) return [];
+	if (employeeIds.length === 0) return null;
 	const today = plainDateAt(input.now, input.timezone);
 	const publishedThrough = await loadRosterPublishedThrough(db, input);
 	const coveredEnd =
 		publishedThrough && publishedThrough.until(today).sign <= 0
 			? publishedThrough.add({ days: 1 })
 			: today;
-	return evaluateSundayRestFindings(db, {
+	return {
 		organizationId: input.organizationId,
 		timezone: input.timezone,
 		window: sundayRestReviewWindow(today),
@@ -70,7 +86,7 @@ export async function evaluateSundayRestReviewFindings(
 		coveredFuture: { start: today.toString(), endExclusive: coveredEnd.toString() },
 		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
 		now: input.now,
-	});
+	};
 }
 
 /**
@@ -79,21 +95,13 @@ export async function evaluateSundayRestReviewFindings(
  */
 export async function listSundayRestReviewItems(
 	db: SundayRestReader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		/** The current roster when the caller has read it; read here otherwise. */
-		readonly employeeIds?: readonly string[] | null;
+	input: SundayRestReviewInput & {
 		/** False: leave names empty (counts only). */
 		readonly withNames?: boolean;
 	},
 ): Promise<SundayRestReviewItem[]> {
-	const findings = await attachAcknowledgementStates(
-		db,
-		input.organizationId,
-		await evaluateSundayRestReviewFindings(db, input),
-	);
+	const request = await sundayRestReviewRequest(db, input);
+	const findings = request ? await evaluateSundayRestFindings(db, request) : [];
 	const names =
 		input.withNames === false
 			? new Map<string, string>()

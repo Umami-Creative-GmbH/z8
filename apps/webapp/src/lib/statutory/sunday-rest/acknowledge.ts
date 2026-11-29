@@ -3,7 +3,8 @@
  * finding is recomputed here in the review projection (recorded work and published shifts) and its
  * own subject and fingerprint are recorded; the client's fingerprint is only a precondition, so
  * nobody documents figures they never saw. An acknowledgement documents a review: it never counts
- * as a free Sunday or a replacement day, and new worked Sundays make it stale.
+ * as a free Sunday or a replacement day. Its metadata records the worked Sundays it documents: a
+ * Sunday worked beyond them makes it stale, fewer worked Sundays do not.
  */
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
@@ -13,7 +14,7 @@ import {
 	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
-import { evaluateSundayRestReviewFindings } from "./views";
+import { judgeSundayRestReviewFindings } from "./views";
 
 export type SundayRestAcknowledgementRefusal =
 	| "sunday_rest_finding_not_open"
@@ -35,18 +36,19 @@ export async function acknowledgeSundayRestFinding(
 		readonly now: Instant;
 	},
 ): Promise<StatutoryAcknowledgementRecord> {
-	const findings = await evaluateSundayRestReviewFindings(db, {
+	const judged = await judgeSundayRestReviewFindings(db, {
 		organizationId: input.organizationId,
 		timezone: input.timezone,
 		now: input.now,
 		employeeIds: [input.employeeId],
 	});
-	const finding = findings.find(
-		(candidate) =>
-			candidate.kind === input.findingKind && candidate.subjectKey === input.subjectKey,
-	);
+	const { finding, review } =
+		judged.find(
+			({ finding: candidate }) =>
+				candidate.kind === input.findingKind && candidate.subjectKey === input.subjectKey,
+		) ?? {};
 	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
+	if (!finding || !review || !subject) {
 		throw new ValidationError({
 			message: "This Sunday rest finding is no longer open",
 			field: "subjectKey",
@@ -73,6 +75,8 @@ export async function acknowledgeSundayRestFinding(
 			provisional: finding.provisional ?? false,
 			workedSundays: finding.summary.used?.value ?? null,
 			workableSundays: finding.summary.limit?.value ?? null,
+			// What the review documents: a worked Sunday beyond these makes it stale.
+			...review,
 		},
 	});
 }

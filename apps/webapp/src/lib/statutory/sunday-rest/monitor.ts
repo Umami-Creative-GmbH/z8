@@ -18,8 +18,16 @@
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import { type Instant, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
+import {
+	loadStatutoryAcknowledgementStates,
+	statutoryAcknowledgementSubjectOf,
+} from "../acknowledgements";
 import { employeeProposedShifts } from "../employee-time";
-import { type StatutoryFinding, statutoryFindingId } from "../finding";
+import {
+	type StatutoryFinding,
+	type StatutoryFindingAcknowledgement,
+	statutoryFindingId,
+} from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { DEFAULT_STATUTORY_PREFERENCES, type StatutoryPreferences } from "../preferences";
 import type { StatutoryProposedShift } from "../scheduling/contributor";
@@ -27,6 +35,7 @@ import type { StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { type AnnualSundayJudgement, judgeAnnualFreeSundays, sundaysOfYear } from "./annual";
 import { type SundayRestPlannedShift, sundayRestDays } from "./days";
+import { type SundayRestDocumentedReview, sundayRestAcknowledgementStatus } from "./documented-review";
 import { loadSundayRestFacts, type SundayRestReader, type SundayRestShiftStatus } from "./facts";
 
 export const sundayRestFindingKinds = ["arbzg_free_sundays_annual"] as const;
@@ -135,9 +144,11 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
 		// minimum. Not `now`, and not which Sundays are still unknown: a roster covering them with
-		// free days changes nothing documented. Scheduling also counts draft shifts and proposals as
-		// worked, so a Sunday planned there is new evidence: an acknowledgement given in the review
-		// inbox (published shifts only) shows stale in Scheduling until it is documented again.
+		// free days changes nothing documented. Fewer worked Sundays change it too, but leave the
+		// acknowledgement current (`sundayRestAcknowledgementStatus`). Scheduling also counts draft
+		// shifts and proposals as worked, so a Sunday planned there is new evidence: an
+		// acknowledgement given in the review inbox (published shifts only) shows stale in
+		// Scheduling until it is documented again.
 		inputFingerprint: statutoryInputFingerprint({
 			kind,
 			employeeId: base.employeeId,
@@ -169,10 +180,47 @@ function proposedPlans(
 	}));
 }
 
+/** A finding with the figures an acknowledgement of it documents. */
+export interface JudgedSundayRestFinding {
+	readonly finding: SundayRestFinding;
+	readonly review: SundayRestDocumentedReview;
+}
+
+/**
+ * The monitor's findings with their acknowledgement state, judged beyond the fingerprint
+ * (`sundayRestAcknowledgementStatus`), so Scheduling, Staffing and the review inbox all agree.
+ */
 export async function evaluateSundayRestFindings(
 	db: SundayRestReader,
 	request: SundayRestEvaluationRequest,
 ): Promise<SundayRestFinding[]> {
+	const judged = await judgeSundayRestFindings(db, request);
+	const states = await loadStatutoryAcknowledgementStates(db, {
+		organizationId: request.organizationId,
+		subjects: judged.flatMap(({ finding }) => {
+			const subject = statutoryAcknowledgementSubjectOf(finding);
+			return subject ? [{ ...subject, inputFingerprint: finding.inputFingerprint }] : [];
+		}),
+	});
+	return judged.map(({ finding, review }) => {
+		const subject = statutoryAcknowledgementSubjectOf(finding);
+		if (!subject) return finding;
+		const state = states.get(subject);
+		const acknowledgement: StatutoryFindingAcknowledgement = {
+			status: sundayRestAcknowledgementStatus(review, state),
+			acknowledgedAt: state.latest?.acknowledgedAt ?? null,
+			acknowledgedBy: state.latest?.acknowledgedBy ?? null,
+			reason: state.latest?.reason ?? null,
+		};
+		return { ...finding, acknowledgement };
+	});
+}
+
+/** The monitor's findings, without acknowledgement states. */
+export async function judgeSundayRestFindings(
+	db: SundayRestReader,
+	request: SundayRestEvaluationRequest,
+): Promise<JudgedSundayRestFinding[]> {
 	if (request.employeeIds.length === 0) return [];
 	const years = yearsOf(request.window);
 	const first = years[0] as number;
@@ -191,7 +239,7 @@ export async function evaluateSundayRestFindings(
 	});
 	const tiers = request.preferences ?? DEFAULT_STATUTORY_PREFERENCES;
 
-	const findings: SundayRestFinding[] = [];
+	const findings: JudgedSundayRestFinding[] = [];
 	for (const employeeId of facts.employeeIds) {
 		const contracts = facts.contracts.get(employeeId);
 		const birthday = facts.birthdays.get(employeeId) ?? null;
@@ -224,7 +272,16 @@ export async function evaluateSundayRestFindings(
 						: null,
 			});
 			const finding = judgement ? annualFinding(base, judgement) : null;
-			if (finding) findings.push(finding);
+			if (judgement && finding) {
+				findings.push({
+					finding,
+					review: {
+						workedSundayDates: judgement.worked.map(String),
+						coveredSundays: judgement.coveredSundays,
+						requiredFreeSundays: judgement.requiredFreeSundays,
+					},
+				});
+			}
 		}
 	}
 	return findings;
