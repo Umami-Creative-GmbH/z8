@@ -152,6 +152,7 @@ const commitEmployeeContractChangeSchema = z.strictObject({
 	onCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	onCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),
 	onCallFrame: onCallFrameSchema.nullable().optional(),
+	onCallFrameDisplayed: onCallFrameSchema.nullable().optional(),
 	probationStartsOn: z.date().nullable().optional(),
 	probationEndsOn: z.date().nullable().optional(),
 	changeReason: z.string().max(500).nullable().optional(),

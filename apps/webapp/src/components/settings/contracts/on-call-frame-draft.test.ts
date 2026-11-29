@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	changedOnCallFrame,
 	draftRowsToOnCallFrame,
+	onCallFrameSubmission,
 	onCallFrameToDraftRows,
 } from "./on-call-frame-draft";
 
@@ -77,5 +78,25 @@ describe("submitting the frame of a dated contract change", () => {
 		expect(changedOnCallFrame([{ weekday: "3", start: "09:00", end: "10:00" }], [])).toEqual([
 			{ weekday: 3, startMinute: 540, endMinute: 600 },
 		]);
+	});
+});
+
+describe("the frame fields of a dated contract change (#2132)", () => {
+	const prefilled = onCallFrameToDraftRows([{ weekday: 1, startMinute: 480, endMinute: 720 }]);
+
+	it("sends an untouched frame only as the displayed fallback", () => {
+		expect(onCallFrameSubmission(prefilled, prefilled)).toEqual({
+			onCallFrameDisplayed: [{ weekday: 1, startMinute: 480, endMinute: 720 }],
+		});
+	});
+
+	it("sends an edited frame as the frame and no fallback", () => {
+		expect(
+			onCallFrameSubmission([{ weekday: "1", start: "08:00", end: "13:00" }], prefilled),
+		).toEqual({ onCallFrame: [{ weekday: 1, startMinute: 480, endMinute: 780 }] });
+	});
+
+	it("sends a cleared frame as not recorded", () => {
+		expect(onCallFrameSubmission([], prefilled)).toEqual({ onCallFrame: [] });
 	});
 });

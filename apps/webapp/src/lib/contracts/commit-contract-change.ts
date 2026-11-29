@@ -88,6 +88,12 @@ export interface CommitContractChangeInput {
 	 * clear it; `[]` or null records "not recorded".
 	 */
 	readonly onCallFrame?: OnCallFrame | null;
+	/**
+	 * The frame the editor displayed, sent when `onCallFrame` is omitted. Used only when the new terms
+	 * are on-call and the confirmed terms in force at valid-from are not, so an untouched frame the
+	 * admin saw is recorded instead of being dropped.
+	 */
+	readonly onCallFrameDisplayed?: OnCallFrame | null;
 	readonly probationStartsOn?: Date | null;
 	readonly probationEndsOn?: Date | null;
 	readonly changeReason?: string | null;
@@ -394,9 +400,11 @@ export async function commitContractChangeInTx(
 		onCallFrame:
 			input.onCallFrame !== undefined
 				? input.onCallFrame
-				: scheduleSource === "on_call" && priorConfirmed?.scheduleSource === "on_call"
-					? priorConfirmed.onCallFrame
-					: null,
+				: scheduleSource !== "on_call"
+					? null
+					: priorConfirmed?.scheduleSource === "on_call"
+						? priorConfirmed.onCallFrame
+						: (input.onCallFrameDisplayed ?? null),
 		requireKindWhenOnCall: true,
 	});
 

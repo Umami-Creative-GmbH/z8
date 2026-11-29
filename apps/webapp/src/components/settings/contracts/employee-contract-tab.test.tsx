@@ -279,6 +279,9 @@ describe("EmployeeContractTab & ScopedManagerPolicyCard (#1930)", () => {
 		fireEvent.click(await screen.findByRole("button", { name: "Preview change" }));
 		await waitFor(() => expect(mocks.previewEmployeeContractChangeAction).toHaveBeenCalledTimes(1));
 		expect(mocks.previewEmployeeContractChangeAction.mock.calls[0][0].onCallFrame).toBeUndefined();
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[0][0].onCallFrameDisplayed).toEqual(
+			[{ weekday: 1, startMinute: 480, endMinute: 720 }],
+		);
 
 		fireEvent.change(screen.getByLabelText("Until"), { target: { value: "13:00" } });
 		fireEvent.click(screen.getByRole("button", { name: "Preview change" }));

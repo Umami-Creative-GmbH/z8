@@ -293,6 +293,57 @@ describe("on-call frame on terms and templates (PostgreSQL, #2132)", () => {
 		expect(rows[0].on_call_frame).toEqual([]);
 	});
 
+	it("keeps an untouched frame from the on-call terms at valid-from, else records the displayed one", async () => {
+		const { employeeId } = await seedEmployee("displayed", "F-D");
+		await onCallTerms(employeeId, "2026-02-01", weekdayMornings);
+		await onCallTerms(employeeId, "2026-04-01", overnight);
+
+		// Terms at valid-from are on-call: their frame wins over the older frame shown for an as-of date.
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-05-01",
+			scheduleSource: "on_call",
+			onCallHoursKind: "unspecified",
+			onCallFrameDisplayed: weekdayMornings,
+		});
+		expect(await frameOn(employeeId, "2026-05-10")).toEqual(overnight);
+
+		// Terms at valid-from are not on-call: the frame the editor displayed is recorded.
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-06-01",
+			scheduleSource: "published_shifts",
+		});
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-07-01",
+			scheduleSource: "on_call",
+			onCallHoursKind: "unspecified",
+			onCallDailyMinutes: 240,
+			onCallFrameDisplayed: weekdayMornings,
+		});
+		expect(await frameOn(employeeId, "2026-07-10")).toEqual(weekdayMornings);
+
+		// The displayed frame is only a fallback and passes the same frame rules.
+		await expect(
+			commitContractChange(db, {
+				organizationId: ORG_ID,
+				employeeId,
+				actorUserId: ADMIN_USER_ID,
+				validFromDate: "2026-08-01",
+				scheduleSource: "published_shifts",
+				onCallFrameDisplayed: weekdayMornings,
+			}),
+		).resolves.toBeDefined();
+		expect(await frameOn(employeeId, "2026-08-10")).toBeUndefined();
+	});
+
 	it("stores a template default frame and copies it into terms created from the template", async () => {
 		const { employeeId } = await seedEmployee("tpl", "F-T");
 		await onCallTerms(employeeId, "2026-02-01");

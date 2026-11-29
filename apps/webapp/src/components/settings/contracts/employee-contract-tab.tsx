@@ -85,7 +85,7 @@ import {
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
 import {
-	changedOnCallFrame,
+	onCallFrameSubmission,
 	type OnCallFrameDraftRow,
 	onCallFrameToDraftRows,
 } from "./on-call-frame-draft";
@@ -117,7 +117,8 @@ interface ChangePanelFormValues {
 
 /**
  * `initialFrameRows` are the frame rows the form was prefilled with (the terms shown for the as-of
- * date); an unchanged frame is omitted so the writer keeps the frame in force at `validFromDate`.
+ * date); an unchanged frame is sent only as the displayed fallback, so the writer keeps the frame of
+ * on-call terms in force at `validFromDate` and records the displayed frame otherwise.
  */
 function buildChangePayload(
 	employeeId: string,
@@ -159,7 +160,9 @@ function buildChangePayload(
 		onCallHoursKind: isOnCall ? values.onCallHoursKind : null,
 		onCallWeeklyMinutes,
 		onCallDailyMinutes,
-		onCallFrame: isOnCall ? changedOnCallFrame(values.onCallFrameRows, initialFrameRows) : [],
+		...(isOnCall
+			? onCallFrameSubmission(values.onCallFrameRows, initialFrameRows)
+			: { onCallFrame: [] }),
 		changeReason: values.changeReason.trim() || null,
 	};
 }

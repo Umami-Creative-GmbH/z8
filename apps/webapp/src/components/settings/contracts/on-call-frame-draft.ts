@@ -56,3 +56,17 @@ export function changedOnCallFrame(
 	}
 	return current.frame;
 }
+
+/**
+ * The frame fields of a dated contract change. An edited frame is sent as `onCallFrame`. An
+ * untouched one is sent only as `onCallFrameDisplayed`: the writer keeps the frame of the on-call
+ * terms in force at valid-from, and records the displayed frame when those terms are not on-call.
+ */
+export function onCallFrameSubmission(
+	rows: readonly OnCallFrameDraftRow[],
+	initialRows: readonly OnCallFrameDraftRow[],
+): { onCallFrame: OnCallFrame } | { onCallFrameDisplayed: OnCallFrame } {
+	const changed = changedOnCallFrame(rows, initialRows);
+	if (changed !== undefined) return { onCallFrame: changed };
+	return { onCallFrameDisplayed: draftRowsToOnCallFrame(initialRows).frame };
+}
