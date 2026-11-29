@@ -87,6 +87,11 @@ export interface OnCallEvaluationRequest {
 	 * Left out: drafts count too, as planners see them.
 	 */
 	readonly publishedShiftsOnly?: boolean;
+	/**
+	 * Leave out the notices that judge the terms rather than a shift or week (no frame recorded),
+	 * for callers that never show them.
+	 */
+	readonly omitTermsNotices?: boolean;
 	readonly preferences?: StatutoryPreferences;
 	/** Notification instant of unpublished shifts and "today" for completed weeks and days. */
 	readonly now: Instant;
@@ -830,7 +835,9 @@ export async function evaluateOnCallFindings(
 			);
 		}
 
-		findings.push(...frameUnrecordedFindings(base, terms, windowStart, windowEnd));
+		if (!request.omitTermsNotices) {
+			findings.push(...frameUnrecordedFindings(base, terms, windowStart, windowEnd));
+		}
 	}
 	return findings;
 }

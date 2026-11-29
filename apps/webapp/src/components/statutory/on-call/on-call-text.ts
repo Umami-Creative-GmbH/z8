@@ -116,6 +116,26 @@ export function onCallFindingText(
 	}
 }
 
+/**
+ * The note above an employee's findings: an all-clear only when every check could run. With no
+ * frame recorded for part of the period Z8 cannot check calls against it, and cannot tell whether
+ * the employer set one. Null when the listed findings speak for themselves.
+ */
+export function onCallFindingsNote(
+	findings: readonly { readonly kind: string; readonly severity: string }[],
+	t: Translate,
+): string | null {
+	if (findings.some((finding) => finding.kind === "on_call_frame_unrecorded")) {
+		return t(
+			"common.onCall.frameNotChecked",
+			"No time frame (reference days and hours) is recorded in Z8 for all or part of this period, so Z8 cannot check calls against it there.",
+		);
+	}
+	return findings.some((finding) => finding.severity !== "info")
+		? null
+		: t("common.onCall.noFindings", "No on-call rule is at risk.");
+}
+
 export function onCallExclusionText(reason: OnCallReferenceExclusionReason, t: Translate): string {
 	switch (reason) {
 		case "not_employed":

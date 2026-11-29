@@ -390,6 +390,7 @@
         "timezone": "Times in {timezone}",
         "title": "Time frame for calls (reference days and hours)"
       },
+      "frameNotChecked": "No time frame (reference days and hours) is recorded in Z8 for all or part of this period, so Z8 cannot check calls against it there.",
       "hoursKind": {
         "exact": "Exactly agreed weekly hours",
         "maximum": "Maximum weekly hours (down to −20 %)",

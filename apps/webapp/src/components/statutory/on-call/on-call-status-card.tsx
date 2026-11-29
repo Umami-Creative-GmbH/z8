@@ -28,6 +28,7 @@ import {
 	formatOnCallFrame,
 	formatOnCallMinutes,
 	onCallFindingText,
+	onCallFindingsNote,
 	onCallHoursKindText,
 } from "./on-call-text";
 
@@ -107,6 +108,7 @@ export function OnCallStatusCard({
 				<OnCallFindingsSection
 					employeeId={employeeId}
 					findings={data.findings.filter((finding) => finding.severity !== "info")}
+					note={onCallFindingsNote(data.findings, t)}
 					day={day}
 				/>
 
@@ -247,10 +249,12 @@ function OnCallFrameSection({
 function OnCallFindingsSection({
 	employeeId,
 	findings,
+	note,
 	day,
 }: {
 	readonly employeeId: string;
 	readonly findings: OnCallStatus["findings"];
+	readonly note: string | null;
 	readonly day: FormatDay;
 }) {
 	const { t } = useTranslate();
@@ -259,11 +263,8 @@ function OnCallFindingsSection({
 			<h3 id={`on-call-findings-${employeeId}`} className="font-medium text-sm">
 				{t("common.onCall.findingsTitle", "Checks of the last and next four weeks")}
 			</h3>
-			{findings.length === 0 ? (
-				<p className="text-muted-foreground text-sm">
-					{t("common.onCall.noFindings", "No on-call rule is at risk.")}
-				</p>
-			) : (
+			{note ? <p className="text-muted-foreground text-sm">{note}</p> : null}
+			{findings.length === 0 ? null : (
 				<ul className="space-y-1.5 text-sm">
 					{findings.map((finding) => (
 						<li key={finding.id} className="flex flex-wrap items-center gap-2">

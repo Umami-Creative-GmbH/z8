@@ -390,6 +390,7 @@
         "timezone": "Zeiten in {timezone}",
         "title": "Zeitrahmen für Abrufe (Referenztage und -stunden)"
       },
+      "frameNotChecked": "Für diesen Zeitraum ist in Z8 ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, daher kann Z8 Abrufe dort nicht daran prüfen.",
       "hoursKind": {
         "exact": "Exakt vereinbarte Wochenstunden",
         "maximum": "Maximale Wochenstunden (bis zu −20 %)",

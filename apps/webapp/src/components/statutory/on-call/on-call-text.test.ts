@@ -4,7 +4,7 @@ import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/typ
 import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
 import deCommon from "../../../../messages/common/de.json";
 import enCommon from "../../../../messages/common/en.json";
-import { formatOnCallFrame, onCallFindingText } from "./on-call-text";
+import { formatOnCallFrame, onCallFindingsNote, onCallFindingText } from "./on-call-text";
 
 /** Returns the key, so the test sees which text was chosen. */
 const t = ((key: string) => key) as unknown as Parameters<typeof onCallFindingText>[1];
@@ -76,5 +76,22 @@ describe("on-call frame not recorded notice (#2133)", () => {
 		expect(deCommon.common.onCall.finding.frameUnrecorded).toBe(
 			"In Z8 ist für diese Abrufbedingungen kein Zeitrahmen (Referenztage und -stunden) erfasst, daher kann Z8 Abrufe nicht daran prüfen. Erfassen Sie den Zeitrahmen, den der Arbeitgeber festgelegt hat.",
 		);
+	});
+});
+
+describe("note above the status card's findings (#2133)", () => {
+	const unrecorded = { kind: "on_call_frame_unrecorded", severity: "info" };
+	const warning = { kind: "on_call_short_notice", severity: "warning" };
+	const runningWeek = { kind: "on_call_weekly_under_band", severity: "info" };
+
+	it("gives an all-clear only when every check could run", () => {
+		expect(onCallFindingsNote([], t)).toBe("common.onCall.noFindings");
+		expect(onCallFindingsNote([runningWeek], t)).toBe("common.onCall.noFindings");
+		expect(onCallFindingsNote([warning], t)).toBeNull();
+	});
+
+	it("says calls cannot be checked when a frame is not recorded, with or without warnings", () => {
+		expect(onCallFindingsNote([unrecorded], t)).toBe("common.onCall.frameNotChecked");
+		expect(onCallFindingsNote([unrecorded, warning], t)).toBe("common.onCall.frameNotChecked");
 	});
 });
