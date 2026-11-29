@@ -47,8 +47,27 @@ const review: SundayRestReview = {
 	unknownSundays: 4,
 	provisional: true,
 	evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
+	window: null,
 	acknowledgementStatus: "none",
 	inputFingerprint: "v1:shown",
+};
+
+// #2124: a worked Sunday without its own replacement rest day.
+const replacement: SundayRestReview = {
+	...review,
+	findingId: "arbzg_sunday_replacement_missing:e1:2026-11-15",
+	kind: "arbzg_sunday_replacement_missing",
+	subjectKey: "2026-11-15",
+	severity: "critical",
+	legalReference: "§ 11 Abs. 3 Satz 1 ArbZG",
+	workedSundays: 0,
+	workableSundays: 0,
+	requiredFreeSundays: null,
+	coveredSundays: null,
+	unknownSundays: null,
+	provisional: false,
+	evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
+	window: { start: "2026-11-02", endExclusive: "2026-11-29" },
 };
 
 function show(shown: SundayRestReview[] = [review]) {
@@ -143,5 +162,44 @@ describe("SundayRestReviewsSection (#2123)", () => {
 				"The worked Sundays changed since this list was loaded. Review them again.",
 			),
 		);
+	});
+
+	it("shows a worked Sunday without its own replacement rest day", async () => {
+		show([replacement]);
+
+		expect(await screen.findByText("Replacement rest day missing")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Sunday Nov 15, 2026 worked: no free Monday–Saturday from Nov 2, 2026 to Nov 28, 2026 is left as its own replacement rest day.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/Sundays that can be worked/)).toBeNull();
+	});
+
+	it("marks a worked holiday whose replacement day may still come from an unpublished roster", async () => {
+		show([
+			{
+				...replacement,
+				kind: "arbzg_holiday_replacement_missing",
+				subjectKey: "2026-10-03",
+				severity: "warning",
+				legalReference: "§ 11 Abs. 3 Satz 2 ArbZG",
+				provisional: true,
+				evidence: { start: "2026-08-09", endExclusive: "2026-11-18" },
+				window: { start: "2026-08-09", endExclusive: "2026-11-28" },
+			},
+		]);
+
+		expect(await screen.findByText("No replacement rest day planned yet")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Public holiday Oct 3, 2026 worked: no free Monday–Saturday from Aug 9, 2026 to Nov 27, 2026 is left as its own replacement rest day.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Provisional: no published roster from Nov 18, 2026. Days from then on are unknown, not free.",
+			),
+		).toBeTruthy();
 	});
 });

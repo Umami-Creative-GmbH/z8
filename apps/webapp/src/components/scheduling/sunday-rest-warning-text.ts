@@ -6,14 +6,20 @@ import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/typ
 type Translate = ReturnType<typeof useTranslate>["t"];
 
 /**
- * Planner text for adult ArbZG § 11 Sunday rest findings (#2123) in Scheduling and Staffing; null
- * for any other finding. Days only. A provisional finding says from which day no roster exists.
+ * Planner text for adult ArbZG § 11 Sunday rest findings (#2123, #2124) in Scheduling and Staffing;
+ * null for any other finding. Days only. A provisional finding says from which day no roster exists.
  */
 export function sundayRestWarningText(
 	finding: StatutoryComplianceFinding,
 	t: Translate,
 	locale = "en",
 ): string | null {
+	if (
+		finding.statutoryKind === "arbzg_sunday_replacement_missing" ||
+		finding.statutoryKind === "arbzg_holiday_replacement_missing"
+	) {
+		return replacementWarningText(finding, t, locale);
+	}
 	if (finding.statutoryKind !== "arbzg_free_sundays_annual") return null;
 	const worked = finding.summary.used?.value ?? 0;
 	const workable = finding.summary.limit?.value ?? 0;
@@ -29,6 +35,50 @@ export function sundayRestWarningText(
 					"Free Sundays {year}: {worked} of {workable} Sundays that can be worked are worked or planned",
 					{ year: finding.subjectKey, worked, workable },
 				);
+	return provisionalText(finding, text, t, locale);
+}
+
+/** A worked Sunday or public holiday without its own replacement rest day (§ 11 Abs. 3 ArbZG). */
+function replacementWarningText(
+	finding: StatutoryComplianceFinding,
+	t: Translate,
+	locale: string,
+): string {
+	const worked = formatPlainDate(parsePlainDate(finding.subjectKey), locale, "dateMedium");
+	const sunday = finding.statutoryKind === "arbzg_sunday_replacement_missing";
+	if (finding.provisional) {
+		const text = sunday
+			? t(
+					"scheduling:scheduling.statutory.sundayRest.sundayReplacementUnplanned",
+					"Sunday {date} worked: no replacement rest day planned yet",
+					{ date: worked },
+				)
+			: t(
+					"scheduling:scheduling.statutory.sundayRest.holidayReplacementUnplanned",
+					"Public holiday {date} worked: no replacement rest day planned yet",
+					{ date: worked },
+				);
+		return provisionalText(finding, text, t, locale);
+	}
+	return sunday
+		? t(
+				"scheduling:scheduling.statutory.sundayRest.sundayReplacementMissing",
+				"Sunday {date} worked: no free Monday–Saturday is left as its replacement rest day ({reference})",
+				{ date: worked, reference: finding.legalReference },
+			)
+		: t(
+				"scheduling:scheduling.statutory.sundayRest.holidayReplacementMissing",
+				"Public holiday {date} worked: no free Monday–Saturday is left as its replacement rest day ({reference})",
+				{ date: worked, reference: finding.legalReference },
+			);
+}
+
+function provisionalText(
+	finding: StatutoryComplianceFinding,
+	text: string,
+	t: Translate,
+	locale: string,
+): string {
 	if (!finding.provisional || !finding.evidence) return text;
 	return t(
 		"scheduling:scheduling.statutory.sundayRest.provisional",

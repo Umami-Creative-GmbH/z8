@@ -77,3 +77,55 @@ describe("ArbZG § 11 free-Sunday warning text (#2123)", () => {
 		);
 	});
 });
+
+describe("ArbZG § 11 replacement rest day warning text (#2124)", () => {
+	const replacement = (overrides: Partial<StatutoryComplianceFinding>) =>
+		finding({
+			statutoryKind: "arbzg_sunday_replacement_missing",
+			severity: "critical",
+			subjectKey: "2026-11-15",
+			legalReference: "§ 11 Abs. 3 Satz 1 ArbZG",
+			summary: { tier: "exceeded" },
+			evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
+			...overrides,
+		});
+
+	it("names the worked Sunday without a replacement day", () => {
+		expect(statutoryWarningText(replacement({}), t as never, "en")).toBe(
+			"Sunday Nov 15, 2026 worked: no free Monday–Saturday is left as its replacement rest day (§ 11 Abs. 3 Satz 1 ArbZG)",
+		);
+	});
+
+	it("names the worked public holiday without a replacement day", () => {
+		expect(
+			statutoryWarningText(
+				replacement({
+					statutoryKind: "arbzg_holiday_replacement_missing",
+					subjectKey: "2026-10-03",
+					legalReference: "§ 11 Abs. 3 Satz 2 ArbZG",
+				}),
+				t as never,
+				"en",
+			),
+		).toBe(
+			"Public holiday Oct 3, 2026 worked: no free Monday–Saturday is left as its replacement rest day (§ 11 Abs. 3 Satz 2 ArbZG)",
+		);
+	});
+
+	it("says a provisional one has no replacement day planned yet", () => {
+		expect(
+			statutoryWarningText(
+				replacement({
+					severity: "warning",
+					summary: { tier: "warning" },
+					provisional: true,
+					evidence: { start: "2026-11-02", endExclusive: "2026-11-18" },
+				}),
+				t as never,
+				"en",
+			),
+		).toBe(
+			"Sunday Nov 15, 2026 worked: no replacement rest day planned yet (provisional: no roster from Nov 18, 2026)",
+		);
+	});
+});

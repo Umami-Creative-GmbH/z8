@@ -142,6 +142,8 @@ export interface SundayRestReview {
 	readonly unknownSundays: number | null;
 	readonly provisional: boolean;
 	readonly evidence: { readonly start: string; readonly endExclusive: string } | null;
+	/** A missing replacement day (#2124): the days `[start, endExclusive)` that could replace it. */
+	readonly window: { readonly start: string; readonly endExclusive: string } | null;
 	readonly acknowledgementStatus: "none" | "current" | "stale";
 	readonly inputFingerprint: string;
 }
@@ -149,6 +151,14 @@ export interface SundayRestReview {
 function factNumber(finding: SundayRestFinding, name: string): number | null {
 	const value = finding.adminDetail?.facts?.[name];
 	return typeof value === "number" ? value : null;
+}
+
+function replacementWindowOf(finding: SundayRestFinding): SundayRestReview["window"] {
+	const start = finding.adminDetail?.facts?.windowStart;
+	const endExclusive = finding.adminDetail?.facts?.windowEndExclusive;
+	return typeof start === "string" && typeof endExclusive === "string"
+		? { start, endExclusive }
+		: null;
 }
 
 /** The org-admin review list of Settings → Contracts → Reviews & Conflicts. */
@@ -182,6 +192,7 @@ export async function listSundayRestReviews(
 			unknownSundays: factNumber(finding, "unknownSundays"),
 			provisional: finding.provisional ?? false,
 			evidence: finding.evidence ?? null,
+			window: replacementWindowOf(finding),
 			acknowledgementStatus: finding.acknowledgement?.status ?? "none",
 			inputFingerprint: finding.inputFingerprint,
 		}));

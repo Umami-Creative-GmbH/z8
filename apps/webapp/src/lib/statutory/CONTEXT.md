@@ -41,7 +41,8 @@ One monitor result for one employee and one subject (a month, week, year or shif
 wage-free summary and admin-only detail.
 
 **Subject**:
-What a finding judges, written as its subject key: `2026-03`, `2026-W10`, `2026`, `shift:<id>`.
+What a finding judges, written as its subject key: `2026-03`, `2026-W10`, `2026`, `shift:<id>`, or a
+worked day `2026-03-08`.
 
 **Input fingerprint**:
 A deterministic hash of everything a finding's decision depends on — not of how far a plan has
@@ -446,15 +447,50 @@ once it passed), a worked Sunday it never saw makes it stale, and so does a chan
 Sundays or the requirement. Scheduling also counts draft shifts
 and proposals as worked: a Sunday planned there is new evidence, so an acknowledgement given in the
 inbox shows stale in Scheduling until it is reviewed again. An org admin documents a review with a
-reason (`arbzg_sunday_rest_review`). The review inbox judges the previous calendar year too
+reason (`arbzg_sunday_rest_review`, also for replacement findings; it never counts as a free Sunday or
+a replacement day). The review inbox judges the previous calendar year too
 through 31 March, so its final annual finding stays listed and can be documented after year end.
+
+**Replacement day** (§ 11 Abs. 3 ArbZG, _Ersatzruhetag_):
+A work-free Werktag (Monday–Saturday) that lies, together with a worked Sunday or a worked Werktag
+public holiday, inside one window of the applicable length, the worked day included: the platform
+baselines `de_arbzg_sunday_replacement_window_days` (14) and
+`de_arbzg_holiday_replacement_window_days` (56) in force on the worked day, so at most 13 or 55 days
+before or after it, across year boundaries. Only **covered** worked days need one (as for free
+Sundays: adult employee, not `executive_exempt`, not an External Contractor day). Public holidays
+are the employee's assigned statutory ones (`loadHolidayDateKeys` with `publicOnly`): an
+organization's own holiday counts when its category is a public holiday, a preset (country or
+region) holiday unless its category says otherwise or it was imported as another type (school
+holiday, observance); company holidays never count. A Werktag holiday, Saturday included, triggers
+the holiday rule; a Sunday holiday is a Sunday and triggers only the Sunday rule. A replacement day
+is free of work (a **free** day as for Sundays: past days without recorded work, future days only
+where a roster covers them), no public holiday, no day of any approved absence (vacation, sick and
+every other type, half days too), and inside the employment as an employee. Each worked day needs
+its own: one free day never replaces two. Matching (`replacement.ts`) is a maximum matching: worked
+days in order of their window's end, each taking the earliest free day left in its window, run
+first with unknown days as not free and then as free. A worked day matched the first time is
+replaced (the matched day is kept for § 11 Abs. 4 adjacency, #2126); matched only the second time
+it is **provisional** (`warning`: no replacement day planned yet, but days no roster covers could
+still hold one); matched neither time it is **missing** (`critical`). One finding per worked day,
+subject the worked date (`arbzg_sunday_replacement_missing`, § 11 Abs. 3 Satz 1;
+`arbzg_holiday_replacement_missing`, § 11 Abs. 3 Satz 2), `evidence` the window up to its first
+unknown day that could replace it. Its fingerprint covers the worked day, the window length and the
+outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
+window reaches the judged days is judged; the worked days one window further back are matched too,
+for their competition, from the days read (the judged days widened by three windows back and two
+ahead). The review inbox judges replacement days over its horizon only: the 31 March grace is for
+the annual finding, and a replacement finding leaves the inbox a week after its window closed.
+#2125 lets a § 12 arrangement set its own holiday window or none (`replacementWindowDaysOn`).
+_Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public
+holiday as a replacement day
 
 **Projections**:
 One monitor, two projections. Scheduling and Staffing judge recorded work plus draft and published
 shifts and proposals (`sundayRestScheduleContributor`, never in the publish block's list). The
 review inbox (review domain Sunday & holiday rest) judges recorded work and published shifts of the
 whole current roster, so Sunday work without any shift is caught. Restricted readers see days and
-dates only; the admin detail holds the required, covered, free and unknown Sundays.
+dates only; the admin detail holds the required, covered, free and unknown Sundays, and a
+replacement finding's window.
 
 ## Maternity protection (MuSchG)
 

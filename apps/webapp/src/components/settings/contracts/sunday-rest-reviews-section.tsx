@@ -33,10 +33,10 @@ import {
 import { sundayRestReviewRefusals } from "./sunday-rest-review-refusals";
 
 /**
- * Adult ArbZG § 11 Sunday rest findings (#2123): employees whose worked Sundays put the annual
- * minimum of free Sundays at risk or out of reach, from recorded work and published shifts. An
- * org admin documents a review with a reason; the documentation never counts as a free Sunday and
- * goes stale once another Sunday is worked.
+ * Adult ArbZG § 11 Sunday rest findings: employees whose worked Sundays put the annual minimum of
+ * free Sundays at risk or out of reach (#2123), and worked Sundays and public holidays without their
+ * own replacement rest day (#2124), from recorded work and published shifts. An org admin documents
+ * a review with a reason; the documentation never counts as a free Sunday or a replacement day.
  */
 export function SundayRestReviewsSection({
 	organizationId,
@@ -71,7 +71,7 @@ export function SundayRestReviewsSection({
 				<CardDescription>
 					{t(
 						"settings.contracts.reviews.sundayRest.description",
-						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year. Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
+						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year, and get a free Monday–Saturday as a replacement rest day for each worked Sunday or public holiday (§ 11 Abs. 3 ArbZG). Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
 					)}
 				</CardDescription>
 			</CardHeader>
@@ -88,7 +88,7 @@ export function SundayRestReviewsSection({
 						<IconInfoCircle className="size-4" aria-hidden="true" />
 						{t(
 							"settings.contracts.reviews.sundayRest.empty",
-							"No employee's free Sundays are at risk.",
+							"No employee's free Sundays or replacement rest days are at risk.",
 						)}
 					</div>
 				) : (
@@ -125,21 +125,7 @@ function SundayRestReviewItem({
 		>
 			<div className="flex flex-wrap items-center gap-2">
 				<span className="font-medium">{review.employeeName}</span>
-				{review.severity === "critical" ? (
-					<Badge variant="destructive">
-						{t(
-							"settings.contracts.reviews.sundayRest.unreachable",
-							"Annual minimum of free Sundays unreachable",
-						)}
-					</Badge>
-				) : (
-					<Badge variant="outline" className="border-warning/60 text-warning">
-						{t(
-							"settings.contracts.reviews.sundayRest.atRisk",
-							"Annual minimum of free Sundays at risk",
-						)}
-					</Badge>
-				)}
+				<SundayRestBadge review={review} />
 				{review.acknowledgementStatus === "current" ? (
 					<Badge variant="secondary">
 						{t("settings.contracts.reviews.sundayRest.documented", "Review documented")}
@@ -148,30 +134,33 @@ function SundayRestReviewItem({
 				<span className="text-muted-foreground text-xs">{review.legalReference}</span>
 			</div>
 			<p className="text-sm tabular-nums">
-				{t(
-					"settings.contracts.reviews.sundayRest.counts",
-					"{year}: {worked} of {workable} Sundays that can be worked are worked or published. {required, plural, one {# Sunday} other {# Sundays}} must stay free.",
-					{
-						year: review.subjectKey,
-						worked: review.workedSundays,
-						workable: review.workableSundays,
-						required: review.requiredFreeSundays ?? 0,
-					},
-				)}
+				<SundayRestFigures review={review} locale={locale} />
 			</p>
 			{review.provisional && review.evidence ? (
 				<p className="text-muted-foreground text-sm">
-					{t(
-						"settings.contracts.reviews.sundayRest.provisional",
-						"Provisional: no published roster from {date}. Sundays from then on are unknown, not free.",
-						{
-							date: formatPlainDate(
-								parsePlainDate(review.evidence.endExclusive),
-								locale,
-								"dateMedium",
-							),
-						},
-					)}
+					{isReplacement(review)
+						? t(
+								"settings.contracts.reviews.sundayRest.replacementProvisional",
+								"Provisional: no published roster from {date}. Days from then on are unknown, not free.",
+								{
+									date: formatPlainDate(
+										parsePlainDate(review.evidence.endExclusive),
+										locale,
+										"dateMedium",
+									),
+								},
+							)
+						: t(
+								"settings.contracts.reviews.sundayRest.provisional",
+								"Provisional: no published roster from {date}. Sundays from then on are unknown, not free.",
+								{
+									date: formatPlainDate(
+										parsePlainDate(review.evidence.endExclusive),
+										locale,
+										"dateMedium",
+									),
+								},
+							)}
 				</p>
 			) : null}
 			{review.acknowledgementStatus === "stale" ? <InvalidatedAcknowledgementNotice /> : null}
@@ -188,6 +177,78 @@ function SundayRestReviewItem({
 			/>
 			<SundayRestAcknowledgement organizationId={organizationId} review={review} />
 		</li>
+	);
+}
+
+/** A missing replacement rest day (#2124), as opposed to the annual minimum. */
+function isReplacement(review: SundayRestReview): boolean {
+	return review.kind !== "arbzg_free_sundays_annual";
+}
+
+function SundayRestBadge({ review }: { review: SundayRestReview }) {
+	const { t } = useTranslate();
+	if (isReplacement(review)) {
+		return review.severity === "critical" ? (
+			<Badge variant="destructive">
+				{t(
+					"settings.contracts.reviews.sundayRest.replacementMissing",
+					"Replacement rest day missing",
+				)}
+			</Badge>
+		) : (
+			<Badge variant="outline" className="border-warning/60 text-warning">
+				{t(
+					"settings.contracts.reviews.sundayRest.replacementUnplanned",
+					"No replacement rest day planned yet",
+				)}
+			</Badge>
+		);
+	}
+	return review.severity === "critical" ? (
+		<Badge variant="destructive">
+			{t(
+				"settings.contracts.reviews.sundayRest.unreachable",
+				"Annual minimum of free Sundays unreachable",
+			)}
+		</Badge>
+	) : (
+		<Badge variant="outline" className="border-warning/60 text-warning">
+			{t("settings.contracts.reviews.sundayRest.atRisk", "Annual minimum of free Sundays at risk")}
+		</Badge>
+	);
+}
+
+function SundayRestFigures({ review, locale }: { review: SundayRestReview; locale: string }) {
+	const { t } = useTranslate();
+	if (isReplacement(review)) {
+		const date = (iso: string) => formatPlainDate(parsePlainDate(iso), locale, "dateMedium");
+		const worked = date(review.subjectKey);
+		const window = review.window ?? review.evidence;
+		const from = window ? date(window.start) : "";
+		const until = window
+			? date(parsePlainDate(window.endExclusive).subtract({ days: 1 }).toString())
+			: "";
+		return review.kind === "arbzg_sunday_replacement_missing"
+			? t(
+					"settings.contracts.reviews.sundayRest.sundayReplacement",
+					"Sunday {date} worked: no free Monday–Saturday from {from} to {until} is left as its own replacement rest day.",
+					{ date: worked, from, until },
+				)
+			: t(
+					"settings.contracts.reviews.sundayRest.holidayReplacement",
+					"Public holiday {date} worked: no free Monday–Saturday from {from} to {until} is left as its own replacement rest day.",
+					{ date: worked, from, until },
+				);
+	}
+	return t(
+		"settings.contracts.reviews.sundayRest.counts",
+		"{year}: {worked} of {workable} Sundays that can be worked are worked or published. {required, plural, one {# Sunday} other {# Sundays}} must stay free.",
+		{
+			year: review.subjectKey,
+			worked: review.workedSundays,
+			workable: review.workableSundays,
+			required: review.requiredFreeSundays ?? 0,
+		},
 	);
 }
 
@@ -260,10 +321,15 @@ function SundayRestAcknowledgement({
 			}}
 		>
 			<p className="text-muted-foreground text-sm sm:col-span-2">
-				{t(
-					"settings.contracts.reviews.sundayRest.hint",
-					"Documenting a review does not count as a free Sunday. Plan free Sundays to bring the employee back within the minimum.",
-				)}
+				{isReplacement(review)
+					? t(
+							"settings.contracts.reviews.sundayRest.replacementHint",
+							"Documenting a review does not count as a replacement rest day. Plan a free Monday–Saturday inside the window.",
+						)
+					: t(
+							"settings.contracts.reviews.sundayRest.hint",
+							"Documenting a review does not count as a free Sunday. Plan free Sundays to bring the employee back within the minimum.",
+						)}
 			</p>
 			<form.Field
 				name="reason"
