@@ -549,13 +549,10 @@ export interface EquipmentView {
 		defaultReturnRequired: boolean;
 		revision: number;
 	}[];
-	employees: {
-		id: string;
-		name: string;
-		image: string | null;
+	employees: (EquipmentPickerPerson & {
 		former: boolean;
 		canIssue?: boolean;
-	}[];
+	})[];
 	types: { id: string; name: string }[];
 }
 /**
@@ -566,6 +563,23 @@ export interface EquipmentView {
 export type EquipmentItemRead =
 	| { kind: "item"; item: EquipmentReadinessItemView; view: EquipmentView }
 	| { kind: "holder"; assignmentId: string };
+
+/**
+ * An employee as the equipment pickers show them (Q42): the person's own
+ * avatar (`userId` seeds the generated one), and the position, team and role
+ * the unified selector displays and searches. Who is offered stays a server
+ * decision: officer scope, current or former, `canIssue`.
+ */
+export interface EquipmentPickerPerson {
+	id: string;
+	userId: string;
+	name: string;
+	image: string | null;
+	position: string | null;
+	role: "admin" | "manager" | "employee";
+	/** The employee's primary team, only when it belongs to this organization. */
+	team: { id: string; name: string } | null;
+}
 
 export const equipmentOfficerChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -598,6 +612,6 @@ export interface EquipmentOfficerView {
 		current: boolean;
 		revision: number;
 	}[];
-	employees: { id: string; name: string; current: boolean }[];
+	employees: (EquipmentPickerPerson & { current: boolean })[];
 	teams: { id: string; name: string }[];
 }
