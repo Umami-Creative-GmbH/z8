@@ -2466,6 +2466,11 @@
             "summary": "Die für Sie geltenden Urlaubsrichtlinien: Ihnen zugewiesen, Ihren Teams zugewiesen oder die Standardrichtlinie der Organisation.",
             "validFrom": "Der erste Tag, an dem die Richtlinie gilt (JJJJ-MM-TT).",
             "validUntil": "Der letzte Tag, an dem die Richtlinie gilt (JJJJ-MM-TT); leer, solange sie gilt."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Die Zeiträume, in denen die Personalabteilung Ihre anerkannte Schwerbehinderung (§ 208 SGB IX) erfasst hat, die Anspruch auf Zusatzurlaub gibt. Gespeichert sind nur Daten: kein Grad der Behinderung, keine Diagnose und kein Dokument.",
+            "validFrom": "Der erste Tag, ab dem der Status gilt (JJJJ-MM-TT).",
+            "validUntil": "Der letzte Tag, an dem der Status gilt (JJJJ-MM-TT); leer, solange kein Ende bekannt ist."
           }
         },
         "account": {

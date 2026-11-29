@@ -2466,6 +2466,11 @@
             "summary": "The vacation policies that apply to you: assigned to you, to your teams, or the organization's default.",
             "validFrom": "The first day the policy applies (YYYY-MM-DD).",
             "validUntil": "The last day the policy applies (YYYY-MM-DD); empty while it applies."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
+            "validFrom": "The first day the status applies (YYYY-MM-DD).",
+            "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
           }
         },
         "account": {

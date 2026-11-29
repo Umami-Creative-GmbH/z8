@@ -5,6 +5,7 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
+ * #2138: migration 0364 re-applies the severe disability periods' overlap exclusion.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -33,6 +34,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 				'employee_study_period_no_overlap',
 				'employee_apprentice_release_no_overlap',
 				'employee_apprentice_release_pre_exam_no_overlap',
+				'employee_severe_disability_period_no_overlap',
 				'contract_review_ack_statutory_shape_check'
 			 ) ORDER BY conname`,
 		);
@@ -56,7 +58,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 	it("is safe to repeat on a migrated database", async () => {
 		const before = await snapshot();
 		expect(before.baselines).toBeGreaterThan(30);
-		expect(before.constraints).toHaveLength(5);
+		expect(before.constraints).toHaveLength(6);
 		expect(before.releaseOverlap).toContain("pre_exam_day");
 		expect(before.triggers).toHaveLength(2);
 
@@ -79,8 +81,21 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		await installStatutoryFoundation(pool);
 
 		const upgraded = await snapshot();
-		expect(upgraded.constraints).toHaveLength(5);
+		expect(upgraded.constraints).toHaveLength(6);
 		expect(upgraded.releaseOverlap).toContain("pre_exam_day");
+	});
+
+	it("adds the severe disability periods' overlap exclusion to a pushed table (#2138)", async () => {
+		const before = await snapshot();
+		await pool.query(`ALTER TABLE "employee_severe_disability_period"
+			DROP CONSTRAINT "employee_severe_disability_period_no_overlap"`);
+		expect((await snapshot()).constraints).not.toContain(
+			"employee_severe_disability_period_no_overlap",
+		);
+
+		await installStatutoryFoundation(pool);
+
+		expect(await snapshot()).toEqual(before);
 	});
 
 	describe("migration 0335 (#1993)", () => {

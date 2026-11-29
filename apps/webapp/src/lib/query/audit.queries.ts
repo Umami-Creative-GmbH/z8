@@ -5,7 +5,7 @@
  * Supports pagination, filtering by entity type, date range, and user.
  */
 
-import { and, desc, eq, gte, like, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, like, lt, lte, notInArray, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import { auditLog } from "@/db/schema";
@@ -20,6 +20,8 @@ export interface AuditLogFilters {
 	endDate?: Date;
 	endDateExclusive?: Date;
 	search?: string;
+	/** Entity types the viewer may not see, such as severe disability periods (#2138). */
+	hiddenEntityTypes?: readonly string[];
 	limit?: number;
 	offset?: number;
 }
@@ -58,6 +60,10 @@ export async function getAuditLogs(filters: AuditLogFilters): Promise<{
 
 	if (filters.entityType) {
 		conditions.push(eq(auditLog.entityType, filters.entityType));
+	}
+
+	if (filters.hiddenEntityTypes && filters.hiddenEntityTypes.length > 0) {
+		conditions.push(notInArray(auditLog.entityType, [...filters.hiddenEntityTypes]));
 	}
 
 	if (filters.entityId) {
@@ -205,7 +211,7 @@ export async function getAuditLogStats(
 	organizationId: string,
 	startDate: Date,
 	endDate: Date,
-	options?: { endExclusive?: boolean },
+	options?: { endExclusive?: boolean; hiddenEntityTypes?: readonly string[] },
 ): Promise<{
 	totalEvents: number;
 	byAction: Array<{ action: string; count: number }>;
@@ -220,7 +226,12 @@ export async function getAuditLogStats(
 			? lt(auditLog.timestamp, endDate)
 			: lte(auditLog.timestamp, endDate),
 	);
-	const whereClause = and(orgFilter, dateFilter);
+	const hidden = options?.hiddenEntityTypes ?? [];
+	const whereClause = and(
+		orgFilter,
+		dateFilter,
+		hidden.length > 0 ? notInArray(auditLog.entityType, [...hidden]) : undefined,
+	);
 
 	const [
 		totalResult,
@@ -344,12 +355,14 @@ export async function exportAuditLogs(
 	organizationId: string,
 	startDate: Date,
 	endDateExclusive: Date,
+	options?: { hiddenEntityTypes?: readonly string[] },
 ): Promise<AuditLogResult[]> {
 	// Get all logs in date range (no pagination for export)
 	const result = await getAuditLogs({
 		organizationId,
 		startDate,
 		endDateExclusive,
+		hiddenEntityTypes: options?.hiddenEntityTypes,
 		limit: 10000, // Reasonable max for export
 	});
 	return result.logs;

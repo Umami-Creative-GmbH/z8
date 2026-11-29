@@ -223,6 +223,10 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
 	AuditAction.EMERGENCY_CONTACTS_CHANGED,
 	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
+	// Severe disability periods (#2138): dates only, of the employee's own record.
+	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_REMOVED,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */

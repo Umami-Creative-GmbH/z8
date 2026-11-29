@@ -96,6 +96,10 @@ _Avoid_: probation, probationary period
 A policy's minimum annual vacation allowance, stated for a five-day working week and converted to the employee's working days per week. The prorated allowance never cuts below it once the waiting period is complete, unless the employee leaves by 30 June.
 _Avoid_: legal allowance, minimum vacation
 
+**Severe disability status**:
+The periods in which an employee's recognised severe disability (§ 208 SGB IX) applies, from a valid-from date through an optional valid-until date, the last eligible day. One employee's periods never overlap, and valid-from may lie in the past. Only recognised severe disability counts: equal status (Gleichstellung, § 151 Abs. 3 SGB IX) does not. Z8 keeps the dates only, never a degree of disability, diagnosis, document or note. Only holders of the severe disability permission (owners, admins and custom roles granting it; never managers by their role) see the periods and their audit entries; nobody else learns that they exist. The periods are part of the employee's personal data export.
+_Avoid_: disability flag, GdB, handicap
+
 **Overdrawn vacation**:
 Vacation an employee has already taken beyond their prorated allowance. It is shown but never reclaimed.
 _Avoid_: negative balance, vacation debt

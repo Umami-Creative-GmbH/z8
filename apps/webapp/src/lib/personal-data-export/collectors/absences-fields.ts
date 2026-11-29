@@ -195,5 +195,22 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		severe_disability_periods: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityPeriods.summary",
+				"The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
+			),
+			fields: {
+				...common("id", "created_at", "created_by", "updated_at", "updated_by"),
+				valid_from: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityPeriods.validFrom",
+					"The first day the status applies (YYYY-MM-DD).",
+				),
+				valid_until: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityPeriods.validUntil",
+					"The last day the status applies (YYYY-MM-DD); empty while it has no known end.",
+				),
+			},
+		},
 	};
 };
