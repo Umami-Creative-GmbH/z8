@@ -59,6 +59,14 @@ minutes add up across its breaks; a gap of two hours or more starts a new shift,
 one night never add up. Without night work the standard window applies,
 history requirement included (§ 6 Abs. 2 Satz 3). The finding names its rule.
 _Avoid_: calling every employee with a night shift a night worker
+**§ 7 deviation** (§ 7 ArbZG, #2130): an organization statutory preference, org admins only and
+audited with the value it replaced, like the working-student daytime band. It names the collective
+or works agreement and its enabling clause (required) and sets both window lengths in whole weeks
+(1..52): the standard window, which also judges a night worker without night work, and the
+night-worker window. It replaces the baselines for every judged week while it is set (it is not
+effective-dated); the finding names the agreement, cites § 7, and the whole deviation, reference
+included, is part of the input fingerprint.
+_Avoid_: calling the deviation an exemption; the 8-hour average still applies
 _Avoid_: calling the 48-hour week a statutory weekly limit
 
 **Statutory context**:

@@ -8,7 +8,7 @@ import { isoWeekKey } from "../working-student/weeks";
 
 /**
  * The rule that chose the window length: `standard` (§ 3, 24 weeks) or `night_worker` (§ 6 Abs. 2,
- * 4 weeks, #2129). A § 7 deviation (#2130) adds its own.
+ * 4 weeks, #2129). A § 7 deviation (#2130) changes the lengths of both rules, not the rule.
  */
 export type ArbzgWorkingTimeRule = "standard" | "night_worker";
 
