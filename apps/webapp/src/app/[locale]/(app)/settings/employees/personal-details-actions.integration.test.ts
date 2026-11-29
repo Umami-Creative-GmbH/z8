@@ -181,6 +181,32 @@ describe("personal details actions for a member payroll access holder", () => {
 		});
 	});
 
+	it("takes a reason of up to 2,000 characters once trimmed, as the request stores it, and no longer one", async () => {
+		const tooLong = await requestOwnBankAccountChange({
+			validFrom: "2099-01-01",
+			...ERIKA,
+			reason: "x".repeat(2001),
+		});
+		expect(tooLong).toMatchObject({ success: false });
+		const requested = await requestOwnBankAccountChange({
+			validFrom: "2099-01-01",
+			...ERIKA,
+			reason: `  ${"x".repeat(2000)}  `,
+		});
+		expect(requested).toMatchObject({ success: true, data: { status: "open" } });
+		const requestId = requested.success ? requested.data.requestId : "";
+		await expect(withdrawOwnPersonalDetailsRequest({ requestId })).resolves.toMatchObject({
+			success: true,
+		});
+		const tooLongInsurance = await requestOwnHealthInsuranceChange({
+			validFrom: "2099-01-01",
+			kind: "private",
+			insurerName: "Allianz Private",
+			reason: "x".repeat(2001),
+		});
+		expect(tooLongInsurance).toMatchObject({ success: false });
+	});
+
 	it("requests a change to the holder's own health insurance next to a bank account request (#2073)", async () => {
 		await requestOwnBankAccountChange({ validFrom: "2099-01-01", ...ERIKA });
 		const requested = await requestOwnHealthInsuranceChange({

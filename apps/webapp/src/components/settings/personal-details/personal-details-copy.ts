@@ -1,12 +1,17 @@
 import type { RefusalMessages, Translate } from "@/lib/organization-action/action-error-message";
-import type {
-	HealthInsuranceKind,
-	HealthInsuranceRefusal,
+import {
+	type HealthInsuranceKind,
+	type HealthInsuranceRefusal,
+	INSURER_NAME_MAX_LENGTH,
 } from "@/lib/organization/personal-details/health-insurance";
-import type { PersonalDetailsRefusalCode } from "@/lib/organization/personal-details/types";
-import type {
-	BankAccountRefusal,
-	ValidFromRefusal,
+import {
+	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
+	type PersonalDetailsRefusalCode,
+} from "@/lib/organization/personal-details/types";
+import {
+	ACCOUNT_HOLDER_MAX_LENGTH,
+	type BankAccountRefusal,
+	type ValidFromRefusal,
 } from "@/lib/organization/personal-details/validation";
 
 /** How a refused change or end of personal details is worded (#2069, #2070, #2071). */
@@ -76,7 +81,8 @@ export function fieldRefusalMessage(
 		case "account_holder_too_long":
 			return t(
 				"settings.personalDetails.fields.accountHolderTooLong",
-				"The account holder can have at most 70 characters.",
+				"The account holder can have at most {max, number} characters.",
+				{ max: ACCOUNT_HOLDER_MAX_LENGTH },
 			);
 		case "iban_required":
 			return t("settings.personalDetails.fields.ibanRequired", "Enter the IBAN.");
@@ -125,7 +131,8 @@ export function fieldRefusalMessage(
 		case "insurer_name_too_long":
 			return t(
 				"settings.personalDetails.fields.insurerNameTooLong",
-				"The insurer's name can have at most 120 characters.",
+				"The insurer's name can have at most {max, number} characters.",
+				{ max: INSURER_NAME_MAX_LENGTH },
 			);
 		case "valid_from_invalid":
 			return t("settings.personalDetails.fields.validFromInvalid", "Enter a valid date.");
@@ -137,7 +144,8 @@ export function fieldRefusalMessage(
 		case "reason_too_long":
 			return t(
 				"settings.personalDetails.fields.reasonTooLong",
-				"The note can have at most 2,000 characters.",
+				"The note can have at most {max, number} characters.",
+				{ max: PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH },
 			);
 	}
 }

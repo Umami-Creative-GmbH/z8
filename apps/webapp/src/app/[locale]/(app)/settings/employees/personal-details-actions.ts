@@ -14,6 +14,7 @@ import {
 import { HEALTH_INSURANCE_KINDS } from "@/lib/organization/personal-details/health-insurance";
 import {
 	PERSONAL_DETAILS_PARTS,
+	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	PersonalDetailsRefusal,
 	type PersonalDetailsView,
 } from "@/lib/organization/personal-details/types";
@@ -26,6 +27,14 @@ import {
  */
 
 const employeeIdSchema = z.uuid({ message: "Choose an employee" });
+
+/** A request's optional note, bounded as the module and the table bound it. */
+const requestReasonSchema = z
+	.string()
+	.trim()
+	.max(PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH)
+	.nullable()
+	.optional();
 
 const bankAccountChangeSchema = z.object({
 	employeeId: employeeIdSchema,
@@ -168,7 +177,7 @@ export const requestOwnBankAccountChange = organizationAction(
 			accountHolder: z.string().max(500),
 			iban: z.string().max(200),
 			bic: z.string().max(100).nullable().optional(),
-			reason: z.string().max(4000).nullable().optional(),
+			reason: requestReasonSchema,
 		}),
 	},
 	({ actor, organizationId, input }) =>
@@ -200,7 +209,7 @@ export const requestOwnHealthInsuranceChange = organizationAction(
 		name: "personalDetails.requestHealthInsuranceChange",
 		requires: "member",
 		schema: healthInsuranceChangeSchema.omit({ employeeId: true }).extend({
-			reason: z.string().max(4000).nullable().optional(),
+			reason: requestReasonSchema,
 		}),
 	},
 	({ actor, organizationId, input }) =>
