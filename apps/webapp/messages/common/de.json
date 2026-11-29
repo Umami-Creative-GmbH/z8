@@ -384,6 +384,11 @@
         "underBand": "Woche mit {used} abgerufen, unter dem Abrufrahmen von {limit}"
       },
       "findingsTitle": "Prüfungen der letzten und nächsten vier Wochen",
+      "frame": {
+        "notRecorded": "In Z8 nicht erfasst",
+        "timezone": "Zeiten in {timezone}",
+        "title": "Zeitrahmen für Abrufe (Referenztage und -stunden)"
+      },
       "hoursKind": {
         "exact": "Exakt vereinbarte Wochenstunden",
         "maximum": "Maximale Wochenstunden (bis zu −20 %)",

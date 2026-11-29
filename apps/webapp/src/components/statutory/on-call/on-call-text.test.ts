@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { onCallWarningText } from "@/components/scheduling/on-call-warning-text";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
-import { onCallFindingText } from "./on-call-text";
+import { formatOnCallFrame, onCallFindingText } from "./on-call-text";
 
 /** Returns the key, so the test sees which text was chosen. */
 const t = ((key: string) => key) as unknown as Parameters<typeof onCallFindingText>[1];
@@ -35,5 +35,27 @@ describe("on-call weekly band texts (#1992)", () => {
 
 		expect(text("critical")).toBe("scheduling:scheduling.statutory.onCall.nearBand");
 		expect(text("exceeded")).toBe("scheduling:scheduling.statutory.onCall.overBand");
+	});
+});
+
+describe("on-call frame text (#2132)", () => {
+	it("lists each weekday's slots with the weekday in the viewer's language", () => {
+		expect(
+			formatOnCallFrame(
+				[
+					{ weekday: 1, startMinute: 480, endMinute: 720 },
+					{ weekday: 7, startMinute: 1320, endMinute: 1440 },
+					{ weekday: 1, startMinute: 780, endMinute: 1020 },
+				],
+				"en",
+			),
+		).toBe("Mon 08:00–12:00, 13:00–17:00 · Sun 22:00–24:00");
+		expect(formatOnCallFrame([{ weekday: 2, startMinute: 0, endMinute: 360 }], "de")).toBe(
+			"Di 00:00–06:00",
+		);
+	});
+
+	it("has no text for a frame that is not recorded", () => {
+		expect(formatOnCallFrame([], "en")).toBeNull();
 	});
 });

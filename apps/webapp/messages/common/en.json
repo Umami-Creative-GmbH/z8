@@ -384,6 +384,11 @@
         "underBand": "Week called for {used}, below the call-off band of {limit}"
       },
       "findingsTitle": "Checks of the last and next four weeks",
+      "frame": {
+        "notRecorded": "Not recorded in Z8",
+        "timezone": "Times in {timezone}",
+        "title": "Time frame for calls (reference days and hours)"
+      },
       "hoursKind": {
         "exact": "Exactly agreed weekly hours",
         "maximum": "Maximum weekly hours (down to −20 %)",

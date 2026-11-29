@@ -1,8 +1,38 @@
 import type { useTranslate } from "@tolgee/react";
+import { Temporal } from "temporal-polyfill";
+import type { OnCallFrame } from "@/db/schema/contract-types";
 import type { StatutoryFindingSummary } from "@/lib/statutory/finding";
+import { canonicalOnCallFrame, formatFrameMinute } from "@/lib/statutory/on-call/frame";
 import type { OnCallReferenceExclusionReason } from "@/lib/statutory/on-call/reference-period";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
+
+/** Short weekday name of an ISO weekday (1 = Monday) in `locale`; 2024-01-01 was a Monday. */
+export function isoWeekdayShortName(weekday: number, locale: string): string {
+	return Temporal.PlainDate.from({ year: 2024, month: 1, day: weekday }).toLocaleString(locale, {
+		weekday: "short",
+	});
+}
+
+/**
+ * The on-call frame as text, e.g. `Mon 08:00–12:00, 13:00–17:00 · Sun 22:00–24:00`; null when no
+ * frame is recorded. Times are organization wall-clock times; the caller shows the timezone.
+ */
+export function formatOnCallFrame(frame: OnCallFrame, locale: string): string | null {
+	const slots = canonicalOnCallFrame(frame);
+	if (slots.length === 0) return null;
+	const byWeekday = Map.groupBy(slots, (slot) => slot.weekday);
+	return [...byWeekday]
+		.map(
+			([weekday, daySlots]) =>
+				`${isoWeekdayShortName(weekday, locale)} ${daySlots
+					.map(
+						(slot) => `${formatFrameMinute(slot.startMinute)}–${formatFrameMinute(slot.endMinute)}`,
+					)
+					.join(", ")}`,
+		)
+		.join(" · ");
+}
 
 /** Minutes as hours and minutes, e.g. `3:30 h`. */
 export function formatOnCallMinutes(minutes: number): string {

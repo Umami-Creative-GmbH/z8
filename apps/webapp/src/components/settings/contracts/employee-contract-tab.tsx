@@ -14,7 +14,7 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
-import { useTranslate } from "@tolgee/react";
+import { useTolgee, useTranslate } from "@tolgee/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -28,6 +28,7 @@ import {
 	resetEmployeeContractDivergencesAction,
 } from "@/app/[locale]/(app)/settings/contracts/actions";
 import type { EmploymentHistoryEntry } from "@/components/settings/employee-employment-history/types";
+import { formatOnCallFrame } from "@/components/statutory/on-call/on-call-text";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -83,6 +84,12 @@ import {
 	validateCustomDaysGrid,
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
+import {
+	draftRowsToOnCallFrame,
+	type OnCallFrameDraftRow,
+	onCallFrameToDraftRows,
+} from "./on-call-frame-draft";
+import { OnCallFrameEditor, validateOnCallFrameRows } from "./on-call-frame-editor";
 
 const INHERIT_VALUE = "__inherit__";
 
@@ -104,6 +111,7 @@ interface ChangePanelFormValues {
 	onCallHoursKind: OnCallHoursKind;
 	onCallWeeklyHours: string;
 	onCallDailyMinutes: string;
+	onCallFrameRows: OnCallFrameDraftRow[];
 	changeReason: string;
 }
 
@@ -143,6 +151,7 @@ function buildChangePayload(employeeId: string, values: ChangePanelFormValues) {
 		onCallHoursKind: isOnCall ? values.onCallHoursKind : null,
 		onCallWeeklyMinutes,
 		onCallDailyMinutes,
+		onCallFrame: isOnCall ? draftRowsToOnCallFrame(values.onCallFrameRows).frame : [],
 		changeReason: values.changeReason.trim() || null,
 	};
 }
@@ -201,6 +210,7 @@ function buildPrefilledValues(
 			effective?.onCallTerms?.dailyMinutes !== undefined
 				? String(effective.onCallTerms.dailyMinutes)
 				: "",
+		onCallFrameRows: onCallFrameToDraftRows(effective?.onCallTerms?.frame),
 		changeReason: "",
 	};
 }
@@ -223,6 +233,7 @@ export function EmployeeContractTab({
 	onContractMutated,
 }: EmployeeContractTabProps) {
 	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const labels = useContractLabels();
 	const queryClient = useQueryClient();
 	const [asOfDate, setAsOfDate] = useState(() => todayIsoDateInTimezone(organizationTimezone));
@@ -590,6 +601,18 @@ export function EmployeeContractTab({
 												)}
 											</p>
 										)}
+										<p>
+											{t(
+												"settings.contracts.onCallFrame.summary",
+												"Time frame for calls: {frame} ({timezone})",
+												{
+													frame:
+														formatOnCallFrame(effective.onCallTerms.frame, locale) ??
+														t("settings.contracts.onCallFrame.notRecorded", "Not recorded"),
+													timezone: organizationTimezone,
+												},
+											)}
+										</p>
 									</AlertDescription>
 								</Alert>
 							)}
@@ -902,6 +925,15 @@ function EmployeeContractChangeForm({
 	const form = useForm({
 		defaultValues: buildPrefilledValues(effective, organizationTimezone),
 		onSubmit: async ({ value }) => {
+			if (value.scheduleSource === "on_call" && validateOnCallFrameRows(value.onCallFrameRows, t)) {
+				toast.error(
+					t(
+						"settings.contracts.onCallFrame.fixValidation",
+						"Fix the on-call time frame before saving.",
+					),
+				);
+				return;
+			}
 			if (value.scheduleMode === "custom_days" && validateCustomDaysGrid(value.customDays)) {
 				toast.error(
 					t(
@@ -1261,6 +1293,24 @@ function EmployeeContractChangeForm({
 							)}
 						</p>
 					)}
+
+					<form.Field
+						name="onCallFrameRows"
+						validators={{
+							onChange: ({ value }) => validateOnCallFrameRows(value, t),
+						}}
+					>
+						{(field) => (
+							<OnCallFrameEditor
+								variant="employee"
+								rows={field.state.value}
+								onChange={field.handleChange}
+								onBlur={field.handleBlur}
+								timezone={organizationTimezone}
+								error={field.state.meta.errors[0]}
+							/>
+						)}
+					</form.Field>
 				</div>
 			)}
 

@@ -24,7 +24,12 @@ import type {
 } from "@/lib/statutory/on-call/reference-period";
 import { onCallStatusQueryKey } from "./on-call-query-keys";
 import { OnCallReferenceBreakdownView } from "./on-call-reference-breakdown";
-import { formatOnCallMinutes, onCallFindingText, onCallHoursKindText } from "./on-call-text";
+import {
+	formatOnCallFrame,
+	formatOnCallMinutes,
+	onCallFindingText,
+	onCallHoursKindText,
+} from "./on-call-text";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -91,6 +96,14 @@ export function OnCallStatusCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
+				{data.terms ? (
+					<OnCallFrameSection
+						employeeId={employeeId}
+						frame={data.terms.frame}
+						timezone={data.timezone}
+						locale={locale}
+					/>
+				) : null}
 				<OnCallFindingsSection
 					employeeId={employeeId}
 					findings={data.findings.filter((finding) => finding.severity !== "info")}
@@ -198,6 +211,39 @@ function OnCallTermsSummary({ terms }: { readonly terms: OnCallStatus["terms"] }
 		.join(" · ");
 }
 
+/** The employer-defined frame (§ 12 Abs. 3 TzBfG) in the organization's wall-clock time. */
+function OnCallFrameSection({
+	employeeId,
+	frame,
+	timezone,
+	locale,
+}: {
+	readonly employeeId: string;
+	readonly frame: NonNullable<OnCallStatus["terms"]>["frame"];
+	readonly timezone: string;
+	readonly locale: string;
+}) {
+	const { t } = useTranslate();
+	const text = formatOnCallFrame(frame, locale);
+	return (
+		<section className="space-y-1" aria-labelledby={`on-call-frame-${employeeId}`}>
+			<h3 id={`on-call-frame-${employeeId}`} className="font-medium text-sm">
+				{t("common.onCall.frame.title", "Time frame for calls (reference days and hours)")}
+			</h3>
+			<p className="text-sm">
+				{text ?? (
+					<span className="text-muted-foreground">
+						{t("common.onCall.frame.notRecorded", "Not recorded in Z8")}
+					</span>
+				)}
+			</p>
+			<p className="text-muted-foreground text-xs">
+				{t("common.onCall.frame.timezone", "Times in {timezone}", { timezone })}
+			</p>
+		</section>
+	);
+}
+
 function OnCallFindingsSection({
 	employeeId,
 	findings,
@@ -237,7 +283,9 @@ function OnCallFindingsSection({
 function OnCallAcknowledgementBadge({
 	status,
 }: {
-	readonly status: NonNullable<OnCallStatus["findings"][number]["acknowledgement"]>["status"] | undefined;
+	readonly status:
+		| NonNullable<OnCallStatus["findings"][number]["acknowledgement"]>["status"]
+		| undefined;
 }) {
 	const { t } = useTranslate();
 	if (status === "current") {
