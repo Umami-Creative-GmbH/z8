@@ -1098,7 +1098,7 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				),
 				child_id: t(
 					"personalDataExport.readme.fields.employment.childChangeRequests.childId",
-					"The recorded child a correction or removal is about (its id in children, while it is recorded); empty for an addition.",
+					"The child a correction or removal is about, or the child an approved addition created (its id in children, while it is recorded); empty for an addition not approved.",
 				),
 				original_first_name: t(
 					"personalDataExport.readme.fields.employment.childChangeRequests.originalFirstName",

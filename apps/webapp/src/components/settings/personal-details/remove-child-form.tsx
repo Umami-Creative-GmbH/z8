@@ -18,6 +18,7 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
+import { childDisplayName } from "@/lib/organization/personal-details/child";
 import {
 	CHILD_REMOVAL_REASONS,
 	type ChildView,
@@ -46,7 +47,7 @@ export function RemoveChildForm({
 	const { t } = useTranslate();
 	const requesting = target.mode === "requestRemove";
 	const { error, serverErrors, submit } = usePersonalDetailsSubmit<"reason">(onSaved);
-	const name = [child.firstName, child.lastName].filter(Boolean).join(" ");
+	const name = childDisplayName(child);
 
 	const form = useForm({
 		defaultValues: { reason: "" } satisfies RemoveChildFormValues as RemoveChildFormValues,
