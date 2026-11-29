@@ -384,14 +384,18 @@ export async function judgeSundayRestFindings(
 		from: earlier(annual.start, judged.start.subtract({ years: 1 })).toString(),
 		until: later(annual.endExclusive, judged.endExclusive.add({ years: 1 })).toString(),
 	});
-	// Days read: the whole annual years, and around the judged days room for every worked day whose
-	// window reaches them and, one window further back, the worked days competing with those for
-	// free days (they are matched first, by window end). Earlier days are no evidence: a worked day
-	// whose window reaches before the days read is matched only for its competition.
+	// Days matched: around the judged days room for every worked day whose window reaches them and,
+	// one window further back, the worked days competing with those for free days (matched first, by
+	// window end). Only worked days whose window lies wholly inside are matched, the same days
+	// whatever else is read, so both projections match alike. Days read: those and the annual years.
 	const reach = Math.max(0, longestReplacementWindow(thresholds) - 1);
+	const matched: DayRange = {
+		start: judged.start.subtract({ days: 3 * reach }),
+		endExclusive: judged.endExclusive.add({ days: 2 * reach }),
+	};
 	const range: DayRange = {
-		start: earlier(annual.start, judged.start.subtract({ days: 3 * reach })),
-		endExclusive: later(annual.endExclusive, judged.endExclusive.add({ days: 2 * reach })),
+		start: earlier(annual.start, matched.start),
+		endExclusive: later(annual.endExclusive, matched.endExclusive),
 	};
 	const facts = await loadSundayRestFacts(db, {
 		organizationId: request.organizationId,
@@ -458,7 +462,7 @@ export async function judgeSundayRestFindings(
 			thresholds,
 			days,
 			covered,
-			range,
+			range: matched,
 			judged,
 			timezone: request.timezone,
 		})) {
@@ -472,7 +476,7 @@ export async function judgeSundayRestFindings(
 /**
  * The replacement rest days of one employee's worked Sundays and Werktag public holidays whose
  * window reaches the judged days (§ 11 Abs. 3 ArbZG): every covered worked day whose window lies in
- * the days read competes for free days, and the judgements of those reaching the judged days are
+ * `range` competes for free days, and the judgements of those reaching the judged days are
  * returned, each with the replacement day it was matched to (#2126 judges the rest around it).
  */
 function judgeEmployeeReplacementDays(input: {

@@ -578,7 +578,11 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			suggestions
 				.find((s) => s.displayName === name)
 				?.warnings.filter(
-					(warning) => warning.type === "compliance" && warning.findingType === "statutory",
+					// Only this monitor's: weekend shifts also need replacement rest days (#2124).
+					(warning) =>
+						warning.type === "compliance" &&
+						warning.findingType === "statutory" &&
+						warning.finding.domain === "working_student",
 				);
 		expect(statutoryWarnings("Student")).toEqual([
 			{
@@ -625,8 +629,13 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			),
 		);
 
+		// Only this monitor's: weekend shifts also need replacement rest days (#2124).
 		const ceiling = suggestions[0]?.warnings.flatMap((warning) =>
-			warning.type === "compliance" && warning.findingType === "statutory" ? [warning.finding] : [],
+			warning.type === "compliance" &&
+			warning.findingType === "statutory" &&
+			warning.finding.domain === "working_student"
+				? [warning.finding]
+				: [],
 		);
 		expect(ceiling).toEqual([
 			expect.objectContaining({
@@ -673,8 +682,13 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			),
 		);
 
+		// Only this monitor's: weekend shifts also need replacement rest days (#2124).
 		const ceiling = suggestions[0]?.warnings.flatMap((warning) =>
-			warning.type === "compliance" && warning.findingType === "statutory" ? [warning.finding] : [],
+			warning.type === "compliance" &&
+			warning.findingType === "statutory" &&
+			warning.finding.domain === "working_student"
+				? [warning.finding]
+				: [],
 		);
 		// W10 is new; W14 moves from 24 to 25 of 26 weeks, the critical tier; W11–W13 stay warnings.
 		expect(ceiling).toEqual([
