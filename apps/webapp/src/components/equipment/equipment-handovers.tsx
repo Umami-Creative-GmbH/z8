@@ -32,17 +32,26 @@ import {
 	type EquipmentView,
 	equipmentConditionSchema,
 } from "@/lib/organization/equipment/contracts";
+import { useRouter } from "@/navigation";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
 import {
 	actualDateError,
 	quantityError,
 } from "./equipment-handover-validation";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 import { toEquipmentPickerEmployee } from "./equipment-picker-employee";
+import {
+	RegistrationPhotoField,
+	useRegistrationPhotos,
+} from "./equipment-registration-photos";
 export const equipmentSelectClass =
 	"h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
-/** Resolves `true` once the command is recorded; a refusal keeps the form open for review. */
-export type SubmitHandover = (change: EquipmentChange) => Promise<boolean>;
+/**
+ * Records a command; resolves with what it saved (truthy) once recorded, or
+ * `false`: a refusal keeps the form open for review.
+ */
+export type SubmitHandover = (change: EquipmentChange) => Promise<false | { id: string }>;
 interface HandoverActions {
 	submit: SubmitHandover;
 	pending: boolean;
@@ -285,12 +294,15 @@ function useIssueEquipmentForm({
 	employeeId,
 	itemId,
 	submit,
+	onRegistered,
 }: {
 	mode: IssueMode;
 	data: EquipmentView;
 	employeeId?: string;
 	itemId?: string;
 	submit: SubmitHandover;
+	/** A new item was registered with this assignment. */
+	onRegistered?: (assignmentId: string) => void;
 }) {
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
@@ -353,7 +365,8 @@ function useIssueEquipmentForm({
 						serialNumber: value.serialNumber,
 						expectedRevision: 0 as const,
 					};
-					await submit({ ...payload, requestId: identity(payload) });
+					const saved = await submit({ ...payload, requestId: identity(payload) });
+					if (saved) onRegistered?.(saved.id);
 				} else if (type) {
 					const payload = {
 						...evidence,
@@ -383,7 +396,8 @@ function useIssueEquipmentForm({
 					serialNumber: value.serialNumber,
 					expectedRevision: 0 as const,
 				};
-				await submit({ ...payload, requestId: identity(payload) });
+				const saved = await submit({ ...payload, requestId: identity(payload) });
+				if (saved) onRegistered?.(saved.id);
 			} else if (type) {
 				const payload = {
 					...common,
@@ -428,12 +442,15 @@ function EquipmentIssueForm({
 	onCancel,
 }: IssueFormProps & { mode: IssueMode }) {
 	const { t } = useTranslate();
+	const router = useRouter();
+	const photos = useRegistrationPhotos(() => router.refresh());
 	const { form, element } = useIssueEquipmentForm({
 		mode,
 		data,
 		employeeId,
 		itemId,
 		submit,
+		onRegistered: (assignmentId) => void photos.uploadForAssignment(assignmentId),
 	});
 	return (
 		<EquipmentFormPanel
@@ -500,7 +517,9 @@ function EquipmentIssueForm({
 			<form.Subscribe selector={(state) => state.values.itemId}>
 				{(itemId) =>
 					itemId === "new" ? (
-						<RegistrationFields form={form} data={data} pending={pending} />
+						<RegistrationFields form={form} data={data} pending={pending}>
+							<RegistrationPhotoField photos={photos} disabled={pending} />
+						</RegistrationFields>
 					) : null
 				}
 			</form.Subscribe>
@@ -515,10 +534,13 @@ function RegistrationFields({
 	form,
 	data,
 	pending,
+	children,
 }: {
 	form: ReturnType<typeof useIssueEquipmentForm>["form"];
 	data: EquipmentView;
 	pending: boolean;
+	/** Further fields of the new item, such as its photos. */
+	children?: ReactNode;
 }) {
 	const { t } = useTranslate();
 	return (
@@ -644,7 +666,29 @@ function RegistrationFields({
 					</TFormItem>
 				)}
 			</form.Field>
+			{children}
 		</fieldset>
+	);
+}
+/** The chosen item's or quantity type's photo, so staff can check they picked the right one. */
+function SelectedEquipmentPhoto({
+	data,
+	selectedId,
+}: {
+	data: EquipmentView;
+	selectedId: string;
+}) {
+	const item = data.availableItems.find((candidate) => candidate.id === selectedId);
+	const type = data.availableQuantityTypes.find((candidate) => candidate.id === selectedId);
+	const chosen = item ?? type;
+	if (!chosen) return null;
+	return (
+		<div className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+			<EquipmentPhotoThumbnail photo={chosen.photo} size="sm" />
+			<span className="truncate" translate={item ? "no" : undefined}>
+				{item ? `${item.identifier} · ${item.typeName}` : type?.name}
+			</span>
+		</div>
 	);
 }
 function ReturnAgreementFields({
@@ -955,6 +999,7 @@ function EquipmentChoiceFields({
 								))}
 							</select>
 						</TFormControl>
+						<SelectedEquipmentPhoto data={data} selectedId={field.state.value} />
 						<TFormMessage field={field} />
 					</TFormItem>
 				)}

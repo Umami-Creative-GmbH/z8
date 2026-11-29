@@ -76,6 +76,7 @@ import {
 	itemViewCounts,
 } from "./equipment-list";
 import { equipmentItemHref } from "./equipment-list-state";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 import { useEquipmentDates } from "./equipment-status";
 
 export type ReadinessKind = Extract<
@@ -262,22 +263,27 @@ export function EquipmentReadiness({
 											/>
 										</TableCell>
 										<TableCell className="max-w-64">
-											<Link
-												href={equipmentItemHref(item.id)}
-												className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-												translate="no"
-												onClick={(event) => event.stopPropagation()}
-											>
-												{item.identifier}
-											</Link>
-											{item.serialNumber ? (
-												<span
-													className="block truncate text-xs text-muted-foreground"
-													translate="no"
-												>
-													{item.serialNumber}
-												</span>
-											) : null}
+											<div className="flex min-w-0 items-center gap-3">
+												<EquipmentPhotoThumbnail photo={item.photo} />
+												<div className="min-w-0">
+													<Link
+														href={equipmentItemHref(item.id)}
+														className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+														translate="no"
+														onClick={(event) => event.stopPropagation()}
+													>
+														{item.identifier}
+													</Link>
+													{item.serialNumber ? (
+														<span
+															className="block truncate text-xs text-muted-foreground"
+															translate="no"
+														>
+															{item.serialNumber}
+														</span>
+													) : null}
+												</div>
+											</div>
 										</TableCell>
 										<TableCell>{item.typeName}</TableCell>
 										<TableCell>

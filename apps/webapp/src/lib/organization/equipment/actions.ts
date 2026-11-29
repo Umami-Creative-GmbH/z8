@@ -10,7 +10,6 @@ import { runServerActionSafe } from "@/lib/effect/result";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { resolveEmployeeOrganizationAccess } from "@/lib/employee-lifecycle/access";
-import { canAccessOrganization } from "@/lib/organization-mfa/organization-access";
 import { getTranslate } from "@/tolgee/server";
 import { withEquipmentAdministration } from "./access";
 import {
@@ -22,8 +21,10 @@ import {
 	readEquipment,
 	readEquipmentItem,
 } from "./custody";
+import { equipmentActor } from "./equipment-actor";
 import { equipmentLabelPrintSchema } from "./label-contracts";
 import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
+import { withSetupPhotos } from "./photos";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -71,8 +72,13 @@ export async function getEquipmentSetup() {
 			const database = yield* DatabaseService;
 			return yield* database
 				.query("equipment.setup.read", () =>
-					withEquipmentAdministration(database.db, actor, (tx) =>
-						readEquipmentSetup(tx, actor.organizationId),
+					withEquipmentAdministration(database.db, actor, async (tx, access) =>
+						withSetupPhotos(
+							tx,
+							actor.organizationId,
+							access,
+							await readEquipmentSetup(tx, actor.organizationId),
+						),
 					),
 				)
 				.pipe(
@@ -130,27 +136,6 @@ export async function getEquipmentSetupDetail(input: unknown) {
 		}),
 	);
 }
-
-const equipmentActor = Effect.gen(function* () {
-	const auth = yield* AuthService;
-	const session = yield* auth.getSession();
-	const organizationId = session.session.activeOrganizationId;
-	const database = yield* DatabaseService;
-	if (
-		!organizationId ||
-		!(yield* database.query("equipment.authentication", () =>
-			canAccessOrganization(session.session, organizationId, database.db),
-		))
-	)
-		return yield* Effect.fail(
-			new AuthorizationError({
-				message: "Equipment access is not available.",
-				resource: "equipment",
-				action: "read",
-			}),
-		);
-	return { userId: session.user.id, organizationId, session: session.session };
-});
 
 /** Execute a handover. Authorization and employment are rechecked inside its transaction. */
 export async function changeEquipment(input: unknown) {

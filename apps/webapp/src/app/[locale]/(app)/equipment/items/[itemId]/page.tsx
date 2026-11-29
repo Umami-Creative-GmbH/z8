@@ -3,7 +3,10 @@ import { Suspense } from "react";
 import { EquipmentRefreshButton } from "@/components/equipment/equipment-header-actions";
 import { PrintLabelsButton } from "@/components/equipment/equipment-labels";
 import { EquipmentLoading } from "@/components/equipment/equipment-loading";
-import { EquipmentItemDetail } from "@/components/equipment/equipment-workspace";
+import {
+	EquipmentItemDetail,
+	EquipmentItemPhotos,
+} from "@/components/equipment/equipment-workspace";
 import { PageHeader } from "@/components/ui/page-header";
 import { getEquipmentItem } from "@/lib/organization/equipment/actions";
 import { redirect } from "@/navigation";
@@ -38,6 +41,11 @@ async function ItemContent({ params }: Props) {
 				<EquipmentItemDetail
 					item={read.item}
 					data={read.view}
+					photos={
+						read.view.itemPhotos ? (
+							<EquipmentItemPhotos item={read.item} photos={read.view.itemPhotos} />
+						) : undefined
+					}
 					labelAction={
 						<PrintLabelsButton
 							items={[{ id: read.item.id, identifier: read.item.identifier }]}

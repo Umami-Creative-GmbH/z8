@@ -1,5 +1,9 @@
 import { z } from "zod";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import type { EquipmentItemPhotos, EquipmentPhotoRef } from "./photo-types";
+
+/** The photo a type or item shows (#2104): its cover, else its type's, else none (an icon). */
+type DisplayPhoto = { photo?: EquipmentPhotoRef | null };
 
 export type EquipmentDepartureReturn = {
 	assignmentId: string;
@@ -76,7 +80,7 @@ export type EquipmentSetupRefusal =
 export type EquipmentSetupOutcome =
 	| { ok: true; id: string; revision: number }
 	| { ok: false; reason: EquipmentSetupRefusal };
-export interface EquipmentTypeView {
+export interface EquipmentTypeView extends DisplayPhoto {
 	id: string;
 	name: string;
 	trackingMode: "individual" | "quantity";
@@ -85,7 +89,7 @@ export interface EquipmentTypeView {
 	archived: boolean;
 	revision: number;
 }
-export interface EquipmentItemView {
+export interface EquipmentItemView extends DisplayPhoto {
 	id: string;
 	typeId: string;
 	identifier: string;
@@ -389,7 +393,7 @@ export interface EquipmentExceptionView {
 	recordedAt: string;
 	canReceive: boolean;
 }
-export interface EquipmentAssignmentView {
+export interface EquipmentAssignmentView extends DisplayPhoto {
 	retention?: EquipmentRetentionView;
 	caseHolds?: {
 		id: string;
@@ -524,31 +528,33 @@ export interface EquipmentView {
 		endedOn: string | null;
 	}[];
 	readinessItems: EquipmentReadinessItemView[];
+	/** One item's page only: that item's photos and whether the reader may change them. */
+	itemPhotos?: EquipmentItemPhotos;
 	canManage: boolean;
 	canAdminister: boolean;
-	registrationTypes: {
+	registrationTypes: ({
 		id: string;
 		name: string;
 		defaultReturnRequired: boolean;
-	}[];
+	} & DisplayPhoto)[];
 	policyConfigured: boolean;
 	timezone: string;
 	today: string;
 	assignments: EquipmentAssignmentView[];
-	availableQuantityTypes: {
+	availableQuantityTypes: ({
 		id: string;
 		name: string;
 		defaultReturnRequired: boolean;
 		revision: number;
-	}[];
-	availableItems: {
+	} & DisplayPhoto)[];
+	availableItems: ({
 		id: string;
 		identifier: string;
 		typeId: string;
 		typeName: string;
 		defaultReturnRequired: boolean;
 		revision: number;
-	}[];
+	} & DisplayPhoto)[];
 	employees: (EquipmentPickerPerson & {
 		former: boolean;
 		canIssue?: boolean;
