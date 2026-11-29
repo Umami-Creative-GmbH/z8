@@ -1,0 +1,247 @@
+/**
+ * Database reads of the ArbZG § 11 Sunday and holiday rest monitor (#2059). Every read is scoped
+ * to one organization, batched over the employees judged and deterministic (sorted unique ids,
+ * stable order), so a request-scoped `memoizedReader` reads it once for Staffing's two runs.
+ */
+import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notInArray } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
+import { shift, timeEntry, workPeriod } from "@/db/schema";
+import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
+import type { EffectiveContractOnDay } from "@/lib/contracts/types";
+import { localDayRange } from "@/lib/datetime/temporal-boundaries";
+import {
+	dateFromInstant,
+	instantFromDate,
+	type PlainDate,
+	parsePlainDate,
+} from "@/lib/datetime/temporal-core";
+import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { type EmployeeTime, loadEmployeeTime } from "@/lib/engagement/engagement-stints";
+import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
+import { shiftInterval } from "@/lib/scheduling/shift-occasion";
+import { employeeShiftRows, employeeWorkRows } from "../employee-time";
+import type { StatutoryThresholdTable } from "../thresholds";
+import { loadStatutoryThresholds } from "../thresholds";
+import { loadEmployeeBirthdays } from "../youth/youth-facts";
+import type { SundayRestPlannedShift, SundayRestWork } from "./days";
+
+export type SundayRestReader = Pick<DatabaseClient, "select" | "query">;
+
+export type SundayRestShiftStatus = "draft" | "published";
+
+/** The baselines this monitor reads. */
+export const SUNDAY_REST_THRESHOLD_KEYS = ["de_arbzg_min_free_sundays_per_year"] as const;
+
+export interface SundayRestFacts {
+	readonly employeeTime: EmployeeTime;
+	readonly birthdays: ReadonlyMap<string, PlainDate | null>;
+	/** Per employee, the effective contract on each judged date (`YYYY-MM-DD`). */
+	readonly contracts: ReadonlyMap<string, ReadonlyMap<string, EffectiveContractOnDay>>;
+	readonly thresholds: StatutoryThresholdTable;
+	readonly workByEmployee: ReadonlyMap<string, readonly SundayRestWork[]>;
+	readonly shiftsByEmployee: ReadonlyMap<string, readonly SundayRestPlannedShift[]>;
+}
+
+const canonicalIds = (ids: readonly string[]) => [...new Set(ids)].sort();
+
+export async function loadSundayRestFacts(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+		/** Organization-local days whose work and plans are judged, `[from, until)`. */
+		readonly from: string;
+		readonly until: string;
+		/** The dates each employee's effective contract is resolved on (the judged Sundays). */
+		readonly contractDates: readonly string[];
+		readonly shiftStatuses: readonly SundayRestShiftStatus[];
+		readonly replacesShiftId?: string | null;
+		readonly excludedShiftIds?: readonly string[];
+	},
+): Promise<SundayRestFacts> {
+	const employeeIds = canonicalIds(input.employeeIds);
+	// One after another: `db` may be a transaction (one connection).
+	const employeeTime = await loadEmployeeTime(db, input.organizationId, employeeIds);
+	const birthdays = await loadEmployeeBirthdays(db, {
+		organizationId: input.organizationId,
+		employeeIds,
+	});
+	const contracts = await loadEffectiveContractsBatch(db, {
+		organizationId: input.organizationId,
+		employeeIds,
+		dates: [...new Set(input.contractDates)].sort(),
+		organizationTimezone: input.timezone,
+		timezoneOverride: input.timezone,
+	});
+	const thresholds = await loadStatutoryThresholds(db, {
+		keys: SUNDAY_REST_THRESHOLD_KEYS,
+		from: input.from,
+		until: input.until,
+	});
+	const workByEmployee = await loadSundayRestWork(db, { ...input, employeeIds, employeeTime });
+	const shiftsByEmployee = await loadSundayRestShifts(db, { ...input, employeeIds, employeeTime });
+	return { employeeTime, birthdays, contracts, thresholds, workByEmployee, shiftsByEmployee };
+}
+
+/**
+ * Not deleted work starting from the day before `from` (overnight into it) until `until`, in
+ * employee time only, with the UTC offsets captured on its clock-in and clock-out.
+ */
+async function loadSundayRestWork(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+		readonly from: string;
+		readonly until: string;
+		readonly employeeTime: EmployeeTime;
+	},
+): Promise<Map<string, SundayRestWork[]>> {
+	const result = new Map<string, SundayRestWork[]>();
+	if (input.employeeIds.length === 0) return result;
+	// A day earlier and later: event-local days may sit up to a day off the organization's.
+	const startsFrom = parsePlainDate(input.from).subtract({ days: 2 }).toString();
+	const startsUntil = parsePlainDate(input.until).add({ days: 1 }).toString();
+	const clockIn = alias(timeEntry, "sunday_rest_clock_in");
+	const clockOut = alias(timeEntry, "sunday_rest_clock_out");
+	const stored = await db
+		.select({
+			id: workPeriod.id,
+			employeeId: workPeriod.employeeId,
+			startTime: workPeriod.startTime,
+			endTime: workPeriod.endTime,
+			durationMinutes: workPeriod.durationMinutes,
+			isActive: workPeriod.isActive,
+			clockInOffsetMinutes: clockIn.utcOffsetMinutes,
+			clockOutOffsetMinutes: clockOut.utcOffsetMinutes,
+		})
+		.from(workPeriod)
+		.innerJoin(
+			clockIn,
+			and(eq(clockIn.id, workPeriod.clockInId), eq(clockIn.organizationId, workPeriod.organizationId)),
+		)
+		.leftJoin(
+			clockOut,
+			and(
+				eq(clockOut.id, workPeriod.clockOutId),
+				eq(clockOut.organizationId, workPeriod.organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(workPeriod.organizationId, input.organizationId),
+				inArray(workPeriod.employeeId, [...input.employeeIds]),
+				isNull(workPeriod.deletedAt),
+				gte(workPeriod.startTime, dateFromInstant(localDayRange(startsFrom, input.timezone).start)),
+				lt(workPeriod.startTime, dateFromInstant(localDayRange(startsUntil, input.timezone).start)),
+			),
+		)
+		.orderBy(asc(workPeriod.startTime), asc(workPeriod.id));
+	const rows = employeeWorkRows(
+		input.employeeTime,
+		stored.flatMap((row) => {
+			if (row.isActive) return [{ ...row, endTime: null }];
+			return row.endTime ? [row] : [];
+		}),
+	);
+	for (const row of rows) {
+		const records = result.get(row.employeeId) ?? [];
+		records.push({
+			start: instantFromDate(row.startTime),
+			end: row.endTime ? instantFromDate(row.endTime) : null,
+			clockInOffsetMinutes: row.clockInOffsetMinutes,
+			clockOutOffsetMinutes: row.endTime
+				? (row.clockOutOffsetMinutes ?? row.clockInOffsetMinutes)
+				: null,
+		});
+		result.set(row.employeeId, records);
+	}
+	return result;
+}
+
+/**
+ * Assigned shifts of `shiftStatuses` dated from the day before `from` until `until`, in employee
+ * time only, leaving out the shift being edited and any excluded shifts.
+ */
+async function loadSundayRestShifts(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+		readonly from: string;
+		readonly until: string;
+		readonly shiftStatuses: readonly SundayRestShiftStatus[];
+		readonly replacesShiftId?: string | null;
+		readonly excludedShiftIds?: readonly string[];
+		readonly employeeTime: EmployeeTime;
+	},
+): Promise<Map<string, SundayRestPlannedShift[]>> {
+	const result = new Map<string, SundayRestPlannedShift[]>();
+	if (input.employeeIds.length === 0 || input.shiftStatuses.length === 0) return result;
+	const bounds = shiftDateRangeBounds(
+		parsePlainDate(input.from).subtract({ days: 1 }),
+		input.until,
+		input.timezone,
+	);
+	const conditions = [
+		eq(shift.organizationId, input.organizationId),
+		inArray(shift.employeeId, [...input.employeeIds]),
+		inArray(shift.status, [...new Set(input.shiftStatuses)].sort()),
+		gte(shift.date, bounds.start),
+		lt(shift.date, bounds.endExclusive),
+	];
+	if (input.replacesShiftId) conditions.push(ne(shift.id, input.replacesShiftId));
+	if (input.excludedShiftIds?.length) {
+		conditions.push(notInArray(shift.id, [...input.excludedShiftIds].sort()));
+	}
+	const rows = employeeShiftRows(
+		input.employeeTime,
+		await db
+			.select({
+				id: shift.id,
+				employeeId: shift.employeeId,
+				date: shift.date,
+				startTime: shift.startTime,
+				endTime: shift.endTime,
+			})
+			.from(shift)
+			.where(and(...conditions))
+			.orderBy(asc(shift.date), asc(shift.startTime), asc(shift.id)),
+		input.timezone,
+	);
+	for (const row of rows) {
+		if (!row.employeeId) continue;
+		const interval = shiftInterval(
+			{
+				date: shiftCalendarDate(row.date, input.timezone),
+				startTime: row.startTime,
+				endTime: row.endTime,
+			},
+			input.timezone,
+		);
+		const shifts = result.get(row.employeeId) ?? [];
+		shifts.push({ id: row.id, start: interval.start, end: interval.end });
+		result.set(row.employeeId, shifts);
+	}
+	return result;
+}
+
+/**
+ * The organization's last published shift date ("roster published through"), or null when it
+ * has published none. The review inbox treats future days up to it as covered by a roster.
+ */
+export async function loadRosterPublishedThrough(
+	db: SundayRestReader,
+	input: { readonly organizationId: string; readonly timezone: string },
+): Promise<PlainDate | null> {
+	const [row] = await db
+		.select({ date: shift.date })
+		.from(shift)
+		.where(and(eq(shift.organizationId, input.organizationId), eq(shift.status, "published")))
+		.orderBy(desc(shift.date))
+		.limit(1);
+	return row ? shiftCalendarDate(row.date, input.timezone) : null;
+}

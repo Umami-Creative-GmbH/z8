@@ -12,6 +12,7 @@ export const statutoryDomains = [
 	"on_call",
 	"youth_protection",
 	"apprenticeship",
+	"sunday_holiday_rest",
 ] as const;
 export type StatutoryDomain = (typeof statutoryDomains)[number];
 
@@ -58,6 +59,9 @@ export const statutoryThresholdCatalog = {
 	de_jarbschg_max_uninterrupted_minutes: { domain: "youth_protection", unit: "minutes" },
 	de_jarbschg_night_start: { domain: "youth_protection", unit: "minute_of_day" },
 	de_jarbschg_night_end: { domain: "youth_protection", unit: "minute_of_day" },
+	de_arbzg_min_free_sundays_per_year: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_sunday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_holiday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

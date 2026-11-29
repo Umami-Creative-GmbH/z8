@@ -1,5 +1,9 @@
 import type { PlainDate } from "@/lib/datetime/temporal-core";
-import type { StatutoryFindingSummary, StatutorySeverity } from "@/lib/statutory/finding";
+import type {
+	StatutoryEvidenceDates,
+	StatutoryFindingSummary,
+	StatutorySeverity,
+} from "@/lib/statutory/finding";
 import type { StatutoryDomain } from "@/lib/statutory/threshold-catalog";
 
 export type ScheduleComplianceFindingType = "restTime" | "maxHours" | "overtime" | "statutory";
@@ -99,6 +103,13 @@ export interface StatutoryComplianceFinding {
 	 * minor's age, which no sector exception covers. Minutes, never money.
 	 */
 	beyondSectorHours?: number;
+	/**
+	 * ArbZG § 11 (#2123): true while the finding rests on days no roster covers yet, so it may still
+	 * change. Never lowers the severity.
+	 */
+	provisional?: boolean;
+	/** The plain dates `[start, endExclusive)` the finding's decision rests on. Dates, never money. */
+	evidence?: StatutoryEvidenceDates;
 	/** Null when the finding cannot be acknowledged. */
 	acknowledgementStatus: "none" | "current" | "stale" | null;
 	/** True when the organization blocks publishing this finding (JArbSchG hard limits). */

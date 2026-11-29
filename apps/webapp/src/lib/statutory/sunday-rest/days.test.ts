@@ -1,0 +1,179 @@
+import { Temporal } from "temporal-polyfill";
+import { describe, expect, it } from "vitest";
+import { type Instant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { type SundayRestPlannedShift, type SundayRestWork, sundayRestDays } from "./days";
+
+const ZONE = "Europe/Berlin";
+
+/** An instant from a local wall time with an explicit UTC offset, e.g. `+01:00`. */
+const atOffset = (date: string, time: string, offset: string): Instant =>
+	Temporal.Instant.from(`${date}T${time}${offset}`);
+const at = (date: string, time: string): Instant =>
+	Temporal.PlainDateTime.from(`${date}T${time}`).toZonedDateTime(ZONE).toInstant();
+
+function work(
+	start: Instant,
+	end: Instant | null,
+	offsets: { readonly in: number; readonly out?: number | null } = { in: 60, out: 60 },
+): SundayRestWork {
+	return {
+		start,
+		end,
+		clockInOffsetMinutes: offsets.in,
+		clockOutOffsetMinutes: end === null ? null : (offsets.out ?? offsets.in),
+	};
+}
+
+function shift(id: string, date: string, start: string, end: string): SundayRestPlannedShift {
+	const startAt = at(date, start);
+	let endAt = at(date, end);
+	if (Temporal.Instant.compare(endAt, startAt) <= 0) {
+		endAt = at(parsePlainDate(date).add({ days: 1 }).toString(), end);
+	}
+	return { id, start: startAt, end: endAt };
+}
+
+const day = parsePlainDate;
+const NOW = at("2026-02-11", "12:00"); // a Wednesday
+const NO_COVER = { start: "2026-02-11", endExclusive: "2026-02-11" };
+
+describe("sundayRestDays", () => {
+	it("judges a past day without recorded work free, and one with recorded work worked", () => {
+		const days = sundayRestDays({
+			work: [work(at("2026-02-01", "09:00"), at("2026-02-01", "13:00"))],
+			shifts: [],
+			now: NOW,
+			timezone: ZONE,
+			coveredFuture: NO_COVER,
+		});
+		expect(days.statusOn(day("2026-02-01"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-08"))).toBe("free");
+	});
+
+	it("does not count a past planned shift that nobody worked", () => {
+		const days = sundayRestDays({
+			work: [],
+			shifts: [shift("s1", "2026-02-08", "09:00", "17:00")],
+			now: NOW,
+			timezone: ZONE,
+			coveredFuture: NO_COVER,
+		});
+		expect(days.statusOn(day("2026-02-08"))).toBe("free");
+	});
+
+	it("counts the Sunday part of overnight work by its event-local offsets", () => {
+		const days = sundayRestDays({
+			work: [
+				// Saturday 22:00 to Sunday 02:00 local (+01:00): two hours on Sunday.
+				work(atOffset("2026-01-31", "22:00", "+01:00"), atOffset("2026-02-01", "02:00", "+01:00")),
+				// Sunday 22:00 to Monday 00:00 exactly: ends at Monday's midnight, Monday untouched.
+				work(atOffset("2026-02-08", "22:00", "+01:00"), atOffset("2026-02-09", "00:00", "+01:00")),
+			],
+			shifts: [],
+			now: NOW,
+			timezone: ZONE,
+			coveredFuture: NO_COVER,
+		});
+		expect(days.statusOn(day("2026-01-31"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-01"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-08"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-09"))).toBe("free");
+	});
+
+	it("reads the day boundaries from the captured offsets, not the organization zone", () => {
+		// Recorded abroad at +05:00: Saturday 20:00–23:30 local there is Saturday 16:00–19:30 in
+		// Berlin, and Sunday 01:00–03:00 local is Saturday 21:00–23:00 in Berlin: still Sunday work.
+		const days = sundayRestDays({
+			work: [
+				work(atOffset("2026-01-31", "20:00", "+05:00"), atOffset("2026-01-31", "23:30", "+05:00"), {
+					in: 300,
+				}),
+				work(atOffset("2026-02-08", "01:00", "+05:00"), atOffset("2026-02-08", "03:00", "+05:00"), {
+					in: 300,
+				}),
+			],
+			shifts: [],
+			now: NOW,
+			timezone: ZONE,
+			coveredFuture: NO_COVER,
+		});
+		expect(days.statusOn(day("2026-02-01"))).toBe("free");
+		expect(days.statusOn(day("2026-02-08"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-07"))).toBe("free");
+	});
+
+	it("opens the day by the clock-in offset and closes it by the clock-out offset across a DST change", () => {
+		// 2026-10-25: Berlin falls back from +02:00 to +01:00 at 03:00. Clock-in Saturday 23:00
+		// (+02:00), clock-out Sunday 00:30 (+01:00): the Sunday opens at 00:00+02:00.
+		const now = at("2026-11-04", "12:00");
+		const days = sundayRestDays({
+			work: [
+				work(atOffset("2026-10-24", "23:00", "+02:00"), atOffset("2026-10-25", "00:30", "+01:00"), {
+					in: 120,
+					out: 60,
+				}),
+				// Spring forward 2026-03-29 (02:00 → 03:00): Saturday 23:30+01:00 to Sunday 03:30+02:00.
+				work(atOffset("2026-03-28", "23:30", "+01:00"), atOffset("2026-03-29", "03:30", "+02:00"), {
+					in: 60,
+					out: 120,
+				}),
+			],
+			shifts: [],
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-11-04", endExclusive: "2026-11-04" },
+		});
+		expect(days.statusOn(day("2026-10-25"))).toBe("worked");
+		expect(days.statusOn(day("2026-03-29"))).toBe("worked");
+		expect(days.statusOn(day("2026-03-22"))).toBe("free");
+	});
+
+	it("judges future days by planned work and leaves days beyond the roster unknown", () => {
+		const days = sundayRestDays({
+			work: [],
+			shifts: [
+				shift("s1", "2026-02-15", "08:00", "12:00"),
+				// Saturday night shift into Sunday 2026-03-01, beyond the covered roster.
+				shift("s2", "2026-02-28", "22:00", "06:00"),
+			],
+			now: NOW,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-02-11", endExclusive: "2026-02-23" },
+		});
+		expect(days.statusOn(day("2026-02-15"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-22"))).toBe("free");
+		expect(days.statusOn(day("2026-03-01"))).toBe("worked");
+		expect(days.statusOn(day("2026-03-08"))).toBe("unknown");
+	});
+
+	it("counts a running clock-in and its shift once, until the shift ends", () => {
+		// Clocked in Sunday 07:55 for the 08:00–16:00 shift; now is Sunday 09:00.
+		const now = at("2026-02-15", "09:00");
+		const days = sundayRestDays({
+			work: [work(at("2026-02-15", "07:55"), null)],
+			shifts: [shift("s1", "2026-02-15", "08:00", "16:00")],
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-02-15", endExclusive: "2026-02-15" },
+		});
+		expect(days.statusOn(day("2026-02-15"))).toBe("worked");
+		// Nothing planned or worked on Monday, beyond the roster.
+		expect(days.statusOn(day("2026-02-16"))).toBe("unknown");
+	});
+
+	it("does not let work belonging to a shift that has not ended count the shift twice", () => {
+		// The Sunday shift was worked early (Saturday 22:00 – Sunday 00:00 instead of Sunday). Its
+		// remainder still counts as planned only while the shift has not ended.
+		const now = at("2026-02-14", "23:30");
+		const days = sundayRestDays({
+			work: [work(at("2026-02-14", "22:00"), at("2026-02-14", "23:00"))],
+			shifts: [shift("s1", "2026-02-14", "22:30", "01:00")],
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-02-14", endExclusive: "2026-02-28" },
+		});
+		// The shift's remainder (23:30–01:00) still reaches Sunday.
+		expect(days.statusOn(day("2026-02-15"))).toBe("worked");
+		expect(days.statusOn(day("2026-02-14"))).toBe("worked");
+	});
+});

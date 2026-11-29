@@ -2,6 +2,7 @@ import { apprenticeReleaseScheduleContributor } from "../apprenticeship/release-
 import { minijobScheduleContributor } from "../minijob/minijob-schedule-contributor";
 import { onCallScheduleContributor } from "../on-call/contributor";
 import { shortTermScheduleContributor } from "../short-term/contributor";
+import { sundayRestScheduleContributor } from "../sunday-rest/contributor";
 import { workingStudentScheduleContributor } from "../working-student/contributor";
 import { jarbschgScheduleContributor } from "../youth/jarbschg-contributor";
 import type { StatutoryScheduleContributor } from "./contributor";
@@ -23,6 +24,8 @@ export const statutoryScheduleContributors: readonly StatutoryScheduleContributo
 	// #1993 JArbSchG / BBiG
 	jarbschgScheduleContributor,
 	apprenticeReleaseScheduleContributor,
+	// #2123 ArbZG § 11 Sunday and holiday rest (advisory: never in the blocking list below)
+	sundayRestScheduleContributor,
 ];
 
 /**

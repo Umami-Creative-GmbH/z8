@@ -18,6 +18,8 @@ export const statutoryAcknowledgementKindDomains = {
 	jarbschg_sector_exception: "youth_protection",
 	/** #2022: a reviewed minor contractor engagement (§ 1 Abs. 1 Nr. 3 JArbSchG). */
 	jarbschg_minor_contractor_review: "youth_protection",
+	/** #2123: an org admin reviewed an adult's ArbZG § 11 Sunday rest finding (never compensation). */
+	arbzg_sunday_rest_review: "sunday_holiday_rest",
 } as const satisfies Record<string, StatutoryDomain>;
 
 export type StatutoryAcknowledgementKind = keyof typeof statutoryAcknowledgementKindDomains;
