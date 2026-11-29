@@ -2,20 +2,19 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
+import { Temporal } from "temporal-polyfill";
 import { db as applicationDatabase } from "@/db";
 import { employee } from "@/db/schema";
 import { startApprovalWorkflow } from "@/lib/approvals/workflow/start-workflow";
 import { APPROVAL_OWNER_REROUTE_SYSTEM_ID, type JsonObject } from "@/lib/approvals/workflow/ports";
 import type { ApprovalWorkflowCommand } from "@/lib/approvals/workflow/state-machine";
 import { AuditAction } from "@/lib/audit-logger";
-import { type Instant, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { type Instant, type PlainDate, systemClock } from "@/lib/datetime/temporal-core";
 import {
 	listPersonalDetailsDeciders,
 	type PersonalDetailsDecider,
 	resolvePersonalDetailsRight,
 } from "./access";
-import { loadBankAccountHistory, writeBankAccountEntry } from "./bank-account-store";
 import { type PendingChangedEmail, recordPersonalDetailsChangedNotice } from "./changed-notice";
 import {
 	afterCommit,
@@ -45,28 +44,24 @@ import {
 	type StoredChangeRequest,
 	settleChangeRequest,
 } from "./change-request-store";
+import type { StatutoryInsurerList } from "./health-insurance";
+import { organizationToday } from "./organization-today";
 import {
-	type HealthInsuranceValue,
-	parseHealthInsurance,
-	type StatutoryInsurerList,
-} from "./health-insurance";
+	askedValue,
+	changedOutcome,
+	entryInForce,
+	loadPartHistory,
+	type ParsedPartValue,
+	parsePartValue,
+	refuseUnlessPartHeld,
+	writePartEntry,
+} from "./parts";
 import {
-	loadHealthInsuranceHistory,
-	refuseUnlessHoldsHealthInsurance,
-	writeHealthInsuranceEntry,
-} from "./health-insurance-store";
-import {
-	type PersonalDetailsRefusalDetails,
 	type PersonalDetailsRequestInput,
 	type PersonalDetailsRequestStatus,
 	PersonalDetailsRefusal,
 } from "./types";
-import {
-	type BankAccountValue,
-	ibanLastFour,
-	parseBankAccount,
-	parseValidFrom,
-} from "./validation";
+import { parseValidFrom } from "./validation";
 import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from "./write-transaction";
 
 /*
@@ -90,45 +85,22 @@ const STAGE_LABEL = "Personal details";
 /** The request as the approval workflow carries it; never a value in its snapshots. */
 export type PersonalDetailsChangeApprovalSource = StoredChangeRequest;
 
-/** A request's parsed value, by part: what is stored and applied as asked. */
-type ParsedRequestValue =
-	| { part: "bank_account"; value: BankAccountValue }
-	| { part: "health_insurance"; value: HealthInsuranceValue };
-
 /**
- * The asked value, checked as strictly as a direct change: a health insurance
- * request picks only an insurer still on the list, and stores it with the name
- * and Betriebsnummer it had when picked, so approval applies what the employee saw.
+ * The request, its value checked as strictly as a direct change (`parsePartValue`):
+ * a health insurance request stores the insurer with the name and Betriebsnummer
+ * it had when picked, so approval applies what the employee saw.
  */
-function parseRequestValue(
-	input: PersonalDetailsRequestInput,
-	statutoryInsurers: StatutoryInsurerList | undefined,
-):
-	| { ok: true; parsed: ParsedRequestValue }
-	| { ok: false; errors: NonNullable<PersonalDetailsRefusalDetails["fields"]> } {
-	if (input.part === "bank_account") {
-		const value = parseBankAccount(input.value);
-		return value.ok
-			? { ok: true, parsed: { part: input.part, value: value.value } }
-			: { ok: false, errors: value.errors };
-	}
-	const value = parseHealthInsurance(input.value, statutoryInsurers);
-	return value.ok
-		? { ok: true, parsed: { part: input.part, value: value.value } }
-		: { ok: false, errors: value.errors };
-}
-
 function parseRequest(
 	input: PersonalDetailsRequestInput,
-	today: string,
+	today: PlainDate,
 	statutoryInsurers: StatutoryInsurerList | undefined,
-): { validFrom: string; value: ParsedRequestValue; reason: string | null } {
+): { validFrom: string; value: ParsedPartValue; reason: string | null } {
 	const validFrom = parseValidFrom(input.validFrom);
-	const value = parseRequestValue(input, statutoryInsurers);
+	const value = parsePartValue(input, statutoryInsurers);
 	const reason = parseReason(input.reason);
 	const validFromError = !validFrom.ok
 		? validFrom.code
-		: validFrom.value.toString() < today
+		: Temporal.PlainDate.compare(validFrom.value, today) < 0
 			? ("valid_from_past" as const)
 			: null;
 	if (!value.ok || validFromError) {
@@ -175,21 +147,23 @@ function routeOf(
 async function requestValues(
 	tx: Transaction,
 	scope: { organizationId: string; employeeId: string },
-	asked: ParsedRequestValue,
+	asked: ParsedPartValue,
 	validFrom: string,
 ): Promise<ChangeRequestValues> {
+	const day = Temporal.PlainDate.from(validFrom);
 	const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
-		history.find((entry) => entry.validFrom <= validFrom)?.value ?? null;
+		entryInForce(history, day)?.value ?? null;
+	// One arm per part: only a narrowed value pairs with its part's original.
 	if (asked.part === "health_insurance") {
 		return {
 			part: asked.part,
-			original: inForce(await loadHealthInsuranceHistory(tx, scope)),
+			original: inForce(await loadPartHistory(tx, asked.part, scope)),
 			proposed: asked.value,
 		};
 	}
 	return {
 		part: asked.part,
-		original: inForce(await loadBankAccountHistory(tx, scope)),
+		original: inForce(await loadPartHistory(tx, asked.part, scope)),
 		proposed: asked.value,
 	};
 }
@@ -237,25 +211,16 @@ export async function settlePersonalDetailsChangeRequest(
 	let correction = false;
 	if (input.status === "approved") {
 		const scope = { organizationId: request.organizationId, employeeId: request.employeeId };
-		const decider = input.actorUserId ?? request.submittedBy;
-		if (request.part === "health_insurance") {
-			// Applying it is a health insurance write: never for an External Contractor,
-			// who may have become one while the request was open.
-			await refuseUnlessHoldsHealthInsurance(tx, scope);
-			({ replaced: correction } = await writeHealthInsuranceEntry(tx, {
-				...scope,
-				validFrom: request.validFrom,
-				actorUserId: decider,
-				value: request.proposed,
-			}));
-		} else {
-			({ replaced: correction } = await writeBankAccountEntry(tx, {
-				...scope,
-				validFrom: request.validFrom,
-				actorUserId: decider,
-				value: request.proposed,
-			}));
-		}
+		const asked = askedValue(request);
+		// Applying it is a write of the part: never of health insurance for an
+		// External Contractor, who may have become one while the request was open.
+		await refuseUnlessPartHeld(tx, asked.part, scope);
+		({ replaced: correction } = await writePartEntry(tx, asked.part, {
+			...scope,
+			validFrom: request.validFrom,
+			actorUserId: input.actorUserId ?? request.submittedBy,
+			value: asked.value,
+		}));
 		const [subject] = await tx
 			.select({ userId: employee.userId })
 			.from(employee)
@@ -274,15 +239,7 @@ export async function settlePersonalDetailsChangeRequest(
 				employeeUserId: subject.userId,
 				validFrom: request.validFrom,
 				changeId: randomUUID(),
-				...(request.part === "health_insurance"
-					? { part: "health_insurance" as const, outcome: { kind: "changed" as const } }
-					: {
-							part: "bank_account" as const,
-							outcome: {
-								kind: "changed" as const,
-								ibanLastFour: ibanLastFour(request.proposed.iban),
-							},
-						}),
+				...changedOutcome(asked),
 			},
 			input.at,
 		);
@@ -343,8 +300,7 @@ export async function requestPersonalDetailsChange(
 ): Promise<{ requestId: string; status: "open" | "approved" }> {
 	const database = dependencies.database ?? applicationDatabase;
 	const clock = dependencies.clock ?? systemClock;
-	const timezone = await loadOrganizationTimezone(database, input.organizationId);
-	const today = plainDateAt(clock.nowInstant(), timezone).toString();
+	const today = await organizationToday(database, input.organizationId, clock);
 	const parsed = parseRequest(input, today, dependencies.statutoryInsurers);
 	const requester = await ownEmployee(database, input);
 	const runtime = runtimeOf(database, clock);
@@ -362,9 +318,7 @@ export async function requestPersonalDetailsChange(
 					"An open request for this part waits for its decision",
 				);
 			}
-			if (input.part === "health_insurance") {
-				await refuseUnlessHoldsHealthInsurance(tx, scope);
-			}
+			await refuseUnlessPartHeld(tx, input.part, scope);
 			const now = clock.nowInstant();
 			const request = await insertChangeRequest(tx, {
 				...scope,

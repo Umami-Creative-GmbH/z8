@@ -1,12 +1,12 @@
 import "server-only";
 
 import type { db as applicationDatabase } from "@/db";
-import { type Clock, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { type Clock, systemClock } from "@/lib/datetime/temporal-core";
 import { loadBankAccountRecords, type StoredEntryRecord } from "./bank-account-store";
 import { loadEveryEmployeeChangeRequest, type StoredChangeRequest } from "./change-request-store";
 import type { HealthInsuranceValue } from "./health-insurance";
 import { holdsHealthInsurance, loadHealthInsuranceRecords } from "./health-insurance-store";
+import { organizationToday } from "./organization-today";
 import type { BankAccountValue } from "./validation";
 
 /*
@@ -77,8 +77,7 @@ export async function readPersonalDetailsForExport(
 	dependencies: { clock?: Clock } = {},
 ): Promise<PersonalDetailsExport> {
 	const clock = dependencies.clock ?? systemClock;
-	const timezone = await loadOrganizationTimezone(database, scope.organizationId);
-	const on = plainDateAt(clock.nowInstant(), timezone).toString();
+	const on = (await organizationToday(database, scope.organizationId, clock)).toString();
 	// One after another: `database` may be a transaction, which is one connection.
 	const bankAccounts = await loadBankAccountRecords(database, scope);
 	const healthInsurance = await loadHealthInsuranceRecords(database, scope);

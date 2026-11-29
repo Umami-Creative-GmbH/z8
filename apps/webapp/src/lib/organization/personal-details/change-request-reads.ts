@@ -1,5 +1,6 @@
 import "server-only";
 
+import { Temporal } from "temporal-polyfill";
 import { db as applicationDatabase } from "@/db";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { isUuid } from "@/lib/validations/uuid";
@@ -8,6 +9,7 @@ import { loadBankAccountHistory } from "./bank-account-store";
 import { ownEmployee, type PersonalDetailsRequestDependencies } from "./change-request-runtime";
 import { loadChangeRequest, loadEmployeeChangeRequests } from "./change-request-store";
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
+import { entryInForce } from "./parts";
 import type {
 	BankAccountView,
 	OwnPersonalDetailsRequest,
@@ -101,7 +103,7 @@ export async function loadPersonalDetailsRequestCards(
 		}
 		const scope = { organizationId: input.organizationId, employeeId: request.employeeId };
 		const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
-			history.find((entry) => entry.validFrom <= request.validFrom)?.value ?? null;
+			entryInForce(history, Temporal.PlainDate.from(request.validFrom))?.value ?? null;
 		const fields = {
 			id: request.id,
 			employeeId: request.employeeId,

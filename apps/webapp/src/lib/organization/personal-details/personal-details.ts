@@ -1,54 +1,43 @@
 import "server-only";
 
 import { randomUUID } from "node:crypto";
+import { Temporal } from "temporal-polyfill";
 import { db as applicationDatabase } from "@/db";
 import { AuditAction } from "@/lib/audit-logger";
-import { type Clock, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { type Clock, type PlainDate, systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { type PersonalDetailsRight, resolvePersonalDetailsRight } from "./access";
-import {
-	loadBankAccountHistory,
-	removeBankAccountEntriesAfter,
-	type StoredBankAccountEntry,
-	writeBankAccountEntry,
-} from "./bank-account-store";
+import { loadBankAccountHistory, type StoredBankAccountEntry } from "./bank-account-store";
 import {
 	type ChangedEmailRetryResult,
-	type PersonalDetailsChange,
 	deliverPersonalDetailsChangedEmail,
 	type PendingChangedEmail,
 	recordPersonalDetailsChangedNotice,
 	retryPersonalDetailsChangedEmails as retryChangedEmails,
 } from "./changed-notice";
+import type { StatutoryInsurerList } from "./health-insurance";
+import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
+import { organizationToday } from "./organization-today";
 import {
-	parseHealthInsurance,
-	type HealthInsuranceValue,
-	type StatutoryInsurerList,
-} from "./health-insurance";
-import {
-	holdsHealthInsurance,
-	loadHealthInsuranceHistory,
-	refuseUnlessHoldsHealthInsurance,
-	removeHealthInsuranceEntriesAfter,
-	writeHealthInsuranceEntry,
-} from "./health-insurance-store";
+	changedOutcome,
+	entryInForce,
+	loadPartHistory,
+	type ParsedPartValue,
+	parsePartValue,
+	refuseUnlessPartHeld,
+	removePartEntriesAfter,
+	writePartEntry,
+} from "./parts";
 import {
 	type BankAccountView,
 	type PersonalDetailsChangeInput,
 	type PersonalDetailsEndInput,
 	type PersonalDetailsEntry,
 	type PersonalDetailsHistory,
-	type PersonalDetailsPart,
 	PersonalDetailsRefusal,
 	type PersonalDetailsView,
 } from "./types";
-import {
-	type BankAccountValue,
-	ibanLastFour,
-	parseBankAccount,
-	parseValidFrom,
-} from "./validation";
+import { ibanLastFour, parseValidFrom } from "./validation";
 import { inPersonalDetailsWriteTransaction } from "./write-transaction";
 
 /**
@@ -105,16 +94,15 @@ function bankAccountView(
 /** The entry in force on `on` of a history ordered latest valid-from first; none once ended. */
 function inForce<Value>(
 	history: PersonalDetailsEntry<Value>[],
-	on: string,
+	on: PlainDate,
 ): PersonalDetailsEntry<Value> | null {
-	// ISO calendar days compare as strings.
-	const entry = history.find((candidate) => candidate.validFrom <= on);
+	const entry = entryInForce(history, on);
 	return entry?.value ? entry : null;
 }
 
 function historyOf<Value>(
 	history: PersonalDetailsEntry<Value>[],
-	on: string,
+	on: PlainDate,
 ): PersonalDetailsHistory<Value> {
 	return { current: inForce(history, on), history };
 }
@@ -134,13 +122,7 @@ export async function readPersonalDetails(
 	const clock = dependencies.clock ?? systemClock;
 	const right = await resolvePersonalDetailsRight(database, input);
 	if (right.kind === "none") return null;
-	let on = input.on;
-	if (on === undefined) {
-		const timezone = await loadOrganizationTimezone(database, input.organizationId);
-		on = plainDateAt(clock.nowInstant(), timezone).toString();
-	} else if (!parseValidFrom(on).ok) {
-		throw new PersonalDetailsRefusal("invalid_input", "Invalid day");
-	}
+	const on = await viewDay(database, input, clock);
 	const revealed = right.kind === "own" || input.reveal === true;
 	const bankAccounts = await loadBankAccountHistory(database, input);
 	const healthInsurance = (await holdsHealthInsurance(database, input))
@@ -148,7 +130,7 @@ export async function readPersonalDetails(
 		: null;
 	return {
 		employeeId: input.employeeId,
-		on,
+		on: on.toString(),
 		viewer: { own: right.kind === "own", mayChange: right.kind === "decider", revealed },
 		bankAccount: historyOf(
 			bankAccounts.map((entry) => bankAccountView(entry, revealed)),
@@ -156,6 +138,18 @@ export async function readPersonalDetails(
 		),
 		healthInsurance,
 	};
+}
+
+/** The day a view is in force on: the one asked for, or today in the organization's timezone. */
+async function viewDay(
+	database: PersonalDetailsDatabase,
+	input: { organizationId: string; on?: string },
+	clock: Clock,
+): Promise<PlainDate> {
+	if (input.on === undefined) return organizationToday(database, input.organizationId, clock);
+	const day = parseValidFrom(input.on);
+	if (!day.ok) throw new PersonalDetailsRefusal("invalid_input", "Invalid day");
+	return day.value;
 }
 
 function refuseUnlessDecider(right: PersonalDetailsRight) {
@@ -171,53 +165,23 @@ function refuseUnlessDecider(right: PersonalDetailsRight) {
 	return right;
 }
 
-/** A part's parsed new value, ready to store. */
-type ParsedChange =
-	| { part: "bank_account"; value: BankAccountValue }
-	| { part: "health_insurance"; value: HealthInsuranceValue };
-
 function parseChange(
 	input: PersonalDetailsChangeInput,
 	statutoryInsurers: StatutoryInsurerList | undefined,
-): ParsedChange {
+): ParsedPartValue {
 	const validFrom = parseValidFrom(input.validFrom);
-	const validFromErrors = validFrom.ok ? {} : { validFrom: validFrom.code };
-	if (input.part === "bank_account") {
-		const value = parseBankAccount(input.value);
-		if (value.ok && validFrom.ok) return { part: input.part, value: value.value };
-		throw invalidInput({ ...(value.ok ? {} : value.errors), ...validFromErrors });
-	}
-	const value = parseHealthInsurance(input.value, statutoryInsurers);
-	if (value.ok && validFrom.ok) return { part: input.part, value: value.value };
-	throw invalidInput({ ...(value.ok ? {} : value.errors), ...validFromErrors });
+	const value = parsePartValue(input, statutoryInsurers);
+	if (value.ok && validFrom.ok) return value.parsed;
+	throw invalidInput({
+		...(value.ok ? {} : value.errors),
+		...(validFrom.ok ? {} : { validFrom: validFrom.code }),
+	});
 }
 
 function invalidInput(fields: NonNullable<PersonalDetailsRefusal["details"]>["fields"]) {
 	return new PersonalDetailsRefusal("invalid_input", "The personal details are not valid", {
 		fields,
 	});
-}
-
-type Transaction = Parameters<Parameters<PersonalDetailsDatabase["transaction"]>[0]>[0];
-type PartScope = { organizationId: string; employeeId: string };
-
-/**
- * An External Contractor has no health insurance to change or end. Holds the
- * employee row until the write commits, so no conversion slips in between.
- */
-async function refuseUnlessPartHeld(tx: Transaction, part: PersonalDetailsPart, scope: PartScope) {
-	if (part === "health_insurance") await refuseUnlessHoldsHealthInsurance(tx, scope);
-}
-
-/** The part's history, latest valid-from first, values left out: enough to decide an end. */
-async function loadPartHistory(
-	tx: Transaction,
-	part: PersonalDetailsPart,
-	scope: PartScope,
-): Promise<PersonalDetailsEntry<unknown>[]> {
-	return part === "bank_account"
-		? loadBankAccountHistory(tx, scope)
-		: loadHealthInsuranceHistory(tx, scope);
 }
 
 /**
@@ -240,11 +204,12 @@ export async function changePersonalDetails(
 		async (tx, audit) => {
 			const right = refuseUnlessDecider(await resolvePersonalDetailsRight(tx, input));
 			await refuseUnlessPartHeld(tx, change.part, scope);
-			const entry = { ...scope, validFrom: day, actorUserId: input.actorUserId };
-			const { replaced } =
-				change.part === "bank_account"
-					? await writeBankAccountEntry(tx, { ...entry, value: change.value })
-					: await writeHealthInsuranceEntry(tx, { ...entry, value: change.value });
+			const { replaced } = await writePartEntry(tx, change.part, {
+				...scope,
+				validFrom: day,
+				actorUserId: input.actorUserId,
+				value: change.value,
+			});
 			await audit.record(tx, {
 				organizationId: input.organizationId,
 				action: AuditAction.PERSONAL_DETAILS_CHANGED,
@@ -255,19 +220,11 @@ export async function changePersonalDetails(
 				// Never the values: the audit log must not hold another copy of them.
 				metadata: { part: change.part, validFrom: day, correction: replaced },
 			});
-			const notice: PersonalDetailsChange =
-				change.part === "bank_account"
-					? {
-							...noticeScope(input, right.employeeUserId, day),
-							part: change.part,
-							outcome: { kind: "changed", ibanLastFour: ibanLastFour(change.value.iban) },
-						}
-					: {
-							...noticeScope(input, right.employeeUserId, day),
-							part: change.part,
-							outcome: { kind: "changed" },
-						};
-			const email = await recordPersonalDetailsChangedNotice(tx, notice, clock.nowInstant());
+			const email = await recordPersonalDetailsChangedNotice(
+				tx,
+				{ ...noticeScope(input, right.employeeUserId, day), ...changedOutcome(change) },
+				clock.nowInstant(),
+			);
 			return { email, replaced };
 		},
 	);
@@ -305,6 +262,7 @@ export async function endPersonalDetails(
 		});
 	}
 	const day = validFrom.value.toString();
+	const endDay = validFrom.value;
 	const part = input.part;
 	const scope = { organizationId: input.organizationId, employeeId: input.employeeId };
 	const { email, replaced } = await inPersonalDetailsWriteTransaction(
@@ -313,19 +271,16 @@ export async function endPersonalDetails(
 		async (tx, audit) => {
 			const right = refuseUnlessDecider(await resolvePersonalDetailsRight(tx, input));
 			await refuseUnlessPartHeld(tx, part, scope);
-			if (!endsAValue(await loadPartHistory(tx, part, scope), day)) {
+			if (!endsAValue(await loadPartHistory(tx, part, scope), endDay)) {
 				throw new PersonalDetailsRefusal("nothing_to_end", "Nothing is in force to end");
 			}
-			const after = { ...scope, after: day };
-			const superseded =
-				part === "bank_account"
-					? await removeBankAccountEntriesAfter(tx, after)
-					: await removeHealthInsuranceEntriesAfter(tx, after);
-			const entry = { ...scope, validFrom: day, value: null, actorUserId: input.actorUserId };
-			const { replaced } =
-				part === "bank_account"
-					? await writeBankAccountEntry(tx, entry)
-					: await writeHealthInsuranceEntry(tx, entry);
+			const superseded = await removePartEntriesAfter(tx, part, { ...scope, after: day });
+			const { replaced } = await writePartEntry(tx, part, {
+				...scope,
+				validFrom: day,
+				value: null,
+				actorUserId: input.actorUserId,
+			});
 			await audit.record(tx, {
 				organizationId: input.organizationId,
 				action: AuditAction.PERSONAL_DETAILS_ENDED,
@@ -348,10 +303,14 @@ export async function endPersonalDetails(
 }
 
 /** Whether a value is in force on `day` or comes into force after it. */
-function endsAValue(history: PersonalDetailsEntry<unknown>[], day: string): boolean {
+function endsAValue(history: PersonalDetailsEntry<unknown>[], day: PlainDate): boolean {
 	return (
 		inForce(history, day) !== null ||
-		history.some((entry) => entry.validFrom > day && entry.value !== null)
+		history.some(
+			(entry) =>
+				entry.value !== null &&
+				Temporal.PlainDate.compare(Temporal.PlainDate.from(entry.validFrom), day) > 0,
+		)
 	);
 }
 
