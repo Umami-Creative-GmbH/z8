@@ -79,7 +79,9 @@ export function EquipmentSettings({
 				onPhoto={(type) => setPhotoTypeId(type.id)}
 				onArchive={setArchiveTarget}
 			/>
+			{/* Keyed by type so one type's upload results never show for another. */}
 			<EquipmentTypePhotoDialog
+				key={photoTypeId ?? "closed"}
 				type={data.types.find((type) => type.id === photoTypeId) ?? null}
 				onClose={() => setPhotoTypeId(null)}
 				onChanged={() => void reload()}

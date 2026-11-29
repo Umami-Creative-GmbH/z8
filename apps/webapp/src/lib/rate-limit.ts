@@ -156,13 +156,20 @@ const icsFeedMissConfig = { requests: 30, seconds: 600 };
 
 const limiters = {
 	/**
-	 * Private photo decoding per authenticated organization and user, shared by
-	 * vehicle and equipment photos (#2104): twenty-file batches plus retries.
+	 * Vehicle photo decoding per authenticated organization and user:
+	 * twenty-file batches plus retries.
 	 */
 	vehiclePhotoUpload: new Ratelimit({
 		redis,
 		limiter: Ratelimit.slidingWindow(60, "60 s"),
 		prefix: "ratelimit:vehicle-photo-upload",
+		analytics: false,
+	}),
+	/** Equipment photo decoding (#2104): the same allowance, in its own bucket. */
+	equipmentPhotoUpload: new Ratelimit({
+		redis,
+		limiter: Ratelimit.slidingWindow(60, "60 s"),
+		prefix: "ratelimit:equipment-photo-upload",
 		analytics: false,
 	}),
 	/** Auth endpoints: configurable via RATE_LIMIT_AUTH (default: 10 requests per 60 seconds) */
@@ -328,6 +335,7 @@ export interface RateLimitResult {
 // Legacy config export for backwards compatibility (uses env var values)
 export const RATE_LIMIT_CONFIGS = {
 	vehiclePhotoUpload: { maxRequests: 60, windowSeconds: 60 },
+	equipmentPhotoUpload: { maxRequests: 60, windowSeconds: 60 },
 	auth: { maxRequests: authConfig.requests, windowSeconds: authConfig.seconds },
 	signUp: {
 		maxRequests: signUpConfig.requests,

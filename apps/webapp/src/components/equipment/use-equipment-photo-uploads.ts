@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import {
 	initiateEquipmentPhotoUpload,
 	reconcileEquipmentPhoto,
+	setEquipmentPhotoCover,
 } from "@/lib/organization/equipment/photo-actions";
 import type { EquipmentPhotoSubject } from "@/lib/organization/equipment/photo-types";
 import { equipmentPhotoUrl } from "@/lib/organization/equipment/photo-types";
@@ -75,8 +76,14 @@ async function transfer(uploadId: string, file: File): Promise<Outcome> {
 /**
  * Upload a selection without progress, such as right after registering an item
  * whose form has closed. Resolves with how many saved and the first failure.
+ * Transfers run in parallel, so the first to attach would become the cover;
+ * once `cover` has saved it is made the cover instead.
  */
-export async function uploadEquipmentPhotoFiles(subject: EquipmentPhotoSubject, files: File[]) {
+export async function uploadEquipmentPhotoFiles(
+	subject: EquipmentPhotoSubject,
+	files: File[],
+	cover?: File,
+) {
 	const failures: (ActionFailure | undefined)[] = [];
 	const eligible = files.filter((file) => {
 		const refused = precheck(file);
@@ -88,11 +95,17 @@ export async function uploadEquipmentPhotoFiles(subject: EquipmentPhotoSubject, 
 	if (eligible.length) {
 		const reserved = await reserve(subject, ids);
 		if (!reserved.ok) failures.push(reserved.failure);
-		else
-			for (const outcome of await Promise.all(eligible.map((file, i) => transfer(ids[i], file)))) {
+		else {
+			const outcomes = await Promise.all(eligible.map((file, i) => transfer(ids[i], file)));
+			for (const outcome of outcomes) {
 				if (outcome.ok) saved++;
 				else failures.push(outcome.failure);
 			}
+			const chosen = cover ? eligible.indexOf(cover) : -1;
+			// Best effort: on failure the item keeps the cover it got and the item page can change it.
+			if (saved > 1 && chosen >= 0 && outcomes[chosen].ok)
+				await setEquipmentPhotoCover({ photoId: ids[chosen] }).catch(() => null);
+		}
 	}
 	return { saved, failed: files.length - saved, failure: failures[0] };
 }

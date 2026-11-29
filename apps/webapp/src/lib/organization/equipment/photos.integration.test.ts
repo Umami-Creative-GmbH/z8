@@ -39,9 +39,13 @@ vi.mock("@/lib/auth", () => ({
 		},
 	},
 }));
+const limits = vi.hoisted(() => ({ endpoints: [] as string[] }));
 vi.mock("@/lib/rate-limit", async (original) => ({
 	...(await original<typeof import("@/lib/rate-limit")>()),
-	checkRateLimit: async () => ({ allowed: true, remaining: 59, limit: 60, reset: 0 }),
+	checkRateLimit: async (_key: string, endpoint: string) => {
+		limits.endpoints.push(endpoint);
+		return { allowed: true, remaining: 59, limit: 60, reset: 0 };
+	},
 }));
 vi.mock("@/lib/storage/export-s3-client", () => ({
 	getStorageConfig: async () => ({ bucket: "private" }),
@@ -116,6 +120,7 @@ beforeEach(async () => {
 	clock.now = "2026-11-04T23:30:00Z";
 	storage.objects.clear();
 	storage.failDelete = false;
+	limits.endpoints = [];
 	await pool.query("delete from equipment_photo where organization_id like 't2104p-%'");
 	await pool.query("delete from equipment_photo_upload where organization_id like 't2104p-%'");
 	for (const table of [
@@ -219,6 +224,22 @@ async function itemPage(itemId: string) {
 	if (!result.success || result.data.kind !== "item") throw new Error(JSON.stringify(result));
 	return result.data;
 }
+const officerGrant = (
+	scope: "all" | "selected",
+	employeeIds: string[] = [],
+	expectedRevision = 0,
+) =>
+	ok(
+		actions.changeEquipmentOfficerGrant({
+			kind: "set_officer_grant",
+			requestId: crypto.randomUUID(),
+			employeeId: ids.officer,
+			expectedRevision,
+			scope,
+			teamIds: [],
+			employeeIds,
+		}),
+	);
 const audits = async (action: string) =>
 	(
 		await pool.query(
@@ -383,6 +404,112 @@ describe("item photos", () => {
 		session.userId = "t2104p-officer";
 		const id = await addPhoto({ kind: "item", itemId });
 		expect((await read(id)).status).toBe(200);
+	});
+
+	it("refuses to replay an attached upload once equipment is off or the uploader's grant is revoked", async () => {
+		const { itemId } = await registerLaptop();
+		await issue(itemId, ids.holder, 1);
+		await officerGrant("selected", [ids.holder]);
+		session.userId = "t2104p-officer";
+		const id = await addPhoto({ kind: "item", itemId });
+		const pending = ((await ok(initiate({ kind: "item", itemId }))) as { uploadIds: string[] })
+			.uploadIds[0];
+		const refusedWithoutPhoto = async (response: Response) => {
+			expect(response.status).toBe(403);
+			expect(await response.json()).not.toHaveProperty("photo");
+		};
+		await pool.query("update organization set equipment_enabled=false where id='t2104p-org'");
+		await refusedWithoutPhoto(await upload(id));
+		await pool.query("update organization set equipment_enabled=true where id='t2104p-org'");
+		session.userId = "t2104p-owner";
+		await ok(
+			actions.changeEquipmentOfficerGrant({
+				kind: "revoke_officer_grant",
+				requestId: crypto.randomUUID(),
+				employeeId: ids.officer,
+				expectedRevision: 1,
+			}),
+		);
+		session.userId = "t2104p-officer";
+		const counted = limits.endpoints.length;
+		await refusedWithoutPhoto(await upload(id));
+		// A pending upload is refused before its body is read or counted.
+		await refusedWithoutPhoto(await upload(pending));
+		expect(limits.endpoints.length).toBe(counted);
+		expect(storage.objects.size).toBe(1);
+	});
+
+	it("counts equipment uploads against their own decoding budget, not the vehicle one", async () => {
+		const { itemId } = await registerLaptop();
+		await addPhoto({ kind: "item", itemId });
+		expect(limits.endpoints).toEqual(["equipmentPhotoUpload"]);
+	});
+
+	it("answers a missing photo like one outside the caller's scope, unless they see the whole organization", async () => {
+		const { itemId } = await registerLaptop();
+		await issue(itemId, ids.holder, 1);
+		const existing = await addPhoto({ kind: "item", itemId });
+		const missing = crypto.randomUUID();
+		const refused = { success: false, code: "AuthorizationError" };
+		const commands = (photoId: string) => [
+			photoActions.deleteEquipmentPhoto({ photoId }),
+			photoActions.setEquipmentPhotoCover({ photoId }),
+			photoActions.reconcileEquipmentPhoto({ uploadId: photoId }),
+		];
+		await officerGrant("selected", [ids.other]);
+		for (const user of ["t2104p-officer", "t2104p-holder", "t2104p-manager"]) {
+			session.userId = user;
+			for (const photoId of [existing, missing])
+				for (const outcome of await Promise.all(commands(photoId)))
+					expect(outcome).toMatchObject(refused);
+		}
+		session.userId = "t2104p-owner";
+		await officerGrant("all", [], 1);
+		for (const user of ["t2104p-owner", "t2104p-admin", "t2104p-officer"]) {
+			session.userId = user;
+			const [removed, covered, reconciled] = await Promise.all(commands(missing));
+			expect(removed).toEqual({ success: true, data: { ok: false, reason: "not_found" } });
+			expect(covered).toEqual({ success: true, data: { ok: false, reason: "not_found" } });
+			expect(reconciled).toEqual({
+				success: true,
+				data: { ok: false, reason: "upload_not_found" },
+			});
+		}
+	});
+
+	it("serves a scoped officer only the cover of an item they covered before it moved out of scope", async () => {
+		const { itemId } = await registerLaptop();
+		const held = await issue(itemId, ids.holder, 1);
+		const cover = await addPhoto({ kind: "item", itemId });
+		const gallery = await addPhoto({ kind: "item", itemId });
+		await change({
+			kind: "receive_individual",
+			assignmentId: held.id,
+			expectedRevision: 1,
+			actualDate: "2026-11-02",
+			condition: "good",
+		});
+		const [{ revision }] = (
+			await pool.query("select revision from equipment_item where id=$1", [itemId])
+		).rows;
+		await change({
+			kind: "issue_individual",
+			itemId,
+			employeeId: ids.other,
+			expectedRevision: revision,
+			actualDate: "2026-11-03",
+			condition: "good",
+			returnRequired: true,
+		});
+		await officerGrant("selected", [ids.holder]);
+		session.userId = "t2104p-officer";
+		// The item itself is now outside the officer's scope.
+		expect(await photoActions.setEquipmentPhotoCover({ photoId: gallery })).toMatchObject({
+			success: false,
+			code: "AuthorizationError",
+		});
+		expect((await read(cover)).status).toBe(200);
+		expect((await read(gallery)).status).toBe(404);
 	});
 
 	it("refuses photos of an archived item but keeps retired and archived items' photos visible", async () => {

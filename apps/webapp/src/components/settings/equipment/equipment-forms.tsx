@@ -624,11 +624,7 @@ function ItemForm({
 						</TFormItem>
 					)}
 				</form.Field>
-				<RegistrationPhotoField
-					files={photos.files}
-					onChange={photos.setFiles}
-					disabled={pending}
-				/>
+				<RegistrationPhotoField photos={photos} disabled={pending} />
 			</ActionPanelBody>
 			<PanelFooter
 				pending={pending}

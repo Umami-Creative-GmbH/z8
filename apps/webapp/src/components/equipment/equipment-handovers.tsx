@@ -518,11 +518,7 @@ function EquipmentIssueForm({
 				{(itemId) =>
 					itemId === "new" ? (
 						<RegistrationFields form={form} data={data} pending={pending}>
-							<RegistrationPhotoField
-								files={photos.files}
-								onChange={photos.setFiles}
-								disabled={pending}
-							/>
+							<RegistrationPhotoField photos={photos} disabled={pending} />
 						</RegistrationFields>
 					) : null
 				}

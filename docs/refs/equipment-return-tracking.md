@@ -22,10 +22,10 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
 ## Equipment photos implementation (#2104)
 
 - **Storage.** `src/db/schema/equipment-photo.ts` and migration `0360_equipment_photos.sql` (index **360**, timestamp **1815926400000**) add `equipment_photo` and its durable ledger `equipment_photo_upload`. A photo belongs to exactly one type or one item. Partial unique indexes allow one photo per type and one cover per item. The ledger has no type, item or organization foreign key, so a delete trigger queues the object for cleanup even when a type, an item or the organization cascades it away.
-- **Shared with vehicle photos.** Equipment photos reuse the vehicle photo pipeline. `lib/storage/private-photo-processing.ts` holds the shared steps: sniff the type, accept JPEG, PNG or WebP up to 10 MB, refuse HEIC and animated images, and normalize to a WebP without metadata. `lib/storage/private-photo-cleanup.ts` holds the claim, delete and backoff loop. `cron:vehicle-photo-cleanup` and the new `cron:equipment-photo-cleanup` both use it. The photo decoding rate limit is also shared.
+- **Shared with vehicle photos.** Equipment photos reuse the vehicle photo pipeline. `lib/storage/private-photo-processing.ts` holds the shared steps: sniff the type, accept JPEG, PNG or WebP up to 10 MB, refuse HEIC and animated images, and normalize to a WebP without metadata. `lib/storage/private-photo-cleanup.ts` holds the claim, delete and backoff loop. `cron:vehicle-photo-cleanup` and the new `cron:equipment-photo-cleanup` both use it. The photo decoding rate limit is not shared: `equipmentPhotoUpload` gives equipment the vehicle allowance (60 per minute per organization and user) in its own bucket.
 - **Upload flow.**
   1. `initiateEquipmentPhotoUpload` (`photo-actions.ts`) reserves one ordered selection for a type or item.
-  2. `POST /api/organization/equipment/photos/[photoId]` sends each binary. It pins the bucket and attaches the photo under the subject row lock, then the upload row lock. It writes the object while holding them.
+  2. `POST /api/organization/equipment/photos/[photoId]` sends each binary. It first checks that equipment is on and that the caller may still change the type or item (`mayAttachEquipmentPhotoUpload`). Only then does it answer a replay of an attached photo, count the rate limit or read the body. It pins the bucket and attaches the photo under the subject row lock, then the upload row lock, deciding authority again there. It writes the object while holding them.
   3. `reconcileEquipmentPhoto` tells a retry whether the earlier request already saved the photo.
   4. `setEquipmentPhotoCover` changes the cover. `deleteEquipmentPhoto` deletes the row, then deletes the stored object straight away. If storage fails, the ledger mark stays for the cleanup job.
   - Photo writes never take lifecycle guards or the organization's equipment lock.
@@ -34,9 +34,10 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
   - Type photos: owners and admins only, as part of setup.
   - Item photos: `equipmentCoversItem`, the item's availability authority.
   - Outside that authority, in another organization, or while equipment is off, the request is an `AuthorizationError`. A missing item is too.
+  - Removing, choosing a cover for or reconciling a photo or upload that does not exist is also an `AuthorizationError`, so it reads like one outside the caller's scope. Only owners, admins and whole-organization officers get `not_found` or `upload_not_found`.
   - Archived types and items keep their photos read-only. Retired items can still change photos.
 - **Reading.** `GET` on the same route serves a photo with `private, no-store`, through `readableEquipmentPhoto`:
-  - Staff see every type photo, and an item's photos when they cover the item or one of its retained assignments.
+  - Staff see every type photo and an item's photos when they cover the item. When they cover only one of its retained assignments, they see just its cover, as the employee on that assignment does.
   - An employee sees only the type photo and the item cover of their own retained assignments.
   - Everyone else gets 404. While equipment is off, everyone gets 403.
 - **What views show.** `withEquipmentPhotos` and `withSetupPhotos` add a `photo` to every assignment, Items-tab row, issue choice and registration type: the item's cover, else its type's photo, else nothing, which the views draw as an icon.
@@ -45,7 +46,8 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
 - **UI.**
   - The item page's `photos` slot is `EquipmentItemPhotos`: upload, cover and removal with confirmation.
   - Type photos are managed from each type's menu in `/settings/equipment`.
-  - Photos chosen while registering an item, in settings or through `register_and_issue_individual`, upload once the item is saved.
+  - Photos chosen while registering an item, in settings or through `register_and_issue_individual`, upload once the item is saved. Staff mark one as the cover, by default the first. The transfers run in parallel, so once the marked photo has saved, `setEquipmentPhotoCover` makes it the cover.
+  - The issue picker is a native `<select>`, which cannot show images in its options. The thumbnail of the chosen item or quantity type shows below it.
   - The picker says to photograph the equipment, not people, and offers the camera (`capture="environment"`).
 - **Not personal history.** Retention cleanup and personal data exports never read the photo tables. `photos.integration.test.ts` proves both, and also covers limits, authority, organization isolation and the feature switch through the public actions and route.
 

@@ -4,7 +4,9 @@ import { IconX } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { getEquipmentAssignment } from "@/lib/organization/equipment/actions";
 import { MAX_EQUIPMENT_ITEM_PHOTOS } from "@/lib/organization/equipment/photo-types";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
@@ -20,10 +22,13 @@ import { uploadEquipmentPhotoFiles } from "./use-equipment-photo-uploads";
 export function useRegistrationPhotos(onSaved: () => void) {
 	const { t } = useTranslate();
 	const [files, setFiles] = useState<File[]>([]);
+	const [chosenCover, setCover] = useState<File | null>(null);
+	// The first chosen photo is the cover until staff mark another one.
+	const cover = chosenCover && files.includes(chosenCover) ? chosenCover : files[0];
 	async function upload(itemId: string | null | undefined) {
 		if (!files.length) return;
 		const result = itemId
-			? await uploadEquipmentPhotoFiles({ kind: "item", itemId }, files)
+			? await uploadEquipmentPhotoFiles({ kind: "item", itemId }, files, cover)
 			: { saved: 0, failed: files.length, failure: undefined };
 		if (result.saved) {
 			toast.success(
@@ -62,17 +67,21 @@ export function useRegistrationPhotos(onSaved: () => void) {
 				: null,
 		);
 	}
-	return { files, setFiles, upload, uploadForAssignment };
+	return { files, setFiles, cover, setCover, upload, uploadForAssignment };
 }
 
-/** The optional photos of an item being registered, before anything is uploaded. */
+/**
+ * The optional photos of an item being registered, before anything is uploaded.
+ * Staff mark which one becomes the cover.
+ */
 export function RegistrationPhotoField({
-	files,
-	onChange,
+	photos: { files, setFiles: onChange, cover, setCover },
 	disabled,
 }: {
-	files: File[];
-	onChange: (files: File[]) => void;
+	photos: Pick<
+		ReturnType<typeof useRegistrationPhotos>,
+		"files" | "setFiles" | "cover" | "setCover"
+	>;
 	disabled?: boolean;
 }) {
 	const { t } = useTranslate();
@@ -84,16 +93,32 @@ export function RegistrationPhotoField({
 				onFiles={(chosen) => onChange([...files, ...chosen].slice(0, MAX_EQUIPMENT_ITEM_PHOTOS))}
 			/>
 			{files.length ? (
-				<ul
-					className="space-y-1 text-sm"
-					aria-label={t("settings.equipment.photos.chosen", "Chosen photos")}
+				<RadioGroup
+					value={cover ? String(files.indexOf(cover)) : undefined}
+					onValueChange={(value) => setCover(files[Number(value)] ?? null)}
+					disabled={disabled}
+					aria-label={t("settings.equipment.photos.registrationCover", "Cover photo")}
+					className="gap-1 text-sm"
 				>
 					{files.map((file, index) => (
-						<li
+						<div
 							key={`${file.name}:${file.size}:${file.lastModified}`}
 							className="flex min-w-0 items-center justify-between gap-2 rounded-md border px-3 py-1.5"
 						>
-							<span className="truncate">{file.name}</span>
+							<label className="flex min-w-0 items-center gap-2">
+								<RadioGroupItem
+									value={String(index)}
+									aria-label={t("settings.equipment.photos.useAsCover", "Use {name} as cover", {
+										name: file.name,
+									})}
+								/>
+								<span className="truncate">{file.name}</span>
+								{file === cover ? (
+									<Badge variant="secondary" className="shrink-0">
+										{t("settings.equipment.photos.cover", "Cover")}
+									</Badge>
+								) : null}
+							</label>
 							<Button
 								type="button"
 								variant="ghost"
@@ -107,9 +132,9 @@ export function RegistrationPhotoField({
 							>
 								<IconX className="size-4" aria-hidden="true" />
 							</Button>
-						</li>
+						</div>
 					))}
-				</ul>
+				</RadioGroup>
 			) : null}
 		</div>
 	);

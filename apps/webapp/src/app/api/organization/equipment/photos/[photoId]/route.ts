@@ -7,6 +7,7 @@ import {
 	equipmentPhotoView,
 	finalizeEquipmentPhotoUpload,
 	findEquipmentPhoto,
+	mayAttachEquipmentPhotoUpload,
 	noteEquipmentPhotoUploadFailure,
 	ownedEquipmentPhotoUpload,
 	pinEquipmentPhotoStorage,
@@ -85,6 +86,8 @@ export async function POST(request: Request, context: Context) {
 	if (!uuid.test(photoId)) return failure("Upload not found", 404);
 	const intent = await ownedEquipmentPhotoUpload(db, actor.data, photoId);
 	if (!intent) return failure("Upload not found", 404);
+	// The feature and the caller's current authority come before any replay or body.
+	if (!(await mayAttachEquipmentPhotoUpload(db, actor.data, intent))) return denied();
 	try {
 		const already = await findEquipmentPhoto(db, actor.data.organizationId, photoId);
 		if (already)
@@ -97,10 +100,9 @@ export async function POST(request: Request, context: Context) {
 			compareInstants(instantFromDate(intent.nextAttemptAt), systemClock.nowInstant()) <= 0
 		)
 			return failure("Upload expired", 409, "upload_expired");
-		// The decoding budget is shared with vehicle photos.
 		const rateLimit = await checkRateLimit(
 			JSON.stringify([actor.data.organizationId, actor.data.userId]),
-			"vehiclePhotoUpload",
+			"equipmentPhotoUpload",
 		);
 		if (!rateLimit.allowed) {
 			const response = createRateLimitResponse(rateLimit);

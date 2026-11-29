@@ -151,6 +151,40 @@ async function manageSubject(
 	return { archived: !!item.archivedAt };
 }
 
+/**
+ * Refuse a command on a photo or upload that does not exist. Only staff who see
+ * the whole organization learn that it is missing; for everyone else it reads
+ * exactly like a photo outside their scope.
+ */
+async function refuseMissing(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	reason: "not_found" | "upload_not_found",
+): Promise<never> {
+	const access = await equipmentAccess(tx, actor);
+	if (!access.canManage || !access.all) throw denied();
+	throw new Refused(reason);
+}
+
+/**
+ * Whether the caller may still attach their own upload: the feature is on and
+ * they may change the photographed type or item. The binary route asks this
+ * before it answers a replay or reads the body; finalize decides it again.
+ */
+export async function mayAttachEquipmentPhotoUpload(
+	db: Database,
+	actor: EquipmentActor,
+	intent: SubjectColumns,
+) {
+	try {
+		await db.transaction((tx) => manageSubject(tx, actor, intent));
+		return true;
+	} catch (error) {
+		if (error instanceof AuthorizationError) return false;
+		throw error;
+	}
+}
+
 const audit = (
 	tx: EquipmentTransaction,
 	actor: EquipmentActor,
@@ -502,10 +536,7 @@ export async function removeEquipmentPhoto(
 				.select({ typeId: upload.typeId, itemId: upload.itemId, status: upload.status })
 				.from(upload)
 				.where(and(eq(upload.organizationId, actor.organizationId), eq(upload.id, photoId)));
-			if (!known) {
-				await equipmentAccess(tx, actor);
-				throw new Refused("not_found");
-			}
+			if (!known) return refuseMissing(tx, actor, "not_found");
 			const managed = await manageSubject(tx, actor, known);
 			if (!managed) throw new Refused("not_found");
 			const [photo] = await tx
@@ -556,9 +587,9 @@ export async function chooseEquipmentPhotoCover(
 						eq(equipmentPhoto.id, photoId),
 					),
 				);
-			if (!known?.itemId) {
-				if (known) await manageSubject(tx, actor, known);
-				else await equipmentAccess(tx, actor);
+			if (!known) return refuseMissing(tx, actor, "not_found");
+			if (!known.itemId) {
+				await manageSubject(tx, actor, known);
 				throw new Refused("not_found");
 			}
 			const managed = await manageSubject(tx, actor, known);
@@ -598,10 +629,7 @@ export async function reconcileEquipmentPhotoUpload(
 	return db
 		.transaction(async (tx) => {
 			const intent = await ownedEquipmentPhotoUpload(tx, actor, uploadId);
-			if (!intent) {
-				await equipmentAccess(tx, actor);
-				throw new Refused("upload_not_found");
-			}
+			if (!intent) return refuseMissing(tx, actor, "upload_not_found");
 			const managed = await manageSubject(tx, actor, intent);
 			if (!managed) throw new Refused("not_found");
 			const saved = await findEquipmentPhoto(tx, actor.organizationId, uploadId);
@@ -615,8 +643,8 @@ export async function reconcileEquipmentPhotoUpload(
 
 /**
  * The photo behind an image request, when the reader may see it. Staff see
- * photos within their scope: every type photo, and an item's photos when they
- * cover the item or one of its retained assignments. An employee sees the type
+ * photos within their scope: every type photo, an item's photos when they cover
+ * the item, and its cover when they cover one of its retained assignments. An employee sees the type
  * photo and the item cover of their own retained assignments. Everyone else,
  * another organization and equipment switched off see nothing.
  */
@@ -650,6 +678,8 @@ export async function readableEquipmentPhoto(
 		if (!access.canManage) return null;
 		if (photo.typeId) return photo;
 		if (photo.itemId && (await equipmentCoversItem(tx, actor, access, photo.itemId))) return photo;
+		// A covered past assignment shows only what the assignment itself shows.
+		if (!photo.isCover) return null;
 		const [covered] = await tx
 			.select({ id: equipmentAssignment.id })
 			.from(equipmentAssignment)
