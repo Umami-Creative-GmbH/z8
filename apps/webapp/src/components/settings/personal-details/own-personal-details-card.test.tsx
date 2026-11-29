@@ -321,7 +321,7 @@ describe("OwnPersonalDetailsCard health insurance requests (#2073)", () => {
 		expect(screen.getAllByRole("button", { name: "Request a change" })).toHaveLength(2);
 	});
 
-	it("lets an employee who became an External Contractor withdraw their open request, without its values", async () => {
+	it("lets an employee who became an External Contractor withdraw their open request, without its values or note", async () => {
 		withdrawOwnPersonalDetailsRequest.mockResolvedValueOnce({
 			success: true,
 			data: { status: "withdrawn" },
@@ -329,13 +329,18 @@ describe("OwnPersonalDetailsCard health insurance requests (#2073)", () => {
 		render(
 			<OwnPersonalDetailsCard
 				view={view}
-				requests={[healthInsuranceRequest({ proposed: null }), ownRequest({ status: "approved" })]}
+				requests={[
+					// As the read model hands it over while they are a contractor (#2127).
+					healthInsuranceRequest({ proposed: null, reason: null }),
+					ownRequest({ status: "approved" }),
+				]}
 			/>,
 		);
 
 		const open = section("Open health insurance request");
 		expect(open.textContent).toContain("Change requested from");
-		expect(open.textContent).toContain("Your note: Switched to TK");
+		expect(open.textContent).not.toContain("Your note");
+		expect(open.textContent).not.toContain("Switched to TK");
 		expect(
 			within(section("Health insurance")).queryByRole("button", { name: "Request a change" }),
 		).toBeNull();

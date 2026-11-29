@@ -97,7 +97,7 @@ describe("health insurance change requests", () => {
 		);
 	}
 
-	function requestBankAccount(requester: SeededEmployee, validFrom: string) {
+	function requestBankAccount(requester: SeededEmployee, validFrom: string, reason?: string) {
 		return requestPersonalDetailsChange(
 			{
 				organizationId,
@@ -105,6 +105,7 @@ describe("health insurance change requests", () => {
 				part: "bank_account",
 				validFrom,
 				value: ERIKA,
+				reason,
 			},
 			{ clock },
 		);
@@ -349,7 +350,7 @@ describe("health insurance change requests", () => {
 
 		it("hides the asked insurer and the note from the employee's own requests until they are an employee again", async () => {
 			const { requestId } = await request(worker, "2026-12-01", PICK_TK, "Switched to TK");
-			const bank = await requestBankAccount(worker, "2026-12-01");
+			const bank = await requestBankAccount(worker, "2026-12-01", "New salary account");
 			await convert(worker, "contractor", "2026-11-28");
 
 			const mine = await ownRequests(worker);
@@ -366,7 +367,10 @@ describe("health insurance change requests", () => {
 			});
 			// The bank account request is not touched.
 			expect(text).toContain(ERIKA.accountHolder);
-			expect(mine.find((own) => own.id === bank.requestId)?.part).toBe("bank_account");
+			expect(mine.find((own) => own.id === bank.requestId)).toMatchObject({
+				part: "bank_account",
+				reason: "New salary account",
+			});
 			await expect(withdraw(worker, requestId)).resolves.toEqual({ status: "withdrawn" });
 
 			await convert(worker, "employee", "2026-11-29");
