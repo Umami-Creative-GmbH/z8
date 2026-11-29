@@ -39,6 +39,7 @@ function makeContractWithPolicy(options: {
 	policyVersionId?: string | null;
 	policyName: string;
 	regulated?: boolean;
+	maxWeeklyMinutes?: number | null;
 	assignmentType?: "organization" | "team" | "employee";
 	assignedVia?: string;
 }): EffectiveContractOnDay {
@@ -67,7 +68,7 @@ function makeContractWithPolicy(options: {
 				? {
 						id: "reg-1",
 						maxDailyMinutes: 480,
-						maxWeeklyMinutes: null,
+						maxWeeklyMinutes: options.maxWeeklyMinutes ?? null,
 						maxUninterruptedMinutes: null,
 						minRestPeriodMinutes: null,
 						restPeriodEnforcement: "warn",
@@ -270,6 +271,56 @@ describe("WorkPolicyService (unified contract resolver)", () => {
 			policyId: "policy-org-1",
 			policyVersionId: "version-reg-2",
 			warnings: [expect.objectContaining({ type: "max_daily", limitValue: 480 })],
+		});
+	});
+
+	describe("company weekly limit", () => {
+		function checkWeek(maxWeeklyMinutes: number | null, totalWeeklyMinutes: number) {
+			mockState.resolveEffectiveContractOnDay.mockResolvedValue(
+				makeContractWithPolicy({
+					policyId: "policy-org-1",
+					policyName: "Regulated policy",
+					regulated: true,
+					maxWeeklyMinutes,
+				}),
+			);
+			const context = createDatabaseLayer();
+			return Effect.runPromise(
+				Effect.gen(function* () {
+					const service = yield* WorkPolicyService;
+					return yield* service.checkCompliance({
+						employeeId: "employee-1",
+						organizationId: "organization-1",
+						policyAt: parseInstant("2026-09-20T06:00:40Z"),
+						currentSessionMinutes: 60,
+						totalDailyMinutes: 60,
+						totalWeeklyMinutes,
+						breaksTakenMinutes: 0,
+					});
+				}).pipe(Effect.provide(context.layer)),
+			);
+		}
+
+		it("emits a violation named as a company rule when a configured limit is exceeded", async () => {
+			const result = await checkWeek(2400, 2460);
+
+			expect(result.isCompliant).toBe(false);
+			expect(result.warnings).toEqual([
+				{
+					type: "max_weekly",
+					message: "Weekly working time (41h) exceeds the company weekly limit (40h)",
+					actualValue: 2460,
+					limitValue: 2400,
+					severity: "violation",
+				},
+			]);
+		});
+
+		it("produces no weekly warning when no limit is configured, however long the week", async () => {
+			const result = await checkWeek(null, 3600);
+
+			expect(result.isCompliant).toBe(true);
+			expect(result.warnings).toEqual([]);
 		});
 	});
 

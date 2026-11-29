@@ -356,8 +356,8 @@ describe("WorkPolicyPresetReviewDialog", () => {
 
 		await user.clear(screen.getByLabelText("Max daily hours"));
 		await user.type(screen.getByLabelText("Max daily hours"), "9");
-		await user.clear(screen.getByLabelText("Max weekly hours"));
-		await user.type(screen.getByLabelText("Max weekly hours"), "44");
+		await user.clear(screen.getByLabelText("Company weekly limit (hours)"));
+		await user.type(screen.getByLabelText("Company weekly limit (hours)"), "44");
 		await user.clear(screen.getByLabelText("Max uninterrupted hours"));
 		await user.type(screen.getByLabelText("Max uninterrupted hours"), "5.5");
 		await user.click(screen.getByRole("button", { name: "Create policy" }));

@@ -89,7 +89,10 @@ export function getViolationTypeLabel(type: string, t: Translate): string {
 		case "max_daily":
 			return t("settings.workPolicies.violationType.maxDaily", "Max Daily Exceeded");
 		case "max_weekly":
-			return t("settings.workPolicies.violationType.maxWeekly", "Max Weekly Exceeded");
+			return t(
+				"settings.workPolicies.violationType.companyWeeklyLimit",
+				"Company weekly limit exceeded",
+			);
 		case "max_uninterrupted":
 			return t("settings.workPolicies.violationType.maxUninterrupted", "Max Continuous Exceeded");
 		case "break_required":

@@ -40,6 +40,21 @@ describe("JArbSchG violation labels (#1993)", () => {
 	});
 });
 
+describe("company weekly limit label (#2131)", () => {
+	it("calls a max_weekly violation a company rule in English and German", () => {
+		const keys: string[] = [];
+		const label = getViolationTypeLabel("max_weekly", (key, fallback) => {
+			keys.push(key);
+			return fallback;
+		});
+		expect(label).toBe("Company weekly limit exceeded");
+		expect(catalogText(enCatalog, keys[0])).toBe("Company weekly limit exceeded");
+		expect(catalogText(deCatalog, keys[0])).toBe(
+			"Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
+		);
+	});
+});
+
 describe("work policy compliance helpers", () => {
 	it("escapes quotes, commas, and line breaks in CSV cells", () => {
 		expect(

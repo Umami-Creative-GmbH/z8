@@ -495,7 +495,10 @@ function RegulationDefaultsSection({ form, t }: PresetFormSectionProps) {
 					{(field) => (
 						<div className="space-y-2">
 							<Label htmlFor="preset-review-max-weekly-hours">
-								{t("settings.workPolicies.presetReview.maxWeeklyHours", "Max weekly hours")}
+								{t(
+									"settings.workPolicies.presetReview.companyWeeklyLimitHours",
+									"Company weekly limit (hours)",
+								)}
 							</Label>
 							<Input
 								id="preset-review-max-weekly-hours"
