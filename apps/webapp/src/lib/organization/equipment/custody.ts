@@ -61,6 +61,7 @@ import {
 	equipmentPickerTeamJoin,
 } from "./picker-person";
 import { equipmentCoversContext, readEquipmentEndingContexts } from "./endings";
+import { withEquipmentPhotos } from "./photos";
 import { applyItemReadiness, readItemReadiness } from "./readiness";
 import {
 	changeEquipmentCaseHold,
@@ -1768,7 +1769,7 @@ export async function readEquipment(
 				}
 			}
 
-		return {
+		return withEquipmentPhotos(tx, actor.organizationId, {
 			historicalContexts: historicalContexts.map(
 				({ id, employeeId, employmentPeriodId, startedOn, endedOn }) => ({
 					id,
@@ -1833,6 +1834,6 @@ export async function readEquipment(
 			availableItems,
 			employees: staffView ? [...employeeMap.values()] : [],
 			types,
-		};
+		}, itemId);
 	});
 }

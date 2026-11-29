@@ -14,6 +14,7 @@ import {
 	assignmentStatus,
 	deadlineState,
 } from "./equipment-list";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 
 /** Calendar dates and recorded instants, both shown in the organization's zone. */
 export function useEquipmentDates(timezone: string) {
@@ -198,38 +199,44 @@ export function HolderIdentity({
 	);
 }
 
-/** "L-01" with "Quantity · Shirts" or the type below; quantity types read as their type. */
+/**
+ * "L-01" with "Quantity · Shirts" or the type below, beside its photo (cover,
+ * else type photo, else an icon); quantity types read as their type.
+ */
 export function ItemIdentity({
 	assignment,
 	href,
 }: {
 	assignment: Pick<
 		EquipmentAssignmentView,
-		"identifier" | "typeName" | "trackingMode"
+		"identifier" | "typeName" | "trackingMode" | "photo"
 	>;
 	href?: string;
 }) {
 	const { t } = useTranslate();
 	const title = <span translate="no">{assignment.identifier}</span>;
 	return (
-		<span className="block min-w-0">
-			{href ? (
-				<Link
-					href={href}
-					className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-					onClick={(event) => event.stopPropagation()}
-				>
-					{title}
-				</Link>
-			) : (
-				<span className="block truncate font-medium">{title}</span>
-			)}
-			<span className="block truncate text-xs text-muted-foreground">
-				{assignment.trackingMode === "quantity"
-					? t("settings.equipment.list.quantityType", "Quantity · {type}", {
-							type: assignment.typeName,
-						})
-					: assignment.typeName}
+		<span className="flex min-w-0 items-center gap-3">
+			<EquipmentPhotoThumbnail photo={assignment.photo} />
+			<span className="block min-w-0">
+				{href ? (
+					<Link
+						href={href}
+						className="block truncate font-medium underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+						onClick={(event) => event.stopPropagation()}
+					>
+						{title}
+					</Link>
+				) : (
+					<span className="block truncate font-medium">{title}</span>
+				)}
+				<span className="block truncate text-xs text-muted-foreground">
+					{assignment.trackingMode === "quantity"
+						? t("settings.equipment.list.quantityType", "Quantity · {type}", {
+								type: assignment.typeName,
+							})
+						: assignment.typeName}
+				</span>
 			</span>
 		</span>
 	);

@@ -16,6 +16,7 @@ import {
 	EquipmentSetupPanels,
 	EquipmentTypesCard,
 } from "./equipment-setup-sections";
+import { EquipmentTypePhotoDialog } from "./equipment-type-photo";
 import { useEquipmentSetup } from "./use-equipment-setup";
 
 export function EquipmentSettings({
@@ -24,8 +25,9 @@ export function EquipmentSettings({
 	initialData: EquipmentSetupView;
 }) {
 	const { t } = useTranslate();
-	const { data, pending, submit, loadType, archive } =
+	const { data, pending, submit, loadType, archive, reload } =
 		useEquipmentSetup(initialData);
+	const [photoTypeId, setPhotoTypeId] = useState<string | null>(null);
 	const [panel, setPanel] = useState<EquipmentSetupPanel | null>(null);
 	const [panelOpen, setPanelOpen] = useState(false);
 	const [archiveTarget, setArchiveTarget] =
@@ -74,7 +76,13 @@ export function EquipmentSettings({
 				pending={pending}
 				onAdd={() => openPanel({ kind: "type" })}
 				onEdit={(type) => void editType(type.id)}
+				onPhoto={(type) => setPhotoTypeId(type.id)}
 				onArchive={setArchiveTarget}
+			/>
+			<EquipmentTypePhotoDialog
+				type={data.types.find((type) => type.id === photoTypeId) ?? null}
+				onClose={() => setPhotoTypeId(null)}
+				onChanged={() => void reload()}
 			/>
 
 			<EquipmentItemsCard
@@ -92,6 +100,7 @@ export function EquipmentSettings({
 				data={data}
 				submit={submit}
 				pending={pending}
+				onPhotosSaved={() => void reload()}
 			/>
 			<EquipmentArchiveDialog
 				target={archiveTarget}

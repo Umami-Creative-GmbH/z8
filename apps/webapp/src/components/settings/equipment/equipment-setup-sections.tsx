@@ -29,7 +29,6 @@ import {
 } from "@/components/ui/empty";
 import type {
 	EquipmentItemView,
-	EquipmentSetupChange,
 	EquipmentSetupView,
 	EquipmentTypeView,
 } from "@/lib/organization/equipment/contracts";
@@ -38,6 +37,7 @@ import {
 	EquipmentItemPanel,
 	EquipmentRetentionPanel,
 	EquipmentTypePanel,
+	type SubmitEquipment,
 } from "./equipment-forms";
 import { EquipmentItemList, EquipmentTypeList } from "./equipment-lists";
 
@@ -145,6 +145,7 @@ export function EquipmentTypesCard({
 	pending,
 	onAdd,
 	onEdit,
+	onPhoto,
 	onArchive,
 }: {
 	types: EquipmentTypeView[];
@@ -152,6 +153,7 @@ export function EquipmentTypesCard({
 	pending: boolean;
 	onAdd: () => void;
 	onEdit: (type: EquipmentTypeView) => void;
+	onPhoto: (type: EquipmentTypeView) => void;
 	onArchive: (target: EquipmentArchiveTarget) => void;
 }) {
 	const { t } = useTranslate();
@@ -188,6 +190,7 @@ export function EquipmentTypesCard({
 						types={visibleTypes}
 						pending={pending}
 						onEdit={onEdit}
+						onPhoto={onPhoto}
 						onArchive={(type) =>
 							onArchive({
 								kind: "archive_type",
@@ -358,13 +361,15 @@ export function EquipmentSetupPanels({
 	data,
 	submit,
 	pending,
+	onPhotosSaved,
 }: {
 	panel: EquipmentSetupPanel | null;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	data: EquipmentSetupView;
-	submit: (change: EquipmentSetupChange) => Promise<boolean>;
+	submit: SubmitEquipment;
 	pending: boolean;
+	onPhotosSaved?: () => void;
 }) {
 	return (
 		<>
@@ -388,6 +393,7 @@ export function EquipmentSetupPanels({
 				types={data.selectableTypes}
 				submit={submit}
 				pending={pending}
+				onPhotosSaved={onPhotosSaved}
 			/>
 		</>
 	);

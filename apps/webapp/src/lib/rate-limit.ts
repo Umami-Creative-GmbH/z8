@@ -155,7 +155,10 @@ const icsFeedConfig = { requests: 120, seconds: 3600 };
 const icsFeedMissConfig = { requests: 30, seconds: 600 };
 
 const limiters = {
-	/** Photo decoding per authenticated organization and user: twenty-file batches plus retries. */
+	/**
+	 * Private photo decoding per authenticated organization and user, shared by
+	 * vehicle and equipment photos (#2104): twenty-file batches plus retries.
+	 */
 	vehiclePhotoUpload: new Ratelimit({
 		redis,
 		limiter: Ratelimit.slidingWindow(60, "60 s"),

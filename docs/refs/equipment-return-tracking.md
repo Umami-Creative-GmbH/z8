@@ -19,6 +19,36 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
 - The view lists the item's retained assignments within the reader's assignment scope, the item's readiness row and, when it is issuable, only that item in `availableItems`. It offers no quantity types, registration types or historical entry. Issue (preselected), record receipt, clear, mark unavailable and retire reuse `changeEquipment` and the existing forms, so self-receipt, readiness and chronology rules still apply. `EquipmentItemDetail` takes `photos` and `labelAction` slots for #2104 and #2105.
 - `item-read.integration.test.ts` drives the public read against PostgreSQL: scope and the fence, foreign organization, missing item, switched-off feature, holder redirect, issue/receipt, self-receipt, retired/archived and cleaned history. Route, component, Items-row, My equipment and proxy tests cover the page.
 
+## Equipment photos implementation (#2104)
+
+- **Storage.** `src/db/schema/equipment-photo.ts` and migration `0360_equipment_photos.sql` (index **360**, timestamp **1815926400000**) add `equipment_photo` and its durable ledger `equipment_photo_upload`. A photo belongs to exactly one type or one item. Partial unique indexes allow one photo per type and one cover per item. The ledger has no type, item or organization foreign key, so a delete trigger queues the object for cleanup even when a type, an item or the organization cascades it away.
+- **Shared with vehicle photos.** Equipment photos reuse the vehicle photo pipeline. `lib/storage/private-photo-processing.ts` holds the shared steps: sniff the type, accept JPEG, PNG or WebP up to 10 MB, refuse HEIC and animated images, and normalize to a WebP without metadata. `lib/storage/private-photo-cleanup.ts` holds the claim, delete and backoff loop. `cron:vehicle-photo-cleanup` and the new `cron:equipment-photo-cleanup` both use it. The photo decoding rate limit is also shared.
+- **Upload flow.**
+  1. `initiateEquipmentPhotoUpload` (`photo-actions.ts`) reserves one ordered selection for a type or item.
+  2. `POST /api/organization/equipment/photos/[photoId]` sends each binary. It pins the bucket and attaches the photo under the subject row lock, then the upload row lock. It writes the object while holding them.
+  3. `reconcileEquipmentPhoto` tells a retry whether the earlier request already saved the photo.
+  4. `setEquipmentPhotoCover` changes the cover. `deleteEquipmentPhoto` deletes the row, then deletes the stored object straight away. If storage fails, the ledger mark stays for the cleanup job.
+  - Photo writes never take lifecycle guards or the organization's equipment lock.
+  - The audit log records `equipment.photo_added`, `equipment.photo_removed` (a type photo replacement removes the old photo) and `equipment.photo_cover_chosen`, against the type or item.
+- **Authority.** It is decided inside each transaction (`manageSubject` in `photos.ts`):
+  - Type photos: owners and admins only, as part of setup.
+  - Item photos: `equipmentCoversItem`, the item's availability authority.
+  - Outside that authority, in another organization, or while equipment is off, the request is an `AuthorizationError`. A missing item is too.
+  - Archived types and items keep their photos read-only. Retired items can still change photos.
+- **Reading.** `GET` on the same route serves a photo with `private, no-store`, through `readableEquipmentPhoto`:
+  - Staff see every type photo, and an item's photos when they cover the item or one of its retained assignments.
+  - An employee sees only the type photo and the item cover of their own retained assignments.
+  - Everyone else gets 404. While equipment is off, everyone gets 403.
+- **What views show.** `withEquipmentPhotos` and `withSetupPhotos` add a `photo` to every assignment, Items-tab row, issue choice and registration type: the item's cover, else its type's photo, else nothing, which the views draw as an icon.
+  - The item page's `itemPhotos` lists the whole gallery. The first photo becomes the cover, and removing the cover promotes the oldest remaining photo.
+  - The thumbnails appear in `ItemIdentity` (staff lists and My equipment), the Items tab, the assignment page, the issue picker's selected item and the settings lists.
+- **UI.**
+  - The item page's `photos` slot is `EquipmentItemPhotos`: upload, cover and removal with confirmation.
+  - Type photos are managed from each type's menu in `/settings/equipment`.
+  - Photos chosen while registering an item, in settings or through `register_and_issue_individual`, upload once the item is saved.
+  - The picker says to photograph the equipment, not people, and offers the camera (`capture="environment"`).
+- **Not personal history.** Retention cleanup and personal data exports never read the photo tables. `photos.integration.test.ts` proves both, and also covers limits, authority, organization isolation and the feature switch through the public actions and route.
+
 ## Return settlement (#1591)
 
 - `organization/equipment/settlement.ts` derives the outstanding return, receivable quantity and received flag. Commands apply receipts and closures through the module. Correction replay settles effective records through the same invariant check. Both persist the resulting counters.
