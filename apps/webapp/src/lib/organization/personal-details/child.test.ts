@@ -129,4 +129,28 @@ describe("enteredChildChanges", () => {
 		});
 		expect(enteredChildChanges(started, started)).toEqual({});
 	});
+
+	it("does not name a field whose entry differs only in the whitespace the module trims", () => {
+		const started = {
+			firstName: "Lena",
+			lastName: "Meyer",
+			dateOfBirth: "2019-04-03",
+			gender: "female",
+		};
+		expect(
+			enteredChildChanges(started, {
+				firstName: " Lena",
+				lastName: "Meyer ",
+				dateOfBirth: "2019-04-03 ",
+				gender: "female",
+			}),
+		).toEqual({});
+		// A blank last name is none, however many spaces it holds.
+		expect(
+			enteredChildChanges({ ...started, lastName: "" }, { ...started, lastName: "   " }),
+		).toEqual({});
+		expect(enteredChildChanges(started, { ...started, lastName: " Meier " })).toEqual({
+			lastName: " Meier ",
+		});
+	});
 });

@@ -110,14 +110,19 @@ export function withChildChanges(recorded: ChildValue, changes: ChildChanges): C
 
 type ChildFormFields = Record<(typeof CHILD_FIELDS)[number], string>;
 
-/** The fields of a child form entered differently from those it started with. */
+/**
+ * The fields of a child form entered differently from those it started with,
+ * compared as `parseChild` stores them (trimmed, a blank as none): an entry
+ * differing only in whitespace changes nothing, so it is not sent to overwrite
+ * a value someone else set since the form opened.
+ */
 export function enteredChildChanges(
 	started: ChildFormFields,
 	entered: ChildFormFields,
 ): Partial<ChildFormFields> {
 	const changed: Partial<ChildFormFields> = {};
 	for (const key of CHILD_FIELDS) {
-		if (entered[key] !== started[key]) changed[key] = entered[key];
+		if (entered[key].trim() !== started[key].trim()) changed[key] = entered[key];
 	}
 	return changed;
 }

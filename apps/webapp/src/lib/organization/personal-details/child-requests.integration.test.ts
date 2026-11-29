@@ -460,6 +460,33 @@ describe("child requests", () => {
 			expect(JSON.stringify(await ownRequests(worker))).not.toContain("father");
 			await expect(withdraw(worker, removal.requestId)).resolves.toEqual({ status: "withdrawn" });
 		});
+
+		it("hides the decision reason of their child requests while they are one, in their own list and My requests", async () => {
+			const { requestId } = await request(worker, { action: "add", value: LENA });
+			await decide(admin, requestId, "reject", "Lena is already recorded on her mother");
+
+			async function decisionReasons() {
+				const own = (await ownRequests(worker)).find((candidate) => candidate.id === requestId);
+				const mine = await getSelfServiceRequests({
+					employeeId: worker.employeeId,
+					organizationId,
+					userId: worker.userId,
+					sources: ["personal_details_change"],
+					timeZone: "Europe/Berlin",
+				});
+				const listed = mine.items.find((item) => item.sourceId === requestId);
+				return { own: own?.decisionReason, listed: listed?.decisionReason };
+			}
+
+			const reason = "Lena is already recorded on her mother";
+			expect(await decisionReasons()).toEqual({ own: reason, listed: reason });
+
+			await convert(worker, "contractor", "2026-11-01");
+			expect(await decisionReasons()).toEqual({ own: null, listed: null });
+
+			await convert(worker, "employee", "2026-11-15");
+			expect(await decisionReasons()).toEqual({ own: reason, listed: reason });
+		});
 	});
 
 	describe("the approval inbox", () => {

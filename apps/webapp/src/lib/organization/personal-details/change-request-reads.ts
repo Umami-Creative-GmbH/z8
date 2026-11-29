@@ -40,8 +40,8 @@ function ownView(value: BankAccountValue): BankAccountView {
 
 /**
  * The employee's own requests, latest first, with the asked values in full;
- * health insurance values, and children with a child request's reason, hidden
- * while they are an External Contractor.
+ * health insurance values, and children with a child request's reason and
+ * decision reason, hidden while they are an External Contractor.
  */
 export async function listOwnPersonalDetailsRequests(
 	input: { organizationId: string; actorUserId: string },
@@ -73,8 +73,10 @@ export async function listOwnPersonalDetailsRequests(
 			case "child":
 				return {
 					...fields,
-					// Their note or removal reason may name the child: hidden with its values.
+					// Their note or removal reason, and the decider's reason, may name the
+					// child: hidden with its values.
 					reason: notContractor ? request.reason : null,
+					decisionReason: notContractor ? request.decisionReason : null,
 					part: request.part,
 					validFrom: null,
 					action: request.childAction,
