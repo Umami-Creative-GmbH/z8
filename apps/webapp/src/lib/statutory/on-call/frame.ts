@@ -10,7 +10,7 @@
  * 00:00) form one continuous frame, so an overnight frame is stored as two slots split at midnight.
  *
  * The empty slot set means "not recorded": Z8 never infers a frame. The database enforces the same
- * rules with `z8_on_call_frame_is_valid` (migration 0364).
+ * rules with `z8_on_call_frame_is_valid` (migration 0365).
  */
 import type { OnCallFrame, OnCallFrameSlot } from "@/db/schema/contract-types";
 import { ValidationError } from "@/lib/effect/errors";

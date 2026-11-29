@@ -143,7 +143,7 @@ describe("versioned work policy writers & serialized location archival (PostgreS
 		// The writers under test read and copy whole `employee_employment_history` rows, so the
 		// parked sibling also needs the terms columns later migrations add to that table (#2132).
 		for (const statement of readFileSync(
-			path.join(migrationsFolder, "0364_on_call_frame.sql"),
+			path.join(migrationsFolder, "0365_on_call_frame.sql"),
 			"utf8",
 		).split("--> statement-breakpoint")) {
 			await siblingPool.query(statement);
