@@ -323,6 +323,34 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			).toEqual({ days: 23, statutory: 19.17 });
 		});
 
+		it("derives a youth-raised stint's statutory share from its unrounded days", () => {
+			// A 17-year-old: Jan–Feb and Apr–May on 20 days earn 25 × 5/6 × 2/12 = 3.4722… each
+			// (shown as 3.48); Sep–Oct on 30 days earns 5, of which 20.84/30 is statutory.
+			const allowance = allowanceOf({
+				birthday: "2008-06-01",
+				rates: [
+					germanRate("2026-01-01", "2026-08-31", 5, { referenceAnnualDays: 20 }),
+					germanRate("2026-09-01", "2026-12-31", 5, { referenceAnnualDays: 30 }),
+				],
+				employments: [
+					stint("2020-01-01", "2026-02-28"),
+					stint("2026-04-01", "2026-05-31"),
+					stint("2026-09-01", "2026-10-31"),
+				],
+			});
+			expect(
+				allowance.reason.kind === "prorated" &&
+					allowance.reason.employments.map((employment) => employment.days),
+			).toEqual([3.48, 3.48, 5]);
+			expect(
+				ownYearStatutoryDays({
+					policy: { defaultAnnualDays: "20", statutoryMinimumDays: "20" },
+					allowance,
+					earnedDays: allowance.days,
+				}),
+			).toBe(10.42);
+		});
+
 		it("rounds the summed statutory share once", () => {
 			// Jan–Apr and Sep–Dec, neither floor-eligible: 10 days each, 25/30 statutory. 8.333…
 			// twice is 16.67, not 8.33 + 8.33.

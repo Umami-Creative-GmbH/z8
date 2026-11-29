@@ -723,6 +723,9 @@ function prorateEmployment(input: {
 
 	const days = floorApplied ? floor : earned;
 	const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
+	// A youth-raised share the half-day rule and the floor leave fractional joins the year's sum
+	// unrounded, so the sum rounds once; `days` is only its display value.
+	const combinedDays = input.roundUp && !floorApplied && !halfDayRounded ? share : days;
 	return {
 		employment: {
 			kind: startsInYear && leavesInYear ? "start_and_exit" : startsInYear ? "start" : "exit",
@@ -732,17 +735,15 @@ function prorateEmployment(input: {
 			days,
 			floorApplied,
 			floorEligible,
-			// Full precision: the year sums and caps the employments' shares, then rounds once.
+			// Full precision, from the unrounded days: the year sums, caps and rounds once.
 			statutoryDays: floorEligible
-				? Math.min(days, floor)
-				: days *
+				? Math.min(combinedDays, floor)
+				: combinedDays *
 					(input.fullAllowance > 0
 						? Math.min(1, input.statutoryMinimum / input.fullAllowance)
 						: 1),
 		},
-		// A youth-raised share the half-day rule and the floor leave fractional joins the year's sum
-		// unrounded, so the sum rounds once.
-		combinedDays: input.roundUp && !floorApplied && !halfDayRounded ? share : days,
+		combinedDays,
 		roundUp: input.roundUp,
 	};
 }
