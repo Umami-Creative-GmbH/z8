@@ -3,7 +3,7 @@ import { IconAlertCircle, IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, type RefObject, useContext, useRef } from "react";
-import { EmployeeSingleSelect, toSelectableEmployee } from "@/components/employee-select";
+import { EmployeeSingleSelect } from "@/components/employee-select";
 import {
 	ActionPanelBody,
 	ActionPanelDescription,
@@ -38,6 +38,7 @@ import {
 	actualDateError,
 	quantityError,
 } from "./equipment-handover-validation";
+import { toEquipmentPickerEmployee } from "./equipment-picker-employee";
 export const equipmentSelectClass =
 	"h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 /** Resolves `true` once the command is recorded; a refusal keeps the form open for review. */
@@ -1047,11 +1048,8 @@ function IssueSubjectField({
 											(!employee.former && employee.canIssue !== false),
 									)
 									.map((employee) =>
-										toSelectableEmployee({
-											id: employee.id,
-											name: employee.name,
-											isActive: !employee.former,
-											isFormer: employee.former,
+										toEquipmentPickerEmployee(employee, {
+											former: employee.former,
 										}),
 									)}
 							/>

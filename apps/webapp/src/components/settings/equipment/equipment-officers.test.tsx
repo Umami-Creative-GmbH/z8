@@ -35,6 +35,12 @@ vi.mock("@tolgee/react", () => ({
 			),
 	}),
 }));
+// The avatar shows the uploaded image, else the one generated from the user id.
+vi.mock("@/components/user-avatar", () => ({
+	UserAvatar: ({ image, seed }: { image?: string | null; seed: string }) => (
+		<span data-testid="avatar" data-image={image ?? ""} data-seed={seed} />
+	),
+}));
 beforeAll(() => {
 	vi.stubGlobal(
 		"ResizeObserver",
@@ -54,6 +60,91 @@ afterEach(() => {
 const employeeId = "15390000-0000-4000-8000-000000000001";
 const otherId = "15390000-0000-4000-8000-000000000002";
 const teamId = "15390000-0000-4000-8000-0000000000a1";
+
+/** An officer-view employee with the picker fields the read supplies (#2102). */
+function person(
+	id: string,
+	name: string,
+	current: boolean,
+	extra: Partial<EquipmentOfficerView["employees"][number]> = {},
+): EquipmentOfficerView["employees"][number] {
+	return {
+		id,
+		userId: `user-${id}`,
+		name,
+		image: null,
+		position: null,
+		role: "employee",
+		team: null,
+		current,
+		...extra,
+	};
+}
+
+function avatarOf(option: HTMLElement) {
+	const avatar = within(option).getByTestId("avatar");
+	return { image: avatar.dataset.image, seed: avatar.dataset.seed };
+}
+
+it("shows avatars and searches by position and team in both officer pickers (#2102)", async () => {
+	const user = userEvent.setup();
+	render(
+		<EquipmentOfficers
+			data={{
+				grants: [],
+				employees: [
+					person(employeeId, "Alex Officer", true, {
+						userId: "user-alex",
+						image: "https://img.example.test/alex.png",
+						position: "Facility manager",
+						team: { id: teamId, name: "Operations" },
+					}),
+					person(otherId, "Sam Field", true, {
+						userId: "user-sam",
+						position: "Warehouse lead",
+						team: { id: "team-logistics", name: "Logistics" },
+					}),
+				],
+				teams: [{ id: teamId, name: "Operations" }],
+			}}
+		/>,
+	);
+	await user.click(
+		screen.getByRole("button", { name: "Add equipment officer" }),
+	);
+	const panel = await screen.findByRole("dialog", {
+		name: "Add equipment officer",
+	});
+	await user.click(
+		within(panel).getByRole("combobox", { name: "Equipment officer" }),
+	);
+	expect(
+		avatarOf(await screen.findByRole("option", { name: /Alex Officer/ })),
+	).toEqual({ image: "https://img.example.test/alex.png", seed: "user-alex" });
+	expect(avatarOf(screen.getByRole("option", { name: /Sam Field/ }))).toEqual({
+		image: "",
+		seed: "user-sam",
+	});
+	await user.type(screen.getByPlaceholderText("Search employees…"), "logistics");
+	expect(screen.queryByRole("option", { name: /Alex Officer/ })).toBeNull();
+	await user.click(screen.getByRole("option", { name: /Sam Field/ }));
+	await waitFor(() =>
+		expect(screen.queryByRole("option", { name: /Sam Field/ })).toBeNull(),
+	);
+
+	await user.click(
+		within(panel).getByRole("combobox", { name: "Responsibility scope" }),
+	);
+	await user.click(
+		await screen.findByRole("option", { name: "Selected teams and employees" }),
+	);
+	await user.click(within(panel).getByRole("combobox", { name: "Employees" }));
+	const alex = await screen.findByRole("option", { name: /Alex Officer/ });
+	expect(avatarOf(alex).image).toBe("https://img.example.test/alex.png");
+	await user.type(screen.getByPlaceholderText(/^Search/), "facility");
+	expect(screen.getByRole("option", { name: /Alex Officer/ })).toBeTruthy();
+	expect(screen.queryByRole("option", { name: /Sam Field/ })).toBeNull();
+});
 
 it("validates the selected scope in the action panel and submits a revisioned grant", async () => {
 	const user = userEvent.setup();
