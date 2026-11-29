@@ -61,12 +61,26 @@ export interface SundayRestFacts {
 
 const canonicalIds = (ids: readonly string[]) => [...new Set(ids)].sort();
 
-// Built once: a request-scoped `memoizedReader` keys a read by its selected columns' identity, and
-// an alias hands out a new column object on every call and property read.
-const clockIn = alias(timeEntry, "sunday_rest_clock_in");
-const clockOut = alias(timeEntry, "sunday_rest_clock_out");
-const clockInOffset = clockIn.utcOffsetMinutes;
-const clockOutOffset = clockOut.utcOffsetMinutes;
+// Built once, on first use: a request-scoped `memoizedReader` keys a read by its selected columns'
+// identity, and an alias hands out a new column object on every call and property read. Lazily, so
+// importing this module (the inbox imports the monitor) never touches `timeEntry`.
+function buildClockEntries() {
+	const clockIn = alias(timeEntry, "sunday_rest_clock_in");
+	const clockOut = alias(timeEntry, "sunday_rest_clock_out");
+	return {
+		clockIn,
+		clockOut,
+		clockInOffset: clockIn.utcOffsetMinutes,
+		clockOutOffset: clockOut.utcOffsetMinutes,
+	};
+}
+
+let clockEntries: ReturnType<typeof buildClockEntries> | undefined;
+
+function sundayRestClockEntries() {
+	clockEntries ??= buildClockEntries();
+	return clockEntries;
+}
 
 export async function loadSundayRestFacts(
 	db: SundayRestReader,
@@ -156,6 +170,7 @@ async function loadSundayRestWork(
 	const upper = dateFromInstant(
 		localDayRange(parsePlainDate(input.until).add({ days: 1 }).toString(), input.timezone).start,
 	);
+	const { clockIn, clockOut, clockInOffset, clockOutOffset } = sundayRestClockEntries();
 	const stored = await db
 		.select({
 			id: workPeriod.id,
