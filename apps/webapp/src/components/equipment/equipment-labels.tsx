@@ -382,6 +382,14 @@ export function PrintLabelsButton({
 	// Every request and every close starts a new generation: a response that
 	// arrives for an older one belongs to a panel or selection that is gone.
 	const generation = useRef(0);
+	// Leaving the page ends the generation too, so a late PDF never creates an
+	// object URL that no effect cleanup is left to revoke.
+	useEffect(
+		() => () => {
+			generation.current += 1;
+		},
+		[],
+	);
 	const print: PrintLabels = async (request) => {
 		const ticket = ++generation.current;
 		try {

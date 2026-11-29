@@ -142,6 +142,24 @@ describe("Equipment label dialog (#2105)", () => {
 		expect(await blob.text()).toBe("%PDF-1.3 phone");
 	});
 
+	it("drops labels still being created when the page is left, so no object URL outlives it", async () => {
+		let finish: (result: typeof printed) => void = () => {};
+		api.print.mockReturnValueOnce(
+			new Promise((resolve) => {
+				finish = resolve;
+			}),
+		);
+		const user = userEvent.setup();
+		const { unmount } = render(<PrintLabelsButton items={[laptop]} />);
+
+		await user.click(screen.getByRole("button", { name: "Print label" }));
+		await user.click(screen.getByRole("button", { name: "Create PDF" }));
+		unmount();
+		await act(async () => finish(printed));
+
+		expect(createObjectURL).not.toHaveBeenCalled();
+	});
+
 	it("marks the sheet positions the labels will fill", async () => {
 		const user = userEvent.setup();
 		render(<PrintLabelsButton items={[laptop, phone]} />);
