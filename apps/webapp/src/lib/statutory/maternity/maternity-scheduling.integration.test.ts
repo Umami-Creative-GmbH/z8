@@ -53,12 +53,14 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
+const { fetchShifts } = await import("@/lib/export/data-fetchers");
 const { publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
 /** Anything that names the law, a rule, a record kind or a fingerprint. */
-const REVEALING = /muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
+const REVEALING =
+	/muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
 
 const complianceLayer = ScheduleComplianceServiceLive.pipe(
 	Layer.provide(WorkPolicyServiceLive),
@@ -96,7 +98,14 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		endTime: string,
 		status: "draft" | "published" = "draft",
 	) =>
-		seed.shift(org, who, { subareaId, creatorUserId: owner.userId, date, startTime, endTime, status });
+		seed.shift(org, who, {
+			subareaId,
+			creatorUserId: owner.userId,
+			date,
+			startTime,
+			endTime,
+			status,
+		});
 
 	const ban = (who: FixtureEmployee, startsOn: string, endsOn: string) =>
 		recordMaternityWorkBan(db, {
@@ -148,7 +157,11 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 				subjectKey: `shift:${night}`,
 				legalReference: "",
 				restriction: "no_work",
-				summary: { tier: "exceeded", used: { unit: "minutes", value: 360 }, limit: { unit: "minutes", value: 0 } },
+				summary: {
+					tier: "exceeded",
+					used: { unit: "minutes", value: 360 },
+					limit: { unit: "minutes", value: 0 },
+				},
 				acknowledgementStatus: null,
 				blocksPublication: true,
 			}),
@@ -162,6 +175,8 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		expect(JSON.stringify(refused)).not.toMatch(REVEALING);
 		expect(JSON.stringify(refused)).not.toMatch(/JArbSchG|youth/i);
 		for (const id of [before, night, inside]) expect(await shiftStatus(id)).toBe("draft");
+		// The organization's shift export names no restriction at all.
+		expect(JSON.stringify(await fetchShifts(org.id))).not.toMatch(REVEALING);
 
 		// Outside the period the same employee's shifts publish.
 		const range = { startDate: "2027-03-01", endDateExclusive: "2027-03-02" };
@@ -169,7 +184,9 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		const handshake = await publishShifts(range);
 		const published =
 			handshake.success && !handshake.data.published
-				? await publishShifts(range, { evaluationFingerprint: handshake.data.evaluationFingerprint })
+				? await publishShifts(range, {
+						evaluationFingerprint: handshake.data.evaluationFingerprint,
+					})
 				: handshake;
 		expect(published).toMatchObject({ success: true, data: { published: true } });
 		expect(await shiftStatus(outside)).toBe("published");

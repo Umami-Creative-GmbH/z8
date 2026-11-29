@@ -25,7 +25,8 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
-const REVEALING = /muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
+const REVEALING =
+	/muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
 
 describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -78,7 +79,8 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		const { work, warnings } = await clockOut(employee, "2027-03-04", "09:00", 150);
 		expect(warnings).toContainEqual({
 			type: "work_restriction",
-			message: "This work conflicts with a work restriction: no work may be planned in this period.",
+			message:
+				"This work conflicts with a work restriction: no work may be planned in this period.",
 			actualValue: 150,
 			limitValue: 0,
 			severity: "violation",

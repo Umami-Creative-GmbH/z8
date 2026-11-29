@@ -20,7 +20,9 @@ export function isStatutoryReviewDomain(value: string): value is StatutoryReview
 	return (statutoryReviewDomains as readonly string[]).includes(value);
 }
 
-export function statutoryReviewDomainOf(domain: StatutoryDomain): StatutoryReviewDomain {
+export function statutoryReviewDomainOf(
+	domain: StatutoryDomain | "work_restriction",
+): StatutoryReviewDomain {
 	switch (domain) {
 		case "minijob":
 		case "short_term":
@@ -30,7 +32,9 @@ export function statutoryReviewDomainOf(domain: StatutoryDomain): StatutoryRevie
 		case "youth_protection":
 		case "apprenticeship":
 			return "youth_apprentice";
+		// A neutral work restriction's detail is maternity protection's, for org admins only.
 		case "maternity_protection":
+		case "work_restriction":
 			return "maternity_protection";
 	}
 }

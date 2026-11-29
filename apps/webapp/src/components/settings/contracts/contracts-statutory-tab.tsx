@@ -121,6 +121,11 @@ function domainLabel(domain: StatutoryDomain, t: Translate): string {
 			);
 		case "apprenticeship":
 			return t("settings.contracts.statutory.domain.apprenticeship", "Apprentices (BBiG)");
+		case "maternity_protection":
+			return t(
+				"settings.contracts.statutory.domain.maternityProtection",
+				"Maternity protection (MuSchG)",
+			);
 	}
 }
 

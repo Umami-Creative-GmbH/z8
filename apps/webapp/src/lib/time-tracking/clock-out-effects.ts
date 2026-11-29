@@ -93,7 +93,8 @@ export async function checkComplianceAfterClockOut(
 			const { policyId, policyVersionId } = result;
 			if (policyId) {
 				for (const warning of result.warnings) {
-					if (warning.severity === "violation") {
+					// The policy check never reports a work restriction; the clock-out adds it below.
+					if (warning.severity === "violation" && warning.type !== "work_restriction") {
 						yield* workPolicyService.logViolation({
 							employeeId,
 							organizationId,

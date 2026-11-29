@@ -96,7 +96,14 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 			// Completed work only: a running clock-in is judged when it clocks out.
 			...(work.get(employeeId) ?? []).flatMap((record) =>
 				record.end
-					? [{ subjectKey: `work:${record.id}`, start: record.start, end: record.end, planned: false }]
+					? [
+							{
+								subjectKey: `work:${record.id}`,
+								start: record.start,
+								end: record.end,
+								planned: false,
+							},
+						]
 					: [],
 			),
 		];

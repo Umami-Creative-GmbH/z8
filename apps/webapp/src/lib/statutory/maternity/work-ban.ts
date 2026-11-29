@@ -143,7 +143,12 @@ export function workBanFindingsOf(input: {
 				start: interval.start.toString(),
 				end: interval.end.toString(),
 				records: touched
-					.map((ban) => ({ id: ban.id, banKind: ban.banKind, startsOn: ban.startsOn, endsOn: ban.endsOn }))
+					.map((ban) => ({
+						id: ban.id,
+						banKind: ban.banKind,
+						startsOn: ban.startsOn,
+						endsOn: ban.endsOn,
+					}))
 					.sort((a, b) => (a.id < b.id ? -1 : 1)),
 			}),
 			acknowledgementKind: null,

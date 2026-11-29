@@ -19,6 +19,7 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
+const { fetchAuditLogs } = await import("@/lib/export/data-fetchers");
 const {
 	listMaternityProtectionRecordsAction,
 	listOwnMaternityProtectionRecordsAction,
@@ -238,5 +239,10 @@ describe("maternity protection record actions (PostgreSQL)", () => {
 			"statutory.protection_record_created",
 			"statutory.protection_record_voided",
 		]);
+
+		// The organization's audit log export carries the same: nothing that names the record.
+		const exported = JSON.stringify(await fetchAuditLogs(org.id));
+		expect(exported).toContain(id);
+		expect(exported).not.toMatch(/2027-0|mandatory|waivable|work_ban|muschg|maternity|§/i);
 	});
 });

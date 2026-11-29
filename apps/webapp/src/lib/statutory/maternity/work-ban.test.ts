@@ -17,9 +17,17 @@ const planned = (subjectKey: string, start: Instant, end: Instant): WorkBanInter
 	planned: true,
 });
 
-const BAN = { id: "ban-1", banKind: "mandatory" as const, startsOn: "2027-03-10", endsOn: "2027-03-20" };
+const BAN = {
+	id: "ban-1",
+	banKind: "mandatory" as const,
+	startsOn: "2027-03-10",
+	endsOn: "2027-03-20",
+};
 
-function judge(intervals: readonly WorkBanInterval[], window = { start: "2027-03-01", endExclusive: "2027-04-01" }) {
+function judge(
+	intervals: readonly WorkBanInterval[],
+	window = { start: "2027-03-01", endExclusive: "2027-04-01" },
+) {
 	return workBanFindingsOf({
 		organizationId: ORG,
 		employeeId: EMPLOYEE,
@@ -97,7 +105,11 @@ describe("work-ban findings", () => {
 				planned: false,
 			},
 		]);
-		expect(finding).toMatchObject({ subjectKey: "work:w", coveredMinutes: 90, blocksPublication: false });
+		expect(finding).toMatchObject({
+			subjectKey: "work:w",
+			coveredMinutes: 90,
+			blocksPublication: false,
+		});
 	});
 
 	it("reports only work touching the judged window", () => {

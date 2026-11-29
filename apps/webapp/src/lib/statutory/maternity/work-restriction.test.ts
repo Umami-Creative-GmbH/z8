@@ -27,7 +27,8 @@ const [banFinding] = workBanFindingsOf({
 });
 
 /** Anything in a payload that names the law, a rule, a record kind or a fingerprint. */
-const REVEALING = /muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
+const REVEALING =
+	/muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
 
 describe("the neutral work-restriction projection", () => {
 	it("gives Scheduling only that a shift conflicts with a work restriction and the operative limit", () => {

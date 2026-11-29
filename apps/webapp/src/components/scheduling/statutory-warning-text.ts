@@ -1,6 +1,8 @@
 import type { useTranslate } from "@tolgee/react";
-import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
-import type { StatutoryDomain } from "@/lib/statutory/threshold-catalog";
+import type {
+	StatutoryComplianceDomain,
+	StatutoryComplianceFinding,
+} from "@/lib/scheduling/compliance/types";
 import type { TimeFormat } from "@/lib/user-preferences/time-format";
 import { minijobWarningText } from "./minijob-warning-text";
 import { onCallWarningText } from "./on-call-warning-text";
@@ -11,7 +13,7 @@ import { youthProtectionWarningText } from "./youth-protection-warning-text";
 type Translate = ReturnType<typeof useTranslate>["t"];
 
 /** The statutory area a finding belongs to, as planners read it. */
-export function statutoryDomainLabel(domain: StatutoryDomain, t: Translate): string {
+export function statutoryDomainLabel(domain: StatutoryComplianceDomain, t: Translate): string {
 	switch (domain) {
 		case "minijob":
 			return t("scheduling:scheduling.statutory.domain.minijob", "Minijob limit");
@@ -31,6 +33,31 @@ export function statutoryDomainLabel(domain: StatutoryDomain, t: Translate): str
 				"scheduling:scheduling.statutory.domain.apprenticeship",
 				"Apprentice release (BBiG)",
 			);
+		case "work_restriction":
+			return t("scheduling:scheduling.statutory.domain.workRestriction", "Work restriction");
+	}
+}
+
+/**
+ * A neutral work restriction (#2115): that the work conflicts with one, and its operative limit.
+ * Never the law or the reason, whoever reads it.
+ */
+function workRestrictionWarningText(
+	finding: StatutoryComplianceFinding,
+	t: Translate,
+): string | null {
+	if (finding.domain !== "work_restriction") return null;
+	switch (finding.restriction) {
+		case "no_work":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.noWork",
+				"Conflicts with a work restriction: no work may be planned in this period",
+			);
+		default:
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.generic",
+				"Conflicts with a work restriction",
+			);
 	}
 }
 
@@ -49,6 +76,7 @@ export function statutoryWarningText(
 	options: { readonly dayShownBeside?: boolean } = {},
 ): string {
 	const specific =
+		workRestrictionWarningText(finding, t) ?? // #2115
 		minijobWarningText(finding, t) ?? // #1989
 		shortTermWarningText(finding, t) ?? // #1990
 		workingStudentWarningText(finding, t) ?? // #1991

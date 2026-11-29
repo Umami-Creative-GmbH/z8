@@ -1,0 +1,91 @@
+/**
+ * #2115: the Maternity protection review domain (real PostgreSQL). Org admins read the detail a
+ * shift in a work-ban period breaks (rule, legal reference, recorded work too) in Reviews &
+ * Conflicts and the Compliance Command Center counts; it cannot be acknowledged.
+ */
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { parseInstant } from "@/lib/datetime/temporal-core";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { youthSeed } from "../youth/testing/youth-seed";
+import { recordMaternityWorkBan } from "./protection-records";
+
+const NOW = parseInstant("2027-03-01T09:00:00Z");
+
+describe("the Maternity protection review domain (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2115rv");
+	const seed = youthSeed(admin);
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+	});
+	afterAll(fx.cleanup);
+
+	it("lists a shift and recorded work in a work-ban period with their MuSchG detail", async () => {
+		const employee = await fx.employee(org, "protected");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-20",
+		});
+		const subareaId = await seed.subarea(org, owner);
+		const shift = await seed.shift(org, employee, {
+			subareaId,
+			creatorUserId: owner.userId,
+			date: "2027-03-03",
+			startTime: "08:00",
+			endTime: "12:00",
+			status: "published",
+		});
+		const work = await seed.work(org, employee, "2027-02-26", "09:00", 60);
+
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		expect(inbox.domains).toContainEqual(
+			expect.objectContaining({
+				domain: "maternity_protection",
+				status: "loaded",
+				critical: 2,
+				pendingAcknowledgements: 0,
+			}),
+		);
+		const items = inbox.items.filter((item) => item.reviewDomain === "maternity_protection");
+		expect(items).toEqual(
+			expect.arrayContaining([
+				expect.objectContaining({
+					domain: "maternity_protection",
+					kind: "muschg_work_ban",
+					subjectKey: `shift:${shift}`,
+					legalReference: "§ 3 Abs. 2, § 16 MuSchG",
+					acknowledgeable: false,
+					acknowledgementKind: null,
+					employeeName: expect.stringContaining("protected"),
+				}),
+				expect.objectContaining({ kind: "muschg_work_ban", subjectKey: `work:${work.id}` }),
+			]),
+		);
+		expect(items).toHaveLength(2);
+
+		const monitor = await loadStatutoryMonitorFindings(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now: NOW,
+		});
+		expect(monitor.filter((item) => item.reviewDomain === "maternity_protection")).toHaveLength(2);
+	});
+});

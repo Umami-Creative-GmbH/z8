@@ -176,6 +176,9 @@ vi.mock("@/components/settings/contracts/scoped-manager-policy-card", () => ({
 vi.mock("@/components/statutory/on-call/on-call-status-card", () => ({
 	OnCallStatusCard: () => null,
 }));
+vi.mock("@/components/settings/employees/maternity-protection-card", () => ({
+	MaternityProtectionCard: () => null,
+}));
 vi.mock("@/components/settings/contracts/working-student-monitor-card", () => ({
 	WorkingStudentMonitorCard: ({ canManage }: { canManage: boolean }) => (
 		<section aria-label="Working student monitor">{canManage ? "manage" : "read"}</section>

@@ -32,6 +32,7 @@ import {
 	isMinijobExceedanceReviewFinding,
 	minijobAcknowledgementReviewStatus,
 } from "./minijob/minijob-reviews";
+import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
 import { loadOrganizationStatutoryPreferences } from "./preferences";
@@ -333,6 +334,11 @@ const domainLoaders: Record<
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
 	},
+	async maternity_protection(db, context) {
+		// #2115: shifts and recorded work in work-ban periods. None can be acknowledged.
+		const findings = await horizonFindings(db, context, [maternityScheduleContributor]);
+		return findings.filter(isMonitorOnlyFinding).map(monitorItemOf);
+	},
 };
 
 /** Items listed once each, in the order the domains gave them. */
@@ -362,6 +368,7 @@ export async function loadStatutoryMonitorFindings(
 		minijobScheduleContributor,
 		shortTermScheduleContributor,
 		...youthContributors,
+		maternityScheduleContributor,
 	]);
 	return withEmployeeNames(
 		reader,

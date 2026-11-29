@@ -94,7 +94,17 @@ export function StatutoryMonitorFindingsSection({
 										{formatPlainDate(parsePlainDate(item.periodStart), locale, "dateMedium")}
 									</span>
 								</div>
-								<p>{item.warning ? statutoryWarningText(item.warning, t, locale) : item.kind}</p>
+								<p>
+									{item.kind === "muschg_work_ban"
+										? // Org admins read the MuSchG detail (#2115); the warning is the neutral projection.
+											t(
+												"settings.contracts.reviews.monitor.maternityWorkBan",
+												"Work planned or recorded in a maternity protection work-ban period",
+											)
+										: item.warning
+											? statutoryWarningText(item.warning, t, locale)
+											: item.kind}
+								</p>
 								<p className="text-muted-foreground text-xs">{item.legalReference}</p>
 							</li>
 						))}

@@ -12,4 +12,6 @@ export const maternityWorkBanKinds = ["mandatory", "waivable"] as const;
 export type MaternityWorkBanKind = (typeof maternityWorkBanKinds)[number];
 
 /** The work-ban kinds an org admin can record today. #2116 adds `waivable`. */
-export const recordableMaternityWorkBanKinds = ["mandatory"] as const satisfies readonly MaternityWorkBanKind[];
+export const recordableMaternityWorkBanKinds = [
+	"mandatory",
+] as const satisfies readonly MaternityWorkBanKind[];

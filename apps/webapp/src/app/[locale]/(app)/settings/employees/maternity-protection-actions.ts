@@ -26,7 +26,11 @@ function auditRecord(
 	action:
 		| AuditAction.STATUTORY_PROTECTION_RECORD_CREATED
 		| AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
-	input: { readonly organizationId: string; readonly actorUserId: string; readonly recordId: string },
+	input: {
+		readonly organizationId: string;
+		readonly actorUserId: string;
+		readonly recordId: string;
+	},
 ) {
 	// `logAudit` never throws. No employee, dates, kind or reason: only who did what to which record.
 	return Effect.promise(() =>
