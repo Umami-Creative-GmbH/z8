@@ -248,7 +248,7 @@ Provide an Equipment overview for authorized staff, an equipment section on empl
 
 ## Initial entry and evidence scope (Q16–Q17)
 
-Authorized staff may record equipment already held by current or former employees. The actual issue date is separate from when the record was entered; condition may be unknown for historical entries. Initial entry is manual. Bulk imports, photo uploads, and signed handover documents are outside the first version.
+Authorized staff may record equipment already held by current or former employees. The actual issue date is separate from when the record was entered; condition may be unknown for historical entries. Initial entry is manual. Bulk imports, photo uploads, and signed handover documents are outside the first version. Equipment photos of types and items were added later (Q30); handover photos remain excluded.
 
 ## Recovery of lost equipment (Q18)
 
@@ -316,3 +316,21 @@ A historical assignment may have an explicitly unknown issue date. Every new han
 - Retention: Q22 agreed.
 
 All interview decisions Q1–Q28 are agreed. The user confirmed shared understanding in Q29 on 2026-11-04; the design interview is complete. No product code, schema, or migration has been implemented by this interview.
+
+## Equipment photos and labels (Q30–Q42)
+
+Second design interview, confirmed on 2026-11-29. It reopens the Q16–Q17 exclusion of photo uploads **for equipment photos only**: handover condition photos, bulk imports and signed handover documents remain out of scope. Terms: **Equipment photo** and **Equipment label** in the [Organization context](../../apps/webapp/src/lib/organization/CONTEXT.md#equipment-confirmed-design). Label URL decision: [Organization ADR 0014](../../apps/webapp/src/lib/organization/docs/adr/0014-equipment-labels-link-a-permanent-item-route.md).
+
+- **Photo subjects (Q30).** Optional photos on equipment types and individually identified items. No photos on handovers: an equipment photo is never condition evidence and is not part of an employee's equipment history, so record retention cleanup and personal data exports leave it alone.
+- **Photo authority (Q31).** Type photos: owners and admins, as part of setup. Item photos: whoever may manage that item's availability (owners, admins, officers whose scope covers it, and whole-organization officers for an item with no covered assignment), including during registration.
+- **Photo limits and cover (Q32).** A type has at most one photo. An item has up to ten and staff choose its cover. Wherever an item appears it shows its cover, otherwise its type's photo, otherwise an icon.
+- **Photo visibility (Q33).** Staff see photos within their scope. Employees see the photo on their own assignments in My equipment, read-only, while the record is retained. Managers without a grant see nothing.
+- **Photo lifecycle (Q34).** Removing a photo deletes it permanently. The audit log records who added or removed which photo. Retired and archived items keep their photos. While equipment tracking is off, photos stay stored but nobody sees them. The upload dialog says to photograph the equipment, not people. Photos reuse the vehicle photo pipeline: private organization storage, authenticated proxy route, JPEG/PNG/WebP up to 10 MB, normalized to WebP.
+- **Labels (Q35).** One label per individually identified item; quantity types have none. The QR code links the item's internal ID; the label also prints the equipment identifier, the type name and the organization name. It never names the holder.
+- **Label URL (Q36).** `https://<app origin>/equipment/items/<item uuid>`, with no locale prefix. The route is permanent (ADR 0014).
+- **Scan access (Q37).** The item page requires login and authority over the item. Anyone else, another organization's user, and everyone while equipment tracking is off, sees not found. There is no public page.
+- **Holder scan (Q38).** The item's current holder, scanning without staff authority, is sent to that assignment in My equipment.
+- **Item page (Q39).** `/equipment/items/[id]` shows the photos, equipment identifier, serial number, type and availability; the current holder with a link to the assignment; retained in-scope earlier assignments, or that personal history was cleaned; and the actions the reader may take now: issue, record receipt, clear for issue, mark unavailable, retire, manage photos and print label. Rows on the Items tab open it. Retired and archived items remain reachable and offer only the actions still allowed.
+- **Printing (Q40).** A server-generated PDF, following the kiosk badge PDF: an A4 sheet of 3 × 8 labels (70 × 37 mm) with a start position for partly used sheets, or a single 62 × 29 mm label for label printers. Print one item from its page, or several selected on the Items tab.
+- **Scanning (Q41).** No scanner inside Z8; the phone camera opens the link.
+- **Employee pickers (Q42).** Every equipment employee picker already uses the unified selector, but in pre-filtered mode with only id, name and former status: no custom avatars, and search only by name. The equipment reads now supply image, position, team and role to every picker, including both officer-grant pickers. The server still decides who each picker offers (officer scope, current or former, `canIssue`); pickers do not switch to the selector's unscoped server search.
