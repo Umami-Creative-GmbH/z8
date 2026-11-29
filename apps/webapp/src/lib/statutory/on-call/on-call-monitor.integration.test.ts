@@ -1416,8 +1416,12 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const contractor = await fx.employee(org, "contractor", { contractType: "hourly" });
 			await fx.stint(contractor, "contractor", "2024-12-31T23:00:00Z");
 			await onCall.onCallTerms(org, contractor, { kind: "unspecified" });
+			const employee = await fx.employee(org, "employee", { contractType: "hourly" });
+			const employeeTerms = await onCall.onCallTerms(org, employee, { kind: "unspecified" });
 
-			expect(await unrecorded(org.id)).toEqual([]);
+			expect((await unrecorded(org.id)).map((f) => f.subjectKey)).toEqual([
+				`terms:${employeeTerms}`,
+			]);
 		});
 
 		it("clears once a frame is recorded or the period leaves the window", async () => {
