@@ -202,7 +202,10 @@ function AcknowledgeForm({
 	);
 }
 
-/** The window, the applied rule, the totals and every day above eight hours. */
+/**
+ * The window, the applied rule, the § 7 agreement that set its length, the totals and every day
+ * above eight hours.
+ */
 function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; locale: string }) {
 	const { t } = useTranslate();
 	const { average } = item.finding;
@@ -237,6 +240,15 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 					},
 				)}
 			</p>
+			{average.deviation ? (
+				<p className="text-muted-foreground">
+					{t(
+						"settings.contracts.arbzgWorkingTime.reviews.deviation",
+						"Window set under § 7 ArbZG by: {agreement}",
+						{ agreement: average.deviation.agreementReference },
+					)}
+				</p>
+			) : null}
 			<details>
 				<summary className="cursor-pointer text-sm">
 					{t(

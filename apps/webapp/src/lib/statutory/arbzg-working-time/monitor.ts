@@ -52,6 +52,7 @@ import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { daysOf } from "../on-call/facts";
 import { loadOnCallReleasedDays } from "../on-call/released-days";
+import { type ArbzgAveragingDeviation, loadOrganizationStatutoryPreferences } from "../preferences";
 import type { StatutoryThresholdKey } from "../threshold-catalog";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
@@ -81,7 +82,10 @@ const REVIEW_PAST_WEEKS = 7;
 export type ArbzgWorkingTimeAverage = Omit<
 	Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
 	"status" | "exceeded" | "subjectKey"
->;
+> & {
+	/** The organization's § 7 deviation that set the window length; null: the statutory one. */
+	readonly deviation: ArbzgAveragingDeviation | null;
+};
 
 export interface ArbzgWorkingTimeFinding extends StatutoryFinding<ArbzgWorkingTimeFindingKind> {
 	/** Hours, never money: the window, the rule and every day above eight hours. */
@@ -107,8 +111,8 @@ interface JudgedWeek {
 	readonly monday: PlainDate;
 	readonly averageDailyMinutes: number;
 	/**
-	 * The window length of each rule on the week's Sunday; null where no baseline covers it. A
-	 * § 7 deviation (#2130) replaces these lengths for the organization.
+	 * The window length of each rule on the week's Sunday; null where no baseline covers it. The
+	 * organization's § 7 deviation (#2130) replaces both lengths.
 	 */
 	readonly windowWeeks: Readonly<Record<ArbzgWorkingTimeRule, number | null>>;
 }
@@ -153,12 +157,14 @@ function windowWeeksOn(
 }
 
 /**
- * The baselines of each judged week, read for its Sunday. Weeks without the daily average or any
- * window length are not judged.
+ * The baselines of each judged week, read for its Sunday. A § 7 deviation (#2130) sets both window
+ * lengths, for the standard rule (and so the night-worker fallback to it) and for night workers.
+ * Weeks without the daily average or any window length are not judged.
  */
 function judgedWeeksOf(
 	thresholds: StatutoryThresholdTable,
 	weeks: { readonly from: PlainDate; readonly toExclusive: PlainDate },
+	deviation: ArbzgAveragingDeviation | null,
 ): JudgedWeek[] {
 	const judged: JudgedWeek[] = [];
 	for (
@@ -168,10 +174,15 @@ function judgedWeeksOf(
 	) {
 		const sunday = monday.add({ days: 6 }).toString();
 		const averageDailyMinutes = thresholds.valueOn(ARBZG_AVERAGE_DAILY_KEY, sunday);
-		const windowWeeks = {
-			standard: windowWeeksOn(thresholds, ARBZG_AVERAGE_WINDOW_KEY, sunday),
-			night_worker: windowWeeksOn(thresholds, ARBZG_NIGHT_WORKER_WINDOW_KEY, sunday),
-		};
+		const windowWeeks = deviation
+			? {
+					standard: deviation.standardWindowWeeks,
+					night_worker: deviation.nightWorkerWindowWeeks,
+				}
+			: {
+					standard: windowWeeksOn(thresholds, ARBZG_AVERAGE_WINDOW_KEY, sunday),
+					night_worker: windowWeeksOn(thresholds, ARBZG_NIGHT_WORKER_WINDOW_KEY, sunday),
+				};
 		if (averageDailyMinutes === null) continue;
 		if (windowWeeks.standard === null && windowWeeks.night_worker === null) continue;
 		judged.push({ monday, windowWeeks, averageDailyMinutes });
@@ -214,12 +225,15 @@ export async function evaluateArbzgWorkingTime(
 	const weeksUntil = parsePlainDate(request.weeks.toExclusive);
 	if (request.employeeIds.length === 0 || weeksFrom.until(weeksUntil).sign <= 0) return [];
 
-	const thresholds = await loadStatutoryThresholds(db, {
-		keys: [ARBZG_AVERAGE_DAILY_KEY, ARBZG_AVERAGE_WINDOW_KEY, ARBZG_NIGHT_WORKER_WINDOW_KEY],
-		from: weeksFrom.toString(),
-		until: weeksUntil.add({ weeks: 1 }).toString(),
-	});
-	const weeks = judgedWeeksOf(thresholds, { from: weeksFrom, toExclusive: weeksUntil });
+	const [thresholds, { arbzgDeviation: deviation }] = await Promise.all([
+		loadStatutoryThresholds(db, {
+			keys: [ARBZG_AVERAGE_DAILY_KEY, ARBZG_AVERAGE_WINDOW_KEY, ARBZG_NIGHT_WORKER_WINDOW_KEY],
+			from: weeksFrom.toString(),
+			until: weeksUntil.add({ weeks: 1 }).toString(),
+		}),
+		loadOrganizationStatutoryPreferences(db, request.organizationId),
+	]);
+	const weeks = judgedWeeksOf(thresholds, { from: weeksFrom, toExclusive: weeksUntil }, deviation);
 	if (weeks.length === 0) return [];
 	const longest = Math.max(
 		...weeks.flatMap((week) =>
@@ -361,7 +375,12 @@ export async function evaluateArbzgWorkingTime(
 			});
 			results.push(result);
 			if (result.status === "judged" && result.exceeded) {
-				findings.push(findingOf(request.organizationId, employeeId, result, facts, nightWorker));
+				findings.push(
+					findingOf(request.organizationId, employeeId, result, facts, {
+						nightWorker,
+						deviation,
+					}),
+				);
 			}
 		}
 		return { employeeId, results, findings };
@@ -423,9 +442,14 @@ function findingOf(
 	employeeId: string,
 	result: Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
 	facts: ReadonlyMap<string, ArbzgWorkingTimeDay>,
-	/** The night-worker status on the week's last employee day, whichever rule it led to. */
-	nightWorker: boolean,
+	context: {
+		/** The night-worker status on the week's last employee day, whichever rule it led to. */
+		readonly nightWorker: boolean;
+		/** The organization's § 7 deviation, which set the window length when present. */
+		readonly deviation: ArbzgAveragingDeviation | null;
+	},
 ): ArbzgWorkingTimeFinding {
+	const { nightWorker, deviation } = context;
 	const { subjectKey } = result;
 	const average: ArbzgWorkingTimeAverage = {
 		rule: result.rule,
@@ -437,6 +461,7 @@ function findingOf(
 		limitMinutes: result.limitMinutes,
 		averageDailyMinutes: result.averageDailyMinutes,
 		daysAboveAverage: result.daysAboveAverage,
+		deviation,
 	};
 	// Everything the decision depends on: the rule, the night-worker status, the baselines and
 	// every day's facts.
@@ -464,8 +489,13 @@ function findingOf(
 		subjectKey,
 		periodStart: result.windowStart,
 		periodEnd: parsePlainDate(result.windowEnd).add({ days: 1 }).toString(),
-		legalReference:
-			result.rule === "night_worker" ? "§ 3 Satz 2, § 6 Abs. 2 ArbZG" : "§ 3 Satz 2 ArbZG",
+		legalReference: [
+			"§ 3 Satz 2",
+			...(result.rule === "night_worker" ? ["§ 6 Abs. 2"] : []),
+			...(deviation ? ["§ 7"] : []),
+		]
+			.join(", ")
+			.concat(" ArbZG"),
 		summary: {
 			tier: "exceeded",
 			// A window without Werktage (all neutral, Sunday work only) has a zero limit: no
@@ -489,6 +519,7 @@ function findingOf(
 				windowEnd: result.windowEnd,
 				eligibleDays: result.eligibleDays,
 				averageDailyMinutes: result.averageDailyMinutes,
+				...(deviation ? { agreementReference: deviation.agreementReference } : {}),
 			},
 		},
 		inputFingerprint: statutoryInputFingerprint({
@@ -497,6 +528,17 @@ function findingOf(
 			windowWeeks: result.windowWeeks,
 			averageDailyMinutes: result.averageDailyMinutes,
 			days: inputDays,
+			// The whole deviation, reference included: a changed agreement is a changed input. Left
+			// out without one, so fingerprints from before #2130 stay current.
+			...(deviation
+				? {
+						deviation: [
+							deviation.agreementReference,
+							deviation.standardWindowWeeks,
+							deviation.nightWorkerWindowWeeks,
+						],
+					}
+				: {}),
 		}),
 		acknowledgementKind: "arbzg_working_time_average_review",
 		average,

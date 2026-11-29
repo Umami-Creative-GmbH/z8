@@ -2,6 +2,7 @@
 
 import {
 	IconAlertTriangle,
+	IconCalendarStats,
 	IconInfoCircle,
 	IconLoader2,
 	IconScale,
@@ -65,7 +66,15 @@ import {
 	MINUTES_PER_DAY,
 	WORKING_STUDENT_DAYTIME_STEP_MINUTES,
 } from "@/lib/statutory/daytime-band";
-import type { StatutoryPreferenceRefusal } from "@/lib/statutory/preferences";
+import {
+	ARBZG_DEVIATION_MAX_WEEKS,
+	ARBZG_DEVIATION_MIN_WEEKS,
+	ARBZG_DEVIATION_REFERENCE_MAX_LENGTH,
+	type ArbzgAveragingDeviation,
+	isArbzgDeviationWindowWeeks,
+	type StatutoryPreferenceRefusal,
+	type StatutoryPreferences,
+} from "@/lib/statutory/preferences";
 import { invalidateOrganizationStatutoryFindings } from "./statutory-review-query-keys";
 import type { StatutoryBaselineView } from "@/lib/statutory/settings-overview";
 import type {
@@ -94,7 +103,19 @@ const PREFERENCE_REFUSALS = {
 		"settings.contracts.statutory.preferences.daytimeBandOrder",
 		"The daytime band must start before it ends.",
 	],
+	statutory_arbzg_deviation_reference_invalid: [
+		"settings.contracts.statutory.preferences.arbzgDeviationReferenceRequired",
+		"Name the collective or works agreement and its enabling clause.",
+	],
+	statutory_arbzg_deviation_weeks_out_of_range: [
+		"settings.contracts.statutory.preferences.arbzgDeviationWeeksRange",
+		"Enter whole weeks from 1 to 52.",
+	],
 } satisfies RefusalMessages<StatutoryPreferenceRefusal>;
+
+/** The statutory windows prefill a new deviation: § 3 (24 weeks) and § 6 Abs. 2 (4 weeks). */
+const STATUTORY_STANDARD_WINDOW_WEEKS = 24;
+const STATUTORY_NIGHT_WORKER_WINDOW_WEEKS = 4;
 
 /** Quarter hours from 00:00 to 24:00. */
 const QUARTER_HOURS = Array.from(
@@ -415,6 +436,47 @@ interface PreferencesFormValues {
 	applyJarbschgToMinorContractors: boolean;
 	workingStudentDaytimeStartMinute: number;
 	workingStudentDaytimeEndMinute: number;
+	/** The § 7 ArbZG deviation (#2130), flat for the form; saved as one value or null. */
+	arbzgDeviationEnabled: boolean;
+	arbzgDeviationAgreementReference: string;
+	arbzgDeviationStandardWindowWeeks: number;
+	arbzgDeviationNightWorkerWindowWeeks: number;
+}
+
+function preferencesFormValuesOf(preferences: StatutoryPreferences): PreferencesFormValues {
+	const deviation = preferences.arbzgDeviation;
+	return {
+		warningThresholdPercent: preferences.warningThresholdPercent,
+		criticalThresholdPercent: preferences.criticalThresholdPercent,
+		blockJarbschgShiftPublish: preferences.blockJarbschgShiftPublish,
+		applyJarbschgToMinorContractors: preferences.applyJarbschgToMinorContractors,
+		workingStudentDaytimeStartMinute: preferences.workingStudentDaytimeStartMinute,
+		workingStudentDaytimeEndMinute: preferences.workingStudentDaytimeEndMinute,
+		arbzgDeviationEnabled: deviation !== null,
+		arbzgDeviationAgreementReference: deviation?.agreementReference ?? "",
+		arbzgDeviationStandardWindowWeeks:
+			deviation?.standardWindowWeeks ?? STATUTORY_STANDARD_WINDOW_WEEKS,
+		arbzgDeviationNightWorkerWindowWeeks:
+			deviation?.nightWorkerWindowWeeks ?? STATUTORY_NIGHT_WORKER_WINDOW_WEEKS,
+	};
+}
+
+function preferencesOf(value: PreferencesFormValues): StatutoryPreferences {
+	const {
+		arbzgDeviationEnabled,
+		arbzgDeviationAgreementReference,
+		arbzgDeviationStandardWindowWeeks,
+		arbzgDeviationNightWorkerWindowWeeks,
+		...rest
+	} = value;
+	const arbzgDeviation: ArbzgAveragingDeviation | null = arbzgDeviationEnabled
+		? {
+				agreementReference: arbzgDeviationAgreementReference.trim(),
+				standardWindowWeeks: arbzgDeviationStandardWindowWeeks,
+				nightWorkerWindowWeeks: arbzgDeviationNightWorkerWindowWeeks,
+			}
+		: null;
+	return { ...rest, arbzgDeviation };
 }
 
 type PreferencesForm = ReactFormExtendedApi<
@@ -438,7 +500,7 @@ function useSavePreferencesMutation(organizationId: string) {
 
 	const saveMutation = useMutation({
 		mutationFn: async (value: PreferencesFormValues) => {
-			const result = await updateStatutoryPreferencesAction(value);
+			const result = await updateStatutoryPreferencesAction(preferencesOf(value));
 			if (!result.success) {
 				throw new Error(actionErrorMessage(t, result, PREFERENCE_REFUSALS));
 			}
@@ -449,8 +511,8 @@ function useSavePreferencesMutation(organizationId: string) {
 			void queryClient.invalidateQueries({
 				queryKey: ["contracts", "statutory", organizationId],
 			});
-			// The tiers, the publish block and the daytime band change findings and warnings: the
-			// views that show them judge anew.
+			// The tiers, the publish block, the daytime band and the § 7 deviation change findings and
+			// warnings: the views that show them judge anew.
 			void invalidateOrganizationStatutoryFindings(queryClient, organizationId);
 		},
 		onError: (error) => {
@@ -639,6 +701,175 @@ function DaytimeBandFieldset({ form }: { form: PreferencesForm }) {
 	);
 }
 
+function ArbzgDeviationFieldset({ form }: { form: PreferencesForm }) {
+	const { t } = useTranslate();
+
+	const weeksError = (value: number) =>
+		isArbzgDeviationWindowWeeks(value)
+			? undefined
+			: t(
+					"settings.contracts.statutory.preferences.arbzgDeviationWeeksRange",
+					"Enter whole weeks from 1 to 52.",
+				);
+	const referenceError = (value: string) =>
+		value.trim().length > 0
+			? undefined
+			: t(
+					"settings.contracts.statutory.preferences.arbzgDeviationReferenceRequired",
+					"Name the collective or works agreement and its enabling clause.",
+				);
+	// Only an applied deviation is judged; a switched-off one is not saved.
+	const isApplied = () => form.getFieldValue("arbzgDeviationEnabled");
+
+	const weeksField = (
+		name: "arbzgDeviationStandardWindowWeeks" | "arbzgDeviationNightWorkerWindowWeeks",
+		label: string,
+		help: string,
+	) => (
+		<form.Field
+			name={name}
+			validators={{
+				onChange: ({ value }) => (isApplied() ? weeksError(value) : undefined),
+				onSubmit: ({ value }) => (isApplied() ? weeksError(value) : undefined),
+			}}
+		>
+			{(field) => (
+				<TFormItem>
+					<TFormLabel hasError={fieldHasError(field)}>{label}</TFormLabel>
+					<div className="flex items-center gap-2">
+						<TFormControl hasError={fieldHasError(field)}>
+							<Input
+								type="number"
+								inputMode="numeric"
+								min={ARBZG_DEVIATION_MIN_WEEKS}
+								max={ARBZG_DEVIATION_MAX_WEEKS}
+								step={1}
+								className="w-28 tabular-nums"
+								name={field.name}
+								value={Number.isNaN(field.state.value) ? "" : field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(event) => field.handleChange(event.target.valueAsNumber)}
+							/>
+						</TFormControl>
+						<span className="text-muted-foreground text-sm" aria-hidden="true">
+							{t("settings.contracts.statutory.preferences.arbzgDeviationWeeksUnit", "weeks")}
+						</span>
+					</div>
+					<TFormDescription>{help}</TFormDescription>
+					<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+				</TFormItem>
+			)}
+		</form.Field>
+	);
+
+	return (
+		<fieldset className="space-y-4 rounded-lg border p-4">
+			<legend className="sr-only">
+				{t(
+					"settings.contracts.statutory.preferences.arbzgDeviation",
+					"Apply a collective or works agreement (§ 7 ArbZG)",
+				)}
+			</legend>
+			<form.Field name="arbzgDeviationEnabled">
+				{(field) => (
+					<div className="flex items-start justify-between gap-4">
+						<div className="space-y-1">
+							<Label
+								htmlFor="statutory-arbzg-deviation"
+								className="flex items-center gap-2 font-medium"
+							>
+								<IconCalendarStats className="size-4 text-primary" aria-hidden="true" />
+								{t(
+									"settings.contracts.statutory.preferences.arbzgDeviation",
+									"Apply a collective or works agreement (§ 7 ArbZG)",
+								)}
+							</Label>
+							<p className="text-muted-foreground text-sm">
+								{t(
+									"settings.contracts.statutory.preferences.arbzgDeviationHelp",
+									"By law, working time averages 8 hours per working day over 24 weeks, or 4 weeks for night workers. A collective agreement, or a works agreement it permits, may set other periods. They then judge every week in Reviews & Conflicts, and each finding names the agreement.",
+								)}
+							</p>
+						</div>
+						<Switch
+							id="statutory-arbzg-deviation"
+							checked={field.state.value}
+							onCheckedChange={(checked) => field.handleChange(checked)}
+						/>
+					</div>
+				)}
+			</form.Field>
+			<form.Subscribe selector={(state) => state.values.arbzgDeviationEnabled}>
+				{(enabled) =>
+					enabled ? (
+						<div className="space-y-4">
+							<form.Field
+								name="arbzgDeviationAgreementReference"
+								validators={{
+									onChange: ({ value }) => (isApplied() ? referenceError(value) : undefined),
+									onSubmit: ({ value }) => (isApplied() ? referenceError(value) : undefined),
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel hasError={fieldHasError(field)}>
+											{t(
+												"settings.contracts.statutory.preferences.arbzgDeviationReference",
+												"Agreement and enabling clause",
+											)}
+										</TFormLabel>
+										<TFormControl hasError={fieldHasError(field)}>
+											<Input
+												name={field.name}
+												maxLength={ARBZG_DEVIATION_REFERENCE_MAX_LENGTH}
+												autoComplete="off"
+												value={field.state.value}
+												onBlur={field.handleBlur}
+												onChange={(event) => field.handleChange(event.target.value)}
+											/>
+										</TFormControl>
+										<TFormDescription>
+											{t(
+												"settings.contracts.statutory.preferences.arbzgDeviationReferenceHelp",
+												"For example: Collective agreement for the metal industry NRW, § 3 No. 2.",
+											)}
+										</TFormDescription>
+										<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+									</TFormItem>
+								)}
+							</form.Field>
+							<div className="grid gap-4 sm:grid-cols-2">
+								{weeksField(
+									"arbzgDeviationStandardWindowWeeks",
+									t(
+										"settings.contracts.statutory.preferences.arbzgDeviationStandard",
+										"Averaging window",
+									),
+									t(
+										"settings.contracts.statutory.preferences.arbzgDeviationStandardHelp",
+										"Also judges night workers whose window holds no night work.",
+									),
+								)}
+								{weeksField(
+									"arbzgDeviationNightWorkerWindowWeeks",
+									t(
+										"settings.contracts.statutory.preferences.arbzgDeviationNightWorker",
+										"Night workers",
+									),
+									t(
+										"settings.contracts.statutory.preferences.arbzgDeviationNightWorkerHelp",
+										"Night workers whose window holds night work.",
+									),
+								)}
+							</div>
+						</div>
+					) : null
+				}
+			</form.Subscribe>
+		</fieldset>
+	);
+}
+
 function PreferencesCard({
 	organizationId,
 	initial,
@@ -785,6 +1016,8 @@ function PreferencesCard({
 
 					<DaytimeBandFieldset form={form} />
 
+					<ArbzgDeviationFieldset form={form} />
+
 					<div className="flex justify-end">
 						<form.Subscribe selector={(state) => state.isDirty}>
 							{(isDirty) => (
@@ -853,16 +1086,9 @@ export function ContractsStatutoryTab({ organizationId }: ContractsStatutoryTabP
 		<div className="space-y-6">
 			<PreferencesCard
 				// Remount after a save so the form starts from the stored values.
-				key={`${preferences.warningThresholdPercent}:${preferences.criticalThresholdPercent}:${preferences.blockJarbschgShiftPublish}:${preferences.applyJarbschgToMinorContractors}:${preferences.workingStudentDaytimeStartMinute}:${preferences.workingStudentDaytimeEndMinute}`}
+				key={JSON.stringify(preferencesFormValuesOf(preferences))}
 				organizationId={organizationId}
-				initial={{
-					warningThresholdPercent: preferences.warningThresholdPercent,
-					criticalThresholdPercent: preferences.criticalThresholdPercent,
-					blockJarbschgShiftPublish: preferences.blockJarbschgShiftPublish,
-					applyJarbschgToMinorContractors: preferences.applyJarbschgToMinorContractors,
-					workingStudentDaytimeStartMinute: preferences.workingStudentDaytimeStartMinute,
-					workingStudentDaytimeEndMinute: preferences.workingStudentDaytimeEndMinute,
-				}}
+				initial={preferencesFormValuesOf(preferences)}
 			/>
 			{baselines.length === 0 ? (
 				<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">

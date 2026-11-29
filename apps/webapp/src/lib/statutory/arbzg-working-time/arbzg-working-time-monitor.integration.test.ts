@@ -11,6 +11,7 @@ import { integrationAdminPool } from "@/test/integration-database";
 import type { FixtureEmployee } from "@/test/statutory-fixtures";
 import { statutoryFixture } from "@/test/statutory-fixtures";
 import { type OnCallOrganization, onCallFixture } from "../on-call/__tests__/on-call-fixture";
+import { saveOrganizationStatutoryPreferences } from "../preferences";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import {
 	acknowledgeArbzgWorkingTimeFinding,
@@ -700,6 +701,214 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				now: NOW,
 			});
 			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
+		});
+	});
+
+	describe("§ 7 ArbZG averaging deviation (#2130)", () => {
+		const METALL = "MTV Metall NRW, § 3 Nr. 2";
+
+		async function deviate(
+			org: OnCallOrganization,
+			deviation: { standardWindowWeeks: number; nightWorkerWindowWeeks: number } | null,
+			agreementReference = METALL,
+		) {
+			const adminUser = await fx.user(`${org.id}-deviation-admin`);
+			await saveOrganizationStatutoryPreferences(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				warningThresholdPercent: 80,
+				criticalThresholdPercent: 95,
+				blockJarbschgShiftPublish: false,
+				applyJarbschgToMinorContractors: false,
+				workingStudentDaytimeStartMinute: 360,
+				workingStudentDaytimeEndMinute: 1080,
+				arbzgDeviation: deviation && { ...deviation, agreementReference },
+			});
+		}
+
+		/** Ten-hour days Monday to Friday, 2 to 27 November 2026 only, after 20 weeks of eight. */
+		async function shortPeak(org: OnCallOrganization, who: FixtureEmployee) {
+			await workOn(org, who, datesOf("2026-06-01", "2026-11-01", MON_FRI), "07:00", "15:00");
+			await workOn(org, who, datesOf("2026-11-02", "2026-11-27", MON_FRI), "07:00", "17:00");
+		}
+
+		it("judges the standard rule over the agreed weeks and names the agreement in the finding", async () => {
+			const org = await onCall.organization("s7");
+			const other = await onCall.organization("s7-other");
+			const peak = await employee(org, "peak");
+			await shortPeak(org, peak);
+			const elsewhere = await employee(other, "elsewhere");
+			await shortPeak(other, elsewhere);
+			// Without a deviation the 24-week window absorbs the four long weeks.
+			expect(
+				w48Of(
+					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+					peak.employeeId,
+				),
+			).toBeUndefined();
+
+			await deviate(org, { standardWindowWeeks: 4, nightWorkerWindowWeeks: 2 });
+			const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+
+			expect(w48Of(items, peak.employeeId)?.finding).toMatchObject({
+				periodStart: "2026-11-02",
+				periodEnd: "2026-11-30",
+				legalReference: "§ 3 Satz 2, § 7 ArbZG",
+				summary: {
+					used: { unit: "minutes", value: 12_000 },
+					limit: { unit: "minutes", value: 11_520 },
+				},
+				adminDetail: {
+					facts: { rule: "standard", windowWeeks: 4, agreementReference: METALL },
+				},
+				average: {
+					rule: "standard",
+					windowWeeks: 4,
+					windowStart: "2026-11-02",
+					deviation: {
+						agreementReference: METALL,
+						standardWindowWeeks: 4,
+						nightWorkerWindowWeeks: 2,
+					},
+				},
+			});
+			// Another organization's preference never reaches this one.
+			const otherItems = await listArbzgWorkingTimeReviewItems(db, {
+				organizationId: other.id,
+				now: NOW,
+			});
+			expect(w48Of(otherItems, elsewhere.employeeId)).toBeUndefined();
+		});
+
+		it("judges night workers over the agreed night-worker weeks, and the fallback over the agreed standard weeks", async () => {
+			const org = await onCall.organization("s7n");
+			const nightWorker = await employee(org, "night", { nightWorker: true });
+			await tenHourNights(org, nightWorker);
+			const dayWorker = await employee(org, "day-flagged", { nightWorker: true });
+			await shortPeak(org, dayWorker);
+			await deviate(org, { standardWindowWeeks: 4, nightWorkerWindowWeeks: 2 });
+
+			const evaluations = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [nightWorker.employeeId, dayWorker.employeeId],
+				weeks: { from: W48, toExclusive: "2026-11-30" },
+			});
+			const of = (id: string) => evaluations.find((evaluation) => evaluation.employeeId === id);
+
+			expect(of(nightWorker.employeeId)?.findings[0]).toMatchObject({
+				periodStart: "2026-11-16",
+				legalReference: "§ 3 Satz 2, § 6 Abs. 2, § 7 ArbZG",
+				average: {
+					rule: "night_worker",
+					windowWeeks: 2,
+					windowStart: "2026-11-16",
+					deviation: { agreementReference: METALL },
+				},
+			});
+			// A flagged night worker without night work falls back to the agreed standard window.
+			expect(of(dayWorker.employeeId)?.findings[0]?.average).toMatchObject({
+				rule: "standard",
+				windowWeeks: 4,
+				windowStart: "2026-11-02",
+				deviation: { agreementReference: METALL },
+			});
+		});
+
+		it("lengthens the windows too, history requirement included", async () => {
+			const org = await onCall.organization("s7l");
+			const long = await employee(org, "long");
+			await tenHourWeekdays(org, long);
+			const recent = await employee(org, "recent");
+			await onCall.employmentPeriod(org, recent, "2026-09-01T00:00:00Z");
+			await deviate(org, { standardWindowWeeks: 26, nightWorkerWindowWeeks: 8 });
+
+			const evaluations = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [long.employeeId, recent.employeeId],
+				weeks: { from: W48, toExclusive: "2026-11-30" },
+			});
+			const of = (id: string) => evaluations.find((evaluation) => evaluation.employeeId === id);
+
+			expect(of(long.employeeId)?.results).toEqual([
+				expect.objectContaining({
+					status: "judged",
+					rule: "standard",
+					windowWeeks: 26,
+					windowStart: "2026-06-01",
+				}),
+			]);
+			expect(of(recent.employeeId)?.results).toEqual([
+				expect.objectContaining({ status: "insufficient_history", windowWeeks: 26 }),
+			]);
+		});
+
+		it("makes acknowledgements stale when the deviation changes, even only its agreement reference", async () => {
+			const org = await onCall.organization("s7a");
+			const adminUser = await fx.user("s7a-admin");
+			const long = await employee(org, "long");
+			await tenHourWeekdays(org, long);
+			const before = w48Of(
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+				long.employeeId,
+			);
+			if (!before) throw new Error("expected the W48 finding");
+			expect(before.finding.average.deviation).toBeNull();
+			await acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: before.finding.inputFingerprint,
+				reason: "Seasonal peak agreed with the works council",
+				now: NOW,
+			});
+
+			// Recording an agreement with the statutory lengths still changes the judged inputs.
+			await deviate(org, { standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 });
+			const recorded = w48Of(
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+				long.employeeId,
+			);
+			expect(recorded?.finding.acknowledgement?.status).toBe("stale");
+			if (!recorded) throw new Error("expected the W48 finding");
+			await acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: recorded.finding.inputFingerprint,
+				reason: "Reviewed under the agreement",
+				now: NOW,
+			});
+			expect(
+				w48Of(
+					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+					long.employeeId,
+				)?.finding.acknowledgement?.status,
+			).toBe("current");
+
+			await deviate(
+				org,
+				{ standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 },
+				"MTV Metall NRW, § 3 Nr. 3",
+			);
+			const renamed = w48Of(
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+				long.employeeId,
+			);
+			expect(renamed?.finding.acknowledgement?.status).toBe("stale");
+			// An admin who saw the earlier figures cannot acknowledge the new ones.
+			await expect(
+				acknowledgeArbzgWorkingTimeFinding(db, {
+					organizationId: org.id,
+					actorUserId: adminUser.userId,
+					employeeId: long.employeeId,
+					weekStart: W48,
+					expectedInputFingerprint: recorded.finding.inputFingerprint,
+					reason: "Reviewed again",
+					now: NOW,
+				}),
+			).rejects.toMatchObject({ refusal: "arbzg_working_time_finding_changed" });
 		});
 	});
 });

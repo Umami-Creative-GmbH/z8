@@ -75,6 +75,14 @@ export const organizationStatutoryPreference = pgTable(
 		workingStudentDaytimeEndMinute: integer("working_student_daytime_end_minute")
 			.default(1080)
 			.notNull(),
+		/**
+		 * § 7 ArbZG averaging deviation (#2130, migration 0366): the collective or works agreement and
+		 * its enabling clause, and the averaging windows it sets in whole weeks (1..52) for the standard
+		 * rule and for night workers. All three null: no deviation, the statutory baselines apply.
+		 */
+		arbzgDeviationAgreementReference: text("arbzg_deviation_agreement_reference"),
+		arbzgDeviationStandardWindowWeeks: integer("arbzg_deviation_standard_window_weeks"),
+		arbzgDeviationNightWorkerWindowWeeks: integer("arbzg_deviation_night_worker_window_weeks"),
 		updatedBy: text("updated_by"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -97,6 +105,10 @@ export const organizationStatutoryPreference = pgTable(
 		check(
 			"organization_statutory_preference_daytime_band_check",
 			sql`"working_student_daytime_start_minute" >= 0 AND "working_student_daytime_end_minute" <= 1440 AND "working_student_daytime_start_minute" < "working_student_daytime_end_minute" AND "working_student_daytime_start_minute" % 15 = 0 AND "working_student_daytime_end_minute" % 15 = 0`,
+		),
+		check(
+			"organization_statutory_preference_arbzg_deviation_check",
+			sql`("arbzg_deviation_agreement_reference" IS NULL AND "arbzg_deviation_standard_window_weeks" IS NULL AND "arbzg_deviation_night_worker_window_weeks" IS NULL) OR ("arbzg_deviation_agreement_reference" IS NOT NULL AND "arbzg_deviation_standard_window_weeks" IS NOT NULL AND "arbzg_deviation_night_worker_window_weeks" IS NOT NULL AND length(btrim("arbzg_deviation_agreement_reference")) BETWEEN 1 AND 500 AND "arbzg_deviation_standard_window_weeks" BETWEEN 1 AND 52 AND "arbzg_deviation_night_worker_window_weeks" BETWEEN 1 AND 52)`,
 		),
 	],
 );

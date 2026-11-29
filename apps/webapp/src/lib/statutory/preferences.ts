@@ -12,8 +12,37 @@ import {
 /**
  * Organization statutory preferences: warning tiers (percentages of a statutory cap, 1..100,
  * warning < critical), the JArbSchG shift-publish block, whether minor contractors are judged
- * under JArbSchG, and the working-student daytime band.
+ * under JArbSchG, the working-student daytime band and the § 7 ArbZG averaging deviation.
  */
+
+/** Longest agreement reference stored. */
+export const ARBZG_DEVIATION_REFERENCE_MAX_LENGTH = 500;
+/** § 7 deviation windows are whole weeks from 1 through 52. */
+export const ARBZG_DEVIATION_MIN_WEEKS = 1;
+export const ARBZG_DEVIATION_MAX_WEEKS = 52;
+
+/**
+ * A § 7 Abs. 1 Nr. 1 b / Abs. 2 ArbZG deviation (#2130): a collective or works agreement that sets
+ * other averaging windows than § 3 (24 weeks) and § 6 Abs. 2 (4 weeks for night workers).
+ */
+export interface ArbzgAveragingDeviation {
+	/** The collective or works agreement and its enabling clause, e.g. "MTV Metall NRW, § 3 Nr. 2". */
+	readonly agreementReference: string;
+	/** Whole weeks, 1..52: the standard rule and the night-worker fallback to it. */
+	readonly standardWindowWeeks: number;
+	/** Whole weeks, 1..52: night workers whose window holds night work. */
+	readonly nightWorkerWindowWeeks: number;
+}
+
+/** Whether `weeks` is a valid § 7 deviation window length. */
+export function isArbzgDeviationWindowWeeks(weeks: number): boolean {
+	return (
+		Number.isInteger(weeks) &&
+		weeks >= ARBZG_DEVIATION_MIN_WEEKS &&
+		weeks <= ARBZG_DEVIATION_MAX_WEEKS
+	);
+}
+
 export interface StatutoryPreferences {
 	readonly warningThresholdPercent: number;
 	readonly criticalThresholdPercent: number;
@@ -32,6 +61,8 @@ export interface StatutoryPreferences {
 	 */
 	readonly workingStudentDaytimeStartMinute: number;
 	readonly workingStudentDaytimeEndMinute: number;
+	/** The § 7 ArbZG averaging deviation; null: the statutory windows apply. */
+	readonly arbzgDeviation: ArbzgAveragingDeviation | null;
 }
 
 export interface LoadedStatutoryPreferences extends StatutoryPreferences {
@@ -46,13 +77,16 @@ export const DEFAULT_STATUTORY_PREFERENCES: StatutoryPreferences = Object.freeze
 	applyJarbschgToMinorContractors: false,
 	workingStudentDaytimeStartMinute: DEFAULT_WORKING_STUDENT_DAYTIME_START_MINUTE,
 	workingStudentDaytimeEndMinute: DEFAULT_WORKING_STUDENT_DAYTIME_END_MINUTE,
+	arbzgDeviation: null,
 });
 
 export type StatutoryPreferenceRefusal =
 	| "statutory_percent_out_of_range"
 	| "statutory_warning_not_below_critical"
 	| "statutory_daytime_band_out_of_range"
-	| "statutory_daytime_band_start_not_before_end";
+	| "statutory_daytime_band_start_not_before_end"
+	| "statutory_arbzg_deviation_reference_invalid"
+	| "statutory_arbzg_deviation_weeks_out_of_range";
 
 /**
  * The preference columns, read when a query runs rather than when the module loads: services far
@@ -66,7 +100,42 @@ const preferenceColumns = () => ({
 	workingStudentDaytimeStartMinute:
 		organizationStatutoryPreference.workingStudentDaytimeStartMinute,
 	workingStudentDaytimeEndMinute: organizationStatutoryPreference.workingStudentDaytimeEndMinute,
+	arbzgDeviationAgreementReference:
+		organizationStatutoryPreference.arbzgDeviationAgreementReference,
+	arbzgDeviationStandardWindowWeeks:
+		organizationStatutoryPreference.arbzgDeviationStandardWindowWeeks,
+	arbzgDeviationNightWorkerWindowWeeks:
+		organizationStatutoryPreference.arbzgDeviationNightWorkerWindowWeeks,
 });
+
+/** The stored deviation columns; the table's check keeps them all set or all null. */
+function deviationOf(row: {
+	arbzgDeviationAgreementReference: string | null;
+	arbzgDeviationStandardWindowWeeks: number | null;
+	arbzgDeviationNightWorkerWindowWeeks: number | null;
+}): ArbzgAveragingDeviation | null {
+	const {
+		arbzgDeviationAgreementReference: agreementReference,
+		arbzgDeviationStandardWindowWeeks: standardWindowWeeks,
+		arbzgDeviationNightWorkerWindowWeeks: nightWorkerWindowWeeks,
+	} = row;
+	if (
+		agreementReference === null ||
+		standardWindowWeeks === null ||
+		nightWorkerWindowWeeks === null
+	) {
+		return null;
+	}
+	return { agreementReference, standardWindowWeeks, nightWorkerWindowWeeks };
+}
+
+function deviationColumnsOf(deviation: ArbzgAveragingDeviation | null) {
+	return {
+		arbzgDeviationAgreementReference: deviation?.agreementReference ?? null,
+		arbzgDeviationStandardWindowWeeks: deviation?.standardWindowWeeks ?? null,
+		arbzgDeviationNightWorkerWindowWeeks: deviation?.nightWorkerWindowWeeks ?? null,
+	};
+}
 
 export async function loadOrganizationStatutoryPreferences(
 	db: Pick<DatabaseClient, "select">,
@@ -77,10 +146,20 @@ export async function loadOrganizationStatutoryPreferences(
 		.from(organizationStatutoryPreference)
 		.where(eq(organizationStatutoryPreference.organizationId, organizationId))
 		.limit(1);
-	return row ? { ...row, isDefault: false } : { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+	if (!row) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+	return {
+		warningThresholdPercent: row.warningThresholdPercent,
+		criticalThresholdPercent: row.criticalThresholdPercent,
+		blockJarbschgShiftPublish: row.blockJarbschgShiftPublish,
+		applyJarbschgToMinorContractors: row.applyJarbschgToMinorContractors,
+		workingStudentDaytimeStartMinute: row.workingStudentDaytimeStartMinute,
+		workingStudentDaytimeEndMinute: row.workingStudentDaytimeEndMinute,
+		arbzgDeviation: deviationOf(row),
+		isDefault: false,
+	};
 }
 
-/** Validates tiers and the daytime band; throws a `ValidationError` with a `StatutoryPreferenceRefusal`. */
+/** Validates tiers, the daytime band and the § 7 deviation; throws a `ValidationError` with a `StatutoryPreferenceRefusal`. */
 export function validateStatutoryPreferences(input: StatutoryPreferences): void {
 	for (const [field, value] of [
 		["warningThresholdPercent", input.warningThresholdPercent],
@@ -124,6 +203,35 @@ export function validateStatutoryPreferences(input: StatutoryPreferences): void 
 			refusal: "statutory_daytime_band_start_not_before_end" satisfies StatutoryPreferenceRefusal,
 		});
 	}
+	if (input.arbzgDeviation !== null) validateArbzgDeviation(input.arbzgDeviation);
+}
+
+function validateArbzgDeviation(deviation: ArbzgAveragingDeviation): void {
+	const reference =
+		typeof deviation.agreementReference === "string" ? deviation.agreementReference.trim() : "";
+	if (reference.length === 0 || reference.length > ARBZG_DEVIATION_REFERENCE_MAX_LENGTH) {
+		throw new ValidationError({
+			message:
+				"Name the collective or works agreement and its enabling clause (up to 500 characters)",
+			field: "arbzgDeviation.agreementReference",
+			value: deviation.agreementReference,
+			refusal: "statutory_arbzg_deviation_reference_invalid" satisfies StatutoryPreferenceRefusal,
+		});
+	}
+	for (const [field, value] of [
+		["arbzgDeviation.standardWindowWeeks", deviation.standardWindowWeeks],
+		["arbzgDeviation.nightWorkerWindowWeeks", deviation.nightWorkerWindowWeeks],
+	] as const) {
+		if (!isArbzgDeviationWindowWeeks(value)) {
+			throw new ValidationError({
+				message: "Averaging windows must be whole weeks from 1 to 52",
+				field,
+				value,
+				refusal:
+					"statutory_arbzg_deviation_weeks_out_of_range" satisfies StatutoryPreferenceRefusal,
+			});
+		}
+	}
 }
 
 /**
@@ -143,8 +251,18 @@ export async function saveOrganizationStatutoryPreferences(
 		applyJarbschgToMinorContractors: input.applyJarbschgToMinorContractors,
 		workingStudentDaytimeStartMinute: input.workingStudentDaytimeStartMinute,
 		workingStudentDaytimeEndMinute: input.workingStudentDaytimeEndMinute,
+		arbzgDeviation: input.arbzgDeviation && {
+			agreementReference: input.arbzgDeviation.agreementReference.trim(),
+			standardWindowWeeks: input.arbzgDeviation.standardWindowWeeks,
+			nightWorkerWindowWeeks: input.arbzgDeviation.nightWorkerWindowWeeks,
+		},
 	};
-	const values = { ...preferences, updatedBy: input.actorUserId };
+	const { arbzgDeviation, ...columns } = preferences;
+	const values = {
+		...columns,
+		...deviationColumnsOf(arbzgDeviation),
+		updatedBy: input.actorUserId,
+	};
 	await db
 		.insert(organizationStatutoryPreference)
 		.values({ organizationId: input.organizationId, ...values })
