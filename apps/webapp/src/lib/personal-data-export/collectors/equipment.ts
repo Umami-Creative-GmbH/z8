@@ -16,7 +16,7 @@ import {
 	equipmentItem,
 	equipmentType,
 } from "@/db/schema/equipment";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
+import { buildAuthUserName } from "@/lib/auth/derived-user-name";
 import { effectiveException, effectiveHandover } from "@/lib/organization/equipment/corrections";
 import { effectiveEquipmentDeadline } from "@/lib/organization/equipment/deadlines";
 import { assignmentSettlement, outstandingQuantity } from "@/lib/organization/equipment/settlement";
@@ -81,7 +81,7 @@ export const equipmentCollector: PersonalDataCollector = {
 						firstName: string | null;
 						lastName: string | null;
 					} | null,
-				) => (value ? buildAuthUserDisplayName(value) || null : null);
+				) => (value ? buildAuthUserName(value) || null : null);
 				const assignments = await tx
 					.select({
 						assignment: equipmentAssignment,

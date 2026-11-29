@@ -92,7 +92,7 @@ import {
 	instantText,
 	PersonalDataSubjectNotFoundError,
 	plainDateText,
-	userNameLookup,
+	actorNameLookup,
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { employmentFieldGuide } from "./employment-fields";
@@ -670,7 +670,7 @@ async function collectEmployment(
 	const contractor = await loadContractorEngagement(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
-		userNameLookup(database, [
+		actorNameLookup(database, organizationId, [
 			contractor.details?.updatedBy,
 			...contractor.terms.flatMap((row) => [row.createdBy, row.updatedBy]),
 			...departureEvents.map((row) => row.actorUserId),

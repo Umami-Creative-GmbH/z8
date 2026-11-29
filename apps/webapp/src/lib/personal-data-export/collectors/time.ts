@@ -62,9 +62,9 @@ import {
 	jsonText,
 	loadEmployeeNames,
 	loadSubjectEmployee,
-	loadUserNames,
+	loadActorNames,
 	nameOf,
-	userNameLookup,
+	actorNameLookup,
 } from "../values";
 import { timeFieldGuide } from "./time-fields";
 
@@ -240,7 +240,7 @@ async function collectWorkParts(
 	const pendingChanges = new Map(
 		periods.map((row) => [row.id, jsonObject(row.pendingChanges)] as const),
 	);
-	const byUser = await userNameLookup(database, [
+	const byUser = await actorNameLookup(database, organizationId, [
 		...entries.map((row) => row.createdBy),
 		...periods.map((row) => row.deletedBy),
 		...[...pendingChanges.values()].map((changes) => stringField(changes, "requestedBy")),
@@ -495,8 +495,9 @@ async function collectComplianceParts(
 		(row) => stringField(jsonObject(row.details), "exceptionApprovedBy") ?? null,
 	);
 	const [userNames, employeeNames] = await Promise.all([
-		loadUserNames(
+		loadActorNames(
 			database,
+			organizationId,
 			exceptions.map((row) => row.createdBy),
 		),
 		loadEmployeeNames(database, organizationId, [
@@ -652,8 +653,9 @@ async function collectBalanceParts(
 			.orderBy(asc(balanceAdjustment.day), asc(balanceAdjustment.recordedAt)),
 	]);
 
-	const userNames = await loadUserNames(
+	const userNames = await loadActorNames(
 		database,
+		organizationId,
 		adjustments.flatMap((row) => [row.recordedBy, row.cancelledBy]),
 	);
 

@@ -36,7 +36,7 @@ import {
 	type PersonalDataRow,
 	tablePart,
 } from "../collector";
-import { instantText, loadSubjectEmployee, loadUserNames, nameOf } from "../values";
+import { instantText, loadSubjectEmployee, loadActorNames, nameOf } from "../values";
 import { positionStampsFieldGuide } from "./position-stamps-fields";
 
 const STAMP_COLUMNS = [
@@ -291,8 +291,9 @@ async function accessLogRows(
 						),
 					);
 	const ownPeriodById = new Map(ownPeriods.map((period) => [period.id, period]));
-	const viewerNames = await loadUserNames(
+	const viewerNames = await loadActorNames(
 		database,
+		organizationId,
 		entries.map((entry) => entry.viewerUserId),
 	);
 

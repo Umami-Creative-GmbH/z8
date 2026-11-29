@@ -15,7 +15,7 @@ import { drivingLicenceHold, drivingLicenceRetention } from "@/db/schema/driving
 import { drivingLicenceTask } from "@/db/schema/driving-licence-tasks";
 import { drivingLicenceVerifierGrant } from "@/db/schema/driving-licence-verifiers";
 import { type PersonalDataCollector, tablePart } from "../collector";
-import { instantText, loadSubjectEmployee, userNameLookup } from "../values";
+import { instantText, loadSubjectEmployee, actorNameLookup } from "../values";
 import { drivingLicenceFieldGuide } from "./driving-licence-fields";
 
 /** Read-only personal data collection, independent of live verifier privileges or active employment.
@@ -246,7 +246,7 @@ export const drivingLicenceCollector: PersonalDataCollector = {
 					)
 					.orderBy(asc(drivingLicencePolicyRevision.version))
 			: [];
-		const name = await userNameLookup(database, [
+		const name = await actorNameLookup(database, organizationId, [
 			...holds.flatMap(({ hold }) => [hold.placedBy, hold.releasedBy]),
 			...tasks.map((t) => t.completedBy),
 			...deliveries.map((d) => d.recipientUserId),

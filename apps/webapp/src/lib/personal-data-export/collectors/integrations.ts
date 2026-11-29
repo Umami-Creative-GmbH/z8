@@ -35,7 +35,7 @@ import {
 	recordPart,
 	tablePart,
 } from "../collector";
-import { instantText, loadSubjectEmployee, loadUserNames, nameOf } from "../values";
+import { instantText, loadSubjectEmployee, loadActorNames, nameOf } from "../values";
 import { integrationsFieldGuide } from "./integrations-fields";
 
 const CALENDAR_COLUMNS = [
@@ -157,7 +157,7 @@ async function collectIntegrations(
 						),
 					)
 					.limit(1);
-				const pinSetters = await loadUserNames(database, [pin?.setByUserId]);
+				const pinSetters = await loadActorNames(database, organizationId, [pin?.setByUserId]);
 				return { pin, pinSetters };
 			})(),
 			chatAccountRows(database, scope),

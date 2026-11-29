@@ -6,7 +6,7 @@ import {
 	historyQueryInput,
 	readDrivingLicenceHistory,
 } from "@/lib/organization/driving-licence/history";
-import { loadUserNames } from "@/lib/personal-data-export/values";
+import { loadActorNames } from "@/lib/personal-data-export/values";
 
 const privateHeaders = {
 	"Cache-Control": "private, no-store, max-age=0",
@@ -30,7 +30,7 @@ export async function GET(request: Request) {
 		const { renderDrivingLicenceEvidencePdf } = await import(
 			"@/lib/organization/driving-licence/evidence-pdf"
 		);
-		const actorNames = await loadUserNames(db, [
+		const actorNames = await loadActorNames(db, actor.organizationId, [
 			...history.events.map((e) => e.actorUserId),
 			...history.policies.map((p) => p.changedBy),
 		]);

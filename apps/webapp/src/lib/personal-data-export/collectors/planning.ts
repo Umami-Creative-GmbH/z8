@@ -30,7 +30,7 @@ import {
 	instantText,
 	loadSubjectEmployee,
 	plainDateText,
-	userNameLookup,
+	actorNameLookup,
 } from "../values";
 import { planningFieldGuide } from "./planning-fields";
 
@@ -114,8 +114,9 @@ async function collectPlanning(
 	]);
 
 	const [byUser, byEmployee] = await Promise.all([
-		userNameLookup(
+		actorNameLookup(
 			database,
+			organizationId,
 			shifts.flatMap((row) => [row.shift.publishedBy, row.shift.createdBy]),
 		),
 		employeeNameLookup(database, organizationId, [

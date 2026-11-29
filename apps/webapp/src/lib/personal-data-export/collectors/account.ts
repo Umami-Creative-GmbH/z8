@@ -44,7 +44,12 @@ import {
 	recordPart,
 	tablePart,
 } from "../collector";
-import { instantText, jsonText, PersonalDataSubjectNotFoundError, userNameLookup } from "../values";
+import {
+	actorNameLookup,
+	instantText,
+	jsonText,
+	PersonalDataSubjectNotFoundError,
+} from "../values";
 import { accountFieldGuide } from "./account-fields";
 
 const SESSION_COLUMNS = [
@@ -277,8 +282,9 @@ async function collectEmployeeOnlyAccountParts(
 			)
 			.orderBy(asc(accessViolationLog.createdAt), asc(accessViolationLog.id)),
 	]);
-	const deviceActor = await userNameLookup(
+	const deviceActor = await actorNameLookup(
 		database,
+		organizationId,
 		devices.flatMap((device) => [device.createdBy, device.revokedBy]),
 	);
 	return [

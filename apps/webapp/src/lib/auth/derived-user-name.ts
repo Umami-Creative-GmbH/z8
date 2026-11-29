@@ -39,16 +39,21 @@ export function buildDerivedUserName(
 	return deriveUserName({ firstName, lastName, fallbackName });
 }
 
+/**
+ * A user's name only: structured names, else the auth name, else empty. Never
+ * the email address, for places that must not reveal it (e.g. another
+ * person named in a personal data export).
+ */
+export function buildAuthUserName(user: Omit<AuthUserDisplayNameInput, "email">): string {
+	return deriveUserName({
+		firstName: user.firstName,
+		lastName: user.lastName,
+		fallbackName: user.name,
+	});
+}
+
 export function buildAuthUserDisplayName(user: AuthUserDisplayNameInput): string {
-	return (
-		deriveUserName({
-			firstName: user.firstName,
-			lastName: user.lastName,
-			fallbackName: user.name,
-		}) ||
-		trimStructuredNamePart(user.email) ||
-		""
-	);
+	return buildAuthUserName(user) || trimStructuredNamePart(user.email) || "";
 }
 
 export function toAuthStructuredName({
