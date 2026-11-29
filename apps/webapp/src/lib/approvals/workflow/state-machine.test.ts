@@ -2275,6 +2275,17 @@ describe("Task 2.1 quality blockers", () => {
 		expect(fingerprintApprovalCommandActor(systemCommandActor)).toBe(
 			'v1:["system"]'
 		);
+		// The personal details capabilities never share a receipt fingerprint with
+		// generic system commands, so one cannot replay another's result (#2072, #2075).
+		expect(
+			fingerprintApprovalCommandActor(systemCommandActor, "approval-owner-reroute"),
+		).toBe('v2:["system","approval-owner-reroute",1]');
+		expect(
+			fingerprintApprovalCommandActor(
+				systemCommandActor,
+				"personal-details-employment-ending",
+			),
+		).toBe('v2:["system","personal-details-employment-ending",1]');
 
 		const plan = planWorkflowTransition(
 			pendingWorkflow({ secondStage: false }),

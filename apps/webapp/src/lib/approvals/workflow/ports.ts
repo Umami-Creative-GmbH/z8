@@ -197,9 +197,15 @@ export function isOffboardingHandoverPrincipal(
  */
 export const APPROVAL_ESCALATION_SYSTEM_ID = "approval-escalation";
 
+/**
+ * System capabilities whose receipts carry their own versioned actor fingerprint,
+ * so a replay under one capability never returns another capability's result.
+ */
 export type ApprovalSystemCapability =
 	| typeof APPROVAL_ESCALATION_SYSTEM_ID
-	| typeof EMPLOYEE_OFFBOARDING_SYSTEM_ID;
+	| typeof EMPLOYEE_OFFBOARDING_SYSTEM_ID
+	| typeof APPROVAL_OWNER_REROUTE_SYSTEM_ID
+	| typeof PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID;
 
 export interface ApprovalWorkflowCommandRequest {
 	/** Legacy card access may return an exact receipt, but never execute a new command. */

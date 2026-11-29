@@ -556,8 +556,11 @@ export function createApprovalTransitionEngine(
 			const systemCapability = offboardingPrincipal
 				? EMPLOYEE_OFFBOARDING_SYSTEM_ID
 				: request.principal.kind === "system" &&
-						request.principal.systemId === APPROVAL_ESCALATION_SYSTEM_ID
-					? APPROVAL_ESCALATION_SYSTEM_ID
+						(request.principal.systemId === APPROVAL_ESCALATION_SYSTEM_ID ||
+							request.principal.systemId === APPROVAL_OWNER_REROUTE_SYSTEM_ID ||
+							request.principal.systemId ===
+								PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID)
+					? request.principal.systemId
 					: undefined;
 			const receipt = {
 				organizationId: request.organizationId,

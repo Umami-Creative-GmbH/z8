@@ -633,6 +633,21 @@ describe("Employment ending participants", () => {
 			[healthInsurance]: ["cancelled", "cancelled"],
 			[colleagues]: ["open", "pending"],
 		});
+		// The cancellations' receipts carry the capability's own fingerprint, so no other
+		// system command can replay them, nor they another's.
+		const receipts = await fixture.pool.query<{ actor_fingerprint: string }>(
+			`select command.actor_fingerprint
+			 from approval_workflow_command command
+			 join personal_details_change_request request
+				on request.approval_workflow_id = command.workflow_id
+			 where request.id = any($1::uuid[]) and command.state = 'completed'
+				and command.actor_fingerprint like 'v2:%'`,
+			[[bankAccount, healthInsurance]],
+		);
+		expect(receipts.rows.map((row) => row.actor_fingerprint)).toEqual([
+			'v2:["system","personal-details-employment-ending",1]',
+			'v2:["system","personal-details-employment-ending",1]',
+		]);
 		// The workflows left the deciders' inboxes.
 		expect(await personalDetailsInboxOf(fixture.ownerEmployeeId)).toEqual([colleagues]);
 		// The personal details themselves stay as they were.
