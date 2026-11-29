@@ -239,6 +239,10 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 				"arbzg_deviation_standard_window_weeks = 53",
 				"arbzg_deviation_agreement_reference = NULL",
 				"arbzg_deviation_agreement_reference = ' '",
+				// Whatever the module's trim leaves empty: tabs, line breaks and Unicode spaces too.
+				"arbzg_deviation_agreement_reference = E'\\t'",
+				"arbzg_deviation_agreement_reference = E' \\n\\r\\u000B\\f'",
+				"arbzg_deviation_agreement_reference = E'\\u00A0\\u2003\\u202F\\uFEFF'",
 			]) {
 				await expect(
 					pool.query(
@@ -250,6 +254,106 @@ describe("organization statutory preferences (PostgreSQL)", () => {
 			expect((await loadOrganizationStatutoryPreferences(db, org.id)).arbzgDeviation).toEqual(
 				metall,
 			);
+		});
+
+		/**
+		 * Saves both deviations while another transaction holds the organization's row, and lets go
+		 * of it with `release` once both saves wait for it.
+		 */
+		async function saveBothBehind(
+			org: { id: string },
+			hold: string,
+			release: "COMMIT" | "ROLLBACK",
+			deviations: readonly [typeof metall, typeof metall],
+		) {
+			const admin = await fx.user("admin");
+			const holder = await pool.connect();
+			try {
+				await holder.query("BEGIN");
+				await holder.query(hold, [org.id]);
+				const saves = Promise.all(
+					deviations.map((arbzgDeviation) =>
+						saveOrganizationStatutoryPreferences(db, {
+							...statutory,
+							organizationId: org.id,
+							actorUserId: admin.userId,
+							arbzgDeviation,
+						}),
+					),
+				);
+				await vi.waitFor(
+					async () => {
+						const { rows } = await pool.query(
+							`SELECT 1 FROM pg_stat_activity
+							 WHERE datname = current_database() AND wait_event_type = 'Lock'
+							   AND query ILIKE '%organization_statutory_preference%'`,
+						);
+						expect(rows).toHaveLength(2);
+					},
+					{ timeout: 10_000, interval: 20 },
+				);
+				await holder.query(release);
+				return await saves;
+			} finally {
+				await holder.query("ROLLBACK");
+				holder.release();
+			}
+		}
+
+		/** The deviation each save replaced, the save that stayed stored last. */
+		async function replacedInOrder(
+			org: { id: string },
+			saves: Awaited<ReturnType<typeof saveBothBehind>>,
+		) {
+			const stored = (await loadOrganizationStatutoryPreferences(db, org.id)).arbzgDeviation;
+			const last = saves.find(
+				(save) => save.arbzgDeviation?.standardWindowWeeks === stored?.standardWindowWeeks,
+			);
+			const first = saves.find((save) => save !== last);
+			return { first, last };
+		}
+
+		const b = { ...metall, standardWindowWeeks: 26 };
+		const c = { ...metall, standardWindowWeeks: 12 };
+
+		it("returns the deviation each of two concurrent saves actually replaced", async () => {
+			const org = await fx.organization("a");
+			const admin = await fx.user("first-admin");
+			await saveOrganizationStatutoryPreferences(db, {
+				...statutory,
+				organizationId: org.id,
+				actorUserId: admin.userId,
+				arbzgDeviation: metall,
+			});
+
+			const saves = await saveBothBehind(
+				org,
+				"SELECT 1 FROM organization_statutory_preference WHERE organization_id = $1 FOR UPDATE",
+				"COMMIT",
+				[b, c],
+			);
+
+			const { first, last } = await replacedInOrder(org, saves);
+			expect(first?.previous.arbzgDeviation).toEqual(metall);
+			expect(last?.previous.arbzgDeviation).toEqual(first?.arbzgDeviation);
+		});
+
+		it("does so for an organization's first two saves, where only one replaces the defaults", async () => {
+			const org = await fx.organization("a");
+
+			const saves = await saveBothBehind(
+				org,
+				"INSERT INTO organization_statutory_preference (organization_id) VALUES ($1)",
+				"ROLLBACK",
+				[b, c],
+			);
+
+			const { first, last } = await replacedInOrder(org, saves);
+			expect(first?.previous).toMatchObject({ arbzgDeviation: null, isDefault: true });
+			expect(last?.previous).toMatchObject({
+				arbzgDeviation: first?.arbzgDeviation,
+				isDefault: false,
+			});
 		});
 	});
 

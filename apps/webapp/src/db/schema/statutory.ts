@@ -106,9 +106,10 @@ export const organizationStatutoryPreference = pgTable(
 			"organization_statutory_preference_daytime_band_check",
 			sql`"working_student_daytime_start_minute" >= 0 AND "working_student_daytime_end_minute" <= 1440 AND "working_student_daytime_start_minute" < "working_student_daytime_end_minute" AND "working_student_daytime_start_minute" % 15 = 0 AND "working_student_daytime_end_minute" % 15 = 0`,
 		),
+		// The character class is what JavaScript's trim() strips (PostgreSQL's btrim strips only spaces).
 		check(
 			"organization_statutory_preference_arbzg_deviation_check",
-			sql`("arbzg_deviation_agreement_reference" IS NULL AND "arbzg_deviation_standard_window_weeks" IS NULL AND "arbzg_deviation_night_worker_window_weeks" IS NULL) OR ("arbzg_deviation_agreement_reference" IS NOT NULL AND "arbzg_deviation_standard_window_weeks" IS NOT NULL AND "arbzg_deviation_night_worker_window_weeks" IS NOT NULL AND length(btrim("arbzg_deviation_agreement_reference")) BETWEEN 1 AND 500 AND "arbzg_deviation_standard_window_weeks" BETWEEN 1 AND 52 AND "arbzg_deviation_night_worker_window_weeks" BETWEEN 1 AND 52)`,
+			sql`("arbzg_deviation_agreement_reference" IS NULL AND "arbzg_deviation_standard_window_weeks" IS NULL AND "arbzg_deviation_night_worker_window_weeks" IS NULL) OR ("arbzg_deviation_agreement_reference" IS NOT NULL AND "arbzg_deviation_standard_window_weeks" IS NOT NULL AND "arbzg_deviation_night_worker_window_weeks" IS NOT NULL AND "arbzg_deviation_agreement_reference" ~ '[^\\t\\n\\v\\f\\r    -     　﻿]' AND length(btrim("arbzg_deviation_agreement_reference")) <= 500 AND "arbzg_deviation_standard_window_weeks" BETWEEN 1 AND 52 AND "arbzg_deviation_night_worker_window_weeks" BETWEEN 1 AND 52)`,
 		),
 	],
 );

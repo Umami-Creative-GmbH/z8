@@ -137,16 +137,12 @@ function deviationColumnsOf(deviation: ArbzgAveragingDeviation | null) {
 	};
 }
 
-export async function loadOrganizationStatutoryPreferences(
-	db: Pick<DatabaseClient, "select">,
-	organizationId: string,
-): Promise<LoadedStatutoryPreferences> {
-	const [row] = await db
-		.select(preferenceColumns())
-		.from(organizationStatutoryPreference)
-		.where(eq(organizationStatutoryPreference.organizationId, organizationId))
-		.limit(1);
-	if (!row) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+type PreferenceRow = Pick<
+	typeof organizationStatutoryPreference.$inferSelect,
+	keyof ReturnType<typeof preferenceColumns>
+>;
+
+function storedPreferencesOf(row: PreferenceRow): LoadedStatutoryPreferences {
 	return {
 		warningThresholdPercent: row.warningThresholdPercent,
 		criticalThresholdPercent: row.criticalThresholdPercent,
@@ -157,6 +153,19 @@ export async function loadOrganizationStatutoryPreferences(
 		arbzgDeviation: deviationOf(row),
 		isDefault: false,
 	};
+}
+
+export async function loadOrganizationStatutoryPreferences(
+	db: Pick<DatabaseClient, "select">,
+	organizationId: string,
+): Promise<LoadedStatutoryPreferences> {
+	const [row] = await db
+		.select(preferenceColumns())
+		.from(organizationStatutoryPreference)
+		.where(eq(organizationStatutoryPreference.organizationId, organizationId))
+		.limit(1);
+	if (!row) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+	return storedPreferencesOf(row);
 }
 
 /** Validates tiers, the daytime band and the § 7 deviation; throws a `ValidationError` with a `StatutoryPreferenceRefusal`. */
@@ -236,14 +245,14 @@ function validateArbzgDeviation(deviation: ArbzgAveragingDeviation): void {
 
 /**
  * Org-admin write; the caller authorizes (`organizationAction` with `requires: "orgAdmin"`).
- * Returns the stored preferences and the ones they replaced (for the audit log).
+ * Returns the stored preferences and the ones they replaced (for the audit log): concurrent saves
+ * of one organization take turns, so each returns the preferences it actually replaced.
  */
 export async function saveOrganizationStatutoryPreferences(
-	db: Pick<DatabaseClient, "insert" | "select">,
+	db: Pick<DatabaseClient, "transaction">,
 	input: StatutoryPreferences & { organizationId: string; actorUserId: string },
 ): Promise<LoadedStatutoryPreferences & { readonly previous: LoadedStatutoryPreferences }> {
 	validateStatutoryPreferences(input);
-	const previous = await loadOrganizationStatutoryPreferences(db, input.organizationId);
 	const preferences: StatutoryPreferences = {
 		warningThresholdPercent: input.warningThresholdPercent,
 		criticalThresholdPercent: input.criticalThresholdPercent,
@@ -263,12 +272,27 @@ export async function saveOrganizationStatutoryPreferences(
 		...deviationColumnsOf(arbzgDeviation),
 		updatedBy: input.actorUserId,
 	};
-	await db
-		.insert(organizationStatutoryPreference)
-		.values({ organizationId: input.organizationId, ...values })
-		.onConflictDoUpdate({
-			target: organizationStatutoryPreference.organizationId,
-			set: { ...values, updatedAt: currentTimestamp() },
-		});
+	const previous = await db.transaction(async (tx): Promise<LoadedStatutoryPreferences> => {
+		// The first save inserts the row; a concurrent first save waits here for it to commit.
+		const inserted = await tx
+			.insert(organizationStatutoryPreference)
+			.values({ organizationId: input.organizationId, ...values })
+			.onConflictDoNothing({ target: organizationStatutoryPreference.organizationId })
+			.returning({ organizationId: organizationStatutoryPreference.organizationId });
+		if (inserted.length > 0) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+		const ownRow = eq(organizationStatutoryPreference.organizationId, input.organizationId);
+		// The lock keeps the row read here the one the update replaces.
+		const [row] = await tx
+			.select(preferenceColumns())
+			.from(organizationStatutoryPreference)
+			.where(ownRow)
+			.for("update");
+		if (!row) throw new Error("The organization's statutory preferences were removed meanwhile");
+		await tx
+			.update(organizationStatutoryPreference)
+			.set({ ...values, updatedAt: currentTimestamp() })
+			.where(ownRow);
+		return storedPreferencesOf(row);
+	});
 	return { ...preferences, isDefault: false, previous };
 }

@@ -910,5 +910,36 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				}),
 			).rejects.toMatchObject({ refusal: "arbzg_working_time_finding_changed" });
 		});
+
+		it("makes an acknowledgement stale when an agreement with the statutory lengths is removed", async () => {
+			const org = await onCall.organization("s7r");
+			const adminUser = await fx.user("s7r-admin");
+			const long = await employee(org, "long");
+			await tenHourWeekdays(org, long);
+			await deviate(org, { standardWindowWeeks: 24, nightWorkerWindowWeeks: 4 });
+			const w48 = async () =>
+				w48Of(
+					await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+					long.employeeId,
+				);
+			const agreed = await w48();
+			if (!agreed) throw new Error("expected the W48 finding");
+			await acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: long.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: agreed.finding.inputFingerprint,
+				reason: "Reviewed under the agreement",
+				now: NOW,
+			});
+			expect((await w48())?.finding.acknowledgement?.status).toBe("current");
+
+			await deviate(org, null);
+
+			const removed = await w48();
+			expect(removed?.finding.average).toMatchObject({ windowWeeks: 24, deviation: null });
+			expect(removed?.finding.acknowledgement?.status).toBe("stale");
+		});
 	});
 });

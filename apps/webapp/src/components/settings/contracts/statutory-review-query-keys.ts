@@ -61,7 +61,7 @@ export function invalidateStatutoryReviewViews(
 
 /**
  * After a change to the organization's statutory preferences (warning tiers, the JArbSchG publish
- * block, the working-student daytime band, #2017): every view of its statutory warnings judges
+ * block, the working-student daytime band, #2017, the § 7 ArbZG deviation, #2130): every view of its statutory warnings judges
  * anew, the working-student monitor cards, the review lists, Scheduling's compliance warnings and
  * Staffing's suggestions.
  */
@@ -88,6 +88,8 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: youthReviewQueryKeys.minorContractors(organizationId),
 		}),
+		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.
+		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
 	]);
 }
 
