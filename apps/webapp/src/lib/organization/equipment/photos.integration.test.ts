@@ -144,6 +144,13 @@ async function ok<T>(result: Promise<{ success: true; data: T } | { success: fal
 	if (data.ok === false) throw new Error(JSON.stringify(data));
 	return data;
 }
+/** A refused photo command: a `ValidationError` carrying its stable refusal code. */
+const refusal = (code: string, details?: Record<string, unknown>) => ({
+	success: false,
+	code: "ValidationError",
+	refusal: code,
+	...(details ? { details } : {}),
+});
 const setup = (input: Record<string, unknown>) =>
 	ok(actions.changeEquipmentSetup({ requestId: crypto.randomUUID(), ...input })) as Promise<{
 		id: string;
@@ -281,21 +288,18 @@ describe("item photos", () => {
 		);
 		for (const id of (rest as { uploadIds: string[] }).uploadIds)
 			expect((await upload(id)).status).toBe(200);
-		expect(await initiate(subject)).toEqual({
-			success: true,
-			data: { ok: false, reason: "photo_limit", remaining: 0 },
-		});
+		expect(await initiate(subject)).toMatchObject(refusal("photo_limit", { remaining: 0 }));
 		const page = await itemPage(itemId);
 		expect(page.view.itemPhotos?.photos).toHaveLength(10);
 		const [, second, third] = page.view.itemPhotos?.photos.map((p) => p.id) ?? [];
-		expect(await photoActions.setEquipmentPhotoCover({ photoId: third })).toMatchObject({
+		expect(await photoActions.setEquipmentPhotoCover({ photoId: third })).toEqual({
 			success: true,
-			data: { ok: true },
+			data: { photoId: third },
 		});
 		expect((await itemPage(itemId)).item.photo?.id).toBe(third);
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: third })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: true },
+			data: { removed: true },
 		});
 		const after = await itemPage(itemId);
 		expect(after.view.itemPhotos?.photos.find((p) => p.cover)?.id).toBe(first);
@@ -313,7 +317,7 @@ describe("item photos", () => {
 		session.userId = "t2104p-admin";
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: id })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: true },
+			data: { removed: true },
 		});
 		expect(storage.objects.size).toBe(0);
 		expect((await read(id)).status).toBe(404);
@@ -323,7 +327,7 @@ describe("item photos", () => {
 		// Removing again is a no-op, not a second audit entry.
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: id })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: false },
+			data: { removed: false },
 		});
 		expect(await audits("equipment.photo_removed")).toHaveLength(1);
 	});
@@ -334,7 +338,7 @@ describe("item photos", () => {
 		storage.failDelete = true;
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: id })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: true },
+			data: { removed: true },
 		});
 		expect(storage.objects.size).toBe(1);
 		storage.failDelete = false;
@@ -383,7 +387,7 @@ describe("item photos", () => {
 		const officerPhoto = await addPhoto({ kind: "item", itemId });
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: officerPhoto })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: true },
+			data: { removed: true },
 		});
 		expect(held.id).toBeTruthy();
 	});
@@ -468,12 +472,9 @@ describe("item photos", () => {
 		for (const user of ["t2104p-owner", "t2104p-admin", "t2104p-officer"]) {
 			session.userId = user;
 			const [removed, covered, reconciled] = await Promise.all(commands(missing));
-			expect(removed).toEqual({ success: true, data: { ok: false, reason: "not_found" } });
-			expect(covered).toEqual({ success: true, data: { ok: false, reason: "not_found" } });
-			expect(reconciled).toEqual({
-				success: true,
-				data: { ok: false, reason: "upload_not_found" },
-			});
+			expect(removed).toMatchObject(refusal("not_found"));
+			expect(covered).toMatchObject(refusal("not_found"));
+			expect(reconciled).toMatchObject(refusal("upload_not_found"));
 		}
 	});
 
@@ -518,14 +519,10 @@ describe("item photos", () => {
 		const retired = await change({ kind: "retire_item", itemId, expectedRevision: 1 });
 		const second = await addPhoto({ kind: "item", itemId });
 		await setup({ kind: "archive_item", id: itemId, expectedRevision: retired.revision });
-		expect(await initiate({ kind: "item", itemId })).toEqual({
-			success: true,
-			data: { ok: false, reason: "archived" },
-		});
-		expect(await photoActions.deleteEquipmentPhoto({ photoId: second })).toEqual({
-			success: true,
-			data: { ok: false, reason: "archived" },
-		});
+		expect(await initiate({ kind: "item", itemId })).toMatchObject(refusal("archived"));
+		expect(await photoActions.deleteEquipmentPhoto({ photoId: second })).toMatchObject(
+			refusal("archived"),
+		);
 		expect((await read(id)).status).toBe(200);
 		expect((await itemPage(itemId)).view.itemPhotos).toMatchObject({
 			canManage: false,
@@ -545,10 +542,9 @@ describe("item photos", () => {
 			success: false,
 			code: "AuthorizationError",
 		});
-		expect(await photoActions.deleteEquipmentPhoto({ photoId: id })).toMatchObject({
-			success: true,
-			data: { ok: false, reason: "not_found" },
-		});
+		expect(await photoActions.deleteEquipmentPhoto({ photoId: id })).toMatchObject(
+			refusal("not_found"),
+		);
 		session.userId = "t2104p-owner";
 		session.organizationId = "t2104p-org";
 		await pool.query("update organization set equipment_enabled=false where id='t2104p-org'");
@@ -590,10 +586,9 @@ describe("type photos and what each view shows", () => {
 		const replacement = await addPhoto(subject);
 		expect((await read(first)).status).toBe(404);
 		expect(storage.objects.size).toBe(1);
-		expect(await initiate(subject, [crypto.randomUUID(), crypto.randomUUID()])).toEqual({
-			success: true,
-			data: { ok: false, reason: "photo_limit", remaining: 1 },
-		});
+		expect(await initiate(subject, [crypto.randomUUID(), crypto.randomUUID()])).toMatchObject(
+			refusal("photo_limit", { remaining: 1 }),
+		);
 		const settings = await actions.getEquipmentSetup();
 		if (!settings.success) throw new Error(JSON.stringify(settings));
 		expect(settings.data.types.find((type) => type.id === typeId)?.photo?.id).toBe(replacement);
@@ -619,7 +614,7 @@ describe("type photos and what each view shows", () => {
 		session.userId = "t2104p-owner";
 		expect(await photoActions.deleteEquipmentPhoto({ photoId: replacement })).toMatchObject({
 			success: true,
-			data: { ok: true, removed: true },
+			data: { removed: true },
 		});
 		expect(storage.objects.size).toBe(0);
 		expect((await audits("equipment.photo_removed")).map((a) => a.changes)).toEqual([
@@ -684,6 +679,42 @@ describe("type photos and what each view shows", () => {
 		].flatMap((entry) => (entry.photo ? [entry.photo.id] : []));
 		expect(thumbnails.length).toBeGreaterThan(0);
 		for (const id of new Set(thumbnails)) expect((await read(id)).status).toBe(200);
+	});
+
+	it("shows the departure preview's outstanding returns with the photo the image route serves its reader", async () => {
+		const { typeId, itemId } = await registerLaptop();
+		const bare = (await registerLaptop("L-02")).itemId;
+		const typePhoto = await addPhoto({ kind: "type", typeId });
+		const cover = await addPhoto({ kind: "item", itemId });
+		await issue(itemId, ids.holder, 1);
+		await issue(bare, ids.holder, 1);
+		const { previewEmployeeDeparture } = await import("@/lib/employee-lifecycle/queries");
+		const { parseInstant } = await import("@/lib/datetime/temporal-core");
+		const { db } = await import("@/db");
+		const returns = async () => {
+			const result = await previewEmployeeDeparture(db, {
+				organizationId: "t2104p-org",
+				employeeId: ids.holder,
+				actorUserId: "t2104p-owner",
+				lastWorkingDay: null,
+				replacementEmployeeId: null,
+				now: parseInstant(clock.now),
+			});
+			if (result.kind !== "ok") throw new Error(JSON.stringify(result));
+			return result.preview.equipment.map((entry) => [entry.identifier, entry.photo?.id ?? null]);
+		};
+		expect(await returns()).toEqual([
+			["L-01", cover],
+			["L-02", typePhoto],
+		]);
+		for (const id of [cover, typePhoto]) expect((await read(id)).status).toBe(200);
+		// Switched off, the returns stay listed; the route serves no photo, so none shows.
+		await pool.query("update organization set equipment_enabled=false where id='t2104p-org'");
+		expect(await returns()).toEqual([
+			["L-01", null],
+			["L-02", null],
+		]);
+		expect((await read(cover)).status).toBe(403);
 	});
 
 	it("lets employees see only the photo on their own retained assignments, and managers nothing", async () => {

@@ -133,9 +133,12 @@ export function EquipmentReadiness({
 	const [reviewing, setReviewing] = useState(false);
 	const counts = itemViewCounts(items);
 	const visible = items.filter((item) => itemMatchesView(item, view));
-	// Label printing (#2105): the selection, in the order the list shows it.
+	// Label printing (#2105): the selection, in the order the list shows it. Only
+	// shown items stay selected: a view or filter that hides one drops it.
 	const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
-	const selected = items.filter((item) => selectedIds.has(item.id));
+	const selected = visible.filter((item) => selectedIds.has(item.id));
+	if (selected.length !== selectedIds.size)
+		setSelectedIds(new Set(selected.map((item) => item.id)));
 	const allShownSelected =
 		visible.length > 0 && visible.every((item) => selectedIds.has(item.id));
 	const select = (ids: string[], checked: boolean) =>

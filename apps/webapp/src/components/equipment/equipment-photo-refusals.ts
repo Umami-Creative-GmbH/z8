@@ -1,5 +1,6 @@
 import type { EquipmentPhotoRefusal } from "@/lib/organization/equipment/photo-types";
 import type {
+	ActionFailure,
 	ActionMessage,
 	RefusalMessages,
 	RefusalOverrides,
@@ -14,23 +15,42 @@ export type EquipmentPhotoInputRefusal =
 	| "photo_too_large"
 	| "forbidden";
 
-const FINAL: ReadonlySet<string> = new Set<EquipmentPhotoInputRefusal | EquipmentPhotoRefusal>([
-	"invalid_image",
-	"unsupported_image",
-	"heic_unsupported",
-	"animated_image",
-	"photo_too_large",
-	"upload_expired",
-	"upload_not_found",
-	"archived",
-	"not_found",
-	"photo_limit",
-	"forbidden",
-]);
+/** Every refusal a photo upload, removal or cover choice can carry. */
+export type PhotoRefusal = EquipmentPhotoRefusal | EquipmentPhotoInputRefusal;
+
+/** Whether a refusal is final: the person fixes it by choosing again, not by retrying. */
+const FINAL = {
+	invalid_image: true,
+	unsupported_image: true,
+	heic_unsupported: true,
+	animated_image: true,
+	photo_too_large: true,
+	upload_expired: true,
+	upload_not_found: true,
+	archived: true,
+	not_found: true,
+	photo_limit: true,
+	forbidden: true,
+	request_conflict: false,
+} satisfies Record<PhotoRefusal, boolean>;
+
+function isPhotoRefusal(refusal: string | null | undefined): refusal is PhotoRefusal {
+	return refusal != null && Object.hasOwn(FINAL, refusal);
+}
+
+/** A failed photo step as `actionErrorMessage` words it, with its refusal typed. */
+export type PhotoFailure = Omit<ActionFailure, "refusal"> & {
+	readonly refusal?: PhotoRefusal | null;
+};
+
+/** A failed action result or route answer as a photo failure; another refusal is none. */
+export function photoFailure(failure: ActionFailure): PhotoFailure {
+	return { ...failure, refusal: isPhotoRefusal(failure.refusal) ? failure.refusal : null };
+}
 
 /** Whether retrying can help: not for a refusal the person fixes by choosing again. */
-export function isRetryablePhotoRefusal(refusal: string | null | undefined) {
-	return refusal == null || !FINAL.has(refusal);
+export function isRetryablePhotoRefusal(refusal: PhotoRefusal | null | undefined) {
+	return refusal == null || !FINAL[refusal];
 }
 
 const unsupported: ActionMessage = [

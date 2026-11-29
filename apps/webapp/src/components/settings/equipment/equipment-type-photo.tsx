@@ -50,22 +50,11 @@ export function EquipmentTypePhotoDialog({
 		setRemoving(true);
 		const result = await deleteEquipmentPhoto({ photoId: photo.id }).catch(() => null);
 		setRemoving(false);
-		if (result?.success && result.data.ok) {
+		if (result?.success) {
 			onChanged();
 			return;
 		}
-		toast.error(
-			actionErrorMessage(
-				t,
-				!result
-					? undefined
-					: result.success
-						? { refusal: result.data.ok ? null : result.data.reason }
-						: result,
-				EQUIPMENT_PHOTO_REFUSALS,
-				PHOTO_CHANGE_FAILED,
-			),
-		);
+		toast.error(actionErrorMessage(t, result, EQUIPMENT_PHOTO_REFUSALS, PHOTO_CHANGE_FAILED));
 	}
 	return (
 		<Dialog

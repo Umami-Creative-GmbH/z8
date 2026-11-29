@@ -101,7 +101,7 @@ export async function isEquipmentEnabled(
 
 /** Scheduled delivery has no browser session; membership, employment and grant stay live. */
 export async function equipmentWorkerAccess(
-	tx: EquipmentTransaction,
+	tx: Pick<EquipmentTransaction, "select">,
 	actor: Pick<EquipmentActor, "organizationId" | "userId">,
 	now: Instant,
 ) {

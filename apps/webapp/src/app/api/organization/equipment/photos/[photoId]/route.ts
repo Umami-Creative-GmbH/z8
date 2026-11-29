@@ -1,19 +1,18 @@
 import { db } from "@/db";
-import { compareInstants, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
 import { AuthorizationError } from "@/lib/effect/errors";
 import { runServerActionSafe } from "@/lib/effect/result";
 import { equipmentActor } from "@/lib/organization/equipment/equipment-actor";
+import { readableEquipmentPhoto } from "@/lib/organization/equipment/photo-reads";
+import { equipmentPhotoView, findEquipmentPhoto } from "@/lib/organization/equipment/photo-subject";
 import {
-	equipmentPhotoView,
+	expired,
 	finalizeEquipmentPhotoUpload,
-	findEquipmentPhoto,
 	mayAttachEquipmentPhotoUpload,
 	noteEquipmentPhotoUploadFailure,
 	ownedEquipmentPhotoUpload,
 	pinEquipmentPhotoStorage,
-	readableEquipmentPhoto,
 	rejectEquipmentPhotoUpload,
-} from "@/lib/organization/equipment/photos";
+} from "@/lib/organization/equipment/photo-uploads";
 import { checkRateLimit, createRateLimitResponse } from "@/lib/rate-limit";
 import {
 	getStorageConfig,
@@ -95,11 +94,7 @@ export async function POST(request: Request, context: Context) {
 				{ ok: true, photo: equipmentPhotoView(already) },
 				{ headers: privateHeaders },
 			);
-		if (
-			intent.status !== "pending" ||
-			compareInstants(instantFromDate(intent.nextAttemptAt), systemClock.nowInstant()) <= 0
-		)
-			return failure("Upload expired", 409, "upload_expired");
+		if (expired(intent)) return failure("Upload expired", 409, "upload_expired");
 		const rateLimit = await checkRateLimit(
 			JSON.stringify([actor.data.organizationId, actor.data.userId]),
 			"equipmentPhotoUpload",

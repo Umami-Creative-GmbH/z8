@@ -61,7 +61,7 @@ import {
 	equipmentPickerTeamJoin,
 } from "./picker-person";
 import { equipmentCoversContext, readEquipmentEndingContexts } from "./endings";
-import { withEquipmentPhotos } from "./photos";
+import { withEquipmentPhotos } from "./photo-reads";
 import { applyItemReadiness, readItemReadiness } from "./readiness";
 import {
 	changeEquipmentCaseHold,

@@ -16,6 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
+import type { ServerActionResult } from "@/lib/effect/result";
 import {
 	deleteEquipmentPhoto,
 	setEquipmentPhotoCover,
@@ -62,31 +63,15 @@ export function EquipmentItemPhotos({
 			number,
 		});
 
-	async function run(
-		action: () => Promise<
-			| { success: true; data: { ok: true } | { ok: false; reason: string } }
-			| { success: false; code?: string }
-		>,
-	) {
+	async function run(action: () => Promise<ServerActionResult<unknown>>) {
 		setBusy(true);
 		const result = await action().catch(() => null);
 		setBusy(false);
-		if (result?.success && result.data.ok) {
+		if (result?.success) {
 			router.refresh();
 			return true;
 		}
-		toast.error(
-			actionErrorMessage(
-				t,
-				!result
-					? undefined
-					: result.success
-						? { refusal: (result.data as { reason: string }).reason }
-						: result,
-				EQUIPMENT_PHOTO_REFUSALS,
-				PHOTO_CHANGE_FAILED,
-			),
-		);
+		toast.error(actionErrorMessage(t, result, EQUIPMENT_PHOTO_REFUSALS, PHOTO_CHANGE_FAILED));
 		return false;
 	}
 

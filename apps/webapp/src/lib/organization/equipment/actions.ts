@@ -21,10 +21,10 @@ import {
 	readEquipment,
 	readEquipmentItem,
 } from "./custody";
-import { equipmentActor } from "./equipment-actor";
+import { equipmentActor, surfaceAuthorization } from "./equipment-actor";
 import { equipmentLabelPrintSchema } from "./label-contracts";
 import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
-import { withSetupPhotos } from "./photos";
+import { withSetupPhotos } from "./photo-reads";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -267,11 +267,7 @@ export async function getEquipmentItem(itemId: unknown) {
 				.query("equipment.item", () =>
 					readEquipmentItem(database.db, actor, parsed.data),
 				)
-				.pipe(
-					Effect.mapError((error) =>
-						error.cause instanceof AuthorizationError ? error.cause : error,
-					),
-				);
+				.pipe(Effect.mapError(surfaceAuthorization));
 		}),
 	);
 }
@@ -292,11 +288,7 @@ export async function printEquipmentLabels(input: unknown) {
 				.query("equipment.labels", () =>
 					readEquipmentLabels(database.db, actor, parsed.data.itemIds),
 				)
-				.pipe(
-					Effect.mapError((error) =>
-						error.cause instanceof AuthorizationError ? error.cause : error,
-					),
-				);
+				.pipe(Effect.mapError(surfaceAuthorization));
 			const t = yield* Effect.promise(() => getTranslate());
 			const printed = yield* Effect.promise(() =>
 				renderEquipmentLabels(labels, parsed.data, {

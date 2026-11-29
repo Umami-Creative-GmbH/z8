@@ -110,3 +110,48 @@ it("selects every shown item at once and clears the selection again", async () =
 	await user.click(screen.getByRole("checkbox", { name: "Select all shown items" }));
 	expect(screen.getByRole("button", { name: "Print labels (0)" })).toHaveProperty("disabled", true);
 });
+
+it("prints only shown items: a view change drops selected items it hides", async () => {
+	api.print.mockResolvedValue({
+		success: true,
+		data: { filename: "equipment-labels.pdf", pdf: "" },
+	});
+	const user = userEvent.setup();
+	const tab = itemsTab("all");
+	await user.click(screen.getByRole("checkbox", { name: "Select LAP-03" }));
+	await user.click(screen.getByRole("checkbox", { name: "Select LAP-01" }));
+
+	const show = (view: "all" | "available") =>
+		tab.rerender(
+			<EquipmentReadiness
+				items={items}
+				today="2026-11-29"
+				timezone="Europe/Berlin"
+				view={view}
+				onViewChange={vi.fn()}
+			/>,
+		);
+	// The retired LAP-03 leaves the view and the selection.
+	show("available");
+	expect(screen.getByRole("button", { name: "Print label" })).toBeTruthy();
+	await user.click(screen.getByRole("checkbox", { name: "Select all shown items" }));
+	await user.click(screen.getByRole("button", { name: "Print labels (2)" }));
+	await user.click(
+		within(screen.getByRole("dialog", { name: "Print equipment labels" })).getByRole("button", {
+			name: "Create PDF",
+		}),
+	);
+	expect(api.print).toHaveBeenCalledWith({
+		itemIds: [items[0]?.id, items[1]?.id],
+		layout: "sheet",
+		startPosition: 1,
+	});
+
+	// Showing it again does not bring the dropped item back (the print panel is still open).
+	show("all");
+	expect(
+		screen
+			.getByRole("checkbox", { name: "Select LAP-03", hidden: true })
+			.getAttribute("aria-checked"),
+	).toBe("false");
+});

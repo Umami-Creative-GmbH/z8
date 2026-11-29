@@ -5,6 +5,7 @@ import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { EquipmentDepartureReturn } from "@/lib/organization/equipment/contracts";
 import { Link } from "@/navigation";
 import { useEquipmentEnabled } from "@/stores/organization-settings-store";
+import { EquipmentPhotoThumbnail } from "./equipment-photo";
 
 /** Shared presentation for departure and deactivation previews; dates are calendar-only. */
 export function EquipmentDepartureSummary({
@@ -34,14 +35,17 @@ export function EquipmentDepartureSummary({
 					{equipment.map((item) => (
 						<li
 							key={item.assignmentId}
-							className="flex flex-wrap justify-between gap-2 [content-visibility:auto]"
+							className="flex flex-wrap items-center justify-between gap-2 [content-visibility:auto]"
 						>
-							<span className="min-w-0 break-words">
-								<span translate="no">{item.identifier}</span>
-								{item.identifier !== item.typeName ? ` · ${item.typeName}` : ""} ·{" "}
-								{t("settings.equipment.departure.quantity", "{count} outstanding", {
-									count: item.outstandingQuantity,
-								})}
+							<span className="flex min-w-0 items-center gap-3">
+								<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
+								<span className="min-w-0 break-words">
+									<span translate="no">{item.identifier}</span>
+									{item.identifier !== item.typeName ? ` · ${item.typeName}` : ""} ·{" "}
+									{t("settings.equipment.departure.quantity", "{count} outstanding", {
+										count: item.outstandingQuantity,
+									})}
+								</span>
 							</span>
 							<span>
 								{t("settings.equipment.departure.due", "Due")}{" "}
