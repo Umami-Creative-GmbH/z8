@@ -99,10 +99,8 @@ describe("Z8 leave notice: prepare, review and deliver (#2083)", () => {
 		});
 		employeeId = seeded.employeeId;
 		employeeUserId = seeded.userId;
-		await fixture.pool.query(
-			"update employee set first_name='Mara', last_name='Schulz' where id=$1",
-			[employeeId],
-		);
+		// The user's name is the employee's name (the employee name columns are deprecated).
+		await fixture.pool.query(`update "user" set name='Mara Schulz' where id=$1`, [employeeUserId]);
 		memberUserId = (await fixture.seedEmployee({ role: "member" })).userId;
 		session.userId = fixture.ownerUserId;
 		session.organizationId = fixture.organizationId;
