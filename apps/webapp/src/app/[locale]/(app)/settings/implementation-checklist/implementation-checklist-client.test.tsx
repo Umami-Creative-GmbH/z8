@@ -241,9 +241,11 @@ const firstWorkflowsItem = {
 } as const;
 
 describe("ImplementationChecklistClient", () => {
+	// The first import compiles the client module and its UI tree. That alone
+	// has exceeded 15s on a loaded machine (#2094).
 	beforeAll(async () => {
 		await import("./implementation-checklist-client");
-	}, 15_000);
+	}, 60_000);
 
 	beforeEach(() => {
 		markComplete.mockReset();

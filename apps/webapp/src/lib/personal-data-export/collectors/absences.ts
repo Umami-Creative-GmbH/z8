@@ -33,6 +33,7 @@ import {
 } from "../collector";
 import { employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { absencesFieldGuide } from "./absences-fields";
+import { collectVacationLeaveRecords } from "./vacation-leave-records";
 
 export const absencesCollector: PersonalDataCollector = {
 	category: "absences",
@@ -168,6 +169,8 @@ async function collectAbsences(
 			.orderBy(asc(vacationAdjustment.year), asc(vacationAdjustment.createdAt)),
 	]);
 
+	// The carried leave and its expiry history (spec #2057), complete for Art. 15 (ADR 0003).
+	const leaveRecords = await collectVacationLeaveRecords(database, scope);
 	const byEmployee = await employeeNameLookup(database, organizationId, [
 		...absences.flatMap((row) => [row.deputyEmployeeId, row.approvedBy]),
 		...adjustments.map((row) => row.adjustedBy),
@@ -279,6 +282,7 @@ async function collectAbsences(
 					created_at: instantText(row.createdAt),
 				})),
 			),
+			...leaveRecords,
 		],
 	};
 }

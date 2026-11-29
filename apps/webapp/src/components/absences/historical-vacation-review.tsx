@@ -16,8 +16,7 @@ function useHistoryLabels() {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() || "en";
 	return {
-		dateLabel: (date: string) =>
-			formatPlainDate(parsePlainDate(date), locale, "dateMedium"),
+		dateLabel: (date: string) => formatPlainDate(parsePlainDate(date), locale, "dateMedium"),
 		periodLabel: (period: string) =>
 			period === "am"
 				? t("settings.vacation.historical.morning", "Morning")
@@ -55,8 +54,7 @@ export function HistoricalDatedHistoryAcknowledgement({
 				{context.historicalRecords.map((record) => (
 					<li key={record.id}>
 						{dateLabel(record.startDate)} – {dateLabel(record.endDate)} (
-						{periodLabel(record.startPeriod)} / {periodLabel(record.endPeriod)};{" "}
-						{record.status})
+						{periodLabel(record.startPeriod)} / {periodLabel(record.endPeriod)}; {record.status})
 					</li>
 				))}
 			</ul>
@@ -68,9 +66,7 @@ export function HistoricalDatedHistoryAcknowledgement({
 							onCheckedChange={(value) => onCheckedChange(value === true)}
 							onBlur={onBlur}
 							name={name}
-							disabled={
-								busy || context.unresolvedHistoricalImportIds.length > 0
-							}
+							disabled={busy || context.unresolvedHistoricalImportIds.length > 0}
 						/>
 					</TFormControl>
 					<TFormLabel>
@@ -108,10 +104,7 @@ export function HistoricalVacationReviewPanel({
 	const { dateLabel, periodLabel } = useHistoryLabels();
 	return (
 		<section
-			aria-label={t(
-				"settings.vacation.historical.reviewTitle",
-				"Historical vacation review",
-			)}
+			aria-label={t("settings.vacation.historical.reviewTitle", "Historical vacation review")}
 			className="space-y-3 rounded-md border p-4"
 		>
 			<p>
@@ -129,17 +122,13 @@ export function HistoricalVacationReviewPanel({
 			{review.historicalRecords.length > 0 && (
 				<div>
 					<p className="font-medium">
-						{t(
-							"settings.vacation.historical.existing",
-							"Already recorded historical vacation",
-						)}
+						{t("settings.vacation.historical.existing", "Already recorded historical vacation")}
 					</p>
 					<ul className="list-disc pl-5">
 						{review.historicalRecords.map((record) => (
 							<li key={record.id}>
 								{dateLabel(record.startDate)} – {dateLabel(record.endDate)} (
-								{periodLabel(record.startPeriod)} /{" "}
-								{periodLabel(record.endPeriod)})
+								{periodLabel(record.startPeriod)} / {periodLabel(record.endPeriod)})
 							</li>
 						))}
 					</ul>
@@ -150,11 +139,7 @@ export function HistoricalVacationReviewPanel({
 					{blocker}
 				</p>
 			))}
-			<Button
-				type="button"
-				onClick={onCommit}
-				disabled={busy || review.blockers.length > 0}
-			>
+			<Button type="button" onClick={onCommit} disabled={busy || review.blockers.length > 0}>
 				<IconCheck className="size-4" aria-hidden="true" />
 				{t("settings.vacation.historical.confirm", "Save reviewed total")}
 			</Button>

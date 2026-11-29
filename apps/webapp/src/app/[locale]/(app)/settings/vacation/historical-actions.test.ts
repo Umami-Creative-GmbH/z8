@@ -37,9 +37,8 @@ vi.mock("@/lib/absences/absence-settings", () => ({
 	saveEmployeeSickNoteUpload: mocks.saveEmployeeSickNoteUpload,
 }));
 
-const { commitPreviouslyTakenVacation, previewPreviouslyTakenVacation } = await import(
-	"./historical-usage-actions"
-);
+const { commitPreviouslyTakenVacation, previewPreviouslyTakenVacation } =
+	await import("./historical-usage-actions");
 const {
 	commitHistoricalVacationImport,
 	getHistoricalImportReviewContext,

@@ -1,22 +1,8 @@
 /* @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import {
-	cleanup,
-	fireEvent,
-	render,
-	screen,
-	waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import {
-	afterEach,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	vi,
-} from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	deleteVacationPolicyAssignment,
 	getCompanyDefaultPolicies,
@@ -49,10 +35,7 @@ vi.mock("@/components/employee-select", () => ({
 	}) => (
 		<label>
 			{label}
-			<input
-				value={value ?? ""}
-				onChange={(event) => onChange(event.target.value)}
-			/>
+			<input value={value ?? ""} onChange={(event) => onChange(event.target.value)} />
 		</label>
 	),
 }));
@@ -85,16 +68,11 @@ beforeEach(() => {
 });
 function renderManager(
 	onAssignClick = vi.fn(),
-	allowedAssignmentTypes: readonly ("team" | "employee")[] = [
-		"team",
-		"employee",
-	],
+	allowedAssignmentTypes: readonly ("team" | "employee")[] = ["team", "employee"],
 ) {
 	return render(
 		<QueryClientProvider
-			client={
-				new QueryClient({ defaultOptions: { queries: { retry: false } } })
-			}
+			client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
 		>
 			<VacationAssignmentManager
 				organizationId="org-1"
@@ -144,9 +122,7 @@ describe("vacation history settings", () => {
 		);
 		await user.click(replace);
 		expect(onAssignClick).not.toHaveBeenCalled();
-		await user.click(
-			screen.getByRole("button", { name: "End assignment: Deleted team" }),
-		);
+		await user.click(screen.getByRole("button", { name: "End assignment: Deleted team" }));
 		expect(await screen.findByLabelText("End assignment on")).toBeTruthy();
 		expect(screen.getByText("Retained policy, 25 days")).toBeTruthy();
 	});
@@ -155,16 +131,12 @@ describe("vacation history settings", () => {
 		const user = userEvent.setup();
 		const onAssignClick = vi.fn();
 		renderManager(onAssignClick);
-		await user.click(
-			await screen.findByRole("button", { name: "Assign Organization Policy" }),
-		);
+		await user.click(await screen.findByRole("button", { name: "Assign Organization Policy" }));
 		expect(onAssignClick).toHaveBeenCalledWith("organization");
 		cleanup();
 		renderManager(vi.fn(), ["employee"]);
 		await screen.findByLabelText("Preview date");
-		expect(
-			screen.queryByRole("button", { name: "Assign Organization Policy" }),
-		).toBeNull();
+		expect(screen.queryByRole("button", { name: "Assign Organization Policy" })).toBeNull();
 	});
 	it.each([
 		{
@@ -197,32 +169,27 @@ describe("vacation history settings", () => {
 			detail:
 				"Dated policy history for this organization starts after this date. Legacy policy rules apply.",
 		},
-	])(
-		"shows $result.status explicitly in date preview",
-		async ({ result, label, detail }) => {
-			const user = userEvent.setup();
-			vi.mocked(previewEmployeeVacationPolicy).mockResolvedValue({
-				success: true,
-				data: result,
-			} as never);
-			renderManager();
-			await waitFor(() =>
-				expect(
-					screen.getByLabelText<HTMLInputElement>("Preview date").value,
-				).toBe("2026-10-17"),
-			);
-			fireEvent.change(screen.getByLabelText("Preview employee"), {
-				target: { value: "employee-1" },
-			});
-			await user.click(screen.getByRole("button", { name: "Preview policy" }));
-			expect(await screen.findByText(label)).toBeTruthy();
-			expect(screen.getByText(detail)).toBeTruthy();
-			fireEvent.change(screen.getByLabelText("Preview date"), {
-				target: { value: "2026-08-01" },
-			});
-			await waitFor(() => expect(screen.queryByText(label)).toBeNull());
-		},
-	);
+	])("shows $result.status explicitly in date preview", async ({ result, label, detail }) => {
+		const user = userEvent.setup();
+		vi.mocked(previewEmployeeVacationPolicy).mockResolvedValue({
+			success: true,
+			data: result,
+		} as never);
+		renderManager();
+		await waitFor(() =>
+			expect(screen.getByLabelText<HTMLInputElement>("Preview date").value).toBe("2026-10-17"),
+		);
+		fireEvent.change(screen.getByLabelText("Preview employee"), {
+			target: { value: "employee-1" },
+		});
+		await user.click(screen.getByRole("button", { name: "Preview policy" }));
+		expect(await screen.findByText(label)).toBeTruthy();
+		expect(screen.getByText(detail)).toBeTruthy();
+		fireEvent.change(screen.getByLabelText("Preview date"), {
+			target: { value: "2026-08-01" },
+		});
+		await waitFor(() => expect(screen.queryByText(label)).toBeNull());
+	});
 	it("ends an assignment on a chosen future date while retaining its history", async () => {
 		const user = userEvent.setup();
 		vi.mocked(getVacationPolicyAssignments).mockResolvedValue({
@@ -268,15 +235,16 @@ describe("vacation history settings", () => {
 			}),
 		);
 		expect(onAssignClick).toHaveBeenCalledWith("team", "team-1");
-		await user.click(
-			screen.getByRole("button", { name: "End assignment: Engineering" }),
-		);
+		await user.click(screen.getByRole("button", { name: "End assignment: Engineering" }));
 		fireEvent.change(screen.getByLabelText("End assignment on"), {
 			target: { value: "2027-01-01" },
 		});
 		await user.click(screen.getByRole("button", { name: "Save end date" }));
 		await waitFor(() =>
-			expect(deleteVacationPolicyAssignment).toHaveBeenCalledWith({ assignmentId: "assignment-1", effectiveOn: "2027-01-01" }),
+			expect(deleteVacationPolicyAssignment).toHaveBeenCalledWith({
+				assignmentId: "assignment-1",
+				effectiveOn: "2027-01-01",
+			}),
 		);
 	});
 	it("previews an employee on the selected date and exposes conflicts without a fallback policy", async () => {
@@ -294,11 +262,12 @@ describe("vacation history settings", () => {
 		fireEvent.change(date, { target: { value: "2026-07-01" } });
 		await user.click(screen.getByRole("button", { name: "Preview policy" }));
 		expect(await screen.findByText("Conflicting policies")).toBeTruthy();
-		expect(previewEmployeeVacationPolicy).toHaveBeenCalledWith({ employeeId: "employee-1", date: "2026-07-01" });
+		expect(previewEmployeeVacationPolicy).toHaveBeenCalledWith({
+			employeeId: "employee-1",
+			date: "2026-07-01",
+		});
 		expect(
-			screen.getByText(
-				"Resolve the overlapping assignments before this date can use a policy.",
-			),
+			screen.getByText("Resolve the overlapping assignments before this date can use a policy."),
 		).toBeTruthy();
 	});
 });

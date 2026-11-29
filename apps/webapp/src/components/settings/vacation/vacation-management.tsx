@@ -37,14 +37,10 @@ export function VacationManagement({
 	// Assignment dialog state
 	const [assignmentDialogOpen, setAssignmentDialogOpen] = useState(false);
 	const [assignmentTargetId, setAssignmentTargetId] = useState<string>();
-	const [assignmentType, setAssignmentType] =
-		useState<VacationAssignmentType>("team");
+	const [assignmentType, setAssignmentType] = useState<VacationAssignmentType>("team");
 
 	// Assignment handlers
-	const handleAssignClick = (
-		type: VacationAssignmentType,
-		targetId?: string,
-	) => {
+	const handleAssignClick = (type: VacationAssignmentType, targetId?: string) => {
 		if (
 			type === "organization"
 				? !allowedAssignmentTypes.includes("team")

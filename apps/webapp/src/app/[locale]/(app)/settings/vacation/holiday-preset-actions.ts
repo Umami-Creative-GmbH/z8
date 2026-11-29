@@ -843,14 +843,12 @@ export const getTeamsForAssignment = organizationAction(
 	({ organizationId }) =>
 		Effect.gen(function* () {
 			const dbService = yield* DatabaseService;
-			return yield* dbService.query(
-				"getTeams",
-				(): Promise<TeamListItem[]> =>
-					dbService.db
-						.select({ id: team.id, name: team.name })
-						.from(team)
-						.where(eq(team.organizationId, organizationId))
-						.orderBy(team.name),
+			return yield* dbService.query("getTeams", (): Promise<TeamListItem[]> =>
+				dbService.db
+					.select({ id: team.id, name: team.name })
+					.from(team)
+					.where(eq(team.organizationId, organizationId))
+					.orderBy(team.name),
 			);
 		}),
 );
@@ -863,20 +861,18 @@ export const getEmployeesForAssignment = organizationAction(
 	({ organizationId }) =>
 		Effect.gen(function* () {
 			const dbService = yield* DatabaseService;
-			return yield* dbService.query(
-				"getEmployees",
-				(): Promise<EmployeeListItem[]> =>
-					dbService.db
-						.select({
-							id: employee.id,
-							firstName: user.firstName,
-							lastName: user.lastName,
-							position: employee.position,
-						})
-						.from(employee)
-						.innerJoin(user, eq(employee.userId, user.id))
-						.where(and(eq(employee.organizationId, organizationId), eq(employee.isActive, true)))
-						.orderBy(user.firstName, user.lastName),
+			return yield* dbService.query("getEmployees", (): Promise<EmployeeListItem[]> =>
+				dbService.db
+					.select({
+						id: employee.id,
+						firstName: user.firstName,
+						lastName: user.lastName,
+						position: employee.position,
+					})
+					.from(employee)
+					.innerJoin(user, eq(employee.userId, user.id))
+					.where(and(eq(employee.organizationId, organizationId), eq(employee.isActive, true)))
+					.orderBy(user.firstName, user.lastName),
 			);
 		}),
 );

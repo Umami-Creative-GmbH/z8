@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Security Alert: Two-Factor Authentication Enabled",
       "verifyEmail": "Verify your email address"
     },
+    "vacationLeaveNotice": {
+      "action": "Request vacation in Z8",
+      "contact": "If something prevents you from taking these days in time, please talk to {organization} before the deadline.",
+      "correction": "This notice corrects an earlier notice that gave {previousDeadline} as the deadline. That date was wrong; the deadline is {deadline}.",
+      "daysValue": "{days, plural, one {# day} other {# days}}",
+      "deadline": "Take by",
+      "greeting": "Hello {name},",
+      "leaveYear": "Leave year",
+      "outstandingDays": "Outstanding days",
+      "request": "You still have {days, plural, one {# day} other {# days}} of vacation from leave year {year}. {organization} asks you to request and take {days, plural, one {this day} other {these days}} by {deadline}.",
+      "subject": "Please take your outstanding vacation from {year}",
+      "warning": "Vacation from leave year {year} that you have not taken by the end of {deadline} can lapse."
+    },
     "variables": {
       "noReason": "No reason provided",
       "noTime": "-",

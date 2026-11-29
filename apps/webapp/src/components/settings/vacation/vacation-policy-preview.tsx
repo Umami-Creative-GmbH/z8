@@ -6,27 +6,13 @@ import { useTranslate } from "@tolgee/react";
 import { previewEmployeeVacationPolicy } from "@/app/[locale]/(app)/settings/vacation/assignment-actions";
 import { EmployeeSingleSelect } from "@/components/employee-select";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import {
-	TFormControl,
-	TFormItem,
-	TFormLabel,
-} from "@/components/ui/tanstack-form";
+import { TFormControl, TFormItem, TFormLabel } from "@/components/ui/tanstack-form";
 import type { VacationPolicyResolution } from "@/lib/absences/vacation-policy-history";
 import { useVacationPolicyHistoryContext } from "./use-vacation-policy-history-context";
 
-export function VacationPolicyPreview({
-	organizationId,
-}: {
-	organizationId: string;
-}) {
+export function VacationPolicyPreview({ organizationId }: { organizationId: string }) {
 	const { t } = useTranslate();
 	const context = useVacationPolicyHistoryContext(organizationId);
 	const preview = useMutation({
@@ -73,10 +59,7 @@ export function VacationPolicyPreview({
 							<EmployeeSingleSelect
 								// A date can lie in the past, when a former employee was still here (#1438).
 								includeFormerEmployees
-								label={t(
-									"settings.vacation.history.previewEmployee",
-									"Preview employee",
-								)}
+								label={t("settings.vacation.history.previewEmployee", "Preview employee")}
 								value={field.state.value || null}
 								onChange={(value) => {
 									field.handleChange(value || "");
@@ -115,14 +98,8 @@ export function VacationPolicyPreview({
 								disabled={!context.data || !employeeId || preview.isPending}
 							>
 								{preview.isPending
-									? t(
-											"settings.vacation.history.previewPending",
-											"Loading preview…",
-										)
-									: t(
-											"settings.vacation.history.previewAction",
-											"Preview policy",
-										)}
+									? t("settings.vacation.history.previewPending", "Loading preview…")
+									: t("settings.vacation.history.previewAction", "Preview policy")}
 							</Button>
 						)}
 					</form.Subscribe>
@@ -141,28 +118,18 @@ export function VacationPolicyPreview({
 	);
 }
 
-function VacationPolicyPreviewResult({
-	result,
-}: {
-	result: VacationPolicyResolution;
-}) {
+function VacationPolicyPreviewResult({ result }: { result: VacationPolicyResolution }) {
 	const { t } = useTranslate();
 	const sourceLabel =
 		result.status === "resolved"
 			? {
-					employee: t(
-						"settings.vacation.history.sourceEmployee",
-						"Employee assignment",
-					),
+					employee: t("settings.vacation.history.sourceEmployee", "Employee assignment"),
 					team: t("settings.vacation.history.sourceTeam", "Team assignment"),
 					organization: t(
 						"settings.vacation.history.sourceOrganization",
 						"Organization assignment",
 					),
-					company_default: t(
-						"settings.vacation.history.sourceCompanyDefault",
-						"Company default",
-					),
+					company_default: t("settings.vacation.history.sourceCompanyDefault", "Company default"),
 				}[result.source]
 			: null;
 	return (
@@ -207,10 +174,7 @@ function VacationPolicyPreviewResult({
 			{result.status === "legacy" ? (
 				<>
 					<p className="font-medium">
-						{t(
-							"settings.vacation.history.legacy",
-							"Before dated policy history",
-						)}
+						{t("settings.vacation.history.legacy", "Before dated policy history")}
 					</p>
 					<p className="text-muted-foreground">
 						{t(

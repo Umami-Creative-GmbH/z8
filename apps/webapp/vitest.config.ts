@@ -27,6 +27,10 @@ export default defineConfig({
 				extends: true,
 				test: {
 					name: "unit",
+					// Full-suite runs share the machine with other agents, which pushes
+					// CPU-heavy cases past the 5s default. A larger bound keeps those
+					// cases passing without masking real hangs (#2094).
+					testTimeout: 20_000,
 					// Resolve Next subpath imports in next-intl through Vite on Windows.
 					server: { deps: { inline: ["next-intl"] } },
 					include: ["src/**/*.test.{ts,tsx}"],

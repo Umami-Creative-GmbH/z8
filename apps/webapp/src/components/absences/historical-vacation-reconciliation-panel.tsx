@@ -31,9 +31,7 @@ export function HistoricalVacationReconciliationPanel({
 }) {
 	const { t } = useTranslate();
 	const Heading = headingLevel === 2 ? "h2" : "h3";
-	const [review, setReview] = useState<VacationReconciliationReview | null>(
-		null,
-	);
+	const [review, setReview] = useState<VacationReconciliationReview | null>(null);
 	const [error, setError] = useState("");
 	const form = useForm({
 		defaultValues: { reason: "", remaining: [] as string[] },
@@ -90,16 +88,10 @@ export function HistoricalVacationReconciliationPanel({
 	return (
 		<section
 			className="space-y-3 rounded-lg border p-4"
-			aria-label={t(
-				"absences.reconciliation.title",
-				"Reconcile previously taken vacation",
-			)}
+			aria-label={t("absences.reconciliation.title", "Reconcile previously taken vacation")}
 		>
 			<Heading className="font-medium">
-				{t(
-					"absences.reconciliation.title",
-					"Reconcile previously taken vacation",
-				)}
+				{t("absences.reconciliation.title", "Reconcile previously taken vacation")}
 			</Heading>
 			<p className="text-sm text-muted-foreground">
 				{t(
@@ -113,19 +105,13 @@ export function HistoricalVacationReconciliationPanel({
 					onSubmit: ({ value }) =>
 						value.trim()
 							? undefined
-							: t(
-									"absences.reconciliation.reasonRequired",
-									"A review reason is required.",
-								),
+							: t("absences.reconciliation.reasonRequired", "A review reason is required."),
 				}}
 			>
 				{(field) => (
 					<TFormItem>
 						<TFormLabel>
-							{t(
-								"absences.reconciliation.reason",
-								"Reconciliation reason and source",
-							)}
+							{t("absences.reconciliation.reason", "Reconciliation reason and source")}
 						</TFormLabel>
 						<TFormControl>
 							<Textarea
@@ -154,9 +140,8 @@ export function HistoricalVacationReconciliationPanel({
 				<div key={total.id} className="space-y-2">
 					<p className="text-sm">
 						{total.employeeName} · {total.year}: {total.currentDays}{" "}
-						{t("absences.reconciliation.current", "previously taken days")};{" "}
-						{total.coverageStart} – {total.coverageEnd}.{" "}
-						{t("absences.reconciliation.dated", "Newly dated days")}:{" "}
+						{t("absences.reconciliation.current", "previously taken days")}; {total.coverageStart} –{" "}
+						{total.coverageEnd}. {t("absences.reconciliation.dated", "Newly dated days")}:{" "}
 						{total.datedDays}.
 					</p>
 					<form.Field
@@ -177,11 +162,8 @@ export function HistoricalVacationReconciliationPanel({
 						{(field) => (
 							<TFormItem>
 								<TFormLabel>
-									{t(
-										"absences.reconciliation.remaining",
-										"Remaining previously taken days",
-									)}{" "}
-									({total.employeeName} · {total.year})
+									{t("absences.reconciliation.remaining", "Remaining previously taken days")} (
+									{total.employeeName} · {total.year})
 								</TFormLabel>
 								<TFormControl>
 									<Input
@@ -215,8 +197,7 @@ export function HistoricalVacationReconciliationPanel({
 				<p className="text-sm" key={`${balance.employeeId}:${balance.year}`}>
 					{balance.employeeName} · {balance.year}{" "}
 					{t("absences.reconciliation.balance", "available vacation")}:{" "}
-					{balance.before?.remainingDays ?? "—"} →{" "}
-					{balance.after?.remainingDays ?? "—"}
+					{balance.before?.remainingDays ?? "—"} → {balance.after?.remainingDays ?? "—"}
 				</p>
 			))}
 			{review?.absences.map((absence) => (

@@ -11,13 +11,7 @@ import {
 } from "@/components/absences/vacation-allowance-explanation";
 import { VacationPolicyConfigurationMessage } from "@/components/absences/vacation-policy-configuration-message";
 import { Button } from "@/components/ui/button";
-import {
-	Card,
-	CardContent,
-	CardDescription,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
 	Table,
 	TableBody,
@@ -26,10 +20,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import {
-	PRORATION_NOTICE_YEAR,
-	type ProrationNoticeRow,
-} from "@/lib/absences/proration-notice";
+import { PRORATION_NOTICE_YEAR, type ProrationNoticeRow } from "@/lib/absences/proration-notice";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { Link } from "@/navigation";
 
@@ -82,20 +73,12 @@ export function ProrationNotice({ rows }: { rows: ProrationNoticeRow[] }) {
 				<Table mobileLayout="stacked">
 					<TableHeader>
 						<TableRow>
-							<TableHead>
-								{t("settings.vacation.prorationNotice.employee", "Employee")}
+							<TableHead>{t("settings.vacation.prorationNotice.employee", "Employee")}</TableHead>
+							<TableHead className="text-right">
+								{t("settings.vacation.prorationNotice.fullAllowance", "Full allowance")}
 							</TableHead>
 							<TableHead className="text-right">
-								{t(
-									"settings.vacation.prorationNotice.fullAllowance",
-									"Full allowance",
-								)}
-							</TableHead>
-							<TableHead className="text-right">
-								{t(
-									"settings.vacation.prorationNotice.proratedAllowance",
-									"Prorated allowance",
-								)}
+								{t("settings.vacation.prorationNotice.proratedAllowance", "Prorated allowance")}
 							</TableHead>
 							<TableHead className="text-right">
 								{t("settings.vacation.prorationNotice.overdrawn", "Overdrawn")}
@@ -151,10 +134,7 @@ export function ProrationNotice({ rows }: { rows: ProrationNoticeRow[] }) {
 										<OverdrawnVacationBadge overdrawnDays={row.overdrawnDays} />
 									) : (
 										<span className="text-muted-foreground">
-											{t(
-												"settings.vacation.prorationNotice.notOverdrawn",
-												"None",
-											)}
+											{t("settings.vacation.prorationNotice.notOverdrawn", "None")}
 										</span>
 									)}
 								</TableCell>
@@ -163,21 +143,13 @@ export function ProrationNotice({ rows }: { rows: ProrationNoticeRow[] }) {
 					</TableBody>
 				</Table>
 				<div className="flex justify-end">
-					<Button
-						type="button"
-						variant="outline"
-						onClick={dismiss}
-						disabled={isPending}
-					>
+					<Button type="button" variant="outline" onClick={dismiss} disabled={isPending}>
 						{isPending ? (
 							<IconLoader2 aria-hidden="true" className="size-4 animate-spin" />
 						) : (
 							<IconX aria-hidden="true" className="size-4" />
 						)}
-						{t(
-							"settings.vacation.prorationNotice.dismiss",
-							"Dismiss for everyone",
-						)}
+						{t("settings.vacation.prorationNotice.dismiss", "Dismiss for everyone")}
 					</Button>
 				</div>
 			</CardContent>

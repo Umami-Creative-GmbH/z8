@@ -5,12 +5,9 @@ import { describe, expect, it, vi } from "vitest";
 import { render } from "@/test/render-with-translations";
 import { ProrationNotice } from "./proration-notice";
 
-vi.mock(
-	"@/app/[locale]/(app)/settings/vacation/proration-notice-actions",
-	() => ({
-		dismissProrationNoticeAction: vi.fn(),
-	}),
-);
+vi.mock("@/app/[locale]/(app)/settings/vacation/proration-notice-actions", () => ({
+	dismissProrationNoticeAction: vi.fn(),
+}));
 vi.mock("@/navigation", () => ({
 	Link: ({ children, href }: { children: React.ReactNode; href: string }) => (
 		<a href={href}>{children}</a>
@@ -41,18 +38,12 @@ describe("ProrationNotice policy configuration", () => {
 			);
 			expect(
 				screen.getByText(
-					status === "missing"
-						? "Missing vacation policy"
-						: "Conflicting vacation policies",
+					status === "missing" ? "Missing vacation policy" : "Conflicting vacation policies",
 				),
 			).toBeTruthy();
 			const row = screen.getAllByRole("row")[1];
 			const cells = within(row).getAllByRole("cell");
-			expect(cells.slice(1).map((cell) => cell.textContent)).toEqual([
-				"—",
-				"—",
-				"—",
-			]);
+			expect(cells.slice(1).map((cell) => cell.textContent)).toEqual(["—", "—", "—"]);
 		},
 	);
 });

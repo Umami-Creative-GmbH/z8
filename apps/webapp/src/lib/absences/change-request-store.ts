@@ -27,11 +27,7 @@ import {
 
 import { absenceCategory, absenceEntry } from "@/db/schema";
 import type { Instant } from "@/lib/datetime/temporal-core";
-import {
-	dateFromInstant,
-	parseInstant,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
+import { dateFromInstant, parseInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { deleteSickNotesOfCancelledAbsence } from "@/lib/personnel-file/sick-note-store";
 import { monthClosedRefusalOf } from "@/lib/time-tracking/closed-months/refusal";
 import { sendBackChangedPeriodSubmissions } from "@/lib/time-tracking/period-submissions/submission-send-back";
@@ -42,6 +38,7 @@ import {
 	validateAbsenceProposal,
 } from "./change-request-proposal";
 import { AbsenceChangeError } from "./change-request-types";
+import { returnReleasedLeaveToReview, snapshotLeaveHeldByAbsence } from "./leave-review";
 import type { AbsenceDeputyEvent } from "./deputy-notifications";
 import type { VacationOverrideSummary } from "./sick-vacation-override";
 import { adjustVacationAbsencesForSickness } from "./sick-vacation-override";
@@ -103,10 +100,7 @@ export async function validateEffectiveAbsence(
 						validate,
 					)
 				: await validate();
-		if (
-			row.proposed &&
-			!isDeepStrictEqual(displaced, row.proposed.displacedVacations)
-		)
+		if (row.proposed && !isDeepStrictEqual(displaced, row.proposed.displacedVacations))
 			throw new AbsenceChangeError(
 				"obsolete",
 				"The vacation affected by this request changed during review.",
@@ -133,6 +127,14 @@ async function applyAbsenceChangeRecords(
 	at: Instant,
 ) {
 	const absence = await validateEffectiveAbsence(database, row, at);
+	// Days the approved vacation held beyond a passed leave deadline and no longer holds after the
+	// change return to HR review in their original year (#2081).
+	const heldBeforeChange = await snapshotLeaveHeldByAbsence(database, {
+		organizationId: row.organizationId,
+		absenceId: row.absenceId,
+		at,
+		alsoDates: row.proposed ? [row.proposed] : [],
+	});
 	let vacationOverride: VacationOverrideSummary = {
 		updatedAbsenceIds: [],
 		createdAbsenceIds: [],
@@ -163,10 +165,7 @@ async function applyAbsenceChangeRecords(
 			});
 	} else {
 		if (!row.proposed)
-			throw new AbsenceChangeError(
-				"invalid_dates",
-				"Proposed dates are required.",
-			);
+			throw new AbsenceChangeError("invalid_dates", "Proposed dates are required.");
 		const [category] = await database
 			.select()
 			.from(absenceCategory)
@@ -211,6 +210,11 @@ async function applyAbsenceChangeRecords(
 			updatedBy: actorUserId,
 		});
 	}
+	await returnReleasedLeaveToReview(database, heldBeforeChange, {
+		reason: "cancelled_after_deadline",
+		absenceId: row.absenceId,
+		returnedBy: actorUserId,
+	});
 	await markEmployeeWorkBalanceDirty(
 		{
 			organizationId: row.organizationId,
@@ -226,10 +230,7 @@ async function applyAbsenceChangeRecords(
 		organizationId: row.organizationId,
 		employeeId: row.employeeId,
 		causedByUserId: actorUserId,
-		days: [
-			coverageDays(row.original),
-			...(row.proposed ? [coverageDays(row.proposed)] : []),
-		],
+		days: [coverageDays(row.original), ...(row.proposed ? [coverageDays(row.proposed)] : [])],
 	});
 	const deputyEvents: AbsenceDeputyEvent[] = [
 		{
@@ -264,8 +265,7 @@ async function applyAbsenceChangeRecords(
 		calendarUpdates: [
 			{
 				absenceId: row.absenceId,
-				action:
-					row.kind === "cancel" ? ("delete" as const) : ("update" as const),
+				action: row.kind === "cancel" ? ("delete" as const) : ("update" as const),
 			},
 			...vacationOverride.updatedAbsenceIds.map((absenceId) => ({
 				absenceId,
@@ -290,8 +290,7 @@ export async function applyAbsenceChange(
 	at: Instant,
 ) {
 	const proof = row.proposed?.historicalReconciliation;
-	if (!proof || !row.proposed)
-		return applyAbsenceChangeRecords(database, row, actorUserId, at);
+	if (!proof || !row.proposed) return applyAbsenceChangeRecords(database, row, actorUserId, at);
 	return withVacationReconciliation(
 		database,
 		{
