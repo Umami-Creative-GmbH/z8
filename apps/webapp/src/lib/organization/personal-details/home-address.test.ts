@@ -97,9 +97,9 @@ describe("parseHomeAddress", () => {
 		});
 	});
 
-	// Flag sets list regions, reserved and user-assigned codes too (XA, XK, IC, …);
+	// Flag sets list regions, reserved and user-assigned codes too (XA, IC, …);
 	// none of them is an officially assigned ISO 3166-1 alpha-2 code.
-	it.each(["XX", "EU", "UN", "XA", "XC", "XK", "XO", "AC", "IC", "TA", "DEU", "D"])(
+	it.each(["XX", "EU", "UN", "XA", "XC", "XO", "AC", "IC", "TA", "DEU", "D"])(
 		"refuses %s, which is no ISO 3166-1 alpha-2 country",
 		(country) => {
 			expect(parseHomeAddress({ postalCode: "12345", city: "Somewhere", country })).toEqual({
@@ -116,9 +116,17 @@ describe("parseHomeAddress", () => {
 		},
 	);
 
-	it("offers exactly the 249 officially assigned ISO 3166-1 alpha-2 codes, each once", () => {
-		expect(HOME_ADDRESS_COUNTRIES).toHaveLength(249);
-		expect(new Set(HOME_ADDRESS_COUNTRIES).size).toBe(249);
+	it("accepts Kosovo (XK), the one user-assigned code allowed", () => {
+		expect(parseHomeAddress({ postalCode: "10000", city: "Prishtina", country: "XK" })).toEqual({
+			ok: true,
+			value: expect.objectContaining({ country: "XK", postalCode: "10000" }),
+		});
+	});
+
+	it("offers exactly the 249 officially assigned ISO 3166-1 alpha-2 codes plus Kosovo, each once", () => {
+		expect(HOME_ADDRESS_COUNTRIES).toHaveLength(250);
+		expect(new Set(HOME_ADDRESS_COUNTRIES).size).toBe(250);
+		expect(HOME_ADDRESS_COUNTRIES).toContain("XK");
 		for (const code of HOME_ADDRESS_COUNTRIES) expect(code).toMatch(/^[A-Z]{2}$/);
 	});
 

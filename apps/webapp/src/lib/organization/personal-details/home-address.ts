@@ -10,11 +10,19 @@
 import { ISO_3166_1_ALPHA_2 } from "./iso-3166-1-alpha-2";
 
 /**
- * The countries a home address may be in: every officially assigned ISO
- * 3166-1 alpha-2 code. The picker offers this list and the server accepts only
- * it, so no flag-set region or user-assigned code (XA, XK, …) is stored.
+ * Kosovo has no officially assigned ISO 3166-1 code, but `XK` is the code the
+ * EU, Germany's authorities and CLDR use for it, and many people working in
+ * Germany live there.
  */
-export const HOME_ADDRESS_COUNTRIES: readonly string[] = ISO_3166_1_ALPHA_2;
+const KOSOVO = "XK";
+
+/**
+ * The countries a home address may be in: every officially assigned ISO
+ * 3166-1 alpha-2 code, plus Kosovo (`XK`). The picker offers this list and the
+ * server accepts only it, so no other flag-set region or user-assigned code
+ * (XA, EU, …) is stored.
+ */
+export const HOME_ADDRESS_COUNTRIES: readonly string[] = [...ISO_3166_1_ALPHA_2, KOSOVO];
 const homeAddressCountries = new Set(HOME_ADDRESS_COUNTRIES);
 
 export const STREET_MAX_LENGTH = 120;
