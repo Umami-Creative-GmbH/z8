@@ -34,7 +34,10 @@ import {
 	type ManualVacationAdjustment,
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
-import { revealAdditionalLeave } from "@/lib/absences/severe-disability/additional-leave-visibility";
+import {
+	revealAdditionalLeave,
+	shownAdjustmentSums,
+} from "@/lib/absences/severe-disability/additional-leave-visibility";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -1160,8 +1163,17 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 						loadVacationAdjustmentSums(dbService.db, { ...scope, employeeIds: [employeeId] }),
 						loadManualVacationAdjustments(dbService.db, scope),
 					]);
+					// On an accrual policy the accrual to date shown beside the balance takes the
+					// additional leave for severe disability, unless the viewer may see it (#2139).
+					const shown = await shownAdjustmentSums(dbService.db, {
+						organizationId,
+						viewerUserId: actor.userId,
+						employeeId,
+						year,
+						sums: sums.get(employeeId) ?? { manual: 0, accrual: 0 },
+					});
 					return {
-						...(sums.get(employeeId) ?? { manual: 0, accrual: 0 }),
+						...shown,
 						manualAdjustments: manualAdjustments.map((adjustment) => ({
 							...adjustment,
 							createdAt: adjustment.createdAt.toISOString(),
@@ -1215,13 +1227,15 @@ export const getEmployeeVacationBalance = organizationAction(
 						timezone,
 						year,
 						// The § 208 line only for permission holders (#2139); managers see totals.
-						balance: await revealAdditionalLeave(dbService.db, {
-							organizationId,
-							viewerUserId: actor.userId,
-							employeeId,
-							balance: balances.get(employeeId) ?? null,
-							additionalLeave: additionalLeave.get(employeeId),
-						}),
+						balance: (
+							await revealAdditionalLeave(dbService.db, {
+								organizationId,
+								viewerUserId: actor.userId,
+								employeeId,
+								balance: balances.get(employeeId) ?? null,
+								additionalLeave: additionalLeave.get(employeeId),
+							})
+						).balance,
 						configuration: configurations.get(employeeId) ?? null,
 						policy: policy
 							? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }

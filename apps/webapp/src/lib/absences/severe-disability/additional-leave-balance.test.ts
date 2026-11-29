@@ -50,11 +50,64 @@ describe("additional leave in the vacation balance (§ 208 SGB IX)", () => {
 			earningPolicyId: "policy",
 			classification: { expiryRules: "german", extraDaysSeparateTerms: true },
 			statutoryDays: 20,
-			additionalLeaveDays: 5,
+			additionalLeave: { days: 5, earningPolicyId: "policy" },
+		});
+		expect(leave.map((item) => [item.portion, item.protection, item.capacity])).toEqual([
+			["statutory", "german_protection", 25],
+			["extra", "separate_terms", 10],
+		]);
+	});
+
+	it.each([
+		[
+			"a policy following its own terms",
+			{ expiryRules: "policy_terms", extraDaysSeparateTerms: false },
+		],
+		["an unclassified policy", undefined],
+	] as const)(
+		"keeps German protection when the year's earning policy is %s",
+		(_, classification) => {
+			// German-designated January to June earned 3 days; a policy_terms policy holds on 31 December.
+			const leave = ownYearLeave(2026, 30, {
+				earningPolicyId: "own-terms",
+				classification,
+				statutoryDays: 20,
+				additionalLeave: { days: 3, earningPolicyId: "german" },
+			});
+			expect(
+				leave.map(({ portion, protection, capacity, earningPolicyId }) => ({
+					portion,
+					protection,
+					capacity,
+					earningPolicyId,
+				})),
+			).toEqual([
+				{
+					portion: "all",
+					protection: classification ? "policy_terms" : "unclassified",
+					capacity: 30,
+					earningPolicyId: "own-terms",
+				},
+				{
+					portion: "statutory",
+					protection: "german_protection",
+					capacity: 3,
+					earningPolicyId: "german",
+				},
+			]);
+		},
+	);
+
+	it("caps the § 208 portion at the year's own days", () => {
+		const leave = ownYearLeave(2026, -4, {
+			earningPolicyId: "own-terms",
+			classification: { expiryRules: "policy_terms", extraDaysSeparateTerms: false },
+			statutoryDays: 0,
+			additionalLeave: { days: 3, earningPolicyId: "german" },
 		});
 		expect(leave.map((item) => [item.portion, item.capacity])).toEqual([
-			["statutory", 25],
-			["extra", 10],
+			["all", 0],
+			["statutory", 0],
 		]);
 	});
 });

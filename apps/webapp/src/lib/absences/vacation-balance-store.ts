@@ -16,8 +16,13 @@ import {
 	loadEmployeeVacationOverrides,
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
-import type { AdditionalLeave } from "./severe-disability/additional-leave";
+import {
+	foldAdditionalLeave,
+	foldAdditionalLeaveIntoAdjustments,
+	type RevealableAdditionalLeave,
+} from "./severe-disability/additional-leave-masking";
 import { loadAdditionalLeave } from "./severe-disability/additional-leave-store";
+import { isAccrualPolicy } from "./vacation-policy-settings";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -105,12 +110,13 @@ export interface VacationBalances {
 		}
 	>;
 	/**
-	 * Each balance's additional leave for severe disability (#2139), already in its totals and its
-	 * own-year leave; only employees with any are keys. Never on the balance itself: a reader shows
-	 * it only to the employee and to holders of the severe disability permission
-	 * (`revealAdditionalLeave`); everyone else sees only totals.
+	 * Each employee's additional leave for severe disability (#2139), already in the totals and the
+	 * own-year leave; only employees with any are keys. `balances` and `adjustments` fold it into
+	 * the entitlement figure (`foldAdditionalLeave`), so whoever receives them sees only totals.
+	 * The split balance with its line, and the unfolded sums, are here for the employee and holders
+	 * of the severe disability permission (`revealAdditionalLeave`).
 	 */
-	additionalLeave: Map<string, AdditionalLeave>;
+	additionalLeave: Map<string, RevealableAdditionalLeave>;
 }
 
 /**
@@ -393,7 +399,7 @@ export async function loadVacationBalances(
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
 	});
 	// Additional leave for severe disability (#2139): a statutory component derived when read.
-	const additionalLeave = await loadAdditionalLeave(database, {
+	const entitlements = await loadAdditionalLeave(database, {
 		organizationId,
 		year,
 		policyCalculationsEnabled,
@@ -495,6 +501,7 @@ export async function loadVacationBalances(
 	const balances = new Map<string, VacationBalance>();
 	const adjustments = new Map<string, VacationAdjustmentSums>();
 	const yearLeave: VacationBalances["yearLeave"] = new Map();
+	const additionalLeave: VacationBalances["additionalLeave"] = new Map();
 	for (const [employeeId, allowance] of allowances) {
 		const employeePolicy = policies.get(employeeId);
 		if (!employeePolicy) continue;
@@ -502,6 +509,7 @@ export async function loadVacationBalances(
 		if (input.accrualDaysOverrides?.has(employeeId))
 			sums.accrual = input.accrualDaysOverrides.get(employeeId) ?? sums.accrual;
 		adjustments.set(employeeId, sums);
+		const entitlement = entitlements.get(employeeId);
 		const frozenCarryover =
 			frozenCarryovers.get(employeeId)?.allowanceId === overrides.get(employeeId)?.allowanceId &&
 			frozenCarryovers.has(employeeId)
@@ -522,7 +530,7 @@ export async function loadVacationBalances(
 		const statutoryMinimum = Number(employeePolicy.statutoryMinimumDays);
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
-			additionalLeaveDays: additionalLeave.get(employeeId)?.days ?? 0,
+			additionalLeave: entitlement,
 			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
 			// A custom allowance is final and never prorated; the statutory days stay the policy's.
 			statutoryDays:
@@ -577,9 +585,7 @@ export async function loadVacationBalances(
 			settledUsed: allocateLeaveCharges(leave, chargesFor(true), input.timezone).used,
 			charges,
 		});
-		balances.set(
-			employeeId,
-			calculateVacationBalance({
+		const balance = calculateVacationBalance({
 				frozenCarryover,
 				earningYearLeave:
 					carried.length || restored.length ? { carried, restored, ownYear } : undefined,
@@ -598,9 +604,22 @@ export async function loadVacationBalances(
 				adjustmentTotal: vacationAdjustmentTotal(sums),
 				previouslyTakenDays,
 				timezone: input.timezone,
-				additionalLeave: additionalLeave.get(employeeId),
-			}),
-		);
+				additionalLeave: entitlement,
+			});
+		if (entitlement) {
+			// Everyone else sees only totals: the days fold into the entitlement figure (#2139).
+			const leaveLine = { days: entitlement.days, rule: entitlement.rule };
+			const fold = { days: entitlement.days, accrual: isAccrualPolicy(employeePolicy) };
+			additionalLeave.set(employeeId, {
+				leave: leaveLine,
+				balance: { ...balance, additionalLeave: leaveLine },
+				adjustments: sums,
+			});
+			balances.set(employeeId, foldAdditionalLeave(balance, fold));
+			adjustments.set(employeeId, foldAdditionalLeaveIntoAdjustments(sums, fold));
+		} else {
+			balances.set(employeeId, balance);
+		}
 	}
 	return {
 		policy,

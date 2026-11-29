@@ -88,24 +88,52 @@ export interface OwnYearLeaveTerms {
 	statutoryDays: number;
 	/**
 	 * The year's additional leave for severe disability (§ 208 SGB IX, #2139), on top of `days`:
-	 * statutory leave with the statutory days' protection, never extra contractual days.
+	 * statutory leave earned under a German-designated policy (`earningPolicyId`), so it always
+	 * keeps German protection, also when the year's earning policy (31 December) is not German.
 	 */
-	additionalLeaveDays?: number;
+	additionalLeave?: { days: number; earningPolicyId: string | null };
 }
 
-/** The year's own earned days as earning-year leave, split only under separate terms. */
+/**
+ * The year's own earned days as earning-year leave, split only under separate terms. The
+ * additional leave for severe disability is statutory and German-protected: under a German
+ * earning policy it joins the statutory (or the whole) portion, which already has that
+ * protection; under any other earning policy it is a statutory portion of its own, under the
+ * German-designated policy it was earned under, capped at the year's own days.
+ */
 export function ownYearLeave(
 	year: number,
 	days: number,
 	terms: OwnYearLeaveTerms,
 ): EarningYearLeave[] {
-	const additional = Math.max(0, terms.additionalLeaveDays ?? 0);
+	const additional = round2(Math.max(0, terms.additionalLeave?.days ?? 0));
 	const own = Math.max(0, round2(days + additional));
 	const base = {
 		earningYear: year,
 		earningPolicyId: terms.earningPolicyId,
 		configuredExpiry: null,
 	};
+	if (terms.classification?.expiryRules !== "german" && additional > 0) {
+		const additionalCapacity = Math.min(own, additional);
+		return [
+			{
+				...base,
+				key: leaveItemKey({ kind: "own", year, portion: "all" }),
+				portion: "all",
+				protection: leaveProtection("all", terms.classification),
+				capacity: round2(own - additionalCapacity),
+			},
+			{
+				...base,
+				// Stored rows derive their protection from this policy and portion (`leaveProtection`).
+				earningPolicyId: terms.additionalLeave?.earningPolicyId ?? null,
+				key: leaveItemKey({ kind: "own", year, portion: "statutory" }),
+				portion: "statutory",
+				protection: "german_protection",
+				capacity: additionalCapacity,
+			},
+		];
+	}
 	if (
 		terms.classification?.expiryRules === "german" &&
 		terms.classification.extraDaysSeparateTerms
@@ -295,10 +323,7 @@ export function calculateVacationBalance({
 	const restored = earningYearLeave?.restored ?? [];
 	const chargedTo = (items: readonly CarriedEarningYearLeave[], ownYear: OwnYearLeaveTerms) =>
 		allocateLeaveCharges(
-			[
-				...items,
-				...ownYearLeave(year, allowanceDays + adjustmentTotal, { ...ownYear, additionalLeaveDays }),
-			],
+			[...items, ...ownYearLeave(year, allowanceDays + adjustmentTotal, ownYear)],
 			vacationCharges({ absences, year, isWorkingDay, previouslyTakenDays }),
 			timezone,
 		).used;

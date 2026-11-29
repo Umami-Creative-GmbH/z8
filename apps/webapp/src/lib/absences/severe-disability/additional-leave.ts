@@ -49,6 +49,15 @@ export interface AdditionalLeave {
 }
 
 /**
+ * The additional leave as the balance store keeps it: with the German-designated vacation policy
+ * it was earned under (the last one in the year), which keeps its German protection after a
+ * policy change (ADR 0006). Never shown; viewers get `AdditionalLeave`.
+ */
+export interface AdditionalLeaveEntitlement extends AdditionalLeave {
+	earningPolicyId: string | null;
+}
+
+/**
  * The additional leave of a leave year, or null when none applies: before 2026, or without a
  * date on which the status, the employment and a German-designated policy period all hold.
  *
