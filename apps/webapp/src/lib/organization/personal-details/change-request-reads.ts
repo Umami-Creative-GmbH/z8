@@ -40,7 +40,7 @@ function ownView(value: BankAccountValue): BankAccountView {
 
 /**
  * The employee's own requests, latest first, with the asked values in full;
- * health insurance values, and children with a child request's reason and
+ * health insurance values and children, each with its request's reason and
  * decision reason, hidden while they are an External Contractor.
  */
 export async function listOwnPersonalDetailsRequests(
@@ -69,14 +69,17 @@ export async function listOwnPersonalDetailsRequests(
 			submittedAt: instantFromDate(request.createdAt).toString(),
 			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
 		};
+		// Their note or removal reason, and the decider's reason, may name the child
+		// or the insurer: hidden with the values.
+		const hiddenNotes = {
+			reason: notContractor ? request.reason : null,
+			decisionReason: notContractor ? request.decisionReason : null,
+		};
 		switch (request.part) {
 			case "child":
 				return {
 					...fields,
-					// Their note or removal reason, and the decider's reason, may name the
-					// child: hidden with its values.
-					reason: notContractor ? request.reason : null,
-					decisionReason: notContractor ? request.decisionReason : null,
+					...hiddenNotes,
 					part: request.part,
 					validFrom: null,
 					action: request.childAction,
@@ -88,6 +91,7 @@ export async function listOwnPersonalDetailsRequests(
 			case "health_insurance":
 				return {
 					...fields,
+					...hiddenNotes,
 					part: request.part,
 					validFrom: request.validFrom,
 					proposed: notContractor ? request.proposed : null,
@@ -172,8 +176,8 @@ function maskedView(value: BankAccountValue): BankAccountView {
  * The open requests among `requestIds` the viewer may decide, as the approval
  * inbox shows them: the part's value in force on the request's valid-from, the
  * one an approval would replace, next to the asked one, both IBANs masked; health insurance in full,
- * but neither value while the employee is an External Contractor (whose request
- * can then only be rejected); a home address in full. A request the viewer may
+ * but neither value nor the employee's note while the employee is an External
+ * Contractor (whose request can then only be rejected); a home address in full. A request the viewer may
  * not decide now (their payroll access no longer covers the employee) is left
  * out, even while an assignment of theirs is still pending. A null viewer is the
  * inbox's decision discovery, which finds an assignment's target and shows its
@@ -232,6 +236,8 @@ export async function loadPersonalDetailsRequestCards(
 					: {
 							...fields,
 							part: request.part,
+							// The employee's note may name the insurer: hidden with its values.
+							reason: null,
 							externalContractor: true,
 							current: null,
 							proposed: null,

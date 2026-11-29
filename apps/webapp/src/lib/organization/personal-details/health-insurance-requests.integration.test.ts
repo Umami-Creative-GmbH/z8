@@ -97,7 +97,7 @@ describe("health insurance change requests", () => {
 		);
 	}
 
-	function requestBankAccount(requester: SeededEmployee, validFrom: string) {
+	function requestBankAccount(requester: SeededEmployee, validFrom: string, reason?: string) {
 		return requestPersonalDetailsChange(
 			{
 				organizationId,
@@ -105,6 +105,7 @@ describe("health insurance change requests", () => {
 				part: "bank_account",
 				validFrom,
 				value: ERIKA,
+				reason,
 			},
 			{ clock },
 		);
@@ -347,33 +348,63 @@ describe("health insurance change requests", () => {
 			await expect(withdraw(worker, requestId)).resolves.toEqual({ status: "withdrawn" });
 		});
 
-		it("hides the asked insurer from the employee's own requests until they are an employee again", async () => {
+		it("hides the asked insurer and the note from the employee's own requests until they are an employee again", async () => {
 			const { requestId } = await request(worker, "2026-12-01", PICK_TK, "Switched to TK");
-			const bank = await requestBankAccount(worker, "2026-12-01");
+			const bank = await requestBankAccount(worker, "2026-12-01", "New salary account");
 			await convert(worker, "contractor", "2026-11-28");
 
 			const mine = await ownRequests(worker);
 			const text = JSON.stringify(mine);
-			for (const value of [TK.name, TK.betriebsnummer, "statutory"]) {
+			for (const value of [TK.name, TK.betriebsnummer, "statutory", "Switched"]) {
 				expect(text).not.toContain(value);
 			}
 			expect(mine.find((own) => own.id === requestId)).toMatchObject({
 				part: "health_insurance",
 				status: "open",
 				validFrom: "2026-12-01",
-				reason: "Switched to TK",
+				reason: null,
 				proposed: null,
 			});
 			// The bank account request is not touched.
 			expect(text).toContain(ERIKA.accountHolder);
-			expect(mine.find((own) => own.id === bank.requestId)?.part).toBe("bank_account");
+			expect(mine.find((own) => own.id === bank.requestId)).toMatchObject({
+				part: "bank_account",
+				reason: "New salary account",
+			});
+			await expect(withdraw(worker, requestId)).resolves.toEqual({ status: "withdrawn" });
 
 			await convert(worker, "employee", "2026-11-29");
-			expect((await ownRequests(worker)).find((own) => own.id === requestId)?.proposed).toEqual({
-				kind: "statutory",
-				insurerName: TK.name,
-				betriebsnummer: TK.betriebsnummer,
+			expect((await ownRequests(worker)).find((own) => own.id === requestId)).toMatchObject({
+				reason: "Switched to TK",
+				proposed: { kind: "statutory", insurerName: TK.name, betriebsnummer: TK.betriebsnummer },
 			});
+		});
+
+		it("hides the decision reason while they are one, in their own list and My requests", async () => {
+			const { requestId } = await request(worker, "2026-12-01", PICK_TK);
+			const reason = "Your TK membership number 123456 is wrong";
+			await decide(admin, requestId, "reject", reason);
+
+			async function decisionReasons() {
+				const own = (await ownRequests(worker)).find((candidate) => candidate.id === requestId);
+				const mine = await getSelfServiceRequests({
+					employeeId: worker.employeeId,
+					organizationId,
+					userId: worker.userId,
+					sources: ["personal_details_change"],
+					timeZone: "Europe/Berlin",
+				});
+				const listed = mine.items.find((item) => item.sourceId === requestId);
+				return { own: own?.decisionReason, listed: listed?.decisionReason };
+			}
+
+			expect(await decisionReasons()).toEqual({ own: reason, listed: reason });
+
+			await convert(worker, "contractor", "2026-11-28");
+			expect(await decisionReasons()).toEqual({ own: null, listed: null });
+
+			await convert(worker, "employee", "2026-11-29");
+			expect(await decisionReasons()).toEqual({ own: reason, listed: reason });
 		});
 	});
 
@@ -648,9 +679,9 @@ describe("health insurance change requests", () => {
 			expect(text).not.toContain(BARMER.name);
 		});
 
-		it("shows no current insurer for an employee who became an External Contractor, and says so", async () => {
+		it("shows no insurer and no note for an employee who became an External Contractor, and says so", async () => {
 			await record(worker, "2026-01-01", PICK_BARMER);
-			await request(worker, "2026-12-01", PICK_TK);
+			await request(worker, "2026-12-01", PICK_TK, "Switched to TK, member no. 123456");
 			await convert(worker, "contractor", "2026-11-28");
 
 			const { item, text } = await shownTo(admin);
@@ -660,6 +691,8 @@ describe("health insurance change requests", () => {
 				BARMER.name,
 				BARMER.betriebsnummer,
 				'"Statutory"',
+				"Switched",
+				"123456",
 			]) {
 				expect(text).not.toContain(value);
 			}
@@ -672,6 +705,7 @@ describe("health insurance change requests", () => {
 			const back = await shownTo(admin);
 			expect(back.text).toContain(TK.name);
 			expect(back.text).toContain(BARMER.name);
+			expect(back.text).toContain("Switched to TK, member no. 123456");
 			expect(back.item.capabilities.canApprove).toBe(true);
 		});
 
