@@ -243,4 +243,42 @@ describe("sundayRestDays", () => {
 		expect(statuses.filter((status) => status === "free")).toHaveLength(36);
 		expect(elapsed).toBeLessThan(150);
 	});
+
+	it("judges two years of a roster with a shift every day quickly", () => {
+		// Through 31 March the review inbox judges the previous year too: a shift on every day of
+		// 2026 and 2027, two periods recorded on each day up to `now`. Matching work to its shift
+		// must not grow with work × shifts.
+		const now = at("2027-02-18", "11:00");
+		const periods: SundayRestWork[] = [];
+		const shifts: SundayRestPlannedShift[] = [];
+		for (let date = day("2026-01-01"); date.year <= 2027; date = date.add({ days: 1 })) {
+			const iso = date.toString();
+			shifts.push(shift(`s-${iso}`, iso, "08:00", "17:30"));
+			if (Temporal.Instant.compare(at(iso, "18:00"), now) > 0) continue;
+			periods.push(work(at(iso, "08:00"), at(iso, "12:00")));
+			periods.push(work(at(iso, "13:00"), at(iso, "17:30")));
+		}
+		const sundays = [...sundaysOfYear(2026), ...sundaysOfYear(2027)];
+		const judge = () => {
+			const days = sundayRestDays({
+				work: periods,
+				shifts,
+				now,
+				timezone: ZONE,
+				coveredFuture: { start: "2027-02-18", endExclusive: "2028-01-01" },
+			});
+			return sundays.map((sunday) => days.statusOn(sunday));
+		};
+		expect(judge().every((status) => status === "worked")).toBe(true);
+
+		// The best of a few runs, so a garbage collection pause does not decide it. About 20 ms
+		// here, against 33 ms when every period was matched against every shift.
+		let best = Number.POSITIVE_INFINITY;
+		for (let run = 0; run < 5; run += 1) {
+			const started = performance.now();
+			judge();
+			best = Math.min(best, performance.now() - started);
+		}
+		expect(best).toBeLessThan(60);
+	});
 });

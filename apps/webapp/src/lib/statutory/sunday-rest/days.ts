@@ -105,26 +105,85 @@ function addRecordedDays(interval: OffsetInterval, into: Set<number>): void {
 	}
 }
 
+/** An organization-local day's `[start, endExclusive)` in epoch nanoseconds. */
+interface DayRange {
+	readonly start: bigint;
+	readonly endExclusive: bigint;
+}
+
 /** The organization-local days (the shift's calendar) a planned interval overlaps. */
 function addPlannedDays(
 	interval: { readonly start: Instant; readonly end: Instant },
 	timezone: string,
+	dayRanges: Map<string, DayRange>,
 	into: Set<string>,
 ): void {
+	const start = interval.start.epochNanoseconds;
+	const end = interval.end.epochNanoseconds;
 	const last = plainDateAt(interval.end, timezone).add({ days: 1 });
 	for (
 		let day = plainDateAt(interval.start, timezone).subtract({ days: 1 });
 		comparePlainDates(day, last) <= 0;
 		day = day.add({ days: 1 })
 	) {
-		const range = localDayRange(day.toString(), timezone);
-		if (
-			compareInstants(interval.start, range.endExclusive) < 0 &&
-			compareInstants(interval.end, range.start) > 0
-		) {
-			into.add(day.toString());
+		const iso = day.toString();
+		let range = dayRanges.get(iso);
+		if (!range) {
+			const local = localDayRange(iso, timezone);
+			range = {
+				start: local.start.epochNanoseconds,
+				endExclusive: local.endExclusive.epochNanoseconds,
+			};
+			dayRanges.set(iso, range);
 		}
+		if (start < range.endExclusive && end > range.start) into.add(iso);
 	}
+}
+
+/**
+ * The first shift (in the given order) the work belongs to (`workMatchesShift`), if any. A cheap
+ * millisecond bound on the rule (clock-in from the association lead before the shift's start until
+ * its end) narrows the candidates: shifts sorted by that bound's start, searched from the first that
+ * could still reach the clock-in (no shift spans longer than the longest), so matching a year of
+ * work against a year of shifts stays near linear. The rule decides.
+ */
+function shiftLookup(
+	shifts: readonly SundayRestPlannedShift[],
+): (work: SundayRestWork) => SundayRestPlannedShift | undefined {
+	const leadMilliseconds = SHIFT_WORK_ASSOCIATION_LEAD_MINUTES * 60_000;
+	const bounds = shifts
+		.map((shift, index) => ({
+			shift,
+			index,
+			from: shift.start.epochMilliseconds - leadMilliseconds - 1,
+			until: shift.end.epochMilliseconds + 1,
+		}))
+		.sort((a, b) => a.from - b.from);
+	const longest = bounds.reduce((span, b) => Math.max(span, b.until - b.from), 0);
+	return (work) => {
+		const clockIn = work.start.epochMilliseconds;
+		// The first candidate: `until > clockIn` needs `from > clockIn - longest`.
+		let low = 0;
+		let high = bounds.length;
+		while (low < high) {
+			const middle = (low + high) >>> 1;
+			if ((bounds[middle] as (typeof bounds)[number]).from > clockIn - longest) high = middle;
+			else low = middle + 1;
+		}
+		let found: (typeof bounds)[number] | undefined;
+		for (let i = low; i < bounds.length; i += 1) {
+			const candidate = bounds[i] as (typeof bounds)[number];
+			if (candidate.from > clockIn) break;
+			if (
+				clockIn < candidate.until &&
+				(!found || candidate.index < found.index) &&
+				workMatchesShift(candidate.shift, work)
+			) {
+				found = candidate;
+			}
+		}
+		return found?.shift;
+	};
 }
 
 export function sundayRestDays(input: {
@@ -144,20 +203,9 @@ export function sundayRestDays(input: {
 	// Each interval's days are worked out once; judging a day is then a lookup.
 	const recordedDays = new Set<number>();
 	const workedShifts = new Set<SundayRestPlannedShift>();
-	// A cheap millisecond bound on `workMatchesShift` (clock-in from the association lead before
-	// the shift's start until its end) skips shifts nowhere near the clock-in; the rule decides.
-	const leadMilliseconds = SHIFT_WORK_ASSOCIATION_LEAD_MINUTES * 60_000;
-	const shiftBounds = input.shifts.map((shift) => ({
-		shift,
-		from: shift.start.epochMilliseconds - leadMilliseconds - 1,
-		until: shift.end.epochMilliseconds + 1,
-	}));
+	const shiftOf = shiftLookup(input.shifts);
 	for (const record of input.work) {
-		const clockIn = record.start.epochMilliseconds;
-		const shift = shiftBounds.find(
-			(bounds) =>
-				clockIn >= bounds.from && clockIn < bounds.until && workMatchesShift(bounds.shift, record),
-		)?.shift;
+		const shift = shiftOf(record);
 		if (shift) workedShifts.add(shift);
 		addRecordedDays(
 			{
@@ -172,12 +220,14 @@ export function sundayRestDays(input: {
 	}
 
 	const plannedDays = new Set<string>();
+	const dayRanges = new Map<string, DayRange>();
 	for (const shift of input.shifts) {
 		if (compareInstants(shift.end, now) <= 0) continue;
 		// Work already belongs to it: only what is still ahead remains planned.
 		addPlannedDays(
 			workedShifts.has(shift) ? { start: laterInstant(shift.start, now), end: shift.end } : shift,
 			timezone,
+			dayRanges,
 			plannedDays,
 		);
 	}
