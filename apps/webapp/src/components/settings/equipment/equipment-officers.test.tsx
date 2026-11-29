@@ -153,7 +153,7 @@ it("validates the selected scope in the action panel and submits a revisioned gr
 		<EquipmentOfficers
 			data={{
 				grants: [],
-				employees: [{ id: employeeId, name: "Alex Officer", current: true }],
+				employees: [person(employeeId, "Alex Officer", true)],
 				teams: [{ id: teamId, name: "Operations" }],
 			}}
 		/>,
@@ -222,7 +222,7 @@ it("cancels the officer panel without sending a command", async () => {
 		<EquipmentOfficers
 			data={{
 				grants: [],
-				employees: [{ id: employeeId, name: "Alex Officer", current: true }],
+				employees: [person(employeeId, "Alex Officer", true)],
 				teams: [],
 			}}
 		/>,
@@ -255,8 +255,8 @@ it("edits an active grant with its current scope and revision", async () => {
 			},
 		],
 		employees: [
-			{ id: employeeId, name: "Alex Officer", current: true },
-			{ id: otherId, name: "Sam Field", current: true },
+			person(employeeId, "Alex Officer", true),
+			person(otherId, "Sam Field", true),
 		],
 		teams: [{ id: teamId, name: "Operations" }],
 	};
@@ -321,7 +321,7 @@ it("revokes the displayed revision after confirmation and refuses to offer forme
 						revision: 4,
 					},
 				],
-				employees: [{ id: employeeId, name: "Alex Officer", current: false }],
+				employees: [person(employeeId, "Alex Officer", false)],
 				teams: [],
 			}}
 		/>,
@@ -399,7 +399,7 @@ it("offers a re-grant of a revoked officer from its stored revision", async () =
 						revision: 6,
 					},
 				],
-				employees: [{ id: employeeId, name: "Alex Officer", current: true }],
+				employees: [person(employeeId, "Alex Officer", true)],
 				teams: [],
 			}}
 		/>,
