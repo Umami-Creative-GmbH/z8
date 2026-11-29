@@ -1,9 +1,8 @@
 import "server-only";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { db as database } from "@/db";
 import {
 	auditLog,
-	equipmentAssignment,
 	equipmentItem,
 	equipmentPhoto,
 	equipmentPhotoUpload as upload,
@@ -23,6 +22,7 @@ import {
 	equipmentAccess,
 	equipmentAssignmentScope,
 	equipmentCoversItem,
+	equipmentItemScope,
 } from "./access";
 import type { EquipmentSetupView, EquipmentTypeView, EquipmentView } from "./contracts";
 import {
@@ -641,12 +641,33 @@ export async function reconcileEquipmentPhotoUpload(
 		.catch(refusal);
 }
 
+type EquipmentReadAccess = Awaited<ReturnType<typeof equipmentAccess>>;
+
 /**
- * The photo behind an image request, when the reader may see it. Staff see
- * photos within their scope: every type photo, an item's photos when they cover
- * the item, and its cover when they cover one of its retained assignments. An employee sees the type
- * photo and the item cover of their own retained assignments. Everyone else,
- * another organization and equipment switched off see nothing.
+ * The one read rule for an `equipment_photo` row, shared by the image route and
+ * every thumbnail or gallery a read returns, so a view never offers a photo the
+ * route then refuses. Staff see photos within their scope: every type photo, an
+ * item's photos when they cover the item, and its cover when they cover one of
+ * its retained assignments. An employee sees the type photo and the item cover
+ * of their own retained assignments. Everyone else sees nothing.
+ */
+function equipmentPhotoReadable(access: EquipmentReadAccess): SQL<boolean> {
+	const photo = equipmentPhoto;
+	const ofPhoto = sql`(ea.item_id = ${photo.itemId} or ea.type_id = ${photo.typeId})`;
+	const own = access.employeeId
+		? sql`((${photo.typeId} is not null or ${photo.isCover}) and exists(select 1 from equipment_assignment ea where ea.organization_id = ${photo.organizationId} and ea.employee_id = ${access.employeeId} and ${ofPhoto}))`
+		: sql`false`;
+	if (!access.canManage) return sql<boolean>`${own}`;
+	// A covered past assignment shows only what the assignment itself shows: the cover.
+	return sql<boolean>`(${own} or ${photo.typeId} is not null
+ or exists(select 1 from equipment_item where equipment_item.organization_id = ${photo.organizationId} and equipment_item.id = ${photo.itemId} and ${equipmentItemScope(access)})
+ or (${photo.isCover} and exists(select 1 from equipment_assignment ea where ea.organization_id = ${photo.organizationId} and ea.item_id = ${photo.itemId} and ${equipmentAssignmentScope(access, sql`ea`)})))`;
+}
+
+/**
+ * The photo behind an image request, when the reader may see it
+ * (`equipmentPhotoReadable`). Another organization and equipment switched off
+ * see nothing.
  */
 export async function readableEquipmentPhoto(
 	db: Database,
@@ -655,53 +676,29 @@ export async function readableEquipmentPhoto(
 ): Promise<PhotoRow | null> {
 	return db.transaction(async (tx) => {
 		const access = await equipmentAccess(tx, actor);
-		const photo = await findEquipmentPhoto(tx, actor.organizationId, photoId);
-		if (!photo) return null;
-		const subject = photo.itemId
-			? eq(equipmentAssignment.itemId, photo.itemId)
-			: eq(equipmentAssignment.typeId, photo.typeId ?? "");
-		const [own] =
-			access.employeeId && (photo.typeId || photo.isCover)
-				? await tx
-						.select({ id: equipmentAssignment.id })
-						.from(equipmentAssignment)
-						.where(
-							and(
-								eq(equipmentAssignment.organizationId, actor.organizationId),
-								eq(equipmentAssignment.employeeId, access.employeeId),
-								subject,
-							),
-						)
-						.limit(1)
-				: [];
-		if (own) return photo;
-		if (!access.canManage) return null;
-		if (photo.typeId) return photo;
-		if (photo.itemId && (await equipmentCoversItem(tx, actor, access, photo.itemId))) return photo;
-		// A covered past assignment shows only what the assignment itself shows.
-		if (!photo.isCover) return null;
-		const [covered] = await tx
-			.select({ id: equipmentAssignment.id })
-			.from(equipmentAssignment)
+		const [photo] = await tx
+			.select()
+			.from(equipmentPhoto)
 			.where(
 				and(
-					eq(equipmentAssignment.organizationId, actor.organizationId),
-					subject,
-					equipmentAssignmentScope(access),
+					eq(equipmentPhoto.organizationId, actor.organizationId),
+					eq(equipmentPhoto.id, photoId),
+					equipmentPhotoReadable(access),
 				),
-			)
-			.limit(1);
-		return covered ? photo : null;
+			);
+		return photo ?? null;
 	});
 }
 
 /**
- * The photo each item and type shows: an item's cover, otherwise its type's
- * photo, otherwise none (the views draw an icon).
+ * The photo each item and type shows to this reader: an item's cover, otherwise
+ * its type's photo, otherwise none (the views draw an icon). A photo the reader
+ * may not open is skipped, so the next fallback shows instead.
  */
 export async function readEquipmentDisplayPhotos(
 	tx: Pick<EquipmentTransaction, "select">,
 	organizationId: string,
+	access: EquipmentReadAccess,
 	itemIds: Iterable<string | null | undefined>,
 	typeIds: Iterable<string | null | undefined>,
 ) {
@@ -727,6 +724,7 @@ export async function readEquipmentDisplayPhotos(
 									: undefined,
 								types.length ? inArray(equipmentPhoto.typeId, types) : undefined,
 							),
+							equipmentPhotoReadable(access),
 						),
 					)
 			: [];
@@ -744,11 +742,13 @@ export async function readEquipmentDisplayPhotos(
 export async function withSetupPhotos(
 	tx: Pick<EquipmentTransaction, "select">,
 	organizationId: string,
+	access: EquipmentReadAccess,
 	view: EquipmentSetupView,
 ): Promise<EquipmentSetupView> {
 	const photos = await readEquipmentDisplayPhotos(
 		tx,
 		organizationId,
+		access,
 		view.items.map((item) => item.id),
 		view.types.map((type) => type.id),
 	);
@@ -761,10 +761,11 @@ export async function withSetupPhotos(
 	};
 }
 
-/** Every photo of one item in upload order, with its type's fallback. */
+/** Every photo of one item the reader may open, in upload order, with its type's fallback. */
 async function readItemPhotos(
 	tx: Pick<EquipmentTransaction, "select">,
 	organizationId: string,
+	access: EquipmentReadAccess,
 	item: { id: string; typeId: string; archived: boolean },
 	typePhoto: EquipmentPhotoRef | null,
 ): Promise<EquipmentItemPhotos> {
@@ -772,25 +773,31 @@ async function readItemPhotos(
 		.select()
 		.from(equipmentPhoto)
 		.where(
-			and(eq(equipmentPhoto.organizationId, organizationId), eq(equipmentPhoto.itemId, item.id)),
+			and(
+				eq(equipmentPhoto.organizationId, organizationId),
+				eq(equipmentPhoto.itemId, item.id),
+				equipmentPhotoReadable(access),
+			),
 		)
 		.orderBy(asc(equipmentPhoto.uploadOrder), asc(equipmentPhoto.id));
 	return { photos: rows.map(equipmentPhotoView), typePhoto, canManage: !item.archived };
 }
 
 /**
- * Give an equipment view its display photos. One item's page also gets that
- * item's whole gallery; its reader already has authority over the item.
+ * Give an equipment view the display photos its reader may open. One item's
+ * page also gets that item's gallery.
  */
 export async function withEquipmentPhotos(
 	tx: Pick<EquipmentTransaction, "select">,
 	organizationId: string,
+	access: EquipmentReadAccess,
 	view: EquipmentView,
 	itemId?: string,
 ): Promise<EquipmentView> {
 	const photos = await readEquipmentDisplayPhotos(
 		tx,
 		organizationId,
+		access,
 		[
 			...view.assignments.map((a) => a.itemId),
 			...view.readinessItems.map((i) => i.id),
@@ -816,7 +823,15 @@ export async function withEquipmentPhotos(
 		})),
 		registrationTypes: view.registrationTypes.map((t) => ({ ...t, photo: photos.type(t.id) })),
 		...(item
-			? { itemPhotos: await readItemPhotos(tx, organizationId, item, photos.type(item.typeId)) }
+			? {
+					itemPhotos: await readItemPhotos(
+						tx,
+						organizationId,
+						access,
+						item,
+						photos.type(item.typeId),
+					),
+				}
 			: {}),
 	};
 }

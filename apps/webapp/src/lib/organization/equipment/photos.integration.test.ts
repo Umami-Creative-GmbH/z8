@@ -658,6 +658,34 @@ describe("type photos and what each view shows", () => {
 		expect(mine.data.assignments[0].photo?.id).toBe(cover);
 	});
 
+	it("shows a scoped officer only thumbnails the image route serves them, falling back to the type photo", async () => {
+		const { typeId, itemId: held } = await registerLaptop();
+		const available = (await registerLaptop("L-02")).itemId;
+		const typePhoto = await addPhoto({ kind: "type", typeId });
+		const heldCover = await addPhoto({ kind: "item", itemId: held });
+		const unreadableCover = await addPhoto({ kind: "item", itemId: available });
+		await issue(held, ids.holder, 1);
+		await officerGrant("selected", [ids.holder]);
+		session.userId = "t2104p-officer";
+		const overview = await actions.getEquipmentOverview();
+		if (!overview.success) throw new Error(JSON.stringify(overview));
+		expect(overview.data.availableItems.find((item) => item.id === available)?.photo?.id).toBe(
+			typePhoto,
+		);
+		expect(overview.data.assignments[0].photo?.id).toBe(heldCover);
+		expect(JSON.stringify(overview.data)).not.toContain(unreadableCover);
+		expect((await read(unreadableCover)).status).toBe(404);
+		const thumbnails = [
+			...overview.data.assignments,
+			...overview.data.readinessItems,
+			...overview.data.availableItems,
+			...overview.data.availableQuantityTypes,
+			...overview.data.registrationTypes,
+		].flatMap((entry) => (entry.photo ? [entry.photo.id] : []));
+		expect(thumbnails.length).toBeGreaterThan(0);
+		for (const id of new Set(thumbnails)) expect((await read(id)).status).toBe(200);
+	});
+
 	it("lets employees see only the photo on their own retained assignments, and managers nothing", async () => {
 		const { typeId, itemId } = await registerLaptop();
 		const otherItem = (await registerLaptop("L-02")).itemId;

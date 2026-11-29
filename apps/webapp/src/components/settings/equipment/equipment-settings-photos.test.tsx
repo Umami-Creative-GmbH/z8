@@ -146,6 +146,38 @@ it("makes the photo marked as cover the new item's cover once it is saved", asyn
 	);
 });
 
+it.each([
+	[
+		"refused",
+		() => api.cover.mockResolvedValue({ success: true, data: { ok: false, reason: "archived" } }),
+	],
+	["failed", () => api.cover.mockResolvedValue({ success: false, code: "AuthorizationError" })],
+	["rejected", () => api.cover.mockRejectedValue(new Error("network"))],
+])("tells staff when the photos saved but the chosen cover was %s", async (_name, coverOutcome) => {
+	const user = userEvent.setup({ applyAccept: false });
+	acceptUploads();
+	coverOutcome();
+	api.change.mockResolvedValue({ success: true, data: { ok: true, id: newItemId, revision: 1 } });
+	api.read.mockResolvedValue({ success: true, data: setup() });
+	render(<EquipmentSettings initialData={setup()} />);
+	await user.click(screen.getByRole("button", { name: "Register item" }));
+	const panel = await screen.findByRole("dialog", { name: "Register equipment item" });
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Laptop" }));
+	await user.type(within(panel).getByLabelText("Equipment identifier"), "L-01");
+	await user.upload(within(panel).getByTestId("equipment-photo-library"), [
+		image("front.png"),
+		image("back.png"),
+	]);
+	await user.click(within(panel).getByRole("button", { name: "Register item" }));
+	await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("2 photos added."));
+	await waitFor(() =>
+		expect(api.toastError).toHaveBeenCalledWith(
+			"The photos were saved, but the cover you chose was not applied. You can change the cover on the item's page.",
+		),
+	);
+});
+
 it("lets owners and admins add the type photo from the type's menu", async () => {
 	const user = userEvent.setup();
 	const fetch = acceptUploads();

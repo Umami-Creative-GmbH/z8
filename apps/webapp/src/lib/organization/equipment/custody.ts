@@ -1769,7 +1769,7 @@ export async function readEquipment(
 				}
 			}
 
-		return withEquipmentPhotos(tx, actor.organizationId, {
+		return withEquipmentPhotos(tx, actor.organizationId, access, {
 			historicalContexts: historicalContexts.map(
 				({ id, employeeId, employmentPeriodId, startedOn, endedOn }) => ({
 					id,

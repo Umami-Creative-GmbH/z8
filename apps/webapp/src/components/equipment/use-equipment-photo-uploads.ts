@@ -77,7 +77,8 @@ async function transfer(uploadId: string, file: File): Promise<Outcome> {
  * Upload a selection without progress, such as right after registering an item
  * whose form has closed. Resolves with how many saved and the first failure.
  * Transfers run in parallel, so the first to attach would become the cover;
- * once `cover` has saved it is made the cover instead.
+ * once `cover` has saved it is made the cover instead. `coverFailed` says that
+ * choice was not applied: the item keeps the cover it got.
  */
 export async function uploadEquipmentPhotoFiles(
 	subject: EquipmentPhotoSubject,
@@ -92,6 +93,7 @@ export async function uploadEquipmentPhotoFiles(
 	});
 	const ids = eligible.map(() => crypto.randomUUID());
 	let saved = 0;
+	let coverFailed = false;
 	if (eligible.length) {
 		const reserved = await reserve(subject, ids);
 		if (!reserved.ok) failures.push(reserved.failure);
@@ -102,12 +104,13 @@ export async function uploadEquipmentPhotoFiles(
 				else failures.push(outcome.failure);
 			}
 			const chosen = cover ? eligible.indexOf(cover) : -1;
-			// Best effort: on failure the item keeps the cover it got and the item page can change it.
-			if (saved > 1 && chosen >= 0 && outcomes[chosen].ok)
-				await setEquipmentPhotoCover({ photoId: ids[chosen] }).catch(() => null);
+			if (saved > 1 && chosen >= 0 && outcomes[chosen].ok) {
+				const chose = await setEquipmentPhotoCover({ photoId: ids[chosen] }).catch(() => null);
+				coverFailed = !chose?.success || !chose.data.ok;
+			}
 		}
 	}
-	return { saved, failed: files.length - saved, failure: failures[0] };
+	return { saved, failed: files.length - saved, failure: failures[0], coverFailed };
 }
 
 /**

@@ -166,9 +166,10 @@ export function EquipmentItemPhotos({
 							</li>
 						))}
 					</ul>
-				) : photos.typePhoto ? (
+				) : (
+					// The type's photo, or the equipment icon when there is none.
 					<EquipmentPhotoThumbnail photo={photos.typePhoto} size="lg" />
-				) : null}
+				)}
 				{photos.canManage ? (
 					<>
 						<EquipmentPhotoPicker

@@ -29,7 +29,7 @@ export function useRegistrationPhotos(onSaved: () => void) {
 		if (!files.length) return;
 		const result = itemId
 			? await uploadEquipmentPhotoFiles({ kind: "item", itemId }, files, cover)
-			: { saved: 0, failed: files.length, failure: undefined };
+			: { saved: 0, failed: files.length, failure: undefined, coverFailed: false };
 		if (result.saved) {
 			toast.success(
 				t(
@@ -40,6 +40,13 @@ export function useRegistrationPhotos(onSaved: () => void) {
 			);
 			onSaved();
 		}
+		if (result.coverFailed)
+			toast.error(
+				t(
+					"settings.equipment.photos.registrationCoverFailed",
+					"The photos were saved, but the cover you chose was not applied. You can change the cover on the item's page.",
+				),
+			);
 		if (result.failed)
 			toast.error(
 				t(

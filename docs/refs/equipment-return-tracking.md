@@ -36,17 +36,18 @@ Specification: [#1535 — Equipment issue and return tracking](https://github.co
   - Outside that authority, in another organization, or while equipment is off, the request is an `AuthorizationError`. A missing item is too.
   - Removing, choosing a cover for or reconciling a photo or upload that does not exist is also an `AuthorizationError`, so it reads like one outside the caller's scope. Only owners, admins and whole-organization officers get `not_found` or `upload_not_found`.
   - Archived types and items keep their photos read-only. Retired items can still change photos.
-- **Reading.** `GET` on the same route serves a photo with `private, no-store`, through `readableEquipmentPhoto`:
+- **Reading.** `GET` on the same route serves a photo with `private, no-store`, through `readableEquipmentPhoto`. One SQL predicate, `equipmentPhotoReadable` in `photos.ts`, holds the read rule:
   - Staff see every type photo and an item's photos when they cover the item. When they cover only one of its retained assignments, they see just its cover, as the employee on that assignment does.
   - An employee sees only the type photo and the item cover of their own retained assignments.
   - Everyone else gets 404. While equipment is off, everyone gets 403.
 - **What views show.** `withEquipmentPhotos` and `withSetupPhotos` add a `photo` to every assignment, Items-tab row, issue choice and registration type: the item's cover, else its type's photo, else nothing, which the views draw as an icon.
-  - The item page's `itemPhotos` lists the whole gallery. The first photo becomes the cover, and removing the cover promotes the oldest remaining photo.
+  - Every photo a read returns passes the same `equipmentPhotoReadable` predicate as the route, so a view never offers a photo the route refuses. A cover the reader may not open is skipped, and the type photo or the icon shows instead. For example, a scoped officer sees an available item that was never in their scope with its type's photo.
+  - The item page's `itemPhotos` lists the gallery, filtered by the same predicate. With no item photo and no type photo it shows the icon. The first photo becomes the cover, and removing the cover promotes the oldest remaining photo.
   - The thumbnails appear in `ItemIdentity` (staff lists and My equipment), the Items tab, the assignment page, the issue picker's selected item and the settings lists.
 - **UI.**
   - The item page's `photos` slot is `EquipmentItemPhotos`: upload, cover and removal with confirmation.
   - Type photos are managed from each type's menu in `/settings/equipment`.
-  - Photos chosen while registering an item, in settings or through `register_and_issue_individual`, upload once the item is saved. Staff mark one as the cover, by default the first. The transfers run in parallel, so once the marked photo has saved, `setEquipmentPhotoCover` makes it the cover.
+  - Photos chosen while registering an item, in settings or through `register_and_issue_individual`, upload once the item is saved. Staff mark one as the cover, by default the first. The transfers run in parallel, so once the marked photo has saved, `setEquipmentPhotoCover` makes it the cover. If that call is refused or fails, the item keeps the cover it got, and a toast says the photos were saved but the chosen cover was not applied, and that the cover can be changed on the item's page.
   - The issue picker is a native `<select>`, which cannot show images in its options. The thumbnail of the chosen item or quantity type shows below it.
   - The picker says to photograph the equipment, not people, and offers the camera (`capture="environment"`).
 - **Not personal history.** Retention cleanup and personal data exports never read the photo tables. `photos.integration.test.ts` proves both, and also covers limits, authority, organization isolation and the feature switch through the public actions and route.

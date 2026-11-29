@@ -11,7 +11,7 @@ import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { resolveEmployeeOrganizationAccess } from "@/lib/employee-lifecycle/access";
 import { getTranslate } from "@/tolgee/server";
-import { withEquipmentAdministration } from "./access";
+import { equipmentAccess, withEquipmentAdministration } from "./access";
 import {
 	equipmentFiltersSchema,
 	equipmentSetupDetailSchema,
@@ -73,7 +73,12 @@ export async function getEquipmentSetup() {
 			return yield* database
 				.query("equipment.setup.read", () =>
 					withEquipmentAdministration(database.db, actor, async (tx) =>
-						withSetupPhotos(tx, actor.organizationId, await readEquipmentSetup(tx, actor.organizationId)),
+						withSetupPhotos(
+							tx,
+							actor.organizationId,
+							await equipmentAccess(tx, actor),
+							await readEquipmentSetup(tx, actor.organizationId),
+						),
 					),
 				)
 				.pipe(

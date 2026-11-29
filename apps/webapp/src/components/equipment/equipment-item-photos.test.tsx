@@ -131,4 +131,10 @@ describe("EquipmentItemPhotos", () => {
 		});
 		expect(screen.getByText(/shows its type's photo/)).toBeTruthy();
 	});
+
+	it("shows the equipment icon when neither the item nor its type has a photo", () => {
+		show({ photos: [], typePhoto: null });
+		expect(screen.getByText("No photos yet.")).toBeTruthy();
+		expect(screen.getByTestId("equipment-photo-placeholder")).toBeTruthy();
+	});
 });
