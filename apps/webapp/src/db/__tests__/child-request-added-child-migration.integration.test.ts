@@ -139,6 +139,24 @@ describe("0364 child request added child", () => {
 		);
 	});
 
+	it("skips an approval row whose metadata is not a JSON object and still names the others", async () => {
+		const child = id(161);
+		await withScratchTables(
+			{
+				requests: [{ n: 16 }],
+				audits: [
+					{ metadata: "not json" },
+					{ metadata: "[1, 2]" },
+					{ metadata: approvalAudit(16, child) },
+				],
+			},
+			async (client) => {
+				await migrate(client);
+				expect(await childIds(client)).toEqual({ [id(16)]: child });
+			},
+		);
+	});
+
 	it("leaves the id unknown without exactly one matching approval in the request's organization and employee", async () => {
 		await withScratchTables(
 			{
