@@ -389,6 +389,7 @@
       "violations": "Compliance-Verstöße",
       "violationType": {
         "breakRequired": "Erforderliche Pause fehlt",
+        "companyWeeklyLimit": "Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
         "jarbschgBreak": "Ruhepause für Jugendliche fehlt (JArbSchG)",
         "jarbschgDailyMax": "Tägliche Höchstarbeitszeit für Jugendliche überschritten (JArbSchG)",
         "jarbschgDaysPerWeek": "Mehr als fünf Arbeitstage pro Woche für Jugendliche (JArbSchG)",
@@ -403,7 +404,6 @@
         "jarbschgWeeklyMax": "Wöchentliche Höchstarbeitszeit für Jugendliche überschritten (JArbSchG)",
         "maxDaily": "Maximale tägliche Arbeitszeit überschritten",
         "maxUninterrupted": "Maximale ununterbrochene Arbeitszeit überschritten",
-        "maxWeekly": "Wöchentliche Höchstarbeitszeit überschritten",
         "overtimeDaily": "Tägliche Überstundengrenze überschritten",
         "overtimeMonthly": "Monatliche Überstundengrenze überschritten",
         "overtimeWeekly": "Wöchentliche Überstundengrenze überschritten",

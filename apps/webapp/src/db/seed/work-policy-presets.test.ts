@@ -23,3 +23,26 @@ describe("German Labor Law (ArbZG) preset", () => {
 		expect(description).toMatch(/10h\/day with compensating time/);
 	});
 });
+
+describe("German Labor Law (ArbZG) preset limits", () => {
+	const preset = workPolicyPresetsData.find((p) => p.countryCode === "DE");
+
+	it("has no weekly cap, because § 3 ArbZG sets an average rather than a weekly maximum", () => {
+		expect(preset?.maxWeeklyMinutes).toBeNull();
+	});
+
+	it("keeps the 10-hour daily maximum", () => {
+		expect(preset?.maxDailyMinutes).toBe(600);
+	});
+});
+
+describe("other countries' presets", () => {
+	it("keep their weekly caps", () => {
+		const weekly = Object.fromEntries(
+			workPolicyPresetsData
+				.filter((p) => p.countryCode !== "DE")
+				.map((p) => [p.countryCode, p.maxWeeklyMinutes]),
+		);
+		expect(weekly).toEqual({ EU: 2880, FR: 2640, GB: 2880, CH: 2700, AT: 3000 });
+	});
+});
