@@ -191,7 +191,8 @@ function PersonalGroup({
 				<ul className="divide-y border-t">
 					{assignments.map((assignment) => (
 						<PersonalRow
-							key={assignment.id}
+							// A changed scan target remounts the row so `defaultOpen` applies again.
+							key={`${assignment.id}:${assignment.id === openAssignmentId}`}
 							assignment={assignment}
 							data={data}
 							defaultOpen={assignment.id === openAssignmentId}

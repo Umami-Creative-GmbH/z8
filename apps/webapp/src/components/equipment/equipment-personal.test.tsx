@@ -262,3 +262,13 @@ it("opens the assignment a holder's label scan was sent to (#2103)", () => {
 	);
 	expect(screen.getByRole("button", { name: /L-02/ }).getAttribute("aria-expanded")).toBe("false");
 });
+
+it("opens a newly targeted assignment when the scan target changes while mounted (#2103)", () => {
+	const data = { ...personal, assignments: [own({ id: "held" }), returned] };
+	const { rerender } = render(<PersonalEquipment data={data} openAssignmentId="held" />);
+	expect(screen.getByRole("button", { name: /L-02/ }).getAttribute("aria-expanded")).toBe("true");
+	rerender(<PersonalEquipment data={data} openAssignmentId="returned" />);
+	expect(screen.getByRole("button", { name: /L-RETURNED/ }).getAttribute("aria-expanded")).toBe(
+		"true",
+	);
+});
