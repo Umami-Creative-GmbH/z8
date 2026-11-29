@@ -1209,6 +1209,7 @@
       "presetReviewError": "Voreinstellung konnte nicht gespeichert werden",
       "presets": {
         "breakSummary": "{breakDuration} nach {workDuration}",
+        "companyWeeklySummary": "Wöchentliche Höchstarbeitszeit des Unternehmens {duration}",
         "cycleSummary": "Zyklus {cycle}",
         "dailySummary": "Täglich {duration}",
         "failedToFetchPresets": "Voreinstellungen konnten nicht abgerufen werden",
@@ -1218,8 +1219,7 @@
         "presetCountry": "Land der Voreinstellung",
         "presetSource": "Vorlagenquelle",
         "searchPresets": "Vorlagen durchsuchen...",
-        "uninterruptedSummary": "Ununterbrochen {duration}",
-        "weeklySummary": "Wöchentlich {duration}"
+        "uninterruptedSummary": "Ununterbrochen {duration}"
       },
       "presetsLoadError": "Voreinstellungen konnten nicht geladen werden",
       "publishVersion": "Version veröffentlichen",

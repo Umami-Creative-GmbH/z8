@@ -1209,6 +1209,7 @@
       "presetReviewError": "Failed to save preset",
       "presets": {
         "breakSummary": "{breakDuration} after {workDuration}",
+        "companyWeeklySummary": "Company weekly limit {duration}",
         "cycleSummary": "Cycle {cycle}",
         "dailySummary": "Daily {duration}",
         "failedToFetchPresets": "Failed to fetch presets",
@@ -1218,8 +1219,7 @@
         "presetCountry": "Preset country",
         "presetSource": "Preset source",
         "searchPresets": "Search presets...",
-        "uninterruptedSummary": "Uninterrupted {duration}",
-        "weeklySummary": "Weekly {duration}"
+        "uninterruptedSummary": "Uninterrupted {duration}"
       },
       "presetsLoadError": "Failed to load presets",
       "publishVersion": "Publish version",
