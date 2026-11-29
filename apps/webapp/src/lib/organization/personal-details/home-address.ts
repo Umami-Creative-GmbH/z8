@@ -10,11 +10,19 @@
 import { ISO_3166_1_ALPHA_2 } from "./iso-3166-1-alpha-2";
 
 /**
- * The countries a home address may be in: every officially assigned ISO
- * 3166-1 alpha-2 code. The picker offers this list and the server accepts only
- * it, so no flag-set region or user-assigned code (XA, XK, …) is stored.
+ * Kosovo has no officially assigned ISO 3166-1 code, but `XK` is the code the
+ * EU, Germany's authorities and CLDR use for it, and many people working in
+ * Germany live there.
  */
-export const HOME_ADDRESS_COUNTRIES: readonly string[] = ISO_3166_1_ALPHA_2;
+const KOSOVO = "XK";
+
+/**
+ * The countries a home address may be in: every officially assigned ISO
+ * 3166-1 alpha-2 code, plus Kosovo (`XK`). The picker offers this list and the
+ * server accepts only it, so no other flag-set region or user-assigned code
+ * (XA, EU, …) is stored.
+ */
+export const HOME_ADDRESS_COUNTRIES: readonly string[] = [...ISO_3166_1_ALPHA_2, KOSOVO];
 const homeAddressCountries = new Set(HOME_ADDRESS_COUNTRIES);
 
 export const STREET_MAX_LENGTH = 120;
@@ -52,6 +60,24 @@ export type HomeAddressErrors = {
 };
 
 export type HomeAddressRefusal = NonNullable<HomeAddressErrors[keyof HomeAddressErrors]>;
+
+/**
+ * An address in one line: street, additional line, postal code and city, then
+ * the country as `countryName` writes its code (the code itself by default).
+ */
+export function homeAddressLine(
+	address: HomeAddressValue,
+	countryName: (code: string) => string = (code) => code,
+): string {
+	return [
+		address.street,
+		address.additionalLine,
+		`${address.postalCode} ${address.city}`,
+		countryName(address.country),
+	]
+		.filter((line): line is string => line !== null)
+		.join(", ");
+}
 
 function optional(input: string | null | undefined): string | null {
 	const value = (input ?? "").trim();

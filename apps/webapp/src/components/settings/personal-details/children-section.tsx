@@ -16,6 +16,7 @@ import { withdrawOwnPersonalDetailsRequest } from "@/app/[locale]/(app)/settings
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { actionErrorMessage, type Translate } from "@/lib/organization-action/action-error-message";
+import { childDisplayName } from "@/lib/organization/personal-details/child";
 import type {
 	ChildValue,
 	ChildView,
@@ -33,9 +34,7 @@ function ChildSummary({ child }: { child: ChildValue }) {
 	const formatDay = useFormatDay();
 	return (
 		<div className="min-w-0 text-sm">
-			<p className="break-words font-medium">
-				{[child.firstName, child.lastName].filter(Boolean).join(" ")}
-			</p>
+			<p className="break-words font-medium">{childDisplayName(child)}</p>
 			<p className="text-muted-foreground">
 				{t("settings.personalDetails.children.bornOn", "Born {date}", {
 					date: formatDay(child.dateOfBirth),

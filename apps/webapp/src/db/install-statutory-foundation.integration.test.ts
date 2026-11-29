@@ -5,7 +5,7 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
- * #2138: migration 0364 re-applies the severe disability periods' overlap exclusion.
+ * #2138: migration 0365 re-applies the severe disability periods' overlap exclusion.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig } from "drizzle-orm/pg-core";

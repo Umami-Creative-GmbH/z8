@@ -13,4 +13,3 @@ export {
 	runAfterJoiningCommitted,
 	type SeatSignal,
 } from "./joining";
-export { joinMemberWithoutEmployee } from "./member-without-employee";

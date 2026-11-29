@@ -13,9 +13,10 @@ const mockState = vi.hoisted(() => {
 		getSession: vi.fn(),
 		canAccessOrganization: vi.fn(async () => true),
 		setActiveOrganization: vi.fn(),
-		joinMemberWithoutEmployee: vi.fn(),
 		logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() },
 		select,
+		insert: vi.fn(),
+		transaction: vi.fn(),
 		from,
 		where,
 		limit,
@@ -45,11 +46,6 @@ vi.mock("@/lib/auth", () => ({
 	},
 }));
 
-vi.mock("@/lib/employee-lifecycle/joining", () => ({
-	joinMemberWithoutEmployee:
-		mockState.joinMemberWithoutEmployee,
-}));
-
 vi.mock("@/lib/organization-mfa/organization-access", () => ({
 	getOrganizationAccessRequirement: async (...args:unknown[]) => (await mockState.canAccessOrganization(...args)) ? {allowed:true,reason:"disabled"}:{allowed:false,reason:"SSO_REQUIRED"},
 }));
@@ -57,6 +53,8 @@ vi.mock("@/lib/organization-mfa/organization-access", () => ({
 vi.mock("@/db", () => ({
 	db: {
 		select: mockState.select,
+		insert: mockState.insert,
+		transaction: mockState.transaction,
 	},
 }));
 
@@ -120,7 +118,7 @@ describe("POST /api/organizations/switch bearer access", () => {
 			.mockResolvedValueOnce([{ id: "emp-1", isActive: true }]);
 	});
 
-	it("rejects an approved member without matching SSO proof before provisioning or switching", async () => {
+	it("rejects an approved member without matching SSO proof before switching", async () => {
 		mockState.getSession.mockResolvedValue({
 			user: { id: "user-1" },
 			session: { id: "session-1", userId: "user-1" },
@@ -133,9 +131,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 			{ id: "session-1", userId: "user-1" },
 			"org-2",
 		);
-		expect(
-			mockState.joinMemberWithoutEmployee,
-		).not.toHaveBeenCalled();
 		expect(mockState.setActiveOrganization).not.toHaveBeenCalled();
 	});
 
@@ -177,9 +172,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 			expect(await response.json()).toEqual({
 				error: "You are not a member of this organization",
 			});
-			expect(
-				mockState.joinMemberWithoutEmployee,
-			).not.toHaveBeenCalled();
 			expect(mockState.setActiveOrganization).not.toHaveBeenCalled();
 		},
 	);
@@ -195,9 +187,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 		const response = await POST(createRequest({}, { organizationId: "org-2" }));
 
 		expect(response.status).toBe(403);
-		expect(
-			mockState.joinMemberWithoutEmployee,
-		).not.toHaveBeenCalled();
 		expect(mockState.setActiveOrganization).not.toHaveBeenCalled();
 	});
 
@@ -218,7 +207,7 @@ describe("POST /api/organizations/switch bearer access", () => {
 		);
 	});
 
-	it("rejects an existing inactive employee without provisioning or switching", async () => {
+	it("rejects an existing inactive employee without switching", async () => {
 		mockState.limit.mockReset();
 		mockState.limit
 			.mockResolvedValueOnce([
@@ -236,9 +225,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 		expect(await response.json()).toEqual({
 			error: "Organization access is inactive",
 		});
-		expect(
-			mockState.joinMemberWithoutEmployee,
-		).not.toHaveBeenCalled();
 		expect(mockState.setActiveOrganization).not.toHaveBeenCalled();
 	});
 
@@ -298,48 +284,7 @@ describe("POST /api/organizations/switch bearer access", () => {
 		});
 	});
 
-	it("joins an approved member who has no employee and warns that it did (#1671)", async () => {
-		mockState.limit.mockReset();
-		mockState.limit
-			.mockResolvedValueOnce([
-				{ id: "member-1", role: "member", status: "approved" },
-			])
-			.mockResolvedValueOnce([]);
-		mockState.getSession.mockResolvedValue({
-			user: {
-				id: "user-1",
-			},
-			session: {},
-		});
-		mockState.joinMemberWithoutEmployee.mockResolvedValue({
-			employee: { id: "emp-new", isActive: true },
-			joined: true,
-		});
-
-		const response = await POST(createRequest({}, { organizationId: "org-2" }));
-
-		expect(response.status).toBe(200);
-		expect(await response.json()).toMatchObject({ hasEmployeeRecord: true });
-		expect(mockState.joinMemberWithoutEmployee).toHaveBeenCalledWith(
-			expect.anything(),
-			{
-				userId: "user-1",
-				organizationId: "org-2",
-				membership: { id: "member-1", role: "member" },
-			},
-		);
-		// The last net for members without an employee: it should stay silent (#1671).
-		expect(mockState.logger.warn).toHaveBeenCalledExactlyOnceWith(
-			expect.objectContaining({
-				userId: "user-1",
-				organizationId: "org-2",
-				employeeId: "emp-new",
-			}),
-			expect.stringContaining("without an employee"),
-		);
-	});
-
-	it("does not warn when another request joined the member first", async () => {
+	it("switches an approved member who has no employee without creating one (#1688)", async () => {
 		mockState.limit.mockReset();
 		mockState.limit
 			.mockResolvedValueOnce([
@@ -347,14 +292,21 @@ describe("POST /api/organizations/switch bearer access", () => {
 			])
 			.mockResolvedValueOnce([]);
 		mockState.getSession.mockResolvedValue({ user: { id: "user-1" }, session: {} });
-		mockState.joinMemberWithoutEmployee.mockResolvedValue({
-			employee: { id: "emp-1", isActive: true },
-			joined: false,
-		});
 
 		const response = await POST(createRequest({}, { organizationId: "org-2" }));
 
 		expect(response.status).toBe(200);
+		expect(await response.json()).toEqual({
+			success: true,
+			organizationId: "org-2",
+			hasEmployeeRecord: false,
+		});
+		expect(mockState.setActiveOrganization).toHaveBeenCalledWith({
+			headers: mockState.resolvedHeaders,
+			body: { organizationId: "org-2" },
+		});
+		expect(mockState.insert).not.toHaveBeenCalled();
+		expect(mockState.transaction).not.toHaveBeenCalled();
 		expect(mockState.logger.warn).not.toHaveBeenCalled();
 	});
 
@@ -372,9 +324,6 @@ describe("POST /api/organizations/switch bearer access", () => {
 			organizationId: "org-2",
 			hasEmployeeRecord: true,
 		});
-		expect(
-			mockState.joinMemberWithoutEmployee,
-		).not.toHaveBeenCalled();
 		expect(mockState.setActiveOrganization).toHaveBeenCalledOnce();
 	});
 });
