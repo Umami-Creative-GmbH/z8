@@ -21,8 +21,7 @@ hands back an outcome and one after-commit step that the caller runs once its tr
 | `joining.ts` | `joinOrganization(tx, input)`, the outcome, the after-commit step, `acquireJoiningLocks` |
 | `invitation-draft.ts` | Loading the invitation draft, applying its values, first terms and personnel number, and the draft clean-up |
 | `planned-engagement-end.ts` | Scheduling a contractor invitation's planned engagement end after commit, and telling admins when it is not scheduled as planned |
-| `member-without-employee.ts` | `joinMemberWithoutEmployee`: joins a member with no employee row, never touches one who has a row |
-| `backfill.ts` | The one-time backfill of members without an employee (#1671) |
+| `backfill.ts` | The one-time backfill of members without an employee (#1671), and `joinMemberWithoutEmployee`, which joins one such member and never touches one who has a row |
 
 The paths that join: invitation acceptance and organization creation (`lib/auth/organization-joining-hooks.ts`),
 invite codes (`invite-code.service.ts`), pending-member approval (`pending-member.service.ts`), both SSO
@@ -124,7 +123,7 @@ contracting details, projects and planned end.
    reconciliation is the safety net).
 
 `run({ seatSignal: false })` skips the seat signal for an older membership, where no seat changed now.
-The backfill and the switch-route net (`joinMemberWithoutEmployee`) both pass it: the member already
+The backfill (`joinMemberWithoutEmployee`) passes it: the member already
 held the approved membership, and `countBillableSeats` already counts a member without an employee
 while `EMPLOYEE_OFFBOARDING_RELEASE_READY` is off, so creating the missing employee row changes no
 seat. Once the release requires an employee profile per seat, the hourly seat reconciliation picks up
@@ -149,9 +148,11 @@ uncalled `employees.create` action are gone (#1671).
   It joins every approved member without an employee row, never touches an existing employee (so
   nobody deactivated is switched back on), applies no invitation draft and sends no seat signal. Each
   member joins in their own transaction; a second run joins nobody. See `deploy/README.md`.
-- **The one remaining net:** `POST /api/organizations/switch` still joins a member who has no employee
-  row, for one release, and logs the warning *Organization switch joined an approved member without an
-  employee* whenever it creates one. Once that log stays silent, delete the net (follow-up ticket #1688).
+
+The backfill is the only place that joins an existing member after the fact. The organization
+switch route (`POST /api/organizations/switch`) writes no employee: an approved member without an
+employee row switches with `hasEmployeeRecord: false`, and the clients show that they are not set up
+as an employee there yet (#1688).
 
 ## Who may create an employee row
 
