@@ -462,7 +462,8 @@ function findingOf(
 		subjectKey,
 		periodStart: result.windowStart,
 		periodEnd: parsePlainDate(result.windowEnd).add({ days: 1 }).toString(),
-		legalReference: "§ 3 Satz 2 ArbZG",
+		legalReference:
+			result.rule === "night_worker" ? "§ 3 Satz 2, § 6 Abs. 2 ArbZG" : "§ 3 Satz 2 ArbZG",
 		summary: {
 			tier: "exceeded",
 			// A window without Werktage (all neutral, Sunday work only) has a zero limit: no

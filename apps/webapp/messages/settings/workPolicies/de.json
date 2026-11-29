@@ -47,7 +47,11 @@
           "reasonPlaceholder": "z. B. innerhalb des im Unternehmen angewandten Sechsmonatszeitraums ausgeglichen",
           "reasonRequired": "Begründen Sie, warum diese Woche bestätigt wird.",
           "title": "Arbeitszeitdurchschnitt über 8 Stunden je Werktag",
-          "window": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger Standardzeitraum)."
+          "windowRule": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger {rule}).",
+          "rule": {
+            "standard": "Standardzeitraum (§ 3 ArbZG)",
+            "nightWorker": "Zeitraum für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)"
+          }
         },
         "severity": {
           "critical": "Kritisch"
@@ -376,7 +380,8 @@
         "weeklyHours": "Wochenstunden",
         "weeklyScheduleDays": "Arbeitstage",
         "workModel": "Arbeitsmodell",
-        "workPolicy": "Arbeitszeitrichtlinie"
+        "workPolicy": "Arbeitszeitrichtlinie",
+        "arbzgNightWorker": "Nachtarbeitnehmer"
       },
       "minijob": {
         "amountOfCap": "{amount} von {cap}",
@@ -777,7 +782,8 @@
           "youthWeekly": "Wöchentliche Arbeitszeit",
           "agriculturalWorkDays": "Arbeitstagegrenze in der Landwirtschaft",
           "agriculturalWeeks": "Dauer eines landwirtschaftlichen Einsatzes",
-          "agriculturalCalendarDays": "Gesamtdauer mehrerer landwirtschaftlicher Einsätze"
+          "agriculturalCalendarDays": "Gesamtdauer mehrerer landwirtschaftlicher Einsätze",
+          "arbzgNightWorkerWindow": "Ausgleichszeitraum für Nachtarbeitnehmer"
         },
         "loadFailed": "Die gesetzlichen Vorgaben konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
         "preferences": {
@@ -999,6 +1005,11 @@
         "versioningOn": "Zukünftige Planung aktiviert",
         "versioningPendingDescription": "Metadaten und tagesaktuelle Richtlinienänderungen werden nahtlos gespeichert, während alle ArbZG-Vorschriften und Entwürfe deaktivierter Abschnitte erhalten bleiben. Zukünftige Planungen werden aktiviert, sobald die Einführung der Richtlinienversionierung abgeschlossen ist.",
         "versioningPendingTitle": "Bearbeitung von tagesaktuellen Richtlinien und Metadaten"
+      },
+      "arbzgNightWorker": {
+        "no": "Nein",
+        "yes": "Nachtarbeitnehmer (§ 2 Abs. 5 ArbZG)",
+        "note": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Nacht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt."
       }
     },
     "timeRegulations": {

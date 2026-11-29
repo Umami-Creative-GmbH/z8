@@ -520,6 +520,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				subjectKey: W48_KEY,
 				periodStart: "2026-11-02",
 				periodEnd: "2026-11-30",
+				legalReference: "§ 3 Satz 2, § 6 Abs. 2 ArbZG",
 				summary: {
 					used: { unit: "minutes", value: 12_000 },
 					limit: { unit: "minutes", value: 11_520 },

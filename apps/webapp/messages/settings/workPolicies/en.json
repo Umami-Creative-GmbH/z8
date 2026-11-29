@@ -47,7 +47,11 @@
           "reasonPlaceholder": "e.g. compensated within the six-month period the company applies",
           "reasonRequired": "Explain why this week is acknowledged.",
           "title": "Working-time average above 8 hours per Werktag",
-          "window": "{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week standard window)."
+          "windowRule": "{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week {rule}).",
+          "rule": {
+            "standard": "standard window (§ 3 ArbZG)",
+            "nightWorker": "night-worker window (§ 6 Abs. 2 ArbZG)"
+          }
         },
         "severity": {
           "critical": "Critical"
@@ -376,7 +380,8 @@
         "weeklyHours": "Weekly hours",
         "weeklyScheduleDays": "Working days",
         "workModel": "Work model",
-        "workPolicy": "Work policy"
+        "workPolicy": "Work policy",
+        "arbzgNightWorker": "Night worker"
       },
       "minijob": {
         "amountOfCap": "{amount} of {cap}",
@@ -777,7 +782,8 @@
           "youthWeekly": "Weekly working time",
           "agriculturalWorkDays": "Agricultural working-day limit",
           "agriculturalWeeks": "Agricultural single-stint duration",
-          "agriculturalCalendarDays": "Agricultural combined duration"
+          "agriculturalCalendarDays": "Agricultural combined duration",
+          "arbzgNightWorkerWindow": "Averaging window for night workers"
         },
         "loadFailed": "Could not load the statutory baselines. Try again.",
         "preferences": {
@@ -999,6 +1005,11 @@
         "versioningOn": "Future scheduling enabled",
         "versioningPendingDescription": "Metadata and current-day policy edits save seamlessly while preserving all ArbZG regulation rules and disabled section drafts. Future-dated scheduling activates once policy versioning rollout completes.",
         "versioningPendingTitle": "Current-day and metadata policy editing"
+      },
+      "arbzgNightWorker": {
+        "no": "No",
+        "yes": "Night worker (§ 2 Abs. 5 ArbZG)",
+        "note": "Confirm this only for employees who regularly work nights (shift work with night shifts, or night work on at least 48 days a year), not for a single night shift. Their working-time average is judged over 4 weeks; a 4-week window without a night of more than two hours between 23:00 and 06:00 is judged over the standard 24 weeks."
       }
     },
     "timeRegulations": {
