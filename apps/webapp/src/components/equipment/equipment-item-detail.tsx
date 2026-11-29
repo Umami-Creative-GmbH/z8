@@ -13,6 +13,12 @@ import { BackLink } from "@/components/travel-expenses/back-link";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import {
+	compareInstants,
+	comparePlainDates,
+	parseInstant,
+	parsePlainDate,
+} from "@/lib/datetime/temporal-core";
 import type {
 	EquipmentAssignmentView,
 	EquipmentReadinessItemView,
@@ -21,6 +27,7 @@ import type {
 import { Link } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
+import { ExceptionReceiptButton } from "./equipment-history";
 import { assignmentHref, equipmentItemHref } from "./equipment-list-state";
 import { issuanceAvailability, useEquipmentPanels } from "./equipment-panels";
 import {
@@ -137,6 +144,23 @@ function CurrentHolder({
 	);
 }
 
+/**
+ * Newest first: by the latest actual handover date (receipt, else issue), then by
+ * when that handover was recorded, then by assignment ID so the order is stable.
+ */
+function newestEndedFirst(left: EquipmentAssignmentView, right: EquipmentAssignmentView) {
+	const last = (assignment: EquipmentAssignmentView) => assignment.receipt ?? assignment.issue;
+	const a = last(left);
+	const b = last(right);
+	if (a.actualDate && b.actualDate) {
+		const byDate = comparePlainDates(parsePlainDate(b.actualDate), parsePlainDate(a.actualDate));
+		if (byDate) return byDate;
+	} else if (a.actualDate || b.actualDate) return a.actualDate ? -1 : 1;
+	const byRecorded = compareInstants(parseInstant(b.recordedAt), parseInstant(a.recordedAt));
+	if (byRecorded) return byRecorded;
+	return right.id < left.id ? -1 : right.id > left.id ? 1 : 0;
+}
+
 /** Retained, in-scope assignments that ended, newest first. */
 function EarlierAssignments({
 	item,
@@ -215,7 +239,9 @@ export function EquipmentItemDetail({
 		kind: ReadinessKind;
 	} | null>(null);
 	const current = data.assignments.find((assignment) => assignment.held);
-	const earlier = data.assignments.filter((assignment) => assignment !== current).toReversed();
+	const earlier = data.assignments
+		.filter((assignment) => assignment !== current)
+		.toSorted(newestEndedFirst);
 	const issuable =
 		issuanceAvailability(data).canIssue &&
 		data.availableItems.some((available) => available.id === item.id);
@@ -274,6 +300,24 @@ export function EquipmentItemDetail({
 								{t("settings.equipment.handover.receive", "Record receipt")}
 							</Button>
 						) : null}
+						{current && data.canManage
+							? current.exceptions
+									.filter((exception) => exception.canReceive)
+									.map((exception) => (
+										<ExceptionReceiptButton
+											key={exception.id}
+											exception={exception}
+											disabled={pending}
+											onClick={() =>
+												open({
+													kind: "exception_receipt",
+													assignmentId: current.id,
+													exceptionId: exception.id,
+												})
+											}
+										/>
+									))
+							: null}
 						{item.canClear ? (
 							<Button variant="outline" disabled={pending} onClick={() => confirm("clear_item")}>
 								<IconCircleCheck className="size-4" aria-hidden="true" />

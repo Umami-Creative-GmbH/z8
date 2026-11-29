@@ -142,6 +142,91 @@ describe("Item page (#2103)", () => {
 		expect(await screen.findByRole("dialog")).toBeTruthy();
 	});
 
+	it("offers recovery of a lost item and receipt after a waiver, opening the exception's receipt panel", async () => {
+		const user = userEvent.setup();
+		const exception = {
+			id: "15400000-0000-4000-8000-000000000097",
+			kind: "lost" as const,
+			quantity: 1,
+			receivedQuantity: 0,
+			receivableQuantity: 1,
+			reason: "Left on the train",
+			actorId: "owner",
+			actorName: "Pat Owner",
+			recordedAt: "2026-11-04T12:00:00Z",
+			canReceive: true,
+		};
+		const lost: EquipmentAssignmentView = {
+			...held,
+			canReceive: false,
+			outstanding: false,
+			overdue: false,
+			outstandingQuantity: 0,
+			receivableQuantity: 0,
+			lostQuantity: 1,
+			exceptions: [exception],
+		};
+		page({ inCustody: true, status: "lost" }, { availableItems: [], assignments: [lost] });
+		expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Record recovery" }));
+		const panel = within(await screen.findByRole("dialog"));
+		expect(panel.getByRole("button", { name: "Confirm recovery" })).toBeTruthy();
+		cleanup();
+
+		page(
+			{ inCustody: true },
+			{
+				availableItems: [],
+				assignments: [
+					{
+						...lost,
+						lostQuantity: 0,
+						waivedQuantity: 1,
+						exceptions: [{ ...exception, kind: "waived" }],
+					},
+				],
+			},
+		);
+		expect(screen.queryByRole("button", { name: "Record recovery" })).toBeNull();
+		await user.click(screen.getByRole("button", { name: "Record waived receipt" }));
+		expect(
+			within(await screen.findByRole("dialog")).getByRole("heading", {
+				name: "Receive waived equipment",
+			}),
+		).toBeTruthy();
+	});
+
+	it("offers no exception receipt to a reader who cannot manage equipment", () => {
+		page(
+			{ inCustody: true },
+			{
+				canManage: false,
+				availableItems: [],
+				assignments: [
+					{
+						...held,
+						canReceive: false,
+						exceptions: [
+							{
+								id: "15400000-0000-4000-8000-000000000097",
+								kind: "lost",
+								quantity: 1,
+								receivedQuantity: 0,
+								receivableQuantity: 1,
+								reason: "Left on the train",
+								actorId: "owner",
+								actorName: "Pat Owner",
+								recordedAt: "2026-11-04T12:00:00Z",
+								canReceive: true,
+							},
+						],
+					},
+				],
+			},
+		);
+		expect(screen.queryByRole("button", { name: "Record recovery" })).toBeNull();
+	});
+
 	it("lists retained earlier assignments, each opening its page", () => {
 		page({ inCustody: true }, { availableItems: [], assignments: [held, earlier] });
 		const history = within(screen.getByRole("region", { name: "Earlier assignments" }));
@@ -153,6 +238,77 @@ describe("Item page (#2103)", () => {
 				"https://z8.test",
 			).pathname,
 		).toBe(`/equipment/assignments/${earlier.id}`);
+	});
+
+	it("orders earlier assignments newest first by date, not by assignment ID", () => {
+		const ended = (
+			id: string,
+			holderName: string,
+			issued: string,
+			received: string | null,
+			recordedAt = "2026-11-02T12:00:00Z",
+		): EquipmentAssignmentView => ({
+			...earlier,
+			id,
+			holderName,
+			issue: { ...issue, actualDate: issued, recordedAt },
+			receipt: received
+				? { ...issue, id: `receipt-${id}`, actualDate: received, recordedAt }
+				: null,
+		});
+		// Assignment IDs sort the opposite way to the dates.
+		const newest = ended(
+			"15370000-0000-4000-8000-000000000001",
+			"Newest",
+			"2026-09-01",
+			"2026-10-20",
+		);
+		const sameDayLater = ended(
+			"15370000-0000-4000-8000-000000000002",
+			"Same day, recorded later",
+			"2026-07-01",
+			"2026-08-15",
+			"2026-08-15T16:00:00Z",
+		);
+		const sameDayEarlier = ended(
+			"15370000-0000-4000-8000-000000000003",
+			"Same day, recorded earlier",
+			"2026-07-01",
+			"2026-08-15",
+			"2026-08-15T09:00:00Z",
+		);
+		const unreceived = ended(
+			"15370000-0000-4000-8000-000000000004",
+			"Issue date only",
+			"2026-08-01",
+			null,
+		);
+		const oldest = ended(
+			"15370000-0000-4000-8000-000000000005",
+			"Oldest",
+			"2026-01-05",
+			"2026-02-10",
+		);
+		page(
+			{ inCustody: false },
+			{
+				availableItems: [],
+				assignments: [newest, sameDayLater, sameDayEarlier, unreceived, oldest],
+			},
+		);
+		const history = within(screen.getByRole("region", { name: "Earlier assignments" }));
+		const names = [
+			"Newest",
+			"Same day, recorded later",
+			"Same day, recorded earlier",
+			"Issue date only",
+			"Oldest",
+		];
+		expect(
+			history
+				.getAllByRole("link")
+				.map((link) => names.find((name) => link.textContent?.startsWith(name))),
+		).toEqual(names);
 	});
 
 	it("says when cleanup removed personal history, in the existing wording", () => {
