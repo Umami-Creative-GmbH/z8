@@ -1,0 +1,280 @@
+/**
+ * #2115: mandatory maternity work-ban periods in Scheduling (real PostgreSQL). Without any
+ * organization preference, a shift in a work-ban period is a neutral work-restriction finding that
+ * blocks publishing and editing it in; it cannot be acknowledged. Voiding the record re-judges
+ * published shifts without unpublishing them, and a record entered over published shifts makes
+ * them findings without unpublishing them either.
+ */
+import { Effect, Layer } from "effect";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
+import {
+	ScheduleComplianceService,
+	ScheduleComplianceServiceLive,
+} from "@/lib/effect/services/schedule-compliance.service";
+import {
+	StaffingSuggestionService,
+	StaffingSuggestionServiceLive,
+} from "@/lib/effect/services/staffing-suggestion.service";
+import { WorkPolicyServiceLive } from "@/lib/effect/services/work-policy.service";
+import { shiftDateBounds } from "@/lib/scheduling/shift-date";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { youthSeed } from "../youth/testing/youth-seed";
+import { recordMaternityWorkBan, voidMaternityProtectionRecord } from "./protection-records";
+
+const caller = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+
+vi.mock("@/lib/effect/runtime", async () => {
+	const { Layer } = await import("effect");
+	const { db } = await import("@/db");
+	const { ShiftServiceLive } = await import("@/lib/effect/services/shift.service");
+	const { CoverageServiceLive } = await import("@/lib/effect/services/coverage.service");
+	const { WorkPolicyServiceLive } = await import("@/lib/effect/services/work-policy.service");
+	const { organizationActionStubLayer } = await import("@/test/organization-action");
+	const boundary = organizationActionStubLayer(
+		() => ({
+			userId: caller.userId,
+			activeOrganizationId: caller.organizationId,
+			membershipRole: "owner",
+			employee: null,
+		}),
+		{ db },
+	);
+	return (await import("@/test/effect-runtime")).runtimeModuleOver(
+		Layer.mergeAll(ShiftServiceLive, CoverageServiceLive, WorkPolicyServiceLive).pipe(
+			Layer.provideMerge(boundary),
+		),
+	);
+});
+
+const { publishShifts, upsertShift } =
+	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
+
+const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
+/** Anything that names the law, a rule, a record kind or a fingerprint. */
+const REVEALING = /muschg|maternity|mutterschutz|pregnan|§|work_ban|mandatory|waivable|v1:[0-9a-f]{16}/i;
+
+const complianceLayer = ScheduleComplianceServiceLive.pipe(
+	Layer.provide(WorkPolicyServiceLive),
+	Layer.provide(DatabaseServiceLive),
+);
+const staffingLayer = StaffingSuggestionServiceLive.pipe(
+	Layer.provide(WorkPolicyServiceLive),
+	Layer.provide(DatabaseServiceLive),
+);
+
+describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2115sc");
+	const seed = youthSeed(admin);
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+	let subareaId: string;
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+		subareaId = await seed.subarea(org, owner);
+		caller.userId = owner.userId;
+		caller.organizationId = org.id;
+	});
+	afterAll(fx.cleanup);
+
+	const shift = (
+		who: FixtureEmployee,
+		date: string,
+		startTime: string,
+		endTime: string,
+		status: "draft" | "published" = "draft",
+	) =>
+		seed.shift(org, who, { subareaId, creatorUserId: owner.userId, date, startTime, endTime, status });
+
+	const ban = (who: FixtureEmployee, startsOn: string, endsOn: string) =>
+		recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: who.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn,
+			endsOn,
+		});
+
+	const evaluateWeek = () =>
+		Effect.runPromise(
+			Effect.gen(function* () {
+				const service = yield* ScheduleComplianceService;
+				return yield* service.evaluateScheduleWindow({
+					organizationId: org.id,
+					startDate: shiftDateBounds(WEEK.startDate, org.timezone).start,
+					endDateExclusive: shiftDateBounds(WEEK.endDateExclusive, org.timezone).start,
+					timezone: org.timezone,
+				});
+			}).pipe(Effect.provide(complianceLayer)),
+		);
+
+	const restrictions = async () =>
+		(await evaluateWeek()).findings.filter(
+			(finding) => finding.type === "statutory" && finding.domain === "work_restriction",
+		);
+
+	const shiftStatus = async (id: string) =>
+		(await admin.query<{ status: string }>("select status from shift where id = $1", [id])).rows[0]
+			?.status;
+
+	it("shows a shift in a work-ban period as a neutral work restriction that blocks publishing", async () => {
+		const employee = await fx.employee(org, "protected");
+		await ban(employee, "2027-03-03", "2027-04-20");
+		const before = await shift(employee, "2027-03-02", "08:00", "14:00");
+		// A night shift into the first day of the period: its 00:00–06:00 is inside it.
+		const night = await shift(employee, "2027-03-02", "22:00", "06:00");
+		const inside = await shift(employee, "2027-03-04", "08:00", "14:00");
+
+		const evaluation = await evaluateWeek();
+		const found = await restrictions();
+		expect(found).toEqual([
+			expect.objectContaining({
+				employeeId: employee.employeeId,
+				statutoryKind: "work_restriction",
+				domain: "work_restriction",
+				subjectKey: `shift:${night}`,
+				legalReference: "",
+				restriction: "no_work",
+				summary: { tier: "exceeded", used: { unit: "minutes", value: 360 }, limit: { unit: "minutes", value: 0 } },
+				acknowledgementStatus: null,
+				blocksPublication: true,
+			}),
+			expect.objectContaining({ subjectKey: `shift:${inside}`, blocksPublication: true }),
+		]);
+		expect(JSON.stringify(evaluation)).not.toMatch(REVEALING);
+
+		const refused = await publishShifts(WEEK);
+		expect(refused).toMatchObject({ success: false, code: "ValidationError" });
+		expect(JSON.stringify(refused)).toMatch(/work restriction/);
+		expect(JSON.stringify(refused)).not.toMatch(REVEALING);
+		expect(JSON.stringify(refused)).not.toMatch(/JArbSchG|youth/i);
+		for (const id of [before, night, inside]) expect(await shiftStatus(id)).toBe("draft");
+
+		// Outside the period the same employee's shifts publish.
+		const range = { startDate: "2027-03-01", endDateExclusive: "2027-03-02" };
+		const outside = await shift(employee, "2027-03-01", "08:00", "14:00");
+		const handshake = await publishShifts(range);
+		const published =
+			handshake.success && !handshake.data.published
+				? await publishShifts(range, { evaluationFingerprint: handshake.data.evaluationFingerprint })
+				: handshake;
+		expect(published).toMatchObject({ success: true, data: { published: true } });
+		expect(await shiftStatus(outside)).toBe("published");
+	});
+
+	it("re-judges published shifts when a record is entered or voided, never unpublishing them", async () => {
+		const employee = await fx.employee(org, "published");
+		const published = await shift(employee, "2027-03-04", "08:00", "14:00", "published");
+		expect(await restrictions()).toEqual([]);
+
+		const record = await ban(employee, "2027-03-01", "2027-03-31");
+		expect(await restrictions()).toEqual([
+			expect.objectContaining({ subjectKey: `shift:${published}`, blocksPublication: true }),
+		]);
+		expect(await shiftStatus(published)).toBe("published");
+
+		// Another employee's draft still publishes: the published shift's restriction is not its own.
+		const colleague = await fx.employee(org, "colleague");
+		const draft = await shift(colleague, "2027-03-05", "08:00", "14:00");
+		const handshake = await publishShifts(WEEK);
+		const result =
+			handshake.success && !handshake.data.published
+				? await publishShifts(WEEK, { evaluationFingerprint: handshake.data.evaluationFingerprint })
+				: handshake;
+		expect(result).toMatchObject({ success: true, data: { published: true } });
+		expect(await shiftStatus(draft)).toBe("published");
+
+		await voidMaternityProtectionRecord(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			recordId: record.id,
+			actorUserId: owner.userId,
+		});
+		expect(await restrictions()).toEqual([]);
+		expect(await shiftStatus(published)).toBe("published");
+	});
+
+	it("refuses an edit that moves a published shift into the period, without an override", async () => {
+		const employee = await fx.employee(org, "edited");
+		await ban(employee, "2027-03-04", "2027-03-31");
+		const published = await shift(employee, "2027-03-02", "08:00", "14:00", "published");
+
+		const refused = await upsertShift({
+			id: published,
+			employeeId: employee.employeeId,
+			subareaId,
+			date: "2027-03-05",
+			startTime: "08:00",
+			endTime: "14:00",
+		});
+		expect(refused).toMatchObject({ success: false, code: "ValidationError" });
+		expect(JSON.stringify(refused)).toMatch(/work restriction/);
+		expect(JSON.stringify(refused)).not.toMatch(REVEALING);
+		const { rows } = await admin.query<{ status: string; start_time: string }>(
+			"select status, start_time from shift where id = $1",
+			[published],
+		);
+		expect(rows[0]?.status).toBe("published");
+		expect(await restrictions()).toEqual([]);
+	});
+
+	it("warns Staffing neutrally about a candidate in a work-ban period", async () => {
+		const employee = await fx.employee(org, "candidate");
+		const colleague = await fx.employee(org, "free");
+		await ban(employee, "2027-03-01", "2027-03-31");
+		const suggestions = await Effect.runPromise(
+			Effect.gen(function* () {
+				const service = yield* StaffingSuggestionService;
+				return yield* service.suggestForShift({
+					organizationId: org.id,
+					timezone: org.timezone,
+					candidates: [employee, colleague].map((who, index) => ({
+						employeeId: who.employeeId,
+						displayName: `Candidate ${index}`,
+						isActive: true,
+					})),
+					shift: { subareaId, date: "2027-03-04", startTime: "08:00", endTime: "16:00" },
+				});
+			}).pipe(Effect.provide(staffingLayer)),
+		);
+		const warningsOf = (who: FixtureEmployee) =>
+			suggestions.find((suggestion) => suggestion.employeeId === who.employeeId)?.warnings ?? [];
+		expect(warningsOf(employee)).toContainEqual(
+			expect.objectContaining({ type: "compliance", findingType: "statutory" }),
+		);
+		expect(JSON.stringify(warningsOf(employee))).toMatch(/work_restriction/);
+		expect(warningsOf(colleague)).toEqual([]);
+		expect(JSON.stringify(suggestions)).not.toMatch(REVEALING);
+	});
+
+	it("judges no work for a voided record and none outside the employee's organization", async () => {
+		const employee = await fx.employee(org, "scoped");
+		await shift(employee, "2027-03-04", "08:00", "14:00");
+		const other = await fx.organization("b");
+		// A record cannot name another organization's employee.
+		await expect(
+			recordMaternityWorkBan(db, {
+				organizationId: other.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				banKind: "mandatory",
+				startsOn: "2027-03-01",
+				endsOn: "2027-03-31",
+			}),
+		).rejects.toThrow();
+		expect(await restrictions()).toEqual([]);
+	});
+});

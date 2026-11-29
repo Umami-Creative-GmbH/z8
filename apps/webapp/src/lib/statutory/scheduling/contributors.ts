@@ -1,3 +1,4 @@
+import { maternityScheduleContributor } from "../maternity/maternity-contributor";
 import { apprenticeReleaseScheduleContributor } from "../apprenticeship/release-conflict-contributor";
 import { minijobScheduleContributor } from "../minijob/minijob-schedule-contributor";
 import { onCallScheduleContributor } from "../on-call/contributor";
@@ -23,6 +24,8 @@ export const statutoryScheduleContributors: readonly StatutoryScheduleContributo
 	// #1993 JArbSchG / BBiG
 	jarbschgScheduleContributor,
 	apprenticeReleaseScheduleContributor,
+	// #2058 MuSchG (#2115 onwards)
+	maternityScheduleContributor,
 ];
 
 /**
@@ -35,4 +38,13 @@ export const statutoryScheduleContributors: readonly StatutoryScheduleContributo
 export const statutoryBlockingScheduleContributors: readonly StatutoryScheduleContributor[] = [
 	jarbschgScheduleContributor,
 	apprenticeReleaseScheduleContributor,
+	maternityScheduleContributor,
+];
+
+/**
+ * The blocking monitors no organization preference switches off (#2058): a maternity protection
+ * record always blocks. The edit guard runs only these while the JArbSchG publish block is off.
+ */
+export const alwaysBlockingScheduleContributors: readonly StatutoryScheduleContributor[] = [
+	maternityScheduleContributor,
 ];

@@ -1,7 +1,7 @@
 /**
  * The publish block on edits of published shifts (#1993). Saving a published shift keeps it
  * published, so a new date, time or assignee would go live without the publish gate. While the
- * organization blocks JArbSchG shift publication, the save runs the same statutory check for the
+ * organization blocks JArbSchG shift publication (maternity protection, #2058: always), the save runs the same statutory check for the
  * shift's day before and after the edit, and is refused when it newly blocks publication of the
  * edited shift or of another published shift of the same employee, or deepens such a block past
  * its limit. A blocking breach the edit leaves no worse in its scope (its judged day or week, its
@@ -18,7 +18,10 @@ import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/typ
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { causedBlockingFindings, publishedShiftSubjects } from "./caused-blocking";
-import { statutoryBlockingScheduleContributors } from "./contributors";
+import {
+	alwaysBlockingScheduleContributors,
+	statutoryBlockingScheduleContributors,
+} from "./contributors";
 import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./evaluate";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
@@ -57,7 +60,11 @@ export async function guardPublishedShiftEdit<T>(
 ): Promise<T> {
 	if (!edit.published || !edit.employeeId) return write();
 	const preferences = await loadOrganizationStatutoryPreferences(db, edit.organizationId);
-	if (!preferences.blockJarbschgShiftPublish) return write();
+	// Maternity protection always blocks (#2058); JArbSchG and BBiG only while the organization
+	// blocks JArbSchG shift publication.
+	const contributors = preferences.blockJarbschgShiftPublish
+		? statutoryBlockingScheduleContributors
+		: alwaysBlockingScheduleContributors;
 
 	const employeeId = edit.employeeId;
 	// Before and after are judged on the same days: the shift's day before the save and after it.
@@ -80,7 +87,7 @@ export async function guardPublishedShiftEdit<T>(
 						employeeIds: [employeeId],
 						now: edit.now,
 					},
-					statutoryBlockingScheduleContributors,
+					contributors,
 				)),
 			);
 		}
