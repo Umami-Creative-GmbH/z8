@@ -143,6 +143,12 @@
         },
         "title": "Mitarbeiteransprüche"
       },
+      "expiryRules": {
+        "description": "Gilt für jedes Urlaubsjahr, das unter dieser Richtlinie erworben wird, auch für übertragenen Urlaub, nachdem Mitarbeiter in eine andere Richtlinie wechseln, sowie für den gesetzlichen Urlaubsanspruch an den Tagen, für die diese Richtlinie gilt. Bis Sie entscheiden, bleiben nicht genommene Tage offen und es wird kein gesetzlicher Anspruch nach deutschem Recht angewendet. Die Festlegung kann später nicht geändert werden.",
+        "germanHelp": "Es gilt der gesetzliche Urlaubsanspruch nach deutschem Recht, etwa der Mindesturlaub für Jugendliche (§ 19 JArbSchG). Nicht genommene Tage werden vollständig übertragen und verfallen nicht mit der Übertragungsgrenze oder Frist der Richtlinie. Sie verfallen erst, wenn der Mitarbeiter rechtzeitig aufgefordert wurde, sie zu nehmen, und auf den Verfall hingewiesen wurde.",
+        "germanOption": "Deutsche Urlaubsregeln (Anspruch und Verfall)",
+        "title": "Urlaubsregeln für „{name}“"
+      },
       "historical": {
         "afternoon": "Nachmittag",
         "confirm": "Geprüfte Gesamtsumme speichern",

@@ -11,10 +11,12 @@ import { Temporal } from "temporal-polyfill";
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	type EmploymentStint,
+	employmentMonthEnd,
 	employmentsInYear,
 	FIRST_WORKING_WEEK_YEAR,
 	REFERENCE_WORKING_DAYS_PER_WEEK,
 	resolveVacationAllowance,
+	roundHalfDayUp,
 	yearShare,
 } from "../prorated-allowance";
 import type { SevereDisabilityPeriodDates } from "./dates";
@@ -231,19 +233,4 @@ function workingWeekOver(weeks: readonly WorkingWeekSpan[], range: Range): numbe
 			share;
 	}
 	return weight === 0 ? 0 : days / weight;
-}
-
-/**
- * The last day of the `count`th month counted from `start`, like an employment month
- * (BGB §§ 187(2), 188(2)-(3)): 1 Jul → 31 Jul; 15 Oct → 14 Nov; 31 Jan → 28 Feb.
- */
-function employmentMonthEnd(start: PlainDate, count: number): PlainDate {
-	const sameDay = start.add({ months: count });
-	return sameDay.day < start.day ? sameDay : sameDay.subtract({ days: 1 });
-}
-
-/** § 208 Abs. 2 SGB IX: a fraction of ½ day or more becomes a whole day; smaller ones stay. */
-function roundHalfDayUp(days: number): number {
-	const whole = Math.floor(days + 1e-9);
-	return days - whole >= 0.5 - 1e-9 ? whole + 1 : Math.round(days * 100) / 100;
 }

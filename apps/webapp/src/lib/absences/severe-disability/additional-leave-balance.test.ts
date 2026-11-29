@@ -98,6 +98,20 @@ describe("additional leave in the vacation balance (§ 208 SGB IX)", () => {
 		},
 	);
 
+	it("adds to a youth minimum's statutory share under separate terms for extra days", () => {
+		// A 30-day policy whose youth minimum (25 days) is the statutory share, plus 5 § 208 days.
+		const leave = ownYearLeave(2026, 30, {
+			earningPolicyId: "policy",
+			classification: { expiryRules: "german", extraDaysSeparateTerms: true },
+			statutoryDays: 25,
+			additionalLeave: { days: 5, earningPolicyId: "policy" },
+		});
+		expect(leave.map((item) => [item.portion, item.capacity])).toEqual([
+			["statutory", 30],
+			["extra", 5],
+		]);
+	});
+
 	it("caps the § 208 portion at the year's own days", () => {
 		const leave = ownYearLeave(2026, -4, {
 			earningPolicyId: "own-terms",

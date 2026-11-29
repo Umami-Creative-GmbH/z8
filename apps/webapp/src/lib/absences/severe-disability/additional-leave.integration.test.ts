@@ -386,6 +386,29 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		});
 	});
 
+	it("adds to a minor's youth minimum in the statutory portion under separate terms", async () => {
+		// 15 on 1 January 2026: 30 Werktage are 25 days on a five-day week (#2135), plus 5 § 208 days.
+		await vacationPolicy("german", { separateTerms: true });
+		await fixture.pool.query("update employee set birthday=$1 where id=$2", [
+			new Date("2010-06-01T00:00:00.000Z"),
+			worker.employeeId,
+		]);
+		await recordStatus("2024-05-01");
+
+		const result = await balancesOf();
+		expect(result.additionalLeave.get(worker.employeeId)?.balance).toMatchObject({
+			allowanceDays: 30,
+			totalDays: 35,
+		});
+		const own = result.yearLeave.get(worker.employeeId)?.leave ?? [];
+		expect(own.map(({ portion, protection, capacity }) => [portion, protection, capacity])).toEqual(
+			[
+				["statutory", "german_protection", 30],
+				["extra", "separate_terms", 5],
+			],
+		);
+	});
+
 	it("lets a request draw on the days and refuses one beyond the combined balance", async () => {
 		await vacationPolicy("german");
 		await recordStatus("2024-05-01");

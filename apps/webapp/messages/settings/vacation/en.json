@@ -143,6 +143,12 @@
         },
         "title": "Employee Allowances"
       },
+      "expiryRules": {
+        "description": "Applies to every year of leave earned under this policy, including leave carried after employees move to another policy, and to the statutory leave entitlement on the dates the policy applies. Until you decide, unused days stay outstanding and no German statutory entitlement is applied. You cannot change the designation later.",
+        "germanHelp": "German statutory leave entitlement applies, such as the minimum leave for minors (§ 19 JArbSchG). Unused days carry over in full and do not lapse at the policy's carryover cap or deadline. They lapse only once the employee was asked in time to take them and warned that they would lapse.",
+        "germanOption": "German leave rules (entitlement and expiry)",
+        "title": "Leave rules for \"{name}\""
+      },
       "historical": {
         "afternoon": "Afternoon",
         "confirm": "Save reviewed total",

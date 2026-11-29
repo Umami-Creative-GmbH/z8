@@ -2,15 +2,10 @@ import "server-only";
 
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "../absence-days-resolver";
-import { loadLeaveExpiryClassifications } from "../earning-year-leave-store";
 import { type EmploymentStint, FIRST_WORKING_WEEK_YEAR } from "../prorated-allowance";
 import type { EmployeeVacationPolicyPeriod } from "../vacation-policy-history";
 import type { WeightedVacationPolicy } from "../weighted-vacation-policy";
-import {
-	type AdditionalLeaveEntitlement,
-	additionalLeaveForYear,
-	type DateSpan,
-} from "./additional-leave";
+import { type AdditionalLeaveEntitlement, additionalLeaveForYear } from "./additional-leave";
 import { loadEmployeesPeriodsBetween } from "./store";
 
 /**
@@ -20,8 +15,9 @@ import { loadEmployeesPeriodsBetween } from "./store";
  * additional leave are keys. Server-side and without an actor: callers show the component only to
  * the employee and to holders of the severe disability permission (`revealAdditionalLeave`).
  *
- * The German designation is read from the policies' expiry classification (#2057, #2080), the
- * same designation #2135 carries on each allowance rate as `germanStatutoryEntitlement`.
+ * The German designation is #2135's: the allowance rates flagged `germanStatutoryEntitlement`
+ * give the designated dates, and the designated policies name the one the days were earned
+ * under (the last in the year).
  *
  * Seams for later tickets: days HR states were already granted (#2140) are subtracted from
  * `days` per year; committed years (#2141) never recompute from here, they are reviewed.
@@ -31,39 +27,27 @@ export async function loadAdditionalLeave(
 	input: {
 		organizationId: string;
 		year: number;
-		/** `vacationPolicyCalculationsEnabled` for the organization and year. */
-		policyCalculationsEnabled: boolean;
+		/**
+		 * The policies designated for German leave rules, as the store passes them to the weighted
+		 * policy; undefined outside the vacation policy calculation rollout gate.
+		 */
+		germanStatutoryPolicyIds: ReadonlySet<string> | undefined;
 		periods: ReadonlyMap<string, readonly EmployeeVacationPolicyPeriod[]>;
 		policies: ReadonlyMap<string, WeightedVacationPolicy>;
 		employments: ReadonlyMap<string, { employments: readonly EmploymentStint[] }>;
 	},
 ): Promise<Map<string, AdditionalLeaveEntitlement>> {
 	const result = new Map<string, AdditionalLeaveEntitlement>();
-	if (!input.policyCalculationsEnabled || input.year < FIRST_WORKING_WEEK_YEAR) return result;
-	const employeeIds = [...input.policies.keys()];
+	const german = input.germanStatutoryPolicyIds;
+	if (!german?.size || input.year < FIRST_WORKING_WEEK_YEAR) return result;
 	const rows = await loadEmployeesPeriodsBetween(database, {
 		organizationId: input.organizationId,
-		employeeIds,
+		employeeIds: [...input.policies.keys()],
 		from: `${input.year}-01-01`,
 		until: `${input.year}-12-31`,
 	});
-	if (rows.length === 0) return result;
-	const statusByEmployee = Map.groupBy(rows, (row) => row.employeeId);
-	const classifications = await loadLeaveExpiryClassifications(database, {
-		organizationId: input.organizationId,
-		policyIds: [...statusByEmployee.keys()].flatMap((employeeId) =>
-			(input.periods.get(employeeId) ?? []).map((period) => policyIdOf(period)),
-		),
-	});
-	for (const [employeeId, status] of statusByEmployee) {
-		const germanPeriods = (input.periods.get(employeeId) ?? []).filter((period) => {
-			const policyId = policyIdOf(period);
-			return policyId !== undefined && classifications.get(policyId)?.expiryRules === "german";
-		});
-		const germanDates: DateSpan[] = germanPeriods.map(({ startDate, endDate }) => ({
-			startDate,
-			endDate,
-		}));
+	for (const [employeeId, status] of Map.groupBy(rows, (row) => row.employeeId)) {
+		const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
 		const leave = additionalLeaveForYear({
 			year: input.year,
 			statusPeriods: status.map((row) => ({
@@ -71,18 +55,18 @@ export async function loadAdditionalLeave(
 				validUntil: row.validUntil === null ? null : parsePlainDate(row.validUntil),
 			})),
 			employments: input.employments.get(employeeId)?.employments ?? [],
-			germanDates,
-			workingWeeks: input.policies.get(employeeId)?.allowanceRates,
+			germanDates: rates
+				.filter((rate) => rate.germanStatutoryEntitlement)
+				.map(({ startDate, endDate }) => ({ startDate, endDate })),
+			workingWeeks: rates,
 		});
-		if (leave && leave.days > 0) {
-			const earningPolicy = germanPeriods
+		if (!leave || leave.days <= 0) continue;
+		const earningPolicyId =
+			(input.periods.get(employeeId) ?? [])
 				.toSorted((a, b) => a.endDate.localeCompare(b.endDate))
-				.at(-1);
-			result.set(employeeId, {
-				...leave,
-				earningPolicyId: earningPolicy ? (policyIdOf(earningPolicy) ?? null) : null,
-			});
-		}
+				.map((period) => policyIdOf(period))
+				.findLast((policyId) => policyId !== undefined && german.has(policyId)) ?? null;
+		result.set(employeeId, { ...leave, earningPolicyId });
 	}
 	return result;
 }

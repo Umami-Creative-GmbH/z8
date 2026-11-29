@@ -22,7 +22,7 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
-import type { ProratedAllowance } from "./prorated-allowance";
+import { type ProratedAllowance, type ProratedEmployment, roundDaysUp } from "./prorated-allowance";
 import type { AdditionalLeave } from "./severe-disability/additional-leave";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
@@ -95,11 +95,71 @@ export interface OwnYearLeaveTerms {
 }
 
 /**
+ * The statutory days of the year's own leave (`OwnYearLeaveTerms.statutoryDays`): the share of
+ * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
+ * is that minimum's share of the full allowance, applied to the earned days; in a prorated year
+ * the sum of each employment's statutory part (the whole minimum once it is floor-eligible:
+ * waiting period complete, not leaving by 30 June), capped at one statutory minimum for the year
+ * and rounded once; never more than the earned days; a youth minimum is statutory, never
+ * extra contractual leave. Without one, the policy's ratio of statutory to annual days applies.
+ * A custom allowance is final, so its statutory days stay the statutory minimum.
+ */
+export function ownYearStatutoryDays(input: {
+	policy: { defaultAnnualDays: string; statutoryMinimumDays: string };
+	allowance: ProratedAllowance;
+	/** The year's earned own days: the allowance and the accrual to date. */
+	earnedDays: number;
+}): number {
+	const { allowance, earnedDays } = input;
+	const custom = allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance";
+	const effective = allowance.statutoryMinimum;
+	if (effective?.youth) {
+		if (custom) return effective.days;
+		// Each employment's own statutory part, so a later one never reclassifies an earlier floor.
+		const share =
+			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
+		const statutory =
+			allowance.reason.kind === "prorated"
+				? statutoryDaysOfEmployments(allowance.reason.employments, effective.days)
+				: share * earnedDays;
+		const clamped = Math.max(0, Math.min(earnedDays, statutory));
+		// Rounded like the allowance: upwards once where the youth minimum raised it, so an
+		// allowance that is all youth minimum never leaves 0.01 day as extra leave.
+		return effective.youth.raisedAllowance ? roundDaysUp(clamped) : round2(clamped);
+	}
+	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
+	const annual = Number(input.policy.defaultAnnualDays);
+	if (custom) return statutoryMinimum;
+	return annual > 0 ? (statutoryMinimum / annual) * earnedDays : statutoryMinimum;
+}
+
+/**
+ * The statutory days of a prorated year's employments: their statutory parts summed, but never
+ * more than one statutory minimum for the year (§ 6 Abs. 1 BUrlG rules out a second statutory
+ * entitlement in the same calendar year). That minimum is the year's effective statutory minimum,
+ * or a floor-eligible employment's own full minimum when it is larger.
+ */
+function statutoryDaysOfEmployments(
+	employments: readonly ProratedEmployment[],
+	yearMinimum: number,
+): number {
+	const sum = employments.reduce((total, employment) => total + employment.statutoryDays, 0);
+	const flooredMinimum = Math.max(
+		0,
+		...employments
+			.filter((employment) => employment.floorEligible)
+			.map((employment) => employment.statutoryDays),
+	);
+	return Math.min(sum, Math.max(yearMinimum, flooredMinimum));
+}
+
+/**
  * The year's own earned days as earning-year leave, split only under separate terms. The
  * additional leave for severe disability is statutory and German-protected: under a German
  * earning policy it joins the statutory (or the whole) portion, which already has that
- * protection; under any other earning policy it is a statutory portion of its own, under the
- * German-designated policy it was earned under, capped at the year's own days.
+ * protection, on top of the statutory days (youth minimum included); under any other earning
+ * policy it is a statutory portion of its own, under the German-designated policy it was earned
+ * under, capped at the year's own days.
  */
 export function ownYearLeave(
 	year: number,

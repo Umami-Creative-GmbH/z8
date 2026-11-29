@@ -81,8 +81,9 @@ export function VacationPolicyExpiryBadge({
 }
 
 /**
- * HR designates once whether German leave-expiry rules apply to a policy's leave. Unclassified
- * leave stays outstanding; German rules protect statutory and extra days alike unless HR records
+ * HR designates once whether German leave rules apply to a policy's leave: German statutory
+ * entitlement, such as the youth minimum (#2135), and German leave expiry. Unclassified leave
+ * stays outstanding; German rules protect statutory and extra days alike unless HR records
  * separate terms for the extra days.
  */
 export function VacationPolicyExpiryClassificationPanel({
@@ -136,14 +137,14 @@ export function VacationPolicyExpiryClassificationPanel({
 			<ActionPanelContent>
 				<ActionPanelHeader>
 					<ActionPanelTitle>
-						{t("settings.vacation.expiryRules.title", 'Leave-expiry rules for "{name}"', {
+						{t("settings.vacation.expiryRules.title", 'Leave rules for "{name}"', {
 							name: policy.name,
 						})}
 					</ActionPanelTitle>
 					<ActionPanelDescription>
 						{t(
 							"settings.vacation.expiryRules.description",
-							"Applies to every year of leave earned under this policy, including leave carried after employees move to another policy. Until you decide, unused days stay outstanding. You cannot change the designation later.",
+							"Applies to every year of leave earned under this policy, including leave carried after employees move to another policy, and to the statutory leave entitlement on the dates the policy applies. Until you decide, unused days stay outstanding and no German statutory entitlement is applied. You cannot change the designation later.",
 						)}
 					</ActionPanelDescription>
 				</ActionPanelHeader>
@@ -168,13 +169,13 @@ export function VacationPolicyExpiryClassificationPanel({
 											<Label htmlFor="expiryRulesGerman">
 												{t(
 													"settings.vacation.expiryRules.germanOption",
-													"German leave-expiry rules",
+													"German leave rules (entitlement and expiry)",
 												)}
 											</Label>
 											<p className="text-sm text-muted-foreground">
 												{t(
 													"settings.vacation.expiryRules.germanHelp",
-													"Unused days carry over in full and do not lapse at the policy's carryover cap or deadline. They lapse only once the employee was asked in time to take them and warned that they would lapse.",
+													"German statutory leave entitlement applies, such as the minimum leave for minors (§ 19 JArbSchG). Unused days carry over in full and do not lapse at the policy's carryover cap or deadline. They lapse only once the employee was asked in time to take them and warned that they would lapse.",
 												)}
 											</p>
 										</div>

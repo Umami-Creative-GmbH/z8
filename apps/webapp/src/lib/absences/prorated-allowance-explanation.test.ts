@@ -23,6 +23,8 @@ function employment(overrides: Partial<ProratedEmployment>): ProratedEmployment 
 		employmentMonths: 0,
 		days: 0,
 		floorApplied: false,
+		floorEligible: false,
+		statutoryDays: 0,
 		...overrides,
 	};
 }
@@ -108,6 +110,8 @@ describe("explainVacationAllowance", () => {
 						employmentMonths: 10,
 						days: 25,
 						floorApplied: false,
+						floorEligible: false,
+						statutoryDays: 25,
 					}),
 				]),
 			),
@@ -121,6 +125,8 @@ describe("explainVacationAllowance", () => {
 						employmentMonths: 8,
 						days: 20,
 						floorApplied: true,
+						floorEligible: true,
+						statutoryDays: 20,
 					}),
 				]),
 			),
