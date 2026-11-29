@@ -51,7 +51,8 @@
           "rule": {
             "standard": "Standardzeitraum (§ 3 ArbZG)",
             "nightWorker": "Zeitraum für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)"
-          }
+          },
+          "deviation": "Zeitraum nach § 7 ArbZG festgelegt durch: {agreement}"
         },
         "severity": {
           "critical": "Kritisch"
@@ -808,7 +809,18 @@
           "title": "Gesetzliche Warnungseinstellungen",
           "warning": "Warnung bei",
           "warningBelowCritical": "Der Warnprozentsatz muss unter dem kritischen Prozentsatz liegen.",
-          "warningHelp": "Anteil einer gesetzlichen Grenze, bei dem eine Warnung ausgelöst wird."
+          "warningHelp": "Anteil einer gesetzlichen Grenze, bei dem eine Warnung ausgelöst wird.",
+          "arbzgDeviation": "Tarifvertrag oder Betriebsvereinbarung anwenden (§ 7 ArbZG)",
+          "arbzgDeviationHelp": "Gesetzlich darf die Arbeitszeit im Durchschnitt von 24 Wochen, für Nachtarbeitnehmer von 4 Wochen, 8 Stunden je Werktag nicht überschreiten. Ein Tarifvertrag oder eine darauf beruhende Betriebsvereinbarung kann andere Ausgleichszeiträume festlegen. Sie gelten dann für jede Woche in Prüfungen & Konflikte, und jede Auffälligkeit nennt die Vereinbarung.",
+          "arbzgDeviationReference": "Vereinbarung und Öffnungsklausel",
+          "arbzgDeviationReferenceHelp": "Zum Beispiel: Manteltarifvertrag Metall NRW, § 3 Nr. 2.",
+          "arbzgDeviationReferenceRequired": "Nennen Sie den Tarifvertrag oder die Betriebsvereinbarung und die Öffnungsklausel.",
+          "arbzgDeviationStandard": "Ausgleichszeitraum",
+          "arbzgDeviationStandardHelp": "Gilt auch für Nachtarbeitnehmer, deren Zeitraum keine Nachtarbeit enthält.",
+          "arbzgDeviationNightWorker": "Nachtarbeitnehmer",
+          "arbzgDeviationNightWorkerHelp": "Nachtarbeitnehmer, deren Zeitraum Nachtarbeit enthält.",
+          "arbzgDeviationWeeksRange": "Geben Sie ganze Wochen von 1 bis 52 ein.",
+          "arbzgDeviationWeeksUnit": "Wochen"
         },
         "showHistory": "Frühere Werte anzeigen",
         "status": {

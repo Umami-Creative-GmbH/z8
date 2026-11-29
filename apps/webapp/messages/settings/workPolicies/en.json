@@ -51,7 +51,8 @@
           "rule": {
             "standard": "standard window (§ 3 ArbZG)",
             "nightWorker": "night-worker window (§ 6 Abs. 2 ArbZG)"
-          }
+          },
+          "deviation": "Window set under § 7 ArbZG by: {agreement}"
         },
         "severity": {
           "critical": "Critical"
@@ -808,7 +809,18 @@
           "title": "Statutory warning settings",
           "warning": "Warning at",
           "warningBelowCritical": "The warning percentage must be below the critical percentage.",
-          "warningHelp": "Share of a statutory limit that raises a warning."
+          "warningHelp": "Share of a statutory limit that raises a warning.",
+          "arbzgDeviation": "Apply a collective or works agreement (§ 7 ArbZG)",
+          "arbzgDeviationHelp": "By law, working time averages 8 hours per working day over 24 weeks, or 4 weeks for night workers. A collective agreement, or a works agreement it permits, may set other periods. They then judge every week in Reviews & Conflicts, and each finding names the agreement.",
+          "arbzgDeviationReference": "Agreement and enabling clause",
+          "arbzgDeviationReferenceHelp": "For example: Collective agreement for the metal industry NRW, § 3 No. 2.",
+          "arbzgDeviationReferenceRequired": "Name the collective or works agreement and its enabling clause.",
+          "arbzgDeviationStandard": "Averaging window",
+          "arbzgDeviationStandardHelp": "Also judges night workers whose window holds no night work.",
+          "arbzgDeviationNightWorker": "Night workers",
+          "arbzgDeviationNightWorkerHelp": "Night workers whose window holds night work.",
+          "arbzgDeviationWeeksRange": "Enter whole weeks from 1 to 52.",
+          "arbzgDeviationWeeksUnit": "weeks"
         },
         "showHistory": "Show earlier values",
         "status": {
