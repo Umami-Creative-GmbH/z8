@@ -15,8 +15,9 @@ import {
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
 } from "@/lib/organization/personal-details/personal-details";
-import type { ChildChanges } from "@/lib/organization/personal-details/child";
+import { childChangesOf } from "@/lib/organization/personal-details/child";
 import { HEALTH_INSURANCE_KINDS } from "@/lib/organization/personal-details/health-insurance";
+import type { HomeAddressInput } from "@/lib/organization/personal-details/home-address";
 import {
 	CHILD_REMOVAL_REASONS,
 	PERSONAL_DETAILS_PARTS,
@@ -142,12 +143,7 @@ const homeAddressChangeSchema = z.object({
 });
 
 /** The home address a change or a request enters, as the module takes it. */
-function homeAddressOf(
-	input: Pick<
-		z.infer<typeof homeAddressChangeSchema>,
-		"street" | "additionalLine" | "postalCode" | "city" | "country"
-	>,
-) {
+function homeAddressOf(input: HomeAddressInput): HomeAddressInput {
 	return {
 		street: input.street,
 		additionalLine: input.additionalLine,
@@ -349,16 +345,6 @@ function childOf(input: z.infer<typeof childSchema>) {
 		dateOfBirth: input.dateOfBirth,
 		gender: input.gender,
 	};
-}
-
-/** The fields a correction enters, as the module takes them: none it left out. */
-function childChangesOf(input: z.infer<typeof childChangesSchema>): ChildChanges {
-	const changes: ChildChanges = {};
-	if (input.firstName !== undefined) changes.firstName = input.firstName;
-	if (input.lastName !== undefined) changes.lastName = input.lastName;
-	if (input.dateOfBirth !== undefined) changes.dateOfBirth = input.dateOfBirth;
-	if (input.gender !== undefined) changes.gender = input.gender;
-	return changes;
 }
 
 /** A decider records a child of the employee (#2109). */

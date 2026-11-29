@@ -240,8 +240,9 @@ type OwnPersonalDetailsRequestFields = {
 
 /**
  * One of the employee's own requests, as they see it: the asked value in full;
- * no health insurance value while they are an External Contractor, whose health
- * insurance is hidden (the request can still be withdrawn).
+ * no health insurance value, note or decision reason while they are an External
+ * Contractor, whose health insurance is hidden (the request can still be
+ * withdrawn).
  */
 export type OwnPersonalDetailsRequest = OwnPersonalDetailsRequestFields &
 	(
@@ -286,7 +287,8 @@ type PersonalDetailsRequestCardFields = {
  * A request as a decider sees it in the approval inbox: the value in force on
  * its valid-from, which approving it replaces, next to the asked one. IBANs are masked to their last four characters; health
  * insurance is shown in full, as everywhere a decider sees it, except while the
- * employee is an External Contractor: then none is shown.
+ * employee is an External Contractor: then neither it nor the employee's note is
+ * shown.
  */
 export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
 	((DatedPersonalDetailsRequestCard & { validFrom: string }) | PersonalDetailsChildRequestCard);
@@ -330,8 +332,8 @@ type DatedPersonalDetailsRequestCard =
 			part: "health_insurance";
 			/**
 			 * The employee became an External Contractor after asking: their health
-			 * insurance is hidden, current and asked alike, and the request can be
-			 * rejected but not approved.
+			 * insurance is hidden, current and asked alike, with the request's note
+			 * (`reason` is null), and the request can be rejected but not approved.
 			 */
 			externalContractor: true;
 			current: null;

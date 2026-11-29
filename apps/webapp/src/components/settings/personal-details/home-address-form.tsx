@@ -21,9 +21,14 @@ import {
 } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import {
+	ADDITIONAL_LINE_MAX_LENGTH,
+	CITY_MAX_LENGTH,
 	HOME_ADDRESS_COUNTRIES,
 	type HomeAddressErrors,
+	type HomeAddressInput,
+	POSTAL_CODE_MAX_LENGTH,
 	parseHomeAddress,
+	STREET_MAX_LENGTH,
 } from "@/lib/organization/personal-details/home-address";
 import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
 import { parseValidFrom } from "@/lib/organization/personal-details/validation";
@@ -31,13 +36,9 @@ import { formatCountry } from "@/lib/travel-expenses/country-name";
 import { fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
-type HomeAddressFormValues = {
+/** Every address field as typed, a blank optional one as empty text. */
+type HomeAddressFormValues = Record<keyof HomeAddressInput, string> & {
 	validFrom: string;
-	street: string;
-	additionalLine: string;
-	postalCode: string;
-	city: string;
-	country: string;
 	/** Request mode only: the employee's optional note for the decider. */
 	reason: string;
 };
@@ -104,18 +105,11 @@ export function HomeAddressForm({
 			reason: "",
 		} satisfies HomeAddressFormValues as HomeAddressFormValues,
 		onSubmit: async ({ value }) => {
-			const address = {
-				validFrom: value.validFrom,
-				street: value.street,
-				additionalLine: value.additionalLine,
-				postalCode: value.postalCode,
-				city: value.city,
-				country: value.country,
-			};
+			const { reason, ...address } = value;
 			await submit(
 				async () =>
 					target.mode === "request"
-						? await requestOwnHomeAddressChange({ ...address, reason: value.reason })
+						? await requestOwnHomeAddressChange({ ...address, reason })
 						: await changeEmployeeHomeAddress({ ...address, employeeId: target.employeeId }),
 				{
 					saved: (data) =>
@@ -155,7 +149,7 @@ export function HomeAddressForm({
 	};
 
 	const textField = (
-		name: "street" | "additionalLine" | "postalCode" | "city",
+		name: Exclude<AddressField, "country">,
 		label: string,
 		options: { required?: boolean; autoComplete: string; maxLength: number; wide?: boolean },
 	) => (
@@ -212,12 +206,12 @@ export function HomeAddressForm({
 				{textField(
 					"street",
 					t("settings.personalDetails.homeAddress.street", "Street and house number"),
-					{ autoComplete: "address-line1", maxLength: 200, wide: true },
+					{ autoComplete: "address-line1", maxLength: STREET_MAX_LENGTH, wide: true },
 				)}
 				{textField(
 					"additionalLine",
 					t("settings.personalDetails.homeAddress.additionalLine", "Additional line (optional)"),
-					{ autoComplete: "address-line2", maxLength: 200, wide: true },
+					{ autoComplete: "address-line2", maxLength: ADDITIONAL_LINE_MAX_LENGTH, wide: true },
 				)}
 				{textField(
 					"postalCode",
@@ -225,13 +219,13 @@ export function HomeAddressForm({
 					{
 						required: true,
 						autoComplete: "postal-code",
-						maxLength: 40,
+						maxLength: POSTAL_CODE_MAX_LENGTH,
 					},
 				)}
 				{textField("city", t("settings.personalDetails.homeAddress.city", "City"), {
 					required: true,
 					autoComplete: "address-level2",
-					maxLength: 200,
+					maxLength: CITY_MAX_LENGTH,
 				})}
 				<form.Field name="country" validators={addressValidators("country")}>
 					{(field) => (

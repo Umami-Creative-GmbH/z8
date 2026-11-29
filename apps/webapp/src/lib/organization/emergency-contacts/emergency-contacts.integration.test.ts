@@ -484,6 +484,17 @@ describe("emergency contacts", () => {
 			await expectReadOnly(lead);
 		});
 
+		it("lets the team lead of the employee's primary team read them, with no team membership row", async () => {
+			const lead = await fixture.seedEmployee({ organizationId });
+			const primaryTeam = await createTeam(lead);
+			// Invitation provisioning sets the primary team on the employee only.
+			await fixture.pool.query("update employee set team_id = $1 where id = $2", [
+				primaryTeam,
+				worker.employeeId,
+			]);
+			await expectReadOnly(lead);
+		});
+
 		async function expectNothing(viewer: SeededEmployee) {
 			expect(await read(viewer, worker)).toBeNull();
 			await expect(save(viewer, worker, { emergencyContacts: [] })).rejects.toMatchObject({

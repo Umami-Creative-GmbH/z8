@@ -669,7 +669,7 @@ describe("personal data export: Employment additions (#811 review)", () => {
 				    null, null, null, false),
 				   ($1, $2, 'child', 'approved', null,
 				    '{"firstName":"Leo","lastName":null,"dateOfBirth":"2022-09-15","gender":null}',
-				    null, 'add', null, null, 't811e-ada', '2026-11-14T08:00:00Z',
+				    null, 'add', $5, null, 't811e-ada', '2026-11-14T08:00:00Z',
 				    '2026-11-15T08:00:00Z', 't811e-olga', null, false),
 				   ($1, $2, 'child', 'open',
 				    '{"firstName":"Mia","lastName":"King","dateOfBirth":"2018-04-01","gender":"female"}',
@@ -680,7 +680,7 @@ describe("personal data export: Employment additions (#811 review)", () => {
 				    '{"firstName":"Noah","lastName":"King","dateOfBirth":"2020-02-02","gender":"male"}',
 				    null, null, 'remove', $4, 'Recorded on the wrong employee t811e', 't811e-ada',
 				    '2026-11-17T08:00:00Z', '2026-11-18T08:00:00Z', 't811e-olga', null, false)`,
-				[ORG, ids.ada, child.mia, child.removed],
+				[ORG, ids.ada, child.mia, child.removed, child.leo],
 			);
 			await admin.query(
 				`insert into employee_emergency_contact
@@ -846,7 +846,7 @@ describe("personal data export: Employment additions (#811 review)", () => {
 						id: added?.id,
 						status: "approved",
 						action: "add",
-						child_id: null,
+						child_id: child.leo,
 						original_first_name: null,
 						original_last_name: null,
 						original_date_of_birth: null,
