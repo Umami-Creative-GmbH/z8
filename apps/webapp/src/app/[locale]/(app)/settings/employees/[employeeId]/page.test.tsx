@@ -251,6 +251,48 @@ describe("EmployeeDetailPage viewer settings access", () => {
 			expect(mockState.getEmployeeEquipment).not.toHaveBeenCalled();
 		});
 
+		it("describes what the card shows, health insurance only when the employee holds one", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
+			mockState.employeeDisplayNames.mockResolvedValue(new Map());
+			mockState.readPersonalDetails.mockResolvedValueOnce({
+				...deciderView,
+				healthInsurance: { current: null, history: [] },
+			});
+			const { unmount } = render(await content());
+			expect(
+				screen.getByText(
+					"The bank account and health insurance on file for this employee. The employee is told about every change.",
+				),
+			).toBeTruthy();
+			unmount();
+
+			// An External Contractor has no health insurance: the card shows none.
+			mockState.readPersonalDetails.mockResolvedValueOnce({
+				...deciderView,
+				healthInsurance: null,
+			});
+			render(await content());
+			expect(
+				screen.getByText(
+					"The bank account on file for this employee. The employee is told about every change.",
+				),
+			).toBeTruthy();
+		});
+
+		it("bounds its content at the settings measure, as the full employee page does", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
+			mockState.employeeDisplayNames.mockResolvedValue(new Map());
+			mockState.readPersonalDetails.mockResolvedValue(deciderView);
+
+			const { container } = render(await content());
+
+			const measure = container.querySelector(".page-frame > .page-measure");
+			expect(measure?.contains(screen.getByRole("heading", { level: 1 }))).toBe(true);
+			expect(measure?.contains(screen.getByRole("region", { name: "Personal details card" }))).toBe(
+				true,
+			);
+		});
+
 		it("gives a manager outside the employee's scope the personal details their grant covers", async () => {
 			mockState.getCurrentSettingsAccess.mockResolvedValue({
 				...member,
