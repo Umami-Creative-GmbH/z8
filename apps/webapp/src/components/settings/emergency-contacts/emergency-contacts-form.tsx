@@ -76,8 +76,13 @@ export function EmergencyContactsForm({
 			: t("settings.emergencyContacts.savedOwn", "Emergency contacts saved.");
 	};
 
-	const form = useForm({
-		defaultValues: {
+	// The draft is of the contacts as they were when it started: it is saved
+	// against that revision, so a refresh while it is open can't make an old draft
+	// overwrite newer contacts; the server refuses it as stale instead.
+	const [draft] = useState(() => ({
+		employeeId: view.employeeId,
+		revision: view.revision,
+		values: {
 			emergencyContacts: view.emergencyContacts.map(({ id, name, relationship, phoneNumber }) => ({
 				id,
 				name,
@@ -86,13 +91,17 @@ export function EmergencyContactsForm({
 			})),
 			privatePhoneNumber: view.privatePhoneNumber ?? "",
 		} satisfies FormValues as FormValues,
+	}));
+
+	const form = useForm({
+		defaultValues: draft.values,
 		onSubmit: async ({ value }) => {
 			setError(null);
 			setServerErrors({});
 			try {
 				const result = await saveEmployeeEmergencyContacts({
-					employeeId: view.employeeId,
-					revision: view.revision,
+					employeeId: draft.employeeId,
+					revision: draft.revision,
 					emergencyContacts: value.emergencyContacts,
 					privatePhoneNumber: value.privatePhoneNumber,
 				});

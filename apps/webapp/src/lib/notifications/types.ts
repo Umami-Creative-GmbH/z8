@@ -176,6 +176,21 @@ export function hasMandatoryEmail(type: NotificationType): boolean {
 	return type === "personal_details_changed" || type === "emergency_contacts_changed";
 }
 
+/**
+ * Types delivered only to the inbox and by email, never by push or a chat app,
+ * so a preference for another channel would mean nothing: the driving reminders
+ * and the changed-details notices (#2069, #2110), which are recorded in-app and
+ * in the changed-email outbox with no fan-out.
+ */
+export function isDeliveredOnlyInAppAndByEmail(type: NotificationType): boolean {
+	return (
+		type === "driving_licence_reminder" ||
+		type === "driving_authorization_suspended" ||
+		type === "personal_details_changed" ||
+		type === "emergency_contacts_changed"
+	);
+}
+
 /** Types delivered only to the inbox until the user turns on another channel. */
 const IN_APP_ONLY_BY_DEFAULT: ReadonlySet<NotificationType> = new Set([
 	"travel_expense_ready_for_reimbursement",

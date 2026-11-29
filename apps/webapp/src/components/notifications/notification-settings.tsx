@@ -37,6 +37,7 @@ import type { AbsenceDeputyNotificationType } from "@/lib/absences/deputy-notifi
 import {
 	hasMandatoryEmail,
 	hasMandatoryInbox,
+	isDeliveredOnlyInAppAndByEmail,
 	NOTIFICATION_CHANNELS,
 	type NotificationChannel,
 	type NotificationType,
@@ -1044,8 +1045,7 @@ function NotificationSettingsView({
 										{visibleChannels
 											.filter(
 												(channel) =>
-													(type !== "driving_licence_reminder" &&
-														type !== "driving_authorization_suspended") ||
+													!isDeliveredOnlyInAppAndByEmail(type) ||
 													channel === "in_app" ||
 													channel === "email",
 											)

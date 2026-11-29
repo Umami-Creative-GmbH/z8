@@ -99,6 +99,9 @@ export async function recordEmergencyContactsChangedNotice(
 		{ userId: params.userId, organizationId: params.organizationId },
 	);
 	if (recipients.kind === "forwarded") {
+		// Deliberately in-app only, with no email to the managers: the spec only
+		// requires telling the employee, and the forward is a courtesy so the
+		// change is seen by someone (the personal details notice forwards nothing).
 		for (const userId of recipients.userIds) {
 			await insertInAppNotification(
 				forwardedNotification(params, recipients.employee, userId),

@@ -99,6 +99,43 @@ describe("EmergencyContactsCard", () => {
 		expect(refresh).toHaveBeenCalled();
 	});
 
+	it("sends the revision the draft started from, even after a refresh brought newer contacts", async () => {
+		saveEmployeeEmergencyContacts.mockResolvedValue({
+			success: false,
+			error: "Changed meanwhile",
+			code: "ValidationError",
+			refusal: "stale",
+		});
+		const view = viewOf({ own: false, mayChange: true });
+		const { rerender } = render(<EmergencyContactsCard view={view} />);
+		fireEvent.click(screen.getByRole("button", { name: "Change" }));
+		fireEvent.change(screen.getByRole("textbox", { name: /^Name/ }), {
+			target: { value: "Erika M." },
+		});
+
+		rerender(
+			<EmergencyContactsCard
+				view={{
+					...view,
+					emergencyContacts: [{ ...view.emergencyContacts[0]!, name: "Erika Schmidt" }],
+					revision: "rev-2",
+				}}
+			/>,
+		);
+		await act(async () => {
+			fireEvent.click(screen.getByRole("button", { name: "Save emergency contacts" }));
+		});
+
+		expect(saveEmployeeEmergencyContacts).toHaveBeenCalledWith(
+			expect.objectContaining({
+				employeeId: EMPLOYEE_ID,
+				revision: "rev-1",
+				emergencyContacts: [expect.objectContaining({ name: "Erika M." })],
+			}),
+		);
+		expect(screen.getByRole("alert").textContent).toContain("changed meanwhile");
+	});
+
 	async function saveAs(viewer: EmergencyContactsView["viewer"], data: unknown) {
 		saveEmployeeEmergencyContacts.mockResolvedValue({ success: true, data });
 		render(<EmergencyContactsCard view={viewOf(viewer)} />);
