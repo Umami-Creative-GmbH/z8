@@ -389,6 +389,7 @@
       "violations": "Compliance violations",
       "violationType": {
         "breakRequired": "Required break missing",
+        "companyWeeklyLimit": "Company weekly limit exceeded",
         "jarbschgBreak": "Youth break missing (JArbSchG)",
         "jarbschgDailyMax": "Youth daily maximum exceeded (JArbSchG)",
         "jarbschgDaysPerWeek": "More than five working days a week for a minor (JArbSchG)",
@@ -403,7 +404,6 @@
         "jarbschgWeeklyMax": "Youth weekly maximum exceeded (JArbSchG)",
         "maxDaily": "Maximum daily hours exceeded",
         "maxUninterrupted": "Maximum uninterrupted work exceeded",
-        "maxWeekly": "Maximum weekly hours exceeded",
         "overtimeDaily": "Daily overtime threshold exceeded",
         "overtimeMonthly": "Monthly overtime threshold exceeded",
         "overtimeWeekly": "Weekly overtime threshold exceeded",
