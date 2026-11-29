@@ -4,10 +4,10 @@
  * acted on the employee's records, the subject employee, and stored JSON.
  */
 
-import { and, eq, inArray } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
+import { and, eq, exists, inArray, or } from "drizzle-orm";
+import { member, user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
+import { type AuthUserDisplayNameInput, buildAuthUserName } from "@/lib/auth/derived-user-name";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import type { PersonalDataExportDatabase, PersonalDataExportScope } from "./collector";
 
@@ -24,27 +24,61 @@ export function plainDateText(value: Date | null | undefined): string | null {
 	return value ? instantFromDate(value).toZonedDateTimeISO("UTC").toPlainDate().toString() : null;
 }
 
-/** Display names of users, by id. Unknown ids are missing from the map. */
-export async function loadUserNames(
+/**
+ * Names of the people who acted on the employee's records, by user id.
+ * Actor columns hold a global user id, so a user is named only when they have
+ * (or had) a membership or an employee record in the exporting organization:
+ * an approved membership, or the employee record that stays after someone
+ * leaves (removal deletes the membership; every member has an employee
+ * record, see docs/refs/employee-joining.md), so an actor who left is still
+ * named. A pending or rejected applicant is not. Names only, never the email address:
+ * a user without a name is missing from the map, like an id out of scope.
+ */
+export async function loadActorNames(
 	database: Pick<PersonalDataExportDatabase, "select">,
+	organizationId: string,
 	userIds: Iterable<string | null | undefined>,
 ): Promise<Map<string, string>> {
 	const ids = [...new Set([...userIds].filter((id): id is string => Boolean(id)))];
 	if (ids.length === 0) return new Map();
 	const rows = await database
-		.select({
-			id: user.id,
-			name: user.name,
-			firstName: user.firstName,
-			lastName: user.lastName,
-			email: user.email,
-		})
+		.select({ id: user.id, name: user.name, firstName: user.firstName, lastName: user.lastName })
 		.from(user)
-		.where(inArray(user.id, ids));
-	return new Map(rows.map((row) => [row.id, buildAuthUserDisplayName(row)]));
+		.where(
+			and(
+				inArray(user.id, ids),
+				or(
+					exists(
+						database
+							.select({ id: member.id })
+							.from(member)
+							.where(
+								and(
+									eq(member.organizationId, organizationId),
+									eq(member.userId, user.id),
+									// A pending or rejected applicant never belonged to the organization.
+									eq(member.status, "approved"),
+								),
+							),
+					),
+					exists(
+						database
+							.select({ id: employee.id })
+							.from(employee)
+							.where(
+								and(eq(employee.organizationId, organizationId), eq(employee.userId, user.id)),
+							),
+					),
+				),
+			),
+		);
+	return namesById(rows);
 }
 
-/** Display names of employees of one organization, by employee id. */
+/**
+ * Names of employees of one organization, by employee id. Names only, never
+ * the email address: an employee without a name is missing from the map.
+ */
 export async function loadEmployeeNames(
 	database: PersonalDataExportDatabase,
 	organizationId: string,
@@ -58,12 +92,23 @@ export async function loadEmployeeNames(
 			name: user.name,
 			firstName: user.firstName,
 			lastName: user.lastName,
-			email: user.email,
 		})
 		.from(employee)
 		.innerJoin(user, eq(user.id, employee.userId))
 		.where(and(eq(employee.organizationId, organizationId), inArray(employee.id, ids)));
-	return new Map(rows.map((row) => [row.id, buildAuthUserDisplayName(row)]));
+	return namesById(rows);
+}
+
+/** Each row's name (never its email) by id; rows without a name are left out. */
+function namesById(
+	rows: readonly ({ id: string } & Omit<AuthUserDisplayNameInput, "email">)[],
+): Map<string, string> {
+	return new Map(
+		rows.flatMap((row) => {
+			const name = buildAuthUserName(row);
+			return name ? [[row.id, name] as const] : [];
+		}),
+	);
 }
 
 /** The name in `names`, or null for no id or an unknown one. */
@@ -74,12 +119,13 @@ export function nameOf(names: Map<string, string>, id: string | null | undefined
 /** A name lookup by id: null for no id or an unknown one. */
 export type NameLookup = (id: string | null | undefined) => string | null;
 
-/** `loadUserNames` as a lookup function. */
-export async function userNameLookup(
+/** `loadActorNames` as a lookup function. */
+export async function actorNameLookup(
 	database: Pick<PersonalDataExportDatabase, "select">,
+	organizationId: string,
 	userIds: Iterable<string | null | undefined>,
 ): Promise<NameLookup> {
-	const names = await loadUserNames(database, userIds);
+	const names = await loadActorNames(database, organizationId, userIds);
 	return (id) => nameOf(names, id);
 }
 

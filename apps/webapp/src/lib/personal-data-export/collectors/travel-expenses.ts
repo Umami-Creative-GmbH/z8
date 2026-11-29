@@ -49,7 +49,7 @@ import {
 	tablePart,
 } from "../collector";
 import { jsonWithoutStorageReferences } from "../storage-references";
-import { employeeNameLookup, instantText, loadSubjectEmployee, userNameLookup } from "../values";
+import { actorNameLookup, employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { travelExpensesFieldGuide } from "./travel-expenses-fields";
 
 const CATEGORY = "travel_expenses";
@@ -379,7 +379,7 @@ async function collectTravelExpenses(
 	const projectName = (id: string | null) => (id ? (projectNames.get(id) ?? null) : null);
 
 	const [userName, employeeName] = await Promise.all([
-		userNameLookup(database, [
+		actorNameLookup(database, organizationId, [
 			...claims.flatMap((claim) => [claim.createdBy, claim.updatedBy]),
 			...reports.flatMap((report) => [report.createdBy, report.updatedBy]),
 			...items.map((item) => item.updatedBy),

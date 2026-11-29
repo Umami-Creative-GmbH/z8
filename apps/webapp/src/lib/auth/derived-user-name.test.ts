@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	buildAuthUserDisplayName,
+	buildAuthUserName,
 	buildDerivedUserName,
 	toAuthStructuredName,
 	trimStructuredNamePart,
@@ -106,5 +107,15 @@ describe("structured auth user name derivation", () => {
 				email: " ada@example.com ",
 			}),
 		).toBe("ada@example.com");
+	});
+
+	it("names a user by structured names or auth name only, never by email", () => {
+		expect(
+			buildAuthUserName({ firstName: " Ada ", lastName: " Lovelace ", name: "Countess" }),
+		).toBe("Ada Lovelace");
+		expect(buildAuthUserName({ firstName: null, lastName: null, name: " Countess " })).toBe(
+			"Countess",
+		);
+		expect(buildAuthUserName({ firstName: " ", lastName: "", name: " " })).toBe("");
 	});
 });

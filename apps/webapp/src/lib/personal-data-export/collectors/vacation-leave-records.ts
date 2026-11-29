@@ -29,7 +29,7 @@ import {
 	type PersonalDataTablePart,
 	tablePart,
 } from "../collector";
-import { instantText, userNameLookup } from "../values";
+import { actorNameLookup, instantText } from "../values";
 
 export async function collectVacationLeaveRecords(
 	database: PersonalDataExportDatabase,
@@ -193,7 +193,7 @@ export async function collectVacationLeaveRecords(
 				)
 				.orderBy(asc(vacationLeaveOpportunityAssessment.assessedAt))
 		: [];
-	const byUser = await userNameLookup(database, [
+	const byUser = await actorNameLookup(database, organizationId, [
 		...reviews.map((row) => row.review.decidedBy),
 		...lossReviews.map((row) => row.review.decidedBy),
 		...incapacity.map((row) => row.reviewedBy),

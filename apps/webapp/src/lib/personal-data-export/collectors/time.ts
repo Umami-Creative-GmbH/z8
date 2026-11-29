@@ -57,14 +57,14 @@ import {
 	tablePart,
 } from "../collector";
 import {
+	actorNameLookup,
 	instantText,
 	jsonObject,
 	jsonText,
+	loadActorNames,
 	loadEmployeeNames,
 	loadSubjectEmployee,
-	loadUserNames,
 	nameOf,
-	userNameLookup,
 } from "../values";
 import { timeFieldGuide } from "./time-fields";
 
@@ -240,7 +240,7 @@ async function collectWorkParts(
 	const pendingChanges = new Map(
 		periods.map((row) => [row.id, jsonObject(row.pendingChanges)] as const),
 	);
-	const byUser = await userNameLookup(database, [
+	const byUser = await actorNameLookup(database, organizationId, [
 		...entries.map((row) => row.createdBy),
 		...periods.map((row) => row.deletedBy),
 		...[...pendingChanges.values()].map((changes) => stringField(changes, "requestedBy")),
@@ -494,9 +494,10 @@ async function collectComplianceParts(
 	const violationApprovers = violations.map(
 		(row) => stringField(jsonObject(row.details), "exceptionApprovedBy") ?? null,
 	);
-	const [userNames, employeeNames] = await Promise.all([
-		loadUserNames(
+	const [actorNames, employeeNames] = await Promise.all([
+		loadActorNames(
 			database,
+			organizationId,
 			exceptions.map((row) => row.createdBy),
 		),
 		loadEmployeeNames(database, organizationId, [
@@ -528,7 +529,7 @@ async function collectComplianceParts(
 				actual_duration_minutes: row.actualDurationMinutes,
 				work_period_id: row.workPeriodId,
 				created_at: instantText(row.createdAt),
-				created_by: nameOf(userNames, row.createdBy),
+				created_by: nameOf(actorNames, row.createdBy),
 				updated_at: instantText(row.updatedAt),
 			})),
 		),
@@ -652,8 +653,9 @@ async function collectBalanceParts(
 			.orderBy(asc(balanceAdjustment.day), asc(balanceAdjustment.recordedAt)),
 	]);
 
-	const userNames = await loadUserNames(
+	const actorNames = await loadActorNames(
 		database,
+		organizationId,
 		adjustments.flatMap((row) => [row.recordedBy, row.cancelledBy]),
 	);
 
@@ -706,10 +708,10 @@ async function collectBalanceParts(
 				day: row.day,
 				minutes: row.minutes,
 				reason: row.reason,
-				recorded_by: nameOf(userNames, row.recordedBy),
+				recorded_by: nameOf(actorNames, row.recordedBy),
 				recorded_at: instantText(row.recordedAt),
 				cancelled_at: instantText(row.cancelledAt),
-				cancelled_by: nameOf(userNames, row.cancelledBy),
+				cancelled_by: nameOf(actorNames, row.cancelledBy),
 				cancellation_reason: row.cancellationReason,
 			})),
 		),

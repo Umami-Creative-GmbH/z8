@@ -56,7 +56,7 @@ import {
 	actionOnOtherRows,
 	otherPeopleOf,
 } from "../redaction";
-import { employeeNameLookup, instantText, loadSubjectEmployee, userNameLookup } from "../values";
+import { actorNameLookup, employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { approvalsFieldGuide } from "./approvals-fields";
 
 export const approvalsCollector: PersonalDataCollector = {
@@ -220,7 +220,7 @@ async function collectApprovals(
 			...deputyDecisions.flatMap((row) => [row.deputyEmployeeId, row.actingForEmployeeId]),
 			...submissions.map((row) => row.decidedByEmployeeId),
 		]),
-		userNameLookup(database, [
+		actorNameLookup(database, organizationId, [
 			...events.map((row) => row.actorUserId),
 			...submissions.map((row) => row.submittedBy),
 		]),

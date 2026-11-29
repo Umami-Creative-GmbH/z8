@@ -3686,7 +3686,7 @@
       "fieldsTitle": "Felder",
       "filesTitle": "Dateien",
       "formatJson": "Die JSON-Dateien sind die vollständige, maschinenlesbare Kopie Ihrer Daten. Die CSV-Dateien wiederholen diese Tabellen für Tabellenkalkulationsprogramme.",
-      "formatOtherPeople": "Personen, die Aktionen für Ihre Datensätze ausgeführt haben, werden namentlich genannt. Personen, für die Sie Aktionen ausgeführt haben, erscheinen nur als anonyme ID.",
+      "formatOtherPeopleNameOnly": "Personen, die Aktionen für Ihre Datensätze ausgeführt haben, werden nur mit ihrem Namen genannt, nie mit ihrer E-Mail-Adresse. Der Name bleibt leer, wenn keiner hinterlegt ist oder die Person nie zu {organization} gehört hat. Personen, für die Sie Aktionen ausgeführt haben, erscheinen nur als anonyme ID.",
       "formatsTitle": "Formate",
       "formatTimes": "Zeitpunkte werden in UTC angegeben (ISO 8601, endend auf Z). Zeiteinträge enthalten zusätzlich den UTC-Offset, der am Ort ihrer Erfassung galt. Kalendertage werden als YYYY-MM-DD angegeben.",
       "intro": "Dieses Archiv enthält die personenbezogenen Daten, die {organization} über {employee} speichert, Stand {exportedAt} (UTC).",

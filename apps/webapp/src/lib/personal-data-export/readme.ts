@@ -696,8 +696,9 @@ export function renderPersonalDataExportReadme(
 			"Points in time are written in UTC (ISO 8601, ending in Z). Time entries also carry the UTC offset in effect where they were recorded. Calendar days are written as YYYY-MM-DD.",
 		),
 		t(
-			"personalDataExport.readme.formatOtherPeople",
-			"People who acted on your records are named. People you acted on appear only as an anonymous ID.",
+			"personalDataExport.readme.formatOtherPeopleNameOnly",
+			"People who acted on your records are named by their name only, never by email address. The name is empty when none is on record, or when the person never belonged to {organization}. People you acted on appear only as an anonymous ID.",
+			{ organization: input.organizationName },
 		),
 		"",
 	);

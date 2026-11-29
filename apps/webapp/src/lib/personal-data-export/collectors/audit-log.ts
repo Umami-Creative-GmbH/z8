@@ -65,11 +65,11 @@ import {
 } from "../redaction";
 import { withoutStorageReferences } from "../storage-references";
 import {
+	actorNameLookup,
 	instantText,
 	jsonObject,
 	loadSubjectEmployee,
 	type NameLookup,
-	userNameLookup,
 } from "../values";
 import { auditLogFieldGuide } from "./audit-log-fields";
 
@@ -348,8 +348,9 @@ async function collectAuditLog(
 	const withheldDocument = (documentId: string) =>
 		visibility !== null && !visibility.sharedDocumentIds.has(documentId);
 
-	const byUser = await userNameLookup(
+	const byUser = await actorNameLookup(
 		database,
+		organizationId,
 		visibleAbout.map((row) => row.performedBy),
 	);
 	return {
