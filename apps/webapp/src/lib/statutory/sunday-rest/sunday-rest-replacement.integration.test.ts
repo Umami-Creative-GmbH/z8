@@ -16,7 +16,10 @@ import {
 } from "@/test/statutory-fixtures";
 import { redactStatutoryFinding } from "../redaction";
 import { loadStatutoryReviewInbox } from "../review-inbox";
-import { evaluateStatutoryScheduleWindow } from "../scheduling/evaluate";
+import {
+	addedStatutoryScheduleFindings,
+	evaluateStatutoryScheduleWindow,
+} from "../scheduling/evaluate";
 import { localInstant, youthSeed } from "../youth/testing/youth-seed";
 import { acknowledgeSundayRestFinding } from "./acknowledge";
 import { sundayRestScheduleContributor } from "./contributor";
@@ -276,5 +279,73 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 
 		const items = await reviewItems(org);
 		expect(items.map((item) => item.employeeId)).toEqual([adult.employeeId]);
+	});
+
+	it("counts published shifts in the inbox and proposals in Staffing, nothing twice", async () => {
+		const org = await fx.organization("a");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		const plan = (date: string, status: "draft" | "published") =>
+			seed.shift(org, worker, {
+				subareaId,
+				creatorUserId: planner.userId,
+				date,
+				startTime: "10:00",
+				endTime: "14:00",
+				status,
+			});
+		await workEveryDay(org, worker, "2026-11-02", "2026-11-18");
+		// Sunday the 15th is recorded and has a published shift: one worked day. Every Werktag left
+		// in its window is published, except Tuesday the 24th.
+		for (const date of [
+			"2026-11-15",
+			"2026-11-18",
+			"2026-11-19",
+			"2026-11-20",
+			"2026-11-21",
+			"2026-11-23",
+			"2026-11-25",
+			"2026-11-26",
+			"2026-11-27",
+			"2026-11-28",
+		]) {
+			await plan(date, "published");
+		}
+		expect(await schedule(org, [worker.employeeId])).toEqual([]);
+		expect(await reviewItems(org)).toEqual([]);
+
+		// Proposing the last free Werktag leaves the Sunday without a replacement day.
+		const added = await addedStatutoryScheduleFindings(
+			db,
+			{
+				organizationId: org.id,
+				timezone: org.timezone,
+				window: WINDOW,
+				employeeIds: [worker.employeeId],
+				now: NOW,
+				replacesShiftId: null,
+				proposedShift: { date: "2026-11-24", startTime: "08:00", endTime: "12:00" },
+			},
+			[sundayRestScheduleContributor],
+		);
+		expect(added.get(worker.employeeId)).toEqual([
+			expect.objectContaining({ subjectKey: "2026-11-15", severity: "critical" }),
+		]);
+
+		// As a draft it counts in Scheduling only, once published in the inbox too.
+		const draftId = await plan("2026-11-24", "draft");
+		expect((await schedule(org, [worker.employeeId])).map((f) => f.subjectKey)).toEqual([
+			"2026-11-15",
+		]);
+		expect(await reviewItems(org)).toEqual([]);
+		await admin.query("update shift set status = 'published' where id = $1", [draftId]);
+		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+			expect.objectContaining({
+				subjectKey: "2026-11-15",
+				severity: "critical",
+				provisional: false,
+			}),
+		]);
 	});
 });

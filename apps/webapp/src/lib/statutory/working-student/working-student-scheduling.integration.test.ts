@@ -578,7 +578,8 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			suggestions
 				.find((s) => s.displayName === name)
 				?.warnings.filter(
-					// Only this monitor's: weekend shifts also need replacement rest days (#2124).
+					// Only this monitor's: the proposed Saturday is the only day Staffing's one-day window knows,
+					// so taking it also leaves a planned Sunday's replacement rest day open (#2124).
 					(warning) =>
 						warning.type === "compliance" &&
 						warning.findingType === "statutory" &&
@@ -629,7 +630,8 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			),
 		);
 
-		// Only this monitor's: weekend shifts also need replacement rest days (#2124).
+		// Only this monitor's: the proposed Saturday is the only day Staffing's one-day window knows,
+		// so taking it also leaves a planned Sunday's replacement rest day open (#2124).
 		const ceiling = suggestions[0]?.warnings.flatMap((warning) =>
 			warning.type === "compliance" &&
 			warning.findingType === "statutory" &&
@@ -682,7 +684,8 @@ describe("working-student findings in Scheduling and Staffing (PostgreSQL)", () 
 			),
 		);
 
-		// Only this monitor's: weekend shifts also need replacement rest days (#2124).
+		// Only this monitor's: the proposed Saturday is the only day Staffing's one-day window knows,
+		// so taking it also leaves a planned Sunday's replacement rest day open (#2124).
 		const ceiling = suggestions[0]?.warnings.flatMap((warning) =>
 			warning.type === "compliance" &&
 			warning.findingType === "statutory" &&

@@ -385,9 +385,10 @@ export async function judgeSundayRestFindings(
 		until: later(annual.endExclusive, judged.endExclusive.add({ years: 1 })).toString(),
 	});
 	// Days matched: around the judged days room for every worked day whose window reaches them and,
-	// one window further back, the worked days competing with those for free days (matched first, by
-	// window end). Only worked days whose window lies wholly inside are matched, the same days
-	// whatever else is read, so both projections match alike. Days read: those and the annual years.
+	// further back, worked days competing with those for free days (matched first, by window end).
+	// Only worked days whose window lies wholly inside are matched. Leaving out earlier ones can only
+	// free a day for a later one, so it never invents a finding; worked days whose window ends later
+	// never take a day from a judged one. Days read: those and the annual years.
 	const reach = Math.max(0, longestReplacementWindow(thresholds) - 1);
 	const matched: DayRange = {
 		start: judged.start.subtract({ days: 3 * reach }),
