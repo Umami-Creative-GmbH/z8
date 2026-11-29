@@ -3,7 +3,21 @@
  * to one organization, batched over the employees judged and deterministic (sorted unique ids,
  * stable order), so a request-scoped `memoizedReader` reads it once for Staffing's two runs.
  */
-import { and, asc, desc, eq, gte, inArray, isNull, lt, ne, notInArray } from "drizzle-orm";
+import {
+	and,
+	asc,
+	desc,
+	eq,
+	gt,
+	gte,
+	inArray,
+	isNull,
+	lt,
+	ne,
+	notInArray,
+	or,
+	sql,
+} from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { shift, timeEntry, workPeriod } from "@/db/schema";
 import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
@@ -117,8 +131,9 @@ export async function loadSundayRestFacts(
 }
 
 /**
- * Not deleted work starting from the day before `from` (overnight into it) until `until`, in
- * employee time only, with the UTC offsets captured on its clock-in and clock-out.
+ * Not deleted work overlapping `[from, until)` (two days wider each side, for event-local days),
+ * in employee time only, with the UTC offsets captured on its clock-in and clock-out: also a
+ * clock-in still running from before `from`, and a completed period stored with its duration only.
  */
 async function loadSundayRestWork(
 	db: SundayRestReader,
@@ -133,9 +148,14 @@ async function loadSundayRestWork(
 ): Promise<Map<string, SundayRestWork[]>> {
 	const result = new Map<string, SundayRestWork[]>();
 	if (input.employeeIds.length === 0) return result;
-	// A day earlier and later: event-local days may sit up to a day off the organization's.
-	const startsFrom = parsePlainDate(input.from).subtract({ days: 2 }).toString();
-	const startsUntil = parsePlainDate(input.until).add({ days: 1 }).toString();
+	// Wider: event-local days may sit up to a day off the organization's.
+	const lower = dateFromInstant(
+		localDayRange(parsePlainDate(input.from).subtract({ days: 2 }).toString(), input.timezone)
+			.start,
+	);
+	const upper = dateFromInstant(
+		localDayRange(parsePlainDate(input.until).add({ days: 1 }).toString(), input.timezone).start,
+	);
 	const stored = await db
 		.select({
 			id: workPeriod.id,
@@ -167,8 +187,16 @@ async function loadSundayRestWork(
 				eq(workPeriod.organizationId, input.organizationId),
 				inArray(workPeriod.employeeId, [...input.employeeIds]),
 				isNull(workPeriod.deletedAt),
-				gte(workPeriod.startTime, dateFromInstant(localDayRange(startsFrom, input.timezone).start)),
-				lt(workPeriod.startTime, dateFromInstant(localDayRange(startsUntil, input.timezone).start)),
+				lt(workPeriod.startTime, upper),
+				or(
+					gte(workPeriod.startTime, lower),
+					eq(workPeriod.isActive, true),
+					gt(workPeriod.endTime, lower),
+					and(
+						isNull(workPeriod.endTime),
+						sql`${workPeriod.startTime} + make_interval(mins => ${workPeriod.durationMinutes}) > ${lower}`,
+					),
+				),
 			),
 		)
 		.orderBy(asc(workPeriod.startTime), asc(workPeriod.id));
@@ -176,7 +204,13 @@ async function loadSundayRestWork(
 		input.employeeTime,
 		stored.flatMap((row) => {
 			if (row.isActive) return [{ ...row, endTime: null }];
-			return row.endTime ? [row] : [];
+			if (row.endTime) return [row];
+			// A completed period stored with its duration only ends that long after its start.
+			if (row.durationMinutes === null) return [];
+			const endTime = dateFromInstant(
+				instantFromDate(row.startTime).add({ minutes: row.durationMinutes }),
+			);
+			return [{ ...row, endTime }];
 		}),
 	);
 	for (const row of rows) {

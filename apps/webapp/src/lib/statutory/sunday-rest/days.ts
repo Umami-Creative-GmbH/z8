@@ -10,7 +10,7 @@
  *
  * Recorded work and plans count nothing twice: a shift counts only while it has not ended, and
  * once work belongs to it (`workMatchesShift`) only its part after now. A running clock-in counts
- * up to now, or to the end of the shift it belongs to when that is later.
+ * up to now; the rest of its shift stays planned work in the shift's calendar.
  *
  * A day before today (organization calendar) without recorded work is **free**: a plan nobody
  * worked was not worked. From today on, a day without work is free only where a roster covers it
@@ -67,7 +67,11 @@ function localMidnight(day: PlainDate, offsetMinutes: number): Instant {
 function overlapsRecordedDay(interval: OffsetInterval, day: PlainDate): boolean {
 	const opens = localMidnight(day, interval.openingOffsetMinutes);
 	const closes = localMidnight(day.add({ days: 1 }), interval.closingOffsetMinutes);
-	return compareInstants(interval.start, closes) < 0 && compareInstants(interval.end, opens) > 0;
+	return (
+		compareInstants(interval.start, interval.end) < 0 &&
+		compareInstants(interval.start, closes) < 0 &&
+		compareInstants(interval.end, opens) > 0
+	);
 }
 
 function overlapsRange(
@@ -95,40 +99,26 @@ export function sundayRestDays(input: {
 	const coveredEnd = parsePlainDate(input.coveredFuture.endExclusive);
 
 	const recorded: OffsetInterval[] = [];
-	const shiftWork = new Map<SundayRestPlannedShift, { open: boolean }>();
+	const workedShifts = new Set<SundayRestPlannedShift>();
 	for (const record of input.work) {
 		const shift = input.shifts.find((candidate) => workMatchesShift(candidate, record));
-		if (shift) {
-			const state = shiftWork.get(shift) ?? { open: false };
-			state.open ||= record.end === null;
-			shiftWork.set(shift, state);
-		}
-		if (record.end !== null) {
-			recorded.push({
-				start: record.start,
-				end: record.end,
-				openingOffsetMinutes: record.clockInOffsetMinutes,
-				closingOffsetMinutes: record.clockOutOffsetMinutes ?? record.clockInOffsetMinutes,
-			});
-			continue;
-		}
-		// A running clock-in: up to now, or to the end of its shift while that is still ahead.
-		const runsUntil = shift ? laterInstant(now, shift.end) : now;
+		if (shift) workedShifts.add(shift);
 		recorded.push({
 			start: record.start,
-			end: laterInstant(runsUntil, record.start),
+			// A running clock-in counts up to now; the rest of its shift stays planned below.
+			end: record.end ?? now,
 			openingOffsetMinutes: record.clockInOffsetMinutes,
-			closingOffsetMinutes: record.clockInOffsetMinutes,
+			closingOffsetMinutes: record.clockOutOffsetMinutes ?? record.clockInOffsetMinutes,
 		});
 	}
 
 	const planned: { start: Instant; end: Instant }[] = [];
 	for (const shift of input.shifts) {
 		if (compareInstants(shift.end, now) <= 0) continue;
-		const worked = shiftWork.get(shift);
-		if (worked?.open) continue;
 		// Work already belongs to it: only what is still ahead remains planned.
-		planned.push(worked ? { start: laterInstant(shift.start, now), end: shift.end } : shift);
+		planned.push(
+			workedShifts.has(shift) ? { start: laterInstant(shift.start, now), end: shift.end } : shift,
+		);
 	}
 
 	return {

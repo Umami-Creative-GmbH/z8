@@ -176,4 +176,32 @@ describe("sundayRestDays", () => {
 		expect(days.statusOn(day("2026-02-15"))).toBe("worked");
 		expect(days.statusOn(day("2026-02-14"))).toBe("worked");
 	});
+	it("does not count a clock-in with no elapsed time as a worked day", () => {
+		// Clocked in Sunday 12:00 without a matching shift, judged at that very instant.
+		const now = at("2026-02-15", "12:00");
+		const days = sundayRestDays({
+			work: [work(now, null)],
+			shifts: [],
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-02-15", endExclusive: "2026-02-22" },
+		});
+		expect(days.statusOn(day("2026-02-15"))).toBe("free");
+	});
+
+	it("keeps the rest of a running shift in the shift calendar, not the clock-in's offset", () => {
+		// Berlin summer (+02:00): the shift runs Saturday 23:00 to Sunday 01:00. The clock-in at
+		// Saturday 22:55 carries offset 0 (Saturday 20:55 there). At Saturday 23:30 Berlin, the
+		// shift's remaining half hour on the Berlin Sunday is still planned work.
+		const now = at("2026-06-13", "23:30");
+		const days = sundayRestDays({
+			work: [work(at("2026-06-13", "22:55"), null, { in: 0 })],
+			shifts: [shift("s1", "2026-06-13", "23:00", "01:00")],
+			now,
+			timezone: ZONE,
+			coveredFuture: { start: "2026-06-13", endExclusive: "2026-06-20" },
+		});
+		expect(days.statusOn(day("2026-06-13"))).toBe("worked");
+		expect(days.statusOn(day("2026-06-14"))).toBe("worked");
+	});
 });
