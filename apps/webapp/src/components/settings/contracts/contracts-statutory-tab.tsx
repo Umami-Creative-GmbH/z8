@@ -121,6 +121,11 @@ function domainLabel(domain: StatutoryDomain, t: Translate): string {
 			);
 		case "apprenticeship":
 			return t("settings.contracts.statutory.domain.apprenticeship", "Apprentices (BBiG)");
+		case "arbzg_working_time":
+			return t(
+				"settings.contracts.statutory.domain.arbzgWorkingTime",
+				"Working-time average (§ 3 ArbZG)",
+			);
 	}
 }
 
@@ -225,6 +230,13 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			return t("settings.contracts.statutory.key.youthNightStart", "Night rest starts");
 		case "de_jarbschg_night_end":
 			return t("settings.contracts.statutory.key.youthNightEnd", "Night rest ends");
+		case "de_arbzg_average_daily_minutes":
+			return t(
+				"settings.contracts.statutory.key.arbzgAverageDaily",
+				"Average working time per Werktag",
+			);
+		case "de_arbzg_average_window_weeks":
+			return t("settings.contracts.statutory.key.arbzgAverageWindow", "Averaging window");
 	}
 }
 
