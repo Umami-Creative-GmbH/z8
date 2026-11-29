@@ -13,8 +13,8 @@ export function NightWorkerNote({ id, className }: { id?: string; className?: st
 	return (
 		<p id={id} className={cn("text-muted-foreground text-xs", className)}>
 			{t(
-				"settings.contracts.arbzgNightWorker.note",
-				"Confirm this only for employees who regularly work nights (shift work with night shifts, or night work on at least 48 days a year), not for a single night shift. Their working-time average is judged over 4 weeks; a 4-week window without a night of more than two hours between 23:00 and 06:00 is judged over the standard 24 weeks.",
+				"settings.contracts.arbzgNightWorker.shiftNote",
+				"Confirm this only for employees who regularly work nights (shift work with night shifts, or night work on at least 48 days a year), not for a single night shift. Their working-time average is judged over 4 weeks; a 4-week window without a shift with more than two hours between 23:00 and 06:00 is judged over the standard 24 weeks.",
 			)}
 		</p>
 	);

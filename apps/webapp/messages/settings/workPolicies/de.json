@@ -1009,7 +1009,7 @@
       "arbzgNightWorker": {
         "no": "Nein",
         "yes": "Nachtarbeitnehmer (§ 2 Abs. 5 ArbZG)",
-        "note": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Nacht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt."
+        "shiftNote": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Schicht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt."
       }
     },
     "timeRegulations": {
