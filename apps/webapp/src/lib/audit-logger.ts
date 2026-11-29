@@ -257,12 +257,21 @@ export enum AuditAction {
 	// from which day, never the values (no IBAN, BIC, account holder or insurer)
 	PERSONAL_DETAILS_CHANGED = "personal_details.changed",
 	PERSONAL_DETAILS_ENDED = "personal_details.ended",
+	// A decider's direct change of one child (#2109); never a name or date of birth
+	PERSONAL_DETAILS_CHILD_ADDED = "personal_details.child_added",
+	PERSONAL_DETAILS_CHILD_CORRECTED = "personal_details.child_corrected",
+	PERSONAL_DETAILS_CHILD_REMOVED = "personal_details.child_removed",
 	// Personal details change requests (#2072): part, valid-from and outcome, never the values
 	PERSONAL_DETAILS_REQUEST_SUBMITTED = "personal_details.request_submitted",
 	PERSONAL_DETAILS_REQUEST_WITHDRAWN = "personal_details.request_withdrawn",
 	PERSONAL_DETAILS_REQUEST_APPROVED = "personal_details.request_approved",
 	PERSONAL_DETAILS_REQUEST_REJECTED = "personal_details.request_rejected",
 	PERSONAL_DETAILS_REQUEST_CANCELLED = "personal_details.request_cancelled",
+
+	// Emergency contacts and private phone number (#2110, spec #2107): who changed which kind
+	// of entry for whom (counts and an outcome), never names, relationships or phone numbers
+	EMERGENCY_CONTACTS_CHANGED = "emergency_contacts.changed",
+	PRIVATE_PHONE_NUMBER_CHANGED = "private_phone_number.changed",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",

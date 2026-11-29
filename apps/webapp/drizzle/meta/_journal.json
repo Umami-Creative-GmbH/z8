@@ -2528,6 +2528,27 @@
       "when": 1815926400000,
       "tag": "0360_equipment_photos",
       "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1816012800000,
+      "tag": "0361_employee_home_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1816099200000,
+      "tag": "0362_employee_emergency_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1816185600000,
+      "tag": "0363_employee_children",
+      "breakpoints": true
     }
   ]
 }

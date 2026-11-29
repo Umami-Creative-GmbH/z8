@@ -5,7 +5,10 @@ import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/a
 import { ConflictError, NotFoundError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
+	ChildValue,
 	HealthInsuranceView,
+	HomeAddressView,
+	PersonalDetailsChildRequestCard,
 	PersonalDetailsRequestCard,
 } from "@/lib/organization/personal-details/types";
 import { PersonalDetailsRefusal } from "@/lib/organization/personal-details/types";
@@ -40,7 +43,8 @@ import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./t
  * to them first (`decidePersonalDetailsRequest`). No manager of approvals,
  * eligible approver or covering deputy sees them otherwise. The module supplies
  * the card: the value in force on its valid-from next to the asked one, IBANs masked,
- * health insurance in full (none while the employee is an External Contractor).
+ * health insurance in full (none while the employee is an External Contractor),
+ * a home address in full.
  */
 
 async function personalDetails() {
@@ -210,6 +214,150 @@ const HEALTH_INSURANCE_COPY = {
 	},
 } satisfies Record<string, ApprovalInboxLocalizedText>;
 
+const HOME_ADDRESS_COPY = {
+	title: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.title",
+		fallback: "Home address change",
+	},
+	none: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.none",
+		fallback: "No home address on file",
+	},
+	street: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.street",
+		fallback: "Street and house number",
+	},
+	additionalLine: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.additionalLine",
+		fallback: "Additional line",
+	},
+	postalCode: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.postalCode",
+		fallback: "Postal code",
+	},
+	city: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.city",
+		fallback: "City",
+	},
+	country: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.country",
+		fallback: "Country",
+	},
+} satisfies Record<string, ApprovalInboxLocalizedText>;
+
+const CHILD_COPY = {
+	add: {
+		key: "approvals:approvals.personalDetailsChange.child.addTitle",
+		fallback: "Add a child",
+	},
+	correct: {
+		key: "approvals:approvals.personalDetailsChange.child.correctTitle",
+		fallback: "Correct a child",
+	},
+	remove: {
+		key: "approvals:approvals.personalDetailsChange.child.removeTitle",
+		fallback: "Remove a child",
+	},
+	child: { key: "approvals:approvals.personalDetailsChange.child.child", fallback: "Child" },
+	before: { key: "approvals:approvals.personalDetailsChange.child.before", fallback: "Before" },
+	after: { key: "approvals:approvals.personalDetailsChange.child.after", fallback: "After" },
+	firstName: {
+		key: "approvals:approvals.personalDetailsChange.child.firstName",
+		fallback: "First name",
+	},
+	lastName: {
+		key: "approvals:approvals.personalDetailsChange.child.lastName",
+		fallback: "Last name",
+	},
+	dateOfBirth: {
+		key: "approvals:approvals.personalDetailsChange.child.dateOfBirth",
+		fallback: "Date of birth",
+	},
+	gender: { key: "approvals:approvals.personalDetailsChange.child.gender", fallback: "Gender" },
+	male: { key: "approvals:approvals.personalDetailsChange.child.male", fallback: "Male" },
+	female: { key: "approvals:approvals.personalDetailsChange.child.female", fallback: "Female" },
+	other: { key: "approvals:approvals.personalDetailsChange.child.other", fallback: "Other" },
+	reason: {
+		key: "approvals:approvals.personalDetailsChange.child.reason",
+		fallback: "Employee's reason",
+	},
+	removed: {
+		key: "approvals:approvals.personalDetailsChange.child.removed",
+		fallback: "This child was removed since the request was made: it can only be rejected",
+	},
+	externalContractor: {
+		key: "approvals:approvals.personalDetailsChange.child.externalContractor",
+		fallback:
+			"Now an External Contractor, who has no children on file: this request can only be rejected",
+	},
+} satisfies Record<string, ApprovalInboxLocalizedText>;
+
+/** A child in one line: first and last name, with the date of birth. */
+const childLine = (value: ChildValue) =>
+	`${[value.firstName, value.lastName].filter(Boolean).join(" ")} · ${value.dateOfBirth}`;
+
+function childRows(
+	heading: ApprovalInboxLocalizedText,
+	child: ChildValue,
+): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
+	return [
+		{ label: heading, value: childLine(child) },
+		{ label: CHILD_COPY.firstName, value: child.firstName },
+		{ label: CHILD_COPY.lastName, value: child.lastName ?? "—" },
+		{
+			label: CHILD_COPY.dateOfBirth,
+			value: { kind: "plain_date", date: child.dateOfBirth },
+		},
+		{ label: CHILD_COPY.gender, value: child.gender ? CHILD_COPY[child.gender] : "—" },
+	];
+}
+
+/** A child request's card: the action, then the asked child, before and after, or the child removed. */
+function childPresentation(card: PersonalDetailsChildRequestCard) {
+	const title = CHILD_COPY[card.action];
+	if (card.externalContractor) {
+		const hidden = CHILD_COPY.externalContractor;
+		return {
+			title,
+			detail: hidden.fallback,
+			current: "—",
+			requested: hidden,
+			rows: [{ label: COPY.requested, value: hidden }],
+		};
+	}
+	const removed = card.childRemoved ? [{ label: CHILD_COPY.child, value: CHILD_COPY.removed }] : [];
+	if (card.action === "add" && card.proposed) {
+		return {
+			title,
+			detail: `— → ${childLine(card.proposed)}`,
+			current: "—",
+			requested: childLine(card.proposed),
+			rows: childRows(COPY.requested, card.proposed),
+		};
+	}
+	if (card.action === "correct" && card.current && card.proposed) {
+		return {
+			title,
+			detail: `${childLine(card.current)} → ${childLine(card.proposed)}`,
+			current: childLine(card.current),
+			requested: childLine(card.proposed),
+			rows: [
+				...removed,
+				...childRows(CHILD_COPY.before, card.current),
+				...childRows(CHILD_COPY.after, card.proposed),
+			],
+		};
+	}
+	const child = card.current;
+	return {
+		title,
+		detail: child ? `${childLine(child)} → —` : "—",
+		current: child ? childLine(child) : "—",
+		requested: "—",
+		rows: [...removed, ...(child ? childRows(CHILD_COPY.child, child) : [])],
+	};
+}
+
 const masked = (lastFour: string) => `•••• ${lastFour}`;
 
 function accountRows(
@@ -240,6 +388,27 @@ function insuranceRows(
 	];
 }
 
+/** An address in one line: street, additional line, postal code and city, country. */
+const addressLine = (value: HomeAddressView) =>
+	[value.street, value.additionalLine, `${value.postalCode} ${value.city}`, value.country]
+		.filter((part): part is string => part !== null)
+		.join(", ");
+
+function addressRows(
+	heading: ApprovalInboxLocalizedText,
+	address: HomeAddressView | null,
+): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
+	if (!address) return [{ label: heading, value: HOME_ADDRESS_COPY.none }];
+	return [
+		{ label: heading, value: addressLine(address) },
+		{ label: HOME_ADDRESS_COPY.street, value: address.street ?? "—" },
+		{ label: HOME_ADDRESS_COPY.additionalLine, value: address.additionalLine ?? "—" },
+		{ label: HOME_ADDRESS_COPY.postalCode, value: address.postalCode },
+		{ label: HOME_ADDRESS_COPY.city, value: address.city },
+		{ label: HOME_ADDRESS_COPY.country, value: address.country },
+	];
+}
+
 /** The card's title, one-line change and detail rows, by part. */
 function presentation(card: PersonalDetailsRequestCard): {
 	title: ApprovalInboxLocalizedText;
@@ -248,6 +417,7 @@ function presentation(card: PersonalDetailsRequestCard): {
 	requested: string | ApprovalInboxLocalizedText;
 	rows: Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"];
 } {
+	if (card.part === "child") return childPresentation(card);
 	if (card.part === "health_insurance" && card.externalContractor) {
 		// Their health insurance is hidden, the asked insurer too: the card says why.
 		const hidden = HEALTH_INSURANCE_COPY.externalContractor;
@@ -271,6 +441,18 @@ function presentation(card: PersonalDetailsRequestCard): {
 			],
 		};
 	}
+	if (card.part === "home_address") {
+		return {
+			title: HOME_ADDRESS_COPY.title,
+			detail: `${card.current ? addressLine(card.current) : "—"} → ${addressLine(card.proposed)}`,
+			current: card.current ? addressLine(card.current) : HOME_ADDRESS_COPY.none,
+			requested: addressLine(card.proposed),
+			rows: [
+				...addressRows(COPY.current, card.current),
+				...addressRows(COPY.requested, card.proposed),
+			],
+		};
+	}
 	return {
 		title: COPY.title,
 		detail: `${masked(card.current?.ibanLastFour ?? "—")} → ${masked(card.proposed.ibanLastFour)}`,
@@ -290,15 +472,26 @@ function toApproval(
 ): CanonicalInboxApproval {
 	const submittedAt = decodeApprovalDatabaseTimestamptz(row.submittedAt);
 	const capabilities = {
-		// A contractor's health insurance request can only be rejected; the approval
-		// itself refuses one converted after this card was read.
-		canApprove: !(card.part === "health_insurance" && card.externalContractor),
+		// A contractor's health insurance or child request, and a correction or removal
+		// of a child removed since, can only be rejected; the approval itself refuses
+		// one that changed after this card was read.
+		canApprove: !(
+			((card.part === "health_insurance" || card.part === "child") && card.externalContractor) ||
+			(card.part === "child" && card.childRemoved)
+		),
 		canReject: true,
 		canBulkApprove: false,
 		requiresRejectReason: true,
 	};
-	const validFrom = { kind: "plain_date" as const, date: card.validFrom };
+	const validFrom =
+		card.validFrom === null ? null : { kind: "plain_date" as const, date: card.validFrom };
 	const shown = presentation(card);
+	const subtitle = validFrom
+		? {
+				fallback: `From ${validFrom.date}`,
+				localized: { ...COPY.subtitle, params: { validFrom } },
+			}
+		: { fallback: shown.title.fallback, localized: shown.title };
 	const item = {
 		id: String(row.assignmentId),
 		type: "personal_details_change_request" as const,
@@ -313,13 +506,13 @@ function toApproval(
 		},
 		summary: {
 			title: shown.title.fallback,
-			subtitle: `From ${card.validFrom}`,
+			subtitle: subtitle.fallback,
 			detail: shown.detail,
 			badge: null,
 			stage: { name: String(row.stageLabel), order: Number(row.stageOrder) },
 			localized: {
 				title: shown.title,
-				subtitle: { ...COPY.subtitle, params: { validFrom } },
+				subtitle: subtitle.localized,
 				detail: {
 					key: "approvals:approvals.personalDetailsChange.detail",
 					fallback: "{current} → {requested}",
@@ -347,9 +540,18 @@ function toApproval(
 			type: "key_value",
 			title: shown.title,
 			rows: [
-				{ label: COPY.validFrom, value: validFrom },
+				...(validFrom ? [{ label: COPY.validFrom, value: validFrom }] : []),
 				...shown.rows,
-				...(card.reason ? [{ label: COPY.note, value: card.reason }] : []),
+				...(card.reason
+					? [
+							{
+								// A removal's reason is required; elsewhere it is the employee's optional note.
+								label:
+									card.part === "child" && card.action === "remove" ? CHILD_COPY.reason : COPY.note,
+								value: card.reason,
+							},
+						]
+					: []),
 			],
 		},
 	];

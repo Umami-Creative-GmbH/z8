@@ -619,4 +619,395 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			}
 		});
 	});
+
+	describe("home address, children, emergency contacts and private phone number (#2111)", () => {
+		const child = {
+			mia: "81100000-0000-4000-8000-000000000f01",
+			leo: "81100000-0000-4000-8000-000000000f02",
+			removed: "81100000-0000-4000-8000-000000000f03",
+			kims: "81100000-0000-4000-8000-000000000f04",
+		} as const;
+
+		beforeAll(async () => {
+			// Ada's home address: an old one, ended, the current one, and a future move.
+			await admin.query(
+				`insert into employee_home_address
+				   (organization_id, employee_id, valid_from, street, additional_line, postal_code, city, country,
+				    created_at, created_by, updated_at, updated_by)
+				 values
+				   ($1, $2, '2019-01-01', 'Lindenstraße 1', null, '10115', 'Berlin', 'DE',
+				    '2019-01-02T09:00:00Z', 't811e-olga', '2019-01-02T09:00:00Z', 't811e-olga'),
+				   ($1, $2, '2021-01-01', null, null, null, null, null,
+				    '2021-01-02T09:00:00Z', 't811e-olga', '2021-01-02T09:00:00Z', 't811e-olga'),
+				   ($1, $2, '2021-06-01', 'Rue de la Paix 4', 'c/o Dupont', '75002', 'Paris', 'FR',
+				    '2021-05-20T09:00:00Z', 't811e-olga', '2021-05-21T09:00:00Z', 't811e-ada'),
+				   ($1, $2, '2099-01-01', 'Hafenweg 9', null, '20457', 'Hamburg', 'DE',
+				    '2026-11-01T09:00:00Z', 't811e-olga', '2026-11-01T09:00:00Z', 't811e-olga')`,
+				[ORG, ids.ada],
+			);
+			await admin.query(
+				`insert into employee_child
+				   (id, organization_id, employee_id, first_name, last_name, date_of_birth, gender,
+				    created_at, created_by, updated_at, updated_by)
+				 values
+				   ($1, $3, $4, 'Mia', 'King', '2018-04-01', 'female',
+				    '2018-05-01T09:00:00Z', 't811e-olga', '2018-05-01T09:00:00Z', 't811e-olga'),
+				   ($2, $3, $4, 'Leo', null, '2022-09-15', null,
+				    '2022-10-01T09:00:00Z', 't811e-olga', '2023-01-05T09:00:00Z', 't811e-ada')`,
+				[child.mia, child.leo, ORG, ids.ada],
+			);
+			await admin.query(
+				`insert into personal_details_change_request
+				   (organization_id, employee_id, part, status, original, proposed, valid_from, child_action,
+				    child_id, reason, submitted_by, created_at, decided_at, decided_by, decision_reason,
+				    self_approved)
+				 values
+				   ($1, $2, 'home_address', 'open',
+				    '{"street":"Rue de la Paix 4","additionalLine":"c/o Dupont","postalCode":"75002","city":"Paris","country":"FR"}',
+				    '{"street":"Hafenweg 9","additionalLine":null,"postalCode":"20457","city":"Hamburg","country":"DE"}',
+				    '2027-02-01', null, null, 'Moving north t811e', 't811e-ada', '2026-11-13T08:00:00Z',
+				    null, null, null, false),
+				   ($1, $2, 'child', 'approved', null,
+				    '{"firstName":"Leo","lastName":null,"dateOfBirth":"2022-09-15","gender":null}',
+				    null, 'add', null, null, 't811e-ada', '2026-11-14T08:00:00Z',
+				    '2026-11-15T08:00:00Z', 't811e-olga', null, false),
+				   ($1, $2, 'child', 'open',
+				    '{"firstName":"Mia","lastName":"King","dateOfBirth":"2018-04-01","gender":"female"}',
+				    '{"firstName":"Mia","lastName":"Lovelace","dateOfBirth":"2018-04-01","gender":"female"}',
+				    null, 'correct', $3, null, 't811e-ada', '2026-11-16T08:00:00Z',
+				    null, null, null, false),
+				   ($1, $2, 'child', 'approved',
+				    '{"firstName":"Noah","lastName":"King","dateOfBirth":"2020-02-02","gender":"male"}',
+				    null, null, 'remove', $4, 'Recorded on the wrong employee t811e', 't811e-ada',
+				    '2026-11-17T08:00:00Z', '2026-11-18T08:00:00Z', 't811e-olga', null, false)`,
+				[ORG, ids.ada, child.mia, child.removed],
+			);
+			await admin.query(
+				`insert into employee_emergency_contact
+				   (organization_id, employee_id, position, name, relationship, phone_number,
+				    created_at, created_by, updated_at, updated_by)
+				 values
+				   ($1, $2, 2, 'Charles Babbage', 'friend', '+44 20 7946 0958',
+				    '2026-03-01T09:00:00Z', 't811e-ada', '2026-03-01T09:00:00Z', 't811e-ada'),
+				   ($1, $2, 1, 'William King', 'partner', '+49 30 1234567',
+				    '2026-02-01T09:00:00Z', 't811e-ada', '2026-04-01T09:00:00Z', 't811e-olga')`,
+				[ORG, ids.ada],
+			);
+			await admin.query(
+				`insert into employee_private_phone_number
+				   (organization_id, employee_id, phone_number, created_at, created_by, updated_at, updated_by)
+				 values ($1, $2, '+49 170 1234567', '2026-02-01T09:00:00Z', 't811e-ada',
+				   '2026-02-01T09:00:00Z', 't811e-ada')`,
+				[ORG, ids.ada],
+			);
+			// What Ada's other organization keeps about her never shows here.
+			await admin.query(
+				`insert into employee_home_address (organization_id, employee_id, valid_from, postal_code, city, country)
+				 values ($1, $2, '2021-01-01', '99999', 'Other Org City t811e', 'DE')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+			await admin.query(
+				`insert into employee_child (organization_id, employee_id, first_name, date_of_birth)
+				 values ($1, $2, 'Other Org Child t811e', '2020-01-01')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+			await admin.query(
+				`insert into employee_emergency_contact (organization_id, employee_id, position, name, relationship, phone_number)
+				 values ($1, $2, 1, 'Other Org Contact t811e', 'sister', '+49 89 000000')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+			await admin.query(
+				`insert into employee_private_phone_number (organization_id, employee_id, phone_number)
+				 values ($1, $2, '+49 89 999999')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+		});
+
+		it("exports the home address history, ended and future entries included, in both exports", async () => {
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "home_addresses"), kind).toEqual([
+					{
+						valid_from: "2019-01-01",
+						in_force: false,
+						ended: false,
+						street: "Lindenstraße 1",
+						additional_line: null,
+						postal_code: "10115",
+						city: "Berlin",
+						country: "DE",
+						created_at: "2019-01-02T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2019-01-02T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					expect.objectContaining({
+						valid_from: "2021-01-01",
+						in_force: false,
+						ended: true,
+						street: null,
+						postal_code: null,
+						city: null,
+						country: null,
+					}),
+					{
+						valid_from: "2021-06-01",
+						in_force: true,
+						ended: false,
+						street: "Rue de la Paix 4",
+						additional_line: "c/o Dupont",
+						postal_code: "75002",
+						city: "Paris",
+						country: "FR",
+						created_at: "2021-05-20T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2021-05-21T09:00:00Z",
+						updated_by: "Ada Lovelace",
+					},
+					expect.objectContaining({
+						valid_from: "2099-01-01",
+						in_force: false,
+						ended: false,
+						city: "Hamburg",
+					}),
+				]);
+			}
+		});
+
+		it("exports the current children, oldest first, in both exports", async () => {
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "children"), kind).toEqual([
+					{
+						id: child.mia,
+						first_name: "Mia",
+						last_name: "King",
+						date_of_birth: "2018-04-01",
+						gender: "female",
+						created_at: "2018-05-01T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2018-05-01T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					{
+						id: child.leo,
+						first_name: "Leo",
+						last_name: null,
+						date_of_birth: "2022-09-15",
+						gender: null,
+						created_at: "2022-10-01T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2023-01-05T09:00:00Z",
+						updated_by: "Ada Lovelace",
+					},
+				]);
+			}
+		});
+
+		it("exports the home address and child requests next to the other personal details requests", async () => {
+			const requests = (
+				await admin.query<{ id: string; part: string; child_action: string | null }>(
+					`select id, part, child_action from personal_details_change_request
+					 where organization_id = $1 and employee_id = $2 and part in ('home_address', 'child')
+					 order by created_at`,
+					[ORG, ids.ada],
+				)
+			).rows;
+			const [homeAddress, added, corrected, removed] = requests;
+
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "home_address_change_requests"), kind).toEqual([
+					{
+						id: homeAddress?.id,
+						status: "open",
+						valid_from: "2027-02-01",
+						original_street: "Rue de la Paix 4",
+						original_additional_line: "c/o Dupont",
+						original_postal_code: "75002",
+						original_city: "Paris",
+						original_country: "FR",
+						requested_street: "Hafenweg 9",
+						requested_additional_line: null,
+						requested_postal_code: "20457",
+						requested_city: "Hamburg",
+						requested_country: "DE",
+						reason: "Moving north t811e",
+						created_at: "2026-11-13T08:00:00Z",
+						decided_at: null,
+						decided_by: null,
+						decision_reason: null,
+						self_approved: false,
+						approval_workflow_id: null,
+					},
+				]);
+				expect(table(collected, "child_change_requests"), kind).toEqual([
+					{
+						id: added?.id,
+						status: "approved",
+						action: "add",
+						child_id: null,
+						original_first_name: null,
+						original_last_name: null,
+						original_date_of_birth: null,
+						original_gender: null,
+						requested_first_name: "Leo",
+						requested_last_name: null,
+						requested_date_of_birth: "2022-09-15",
+						requested_gender: null,
+						reason: null,
+						created_at: "2026-11-14T08:00:00Z",
+						decided_at: "2026-11-15T08:00:00Z",
+						decided_by: "Olga Owner",
+						decision_reason: null,
+						self_approved: false,
+						approval_workflow_id: null,
+					},
+					expect.objectContaining({
+						id: corrected?.id,
+						status: "open",
+						action: "correct",
+						child_id: child.mia,
+						original_last_name: "King",
+						requested_first_name: "Mia",
+						requested_last_name: "Lovelace",
+					}),
+					// A removed child stays readable through what its request captured.
+					expect.objectContaining({
+						id: removed?.id,
+						status: "approved",
+						action: "remove",
+						child_id: child.removed,
+						original_first_name: "Noah",
+						original_date_of_birth: "2020-02-02",
+						original_gender: "male",
+						requested_first_name: null,
+						requested_date_of_birth: null,
+						reason: "Recorded on the wrong employee t811e",
+					}),
+				]);
+				// The dated parts' request tables keep only their own part.
+				for (const key of ["bank_account_change_requests", "health_insurance_change_requests"]) {
+					expect(
+						table(collected, key).map((row) => row.id),
+						`${kind} ${key}`,
+					).not.toContain(homeAddress?.id);
+				}
+			}
+		});
+
+		it("exports the emergency contacts in the employee's order and the private phone number, in both exports", async () => {
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "emergency_contacts"), kind).toEqual([
+					{
+						position: 1,
+						name: "William King",
+						relationship: "partner",
+						phone_number: "+49 30 1234567",
+						created_at: "2026-02-01T09:00:00Z",
+						created_by: "Ada Lovelace",
+						updated_at: "2026-04-01T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					{
+						position: 2,
+						name: "Charles Babbage",
+						relationship: "friend",
+						phone_number: "+44 20 7946 0958",
+						created_at: "2026-03-01T09:00:00Z",
+						created_by: "Ada Lovelace",
+						updated_at: "2026-03-01T09:00:00Z",
+						updated_by: "Ada Lovelace",
+					},
+				]);
+				const phone = collected.parts.find((part) => part.key === "private_phone_number");
+				expect(phone, kind).toEqual({
+					kind: "record",
+					key: "private_phone_number",
+					record: {
+						phone_number: "+49 170 1234567",
+						created_at: "2026-02-01T09:00:00Z",
+						created_by: "Ada Lovelace",
+						updated_at: "2026-02-01T09:00:00Z",
+						updated_by: "Ada Lovelace",
+					},
+				});
+			}
+		});
+
+		it("still exports the children an External Contractor keeps hidden, and their child requests", async () => {
+			// Kim (an External Contractor, seeded above) had a child recorded while an employee.
+			await admin.query(
+				`insert into employee_child (id, organization_id, employee_id, first_name, date_of_birth)
+				 values ($1, $2, $3, 'Kim Junior t811e', '2015-07-07')`,
+				[child.kims, ORG, ids.kim],
+			);
+			await admin.query(
+				`insert into personal_details_change_request
+				   (organization_id, employee_id, part, original, proposed, child_action, child_id, submitted_by)
+				 values ($1, $2, 'child',
+				   '{"firstName":"Kim Junior t811e","lastName":null,"dateOfBirth":"2015-07-07","gender":null}',
+				   '{"firstName":"Kim Junior t811e","lastName":"Contractor","dateOfBirth":"2015-07-07","gender":null}',
+				   'correct', $3, 't811e-kim')`,
+				[ORG, ids.kim, child.kims],
+			);
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, {
+					organizationId: ORG,
+					employeeId: ids.kim,
+					userId: "t811e-kim",
+					kind,
+				});
+				expect(table(collected, "children"), kind).toEqual([
+					expect.objectContaining({
+						id: child.kims,
+						first_name: "Kim Junior t811e",
+						date_of_birth: "2015-07-07",
+					}),
+				]);
+				expect(table(collected, "child_change_requests"), kind).toEqual([
+					expect.objectContaining({
+						status: "open",
+						action: "correct",
+						child_id: child.kims,
+						requested_last_name: "Contractor",
+					}),
+				]);
+			}
+		});
+
+		it("has no rows for an employee without them, and none of another organization's", async () => {
+			const olga = await employmentCollector.collect(db, {
+				organizationId: ORG,
+				employeeId: ids.olga,
+				userId: "t811e-olga",
+				kind: "admin",
+			});
+			for (const key of [
+				"home_addresses",
+				"children",
+				"home_address_change_requests",
+				"child_change_requests",
+				"emergency_contacts",
+			]) {
+				expect(table(olga, key), key).toEqual([]);
+			}
+			expect(olga.parts.find((part) => part.key === "private_phone_number")).toEqual({
+				kind: "record",
+				key: "private_phone_number",
+				record: null,
+			});
+
+			const text = JSON.stringify(await employmentCollector.collect(db, scopeOf("admin")));
+			for (const leaked of [
+				"Other Org City t811e",
+				"Other Org Child t811e",
+				"Other Org Contact t811e",
+				"+49 89 999999",
+			]) {
+				expect(text, leaked).not.toContain(leaked);
+			}
+		});
+	});
 });

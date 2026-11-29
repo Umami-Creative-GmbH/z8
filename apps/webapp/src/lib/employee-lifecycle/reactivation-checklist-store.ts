@@ -2,6 +2,7 @@ import { and, desc, eq, isNotNull, isNull, or } from "drizzle-orm";
 import { z } from "zod";
 import { employeeDeactivation } from "@/db/schema/employee-lifecycle";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
+import { PERSONAL_DETAILS_REQUEST_PARTS } from "@/lib/organization/personal-details/types";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { reactivationItems } from "./employment-ending";
 import type { EmploymentEndingApplied } from "./employment-ending/types";
@@ -59,7 +60,8 @@ export async function loadReactivationChecklist(
 			? legacyAccessEndsItems({
 					employeeId: input.employeeId,
 					accessEnds: ended.accessEnds,
-					plannedGrants: legacyPlannedGrantsSchema.safeParse(latest.plan).data?.accessEnds.grants ?? null,
+					plannedGrants:
+						legacyPlannedGrantsSchema.safeParse(latest.plan).data?.accessEnds.grants ?? null,
 				})
 			: [];
 
@@ -115,9 +117,14 @@ const employmentEndingSchema = z
 			cancelledRequests: z.array(
 				z.object({
 					requestId: z.string(),
-					part: z.enum(["bank_account", "health_insurance"]),
+					// Every request part (#2108, #2109): one unknown here would drop the whole checklist.
+					part: z.enum(PERSONAL_DETAILS_REQUEST_PARTS),
 				}),
 			),
+		}),
+		emergencyContacts: z.object({
+			deletedEmergencyContacts: z.number().int().nonnegative(),
+			deletedPrivatePhoneNumber: z.boolean(),
 		}),
 		kioskBadges: z.object({ revokedBadgeIds: ids }),
 		kioskFobs: z.object({ endedFobIds: ids }),

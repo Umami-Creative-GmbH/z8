@@ -27,6 +27,24 @@ import { fieldRefusalMessage, PERSONAL_DETAILS_REFUSALS } from "./personal-detai
 
 /** The end form's words for each part; one static `t()` call per key for the extractor. */
 function endCopy(t: Translate, part: PersonalDetailsPart) {
+	if (part === "home_address") {
+		return {
+			title: t("settings.personalDetails.homeAddress.endTitle", "End home address"),
+			help: t(
+				"settings.personalDetails.homeAddress.endHelp",
+				"From this date no home address is on file. Earlier history is kept; entries after this date are removed. The employee is notified.",
+			),
+			ended: t(
+				"settings.personalDetails.homeAddress.ended",
+				"Home address ended. The employee has been notified.",
+			),
+			failed: t(
+				"settings.personalDetails.homeAddress.endFailed",
+				"Could not end the home address. Try again.",
+			),
+			submit: t("settings.personalDetails.homeAddress.end", "End home address"),
+		};
+	}
 	return part === "bank_account"
 		? {
 				title: t("settings.personalDetails.bankAccount.endTitle", "End bank account"),

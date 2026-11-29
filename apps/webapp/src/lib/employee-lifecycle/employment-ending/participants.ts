@@ -1,6 +1,7 @@
 import "server-only";
 
 import { drivingLicenceEndingParticipant } from "@/lib/organization/driving-licence/employment-ending";
+import { emergencyContactsEndingParticipant } from "@/lib/organization/emergency-contacts/employment-ending";
 import { equipmentEndingParticipant } from "@/lib/organization/equipment/employment-ending";
 import { personalDetailsRequestsEndingParticipant } from "@/lib/organization/personal-details/employment-ending";
 import { documentRequestsEndingParticipant } from "@/lib/personnel-file/document-request-employment-ending";
@@ -22,6 +23,7 @@ export const EMPLOYMENT_ENDING_PARTICIPANTS = [
 	officerGrantsEndingParticipant,
 	documentRequestsEndingParticipant,
 	personalDetailsRequestsEndingParticipant,
+	emergencyContactsEndingParticipant,
 	kioskBadgesEndingParticipant,
 	kioskFobsEndingParticipant,
 	reportShareLinksEndingParticipant,

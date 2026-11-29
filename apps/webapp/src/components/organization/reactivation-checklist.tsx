@@ -56,6 +56,7 @@ const GROUP_ORDER: ReactivationChecklistGroup[] = [
 	"absences",
 	"documentRequests",
 	"personalDetailsRequests",
+	"emergencyContacts",
 	"shareLinks",
 ];
 
@@ -196,6 +197,11 @@ function useChecklistLabels() {
 					"settings.employees.lifecycle.reactivationChecklist.groups.personalDetailsRequests",
 					"Cancelled personal details change requests",
 				);
+			case "emergencyContacts":
+				return t(
+					"settings.employees.lifecycle.reactivationChecklist.groups.emergencyContacts",
+					"Deleted emergency contacts",
+				);
 			case "shareLinks":
 				return t(
 					"settings.employees.lifecycle.reactivationChecklist.groups.shareLinks",
@@ -305,6 +311,17 @@ function useChecklistLabels() {
 					"settings.employees.lifecycle.reactivationChecklist.items.personalDetailsRequests",
 					"{count, plural, one {# open personal details change request was cancelled; the employee can request the change again} other {# open personal details change requests were cancelled; the employee can request the changes again}}",
 					{ count: item.count },
+				);
+			case "emergency_contacts":
+				return t(
+					"settings.employees.lifecycle.reactivationChecklist.items.emergencyContacts",
+					"{count, plural, one {# emergency contact was deleted; the employee can enter it again} other {# emergency contacts were deleted; the employee can enter them again}}",
+					{ count: item.count },
+				);
+			case "private_phone_number":
+				return t(
+					"settings.employees.lifecycle.reactivationChecklist.items.privatePhoneNumber",
+					"The private phone number was deleted; the employee can enter it again",
 				);
 			case "share_links":
 				return t(

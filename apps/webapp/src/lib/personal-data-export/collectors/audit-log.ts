@@ -211,11 +211,18 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// employee sees the details and their requests in full anyway.
 	AuditAction.PERSONAL_DETAILS_CHANGED,
 	AuditAction.PERSONAL_DETAILS_ENDED,
+	// Children (#2109): the child's id, changed field names or a removal reason code, never a value.
+	AuditAction.PERSONAL_DETAILS_CHILD_ADDED,
+	AuditAction.PERSONAL_DETAILS_CHILD_CORRECTED,
+	AuditAction.PERSONAL_DETAILS_CHILD_REMOVED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_WITHDRAWN,
 	AuditAction.PERSONAL_DETAILS_REQUEST_APPROVED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_REJECTED,
 	AuditAction.PERSONAL_DETAILS_REQUEST_CANCELLED,
+	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
+	AuditAction.EMERGENCY_CONTACTS_CHANGED,
+	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */

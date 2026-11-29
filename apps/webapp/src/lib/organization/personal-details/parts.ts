@@ -9,7 +9,7 @@ import {
 	writeBankAccountEntry,
 } from "./bank-account-store";
 import type { PersonalDetailsChange } from "./changed-notice";
-import type { ChangeRequestValues } from "./change-request-store";
+import type { DatedChangeRequestValues } from "./change-request-store";
 import {
 	type HealthInsuranceInput,
 	type HealthInsuranceValue,
@@ -22,6 +22,12 @@ import {
 	removeHealthInsuranceEntriesAfter,
 	writeHealthInsuranceEntry,
 } from "./health-insurance-store";
+import { type HomeAddressInput, type HomeAddressValue, parseHomeAddress } from "./home-address";
+import {
+	loadHomeAddressHistory,
+	removeHomeAddressEntriesAfter,
+	writeHomeAddressEntry,
+} from "./home-address-store";
 import type { PersonalDetailsPart, PersonalDetailsRefusalDetails } from "./types";
 import {
 	type BankAccountInput,
@@ -43,12 +49,14 @@ type Scope = { organizationId: string; employeeId: string };
 export type PartValues = {
 	bank_account: BankAccountValue;
 	health_insurance: HealthInsuranceValue;
+	home_address: HomeAddressValue;
 };
 
 /** A new value for a part, as entered. */
 export type PartValueInput =
 	| { part: "bank_account"; value: BankAccountInput }
-	| { part: "health_insurance"; value: HealthInsuranceInput };
+	| { part: "health_insurance"; value: HealthInsuranceInput }
+	| { part: "home_address"; value: HomeAddressInput };
 
 /** A part's new value, checked and ready to store and apply as it is. */
 export type ParsedPartValue = {
@@ -72,6 +80,12 @@ export function parsePartValue(
 			? { ok: true, parsed: { part: input.part, value: value.value } }
 			: { ok: false, errors: value.errors };
 	}
+	if (input.part === "home_address") {
+		const value = parseHomeAddress(input.value);
+		return value.ok
+			? { ok: true, parsed: { part: input.part, value: value.value } }
+			: { ok: false, errors: value.errors };
+	}
 	const value = parseHealthInsurance(input.value, statutoryInsurers);
 	return value.ok
 		? { ok: true, parsed: { part: input.part, value: value.value } }
@@ -79,11 +93,16 @@ export function parsePartValue(
 }
 
 /** The value a change request asks for, as a part's checked value. */
-export function askedValue(request: ChangeRequestValues): ParsedPartValue {
+export function askedValue(request: DatedChangeRequestValues): ParsedPartValue {
 	// One arm per part: only a narrowed request pairs its part with its value.
-	return request.part === "bank_account"
-		? { part: request.part, value: request.proposed }
-		: { part: request.part, value: request.proposed };
+	switch (request.part) {
+		case "bank_account":
+			return { part: request.part, value: request.proposed };
+		case "health_insurance":
+			return { part: request.part, value: request.proposed };
+		case "home_address":
+			return { part: request.part, value: request.proposed };
+	}
 }
 
 type PartStore<Value> = {
@@ -117,6 +136,13 @@ const PART_STORES: { [Part in PersonalDetailsPart]: PartStore<PartValues[Part]> 
 		// An External Contractor holds none. Holds the employee row until the write
 		// commits, so no conversion slips in between.
 		refuseUnlessHeld: refuseUnlessHoldsHealthInsurance,
+	},
+	home_address: {
+		loadHistory: loadHomeAddressHistory,
+		write: writeHomeAddressEntry,
+		removeAfter: removeHomeAddressEntriesAfter,
+		// External Contractors hold a home address too: the organization still writes to them.
+		refuseUnlessHeld: async () => {},
 	},
 };
 
@@ -179,9 +205,11 @@ type PartNoticeOf<Change> = Change extends { part: unknown; outcome: unknown }
 
 /**
  * What the mandatory notice says of an applied value: never more of an IBAN
- * than its last four characters, nothing of the insurer.
+ * than its last four characters, nothing of the insurer or the address.
  */
-export function changedOutcome(change: ParsedPartValue): PartNoticeOf<PersonalDetailsChange> {
+export function changedOutcome(
+	change: ParsedPartValue,
+): PartNoticeOf<Exclude<PersonalDetailsChange, { part: "child" }>> {
 	return change.part === "bank_account"
 		? {
 				part: change.part,

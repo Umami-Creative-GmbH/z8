@@ -1,10 +1,23 @@
 import type { RefusalMessages, Translate } from "@/lib/organization-action/action-error-message";
 import {
+	CHILD_NAME_MAX_LENGTH,
+	type ChildGender,
+	type ChildRefusal,
+} from "@/lib/organization/personal-details/child";
+import {
 	type HealthInsuranceKind,
 	type HealthInsuranceRefusal,
 	INSURER_NAME_MAX_LENGTH,
 } from "@/lib/organization/personal-details/health-insurance";
 import {
+	ADDITIONAL_LINE_MAX_LENGTH,
+	CITY_MAX_LENGTH,
+	type HomeAddressRefusal,
+	POSTAL_CODE_MAX_LENGTH,
+	STREET_MAX_LENGTH,
+} from "@/lib/organization/personal-details/home-address";
+import {
+	type ChildRemovalReason,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	type PersonalDetailsRefusalCode,
 } from "@/lib/organization/personal-details/types";
@@ -34,7 +47,15 @@ export const PERSONAL_DETAILS_REFUSALS = {
 	],
 	external_contractor: [
 		"settings.personalDetails.refusals.externalContractor",
-		"External Contractors have no health insurance on file.",
+		"External Contractors have no health insurance or children on file.",
+	],
+	child_not_found: [
+		"settings.personalDetails.refusals.childNotFound",
+		"This child is no longer on file. It may have been removed in the meantime.",
+	],
+	child_unchanged: [
+		"settings.personalDetails.refusals.childUnchanged",
+		"Nothing was changed. Change at least one field.",
 	],
 	invalid_input: [
 		"settings.personalDetails.refusals.invalidInput",
@@ -68,11 +89,41 @@ export function fieldRefusalMessage(
 	code:
 		| BankAccountRefusal
 		| HealthInsuranceRefusal
+		| HomeAddressRefusal
+		| ChildRefusal
 		| ValidFromRefusal
 		| "valid_from_past"
-		| "reason_too_long",
+		| "reason_too_long"
+		| "reason_required",
 ): string {
 	switch (code) {
+		case "first_name_required":
+			return t("settings.personalDetails.fields.firstNameRequired", "Enter the first name.");
+		case "first_name_too_long":
+			return t(
+				"settings.personalDetails.fields.firstNameTooLong",
+				"The first name can have at most {max, number} characters.",
+				{ max: CHILD_NAME_MAX_LENGTH },
+			);
+		case "last_name_too_long":
+			return t(
+				"settings.personalDetails.fields.lastNameTooLong",
+				"The last name can have at most {max, number} characters.",
+				{ max: CHILD_NAME_MAX_LENGTH },
+			);
+		case "date_of_birth_required":
+			return t("settings.personalDetails.fields.dateOfBirthRequired", "Enter the date of birth.");
+		case "date_of_birth_invalid":
+			return t("settings.personalDetails.fields.dateOfBirthInvalid", "Enter a valid date.");
+		case "date_of_birth_future":
+			return t(
+				"settings.personalDetails.fields.dateOfBirthFuture",
+				"The date of birth can't be in the future.",
+			);
+		case "gender_invalid":
+			return t("settings.personalDetails.fields.genderInvalid", "Choose a gender from the list.");
+		case "reason_required":
+			return t("settings.personalDetails.fields.reasonRequired", "Give a reason.");
 		case "account_holder_required":
 			return t(
 				"settings.personalDetails.fields.accountHolderRequired",
@@ -134,6 +185,43 @@ export function fieldRefusalMessage(
 				"The insurer's name can have at most {max, number} characters.",
 				{ max: INSURER_NAME_MAX_LENGTH },
 			);
+		case "street_too_long":
+			return t(
+				"settings.personalDetails.fields.streetTooLong",
+				"The street and house number can have at most {max, number} characters.",
+				{ max: STREET_MAX_LENGTH },
+			);
+		case "additional_line_too_long":
+			return t(
+				"settings.personalDetails.fields.additionalLineTooLong",
+				"The additional line can have at most {max, number} characters.",
+				{ max: ADDITIONAL_LINE_MAX_LENGTH },
+			);
+		case "postal_code_required":
+			return t("settings.personalDetails.fields.postalCodeRequired", "Enter the postal code.");
+		case "postal_code_too_long":
+			return t(
+				"settings.personalDetails.fields.postalCodeTooLong",
+				"The postal code can have at most {max, number} characters.",
+				{ max: POSTAL_CODE_MAX_LENGTH },
+			);
+		case "postal_code_format":
+			return t(
+				"settings.personalDetails.fields.postalCodeFormat",
+				"A German postal code has five digits.",
+			);
+		case "city_required":
+			return t("settings.personalDetails.fields.cityRequired", "Enter the city.");
+		case "city_too_long":
+			return t(
+				"settings.personalDetails.fields.cityTooLong",
+				"The city can have at most {max, number} characters.",
+				{ max: CITY_MAX_LENGTH },
+			);
+		case "country_required":
+			return t("settings.personalDetails.fields.countryRequired", "Choose the country.");
+		case "country_unknown":
+			return t("settings.personalDetails.fields.countryUnknown", "Choose a country from the list.");
 		case "valid_from_invalid":
 			return t("settings.personalDetails.fields.validFromInvalid", "Enter a valid date.");
 		case "valid_from_past":
@@ -155,6 +243,30 @@ export function healthInsuranceKindLabel(t: Translate, kind: HealthInsuranceKind
 	return kind === "statutory"
 		? t("settings.personalDetails.healthInsurance.statutory", "Statutory")
 		: t("settings.personalDetails.healthInsurance.private", "Private");
+}
+
+/** A child's gender, as a label. */
+export function childGenderLabel(t: Translate, gender: ChildGender): string {
+	switch (gender) {
+		case "male":
+			return t("settings.personalDetails.children.genderMale", "Male");
+		case "female":
+			return t("settings.personalDetails.children.genderFemale", "Female");
+		case "other":
+			return t("settings.personalDetails.children.genderOther", "Other");
+	}
+}
+
+/** Why a decider removes a child, as a label. */
+export function childRemovalReasonLabel(t: Translate, reason: ChildRemovalReason): string {
+	switch (reason) {
+		case "recorded_by_mistake":
+			return t("settings.personalDetails.children.reasonRecordedByMistake", "Recorded by mistake");
+		case "duplicate":
+			return t("settings.personalDetails.children.reasonDuplicate", "Recorded twice");
+		case "other":
+			return t("settings.personalDetails.children.reasonOther", "Other reason");
+	}
 }
 
 /** An IBAN in groups of four, as banks print it. */
