@@ -13,6 +13,7 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
+import { loadStatutoryAcknowledgementHistory } from "../acknowledgement-history";
 import { redactStatutoryFinding } from "../redaction";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { evaluateStatutoryScheduleWindow } from "../scheduling/evaluate";
@@ -230,6 +231,31 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 				})
 			).map((item) => [item.finding.summary.used?.value, item.finding.acknowledgement?.status]);
 		expect(await status()).toEqual([[38, "current"]]);
+		// The history agrees: the one review still documents the finding, under its new figures.
+		const [shrunk] = await listSundayRestReviewItems(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now: nextWeek,
+		});
+		if (!shrunk?.finding.acknowledgement) throw new Error("no documented finding");
+		expect(shrunk.finding.inputFingerprint).not.toBe(shown.finding.inputFingerprint);
+		const history = await loadStatutoryAcknowledgementHistory(db, {
+			organizationId: org.id,
+			subject: {
+				employeeId: worker.employeeId,
+				kind: "arbzg_sunday_rest_review",
+				findingKind: "arbzg_free_sundays_annual",
+				subjectKey: "2026",
+			},
+			currentInputFingerprint: shrunk.finding.inputFingerprint,
+			currentStatus: shrunk.finding.acknowledgement.status,
+		});
+		expect(history).toEqual([
+			expect.objectContaining({
+				reason: "Trade fair season agreed with the works council",
+				state: "current",
+			}),
+		]);
 
 		// A Sunday the acknowledgement never saw is planned: it documents other figures now.
 		await publishSunday("2026-11-29");
