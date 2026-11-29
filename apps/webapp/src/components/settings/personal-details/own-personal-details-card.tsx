@@ -44,10 +44,15 @@ export function OwnPersonalDetailsCard({
 					{t("settings.profile.personalDetails.title", "Personal details")}
 				</CardTitle>
 				<CardDescription>
-					{t(
-						"settings.profile.personalDetails.description",
-						"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
-					)}
+					{view.healthInsurance
+						? t(
+								"settings.profile.personalDetails.description",
+								"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
+							)
+						: t(
+								"settings.profile.personalDetails.descriptionWithoutHealthInsurance",
+								"The bank account and home address your organization has on file for you. You're told by email whenever they change.",
+							)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">

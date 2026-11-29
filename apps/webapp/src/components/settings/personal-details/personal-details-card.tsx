@@ -116,10 +116,15 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 								"settings.personalDetails.ownDescription",
 								"Your own personal details. They are changed by a request that someone else decides.",
 							)
-						: t(
-								"settings.personalDetails.description",
-								"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
-							)}
+						: view.healthInsurance
+							? t(
+									"settings.personalDetails.description",
+									"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
+								)
+							: t(
+									"settings.personalDetails.descriptionWithoutHealthInsurance",
+									"Bank account and home address as this organization records them. The employee is told about every change.",
+								)}
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">

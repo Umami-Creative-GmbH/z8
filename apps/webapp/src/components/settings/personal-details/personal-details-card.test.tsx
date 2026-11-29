@@ -232,6 +232,31 @@ describe("PersonalDetailsCard", () => {
 			expect(screen.queryByRole("button", { name: "Change health insurance" })).toBeNull();
 		});
 
+		it("names health insurance in the description only for someone who holds it", () => {
+			const { rerender } = render(
+				<PersonalDetailsCard
+					view={{
+						...viewOf(ERIKA_IBAN, false),
+						healthInsurance: { current: TK, history: [TK] },
+					}}
+				/>,
+			);
+			expect(
+				screen.getByText(
+					"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
+				),
+			).toBeTruthy();
+
+			rerender(
+				<PersonalDetailsCard view={{ ...viewOf(ERIKA_IBAN, false), healthInsurance: null }} />,
+			);
+			expect(
+				screen.getByText(
+					"Bank account and home address as this organization records them. The employee is told about every change.",
+				),
+			).toBeTruthy();
+		});
+
 		it("drops the health insurance once showing the IBAN finds an External Contractor, also after hiding it", async () => {
 			const insured: PersonalDetailsView = {
 				...viewOf(ERIKA_IBAN, false),

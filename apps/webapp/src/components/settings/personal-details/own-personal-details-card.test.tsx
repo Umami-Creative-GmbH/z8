@@ -348,6 +348,27 @@ describe("OwnPersonalDetailsCard health insurance requests (#2073)", () => {
 		});
 	});
 
+	it("names health insurance in the description only for someone who holds it", () => {
+		const { rerender } = render(<OwnPersonalDetailsCard view={view} requests={[]} />);
+		expect(
+			screen.getByText(
+				"The bank account and home address your organization has on file for you. You're told by email whenever they change.",
+			),
+		).toBeTruthy();
+
+		rerender(
+			<OwnPersonalDetailsCard
+				view={{ ...view, healthInsurance: { current: null, history: [] } }}
+				requests={[]}
+			/>,
+		);
+		expect(
+			screen.getByText(
+				"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
+			),
+		).toBeTruthy();
+	});
+
 	it("shows an External Contractor no health insurance section once nothing is open", () => {
 		render(
 			<OwnPersonalDetailsCard
