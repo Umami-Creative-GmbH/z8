@@ -124,35 +124,35 @@ function LeaveReviewItem({
 	const displayContext = useDisplayContext();
 	const [expiring, setExpiring] = useState(false);
 	const [busy, setBusy] = useState(false);
-	const decide = async (decision: "keep" | "expire", basis: string | null) => {
-		setBusy(true);
-		try {
-			const result = await decideVacationLeaveReview({ reviewId: review.id, decision, basis });
-			if (result.success) {
-				toast.success(
-					result.data.decision === "kept"
-						? t("settings.vacation.leaveReview.kept", "The days stay outstanding")
-						: t(
-								"settings.vacation.leaveReview.expired",
-								"{count, plural, one {# unused day} other {# unused days}} expired",
-								{
-									count: result.data.expiredDays,
-								},
-							),
-				);
-				onDecided();
-			} else {
-				toast.error(
-					actionErrorMessage(t, result, DECIDE_REFUSALS, [
-						"settings.vacation.leaveReview.decideFailed",
-						"Failed to record the decision",
-					]),
-				);
-			}
-		} finally {
-			setBusy(false);
+	async function recordDecision(decision: "keep" | "expire", basis: string | null) {
+		const result = await decideVacationLeaveReview({ reviewId: review.id, decision, basis });
+		if (result.success) {
+			toast.success(
+				result.data.decision === "kept"
+					? t("settings.vacation.leaveReview.kept", "The days stay outstanding")
+					: t(
+							"settings.vacation.leaveReview.expired",
+							"{count, plural, one {# unused day} other {# unused days}} expired",
+							{
+								count: result.data.expiredDays,
+							},
+						),
+			);
+			onDecided();
+		} else {
+			toast.error(
+				actionErrorMessage(t, result, DECIDE_REFUSALS, [
+					"settings.vacation.leaveReview.decideFailed",
+					"Failed to record the decision",
+				]),
+			);
 		}
-	};
+	}
+
+	function decide(decision: "keep" | "expire", basis: string | null) {
+		setBusy(true);
+		return recordDecision(decision, basis).finally(() => setBusy(false));
+	}
 	const form = useForm({
 		defaultValues: { basis: "" },
 		onSubmit: async ({ value }) => decide("expire", value.basis),

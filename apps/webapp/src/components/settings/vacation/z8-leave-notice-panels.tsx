@@ -468,40 +468,40 @@ export function ReviewZ8LeaveNoticePanel({
 	const [busy, setBusy] = useState<"send" | "discard" | null>(null);
 	const prepared = notice.deliveryState === "prepared";
 
-	async function run(kind: "send" | "discard") {
-		setBusy(kind);
-		try {
-			const result =
-				kind === "send"
-					? await sendZ8LeaveNotice({ noticeId: notice.id })
-					: await discardZ8LeaveNotice({ noticeId: notice.id });
-			if (!result.success) {
-				toast.error(
-					actionErrorMessage(t, result, refusals, [
-						"settings.vacation.leaveNotices.z8.sendFailed",
-						"Failed to update the leave notice",
-					]),
-				);
-				return;
-			}
-			const state = result.data.deliveryState;
-			if (state === "delivered")
-				toast.success(t("settings.vacation.leaveNotices.z8.sent", "Leave notice delivered"));
-			else if (state === "discarded")
-				toast.success(t("settings.vacation.leaveNotices.z8.discarded", "Leave notice discarded"));
-			else
-				toast.error(
-					t(
-						"settings.vacation.leaveNotices.z8.notDelivered",
-						"The leave notice was not delivered: {state}",
-						{ state: deliveryStateLabel(state) },
-					),
-				);
-			onChanged();
-			onOpenChange(false);
-		} finally {
-			setBusy(null);
+	async function updateNotice(kind: "send" | "discard") {
+		const result =
+			kind === "send"
+				? await sendZ8LeaveNotice({ noticeId: notice.id })
+				: await discardZ8LeaveNotice({ noticeId: notice.id });
+		if (!result.success) {
+			toast.error(
+				actionErrorMessage(t, result, refusals, [
+					"settings.vacation.leaveNotices.z8.sendFailed",
+					"Failed to update the leave notice",
+				]),
+			);
+			return;
 		}
+		const state = result.data.deliveryState;
+		if (state === "delivered")
+			toast.success(t("settings.vacation.leaveNotices.z8.sent", "Leave notice delivered"));
+		else if (state === "discarded")
+			toast.success(t("settings.vacation.leaveNotices.z8.discarded", "Leave notice discarded"));
+		else
+			toast.error(
+				t(
+					"settings.vacation.leaveNotices.z8.notDelivered",
+					"The leave notice was not delivered: {state}",
+					{ state: deliveryStateLabel(state) },
+				),
+			);
+		onChanged();
+		onOpenChange(false);
+	}
+
+	function run(kind: "send" | "discard") {
+		setBusy(kind);
+		return updateNotice(kind).finally(() => setBusy(null));
 	}
 
 	return (

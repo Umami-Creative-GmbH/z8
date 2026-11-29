@@ -45,12 +45,9 @@ function EarningYearLeaveList({
 	return (
 		<ul className="mt-1 space-y-1 text-muted-foreground">
 			{rows.map((row) => {
-				const deadline = row.expiryDate
-					? formatPlainDate(
-							instantFromDate(row.expiryDate).toZonedDateTimeISO(timezone).toPlainDate(),
-							locale,
-							"dateMedium",
-						)
+				const expiry = row.expiryDate ? instantFromDate(row.expiryDate) : null;
+				const deadline = expiry
+					? formatPlainDate(expiry.toZonedDateTimeISO(timezone).toPlainDate(), locale, "dateMedium")
 					: null;
 				const days = row.remainingDays;
 				const text = row.underReview
@@ -84,7 +81,7 @@ function EarningYearLeaveList({
 				return (
 					<li
 						// A leave notice (#2084) can split one earning year into dated and undated days.
-						key={`${row.earningYear}-${row.portion}${row.underReview ? "-review" : ""}-${row.expiryDate ? new Date(row.expiryDate).getTime() : "undated"}`}
+						key={`${row.earningYear}-${row.portion}${row.underReview ? "-review" : ""}-${expiry?.epochMilliseconds ?? "undated"}`}
 						className="tabular-nums"
 					>
 						{text}
