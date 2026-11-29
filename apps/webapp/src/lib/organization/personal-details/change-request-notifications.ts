@@ -74,6 +74,28 @@ const COPY = {
 				"Your health insurance change from {validFrom} was rejected. Open the request to see why.",
 		},
 	},
+	home_address: {
+		submitted: {
+			titleKey: "common:notifications.content.personalDetailsRequestSubmitted.homeAddress.title",
+			titleDefault: "Home address change awaiting approval",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestSubmitted.homeAddress.message",
+			messageDefault: "An employee asks to change their home address from {validFrom}.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.homeAddress.title",
+			titleDefault: "Home address change approved",
+			messageKey: "common:notifications.content.personalDetailsRequestApproved.homeAddress.message",
+			messageDefault: "Your home address change from {validFrom} was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.homeAddress.title",
+			titleDefault: "Home address change rejected",
+			messageKey: "common:notifications.content.personalDetailsRequestRejected.homeAddress.message",
+			messageDefault:
+				"Your home address change from {validFrom} was rejected. Open the request to see why.",
+		},
+	},
 } satisfies Record<
 	PersonalDetailsPart,
 	Record<"submitted" | "approved" | "rejected", NotificationCopy>

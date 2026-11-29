@@ -12,11 +12,13 @@ const {
 	revealEmployeePersonalDetails,
 	endEmployeePersonalDetails,
 	changeEmployeeHealthInsurance,
+	changeEmployeeHomeAddress,
 	refresh,
 } = vi.hoisted(() => ({
 	revealEmployeePersonalDetails: vi.fn(),
 	endEmployeePersonalDetails: vi.fn(),
 	changeEmployeeHealthInsurance: vi.fn(),
+	changeEmployeeHomeAddress: vi.fn(),
 	refresh: vi.fn(),
 }));
 
@@ -24,6 +26,7 @@ vi.mock("@/app/[locale]/(app)/settings/employees/personal-details-actions", () =
 	revealEmployeePersonalDetails,
 	changeEmployeeBankAccount: vi.fn(),
 	changeEmployeeHealthInsurance,
+	changeEmployeeHomeAddress,
 	endEmployeePersonalDetails,
 }));
 
@@ -56,8 +59,30 @@ function viewOf(iban: string, revealed: boolean): PersonalDetailsView {
 		viewer: { own: false, mayChange: true, revealed },
 		bankAccount: { current: entry, history: [entry] },
 		healthInsurance: { current: null, history: [] },
+		homeAddress: { current: null, history: [] },
 	};
 }
+
+const BERLIN = {
+	validFrom: "2026-01-01",
+	value: {
+		street: "Hauptstraße 12",
+		additionalLine: "Hinterhaus",
+		postalCode: "10115",
+		city: "Berlin",
+		country: "DE",
+	},
+};
+const STRASBOURG = {
+	validFrom: "2026-12-01",
+	value: {
+		street: "12 Rue du Dôme",
+		additionalLine: null,
+		postalCode: "67000",
+		city: "Strasbourg",
+		country: "FR",
+	},
+};
 
 const TK = {
 	validFrom: "2026-01-01",
@@ -321,6 +346,118 @@ describe("PersonalDetailsCard", () => {
 			expect(endEmployeePersonalDetails).toHaveBeenCalledWith({
 				employeeId: viewOf(ERIKA_IBAN, false).employeeId,
 				part: "health_insurance",
+				validFrom: "2026-12-01",
+			});
+		});
+	});
+
+	describe("home address", () => {
+		it("shows the address in force in full with its country, and the history with an upcoming move", () => {
+			render(
+				<PersonalDetailsCard
+					view={{
+						...viewOf(ERIKA_IBAN, false),
+						homeAddress: { current: BERLIN, history: [STRASBOURG, BERLIN] },
+					}}
+				/>,
+			);
+
+			expect(screen.getByRole("heading", { name: "Home address" })).toBeTruthy();
+			expect(screen.getAllByText("Hauptstraße 12").length).toBeGreaterThan(0);
+			expect(screen.getAllByText("Hinterhaus").length).toBeGreaterThan(0);
+			expect(screen.getAllByText("10115 Berlin").length).toBeGreaterThan(0);
+			expect(screen.getAllByText("Germany").length).toBeGreaterThan(0);
+			expect(screen.getByText(/12 Rue du Dôme, 67000 Strasbourg, France/)).toBeTruthy();
+			expect(screen.getByText("Upcoming")).toBeTruthy();
+		});
+
+		it("still shows an External Contractor's home address", () => {
+			render(
+				<PersonalDetailsCard
+					view={{
+						...viewOf(ERIKA_IBAN, false),
+						healthInsurance: null,
+						homeAddress: { current: BERLIN, history: [BERLIN] },
+					}}
+				/>,
+			);
+
+			expect(screen.getByRole("heading", { name: "Home address" })).toBeTruthy();
+			expect(screen.getByRole("button", { name: "Change home address" })).toBeTruthy();
+		});
+
+		it("records the whole address from a valid-from and refreshes the page", async () => {
+			changeEmployeeHomeAddress.mockResolvedValueOnce({ success: true, data: { replaced: false } });
+			render(<PersonalDetailsCard view={viewOf(ERIKA_IBAN, false)} />);
+
+			fireEvent.click(screen.getByRole("button", { name: "Change home address" }));
+			const form = screen.getByRole("form", { name: "Change home address" });
+			const input = (name: string) =>
+				form.querySelector(`[name=${name}]`) as HTMLInputElement | HTMLSelectElement;
+			fireEvent.change(input("street"), { target: { value: "12 Rue du Dôme" } });
+			fireEvent.change(input("postalCode"), { target: { value: "67000" } });
+			fireEvent.change(input("city"), { target: { value: "Strasbourg" } });
+			fireEvent.change(input("country"), { target: { value: "FR" } });
+			fireEvent.change(input("validFrom"), { target: { value: "2026-12-01" } });
+			await act(async () => {
+				fireEvent.submit(form);
+			});
+
+			expect(changeEmployeeHomeAddress).toHaveBeenCalledWith({
+				employeeId: viewOf(ERIKA_IBAN, false).employeeId,
+				validFrom: "2026-12-01",
+				street: "12 Rue du Dôme",
+				additionalLine: "",
+				postalCode: "67000",
+				city: "Strasbourg",
+				country: "FR",
+			});
+			expect(refresh).toHaveBeenCalled();
+		});
+
+		it("checks a German postal code as it is typed and sends nothing until it is five digits", async () => {
+			render(<PersonalDetailsCard view={viewOf(ERIKA_IBAN, false)} />);
+
+			fireEvent.click(screen.getByRole("button", { name: "Change home address" }));
+			const form = screen.getByRole("form", { name: "Change home address" });
+			const input = (name: string) =>
+				form.querySelector(`[name=${name}]`) as HTMLInputElement | HTMLSelectElement;
+			fireEvent.change(input("postalCode"), { target: { value: "1011" } });
+			fireEvent.change(input("city"), { target: { value: "Berlin" } });
+			await act(async () => {
+				fireEvent.submit(form);
+			});
+
+			expect(screen.getByText("A German postal code has five digits.")).toBeTruthy();
+			expect(changeEmployeeHomeAddress).not.toHaveBeenCalled();
+		});
+
+		it("ends the home address from the chosen day", async () => {
+			endEmployeePersonalDetails.mockResolvedValueOnce({
+				success: true,
+				data: { replaced: false },
+			});
+			render(
+				<PersonalDetailsCard
+					view={{
+						...viewOf(ERIKA_IBAN, false),
+						homeAddress: { current: BERLIN, history: [BERLIN] },
+					}}
+				/>,
+			);
+
+			fireEvent.click(screen.getByRole("button", { name: "End home address" }));
+			const form = screen.getByRole("form", { name: "End home address" });
+			fireEvent.change(form.querySelector("input[name=validFrom]") as HTMLInputElement, {
+				target: { value: "2026-12-01" },
+			});
+			await act(async () => {
+				fireEvent.submit(form);
+			});
+
+			expect(endEmployeePersonalDetails).toHaveBeenCalledWith({
+				employeeId: viewOf(ERIKA_IBAN, false).employeeId,
+				part: "home_address",
 				validFrom: "2026-12-01",
 			});
 		});

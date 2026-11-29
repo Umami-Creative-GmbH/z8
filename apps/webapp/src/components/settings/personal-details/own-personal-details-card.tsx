@@ -10,14 +10,16 @@ import type {
 } from "@/lib/organization/personal-details/types";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
+import { CurrentHomeAddress, HomeAddressHistoryList } from "./home-address-history";
 import { OwnPersonalDetailsRequestPanel } from "./own-personal-details-request";
 
 /**
- * The employee's own personal details in their settings (#2069, #2070): what
- * their organization has on file, in full and read-only; no health insurance for
- * an External Contractor, beyond an open request of theirs to withdraw. Changes go
- * through a personal details change request per part (#2072, #2073): the open one
- * with withdraw, else a form to request one.
+ * The employee's own personal details in their settings (#2069, #2070, #2108):
+ * what their organization has on file, in full and read-only; no health
+ * insurance for an External Contractor, beyond an open request of theirs to
+ * withdraw, but a home address for everyone. Changes go through a personal
+ * details change request per part (#2072, #2073, #2108): the open one with
+ * withdraw, else a form to request one.
  */
 export function OwnPersonalDetailsCard({
 	view,
@@ -44,7 +46,7 @@ export function OwnPersonalDetailsCard({
 				<CardDescription>
 					{t(
 						"settings.profile.personalDetails.description",
-						"The bank account and health insurance your organization has on file for you. You're told by email whenever they change.",
+						"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
 					)}
 				</CardDescription>
 			</CardHeader>
@@ -84,6 +86,20 @@ export function OwnPersonalDetailsCard({
 						) : null}
 					</section>
 				) : null}
+				<section aria-labelledby={`${id}-home-address`} className="space-y-4 border-t pt-4">
+					<h3 id={`${id}-home-address`} className="text-sm font-semibold">
+						{t("settings.personalDetails.homeAddress.title", "Home address")}
+					</h3>
+					<CurrentHomeAddress homeAddress={view.homeAddress} />
+					<HomeAddressHistoryList homeAddress={view.homeAddress} on={view.on} />
+					{requests ? (
+						<OwnPersonalDetailsRequestPanel
+							part="home_address"
+							today={view.on}
+							requests={requests}
+						/>
+					) : null}
+				</section>
 			</CardContent>
 		</Card>
 	);

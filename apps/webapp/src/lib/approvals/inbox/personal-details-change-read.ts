@@ -6,6 +6,7 @@ import { ConflictError, NotFoundError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
 	HealthInsuranceView,
+	HomeAddressView,
 	PersonalDetailsRequestCard,
 } from "@/lib/organization/personal-details/types";
 import { PersonalDetailsRefusal } from "@/lib/organization/personal-details/types";
@@ -40,7 +41,8 @@ import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./t
  * to them first (`decidePersonalDetailsRequest`). No manager of approvals,
  * eligible approver or covering deputy sees them otherwise. The module supplies
  * the card: the value in force on its valid-from next to the asked one, IBANs masked,
- * health insurance in full (none while the employee is an External Contractor).
+ * health insurance in full (none while the employee is an External Contractor),
+ * a home address in full.
  */
 
 async function personalDetails() {
@@ -210,6 +212,37 @@ const HEALTH_INSURANCE_COPY = {
 	},
 } satisfies Record<string, ApprovalInboxLocalizedText>;
 
+const HOME_ADDRESS_COPY = {
+	title: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.title",
+		fallback: "Home address change",
+	},
+	none: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.none",
+		fallback: "No home address on file",
+	},
+	street: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.street",
+		fallback: "Street and house number",
+	},
+	additionalLine: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.additionalLine",
+		fallback: "Additional line",
+	},
+	postalCode: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.postalCode",
+		fallback: "Postal code",
+	},
+	city: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.city",
+		fallback: "City",
+	},
+	country: {
+		key: "approvals:approvals.personalDetailsChange.homeAddress.country",
+		fallback: "Country",
+	},
+} satisfies Record<string, ApprovalInboxLocalizedText>;
+
 const masked = (lastFour: string) => `•••• ${lastFour}`;
 
 function accountRows(
@@ -237,6 +270,27 @@ function insuranceRows(
 		{ label: heading, value: insurance.insurerName },
 		{ label: HEALTH_INSURANCE_COPY.kind, value: HEALTH_INSURANCE_COPY[insurance.kind] },
 		{ label: HEALTH_INSURANCE_COPY.betriebsnummer, value: insurance.betriebsnummer ?? "—" },
+	];
+}
+
+/** An address in one line: street, additional line, postal code and city, country. */
+const addressLine = (value: HomeAddressView) =>
+	[value.street, value.additionalLine, `${value.postalCode} ${value.city}`, value.country]
+		.filter((part): part is string => part !== null)
+		.join(", ");
+
+function addressRows(
+	heading: ApprovalInboxLocalizedText,
+	address: HomeAddressView | null,
+): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
+	if (!address) return [{ label: heading, value: HOME_ADDRESS_COPY.none }];
+	return [
+		{ label: heading, value: addressLine(address) },
+		{ label: HOME_ADDRESS_COPY.street, value: address.street ?? "—" },
+		{ label: HOME_ADDRESS_COPY.additionalLine, value: address.additionalLine ?? "—" },
+		{ label: HOME_ADDRESS_COPY.postalCode, value: address.postalCode },
+		{ label: HOME_ADDRESS_COPY.city, value: address.city },
+		{ label: HOME_ADDRESS_COPY.country, value: address.country },
 	];
 }
 
@@ -268,6 +322,18 @@ function presentation(card: PersonalDetailsRequestCard): {
 			rows: [
 				...insuranceRows(COPY.current, card.current),
 				...insuranceRows(COPY.requested, card.proposed),
+			],
+		};
+	}
+	if (card.part === "home_address") {
+		return {
+			title: HOME_ADDRESS_COPY.title,
+			detail: `${card.current ? addressLine(card.current) : "—"} → ${addressLine(card.proposed)}`,
+			current: card.current ? addressLine(card.current) : HOME_ADDRESS_COPY.none,
+			requested: addressLine(card.proposed),
+			rows: [
+				...addressRows(COPY.current, card.current),
+				...addressRows(COPY.requested, card.proposed),
 			],
 		};
 	}

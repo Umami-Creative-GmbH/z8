@@ -27,13 +27,16 @@ import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-histo
 import { EndPersonalDetailsForm } from "./end-personal-details-form";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
 import { HealthInsuranceForm } from "./health-insurance-form";
+import { HomeAddressForm } from "./home-address-form";
+import { CurrentHomeAddress, HomeAddressHistoryList } from "./home-address-history";
 import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
 /**
  * Personal details on the employee page (#2069), shown only to viewers with a
  * right to them: the bank account in force and its history, IBANs masked until
  * "show", the health insurance and its history (#2070, not for an External
- * Contractor), and the change and end forms for those who may change them (#2071).
+ * Contractor), the home address and its history in full (#2108), and the change
+ * and end forms for those who may change them (#2071).
  */
 export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsView }) {
 	const { t } = useTranslate();
@@ -68,6 +71,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 	const canEndBankAccount = view.bankAccount.history.some((entry) => entry.value !== null);
 	const canEndHealthInsurance =
 		view.healthInsurance?.history.some((entry) => entry.value !== null) ?? false;
+	const canEndHomeAddress = view.homeAddress.history.some((entry) => entry.value !== null);
 	const mayEdit = view.viewer.mayChange && editing === null;
 	const isEditing = (part: PersonalDetailsPart, mode: "change" | "end") =>
 		view.viewer.mayChange && editing?.part === part && editing.mode === mode;
@@ -114,7 +118,7 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 							)
 						: t(
 								"settings.personalDetails.description",
-								"Bank account and health insurance as this organization records them. The employee is told about every change.",
+								"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
 							)}
 				</CardDescription>
 			</CardHeader>
@@ -252,6 +256,58 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 						</div>
 					</section>
 				) : null}
+				<section className="space-y-4 border-t pt-4">
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<h3 className="text-sm font-semibold">
+							{t("settings.personalDetails.homeAddress.title", "Home address")}
+						</h3>
+						<div className="flex flex-wrap gap-2">
+							{mayEdit ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									onClick={() => setEditing({ part: "home_address", mode: "change" })}
+								>
+									<IconPencil className="size-4" aria-hidden="true" />
+									{t("settings.personalDetails.homeAddress.change", "Change home address")}
+								</Button>
+							) : null}
+							{mayEdit && canEndHomeAddress ? (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									onClick={() => setEditing({ part: "home_address", mode: "end" })}
+								>
+									<IconCalendarX className="size-4" aria-hidden="true" />
+									{t("settings.personalDetails.homeAddress.end", "End home address")}
+								</Button>
+							) : null}
+						</div>
+					</div>
+					<CurrentHomeAddress homeAddress={view.homeAddress} />
+					{isEditing("home_address", "change") ? (
+						<HomeAddressForm
+							employeeId={view.employeeId}
+							today={view.on}
+							onCancel={() => setEditing(null)}
+							onSaved={afterWrite}
+						/>
+					) : null}
+					{isEditing("home_address", "end") ? (
+						<EndPersonalDetailsForm
+							employeeId={view.employeeId}
+							part="home_address"
+							today={view.on}
+							onCancel={() => setEditing(null)}
+							onEnded={afterWrite}
+						/>
+					) : null}
+					<div aria-busy={refreshing}>
+						<HomeAddressHistoryList homeAddress={view.homeAddress} on={view.on} />
+					</div>
+				</section>
 			</CardContent>
 		</Card>
 	);

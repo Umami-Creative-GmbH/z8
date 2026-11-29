@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { withdrawOwnPersonalDetailsRequest } from "@/app/[locale]/(app)/settings/employees/personal-details-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { actionErrorMessage, type Translate } from "@/lib/organization-action/action-error-message";
 import type {
 	OwnPersonalDetailsRequest,
 	PersonalDetailsPart,
@@ -19,6 +19,8 @@ import { CurrentBankAccount } from "./bank-account-history";
 import { HealthInsuranceForm } from "./health-insurance-form";
 import { CurrentHealthInsurance } from "./health-insurance-history";
 import { useFormatDay } from "./history-list";
+import { HomeAddressForm } from "./home-address-form";
+import { CurrentHomeAddress } from "./home-address-history";
 import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
 
 /** What the employee asked for, shown as the part's current value is. */
@@ -39,13 +41,58 @@ function AskedValue({ request }: { request: OwnPersonalDetailsRequest }) {
 		const current = { validFrom: request.validFrom, value: request.proposed };
 		return <CurrentHealthInsurance healthInsurance={{ current, history: [] }} />;
 	}
+	if (request.part === "home_address") {
+		const current = { validFrom: request.validFrom, value: request.proposed };
+		return <CurrentHomeAddress homeAddress={{ current, history: [] }} />;
+	}
 	const current = { validFrom: request.validFrom, value: request.proposed };
 	return <CurrentBankAccount bankAccount={{ current, history: [] }} />;
 }
 
+/** How the open request of a part is named; one static `t()` call per key for the extractor. */
+function openRequestLabel(t: Translate, part: PersonalDetailsPart): string {
+	switch (part) {
+		case "health_insurance":
+			return t(
+				"settings.profile.personalDetails.request.openHealthInsuranceLabel",
+				"Open health insurance request",
+			);
+		case "home_address":
+			return t(
+				"settings.profile.personalDetails.request.openHomeAddressLabel",
+				"Open home address request",
+			);
+		case "bank_account":
+			return t(
+				"settings.profile.personalDetails.request.openBankAccountLabel",
+				"Open bank account request",
+			);
+	}
+}
+
+/** The request form of a part. */
+function RequestForm({
+	part,
+	...props
+}: {
+	part: PersonalDetailsPart;
+	today: string;
+	onSaved: () => void;
+	onCancel: () => void;
+}) {
+	switch (part) {
+		case "health_insurance":
+			return <HealthInsuranceForm mode="request" {...props} />;
+		case "home_address":
+			return <HomeAddressForm mode="request" {...props} />;
+		case "bank_account":
+			return <BankAccountForm mode="request" {...props} />;
+	}
+}
+
 /**
  * The employee's own requests for one part of their personal details in their
- * settings (#2072 bank account, #2073 health insurance): the open one with what
+ * settings (#2072 bank account, #2073 health insurance, #2108 home address): the open one with what
  * was asked and a way to withdraw it, else a form to request a change. A
  * rejection's reason shows until the next request. Each part has its own: one
  * open request per part, both parts at once.
@@ -104,17 +151,7 @@ export function OwnPersonalDetailsRequestPanel({
 	if (open) {
 		return (
 			<section
-				aria-label={
-					part === "health_insurance"
-						? t(
-								"settings.profile.personalDetails.request.openHealthInsuranceLabel",
-								"Open health insurance request",
-							)
-						: t(
-								"settings.profile.personalDetails.request.openBankAccountLabel",
-								"Open bank account request",
-							)
-				}
+				aria-label={openRequestLabel(t, part)}
 				className="space-y-3 rounded-lg border border-dashed p-4"
 			>
 				<div className="flex flex-wrap items-start justify-between gap-2">
@@ -170,27 +207,15 @@ export function OwnPersonalDetailsRequestPanel({
 				</Alert>
 			) : null}
 			{requesting ? (
-				part === "health_insurance" ? (
-					<HealthInsuranceForm
-						mode="request"
-						today={today}
-						onSaved={() => {
-							setRequesting(false);
-							router.refresh();
-						}}
-						onCancel={() => setRequesting(false)}
-					/>
-				) : (
-					<BankAccountForm
-						mode="request"
-						today={today}
-						onSaved={() => {
-							setRequesting(false);
-							router.refresh();
-						}}
-						onCancel={() => setRequesting(false)}
-					/>
-				)
+				<RequestForm
+					part={part}
+					today={today}
+					onSaved={() => {
+						setRequesting(false);
+						router.refresh();
+					}}
+					onCancel={() => setRequesting(false)}
+				/>
 			) : (
 				<div className="flex flex-wrap items-center gap-3">
 					<Button type="button" variant="outline" size="sm" onClick={() => setRequesting(true)}>

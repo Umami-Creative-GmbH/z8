@@ -153,6 +153,78 @@ export const employeeHealthInsurance = pgTable(
 );
 
 /**
+ * An employee's home address in one organization as a date-effective history
+ * (spec #2107, #2108), like the bank account: each row is in force from its
+ * valid-from until the next row's; a row without a value ends it. A move changes
+ * the whole address from one day. Held by External Contractors too.
+ */
+export const employeeHomeAddress = pgTable(
+	"employee_home_address",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		/** The plain calendar day the value is in force from. */
+		validFrom: date("valid_from", { mode: "string" }).notNull(),
+		/** Street and house number; optional. */
+		street: text("street"),
+		/** An optional additional line, such as a c/o or a building. */
+		additionalLine: text("additional_line"),
+		/** Null on an ending row, as are the city and country. Five digits in Germany. */
+		postalCode: text("postal_code"),
+		city: text("city"),
+		/** ISO 3166-1 alpha-2, upper case. */
+		country: text("country"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => currentTimestamp())
+			.notNull(),
+		updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+	},
+	(table) => [
+		unique("employeeHomeAddress_org_employee_valid_from_unique").on(
+			table.organizationId,
+			table.employeeId,
+			table.validFrom,
+		),
+		foreignKey({
+			name: "employeeHomeAddress_employee_fk",
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"employeeHomeAddress_value_check",
+			sql`(${table.street} IS NULL AND ${table.additionalLine} IS NULL AND ${table.postalCode} IS NULL AND ${table.city} IS NULL AND ${table.country} IS NULL)
+				OR (${table.postalCode} IS NOT NULL AND ${table.city} IS NOT NULL AND ${table.country} IS NOT NULL)`,
+		),
+		check(
+			"employeeHomeAddress_street_check",
+			sql`${table.street} IS NULL OR char_length(${table.street}) BETWEEN 1 AND 120`,
+		),
+		check(
+			"employeeHomeAddress_additional_line_check",
+			sql`${table.additionalLine} IS NULL OR char_length(${table.additionalLine}) BETWEEN 1 AND 120`,
+		),
+		check(
+			"employeeHomeAddress_postal_code_check",
+			sql`${table.postalCode} IS NULL OR char_length(${table.postalCode}) BETWEEN 1 AND 16`,
+		),
+		check(
+			"employeeHomeAddress_city_check",
+			sql`${table.city} IS NULL OR char_length(${table.city}) BETWEEN 1 AND 100`,
+		),
+		check(
+			"employeeHomeAddress_country_check",
+			sql`${table.country} IS NULL OR ${table.country} ~ '^[A-Z]{2}$'`,
+		),
+	],
+);
+
+/**
  * The email side of the mandatory "personal details changed" notice, recorded in
  * the change's own transaction so no change commits without it (#2069). One row
  * per change; it is attempted right after commit and retried by the
@@ -225,7 +297,7 @@ export const personalDetailsChangeRequest = pgTable(
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),
 		employeeId: uuid("employee_id").notNull(),
-		part: text("part").$type<"bank_account" | "health_insurance">().notNull(),
+		part: text("part").$type<"bank_account" | "health_insurance" | "home_address">().notNull(),
 		status: text("status")
 			.$type<"open" | "approved" | "rejected" | "withdrawn" | "cancelled">()
 			.default("open")
@@ -269,7 +341,7 @@ export const personalDetailsChangeRequest = pgTable(
 		),
 		check(
 			"personalDetailsChangeRequest_part_check",
-			sql`${table.part} IN ('bank_account', 'health_insurance')`,
+			sql`${table.part} IN ('bank_account', 'health_insurance', 'home_address')`,
 		),
 		check(
 			"personalDetailsChangeRequest_status_check",

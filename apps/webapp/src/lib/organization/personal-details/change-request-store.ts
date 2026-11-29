@@ -5,6 +5,7 @@ import type { db as applicationDatabase } from "@/db";
 import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
 import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
 import { HEALTH_INSURANCE_KINDS, type HealthInsuranceValue } from "./health-insurance";
+import type { HomeAddressValue } from "./home-address";
 import { PERSONAL_DETAILS_PARTS, type PersonalDetailsRequestStatus } from "./types";
 import type { BankAccountValue } from "./validation";
 
@@ -28,6 +29,11 @@ export type ChangeRequestValues =
 			part: "health_insurance";
 			original: HealthInsuranceValue | null;
 			proposed: HealthInsuranceValue;
+	  }
+	| {
+			part: "home_address";
+			original: HomeAddressValue | null;
+			proposed: HomeAddressValue;
 	  };
 
 export type StoredChangeRequest = ChangeRequestValues & {
@@ -68,8 +74,30 @@ function healthInsuranceValue(value: unknown): HealthInsuranceValue {
 	};
 }
 
+function optionalText(value: unknown): string | null {
+	return typeof value === "string" ? value : null;
+}
+
+function homeAddressValue(value: unknown): HomeAddressValue {
+	const record = value as Record<string, unknown>;
+	return {
+		street: optionalText(record.street),
+		additionalLine: optionalText(record.additionalLine),
+		postalCode: String(record.postalCode),
+		city: String(record.city),
+		country: String(record.country),
+	};
+}
+
 /** The row's values, decoded by its part. */
 function valuesOf(row: Row): ChangeRequestValues {
+	if (row.part === "home_address") {
+		return {
+			part: "home_address",
+			original: row.original ? homeAddressValue(row.original) : null,
+			proposed: homeAddressValue(row.proposed),
+		};
+	}
 	if (row.part === "health_insurance") {
 		return {
 			part: "health_insurance",
