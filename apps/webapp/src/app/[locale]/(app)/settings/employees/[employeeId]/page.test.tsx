@@ -13,6 +13,7 @@ const mockState = vi.hoisted(() => ({
 	loadPersonnelFilePanelCapability: vi.fn(),
 	getEmployeeEquipment: vi.fn(),
 	readPersonalDetails: vi.fn(),
+	readEmergencyContacts: vi.fn(),
 	employeeDisplayNames: vi.fn(),
 	redirect: vi.fn((path: string) => {
 		throw new Error(`redirect:${path}`);
@@ -37,6 +38,14 @@ vi.mock("./employee-detail-page-client", () => ({
 vi.mock("@/lib/organization/personal-details/personal-details", () => ({
 	readPersonalDetails: mockState.readPersonalDetails,
 }));
+vi.mock("@/lib/organization/emergency-contacts/emergency-contacts", () => ({
+	readEmergencyContacts: mockState.readEmergencyContacts,
+}));
+vi.mock("@/components/settings/emergency-contacts/emergency-contacts-card", () => ({
+	EmergencyContactsCard: ({ view }: { view: { employeeId: string } }) => (
+		<section aria-label="Emergency contacts card">{view.employeeId}</section>
+	),
+}));
 vi.mock("@/lib/statutory/employee-display-names", () => ({
 	employeeDisplayNames: mockState.employeeDisplayNames,
 }));
@@ -59,6 +68,7 @@ describe("EmployeeDetailPage viewer settings access", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
 		mockState.readPersonalDetails.mockResolvedValue(null);
+		mockState.readEmergencyContacts.mockResolvedValue(null);
 		mockState.getEmployeeEquipment.mockResolvedValue({
 			success: false,
 			code: "AuthorizationError",
@@ -322,6 +332,103 @@ describe("EmployeeDetailPage viewer settings access", () => {
 
 			expect(mockState.employeeDisplayNames).not.toHaveBeenCalled();
 			expect(mockState.getEmployee).not.toHaveBeenCalled();
+		});
+	});
+
+	describe("emergency contacts (#2110)", () => {
+		const readerView = {
+			employeeId: "employee-1",
+			viewer: { own: false, mayChange: false },
+			emergencyContacts: [],
+			privatePhoneNumber: null,
+		};
+		const member = {
+			userId: "lead-1",
+			organizationId: "org-1",
+			settingsAccess: "member",
+			membershipRole: "member",
+			employee: { id: "lead-employee", role: "employee" },
+		};
+
+		async function content() {
+			const page = EmployeeDetailPage({ params: Promise.resolve({ employeeId: "employee-1" }) });
+			const contentElement = getContentElement(page);
+			return contentElement.type(contentElement.props);
+		}
+
+		it("shows a member who manages or leads the employee their emergency contacts and nothing else", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
+			mockState.readEmergencyContacts.mockResolvedValue(readerView);
+			mockState.employeeDisplayNames.mockResolvedValue(
+				new Map([["employee-1", "Erika Mustermann"]]),
+			);
+
+			render(await content());
+
+			expect(mockState.readEmergencyContacts).toHaveBeenCalledWith({
+				organizationId: "org-1",
+				actorUserId: "lead-1",
+				employeeId: "employee-1",
+			});
+			expect(screen.getByRole("heading", { level: 1, name: "Erika Mustermann" })).toBeTruthy();
+			expect(screen.getByRole("region", { name: "Emergency contacts card" })).toBeTruthy();
+			expect(screen.queryByRole("region", { name: "Personal details card" })).toBeNull();
+			expect(mockState.getEmployee).not.toHaveBeenCalled();
+		});
+
+		it("shows a payroll access holder who also leads the employee both cards", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
+			mockState.readEmergencyContacts.mockResolvedValue(readerView);
+			mockState.readPersonalDetails.mockResolvedValue({
+				employeeId: "employee-1",
+				on: "2026-11-28",
+				viewer: { own: false, mayChange: true, revealed: false },
+				bankAccount: { current: null, history: [] },
+				healthInsurance: null,
+			});
+			mockState.employeeDisplayNames.mockResolvedValue(new Map());
+
+			render(await content());
+
+			expect(screen.getByRole("region", { name: "Emergency contacts card" })).toBeTruthy();
+			expect(screen.getByRole("region", { name: "Personal details card" })).toBeTruthy();
+		});
+
+		it("sends a member back to settings for their own emergency contacts, which live in their profile", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue(member);
+			mockState.readEmergencyContacts.mockResolvedValue({
+				...readerView,
+				viewer: { own: true, mayChange: true },
+			});
+			await expect(content()).rejects.toThrow("redirect:/en/settings");
+		});
+
+		it("passes the emergency contacts to the full employee page", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue({
+				...member,
+				settingsAccess: "scopedManager",
+				employee: { id: "lead-employee", role: "manager" },
+			});
+			mockState.readEmergencyContacts.mockResolvedValue(readerView);
+
+			const detailPage = await content();
+
+			expect(detailPage.props.emergencyContacts).toEqual(readerView);
+		});
+
+		it("gives a scoped manager outside the employee's record scope the emergency contacts they read", async () => {
+			mockState.getCurrentSettingsAccess.mockResolvedValue({
+				...member,
+				settingsAccess: "scopedManager",
+				employee: { id: "lead-employee", role: "manager" },
+			});
+			mockState.getEmployee.mockResolvedValue({ success: false, code: "NotFoundError" });
+			mockState.readEmergencyContacts.mockResolvedValue(readerView);
+			mockState.employeeDisplayNames.mockResolvedValue(new Map());
+
+			render(await content());
+
+			expect(screen.getByRole("region", { name: "Emergency contacts card" })).toBeTruthy();
 		});
 	});
 });

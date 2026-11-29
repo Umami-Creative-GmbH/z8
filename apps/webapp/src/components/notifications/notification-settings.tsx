@@ -206,6 +206,7 @@ const NOTIFICATION_CATEGORIES = [
 			"two_factor_disabled",
 			"kiosk_fob_registered",
 			"personal_details_changed",
+			"emergency_contacts_changed",
 			"personal_data_export_ready",
 			"personal_data_export_admin_exported",
 		] as NotificationType[],
@@ -276,6 +277,7 @@ type StaticallyLabelledType =
 	| "kiosk_command_refused"
 	| "kiosk_fob_registered"
 	| "personal_details_changed"
+	| "emergency_contacts_changed"
 	| "personnel_file_document_requested"
 	| "personnel_file_document_request_reminder"
 	| "personnel_file_document_request_decided"
@@ -611,6 +613,12 @@ function useNotificationSettingsViewModel() {
 				return t(
 					"common:notifications.preferences.types.personal_details_changed",
 					"Personal details changed",
+				);
+			// Someone else changed your emergency contacts (#2110); cannot be switched off.
+			case "emergency_contacts_changed":
+				return t(
+					"common:notifications.preferences.types.emergency_contacts_changed",
+					"Emergency contacts changed",
 				);
 			case "personnel_file_document_requested":
 				return t(

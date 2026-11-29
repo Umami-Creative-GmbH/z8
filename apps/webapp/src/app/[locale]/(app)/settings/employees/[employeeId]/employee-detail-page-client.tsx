@@ -9,6 +9,7 @@ import { BillableRateSeries } from "@/components/billable-time/billable-rate-ser
 import { CostRateSeries } from "@/components/billable-time/cost-rate-series";
 import { EmployeeEquipment } from "@/components/equipment/equipment-workspace";
 import { PersonalDetailsCard } from "@/components/settings/personal-details/personal-details-card";
+import { EmergencyContactsCard } from "@/components/settings/emergency-contacts/emergency-contacts-card";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { EmployeeLifecycleActions } from "@/components/organization/employee-lifecycle-actions";
 import { ReactivationChecklistCard } from "@/components/organization/reactivation-checklist";
@@ -57,6 +58,7 @@ import {
 } from "@/lib/organization-action/settings-access-level";
 import type { EmployeeReadSnapshot } from "@/lib/organization/employee-read-types";
 import type { EquipmentView } from "@/lib/organization/equipment/contracts";
+import type { EmergencyContactsView } from "@/lib/organization/emergency-contacts/types";
 import type { PersonalDetailsView } from "@/lib/organization/personal-details/types";
 import type { PersonnelFilePanelCapability } from "@/lib/personnel-file/panel";
 import { queryKeys } from "@/lib/query";
@@ -192,6 +194,7 @@ export function EmployeeDetailPageClient({
 	personnelFile = null,
 	equipment = null,
 	personalDetails = null,
+	emergencyContacts = null,
 }: {
 	params: Promise<{ employeeId: string }>;
 	currentUserId: string;
@@ -206,6 +209,8 @@ export function EmployeeDetailPageClient({
 	equipment?: EquipmentView | null;
 	/** The viewer's view of the employee's personal details; null without a right to them. */
 	personalDetails?: PersonalDetailsView | null;
+	/** The viewer's view of the employee's emergency contacts (#2110); null without a right to them. */
+	emergencyContacts?: EmergencyContactsView | null;
 }) {
 	const { employeeId } = use(params);
 	const { t } = useTranslate();
@@ -414,6 +419,12 @@ export function EmployeeDetailPageClient({
 								<PersonalDetailsCard
 									key={`${organizationId}:${employeeId}`}
 									view={personalDetails}
+								/>
+							) : null}
+							{emergencyContacts ? (
+								<EmergencyContactsCard
+									key={`${organizationId}:${employeeId}:emergency`}
+									view={emergencyContacts}
 								/>
 							) : null}
 							{isOrgAdmin && <ReactivationChecklistCard employeeId={employeeId} />}
