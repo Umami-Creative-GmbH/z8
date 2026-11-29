@@ -11,6 +11,7 @@
  */
 import { Temporal } from "temporal-polyfill";
 import type { VacationBalance } from "./types";
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** A leave notice as coverage sees it, whether given outside Z8 or (later) through Z8. */
 export interface CoverableLeaveNotice {
@@ -44,8 +45,6 @@ export interface LeaveYearNoticeCoverage {
 	/** Each notice of the leave year, earliest deadline first. */
 	notices: NoticeCoverage[];
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /**
  * The days still outstanding per leave year in a vacation balance: each carried earning year's
@@ -123,4 +122,99 @@ export function leaveNoticeCoverage(
 				notices: rows,
 			};
 		});
+}
+
+/** A notice as the HR coverage view weighs it against the expiry engine. */
+export interface WeighedLeaveNotice extends CoverableLeaveNotice {
+	/** Days of its leave year used since its delivery: the notice no longer covers them. */
+	usedSinceDelivery: number;
+	/** The notice already expired days (#2084): it covers nothing more. */
+	spent: boolean;
+}
+
+/**
+ * The coverage HR sees, aligned with the expiry engine (`applyNoticeDeadlines`). In the vacation
+ * year `year`, a documented notice whose deadline falls in that year covers exactly the days the
+ * balance dates under it (`dated`). Other usable notices (deadline in a later year, or awaiting
+ * an opportunity assessment) are projected onto what is left, each at most its days less those used
+ * since delivery. A spent notice, one whose deadline is not after its leave year (ADR 0010) and
+ * one whose deadline year has passed cover nothing.
+ */
+export function engineAlignedLeaveNoticeCoverage(input: {
+	year: number;
+	timezone: string;
+	outstanding: ReadonlyMap<number, number>;
+	/** Remaining days the balance dates under each notice. */
+	dated: ReadonlyMap<string, number>;
+	notices: readonly WeighedLeaveNotice[];
+}): LeaveYearNoticeCoverage[] {
+	const deadlineYear = (notice: CoverableLeaveNotice) =>
+		notice.deadline.toZonedDateTimeISO(input.timezone).year;
+	const engineDates = (notice: WeighedLeaveNotice) =>
+		notice.opportunityDocumented &&
+		deadlineYear(notice) === input.year &&
+		notice.leaveYear < input.year;
+	const usable = input.notices.filter(
+		(notice) =>
+			!notice.spent &&
+			deadlineYear(notice) > notice.leaveYear &&
+			deadlineYear(notice) >= input.year,
+	);
+	const projected = leaveNoticeCoverage(
+		new Map(
+			[...new Set([...input.outstanding.keys(), ...usable.map((notice) => notice.leaveYear)])].map(
+				(leaveYear) => {
+					const dated = usable
+						.filter((notice) => notice.leaveYear === leaveYear && engineDates(notice))
+						.reduce((sum, notice) => sum + (input.dated.get(notice.id) ?? 0), 0);
+					return [leaveYear, round2((input.outstanding.get(leaveYear) ?? 0) - dated)];
+				},
+			),
+		),
+		usable
+			.filter((notice) => !engineDates(notice))
+			.map((notice) => ({
+				...notice,
+				days: round2(Math.max(0, notice.days - notice.usedSinceDelivery)),
+			})),
+	);
+	const years = new Set([
+		...projected.map((row) => row.leaveYear),
+		...input.notices.map((notice) => notice.leaveYear),
+	]);
+	return [...years]
+		.toSorted((a, b) => a - b)
+		.map((leaveYear) => {
+			const row = projected.find((entry) => entry.leaveYear === leaveYear);
+			const notices = input.notices
+				.filter((notice) => notice.leaveYear === leaveYear)
+				.toSorted(compareNotices)
+				.map((notice): NoticeCoverage =>
+					usable.includes(notice) && engineDates(notice)
+						? {
+								id: notice.id,
+								coveredDays: round2(input.dated.get(notice.id) ?? 0),
+								awaitingOpportunityDays: 0,
+							}
+						: (row?.notices.find((entry) => entry.id === notice.id) ?? {
+								id: notice.id,
+								coveredDays: 0,
+								awaitingOpportunityDays: 0,
+							}),
+				);
+			const coveredDays = round2(notices.reduce((sum, entry) => sum + entry.coveredDays, 0));
+			const awaitingOpportunityDays = round2(
+				notices.reduce((sum, entry) => sum + entry.awaitingOpportunityDays, 0),
+			);
+			const outstandingDays = round2(Math.max(0, input.outstanding.get(leaveYear) ?? 0));
+			return {
+				leaveYear,
+				outstandingDays,
+				coveredDays,
+				awaitingOpportunityDays,
+				uncoveredDays: round2(Math.max(0, outstandingDays - coveredDays - awaitingOpportunityDays)),
+				notices,
+			};
+		})
+		.filter((row) => row.outstandingDays > 0 || row.notices.length > 0);
 }

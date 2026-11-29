@@ -5,6 +5,7 @@ import { SettingsPageSkeleton } from "@/components/settings/settings-skeletons";
 import { AbsenceSettingsTabs } from "@/components/settings/vacation/absence-settings-tabs";
 import { EmployeeSickNoteSetting } from "@/components/settings/vacation/employee-sick-note-setting";
 import { HistoricalLeaveLossReview } from "@/components/settings/vacation/historical-leave-loss-review";
+import { RetiredPoliciesAwaitingDesignation } from "@/components/settings/vacation/retired-policies-awaiting-designation";
 import { ProrationNotice } from "@/components/settings/vacation/proration-notice";
 import { WorkingWeekNotice } from "@/components/settings/vacation/working-week-notice";
 import { VacationManagement } from "@/components/settings/vacation/vacation-management";
@@ -97,7 +98,10 @@ async function VacationSettingsContent() {
 								</CardContent>
 							</Card>
 							{canManagePolicies ? (
-								<HistoricalLeaveLossReview organizationId={organizationId} />
+								<>
+									<RetiredPoliciesAwaitingDesignation organizationId={organizationId} />
+									<HistoricalLeaveLossReview organizationId={organizationId} />
+								</>
 							) : null}
 						</div>
 					</VacationManagement>

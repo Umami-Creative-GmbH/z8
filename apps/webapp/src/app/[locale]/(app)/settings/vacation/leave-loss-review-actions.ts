@@ -1,12 +1,13 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 import {
 	HistoricalLeaveLossReviewRefused,
 	loadHistoricalLeaveLosses,
 	reviewHistoricalLeaveLoss as recordHistoricalLeaveLossReview,
 } from "@/lib/absences/historical-leave-loss";
+import { systemClock } from "@/lib/datetime/temporal-core";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 
@@ -24,6 +25,8 @@ export const listHistoricalLeaveLosses = organizationAction(
 
 const reviewSchema = z.object({
 	lossKey: z.string().min(1).max(200),
+	/** The days HR was shown; a loss that changed since is refused. */
+	lostDays: z.number().nonnegative().optional(),
 	decision: z.enum(["restored", "expiry_stands"]),
 	reason: z.string().max(2000).nullable(),
 });
@@ -43,16 +46,11 @@ export const reviewHistoricalLeaveLoss = organizationAction(
 						organizationId,
 						...input,
 						decidedBy: actor.userId,
-						decidedAt: new Date(),
+						decidedAt: systemClock.nowInstant(),
 					}),
 				{ refusal: HistoricalLeaveLossReviewRefused },
 			);
-			if (reviewed.decision === "restored") {
-				revalidatePath("/[locale]/(app)/absences", "page");
-				revalidatePath("/[locale]/(app)/team/absences", "page");
-				revalidatePath("/[locale]/(app)/dashboard", "page");
-			}
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
+			revalidateLeaveRecordViews();
 			return reviewed;
 		}),
 );

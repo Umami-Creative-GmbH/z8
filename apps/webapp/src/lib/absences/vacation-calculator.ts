@@ -21,6 +21,7 @@ import {
 	type LeaveExpiryClassification,
 	leaveProtection,
 } from "./earning-year-leave";
+import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
 import type { ProratedAllowance } from "./prorated-allowance";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
@@ -75,18 +76,16 @@ export type CarriedEarningYearLeave = EarningYearLeave & {
 	underReview?: boolean;
 };
 
-/** The key prefix of the days under HR review carved out of an earning-year row (#2081). */
-export const LEAVE_REVIEW_KEY_PREFIX = "review:";
-
 /** The vacation year's own leave: its earning policy and how much of it is statutory. */
 export interface OwnYearLeaveTerms {
 	earningPolicyId: string | null;
 	classification?: LeaveExpiryClassification;
-	/** Statutory minimum ÷ reference allowance of the year's policy, at most 1. */
-	statutoryRatio: number;
+	/**
+	 * The employee's statutory days of the year: the policy's statutory minimum, converted to the
+	 * working week and prorated like the allowance. A custom allowance never changes it.
+	 */
+	statutoryDays: number;
 }
-
-const round2 = (value: number) => Math.round(value * 100) / 100;
 
 /** The year's own earned days as earning-year leave, split only under separate terms. */
 export function ownYearLeave(
@@ -104,18 +103,18 @@ export function ownYearLeave(
 		terms.classification?.expiryRules === "german" &&
 		terms.classification.extraDaysSeparateTerms
 	) {
-		const statutory = Math.min(own, round2(own * Math.min(1, Math.max(0, terms.statutoryRatio))));
+		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays)));
 		return [
 			{
 				...base,
-				key: `own:${year}:statutory`,
+				key: leaveItemKey({ kind: "own", year, portion: "statutory" }),
 				portion: "statutory",
 				protection: leaveProtection("statutory", terms.classification),
 				capacity: statutory,
 			},
 			{
 				...base,
-				key: `own:${year}:extra`,
+				key: leaveItemKey({ kind: "own", year, portion: "extra" }),
 				portion: "extra",
 				protection: leaveProtection("extra", terms.classification),
 				capacity: round2(own - statutory),
@@ -125,7 +124,7 @@ export function ownYearLeave(
 	return [
 		{
 			...base,
-			key: `own:${year}:all`,
+			key: leaveItemKey({ kind: "own", year, portion: "all" }),
 			portion: "all",
 			protection: leaveProtection("all", terms.classification),
 			capacity: own,
@@ -151,7 +150,10 @@ export function vacationCharges(input: {
 	);
 	// Each request keeps its submission time: only a timely request protects dated leave (#2081).
 	const charges = charged.flatMap((absence) => {
-		const submittedAt = absence.createdAt ? instantFromDate(absence.createdAt) : undefined;
+		// A record made without a request (a manager's record, an import) is judged by its dates.
+		const submittedAt = absence.requestSubmittedAt
+			? instantFromDate(absence.requestSubmittedAt)
+			: undefined;
 		return chargesByDay([absence], input.year, (_, date) => {
 			const clipped = clipAbsenceDayRange(absence, { startDate: date, endDate: date });
 			return clipped ? countAbsenceDays(clipped, input.isWorkingDay) : 0;
@@ -189,6 +191,7 @@ function carriedLeaveBalances(
 			expiryDate: expiry ? dateFromInstant(expiry) : null,
 			expired,
 			...(item.underReview ? { underReview: true } : {}),
+			...(item.notice ? { noticeId: item.notice.noticeId } : {}),
 		});
 	}
 	return { days: round2(days), rows };

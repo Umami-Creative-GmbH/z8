@@ -2,6 +2,7 @@ import "server-only";
 import { and, desc, eq, isNotNull } from "drizzle-orm";
 import {
 	auditLog,
+	type EarningYearLeavePortion,
 	employee,
 	employeeVacationAllowance,
 	vacationAdjustment,
@@ -10,13 +11,7 @@ import {
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import type { AuditTrail } from "@/lib/audit-trail";
-import {
-	dateFromInstant,
-	type Instant,
-	instantFromDate,
-	parsePlainDate,
-	plainDateAt,
-} from "@/lib/datetime/temporal-core";
+import { dateFromInstant, type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import { loadEmployeeEmployments, loadEmployeeVacationOverrides } from "./prorated-allowance-store";
 import type { VacationBalanceConfiguration } from "./types";
@@ -26,7 +21,7 @@ import {
 	policyPeriodMonthlyAccrualDays,
 } from "./vacation-accrual";
 import { loadVacationBalances } from "./vacation-balance-store";
-import { planYearEndCarryover } from "./earning-year-leave";
+import { leaveYearEnd, planYearEndCarryover } from "./earning-year-leave";
 import type { EmployeeVacationPolicyPeriod } from "./vacation-policy-history";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
@@ -44,7 +39,13 @@ export type EmploymentVacationRefresh = {
 		days: string;
 		transferId: string | null;
 		/** The days of each earning year and portion the corrected transfer carries (#2080). */
-		earningYears?: Array<{ earningYear: number; portion: string; days: string }>;
+		earningYears?: Array<{
+			earningYear: number;
+			portion: EarningYearLeavePortion;
+			days: string;
+			/** Of `days`, those without the configured deadline (migration 0354). */
+			undatedDays?: string;
+		}>;
 	}>;
 	carryoverEvidence: unknown[];
 	policyEvidence: Array<{
@@ -218,9 +219,9 @@ export async function planEmploymentVacationRefresh(
 		}
 		const fromYear = allowance.year - 1;
 
-		const currentDate = dateFromInstant(
-			parsePlainDate(`${fromYear}-12-31`).toZonedDateTime(input.timezone).toInstant(),
-		);
+		// The year-end evaluates the source year at its last instant, like the year-end itself.
+		const yearEnd = leaveYearEnd(fromYear, input.timezone);
+		const currentDate = dateFromInstant(yearEnd);
 		const balances = await loadVacationBalances(client, {
 			organizationId: input.organizationId,
 			employeeIds: [input.employeeId],
@@ -258,7 +259,7 @@ export async function planEmploymentVacationRefresh(
 			sourceYear: fromYear,
 			leave: yearLeave.leave,
 			used: yearLeave.settledUsed,
-			yearEnd: instantFromDate(currentDate),
+			yearEnd,
 			allowCarryover: policy.allowCarryover,
 			maxCarryoverDays: policy.maxCarryoverDays === null ? null : Number(policy.maxCarryoverDays),
 			receivingExpiry: null,
@@ -272,6 +273,7 @@ export async function planEmploymentVacationRefresh(
 				earningYear: row.earningYear,
 				portion: row.portion,
 				days: String(row.days),
+				undatedDays: String(row.undatedDays),
 			})),
 		});
 		carryoverOverrides.set(allowance.year, String(value.applied));
@@ -387,7 +389,12 @@ async function correctEarningYearLeave(
 		organizationId: string;
 		employeeId: string;
 		transferId: string;
-		earningYears: ReadonlyArray<{ earningYear: number; portion: string; days: string }>;
+		earningYears: ReadonlyArray<{
+			earningYear: number;
+			portion: EarningYearLeavePortion;
+			days: string;
+			undatedDays?: string;
+		}>;
 	},
 ) {
 	const rows = await client
@@ -401,7 +408,7 @@ async function correctEarningYearLeave(
 			),
 		);
 	const planned = new Map(
-		input.earningYears.map((row) => [`${row.earningYear}:${row.portion}`, row.days]),
+		input.earningYears.map((row) => [`${row.earningYear}:${row.portion}`, row]),
 	);
 	const matches =
 		rows.length > 0 &&
@@ -413,7 +420,10 @@ async function correctEarningYearLeave(
 	for (const row of rows)
 		await client
 			.update(vacationEarningYearLeave)
-			.set({ days: planned.get(`${row.earningYear}:${row.portion}`) ?? row.days })
+			.set({
+				days: planned.get(`${row.earningYear}:${row.portion}`)?.days ?? row.days,
+				undatedDays: planned.get(`${row.earningYear}:${row.portion}`)?.undatedDays ?? "0",
+			})
 			.where(
 				and(
 					eq(vacationEarningYearLeave.id, row.id),

@@ -22,7 +22,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -31,13 +30,20 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
 import type { Z8LeaveNoticeDeliveryState } from "@/db/schema/vacation-leave-notice";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { LeaveNoticeProposal } from "@/lib/absences/leave-notice-proposal";
 import type { LeaveNoticeRefusalCode } from "@/lib/absences/leave-notice-refusal";
 import type { Z8LeaveNoticeRecord } from "@/lib/absences/z8-leave-notice-store";
-import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
@@ -45,16 +51,9 @@ import {
 import type { LeaveNoticeCorrectionRecord } from "@/lib/absences/leave-notice-correction-store";
 import { runWithBusyState } from "../run-with-busy-state";
 import { LeaveNoticeCorrectionControl } from "./leave-notice-corrections";
+import { useLeaveNoticeFormat } from "./leave-notice-format";
 
 type Refusals = RefusalMessages<LeaveNoticeRefusalCode>;
-
-function FieldError({ errors }: { errors: readonly unknown[] }) {
-	return errors.length > 0 ? (
-		<p className="text-sm text-destructive" role="alert">
-			{String(errors[0])}
-		</p>
-	) : null;
-}
 
 function useDeliveryStateLabel() {
 	const { t } = useTranslate();
@@ -100,12 +99,7 @@ export function Z8LeaveNoticeList({
 	onCorrect: (notice: Z8LeaveNoticeRecord) => void;
 }) {
 	const { t } = useTranslate();
-	const displayContext = useDisplayContext();
-	const date = (value: string) =>
-		formatPlainDate(parsePlainDate(value), displayContext.locale, "dateMedium");
-	const instant = (value: Date) =>
-		formatInstant(instantFromDate(new Date(value)), displayContext, "dateTimeMedium");
-	const deletedUser = t("settings.vacation.leaveNotices.deletedUser", "a deleted user");
+	const { date, instant, deletedUser } = useLeaveNoticeFormat();
 	if (notices.length === 0) return null;
 	return (
 		<section className="space-y-3" aria-labelledby="z8-leave-notices-heading">
@@ -324,10 +318,10 @@ export function PrepareZ8LeaveNoticePanel({
 									validators={{ onSubmit: ({ value }) => (value ? undefined : required) }}
 								>
 									{(field) => (
-										<div className="space-y-2">
-											<Label htmlFor="z8NoticeYear">
+										<TFormItem>
+											<TFormLabel hasError={field.state.meta.errors.length > 0}>
 												{t("settings.vacation.leaveNotices.leaveYear", "Leave year")}
-											</Label>
+											</TFormLabel>
 											<Select
 												value={field.state.value}
 												onValueChange={(value) => {
@@ -338,9 +332,11 @@ export function PrepareZ8LeaveNoticePanel({
 													if (proposal) form.setFieldValue("deadline", proposal.proposedDeadline);
 												}}
 											>
-												<SelectTrigger id="z8NoticeYear">
-													<SelectValue />
-												</SelectTrigger>
+												<TFormControl hasError={field.state.meta.errors.length > 0}>
+													<SelectTrigger>
+														<SelectValue />
+													</SelectTrigger>
+												</TFormControl>
 												<SelectContent>
 													{proposals.map((proposal) => (
 														<SelectItem key={proposal.leaveYear} value={String(proposal.leaveYear)}>
@@ -361,8 +357,8 @@ export function PrepareZ8LeaveNoticePanel({
 													))}
 												</SelectContent>
 											</Select>
-											<FieldError errors={field.state.meta.errors} />
-										</div>
+											<TFormMessage field={field} />
+										</TFormItem>
 									)}
 								</form.Field>
 								<form.Field
@@ -370,27 +366,27 @@ export function PrepareZ8LeaveNoticePanel({
 									validators={{ onSubmit: ({ value }) => (value ? undefined : required) }}
 								>
 									{(field) => (
-										<div className="space-y-2">
-											<Label htmlFor="z8NoticeDeadline">
+										<TFormItem>
+											<TFormLabel hasError={field.state.meta.errors.length > 0}>
 												{t("settings.vacation.leaveNotices.z8.deadline", "Confirmed deadline")}
-											</Label>
-											<Input
-												id="z8NoticeDeadline"
-												type="date"
-												readOnly={correction !== null}
-												value={field.state.value}
-												onChange={(event) => field.handleChange(event.target.value)}
-												onBlur={field.handleBlur}
-												aria-invalid={field.state.meta.errors.length > 0}
-											/>
-											<p className="text-xs text-muted-foreground">
+											</TFormLabel>
+											<TFormControl hasError={field.state.meta.errors.length > 0}>
+												<Input
+													type="date"
+													readOnly={correction !== null}
+													value={field.state.value}
+													onChange={(event) => field.handleChange(event.target.value)}
+													onBlur={field.handleBlur}
+												/>
+											</TFormControl>
+											<TFormDescription>
 												{t(
 													"settings.vacation.leaveNotices.z8.deadlineHint",
 													"Unused days can lapse after the end of this day in the organization's time zone.",
 												)}
-											</p>
-											<FieldError errors={field.state.meta.errors} />
-										</div>
+											</TFormDescription>
+											<TFormMessage field={field} />
+										</TFormItem>
 									)}
 								</form.Field>
 								<form.Field
@@ -406,27 +402,27 @@ export function PrepareZ8LeaveNoticePanel({
 									}}
 								>
 									{(field) => (
-										<div className="space-y-2">
-											<Label htmlFor="z8NoticeDeadlineBasis">
+										<TFormItem>
+											<TFormLabel hasError={field.state.meta.errors.length > 0}>
 												{t(
 													"settings.vacation.leaveNotices.z8.deadlineBasisLabel",
 													"Basis for the deadline",
 												)}
-											</Label>
-											<Textarea
-												id="z8NoticeDeadlineBasis"
-												rows={4}
-												value={field.state.value}
-												onChange={(event) => field.handleChange(event.target.value)}
-												onBlur={field.handleBlur}
-												aria-invalid={field.state.meta.errors.length > 0}
-												placeholder={t(
-													"settings.vacation.leaveNotices.z8.deadlineBasisPlaceholder",
-													"For example: end of the statutory carryover period (§ 7 Abs. 3 BUrlG)",
-												)}
-											/>
-											<FieldError errors={field.state.meta.errors} />
-										</div>
+											</TFormLabel>
+											<TFormControl hasError={field.state.meta.errors.length > 0}>
+												<Textarea
+													rows={4}
+													value={field.state.value}
+													onChange={(event) => field.handleChange(event.target.value)}
+													onBlur={field.handleBlur}
+													placeholder={t(
+														"settings.vacation.leaveNotices.z8.deadlineBasisPlaceholder",
+														"For example: end of the statutory carryover period (§ 7 Abs. 3 BUrlG)",
+													)}
+												/>
+											</TFormControl>
+											<TFormMessage field={field} />
+										</TFormItem>
 									)}
 								</form.Field>
 							</>

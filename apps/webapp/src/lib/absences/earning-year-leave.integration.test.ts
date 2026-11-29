@@ -16,6 +16,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -388,6 +392,24 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 		});
 	});
 
+	it("keeps a custom allowance at the statutory minimum wholly statutory under separate terms", async () => {
+		const { source, receiving } = await seedPolicies({ allowCarryover: false });
+		await classify(source.id, "german", {
+			basis: "Employment contract §7: extra days lapse on 30 June",
+		});
+		await classify(receiving.id, "german");
+		// HR grants this employee exactly the statutory 20 days for 2027: no extra days exist.
+		await fixture.pool.query(
+			`insert into employee_vacation_allowance (id, employee_id, year, custom_annual_days, updated_at)
+			 values (gen_random_uuid(), $1, 2027, '20', now())`,
+			[employeeId],
+		);
+		expect(await carry2027()).toMatchObject({ previousYearRemaining: 20, carryoverApplied: 20 });
+		expect((await balance2028(AFTER_DEADLINE))?.earningYears).toEqual([
+			expect.objectContaining({ portion: "statutory", days: 20, remainingDays: 20 }),
+		]);
+	});
+
 	it("does not treat a general cap or deadline on a German policy as separate terms", async () => {
 		const { source, receiving } = await seedPolicies({ maxCarryoverDays: "2" });
 		await classify(source.id, "german");
@@ -428,6 +450,99 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 				}),
 			],
 		});
+	});
+
+	it("commits the next year-end after HR replaced the carried days with a manual amount", async () => {
+		const { source } = await seedPolicies({ allowCarryover: false });
+		await carry2027();
+		const { updateEmployeeAllowance } =
+			await import("@/app/[locale]/(app)/settings/vacation/actions");
+		const manual = await updateEmployeeAllowance({
+			employeeId,
+			year: 2028,
+			data: { customCarryoverDays: "20" },
+		});
+		if (!manual.success) throw new Error(manual.error);
+
+		const next = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2028,
+			fixture.ownerUserId,
+			BERLIN,
+		);
+		expect(next.errors).toEqual([]);
+		expect(next.results.find((row) => row.employeeId === employeeId)).toMatchObject({
+			carryoverApplied: 50,
+		});
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-09-01T00:00:00Z"),
+		});
+		expect(balances.balances.get(employeeId)?.earningYears).toEqual([
+			expect.objectContaining({ earningYear: 2027, earningPolicyId: source.id, remainingDays: 20 }),
+			expect.objectContaining({ earningYear: 2028, remainingDays: 30 }),
+		]);
+	});
+
+	it("reads legacy carryover by the protection of the year it was earned in", async () => {
+		await fixture.pool.query(
+			"update vacation_policy_rollout set calculations_enabled=false where organization_id=$1",
+			[fixture.organizationId],
+		);
+		const [, receiving] = await fixture.db
+			.insert(vacationAllowance)
+			.values([
+				{
+					organizationId: fixture.organizationId,
+					name: "Default 2027",
+					startDate: "2026-01-01",
+					validUntil: "2027-12-31",
+					isCompanyDefault: true,
+					defaultAnnualDays: "24",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					createdBy: fixture.ownerUserId,
+				},
+				{
+					organizationId: fixture.organizationId,
+					name: "Default 2028",
+					startDate: "2028-01-01",
+					isCompanyDefault: true,
+					defaultAnnualDays: "30",
+					statutoryMinimumDays: "20",
+					accrualType: "annual" as const,
+					carryoverExpiryMonths: 3,
+					createdBy: fixture.ownerUserId,
+				},
+			])
+			.returning();
+		// Only the receiving year's default is designated for its own (no-carryover) terms.
+		await classify(receiving.id, "policy_terms");
+		const run = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2027,
+			fixture.ownerUserId,
+			BERLIN,
+		);
+		expect(run.results.find((row) => row.employeeId === employeeId)).toMatchObject({
+			carryoverApplied: 24,
+		});
+		// The unclassified 2027 days stay outstanding in 2028, past the 2028 policy's deadline too.
+		expect(await balance2028(new Date("2028-05-01T00:00:00Z"))).toMatchObject({
+			carryoverDays: 24,
+			totalDays: 54,
+		});
+		expect(
+			await expireCarryoverDays(
+				fixture.organizationId,
+				"system-automation",
+				new Date("2028-05-01T00:00:00Z"),
+				BERLIN,
+			),
+		).toMatchObject({ daysExpired: 0 });
 	});
 
 	describe("HR designation of an earning policy", () => {
@@ -471,6 +586,30 @@ describe("leave keeps its earning year and earning policy (#2080)", () => {
 					extraDaysTermsBasis: "Contract",
 				}),
 			).toMatchObject({ success: false });
+		});
+
+		it("lists a deactivated policy whose carried leave awaits designation until HR designates it", async () => {
+			const { source } = await seedPolicies({ allowCarryover: false });
+			await carry2027();
+			const { deleteVacationPolicy } =
+				await import("@/app/[locale]/(app)/settings/vacation/actions");
+			const { listRetiredPoliciesAwaitingDesignation } =
+				await import("@/app/[locale]/(app)/settings/vacation/expiry-classification-actions");
+			const deleted = await deleteVacationPolicy(source.id);
+			if (!deleted.success) throw new Error(deleted.error);
+
+			expect(await listRetiredPoliciesAwaitingDesignation()).toMatchObject({
+				success: true,
+				data: [{ id: source.id, name: "Source 2027", earningYears: [2027] }],
+			});
+			session.userId = memberUserId;
+			expect((await listRetiredPoliciesAwaitingDesignation()).success).toBe(false);
+			session.userId = fixture.ownerUserId;
+			await classify(source.id, "german");
+			expect(await listRetiredPoliciesAwaitingDesignation()).toMatchObject({
+				success: true,
+				data: [],
+			});
 		});
 
 		it("refuses members and policies of another organization", async () => {

@@ -18,24 +18,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
-// Submission, decision and cancellation instants come from the app clock (`Temporal.Now`), so it
-// follows the faked Date like in the unit project (`src/test/unit-setup.ts`).
-const realDate = vi.hoisted(() => Date);
-vi.mock("temporal-polyfill", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("temporal-polyfill")>();
-	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
-	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
-		...Object.getOwnPropertyDescriptors(actual.Temporal),
-		Now: {
-			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
-			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
-		},
-	});
-	return Object.create(Object.getPrototypeOf(actual), {
-		...Object.getOwnPropertyDescriptors(actual),
-		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
-	});
-});
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -72,10 +58,9 @@ vi.mock("@/lib/billing/guard", async () =>
 vi.mock("@/lib/email/email-service", async () =>
 	(await import("@/test/integration-harness")).emailService(),
 );
-vi.mock("@/lib/work-balance/service", async (original) => ({
-	...(await original<typeof import("@/lib/work-balance/service")>()),
-	markEmployeeWorkBalanceDirty: async () => undefined,
-}));
+vi.mock("@/lib/work-balance/service", async (original) =>
+	(await import("@/test/integration-harness")).workBalance(original),
+);
 
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 const { loadVacationBalances } = await import("./vacation-balance-store");
@@ -337,6 +322,33 @@ describe("vacation requests are allocated and protect pending days (#2081)", () 
 		});
 	});
 
+	it("charges vacation a manager records after the deadline for days on or before it to the dated leave", async () => {
+		const { recordAbsenceForEmployee } = await import("@/app/[locale]/(app)/team/absences/actions");
+		// Recorded after the fact: the employee was on vacation on 26-28 June.
+		at("2028-07-03T08:00:00Z");
+		session.userId = managerUserId;
+		const recorded = await recordAbsenceForEmployee({
+			employeeId,
+			categoryId,
+			startDate: "2028-06-26",
+			endDate: "2028-06-28",
+			startPeriod: "full_day",
+			endPeriod: "full_day",
+		});
+		if (!recorded.success) throw new Error(recorded.error);
+		// The row's database default timestamp is the real clock; give it the recording time.
+		await fixture.pool.query(
+			"update absence_entry set created_at=$3 where organization_id=$1 and employee_id=$2",
+			[fixture.organizationId, employeeId, new Date("2028-07-03T08:00:00Z")],
+		);
+		expect(await expire(new Date("2028-07-03T09:00:00Z"))).toMatchObject({ daysExpired: 4 });
+		expect(await balance2028(new Date("2028-07-03T09:00:00Z"))).toMatchObject({
+			totalDays: 33,
+			usedDays: 3,
+			remainingDays: 30,
+		});
+	});
+
 	it("does not protect days of a request submitted after the deadline", async () => {
 		at("2028-07-01T06:00:00Z");
 		await requestVacation("2028-06-26", "2028-06-28");
@@ -500,6 +512,109 @@ describe("vacation requests are allocated and protect pending days (#2081)", () 
 			await decideVacationLeaveReview({ reviewId: review.id, decision: "keep", basis: null }),
 		).toMatchObject({ success: false, refusal: "review_not_found" });
 		expect((await getVacationLeaveReviews({ employeeId })).success).toBe(false);
+	});
+
+	async function earningYears(year: number, currentDate: Date) {
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year,
+			timezone: BERLIN,
+			currentDate,
+		});
+		return balances.balances.get(employeeId)?.earningYears ?? [];
+	}
+
+	it("carries days under review in full at year-end, even where the policy disallows carryover", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2028-07-03T08:00:00Z");
+		await reject(absenceId);
+
+		at("2029-01-01T00:00:00Z");
+		const run = await calculateAnnualCarryover(
+			fixture.organizationId,
+			2028,
+			"system-automation",
+			BERLIN,
+		);
+		expect(run.errors).toEqual([]);
+		// The 2028 policy disallows carryover, so only the undecided review days carry, undated.
+		expect(await earningYears(2029, new Date("2029-08-01T00:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 3, remainingDays: 3, expiryDate: null }),
+		]);
+		// They are never debited by a later expiry run.
+		expect(await expire(new Date("2029-08-01T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+	});
+
+	it("returns days released after the year-end closed their year to review in the open year", async () => {
+		const absenceId = await protectThreeDaysThroughExpiry();
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+
+		at("2029-01-03T08:00:00Z");
+		await reject(absenceId);
+		const [review] = await reviews();
+		expect(review).toMatchObject({ earningYear: 2027, days: 3, reason: "denied_after_deadline" });
+		// The review days are requestable in 2029, the year still open.
+		expect(await earningYears(2029, new Date("2029-01-03T08:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, underReview: true, remainingDays: 3 }),
+		]);
+		at("2029-01-04T08:00:00Z");
+		await requestVacation("2029-02-05", "2029-02-05");
+		session.userId = fixture.ownerUserId;
+		expect(
+			await decideVacationLeaveReview({
+				reviewId: review.id,
+				decision: "expire",
+				basis: "The employee was told on 2 May 2028 and did not reschedule.",
+			}),
+		).toMatchObject({ success: true, data: { decision: "expired", expiredDays: 2 } });
+		expect(await earningYears(2029, new Date("2029-01-04T08:00:00Z"))).toEqual([
+			expect.objectContaining({ earningYear: 2027, usedDays: 1, remainingDays: 0 }),
+		]);
+	});
+
+	it("returns approved dated days a sickness overrides after the deadline to review, keeping the rest charged", async () => {
+		at("2028-05-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-06-26", "2028-06-28");
+		at("2028-05-03T08:00:00Z");
+		await approve(absenceId);
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 4 });
+
+		// After the deadline, the employee reports the middle day as sick.
+		const [sick] = await fixture.db
+			.insert(absenceCategory)
+			.values({
+				organizationId: fixture.organizationId,
+				name: "Sick",
+				type: "sick",
+				countsAgainstVacation: false,
+				requiresApproval: false,
+			})
+			.returning();
+		at("2028-07-03T08:00:00Z");
+		session.userId = employeeUserId;
+		const reported = await requestAbsenceEffect({
+			categoryId: sick.id,
+			startDate: "2028-06-27",
+			endDate: "2028-06-27",
+			startPeriod: "full_day",
+			endPeriod: "full_day",
+			sickDetail: "without_certificate",
+		});
+		if (!reported.success) throw new Error(reported.error);
+
+		expect(await reviews()).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 1, reason: "cancelled_after_deadline" }),
+		]);
+		// The split-off 28 June keeps its timely submission, so it still uses the 2027 days.
+		expect(await balance2028(new Date("2028-07-03T09:00:00Z"))).toMatchObject({
+			usedDays: 2,
+			earningYears: expect.arrayContaining([
+				expect.objectContaining({ earningYear: 2027, usedDays: 2, expired: true }),
+				expect.objectContaining({ earningYear: 2027, underReview: true, remainingDays: 1 }),
+			]),
+		});
 	});
 
 	it("keeps the days outstanding when HR keeps them", async () => {

@@ -76,9 +76,14 @@ export const vacationExternalLeaveNotice = pgTable(
 		}).onDelete("cascade"),
 		check("vacation_external_leave_notice_days_check", sql`${table.days} > 0`),
 		check(
-			"vacation_external_leave_notice_method_check",
+			"vacation_external_leave_notice_delivery_method_check",
 			sql`${table.deliveryMethod} IN ('in_person','letter','email','other')`,
 		),
+		check(
+			"vacation_external_leave_notice_requested_to_take_leave_check",
+			sql`${table.requestedToTakeLeave}`,
+		),
+		check("vacation_external_leave_notice_warned_of_lapse_check", sql`${table.warnedOfLapse}`),
 		check(
 			"vacation_external_leave_notice_details_check",
 			sql`${table.deliveryMethod} <> 'other' OR length(btrim(coalesce(${table.deliveryDetails}, ''))) > 0`,
@@ -174,12 +179,28 @@ export const vacationZ8LeaveNotice = pgTable(
 		}).onDelete("cascade"),
 		check("vacation_z8_leave_notice_days_check", sql`${table.days} > 0`),
 		check(
-			"vacation_z8_leave_notice_state_check",
+			"vacation_z8_leave_notice_delivery_state_check",
 			sql`${table.deliveryState} IN ('prepared','discarded','queued','delivered','failed','unknown')`,
+		),
+		check(
+			"vacation_z8_leave_notice_deadline_basis_check",
+			sql`length(btrim(${table.deadlineBasis})) > 0`,
 		),
 		check(
 			"vacation_z8_leave_notice_delivered_check",
 			sql`(${table.deliveryState} = 'delivered') = (${table.deliveredAt} IS NOT NULL)`,
+		),
+		check(
+			"vacation_z8_leave_notice_queued_check",
+			sql`${table.deliveryState} IN ('prepared','discarded') OR ${table.queuedAt} IS NOT NULL`,
+		),
+		check(
+			"vacation_z8_leave_notice_discarded_check",
+			sql`(${table.deliveryState} = 'discarded') = (${table.discardedAt} IS NOT NULL)`,
+		),
+		check(
+			"vacation_z8_leave_notice_acknowledged_check",
+			sql`${table.acknowledgedAt} IS NULL OR ${table.deliveryState} = 'delivered'`,
 		),
 	],
 );

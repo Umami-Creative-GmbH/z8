@@ -1,7 +1,7 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import {
 	decideLeaveReview,
@@ -67,9 +67,7 @@ export const decideVacationLeaveReview = organizationAction(
 					),
 				{ refusal: LeaveReviewRefused },
 			);
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-			revalidatePath("/[locale]/(app)/absences", "page");
-			revalidatePath("/[locale]/(app)/dashboard", "page");
+			revalidateLeaveRecordViews();
 			return decided;
 		}),
 );

@@ -2,7 +2,8 @@
 
 import { IconCheck, IconLoader2, IconMail } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
 	acknowledgeLeaveNotice,
@@ -15,6 +16,7 @@ import type { OwnLeaveNoticeRecord } from "@/lib/absences/z8-leave-notice-store"
 import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { queryKeys } from "@/lib/query/keys";
 
 /**
  * The leave notices Z8 delivered to the signed-in employee (#2083): the exact text, and an
@@ -23,30 +25,19 @@ import { actionErrorMessage } from "@/lib/organization-action/action-error-messa
 export function MyLeaveNoticesCard() {
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
-	const [notices, setNotices] = useState<OwnLeaveNoticeRecord[]>([]);
+	const queryClient = useQueryClient();
 	const [busy, setBusy] = useState<string | null>(null);
-	const generation = useRef(0);
-
-	const load = useCallback(async () => {
-		const current = ++generation.current;
-		try {
+	// The notices also reached the employee by email: while they cannot be loaded, the card stays
+	// hidden and React Query retries.
+	const { data: notices = [] } = useQuery({
+		queryKey: queryKeys.vacationLeave.myNotices,
+		queryFn: async (): Promise<OwnLeaveNoticeRecord[]> => {
 			const result = await getMyLeaveNotices();
-			if (current === generation.current && result.success) setNotices(result.data);
-		} catch {
-			// The notices also reached the employee by email; the card stays hidden.
-		}
-	}, []);
-
-	useEffect(() => {
-		let active = true;
-		queueMicrotask(() => {
-			if (active) void load();
-		});
-		return () => {
-			active = false;
-			generation.current += 1;
-		};
-	}, [load]);
+			if (!result.success) throw new Error(result.error);
+			return result.data;
+		},
+	});
+	const load = () => queryClient.invalidateQueries({ queryKey: queryKeys.vacationLeave.myNotices });
 
 	if (notices.length === 0) return null;
 

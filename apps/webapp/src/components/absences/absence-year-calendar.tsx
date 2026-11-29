@@ -6,17 +6,8 @@ import { type RefObject, useRef, useState } from "react";
 import { Temporal } from "temporal-polyfill";
 import { useWeekStartDay } from "@/components/providers/user-preferences-provider";
 import { Button } from "@/components/ui/button";
-import {
-	Popover,
-	PopoverContent,
-	PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-	Tooltip,
-	TooltipContent,
-	TooltipProvider,
-	TooltipTrigger,
-} from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import type {
 	AbsenceWithCategory,
 	AbsenceWithDays,
@@ -76,8 +67,7 @@ const STATUS_PRECEDENCE: Record<AbsenceStatus, number> = {
 /** Fill and outline per state; each state also has a text label in the legend and day label. */
 const DAY_STATE_CLASS: Record<DayState, string> = {
 	approved: "bg-primary/15 font-medium text-foreground",
-	pending:
-		"bg-amber-500/15 font-medium text-foreground ring-1 ring-inset ring-amber-500/70",
+	pending: "bg-amber-500/15 font-medium text-foreground ring-1 ring-inset ring-amber-500/70",
 	rejected:
 		"text-muted-foreground line-through decoration-destructive/70 ring-1 ring-inset ring-destructive/40",
 	holiday: "bg-muted font-medium text-foreground",
@@ -131,8 +121,7 @@ function buildCalendarDays(
 	for (const absence of absences) {
 		const start = Temporal.PlainDate.from(absence.startDate);
 		const end = Temporal.PlainDate.from(absence.endDate);
-		let day =
-			Temporal.PlainDate.compare(start, firstDay) < 0 ? firstDay : start;
+		let day = Temporal.PlainDate.compare(start, firstDay) < 0 ? firstDay : start;
 		const last = Temporal.PlainDate.compare(end, lastDay) > 0 ? lastDay : end;
 		while (Temporal.PlainDate.compare(day, last) <= 0) {
 			dayAt(day.toString()).absences.push({
@@ -151,9 +140,7 @@ function buildCalendarDays(
 		if (date.year === year) dayAt(date.toString()).holidays.push(holiday.name);
 	}
 	for (const day of days.values()) {
-		day.absences.sort(
-			(a, b) => STATUS_PRECEDENCE[a.status] - STATUS_PRECEDENCE[b.status],
-		);
+		day.absences.sort((a, b) => STATUS_PRECEDENCE[a.status] - STATUS_PRECEDENCE[b.status]);
 	}
 	return days;
 }
@@ -236,9 +223,7 @@ function AbsenceDayDetails({
 									color={absence.category.color}
 								/>
 								<span>{status(dayStatus)}</span>
-								{periodLabel ? (
-									<span className="text-muted-foreground">{periodLabel}</span>
-								) : null}
+								{periodLabel ? <span className="text-muted-foreground">{periodLabel}</span> : null}
 							</div>
 							{absence.deputy ? (
 								<div>
@@ -292,10 +277,7 @@ function AbsenceDayDetails({
 				}}
 			>
 				<IconPlus className="size-4" aria-hidden="true" />
-				{t(
-					"absences.calendar.requestAnotherAbsence",
-					"Request another absence from this day",
-				)}
+				{t("absences.calendar.requestAnotherAbsence", "Request another absence from this day")}
 			</Button>
 		</div>
 	);
@@ -332,8 +314,7 @@ function MiniMonth({
 	// One popover is open at a time, so one heading ref serves the month.
 	const popoverHeadingRef = useRef<HTMLHeadingElement>(null);
 	const firstDay = Temporal.PlainDate.from({ year, month, day: 1 });
-	const offset =
-		weekStartDay === "monday" ? firstDay.dayOfWeek - 1 : firstDay.dayOfWeek % 7;
+	const offset = weekStartDay === "monday" ? firstDay.dayOfWeek - 1 : firstDay.dayOfWeek % 7;
 	const days = Array.from({ length: firstDay.daysInMonth }, (_, index) =>
 		firstDay.add({ days: index }),
 	);
@@ -344,10 +325,7 @@ function MiniMonth({
 			<h3 id={headingId} className="mb-2 px-1 font-medium text-sm">
 				{monthName}
 			</h3>
-			<div
-				className="mb-1 grid grid-cols-7 gap-0.5 text-center"
-				aria-hidden="true"
-			>
+			<div className="mb-1 grid grid-cols-7 gap-0.5 text-center" aria-hidden="true">
 				{weekdays.map((weekday) => (
 					<div key={weekday} className="font-medium text-muted-foreground text-xs">
 						{weekday}
@@ -369,10 +347,7 @@ function MiniMonth({
 					const isToday = dateKey === currentDate;
 					const isWeekend = date.dayOfWeek >= 6;
 					const details = [
-						...new Set([
-							...(day?.absences.map(describeAbsence) ?? []),
-							...(day?.holidays ?? []),
-						]),
+						...new Set([...(day?.absences.map(describeAbsence) ?? []), ...(day?.holidays ?? [])]),
 					];
 					const label = [
 						isToday ? t("common.today", "Today") : null,
@@ -391,15 +366,12 @@ function MiniMonth({
 							aria-label={label}
 							aria-current={isToday ? "date" : undefined}
 							// A day with details opens its popover instead (#1863).
-							onClick={
-								showsDetails ? undefined : () => onRequestDay?.(dateKey)
-							}
+							onClick={showsDetails ? undefined : () => onRequestDay?.(dateKey)}
 							className={cn(
 								"relative flex aspect-square w-full items-center justify-center rounded-sm text-xs tabular-nums outline-none transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none",
 								isWeekend && !state && "text-muted-foreground",
 								state && DAY_STATE_CLASS[state],
-								isToday &&
-									"font-semibold outline outline-2 outline-offset-1 outline-primary",
+								isToday && "font-semibold outline outline-2 outline-offset-1 outline-primary",
 							)}
 						>
 							<span aria-hidden="true">{date.day}</span>
@@ -512,9 +484,7 @@ export function AbsenceYearCalendar({
 		t("common.weekdays.sa", "Sa"),
 	];
 	const weekdays =
-		weekStartDay === "monday"
-			? [...sundayFirst.slice(1), sundayFirst[0]]
-			: sundayFirst;
+		weekStartDay === "monday" ? [...sundayFirst.slice(1), sundayFirst[0]] : sundayFirst;
 	const calendarDays = buildCalendarDays(absences, holidays, year);
 	const legend: Array<{ state: DayState; label: string }> = [
 		{
@@ -537,19 +507,13 @@ export function AbsenceYearCalendar({
 						<li key={item.state} className="flex items-center gap-1.5">
 							<span
 								aria-hidden="true"
-								className={cn(
-									"size-3 rounded-sm",
-									LEGEND_SWATCH_CLASS[item.state],
-								)}
+								className={cn("size-3 rounded-sm", LEGEND_SWATCH_CLASS[item.state])}
 							/>
 							{item.label}
 						</li>
 					))}
 					<li className="flex items-center gap-1.5">
-						<span
-							aria-hidden="true"
-							className="relative size-3 rounded-sm border"
-						>
+						<span aria-hidden="true" className="relative size-3 rounded-sm border">
 							<span className="absolute top-px left-px size-1 rounded-full bg-foreground/60" />
 						</span>
 						{t("absences.calendar.legend.halfDay", "Half day")}

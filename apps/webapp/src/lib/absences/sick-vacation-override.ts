@@ -2,7 +2,14 @@ import { and, eq, or } from "drizzle-orm";
 import type { db } from "@/db";
 import { absenceEntry, approvalRequest, timeRecord, timeRecordAbsence } from "@/db/schema";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
-import { comparePlainDates, dateFromInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import {
+	comparePlainDates,
+	dateFromInstant,
+	parsePlainDate,
+	systemClock,
+} from "@/lib/datetime/temporal-core";
+import type { AbsenceDaysDatabase } from "./absence-days-resolver";
+import { returnReleasedLeaveToReview, snapshotLeaveHeldPastDeadline } from "./leave-review";
 import type { DayPeriod } from "./types";
 
 /** The rejection reason of a vacation request a sick absence overrode: the system's, not an approver's. */
@@ -240,6 +247,10 @@ export function getBlockingOverlapMessage(input: {
 }
 
 export async function adjustVacationAbsencesForSickness(input: {
+	/**
+	 * The caller's database or transaction: the overrides and the review of released days commit
+	 * together. Typed by the writes it makes here for the approval write-boundary analyzer.
+	 */
 	tx: AbsenceTransaction;
 	organizationId: string;
 	employeeId: string;
@@ -255,6 +266,31 @@ export async function adjustVacationAbsencesForSickness(input: {
 		),
 		with: { category: true },
 	});
+	// Sickness releases vacation days like a cancellation: days a timely request held beyond a
+	// passed deadline return to HR review instead of lapsing silently (#2081).
+	const released = overlappingVacations.filter(
+		(vacation) =>
+			(vacation.status === "pending" || vacation.status === "approved") &&
+			vacation.category.countsAgainstVacation &&
+			vacation.startPeriod === "full_day" &&
+			vacation.endPeriod === "full_day" &&
+			isoDateRangesOverlap(
+				input.sickStartDate,
+				input.sickEndDate,
+				vacation.startDate,
+				vacation.endDate,
+			),
+	);
+	// Every caller passes its full database or transaction (`AbsenceDaysDatabase`).
+	const reviewDatabase = input.tx as AbsenceDaysDatabase;
+	const heldBeforeSickness = released.length
+		? await snapshotLeaveHeldPastDeadline(reviewDatabase, {
+				organizationId: input.organizationId,
+				employeeId: input.employeeId,
+				dates: released,
+				at: systemClock.nowInstant(),
+			})
+		: null;
 
 	const adjustVacation = async (
 		vacation: (typeof overlappingVacations)[number],
@@ -385,6 +421,10 @@ export async function adjustVacationAbsencesForSickness(input: {
 					deputyAssignedAt: vacation.deputyAssignedAt,
 					approvedBy: vacation.approvedBy,
 					approvedAt: vacation.approvedAt,
+					// The split-off part keeps the request's submission time, so a request made by a
+					// deadline still protects its days (#2081).
+					createdAt: vacation.createdAt,
+					requestSubmittedAt: vacation.requestSubmittedAt,
 					canonicalRecordId,
 				})
 				.returning({ id: absenceEntry.id });
@@ -425,6 +465,11 @@ export async function adjustVacationAbsencesForSickness(input: {
 	for (const vacation of overlappingVacations) {
 		summaries.push(await adjustVacation(vacation));
 	}
+	await returnReleasedLeaveToReview(reviewDatabase, heldBeforeSickness, {
+		reason: "cancelled_after_deadline",
+		absenceId: released.length === 1 ? released[0].id : null,
+		returnedBy: input.updatedBy,
+	});
 
 	return summaries.reduce<VacationOverrideSummary>(
 		(summary, vacationSummary) => ({

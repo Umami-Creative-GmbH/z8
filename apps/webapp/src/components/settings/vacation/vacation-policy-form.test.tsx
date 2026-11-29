@@ -36,24 +36,17 @@ describe("VacationPolicyForm", () => {
 	it("re-enables create and keeps the panel open when creation rejects", async () => {
 		const user = userEvent.setup();
 		const onOpenChange = vi.fn();
-		vi.mocked(createVacationPolicy).mockRejectedValue(
-			new Error("Network failed"),
-		);
-		render(
-			<VacationPolicyForm
-				open
-				onOpenChange={onOpenChange}
-				organizationId="org_1"
-			/>,
-		);
+		vi.mocked(createVacationPolicy).mockRejectedValue(new Error("Network failed"));
+		render(<VacationPolicyForm open onOpenChange={onOpenChange} organizationId="org_1" />);
 
 		await user.type(screen.getByLabelText("Policy Name"), "Standard");
 		await user.click(screen.getByRole("button", { name: "Create Policy" }));
 
 		await waitFor(() =>
-			expect(
-				screen.getByRole("button", { name: "Create Policy" }),
-			).toHaveProperty("disabled", false),
+			expect(screen.getByRole("button", { name: "Create Policy" })).toHaveProperty(
+				"disabled",
+				false,
+			),
 		);
 		expect(toast.error).toHaveBeenCalledWith("An unexpected error occurred");
 		expect(toast.success).not.toHaveBeenCalled();
@@ -101,7 +94,10 @@ describe("VacationPolicyForm", () => {
 		await user.click(screen.getByRole("button", { name: "Update Policy" }));
 
 		await waitFor(() =>
-			expect(updateVacationPolicy).toHaveBeenCalledWith({ policyId: "policy_1", data: expect.objectContaining({ startDate: "2027-01-05", validUntil: undefined }) }),
+			expect(updateVacationPolicy).toHaveBeenCalledWith({
+				policyId: "policy_1",
+				data: expect.objectContaining({ startDate: "2027-01-05", validUntil: undefined }),
+			}),
 		);
 	});
 
@@ -156,7 +152,13 @@ describe("VacationPolicyForm", () => {
 			await user.click(screen.getByRole("button", { name: "Update Policy" }));
 
 			await waitFor(() =>
-				expect(updateVacationPolicy).toHaveBeenCalledWith({ policyId: "policy_1", data: expect.objectContaining({ prorateInStartAndExitYear: false, statutoryMinimumDays: "24" }) }),
+				expect(updateVacationPolicy).toHaveBeenCalledWith({
+					policyId: "policy_1",
+					data: expect.objectContaining({
+						prorateInStartAndExitYear: false,
+						statutoryMinimumDays: "24",
+					}),
+				}),
 			);
 		});
 

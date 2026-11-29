@@ -19,23 +19,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
-// Submission instants come from the app clock (`Temporal.Now`), so it follows the faked Date.
-const realDate = vi.hoisted(() => Date);
-vi.mock("temporal-polyfill", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("temporal-polyfill")>();
-	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
-	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
-		...Object.getOwnPropertyDescriptors(actual.Temporal),
-		Now: {
-			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
-			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
-		},
-	});
-	return Object.create(Object.getPrototypeOf(actual), {
-		...Object.getOwnPropertyDescriptors(actual),
-		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
-	});
-});
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -72,10 +59,9 @@ vi.mock("@/lib/billing/guard", async () =>
 vi.mock("@/lib/email/email-service", async (original) =>
 	(await import("@/test/integration-harness")).emailService(original),
 );
-vi.mock("@/lib/work-balance/service", async (original) => ({
-	...(await original<typeof import("@/lib/work-balance/service")>()),
-	markEmployeeWorkBalanceDirty: async () => undefined,
-}));
+vi.mock("@/lib/work-balance/service", async (original) =>
+	(await import("@/test/integration-harness")).workBalance(original),
+);
 
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 const { loadVacationBalances } = await import("./vacation-balance-store");
@@ -475,7 +461,7 @@ describe("correcting a leave notice's deadline (#2086)", () => {
 		expect(await expire(new Date("2028-07-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
 	});
 
-	it("restores days expired after the year-end carried the rest as 2027 leave of the correction's year", async () => {
+	it("restores days expired after the year-end carried the rest onto the carried-on 2027 leave", async () => {
 		await carry2027Leave();
 		const original = await noticeWithOpportunity({ days: 5, deadline: "2028-12-31" });
 		at("2029-01-01T00:00:00Z");
@@ -493,12 +479,33 @@ describe("correcting a leave notice's deadline (#2086)", () => {
 			restored?.earningYears
 				?.filter((row) => row.earningYear === 2027)
 				.map((row) => row.expiryDate),
-		).toEqual([null, null]);
+		).toEqual([null]);
 		expect(await expire(new Date("2029-01-16T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
 		expect((await leaveNotices()).expiryHistory).toEqual([
 			expect.objectContaining({ kind: "notice_expiry", days: 5 }),
 			expect.objectContaining({ kind: "notice_expiry_reversal", days: 5, restoredIntoYear: 2029 }),
 		]);
+		// The audit trail, and so the personal-data export, shows the reversal too.
+		const { rows: audited } = await fixture.pool.query<{ metadata: string }>(
+			"select metadata from audit_log where organization_id=$1 and employee_id=$2 and action='vacation.carryover_expiry_reversed'",
+			[fixture.organizationId, employeeId],
+		);
+		expect(audited.map((row) => JSON.parse(row.metadata))).toEqual([
+			expect.objectContaining({ daysRestored: 5, correctedDeadline: "2029-03-31" }),
+		]);
+
+		// The corrected notice can date all seven days the employee still holds.
+		const correctionId = (await leaveNotices()).corrections[0]?.id as string;
+		const corrected = await recordNotice({
+			days: 7,
+			deadline: "2029-03-31",
+			deliveredOn: "2029-01-16",
+			correctionId,
+		});
+		if (!corrected.success) throw new Error(corrected.error);
+		await documentOpportunity(corrected.data.id);
+		expect(await expire(new Date("2029-04-01T00:00:00Z"))).toMatchObject({ daysExpired: 7 });
+		expect(outstanding2027(await balance(2029, new Date("2029-04-02T00:00:00Z")))).toBe(0);
 	});
 
 	it("lets only the organization's admins correct a delivered notice with a new, future deadline", async () => {

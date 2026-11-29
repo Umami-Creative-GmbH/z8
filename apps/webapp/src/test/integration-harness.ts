@@ -87,9 +87,7 @@ export async function calendarSyncQueue(importOriginal: ImportOriginal) {
  */
 export async function emailService(importOriginal?: ImportOriginal) {
 	return {
-		...(importOriginal
-			? await importOriginal<typeof import("@/lib/email/email-service")>()
-			: {}),
+		...(importOriginal ? await importOriginal<typeof import("@/lib/email/email-service")>() : {}),
 		sendEmail: vi.fn(async () => ({ success: true })),
 	};
 }
@@ -101,5 +99,35 @@ export async function absenceEmailRender(importOriginal: ImportOriginal) {
 		renderAbsenceRequestPendingApproval: async () => "<p>pending</p>",
 		renderAbsenceRequestApproved: async () => "<p>approved</p>",
 		renderAbsenceRequestRejected: async () => "<p>rejected</p>",
+	};
+}
+
+/**
+ * `Temporal.Now` follows vitest's faked `Date`, like in the unit project (`src/test/unit-setup.ts`):
+ * submission, decision and cancellation instants come from the app clock, so suites that move time
+ * with `vi.setSystemTime` move it too.
+ */
+export async function temporalPolyfill(importOriginal: ImportOriginal) {
+	const realDate = Date;
+	const actual = await importOriginal<typeof import("temporal-polyfill")>();
+	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
+	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
+		...Object.getOwnPropertyDescriptors(actual.Temporal),
+		Now: {
+			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
+			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
+		},
+	});
+	return Object.create(Object.getPrototypeOf(actual), {
+		...Object.getOwnPropertyDescriptors(actual),
+		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
+	});
+}
+
+/** Marking a work balance dirty after an absence write is out of scope for vacation suites. */
+export async function workBalance(importOriginal: ImportOriginal) {
+	return {
+		...(await importOriginal<typeof import("@/lib/work-balance/service")>()),
+		markEmployeeWorkBalanceDirty: async () => undefined,
 	};
 }

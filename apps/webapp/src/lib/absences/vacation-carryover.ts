@@ -23,11 +23,15 @@ import {
 	establishedExpiry,
 	establishesExpiry,
 	leaveProtection as leaveProtectionOf,
+	leaveYearEnd,
 	type NoticeDeadline,
 	planYearEndCarryover,
 } from "./earning-year-leave";
-import { loadLeaveExpiryClassifications } from "./earning-year-leave-store";
-import { earningYearRowId } from "./notice-based-expiry";
+import {
+	legacyCarryoverFollowsPolicyTerms,
+	loadLeaveExpiryClassifications,
+} from "./earning-year-leave-store";
+import { isManualLeave, roundLeaveDays, storedLeaveRowId } from "./leave-item-key";
 import { loadDueNoticeExpiryTargets } from "./notice-expiry-store";
 import { loadVacationBalances } from "./vacation-balance-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
@@ -141,12 +145,8 @@ export async function commitAnnualVacationCarryover(
 					});
 					return;
 				}
-				const currentDate = new Date(
-					Temporal.PlainDate.from({ year: fromYear + 1, month: 1, day: 1 })
-						.toZonedDateTime(timezone)
-						.toInstant()
-						.subtract({ milliseconds: 1 }).epochMilliseconds,
-				);
+				const yearEnd = leaveYearEnd(fromYear, timezone);
+				const currentDate = dateFromInstant(yearEnd);
 				const source = await loadVacationBalances(tx, {
 					organizationId,
 					employeeIds: [person.id],
@@ -231,17 +231,13 @@ export async function commitAnnualVacationCarryover(
 					sourceYear: fromYear,
 					leave: yearLeave.leave,
 					used: yearLeave.settledUsed,
-					yearEnd: instantFromDate(currentDate),
+					yearEnd,
 					allowCarryover: sourcePolicy.allowCarryover,
 					maxCarryoverDays:
 						sourcePolicy.maxCarryoverDays === null ? null : Number(sourcePolicy.maxCarryoverDays),
 					receivingExpiry: expiryDate ? instantFromDate(expiryDate) : null,
 				});
-				const calculated = {
-					remaining: plan.remaining,
-					capped: plan.capped,
-				};
-				const applied = plan.applied;
+				const { applied } = plan;
 				const protectionOf = new Map(yearLeave.leave.map((item) => [item.key, item]));
 				const establishedDeadline = plan.carried
 					.filter((row) => row.days > 0)
@@ -299,6 +295,7 @@ export async function commitAnnualVacationCarryover(
 						timezone,
 						sourcePolicyId: sourcePolicy.id,
 						receivingPolicyId: destinationPolicy.id,
+						earningYearPlan: true,
 						createdAt: committedAt,
 					})
 					.returning({ id: vacationCarryoverTransfer.id });
@@ -315,12 +312,13 @@ export async function commitAnnualVacationCarryover(
 							portion: row.portion,
 							days: String(row.days),
 							forfeitedDays: String(row.forfeitedDays),
+							undatedDays: String(row.undatedDays),
 							configuredExpiryDate: row.configuredExpiry
 								? dateFromInstant(row.configuredExpiry)
 								: null,
 							timezone,
 							// Days under HR review (#2081) carry as a successor of their row.
-							carriedFromId: storedKeys.has(row.key) ? earningYearRowId(row.key) : null,
+							carriedFromId: storedKeys.has(row.key) ? storedLeaveRowId(row.key) : null,
 							createdAt: committedAt,
 						})),
 					);
@@ -338,9 +336,9 @@ export async function commitAnnualVacationCarryover(
 							performedBy,
 							fromYear,
 							toYear,
-							remaining: calculated.remaining,
+							remaining: plan.remaining,
 							carryoverApplied: applied,
-							carryoverCapped: calculated.capped,
+							carryoverCapped: plan.capped,
 							expiryDate: resultExpiry?.toISOString() ?? null,
 							configuredExpiryDate: expiryDate?.toISOString() ?? null,
 							earningYears: plan.carried.map((row) => ({
@@ -356,9 +354,9 @@ export async function commitAnnualVacationCarryover(
 				return {
 					employeeId: person.id,
 					employeeName: person.name,
-					previousYearRemaining: calculated.remaining,
+					previousYearRemaining: plan.remaining,
 					carryoverApplied: applied,
-					carryoverCapped: calculated.capped,
+					carryoverCapped: plan.capped,
 					expiryDate: resultExpiry,
 				};
 			});
@@ -449,10 +447,12 @@ export async function expireCommittedVacationCarryover(
 	]);
 	const classifications = await loadLeaveExpiryClassifications(db, {
 		organizationId,
-		policyIds: [...dueLeave.map((row) => row.earningPolicyId), policy?.id],
+		policyIds: dueLeave.map((row) => row.earningPolicyId),
 	});
+	// Legacy carryover keeps the protection of the year it was earned in (#2080).
 	const legacyExpiry =
-		policy?.allowCarryover && classifications.get(policy.id)?.expiryRules === "policy_terms"
+		policy?.allowCarryover &&
+		(await legacyCarryoverFollowsPolicyTerms(db, { organizationId, receivingYear: currentYear }))
 			? carryoverExpiryInstant(currentYear, policy.carryoverExpiryMonths, timezone)
 			: null;
 	const legacyDue =
@@ -526,8 +526,9 @@ export async function expireCommittedVacationCarryover(
 							}
 						: undefined;
 				if (!debit || debit.days <= 0) return;
-				const remainingCarryover =
-					Math.round((Number(allowance.customCarryoverDays) - debit.days) * 100) / 100;
+				const remainingCarryover = roundLeaveDays(
+					Number(allowance.customCarryoverDays) - debit.days,
+				);
 				const [updated] = await tx
 					.update(employeeVacationAllowance)
 					.set({ customCarryoverDays: String(remainingCarryover), updatedAt: currentDate })
@@ -668,7 +669,7 @@ async function expireEarningYearLeave(
 	const due = yearLeave.carried.filter((item) => {
 		const expiry = establishedExpiry(item);
 		return (
-			!item.key.startsWith("manual:") &&
+			!isManualLeave(item.key) &&
 			!item.debited &&
 			// A notice's days are never carried past the year holding its deadline, so they still
 			// expire on their row once the row's undated rest was carried forward (#2084).
@@ -686,8 +687,7 @@ async function expireEarningYearLeave(
 		noticeId?: string;
 	}[] = [];
 	for (const item of due) {
-		const unused =
-			Math.round(Math.max(0, item.capacity - (yearLeave.used.get(item.key) ?? 0)) * 100) / 100;
+		const unused = roundLeaveDays(Math.max(0, item.capacity - (yearLeave.used.get(item.key) ?? 0)));
 		if (item.notice) {
 			const expired = await expireNoticeCoveredLeave(tx, {
 				...input,
@@ -738,6 +738,7 @@ async function expireEarningYearLeave(
 		.from(vacationEarningYearLeave)
 		.where(
 			and(
+				eq(vacationEarningYearLeave.organizationId, input.organizationId),
 				eq(vacationEarningYearLeave.transferId, input.transferId),
 				isNull(vacationEarningYearLeave.expiredAt),
 			),
@@ -754,7 +755,7 @@ async function expireEarningYearLeave(
 					isNull(vacationCarryoverTransfer.expiredAt),
 				),
 			);
-	return { days: Math.round(days * 100) / 100, expiryDate, earningYears };
+	return { days: roundLeaveDays(days), expiryDate, earningYears };
 }
 
 /**
@@ -775,7 +776,7 @@ async function expireNoticeCoveredLeave(
 		unused: number;
 	},
 ): Promise<boolean> {
-	const leaveId = earningYearRowId(input.item.key);
+	const leaveId = storedLeaveRowId(input.item.key) as string;
 	const [recorded] = await tx
 		.insert(vacationLeaveNoticeExpiry)
 		.values({

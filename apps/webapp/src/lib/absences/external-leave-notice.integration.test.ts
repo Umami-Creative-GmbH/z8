@@ -13,6 +13,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -320,6 +324,10 @@ describe("external leave notice and the opportunity to take leave (#2082)", () =
 			"delivered_in_future",
 		);
 		expect(await refusal({ leaveYear: 2029 })).toBe("leave_year_after_delivery");
+		// A deadline inside the leave year can date nothing (ADR 0010).
+		expect(await refusal({ leaveYear: 2028, deadline: "2028-12-31" })).toBe(
+			"deadline_in_leave_year",
+		);
 		expect(await refusal({ deliveryMethod: "other", deliveryDetails: " " })).toBe(
 			"delivery_details_required",
 		);

@@ -14,24 +14,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
-// Submission and decision instants come from the app clock (`Temporal.Now`), so it follows the
-// faked Date like in the unit project (`src/test/unit-setup.ts`).
-const realDate = vi.hoisted(() => Date);
-vi.mock("temporal-polyfill", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("temporal-polyfill")>();
-	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
-	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
-		...Object.getOwnPropertyDescriptors(actual.Temporal),
-		Now: {
-			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
-			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
-		},
-	});
-	return Object.create(Object.getPrototypeOf(actual), {
-		...Object.getOwnPropertyDescriptors(actual),
-		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
-	});
-});
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -68,10 +54,9 @@ vi.mock("@/lib/billing/guard", async () =>
 vi.mock("@/lib/email/email-service", async () =>
 	(await import("@/test/integration-harness")).emailService(),
 );
-vi.mock("@/lib/work-balance/service", async (original) => ({
-	...(await original<typeof import("@/lib/work-balance/service")>()),
-	markEmployeeWorkBalanceDirty: async () => undefined,
-}));
+vi.mock("@/lib/work-balance/service", async (original) =>
+	(await import("@/test/integration-harness")).workBalance(original),
+);
 
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 const { loadVacationBalances } = await import("./vacation-balance-store");
@@ -414,6 +399,47 @@ describe("continuous incapacity and the 15-month rule (#2085)", () => {
 				}),
 			],
 		});
+	});
+
+	it("returns days denied after the 15-month deadline to review even before HR confirms incapacity", async () => {
+		at("2028-02-01T08:00:00Z");
+		const absenceId = await requestVacation("2028-03-27", "2028-03-29");
+
+		// Denied after the deadline, while HR has not reviewed the year yet.
+		at("2028-04-03T08:00:00Z");
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from approval_request where organization_id=$1 and entity_id=$2 and status='pending'",
+			[fixture.organizationId, absenceId],
+		);
+		session.userId = managerUserId;
+		const rejected = await rejectAbsenceEffect(absenceId, "Team is short-staffed", {
+			approvalRequestId: rows[0]?.id,
+		});
+		if (!rejected.success) throw new Error(rejected.error);
+
+		at("2028-04-05T08:00:00Z");
+		expect(await review()).toMatchObject({ success: true });
+		// The three released days stay for HR's review; only the 17 unused ones lapse.
+		expect(await expire(new Date("2028-04-05T09:00:00Z"))).toMatchObject({ daysExpired: 17 });
+		session.userId = fixture.ownerUserId;
+		expect(await getVacationLeaveReviews({ employeeId })).toMatchObject({
+			success: true,
+			data: [
+				expect.objectContaining({ earningYear: 2026, days: 3, reason: "denied_after_deadline" }),
+			],
+		});
+		expect(await balance2028(new Date("2028-04-05T09:00:00Z"))).toMatchObject({
+			totalDays: 43,
+			remainingDays: 43,
+		});
+	});
+
+	it("refuses to confirm continuous incapacity once the deadline's year has ended", async () => {
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+		at("2029-01-02T08:00:00Z");
+		expect(await review()).toMatchObject({ success: false, refusal: "deadline_year_ended" });
+		expect(await expire(new Date("2029-01-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
 	});
 
 	it("expires only the confirmed year's leave, and only through its own organization's run", async () => {

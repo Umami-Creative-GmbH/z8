@@ -23,9 +23,7 @@ describe("VacationBalanceCard", () => {
 			/>,
 		);
 
-		expect(
-			screen.getByRole("heading", { name: "Vacation Balance 2026", level: 2 }),
-		).toBeTruthy();
+		expect(screen.getByRole("heading", { name: "Vacation Balance 2026", level: 2 })).toBeTruthy();
 		expect(screen.getByText("23")).toBeTruthy();
 		expect(screen.getByText("5")).toBeTruthy();
 		expect(screen.getByText("2")).toBeTruthy();
@@ -87,9 +85,7 @@ describe("VacationBalanceCard", () => {
 		);
 
 		expect(
-			screen.getByText(
-				"8 of 30 days, prorated: started Oct 1, 2026, 3 full employment months",
-			),
+			screen.getByText("8 of 30 days, prorated: started Oct 1, 2026, 3 full employment months"),
 		).toBeTruthy();
 		expect(screen.queryByText(/overdrawn/u)).toBeNull();
 	});

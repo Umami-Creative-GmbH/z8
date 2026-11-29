@@ -1,5 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 import { absenceEntry, approvalRequest, timeRecord, timeRecordAbsence } from "@/db/schema";
+
+// The release of held days to HR review (#2081) is covered by the allocation integration suite.
+vi.mock("./leave-review", () => ({
+	snapshotLeaveHeldPastDeadline: async () => null,
+	returnReleasedLeaveToReview: async () => [],
+}));
 import {
 	adjustVacationAbsencesForSickness,
 	getBlockingOverlapMessage,

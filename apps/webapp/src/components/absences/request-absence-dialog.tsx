@@ -11,10 +11,7 @@ import { useStore } from "@tanstack/react-store";
 import { useTranslate } from "@tolgee/react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import {
-	getAbsencePlanPreview,
-	requestAbsence,
-} from "@/app/[locale]/(app)/absences/actions";
+import { getAbsencePlanPreview, requestAbsence } from "@/app/[locale]/(app)/absences/actions";
 import { getOwnAbsenceSickNotesAction } from "@/app/[locale]/(app)/absences/sick-note-actions";
 import {
 	ActionPanel,
@@ -34,12 +31,7 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
-import {
-	TFormControl,
-	TFormItem,
-	TFormLabel,
-	TFormMessage,
-} from "@/components/ui/tanstack-form";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { Textarea } from "@/components/ui/textarea";
 import type { AbsencePlanPreview } from "@/lib/absences/absence-plan-preview";
 import { formatDays } from "@/lib/absences/date-utils";
@@ -48,11 +40,7 @@ import {
 	validateAbsenceDurationInput,
 } from "@/lib/absences/duration";
 import { sickDetailOptions } from "@/lib/absences/sick-details";
-import type {
-	AbsenceDurationKind,
-	DayPeriod,
-	SickDetail,
-} from "@/lib/absences/types";
+import type { AbsenceDurationKind, DayPeriod, SickDetail } from "@/lib/absences/types";
 import {
 	type ComparisonDates,
 	isComparisonEligibleCategory,
@@ -171,9 +159,7 @@ function useRequestAbsenceDialogController({
 				return;
 			}
 			const normalized = normalizeAbsenceDurationInput(value);
-			const selectedCategory = categories.find(
-				(category) => category.id === normalized.categoryId,
-			);
+			const selectedCategory = categories.find((category) => category.id === normalized.categoryId);
 			const requiredFieldsMessage = t(
 				"absences.form.errors.fillRequiredFields",
 				"Please fill in all required fields",
@@ -184,10 +170,7 @@ function useRequestAbsenceDialogController({
 			}
 			if (selectedCategory?.type !== "sick" && value.sickDetail) {
 				toast.error(
-					t(
-						"absences.form.errors.invalidSelection",
-						"Please check your selection and try again",
-					),
+					t("absences.form.errors.invalidSelection", "Please check your selection and try again"),
 				);
 				return;
 			}
@@ -199,12 +182,7 @@ function useRequestAbsenceDialogController({
 				return;
 			}
 			if (selectedCategory?.countsAgainstVacation && exceedsVacationBalance(preview)) {
-				toast.error(
-					t(
-						"absences.form.errors.insufficientBalance",
-						"Insufficient vacation balance",
-					),
-				);
+				toast.error(t("absences.form.errors.insufficientBalance", "Insufficient vacation balance"));
 				return;
 			}
 			const request = {
@@ -220,20 +198,12 @@ function useRequestAbsenceDialogController({
 				...(value.sickDetail ? { sickDetail: value.sickDetail } : {}),
 				...(value.deputyEmployeeId ? { deputyEmployeeId: value.deputyEmployeeId } : {}),
 			};
-			const failureMessage = t(
-				"absences.toast.requestFailed",
-				"Failed to submit absence request",
-			);
+			const failureMessage = t("absences.toast.requestFailed", "Failed to submit absence request");
 			// Sick notes are uploaded first and attached once the absence exists (#983).
 			const result = await sickNotes.submit({
-				files:
-					selectedCategory?.type === "sick" && canAttachSickNotes
-						? value.sickNotes
-						: [],
+				files: selectedCategory?.type === "sick" && canAttachSickNotes ? value.sickNotes : [],
 				send: (uploaded) =>
-					uploaded
-						? requestAbsence(request, uploaded)
-						: requestAbsence(request),
+					uploaded ? requestAbsence(request, uploaded) : requestAbsence(request),
 				failureMessage,
 			});
 			if (!result) return;
@@ -248,10 +218,7 @@ function useRequestAbsenceDialogController({
 			}
 			if (result.success) {
 				toast.success(
-					t(
-						"absences.toast.requestSubmitted",
-						"Absence request submitted successfully",
-					),
+					t("absences.toast.requestSubmitted", "Absence request submitted successfully"),
 				);
 				// Every preview, compared options included, now has to count this request.
 				void queryClient.invalidateQueries({ queryKey: queryKeys.absencePlanPreview.all });
@@ -299,13 +266,8 @@ function useRequestAbsenceDialogController({
 			endTime: normalized.endTime,
 		};
 	});
-	const selectedCategoryId = useStore(
-		form.store,
-		(state) => state.values.categoryId,
-	);
-	const selectedCategory = categories.find(
-		(category) => category.id === selectedCategoryId,
-	);
+	const selectedCategoryId = useStore(form.store, (state) => state.values.categoryId);
+	const selectedCategory = categories.find((category) => category.id === selectedCategoryId);
 	const sickNotesQuery = useQuery({
 		queryKey: queryKeys.personnelFile.ownAbsenceSickNotes([]),
 		queryFn: async () => {
@@ -323,15 +285,12 @@ function useRequestAbsenceDialogController({
 	const sickNotes = useStagedSickNotes(sickNoteDates);
 	const canLoadPlanPreview = Boolean(
 		open &&
-			planPreviewValues.categoryId &&
-			planPreviewValues.startDate &&
-			planPreviewValues.endDate,
+		planPreviewValues.categoryId &&
+		planPreviewValues.startDate &&
+		planPreviewValues.endDate,
 	);
 	const planPreviewQuery = useQuery({
-		queryKey: queryKeys.absencePlanPreview.detail(
-			organizationId,
-			planPreviewValues,
-		),
+		queryKey: queryKeys.absencePlanPreview.detail(organizationId, planPreviewValues),
 		queryFn: async () => {
 			const result = await getAbsencePlanPreview(planPreviewValues);
 			if (!result.success) throw new Error(result.error);
@@ -387,9 +346,7 @@ function useRequestAbsenceDialogController({
 	};
 }
 
-type RequestAbsenceFormApi = ReturnType<
-	typeof useRequestAbsenceDialogController
->["form"];
+type RequestAbsenceFormApi = ReturnType<typeof useRequestAbsenceDialogController>["form"];
 
 export function RequestAbsenceDialog({
 	categories,
@@ -430,9 +387,7 @@ export function RequestAbsenceDialog({
 		<ActionPanel open={open} onOpenChange={setOpen}>
 			{showTrigger && (
 				<ActionPanelTrigger asChild>
-					{trigger || (
-						<Button>{t("absences.requestAbsence", "Request Absence")}</Button>
-					)}
+					{trigger || <Button>{t("absences.requestAbsence", "Request Absence")}</Button>}
 				</ActionPanelTrigger>
 			)}
 			<ActionPanelContent size={activeComparison ? "wide" : "default"}>
@@ -476,9 +431,7 @@ export function RequestAbsenceDialog({
 						className="flex min-h-0 flex-1 flex-col"
 					>
 						<ActionPanelHeader>
-							<ActionPanelTitle>
-								{t("absences.form.title", "Request Absence")}
-							</ActionPanelTitle>
+							<ActionPanelTitle>{t("absences.form.title", "Request Absence")}</ActionPanelTitle>
 							<ActionPanelDescription>
 								{t(
 									"absences.form.description",
@@ -514,11 +467,7 @@ export function RequestAbsenceDialog({
 								onFocused={comparisonDraft.focusReturned}
 							/>
 							{showSickNotes && (
-								<RequestAbsenceSickNotes
-									dates={sickNoteDates}
-									form={form}
-									sickNotes={sickNotes}
-								/>
+								<RequestAbsenceSickNotes dates={sickNoteDates} form={form} sickNotes={sickNotes} />
 							)}
 							<RequestAbsenceDeputyField categories={categories} form={form} />
 							<RequestAbsenceSummaryAndNotes
@@ -573,9 +522,7 @@ export function RequestAbsenceDialog({
 												Boolean(validationError)
 											}
 										>
-											{isSubmitting && (
-												<IconLoader2 className="mr-2 size-4 animate-spin" />
-											)}
+											{isSubmitting && <IconLoader2 className="mr-2 size-4 animate-spin" />}
 											{t("absences.form.submitRequest", "Submit Request")}
 										</Button>
 									</ActionPanelFooter>
@@ -709,24 +656,16 @@ function RequestAbsenceCategoryFields({
 								field.handleChange(value);
 								// Every compared option shares the category; another one ends the comparison.
 								onCategoryChange();
-								if (
-									categories.find((category) => category.id === value)?.type !==
-									"sick"
-								) {
+								if (categories.find((category) => category.id === value)?.type !== "sick") {
 									form.setFieldValue("sickDetail", "");
 									form.setFieldValue("sickNotes", []);
 								}
 							}}
 						>
 							<TFormControl hasError={field.state.meta.errors.length > 0}>
-								<SelectTrigger
-									aria-label={t("absences.form.absenceType", "Absence Type *")}
-								>
+								<SelectTrigger aria-label={t("absences.form.absenceType", "Absence Type *")}>
 									<SelectValue
-										placeholder={t(
-											"absences.form.selectAbsenceType",
-											"Select absence type",
-										)}
+										placeholder={t("absences.form.selectAbsenceType", "Select absence type")}
 									/>
 								</SelectTrigger>
 							</TFormControl>
@@ -762,19 +701,12 @@ function RequestAbsenceCategoryFields({
 							</TFormLabel>
 							<Select
 								value={field.state.value}
-								onValueChange={(value) =>
-									field.handleChange(value as typeof field.state.value)
-								}
+								onValueChange={(value) => field.handleChange(value as typeof field.state.value)}
 							>
 								<TFormControl hasError={field.state.meta.errors.length > 0}>
-									<SelectTrigger
-										aria-label={t("absences.form.sickDetail", "Sick detail *")}
-									>
+									<SelectTrigger aria-label={t("absences.form.sickDetail", "Sick detail *")}>
 										<SelectValue
-											placeholder={t(
-												"absences.form.sickDetailPlaceholder",
-												"Select sick detail",
-											)}
+											placeholder={t("absences.form.sickDetailPlaceholder", "Select sick detail")}
 										/>
 									</SelectTrigger>
 								</TFormControl>
@@ -855,9 +787,8 @@ function RequestAbsenceDeputyField({
 			validators={{
 				onSubmit: ({ value, fieldApi }) =>
 					!value &&
-					categories.find(
-						(category) => category.id === fieldApi.form.getFieldValue("categoryId"),
-					)?.deputyRequired
+					categories.find((category) => category.id === fieldApi.form.getFieldValue("categoryId"))
+						?.deputyRequired
 						? deputyRequiredText(t)
 						: undefined,
 			}}
@@ -901,16 +832,12 @@ function RequestAbsenceSummaryAndNotes({
 	canLoadPlanPreview: boolean;
 	categories: RequestAbsenceDialogProps["categories"];
 	form: RequestAbsenceFormApi;
-	planPreviewQuery: ReturnType<
-		typeof useRequestAbsenceDialogController
-	>["planPreviewQuery"];
+	planPreviewQuery: ReturnType<typeof useRequestAbsenceDialogController>["planPreviewQuery"];
 }) {
 	const { t } = useTranslate();
 	return (
 		<>
-			<form.Subscribe<RequestAbsenceFormValues>
-				selector={(state) => state.values}
-			>
+			<form.Subscribe<RequestAbsenceFormValues> selector={(state) => state.values}>
 				{(values: RequestAbsenceFormValues) => {
 					const normalized = normalizeAbsenceDurationInput(values);
 					const validationError = validateAbsenceDurationInput(values);
@@ -972,17 +899,13 @@ function RequestAbsenceSummaryAndNotes({
 				<AbsencePlanPreviewPanel
 					preview={planPreviewQuery.data}
 					isLoading={planPreviewQuery.isLoading}
-					error={
-						planPreviewQuery.isError ? planPreviewQuery.error.message : null
-					}
+					error={planPreviewQuery.isError ? planPreviewQuery.error.message : null}
 				/>
 			)}
 			<form.Field name="notes">
 				{(field) => (
 					<TFormItem>
-						<TFormLabel>
-							{t("absences.form.notesOptional", "Notes (Optional)")}
-						</TFormLabel>
+						<TFormLabel>{t("absences.form.notesOptional", "Notes (Optional)")}</TFormLabel>
 						<TFormControl>
 							<Textarea
 								placeholder={t(
@@ -1024,9 +947,7 @@ function BalanceRow({
 	return (
 		<div className={`flex justify-between items-center ${className}`}>
 			<span className={labelClassName}>{label}</span>
-			<span className={`tabular-nums ${valueClassName ?? "font-semibold"}`}>
-				{value}
-			</span>
+			<span className={`tabular-nums ${valueClassName ?? "font-semibold"}`}>{value}</span>
 		</div>
 	);
 }

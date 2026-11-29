@@ -21,7 +21,10 @@ export type LeaveNoticeRefusalCode =
 	| "already_corrected"
 	| "notice_suspended"
 	| "correction_not_found"
-	| "correction_mismatch";
+	| "correction_mismatch"
+	// Spec #2057 review (ADR 0010)
+	| "deadline_in_leave_year"
+	| "deadline_year_ended";
 
 /** A leave notice, its delivery, acknowledgement or opportunity assessment that cannot be recorded. */
 export class LeaveNoticeRefused extends Error {

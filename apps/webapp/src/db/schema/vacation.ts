@@ -243,6 +243,11 @@ export const vacationCarryoverTransfer = pgTable(
 		sourcePolicyId: uuid("source_policy_id"),
 		receivingPolicyId: uuid("receiving_policy_id"),
 		performedBy: text("performed_by").notNull(),
+		/**
+		 * Committed by the earning-year planner (#2080), which never lost unclassified or protected
+		 * leave; only earlier transfers are examined for historical leave losses (migration 0354).
+		 */
+		earningYearPlan: boolean("earning_year_plan").default(false).notNull(),
 		reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
 		expiredBy: text("expired_by"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -302,6 +307,10 @@ export const vacationPolicyExpiryClassification = pgTable(
 		uniqueIndex("vacation_policy_expiry_classification_policy_idx").on(table.policyId),
 		index("vacation_policy_expiry_classification_org_idx").on(table.organizationId),
 		check(
+			"vacation_policy_expiry_classification_expiry_rules_check",
+			sql`${table.expiryRules} IN ('german','policy_terms')`,
+		),
+		check(
 			"vacation_policy_expiry_classification_separate_terms_check",
 			sql`${table.expiryRules} = 'german' OR NOT ${table.extraDaysSeparateTerms}`,
 		),
@@ -346,6 +355,11 @@ export const vacationEarningYearLeave = pgTable(
 		expiredDays: decimal("expired_days").default("0").notNull(),
 		expiredAt: timestamp("expired_at", { withTimezone: true }),
 		expiredBy: text("expired_by"),
+		/**
+		 * Days that never take `configuredExpiryDate`: restored leave and days under HR review a
+		 * year-end carried into this row (migration 0354). Never debited or forfeited.
+		 */
+		undatedDays: decimal("undated_days").default("0").notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
@@ -374,6 +388,8 @@ export const vacationEarningYearLeave = pgTable(
 			"vacation_earning_year_leave_portion_check",
 			sql`${table.portion} IN ('all','statutory','extra')`,
 		),
+		check("vacation_earning_year_leave_days_check", sql`${table.days} >= 0`),
+		check("vacation_earning_year_leave_forfeited_days_check", sql`${table.forfeitedDays} >= 0`),
 		check(
 			"vacation_earning_year_leave_years_check",
 			sql`${table.earningYear} < ${table.receivingYear}`,
@@ -381,6 +397,10 @@ export const vacationEarningYearLeave = pgTable(
 		check(
 			"vacation_earning_year_leave_expired_check",
 			sql`${table.expiredDays} >= 0 AND ${table.expiredDays} <= ${table.days} AND (${table.expiredAt} IS NULL) = (${table.expiredBy} IS NULL)`,
+		),
+		check(
+			"vacation_earning_year_leave_undated_check",
+			sql`${table.undatedDays} >= 0 AND ${table.undatedDays} <= ${table.days}`,
 		),
 	],
 );
@@ -485,11 +505,19 @@ export const vacationLeaveReview = pgTable(
 		expiredDays: decimal("expired_days").default("0").notNull(),
 		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
 		decidedAt: timestamp("decided_at", { withTimezone: true }),
+		/**
+		 * The open year holding the days for review when the row's receiving year was already closed
+		 * by its year-end at release (migration 0354); null = the row's receiving year.
+		 */
+		heldInYear: integer("held_in_year"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
 		index("vacation_leave_review_employee_idx").on(table.organizationId, table.employeeId),
 		index("vacation_leave_review_leave_idx").on(table.leaveId),
+		index("vacation_leave_review_held_idx")
+			.on(table.organizationId, table.employeeId, table.heldInYear)
+			.where(sql`${table.heldInYear} IS NOT NULL`),
 		foreignKey({
 			columns: [table.employeeId, table.organizationId],
 			foreignColumns: [employee.id, employee.organizationId],

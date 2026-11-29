@@ -4,6 +4,7 @@
  */
 
 import { commonFieldExplanations, type PersonalDataFieldGuide } from "../collector";
+import { vacationLeaveRecordsFieldGuide } from "./vacation-leave-records-fields";
 
 export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 	const common = (...names: Parameters<typeof commonFieldExplanations>[1]) =>
@@ -12,6 +13,7 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 		t("personalDataExport.readme.fields.absences.shared.year", "The vacation year.");
 
 	return {
+		...vacationLeaveRecordsFieldGuide(t),
 		absences: {
 			summary: t(
 				"personalDataExport.readme.fields.absences.absences.summary",

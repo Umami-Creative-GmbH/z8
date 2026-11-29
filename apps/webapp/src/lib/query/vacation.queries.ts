@@ -29,11 +29,12 @@ import type { DayPeriod } from "@/lib/absences/types";
 import { establishedExpiry } from "@/lib/absences/earning-year-leave";
 import {
 	loadCarriedEarningYearLeave,
-	loadLeaveExpiryClassifications,
+	legacyCarryoverFollowsPolicyTerms,
 	type StoredEarningYearLeave,
 } from "@/lib/absences/earning-year-leave-store";
 import { loadFrozenCarryoverTerms } from "@/lib/absences/vacation-carryover-terms";
 import { loadCompanyDefaultVacationPolicy } from "@/lib/absences/vacation-policy-store";
+import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 
 export interface VacationAllowanceRecord {
 	id: string;
@@ -491,7 +492,10 @@ export async function getCarryoverBalance(
 
 	if (
 		!policy?.carryoverExpiryMonths ||
-		!(await designatedForPolicyTerms(emp.organizationId, policy.id))
+		!(await legacyCarryoverFollowsPolicyTerms(db, {
+			organizationId: emp.organizationId,
+			receivingYear: year,
+		}))
 	) {
 		// No expiry, or leave not designated to lapse by the policy's terms (#2080)
 		return { balance: carryoverDays, expiresAt: null, isExpired: false };
@@ -510,15 +514,6 @@ export async function getCarryoverBalance(
 		expiresAt,
 		isExpired,
 	};
-}
-
-/** Whether HR designated the policy for its own carryover terms (#2080). */
-async function designatedForPolicyTerms(organizationId: string, policyId: string) {
-	return (
-		(await loadLeaveExpiryClassifications(db, { organizationId, policyIds: [policyId] })).get(
-			policyId,
-		)?.expiryRules === "policy_terms"
-	);
 }
 
 /**
@@ -686,7 +681,8 @@ export async function getEmployeesWithExpiringCarryover(
 		receivingYear: year,
 	});
 	const legacyExpires =
-		policy !== null && (await designatedForPolicyTerms(organizationId, policy.id));
+		policy !== null &&
+		(await legacyCarryoverFollowsPolicyTerms(db, { organizationId, receivingYear: year }));
 	return [...canonical.values()].flatMap((allowance) => {
 		const terms = frozen.get(allowance.employeeId);
 		const selected = terms?.allowanceId === allowance.id ? terms : undefined;
@@ -699,24 +695,27 @@ export async function getEmployeesWithExpiringCarryover(
 				return expiry && Temporal.Instant.compare(expiry, now) >= 0 ? [{ item, expiry }] : [];
 			})
 			.toSorted((a, b) => Temporal.Instant.compare(a.expiry, b.expiry));
-		const expiresAt = leave.length
-			? dated[0]
-				? new Date(dated[0].expiry.epochMilliseconds)
-				: null
+		const expiry: Temporal.Instant | null = leave.length
+			? (dated[0]?.expiry ?? null)
 			: selected
 				? selected.expiryDate
+					? instantFromDate(selected.expiryDate)
+					: null
 				: legacyExpires && policy?.allowCarryover && policy.carryoverExpiryMonths
-					? calculateCarryoverExpiryDate(year, policy.carryoverExpiryMonths, timezone).toJSDate()
+					? instantFromDate(
+							calculateCarryoverExpiryDate(year, policy.carryoverExpiryMonths, timezone).toJSDate(),
+						)
 					: null;
 		const days = leave.length
 			? dated
 					.filter((row) => Temporal.Instant.compare(row.expiry, dated[0].expiry) === 0)
 					.reduce((sum, row) => sum + row.item.capacity, 0)
 			: Number(allowance.customCarryoverDays ?? 0);
-		if (!expiresAt || selected?.expiredAt || days <= 0) return [];
-		const expiry = Temporal.Instant.from(expiresAt.toISOString());
+		if (!expiry || selected?.expiredAt || days <= 0) return [];
 		if (Temporal.Instant.compare(expiry, now) < 0 || Temporal.Instant.compare(expiry, end) > 0)
 			return [];
+		// The report's output keeps a Date at its boundary.
+		const expiresAt = dateFromInstant(expiry);
 		return [
 			{
 				employeeId: allowance.employeeId,

@@ -3,7 +3,9 @@ import { and, asc, desc, eq, gt, inArray, isNotNull, or, sql } from "drizzle-orm
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { Temporal } from "temporal-polyfill";
 import { user } from "@/db/auth-schema";
+import { AuditAction } from "@/lib/audit-logger";
 import {
+	auditLog,
 	employee,
 	employeeVacationAllowance,
 	type EarningYearLeavePortion,
@@ -16,21 +18,15 @@ import {
 	vacationLeaveOpportunityAssessment,
 	vacationZ8LeaveNotice,
 } from "@/db/schema";
-import {
-	calendarYearAt,
-	dateFromInstant,
-	instantFromDate,
-	plainDateAt,
-} from "@/lib/datetime/temporal-core";
+import { calendarYearAt, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
+import {
+	endOfLocalDate,
+	loadDeliveredLeaveNotice,
+	refuseUnlessDeadlineAfterLeaveYear,
+} from "./leave-notice-lookup";
 import { LeaveNoticeRefused } from "./leave-notice-refusal";
-
-/** The last valid instant of an organization-local calendar date. */
-function endOfLocalDate(date: Temporal.PlainDate, timezone: string): Date {
-	return dateFromInstant(
-		date.add({ days: 1 }).toZonedDateTime(timezone).toInstant().subtract({ milliseconds: 1 }),
-	);
-}
+import { roundLeaveDays as round2 } from "./leave-item-key";
 
 /** Where a correction stands on the way back to notice-based expiry. */
 export type LeaveNoticeCorrectionStatus =
@@ -103,54 +99,6 @@ export type LeaveExpiryHistoryEntry =
 			reversedByName: string | null;
 	  };
 
-const round2 = (value: number) => Math.round(value * 100) / 100;
-
-/** The delivered notice of the organization that `noticeId` names, external or Z8. */
-async function loadCorrectableNotice(
-	database: AbsenceDaysDatabase,
-	organizationId: string,
-	noticeId: string,
-) {
-	const [external] = await database
-		.select({
-			employeeId: vacationExternalLeaveNotice.employeeId,
-			leaveYear: vacationExternalLeaveNotice.leaveYear,
-			deadline: vacationExternalLeaveNotice.deadline,
-			timezone: vacationExternalLeaveNotice.timezone,
-		})
-		.from(vacationExternalLeaveNotice)
-		.where(
-			and(
-				eq(vacationExternalLeaveNotice.id, noticeId),
-				eq(vacationExternalLeaveNotice.organizationId, organizationId),
-			),
-		);
-	if (external) return { source: "external" as const, ...external };
-	const [z8] = await database
-		.select({
-			employeeId: vacationZ8LeaveNotice.employeeId,
-			leaveYear: vacationZ8LeaveNotice.leaveYear,
-			deadline: vacationZ8LeaveNotice.deadline,
-			timezone: vacationZ8LeaveNotice.timezone,
-			deliveryState: vacationZ8LeaveNotice.deliveryState,
-		})
-		.from(vacationZ8LeaveNotice)
-		.where(
-			and(
-				eq(vacationZ8LeaveNotice.id, noticeId),
-				eq(vacationZ8LeaveNotice.organizationId, organizationId),
-			),
-		);
-	if (!z8) throw new LeaveNoticeRefused("notice_not_found", "Leave notice not found.");
-	// Only a delivered notice gave the employee a deadline; any other one is simply prepared anew.
-	if (z8.deliveryState !== "delivered")
-		throw new LeaveNoticeRefused(
-			"notice_not_delivered",
-			"Only a notice whose delivery is confirmed can be corrected.",
-		);
-	return { source: "z8" as const, ...z8 };
-}
-
 /**
  * HR confirms that a delivered leave notice of the organization stated the wrong deadline (#2086).
  * The notice stays exactly as given, but it no longer counts as notice-based expiry evidence: its
@@ -178,15 +126,21 @@ export async function correctLeaveNoticeDeadline(
 			"correction_basis_required",
 			"Record why the notice's deadline was wrong and the corrected one applies.",
 		);
-	const notice = await loadCorrectableNotice(tx, input.organizationId, input.noticeId);
+	const notice = await loadDeliveredLeaveNotice(tx, {
+		organizationId: input.organizationId,
+		noticeId: input.noticeId,
+		// Any other Z8 notice gave the employee no deadline; it is simply prepared anew.
+		undeliveredMessage: "Only a notice whose delivery is confirmed can be corrected.",
+	});
 	const corrected = Temporal.PlainDate.from(input.correctedDeadline);
+	refuseUnlessDeadlineAfterLeaveYear(notice.leaveYear, corrected);
 	const now = instantFromDate(input.confirmedAt);
 	if (Temporal.PlainDate.compare(corrected, plainDateAt(now, input.timezone)) <= 0)
 		throw new LeaveNoticeRefused(
 			"deadline_not_after_today",
 			"The deadline must be after today so the employee can still take the days.",
 		);
-	if (corrected.equals(plainDateAt(instantFromDate(notice.deadline), notice.timezone)))
+	if (corrected.equals(notice.deadlineDate))
 		throw new LeaveNoticeRefused(
 			"deadline_unchanged",
 			"The corrected deadline must differ from the notice's deadline.",
@@ -231,6 +185,27 @@ export async function correctLeaveNoticeDeadline(
 		reversedBy: input.confirmedBy,
 		reversedAt: input.confirmedAt,
 	});
+	// The audit trail shows the reversal beside the expiry it undoes (#2086).
+	if (restoredDays > 0)
+		await tx.insert(auditLog).values({
+			organizationId: input.organizationId,
+			entityId: notice.employeeId,
+			entityType: "employee",
+			employeeId: notice.employeeId,
+			performedBy: input.confirmedBy,
+			action: AuditAction.VACATION_CARRYOVER_EXPIRY_REVERSED,
+			timestamp: input.confirmedAt,
+			metadata: JSON.stringify({
+				source: "leave_notice_correction",
+				correctionId: correction.id,
+				noticeSource: notice.source,
+				noticeId: notice.id,
+				leaveYear: notice.leaveYear,
+				correctedDeadline: input.correctedDeadline,
+				daysRestored: restoredDays,
+				basis,
+			}),
+		});
 	const records = await loadLeaveNoticeCorrections(tx, {
 		organizationId: input.organizationId,
 		employeeIds: [notice.employeeId],
@@ -246,9 +221,10 @@ export async function correctLeaveNoticeDeadline(
 /**
  * Restores the days each notice-based expiry of the notice debited, once per expiry (the unique
  * reversal is the once-guard). While the earning-year row's receiving year is still current and the
- * row was not carried on, the days go back onto the row and the receiving allowance's live
- * carryover total, so a corrected notice can cover them again; otherwise they count as restored
- * leave of the same earning year in the current year.
+ * row was not carried on, the days go back onto the row; when the row was carried on, onto its
+ * descendant in the current year. Either way the current allowance's live carryover total grows
+ * with them, so a corrected notice can cover them again. Otherwise they count as restored leave of
+ * the same earning year in the current year.
  */
 async function reverseNoticeExpiries(
 	tx: AbsenceDaysDatabase,
@@ -292,19 +268,27 @@ async function reverseNoticeExpiries(
 	let restored = 0;
 	for (const expiry of expiries) {
 		const days = round2(Number(expiry.expiredDays));
-		const allowance =
+		// A row carried on since holds its undated days in a later row: the days go back onto that
+		// row of the current year, where a corrected notice can date them again.
+		const target =
 			expiry.receivingYear === input.currentYear && !expiry.carriedOn
-				? await tx.query.employeeVacationAllowance.findFirst({
-						where: and(
-							eq(employeeVacationAllowance.employeeId, input.employeeId),
-							eq(employeeVacationAllowance.year, expiry.receivingYear),
-						),
-						orderBy: [
-							desc(employeeVacationAllowance.updatedAt),
-							desc(employeeVacationAllowance.id),
-						],
-					})
-				: undefined;
+				? { id: expiry.leaveId, onOriginal: true }
+				: expiry.carriedOn
+					? await currentDescendant(tx, {
+							organizationId: input.organizationId,
+							leaveId: expiry.leaveId,
+							year: input.currentYear,
+						})
+					: undefined;
+		const allowance = target
+			? await tx.query.employeeVacationAllowance.findFirst({
+					where: and(
+						eq(employeeVacationAllowance.employeeId, input.employeeId),
+						eq(employeeVacationAllowance.year, input.currentYear),
+					),
+					orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+				})
+			: undefined;
 		const [reversal] = await tx
 			.insert(vacationLeaveNoticeExpiryReversal)
 			.values({
@@ -326,15 +310,17 @@ async function reverseNoticeExpiries(
 			.returning({ id: vacationLeaveNoticeExpiryReversal.id });
 		if (!reversal) continue;
 		restored = round2(restored + days);
-		if (!allowance) continue;
+		if (!allowance || !target) continue;
 		await tx
 			.update(vacationEarningYearLeave)
-			.set({
-				expiredDays: sql`${vacationEarningYearLeave.expiredDays} - ${String(days)}::numeric`,
-			})
+			.set(
+				target.onOriginal
+					? { expiredDays: sql`${vacationEarningYearLeave.expiredDays} - ${String(days)}::numeric` }
+					: { days: sql`${vacationEarningYearLeave.days} + ${String(days)}::numeric` },
+			)
 			.where(
 				and(
-					eq(vacationEarningYearLeave.id, expiry.leaveId),
+					eq(vacationEarningYearLeave.id, target.id),
 					eq(vacationEarningYearLeave.organizationId, input.organizationId),
 					eq(vacationEarningYearLeave.employeeId, input.employeeId),
 				),
@@ -610,4 +596,23 @@ export async function loadLeaveExpiryHistory(
 		}),
 	];
 	return entries.toSorted((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
+}
+
+/** The row that carries `leaveId`'s undated days on into `year`, through its successor chain. */
+async function currentDescendant(
+	tx: AbsenceDaysDatabase,
+	input: { organizationId: string; leaveId: string; year: number },
+): Promise<{ id: string; onOriginal: false } | undefined> {
+	const result = await tx.execute<{ id: string }>(sql`
+		with recursive chain as (
+			select id, receiving_year from ${vacationEarningYearLeave}
+			where carried_from_id = ${input.leaveId} and organization_id = ${input.organizationId}
+			union all
+			select successor.id, successor.receiving_year from ${vacationEarningYearLeave} as successor
+			join chain on successor.carried_from_id = chain.id
+			where successor.organization_id = ${input.organizationId}
+		)
+		select id from chain where receiving_year = ${input.year} limit 1`);
+	const [row] = result.rows;
+	return row ? { id: row.id, onOriginal: false } : undefined;
 }

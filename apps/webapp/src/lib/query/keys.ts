@@ -574,6 +574,23 @@ export const queryKeys = {
 		/** Identifiable leave lost before its earning policy was classified (#2087). */
 		historicalLeaveLosses: (orgId: string) =>
 			["vacation-policies", "historical-leave-losses", orgId] as const,
+		/** Deactivated policies whose carried leave awaits a designation (#2080). */
+		retiredAwaitingDesignation: (orgId: string) =>
+			["vacation-policies", "retired-awaiting-designation", orgId] as const,
+	},
+
+	// One employee's carried-leave records (spec #2057)
+	vacationLeave: {
+		all: ["vacation-leave"] as const,
+		/** Days returned to HR review (#2081). */
+		reviews: (employeeId: string) => ["vacation-leave", "reviews", employeeId] as const,
+		/** Continuous incapacity findings under the 15-month rule (#2085). */
+		incapacityReviews: (employeeId: string) =>
+			["vacation-leave", "incapacity-reviews", employeeId] as const,
+		/** Leave notices, coverage, corrections and expiry history (#2082-#2086). */
+		notices: (employeeId: string) => ["vacation-leave", "notices", employeeId] as const,
+		/** The signed-in employee's delivered Z8 leave notices (#2083). */
+		myNotices: ["vacation-leave", "my-notices"] as const,
 	},
 
 	// Vacation policy assignments (policies to org/team/employee)

@@ -4,6 +4,7 @@ import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslate } from "@tolgee/react";
+import { queryKeys } from "@/lib/query/keys";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -11,10 +12,11 @@ import {
 	getVacationLeaveReviews,
 } from "@/app/[locale]/(app)/settings/vacation/leave-review-actions";
 import { Badge } from "@/components/ui/badge";
+import { SettingsLoadError } from "@/components/settings/settings-load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { LeaveReviewRefusalCode, VacationLeaveReviewView } from "@/lib/absences/leave-review";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
@@ -54,8 +56,13 @@ export function VacationLeaveReviewCard({
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
-	const queryKey = ["vacation-leave-reviews", employeeId];
-	const { data: reviews } = useQuery({
+	const queryKey = queryKeys.vacationLeave.reviews(employeeId);
+	const {
+		data: reviews,
+		isError,
+		isFetching,
+		refetch,
+	} = useQuery({
 		queryKey,
 		queryFn: async () => {
 			const result = await getVacationLeaveReviews({ employeeId });
@@ -65,6 +72,17 @@ export function VacationLeaveReviewCard({
 	});
 	const load = () => queryClient.invalidateQueries({ queryKey });
 
+	if (isError)
+		return (
+			<SettingsLoadError
+				message={t(
+					"settings.vacation.leaveReview.loadFailed",
+					"Days returned to review could not be loaded.",
+				)}
+				onRetry={() => void refetch()}
+				isRetrying={isFetching}
+			/>
+		);
 	if (!reviews?.length) return null;
 	return (
 		<Card>
@@ -114,9 +132,13 @@ function LeaveReviewItem({
 				toast.success(
 					result.data.decision === "kept"
 						? t("settings.vacation.leaveReview.kept", "The days stay outstanding")
-						: t("settings.vacation.leaveReview.expired", "{count} unused days expired", {
-								count: result.data.expiredDays,
-							}),
+						: t(
+								"settings.vacation.leaveReview.expired",
+								"{count, plural, one {# unused day} other {# unused days}} expired",
+								{
+									count: result.data.expiredDays,
+								},
+							),
 				);
 				onDecided();
 			} else {
@@ -146,10 +168,14 @@ function LeaveReviewItem({
 			<div className="flex flex-wrap items-center justify-between gap-2">
 				<div className="text-sm">
 					<p className="font-medium tabular-nums">
-						{t("settings.vacation.leaveReview.summary", "{count} days from {year}", {
-							count: review.days,
-							year: review.earningYear,
-						})}
+						{t(
+							"settings.vacation.leaveReview.summary",
+							"{count, plural, one {# day} other {# days}} from {year}",
+							{
+								count: review.days,
+								year: review.earningYear,
+							},
+						)}
 					</p>
 					<p className="text-muted-foreground">
 						{review.reason === "denied_after_deadline"
@@ -171,9 +197,13 @@ function LeaveReviewItem({
 					</Badge>
 				) : review.decision === "expired" ? (
 					<Badge variant="secondary">
-						{t("settings.vacation.leaveReview.expiredBadge", "{count} days expired", {
-							count: review.expiredDays,
-						})}
+						{t(
+							"settings.vacation.leaveReview.expiredBadge",
+							"{count, plural, one {# day} other {# days}} expired",
+							{
+								count: review.expiredDays,
+							},
+						)}
 					</Badge>
 				) : expiring ? null : (
 					<div className="flex gap-2">
@@ -222,27 +252,23 @@ function LeaveReviewItem({
 						}}
 					>
 						{(field) => (
-							<div className="space-y-2">
-								<Label htmlFor={`leave-review-basis-${review.id}`}>
+							<TFormItem>
+								<TFormLabel hasError={field.state.meta.errors.length > 0}>
 									{t("settings.vacation.leaveReview.basis", "Why expiry stands")}
-								</Label>
-								<Textarea
-									id={`leave-review-basis-${review.id}`}
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.value)}
-									onBlur={field.handleBlur}
-									aria-invalid={field.state.meta.errors.length > 0}
-									placeholder={t(
-										"settings.vacation.leaveReview.basisPlaceholder",
-										"For example: the employee was asked on 2 May to take the days and warned they would lapse",
-									)}
-								/>
-								{field.state.meta.errors.length > 0 ? (
-									<p className="text-sm text-destructive" role="alert">
-										{String(field.state.meta.errors[0])}
-									</p>
-								) : null}
-							</div>
+								</TFormLabel>
+								<TFormControl hasError={field.state.meta.errors.length > 0}>
+									<Textarea
+										value={field.state.value}
+										onChange={(event) => field.handleChange(event.target.value)}
+										onBlur={field.handleBlur}
+										placeholder={t(
+											"settings.vacation.leaveReview.basisPlaceholder",
+											"For example: the employee was asked on 2 May to take the days and warned they would lapse",
+										)}
+									/>
+								</TFormControl>
+								<TFormMessage field={field} />
+							</TFormItem>
 						)}
 					</form.Field>
 					<p className="text-sm text-muted-foreground">

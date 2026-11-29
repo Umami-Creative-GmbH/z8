@@ -1,7 +1,8 @@
 "use server";
 import { Effect } from "effect";
-import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
+import { plainDateInput, revalidateLeaveRecordViews } from "./leave-record-views";
 import { correctLeaveNoticeDeadline as correctLeaveNoticeDeadlineInStore } from "@/lib/absences/leave-notice-correction-store";
 import { LeaveNoticeRefused } from "@/lib/absences/leave-notice-refusal";
 import { organizationAction } from "@/lib/organization-action/organization-action";
@@ -10,7 +11,7 @@ import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timez
 
 const correctionSchema = z.object({
 	noticeId: z.string().uuid(),
-	correctedDeadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+	correctedDeadline: plainDateInput,
 	basis: z.string().max(4000),
 });
 
@@ -32,14 +33,12 @@ export const correctLeaveNoticeDeadline = organizationAction(
 							...input,
 							timezone: await loadOrganizationTimezone(tx, organizationId),
 							confirmedBy: actor.userId,
-							confirmedAt: new Date(),
+							confirmedAt: dateFromInstant(systemClock.nowInstant()),
 						}),
 					),
 				{ refusal: LeaveNoticeRefused },
 			);
-			revalidatePath("/[locale]/(app)/settings/vacation", "layout");
-			revalidatePath("/[locale]/(app)/absences", "page");
-			revalidatePath("/[locale]/(app)/dashboard", "page");
+			revalidateLeaveRecordViews();
 			return corrected;
 		}),
 );

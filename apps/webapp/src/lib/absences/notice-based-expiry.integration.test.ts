@@ -19,23 +19,10 @@ import {
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 const session = vi.hoisted(() => ({ userId: "", organizationId: "" }));
-// Submission instants come from the app clock (`Temporal.Now`), so it follows the faked Date.
-const realDate = vi.hoisted(() => Date);
-vi.mock("temporal-polyfill", async (importOriginal) => {
-	const actual = await importOriginal<typeof import("temporal-polyfill")>();
-	const { createTestTemporalNow } = await import("@/test/temporal-test-clock");
-	const temporal = Object.create(Object.getPrototypeOf(actual.Temporal), {
-		...Object.getOwnPropertyDescriptors(actual.Temporal),
-		Now: {
-			...Object.getOwnPropertyDescriptor(actual.Temporal, "Now"),
-			value: createTestTemporalNow(actual.Temporal, () => vi.isFakeTimers() || Date !== realDate),
-		},
-	});
-	return Object.create(Object.getPrototypeOf(actual), {
-		...Object.getOwnPropertyDescriptors(actual),
-		Temporal: { ...Object.getOwnPropertyDescriptor(actual, "Temporal"), value: temporal },
-	});
-});
+// The app clock (`Temporal.Now`) follows the faked Date.
+vi.mock("temporal-polyfill", async (original) =>
+	(await import("@/test/integration-harness")).temporalPolyfill(original),
+);
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
 	(await import("@/test/integration-harness")).nextServer(original),
@@ -72,16 +59,15 @@ vi.mock("@/lib/billing/guard", async () =>
 vi.mock("@/lib/email/email-service", async (original) =>
 	(await import("@/test/integration-harness")).emailService(original),
 );
-vi.mock("@/lib/work-balance/service", async (original) => ({
-	...(await original<typeof import("@/lib/work-balance/service")>()),
-	markEmployeeWorkBalanceDirty: async () => undefined,
-}));
+vi.mock("@/lib/work-balance/service", async (original) =>
+	(await import("@/test/integration-harness")).workBalance(original),
+);
 
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 const { loadVacationBalances } = await import("./vacation-balance-store");
 const { classifyVacationPolicyExpiryRules } =
 	await import("@/app/[locale]/(app)/settings/vacation/expiry-classification-actions");
-const { recordExternalLeaveNotice, documentLeaveOpportunity } =
+const { recordExternalLeaveNotice, documentLeaveOpportunity, getEmployeeLeaveNotices } =
 	await import("@/app/[locale]/(app)/settings/vacation/leave-notice-actions");
 const { requestAbsenceEffect } =
 	await import("@/app/[locale]/(app)/absences/request-absence-effect");
@@ -455,6 +441,186 @@ describe("notice-based expiry of German-protected leave (#2084)", () => {
 		expect(
 			balances.balances.get(employeeId)?.earningYears?.filter((row) => row.earningYear === 2027),
 		).toEqual([expect.objectContaining({ days: 2, remainingDays: 2, expiryDate: null })]);
+	});
+
+	it("refuses to document an opportunity once the deadline's year has ended", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		const noticeId = await recordNotice({ days: 7 });
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+
+		at("2029-01-02T09:00:00Z");
+		session.userId = fixture.ownerUserId;
+		expect(
+			await documentLeaveOpportunity({ noticeId, basis: "June was free after all." }),
+		).toMatchObject({ success: false, refusal: "deadline_year_ended" });
+		expect(await expire(new Date("2029-01-03T00:00:00Z"))).toMatchObject({ daysExpired: 0 });
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-01-03T00:00:00Z"),
+		});
+		expect(
+			balances.balances
+				.get(employeeId)
+				?.earningYears?.filter((row) => row.earningYear === 2027)
+				.reduce((sum, row) => sum + row.remainingDays, 0),
+		).toBe(7);
+	});
+
+	async function takeApproved(startDate: string, endDate: string, submittedAt: string) {
+		await fixture.db.insert(absenceEntry).values({
+			organizationId: fixture.organizationId,
+			employeeId,
+			categoryId,
+			startDate,
+			endDate,
+			status: "approved" as const,
+			createdAt: new Date(submittedAt),
+		});
+	}
+
+	it("dates exactly the outstanding days a notice states when days were taken before it was delivered", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		// Three of the seven 2027 days are taken in January, before the notice.
+		await takeApproved("2028-01-10", "2028-01-12", "2028-01-03T08:00:00Z");
+		await documentOpportunity(await recordNotice({ days: 4 }));
+
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 4 });
+		expect(outstanding2027(await balance2028(new Date("2028-07-02T00:00:00Z")))).toBe(0);
+	});
+
+	async function coverage2027(instant: string) {
+		at(instant);
+		session.userId = fixture.ownerUserId;
+		const view = await getEmployeeLeaveNotices(employeeId);
+		if (!view.success) throw new Error(view.error);
+		return view.data.coverage?.find((row) => row.leaveYear === 2027);
+	}
+
+	it("shows HR as covered exactly the days the expiry job dates, and nothing under a spent notice", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		await takeApproved("2028-01-10", "2028-01-12", "2028-01-03T08:00:00Z");
+		await documentOpportunity(await recordNotice({ days: 2 }));
+		expect(await coverage2027("2028-03-01T09:00:00Z")).toMatchObject({
+			outstandingDays: 4,
+			coveredDays: 2,
+			uncoveredDays: 2,
+		});
+		expect(await expire(AFTER_DEADLINE)).toMatchObject({ daysExpired: 2 });
+		// The spent notice covers nothing more: the two days left need a new notice.
+		expect(await coverage2027("2028-07-02T09:00:00Z")).toMatchObject({
+			outstandingDays: 2,
+			coveredDays: 0,
+			uncoveredDays: 2,
+		});
+	});
+
+	it("never dates days added to a leave year after its notice was delivered", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from vacation_allowance where organization_id=$1 and name='Receiving 2028'",
+			[fixture.organizationId],
+		);
+		session.userId = fixture.ownerUserId;
+		const classified = await classifyVacationPolicyExpiryRules({
+			policyId: rows[0].id,
+			expiryRules: "german",
+			extraDaysSeparateTerms: false,
+			extraDaysTermsBasis: null,
+		});
+		if (!classified.success) throw new Error(classified.error);
+		// The seven 2027 days are used up in January; all 30 days of 2028 are outstanding.
+		await takeApproved("2028-01-10", "2028-01-18", "2028-01-03T08:00:00Z");
+		await documentOpportunity(
+			await (async () => {
+				at("2028-10-02T10:00:00Z");
+				const result = await recordExternalLeaveNotice({
+					employeeId,
+					leaveYear: 2028,
+					days: 30,
+					deliveredOn: "2028-10-02",
+					deliveryMethod: "letter",
+					deliveryDetails: null,
+					deadline: "2029-03-31",
+					requestedToTakeLeave: true,
+					warnedOfLapse: true,
+					supportingDocuments: null,
+				});
+				if (!result.success) throw new Error(result.error);
+				return result.data.id;
+			})(),
+		);
+		// Two noticed days are taken; HR then grants two more days of 2028.
+		await takeApproved("2028-11-06", "2028-11-07", "2028-10-20T08:00:00Z");
+		await fixture.pool.query(
+			`insert into vacation_adjustment (id, employee_id, year, days, kind, reason, accrual_month, created_at)
+			 values (gen_random_uuid(), $1, 2028, 2, 'accrual', 'Granted after the notice', 11, now())`,
+			[employeeId],
+		);
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+
+		// The notice now covers 28 days: 30 stated less the 2 taken since. The 2 added stay.
+		expect(await expire(new Date("2029-04-01T00:00:00Z"))).toMatchObject({ daysExpired: 28 });
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-04-02T00:00:00Z"),
+		});
+		expect(
+			balances.balances
+				.get(employeeId)
+				?.earningYears?.filter((row) => row.earningYear === 2028)
+				.reduce((sum, row) => sum + row.remainingDays, 0),
+		).toBe(2);
+	});
+
+	it("returns days of a request denied after a 31 December notice deadline to review in the open year", async () => {
+		await carry2027Leave({ taken: true, separateTerms: false });
+		await documentOpportunity(await recordNotice({ days: 5, deadline: "2028-12-31" }));
+		at("2028-11-02T08:00:00Z");
+		const absenceId = await requestVacation("2028-12-27", "2028-12-29");
+		at("2029-01-01T00:00:00Z");
+		await calculateAnnualCarryover(fixture.organizationId, 2028, "system-automation", BERLIN);
+		// The timely pending request protects three noticed days; the other two lapse.
+		expect(await expire(new Date("2029-01-01T00:00:00Z"))).toMatchObject({ daysExpired: 2 });
+
+		at("2029-01-03T08:00:00Z");
+		const { rows } = await fixture.pool.query<{ id: string }>(
+			"select id from approval_request where organization_id=$1 and entity_id=$2 and status='pending'",
+			[fixture.organizationId, absenceId],
+		);
+		session.userId = managerUserId;
+		const rejected = await rejectAbsenceEffect(absenceId, "Team is short-staffed", {
+			approvalRequestId: rows[0]?.id,
+		});
+		if (!rejected.success) throw new Error(rejected.error);
+
+		session.userId = fixture.ownerUserId;
+		const reviews = await getVacationLeaveReviews({ employeeId });
+		if (!reviews.success) throw new Error(reviews.error);
+		expect(reviews.data).toEqual([
+			expect.objectContaining({ earningYear: 2027, days: 3, reason: "denied_after_deadline" }),
+		]);
+		const balances = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2029,
+			timezone: BERLIN,
+			currentDate: new Date("2029-01-03T08:00:00Z"),
+		});
+		// Two undated days carried on, and the three under review, all requestable in 2029.
+		expect(
+			balances.balances
+				.get(employeeId)
+				?.earningYears?.filter((row) => row.earningYear === 2027)
+				.reduce((sum, row) => sum + row.remainingDays, 0),
+		).toBe(5);
 	});
 
 	it("counts a Z8 leave notice as evidence only once its delivery is confirmed", async () => {

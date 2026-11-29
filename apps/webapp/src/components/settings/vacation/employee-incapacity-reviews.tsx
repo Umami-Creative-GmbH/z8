@@ -5,6 +5,7 @@ import { useForm } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
 import { useTranslate } from "@tolgee/react";
+import { queryKeys } from "@/lib/query/keys";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -21,10 +22,10 @@ import {
 	ActionPanelTitle,
 } from "@/components/ui/action-panel";
 import { Badge } from "@/components/ui/badge";
+import { SettingsLoadError } from "@/components/settings/settings-load-error";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -33,6 +34,13 @@ import {
 	SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
 import type { ContinuousIncapacityFinding } from "@/db/schema/vacation-leave-incapacity";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type {
@@ -68,6 +76,10 @@ const INCAPACITY_REFUSALS = {
 		"settings.vacation.incapacity.alreadyConfirmed",
 		"Continuous incapacity for this leave year is already confirmed.",
 	],
+	deadline_year_ended: [
+		"settings.vacation.incapacity.deadlineYearEnded",
+		"The year of the 15-month deadline has ended and its days were carried on. Confirm continuous incapacity before that year-end.",
+	],
 } satisfies RefusalMessages<ContinuousIncapacityRefusalCode>;
 
 /**
@@ -86,8 +98,8 @@ export function EmployeeIncapacityReviewsCard({
 	const { t } = useTranslate();
 	const displayContext = useDisplayContext();
 	const queryClient = useQueryClient();
-	const queryKey = ["vacation-incapacity-reviews", employeeId];
-	const { data } = useQuery({
+	const queryKey = queryKeys.vacationLeave.incapacityReviews(employeeId);
+	const { data, isError, isFetching, refetch } = useQuery({
 		queryKey,
 		queryFn: async () => {
 			const result = await getEmployeeIncapacityReviews(employeeId);
@@ -97,6 +109,17 @@ export function EmployeeIncapacityReviewsCard({
 	});
 	const [reviewing, setReviewing] = useState<ContinuousIncapacityLeaveYear | null>(null);
 
+	if (isError)
+		return (
+			<SettingsLoadError
+				message={t(
+					"settings.vacation.incapacity.loadFailed",
+					"Continuous incapacity reviews could not be loaded.",
+				)}
+				onRetry={() => void refetch()}
+				isRetrying={isFetching}
+			/>
+		);
 	if (!data?.leaveYears.length) return null;
 	const deadlineLabel = (year: ContinuousIncapacityLeaveYear) =>
 		formatPlainDate(parsePlainDate(year.deadlineDate), displayContext.locale, "dateMedium");
@@ -237,14 +260,6 @@ function StatusBadge({ status }: { status: ContinuousIncapacityLeaveYear["status
 	);
 }
 
-function FieldError({ errors }: { errors: readonly unknown[] }) {
-	return errors.length > 0 ? (
-		<p className="text-sm text-destructive" role="alert">
-			{String(errors[0])}
-		</p>
-	) : null;
-}
-
 function RecordIncapacityReviewPanel({
 	employeeId,
 	leaveYear,
@@ -331,19 +346,21 @@ function RecordIncapacityReviewPanel({
 					<ActionPanelBody className="space-y-5">
 						<form.Field name="finding">
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="incapacityFinding">
+								<TFormItem>
+									<TFormLabel>
 										{t("settings.vacation.incapacity.findingLabel", "Finding")}
-									</Label>
+									</TFormLabel>
 									<Select
 										value={field.state.value}
 										onValueChange={(value) =>
 											field.handleChange(value as ContinuousIncapacityFinding)
 										}
 									>
-										<SelectTrigger id="incapacityFinding">
-											<SelectValue />
-										</SelectTrigger>
+										<TFormControl>
+											<SelectTrigger>
+												<SelectValue />
+											</SelectTrigger>
+										</TFormControl>
 										<SelectContent>
 											{(["continuous", "partly_worked", "evidence_gap"] as const).map((option) => (
 												<SelectItem
@@ -357,14 +374,14 @@ function RecordIncapacityReviewPanel({
 										</SelectContent>
 									</Select>
 									{leaveYear.deadlinePassed ? null : (
-										<p className="text-sm text-muted-foreground">
+										<TFormDescription>
 											{t(
 												"settings.vacation.incapacity.continuousAfterDeadline",
 												"Continuous incapacity can be confirmed once the deadline has passed.",
 											)}
-										</p>
+										</TFormDescription>
 									)}
-								</div>
+								</TFormItem>
 							)}
 						</form.Field>
 						{finding === "continuous"
@@ -399,19 +416,18 @@ function RecordIncapacityReviewPanel({
 										}}
 									>
 										{(field) => (
-											<div className="space-y-2">
+											<TFormItem>
 												<div className="flex flex-row items-start gap-x-3 rounded-lg border p-4">
-													<Checkbox
-														id={`incapacity-${name}`}
-														checked={field.state.value}
-														onCheckedChange={(checked) => field.handleChange(checked === true)}
-													/>
-													<Label htmlFor={`incapacity-${name}`} className="leading-snug">
-														{label}
-													</Label>
+													<TFormControl hasError={field.state.meta.errors.length > 0}>
+														<Checkbox
+															checked={field.state.value}
+															onCheckedChange={(checked) => field.handleChange(checked === true)}
+														/>
+													</TFormControl>
+													<TFormLabel className="leading-snug">{label}</TFormLabel>
 												</div>
-												<FieldError errors={field.state.meta.errors} />
-											</div>
+												<TFormMessage field={field} />
+											</TFormItem>
 										)}
 									</form.Field>
 								))
@@ -429,23 +445,23 @@ function RecordIncapacityReviewPanel({
 							}}
 						>
 							{(field) => (
-								<div className="space-y-2">
-									<Label htmlFor="incapacityBasis">
+								<TFormItem>
+									<TFormLabel hasError={field.state.meta.errors.length > 0}>
 										{t("settings.vacation.incapacity.basisLabel", "Evidence")}
-									</Label>
-									<Textarea
-										id="incapacityBasis"
-										value={field.state.value}
-										onChange={(event) => field.handleChange(event.target.value)}
-										onBlur={field.handleBlur}
-										aria-invalid={field.state.meta.errors.length > 0}
-										placeholder={t(
-											"settings.vacation.incapacity.basisPlaceholder",
-											"For example: certificates of incapacity from 1 January 2026 to 30 April 2028 without a gap",
-										)}
-									/>
-									<FieldError errors={field.state.meta.errors} />
-								</div>
+									</TFormLabel>
+									<TFormControl hasError={field.state.meta.errors.length > 0}>
+										<Textarea
+											value={field.state.value}
+											onChange={(event) => field.handleChange(event.target.value)}
+											onBlur={field.handleBlur}
+											placeholder={t(
+												"settings.vacation.incapacity.basisPlaceholder",
+												"For example: certificates of incapacity from 1 January 2026 to 30 April 2028 without a gap",
+											)}
+										/>
+									</TFormControl>
+									<TFormMessage field={field} />
+								</TFormItem>
 							)}
 						</form.Field>
 					</ActionPanelBody>
