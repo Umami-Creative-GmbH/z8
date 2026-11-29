@@ -257,6 +257,10 @@ export enum AuditAction {
 	// from which day, never the values (no IBAN, BIC, account holder or insurer)
 	PERSONAL_DETAILS_CHANGED = "personal_details.changed",
 	PERSONAL_DETAILS_ENDED = "personal_details.ended",
+	// A decider's direct change of one child (#2109); never a name or date of birth
+	PERSONAL_DETAILS_CHILD_ADDED = "personal_details.child_added",
+	PERSONAL_DETAILS_CHILD_CORRECTED = "personal_details.child_corrected",
+	PERSONAL_DETAILS_CHILD_REMOVED = "personal_details.child_removed",
 	// Personal details change requests (#2072): part, valid-from and outcome, never the values
 	PERSONAL_DETAILS_REQUEST_SUBMITTED = "personal_details.request_submitted",
 	PERSONAL_DETAILS_REQUEST_WITHDRAWN = "personal_details.request_withdrawn",

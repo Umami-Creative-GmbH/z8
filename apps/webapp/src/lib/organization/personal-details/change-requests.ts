@@ -9,6 +9,7 @@ import { startApprovalWorkflow } from "@/lib/approvals/workflow/start-workflow";
 import { APPROVAL_OWNER_REROUTE_SYSTEM_ID, type JsonObject } from "@/lib/approvals/workflow/ports";
 import type { ApprovalWorkflowCommand } from "@/lib/approvals/workflow/state-machine";
 import { AuditAction } from "@/lib/audit-logger";
+import type { AuditTrail } from "@/lib/audit-trail";
 import { type Instant, type PlainDate, systemClock } from "@/lib/datetime/temporal-core";
 import {
 	listPersonalDetailsDeciders,
@@ -34,9 +35,10 @@ import {
 	type Transaction,
 	txOf,
 } from "./change-request-runtime";
+import { applyApprovedChildRequest } from "./children";
 import {
-	type ChangeRequestValues,
 	countLinkedChangeRequests,
+	type DatedChangeRequestValues,
 	hasOpenChangeRequest,
 	insertChangeRequest,
 	linkChangeRequestWorkflow,
@@ -149,13 +151,15 @@ async function requestValues(
 	scope: { organizationId: string; employeeId: string },
 	asked: ParsedPartValue,
 	validFrom: string,
-): Promise<ChangeRequestValues> {
+): Promise<DatedChangeRequestValues> {
 	const day = Temporal.PlainDate.from(validFrom);
 	const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
 		entryInForce(history, day)?.value ?? null;
+	const dated = { validFrom, childAction: null, childId: null } as const;
 	// One arm per part: only a narrowed value pairs with its part's original.
 	if (asked.part === "health_insurance") {
 		return {
+			...dated,
 			part: asked.part,
 			original: inForce(await loadPartHistory(tx, asked.part, scope)),
 			proposed: asked.value,
@@ -163,15 +167,30 @@ async function requestValues(
 	}
 	if (asked.part === "home_address") {
 		return {
+			...dated,
 			part: asked.part,
 			original: inForce(await loadPartHistory(tx, asked.part, scope)),
 			proposed: asked.value,
 		};
 	}
 	return {
+		...dated,
 		part: asked.part,
 		original: inForce(await loadPartHistory(tx, asked.part, scope)),
 		proposed: asked.value,
+	};
+}
+
+/**
+ * What the audit log and the workflow's snapshots say a request is about: its
+ * part with its valid-from, or a child request's action and child; never a value.
+ */
+function requestSubject(request: StoredChangeRequest): JsonObject {
+	if (request.part !== "child") return { part: request.part, validFrom: request.validFrom };
+	return {
+		part: request.part,
+		action: request.childAction,
+		...(request.childId ? { childId: request.childId } : {}),
 	};
 }
 
@@ -215,19 +234,10 @@ export async function settlePersonalDetailsChangeRequest(
 	if (!settled)
 		throw new PersonalDetailsRefusal("request_not_open", "The request is no longer open");
 	let email: PendingChangedEmail | null = null;
-	let correction = false;
+	let applied: JsonObject = {};
 	if (input.status === "approved") {
 		const scope = { organizationId: request.organizationId, employeeId: request.employeeId };
-		const asked = askedValue(request);
-		// Applying it is a write of the part: never of health insurance for an
-		// External Contractor, who may have become one while the request was open.
-		await refuseUnlessPartHeld(tx, asked.part, scope);
-		({ replaced: correction } = await writePartEntry(tx, asked.part, {
-			...scope,
-			validFrom: request.validFrom,
-			actorUserId: input.actorUserId ?? request.submittedBy,
-			value: asked.value,
-		}));
+		const actorUserId = input.actorUserId ?? request.submittedBy;
 		const [subject] = await tx
 			.select({ userId: employee.userId })
 			.from(employee)
@@ -239,17 +249,40 @@ export async function settlePersonalDetailsChangeRequest(
 			)
 			.limit(1);
 		if (!subject) throw new PersonalDetailsRefusal("not_found", "Employee not found");
-		email = await recordPersonalDetailsChangedNotice(
-			tx,
-			{
-				...scope,
+		if (request.part === "child") {
+			// Exactly the asked action on exactly one child; refused for a child removed
+			// since, or once the employee became an External Contractor.
+			const child = await applyApprovedChildRequest(tx, request, {
+				actorUserId,
 				employeeUserId: subject.userId,
+				at: input.at,
+			});
+			email = child.email;
+			applied = { childId: child.childId };
+		} else {
+			const asked = askedValue(request);
+			// Applying it is a write of the part: never of health insurance for an
+			// External Contractor, who may have become one while the request was open.
+			await refuseUnlessPartHeld(tx, asked.part, scope);
+			const { replaced } = await writePartEntry(tx, asked.part, {
+				...scope,
 				validFrom: request.validFrom,
-				changeId: randomUUID(),
-				...changedOutcome(asked),
-			},
-			input.at,
-		);
+				actorUserId,
+				value: asked.value,
+			});
+			applied = { correction: replaced };
+			email = await recordPersonalDetailsChangedNotice(
+				tx,
+				{
+					...scope,
+					employeeUserId: subject.userId,
+					validFrom: request.validFrom,
+					changeId: randomUUID(),
+					...changedOutcome(asked),
+				},
+				input.at,
+			);
+		}
 	}
 	// A cancellation by Employment ending is audited under the ending's actor and cause.
 	const ending =
@@ -266,11 +299,10 @@ export async function settlePersonalDetailsChangeRequest(
 		// Never the values: the audit log must not hold another copy of them.
 		metadata: {
 			...ending?.auditMetadata,
-			part: request.part,
-			validFrom: request.validFrom,
+			...requestSubject(request),
 			requestId: request.id,
 			...(input.status === "approved"
-				? { selfApproved: input.selfApproved === true, correction }
+				? { selfApproved: input.selfApproved === true, ...applied }
 				: {}),
 			...(input.actorUserId === null ? { bySystem: true } : {}),
 		},
@@ -330,110 +362,11 @@ export async function requestPersonalDetailsChange(
 			const request = await insertChangeRequest(tx, {
 				...scope,
 				...(await requestValues(tx, scope, parsed.value, parsed.validFrom)),
-				validFrom: parsed.validFrom,
 				reason: parsed.reason,
 				submittedBy: input.actorUserId,
 				at: now,
 			});
-			const approverEmployeeIds = routeOf(await listPersonalDetailsDeciders(tx, scope), requester);
-			const routingContext = {
-				organizationId: input.organizationId,
-				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
-				source: { type: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE, id: request.id },
-				requesterEmployeeId: requester.id,
-				teamIds: [],
-				locationId: null,
-				absenceCategoryId: null,
-				travelExpenseAmount: null,
-				overtimeRisk: null,
-				employeeGroupIds: [],
-			};
-			const link = (workflowId: string, affectedRows: number) => ({
-				organizationId: input.organizationId,
-				sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
-				sourceId: request.id,
-				workflowId,
-				affectedRows,
-			});
-			const started = await startApprovalWorkflow({
-				nowInstant: () => now,
-				context,
-				organizationId: input.organizationId,
-				workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
-				sourceIdentity: {
-					organizationId: input.organizationId,
-					workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
-					sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
-					sourceId: request.id,
-				},
-				requesterEmployeeId: requester.id,
-				actor: { kind: "employee", employeeId: requester.id, userId: input.actorUserId },
-				submissionKey: `personal-details-change:${request.id}`,
-				defaultApproverEmployeeId: null,
-				namedRoute: {
-					label: STAGE_LABEL,
-					approverEmployeeIds,
-				},
-				routingContext,
-				// The workflow's snapshots carry no value: only what the request is about.
-				contextSnapshot: { ...routingContext },
-				displayProjection: {
-					displayPayload: { part: request.part, validFrom: request.validFrom },
-					searchText: "personal details",
-				},
-				bindSourceWorkflow: async (workflowId) =>
-					link(
-						workflowId,
-						await linkChangeRequestWorkflow(tx, {
-							organizationId: input.organizationId,
-							id: request.id,
-							workflowId,
-						}),
-					),
-				verifySourceWorkflow: async (workflowId) =>
-					link(
-						workflowId,
-						await countLinkedChangeRequests(tx, {
-							organizationId: input.organizationId,
-							id: request.id,
-							workflowId,
-						}),
-					),
-			});
-			await audit.record(tx, {
-				organizationId: input.organizationId,
-				action: AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
-				actorUserId: input.actorUserId,
-				targetType: "employee",
-				targetId: requester.id,
-				employeeId: requester.id,
-				metadata: { part: request.part, validFrom: request.validFrom, requestId: request.id },
-			});
-			if (!started.terminal) {
-				return {
-					requestId: request.id,
-					workflowId: started.snapshot.id,
-					status: "open" as const,
-					email: null,
-				};
-			}
-			if (started.status !== "approved") {
-				throw new Error("A personal details change request ended at its start without approval");
-			}
-			const { email } = await settlePersonalDetailsChangeRequest(tx, {
-				request,
-				status: "approved",
-				actorUserId: input.actorUserId,
-				decisionReason: null,
-				at: now,
-				selfApproved: true,
-			});
-			return {
-				requestId: request.id,
-				workflowId: started.snapshot.id,
-				status: "approved" as const,
-				email,
-			};
+			return startChangeRequest(context, audit, { request, requester, now });
 		},
 	);
 	await afterCommit(database, clock, {
@@ -443,6 +376,121 @@ export async function requestPersonalDetailsChange(
 		email: result.email,
 	});
 	return { requestId: result.requestId, status: result.status };
+}
+
+/**
+ * Starts the approval workflow of a request just stored, in its transaction:
+ * assigned to every decider but the requester (`routeOf`), audited as
+ * submitted, and approved at once (self-approved) when no one else may decide.
+ * Every kind of request is submitted through this, children's too.
+ */
+export async function startChangeRequest(
+	context: RuntimeContext,
+	audit: AuditTrail,
+	input: {
+		request: StoredChangeRequest;
+		requester: { id: string; userId: string };
+		now: Instant;
+	},
+): Promise<{
+	requestId: string;
+	workflowId: string;
+	status: "open" | "approved";
+	email: PendingChangedEmail | null;
+}> {
+	const tx = txOf(context);
+	const { request, requester, now } = input;
+	const { organizationId } = request;
+	const actorUserId = request.submittedBy;
+	const approverEmployeeIds = routeOf(
+		await listPersonalDetailsDeciders(tx, { organizationId, employeeId: request.employeeId }),
+		requester,
+	);
+	const routingContext = {
+		organizationId,
+		workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+		source: { type: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE, id: request.id },
+		requesterEmployeeId: requester.id,
+		teamIds: [],
+		locationId: null,
+		absenceCategoryId: null,
+		travelExpenseAmount: null,
+		overtimeRisk: null,
+		employeeGroupIds: [],
+	};
+	const link = (workflowId: string, affectedRows: number) => ({
+		organizationId,
+		sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+		sourceId: request.id,
+		workflowId,
+		affectedRows,
+	});
+	const started = await startApprovalWorkflow({
+		nowInstant: () => now,
+		context,
+		organizationId,
+		workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+		sourceIdentity: {
+			organizationId,
+			workflowType: PERSONAL_DETAILS_CHANGE_WORKFLOW_TYPE,
+			sourceType: PERSONAL_DETAILS_CHANGE_SOURCE_TYPE,
+			sourceId: request.id,
+		},
+		requesterEmployeeId: requester.id,
+		actor: { kind: "employee", employeeId: requester.id, userId: actorUserId },
+		submissionKey: `personal-details-change:${request.id}`,
+		defaultApproverEmployeeId: null,
+		namedRoute: {
+			label: STAGE_LABEL,
+			approverEmployeeIds,
+		},
+		routingContext,
+		// The workflow's snapshots carry no value: only what the request is about.
+		contextSnapshot: { ...routingContext },
+		displayProjection: {
+			displayPayload: requestSubject(request),
+			searchText: "personal details",
+		},
+		bindSourceWorkflow: async (workflowId) =>
+			link(
+				workflowId,
+				await linkChangeRequestWorkflow(tx, { organizationId, id: request.id, workflowId }),
+			),
+		verifySourceWorkflow: async (workflowId) =>
+			link(
+				workflowId,
+				await countLinkedChangeRequests(tx, { organizationId, id: request.id, workflowId }),
+			),
+	});
+	await audit.record(tx, {
+		organizationId,
+		action: AuditAction.PERSONAL_DETAILS_REQUEST_SUBMITTED,
+		actorUserId,
+		targetType: "employee",
+		targetId: requester.id,
+		employeeId: requester.id,
+		metadata: { ...requestSubject(request), requestId: request.id },
+	});
+	if (!started.terminal) {
+		return {
+			requestId: request.id,
+			workflowId: started.snapshot.id,
+			status: "open",
+			email: null,
+		};
+	}
+	if (started.status !== "approved") {
+		throw new Error("A personal details change request ended at its start without approval");
+	}
+	const { email } = await settlePersonalDetailsChangeRequest(tx, {
+		request,
+		status: "approved",
+		actorUserId,
+		decisionReason: null,
+		at: now,
+		selfApproved: true,
+	});
+	return { requestId: request.id, workflowId: started.snapshot.id, status: "approved", email };
 }
 
 /** The employee withdraws their own open request; a decided one can no longer be withdrawn. */

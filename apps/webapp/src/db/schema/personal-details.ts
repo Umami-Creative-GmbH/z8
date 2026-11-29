@@ -16,6 +16,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
 import { approvalWorkflow } from "./approval-workflow";
+import { genderEnum } from "./enums";
 import { employee } from "./organization";
 import { currentTimestamp } from "./timestamp";
 
@@ -225,6 +226,49 @@ export const employeeHomeAddress = pgTable(
 );
 
 /**
+ * An employee's children in one organization (spec #2107, #2109): one row per
+ * child holding only its current values, not a dated part (ADR 0015).
+ * Removing a child deletes its row; the audit entry and the decided change
+ * request are its only trail. Kept for an External Contractor, only not read.
+ */
+export const employeeChild = pgTable(
+	"employee_child",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		firstName: text("first_name").notNull(),
+		lastName: text("last_name"),
+		/** A plain calendar day; never after the day it was recorded in the organization's timezone. */
+		dateOfBirth: date("date_of_birth", { mode: "string" }).notNull(),
+		/** The employee gender values. */
+		gender: genderEnum("gender"),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.defaultNow()
+			.$onUpdate(() => currentTimestamp())
+			.notNull(),
+		updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+	},
+	(table) => [
+		index("employeeChild_org_employee_idx").on(table.organizationId, table.employeeId),
+		foreignKey({
+			name: "employeeChild_employee_fk",
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check("employeeChild_first_name_check", sql`char_length(${table.firstName}) BETWEEN 1 AND 100`),
+		check(
+			"employeeChild_last_name_check",
+			sql`${table.lastName} IS NULL OR char_length(${table.lastName}) BETWEEN 1 AND 100`,
+		),
+	],
+);
+
+/**
  * The email side of the mandatory "personal details changed" notice, recorded in
  * the change's own transaction so no change commits without it (#2069). One row
  * per change; it is attempted right after commit and retried by the
@@ -288,6 +332,13 @@ export type PersonalDetailsChangedEmailNotice = {
  * value applied as asked on approval. One open request per employee and part.
  * The values are the part's own shape (a bank account; health insurance from
  * #2073), never reshaped per part.
+ *
+ * A child request (#2109, ADR 0015) adds, corrects or removes exactly one child:
+ * it has an action and no valid-from; a correction or removal names its child
+ * (`child_id`, no foreign key: the request outlives a removed child) and
+ * captures the child as recorded when asked in `original`; a removal asks for
+ * no value and always has a reason. One open request per recorded child; any
+ * number of open requests to add one.
  */
 export const personalDetailsChangeRequest = pgTable(
 	"personal_details_change_request",
@@ -297,16 +348,23 @@ export const personalDetailsChangeRequest = pgTable(
 			.notNull()
 			.references(() => organization.id, { onDelete: "cascade" }),
 		employeeId: uuid("employee_id").notNull(),
-		part: text("part").$type<"bank_account" | "health_insurance" | "home_address">().notNull(),
+		part: text("part")
+			.$type<"bank_account" | "health_insurance" | "home_address" | "child">()
+			.notNull(),
 		status: text("status")
 			.$type<"open" | "approved" | "rejected" | "withdrawn" | "cancelled">()
 			.default("open")
 			.notNull(),
 		original: jsonb("original").$type<Record<string, unknown> | null>(),
-		proposed: jsonb("proposed").$type<Record<string, unknown>>().notNull(),
-		/** The plain calendar day the proposed value is in force from. */
-		validFrom: date("valid_from", { mode: "string" }).notNull(),
-		/** The employee's optional note for the decider. */
+		/** Null only for a child removal. */
+		proposed: jsonb("proposed").$type<Record<string, unknown> | null>(),
+		/** The plain calendar day the proposed value is in force from; null for a child request. */
+		validFrom: date("valid_from", { mode: "string" }),
+		/** A child request's action; null for every other part. */
+		childAction: text("child_action").$type<"add" | "correct" | "remove">(),
+		/** The child a correction or removal is about. */
+		childId: uuid("child_id"),
+		/** The employee's optional note for the decider; required for a child removal. */
 		reason: text("reason"),
 		approvalWorkflowId: uuid("approval_workflow_id"),
 		submittedBy: text("submitted_by")
@@ -331,9 +389,14 @@ export const personalDetailsChangeRequest = pgTable(
 			columns: [table.approvalWorkflowId, table.organizationId],
 			foreignColumns: [approvalWorkflow.id, approvalWorkflow.organizationId],
 		}),
+		// One open request per employee and dated part; children have their own rule.
 		uniqueIndex("personalDetailsChangeRequest_open_idx")
 			.on(table.organizationId, table.employeeId, table.part)
-			.where(sql`${table.status} = 'open'`),
+			.where(sql`${table.status} = 'open' AND ${table.part} <> 'child'`),
+		// One open request per recorded child; an addition names none, so any number may be open.
+		uniqueIndex("personalDetailsChangeRequest_open_child_idx")
+			.on(table.organizationId, table.childId)
+			.where(sql`${table.status} = 'open' AND ${table.childId} IS NOT NULL`),
 		index("personalDetailsChangeRequest_employee_history_idx").on(
 			table.organizationId,
 			table.employeeId,
@@ -341,7 +404,16 @@ export const personalDetailsChangeRequest = pgTable(
 		),
 		check(
 			"personalDetailsChangeRequest_part_check",
-			sql`${table.part} IN ('bank_account', 'health_insurance', 'home_address')`,
+			sql`${table.part} IN ('bank_account', 'health_insurance', 'home_address', 'child')`,
+		),
+		check(
+			"personalDetailsChangeRequest_shape_check",
+			sql`(${table.part} <> 'child' AND ${table.childAction} IS NULL AND ${table.childId} IS NULL
+					AND ${table.validFrom} IS NOT NULL AND ${table.proposed} IS NOT NULL)
+				OR (${table.part} = 'child' AND ${table.validFrom} IS NULL AND (
+					(${table.childAction} IS NOT DISTINCT FROM 'add' AND ${table.childId} IS NULL AND ${table.proposed} IS NOT NULL)
+					OR (${table.childAction} IS NOT DISTINCT FROM 'correct' AND ${table.childId} IS NOT NULL AND ${table.proposed} IS NOT NULL)
+					OR (${table.childAction} IS NOT DISTINCT FROM 'remove' AND ${table.childId} IS NOT NULL AND ${table.proposed} IS NULL AND ${table.reason} IS NOT NULL)))`,
 		),
 		check(
 			"personalDetailsChangeRequest_status_check",

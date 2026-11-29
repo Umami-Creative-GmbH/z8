@@ -71,6 +71,7 @@ const view: PersonalDetailsView = {
 	bankAccount: { current: null, history: [] },
 	healthInsurance: null,
 	homeAddress: { current: null, history: [] },
+	children: null,
 };
 
 /** The card's section for one part, by its heading. */
@@ -364,7 +365,7 @@ describe("OwnPersonalDetailsCard health insurance requests (#2073)", () => {
 		);
 		expect(
 			screen.getByText(
-				"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
+				"The bank account, health insurance, home address and children your organization has on file for you. You're told by email whenever they change.",
 			),
 		).toBeTruthy();
 	});

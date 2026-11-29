@@ -24,6 +24,7 @@ import type {
 } from "@/lib/organization/personal-details/types";
 import { BankAccountForm } from "./bank-account-form";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
+import { EmployeeChildrenSection } from "./children-section";
 import { EndPersonalDetailsForm } from "./end-personal-details-form";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
 import { HealthInsuranceForm } from "./health-insurance-form";
@@ -35,8 +36,9 @@ import { PERSONAL_DETAILS_REFUSALS } from "./personal-details-copy";
  * Personal details on the employee page (#2069), shown only to viewers with a
  * right to them: the bank account in force and its history, IBANs masked until
  * "show", the health insurance and its history (#2070, not for an External
- * Contractor), the home address and its history in full (#2108), and the change
- * and end forms for those who may change them (#2071).
+ * Contractor), the home address and its history in full (#2108), the children in
+ * full (#2109, not for an External Contractor), and the change and end forms for
+ * those who may change them (#2071).
  */
 export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsView }) {
 	const { t } = useTranslate();
@@ -118,8 +120,8 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 							)
 						: view.healthInsurance
 							? t(
-									"settings.personalDetails.description",
-									"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
+									"settings.personalDetails.descriptionWithChildren",
+									"Bank account, health insurance, home address and children as this organization records them. The employee is told about every change.",
 								)
 							: t(
 									"settings.personalDetails.descriptionWithoutHealthInsurance",
@@ -313,6 +315,16 @@ export function PersonalDetailsCard({ view: pageView }: { view: PersonalDetailsV
 						<HomeAddressHistoryList homeAddress={view.homeAddress} on={view.on} />
 					</div>
 				</section>
+				{view.children ? (
+					<EmployeeChildrenSection
+						employeeId={view.employeeId}
+						recordedChildren={view.children}
+						today={view.on}
+						mayChange={view.viewer.mayChange && editing === null}
+						busy={refreshing}
+						onChanged={() => startRefresh(() => router.refresh())}
+					/>
+				) : null}
 			</CardContent>
 		</Card>
 	);

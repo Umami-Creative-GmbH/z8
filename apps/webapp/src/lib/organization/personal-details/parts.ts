@@ -9,7 +9,7 @@ import {
 	writeBankAccountEntry,
 } from "./bank-account-store";
 import type { PersonalDetailsChange } from "./changed-notice";
-import type { ChangeRequestValues } from "./change-request-store";
+import type { DatedChangeRequestValues } from "./change-request-store";
 import {
 	type HealthInsuranceInput,
 	type HealthInsuranceValue,
@@ -93,7 +93,7 @@ export function parsePartValue(
 }
 
 /** The value a change request asks for, as a part's checked value. */
-export function askedValue(request: ChangeRequestValues): ParsedPartValue {
+export function askedValue(request: DatedChangeRequestValues): ParsedPartValue {
 	// One arm per part: only a narrowed request pairs its part with its value.
 	switch (request.part) {
 		case "bank_account":
@@ -207,7 +207,9 @@ type PartNoticeOf<Change> = Change extends { part: unknown; outcome: unknown }
  * What the mandatory notice says of an applied value: never more of an IBAN
  * than its last four characters, nothing of the insurer or the address.
  */
-export function changedOutcome(change: ParsedPartValue): PartNoticeOf<PersonalDetailsChange> {
+export function changedOutcome(
+	change: ParsedPartValue,
+): PartNoticeOf<Exclude<PersonalDetailsChange, { part: "child" }>> {
 	return change.part === "bank_account"
 		? {
 				part: change.part,

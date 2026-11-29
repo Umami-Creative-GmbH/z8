@@ -9,6 +9,7 @@ import type {
 	PersonalDetailsView,
 } from "@/lib/organization/personal-details/types";
 import { BankAccountHistoryList, CurrentBankAccount } from "./bank-account-history";
+import { OwnChildrenSection } from "./children-section";
 import { CurrentHealthInsurance, HealthInsuranceHistoryList } from "./health-insurance-history";
 import { CurrentHomeAddress, HomeAddressHistoryList } from "./home-address-history";
 import { OwnPersonalDetailsRequestPanel } from "./own-personal-details-request";
@@ -46,8 +47,8 @@ export function OwnPersonalDetailsCard({
 				<CardDescription>
 					{view.healthInsurance
 						? t(
-								"settings.profile.personalDetails.description",
-								"The bank account, health insurance and home address your organization has on file for you. You're told by email whenever they change.",
+								"settings.profile.personalDetails.descriptionWithChildren",
+								"The bank account, health insurance, home address and children your organization has on file for you. You're told by email whenever they change.",
 							)
 						: t(
 								"settings.profile.personalDetails.descriptionWithoutHealthInsurance",
@@ -105,6 +106,7 @@ export function OwnPersonalDetailsCard({
 						/>
 					) : null}
 				</section>
+				<OwnChildrenSection recordedChildren={view.children} today={view.on} requests={requests} />
 			</CardContent>
 		</Card>
 	);

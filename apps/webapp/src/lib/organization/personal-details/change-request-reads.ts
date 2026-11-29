@@ -6,14 +6,22 @@ import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { isUuid } from "@/lib/validations/uuid";
 import { resolvePersonalDetailsRight } from "./access";
 import { loadBankAccountHistory } from "./bank-account-store";
+import { changedChildFields } from "./child";
+import { holdsChildren, loadChild } from "./child-store";
 import { ownEmployee, type PersonalDetailsRequestDependencies } from "./change-request-runtime";
-import { loadChangeRequest, loadEmployeeChangeRequests } from "./change-request-store";
+import {
+	type ChildChangeRequestValues,
+	loadChangeRequest,
+	loadEmployeeChangeRequests,
+	type StoredChangeRequest,
+} from "./change-request-store";
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
 import { loadHomeAddressHistory } from "./home-address-store";
 import { entryInForce } from "./parts";
 import type {
 	BankAccountView,
 	OwnPersonalDetailsRequest,
+	PersonalDetailsChildRequestCard,
 	PersonalDetailsRequestCard,
 } from "./types";
 import { type BankAccountValue, ibanLastFour } from "./validation";
@@ -45,17 +53,15 @@ export async function listOwnPersonalDetailsRequests(
 		employeeId: requester.id,
 		limit: OWN_REQUESTS_LIMIT,
 	});
-	const holdsInsurance =
-		requests.some((request) => request.part === "health_insurance") &&
-		(await holdsHealthInsurance(database, {
-			organizationId: input.organizationId,
-			employeeId: requester.id,
-		}));
-	return requests.map((request) => {
+	const scope = { organizationId: input.organizationId, employeeId: requester.id };
+	// External Contractors hold no health insurance and no children: the same rule.
+	const notContractor =
+		requests.some((request) => request.part === "health_insurance" || request.part === "child") &&
+		(await holdsHealthInsurance(database, scope));
+	return requests.map((request): OwnPersonalDetailsRequest => {
 		const fields = {
 			id: request.id,
 			status: request.status,
-			validFrom: request.validFrom,
 			reason: request.reason,
 			decisionReason: request.decisionReason,
 			selfApproved: request.selfApproved,
@@ -63,18 +69,94 @@ export async function listOwnPersonalDetailsRequests(
 			decidedAt: request.decidedAt ? instantFromDate(request.decidedAt).toString() : null,
 		};
 		switch (request.part) {
+			case "child":
+				return {
+					...fields,
+					part: request.part,
+					validFrom: null,
+					action: request.childAction,
+					childId: request.childId,
+					child: notContractor ? request.original : null,
+					proposed: notContractor ? request.proposed : null,
+					externalContractor: !notContractor,
+				};
 			case "health_insurance":
 				return {
 					...fields,
 					part: request.part,
-					proposed: holdsInsurance ? request.proposed : null,
+					validFrom: request.validFrom,
+					proposed: notContractor ? request.proposed : null,
 				};
 			case "home_address":
-				return { ...fields, part: request.part, proposed: request.proposed };
+				return {
+					...fields,
+					part: request.part,
+					validFrom: request.validFrom,
+					proposed: request.proposed,
+				};
 			case "bank_account":
-				return { ...fields, part: request.part, proposed: ownView(request.proposed) };
+				return {
+					...fields,
+					part: request.part,
+					validFrom: request.validFrom,
+					proposed: ownView(request.proposed),
+				};
 		}
 	});
+}
+
+/** The child card of an open child request: before and after, as approving it would apply. */
+async function childCard(
+	database: Pick<NonNullable<PersonalDetailsRequestDependencies["database"]>, "select">,
+	request: StoredChangeRequest & ChildChangeRequestValues,
+): Promise<PersonalDetailsChildRequestCard> {
+	const scope = { organizationId: request.organizationId, employeeId: request.employeeId };
+	const fields = {
+		part: "child" as const,
+		validFrom: null,
+		action: request.childAction,
+		childId: request.childId,
+	};
+	if (!(await holdsChildren(database, scope))) {
+		return {
+			...fields,
+			current: null,
+			proposed: null,
+			childRemoved: false,
+			externalContractor: true,
+		};
+	}
+	if (request.childAction === "add") {
+		return {
+			...fields,
+			current: null,
+			proposed: request.proposed,
+			childRemoved: false,
+			externalContractor: false,
+		};
+	}
+	const recorded = await loadChild(database, { ...scope, childId: request.childId });
+	const current = recorded
+		? {
+				firstName: recorded.firstName,
+				lastName: recorded.lastName,
+				dateOfBirth: recorded.dateOfBirth,
+				gender: recorded.gender,
+			}
+		: request.original;
+	const proposed =
+		request.childAction === "remove"
+			? null
+			: recorded
+				? { ...current, ...changedChildFields(request.original, request.proposed) }
+				: request.proposed;
+	return {
+		...fields,
+		current,
+		proposed,
+		childRemoved: recorded === null,
+		externalContractor: false,
+	};
 }
 
 function maskedView(value: BankAccountValue): BankAccountView {
@@ -112,8 +194,18 @@ export async function loadPersonalDetailsRequestCards(
 			if (right.kind !== "decider") continue;
 		}
 		const scope = { organizationId: input.organizationId, employeeId: request.employeeId };
+		if (request.part === "child") {
+			cards.push({
+				id: request.id,
+				employeeId: request.employeeId,
+				reason: request.reason,
+				...(await childCard(database, request)),
+			});
+			continue;
+		}
+		const day = Temporal.PlainDate.from(request.validFrom);
 		const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
-			entryInForce(history, Temporal.PlainDate.from(request.validFrom))?.value ?? null;
+			entryInForce(history, day)?.value ?? null;
 		const fields = {
 			id: request.id,
 			employeeId: request.employeeId,

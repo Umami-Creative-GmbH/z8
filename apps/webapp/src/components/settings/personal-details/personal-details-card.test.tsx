@@ -60,6 +60,7 @@ function viewOf(iban: string, revealed: boolean): PersonalDetailsView {
 		bankAccount: { current: entry, history: [entry] },
 		healthInsurance: { current: null, history: [] },
 		homeAddress: { current: null, history: [] },
+		children: [],
 	};
 }
 
@@ -243,7 +244,7 @@ describe("PersonalDetailsCard", () => {
 			);
 			expect(
 				screen.getByText(
-					"Bank account, health insurance and home address as this organization records them. The employee is told about every change.",
+					"Bank account, health insurance, home address and children as this organization records them. The employee is told about every change.",
 				),
 			).toBeTruthy();
 

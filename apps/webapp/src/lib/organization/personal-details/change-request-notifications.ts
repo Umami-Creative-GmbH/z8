@@ -9,8 +9,8 @@ import type { NotificationCopy } from "@/lib/notifications/notification-copy";
 import { translatedContent } from "@/lib/notifications/notification-copy";
 import { createNotification } from "@/lib/notifications/notification-service";
 import { myRequestHref } from "@/lib/time-tracking/period-submissions/blocker-navigation";
-import { loadChangeRequest } from "./change-request-store";
-import type { PersonalDetailsPart } from "./types";
+import { loadChangeRequest, type StoredChangeRequest } from "./change-request-store";
+import type { ChildRequestAction, PersonalDetailsPart } from "./types";
 
 /*
  * The standard approval notifications of a personal details change request
@@ -101,6 +101,86 @@ const COPY = {
 	Record<"submitted" | "approved" | "rejected", NotificationCopy>
 >;
 
+/** A child request's copy (#2109), by its action: it names no child and no date. */
+const CHILD_COPY = {
+	add: {
+		submitted: {
+			titleKey: "common:notifications.content.personalDetailsRequestSubmitted.childAdd.title",
+			titleDefault: "Child addition awaiting approval",
+			messageKey: "common:notifications.content.personalDetailsRequestSubmitted.childAdd.message",
+			messageDefault: "An employee asks to add a child to their personal details.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.childAdd.title",
+			titleDefault: "Child addition approved",
+			messageKey: "common:notifications.content.personalDetailsRequestApproved.childAdd.message",
+			messageDefault: "Your request to add a child was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.childAdd.title",
+			titleDefault: "Child addition rejected",
+			messageKey: "common:notifications.content.personalDetailsRequestRejected.childAdd.message",
+			messageDefault: "Your request to add a child was rejected. Open the request to see why.",
+		},
+	},
+	correct: {
+		submitted: {
+			titleKey: "common:notifications.content.personalDetailsRequestSubmitted.childCorrect.title",
+			titleDefault: "Child correction awaiting approval",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestSubmitted.childCorrect.message",
+			messageDefault: "An employee asks to correct a child in their personal details.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.childCorrect.title",
+			titleDefault: "Child correction approved",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestApproved.childCorrect.message",
+			messageDefault: "Your request to correct a child was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.childCorrect.title",
+			titleDefault: "Child correction rejected",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestRejected.childCorrect.message",
+			messageDefault: "Your request to correct a child was rejected. Open the request to see why.",
+		},
+	},
+	remove: {
+		submitted: {
+			titleKey: "common:notifications.content.personalDetailsRequestSubmitted.childRemove.title",
+			titleDefault: "Child removal awaiting approval",
+			messageKey:
+				"common:notifications.content.personalDetailsRequestSubmitted.childRemove.message",
+			messageDefault: "An employee asks to remove a child from their personal details.",
+		},
+		approved: {
+			titleKey: "common:notifications.content.personalDetailsRequestApproved.childRemove.title",
+			titleDefault: "Child removal approved",
+			messageKey: "common:notifications.content.personalDetailsRequestApproved.childRemove.message",
+			messageDefault: "Your request to remove a child was approved.",
+		},
+		rejected: {
+			titleKey: "common:notifications.content.personalDetailsRequestRejected.childRemove.title",
+			titleDefault: "Child removal rejected",
+			messageKey: "common:notifications.content.personalDetailsRequestRejected.childRemove.message",
+			messageDefault: "Your request to remove a child was rejected. Open the request to see why.",
+		},
+	},
+} satisfies Record<
+	ChildRequestAction,
+	Record<"submitted" | "approved" | "rejected", NotificationCopy>
+>;
+
+/** The copy of a request's notification: by its part, or a child request's action. */
+function copyOf(request: StoredChangeRequest, outcome: "submitted" | "approved" | "rejected") {
+	if (request.part === "child")
+		return translatedContent(CHILD_COPY[request.childAction][outcome], {});
+	return translatedContent(COPY[request.part][outcome], {
+		validFrom: { kind: "plainDate" as const, date: request.validFrom },
+	});
+}
+
 /** After a request's commit: kicks approval delivery and notifies; never fails the request. */
 export async function publishPersonalDetailsRequest(
 	database: Database,
@@ -113,7 +193,6 @@ export async function publishPersonalDetailsRequest(
 			id: input.requestId,
 		});
 		if (!request || request.selfApproved) return;
-		const params = { validFrom: { kind: "plainDate" as const, date: request.validFrom } };
 		if (request.status === "open") {
 			const assignees = await database
 				.select({ userId: employee.userId, assignmentId: approvalStageAssignment.id })
@@ -140,7 +219,7 @@ export async function publishPersonalDetailsRequest(
 						eq(approvalStageAssignment.status, "pending"),
 					),
 				);
-			const content = translatedContent(COPY[request.part].submitted, params);
+			const content = copyOf(request, "submitted");
 			await Promise.all(
 				assignees.map(({ userId, assignmentId }) =>
 					createNotification({
@@ -160,7 +239,7 @@ export async function publishPersonalDetailsRequest(
 			return;
 		}
 		if (request.status !== "approved" && request.status !== "rejected") return;
-		const content = translatedContent(COPY[request.part][request.status], params);
+		const content = copyOf(request, request.status);
 		await createNotification({
 			organizationId: input.organizationId,
 			userId: request.submittedBy,

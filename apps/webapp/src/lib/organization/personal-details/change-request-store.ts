@@ -5,8 +5,9 @@ import type { db as applicationDatabase } from "@/db";
 import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
 import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
 import { HEALTH_INSURANCE_KINDS, type HealthInsuranceValue } from "./health-insurance";
+import { CHILD_GENDERS, type ChildValue } from "./child";
 import type { HomeAddressValue } from "./home-address";
-import { PERSONAL_DETAILS_PARTS, type PersonalDetailsRequestStatus } from "./types";
+import { PERSONAL_DETAILS_REQUEST_PARTS, type PersonalDetailsRequestStatus } from "./types";
 import type { BankAccountValue } from "./validation";
 
 /*
@@ -18,8 +19,8 @@ import type { BankAccountValue } from "./validation";
 type Database = typeof applicationDatabase;
 type Client = Pick<Database, "select" | "insert" | "update">;
 
-/** A request's part with the shape of its values. */
-export type ChangeRequestValues =
+/** A dated part's request with the shape of its values, from its valid-from. */
+export type DatedChangeRequestValues = (
 	| {
 			part: "bank_account";
 			original: BankAccountValue | null;
@@ -34,14 +35,29 @@ export type ChangeRequestValues =
 			part: "home_address";
 			original: HomeAddressValue | null;
 			proposed: HomeAddressValue;
-	  };
+	  }
+) & { validFrom: string; childAction: null; childId: null };
+
+/**
+ * A child request (#2109): one action on one child, with no valid-from. A
+ * correction or removal names its child and keeps the child as recorded when
+ * asked (`original`), so it stays readable once the child is removed.
+ */
+export type ChildChangeRequestValues = { part: "child"; validFrom: null } & (
+	| { childAction: "add"; childId: null; original: null; proposed: ChildValue }
+	| { childAction: "correct"; childId: string; original: ChildValue; proposed: ChildValue }
+	| { childAction: "remove"; childId: string; original: ChildValue; proposed: null }
+);
+
+/** A request's part with the shape of its values. */
+export type ChangeRequestValues = DatedChangeRequestValues | ChildChangeRequestValues;
 
 export type StoredChangeRequest = ChangeRequestValues & {
 	id: string;
 	organizationId: string;
 	employeeId: string;
 	status: PersonalDetailsRequestStatus;
-	validFrom: string;
+	/** The employee's note; always given for a child removal. */
 	reason: string | null;
 	approvalWorkflowId: string | null;
 	submittedBy: string;
@@ -89,10 +105,61 @@ function homeAddressValue(value: unknown): HomeAddressValue {
 	};
 }
 
+function childValue(value: unknown): ChildValue {
+	const record = value as Record<string, unknown>;
+	return {
+		firstName: String(record.firstName),
+		lastName: optionalText(record.lastName),
+		dateOfBirth: String(record.dateOfBirth),
+		gender: CHILD_GENDERS.find((candidate) => candidate === record.gender) ?? null,
+	};
+}
+
+function childValuesOf(row: Row): ChildChangeRequestValues {
+	const captured = row.original ? childValue(row.original) : null;
+	if (row.childAction === "add" && row.proposed) {
+		return {
+			part: "child",
+			validFrom: null,
+			childAction: "add",
+			childId: null,
+			original: null,
+			proposed: childValue(row.proposed),
+		};
+	}
+	if (row.childAction === "correct" && row.childId && captured && row.proposed) {
+		return {
+			part: "child",
+			validFrom: null,
+			childAction: "correct",
+			childId: row.childId,
+			original: captured,
+			proposed: childValue(row.proposed),
+		};
+	}
+	if (row.childAction === "remove" && row.childId && captured) {
+		return {
+			part: "child",
+			validFrom: null,
+			childAction: "remove",
+			childId: row.childId,
+			original: captured,
+			proposed: null,
+		};
+	}
+	throw new Error("A stored child request has no valid action");
+}
+
 /** The row's values, decoded by its part. */
 function valuesOf(row: Row): ChangeRequestValues {
+	if (row.part === "child") return childValuesOf(row);
+	if (row.validFrom === null || row.proposed === null) {
+		throw new Error("A stored personal details request has no valid-from or value");
+	}
+	const dated = { validFrom: row.validFrom, childAction: null, childId: null } as const;
 	if (row.part === "home_address") {
 		return {
+			...dated,
 			part: "home_address",
 			original: row.original ? homeAddressValue(row.original) : null,
 			proposed: homeAddressValue(row.proposed),
@@ -100,12 +167,14 @@ function valuesOf(row: Row): ChangeRequestValues {
 	}
 	if (row.part === "health_insurance") {
 		return {
+			...dated,
 			part: "health_insurance",
 			original: row.original ? healthInsuranceValue(row.original) : null,
 			proposed: healthInsuranceValue(row.proposed),
 		};
 	}
 	return {
+		...dated,
 		part: "bank_account",
 		original: row.original ? bankAccountValue(row.original) : null,
 		proposed: bankAccountValue(row.proposed),
@@ -119,7 +188,6 @@ function stored(row: Row): StoredChangeRequest {
 		employeeId: row.employeeId,
 		...valuesOf(row),
 		status: row.status,
-		validFrom: row.validFrom,
 		reason: row.reason,
 		approvalWorkflowId: row.approvalWorkflowId,
 		submittedBy: row.submittedBy,
@@ -133,9 +201,28 @@ function stored(row: Row): StoredChangeRequest {
 
 type Scope = { organizationId: string; employeeId: string };
 
+/** Whether a request to correct or remove this child is open: one per recorded child. */
+export async function hasOpenChildRequest(
+	client: Client,
+	scope: { organizationId: string; childId: string },
+): Promise<boolean> {
+	const [open] = await client
+		.select({ id: personalDetailsChangeRequest.id })
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.organizationId, scope.organizationId),
+				eq(personalDetailsChangeRequest.childId, scope.childId),
+				eq(personalDetailsChangeRequest.status, "open"),
+			),
+		)
+		.limit(1);
+	return open !== undefined;
+}
+
 export async function hasOpenChangeRequest(
 	client: Client,
-	scope: Scope & { part: ChangeRequestValues["part"] },
+	scope: Scope & { part: DatedChangeRequestValues["part"] },
 ): Promise<boolean> {
 	const [open] = await client
 		.select({ id: personalDetailsChangeRequest.id })
@@ -153,9 +240,9 @@ export async function hasOpenChangeRequest(
 }
 
 /**
- * The employee's open requests, one per part at most (the partial unique
- * index), in part order; only ids and parts, never a value. `part` narrows it to
- * one part.
+ * The employee's open requests in part order: one per dated part at most, and
+ * any number of child requests (the partial unique indexes); only ids and
+ * parts, never a value. `part` narrows it to one part.
  */
 export async function openChangeRequestsOfEmployee(
 	client: Pick<Database, "select">,
@@ -174,7 +261,8 @@ export async function openChangeRequestsOfEmployee(
 		);
 	return rows.toSorted(
 		(left, right) =>
-			PERSONAL_DETAILS_PARTS.indexOf(left.part) - PERSONAL_DETAILS_PARTS.indexOf(right.part),
+			PERSONAL_DETAILS_REQUEST_PARTS.indexOf(left.part) -
+			PERSONAL_DETAILS_REQUEST_PARTS.indexOf(right.part),
 	);
 }
 
@@ -182,7 +270,6 @@ export async function insertChangeRequest(
 	client: Client,
 	input: Scope &
 		ChangeRequestValues & {
-			validFrom: string;
 			reason: string | null;
 			submittedBy: string;
 			at: Instant;
@@ -197,6 +284,8 @@ export async function insertChangeRequest(
 			original: input.original,
 			proposed: input.proposed,
 			validFrom: input.validFrom,
+			childAction: input.childAction,
+			childId: input.childId,
 			reason: input.reason,
 			submittedBy: input.submittedBy,
 			createdAt: dateFromInstant(input.at),

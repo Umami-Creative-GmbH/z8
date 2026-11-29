@@ -65,10 +65,41 @@ const homeAddressEndedCopy = {
 		"Your home address was ended from {validFrom}. No home address is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
 } as const satisfies NotificationCopy;
 
+const childAddedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childAdded",
+	messageDefault:
+		"A child was added to your personal details. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const childCorrectedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childCorrected",
+	messageDefault:
+		"A child in your personal details was corrected. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const childRemovedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childRemoved",
+	messageDefault:
+		"A child was removed from your personal details. You can see your children in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
 /** The copy of a part that names no value, by part and outcome. */
 const VALUE_FREE_COPY = {
 	health_insurance: { changed: healthInsuranceChangedCopy, ended: healthInsuranceEndedCopy },
 	home_address: { changed: homeAddressChangedCopy, ended: homeAddressEndedCopy },
+} as const;
+
+/** A child's copy, by what happened to it: never its name or date of birth. */
+const CHILD_COPY = {
+	added: childAddedCopy,
+	corrected: childCorrectedCopy,
+	removed: childRemovedCopy,
 } as const;
 
 /**
@@ -79,46 +110,56 @@ export type PersonalDetailsChangeOutcome =
 	| { kind: "changed"; /** The only part of an IBAN a notice ever shows. */ ibanLastFour: string }
 	| { kind: "ended" };
 
+/** What happened to one child (#2109); the notice names neither the child nor a date. */
+export type ChildChangeOutcome = { kind: "added" } | { kind: "corrected" } | { kind: "removed" };
+
 /** One applied change to an employee's personal details, as the notice tells it. */
 export type PersonalDetailsChange = {
 	organizationId: string;
 	employeeId: string;
 	/** The employee's user: the notice always goes to them, whoever made the change. */
 	employeeUserId: string;
-	validFrom: string;
 	/** The change's own UUID: one notice and one email per change. */
 	changeId: string;
 } & (
-	| { part: "bank_account"; outcome: PersonalDetailsChangeOutcome }
+	| { part: "bank_account"; validFrom: string; outcome: PersonalDetailsChangeOutcome }
 	| {
 			part: "health_insurance" | "home_address";
+			validFrom: string;
 			outcome: { kind: "changed" } | { kind: "ended" };
 	  }
+	| { part: "child"; outcome: ChildChangeOutcome }
 );
 
-/**
- * The mandatory "personal details changed" notice (#2069): the safeguard against
- * payroll diversion. Never more of the IBAN than its last four characters, and
- * never the insurer (#2070) or the address (#2108). An end (#2071) has its own
- * wording and names no value.
- */
-function buildPersonalDetailsChangedNotice(
-	change: PersonalDetailsChange,
-): CreateNotificationParams {
+/** The notice's wording and parameters, by part and outcome. */
+function noticeContent(change: PersonalDetailsChange) {
+	if (change.part === "child") return translatedContent(CHILD_COPY[change.outcome.kind], {});
 	const validFrom = {
 		kind: "plainDate",
 		date: change.validFrom,
 		preset: "dateMedium",
 	} as const;
-	const content =
-		change.part !== "bank_account"
-			? translatedContent(VALUE_FREE_COPY[change.part][change.outcome.kind], { validFrom })
-			: change.outcome.kind === "ended"
-				? translatedContent(bankAccountEndedCopy, { validFrom })
-				: translatedContent(bankAccountChangedCopy, {
-						validFrom,
-						lastFour: change.outcome.ibanLastFour,
-					});
+	if (change.part !== "bank_account") {
+		return translatedContent(VALUE_FREE_COPY[change.part][change.outcome.kind], { validFrom });
+	}
+	return change.outcome.kind === "ended"
+		? translatedContent(bankAccountEndedCopy, { validFrom })
+		: translatedContent(bankAccountChangedCopy, {
+				validFrom,
+				lastFour: change.outcome.ibanLastFour,
+			});
+}
+
+/**
+ * The mandatory "personal details changed" notice (#2069): the safeguard against
+ * payroll diversion. Never more of the IBAN than its last four characters, and
+ * never the insurer (#2070), the address (#2108) or a child's name or date of
+ * birth (#2109). An end (#2071) has its own wording and names no value.
+ */
+function buildPersonalDetailsChangedNotice(
+	change: PersonalDetailsChange,
+): CreateNotificationParams {
+	const content = noticeContent(change);
 	return {
 		userId: change.employeeUserId,
 		organizationId: change.organizationId,
