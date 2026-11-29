@@ -70,6 +70,8 @@ function hasConsequences(plan: DeactivationPreview): boolean {
 			employmentEnding.reportShareLinks.links,
 			employmentEnding.equipment.returns,
 		].some((items) => items.length > 0) ||
+		employmentEnding.emergencyContacts.emergencyContacts > 0 ||
+		employmentEnding.emergencyContacts.privatePhoneNumber ||
 		plan.retentionStarts ||
 		plan.seatReleased
 	);
@@ -463,6 +465,7 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 	const drivingAuthorizations = ending.drivingLicence.authorizations;
 	const documentRequests = ending.documentRequests.requestIds;
 	const personalDetailsRequests = ending.personalDetailsRequests.requests;
+	const emergencyContacts = ending.emergencyContacts;
 	const kioskBadges = ending.kioskBadges.badgeIds;
 	const kioskFobs = ending.kioskFobs.fobIds;
 	const shareLinks = ending.reportShareLinks.links;
@@ -471,6 +474,8 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 			drivingAuthorizations.length +
 			documentRequests.length +
 			personalDetailsRequests.length +
+			emergencyContacts.emergencyContacts +
+			(emergencyContacts.privatePhoneNumber ? 1 : 0) +
 			kioskBadges.length +
 			kioskFobs.length +
 			shareLinks.length ===
@@ -511,6 +516,23 @@ function AccessEndsSection({ ending }: { ending: EmploymentEndingPlan }) {
 							"settings.employees.lifecycle.deactivationPreview.personalDetailsRequests",
 							"{count, plural, one {# open personal details change request is cancelled} other {# open personal details change requests are cancelled}}",
 							{ count: personalDetailsRequests.length },
+						)}
+					</li>
+				)}
+				{emergencyContacts.emergencyContacts > 0 && (
+					<li>
+						{t(
+							"settings.employees.lifecycle.deactivationPreview.emergencyContacts",
+							"{count, plural, one {# emergency contact is deleted} other {# emergency contacts are deleted}}",
+							{ count: emergencyContacts.emergencyContacts },
+						)}
+					</li>
+				)}
+				{emergencyContacts.privatePhoneNumber && (
+					<li>
+						{t(
+							"settings.employees.lifecycle.deactivationPreview.privatePhoneNumber",
+							"The private phone number is deleted",
 						)}
 					</li>
 				)}

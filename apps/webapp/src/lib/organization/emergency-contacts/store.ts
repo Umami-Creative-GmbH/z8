@@ -11,7 +11,8 @@ import type { EmergencyContactsValue } from "./validation";
 /**
  * The emergency contacts tables, read and written only by this module. Callers
  * reach them through `emergency-contacts.ts`; Employment ending (#2111) deletes
- * them through `deleteEmergencyContactsOf`.
+ * them through `deleteEmergencyContactsOf` (`employment-ending.ts`), and the
+ * personal data export reads them through `export-read.ts`.
  */
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -54,6 +55,67 @@ export async function loadEmergencyContacts(
 		)
 		.limit(1);
 	return { emergencyContacts: contacts, privatePhoneNumber: phone?.phoneNumber ?? null };
+}
+
+/** Who recorded an entry and when: the personal data export shows it (#2111). */
+export type StoredRecord = {
+	createdAt: Date;
+	createdBy: string | null;
+	updatedAt: Date;
+	updatedBy: string | null;
+};
+
+export type EmergencyContactsRecords = {
+	/** In the employee's order: `position` 1, then 2. */
+	emergencyContacts: (EmergencyContact & StoredRecord & { position: number })[];
+	privatePhoneNumber: ({ phoneNumber: string } & StoredRecord) | null;
+};
+
+/**
+ * Everything stored for the employee in the organization, with who recorded
+ * each entry: for the personal data export (#2111).
+ */
+export async function loadEmergencyContactsRecords(
+	db: Reader,
+	scope: EmployeeScope,
+): Promise<EmergencyContactsRecords> {
+	const emergencyContacts = await db
+		.select({
+			id: employeeEmergencyContact.id,
+			position: employeeEmergencyContact.position,
+			name: employeeEmergencyContact.name,
+			relationship: employeeEmergencyContact.relationship,
+			phoneNumber: employeeEmergencyContact.phoneNumber,
+			createdAt: employeeEmergencyContact.createdAt,
+			createdBy: employeeEmergencyContact.createdBy,
+			updatedAt: employeeEmergencyContact.updatedAt,
+			updatedBy: employeeEmergencyContact.updatedBy,
+		})
+		.from(employeeEmergencyContact)
+		.where(
+			and(
+				eq(employeeEmergencyContact.organizationId, scope.organizationId),
+				eq(employeeEmergencyContact.employeeId, scope.employeeId),
+			),
+		)
+		.orderBy(asc(employeeEmergencyContact.position));
+	const [privatePhoneNumber] = await db
+		.select({
+			phoneNumber: employeePrivatePhoneNumber.phoneNumber,
+			createdAt: employeePrivatePhoneNumber.createdAt,
+			createdBy: employeePrivatePhoneNumber.createdBy,
+			updatedAt: employeePrivatePhoneNumber.updatedAt,
+			updatedBy: employeePrivatePhoneNumber.updatedBy,
+		})
+		.from(employeePrivatePhoneNumber)
+		.where(
+			and(
+				eq(employeePrivatePhoneNumber.organizationId, scope.organizationId),
+				eq(employeePrivatePhoneNumber.employeeId, scope.employeeId),
+			),
+		)
+		.limit(1);
+	return { emergencyContacts, privatePhoneNumber: privatePhoneNumber ?? null };
 }
 
 /**
