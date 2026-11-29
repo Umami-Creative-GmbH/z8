@@ -147,7 +147,7 @@ describe("prorated allowance explanation and overdrawn vacation (#1111)", () => 
 					floorApplied: false,
 					floorEligible: false,
 					// 20 of the policy's 30 days are statutory.
-					statutoryDays: 5.33,
+					statutoryDays: expect.closeTo(5.33, 2),
 				},
 			],
 			cappedAtFullAllowance: false,

@@ -180,6 +180,7 @@ export interface ProratedEmployment {
 	/**
 	 * The statutory part of `days`: the employment's effective statutory minimum, capped at the
 	 * days, once it is floor-eligible; otherwise that minimum's share of its full allowance (#2135).
+	 * Unrounded, so the year can sum and cap the employments' shares and round once.
 	 */
 	statutoryDays: number;
 }
@@ -731,14 +732,13 @@ function prorateEmployment(input: {
 			days,
 			floorApplied,
 			floorEligible,
-			statutoryDays: roundDays(
-				floorEligible
-					? Math.min(days, floor)
-					: days *
-							(input.fullAllowance > 0
-								? Math.min(1, input.statutoryMinimum / input.fullAllowance)
-								: 1),
-			),
+			// Full precision: the year sums and caps the employments' shares, then rounds once.
+			statutoryDays: floorEligible
+				? Math.min(days, floor)
+				: days *
+					(input.fullAllowance > 0
+						? Math.min(1, input.statutoryMinimum / input.fullAllowance)
+						: 1),
 		},
 		// A youth-raised share the half-day rule and the floor leave fractional joins the year's sum
 		// unrounded, so the sum rounds once.

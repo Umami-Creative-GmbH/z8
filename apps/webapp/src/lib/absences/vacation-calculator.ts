@@ -22,7 +22,7 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
-import type { ProratedAllowance } from "./prorated-allowance";
+import type { ProratedAllowance, ProratedEmployment } from "./prorated-allowance";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
@@ -92,7 +92,8 @@ export interface OwnYearLeaveTerms {
  * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
  * is that minimum's share of the full allowance, applied to the earned days; in a prorated year
  * the sum of each employment's statutory part (the whole minimum once it is floor-eligible:
- * waiting period complete, not leaving by 30 June); never more than the earned days; a youth minimum is statutory, never
+ * waiting period complete, not leaving by 30 June), capped at one statutory minimum for the year
+ * and rounded once; never more than the earned days; a youth minimum is statutory, never
  * extra contractual leave. Without one, the policy's ratio of statutory to annual days applies.
  * A custom allowance is final, so its statutory days stay the statutory minimum.
  */
@@ -112,10 +113,7 @@ export function ownYearStatutoryDays(input: {
 			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
 		const statutory =
 			allowance.reason.kind === "prorated"
-				? allowance.reason.employments.reduce(
-						(total, employment) => total + employment.statutoryDays,
-						0,
-					)
+				? statutoryDaysOfEmployments(allowance.reason.employments, effective.days)
 				: share * earnedDays;
 		return round2(Math.max(0, Math.min(earnedDays, statutory)));
 	}
@@ -123,6 +121,26 @@ export function ownYearStatutoryDays(input: {
 	const annual = Number(input.policy.defaultAnnualDays);
 	if (custom) return statutoryMinimum;
 	return annual > 0 ? (statutoryMinimum / annual) * earnedDays : statutoryMinimum;
+}
+
+/**
+ * The statutory days of a prorated year's employments: their statutory parts summed, but never
+ * more than one statutory minimum for the year (§ 6 Abs. 1 BUrlG rules out a second statutory
+ * entitlement in the same calendar year). That minimum is the year's effective statutory minimum,
+ * or a floor-eligible employment's own full minimum when it is larger.
+ */
+function statutoryDaysOfEmployments(
+	employments: readonly ProratedEmployment[],
+	yearMinimum: number,
+): number {
+	const sum = employments.reduce((total, employment) => total + employment.statutoryDays, 0);
+	const flooredMinimum = Math.max(
+		0,
+		...employments
+			.filter((employment) => employment.floorEligible)
+			.map((employment) => employment.statutoryDays),
+	);
+	return Math.min(sum, Math.max(yearMinimum, flooredMinimum));
 }
 
 /** The year's own earned days as earning-year leave, split only under separate terms. */

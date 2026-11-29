@@ -282,25 +282,53 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			expect(shareOf(30, [stint("2026-02-01")])).toBe(25);
 		});
 
-		it("sums each employment's statutory share, so a later one never reclassifies the floor", () => {
-			// Jan–Jul on 5 days: floored at 25. December on 1 day: 6/12 = 0.5 → 1 day, of which
-			// the youth minimum's 30 × 1/6 = 5 of the 6-day rate (5/6) is statutory.
-			const allowance = allowanceOf({
-				birthday: "2010-06-01",
-				rates: [
-					germanRate("2026-01-01", "2026-07-31", 5, { referenceAnnualDays: 30 }),
-					germanRate("2026-08-01", "2026-12-31", 1, { referenceAnnualDays: 30 }),
-				],
-				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-12-01")],
-			});
-			expect(allowance.days).toBe(26);
-			expect(
-				ownYearStatutoryDays({
+		const statutoryOf = (rates: AllowanceRate[], employments: EmploymentStint[]) => {
+			const allowance = allowanceOf({ birthday: "2010-06-01", rates, employments });
+			return {
+				days: allowance.days,
+				statutory: ownYearStatutoryDays({
 					policy: { defaultAnnualDays: "30", statutoryMinimumDays: "20" },
 					allowance,
 					earnedDays: allowance.days,
 				}),
-			).toBe(25.83);
+			};
+		};
+		const weeks = (january: number, august: number) => [
+			germanRate("2026-01-01", "2026-07-31", january, { referenceAnnualDays: 30 }),
+			germanRate("2026-08-01", "2026-12-31", august, { referenceAnnualDays: 30 }),
+		];
+
+		it("never reclassifies an earlier floor, nor gives more than one statutory minimum (§ 6 BUrlG)", () => {
+			// Jan–Jul on 5 days: floored at 25. December on 1 day: 6/12 = 0.5 → 1 day. The year's
+			// statutory days stay one minimum: 25 statutory, 1 extra.
+			expect(
+				statutoryOf(weeks(5, 1), [stint("2020-01-01", "2026-07-31"), stint("2026-12-01")]),
+			).toEqual({ days: 26, statutory: 25 });
+		});
+
+		it("caps a rehire's statutory days at the year's statutory minimum", () => {
+			// Jan–Jul floored at 25, then Aug–Dec rehired: 13 days. The allowance caps at 30, and
+			// only one minimum of 25 is statutory, so 5 are extra.
+			expect(
+				statutoryOf(weeks(5, 5), [stint("2020-01-01", "2026-07-31"), stint("2026-08-01")]),
+			).toEqual({ days: 30, statutory: 25 });
+		});
+
+		it("keeps the year-weighted minimum when the floor-eligible stint's own minimum is lower", () => {
+			// Jan–Jul on 3 days: floored at 30 × 3/6 = 15. Aug–Dec on 5 days: 12.5 → 13, of which
+			// 25/30 is statutory. The year: 18 × 7/12 + 30 × 5/12 = 23 days; its minimum
+			// 15 × 7/12 + 25 × 5/12 = 19.17 statutory, 3.83 extra.
+			expect(
+				statutoryOf(weeks(3, 5), [stint("2020-01-01", "2026-07-31"), stint("2026-08-01")]),
+			).toEqual({ days: 23, statutory: 19.17 });
+		});
+
+		it("rounds the summed statutory share once", () => {
+			// Jan–Apr and Sep–Dec, neither floor-eligible: 10 days each, 25/30 statutory. 8.333…
+			// twice is 16.67, not 8.33 + 8.33.
+			expect(
+				statutoryOf(weeks(5, 5), [stint("2020-01-01", "2026-04-30"), stint("2026-09-01")]),
+			).toEqual({ days: 20, statutory: 16.67 });
 		});
 
 		it("prorates the statutory share for a hire still in the waiting period at year-end", () => {
