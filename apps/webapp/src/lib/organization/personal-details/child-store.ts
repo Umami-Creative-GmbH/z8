@@ -4,6 +4,7 @@ import { employeeChild } from "@/db/schema/personal-details";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { isUuid } from "@/lib/validations/uuid";
+import type { StoredEntryRecord } from "./bank-account-store";
 import type { ChildValue } from "./child";
 import { type ChildView, PersonalDetailsRefusal } from "./types";
 
@@ -70,6 +71,28 @@ export async function refuseUnlessHoldsChildren(tx: Reader, scope: Scope): Promi
 export async function loadChildren(db: Reader, scope: Scope): Promise<ChildView[]> {
 	return db
 		.select(columns)
+		.from(employeeChild)
+		.where(ofEmployee(scope))
+		.orderBy(asc(employeeChild.dateOfBirth), asc(employeeChild.firstName), asc(employeeChild.id));
+}
+
+/**
+ * The employee's children with who recorded each, oldest first, whatever the
+ * engagement kind: for the personal data export (#2111). An External
+ * Contractor's children are hidden in the app but still kept about them.
+ */
+export async function loadChildRecords(
+	db: Reader,
+	scope: Scope,
+): Promise<(ChildView & StoredEntryRecord)[]> {
+	return db
+		.select({
+			...columns,
+			createdAt: employeeChild.createdAt,
+			createdBy: employeeChild.createdBy,
+			updatedAt: employeeChild.updatedAt,
+			updatedBy: employeeChild.updatedBy,
+		})
 		.from(employeeChild)
 		.where(ofEmployee(scope))
 		.orderBy(asc(employeeChild.dateOfBirth), asc(employeeChild.firstName), asc(employeeChild.id));

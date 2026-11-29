@@ -342,6 +342,7 @@ async function attemptChangedEmail(
 
 export {
 	type PersonalDetailsExport,
+	type PersonalDetailsExportChild,
 	type PersonalDetailsExportEntry,
 	type PersonalDetailsExportRequest,
 	readPersonalDetailsForExport,

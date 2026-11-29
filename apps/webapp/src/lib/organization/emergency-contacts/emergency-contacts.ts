@@ -31,10 +31,10 @@ import { inEmergencyContactsWriteTransaction, type Transaction } from "./write-t
  *
  * Every applied change records value-free audit entries in its own
  * transaction (`inEmergencyContactsWriteTransaction`), and someone else's
- * change records the employee's notice in that same transaction. Employment ending (#2111) deletes
- * them inside the cause's transaction under the same lock
- * (`lockEmergencyContacts`, then `deleteEmergencyContactsOf`); the personal
- * data export reads them with `loadEmergencyContacts`.
+ * change records the employee's notice in that same transaction. Employment
+ * ending (#2111) deletes them inside the cause's transaction under the same
+ * lock (`employment-ending.ts`); the personal data export reads them through
+ * `export-read.ts`.
  */
 
 const logger = createLogger("EmergencyContacts");
