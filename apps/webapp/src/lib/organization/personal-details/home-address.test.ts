@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseHomeAddress } from "./home-address";
+import { HOME_ADDRESS_COUNTRIES, parseHomeAddress } from "./home-address";
 
 describe("parseHomeAddress", () => {
 	it("accepts a German address, every field trimmed and the country in upper case", () => {
@@ -97,7 +97,9 @@ describe("parseHomeAddress", () => {
 		});
 	});
 
-	it.each(["XX", "EU", "DEU", "D"])(
+	// Flag sets list regions, reserved and user-assigned codes too (XA, XK, IC, …);
+	// none of them is an officially assigned ISO 3166-1 alpha-2 code.
+	it.each(["XX", "EU", "UN", "XA", "XC", "XK", "XO", "AC", "IC", "TA", "DEU", "D"])(
 		"refuses %s, which is no ISO 3166-1 alpha-2 country",
 		(country) => {
 			expect(parseHomeAddress({ postalCode: "12345", city: "Somewhere", country })).toEqual({
@@ -106,6 +108,19 @@ describe("parseHomeAddress", () => {
 			});
 		},
 	);
+
+	it.each(["AX", "BQ", "CW", "GG", "PS", "SS", "SX", "TW", "UM", "VA"])(
+		"accepts %s, an officially assigned ISO 3166-1 alpha-2 code",
+		(country) => {
+			expect(parseHomeAddress({ postalCode: "12345", city: "Somewhere", country }).ok).toBe(true);
+		},
+	);
+
+	it("offers exactly the 249 officially assigned ISO 3166-1 alpha-2 codes, each once", () => {
+		expect(HOME_ADDRESS_COUNTRIES).toHaveLength(249);
+		expect(new Set(HOME_ADDRESS_COUNTRIES).size).toBe(249);
+		for (const code of HOME_ADDRESS_COUNTRIES) expect(code).toMatch(/^[A-Z]{2}$/);
+	});
 
 	it("refuses fields over their length limit", () => {
 		expect(

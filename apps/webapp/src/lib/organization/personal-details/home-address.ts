@@ -7,15 +7,14 @@
  * recorded: only a German postal code is format-checked, every other country's
  * is taken as typed.
  */
-import { countries } from "country-flag-icons";
+import { ISO_3166_1_ALPHA_2 } from "./iso-3166-1-alpha-2";
 
-/** Region flags that are no ISO 3166-1 alpha-2 country. */
-const NOT_COUNTRIES = new Set(["EU", "UN"]);
-
-/** The ISO 3166-1 alpha-2 countries a home address may be in. */
-export const HOME_ADDRESS_COUNTRIES: readonly string[] = countries.filter(
-	(code) => /^[A-Z]{2}$/.test(code) && !NOT_COUNTRIES.has(code),
-);
+/**
+ * The countries a home address may be in: every officially assigned ISO
+ * 3166-1 alpha-2 code. The picker offers this list and the server accepts only
+ * it, so no flag-set region or user-assigned code (XA, XK, …) is stored.
+ */
+export const HOME_ADDRESS_COUNTRIES: readonly string[] = ISO_3166_1_ALPHA_2;
 const homeAddressCountries = new Set(HOME_ADDRESS_COUNTRIES);
 
 export const STREET_MAX_LENGTH = 120;
