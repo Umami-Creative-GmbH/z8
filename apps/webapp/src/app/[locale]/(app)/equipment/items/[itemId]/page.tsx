@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { EquipmentRefreshButton } from "@/components/equipment/equipment-header-actions";
+import { PrintLabelsButton } from "@/components/equipment/equipment-labels";
 import { EquipmentLoading } from "@/components/equipment/equipment-loading";
 import {
 	EquipmentItemDetail,
@@ -44,6 +45,11 @@ async function ItemContent({ params }: Props) {
 						read.view.itemPhotos ? (
 							<EquipmentItemPhotos item={read.item} photos={read.view.itemPhotos} />
 						) : undefined
+					}
+					labelAction={
+						<PrintLabelsButton
+							items={[{ id: read.item.id, identifier: read.item.identifier }]}
+						/>
 					}
 				/>
 			) : (

@@ -46,14 +46,27 @@ vi.mock("./equipment-workspace", () => ({
 	PersonalEquipment: ({ openAssignmentId }: { openAssignmentId?: string }) => (
 		<p>Own retained equipment history open={openAssignmentId ?? "none"}</p>
 	),
-	EquipmentItemDetail: ({ item }: { item: { identifier: string } }) => (
-		<p>Item detail {item.identifier}</p>
+	EquipmentItemDetail: ({
+		item,
+		labelAction,
+	}: {
+		item: { identifier: string };
+		labelAction?: React.ReactNode;
+	}) => (
+		<p>
+			Item detail {item.identifier} {labelAction}
+		</p>
 	),
 	EmployeeEquipment: ({ variant }: { variant: string }) => (
 		<p>Scoped employee equipment {variant}</p>
 	),
 	EquipmentAssignmentDetail: ({ back }: { back: string }) => (
 		<p>Assignment detail back={back}</p>
+	),
+}));
+vi.mock("./equipment-labels", () => ({
+	PrintLabelsButton: ({ items }: { items: { id: string; identifier: string }[] }) => (
+		<button type="button">Print label for {items.map((item) => `${item.identifier}=${item.id}`).join(",")}</button>
 	),
 }));
 
@@ -247,6 +260,14 @@ describe("item page (#2103)", () => {
 		});
 		expect(await content(page())).toContain("Item detail L-01");
 		expect(api.item).toHaveBeenCalledWith(itemId);
+	});
+
+	it("offers printing that item's label (#2105)", async () => {
+		api.item.mockResolvedValue({
+			success: true,
+			data: { kind: "item", item: { id: itemId, identifier: "L-01" }, view: {} },
+		});
+		expect(await content(page())).toContain(`Print label for L-01=${itemId}`);
 	});
 
 	it("sends the holder without staff authority to their assignment in My equipment, in their locale", async () => {
