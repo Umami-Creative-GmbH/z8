@@ -273,6 +273,33 @@ describe("a personal details decider leaves", () => {
 		expect(await pendingApprovers(workflowId)).not.toContain(replacement.employeeId);
 	});
 
+	it("resolves a pending release cleanly once the requester's leaving cancelled the request", async () => {
+		const leaving = await seed("admin");
+		const worker = await seed();
+		const { requestId, workflowId } = await request(worker);
+
+		const departureId = await offboard(leaving);
+		expect((await tasks(departureId)).map((task) => [task.kind, task.status])).toEqual([
+			["approval_release", "pending"],
+		]);
+		// Before the release runs, the requester leaves too: Employment ending cancels the request.
+		await offboard(worker);
+		const cancelled = await fixture.pool.query<{ status: string }>(
+			"select status from personal_details_change_request where id = $1",
+			[requestId],
+		);
+		expect(cancelled.rows).toEqual([{ status: "cancelled" }]);
+		expect(await pendingApprovers(workflowId)).toEqual([]);
+
+		await deliverAll(departureId);
+
+		expect(await tasks(departureId)).toEqual([
+			expect.objectContaining({ kind: "approval_release", status: "completed" }),
+		]);
+		expect(await reviews(departureId)).toEqual([]);
+		expect(await pendingApprovers(workflowId)).toEqual([]);
+	});
+
 	it("releases a deactivated decider the same way, without a handover", async () => {
 		const leaving = await seed("admin");
 		const { workflowId } = await request(owner);

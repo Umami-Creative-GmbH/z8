@@ -10,9 +10,16 @@ import type {
 	ApprovalReleaseInput,
 	ApprovalReleaseOutcome,
 } from "@/lib/approvals/workflow/owner-routed-kinds";
-import { APPROVAL_OWNER_REROUTE_SYSTEM_ID, type JsonObject } from "@/lib/approvals/workflow/ports";
+import { kickApprovalDelivery } from "@/lib/approvals/delivery/kick";
+import {
+	APPROVAL_OWNER_REROUTE_SYSTEM_ID,
+	type JsonObject,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID,
+} from "@/lib/approvals/workflow/ports";
 import type { ApprovalWorkflowCommand } from "@/lib/approvals/workflow/state-machine";
 import { AuditAction } from "@/lib/audit-logger";
+import type { AuditTrail } from "@/lib/audit-trail";
 import {
 	type Clock,
 	type Instant,
@@ -42,6 +49,7 @@ import {
 	countLinkedChangeRequests,
 	loadChangeRequest,
 	loadEmployeeChangeRequests,
+	openChangeRequestsOfEmployee,
 	type StoredChangeRequest,
 	settleChangeRequest,
 } from "./change-request-store";
@@ -60,6 +68,8 @@ import {
 import {
 	type BankAccountView,
 	type OwnPersonalDetailsRequest,
+	PERSONAL_DETAILS_PARTS,
+	type PersonalDetailsPart,
 	PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH,
 	type PersonalDetailsRequestCard,
 	PersonalDetailsRefusal,
@@ -73,7 +83,12 @@ import {
 	parseBankAccount,
 	parseValidFrom,
 } from "./validation";
-import { auditTrailOf, inPersonalDetailsWrite, lockPersonalDetailsPart } from "./write-transaction";
+import {
+	auditTrailOf,
+	inPersonalDetailsWrite,
+	inPersonalDetailsWriteWithin,
+	lockPersonalDetailsPart,
+} from "./write-transaction";
 
 /*
  * Personal details change requests (#2072, spec #2068): an employee asks for a
@@ -355,15 +370,21 @@ export async function settlePersonalDetailsChangeRequest(
 			input.at,
 		);
 	}
+	// A cancellation by Employment ending is audited under the ending's actor and cause.
+	const ending =
+		input.status === "cancelled" && input.actorUserId === null
+			? employmentEndingCancellations.get(tx)
+			: undefined;
 	await audit.record(tx, {
 		organizationId: request.organizationId,
 		action: SETTLED_ACTIONS[input.status],
-		actorUserId: input.actorUserId ?? request.submittedBy,
+		actorUserId: ending?.actorUserId ?? input.actorUserId ?? request.submittedBy,
 		targetType: "employee",
 		targetId: request.employeeId,
 		employeeId: request.employeeId,
 		// Never the values: the audit log must not hold another copy of them.
 		metadata: {
+			...ending?.auditMetadata,
 			part: request.part,
 			validFrom: request.validFrom,
 			requestId: request.id,
@@ -627,6 +648,112 @@ export async function withdrawPersonalDetailsRequest(
 		email: null,
 	});
 	return { status: "withdrawn" };
+}
+
+/** One of an employee's personal details change requests, by its part; never a value. */
+export type PersonalDetailsRequestReference = { requestId: string; part: PersonalDetailsPart };
+
+/**
+ * The employee's open personal details change requests, at most one per part:
+ * what Employment ending would cancel now (#2075).
+ */
+export function openPersonalDetailsRequestsOfEmployee(
+	reader: Pick<Transaction, "select">,
+	scope: { organizationId: string; employeeId: string },
+): Promise<PersonalDetailsRequestReference[]> {
+	return openChangeRequestsOfEmployee(reader, scope);
+}
+
+/** Who and what an Employment ending cancellation is audited under, by its transaction. */
+const employmentEndingCancellations = new WeakMap<
+	object,
+	{ actorUserId: string; auditMetadata: Readonly<Record<string, unknown>> }
+>();
+
+/**
+ * Employment ending (#2075): the employee's open personal details change
+ * requests of every part are cancelled, inside the cause's transaction (`tx`),
+ * which holds the organization and employee rows. Each part is cancelled under
+ * its write lock, through its approval workflow (the narrow capability
+ * `PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID`), so it leaves the deciders'
+ * inboxes; the request settles as `cancelled` and is audited without values
+ * under the ending's actor, with `auditMetadata` naming the cause. The open
+ * requests are read again under the lock, so a request submitted while the
+ * ending ran is either cancelled too or, waiting for the lock, refused once the
+ * employee has left. Personal details stay as they are; nobody is notified.
+ * A second run finds nothing open and cancels nothing.
+ */
+export async function cancelPersonalDetailsRequestsAtEmploymentEnd(
+	tx: Transaction,
+	input: {
+		organizationId: string;
+		employeeId: string;
+		actorUserId: string;
+		auditMetadata: Readonly<Record<string, unknown>>;
+		audit: AuditTrail;
+		now: Instant;
+	},
+): Promise<{ cancelled: PersonalDetailsRequestReference[]; workflowIds: string[] }> {
+	// The approval runtime's database type is the root client; the transaction serves it.
+	const runtime = runtimeOf(tx as unknown as Database, { nowInstant: () => input.now });
+	const cancelled: PersonalDetailsRequestReference[] = [];
+	const workflowIds: string[] = [];
+	// One part after another: the transaction is one connection.
+	for (const part of PERSONAL_DETAILS_PARTS) {
+		const scope = { organizationId: input.organizationId, employeeId: input.employeeId, part };
+		const ended = await inPersonalDetailsWriteWithin(
+			input.audit,
+			scope,
+			(body) => runtime.repository.withTransaction(body),
+			txOf,
+			async (context) => {
+				const client = txOf(context);
+				const [open] = await openChangeRequestsOfEmployee(client, scope);
+				if (!open) return null;
+				const request = await lockedOpenRequest(client, {
+					organizationId: input.organizationId,
+					requestId: open.requestId,
+				});
+				refuseUnlessOpen(request);
+				const snapshot = await context.repository.loadSnapshot({
+					organizationId: input.organizationId,
+					workflowId: request.approvalWorkflowId,
+				});
+				employmentEndingCancellations.set(client, {
+					actorUserId: input.actorUserId,
+					auditMetadata: input.auditMetadata,
+				});
+				await runtime.transitionEngine.executeInTransactionWithDisposition(context, {
+					organizationId: input.organizationId,
+					workflowId: snapshot.id,
+					expectedVersion: snapshot.version,
+					idempotencyKey: `personal-details-change-employment-ending:${request.id}`,
+					principal: { kind: "system", systemId: PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID },
+					command: { type: "cancel", reason: PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON },
+				});
+				return { request: { requestId: request.id, part }, workflowId: snapshot.id };
+			},
+		);
+		if (ended) {
+			cancelled.push(ended.request);
+			workflowIds.push(ended.workflowId);
+		}
+	}
+	return { cancelled, workflowIds };
+}
+
+/**
+ * After the commit of an Employment ending that cancelled requests: the fast
+ * path of the approval delivery for their workflows (the scheduled pass
+ * recovers it). Nobody is notified of the cancellation.
+ */
+export function afterPersonalDetailsRequestsCancelled(input: {
+	organizationId: string;
+	workflowIds: readonly string[];
+}): void {
+	for (const workflowId of input.workflowIds) {
+		kickApprovalDelivery({ organizationId: input.organizationId, workflowId });
+	}
 }
 
 /**

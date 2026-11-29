@@ -33,6 +33,8 @@ import {
 	isDeactivationHandoverPrincipal,
 	isOffboardingHandoverPrincipal,
 	PERIOD_SUBMISSION_CHANGE_SYSTEM_ID,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID,
 } from "./ports";
 import { isOwnerRoutedApprovalKind } from "./owner-routed-kinds";
 import type { ApprovalWorkflowRepository } from "./repository";
@@ -321,6 +323,18 @@ function allowsAuthorization(
 			authorization === "system" &&
 			request.command.type === "reassign" &&
 			isOwnerRoutedApprovalKind(workflowType)
+		);
+	}
+	if (
+		request.principal.kind === "system" &&
+		request.principal.systemId === PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID
+	) {
+		// Employment ending (#2075) only cancels a leaver's open personal details request.
+		return (
+			authorization === "system" &&
+			workflowType === "personal_details_change" &&
+			request.command.type === "cancel" &&
+			request.command.reason === PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON
 		);
 	}
 	if (isEmployeeDeactivationPrincipal(request.principal)) {

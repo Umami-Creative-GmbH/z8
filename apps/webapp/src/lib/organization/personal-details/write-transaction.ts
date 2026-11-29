@@ -85,17 +85,63 @@ export async function inPersonalDetailsWrite<T, Context>(
 ): Promise<T> {
 	try {
 		return await withAuditTrail((audit) =>
-			open(async (context) => {
-				const client = clientOf(context);
-				await lockPersonalDetailsPart(client, scope);
-				auditTrails.set(client, audit);
-				return work(context, audit);
-			}),
+			open((context) => lockedWrite(scope, audit, clientOf(context), () => work(context, audit))),
 		);
 	} catch (error) {
-		if (error instanceof PersonalDetailsRefusal) throw error;
-		throw new PersonalDetailsWriteFailure(sqlStateOf(error));
+		throw valueFree(error);
 	}
+}
+
+/**
+ * The same write boundary inside a transaction a caller already holds, with the
+ * caller's audit trail: Employment ending (#2075) cancelling a leaver's open
+ * requests inside the cause's transaction, whose audit rows commit with it.
+ * `open` runs its body in (a savepoint of) that transaction, as in
+ * `inPersonalDetailsWrite`.
+ */
+export async function inPersonalDetailsWriteWithin<T, Context>(
+	audit: AuditTrail,
+	scope: PersonalDetailsWriteScope,
+	open: <R>(body: (context: Context) => Promise<R>) => Promise<R>,
+	clientOf: (context: Context) => LockClient,
+	work: (context: Context) => Promise<T>,
+): Promise<T> {
+	try {
+		return await open((context) =>
+			lockedWrite(scope, audit, clientOf(context), () => work(context)),
+		);
+	} catch (error) {
+		throw valueFree(error);
+	}
+}
+
+async function lockedWrite<T>(
+	scope: PersonalDetailsWriteScope,
+	audit: AuditTrail,
+	client: LockClient,
+	work: () => Promise<T>,
+): Promise<T> {
+	await lockOrganizationRow(client, scope.organizationId);
+	await lockPersonalDetailsPart(client, scope);
+	auditTrails.set(client, audit);
+	return work();
+}
+
+function valueFree(error: unknown): Error {
+	return error instanceof PersonalDetailsRefusal
+		? error
+		: new PersonalDetailsWriteFailure(sqlStateOf(error));
+}
+
+/**
+ * Lock order: the organization row before the part lock. An employment ending
+ * holds the organization row `FOR UPDATE` and then takes the part locks of the
+ * leaver (#2075); a write would otherwise hold the part lock and wait for that
+ * row at its first insert (a foreign key takes `FOR KEY SHARE` on it). `FOR KEY
+ * SHARE` waits only for such an exclusive lock, never for another write.
+ */
+async function lockOrganizationRow(client: LockClient, organizationId: string) {
+	await client.execute(sql`select id from organization where id = ${organizationId} for key share`);
 }
 
 /**

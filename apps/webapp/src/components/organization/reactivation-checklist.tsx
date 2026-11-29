@@ -55,6 +55,7 @@ const GROUP_ORDER: ReactivationChecklistGroup[] = [
 	"shifts",
 	"absences",
 	"documentRequests",
+	"personalDetailsRequests",
 	"shareLinks",
 ];
 
@@ -190,6 +191,11 @@ function useChecklistLabels() {
 					"settings.employees.lifecycle.reactivationChecklist.groups.documentRequests",
 					"Cancelled document requests",
 				);
+			case "personalDetailsRequests":
+				return t(
+					"settings.employees.lifecycle.reactivationChecklist.groups.personalDetailsRequests",
+					"Cancelled personal details change requests",
+				);
 			case "shareLinks":
 				return t(
 					"settings.employees.lifecycle.reactivationChecklist.groups.shareLinks",
@@ -292,6 +298,12 @@ function useChecklistLabels() {
 				return t(
 					"settings.employees.lifecycle.reactivationChecklist.items.documentRequests",
 					"{count, plural, one {# open document request was cancelled; request it again in the personnel file} other {# open document requests were cancelled; request them again in the personnel file}}",
+					{ count: item.count },
+				);
+			case "personal_details_requests":
+				return t(
+					"settings.employees.lifecycle.reactivationChecklist.items.personalDetailsRequests",
+					"{count, plural, one {# open personal details change request was cancelled; the employee can request the change again} other {# open personal details change requests were cancelled; the employee can request the changes again}}",
 					{ count: item.count },
 				);
 			case "share_links":

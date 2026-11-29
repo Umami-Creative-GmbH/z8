@@ -92,7 +92,8 @@ export type ApprovalWorkflowPrincipal =
 				| typeof PERIOD_SUBMISSION_CHANGE_SYSTEM_ID
 				| typeof ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID
 				| typeof EMPLOYEE_DEACTIVATION_SYSTEM_ID
-				| typeof APPROVAL_OWNER_REROUTE_SYSTEM_ID;
+				| typeof APPROVAL_OWNER_REROUTE_SYSTEM_ID
+				| typeof PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID;
 	  }
 	| OffboardingHandoverPrincipal;
 
@@ -112,6 +113,15 @@ export const PERIOD_SUBMISSION_CHANGE_SYSTEM_ID = "period-submission-change";
  * approves, rejects, cancels or expires.
  */
 export const APPROVAL_OWNER_REROUTE_SYSTEM_ID = "approval-owner-reroute";
+
+/**
+ * Narrow capability of the personal details module at Employment ending (#2075):
+ * when an employee's employment ends, it cancels their open personal details
+ * change requests. It only cancels a pending `personal_details_change` workflow,
+ * with this reason; it never approves, rejects, reassigns or expires.
+ */
+export const PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID = "personal-details-employment-ending";
+export const PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON = "The employment ended.";
 
 /** Only retires a pending absence-change workflow whose proposal is obsolete. */
 export const ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID = "absence-change-obsolete";

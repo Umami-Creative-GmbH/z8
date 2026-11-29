@@ -51,6 +51,12 @@ vi.mock("@/lib/notifications/notification-service", async (original) => ({
 	...(await original<typeof import("@/lib/notifications/notification-service")>()),
 	createNotification,
 }));
+vi.mock("@/lib/email/email-service", async (importOriginal) =>
+	(await import("@/test/integration-harness")).emailService(importOriginal),
+);
+vi.mock("@/lib/approvals/delivery/kick", async () =>
+	(await import("@/test/integration-harness")).deliveryKick(),
+);
 vi.setConfig({ testTimeout: 60_000 });
 
 const { activateDrivingLicenceControl, saveConfirmedIntendedDriverAssignment } = await import(
@@ -59,6 +65,9 @@ const { activateDrivingLicenceControl, saveConfirmedIntendedDriverAssignment } =
 const checks = await import("@/lib/organization/driving-licence/check-actions");
 const verifierActions = await import("@/lib/organization/driving-licence/verifier-actions");
 const impediments = await import("@/lib/organization/driving-licence/impediment-actions");
+const personalDetails = await import("@/lib/organization/personal-details/personal-details");
+const { CANONICAL_INBOX_READS } = await import("@/lib/approvals/inbox/canonical-inbox-reads");
+const { getApprovalInboxListFromSources } = await import("@/lib/approvals/inbox/read-service");
 
 const AT = parseInstant("2026-09-03T08:00:00Z");
 
@@ -341,6 +350,47 @@ async function seedDeputyAbsence(
 	return absence.rows[0]?.id ?? "";
 }
 
+const BANK_ACCOUNT = {
+	accountHolder: "Erika Mustermann",
+	iban: "DE89370400440532013000",
+	bic: null,
+};
+const PRIVATE_INSURER = { kind: "private", insurerName: "Allianz Private" } as const;
+const REQUESTED = { nowInstant: () => parseInstant("2026-09-01T08:00:00Z") };
+
+/** The employee asks for a change of one part of their personal details, from 1 October. */
+async function requestPersonalDetails(
+	employee: SeededEmployee,
+	part: "bank_account" | "health_insurance",
+) {
+	const common = {
+		organizationId: fixture.organizationId,
+		actorUserId: employee.userId,
+		validFrom: "2026-10-01",
+	};
+	const { requestId, status } = await personalDetails.requestPersonalDetailsChange(
+		part === "bank_account"
+			? { ...common, part, value: BANK_ACCOUNT }
+			: { ...common, part, value: PRIVATE_INSURER },
+		{ clock: REQUESTED },
+	);
+	expect(status).toBe("open");
+	return requestId;
+}
+
+/** The personal details change requests in an employee's approval inbox. */
+async function personalDetailsInboxOf(employeeId: string) {
+	const list = await getApprovalInboxListFromSources({
+		sources: [],
+		params: { approverId: employeeId, organizationId: fixture.organizationId },
+		canonicalReads: CANONICAL_INBOX_READS,
+		now: new Date("2026-09-03T08:00:00Z"),
+	});
+	return list.items
+		.filter((item) => item.type === "personal_details_change_request")
+		.map((item) => item.entityId);
+}
+
 async function deactivationAudits(deactivationId: string) {
 	const { rows } = await fixture.pool.query<{
 		action: string;
@@ -514,6 +564,114 @@ describe("Employment ending participants", () => {
 			expected.map((id) => ["personnel_file.document_request_cancelled", id]).toSorted(),
 		);
 		expectAuditedAsDeactivation(audits, deactivationId);
+	});
+
+	it("personal details requests: cancels the employee's open requests of both parts through their approvals", async () => {
+		const target = await fixture.seedEmployee();
+		const colleague = await fixture.seedEmployee();
+		await personalDetails.changePersonalDetails(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: target.employeeId,
+				part: "bank_account",
+				validFrom: "2026-08-01",
+				value: BANK_ACCOUNT,
+			},
+			{ clock: REQUESTED },
+		);
+		const withdrawn = await requestPersonalDetails(target, "bank_account");
+		await personalDetails.withdrawPersonalDetailsRequest(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: target.userId,
+				requestId: withdrawn,
+			},
+			{ clock: REQUESTED },
+		);
+		const bankAccount = await requestPersonalDetails(target, "bank_account");
+		const healthInsurance = await requestPersonalDetails(target, "health_insurance");
+		const colleagues = await requestPersonalDetails(colleague, "bank_account");
+		const detailsBefore = await personalDetails.readPersonalDetails(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: target.employeeId,
+				reveal: true,
+			},
+			{ clock: REQUESTED },
+		);
+		expect((await personalDetailsInboxOf(fixture.ownerEmployeeId)).toSorted()).toEqual(
+			[bankAccount, healthInsurance, colleagues].toSorted(),
+		);
+		const plan = planContext(target, target.employmentPeriodId);
+		const expected = [
+			{ requestId: bankAccount, part: "bank_account" },
+			{ requestId: healthInsurance, part: "health_insurance" },
+		];
+
+		expect((await previewEmploymentEnding(fixture.db, plan)).personalDetailsRequests).toEqual({
+			requests: expected,
+		});
+		createNotification.mockClear();
+		const deactivationId = randomUUID();
+		const { applied } = await end(plan, deactivationId);
+
+		expect(applied.personalDetailsRequests).toEqual({ cancelledRequests: expected });
+		const states = await fixture.pool.query<{ id: string; status: string; workflow: string }>(
+			`select request.id, request.status, workflow.status as workflow
+			 from personal_details_change_request request
+			 join approval_workflow workflow on workflow.id = request.approval_workflow_id
+			 where request.id = any($1::uuid[])`,
+			[[withdrawn, bankAccount, healthInsurance, colleagues]],
+		);
+		expect(
+			Object.fromEntries(states.rows.map((row) => [row.id, [row.status, row.workflow]])),
+		).toEqual({
+			[withdrawn]: ["withdrawn", "cancelled"],
+			[bankAccount]: ["cancelled", "cancelled"],
+			[healthInsurance]: ["cancelled", "cancelled"],
+			[colleagues]: ["open", "pending"],
+		});
+		// The workflows left the deciders' inboxes.
+		expect(await personalDetailsInboxOf(fixture.ownerEmployeeId)).toEqual([colleagues]);
+		// The personal details themselves stay as they were.
+		expect(
+			await personalDetails.readPersonalDetails(
+				{
+					organizationId: fixture.organizationId,
+					actorUserId: fixture.ownerUserId,
+					employeeId: target.employeeId,
+					reveal: true,
+				},
+				{ clock: REQUESTED },
+			),
+		).toEqual(detailsBefore);
+		// Nobody is told: the employee leaves, and no personal details changed.
+		expect(createNotification).not.toHaveBeenCalled();
+		const audits = await deactivationAudits(deactivationId);
+		expect(audits.map((audit) => [audit.action, audit.metadata.requestId]).toSorted()).toEqual(
+			[
+				["personal_details.request_cancelled", bankAccount],
+				["personal_details.request_cancelled", healthInsurance],
+			].toSorted(),
+		);
+		expectAuditedAsDeactivation(audits, deactivationId);
+		for (const audit of audits) {
+			// Never a value: only which part, from which day.
+			expect(audit.entityId).toBe(target.employeeId);
+			expect(Object.keys(audit.metadata).toSorted()).toEqual(
+				[
+					"bySystem",
+					"deactivationId",
+					"employmentPeriodId",
+					"part",
+					"reason",
+					"requestId",
+					"validFrom",
+				].toSorted(),
+			);
+		}
 	});
 
 	it("kiosk badges: revokes the badges of the ending period at the instant", async () => {
@@ -740,6 +898,8 @@ describe("Employment ending", () => {
 		await registerFob(target, "04A1B2C3D4E5F7");
 		await seedShareLink(target);
 		await seedDocumentRequest(target, "open");
+		await requestPersonalDetails(target, "bank_account");
+		await requestPersonalDetails(target, "health_insurance");
 		await seedDeputyAbsence(colleague, target, {
 			startDate: "2026-09-02",
 			endDate: "2026-09-04",
@@ -748,7 +908,7 @@ describe("Employment ending", () => {
 		const deactivationId = randomUUID();
 		await end(plan, deactivationId);
 		const audited = (await deactivationAudits(deactivationId)).length;
-		expect(audited).toBe(7);
+		expect(audited).toBe(9);
 
 		const replay = await end(plan, deactivationId);
 
@@ -760,6 +920,7 @@ describe("Employment ending", () => {
 			},
 			officerGrants: { grants: [] },
 			documentRequests: { cancelledRequestIds: [] },
+			personalDetailsRequests: { cancelledRequests: [] },
 			kioskBadges: { revokedBadgeIds: [] },
 			kioskFobs: { endedFobIds: [] },
 			reportShareLinks: { revokedLinkIds: [] },
@@ -790,6 +951,7 @@ describe("Employment ending", () => {
 		await grantEveryOfficerRole(target);
 		await seedShareLink(target);
 		await seedDocumentRequest(target, "open");
+		await requestPersonalDetails(target, "bank_account");
 		const otherOrganization = await fixture.createOrganization();
 
 		const preview = await previewEmploymentEnding(fixture.db, {
@@ -802,6 +964,7 @@ describe("Employment ending", () => {
 			drivingLicence: { authorizations: [], verifierGrantIds: [] },
 			officerGrants: { grants: [] },
 			documentRequests: { requestIds: [] },
+			personalDetailsRequests: { requests: [] },
 			kioskBadges: { badgeIds: [] },
 			kioskFobs: { fobIds: [] },
 			reportShareLinks: { links: [] },

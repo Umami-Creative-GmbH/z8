@@ -54,6 +54,7 @@ import {
 	EMPLOYEE_OFFBOARDING_SYSTEM_ID,
 	isOffboardingHandoverPrincipal,
 	PERIOD_SUBMISSION_CHANGE_SYSTEM_ID,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID,
 } from "./ports";
 import {
 	type ApprovalWorkflowDatabase,
@@ -146,7 +147,8 @@ export function createDatabaseApprovalCommandActorResolver(): ApprovalCommandAct
 					input.principal.systemId !== PERIOD_SUBMISSION_CHANGE_SYSTEM_ID &&
 					input.principal.systemId !== ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID &&
 					input.principal.systemId !== EMPLOYEE_OFFBOARDING_SYSTEM_ID &&
-					input.principal.systemId !== APPROVAL_OWNER_REROUTE_SYSTEM_ID
+					input.principal.systemId !== APPROVAL_OWNER_REROUTE_SYSTEM_ID &&
+					input.principal.systemId !== PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID
 				) {
 					return runtimeFailure("unknown system actor");
 				}

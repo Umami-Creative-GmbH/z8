@@ -5,7 +5,7 @@ import type { db as applicationDatabase } from "@/db";
 import { personalDetailsChangeRequest } from "@/db/schema/personal-details";
 import { type Instant, dateFromInstant } from "@/lib/datetime/temporal-core";
 import { HEALTH_INSURANCE_KINDS, type HealthInsuranceValue } from "./health-insurance";
-import type { PersonalDetailsRequestStatus } from "./types";
+import { PERSONAL_DETAILS_PARTS, type PersonalDetailsRequestStatus } from "./types";
 import type { BankAccountValue } from "./validation";
 
 /*
@@ -121,6 +121,32 @@ export async function hasOpenChangeRequest(
 		)
 		.limit(1);
 	return open !== undefined;
+}
+
+/**
+ * The employee's open requests, one per part at most (the partial unique
+ * index), in part order; only ids and parts, never a value. `part` narrows it to
+ * one part.
+ */
+export async function openChangeRequestsOfEmployee(
+	client: Pick<Database, "select">,
+	scope: Scope & { part?: ChangeRequestValues["part"] },
+): Promise<Array<{ requestId: string; part: ChangeRequestValues["part"] }>> {
+	const rows = await client
+		.select({ requestId: personalDetailsChangeRequest.id, part: personalDetailsChangeRequest.part })
+		.from(personalDetailsChangeRequest)
+		.where(
+			and(
+				eq(personalDetailsChangeRequest.organizationId, scope.organizationId),
+				eq(personalDetailsChangeRequest.employeeId, scope.employeeId),
+				eq(personalDetailsChangeRequest.status, "open"),
+				scope.part ? eq(personalDetailsChangeRequest.part, scope.part) : undefined,
+			),
+		);
+	return rows.toSorted(
+		(left, right) =>
+			PERSONAL_DETAILS_PARTS.indexOf(left.part) - PERSONAL_DETAILS_PARTS.indexOf(right.part),
+	);
 }
 
 export async function insertChangeRequest(
