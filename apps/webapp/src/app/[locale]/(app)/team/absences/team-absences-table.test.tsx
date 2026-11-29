@@ -636,6 +636,8 @@ describe("TeamAbsencesTable", () => {
 											employmentMonths: 3,
 											days: 8,
 											floorApplied: false,
+											floorEligible: false,
+											statutoryDays: 8,
 										},
 									],
 								},

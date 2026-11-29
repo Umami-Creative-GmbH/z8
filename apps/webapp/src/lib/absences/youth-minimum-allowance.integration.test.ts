@@ -128,7 +128,7 @@ describe("youth minimum vacation allowance (#2135)", () => {
 		for (const employeeId of [unclassified, ownTerms]) {
 			const balance = await allowanceOf(employeeId);
 			expect(balance?.allowanceDays).toBe(20);
-			expect(balance?.allowance.statutoryMinimum).toEqual({
+			expect(balance?.allowance?.statutoryMinimum).toEqual({
 				policyDays: 20,
 				youth: null,
 				days: 20,
@@ -145,7 +145,7 @@ describe("youth minimum vacation allowance (#2135)", () => {
 		]);
 		await admit();
 
-		expect((await allowanceOf(employeeId))?.allowance.statutoryMinimum).toEqual({
+		expect((await allowanceOf(employeeId))?.allowance?.statutoryMinimum).toEqual({
 			policyDays: 20,
 			youth: null,
 			days: 20,
@@ -187,6 +187,6 @@ describe("youth minimum vacation allowance (#2135)", () => {
 
 		const balance = await allowanceOf(employeeId);
 		expect(balance?.allowanceDays).toBe(20);
-		expect(balance?.allowance.statutoryMinimum).toBeUndefined();
+		expect(balance?.allowance?.statutoryMinimum).toBeUndefined();
 	});
 });

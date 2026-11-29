@@ -173,6 +173,7 @@ describe("prorated allowance in every balance reader (#1110)", () => {
 					days: 8,
 					floorApplied: false,
 					floorEligible: false,
+					statutoryDays: 5.33,
 				},
 			],
 			cappedAtFullAllowance: false,

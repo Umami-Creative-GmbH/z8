@@ -192,6 +192,15 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			expect(allowance.days).toBe(6.95);
 		});
 
+		it("gives a minor hired in mid-December 0 days, never -0", () => {
+			const allowance = allowanceOf({
+				birthday: "2010-06-01",
+				employments: [stint("2026-12-15")],
+			});
+			expect(allowance.days).toBe(0);
+			expect(Object.is(allowance.days, -0)).toBe(false);
+		});
+
 		it("still rounds a fraction of ½ day or more up to a whole day", () => {
 			// 27 Werktage × 5/6 = 22.5 × 1/12 = 1.875 → 2 (BUrlG § 5 Abs. 2).
 			const allowance = allowanceOf({
@@ -271,6 +280,27 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			expect(shareOf(30, [stint("2026-03-01")])).toBe(25);
 			// Hired 1 February: 11/12 × 30 = 27.5 → 28 earned, 25 statutory and 3 extra.
 			expect(shareOf(30, [stint("2026-02-01")])).toBe(25);
+		});
+
+		it("sums each employment's statutory share, so a later one never reclassifies the floor", () => {
+			// Jan–Jul on 5 days: floored at 25. December on 1 day: 6/12 = 0.5 → 1 day, of which
+			// the youth minimum's 30 × 1/6 = 5 of the 6-day rate (5/6) is statutory.
+			const allowance = allowanceOf({
+				birthday: "2010-06-01",
+				rates: [
+					germanRate("2026-01-01", "2026-07-31", 5, { referenceAnnualDays: 30 }),
+					germanRate("2026-08-01", "2026-12-31", 1, { referenceAnnualDays: 30 }),
+				],
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-12-01")],
+			});
+			expect(allowance.days).toBe(26);
+			expect(
+				ownYearStatutoryDays({
+					policy: { defaultAnnualDays: "30", statutoryMinimumDays: "20" },
+					allowance,
+					earnedDays: allowance.days,
+				}),
+			).toBe(25.83);
 		});
 
 		it("prorates the statutory share for a hire still in the waiting period at year-end", () => {
