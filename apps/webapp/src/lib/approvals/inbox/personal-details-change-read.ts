@@ -39,7 +39,7 @@ import type { ApprovalInboxDetailSection, ApprovalInboxLocalizedText } from "./t
  * assignments (their own when they hold one); deciding it moves that assignment
  * to them first (`decidePersonalDetailsRequest`). No manager of approvals,
  * eligible approver or covering deputy sees them otherwise. The module supplies
- * the card: the value in force today next to the asked one, IBANs masked,
+ * the card: the value in force on its valid-from next to the asked one, IBANs masked,
  * health insurance in full (none while the employee is an External Contractor).
  */
 

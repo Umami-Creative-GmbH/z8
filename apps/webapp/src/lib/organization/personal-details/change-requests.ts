@@ -1173,8 +1173,8 @@ function maskedView(value: BankAccountValue): BankAccountView {
 
 /**
  * The open requests among `requestIds` the viewer may decide, as the approval
- * inbox shows them: the part's value in force today in the organization's
- * timezone next to the asked one, both IBANs masked; health insurance in full,
+ * inbox shows them: the part's value in force on the request's valid-from, the
+ * one an approval would replace, next to the asked one, both IBANs masked; health insurance in full,
  * but neither value while the employee is an External Contractor (whose request
  * can then only be rejected). A request the viewer may
  * not decide now (their payroll access no longer covers the employee) is left
@@ -1187,11 +1187,8 @@ export async function loadPersonalDetailsRequestCards(
 	dependencies: PersonalDetailsRequestDependencies = {},
 ): Promise<PersonalDetailsRequestCard[]> {
 	const database = dependencies.database ?? applicationDatabase;
-	const clock = dependencies.clock ?? systemClock;
 	const ids = [...new Set(input.requestIds)].filter(isUuid);
 	if (ids.length === 0) return [];
-	const timezone = await loadOrganizationTimezone(database, input.organizationId);
-	const today = plainDateAt(clock.nowInstant(), timezone).toString();
 	const cards: PersonalDetailsRequestCard[] = [];
 	for (const id of ids) {
 		const request = await loadChangeRequest(database, { organizationId: input.organizationId, id });
@@ -1206,7 +1203,7 @@ export async function loadPersonalDetailsRequestCards(
 		}
 		const scope = { organizationId: input.organizationId, employeeId: request.employeeId };
 		const inForce = <Value>(history: { validFrom: string; value: Value | null }[]) =>
-			history.find((entry) => entry.validFrom <= today)?.value ?? null;
+			history.find((entry) => entry.validFrom <= request.validFrom)?.value ?? null;
 		const fields = {
 			id: request.id,
 			employeeId: request.employeeId,

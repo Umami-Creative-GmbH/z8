@@ -636,6 +636,18 @@ describe("health insurance change requests", () => {
 			expect(text).toContain("Switched to TK");
 		});
 
+		it("shows as current the insurer the approval would replace: the one in force on the valid-from", async () => {
+			await record(worker, "2026-01-01", PICK_BARMER);
+			// Already recorded for after today, before the requested day.
+			await record(worker, "2026-12-15", PRIVATE);
+			await request(worker, "2027-01-01", PICK_TK);
+
+			const { text } = await shownTo(admin);
+			expect(text).toContain("Allianz Private");
+			expect(text).toContain(TK.name);
+			expect(text).not.toContain(BARMER.name);
+		});
+
 		it("shows no current insurer for an employee who became an External Contractor, and says so", async () => {
 			await record(worker, "2026-01-01", PICK_BARMER);
 			await request(worker, "2026-12-01", PICK_TK);

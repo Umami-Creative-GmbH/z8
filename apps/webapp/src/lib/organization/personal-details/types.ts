@@ -204,8 +204,8 @@ type PersonalDetailsRequestCardFields = {
 };
 
 /**
- * A request as a decider sees it in the approval inbox: the value in force today
- * next to the asked one. IBANs are masked to their last four characters; health
+ * A request as a decider sees it in the approval inbox: the value in force on
+ * its valid-from, which approving it replaces, next to the asked one. IBANs are masked to their last four characters; health
  * insurance is shown in full, as everywhere a decider sees it, except while the
  * employee is an External Contractor: then none is shown.
  */
@@ -219,7 +219,7 @@ export type PersonalDetailsRequestCard = PersonalDetailsRequestCardFields &
 		| {
 				part: "health_insurance";
 				externalContractor: false;
-				/** Null when none is in force. */
+				/** Null when none is in force on the valid-from. */
 				current: HealthInsuranceView | null;
 				proposed: HealthInsuranceView;
 		  }

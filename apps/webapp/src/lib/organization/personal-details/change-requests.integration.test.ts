@@ -823,6 +823,46 @@ describe("personal details change requests", () => {
 			expect(shown).not.toContain(MAX.iban);
 		});
 
+		it("shows as current the bank account the approval would replace: the one in force on the valid-from", async () => {
+			const LATER = {
+				accountHolder: "Erika Musterfrau",
+				iban: "GB29NWBK60161331926819",
+				bic: null,
+			};
+			for (const [validFrom, value] of [
+				["2026-01-01", MAX],
+				// Already set for after today, before the requested day.
+				["2026-12-15", LATER],
+			] as const) {
+				await changePersonalDetails(
+					{
+						organizationId,
+						actorUserId: admin.userId,
+						employeeId: worker.employeeId,
+						part: "bank_account",
+						validFrom,
+						value,
+					},
+					{ clock },
+				);
+			}
+			await request(worker, "2027-01-01", ERIKA);
+			const [item] = await inboxOf(admin);
+			if (!item) throw new Error("Missing inbox item");
+
+			const detail = await getApprovalInboxDetail({
+				approvalId: item.id,
+				organizationId,
+				approverId: admin.employeeId,
+			});
+			const shown = JSON.stringify([item, detail]);
+			expect(shown).toContain("•••• 6819");
+			expect(shown).toContain("Erika Musterfrau");
+			expect(shown).not.toContain("•••• 3201");
+			expect(shown).not.toContain("Max Mustermann");
+			expect(shown).not.toContain(LATER.iban);
+		});
+
 		it("drops a request from a holder's inbox once their grant no longer covers the employee", async () => {
 			const holder = await payrollHolder([worker]);
 			await request(worker, "2026-12-01", ERIKA);
