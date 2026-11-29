@@ -575,7 +575,8 @@
       "statutoryMinimumApplies": "es gilt der gesetzliche Mindestanspruch",
       "workingDaysPerWeek": "{days, plural, one {# Arbeitstag pro Woche} other {# Arbeitstage pro Woche}}",
       "workingWeekConversion": "{reference} Referenztage umgerechnet in {weeks}",
-      "workingWeekPeriod": "{week} von {start} bis {end}"
+      "workingWeekPeriod": "{week} von {start} bis {end}",
+      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage"
     },
     "validate": "Validieren",
     "validationError": "Validierungsfehler",

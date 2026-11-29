@@ -336,12 +336,17 @@ export async function loadVacationBalances(
 					],
 				]),
 			);
+	// German statutory entitlement (#2135) follows the policies' German designation, behind the gate.
+	const germanStatutoryPolicyIds = policyCalculationsEnabled
+		? await loadGermanStatutoryPolicyIds(database, { organizationId, periods })
+		: new Set<string>();
 	const policies = new Map<string, WeightedVacationPolicy>();
 	const configurations = new Map<string, VacationBalanceConfiguration>();
 	for (const [employeeId, employeePeriods] of periods) {
 		const result = resolveWeightedVacationPolicy(employeePeriods, {
 			year,
 			workingWeeks: workingWeeks.get(employeeId),
+			germanStatutoryPolicyIds,
 		});
 		configurations.set(employeeId, result.configuration);
 		if (result.policy) policies.set(employeeId, result.policy);
@@ -659,4 +664,31 @@ async function withUsageBeforeYear(
 		);
 	}
 	return result;
+}
+
+/**
+ * The vacation policies of the periods that HR designated for German leave rules (#2080). The
+ * designation also covers German statutory entitlement, such as the youth minimum (#2135).
+ */
+async function loadGermanStatutoryPolicyIds(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		periods: ReadonlyMap<string, readonly EmployeeVacationPolicyPeriod[]>;
+	},
+): Promise<Set<string>> {
+	const policyIds = [...input.periods.values()].flatMap((periods) =>
+		periods.map((period) =>
+			"policy" in period.resolution ? period.resolution.policy?.id : undefined,
+		),
+	);
+	const classifications = await loadLeaveExpiryClassifications(database, {
+		organizationId: input.organizationId,
+		policyIds,
+	});
+	return new Set(
+		[...classifications]
+			.filter(([, classification]) => classification.expiryRules === "german")
+			.map(([policyId]) => policyId),
+	);
 }

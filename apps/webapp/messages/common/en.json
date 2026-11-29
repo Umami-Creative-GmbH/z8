@@ -575,7 +575,8 @@
       "statutoryMinimumApplies": "statutory minimum applies",
       "workingDaysPerWeek": "{days, plural, one {# working day per week} other {# working days per week}}",
       "workingWeekConversion": "{reference} reference days converted to {weeks}",
-      "workingWeekPeriod": "{week} from {start} to {end}"
+      "workingWeekPeriod": "{week} from {start} to {end}",
+      "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days"
     },
     "validate": "Validate",
     "validationError": "Validation error",

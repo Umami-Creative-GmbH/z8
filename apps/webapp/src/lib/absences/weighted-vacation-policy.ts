@@ -32,6 +32,11 @@ export function resolveWeightedVacationPolicy(
 		 * before the working-week rollout, count five days; `notEmployed` days have no rate.
 		 */
 		workingWeeks?: readonly WorkingWeekPeriod[];
+		/**
+		 * The policies designated for German leave rules (#2057, #2080), whose periods get German
+		 * statutory entitlement such as the youth minimum (#2135). Only behind the rollout gate.
+		 */
+		germanStatutoryPolicyIds?: ReadonlySet<string>;
 	},
 ): {
 	policy?: WeightedVacationPolicy;
@@ -118,6 +123,9 @@ export function resolveWeightedVacationPolicy(
 				referenceAnnualDays: Number(policy.defaultAnnualDays),
 				referenceStatutoryMinimumDays: Number(policy.statutoryMinimumDays),
 				workingDaysPerWeek: rate.workingDaysPerWeek,
+				...(input.germanStatutoryPolicyIds?.has(policy.id)
+					? { germanStatutoryEntitlement: true }
+					: {}),
 			});
 		}
 	}

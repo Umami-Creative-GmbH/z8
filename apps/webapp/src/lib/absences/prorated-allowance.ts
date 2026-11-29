@@ -15,6 +15,7 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
+import { ageOn } from "@/lib/statutory/youth/age";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
 /** One employment of an employee: from its first day to its last working day. */
@@ -59,6 +60,61 @@ export interface AllowanceRate {
 	referenceStatutoryMinimumDays: number;
 	/** At least 1: a schedule without working days is a configuration error, not a rate. */
 	workingDaysPerWeek: number;
+	/**
+	 * The period's vacation policy is designated for German leave rules (#2057, #2080), which
+	 * covers German statutory entitlement such as the youth minimum (#2135). Absent or false while
+	 * the policy is unclassified or follows its own terms, and outside the rollout gate.
+	 */
+	germanStatutoryEntitlement?: boolean;
+}
+
+/**
+ * The youth minimum of a leave year (§ 19 Abs. 2 JArbSchG, #2135): Werktage of a six-day week,
+ * converted by working days per week ÷ 6 over the German-designated employed dates.
+ */
+export interface YouthMinimum {
+	/** 30, 27 or 25 Werktage, by the age on 1 January of the year. */
+	werktage: number;
+	/** The converted youth minimum, rounded once upwards to two decimals. */
+	days: number;
+	/** The German-designated working weeks the Werktage were converted over, oldest first. */
+	periods: WorkingWeekConversion["periods"];
+	/** The youth minimum raised the allowance above what the policy alone gives. */
+	raisedAllowance: boolean;
+}
+
+/**
+ * The effective statutory minimum of an employee and year (#2135): the larger of the policy's
+ * statutory minimum and the youth minimum. It floors the full-year and the prorated allowance;
+ * follow-up rules (custom allowance, accrual, additional leave) build on it.
+ */
+export interface EffectiveStatutoryMinimum {
+	/** The policy's statutory minimum, converted to the working week. */
+	policyDays: number;
+	/** Null when the employee is not a minor on 1 January, or no date is German-designated. */
+	youth: YouthMinimum | null;
+	/** max(policyDays, youth.days). */
+	days: number;
+}
+
+/** Werktage of the youth minimum by age on 1 January (§ 19 Abs. 2 JArbSchG), youngest first. */
+const YOUTH_MINIMUM_WERKTAGE: ReadonlyArray<{ underAge: number; werktage: number }> = [
+	{ underAge: 16, werktage: 30 },
+	{ underAge: 17, werktage: 27 },
+	{ underAge: 18, werktage: 25 },
+];
+
+/** The working days of the week the youth minimum is stated for (Werktage). */
+const YOUTH_MINIMUM_WORKING_DAYS_PER_WEEK = 6;
+
+/**
+ * The Werktage of the youth minimum of a leave year, by the age on 1 January of the year: a
+ * birthday later in the year does not change it. Null for an adult or without a birthday.
+ */
+export function youthMinimumWerktage(birthday: PlainDate | null, year: number): number | null {
+	const age = ageOn(birthday, Temporal.PlainDate.from({ year, month: 1, day: 1 }));
+	if (age === null) return null;
+	return YOUTH_MINIMUM_WERKTAGE.find((tier) => age < tier.underAge)?.werktage ?? null;
 }
 
 /** How the full allowance was converted from the reference allowance (Absences ADR 0003). */
@@ -123,6 +179,11 @@ export interface ProratedAllowance {
 	reason: ProrationReason;
 	/** Present when the working week is not five days on some employed date of the year. */
 	workingWeek?: WorkingWeekConversion;
+	/**
+	 * The effective statutory minimum of the employee and year (#2135); present from leave year
+	 * 2026 for an employed year, also with a custom allowance (which it does not floor yet).
+	 */
+	statutoryMinimum?: EffectiveStatutoryMinimum;
 }
 
 /** An `employee_employment_period` row. */
@@ -258,6 +319,10 @@ const WAITING_PERIOD_MONTHS = 6;
  * (BUrlG §5(2)), and never below the statutory minimum once the waiting period is complete and
  * the employee does not leave by 30 June. Each employment is prorated on its own; together they
  * never exceed the full allowance.
+ *
+ * The statutory minimum is the effective statutory minimum (#2135): the larger of the policy's
+ * and the youth minimum (§ 19 Abs. 2 JArbSchG) over German-designated rates. It also floors the
+ * full-year allowance. A custom allowance and an accrual policy's allowance are not floored yet.
  */
 export function resolveVacationAllowance(input: {
 	policy: ProrationPolicy;
@@ -267,6 +332,8 @@ export function resolveVacationAllowance(input: {
 	employments: readonly EmploymentStint[];
 	/** Whether they were an External Contractor at some point (`outsideVacationInYear`). */
 	wasContractor?: boolean;
+	/** The employee's birthday for the youth minimum (#2135); null or absent when not recorded. */
+	birthday?: PlainDate | null;
 	year: number;
 }): ProratedAllowance {
 	const yearStart = Temporal.PlainDate.from({ year: input.year, month: 1, day: 1 });
@@ -280,25 +347,66 @@ export function resolveVacationAllowance(input: {
 		return { fullAllowance: yearRate.annual, days: 0, reason: { kind: "not_employed" } };
 	}
 
+	// The youth minimum applies from the working-week rollout on (#2135).
+	const youthWerktage =
+		input.year >= FIRST_WORKING_WEEK_YEAR
+			? youthMinimumWerktage(input.birthday ?? null, input.year)
+			: null;
+
 	if (input.customAnnualDays != null && input.customAnnualDays !== "") {
-		const custom = Number.parseFloat(input.customAnnualDays);
-		return full(custom, "custom_allowance");
+		const custom = full(Number.parseFloat(input.customAnnualDays), "custom_allowance");
+		if (input.year < FIRST_WORKING_WEEK_YEAR) return custom;
+		const { statutoryMinimum } = policyAllowance(input, youthWerktage);
+		return statutoryMinimum ? { ...custom, statutoryMinimum } : custom;
 	}
 
 	if (input.year < FIRST_PRORATED_YEAR) {
 		return full(Number.parseFloat(input.policy.defaultAnnualDays), "before_rollout");
 	}
 
+	const allowance = policyAllowance(input, youthWerktage);
+	const youth = allowance.statutoryMinimum?.youth;
+	if (!youth || !allowance.statutoryMinimum) return allowance;
+	// The youth minimum raised the allowance when the policy alone gives less.
+	const policyOnly = policyAllowance(input, null);
+	const raisedAllowance =
+		allowance.days > policyOnly.days || allowance.fullAllowance > policyOnly.fullAllowance;
+	return {
+		...allowance,
+		statutoryMinimum: { ...allowance.statutoryMinimum, youth: { ...youth, raisedAllowance } },
+	};
+}
+
+/**
+ * The policy's allowance of the year, prorated in a year the employee joins or leaves, and never
+ * below the effective statutory minimum with `youthWerktage` (none when null). An accrual policy
+ * is not floored here.
+ */
+function policyAllowance(
+	input: Parameters<typeof resolveVacationAllowance>[0],
+	youthWerktage: number | null,
+): ProratedAllowance {
+	const yearStart = Temporal.PlainDate.from({ year: input.year, month: 1, day: 1 });
+	const yearEnd = Temporal.PlainDate.from({ year: input.year, month: 12, day: 31 });
 	const inYear = employmentsInYear(input.employments, input.year);
 	// The converted rates average over the dates employed in the year (Absences ADR 0003).
 	const rates = allowanceRatesOf(input.policy, yearStart, yearEnd);
 	const employedDates = inYear.map((employment) => employedRange(employment, yearStart, yearEnd));
-	const yearRate = averageRate(rates, employedDates.length ? employedDates : [[yearStart, yearEnd]]);
-	const fullAllowance = yearRate.annual;
-	const withConversion = (allowance: ProratedAllowance): ProratedAllowance =>
-		yearRate.workingWeek ? { ...allowance, workingWeek: yearRate.workingWeek } : allowance;
+	const yearRate = averageRate(
+		rates,
+		employedDates.length ? employedDates : [[yearStart, yearEnd]],
+		youthWerktage,
+	);
+	const fullAllowance = flooredAnnual(yearRate);
+	const withConversion = (allowance: ProratedAllowance): ProratedAllowance => ({
+		...allowance,
+		...(yearRate.workingWeek ? { workingWeek: yearRate.workingWeek } : {}),
+		...(yearRate.statutoryMinimum?.youth ? { statutoryMinimum: yearRate.statutoryMinimum } : {}),
+	});
 
-	if (isAccrualPolicy(input.policy)) return withConversion(full(fullAllowance, "accrual_policy"));
+	if (isAccrualPolicy(input.policy)) {
+		return withConversion(full(yearRate.annual, "accrual_policy"));
+	}
 	if (!input.policy.prorateInStartAndExitYear) {
 		return withConversion(full(fullAllowance, "proration_off"));
 	}
@@ -312,14 +420,18 @@ export function resolveVacationAllowance(input: {
 	const employments = (inYear as Array<EmploymentStint & { startDate: PlainDate }>)
 		.toSorted((left, right) => comparePlainDates(left.startDate, right.startDate))
 		.map((employment) => {
-			const stintRate = averageRate(rates, [employedRange(employment, yearStart, yearEnd)]);
+			const stintRate = averageRate(
+				rates,
+				[employedRange(employment, yearStart, yearEnd)],
+				youthWerktage,
+			);
 			return prorateEmployment({
 				employment,
 				year: input.year,
 				yearStart,
 				yearEnd,
-				fullAllowance: stintRate.annual,
-				statutoryMinimum: stintRate.minimum,
+				fullAllowance: flooredAnnual(stintRate),
+				statutoryMinimum: stintRate.statutoryMinimum?.days ?? stintRate.minimum,
 			});
 		});
 	if (employments.every((employment) => employment === null)) {
@@ -396,12 +508,15 @@ export function yearShare(from: PlainDate, until: PlainDate): number {
 function averageRate(
 	rates: readonly AllowanceRate[],
 	ranges: readonly DateRange[],
-): { annual: number; minimum: number; workingWeek?: WorkingWeekConversion } {
+	youthWerktage: number | null = null,
+): AverageRate {
 	let weight = 0;
 	let annual = 0;
 	let minimum = 0;
 	let reference = 0;
+	let youth = 0;
 	const weeks: WorkingWeekConversion["periods"] = [];
+	const youthWeeks: WorkingWeekConversion["periods"] = [];
 	const sortedRanges = ranges.toSorted((left, right) => comparePlainDates(left[0], right[0]));
 	for (const rate of rates) {
 		const factor = rate.workingDaysPerWeek / REFERENCE_WORKING_DAYS_PER_WEEK;
@@ -414,24 +529,61 @@ function averageRate(
 			annual += rate.referenceAnnualDays * factor * share;
 			minimum += rate.referenceStatutoryMinimumDays * factor * share;
 			reference += rate.referenceAnnualDays * share;
-			weeks.push({
+			const week = {
 				startDate: from.toString(),
 				endDate: through.toString(),
 				workingDaysPerWeek: rate.workingDaysPerWeek,
-			});
+			};
+			weeks.push(week);
+			// The youth minimum covers only German-designated dates (#2135).
+			if (youthWerktage !== null && rate.germanStatutoryEntitlement) {
+				youth +=
+					((youthWerktage * rate.workingDaysPerWeek) / YOUTH_MINIMUM_WORKING_DAYS_PER_WEEK) *
+					share;
+				youthWeeks.push({ ...week });
+			}
 		}
 	}
 	if (weight === 0) return { annual: 0, minimum: 0 };
 	const converted = weeks.some(
 		(week) => week.workingDaysPerWeek !== REFERENCE_WORKING_DAYS_PER_WEEK,
 	);
+	const policyMinimum = roundDays(minimum / weight);
+	const youthMinimum: YouthMinimum | null =
+		youthWerktage !== null && youthWeeks.length
+			? {
+					werktage: youthWerktage,
+					days: roundDaysUp(youth / weight),
+					periods: mergeWeeks(youthWeeks),
+					raisedAllowance: false,
+				}
+			: null;
 	return {
 		annual: roundDays(annual / weight),
-		minimum: roundDays(minimum / weight),
+		minimum: policyMinimum,
 		workingWeek: converted
 			? { referenceAllowance: roundDays(reference / weight), periods: mergeWeeks(weeks) }
 			: undefined,
+		statutoryMinimum: {
+			policyDays: policyMinimum,
+			youth: youthMinimum,
+			days: Math.max(policyMinimum, youthMinimum?.days ?? 0),
+		},
 	};
+}
+
+interface AverageRate {
+	annual: number;
+	/** The policy's converted statutory minimum. */
+	minimum: number;
+	workingWeek?: WorkingWeekConversion;
+	/** Absent when no date is employed. */
+	statutoryMinimum?: EffectiveStatutoryMinimum;
+}
+
+/** The converted annual allowance, never below the youth minimum (#2135). */
+function flooredAnnual(rate: AverageRate): number {
+	return Math.max(rate.annual, rate.statutoryMinimum?.youth?.days ?? 0);
 }
 
 /** Oldest first, adjacent periods with the same working days per week joined. */
@@ -526,4 +678,9 @@ function roundHalfDayUp(days: number): number {
 
 function roundDays(days: number): number {
 	return Math.round(days * 100) / 100;
+}
+
+/** Rounded upwards to two decimals; float noise below 1e-6 of a hundredth does not round up. */
+function roundDaysUp(days: number): number {
+	return Math.ceil(days * 100 - 1e-6) / 100;
 }

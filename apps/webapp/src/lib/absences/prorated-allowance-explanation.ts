@@ -12,6 +12,7 @@ import type {
 	ProratedAllowance,
 	ProratedEmployment,
 	WorkingWeekConversion,
+	YouthMinimum,
 } from "./prorated-allowance";
 
 type Translate = (
@@ -36,11 +37,16 @@ export function explainVacationAllowance(input: {
 	const conversion = allowance.workingWeek
 		? explainWorkingWeek(allowance.workingWeek, input.locale, t)
 		: null;
+	const youth = allowance.statutoryMinimum?.youth;
+	// Only when it raised the allowance; never the birth date (#2135).
+	const youthMinimum = youth?.raisedAllowance ? explainYouthMinimum(youth, input.locale, t) : null;
 	if (reason.kind === "none") {
-		return conversion
+		// The youth minimum replaces the policy allowance, so its conversion is the one that matters.
+		const details = youthMinimum ?? conversion;
+		return details
 			? t("common.vacationAllowance.convertedSummary", "{allowance} days: {conversion}", {
 					allowance: allowance.days,
-					conversion,
+					conversion: details,
 				})
 			: null;
 	}
@@ -58,7 +64,8 @@ export function explainVacationAllowance(input: {
 	if (reason.cappedAtFullAllowance) {
 		parts.push(t("common.vacationAllowance.cappedAtFullAllowance", "capped at the full allowance"));
 	}
-	if (conversion) parts.push(conversion);
+	if (youthMinimum) parts.push(youthMinimum);
+	else if (conversion) parts.push(conversion);
 	return t(
 		"common.vacationAllowance.proratedSummary",
 		"{allowance} of {fullAllowance} days, prorated: {details}",
@@ -79,24 +86,50 @@ function explainWorkingWeek(
 	locale: string,
 	t: Translate,
 ): string {
-	const [only, ...more] = workingWeek.periods;
-	const weeks =
-		only && more.length === 0
-			? workingDaysPerWeek(only.workingDaysPerWeek, t)
-			: workingWeek.periods
-					.map((period) =>
-						t("common.vacationAllowance.workingWeekPeriod", "{week} from {start} to {end}", {
-							week: workingDaysPerWeek(period.workingDaysPerWeek, t),
-							start: formatPlainDate(parsePlainDate(period.startDate), locale, "dateMedium"),
-							end: formatPlainDate(parsePlainDate(period.endDate), locale, "dateMedium"),
-						}),
-					)
-					.join(", ");
 	return t(
 		"common.vacationAllowance.workingWeekConversion",
 		"{reference} reference days converted to {weeks}",
-		{ reference: workingWeek.referenceAllowance, weeks },
+		{
+			reference: workingWeek.referenceAllowance,
+			weeks: explainWeeks(workingWeek.periods, locale, t),
+		},
 	);
+}
+
+/**
+ * "youth minimum (§ 19 Abs. 2 JArbSchG): 25 Werktage on 5 working days per week = 20.84 days"
+ * (#2135). Werktage count a six-day week; the result is the converted youth minimum.
+ */
+function explainYouthMinimum(youth: YouthMinimum, locale: string, t: Translate): string {
+	return t(
+		"common.vacationAllowance.youthMinimum",
+		"youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days",
+		{
+			werktage: youth.werktage,
+			weeks: explainWeeks(youth.periods, locale, t),
+			days: youth.days,
+		},
+	);
+}
+
+/** "4 working days per week", with the dates of each working week when it changes. */
+function explainWeeks(
+	periods: WorkingWeekConversion["periods"],
+	locale: string,
+	t: Translate,
+): string {
+	const [only, ...more] = periods;
+	return only && more.length === 0
+		? workingDaysPerWeek(only.workingDaysPerWeek, t)
+		: periods
+				.map((period) =>
+					t("common.vacationAllowance.workingWeekPeriod", "{week} from {start} to {end}", {
+						week: workingDaysPerWeek(period.workingDaysPerWeek, t),
+						start: formatPlainDate(parsePlainDate(period.startDate), locale, "dateMedium"),
+						end: formatPlainDate(parsePlainDate(period.endDate), locale, "dateMedium"),
+					}),
+				)
+				.join(", ");
 }
 
 function workingDaysPerWeek(days: number, t: Translate): string {
