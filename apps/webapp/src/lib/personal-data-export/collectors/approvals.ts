@@ -56,7 +56,7 @@ import {
 	actionOnOtherRows,
 	otherPeopleOf,
 } from "../redaction";
-import { employeeNameLookup, instantText, loadSubjectEmployee, actorNameLookup } from "../values";
+import { actorNameLookup, employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { approvalsFieldGuide } from "./approvals-fields";
 
 export const approvalsCollector: PersonalDataCollector = {

@@ -7,7 +7,7 @@
 import { and, eq, exists, inArray, or } from "drizzle-orm";
 import { member, user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { buildAuthUserName } from "@/lib/auth/derived-user-name";
+import { type AuthUserDisplayNameInput, buildAuthUserName } from "@/lib/auth/derived-user-name";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import type { PersonalDataExportDatabase, PersonalDataExportScope } from "./collector";
 
@@ -90,8 +90,9 @@ export async function loadEmployeeNames(
 	return namesById(rows);
 }
 
+/** Each row's name (never its email) by id; rows without a name are left out. */
 function namesById(
-	rows: { id: string; name: string | null; firstName: string | null; lastName: string | null }[],
+	rows: readonly ({ id: string } & Omit<AuthUserDisplayNameInput, "email">)[],
 ): Map<string, string> {
 	return new Map(
 		rows.flatMap((row) => {

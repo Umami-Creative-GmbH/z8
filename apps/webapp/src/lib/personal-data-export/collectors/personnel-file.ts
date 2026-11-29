@@ -25,7 +25,7 @@ import {
 	type PersonalDataFile,
 	tablePart,
 } from "../collector";
-import { instantText, loadSubjectEmployee, loadActorNames, nameOf } from "../values";
+import { instantText, loadActorNames, loadSubjectEmployee, nameOf } from "../values";
 import { personnelFileFieldGuide } from "./personnel-file-fields";
 
 const CATEGORY = "personnel_file";
@@ -84,7 +84,7 @@ async function collectPersonnelFile(
 						),
 					);
 	const absenceDays = new Map(absences.map((absence) => [absence.id, absence]));
-	const userNames = await loadActorNames(
+	const actorNames = await loadActorNames(
 		database,
 		organizationId,
 		documents.flatMap((document) => [document.uploadedBy, document.updatedBy]),
@@ -111,8 +111,8 @@ async function collectPersonnelFile(
 			file_name: document.fileName,
 			mime_type: document.mimeType,
 			size_bytes: document.sizeBytes,
-			uploaded_by: nameOf(userNames, document.uploadedBy),
-			updated_by: nameOf(userNames, document.updatedBy),
+			uploaded_by: nameOf(actorNames, document.uploadedBy),
+			updated_by: nameOf(actorNames, document.updatedBy),
 			created_at: instantText(document.createdAt),
 			updated_at: instantText(document.updatedAt),
 			file: `${CATEGORY}/${path}`,

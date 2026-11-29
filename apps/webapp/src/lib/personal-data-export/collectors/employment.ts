@@ -88,11 +88,11 @@ import {
 	tablePart,
 } from "../collector";
 import {
+	actorNameLookup,
 	employeeNameLookup,
 	instantText,
 	PersonalDataSubjectNotFoundError,
 	plainDateText,
-	actorNameLookup,
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { employmentFieldGuide } from "./employment-fields";

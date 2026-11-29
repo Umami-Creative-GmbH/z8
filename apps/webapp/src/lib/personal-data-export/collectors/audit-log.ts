@@ -65,11 +65,11 @@ import {
 } from "../redaction";
 import { withoutStorageReferences } from "../storage-references";
 import {
+	actorNameLookup,
 	instantText,
 	jsonObject,
 	loadSubjectEmployee,
 	type NameLookup,
-	actorNameLookup,
 } from "../values";
 import { auditLogFieldGuide } from "./audit-log-fields";
 

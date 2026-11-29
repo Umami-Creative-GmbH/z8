@@ -11,6 +11,7 @@ import type { CollectedCategory, PersonalDataExportScope, PersonalDataRow } from
 
 const { db } = await import("@/db");
 const { auditLogCollector } = await import("./collectors/audit-log");
+const { absencesCollector } = await import("./collectors/absences");
 
 const ORG = "t2097-org";
 const OTHER_ORG = "t2097-other-org";
@@ -20,7 +21,10 @@ const ids = {
 	subject: "20970000-0000-4000-8000-000000000001",
 	outsider: "20970000-0000-4000-8000-000000000002",
 	departed: "20970000-0000-4000-8000-000000000003",
+	namelessEmployee: "20970000-0000-4000-8000-000000000004",
 	entry: "20970000-0000-4000-8000-0000000000a1",
+	category: "20970000-0000-4000-8000-0000000000a2",
+	absence: "20970000-0000-4000-8000-0000000000a3",
 } as const;
 
 const admin = integrationAdminPool();
@@ -134,6 +138,22 @@ describe("personal data export: actor names (#2097)", () => {
 		await seedUser("adminOnly", "Ari Admin");
 		await seedMember("adminOnly", ORG, "admin");
 		await actedOnSubject("adminOnly");
+
+		// A colleague without a name, named by employee id: approved the subject's absence.
+		await seedUser("namelessEmployee", "");
+		await seedEmployee("namelessEmployee", ids.namelessEmployee, ORG);
+		await seedMember("namelessEmployee", ORG);
+		await admin.query(
+			`insert into absence_category (id, organization_id, type, name, updated_at)
+			 values ($1, $2, 'vacation', 'Vacation', now())`,
+			[ids.category, ORG],
+		);
+		await admin.query(
+			`insert into absence_entry (id, employee_id, category_id, start_date, end_date, status, organization_id,
+			   approved_by, updated_at)
+			 values ($1, $2, $3, '2026-03-09', '2026-03-10', 'approved', $4, $5, now())`,
+			[ids.absence, ids.subject, ids.category, ORG, ids.namelessEmployee],
+		);
 	});
 
 	afterAll(cleanup);
@@ -159,6 +179,14 @@ describe("personal data export: actor names (#2097)", () => {
 
 		it(`names an admin who has no employee record (${kind} export)`, async () => {
 			expect((await performedBy(kind)).adminOnly).toBe("Ari Admin");
+		});
+
+		it(`leaves a nameless colleague named by employee id empty, never their email (${kind} export)`, async () => {
+			const collected = await absencesCollector.collect(db, scope(kind));
+			const [absence] = table(collected, "absences");
+			expect(absence?.id).toBe(ids.absence);
+			expect(absence?.approved_by).toBeNull();
+			expect(JSON.stringify(collected)).not.toContain(`${PREFIX}namelessEmployee@example.test`);
 		});
 	}
 });

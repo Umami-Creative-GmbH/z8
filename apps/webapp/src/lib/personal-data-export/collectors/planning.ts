@@ -26,11 +26,11 @@ import {
 	tablePart,
 } from "../collector";
 import {
+	actorNameLookup,
 	employeeNameLookup,
 	instantText,
 	loadSubjectEmployee,
 	plainDateText,
-	actorNameLookup,
 } from "../values";
 import { planningFieldGuide } from "./planning-fields";
 

@@ -36,7 +36,7 @@ import {
 	type PersonalDataRow,
 	tablePart,
 } from "../collector";
-import { instantText, loadSubjectEmployee, loadActorNames, nameOf } from "../values";
+import { instantText, loadActorNames, loadSubjectEmployee, nameOf } from "../values";
 import { positionStampsFieldGuide } from "./position-stamps-fields";
 
 const STAMP_COLUMNS = [

@@ -15,7 +15,7 @@ import { drivingLicenceHold, drivingLicenceRetention } from "@/db/schema/driving
 import { drivingLicenceTask } from "@/db/schema/driving-licence-tasks";
 import { drivingLicenceVerifierGrant } from "@/db/schema/driving-licence-verifiers";
 import { type PersonalDataCollector, tablePart } from "../collector";
-import { instantText, loadSubjectEmployee, actorNameLookup } from "../values";
+import { actorNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { drivingLicenceFieldGuide } from "./driving-licence-fields";
 
 /** Read-only personal data collection, independent of live verifier privileges or active employment.

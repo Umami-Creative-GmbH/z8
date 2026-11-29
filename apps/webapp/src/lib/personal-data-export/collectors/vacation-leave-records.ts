@@ -29,7 +29,7 @@ import {
 	type PersonalDataTablePart,
 	tablePart,
 } from "../collector";
-import { instantText, actorNameLookup } from "../values";
+import { actorNameLookup, instantText } from "../values";
 
 export async function collectVacationLeaveRecords(
 	database: PersonalDataExportDatabase,

@@ -57,14 +57,14 @@ import {
 	tablePart,
 } from "../collector";
 import {
+	actorNameLookup,
 	instantText,
 	jsonObject,
 	jsonText,
+	loadActorNames,
 	loadEmployeeNames,
 	loadSubjectEmployee,
-	loadActorNames,
 	nameOf,
-	actorNameLookup,
 } from "../values";
 import { timeFieldGuide } from "./time-fields";
 
@@ -494,7 +494,7 @@ async function collectComplianceParts(
 	const violationApprovers = violations.map(
 		(row) => stringField(jsonObject(row.details), "exceptionApprovedBy") ?? null,
 	);
-	const [userNames, employeeNames] = await Promise.all([
+	const [actorNames, employeeNames] = await Promise.all([
 		loadActorNames(
 			database,
 			organizationId,
@@ -529,7 +529,7 @@ async function collectComplianceParts(
 				actual_duration_minutes: row.actualDurationMinutes,
 				work_period_id: row.workPeriodId,
 				created_at: instantText(row.createdAt),
-				created_by: nameOf(userNames, row.createdBy),
+				created_by: nameOf(actorNames, row.createdBy),
 				updated_at: instantText(row.updatedAt),
 			})),
 		),
@@ -653,7 +653,7 @@ async function collectBalanceParts(
 			.orderBy(asc(balanceAdjustment.day), asc(balanceAdjustment.recordedAt)),
 	]);
 
-	const userNames = await loadActorNames(
+	const actorNames = await loadActorNames(
 		database,
 		organizationId,
 		adjustments.flatMap((row) => [row.recordedBy, row.cancelledBy]),
@@ -708,10 +708,10 @@ async function collectBalanceParts(
 				day: row.day,
 				minutes: row.minutes,
 				reason: row.reason,
-				recorded_by: nameOf(userNames, row.recordedBy),
+				recorded_by: nameOf(actorNames, row.recordedBy),
 				recorded_at: instantText(row.recordedAt),
 				cancelled_at: instantText(row.cancelledAt),
-				cancelled_by: nameOf(userNames, row.cancelledBy),
+				cancelled_by: nameOf(actorNames, row.cancelledBy),
 				cancellation_reason: row.cancellationReason,
 			})),
 		),

@@ -22,7 +22,7 @@ import {
 	type PersonalDataPart,
 	tablePart,
 } from "../collector";
-import { instantText, actorNameLookup } from "../values";
+import { actorNameLookup, instantText } from "../values";
 
 export async function collectWithheldEmploymentParts(
 	database: PersonalDataExportDatabase,

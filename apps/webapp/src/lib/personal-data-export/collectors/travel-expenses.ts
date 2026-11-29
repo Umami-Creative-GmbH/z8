@@ -49,7 +49,7 @@ import {
 	tablePart,
 } from "../collector";
 import { jsonWithoutStorageReferences } from "../storage-references";
-import { employeeNameLookup, instantText, loadSubjectEmployee, actorNameLookup } from "../values";
+import { actorNameLookup, employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { travelExpensesFieldGuide } from "./travel-expenses-fields";
 
 const CATEGORY = "travel_expenses";

@@ -35,7 +35,7 @@ import {
 	recordPart,
 	tablePart,
 } from "../collector";
-import { instantText, loadSubjectEmployee, loadActorNames, nameOf } from "../values";
+import { instantText, loadActorNames, loadSubjectEmployee, nameOf } from "../values";
 import { integrationsFieldGuide } from "./integrations-fields";
 
 const CALENDAR_COLUMNS = [
