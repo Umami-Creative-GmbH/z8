@@ -29,7 +29,7 @@ vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 const { db } = await import("@/db");
 const { parseInstant } = await import("@/lib/datetime/temporal-core");
 const { joinOrganization } = await import("./joining");
-const { joinMemberWithoutEmployee } = await import("./member-without-employee");
+const { joinMemberWithoutEmployee } = await import("./backfill");
 const { recordFollowUpDeactivation } = await import("../deactivation/follow-up-record");
 const { insertDeactivation } = await import("../receipts");
 const { createLifecycleDatabaseFixture } = await import("../testing/database.test.fixture");
