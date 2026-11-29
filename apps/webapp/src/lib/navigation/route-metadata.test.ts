@@ -156,6 +156,12 @@ describe("route metadata", () => {
 		expect(appPageOwnsHeading("/en/equipment/employees/id/detail")).toBe(false);
 		expect(appPageOwnsHeading("/en/settings/equipment")).toBe(true);
 	});
+	it("adopts the equipment item page heading without adopting its collection or descendants", () => {
+		expect(appPageOwnsHeading("/de/equipment/items/id")).toBe(true);
+		expect(appPageOwnsHeading("/en/equipment/items/id/")).toBe(true);
+		expect(appPageOwnsHeading("/en/equipment/items")).toBe(false);
+		expect(appPageOwnsHeading("/en/equipment/items/id/detail")).toBe(false);
+	});
 	it("adopts the employee equipment record heading without adopting its collection", () => {
 		expect(appPageOwnsHeading("/de/equipment/employees/id")).toBe(true);
 		expect(appPageOwnsHeading("/en/equipment/employees")).toBe(false);

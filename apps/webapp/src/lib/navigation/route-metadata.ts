@@ -133,6 +133,7 @@ export function appPageOwnsHeading(pathname: string): boolean {
 		) ||
 		/^\/equipment\/assignments\/[^/]+$/.test(path) ||
 		/^\/equipment\/employees\/[^/]+$/.test(path) ||
+		/^\/equipment\/items\/[^/]+$/.test(path) ||
 		/^\/team\/driving-licence\/[^/]+$/.test(path) ||
 		/^\/approvals\/review\/[^/]+\/[^/]+\/[^/]+$/.test(path) ||
 		/^\/approvals\/deputy-decisions\/[^/]+$/.test(path) ||

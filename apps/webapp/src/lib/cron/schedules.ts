@@ -70,6 +70,7 @@ const HIGH_RISK_CRON_JOBS = new Set<CronJobName>([
 	"cron:report-share-link-sweep",
 	"cron:personal-data-export-sweep",
 	"cron:vehicle-photo-cleanup",
+	"cron:equipment-photo-cleanup",
 	"cron:travel-expense-receipt-cleanup",
 	"cron:personnel-file-upload-cleanup",
 	"cron:personnel-file-document-request-retention",

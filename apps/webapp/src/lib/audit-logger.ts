@@ -411,6 +411,12 @@ export enum AuditAction {
 	VEHICLE_PHOTO_ADDED = "vehicle.photo_added",
 	VEHICLE_PHOTO_REMOVED = "vehicle.photo_removed",
 
+	// Equipment photos (#2104): who added or removed which photo, and cover choices.
+	// Entity is the photographed equipment type or item.
+	EQUIPMENT_PHOTO_ADDED = "equipment.photo_added",
+	EQUIPMENT_PHOTO_REMOVED = "equipment.photo_removed",
+	EQUIPMENT_PHOTO_COVER_CHOSEN = "equipment.photo_cover_chosen",
+
 	// Scheduled exports (#988): the schedule lifecycle and one entry per run. Automatic
 	// actions are attributed to the schedule owner.
 	SCHEDULED_EXPORT_CREATED = "scheduled_export.created",
