@@ -7,25 +7,10 @@
  * deleted when the employment ended, so none are exported for them.
  */
 
-import {
-	type EmergencyContactsExport,
-	readEmergencyContactsForExport,
-} from "@/lib/organization/emergency-contacts/export-read";
-import type {
-	PersonalDataExportDatabase,
-	PersonalDataExportScope,
-	PersonalDataPart,
-	PersonalDataRow,
-} from "../collector";
+import type { EmergencyContactsExport } from "@/lib/organization/emergency-contacts/export-read";
+import type { PersonalDataPart, PersonalDataRow } from "../collector";
 import { recordPart, tablePart } from "../collector";
 import { instantText, type NameLookup } from "../values";
-
-export function loadEmergencyContacts(
-	database: PersonalDataExportDatabase,
-	scope: PersonalDataExportScope,
-): Promise<EmergencyContactsExport> {
-	return readEmergencyContactsForExport(database, scope);
-}
 
 /** Every user named on the emergency contacts, for the name lookup. */
 export function emergencyContactsUserIds(stored: EmergencyContactsExport): (string | null)[] {
