@@ -330,6 +330,14 @@ _Avoid_: equipment item, stock category
 The organization's unique identifier for one individually tracked physical item, separate from its optional manufacturer serial number.
 _Avoid_: serial number, assignment identifier
 
+**Equipment photo**:
+An optional picture that helps people recognize an individually identified equipment item or an equipment type. It shows the equipment itself, never its condition at a handover, and is not part of any employee's equipment history.
+_Avoid_: condition photo, handover evidence, attachment
+
+**Equipment label**:
+A printed tag stuck to an individually identified equipment item, showing its equipment identifier and a QR code that opens the item in Z8 for people authorized to see it. It never names the holder and stays valid for the item's whole life.
+_Avoid_: asset tag, barcode, badge (that is a kiosk credential)
+
 **Equipment recovery**:
 A record of physically receiving equipment previously closed as lost or return waived, with its received condition. It supplements rather than erases the original decision.
 _Avoid_: loss reversal, return waiver, new assignment
