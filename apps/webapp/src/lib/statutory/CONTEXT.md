@@ -49,8 +49,8 @@ never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`)
 clock-out. A rolling window can be stricter than the period an employer applies.
 **Night worker** (§ 2 Abs. 5, § 6 Abs. 2 ArbZG, #2129): an employer-confirmed, effective-dated
 flag on employment history (`arbzg_night_worker`, with a contract template default), never derived
-from time entries; a single night shift does not make one. The status in effect on the window's
-closing Sunday picks the rule: a night worker's week is judged over the **night-worker window**
+from time entries; a single night shift does not make one. The status in effect on the week's
+last employee day (its closing Sunday, or the last day before a mid-week departure) picks the rule: a night worker's week is judged over the **night-worker window**
 (4 weeks, a statutory baseline) when that window holds **night work**, a shift with more than two
 hours of completed work between 23:00 and 06:00 of one night at the clock-in's stored offset (only
 night time inside the window counts). A **night-work shift** is recorded work, not a planned shift:

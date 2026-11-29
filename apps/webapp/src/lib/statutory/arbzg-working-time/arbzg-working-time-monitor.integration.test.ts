@@ -615,6 +615,41 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			expect(after?.finding.acknowledgement?.status).toBe("stale");
 		});
 
+		it("judges a night worker who leaves mid-week by the status on their last employee day", async () => {
+			const org = await onCall.organization("d");
+			const leaver = await employee(org, "leaver", { nightWorker: true });
+			// Employed from 2025 until Thursday 26 November 2026: no contract on the closing Sunday.
+			const period = await onCall.employmentPeriod(
+				org,
+				leaver,
+				"2025-01-01T00:00:00Z",
+				"2026-11-26T23:00:00Z",
+			);
+			await admin.query(
+				`UPDATE employee_employment_history SET employment_period_id = $2, valid_until = '2026-11-27',
+					valid_until_date = '2026-11-27'
+				 WHERE employee_id = $1`,
+				[leaver.employeeId, period],
+			);
+			await workOn(org, leaver, datesOf("2026-11-02", "2026-11-25", MON_FRI), "21:00", "07:00");
+
+			const [evaluation] = await evaluateArbzgWorkingTime(db, {
+				organizationId: org.id,
+				employeeIds: [leaver.employeeId],
+				weeks: { from: W48, toExclusive: "2026-11-30" },
+			});
+
+			expect(evaluation?.results).toEqual([
+				expect.objectContaining({
+					status: "judged",
+					subjectKey: W48_KEY,
+					rule: "night_worker",
+					windowWeeks: 4,
+					windowStart: "2026-11-02",
+				}),
+			]);
+		});
+
 		it("applies the night-worker status in effect on the window's closing Sunday, per organization", async () => {
 			const org = await onCall.organization("p");
 			const other = await onCall.organization("q");

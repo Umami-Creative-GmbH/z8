@@ -121,7 +121,7 @@ interface WeekRule {
 
 /**
  * Which rule judges an employee's week (§ 6 Abs. 2 ArbZG, #2129). A night worker confirmed on
- * employment history for the window's closing Sunday is judged by the night-worker window, but
+ * employment history for the week's last employee day is judged by the night-worker window, but
  * only while that window holds night work: without it (§ 6 Abs. 2 Satz 3) the standard window
  * applies, history requirement included. Null: no baseline covers the week.
  */
@@ -330,13 +330,13 @@ export async function evaluateArbzgWorkingTime(
 		const results: ArbzgWorkingTimeResult[] = [];
 		const findings: ArbzgWorkingTimeFinding[] = [];
 		for (const week of weeks) {
-			// The week's last employee day decides whether the ArbZG applies to it.
+			// The week's last employee day (its Sunday while still employed) decides whether the
+			// ArbZG applies to it and whether the employee is a night worker.
 			const lastEmployeeDay = daysOf(week.monday, week.monday.add({ weeks: 1 }))
 				.toReversed()
 				.find((day) => facts.get(day.toString())?.employed);
 			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
-			const sunday = week.monday.add({ days: 6 }).toString();
-			const nightWorker = contracts.get(sunday)?.arbzgNightWorker ?? false;
+			const nightWorker = contracts.get(lastEmployeeDay.toString())?.arbzgNightWorker ?? false;
 			const weekRule = weekRuleOf(week, nightWorker, (nightWindow) =>
 				hasNightWorkInWindow(employeePeriods, nightWindow),
 			);
@@ -423,7 +423,7 @@ function findingOf(
 	employeeId: string,
 	result: Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
 	facts: ReadonlyMap<string, ArbzgWorkingTimeDay>,
-	/** The night-worker status on the window's closing Sunday, whichever rule it led to. */
+	/** The night-worker status on the week's last employee day, whichever rule it led to. */
 	nightWorker: boolean,
 ): ArbzgWorkingTimeFinding {
 	const { subjectKey } = result;
