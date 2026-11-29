@@ -56,7 +56,7 @@ export async function requestChildChange(
 			fields: { reason: "reason_required" },
 		});
 	}
-	const today = (await organizationToday(database, input.organizationId, clock)).toString();
+	const today = await organizationToday(database, input.organizationId, clock);
 	// An addition is checked at once; a correction once its fields meet the recorded child.
 	const added: ChildValue | null = input.action === "add" ? checkedChild(input.value, today) : null;
 	const requester = await ownEmployee(database, input);

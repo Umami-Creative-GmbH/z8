@@ -3,8 +3,7 @@
  * #2107). Pure and client-safe: the form checks as the user types with the same
  * rules the emergency contacts module enforces before anything is stored.
  */
-
-export type Parsed<T, Code extends string> = { ok: true; value: T } | { ok: false; code: Code };
+import type { Parsed } from "@/lib/validations/parsed";
 
 /** Room for an international number with spaces; E.164 itself has at most 15 digits. */
 export const PHONE_NUMBER_MAX_LENGTH = 30;

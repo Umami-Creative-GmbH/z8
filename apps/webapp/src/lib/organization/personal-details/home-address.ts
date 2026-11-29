@@ -53,6 +53,24 @@ export type HomeAddressErrors = {
 
 export type HomeAddressRefusal = NonNullable<HomeAddressErrors[keyof HomeAddressErrors]>;
 
+/**
+ * An address in one line: street, additional line, postal code and city, then
+ * the country as `countryName` writes its code (the code itself by default).
+ */
+export function homeAddressLine(
+	address: HomeAddressValue,
+	countryName: (code: string) => string = (code) => code,
+): string {
+	return [
+		address.street,
+		address.additionalLine,
+		`${address.postalCode} ${address.city}`,
+		countryName(address.country),
+	]
+		.filter((line): line is string => line !== null)
+		.join(", ");
+}
+
 function optional(input: string | null | undefined): string | null {
 	const value = (input ?? "").trim();
 	return value === "" ? null : value;

@@ -1,6 +1,7 @@
 "use client";
 
 import { useTolgee, useTranslate } from "@tolgee/react";
+import { homeAddressLine } from "@/lib/organization/personal-details/home-address";
 import type {
 	HomeAddressView,
 	PersonalDetailsHistory,
@@ -18,15 +19,7 @@ export function useCountryName() {
 /** An address in one line: street, additional line, postal code and city, country. */
 export function useAddressLine() {
 	const countryName = useCountryName();
-	return (address: HomeAddressView) =>
-		[
-			address.street,
-			address.additionalLine,
-			`${address.postalCode} ${address.city}`,
-			countryName(address.country),
-		]
-			.filter((line): line is string => line !== null)
-			.join(", ");
+	return (address: HomeAddressView) => homeAddressLine(address, countryName);
 }
 
 /** The home address in force (#2108), as it would be written on an envelope, with its country. */

@@ -1,8 +1,15 @@
+import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
-import { CHILD_NAME_MAX_LENGTH, enteredChildChanges, parseChild, withChildChanges } from "./child";
+import {
+	CHILD_NAME_MAX_LENGTH,
+	childChangesOf,
+	enteredChildChanges,
+	parseChild,
+	withChildChanges,
+} from "./child";
 
 /** 28 November 2026 in the organization's timezone. */
-const TODAY = "2026-11-28";
+const TODAY = Temporal.PlainDate.from("2026-11-28");
 
 describe("parseChild", () => {
 	it("accepts a child with every field, names trimmed", () => {
@@ -67,7 +74,9 @@ describe("parseChild", () => {
 	});
 
 	it("takes a date of birth up to today in the organization's timezone, never a later day", () => {
-		expect(parseChild({ firstName: "Mia", dateOfBirth: TODAY }, TODAY)).toMatchObject({ ok: true });
+		expect(parseChild({ firstName: "Mia", dateOfBirth: TODAY.toString() }, TODAY)).toMatchObject({
+			ok: true,
+		});
 		expect(parseChild({ firstName: "Mia", dateOfBirth: "2026-11-29" }, TODAY)).toEqual({
 			ok: false,
 			errors: { dateOfBirth: "date_of_birth_future" },
@@ -114,6 +123,19 @@ describe("withChildChanges", () => {
 			lastName: "",
 			gender: null,
 		});
+	});
+});
+
+describe("childChangesOf", () => {
+	it("keeps only the child fields a correction enters, none it left out and nothing else", () => {
+		const entered = {
+			employeeId: "employee",
+			childId: "child",
+			firstName: "Lenna",
+			lastName: null,
+			dateOfBirth: undefined,
+		};
+		expect(childChangesOf(entered)).toEqual({ firstName: "Lenna", lastName: null });
 	});
 });
 

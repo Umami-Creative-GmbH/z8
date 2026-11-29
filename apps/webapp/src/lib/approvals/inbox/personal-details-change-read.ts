@@ -2,6 +2,8 @@ import { type SQL, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
 import { decidesPersonalDetailsSql } from "@/lib/organization/personal-details/access";
+import { childDisplayName } from "@/lib/organization/personal-details/child";
+import { homeAddressLine } from "@/lib/organization/personal-details/home-address";
 import { ConflictError, NotFoundError } from "@/lib/effect/errors";
 import type {
 	BankAccountView,
@@ -292,9 +294,22 @@ const CHILD_COPY = {
 	},
 } satisfies Record<string, ApprovalInboxLocalizedText>;
 
-/** A child in one line: first and last name, with the date of birth. */
-const childLine = (value: ChildValue) =>
-	`${[value.firstName, value.lastName].filter(Boolean).join(" ")} · ${value.dateOfBirth}`;
+/**
+ * A child in one line: first and last name, with the date of birth as a
+ * calendar day in the reader's language. The English text (`.fallback`) writes
+ * the day as recorded, as the card's other English texts do.
+ */
+const childLine = (value: ChildValue): ApprovalInboxLocalizedText => ({
+	key: "approvals:approvals.personalDetailsChange.child.line",
+	fallback: "{name} · {dateOfBirth}",
+	params: {
+		name: childDisplayName(value),
+		dateOfBirth: { kind: "plain_date", date: value.dateOfBirth },
+	},
+});
+
+/** The English one-line text of a child, for the summary's plain `detail`. */
+const childLineText = (value: ChildValue) => `${childDisplayName(value)} · ${value.dateOfBirth}`;
 
 function childRows(
 	heading: ApprovalInboxLocalizedText,
@@ -329,7 +344,7 @@ function childPresentation(card: PersonalDetailsChildRequestCard) {
 	if (card.action === "add" && card.proposed) {
 		return {
 			title,
-			detail: `— → ${childLine(card.proposed)}`,
+			detail: `— → ${childLineText(card.proposed)}`,
 			current: "—",
 			requested: childLine(card.proposed),
 			rows: childRows(COPY.requested, card.proposed),
@@ -338,7 +353,7 @@ function childPresentation(card: PersonalDetailsChildRequestCard) {
 	if (card.action === "correct" && card.current && card.proposed) {
 		return {
 			title,
-			detail: `${childLine(card.current)} → ${childLine(card.proposed)}`,
+			detail: `${childLineText(card.current)} → ${childLineText(card.proposed)}`,
 			current: childLine(card.current),
 			requested: childLine(card.proposed),
 			rows: [
@@ -351,7 +366,7 @@ function childPresentation(card: PersonalDetailsChildRequestCard) {
 	const child = card.current;
 	return {
 		title,
-		detail: child ? `${childLine(child)} → —` : "—",
+		detail: child ? `${childLineText(child)} → —` : "—",
 		current: child ? childLine(child) : "—",
 		requested: "—",
 		rows: [...removed, ...(child ? childRows(CHILD_COPY.child, child) : [])],
@@ -388,19 +403,13 @@ function insuranceRows(
 	];
 }
 
-/** An address in one line: street, additional line, postal code and city, country. */
-const addressLine = (value: HomeAddressView) =>
-	[value.street, value.additionalLine, `${value.postalCode} ${value.city}`, value.country]
-		.filter((part): part is string => part !== null)
-		.join(", ");
-
 function addressRows(
 	heading: ApprovalInboxLocalizedText,
 	address: HomeAddressView | null,
 ): Extract<ApprovalInboxDetailSection, { type: "key_value" }>["rows"] {
 	if (!address) return [{ label: heading, value: HOME_ADDRESS_COPY.none }];
 	return [
-		{ label: heading, value: addressLine(address) },
+		{ label: heading, value: homeAddressLine(address) },
 		{ label: HOME_ADDRESS_COPY.street, value: address.street ?? "—" },
 		{ label: HOME_ADDRESS_COPY.additionalLine, value: address.additionalLine ?? "—" },
 		{ label: HOME_ADDRESS_COPY.postalCode, value: address.postalCode },
@@ -444,9 +453,9 @@ function presentation(card: PersonalDetailsRequestCard): {
 	if (card.part === "home_address") {
 		return {
 			title: HOME_ADDRESS_COPY.title,
-			detail: `${card.current ? addressLine(card.current) : "—"} → ${addressLine(card.proposed)}`,
-			current: card.current ? addressLine(card.current) : HOME_ADDRESS_COPY.none,
-			requested: addressLine(card.proposed),
+			detail: `${card.current ? homeAddressLine(card.current) : "—"} → ${homeAddressLine(card.proposed)}`,
+			current: card.current ? homeAddressLine(card.current) : HOME_ADDRESS_COPY.none,
+			requested: homeAddressLine(card.proposed),
 			rows: [
 				...addressRows(COPY.current, card.current),
 				...addressRows(COPY.requested, card.proposed),

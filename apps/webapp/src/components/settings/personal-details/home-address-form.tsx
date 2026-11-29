@@ -23,6 +23,7 @@ import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import {
 	HOME_ADDRESS_COUNTRIES,
 	type HomeAddressErrors,
+	type HomeAddressInput,
 	parseHomeAddress,
 } from "@/lib/organization/personal-details/home-address";
 import { PERSONAL_DETAILS_REQUEST_REASON_MAX_LENGTH } from "@/lib/organization/personal-details/types";
@@ -31,13 +32,9 @@ import { formatCountry } from "@/lib/travel-expenses/country-name";
 import { fieldRefusalMessage } from "./personal-details-copy";
 import { usePersonalDetailsSubmit } from "./use-personal-details-submit";
 
-type HomeAddressFormValues = {
+/** Every address field as typed, a blank optional one as empty text. */
+type HomeAddressFormValues = Record<keyof HomeAddressInput, string> & {
 	validFrom: string;
-	street: string;
-	additionalLine: string;
-	postalCode: string;
-	city: string;
-	country: string;
 	/** Request mode only: the employee's optional note for the decider. */
 	reason: string;
 };
@@ -104,18 +101,11 @@ export function HomeAddressForm({
 			reason: "",
 		} satisfies HomeAddressFormValues as HomeAddressFormValues,
 		onSubmit: async ({ value }) => {
-			const address = {
-				validFrom: value.validFrom,
-				street: value.street,
-				additionalLine: value.additionalLine,
-				postalCode: value.postalCode,
-				city: value.city,
-				country: value.country,
-			};
+			const { reason, ...address } = value;
 			await submit(
 				async () =>
 					target.mode === "request"
-						? await requestOwnHomeAddressChange({ ...address, reason: value.reason })
+						? await requestOwnHomeAddressChange({ ...address, reason })
 						: await changeEmployeeHomeAddress({ ...address, employeeId: target.employeeId }),
 				{
 					saved: (data) =>
@@ -155,7 +145,7 @@ export function HomeAddressForm({
 	};
 
 	const textField = (
-		name: "street" | "additionalLine" | "postalCode" | "city",
+		name: Exclude<AddressField, "country">,
 		label: string,
 		options: { required?: boolean; autoComplete: string; maxLength: number; wide?: boolean },
 	) => (

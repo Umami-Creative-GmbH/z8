@@ -39,9 +39,14 @@ export type ChildErrors = {
 
 export type ChildRefusal = NonNullable<ChildErrors[keyof ChildErrors]>;
 
+/** A child's name as shown: the first name, then the last name when one is recorded. */
+export function childDisplayName(child: Pick<ChildValue, "firstName" | "lastName">): string {
+	return [child.firstName, child.lastName].filter(Boolean).join(" ");
+}
+
 function dateOfBirthError(
 	input: string,
-	today: string,
+	today: Temporal.PlainDate,
 ): { error: ChildErrors["dateOfBirth"] } | { value: string } {
 	if (input === "") return { error: "date_of_birth_required" };
 	if (!/^\d{4}-\d{2}-\d{2}$/.test(input)) return { error: "date_of_birth_invalid" };
@@ -51,7 +56,7 @@ function dateOfBirthError(
 	} catch {
 		return { error: "date_of_birth_invalid" };
 	}
-	if (Temporal.PlainDate.compare(day, Temporal.PlainDate.from(today)) > 0) {
+	if (Temporal.PlainDate.compare(day, today) > 0) {
 		return { error: "date_of_birth_future" };
 	}
 	return { value: day.toString() };
@@ -59,12 +64,12 @@ function dateOfBirthError(
 
 /**
  * Checks a child: a first name, a date of birth that is not after `today` (today
- * in the organization's timezone, YYYY-MM-DD), an optional last name and an
- * optional gender from the employee gender values.
+ * in the organization's timezone), an optional last name and an optional gender
+ * from the employee gender values.
  */
 export function parseChild(
 	input: ChildInput,
-	today: string,
+	today: Temporal.PlainDate,
 ): { ok: true; value: ChildValue } | { ok: false; errors: ChildErrors } {
 	const firstName = (input.firstName ?? "").trim();
 	const lastName = (input.lastName ?? "").trim();
@@ -98,14 +103,22 @@ export type ChildChanges = Partial<ChildInput>;
 
 const CHILD_FIELDS = ["firstName", "lastName", "dateOfBirth", "gender"] as const;
 
+/**
+ * The child fields a correction enters, and none it left out: a field given as
+ * `undefined` is left out, and anything that is not a child field is dropped.
+ */
+export function childChangesOf(input: ChildChanges): ChildChanges {
+	const changes: ChildChanges = {};
+	for (const key of CHILD_FIELDS) {
+		const value = input[key];
+		if (value !== undefined) Object.assign(changes, { [key]: value });
+	}
+	return changes;
+}
+
 /** The recorded child with a correction's fields entered over it, to check as a whole. */
 export function withChildChanges(recorded: ChildValue, changes: ChildChanges): ChildInput {
-	const merged: ChildInput = { ...recorded };
-	for (const key of CHILD_FIELDS) {
-		const value = changes[key];
-		if (value !== undefined) Object.assign(merged, { [key]: value });
-	}
-	return merged;
+	return { ...recorded, ...childChangesOf(changes) };
 }
 
 type ChildFormFields = Record<(typeof CHILD_FIELDS)[number], string>;

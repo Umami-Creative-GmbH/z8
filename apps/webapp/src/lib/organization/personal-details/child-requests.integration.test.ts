@@ -563,6 +563,26 @@ describe("child requests", () => {
 			);
 		});
 
+		it("gives the date of birth in the one-line change as a calendar day, for the viewer's language", async () => {
+			const lena = await record(worker, LENA);
+			await request(worker, {
+				action: "correct",
+				childId: lena,
+				changes: { ...LENA, firstName: "Lenna" },
+			});
+
+			const { item } = await shownTo(admin, "Correct a child");
+			const line = (name: string) => ({
+				key: "approvals:approvals.personalDetailsChange.child.line",
+				fallback: "{name} · {dateOfBirth}",
+				params: { name, dateOfBirth: { kind: "plain_date", date: "2019-04-03" } },
+			});
+			expect(item.summary.localized?.detail?.params).toEqual({
+				current: line("Lena Mustermann"),
+				requested: line("Lenna Mustermann"),
+			});
+		});
+
 		it("shows a removal's child and reason, and lets a removed child's request only be rejected", async () => {
 			const lena = await record(worker, LENA);
 			await request(worker, { action: "remove", childId: lena, reason: "Entered twice" });
