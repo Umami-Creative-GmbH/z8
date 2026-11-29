@@ -38,7 +38,7 @@ Ending someone's employment at once, without scheduling a departure. It has the 
 _Avoid_: disabling, suspension, archiving an employee
 
 **Employment ending**:
-What ends of everything an employee holds when their employment ends, whatever the cause (a departure taking effect or a deactivation): their equipment responsibility, driving authorizations, officer and verifier grants, open document requests, open personal details change requests, kiosk badges and fobs, report share links and deputy duties. Each area ends its own part, in a fixed order, and records what it ended, which the reactivation checklist lists for granting again. Ending twice ends nothing more.
+What ends of everything an employee holds when their employment ends, whatever the cause (a departure taking effect or a deactivation): their equipment responsibility, driving authorizations, officer and verifier grants, open document requests, open personal details change requests, emergency contacts and private phone number, kiosk badges and fobs, report share links and deputy duties. Each area ends its own part, in a fixed order, and records what it ended, which the reactivation checklist lists for granting again. Ending twice ends nothing more.
 _Avoid_: access ends, offboarding cleanup, revoking access
 
 **Follow-up deactivation**:
@@ -54,7 +54,7 @@ A user coming onto an organization's current roster through an approved membersh
 _Avoid_: onboarding, provisioning, admission, enrollment
 
 **Birthday**:
-An employee's date of birth as one organization records it, if any; an employee of several organizations has a separate one in each. Only the employee and org admins see the full date; the rest of the current roster sees its day and month.
+An employee's date of birth as one organization records it, if any; an employee of several organizations has a separate one in each. Only the employee and org admins see the full date; the rest of the current roster sees its day and month. It is only ever an employee's: a child's is a **child's date of birth**.
 _Avoid_: date of birth, DOB, birth date
 
 ### Organization access
@@ -167,7 +167,7 @@ A contract balance mode (`trust_based`) under which working days contribute exac
 ### Personal details
 
 **Personal details**:
-An employee's bank account and health insurance as one organization records them. Each is valid from a date, so the details in force on any day can be read back; an employee of several organizations has separate ones in each. Either can be changed or ended from a date, but only those who may decide a personal details change request can end one. Whoever changes them, the employee is told.
+An employee's bank account, health insurance, home address and children as one organization records them; an employee of several organizations has separate ones in each. The bank account, health insurance and home address are each valid from a date, so the ones in force on any day can be read back, and each can be changed or ended from a date, but only those who may decide a personal details change request can end one. Children are recorded as they are now, one by one. Whoever changes any of them, the employee is told.
 _Avoid_: master data, Stammdaten, profile, employee info, personal data (that is what a personal data export holds)
 
 **Bank account**:
@@ -178,8 +178,28 @@ _Avoid_: bank details, Bankverbindung, payment details
 Whether an employee is insured statutorily or privately, and with which insurer. A statutory insurer is picked from the list of statutory health insurers, or named when it is missing from that list; a private insurer is named. An insurer stays recorded as it was when picked, even after it merges or leaves the list, and one that has left can no longer be picked. External contractors have none; an employee who becomes one keeps their past health insurance, shown again if they become an employee once more.
 _Avoid_: Krankenkasse (that is a statutory insurer), insurer (that is only who insures)
 
+**Home address**:
+The postal address an employee lives at: street and house number, an optional additional line, postal code, city and country. Addresses outside Germany are accepted. An employee has one home address at a time, and a move changes all of it together from one date. Only the employee and those who may decide a personal details change request see it.
+_Avoid_: postal address, private address, residence, Anschrift, Wohnadresse
+
+**Child**:
+A child of an employee, recorded so that absences for a sick child and other family-related matters can be handled: a first name and a child's date of birth, and optionally a gender. Each child is recorded on its own, so correcting one never touches another, and stays recorded whatever its age until it is removed, with a reason such as having been recorded by mistake. Only the employee and those who may decide a personal details change request see an employee's children. External contractors have none; an employee who becomes one keeps their recorded children, shown again if they become an employee once more.
+_Avoid_: dependant, family member, Kind, children list
+
+**Emergency contact**:
+A person to call if something happens to an employee at work: their name, how they relate to the employee and a phone number; an employee may have up to two. It is not part of personal details: the employee changes it directly, without a request, and org admins may too. The employee, their managers, the team leads of their teams and org admins see it; payroll access alone does not. It is deleted when the employee's employment ends, and a reactivation does not bring it back.
+_Avoid_: next of kin, ICE contact, Notfallkontakt
+
+**Private phone number**:
+A phone number an employee chooses to give their organization for reaching them outside work channels. Like an emergency contact, it is not part of personal details: the employee changes it directly, and the same people see it.
+_Avoid_: mobile number, personal phone, contact details
+
+**Child's date of birth**:
+The day a child was born, as the employee's organization records it. Unlike an employee's birthday, it is never shown to the current roster.
+_Avoid_: birthday (that is an employee's), child birthday
+
 **Personal details change request**:
-An employee's request to change their own bank account or health insurance from today or a later date. It changes nothing until an org admin, or someone whose payroll access covers the employee, approves it as asked or rejects it with a reason; no one decides their own, and managing the employee gives no right to decide it. Those who may decide requests change their own details only by request too; when no one else may decide it, their request is approved at once. An employee has at most one open request for each of the two, and may withdraw it while it is open. Changing the details from an earlier date is left to those who may decide requests, who change them directly. External contractors cannot request a health insurance change; a health insurance request of an employee who has since become one cannot be approved, only rejected or withdrawn.
+An employee's request to change their own bank account, health insurance or home address from today or a later date, or to add, correct or remove one of their children. It changes nothing until an org admin, or someone whose payroll access covers the employee, approves it as asked or rejects it with a reason; no one decides their own, and managing the employee gives no right to decide it. Those who may decide requests change their own details only by request too; when no one else may decide it, their request is approved at once. An employee has at most one open request for each of their bank account, health insurance and home address and for each recorded child, but may have several open requests to add a child, and may withdraw any of them while it is open. Changing the details from an earlier date is left to those who may decide requests, who change them directly. External contractors cannot request a health insurance change or any change to children; such a request of an employee who has since become one cannot be approved, only rejected or withdrawn.
 _Avoid_: change request (on its own; absences have their own), profile update, self-service edit
 
 ### Personal data
@@ -403,3 +423,4 @@ _Avoid_: rehearsal record, test data
 - [A primary team is always a team membership, and changing it moves the employee](./docs/adr/0010-primary-team-is-always-a-team-membership.md): why every write keeps the primary team among the memberships instead of readers combining both, and why changing the Team field is a move.
 - [Going live is checked, never staged](./docs/adr/0007-going-live-is-checked-never-staged.md): why go-live checks are worked out live, the go-live rehearsal writes nothing, there is no test-employee mode, and manual confirmations carry configuration fingerprints.
 - [Joining is one module, and SCIM provisioning stays outside it](./docs/adr/0012-joining-is-one-module-and-scim-provisioning-stays-outside-it.md): why every way into an organization joins through one module in the membership's transaction, and why SCIM provisioning stays a second writer of employees.
+- [Children are separate records, not a dated part of personal details](./docs/adr/0015-children-are-separate-records-not-a-dated-part.md): why each child is its own record with one open request per child, while the other parts of personal details keep a valid-from history.
