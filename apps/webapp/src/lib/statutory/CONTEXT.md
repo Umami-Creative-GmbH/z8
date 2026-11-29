@@ -51,9 +51,12 @@ clock-out. A rolling window can be stricter than the period an employer applies.
 flag on employment history (`arbzg_night_worker`, with a contract template default), never derived
 from time entries; a single night shift does not make one. The status in effect on the window's
 closing Sunday picks the rule: a night worker's week is judged over the **night-worker window**
-(4 weeks, a statutory baseline) when that window holds **night work**, a night with more than two
-hours of completed work between 23:00 and 06:00 at the clock-in's stored offset (breaks split no
-night; only night time inside the window counts). Without night work the standard window applies,
+(4 weeks, a statutory baseline) when that window holds **night work**, a shift with more than two
+hours of completed work between 23:00 and 06:00 of one night at the clock-in's stored offset (only
+night time inside the window counts). A **night-work shift** is recorded work, not a planned shift:
+completed periods whose gap to the work before them is under two hours are one shift, so night
+minutes add up across its breaks; a gap of two hours or more starts a new shift, and two shifts of
+one night never add up. Without night work the standard window applies,
 history requirement included (§ 6 Abs. 2 Satz 3). The finding names its rule.
 _Avoid_: calling every employee with a night shift a night worker
 _Avoid_: calling the 48-hour week a statutory weekly limit

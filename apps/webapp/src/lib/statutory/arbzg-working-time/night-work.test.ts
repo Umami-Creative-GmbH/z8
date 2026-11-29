@@ -44,6 +44,33 @@ describe("night work in a night-worker window (§ 2 Abs. 4, § 6 Abs. 2 Satz 3 A
 		).toBe(true);
 	});
 
+	it("does not add up two separate shifts of the same night", () => {
+		// 23:00–00:15 and 04:00–05:00 local: 75 + 60 night minutes, but 3 h 45 min apart, so
+		// neither shift has more than two hours of night time.
+		expect(
+			hasNightWorkInWindow(
+				[
+					period("2026-11-10T22:00:00Z", "2026-11-10T23:15:00Z"),
+					period("2026-11-11T03:00:00Z", "2026-11-11T04:00:00Z"),
+				],
+				WINDOW,
+			),
+		).toBe(false);
+	});
+
+	it("keeps work after a break of just under two hours in the same shift", () => {
+		// 23:00–00:15 and 02:14–03:14 local: a 119-minute break, 75 + 60 night minutes.
+		expect(
+			hasNightWorkInWindow(
+				[
+					period("2026-11-10T22:00:00Z", "2026-11-10T23:15:00Z"),
+					period("2026-11-11T01:14:00Z", "2026-11-11T02:14:00Z"),
+				],
+				WINDOW,
+			),
+		).toBe(true);
+	});
+
 	it("does not add up night time of different nights", () => {
 		// Two nights with 90 minutes of night time each.
 		expect(
