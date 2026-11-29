@@ -2385,6 +2385,7 @@
       "accessPayrollOfficers": "Payroll access (your working time and absences, exported for payroll):",
       "accessPayrollTeam": "your team",
       "accessPersonnelFileOfficers": "Personnel file officers (the documents in your personnel file of these categories):",
+      "accessSevereDisabilityStatus": "Severe disability status, besides owners and administrators (the periods of a recognised severe disability, if any are recorded for you):",
       "accessTitle": "Who can access your data",
       "category": {
         "absences": "Your absences, vacation allowances and vacation adjustments.",
@@ -2467,6 +2468,11 @@
             "summary": "The vacation policies that apply to you: assigned to you, to your teams, or the organization's default.",
             "validFrom": "The first day the policy applies (YYYY-MM-DD).",
             "validUntil": "The last day the policy applies (YYYY-MM-DD); empty while it applies."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
+            "validFrom": "The first day the status applies (YYYY-MM-DD).",
+            "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
           }
         },
         "account": {

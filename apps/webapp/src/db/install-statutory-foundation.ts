@@ -23,6 +23,13 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 				"utf8",
 			),
 		);
+		// The severe disability periods' overlap exclusion (#2138); push creates the table without it.
+		await client.query(
+			await readFile(
+				new URL("../../drizzle/0365_employee_severe_disability_period.sql", import.meta.url),
+				"utf8",
+			),
+		);
 		await client.query("COMMIT");
 	} catch (error) {
 		await client.query("ROLLBACK");

@@ -46,6 +46,7 @@ import {
 	workPeriod,
 	workPolicyViolation,
 } from "@/db/schema";
+import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
 import { AuditAction } from "@/lib/audit-logger";
 import { PERSONNEL_FILE_AUDIT_ENTITY_TYPE } from "@/lib/personnel-file/audit";
 import { isUuid } from "@/lib/validations/uuid";
@@ -223,6 +224,10 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
 	AuditAction.EMERGENCY_CONTACTS_CHANGED,
 	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
+	// Severe disability periods (#2138): dates only, of the employee's own record.
+	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_REMOVED,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
@@ -326,6 +331,10 @@ async function collectAuditLog(
 		if (row.performedBy !== userId) {
 			// Someone else's action: it matched by being about the employee.
 			about.push(row);
+			continue;
+		}
+		// A colleague's severe disability record stays out, even as an opaque action (#2138).
+		if (row.entityType === SEVERE_DISABILITY_AUDIT_ENTITY_TYPE && row.employeeId !== employeeId) {
 			continue;
 		}
 		const subject = subjectOf(row, employeeId, owners);

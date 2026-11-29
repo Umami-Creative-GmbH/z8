@@ -20,6 +20,10 @@
  *   current team, with what each covers. Unlike the payroll resolver, a
  *   former employee stays covered (#811 decision), so their README still
  *   lists who has access.
+ * - Severe disability status (#2138): custom-role holders of its permission,
+ *   whether or not anything is recorded for the employee.
+ * - Severe disability status (#2138): custom-role holders of its permission,
+ *   listed whether or not anything is recorded for the employee.
  * - Expense officers: grants covering the employee by scope, named employee,
  *   current team or a team recorded at the approval of one of their reports
  *   or legacy claims.
@@ -44,6 +48,7 @@ import {
 	travelExpenseReport,
 } from "@/db/schema";
 import { drivingLicenceVerifierGrant } from "@/db/schema/driving-licence-verifiers";
+import { listSevereDisabilityPermissionGrantees } from "@/lib/absences/severe-disability/access";
 import { AUDIT_LOG_RETENTION_DAYS } from "@/lib/audit/retention";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { hasOrganizationRole } from "@/lib/auth/organization-role";
@@ -146,6 +151,7 @@ export async function loadPersonalDataReadmeFacts(
 		expenseOfficers,
 		documentYears,
 		drivingLicenceVerifiers,
+		severeDisabilityStatusHolders,
 	] = await Promise.all([
 		loadOwnersAndAdmins(database, { organizationId, employeeId, now }),
 		loadManagers(database, { organizationId, employeeId, teamIds, people }),
@@ -169,6 +175,7 @@ export async function loadPersonalDataReadmeFacts(
 			now,
 			people,
 		}),
+		loadSevereDisabilityStatusHolders(database, { organizationId, people }),
 	]);
 	return {
 		access: {
@@ -178,6 +185,7 @@ export async function loadPersonalDataReadmeFacts(
 			payrollOfficers,
 			expenseOfficers,
 			drivingLicenceVerifiers,
+			severeDisabilityStatusHolders,
 		},
 		retention: { documentYears, auditLogDays: AUDIT_LOG_RETENTION_DAYS },
 	};
@@ -228,6 +236,16 @@ async function loadOwnersAndAdmins(
 }
 
 type People = (employeeIds: Iterable<string>) => Promise<Map<string, Person>>;
+
+/** Custom-role holders of the severe disability permission (#2138); owners and admins are listed as such. */
+async function loadSevereDisabilityStatusHolders(
+	database: PersonalDataExportDatabase,
+	input: { organizationId: string; people: People },
+): Promise<NonNullable<PersonalDataReadmeAccess["severeDisabilityStatusHolders"]>> {
+	const employeeIds = await listSevereDisabilityPermissionGrantees(database, input);
+	const found = await input.people(employeeIds);
+	return byName([...found.values()].map((person) => ({ name: person.name })));
+}
 
 async function loadManagers(
 	database: PersonalDataExportDatabase,

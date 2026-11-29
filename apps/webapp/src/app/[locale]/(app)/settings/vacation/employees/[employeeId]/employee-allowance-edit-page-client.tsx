@@ -17,6 +17,7 @@ import { useViewRefresh } from "@/components/providers/view-refresh-provider";
 import { SettingsLoadError } from "@/components/settings/settings-load-error";
 import { EmployeeIncapacityReviewsCard } from "@/components/settings/vacation/employee-incapacity-reviews";
 import { EmployeeLeaveNoticesCard } from "@/components/settings/vacation/employee-leave-notices";
+import { SevereDisabilityStatusCard } from "@/components/settings/vacation/severe-disability-status";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -581,6 +582,10 @@ export function EmployeeAllowanceEditPageClient({
 				</div>
 				<div className="min-w-0 empty:hidden lg:col-span-3">
 					<EmployeeIncapacityReviewsCard employeeId={employeeId} onRecorded={reload} />
+				</div>
+				{/* Only holders of the severe disability permission see it (#2138); hidden otherwise. */}
+				<div className="min-w-0 empty:hidden lg:col-span-3">
+					<SevereDisabilityStatusCard employeeId={employeeId} onChanged={reload} />
 				</div>
 			</div>
 			</div>

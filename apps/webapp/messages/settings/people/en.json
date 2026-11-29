@@ -1717,6 +1717,14 @@
         "deleted": "Role deleted",
         "removed": "Role removed",
         "updated": "Role updated"
+      },
+      "permissions": {
+        "manage": {
+          "SevereDisabilityStatus": {
+            "description": "See, record, change and delete the periods of an employee's recognised severe disability (§ 208 SGB IX) and their history. Nobody without it learns that such a record exists.",
+            "label": "Manage Severe Disability Status"
+          }
+        }
       }
     },
     "skills": {

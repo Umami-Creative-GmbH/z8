@@ -1717,6 +1717,14 @@
         "deleted": "Rolle gelöscht",
         "removed": "Rolle entfernt",
         "updated": "Rolle aktualisiert"
+      },
+      "permissions": {
+        "manage": {
+          "SevereDisabilityStatus": {
+            "description": "Zeiträume einer anerkannten Schwerbehinderung (§ 208 SGB IX) und ihren Verlauf sehen, erfassen, ändern und löschen. Wer diese Berechtigung nicht hat, erfährt nicht, dass ein solcher Eintrag existiert.",
+            "label": "Schwerbehindertenstatus verwalten"
+          }
+        }
       }
     },
     "skills": {

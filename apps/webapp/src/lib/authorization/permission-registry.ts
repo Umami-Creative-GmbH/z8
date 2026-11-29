@@ -173,6 +173,15 @@ const PERMISSION_DEFINITIONS: Record<string, PermissionDefinitionInput> = {
 		description:
 			"See the positions recorded with other employees' clock events on a work period's detail. Every view is logged for the employee.",
 	},
+	// Owners and admins hold it by their membership role; managers never by theirs (#2138).
+	"manage:SevereDisabilityStatus": {
+		action: "manage",
+		subject: "SevereDisabilityStatus",
+		category: "time_tracking",
+		label: "Manage Severe Disability Status",
+		description:
+			"See, record, change and delete the periods of an employee's recognised severe disability (§ 208 SGB IX) and their history. Nobody without it learns that such a record exists.",
+	},
 	"manage:Surcharge": {
 		action: "manage",
 		subject: "Surcharge",

@@ -591,6 +591,9 @@ export const queryKeys = {
 		notices: (employeeId: string) => ["vacation-leave", "notices", employeeId] as const,
 		/** The signed-in employee's delivered Z8 leave notices (#2083). */
 		myNotices: ["vacation-leave", "my-notices"] as const,
+		/** An employee's severe disability periods and their history (#2138). */
+		severeDisability: (employeeId: string) =>
+			["vacation-leave", "severe-disability", employeeId] as const,
 	},
 
 	// Vacation policy assignments (policies to org/team/employee)
