@@ -132,6 +132,27 @@ describe("NotificationSettings", () => {
 		});
 	});
 
+	it.each([
+		"Personal details changed",
+		"Emergency contacts changed",
+	])("shows only the inbox and email for %s, the channels it is always delivered on", (label) => {
+		mockNotificationPreferences({
+			in_app: true,
+			push: true,
+			email: true,
+			teams: true,
+			telegram: true,
+			discord: true,
+			slack: true,
+		});
+		render(<NotificationSettings />);
+
+		const row = screen.getByText(label).parentElement as HTMLElement;
+		expect(within(row).getByText("Always delivered to your inbox")).toBeTruthy();
+		expect(within(row).getByText("Always sent by email")).toBeTruthy();
+		expect(within(row).queryAllByRole("switch")).toHaveLength(0);
+	});
+
 	it("retries a failed preferences load in place", () => {
 		const refetch = vi.fn();
 		mockNotificationPreferences(

@@ -158,7 +158,7 @@ function noticeContent(change: PersonalDetailsChange) {
  */
 function buildPersonalDetailsChangedNotice(
 	change: PersonalDetailsChange,
-): CreateNotificationParams {
+): CreateNotificationParams & { type: "personal_details_changed" } {
 	const content = noticeContent(change);
 	return {
 		userId: change.employeeUserId,
@@ -194,8 +194,32 @@ export async function recordPersonalDetailsChangedNotice(
 ): Promise<PendingChangedEmail> {
 	const notice = buildPersonalDetailsChangedNotice(change);
 	await insertInAppNotification(notice, tx as Parameters<typeof insertInAppNotification>[1]);
+	return recordChangedEmail(
+		tx,
+		{ employeeId: change.employeeId, changeId: change.changeId, notice },
+		now,
+	);
+}
+
+/**
+ * Records an email delivery of a mandatory changed notice inside the change's
+ * own transaction, one per change (`changeId`): sent by
+ * `deliverPersonalDetailsChangedEmail` after commit and retried by
+ * `retryPersonalDetailsChangedEmails` until it is sent. The emergency contacts
+ * module (#2110) records its notice through this too.
+ */
+export async function recordChangedEmail(
+	tx: Writer,
+	input: {
+		employeeId: string;
+		changeId: string;
+		notice: CreateNotificationParams & { type: PersonalDetailsChangedEmailNotice["type"] };
+	},
+	now: Instant,
+): Promise<PendingChangedEmail> {
+	const { notice } = input;
 	const email: PersonalDetailsChangedEmailNotice = {
-		type: "personal_details_changed",
+		type: notice.type,
 		title: notice.title,
 		message: notice.message,
 		actionUrl: notice.actionUrl ?? null,
@@ -204,17 +228,17 @@ export async function recordPersonalDetailsChangedNotice(
 	const [row] = await tx
 		.insert(personalDetailsChangedEmail)
 		.values({
-			organizationId: change.organizationId,
-			employeeId: change.employeeId,
-			recipientUserId: change.employeeUserId,
-			changeId: change.changeId,
+			organizationId: notice.organizationId,
+			employeeId: input.employeeId,
+			recipientUserId: notice.userId,
+			changeId: input.changeId,
 			notice: email,
 			availableAt: dateFromInstant(now),
 			createdAt: dateFromInstant(now),
 		})
 		.returning({ id: personalDetailsChangedEmail.id });
-	if (!row) throw new Error("The personal details changed email was not recorded");
-	return { organizationId: change.organizationId, id: row.id };
+	if (!row) throw new Error("The changed notice email was not recorded");
+	return { organizationId: notice.organizationId, id: row.id };
 }
 
 /** How long an attempt holds its delivery; one that never settled is tried again after it. */

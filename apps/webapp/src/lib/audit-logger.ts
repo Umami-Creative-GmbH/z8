@@ -268,6 +268,11 @@ export enum AuditAction {
 	PERSONAL_DETAILS_REQUEST_REJECTED = "personal_details.request_rejected",
 	PERSONAL_DETAILS_REQUEST_CANCELLED = "personal_details.request_cancelled",
 
+	// Emergency contacts and private phone number (#2110, spec #2107): who changed which kind
+	// of entry for whom (counts and an outcome), never names, relationships or phone numbers
+	EMERGENCY_CONTACTS_CHANGED = "emergency_contacts.changed",
+	PRIVATE_PHONE_NUMBER_CHANGED = "private_phone_number.changed",
+
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",
 	GO_LIVE_EXCLUSION_CREATED = "go_live.exclusion_created",
