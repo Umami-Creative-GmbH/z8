@@ -19,6 +19,7 @@ import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import {
 	dateFromInstant,
 	type Instant,
+	instantFromDate,
 	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
@@ -34,7 +35,10 @@ import {
 import { employeePayrollWindow } from "@/lib/payroll-allocation/protected-minutes";
 import { completedWorkPeriodCondition } from "@/lib/reports/completed-work";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import { allocateTrackedDailyWorkMinutes } from "@/lib/work-balance/tracked-work";
+import {
+	allocateTrackedDailyWorkMinutes,
+	IntervalReconciliationError,
+} from "@/lib/work-balance/tracked-work";
 import {
 	attachAcknowledgementStates,
 	recordStatutoryAcknowledgement,
@@ -246,17 +250,10 @@ export async function evaluateArbzgWorkingTime(
 		const contracts = contractsByEmployee.get(employeeId) ?? new Map();
 		const birthday = birthdays.get(employeeId) ?? null;
 		const releasedDays = released.get(employeeId);
-		// One unresolvable record (stored minutes that disagree with its interval) leaves only this
-		// employee's weeks unjudged, never the rest of the roster.
-		let minutesByDate: ReadonlyMap<string, number> | null;
-		try {
-			minutesByDate = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
-				startDate: fromKey,
-				throughDate: lastKey,
-			});
-		} catch {
-			minutesByDate = null;
-		}
+		const worked = workedMinutesByDate(periodsByEmployee.get(employeeId) ?? [], {
+			startDate: fromKey,
+			throughDate: lastKey,
+		});
 		const facts = new Map<string, ArbzgWorkingTimeDay>();
 		for (const day of days) {
 			const date = day.toString();
@@ -273,7 +270,7 @@ export async function evaluateArbzgWorkingTime(
 						: releasedDays?.partialAbsenceDays.has(date)
 							? "partial_day"
 							: "full_day",
-				workedMinutes: minutesByDate?.get(date) ?? 0,
+				workedMinutes: worked.minutesByDate.get(date) ?? 0,
 			});
 		}
 
@@ -285,11 +282,15 @@ export async function evaluateArbzgWorkingTime(
 				.toReversed()
 				.find((day) => facts.get(day.toString())?.employed);
 			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
-			if (minutesByDate === null) {
-				results.push({
-					...arbzgWorkingTimeWindowOf({ ...week, weekStart: week.monday }),
-					status: "unresolvable_records",
-				});
+			// An unresolvable record (stored minutes that disagree with its interval) leaves only
+			// the weeks whose window holds it unjudged, never the employee's other weeks.
+			const window = arbzgWorkingTimeWindowOf({ ...week, weekStart: week.monday });
+			if (
+				[...worked.unresolvableDates].some(
+					(date) => date >= window.windowStart && date <= window.windowEnd,
+				)
+			) {
+				results.push({ ...window, status: "unresolvable_records" });
 				continue;
 			}
 			const result = judgeArbzgWorkingTimeWindow({
@@ -310,7 +311,8 @@ export async function evaluateArbzgWorkingTime(
 
 /**
  * Completed minutes per employee-local day by the payroll credit rule, each work period allocated
- * at its clock-in's stored offset.
+ * at its clock-in's stored offset. A period the rule cannot allocate (an interval reconciliation)
+ * adds nothing and marks the days it touches unresolvable instead.
  */
 function workedMinutesByDate(
 	periods: readonly {
@@ -320,18 +322,41 @@ function workedMinutesByDate(
 		readonly offsetMinutes: number;
 	}[],
 	range: { readonly startDate: string; readonly throughDate: string },
-): Map<string, number> {
-	const total = new Map<string, number>();
-	for (const [offsetMinutes, own] of Map.groupBy(periods, (period) => period.offsetMinutes)) {
-		const { minutesByDate } = allocateTrackedDailyWorkMinutes(own, {
-			...range,
-			timezone: offsetMinutesToTimeZoneId(offsetMinutes),
-		});
-		for (const [date, minutes] of Object.entries(minutesByDate)) {
-			if (minutes > 0) total.set(date, (total.get(date) ?? 0) + minutes);
+): { minutesByDate: Map<string, number>; unresolvableDates: Set<string> } {
+	const minutesByDate = new Map<string, number>();
+	const unresolvableDates = new Set<string>();
+	for (const period of periods) {
+		if (!period.endTime) continue;
+		const timezone = offsetMinutesToTimeZoneId(period.offsetMinutes);
+		// Only the period's own days, clipped to the range: the allocation is per day.
+		const start = instantFromDate(period.startTime);
+		const end = instantFromDate(period.endTime);
+		const [first, last] = [start, end.subtract({ nanoseconds: 1 })]
+			.map((instant) => plainDateAt(instant, timezone).toString())
+			.toSorted();
+		const startDate = first > range.startDate ? first : range.startDate;
+		const throughDate = last < range.throughDate ? last : range.throughDate;
+		if (startDate > throughDate) continue;
+		try {
+			const allocated = allocateTrackedDailyWorkMinutes([period], {
+				startDate,
+				throughDate,
+				timezone,
+			});
+			for (const [date, minutes] of Object.entries(allocated.minutesByDate)) {
+				if (minutes > 0) minutesByDate.set(date, (minutesByDate.get(date) ?? 0) + minutes);
+			}
+		} catch (error) {
+			if (!(error instanceof IntervalReconciliationError)) throw error;
+			for (const day of daysOf(
+				parsePlainDate(startDate),
+				parsePlainDate(throughDate).add({ days: 1 }),
+			)) {
+				unresolvableDates.add(day.toString());
+			}
 		}
 	}
-	return total;
+	return { minutesByDate, unresolvableDates };
 }
 
 function findingOf(

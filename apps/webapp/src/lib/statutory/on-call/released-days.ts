@@ -36,8 +36,9 @@ export interface OnCallReleasedDays {
 	/** Assigned public holidays in the range. */
 	readonly holidays: ReadonlySet<string>;
 	/**
-	 * Absence days of the range that only a morning or afternoon half released: no absence covers
-	 * the whole day. The on-call readers release them whole; the ArbZG average does not.
+	 * Absence days of the range that only a morning or only an afternoon half released: no absence
+	 * covers the whole day, nor do two halves together. The on-call readers release them whole; the
+	 * ArbZG average does not.
 	 */
 	readonly partialAbsenceDays: ReadonlySet<string>;
 }
@@ -50,10 +51,11 @@ const NONE: OnCallReleasedDays = {
 };
 
 /**
- * Whether an absence covers only half of `day`: a single day with one half (`am`/`am` or
- * `pm`/`pm`), an afternoon start or a morning end, as `countAbsenceDays` counts it.
+ * The half of `day` an absence covers when it covers only one: a single day with one half
+ * (`am`/`am` or `pm`/`pm`), an afternoon start or a morning end, as `countAbsenceDays` counts it.
+ * Null when it covers the whole day.
  */
-function isHalfDayOf(
+function halfOf(
 	absence: {
 		readonly startDate: string;
 		readonly endDate: string;
@@ -61,13 +63,16 @@ function isHalfDayOf(
 		readonly endPeriod: string;
 	},
 	day: string,
-): boolean {
+): "am" | "pm" | null {
 	if (absence.startDate === absence.endDate) {
-		return absence.startPeriod !== "full_day" && absence.startPeriod === absence.endPeriod;
+		return absence.startPeriod === absence.endPeriod &&
+			(absence.startPeriod === "am" || absence.startPeriod === "pm")
+			? absence.startPeriod
+			: null;
 	}
-	if (day === absence.startDate) return absence.startPeriod === "pm";
-	if (day === absence.endDate) return absence.endPeriod === "am";
-	return false;
+	if (day === absence.startDate && absence.startPeriod === "pm") return "pm";
+	if (day === absence.endDate && absence.endPeriod === "am") return "am";
+	return null;
 }
 
 /**
@@ -195,10 +200,14 @@ export async function loadOnCallReleasedDays(
 			}
 			return days;
 		};
-		const halfDays = new Set<string>();
+		const halvesByDay = new Map<string, Set<"am" | "pm">>();
 		const fullDays = new Set<string>();
 		const markCoverage = (absence: (typeof absences)[number], days: readonly string[]) => {
-			for (const day of days) (isHalfDayOf(absence, day) ? halfDays : fullDays).add(day);
+			for (const day of days) {
+				const half = halfOf(absence, day);
+				if (half === null) fullDays.add(day);
+				else halvesByDay.set(day, (halvesByDay.get(day) ?? new Set()).add(half));
+			}
 		};
 		const sickLeaves: { startDate: string; endDate: string }[] = [];
 		const childSickDays: string[] = [];
@@ -249,7 +258,12 @@ export async function loadOnCallReleasedDays(
 						reasonByDay,
 						sickLeaves,
 						holidays,
-						partialAbsenceDays: new Set([...halfDays].filter((day) => !fullDays.has(day))),
+						// A morning and a separate afternoon off release the whole day.
+						partialAbsenceDays: new Set(
+							[...halvesByDay]
+								.filter(([day, halves]) => !fullDays.has(day) && halves.size < 2)
+								.map(([day]) => day),
+						),
 					},
 		);
 	}

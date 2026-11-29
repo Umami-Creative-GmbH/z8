@@ -239,6 +239,41 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		]);
 	});
 
+	it("counts a morning and a separate afternoon off on one date as a full day off", async () => {
+		const org = await onCall.organization("i");
+		const halves = await employee(org, "halves");
+		await workOn(
+			org,
+			halves,
+			datesOf("2026-06-01", "2026-11-29", MON_FRI).filter((date) => date !== "2026-11-18"),
+			"07:00",
+			"16:36",
+		);
+		for (const half of ["am", "pm"] as const) {
+			await onCall.absence(org, halves, {
+				type: "vacation",
+				startDate: "2026-11-18",
+				startPeriod: half,
+				endDate: "2026-11-18",
+				endPeriod: half,
+			});
+		}
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [halves.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		expect(evaluation?.results).toEqual([
+			expect.objectContaining({
+				status: "judged",
+				eligibleDays: 143,
+				workedMinutes: 69_120 - 576,
+			}),
+		]);
+	});
+
 	it("isolates an unresolvable work record to its employee and still judges everyone else", async () => {
 		const org = await onCall.organization("g");
 		const broken = await employee(org, "broken");
@@ -279,7 +314,52 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 
 		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
 		expect(w48Of(items, long.employeeId)).toBeDefined();
-		expect(items.some((item) => item.finding.employeeId === broken.employeeId)).toBe(false);
+		// Only the weeks whose window holds the 28 November record (W48, W49) stay unjudged.
+		expect(
+			items
+				.filter((item) => item.finding.employeeId === broken.employeeId)
+				.map((item) => item.finding.subjectKey),
+		).not.toContain(W48_KEY);
+		expect(
+			items.some(
+				(item) =>
+					item.finding.employeeId === broken.employeeId && item.finding.subjectKey === "2026-W47",
+			),
+		).toBe(true);
+	});
+
+	it("leaves an unresolvable record unjudged only in the weeks whose window holds it", async () => {
+		const org = await onCall.organization("h");
+		const broken = await employee(org, "broken");
+		await tenHourWeekdays(org, broken);
+		// Inside the windows of W42–W47 (from 8 June on for W47), before W48's window (15 June).
+		await onCall.work(org, broken, {
+			date: "2026-06-10",
+			startTime: "22:00",
+			endTime: "06:00",
+			durationMinutes: 420,
+		});
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [broken.employeeId],
+			weeks: { from: "2026-11-16", toExclusive: "2026-11-30" },
+		});
+		expect(evaluation?.results.map((result) => [result.subjectKey, result.status])).toEqual([
+			["2026-W47", "unresolvable_records"],
+			[W48_KEY, "judged"],
+		]);
+
+		// The inbox (eight weeks) and the acknowledgement's one-week read see the same finding.
+		const items = await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW });
+		const listed = w48Of(items, broken.employeeId);
+		const [single] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [broken.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+		expect(listed?.finding.inputFingerprint).toBeDefined();
+		expect(listed?.finding.inputFingerprint).toBe(single?.findings[0]?.inputFingerprint);
 	});
 
 	it("reports a window without Werktage but with Sunday work without a percentage of its zero limit", async () => {
