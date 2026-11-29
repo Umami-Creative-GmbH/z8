@@ -28,8 +28,10 @@ export function plainDateText(value: Date | null | undefined): string | null {
  * Names of the people who acted on the employee's records, by user id.
  * Actor columns hold a global user id, so a user is named only when they have
  * (or had) a membership or an employee record in the exporting organization:
- * an actor who has since left still acted there, and an admin may hold a
- * membership without an employee record. Names only, never the email address:
+ * an approved membership, or the employee record that stays after someone
+ * leaves (removal deletes the membership; every member has an employee
+ * record, see docs/refs/employee-joining.md), so an actor who left is still
+ * named. A pending or rejected applicant is not. Names only, never the email address:
  * a user without a name is missing from the map, like an id out of scope.
  */
 export async function loadActorNames(
@@ -50,7 +52,14 @@ export async function loadActorNames(
 						database
 							.select({ id: member.id })
 							.from(member)
-							.where(and(eq(member.organizationId, organizationId), eq(member.userId, user.id))),
+							.where(
+								and(
+									eq(member.organizationId, organizationId),
+									eq(member.userId, user.id),
+									// A pending or rejected applicant never belonged to the organization.
+									eq(member.status, "approved"),
+								),
+							),
 					),
 					exists(
 						database

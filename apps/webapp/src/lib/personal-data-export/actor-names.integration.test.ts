@@ -50,10 +50,16 @@ async function seedEmployee(key: string, employeeId: string, organizationId: str
 	);
 }
 
-async function seedMember(key: string, organizationId: string, role = "member") {
+async function seedMember(
+	key: string,
+	organizationId: string,
+	role = "member",
+	status: "approved" | "pending" | "rejected" = "approved",
+) {
 	await admin.query(
-		`insert into member (id, organization_id, user_id, role, created_at) values ($1, $2, $3, $4, now())`,
-		[`${PREFIX}member-${key}-${organizationId}`, organizationId, `${PREFIX}${key}`, role],
+		`insert into member (id, organization_id, user_id, role, status, created_at)
+		 values ($1, $2, $3, $4, $5, now())`,
+		[`${PREFIX}member-${key}-${organizationId}`, organizationId, `${PREFIX}${key}`, role, status],
 	);
 }
 
@@ -63,6 +69,8 @@ const actedAt = {
 	nameless: "2026-03-01T09:00:00Z",
 	departed: "2026-03-01T10:00:00Z",
 	adminOnly: "2026-03-01T11:00:00Z",
+	applicant: "2026-03-01T12:00:00Z",
+	rejected: "2026-03-01T13:00:00Z",
 } as const;
 
 /** An audit row on the subject's time entry, done by `key` at `actedAt[key]`. */
@@ -139,6 +147,14 @@ describe("personal data export: actor names (#2097)", () => {
 		await seedMember("adminOnly", ORG, "admin");
 		await actedOnSubject("adminOnly");
 
+		// Asked to join but was never approved: no membership, no employee record.
+		await seedUser("applicant", "Pia Pending");
+		await seedMember("applicant", ORG, "member", "pending");
+		await actedOnSubject("applicant");
+		await seedUser("rejected", "Rex Rejected");
+		await seedMember("rejected", ORG, "member", "rejected");
+		await actedOnSubject("rejected");
+
 		// A colleague without a name, named by employee id: approved the subject's absence.
 		await seedUser("namelessEmployee", "");
 		await seedEmployee("namelessEmployee", ids.namelessEmployee, ORG);
@@ -171,6 +187,12 @@ describe("personal data export: actor names (#2097)", () => {
 			expect(names.nameless).toBeNull();
 			const text = JSON.stringify(await auditLogCollector.collect(db, scope(kind)));
 			expect(text).not.toContain(`${PREFIX}nameless@example.test`);
+		});
+
+		it(`leaves the actor empty for a pending or rejected applicant (${kind} export)`, async () => {
+			const names = await performedBy(kind);
+			expect(names.applicant).toBeNull();
+			expect(names.rejected).toBeNull();
 		});
 
 		it(`still names an actor who left the organization (${kind} export)`, async () => {

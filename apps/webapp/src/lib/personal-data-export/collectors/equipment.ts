@@ -65,7 +65,11 @@ export const equipmentCollector: PersonalDataCollector = {
 									.select({ id: member.id })
 									.from(member)
 									.where(
-										and(eq(member.organizationId, organizationId), eq(member.userId, user.id)),
+										and(
+											eq(member.organizationId, organizationId),
+											eq(member.userId, user.id),
+											eq(member.status, "approved"),
+										),
 									),
 							),
 						),
