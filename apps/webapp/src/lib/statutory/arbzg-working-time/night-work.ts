@@ -71,11 +71,7 @@ function shiftsOf(periods: readonly NightWorkPeriod[]): CompletedNightWorkPeriod
 		const start = instantFromDate(period.startTime);
 		const end = instantFromDate(period.endTime);
 		const current = shifts.at(-1);
-		if (
-			current &&
-			shiftEnd &&
-			shiftEnd.until(start).total("minutes") < SHIFT_BREAK_LIMIT_MINUTES
-		) {
+		if (current && shiftEnd && shiftEnd.until(start).total("minutes") < SHIFT_BREAK_LIMIT_MINUTES) {
 			current.push(period);
 			if (end.epochNanoseconds > shiftEnd.epochNanoseconds) shiftEnd = end;
 			continue;

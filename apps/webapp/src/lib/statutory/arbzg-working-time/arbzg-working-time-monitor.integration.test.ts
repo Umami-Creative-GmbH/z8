@@ -580,6 +580,41 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			]);
 		});
 
+		it("makes an acknowledgement stale when the night-worker status is corrected, even when the rule stays standard", async () => {
+			const org = await onCall.organization("r");
+			const adminUser = await fx.user("r-admin");
+			const day = await employee(org, "day");
+			await tenHourWeekdays(org, day);
+			const [before] = (
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW })
+			).filter(
+				(item) => item.finding.employeeId === day.employeeId && item.finding.subjectKey === W48_KEY,
+			);
+			if (!before) throw new Error("expected the W48 finding");
+			await acknowledgeArbzgWorkingTimeFinding(db, {
+				organizationId: org.id,
+				actorUserId: adminUser.userId,
+				employeeId: day.employeeId,
+				weekStart: W48,
+				expectedInputFingerprint: before.finding.inputFingerprint,
+				reason: "Seasonal peak agreed with the works council",
+				now: NOW,
+			});
+
+			// Confirmed a night worker afterwards: no night work, so the standard rule still judges
+			// the week, but the acknowledgement documented other inputs.
+			await admin.query(
+				`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+				[day.employeeId],
+			);
+			const after = w48Of(
+				await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+				day.employeeId,
+			);
+			expect(after?.finding.average.rule).toBe("standard");
+			expect(after?.finding.acknowledgement?.status).toBe("stale");
+		});
+
 		it("applies the night-worker status in effect on the window's closing Sunday, per organization", async () => {
 			const org = await onCall.organization("p");
 			const other = await onCall.organization("q");

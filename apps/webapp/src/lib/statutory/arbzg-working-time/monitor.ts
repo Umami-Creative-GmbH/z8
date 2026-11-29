@@ -336,10 +336,9 @@ export async function evaluateArbzgWorkingTime(
 				.find((day) => facts.get(day.toString())?.employed);
 			if (!lastEmployeeDay || !facts.get(lastEmployeeDay.toString())?.arbzgApplies) continue;
 			const sunday = week.monday.add({ days: 6 }).toString();
-			const weekRule = weekRuleOf(
-				week,
-				contracts.get(sunday)?.arbzgNightWorker ?? false,
-				(nightWindow) => hasNightWorkInWindow(employeePeriods, nightWindow),
+			const nightWorker = contracts.get(sunday)?.arbzgNightWorker ?? false;
+			const weekRule = weekRuleOf(week, nightWorker, (nightWindow) =>
+				hasNightWorkInWindow(employeePeriods, nightWindow),
 			);
 			if (!weekRule) continue;
 			// An unresolvable record (stored minutes that disagree with its interval) leaves only
@@ -362,7 +361,7 @@ export async function evaluateArbzgWorkingTime(
 			});
 			results.push(result);
 			if (result.status === "judged" && result.exceeded) {
-				findings.push(findingOf(request.organizationId, employeeId, result, facts));
+				findings.push(findingOf(request.organizationId, employeeId, result, facts, nightWorker));
 			}
 		}
 		return { employeeId, results, findings };
@@ -424,6 +423,8 @@ function findingOf(
 	employeeId: string,
 	result: Extract<ArbzgWorkingTimeResult, { status: "judged" }>,
 	facts: ReadonlyMap<string, ArbzgWorkingTimeDay>,
+	/** The night-worker status on the window's closing Sunday, whichever rule it led to. */
+	nightWorker: boolean,
 ): ArbzgWorkingTimeFinding {
 	const { subjectKey } = result;
 	const average: ArbzgWorkingTimeAverage = {
@@ -437,7 +438,8 @@ function findingOf(
 		averageDailyMinutes: result.averageDailyMinutes,
 		daysAboveAverage: result.daysAboveAverage,
 	};
-	// Everything the decision depends on: the rule, the baselines and every day's facts.
+	// Everything the decision depends on: the rule, the night-worker status, the baselines and
+	// every day's facts.
 	const inputDays = daysOf(
 		parsePlainDate(result.windowStart),
 		parsePlainDate(result.windowEnd).add({ days: 1 }),
@@ -491,6 +493,7 @@ function findingOf(
 		},
 		inputFingerprint: statutoryInputFingerprint({
 			rule: result.rule,
+			nightWorker,
 			windowWeeks: result.windowWeeks,
 			averageDailyMinutes: result.averageDailyMinutes,
 			days: inputDays,
