@@ -336,6 +336,7 @@
         "edit": "Bearbeiten",
         "editTitle": "Zeitraum der Schwerbehinderung bearbeiten",
         "eligibility": "Nur eine anerkannte Schwerbehinderung begründet Anspruch auf Zusatzurlaub nach § 208 SGB IX.",
+        "employee": "Mitarbeiter: {name}",
         "empty": "Keine Zeiträume erfasst. Ohne Zeitraum erhält die Person keinen Zusatzurlaub.",
         "equalStatusExcluded": "Eine Gleichstellung (§ 151 Abs. 3 SGB IX) genügt nicht.",
         "history": "Verlauf",

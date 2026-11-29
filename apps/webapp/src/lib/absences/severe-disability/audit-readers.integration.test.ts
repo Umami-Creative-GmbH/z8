@@ -52,6 +52,8 @@ describe("severe disability audit entries outside the audit log", () => {
 	let admin: SeededEmployee;
 	let worker: SeededEmployee;
 	let periodId: string;
+	/** The ordinary audit row's id, the only one every reader below may return. */
+	let ordinaryAuditId: string;
 
 	beforeAll(async () => {
 		fixture = await createLifecycleDatabaseFixture();
@@ -73,11 +75,13 @@ describe("severe disability audit entries outside the audit log", () => {
 			validUntil: null,
 		}));
 		// An ordinary entry, so every reader has something to return.
-		await fixture.pool.query(
+		const ordinary = await fixture.pool.query<{ id: string }>(
 			`insert into audit_log (organization_id, entity_type, entity_id, action, performed_by, employee_id, timestamp)
-			 values ($1, 'employee', $2::text, 'employee.updated', $3, $2::uuid, now())`,
+			 values ($1, 'employee', $2::text, 'employee.updated', $3, $2::uuid, now())
+			 returning id`,
 			[organizationId, worker.employeeId, admin.userId],
 		);
+		ordinaryAuditId = ordinary.rows[0]!.id;
 	});
 
 	const wide = {
@@ -108,6 +112,8 @@ describe("severe disability audit entries outside the audit log", () => {
 		});
 
 		expect(result).toMatchObject({ success: true, recordCount: 1 });
+		// The one row is the ordinary one; its id stands in the CSV.
+		expect(String(mocks.uploadExport.mock.calls[0]?.[2])).toContain(ordinaryAuditId);
 		const csv = String(mocks.uploadExport.mock.calls[0]?.[2]);
 		expect(csv).toContain("employee.updated");
 		expect(csv).not.toContain("severe_disability");
@@ -115,13 +121,19 @@ describe("severe disability audit entries outside the audit log", () => {
 
 	it("leaves them out of the organization's data export", async () => {
 		const exported = await fetchAuditLogs(organizationId);
-		expect(exported.map((log) => log.action)).toEqual(["employee.updated"]);
+		expect(exported.map((log) => log.id)).toEqual([ordinaryAuditId]);
+	});
+
+	it("leaves them out of an admin's audit log download, which keeps the ordinary row", async () => {
+		const { exportAuditLogs } = await import("@/lib/query/audit.queries");
+		// No viewer filter: the download drops them whoever downloads, admins included.
+		const downloaded = await exportAuditLogs(organizationId, wide.start, wide.end);
+		expect(downloaded.map((log) => log.id)).toEqual([ordinaryAuditId]);
 	});
 
 	it("leaves them out of the audit pack timeline", async () => {
 		const events = await loadAuditPackAuditEvents(db, { organizationId, ...wide });
-		expect(events).toHaveLength(1);
-		expect(events.map((event) => event.id)).not.toContain(periodId);
+		expect(events.map((event) => event.id)).toEqual([ordinaryAuditId]);
 	});
 
 	it("leaves the author's actions on colleagues' records out of the author's own export", async () => {

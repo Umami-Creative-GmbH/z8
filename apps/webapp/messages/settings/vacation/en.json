@@ -336,6 +336,7 @@
         "edit": "Edit",
         "editTitle": "Edit severe disability period",
         "eligibility": "Only a recognised severe disability qualifies for additional leave under § 208 SGB IX.",
+        "employee": "Employee: {name}",
         "empty": "No periods recorded. Without one, the employee gets no additional leave.",
         "equalStatusExcluded": "Equal status (Gleichstellung, § 151 Abs. 3 SGB IX) does not.",
         "history": "History",

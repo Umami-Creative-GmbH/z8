@@ -4,6 +4,7 @@ import { and, asc, desc, eq, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { db as applicationDatabase } from "@/db";
 import { user } from "@/db/auth-schema";
+import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { auditLog, employee } from "@/db/schema";
 import { employeeSevereDisabilityPeriod } from "@/db/schema/severe-disability";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
@@ -39,6 +40,27 @@ export async function employeeExists(db: Reader, scope: Scope): Promise<boolean>
 		)
 		.limit(1);
 	return row !== undefined;
+}
+
+/**
+ * The employee's display name in the organization, or null when there is no such employee: the
+ * card names whose record it is, for a holder who arrives by link (#2138 review).
+ */
+export async function loadEmployeeName(db: Reader, scope: Scope): Promise<string | null> {
+	const [row] = await db
+		.select({
+			name: user.name,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			email: user.email,
+		})
+		.from(employee)
+		.innerJoin(user, eq(user.id, employee.userId))
+		.where(
+			and(eq(employee.id, scope.employeeId), eq(employee.organizationId, scope.organizationId)),
+		)
+		.limit(1);
+	return row ? buildAuthUserDisplayName(row) : null;
 }
 
 /** The employee's periods, oldest first, with who recorded and last changed each. */

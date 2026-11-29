@@ -111,6 +111,11 @@ export function SevereDisabilityStatusCard({
 					{t("settings.vacation.severeDisability.title", "Severe disability (§ 208 SGB IX)")}
 				</CardTitle>
 				<CardDescription>
+					<span className="block font-medium text-foreground">
+						{t("settings.vacation.severeDisability.employee", "Employee: {name}", {
+							name: data.employeeName,
+						})}
+					</span>
 					<EligibilityStatement />
 				</CardDescription>
 			</CardHeader>

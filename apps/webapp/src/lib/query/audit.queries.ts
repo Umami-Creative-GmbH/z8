@@ -9,6 +9,7 @@ import { and, desc, eq, gte, like, lt, lte, notInArray, or, sql } from "drizzle-
 import { db } from "@/db";
 import { user } from "@/db/auth-schema";
 import { auditLog } from "@/db/schema";
+import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
 
 export interface AuditLogFilters {
 	organizationId: string;
@@ -362,7 +363,8 @@ export async function exportAuditLogs(
 		organizationId,
 		startDate,
 		endDateExclusive,
-		hiddenEntityTypes: options?.hiddenEntityTypes,
+		// A download leaves Z8: never the severe disability record's entries, whoever downloads (#2138).
+		hiddenEntityTypes: [...(options?.hiddenEntityTypes ?? []), SEVERE_DISABILITY_AUDIT_ENTITY_TYPE],
 		limit: 10000, // Reasonable max for export
 	});
 	return result.logs;

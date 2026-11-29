@@ -133,6 +133,13 @@ describe("severe disability status", () => {
 		expect(view?.periods[0]).toMatchObject({ createdBy: admin.userId, updatedBy: admin.userId });
 	});
 
+	it("names the employee whose record it is, for a holder who arrives by link", async () => {
+		await fixture.pool.query(`update "user" set name = 'Wanda Worker' where id = $1`, [
+			worker.userId,
+		]);
+		await expect(read(admin)).resolves.toMatchObject({ employeeName: "Wanda Worker" });
+	});
+
 	it("lets an owner record one too", async () => {
 		const owner = await fixture.seedEmployee({ organizationId, role: "owner" });
 		await record(owner, "2026-01-01", "2026-12-31");
@@ -399,8 +406,8 @@ describe("severe disability status", () => {
 			]);
 		});
 
-		it("leaves the record's entries out of the organization's audit log without the permission", async () => {
-			const { getAuditLogs, exportAuditLogs } = await import("@/lib/query/audit.queries");
+		it("shows the record's entries in the on-screen audit log to permission holders only", async () => {
+			const { getAuditLogs } = await import("@/lib/query/audit.queries");
 			const manager = await seedManager();
 			await record(admin, "2026-01-01", null);
 			const actionsFor = async (viewer: SeededEmployee) => {
@@ -409,13 +416,7 @@ describe("severe disability status", () => {
 					userId: viewer.userId,
 				});
 				const page = await getAuditLogs({ organizationId, hiddenEntityTypes });
-				const exported = await exportAuditLogs(
-					organizationId,
-					new Date("2000-01-01T00:00:00Z"),
-					new Date("2100-01-01T00:00:00Z"),
-					{ hiddenEntityTypes },
-				);
-				return [...page.logs, ...exported].map((log) => log.action);
+				return page.logs.map((log) => log.action);
 			};
 
 			expect(await actionsFor(admin)).toContain("severe_disability_period.recorded");

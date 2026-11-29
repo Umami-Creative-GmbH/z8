@@ -49,6 +49,7 @@ const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";
 
 const status: SevereDisabilityStatusView = {
 	employeeId: EMPLOYEE_ID,
+	employeeName: "Wanda Worker",
 	today: "2026-11-29",
 	periods: [
 		{
@@ -91,6 +92,8 @@ describe("SevereDisabilityStatusCard", () => {
 			screen.getByText(/Equal status \(Gleichstellung, § 151 Abs\. 3 SGB IX\) does not/),
 		).toBeTruthy();
 		expect(screen.getByText("From Mar 1, 2024, open-ended")).toBeTruthy();
+		// A holder who arrives by link sees whose record it is.
+		expect(screen.getByText("Employee: Wanda Worker")).toBeTruthy();
 	});
 
 	it("renders nothing for a viewer without the permission", async () => {

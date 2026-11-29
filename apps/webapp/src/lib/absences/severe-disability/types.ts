@@ -31,6 +31,8 @@ export type SevereDisabilityHistoryEntry = SevereDisabilityDates & {
 
 export type SevereDisabilityStatusView = {
 	employeeId: string;
+	/** Whose record it is, so a holder arriving by link knows. */
+	employeeName: string;
 	/** Today in the organization's timezone, the form's default valid-from. */
 	today: string;
 	/** Oldest first. */

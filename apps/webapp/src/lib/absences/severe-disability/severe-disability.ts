@@ -14,6 +14,7 @@ import {
 	deletePeriod,
 	employeeExists,
 	insertPeriod,
+	loadEmployeeName,
 	loadHistory,
 	loadPeriod,
 	loadPeriodViews,
@@ -102,10 +103,12 @@ export async function readSevereDisabilityStatus(
 	if (!isUuid(input.employeeId)) return null;
 	if (!(await holdsSevereDisabilityPermission(database, permissionScope(input)))) return null;
 	const scope = { organizationId: input.organizationId, employeeId: input.employeeId };
-	if (!(await employeeExists(database, scope))) return null;
+	const employeeName = await loadEmployeeName(database, scope);
+	if (employeeName === null) return null;
 	const timezone = await loadOrganizationTimezone(database, input.organizationId);
 	return {
 		employeeId: input.employeeId,
+		employeeName,
 		today: plainDateAt(clock.nowInstant(), timezone).toString(),
 		periods: await loadPeriodViews(database, scope),
 		history: await loadHistory(database, scope),
