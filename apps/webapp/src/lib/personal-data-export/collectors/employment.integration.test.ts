@@ -29,12 +29,17 @@ const ids = {
 	vanOwn: "81100000-0000-4000-8000-000000000e51",
 	vanTeam: "81100000-0000-4000-8000-000000000e52",
 	vanSecret: "81100000-0000-4000-8000-000000000e53",
+	kim: "81100000-0000-4000-8000-000000000e03",
+	adaElsewhere: "81100000-0000-4000-8000-000000000e04",
 } as const;
+
+/** Another organization Ada also works for (#2074): its personal details never show here. */
+const OTHER_ORG = "t811e-other-org";
 
 const admin = integrationAdminPool();
 
 async function cleanup() {
-	await admin.query("delete from organization where id = $1", [ORG]);
+	await admin.query("delete from organization where id = any($1)", [[ORG, OTHER_ORG]]);
 	await admin.query('delete from "user" where id like $1', ["t811e-%"]);
 }
 
@@ -288,5 +293,330 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			]);
 			expect(JSON.stringify(table(collected, "go_live_exclusions"))).not.toContain("Olga");
 		}
+	});
+
+	describe("personal details (#2074)", () => {
+		beforeAll(async () => {
+			// Ada's bank account: an old one, ended, a new one in force today, and a future one.
+			await admin.query(
+				`insert into employee_bank_account
+				   (organization_id, employee_id, valid_from, account_holder, iban, bic,
+				    created_at, created_by, updated_at, updated_by)
+				 values
+				   ($1, $2, '2020-01-01', 'Ada Lovelace', 'DE89370400440532013000', 'COBADEFFXXX',
+				    '2020-01-02T09:00:00Z', 't811e-olga', '2020-01-02T09:00:00Z', 't811e-olga'),
+				   ($1, $2, '2024-01-01', null, null, null,
+				    '2024-01-02T09:00:00Z', 't811e-olga', '2024-01-02T09:00:00Z', 't811e-olga'),
+				   ($1, $2, '2024-03-01', 'Ada King', 'DE02120300000000202051', null,
+				    '2024-02-20T09:00:00Z', 't811e-olga', '2024-02-21T09:00:00Z', 't811e-ada'),
+				   ($1, $2, '2099-01-01', 'Ada King', 'DE75512108001245126199', 'PBNKDEFFXXX',
+				    '2026-11-01T09:00:00Z', 't811e-olga', '2026-11-01T09:00:00Z', 't811e-olga')`,
+				[ORG, ids.ada],
+			);
+			// Ada's health insurance: a statutory insurer picked from the list, then a private one.
+			await admin.query(
+				`insert into employee_health_insurance
+				   (organization_id, employee_id, valid_from, kind, insurer_name, insurer_betriebsnummer,
+				    created_at, created_by, updated_at, updated_by)
+				 values
+				   ($1, $2, '2020-01-01', 'statutory', 'AOK Bayern', '87880235',
+				    '2020-01-02T09:00:00Z', 't811e-olga', '2020-01-02T09:00:00Z', 't811e-olga'),
+				   ($1, $2, '2025-01-01', 'private', 'Hanse Private', null,
+				    '2024-12-01T09:00:00Z', 't811e-olga', '2024-12-01T09:00:00Z', 't811e-olga')`,
+				[ORG, ids.ada],
+			);
+
+			// Ada also works for another organization, which keeps its own personal details for her.
+			await admin.query(
+				`insert into organization (id, name, slug, timezone, created_at)
+				 values ($1, 'Other GmbH', $1, 'Europe/Berlin', now())`,
+				[OTHER_ORG],
+			);
+			await admin.query(
+				`insert into employee (id, user_id, organization_id, role, is_active, updated_at)
+				 values ($1, 't811e-ada', $2, 'employee', true, now())`,
+				[ids.adaElsewhere, OTHER_ORG],
+			);
+			await admin.query(
+				`insert into employee_bank_account (organization_id, employee_id, valid_from, account_holder, iban)
+				 values ($1, $2, '2021-01-01', 'Other Org Holder t811e', 'DE44500105175407324931')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+			await admin.query(
+				`insert into employee_health_insurance (organization_id, employee_id, valid_from, kind, insurer_name)
+				 values ($1, $2, '2021-01-01', 'private', 'Other Org Insurer t811e')`,
+				[OTHER_ORG, ids.adaElsewhere],
+			);
+		});
+
+		it("exports every bank account with its history, ended and future values included, in both exports", async () => {
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "bank_accounts"), kind).toEqual([
+					{
+						valid_from: "2020-01-01",
+						in_force: false,
+						ended: false,
+						account_holder: "Ada Lovelace",
+						iban: "DE89370400440532013000",
+						bic: "COBADEFFXXX",
+						created_at: "2020-01-02T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2020-01-02T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					{
+						valid_from: "2024-01-01",
+						in_force: false,
+						ended: true,
+						account_holder: null,
+						iban: null,
+						bic: null,
+						created_at: "2024-01-02T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2024-01-02T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					{
+						valid_from: "2024-03-01",
+						in_force: true,
+						ended: false,
+						account_holder: "Ada King",
+						iban: "DE02120300000000202051",
+						bic: null,
+						created_at: "2024-02-20T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2024-02-21T09:00:00Z",
+						updated_by: "Ada Lovelace",
+					},
+					{
+						valid_from: "2099-01-01",
+						in_force: false,
+						ended: false,
+						account_holder: "Ada King",
+						iban: "DE75512108001245126199",
+						bic: "PBNKDEFFXXX",
+						created_at: "2026-11-01T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2026-11-01T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+				]);
+			}
+		});
+
+		it("exports the health insurance history, ended values included, in both exports", async () => {
+			await admin.query(
+				`insert into employee_health_insurance (organization_id, employee_id, valid_from, created_by, updated_by)
+				 values ($1, $2, '2099-06-01', 't811e-olga', 't811e-olga')`,
+				[ORG, ids.ada],
+			);
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "health_insurances"), kind).toEqual([
+					{
+						valid_from: "2020-01-01",
+						in_force: false,
+						ended: false,
+						kind: "statutory",
+						insurer_name: "AOK Bayern",
+						betriebsnummer: "87880235",
+						created_at: "2020-01-02T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2020-01-02T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					{
+						valid_from: "2025-01-01",
+						in_force: true,
+						ended: false,
+						kind: "private",
+						insurer_name: "Hanse Private",
+						betriebsnummer: null,
+						created_at: "2024-12-01T09:00:00Z",
+						created_by: "Olga Owner",
+						updated_at: "2024-12-01T09:00:00Z",
+						updated_by: "Olga Owner",
+					},
+					expect.objectContaining({
+						valid_from: "2099-06-01",
+						in_force: false,
+						ended: true,
+						kind: null,
+						insurer_name: null,
+						betriebsnummer: null,
+					}),
+				]);
+			}
+		});
+
+		it("still exports the health insurance an External Contractor keeps hidden, none of it in force, and the requests", async () => {
+			// Kim was an employee with a health insurance and is now an External Contractor.
+			await admin.query(
+				`insert into "user" (id, name, email, created_at, updated_at)
+				 values ('t811e-kim', 'Kim Contractor', 't811e-kim@example.test', now(), now())`,
+			);
+			await admin.query(
+				`insert into employee (id, user_id, organization_id, role, is_active, engagement_kind, updated_at)
+				 values ($1, 't811e-kim', $2, 'employee', true, 'contractor', now())`,
+				[ids.kim, ORG],
+			);
+			await admin.query(
+				`insert into employee_health_insurance (organization_id, employee_id, valid_from, kind, insurer_name,
+				   insurer_betriebsnummer)
+				 values ($1, $2, '2022-01-01', 'statutory', 'Techniker Krankenkasse', '15027365')`,
+				[ORG, ids.kim],
+			);
+			// Asked for while still an employee; open since.
+			await admin.query(
+				`insert into personal_details_change_request
+				   (organization_id, employee_id, part, original, proposed, valid_from, submitted_by)
+				 values ($1, $2, 'health_insurance',
+				   '{"kind":"statutory","insurerName":"Techniker Krankenkasse","betriebsnummer":"15027365"}',
+				   '{"kind":"private","insurerName":"Kim Private t811e","betriebsnummer":null}',
+				   '2027-01-01', 't811e-kim')`,
+				[ORG, ids.kim],
+			);
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, {
+					organizationId: ORG,
+					employeeId: ids.kim,
+					userId: "t811e-kim",
+					kind,
+				});
+				expect(table(collected, "health_insurances"), kind).toEqual([
+					expect.objectContaining({
+						valid_from: "2022-01-01",
+						in_force: false,
+						ended: false,
+						kind: "statutory",
+						insurer_name: "Techniker Krankenkasse",
+						betriebsnummer: "15027365",
+					}),
+				]);
+				expect(table(collected, "health_insurance_change_requests"), kind).toEqual([
+					expect.objectContaining({
+						status: "open",
+						original_insurer_name: "Techniker Krankenkasse",
+						requested_kind: "private",
+						requested_insurer_name: "Kim Private t811e",
+					}),
+				]);
+			}
+		});
+
+		it("exports only the exporting organization's personal details", async () => {
+			const collected = await employmentCollector.collect(db, scopeOf("admin"));
+			const text = JSON.stringify(collected);
+			for (const leaked of [
+				"Other Org Holder t811e",
+				"DE44500105175407324931",
+				"Other Org Insurer t811e",
+			]) {
+				expect(text, leaked).not.toContain(leaked);
+			}
+
+			const elsewhere = await employmentCollector.collect(db, {
+				organizationId: OTHER_ORG,
+				employeeId: ids.adaElsewhere,
+				userId: "t811e-ada",
+				kind: "employee",
+			});
+			expect(table(elsewhere, "bank_accounts").map((row) => row.iban)).toEqual([
+				"DE44500105175407324931",
+			]);
+			expect(JSON.stringify(elsewhere)).not.toContain("DE02120300000000202051");
+		});
+
+		it("has no personal details rows for an employee without personal details", async () => {
+			const collected = await employmentCollector.collect(db, {
+				organizationId: ORG,
+				employeeId: ids.olga,
+				userId: "t811e-olga",
+				kind: "admin",
+			});
+			for (const key of [
+				"bank_accounts",
+				"health_insurances",
+				"bank_account_change_requests",
+				"health_insurance_change_requests",
+			]) {
+				expect(table(collected, key), key).toEqual([]);
+			}
+		});
+
+		it("exports the employee's own change requests with both values, the note and the decision", async () => {
+			await admin.query(
+				`insert into personal_details_change_request
+				   (organization_id, employee_id, part, status, original, proposed, valid_from, reason,
+				    submitted_by, created_at, decided_at, decided_by, decision_reason)
+				 values
+				   ($1, $2, 'bank_account', 'rejected',
+				    '{"accountHolder":"Ada King","iban":"DE02120300000000202051","bic":null}',
+				    '{"accountHolder":"Ada King","iban":"DE89370400440532013000","bic":"COBADEFFXXX"}',
+				    '2026-12-01', 'Moved to my old bank t811e', 't811e-ada', '2026-11-10T08:00:00Z',
+				    '2026-11-11T08:00:00Z', 't811e-olga', 'Please use your salary account t811e'),
+				   ($1, $2, 'health_insurance', 'open',
+				    '{"kind":"private","insurerName":"Hanse Private","betriebsnummer":null}',
+				    '{"kind":"statutory","insurerName":"AOK Bayern","betriebsnummer":"87880235"}',
+				    '2027-01-01', null, 't811e-ada', '2026-11-12T08:00:00Z', null, null, null),
+				   ($3, $4, 'bank_account', 'open', null,
+				    '{"accountHolder":"Other Org Request t811e","iban":"DE44500105175407324931","bic":null}',
+				    '2027-01-01', null, 't811e-ada', '2026-11-12T08:00:00Z', null, null, null)`,
+				[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+			);
+			const [bankRequest, healthRequest] = (
+				await admin.query<{ id: string }>(
+					`select id from personal_details_change_request
+					 where organization_id = $1 and employee_id = $2 order by created_at`,
+					[ORG, ids.ada],
+				)
+			).rows;
+
+			for (const kind of ["employee", "admin"] as const) {
+				const collected = await employmentCollector.collect(db, scopeOf(kind));
+				expect(table(collected, "bank_account_change_requests"), kind).toEqual([
+					{
+						id: bankRequest?.id,
+						status: "rejected",
+						valid_from: "2026-12-01",
+						original_account_holder: "Ada King",
+						original_iban: "DE02120300000000202051",
+						original_bic: null,
+						requested_account_holder: "Ada King",
+						requested_iban: "DE89370400440532013000",
+						requested_bic: "COBADEFFXXX",
+						reason: "Moved to my old bank t811e",
+						created_at: "2026-11-10T08:00:00Z",
+						decided_at: "2026-11-11T08:00:00Z",
+						decided_by: "Olga Owner",
+						decision_reason: "Please use your salary account t811e",
+						self_approved: false,
+						approval_workflow_id: null,
+					},
+				]);
+				expect(table(collected, "health_insurance_change_requests"), kind).toEqual([
+					{
+						id: healthRequest?.id,
+						status: "open",
+						valid_from: "2027-01-01",
+						original_kind: "private",
+						original_insurer_name: "Hanse Private",
+						original_betriebsnummer: null,
+						requested_kind: "statutory",
+						requested_insurer_name: "AOK Bayern",
+						requested_betriebsnummer: "87880235",
+						reason: null,
+						created_at: "2026-11-12T08:00:00Z",
+						decided_at: null,
+						decided_by: null,
+						decision_reason: null,
+						self_approved: false,
+						approval_workflow_id: null,
+					},
+				]);
+				expect(JSON.stringify(collected), kind).not.toContain("Other Org Request t811e");
+			}
+		});
 	});
 });

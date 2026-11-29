@@ -335,7 +335,13 @@ function isTimelineRequestSource(
 
 function mapPendingRequest(request: SelfServiceRequestItem): WorkdayPendingRequestSource[] {
 	const { sourceType, status } = request;
-	if (!isTimelineRequestSource(sourceType) || status === "returned" || status === "expired") {
+	// Returned, expired and withdrawn come only from sources the timeline does not show.
+	if (
+		!isTimelineRequestSource(sourceType) ||
+		status === "returned" ||
+		status === "expired" ||
+		status === "withdrawn"
+	) {
 		return [];
 	}
 	return [

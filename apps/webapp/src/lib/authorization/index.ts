@@ -36,6 +36,7 @@ export {
 	cannot,
 	createEmptyAbility,
 	defineAbilityFor,
+	hasEmployeePrincipal,
 } from "./ability";
 // Enforcement helpers
 export {

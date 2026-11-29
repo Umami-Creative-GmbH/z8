@@ -110,6 +110,7 @@ describe("my requests action boundaries", () => {
 		expect(actionState.getSelfServiceRequests).toHaveBeenCalledWith({
 			employeeId: "10000000-0000-4000-8000-000000000002",
 			organizationId: "10000000-0000-4000-8000-000000000001",
+			userId: "user-requester",
 			filters: { status: "pending" },
 			timeZone: "America/New_York",
 		});

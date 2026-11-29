@@ -307,7 +307,7 @@ describe("approval workflow rollout CLI", () => {
 		expect(rendered.sql).toContain("insert into approval_workflow_rollout");
 		expect(rendered.sql).toContain("updated_at");
 		expect(rendered.sql).toContain("cross join");
-		expect(rendered.sql.match(/::approval_workflow_type/g)).toHaveLength(9);
+		expect(rendered.sql.match(/::approval_workflow_type/g)).toHaveLength(10);
 		expect(rendered.sql).toContain(
 			"on conflict (organization_id, workflow_type) do nothing"
 		);
@@ -321,6 +321,7 @@ describe("approval workflow rollout CLI", () => {
 				"shift_request",
 				"compliance_exception",
 				"period_submission",
+				"personal_details_change",
 				expect.any(Date),
 			]),
 		);

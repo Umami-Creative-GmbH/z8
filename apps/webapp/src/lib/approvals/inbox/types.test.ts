@@ -14,6 +14,7 @@ describe("approval inbox contract types", () => {
 			"travel_expense_report",
 			"period_submission",
 			"compliance_exception",
+			"personal_details_change_request",
 		]);
 		expect(SUPPORTED_APPROVAL_INBOX_TYPES).not.toContain("shift_request");
 	});

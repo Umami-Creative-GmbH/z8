@@ -29,7 +29,10 @@ export async function loadApprovalInboxSummary(
 	try {
 		const ability = await getAbility();
 		const scope = ability
-			? await resolveApprovalInboxViewerScope({ ability, employee: viewer })
+			? await resolveApprovalInboxViewerScope({
+					ability,
+					employee: { ...viewer, userId: authContext.user.id },
+				})
 			: null;
 		if (!scope) {
 			return { status: "ok", value: null };

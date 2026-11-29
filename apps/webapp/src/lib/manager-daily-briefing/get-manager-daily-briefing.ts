@@ -691,7 +691,12 @@ export const managerDailyBriefingDatabaseSources: ManagerDailyBriefingSources = 
 		// The viewer's inbox exactly as `/approvals/inbox` shows it (#1977), or none at all.
 		const scope = await resolveApprovalInboxViewerScope({
 			ability: defineAbilityFor(principal),
-			employee: { id: viewer.id, organizationId, role: inboxViewerRole(viewer.role) },
+			employee: {
+				id: viewer.id,
+				userId: principal.userId,
+				organizationId,
+				role: inboxViewerRole(viewer.role),
+			},
 			// The briefing shows no "Covering for" sections, so it reads no deputy covers.
 			includeCovering: false,
 		});

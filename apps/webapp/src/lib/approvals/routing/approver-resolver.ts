@@ -14,6 +14,11 @@ import type { ApprovalRoutingContext } from "./types";
 export interface ApprovalStageResolverSnapshot {
 	approverType: string;
 	approverEmployeeId?: string;
+	/**
+	 * `named_employees` only: every employee the kind names as a reviewer of the
+	 * request, the requester included when they would review others' (#2072).
+	 */
+	approverEmployeeIds?: string[];
 	fallbackBehavior: string;
 }
 
@@ -142,6 +147,41 @@ const REQUESTER_NEVER_AUTO_APPROVES: ReadonlySet<string> = new Set(["period_subm
 /** Whether a stage came from a matched policy or from the default approver (no policy). */
 export type ApprovalStageOrigin = "policy" | "default_approver";
 
+/**
+ * A stage whose kind names its reviewers itself, such as a personal details
+ * change request's deciders (#2072): routing is fixed by the kind, never by
+ * approval policies, managers or a fallback. Every named active employee of the
+ * organization but the requester reviews. Only when the requester alone is
+ * named does the stage complete at once as their own (`requester_auto_approve`);
+ * with no one at all it is refused.
+ */
+function resolveNamedReviewers(
+	directory: ApprovalStageReviewerDirectory,
+	context: ApprovalRoutingContext,
+	stage: ApprovalStageResolverSnapshot,
+): ApprovalStageReviewerResolution {
+	if (
+		!Array.isArray(stage.approverEmployeeIds) ||
+		!stage.approverEmployeeIds.every((id) => typeof id === "string" && id.trim().length > 0)
+	) {
+		throw new ApprovalStageActivationError("invalid_stage_resolver", "Unsupported named employees.");
+	}
+	if (stage.fallbackBehavior !== "fail") {
+		throw new ApprovalStageActivationError(
+			"invalid_stage_resolver",
+			"A stage naming its reviewers has no fallback.",
+		);
+	}
+	const active = stage.approverEmployeeIds.filter((id) =>
+		activeEmployeeInOrganization(directory.employees, context.organizationId, id),
+	);
+	const others = active.filter((id) => id !== context.requesterEmployeeId);
+	if (others.length === 0 && active.includes(context.requesterEmployeeId)) {
+		return { activationMode: "requester_auto_approve", reason: "requester_is_approver" };
+	}
+	return resolveDisposition(others, context);
+}
+
 export function resolveApprovalStageReviewers({
 	context,
 	stage,
@@ -156,6 +196,9 @@ export function resolveApprovalStageReviewers({
 	requesterMode?: RequesterEligibilityMode;
 	stageOrigin?: ApprovalStageOrigin;
 }): ApprovalStageReviewerResolution {
+	if (stage.approverType === "named_employees") {
+		return resolveNamedReviewers(directory, context, stage);
+	}
 	if (
 		stage.approverType !== "direct_manager" &&
 		stage.approverType !== "manager_manager" &&

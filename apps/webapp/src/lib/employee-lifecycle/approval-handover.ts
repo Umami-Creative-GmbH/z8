@@ -17,6 +17,7 @@ import { createProductionApprovalWorkflowRuntime } from "@/lib/approvals/workflo
 import { ApprovalStateMachineError } from "@/lib/approvals/workflow/state-machine";
 import { ApprovalTransitionEngineError } from "@/lib/approvals/workflow/transition-engine";
 import { type Clock, dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
+import { handedOverWorkflowSql } from "@/lib/approvals/workflow/owner-routed-kinds";
 import { isCanonicalUuid } from "@/lib/validations/canonical-uuid";
 import { type DepartureTaskHandler, DepartureTaskNeedsResolutionError } from "./delivery";
 import { assertReadCommitted } from "./locks";
@@ -74,7 +75,8 @@ const VERSION_CONFLICT_ATTEMPTS = 3;
  * Pending legacy-only approval requests cannot be transferred canonically and
  * become review work instead, as do later stages routed explicitly to the
  * departed person when the departure has no replacement. Nothing is fetched
- * into application memory.
+ * into application memory. Owner-routed kinds are never handed over; their
+ * duties are released by their module instead (`captureApprovalReleases`).
  */
 export async function captureApprovalHandoverDuties(
 	tx: Pick<LifecycleClient, "execute">,
@@ -100,7 +102,7 @@ export async function captureApprovalHandoverDuties(
 		WHERE a.organization_id = ${identity.organizationId}
 			AND a.approver_employee_id = ${identity.employeeId}::uuid AND a.status = 'pending'
 			AND w.status = 'pending' AND s.status = 'pending' AND s.activation_mode = 'human'
-			AND s.stage_order = w.current_stage_order
+			AND s.stage_order = w.current_stage_order AND ${handedOverWorkflowSql("w")}
 		ON CONFLICT DO NOTHING
 	`);
 	if (replacementEmployeeId === null) {
@@ -227,7 +229,7 @@ export async function captureDeactivationHandoverDuties(
 			WHERE a.organization_id = ${anchor.organizationId}
 				AND a.approver_employee_id = ${anchor.employeeId}::uuid AND a.status = 'pending'
 				AND w.status = 'pending' AND s.status = 'pending' AND s.activation_mode = 'human'
-				AND s.stage_order = w.current_stage_order
+				AND s.stage_order = w.current_stage_order AND ${handedOverWorkflowSql("w")}
 			ON CONFLICT DO NOTHING
 			RETURNING id, payload->>'assignmentId' AS assignment_id, payload->>'workflowId' AS workflow_id,
 				payload->>'replacementEmployeeId' AS target_employee_id

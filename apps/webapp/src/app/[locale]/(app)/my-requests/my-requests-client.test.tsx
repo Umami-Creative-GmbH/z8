@@ -6,6 +6,10 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { SelfServiceRequestResult } from "@/lib/self-service-requests/types";
+import {
+	MY_REQUESTS_FOCUS_PARAM,
+	myRequestHref,
+} from "@/lib/time-tracking/period-submissions/blocker-navigation";
 
 const cancelMyAbsenceRequestMock = vi.hoisted(() => vi.fn());
 const cancelMyTimeCorrectionRequestMock = vi.hoisted(() => vi.fn());
@@ -61,6 +65,7 @@ vi.mock("@tabler/icons-react", () => {
 		IconBan: Icon,
 		IconHourglassEmpty: Icon,
 		IconShieldCheck: Icon,
+		IconBuildingBank: Icon,
 		IconCalendarEvent: Icon,
 		IconCheck: Icon,
 		IconClock: Icon,
@@ -736,6 +741,102 @@ describe("MyRequestsClient", () => {
 		});
 	});
 
+	describe("a personal details request a decision notification opens (#2072)", () => {
+		const REQUEST_ID = "6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a";
+		function rejectedRequest(resolvedAt: Date) {
+			return {
+				id: `personal_details_change:${REQUEST_ID}`,
+				sourceType: "personal_details_change" as const,
+				sourceId: REQUEST_ID,
+				organizationId: "org-1",
+				employeeId: "employee-1",
+				status: "rejected" as const,
+				submittedAt: new Date(resolvedAt.getTime() - 86_400_000),
+				resolvedAt,
+				title: "Bank account change request",
+				subtitle: "From 2026-05-01",
+				decisionReason: "The account holder is someone else",
+				availableActions: ["view" as const],
+				sourceHref: "/settings/profile",
+				details: {
+					kind: "personal_details_change" as const,
+					part: "bank_account" as "bank_account" | "health_insurance",
+					validFrom: "2026-05-01",
+				},
+			};
+		}
+
+		function renderFocused(item: ReturnType<typeof rejectedRequest>) {
+			render(
+				<QueryClientProvider client={new QueryClient()}>
+					<MyRequestsClient
+						initialResult={createResult({ items: [...createResult().items, item] })}
+						// What the decision notification links to.
+						focusRequest={
+							new URL(
+								myRequestHref("personal_details_change", REQUEST_ID),
+								"https://z8.test",
+							).searchParams.get(MY_REQUESTS_FOCUS_PARAM) ?? undefined
+						}
+					/>
+				</QueryClientProvider>,
+			);
+		}
+
+		it("focuses the decided request with the decider's reason, without a period readiness notice", async () => {
+			renderFocused(rejectedRequest(new Date("2026-04-27T10:00:00.000Z")));
+
+			const decided = screen.getByRole("region", { name: "Recently decided" });
+			const card = within(decided).getByText("Bank account change request").closest("article");
+			await waitFor(() => expect(document.activeElement).toBe(card));
+			expect(card?.textContent).toContain("The account holder is someone else");
+			expect(screen.queryByRole("status")).toBeNull();
+		});
+
+		it("names a health insurance request by its part (#2073)", async () => {
+			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
+			renderFocused({
+				...request,
+				details: { ...request.details, part: "health_insurance" },
+			});
+
+			const decided = screen.getByRole("region", { name: "Recently decided" });
+			expect(within(decided).getByText("Health insurance change request")).toBeTruthy();
+			expect(within(decided).queryByText("Bank account change request")).toBeNull();
+		});
+
+		it("tells a withdrawn request from a cancelled one (spec #2068 story 28)", () => {
+			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
+			render(
+				<QueryClientProvider client={new QueryClient()}>
+					<MyRequestsClient
+						initialResult={createResult({
+							items: [
+								...createResult().items,
+								{ ...request, status: "withdrawn", decisionReason: null },
+							],
+						})}
+					/>
+				</QueryClientProvider>,
+			);
+
+			const row = within(screen.getByRole("region", { name: "All requests" }))
+				.getByText("Bank account change request")
+				.closest("tr") as HTMLElement;
+			expect(within(row).getByText("Withdrawn")).toBeTruthy();
+			expect(within(row).queryByText("Cancelled")).toBeNull();
+		});
+
+		it("still shows the focused request with its reason once it is no longer recent", async () => {
+			renderFocused(rejectedRequest(new Date("2026-01-05T10:00:00.000Z")));
+
+			const decided = screen.getByRole("region", { name: "Recently decided" });
+			const card = within(decided).getByText("Bank account change request").closest("article");
+			await waitFor(() => expect(document.activeElement).toBe(card));
+			expect(card?.textContent).toContain("The account holder is someone else");
+		});
+	});
+
 	describe("expense reports and compliance exceptions (#1979)", () => {
 		afterEach(() => {
 			catalog.messages = {};
@@ -949,6 +1050,7 @@ describe("MyRequestsClient", () => {
 				"Approved",
 				"Rejected",
 				"Expired",
+				"Withdrawn",
 				"Cancelled",
 			]);
 			const type = screen.getByLabelText("Type") as HTMLSelectElement;
@@ -959,6 +1061,7 @@ describe("MyRequestsClient", () => {
 				"Expense report",
 				"Earlier claim",
 				"Compliance exception",
+				"Personal details",
 			]);
 
 			fireEvent.change(status, { target: { value: "expired" } });

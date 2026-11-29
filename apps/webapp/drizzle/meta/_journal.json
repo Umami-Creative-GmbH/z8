@@ -2486,6 +2486,41 @@
       "when": 1815408000000,
       "tag": "0354_vacation_undated_and_held_review_days",
       "breakpoints": true
+    },
+    {
+      "idx": 355,
+      "version": "7",
+      "when": 1815494400000,
+      "tag": "0355_employee_bank_account",
+      "breakpoints": true
+    },
+    {
+      "idx": 356,
+      "version": "7",
+      "when": 1815580800000,
+      "tag": "0356_personal_details_changed_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 357,
+      "version": "7",
+      "when": 1815667200000,
+      "tag": "0357_employee_health_insurance",
+      "breakpoints": true
+    },
+    {
+      "idx": 358,
+      "version": "7",
+      "when": 1815753600000,
+      "tag": "0358_personal_details_change_request",
+      "breakpoints": true
+    },
+    {
+      "idx": 359,
+      "version": "7",
+      "when": 1815840000000,
+      "tag": "0359_approval_release_task",
+      "breakpoints": true
     }
   ]
 }

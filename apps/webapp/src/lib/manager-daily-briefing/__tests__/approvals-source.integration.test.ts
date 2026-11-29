@@ -127,7 +127,12 @@ describe("manager daily briefing approvals source", () => {
 		if (!session.principal) throw new Error("not signed in");
 		const scope = await resolveApprovalInboxViewerScope({
 			ability: defineAbilityFor(session.principal),
-			employee: { id: admin.employeeId, organizationId, role: "admin" },
+			employee: {
+				id: admin.employeeId,
+				userId: session.principal.userId,
+				organizationId,
+				role: "admin",
+			},
 		});
 		if (!scope) throw new Error("no inbox scope");
 		return { ...scope, covering: undefined };

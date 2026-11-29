@@ -20,6 +20,12 @@ vi.mock("next/cache", async (original) =>
 vi.mock("@/lib/queue", async (original) =>
 	(await import("@/test/integration-harness")).calendarSyncQueue(original),
 );
+vi.mock("@/lib/email/email-service", async (importOriginal) =>
+	(await import("@/test/integration-harness")).emailService(importOriginal),
+);
+vi.mock("@/lib/approvals/delivery/kick", async () =>
+	(await import("@/test/integration-harness")).deliveryKick(),
+);
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const { createDepartureCommands } = await import("./commands");
@@ -46,6 +52,17 @@ const { registerKioskFob } = await import(
 const { saveExpenseOfficerGrant } = await import(
 	"@/lib/travel-expenses/expense-officer-grant-store"
 );
+const { changePersonalDetails, readPersonalDetails, requestPersonalDetailsChange } =
+	await import("@/lib/organization/personal-details/personal-details");
+const { executeReactivation } = await import("./reactivation");
+const { loadReactivationChecklist } = await import("./reactivation-checklist-store");
+const { AuditTrail } = await import("@/lib/audit-trail");
+
+const BANK_ACCOUNT = {
+	accountHolder: "Erika Mustermann",
+	iban: "DE89370400440532013000",
+	bic: null,
+};
 
 const clockOut: DepartureClockOutPort = {
 	async close() {
@@ -202,6 +219,47 @@ describe("a departure ends what a deactivation ends", () => {
 				person.employeeId,
 			],
 		);
+		// Personal details, and an open change request of each part.
+		await changePersonalDetails(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: person.employeeId,
+				part: "bank_account",
+				validFrom: "2026-08-01",
+				value: BANK_ACCOUNT,
+			},
+			{ clock: seededClock },
+		);
+		for (const request of [
+			{ part: "bank_account", value: { ...BANK_ACCOUNT, iban: "AT611904300234573201" } },
+			{ part: "health_insurance", value: { kind: "private", insurerName: "Allianz Private" } },
+		] as const) {
+			const { status } = await requestPersonalDetailsChange(
+				{
+					organizationId: fixture.organizationId,
+					actorUserId: person.userId,
+					validFrom: "2026-10-01",
+					...request,
+				},
+				{ clock: seededClock },
+			);
+			expect(status).toBe("open");
+		}
+	}
+
+	/** The person's personal details as an org admin reads them. */
+	function personalDetailsOf(person: SeededEmployee) {
+		return readPersonalDetails(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: person.employeeId,
+				on: "2026-10-15",
+				reveal: true,
+			},
+			{ clock: { nowInstant: () => SEEDED_AT } },
+		);
 	}
 
 	/** What the person still holds, per kind. */
@@ -225,7 +283,11 @@ describe("a departure ends what a deactivation ends", () => {
 			  (select count(*)::int from report_share_link
 			    where organization_id = $1 and creator_employee_id = $2 and revoked_at is null) as "reportShareLinks",
 			  (select count(*)::int from absence_entry
-			    where organization_id = $1 and deputy_employee_id = $2) as "deputyAssignments"`,
+			    where organization_id = $1 and deputy_employee_id = $2) as "deputyAssignments",
+			  (select count(*)::int from personal_details_change_request request
+			    join approval_workflow workflow on workflow.id = request.approval_workflow_id
+			    where request.organization_id = $1 and request.employee_id = $2
+			      and (request.status = 'open' or workflow.status = 'pending')) as "personalDetailsRequests"`,
 			[fixture.organizationId, person.employeeId],
 		);
 		return rows[0];
@@ -316,9 +378,12 @@ describe("a departure ends what a deactivation ends", () => {
 			kioskFobs: 1,
 			reportShareLinks: 1,
 			deputyAssignments: 1,
+			personalDetailsRequests: 2,
 		};
 		expect(await holdings(departing)).toEqual(held);
 		expect(await holdings(deactivated)).toEqual(held);
+		const departingDetails = await personalDetailsOf(departing);
+		const deactivatedDetails = await personalDetailsOf(deactivated);
 
 		const identity = await depart(departing);
 		await deactivate(deactivated);
@@ -328,6 +393,9 @@ describe("a departure ends what a deactivation ends", () => {
 		);
 		expect(await holdings(deactivated)).toEqual(nothingHeld);
 		expect(await holdings(departing)).toEqual(nothingHeld);
+		// The former employees' personal details stay as they were.
+		expect(await personalDetailsOf(departing)).toEqual(departingDetails);
+		expect(await personalDetailsOf(deactivated)).toEqual(deactivatedDetails);
 
 		// Badge and fob end reasons name the departure, at the cutoff, not the late run.
 		const badge = await fixture.pool.query(
@@ -360,6 +428,8 @@ describe("a departure ends what a deactivation ends", () => {
 				"payroll_access.grant_revoked",
 				"personnel_file.grant_revoked",
 				"personnel_file.document_request_cancelled",
+				"personal_details.request_cancelled",
+				"personal_details.request_cancelled",
 				"kiosk_badge.revoked",
 				"kiosk_fob.ended",
 				"report_share_link.auto_revoked",
@@ -382,5 +452,45 @@ describe("a departure ends what a deactivation ends", () => {
 		});
 		expect(await auditsOf(identity.departureId)).toHaveLength(audits.length);
 		expect(await holdings(departing)).toEqual(nothingHeld);
+	});
+
+	it("lists the cancelled personal details requests in the reactivation checklist and reopens none", async () => {
+		const person = await fixture.seedEmployee();
+		const absent = await fixture.seedEmployee();
+		await seedHoldings(person, absent);
+		await deactivate(person);
+
+		await fixture.db.transaction((tx) =>
+			executeReactivation(
+				tx,
+				{
+					organizationId: fixture.organizationId,
+					actorUserId: fixture.ownerUserId,
+					employeeId: person.employeeId,
+					requestId: randomUUID(),
+					at: PROCESSED_AT,
+				},
+				new AuditTrail(),
+			),
+		);
+
+		const checklist = await loadReactivationChecklist(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeId: person.employeeId,
+		});
+		expect(checklist?.items.filter((item) => item.group === "personalDetailsRequests")).toEqual([
+			{
+				group: "personalDetailsRequests",
+				kind: "personal_details_requests",
+				count: 2,
+				href: `/settings/employees/${person.employeeId}`,
+			},
+		]);
+		expect((await holdings(person)).personalDetailsRequests).toBe(0);
+		const { rows } = await fixture.pool.query<{ status: string }>(
+			"select status from personal_details_change_request where employee_id = $1",
+			[person.employeeId],
+		);
+		expect(rows.map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
 	});
 });

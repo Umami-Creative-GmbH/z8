@@ -51,6 +51,32 @@ describe("production approval domain adapter registry", () => {
 		}
 	});
 
+	it("registers the canonical-only personal details change kind with its own adapter (#2072)", () => {
+		const registry = createProductionApprovalDomainAdapterRegistry({
+			absence: { workflowType: "absence", sourceType: "absence_entry" } as ApprovalDomainAdapter<unknown>,
+			timeCorrection: {
+				workflowType: "time_correction",
+				sourceType: "time_entry",
+			} as ApprovalDomainAdapter<unknown>,
+			manualTimeSubmission: {
+				workflowType: "manual_time_submission",
+				sourceType: "time_entry",
+			} as ApprovalDomainAdapter<unknown>,
+			policyClockOut: {
+				workflowType: "policy_clock_out",
+				sourceType: "time_entry",
+			} as ApprovalDomainAdapter<unknown>,
+		});
+
+		const adapter = registry.get("personal_details_change");
+		expect(adapter).toMatchObject({
+			workflowType: "personal_details_change",
+			sourceType: "personal_details_change_request",
+		});
+		expect(adapter).not.toBeInstanceOf(ApprovalDomainNotMigratedError);
+		expect(typeof adapter.finalizeTerminal).toBe("function");
+	});
+
 	it("fails every unmigrated operation before a database callback", async () => {
 		const absence = {
 			workflowType: "absence",

@@ -102,6 +102,11 @@ vi.mock("@/lib/works-council/permissions", () => ({
 	canViewWorksCouncilPortal: canViewWorksCouncilPortalMock,
 }));
 
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
+
 vi.mock("@/lib/payroll-access/permissions", () => ({
 	hasActivePayrollAccessGrant: hasActivePayrollAccessGrantMock,
 }));

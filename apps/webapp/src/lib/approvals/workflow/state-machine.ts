@@ -9,6 +9,7 @@ import {
 } from "../domain-adapters/registry";
 import {
 	APPROVAL_ESCALATION_SYSTEM_ID,
+	APPROVAL_OWNER_REROUTE_SYSTEM_ID,
 	type ApprovalAssignmentActorIdentity,
 	type ApprovalAssignmentChange,
 	type ApprovalAssignmentSnapshot,
@@ -35,6 +36,7 @@ import {
 	type ApprovalWorkflowRootState,
 	type ApprovalWorkflowSnapshot,
 	EMPLOYEE_OFFBOARDING_SYSTEM_ID,
+	PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID,
 	type JsonObject,
 	type JsonValue,
 	type ResolvedStage,
@@ -140,6 +142,7 @@ const WORKFLOW_TYPES = new Set([
 	"compliance_exception",
 	"period_submission",
 	"absence_change",
+	"personal_details_change",
 ]);
 const STAGE_STATUSES = new Set([
 	"waiting",
@@ -2245,7 +2248,9 @@ export function fingerprintApprovalCommandActor(
 		if (
 			actor.kind !== "system" ||
 			(systemCapability !== APPROVAL_ESCALATION_SYSTEM_ID &&
-				systemCapability !== EMPLOYEE_OFFBOARDING_SYSTEM_ID)
+				systemCapability !== EMPLOYEE_OFFBOARDING_SYSTEM_ID &&
+				systemCapability !== APPROVAL_OWNER_REROUTE_SYSTEM_ID &&
+				systemCapability !== PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID)
 		) {
 			materializationConflict("command_actor_capability");
 		}

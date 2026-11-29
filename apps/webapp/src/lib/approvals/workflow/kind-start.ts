@@ -25,4 +25,5 @@ export const APPROVAL_KIND_START: Readonly<Record<ApprovalWorkflowType, Approval
 	shift_request: "legacy",
 	compliance_exception: "legacy",
 	period_submission: "canonical_only",
+	personal_details_change: "canonical_only",
 };

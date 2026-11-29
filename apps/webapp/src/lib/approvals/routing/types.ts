@@ -32,4 +32,6 @@ export const LEGACY_APPROVAL_TYPE_ALIASES = {
 	shift_request: [],
 	compliance_exception: [],
 	period_submission: [],
+	// Routed by the kind itself, never by approval policies (#2072).
+	personal_details_change: [],
 } as const satisfies Record<ApprovalWorkflowType, readonly string[]>;

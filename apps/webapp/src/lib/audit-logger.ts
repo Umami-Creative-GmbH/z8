@@ -253,6 +253,17 @@ export enum AuditAction {
 	PERSONAL_DATA_EXPORT_REQUESTED = "personal_data_export.requested",
 	PERSONAL_DATA_EXPORT_DOWNLOADED = "personal_data_export.downloaded",
 
+	// Personal details (#2069, spec #2068): who changed or ended which part of whose details
+	// from which day, never the values (no IBAN, BIC, account holder or insurer)
+	PERSONAL_DETAILS_CHANGED = "personal_details.changed",
+	PERSONAL_DETAILS_ENDED = "personal_details.ended",
+	// Personal details change requests (#2072): part, valid-from and outcome, never the values
+	PERSONAL_DETAILS_REQUEST_SUBMITTED = "personal_details.request_submitted",
+	PERSONAL_DETAILS_REQUEST_WITHDRAWN = "personal_details.request_withdrawn",
+	PERSONAL_DETAILS_REQUEST_APPROVED = "personal_details.request_approved",
+	PERSONAL_DETAILS_REQUEST_REJECTED = "personal_details.request_rejected",
+	PERSONAL_DETAILS_REQUEST_CANCELLED = "personal_details.request_cancelled",
+
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",
 	GO_LIVE_EXCLUSION_CREATED = "go_live.exclusion_created",

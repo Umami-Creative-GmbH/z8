@@ -8,7 +8,7 @@ import {
 import { canManageCurrentOrganizationSettings } from "@/lib/auth-helpers";
 import {
 	findActiveBalanceAdjustmentGrant,
-	findBalanceAdjustmentGrant,
+	findCoveringPayrollAccessGrant,
 } from "@/lib/payroll-access/adjustment-coverage";
 import { isUuid } from "@/lib/validations/uuid";
 import type { WorkBalanceDbClient } from "@/lib/work-balance/db-client";
@@ -32,7 +32,7 @@ type AuthorizationClient = Pick<WorkBalanceDbClient, "execute">;
  * - With a `target`, also the holder of an active payroll access grant whose
  *   coverage for balance adjustments includes that employee, including an
  *   employee who has left, but never the holder's own record
- *   (#995, `findBalanceAdjustmentGrant`). Without a
+ *   (#995, `findCoveringPayrollAccessGrant`). Without a
  *   target, as for an organization-wide action, only owners and admins pass.
  *
  * The employee and their managers only see them: `requireBalanceAdjustmentViewer` (#996).
@@ -70,7 +70,7 @@ async function findWriterAuthority(
 ): Promise<BalanceAdjustmentAuthority | null> {
 	if (actor.isOrgAdmin) return { via: "organization_admin" };
 	if (!target) return null;
-	const grant = await findBalanceAdjustmentGrant(database, {
+	const grant = await findCoveringPayrollAccessGrant(database, {
 		organizationId: actor.organizationId,
 		actorUserId: actor.userId,
 		employeeId: target.employeeId,

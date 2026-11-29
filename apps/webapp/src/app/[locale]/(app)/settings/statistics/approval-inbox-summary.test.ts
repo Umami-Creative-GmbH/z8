@@ -11,6 +11,11 @@ const mockState = vi.hoisted(() => ({
 	logger: { error: vi.fn() },
 }));
 
+// No one here decides personal details (#2072): only approver rights and Compliance open the inbox.
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: async () => false,
+}));
+
 vi.mock("@/db", () => ({ db: {} }));
 vi.mock("@/lib/approvals/init", () => ({}));
 vi.mock("@/lib/auth-helpers", () => ({ getAbility: mockState.getAbility }));

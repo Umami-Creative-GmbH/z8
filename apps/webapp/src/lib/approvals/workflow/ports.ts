@@ -91,7 +91,9 @@ export type ApprovalWorkflowPrincipal =
 				| typeof APPROVAL_ESCALATION_SYSTEM_ID
 				| typeof PERIOD_SUBMISSION_CHANGE_SYSTEM_ID
 				| typeof ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID
-				| typeof EMPLOYEE_DEACTIVATION_SYSTEM_ID;
+				| typeof EMPLOYEE_DEACTIVATION_SYSTEM_ID
+				| typeof APPROVAL_OWNER_REROUTE_SYSTEM_ID
+				| typeof PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID;
 	  }
 	| OffboardingHandoverPrincipal;
 
@@ -102,6 +104,24 @@ export type ApprovalWorkflowPrincipal =
  * user and no active employee, so a change to a departed employee's period still withdraws it.
  */
 export const PERIOD_SUBMISSION_CHANGE_SYSTEM_ID = "period-submission-change";
+
+/**
+ * Narrow capability of the module that owns an owner-routed approval kind
+ * (`owner-routed-kinds.ts`, #2072): when a reviewer left, it moves their pending
+ * assignment to a reviewer its own rule chose. It only reassigns, only on such a
+ * kind, and the kind's adapter (`preflightReassignment`) must accept it; it never
+ * approves, rejects, cancels or expires.
+ */
+export const APPROVAL_OWNER_REROUTE_SYSTEM_ID = "approval-owner-reroute";
+
+/**
+ * Narrow capability of the personal details module at Employment ending (#2075):
+ * when an employee's employment ends, it cancels their open personal details
+ * change requests. It only cancels a pending `personal_details_change` workflow,
+ * with this reason; it never approves, rejects, reassigns or expires.
+ */
+export const PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID = "personal-details-employment-ending";
+export const PERSONAL_DETAILS_EMPLOYMENT_ENDED_REASON = "The employment ended.";
 
 /** Only retires a pending absence-change workflow whose proposal is obsolete. */
 export const ABSENCE_CHANGE_OBSOLETE_SYSTEM_ID = "absence-change-obsolete";
@@ -177,9 +197,15 @@ export function isOffboardingHandoverPrincipal(
  */
 export const APPROVAL_ESCALATION_SYSTEM_ID = "approval-escalation";
 
+/**
+ * System capabilities whose receipts carry their own versioned actor fingerprint,
+ * so a replay under one capability never returns another capability's result.
+ */
 export type ApprovalSystemCapability =
 	| typeof APPROVAL_ESCALATION_SYSTEM_ID
-	| typeof EMPLOYEE_OFFBOARDING_SYSTEM_ID;
+	| typeof EMPLOYEE_OFFBOARDING_SYSTEM_ID
+	| typeof APPROVAL_OWNER_REROUTE_SYSTEM_ID
+	| typeof PERSONAL_DETAILS_EMPLOYMENT_ENDING_SYSTEM_ID;
 
 export interface ApprovalWorkflowCommandRequest {
 	/** Legacy card access may return an exact receipt, but never execute a new command. */
@@ -798,6 +824,7 @@ export interface ApprovalWorkflowSourceMap {
 	shift_request: unknown;
 	compliance_exception: unknown;
 	period_submission: PeriodSubmissionApprovalSource;
+	personal_details_change: import("../domain-adapters/personal-details-change.adapter").PersonalDetailsChangeApprovalSource;
 }
 
 /** Loads a source only from the transaction-scoped canonical workflow identity. */

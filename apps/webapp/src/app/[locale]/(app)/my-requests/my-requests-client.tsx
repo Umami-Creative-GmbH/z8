@@ -4,6 +4,7 @@ import {
 	IconAlertTriangle,
 	IconArrowBackUp,
 	IconBan,
+	IconBuildingBank,
 	IconCalendarEvent,
 	IconCheck,
 	IconClock,
@@ -70,7 +71,10 @@ import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions
 
 interface MyRequestsClientProps {
 	initialResult: SelfServiceRequestResult;
-	/** The `request` query parameter: the pending request a period blocker link opens (#1349). */
+	/**
+	 * The `request` query parameter: the pending request a period blocker link opens (#1349), or
+	 * the personal details request a decision notification opens (#2072).
+	 */
 	focusRequest?: string;
 }
 
@@ -104,6 +108,10 @@ const sourceTypeLabelKeys: Record<SelfServiceRequestSourceType, { key: string; f
 			key: "myRequests:myRequests.types.complianceException",
 			fallback: "Compliance exception",
 		},
+		personal_details_change: {
+			key: "myRequests:myRequests.types.personalDetails",
+			fallback: "Personal details",
+		},
 	};
 
 /** The type filter's options, in the order they are offered. */
@@ -113,6 +121,7 @@ const SOURCE_TYPE_OPTIONS: SelfServiceRequestSourceType[] = [
 	"travel_expense_report",
 	"travel_expense",
 	"compliance_exception",
+	"personal_details_change",
 ];
 
 /** The status filter's options, in the order they are offered. */
@@ -122,6 +131,7 @@ const STATUS_OPTIONS: SelfServiceRequestStatus[] = [
 	"approved",
 	"rejected",
 	"expired",
+	"withdrawn",
 	"cancelled",
 ];
 
@@ -133,6 +143,7 @@ const sourceTypeIcons: Record<SelfServiceRequestSourceType, TablerIcon> = {
 	travel_expense_report: IconFileDescription,
 	travel_expense: IconReceipt,
 	compliance_exception: IconShieldCheck,
+	personal_details_change: IconBuildingBank,
 };
 
 const complianceExceptionTitleKeys: Record<
@@ -175,6 +186,10 @@ const statusLabelKeys: Record<SelfServiceRequestStatus, { key: string; fallback:
 	rejected: {
 		key: "myRequests:myRequests.status.rejected",
 		fallback: "Rejected",
+	},
+	withdrawn: {
+		key: "myRequests:myRequests.status.withdrawn",
+		fallback: "Withdrawn",
 	},
 	cancelled: {
 		key: "myRequests:myRequests.status.cancelled",
@@ -280,6 +295,13 @@ function sourceErrorMessage(sourceType: SelfServiceRequestSourceType, t: Transla
 		);
 	}
 
+	if (sourceType === "personal_details_change") {
+		return t(
+			"myRequests:myRequests.sourceError.personalDetails",
+			"Personal details requests could not be loaded.",
+		);
+	}
+
 	return t("myRequests:myRequests.sourceError.absence", "Absence requests could not be loaded.");
 }
 
@@ -313,6 +335,18 @@ function requestTitle(item: SelfServiceRequestItem, t: Translate) {
 
 	if (item.details?.kind === "expense_report") {
 		return expenseReportName(item.title, item.details, t);
+	}
+
+	if (item.details?.kind === "personal_details_change") {
+		return item.details.part === "health_insurance"
+			? t(
+					"myRequests:myRequests.requests.personalDetails.healthInsuranceTitle",
+					"Health insurance change request",
+				)
+			: t(
+					"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
+					"Bank account change request",
+				);
 	}
 
 	if (item.details?.kind === "compliance_exception") {
@@ -356,6 +390,12 @@ function requestSubtitle(item: SelfServiceRequestItem, locale: string, t: Transl
 
 	if (item.details?.kind === "compliance_exception") {
 		return formatComplianceExceptionSubtitle(item.details, locale, t);
+	}
+
+	if (item.details?.kind === "personal_details_change") {
+		return t("myRequests:myRequests.requests.personalDetails.subtitle", "From {date}", {
+			date: formatStoredDate(item.details.validFrom, locale) ?? item.details.validFrom,
+		});
 	}
 
 	return item.subtitle;
@@ -543,13 +583,29 @@ function isRecentlyDecided(item: SelfServiceRequestItem, now: Date) {
  * history. A rejection that needs a fix is shown under "Needs attention", not again as a decision;
  * so is a returned expense report. Expired compliance exceptions appear in the history only.
  */
-function groupRequestItems(items: SelfServiceRequestItem[], now: Date) {
+/**
+ * The card sections. A focused decided request is shown among the recent decisions whatever its
+ * age, so the decision it was opened for, and its reason, can be read.
+ */
+function groupRequestItems(
+	items: SelfServiceRequestItem[],
+	now: Date,
+	focusedItemId: string | null = null,
+) {
 	return {
 		needsAttention: items.filter(needsFix),
 		inReview: items.filter((item) => item.status === "pending"),
-		recentlyDecided: items.filter((item) => !needsFix(item) && isRecentlyDecided(item, now)),
+		recentlyDecided: items.filter(
+			(item) =>
+				!needsFix(item) &&
+				(isRecentlyDecided(item, now) || (item.id === focusedItemId && isDecided(item))),
+		),
 		all: items,
 	};
+}
+
+function isDecided(item: SelfServiceRequestItem) {
+	return (item.status === "approved" || item.status === "rejected") && item.resolvedAt !== null;
 }
 
 function matchesSearch(item: SelfServiceRequestItem, search: string, locale: string, t: Translate) {
@@ -567,21 +623,24 @@ function matchesSearch(item: SelfServiceRequestItem, search: string, locale: str
 }
 
 /**
- * The pending request a period blocker link asks to focus (#1349), picked from the requests this
- * page already loaded for the signed-in employee. The link's identity is never looked up anywhere
- * else, so a forged, foreign, decided or unloaded identity finds nothing.
+ * The request a link asks to focus, picked from the requests this page already loaded for the
+ * signed-in employee. The link's identity is never looked up anywhere else, so a forged, foreign
+ * or unloaded identity finds nothing. A period blocker link (#1349) focuses a pending request
+ * only, and says so when it finds none; a decision notification (#2072) opens its personal details
+ * request whatever its status, to read the decision.
  */
 function findFocusedRequest(items: SelfServiceRequestItem[], focusRequest: string | undefined) {
 	const focus = parseMyRequestsFocus(focusRequest);
-	if (!focus) return { requested: false, item: null } as const;
+	if (!focus) return { requested: false, periodBlocker: false, item: null } as const;
+	const periodBlocker = focus.sourceType !== "personal_details_change";
 	const item =
 		items.find(
 			(candidate) =>
-				candidate.status === "pending" &&
+				(!periodBlocker || candidate.status === "pending") &&
 				candidate.sourceType === focus.sourceType &&
 				candidate.sourceId === focus.sourceId,
 		) ?? null;
-	return { requested: true, item } as const;
+	return { requested: true, periodBlocker, item } as const;
 }
 
 /**
@@ -621,7 +680,9 @@ function useMyRequestsFilters(
 	}, [focusedItemId, focusRequest, revealedFocus]);
 	// The notice is for an arrival only: a focused request the employee then cancels (or that is
 	// decided) while they stay here leaves no notice and takes no focus.
-	const arrivedUnavailable = focused.requested && !focusedItem && revealedFocus !== focusRequest;
+	// The notice speaks of period readiness: it is for period blocker links only.
+	const arrivedUnavailable =
+		focused.requested && focused.periodBlocker && !focusedItem && revealedFocus !== focusRequest;
 
 	const filteredItems = items.filter((item) => {
 		const matchesStatus = statusFilter === "all" || item.status === statusFilter;
@@ -647,6 +708,7 @@ function useMyRequestsFilters(
 		isFiltered,
 		clearFilters,
 		arrivedUnavailable,
+		focusedItemId,
 		filteredItems,
 		totalCount: items.length,
 	};
@@ -658,17 +720,14 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 	const router = useRouter();
 	const [isRefreshing, startRefresh] = useTransition();
 	const filters = useMyRequestsFilters(initialResult.items, focusRequest, locale, t);
-	const { arrivedUnavailable, filteredItems } = filters;
+	const { arrivedUnavailable, filteredItems, focusedItemId } = filters;
 	// The page's reading time: "recent" is a 30-day window, so it need not tick while the page is open.
 	const [now] = useState(() => new Date());
-	const groupedItems = groupRequestItems(filteredItems, now);
+	const groupedItems = groupRequestItems(filteredItems, now, focusedItemId);
 	const hasSourceErrors = initialResult.sourceErrors.length > 0;
 
 	return (
-		<div
-			className="@container/main page-frame flex flex-1 flex-col gap-6"
-			aria-busy={isRefreshing}
-		>
+		<div className="@container/main page-frame flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
 			<PageHeader
 				title={t("myRequests:myRequests.title", "My Requests")}
 				scope={t(
@@ -768,6 +827,7 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 								timeZone={initialResult.timeZone}
 								preferFix
 								tone="attention"
+								focusTargets
 							/>
 							<RequestSection
 								title={t("myRequests:myRequests.inReview.title", "In review")}
@@ -784,6 +844,7 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 								items={groupedItems.recentlyDecided}
 								timeZone={initialResult.timeZone}
 								allowCancel={false}
+								focusTargets
 							/>
 							<RequestHistory items={groupedItems.all} timeZone={initialResult.timeZone} />
 						</>
@@ -926,9 +987,7 @@ function RequestFilters({ filters }: { filters: ReturnType<typeof useMyRequestsF
 						value={sourceTypeFilter}
 						onChange={(event) => setSourceTypeFilter(event.target.value as SourceTypeFilter)}
 					>
-						<option value="all">
-							{t("myRequests:myRequests.filters.allTypes", "All types")}
-						</option>
+						<option value="all">{t("myRequests:myRequests.filters.allTypes", "All types")}</option>
 						{SOURCE_TYPE_OPTIONS.map((sourceType) => (
 							<option key={sourceType} value={sourceType}>
 								{sourceTypeLabel(sourceType, t)}
@@ -1011,7 +1070,10 @@ function RequestSection({
 	allowCancel?: boolean;
 	preferFix?: boolean;
 	tone?: "default" | "attention";
-	/** Whether a period blocker link can focus this section's cards (one section only: ids are unique). */
+	/**
+	 * Whether a link can focus this section's cards. The card sections never share a request, so
+	 * the ids stay unique.
+	 */
 	focusTargets?: boolean;
 }) {
 	const titleId = useId();
@@ -1254,35 +1316,40 @@ function RequestHistoryRow({
 	);
 }
 
-const statusBadgeStyles: Record<SelfServiceRequestStatus, { className: string; Icon: TablerIcon }> = {
-	pending: {
-		className:
-			"border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200",
-		Icon: IconClock,
-	},
-	approved: {
-		className:
-			"border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300",
-		Icon: IconCheck,
-	},
-	returned: {
-		className:
-			"border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200",
-		Icon: IconArrowBackUp,
-	},
-	rejected: {
-		className: "border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/20",
-		Icon: IconX,
-	},
-	expired: {
-		className: "text-muted-foreground",
-		Icon: IconHourglassEmpty,
-	},
-	cancelled: {
-		className: "text-muted-foreground",
-		Icon: IconBan,
-	},
-};
+const statusBadgeStyles: Record<SelfServiceRequestStatus, { className: string; Icon: TablerIcon }> =
+	{
+		pending: {
+			className:
+				"border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200",
+			Icon: IconClock,
+		},
+		approved: {
+			className:
+				"border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300",
+			Icon: IconCheck,
+		},
+		returned: {
+			className:
+				"border-orange-200 bg-orange-50 text-orange-900 dark:border-orange-900/60 dark:bg-orange-950/40 dark:text-orange-200",
+			Icon: IconArrowBackUp,
+		},
+		rejected: {
+			className: "border-destructive/30 bg-destructive/10 text-destructive dark:bg-destructive/20",
+			Icon: IconX,
+		},
+		expired: {
+			className: "text-muted-foreground",
+			Icon: IconHourglassEmpty,
+		},
+		withdrawn: {
+			className: "text-muted-foreground",
+			Icon: IconArrowBackUp,
+		},
+		cancelled: {
+			className: "text-muted-foreground",
+			Icon: IconBan,
+		},
+	};
 
 function StatusBadge({ status }: { status: SelfServiceRequestStatus }) {
 	const { t } = useTranslate();

@@ -556,6 +556,7 @@ describe("authorized Dashboard approval delivery", () => {
 				harness.userId = viewer.userId;
 				const employee = {
 					id: viewer.employeeId,
+					userId: viewer.userId,
 					organizationId: fixture.organizationId,
 					role: viewer.role,
 				};

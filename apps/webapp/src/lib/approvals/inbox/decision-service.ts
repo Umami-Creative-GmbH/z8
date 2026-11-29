@@ -71,6 +71,12 @@ type DecisionVisibilityInput = {
 	 * again inside the decision transaction.
 	 */
 	coveredApproverIds?: string[];
+	/**
+	 * The actor has no approver access and decides only kinds whose read judges
+	 * the actor's own current right (#2072, `decidesByCurrentRight`): any other
+	 * target is not found, even one that names them as approver.
+	 */
+	currentRightKindsOnly?: boolean;
 };
 /**
  * The actor manages Compliance (#1977): every compliance exception of the organization is
@@ -254,6 +260,18 @@ function canonicalDeciderOf(
 	return read?.decide ? (read as CanonicalDecider) : null;
 }
 
+/**
+ * Whether the target's kind judges the actor's own current right itself
+ * (`decidesByCurrentRight`, #2072): anyone whose inbox opens to that kind may
+ * attempt it without holding the assignment it lists; the kind's decision
+ * refuses whoever lacks the right, and the requester.
+ */
+export function decidesByCurrentRight(
+	request: PersistedApprovalRequestForDecision,
+): boolean {
+	return canonicalDeciderOf(request)?.decidesByCurrentRight === true;
+}
+
 /** Decides a registered canonical kind's assignment through its own read. */
 async function decideCanonicalInboxItem({
 	shortcutGuard,
@@ -381,6 +399,7 @@ export async function bulkDecideApprovalInboxItemsFromRequests({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 	fastLane,
 	loadCurrentFastLaneItem = loadCurrentFastLaneDecisionItem,
 	resolveHandler = getSupportedInboxHandler,
@@ -393,6 +412,7 @@ export async function bulkDecideApprovalInboxItemsFromRequests({
 	includeAllApprovers?: boolean;
 	eligibleApprovalScopes?: EligibleApprovalScope[];
 	coveredApproverIds?: string[];
+	currentRightKindsOnly?: boolean;
 	fastLane?: ApprovalFastLaneReview;
 	loadCurrentFastLaneItem?: (
 		input: {
@@ -414,6 +434,7 @@ export async function bulkDecideApprovalInboxItemsFromRequests({
 					includeAllApprovers,
 					eligibleApprovalScopes,
 					coveredApproverIds,
+					currentRightKindsOnly,
 				})
 			) {
 				return {
@@ -596,6 +617,7 @@ export async function approveApprovalInboxItem({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 	acceptedReceiptExceptionItemIds,
 }: {
 	approvalId: string;
@@ -614,6 +636,7 @@ export async function approveApprovalInboxItem({
 		includeAllApprovers,
 		eligibleApprovalScopes,
 		coveredApproverIds,
+		currentRightKindsOnly,
 	});
 	const canonicalDecider = canonicalDeciderOf(request);
 	if (canonicalDecider) {
@@ -660,6 +683,7 @@ export async function rejectApprovalInboxItem({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 }: {
 	approvalId: string;
 	actorEmployeeId: string;
@@ -676,6 +700,7 @@ export async function rejectApprovalInboxItem({
 		includeAllApprovers,
 		eligibleApprovalScopes,
 		coveredApproverIds,
+		currentRightKindsOnly,
 	});
 	const canonicalDecider = canonicalDeciderOf(request);
 	if (canonicalDecider) {
@@ -721,6 +746,7 @@ export async function bulkApproveApprovalInboxItems({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 	fastLane,
 	canManageCompliance,
 }: {
@@ -742,6 +768,7 @@ export async function bulkApproveApprovalInboxItems({
 		includeAllApprovers,
 		eligibleApprovalScopes,
 		coveredApproverIds,
+		currentRightKindsOnly,
 	});
 
 	return withMissingApprovalFailures(approvalIds, requests, result, {
@@ -759,6 +786,7 @@ export async function bulkRejectApprovalInboxItems({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 	fastLane,
 	canManageCompliance,
 }: {
@@ -782,6 +810,7 @@ export async function bulkRejectApprovalInboxItems({
 		includeAllApprovers,
 		eligibleApprovalScopes,
 		coveredApproverIds,
+		currentRightKindsOnly,
 	});
 
 	return withMissingApprovalFailures(approvalIds, requests, result, {
@@ -1181,6 +1210,7 @@ function assertCanDecideRequest({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 }: {
 	request: PersistedApprovalRequestForDecision;
 	actorEmployeeId: string;
@@ -1192,6 +1222,7 @@ function assertCanDecideRequest({
 			includeAllApprovers,
 			eligibleApprovalScopes,
 			coveredApproverIds,
+			currentRightKindsOnly,
 		})
 	) {
 		return;
@@ -1210,10 +1241,17 @@ function canDecideRequest({
 	includeAllApprovers,
 	eligibleApprovalScopes,
 	coveredApproverIds,
+	currentRightKindsOnly,
 }: {
 	request: PersistedApprovalRequestForDecision;
 	actorEmployeeId: string;
 } & DecisionVisibilityInput): boolean {
+	if (decidesByCurrentRight(request)) {
+		return true;
+	}
+	if (currentRightKindsOnly === true) {
+		return false;
+	}
 	if (request.approverId === actorEmployeeId || includeAllApprovers === true) {
 		return true;
 	}

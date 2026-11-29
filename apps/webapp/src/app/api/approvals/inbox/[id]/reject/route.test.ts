@@ -25,10 +25,16 @@ const mockState = vi.hoisted(() => ({
 	coversCurrentApprover: vi.fn(async () => false),
 	findComplianceExceptionDecisionTarget: vi.fn(async (): Promise<unknown> => null),
 	decideComplianceExceptionForActor: vi.fn(),
+	decidesByCurrentRight: vi.fn((_request: unknown) => false),
+	decidesAnyPersonalDetails: vi.fn(async () => false),
 	logger: {
 		info: vi.fn(),
 		error: vi.fn(),
 	},
+}));
+
+vi.mock("@/lib/organization/personal-details/access", () => ({
+	decidesAnyPersonalDetails: mockState.decidesAnyPersonalDetails,
 }));
 
 vi.mock("@/lib/approvals/inbox/compliance-exception-inbox", () => ({
@@ -96,6 +102,7 @@ vi.mock("@/db/schema", () => ({
 
 vi.mock("@/lib/approvals/inbox/decision-service", () => ({
 	rejectApprovalInboxItem: mockState.rejectApprovalInboxItem,
+	decidesByCurrentRight: mockState.decidesByCurrentRight,
 	loadApprovalInboxDecisionTarget: mockState.findApprovalRequest,
 	canAttemptApprovalInboxDecisionTarget: ({
 		status,
@@ -163,6 +170,8 @@ function createManagerAbility() {
 describe("POST /api/approvals/inbox/[id]/reject", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		mockState.decidesByCurrentRight.mockReturnValue(false);
+		mockState.decidesAnyPersonalDetails.mockResolvedValue(false);
 		mockState.isEligibleManagerForApprovalRequest.mockResolvedValue(false);
 		mockState.coversCurrentApprover.mockResolvedValue(false);
 		mockState.headers.mockResolvedValue(new Headers());

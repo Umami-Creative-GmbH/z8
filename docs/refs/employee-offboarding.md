@@ -110,6 +110,43 @@ lineage; the initiating admin stays in the departure's own audit trail.
 - Submitted claims *of* the departed employee (absences, time corrections, work
   periods, expenses) stay decidable by their current approvers.
 
+### Owner-routed approval kinds
+
+Some approval kinds fix their own reviewers by a rule of their module
+(`OWNER_ROUTED_APPROVAL_KINDS` in `lib/approvals/workflow/owner-routed-kinds.ts`;
+today personal details change requests: org admins and covering payroll access
+holders but the requester). Their duties are **never handed over**: the handover
+capture, the deactivation plan, the departure preview counts and the
+*replacement required* check all skip them (`handedOverWorkflowSql`), and the
+kind's adapter refuses every `reassign`/`escalate` except its module's own
+(`preflightReassignment`, principal `approval-owner-reroute`).
+
+Instead, the transaction that makes a departure or deactivation effective
+captures one `approval_release` task per such duty
+(`captureApprovalReleases`). The worker asks the kind's module to release the
+leaver (`releaseLeavingPersonalDetailsDecider`), under the request's part lock:
+
+- the duty moves to one decider the rule names now who does not decide the
+  request yet (the engine moves one assignment to one reviewer); that decider is
+  notified as at submission;
+- with no one new and others still assigned, the duty stays with the others
+  (`kept_by_others`); a person who may decide again (rehired) keeps it;
+- with no one left who may decide, an *Approval duties need a replacement*
+  review opens with reason `no_reviewer` and the task fails. Once someone may
+  decide (an org admin with an employee record, or a covering payroll access
+  grant), retrying the failed task re-routes the request and resolves the review.
+
+Outside departures, who may decide such a request follows the rule at read and
+decide time, not its assignments: the inbox shows it to every current decider
+but the requester, and a decider without a pending assignment takes one over
+through the same re-route when deciding (`decidePersonalDetailsRequest`), so a
+demoted admin or a revoked grant never strands it. Every such decider can act:
+the approval inbox opens to anyone the rule makes a decider, whatever their
+employee role or approval rights, showing them that kind alone
+(`resolveApprovalInboxAccess`), so `kept_by_others` never rests on someone locked
+out of the inbox. The release still matters for notifying a new decider and for
+the `no_reviewer` review.
+
 ## Scoped manual retry
 
 **Retry** on a failed follow-up item queues exactly that task of that
@@ -188,10 +225,12 @@ Its participants run in this fixed order (`participants.ts`):
    (`employment-ending/officer-grants.ts`)
 4. open and submitted document requests, cancelled silently
    (`personnel-file/document-request-employment-ending.ts`)
-5. kiosk badges (`time-tracking/kiosk/badge-employment-ending.ts`)
-6. kiosk fobs (`time-tracking/kiosk/fob-employment-ending.ts`)
-7. report share links (`projects/report-share/employment-ending.ts`)
-8. deputy assignments (`employment-ending/deputy-assignments.ts`)
+5. open personal details change requests of both parts, cancelled silently
+   (`organization/personal-details/employment-ending.ts`, #2075)
+6. kiosk badges (`time-tracking/kiosk/badge-employment-ending.ts`)
+7. kiosk fobs (`time-tracking/kiosk/fob-employment-ending.ts`)
+8. report share links (`projects/report-share/employment-ending.ts`)
+9. deputy assignments (`employment-ending/deputy-assignments.ts`)
 
 - **Interface.** `endEmployment(tx, ctx)` returns `{ applied, afterCommit }`:
   the participants' after-commit steps (a deactivation's deputy notices), in
@@ -225,7 +264,8 @@ Its participants run in this fixed order (`participants.ts`):
   order outside a lifecycle transaction.
 - **Checklist.** Officer, equipment officer and verifier grants, kiosk badges,
   driving authorizations, cancelled document requests (linked to the personnel
-  file) and share links have items; kiosk fobs, deputy assignments and
+  file), cancelled personal details change requests (linked to the employee's
+  page) and share links have items; kiosk fobs, deputy assignments and
   equipment returns have none.
 - **Causes.** Departure, deactivation and the non-interactive deactivation
   (which the backfill and the follow-up deactivation of member removal and SCIM
@@ -248,6 +288,30 @@ Its participants run in this fixed order (`participants.ts`):
 
   `departure-employment-ending.integration.test.ts` runs a departure and a
   deactivation against the same holdings and checks both end the same.
+
+### Personal details change requests
+
+The personal details module's participant cancels the employee's open
+personal details change requests (bank account and health insurance; at most
+one each) through their approval workflows, so they leave the deciders'
+inboxes. It runs the approval engine in the cause's transaction with the narrow
+capability `personal-details-employment-ending` (only `cancel` on a pending
+`personal_details_change` workflow, with its fixed reason), one part at a time
+under the part's write lock, and re-reads the open requests under that lock.
+The requests settle as `cancelled`; each is audited value-free
+(`personal_details.request_cancelled`, `bySystem`) under the ending's actor with
+the cause's reason and ids. The personal details themselves stay unchanged.
+Nobody is notified, as for document requests: the former employee no longer
+reaches Z8 and none of their personal details changed. Reactivation reopens
+nothing; the checklist counts the cancelled requests and the employee asks
+again.
+
+Lock order: every personal details write takes the organization row `FOR KEY
+SHARE` before its part lock (`write-transaction.ts`), so it waits for a cause
+holding that row instead of deadlocking against the ending. A request that
+waited is then refused, since the employee has left. A decider's pending
+`approval_release` task for a request that was cancelled meanwhile resolves as
+`source_resolved`.
 
 ## Deactivation
 
