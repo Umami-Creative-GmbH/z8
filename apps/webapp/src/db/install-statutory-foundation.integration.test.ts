@@ -5,7 +5,7 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
- * #2130: migration 0366 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
+ * #2130: migration 0367 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
  * declares.
  */
 import { readFile } from "node:fs/promises";
@@ -319,12 +319,12 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		});
 	});
 
-	describe("migration 0366 (#2130)", () => {
+	describe("migration 0367 (#2130)", () => {
 		const CHECK = "organization_statutory_preference_arbzg_deviation_check";
 
 		async function apply0366() {
 			const migration = await readFile(
-				new URL("../../drizzle/0366_arbzg_section_7_deviation.sql", import.meta.url),
+				new URL("../../drizzle/0367_arbzg_section_7_deviation.sql", import.meta.url),
 				"utf8",
 			);
 			const client = await pool.connect();

@@ -43,6 +43,7 @@ import {
 	insertChangeRequest,
 	linkChangeRequestWorkflow,
 	loadChangeRequest,
+	recordAddedChild,
 	type StoredChangeRequest,
 	settleChangeRequest,
 } from "./change-request-store";
@@ -259,6 +260,14 @@ export async function settlePersonalDetailsChangeRequest(
 			});
 			email = child.email;
 			applied = { childId: child.childId };
+			// "A child request keeps the child's id": an addition's is the child it created.
+			if (request.childAction === "add") {
+				await recordAddedChild(tx, {
+					organizationId: request.organizationId,
+					id: request.id,
+					childId: child.childId,
+				});
+			}
 		} else {
 			const asked = askedValue(request);
 			// Applying it is a write of the part: never of health insurance for an

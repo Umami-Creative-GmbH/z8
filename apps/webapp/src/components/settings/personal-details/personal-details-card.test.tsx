@@ -2,6 +2,12 @@
 
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+	ADDITIONAL_LINE_MAX_LENGTH,
+	CITY_MAX_LENGTH,
+	POSTAL_CODE_MAX_LENGTH,
+	STREET_MAX_LENGTH,
+} from "@/lib/organization/personal-details/home-address";
 import type {
 	BankAccountView,
 	PersonalDetailsView,
@@ -439,6 +445,26 @@ describe("PersonalDetailsCard", () => {
 				country: "FR",
 			});
 			expect(refresh).toHaveBeenCalled();
+		});
+
+		it("lets no address field take more than the address accepts", () => {
+			render(<PersonalDetailsCard view={viewOf(ERIKA_IBAN, false)} />);
+
+			fireEvent.click(screen.getByRole("button", { name: "Change home address" }));
+			const form = screen.getByRole("form", { name: "Change home address" });
+			const maxLength = (name: string) =>
+				(form.querySelector(`[name=${name}]`) as HTMLInputElement).maxLength;
+			expect({
+				street: maxLength("street"),
+				additionalLine: maxLength("additionalLine"),
+				postalCode: maxLength("postalCode"),
+				city: maxLength("city"),
+			}).toEqual({
+				street: STREET_MAX_LENGTH,
+				additionalLine: ADDITIONAL_LINE_MAX_LENGTH,
+				postalCode: POSTAL_CODE_MAX_LENGTH,
+				city: CITY_MAX_LENGTH,
+			});
 		});
 
 		it("checks a German postal code as it is typed and sends nothing until it is five digits", async () => {
