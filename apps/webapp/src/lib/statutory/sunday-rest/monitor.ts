@@ -35,7 +35,10 @@ import type { StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { type AnnualSundayJudgement, judgeAnnualFreeSundays, sundaysOfYear } from "./annual";
 import { type SundayRestPlannedShift, sundayRestDays } from "./days";
-import { type SundayRestDocumentedReview, sundayRestAcknowledgementStatus } from "./documented-review";
+import {
+	type SundayRestDocumentedReview,
+	sundayRestAcknowledgementStatus,
+} from "./documented-review";
 import { loadSundayRestFacts, type SundayRestReader, type SundayRestShiftStatus } from "./facts";
 
 export const sundayRestFindingKinds = ["arbzg_free_sundays_annual"] as const;

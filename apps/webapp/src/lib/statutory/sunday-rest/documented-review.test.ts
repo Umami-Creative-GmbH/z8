@@ -50,10 +50,7 @@ describe("sundayRestAcknowledgementStatus", () => {
 
 	it("goes stale when the covered Sundays or the requirement changed", () => {
 		expect(
-			sundayRestAcknowledgementStatus(
-				{ ...documented, coveredSundays: 40 },
-				staleWith(documented),
-			),
+			sundayRestAcknowledgementStatus({ ...documented, coveredSundays: 40 }, staleWith(documented)),
 		).toBe("stale");
 		expect(
 			sundayRestAcknowledgementStatus(
@@ -64,15 +61,15 @@ describe("sundayRestAcknowledgementStatus", () => {
 	});
 
 	it("leaves an acknowledgement recorded without worked dates to its fingerprint", () => {
-		expect(
-			sundayRestAcknowledgementStatus(documented, staleWith({ workedSundays: 3 })),
-		).toBe("stale");
+		expect(sundayRestAcknowledgementStatus(documented, staleWith({ workedSundays: 3 }))).toBe(
+			"stale",
+		);
 	});
 
 	it("keeps the fingerprint's current and none", () => {
-		expect(
-			sundayRestAcknowledgementStatus(documented, { status: "none", latest: null }),
-		).toBe("none");
+		expect(sundayRestAcknowledgementStatus(documented, { status: "none", latest: null })).toBe(
+			"none",
+		);
 		expect(
 			sundayRestAcknowledgementStatus(documented, { ...staleWith({}), status: "current" }),
 		).toBe("current");
