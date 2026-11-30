@@ -1,0 +1,150 @@
+/**
+ * The employee picker that leads a holder of the severe disability permission to the severe
+ * disability card (#2160, spec #2062). It names the organization's employees and nothing else:
+ * no allowance, balance or record data, and nothing that tells who has a record.
+ *
+ * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
+ */
+import { randomUUID } from "node:crypto";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+	createLifecycleDatabaseFixture,
+	type LifecycleDatabaseFixture,
+	type SeededEmployee,
+} from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import { listSevereDisabilityPickerEmployees } from "./picker";
+import { recordSevereDisabilityPeriod } from "./severe-disability";
+
+const { db } = await import("@/db");
+
+describe("severe disability employee picker", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	let fixture: LifecycleDatabaseFixture;
+	let organizationId: string;
+	let admin: SeededEmployee;
+	let hr: SeededEmployee;
+	let withRecord: SeededEmployee;
+	let withoutRecord: SeededEmployee;
+
+	beforeAll(async () => {
+		fixture = await createLifecycleDatabaseFixture();
+	});
+	afterAll(async () => {
+		await fixture.close();
+	});
+	beforeEach(async () => {
+		organizationId = await fixture.createOrganization();
+		admin = await fixture.seedEmployee({ organizationId, role: "admin" });
+		hr = await fixture.seedEmployee({ organizationId });
+		withRecord = await fixture.seedEmployee({ organizationId });
+		withoutRecord = await fixture.seedEmployee({ organizationId });
+		await rename(admin, "Ada Admin");
+		await rename(hr, "Hanna HR");
+		await rename(withRecord, "Rita Record");
+		await rename(withoutRecord, "Nora None");
+		await grantPermission(hr);
+	});
+
+	async function rename(target: SeededEmployee, name: string) {
+		await fixture.pool.query(`update "user" set name = $2 where id = $1`, [target.userId, name]);
+	}
+
+	async function grantPermission(holder: SeededEmployee) {
+		const roleId = randomUUID();
+		await fixture.pool.query(
+			`insert into custom_role (id, organization_id, name, created_by, updated_at)
+			 values ($1, $2, $3, $4, now())`,
+			[roleId, organizationId, `HR ${roleId}`, admin.userId],
+		);
+		await fixture.pool.query(
+			`insert into custom_role_permission (custom_role_id, action, subject)
+			 values ($1, 'manage', 'SevereDisabilityStatus')`,
+			[roleId],
+		);
+		await fixture.pool.query(
+			`insert into employee_custom_role (employee_id, custom_role_id, assigned_by)
+			 values ($1, $2, $3)`,
+			[holder.employeeId, roleId, admin.userId],
+		);
+	}
+
+	function pick(actor: SeededEmployee) {
+		return listSevereDisabilityPickerEmployees(
+			{ organizationId, actorUserId: actor.userId },
+			{ database: db },
+		);
+	}
+
+	it("lists nothing to someone without the permission", async () => {
+		const manager = await fixture.seedEmployee({ organizationId });
+		await fixture.pool.query(`update employee set role = 'manager' where id = $1`, [
+			manager.employeeId,
+		]);
+		await expect(pick(manager)).resolves.toBeNull();
+		await expect(pick(withoutRecord)).resolves.toBeNull();
+	});
+
+	it("names the organization's employees, sorted by name, to a holder", async () => {
+		const otherOrganizationId = await fixture.createOrganization();
+		await fixture.seedEmployee({ organizationId: otherOrganizationId });
+
+		const entries = await pick(hr);
+
+		expect(entries?.map((entry) => entry.name)).toEqual([
+			"Ada Admin",
+			"Hanna HR",
+			"Nora None",
+			"Rita Record",
+		]);
+		expect(entries?.find((entry) => entry.name === "Rita Record")).toEqual({
+			employeeId: withRecord.employeeId,
+			name: "Rita Record",
+			employeeNumber: null,
+			isCurrent: true,
+		});
+	});
+
+	it("marks a former employee, whose record HR may still need", async () => {
+		await fixture.pool.query(`update employee set is_active = false where id = $1`, [
+			withoutRecord.employeeId,
+		]);
+		const entries = await pick(hr);
+		expect(entries?.find((entry) => entry.employeeId === withoutRecord.employeeId)).toMatchObject({
+			isCurrent: false,
+		});
+	});
+
+	it("serializes only names and identifiers, the same whether or not an employee has a record", async () => {
+		await fixture.pool.query(`update employee set employee_number = 'P-7' where id = $1`, [
+			withRecord.employeeId,
+		]);
+		const before = JSON.stringify(await pick(hr));
+
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: hr.userId,
+				employeeId: withRecord.employeeId,
+				validFrom: "2026-01-01",
+				validUntil: null,
+			},
+			{ database: db },
+		);
+		const after = JSON.stringify(await pick(hr));
+
+		expect(after).toBe(before);
+		for (const entry of JSON.parse(after) as Record<string, unknown>[]) {
+			expect(Object.keys(entry).sort()).toEqual([
+				"employeeId",
+				"employeeNumber",
+				"isCurrent",
+				"name",
+			]);
+		}
+		expect(after).not.toMatch(/allowance|balance|days|disabilit|valid/i);
+	});
+
+	it("lists for an org admin too, who holds the permission by role", async () => {
+		await expect(pick(admin)).resolves.toHaveLength(4);
+	});
+});

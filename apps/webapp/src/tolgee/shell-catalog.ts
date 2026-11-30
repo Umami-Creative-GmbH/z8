@@ -399,6 +399,8 @@ export const SHELL_CATALOG_KEYS: readonly ShellCatalogKey[] = [
 	...keys("settings/vacation", [
 		"settings.vacation.employees.title",
 		"settings.vacation.employees.description",
+		"settings.vacation.severeDisability.pageTitle",
+		"settings.vacation.severeDisability.navDescription",
 		"settings.vacation.history.title",
 		"settings.vacation.description",
 		"settings.vacation.title",
