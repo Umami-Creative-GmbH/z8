@@ -1,5 +1,5 @@
 /**
- * Raw-SQL seeding for the #2124 and #2125 PostgreSQL suites: holidays of each kind, approved
+ * Raw-SQL seeding for the #2124, #2125 and #2126 PostgreSQL suites: holidays of each kind, approved
  * absences and work policies with a § 12 collective arrangement.
  * Pair with `statutoryFixture` and `youthSeed`. Seeding must not depend on the code under test.
  */
@@ -115,6 +115,7 @@ export function sundayRestSeed(admin: Pool) {
 				from: string;
 				arrangement: CollectiveArrangement | null;
 				regulationEnabled?: boolean;
+				minRestPeriodMinutes?: number;
 			}[],
 		): Promise<string> {
 			const policyId = randomUUID();
@@ -151,6 +152,7 @@ export function sundayRestSeed(admin: Pool) {
 				from: string;
 				arrangement: CollectiveArrangement | null;
 				regulationEnabled?: boolean;
+				minRestPeriodMinutes?: number;
 			},
 		): Promise<void> {
 			const versionNumber = (versionNumbers.get(policyId) ?? 0) + 1;
@@ -176,8 +178,9 @@ export function sundayRestSeed(admin: Pool) {
 				`insert into work_policy_regulation
 				 (policy_id, policy_version_id, updated_at, collective_arrangement_reference,
 				  collective_arrangement_sector, collective_arrangement_min_free_sundays,
-				  collective_arrangement_holiday_rule, collective_arrangement_holiday_window_days)
-				 values ($1, $2, now(), $3, $4, $5, $6, $7)`,
+				  collective_arrangement_holiday_rule, collective_arrangement_holiday_window_days,
+				  min_rest_period_minutes)
+				 values ($1, $2, now(), $3, $4, $5, $6, $7, $8)`,
 				[
 					policyId,
 					row.id,
@@ -186,6 +189,7 @@ export function sundayRestSeed(admin: Pool) {
 					arrangement?.minFreeSundays ?? null,
 					arrangement?.holidayRule ?? null,
 					arrangement?.holidayWindowDays ?? null,
+					version.minRestPeriodMinutes ?? null,
 				],
 			);
 		},

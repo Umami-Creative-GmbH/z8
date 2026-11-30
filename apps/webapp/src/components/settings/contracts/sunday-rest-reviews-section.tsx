@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import type { ReplacementRestDay } from "@/lib/statutory/sunday-rest/adjacency";
 import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
 import { cn } from "@/lib/utils";
 import { invalidatedItemClassName } from "./statutory-review-labels";
@@ -35,8 +36,9 @@ import { sundayRestReviewRefusals } from "./sunday-rest-review-refusals";
 /**
  * Adult ArbZG § 11 Sunday rest findings: employees whose worked Sundays put the annual minimum of
  * free Sundays at risk or out of reach (#2123), and worked Sundays and public holidays without their
- * own replacement rest day (#2124), from recorded work and published shifts. An org admin documents
- * a review with a reason; the documentation never counts as a free Sunday or a replacement day.
+ * own replacement rest day (#2124) or without the daily rest beside it (#2126), from recorded work and
+ * published shifts. An org admin documents a review with a reason; the documentation never counts as a
+ * free Sunday or a replacement day.
  */
 export function SundayRestReviewsSection({
 	organizationId,
@@ -71,7 +73,7 @@ export function SundayRestReviewsSection({
 				<CardDescription>
 					{t(
 						"settings.contracts.reviews.sundayRest.description",
-						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year or under a collective arrangement of their work policy (§ 12 ArbZG), and get a free Monday–Saturday as a replacement rest day for each worked Sunday or public holiday (§ 11 Abs. 3 ArbZG). Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
+						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year or under a collective arrangement of their work policy (§ 12 ArbZG), and get a free Monday–Saturday as a replacement rest day for each worked Sunday or public holiday (§ 11 Abs. 3 ArbZG), with their daily rest directly before or after it (§ 11 Abs. 4 ArbZG). Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
 					)}
 				</CardDescription>
 			</CardHeader>
@@ -136,6 +138,15 @@ function SundayRestReviewItem({
 			<p className="text-sm tabular-nums">
 				<SundayRestFigures review={review} locale={locale} />
 			</p>
+			{isReplacementRest(review) ? (
+				<ul className="list-disc space-y-0.5 ps-5 text-muted-foreground text-sm tabular-nums">
+					{review.replacementDays.map((day) => (
+						<li key={day.date}>
+							<ReplacementRestDayText day={day} locale={locale} />
+						</li>
+					))}
+				</ul>
+			) : null}
 			{review.provisional && review.evidence ? (
 				<p className="text-muted-foreground text-sm">
 					{isReplacement(review)
@@ -189,13 +200,85 @@ function SundayRestReviewItem({
 	);
 }
 
-/** A missing replacement rest day (#2124), as opposed to the annual minimum. */
+/** About a replacement rest day (#2124, #2126), as opposed to the annual minimum. */
 function isReplacement(review: SundayRestReview): boolean {
 	return review.kind !== "arbzg_free_sundays_annual";
 }
 
+/** Missing daily rest beside the replacement rest day (#2126). */
+function isReplacementRest(review: SundayRestReview): boolean {
+	return review.kind === "arbzg_replacement_rest_adjacency";
+}
+
+/** A free day that could replace the worked day, with the rest directly before and after it. */
+function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; locale: string }) {
+	const { t } = useTranslate();
+	const hours = (minutes: number) =>
+		`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
+	const before =
+		day.before === null
+			? t("settings.contracts.reviews.sundayRest.restBeforeUnknown", "no roster yet before")
+			: day.before === "running"
+				? t(
+						"settings.contracts.reviews.sundayRest.restBeforeRunning",
+						"clock-in still running before",
+					)
+				: day.before >= day.requiredMinutes
+					? t(
+							"settings.contracts.reviews.sundayRest.restBeforeEnough",
+							"{hours} h or more before",
+							{ hours: hours(day.before) },
+						)
+					: t("settings.contracts.reviews.sundayRest.restBefore", "{hours} h before", {
+							hours: hours(day.before),
+						});
+	const after =
+		day.after === null
+			? t("settings.contracts.reviews.sundayRest.restAfterUnknown", "no roster yet after")
+			: day.after === "running"
+				? t(
+						"settings.contracts.reviews.sundayRest.restAfterRunning",
+						"clock-in still running after",
+					)
+				: day.after >= day.requiredMinutes
+					? t("settings.contracts.reviews.sundayRest.restAfterEnough", "{hours} h or more after", {
+							hours: hours(day.after),
+						})
+					: t("settings.contracts.reviews.sundayRest.restAfter", "{hours} h after", {
+							hours: hours(day.after),
+						});
+	const values = {
+		date: formatPlainDate(parsePlainDate(day.date), locale, "dateMedium"),
+		before,
+		after,
+	};
+	// Enough rest, yet none is left for this worked day: another one takes it.
+	return day.before === day.requiredMinutes || day.after === day.requiredMinutes
+		? t(
+				"settings.contracts.reviews.sundayRest.restDayTaken",
+				"{date}: {before}, {after} (replaces another worked day)",
+				values,
+			)
+		: t("settings.contracts.reviews.sundayRest.restDay", "{date}: {before}, {after}", values);
+}
+
 function SundayRestBadge({ review }: { review: SundayRestReview }) {
 	const { t } = useTranslate();
+	if (isReplacementRest(review)) {
+		return (
+			<Badge variant="outline" className="border-warning/60 text-warning">
+				{review.provisional
+					? t(
+							"settings.contracts.reviews.sundayRest.replacementRestUnplanned",
+							"No daily rest beside the replacement rest day planned yet",
+						)
+					: t(
+							"settings.contracts.reviews.sundayRest.replacementRestMissing",
+							"No daily rest beside the replacement rest day",
+						)}
+			</Badge>
+		);
+	}
 	if (isReplacement(review)) {
 		return review.severity === "critical" ? (
 			<Badge variant="destructive">
@@ -237,6 +320,41 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 		const until = window
 			? date(parsePlainDate(window.endExclusive).subtract({ days: 1 }).toString())
 			: "";
+		if (isReplacementRest(review)) {
+			const values = {
+				date: worked,
+				from,
+				until,
+				hours: new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+					(review.requiredRestMinutes ?? 0) / 60,
+				),
+			};
+			const sunday = parsePlainDate(review.subjectKey).dayOfWeek === 7;
+			if (review.provisional) {
+				return sunday
+					? t(
+							"settings.contracts.reviews.sundayRest.sundayReplacementRestUnplanned",
+							"Sunday {date} worked: no replacement rest day from {from} to {until} with {hours} hours of uninterrupted rest directly before or after it is planned yet.",
+							values,
+						)
+					: t(
+							"settings.contracts.reviews.sundayRest.holidayReplacementRestUnplanned",
+							"Public holiday {date} worked: no replacement rest day from {from} to {until} with {hours} hours of uninterrupted rest directly before or after it is planned yet.",
+							values,
+						);
+			}
+			return sunday
+				? t(
+						"settings.contracts.reviews.sundayRest.sundayReplacementRest",
+						"Sunday {date} worked: no replacement rest day from {from} to {until} with {hours} hours of uninterrupted rest directly before or after it is left.",
+						values,
+					)
+				: t(
+						"settings.contracts.reviews.sundayRest.holidayReplacementRest",
+						"Public holiday {date} worked: no replacement rest day from {from} to {until} with {hours} hours of uninterrupted rest directly before or after it is left.",
+						values,
+					);
+		}
 		if (review.provisional) {
 			return review.kind === "arbzg_sunday_replacement_missing"
 				? t(
@@ -343,15 +461,20 @@ function SundayRestAcknowledgement({
 			}}
 		>
 			<p className="text-muted-foreground text-sm sm:col-span-2">
-				{isReplacement(review)
+				{isReplacementRest(review)
 					? t(
-							"settings.contracts.reviews.sundayRest.replacementHint",
-							"Documenting a review does not count as a replacement rest day. Plan a free Monday–Saturday inside the window.",
+							"settings.contracts.reviews.sundayRest.replacementRestHint",
+							"The reason covers only the missing rest. It neither supplies a replacement rest day nor clears a missing one.",
 						)
-					: t(
-							"settings.contracts.reviews.sundayRest.hint",
-							"Documenting a review does not count as a free Sunday. Plan free Sundays to bring the employee back within the minimum.",
-						)}
+					: isReplacement(review)
+						? t(
+								"settings.contracts.reviews.sundayRest.replacementHint",
+								"Documenting a review does not count as a replacement rest day. Plan a free Monday–Saturday inside the window.",
+							)
+						: t(
+								"settings.contracts.reviews.sundayRest.hint",
+								"Documenting a review does not count as a free Sunday. Plan free Sundays to bring the employee back within the minimum.",
+							)}
 			</p>
 			<form.Field
 				name="reason"
@@ -359,16 +482,26 @@ function SundayRestAcknowledgement({
 					onSubmit: ({ value }) =>
 						value.trim()
 							? undefined
-							: t(
-									"settings.contracts.reviews.sundayRest.reasonRequired",
-									"Explain what you reviewed and why.",
-								),
+							: isReplacementRest(review)
+								? t(
+										"settings.contracts.reviews.sundayRest.restReasonRequired",
+										"Give the technical or organizational reason.",
+									)
+								: t(
+										"settings.contracts.reviews.sundayRest.reasonRequired",
+										"Explain what you reviewed and why.",
+									),
 				}}
 			>
 				{(field) => (
 					<div className="space-y-1.5 sm:col-span-2">
 						<Label htmlFor={`sunday-rest-reason-${review.findingId}`}>
-							{t("settings.contracts.reviews.sundayRest.reason", "What you reviewed and why")}
+							{isReplacementRest(review)
+								? t(
+										"settings.contracts.reviews.sundayRest.restReason",
+										"Technical or organizational reason (§ 11 Abs. 4 ArbZG)",
+									)
+								: t("settings.contracts.reviews.sundayRest.reason", "What you reviewed and why")}
 						</Label>
 						<Textarea
 							id={`sunday-rest-reason-${review.findingId}`}

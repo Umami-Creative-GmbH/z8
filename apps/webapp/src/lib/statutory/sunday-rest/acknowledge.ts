@@ -1,10 +1,12 @@
 /**
- * Documents an org admin's review of an ArbZG § 11 Sunday rest finding (#2123, #2124) with a reason. The
+ * Documents an org admin's review of an ArbZG § 11 Sunday rest finding (#2123, #2124, #2126) with a reason. The
  * finding is recomputed here in the review projection (recorded work and published shifts) and its
  * own subject and fingerprint are recorded; the client's fingerprint is only a precondition, so
  * nobody documents figures they never saw. An acknowledgement documents a review: it never counts
  * as a free Sunday or a replacement day. Its metadata records the worked Sundays it documents: a
- * Sunday worked beyond them makes it stale, fewer worked Sundays do not.
+ * Sunday worked beyond them makes it stale, fewer worked Sundays do not. The reason for missing rest
+ * beside a replacement day is the employer's technical or organizational one (§ 11 Abs. 4 ArbZG) and
+ * documents that finding alone, with the free days and rest it saw.
  */
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
@@ -14,7 +16,7 @@ import {
 	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
-import { sundayRestArrangementsOf } from "./monitor";
+import { sundayRestArrangementsOf, sundayRestReplacementRestDaysOf } from "./monitor";
 import { judgeSundayRestReviewFindings } from "./views";
 
 export type SundayRestAcknowledgementRefusal =
@@ -58,7 +60,7 @@ export async function acknowledgeSundayRestFinding(
 	}
 	if (finding.inputFingerprint !== input.expectedFingerprint) {
 		throw new ValidationError({
-			message: "The worked Sundays changed since they were shown; review them again",
+			message: "What this finding rests on changed since it was shown; review it again",
 			field: "expectedFingerprint",
 			refusal: "sunday_rest_finding_changed" satisfies SundayRestAcknowledgementRefusal,
 		});
@@ -74,8 +76,12 @@ export async function acknowledgeSundayRestFinding(
 			subjectKey: finding.subjectKey,
 			severity: finding.severity,
 			provisional: finding.provisional ?? false,
-			workedSundays: finding.summary.used?.value ?? null,
-			workableSundays: finding.summary.limit?.value ?? null,
+			...(finding.kind === "arbzg_replacement_rest_adjacency"
+				? { replacementDays: sundayRestReplacementRestDaysOf(finding) }
+				: {
+						workedSundays: finding.summary.used?.value ?? null,
+						workableSundays: finding.summary.limit?.value ?? null,
+					}),
 			// The legal basis it was reviewed under. For the record: a review follows the figures.
 			legalReference: finding.legalReference,
 			arrangements: sundayRestArrangementsOf(finding),

@@ -10,7 +10,7 @@ export const sundayRestReviewRefusals = {
 	],
 	sunday_rest_finding_changed: [
 		"settings.contracts.reviews.sundayRest.refusal.changed",
-		"The worked Sundays changed since this list was loaded. Review them again.",
+		"What this finding rests on changed since this list was loaded. Review it again.",
 	],
 	statutory_reason_required: [
 		"settings.contracts.reviews.sundayRest.refusal.reasonRequired",

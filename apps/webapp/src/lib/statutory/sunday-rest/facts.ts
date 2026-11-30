@@ -52,6 +52,7 @@ export const SUNDAY_REST_THRESHOLD_KEYS = [
 	"de_arbzg_min_free_sundays_per_year",
 	"de_arbzg_sunday_replacement_window_days",
 	"de_arbzg_holiday_replacement_window_days",
+	"de_arbzg_min_daily_rest_minutes",
 ] as const;
 
 export interface SundayRestFacts {
@@ -184,9 +185,22 @@ export async function loadHolidayContracts(
 	const datesByEmployee = new Map(
 		[...holidays].map(([employeeId, dates]) => [employeeId, [...dates].sort()] as const),
 	);
+	return loadDayContracts(db, { ...input, datesByEmployee });
+}
+
+/** The effective contract of each employee on each of their dates (`YYYY-MM-DD`, sorted). */
+export async function loadDayContracts(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly datesByEmployee: ReadonlyMap<string, readonly string[]>;
+	},
+): Promise<ReadonlyMap<string, ReadonlyMap<string, EffectiveContractOnDay>>> {
+	const { datesByEmployee } = input;
 	return loadEffectiveContractsBatch(db, {
 		organizationId: input.organizationId,
-		employeeIds,
+		employeeIds: canonicalIds([...datesByEmployee.keys()]),
 		dates: [...new Set([...datesByEmployee.values()].flat())].sort(),
 		datesByEmployee,
 		organizationTimezone: input.timezone,

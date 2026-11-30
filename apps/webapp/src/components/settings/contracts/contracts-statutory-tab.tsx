@@ -245,6 +245,11 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 				"settings.contracts.statutory.key.arbzgHolidayReplacementWindow",
 				"Replacement rest day window after a worked public holiday",
 			);
+		case "de_arbzg_min_daily_rest_minutes":
+			return t(
+				"settings.contracts.statutory.key.arbzgDailyRest",
+				"Daily rest directly before or after a replacement rest day",
+			);
 	}
 }
 

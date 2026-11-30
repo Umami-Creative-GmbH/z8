@@ -433,8 +433,8 @@ minutes off its plan (early in, late out, a break) keeps it.
 
 Spec #2059, decided in triage (2026-11-28) and by the orchestrator's decisions of 2026-11-29.
 Adult employees under § 11 ArbZG: the annual minimum of free Sundays (#2123); replacement rest days
-(#2124), § 12 collective arrangements (#2125) and § 11 Abs. 4 adjacency (#2126) extend the same
-monitor (`sunday-rest/`). Advisory everywhere: no finding blocks publication, and JArbSchG stays
+(#2124), § 12 collective arrangements (#2125) and the rest beside a replacement day (§ 11 Abs. 4,
+#2126) extend the same monitor (`sunday-rest/`). Advisory everywhere: no finding blocks publication, and JArbSchG stays
 the only Sunday and holiday rule for minors.
 
 **Worked day** (Sunday, holiday):
@@ -507,7 +507,7 @@ every other type, half days too), and inside the employment as an employee. Each
 its own: one free day never replaces two. Matching (`replacement.ts`) is a maximum matching: worked
 days in order of their window's end, each taking the earliest free day left in its window, run
 first with unknown days as not free and then as free. A worked day matched the first time is
-replaced (the matched day is kept for § 11 Abs. 4 adjacency, #2126); matched only the second time
+replaced; matched only the second time
 it is **provisional** (`warning`: no replacement day planned yet, but days no roster covers could
 still hold one); matched neither time it is **missing** (`critical`). One finding per worked day,
 subject the worked date (`arbzg_sunday_replacement_missing`, § 11 Abs. 3 Satz 1;
@@ -528,7 +528,8 @@ worked day when it is matched to the same day whether nothing was worked on the 
 every Sunday and public holiday there whose window reaches the days read; that is what happens once a
 free day to spare for each of those, a worked day without any, an absence or another gap lies between.
 Its outcome is settled where it is replaced either way, not always by the same day: only that is read
-back for, so a reader of the replacement day itself (#2126) must check `settled` and read on. A
+back for, so whoever needs the matched day itself must check `settled` and read on (the rest beside it,
+#2126, does not need it). A
 provisional one is settled only when the same holds for every worked day an unknown day could reach it
 through, by one passing the day it holds on to the next. Employees with a worked day whose outcome is
 not settled are read again together, twice as far back each time, until it is, or until their first
@@ -541,6 +542,45 @@ the annual finding, and a replacement finding leaves the inbox a week after its 
 A § 12 collective arrangement may set its own holiday window, or owe no holiday replacement day.
 _Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public
 holiday as a replacement day
+
+**Adjacent rest** (§ 11 Abs. 4 ArbZG, #2126):
+An uninterrupted rest of the applicable § 5 length directly before or directly after a replacement day,
+measured from the actual end of the last work before it and the actual start of the first work after it,
+never from daily totals. Each side counts on its own: enough on either satisfies it, and hours before
+never add up with hours after (7 before and 8 after are no 11). The length is the minimum rest period of
+the adult ArbZG regulation covering the employee on that day (`adultArbzgRegulationOn`, so none with
+regulations disabled or `executive_exempt`), else the platform baseline
+`de_arbzg_min_daily_rest_minutes` (660) in force on it; § 5 Abs. 2 and § 7 deviations are what the policy
+sets. The hours beside it may be any time without work: a free Sunday, a public holiday, an absence or
+another replacement day all hold the rest. A day starts and ends at the organization's local midnight,
+so a DST change counts as the hours that passed; beside work recorded with an offset the organization
+does not have then, at midnight of that offset. Recorded work, plans and a running clock-in end the rest
+as they make a day worked (see **Worked day**): nothing counts twice, and a plan nobody worked never
+does. A side on a day no roster covers is **open**, unless work already known there is too near.
+A worked Sunday or holiday that is replaced but can have no replacement day with adjacent rest is the
+finding `arbzg_replacement_rest_adjacency` (subject the worked date, so it stays the same finding when
+days are matched otherwise). _Which_ free day a worked day is matched to is arbitrary (nobody designates
+replacement days in Z8), so the finding never rests on that day: `adjacency.ts` runs the same matching
+once more, over the same worked days and windows but the free days with adjacent rest alone. Whoever has
+a day there can be given a replacement day with rest (and has one: fewer days never match more), as many
+worked days as possible have, each its own; an employee with any such allocation has no finding. As with
+a missing day, where there are too few the one whose window ends later is named, so the number of
+findings is exact and which of the competing worked days carries one follows that order. It settles and
+reads back by its own `outcomeSettled` like the replacement itself, so it never needs the exact matched
+day, and a roster where no day has rest settles at once.
+**Definite** when days without a roster can change nothing (tier `exceeded`), else **provisional**
+(`warning`): an open side, or a day without a roster that could be free with rest; `evidence` then ends
+at the first such day, which may be the neighbour of a free one. Both are a `warning`: technical or
+organizational reasons may allow it, and Z8 knows them only once documented. A worked day whose
+replacement is itself missing or provisional has that finding only.
+The acknowledgement (`arbzg_sunday_rest_review` on this finding kind) records the employer's technical or
+organizational reason for this finding alone: it supplies no replacement day and leaves a missing one
+open. Its fingerprint covers the worked day, the outcome and every free day that could replace it with
+the rest needed and the whole minutes on either side (at most those needed; `running` while a running
+clock-in keeps it short), so another replacement day, another rest or another policy length makes it
+stale, and so does any other free day of the window that appears or changes: the matched day alone would
+need the whole history, and could leave a reason current for a day nobody reviewed.
+_Avoid_: daily totals, adding both sides up, the matched day as the designated one
 
 **§ 12 collective arrangement** (#2125):
 A collective agreement, or a works agreement based on one, that departs from § 11 ArbZG for the
@@ -575,8 +615,9 @@ One monitor, two projections. Scheduling and Staffing judge recorded work plus d
 shifts and proposals (`sundayRestScheduleContributor`, never in the publish block's list). The
 review inbox (review domain Sunday & holiday rest) judges recorded work and published shifts of the
 whole current roster, so Sunday work without any shift is caught. Restricted readers see days and
-dates only; the admin detail holds the required, covered, free and unknown Sundays, and a
-replacement finding's window.
+dates only, and the length of the rest a replacement day needs; the admin detail holds the required,
+covered, free and unknown Sundays, a replacement finding's window, and the free days with the rest beside
+them of one without adjacent rest.
 
 ## Maternity protection (MuSchG)
 

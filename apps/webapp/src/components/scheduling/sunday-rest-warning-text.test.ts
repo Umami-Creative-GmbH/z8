@@ -131,6 +131,34 @@ describe("ArbZG § 11 replacement rest day warning text (#2124)", () => {
 		);
 	});
 
+	it("names the worked day whose replacement day has no rest beside it (#2126)", () => {
+		const restless = (overrides: Partial<StatutoryComplianceFinding>) =>
+			statutoryWarningText(
+				replacement({
+					statutoryKind: "arbzg_replacement_rest_adjacency",
+					severity: "warning",
+					legalReference: "§ 11 Abs. 4 ArbZG",
+					summary: { tier: "exceeded", limit: { unit: "minutes", value: 660 } },
+					...overrides,
+				}),
+				t as never,
+				"en",
+			);
+		expect(restless({})).toBe(
+			"Sunday Nov 15, 2026 worked: no replacement rest day with 11 hours of uninterrupted rest directly before or after it is left (§ 11 Abs. 4 ArbZG)",
+		);
+		expect(
+			restless({
+				subjectKey: "2026-10-03",
+				provisional: true,
+				summary: { tier: "warning", limit: { unit: "minutes", value: 630 } },
+				evidence: { start: "2026-08-09", endExclusive: "2026-11-18" },
+			}),
+		).toBe(
+			"Public holiday Oct 3, 2026 worked: no replacement rest day with 10.5 hours of uninterrupted rest directly before or after it is planned yet (provisional: rests on days without a roster, the first on Nov 18, 2026)",
+		);
+	});
+
 	it("says a provisional one has no replacement day planned yet", () => {
 		expect(
 			statutoryWarningText(

@@ -48,6 +48,8 @@ const review: SundayRestReview = {
 	provisional: true,
 	evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
 	window: null,
+	requiredRestMinutes: null,
+	replacementDays: [],
 	arrangements: [],
 	acknowledgementStatus: "none",
 	inputFingerprint: "v1:shown",
@@ -69,6 +71,21 @@ const replacement: SundayRestReview = {
 	provisional: false,
 	evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
 	window: { start: "2026-11-02", endExclusive: "2026-11-29" },
+};
+
+// #2126: a worked Sunday whose replacement rest days have no § 5 rest beside them.
+const restless: SundayRestReview = {
+	...replacement,
+	findingId: "arbzg_replacement_rest_adjacency:e1:2026-11-15",
+	kind: "arbzg_replacement_rest_adjacency",
+	severity: "warning",
+	legalReference: "§ 11 Abs. 4 ArbZG",
+	requiredRestMinutes: 660,
+	replacementDays: [
+		{ date: "2026-11-10", requiredMinutes: 660, before: 420, after: 495 },
+		{ date: "2026-11-12", requiredMinutes: 660, before: "running", after: null },
+		{ date: "2026-11-21", requiredMinutes: 660, before: 0, after: 660 },
+	],
 };
 
 function show(shown: SundayRestReview[] = [review]) {
@@ -152,7 +169,7 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		expect(mocks.toastSuccess).toHaveBeenCalledWith("Review documented");
 	});
 
-	it("explains a refusal when the worked Sundays changed", async () => {
+	it("explains a refusal when what the finding rests on changed", async () => {
 		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
 			success: false,
 			error: "changed",
@@ -168,7 +185,7 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
 		await waitFor(() =>
 			expect(mocks.toastError).toHaveBeenCalledWith(
-				"The worked Sundays changed since this list was loaded. Review them again.",
+				"What this finding rests on changed since this list was loaded. Review it again.",
 			),
 		);
 	});
@@ -211,6 +228,82 @@ describe("SundayRestReviewsSection (#2123)", () => {
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/is left as its own replacement rest day/)).toBeNull();
+	});
+
+	it("shows the rest beside each free day of a worked Sunday without adjacent rest", async () => {
+		show([restless]);
+
+		expect(await screen.findByText("No daily rest beside the replacement rest day")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Sunday Nov 15, 2026 worked: no replacement rest day from Nov 2, 2026 to Nov 28, 2026 with 11 hours of uninterrupted rest directly before or after it is left.",
+			),
+		).toBeTruthy();
+		expect(screen.getByText("Nov 10, 2026: 7:00 h before, 8:15 h after")).toBeTruthy();
+		expect(
+			screen.getByText("Nov 12, 2026: clock-in still running before, no roster yet after"),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Nov 21, 2026: 0:00 h before, 11:00 h or more after (replaces another worked day)",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText("Replacement rest day missing")).toBeNull();
+	});
+
+	it("marks missing rest that days without a published roster may still bring", async () => {
+		show([
+			{
+				...restless,
+				subjectKey: "2026-10-03",
+				provisional: true,
+				evidence: { start: "2026-08-09", endExclusive: "2026-11-18" },
+			},
+		]);
+
+		expect(
+			await screen.findByText("No daily rest beside the replacement rest day planned yet"),
+		).toBeTruthy();
+		expect(screen.getByText(/^Public holiday Oct 3, 2026 worked: no replacement/)).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Provisional: rests on days without a published roster, the first on Nov 18, 2026. They are unknown, not free.",
+			),
+		).toBeTruthy();
+	});
+
+	it("asks for the technical or organizational reason of missing rest", async () => {
+		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
+			success: true,
+			data: { id: "a1", acknowledgedAt: new Date() },
+		});
+		show([restless]);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
+		expect(
+			screen.getByText(
+				"The reason covers only the missing rest. It neither supplies a replacement rest day nor clears a missing one.",
+			),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		expect(await screen.findByText("Give the technical or organizational reason.")).toBeTruthy();
+		fireEvent.change(
+			screen.getByLabelText("Technical or organizational reason (§ 11 Abs. 4 ArbZG)"),
+			{
+				target: { value: "Continuous furnace" },
+			},
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		await waitFor(() =>
+			expect(mocks.acknowledgeSundayRestFindingAction).toHaveBeenCalledWith(
+				expect.objectContaining({
+					findingKind: "arbzg_replacement_rest_adjacency",
+					subjectKey: "2026-11-15",
+					expectedFingerprint: "v1:shown",
+					reason: "Continuous furnace",
+				}),
+			),
+		);
 	});
 
 	it("says a worked Sunday has no replacement day planned yet while its roster is unpublished", async () => {

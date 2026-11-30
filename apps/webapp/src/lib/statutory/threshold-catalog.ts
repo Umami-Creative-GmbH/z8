@@ -62,6 +62,7 @@ export const statutoryThresholdCatalog = {
 	de_arbzg_min_free_sundays_per_year: { domain: "sunday_holiday_rest", unit: "days" },
 	de_arbzg_sunday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
 	de_arbzg_holiday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_min_daily_rest_minutes: { domain: "sunday_holiday_rest", unit: "minutes" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

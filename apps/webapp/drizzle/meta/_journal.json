@@ -2577,6 +2577,13 @@
       "when": 1816531200000,
       "tag": "0367_collective_arrangements",
       "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1816617600000,
+      "tag": "0368_arbzg_daily_rest_baseline",
+      "breakpoints": true
     }
   ]
 }

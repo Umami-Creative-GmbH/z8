@@ -12,9 +12,11 @@ import { employee } from "@/db/schema";
 import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { employeeDisplayNames } from "../employee-display-names";
+import type { StatutoryQuantity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
+import type { ReplacementRestDay } from "./adjacency";
 import {
 	evaluateSundayRestFindings,
 	type JudgedSundayRestFinding,
@@ -22,6 +24,7 @@ import {
 	type SundayRestEvaluationRequest,
 	type SundayRestFinding,
 	sundayRestArrangementsOf,
+	sundayRestReplacementRestDaysOf,
 } from "./monitor";
 
 export interface SundayRestReviewItem {
@@ -145,6 +148,10 @@ export interface SundayRestReview {
 	readonly evidence: { readonly start: string; readonly endExclusive: string } | null;
 	/** A missing replacement day (#2124): the days `[start, endExclusive)` that could replace it. */
 	readonly window: { readonly start: string; readonly endExclusive: string } | null;
+	/** Missing rest beside a replacement day (#2126): the rest needed, in minutes; else null. */
+	readonly requiredRestMinutes: number | null;
+	/** The free days that could replace the worked day, with the rest beside them (#2126). */
+	readonly replacementDays: readonly ReplacementRestDay[];
 	/** References of the § 12 collective arrangements it rests on (#2125). */
 	readonly arrangements: readonly string[];
 	readonly acknowledgementStatus: "none" | "current" | "stale";
@@ -154,6 +161,13 @@ export interface SundayRestReview {
 function factNumber(finding: SundayRestFinding, name: string): number | null {
 	const value = finding.adminDetail?.facts?.[name];
 	return typeof value === "number" ? value : null;
+}
+
+function quantity(
+	of: StatutoryQuantity | undefined,
+	unit: StatutoryQuantity["unit"],
+): number | null {
+	return of?.unit === unit ? of.value : null;
 }
 
 function replacementWindowOf(finding: SundayRestFinding): SundayRestReview["window"] {
@@ -188,14 +202,16 @@ export async function listSundayRestReviews(
 			subjectKey: finding.subjectKey,
 			severity: finding.severity,
 			legalReference: finding.legalReference,
-			workedSundays: finding.summary.used?.value ?? 0,
-			workableSundays: finding.summary.limit?.value ?? 0,
+			workedSundays: quantity(finding.summary.used, "days") ?? 0,
+			workableSundays: quantity(finding.summary.limit, "days") ?? 0,
 			requiredFreeSundays: factNumber(finding, "requiredFreeSundays"),
 			coveredSundays: factNumber(finding, "coveredSundays"),
 			unknownSundays: factNumber(finding, "unknownSundays"),
 			provisional: finding.provisional ?? false,
 			evidence: finding.evidence ?? null,
 			window: replacementWindowOf(finding),
+			requiredRestMinutes: quantity(finding.summary.limit, "minutes"),
+			replacementDays: sundayRestReplacementRestDaysOf(finding),
 			arrangements: sundayRestArrangementsOf(finding),
 			acknowledgementStatus: finding.acknowledgement?.status ?? "none",
 			inputFingerprint: finding.inputFingerprint,
