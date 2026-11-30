@@ -85,8 +85,16 @@ describe("the evening exception", () => {
 		).toBe("ended");
 	});
 
-	it("is given anew for an application received from the day of the decision", () => {
-		const later = acknowledged("2027-02-21T10:00", "2027-02-20");
+	it("is not given again for an application received the day of the decision, in the local zone", () => {
+		const sameDay = acknowledged("2027-02-21T10:00", "2027-02-20");
+		expect(judge([sameDay], [ended("2027-02-20T09:00")])).toBe("ended");
+		// Still 19 February in UTC.
+		expect(judge([sameDay], [ended("2027-02-20T00:30")])).toBe("ended");
+		expect(judge([sameDay], [ended("2027-02-19T23:59")])).toBe("covered");
+	});
+
+	it("is given anew for an application received after the day of the decision", () => {
+		const later = acknowledged("2027-02-21T10:00", "2027-02-21");
 		expect(judge([later, FIRST], [ended("2027-02-20T09:00")])).toBe("covered");
 		expect(judge([later, FIRST], [ended("2027-02-20T09:00"), ended("2027-02-25T09:00")])).toBe(
 			"ended",

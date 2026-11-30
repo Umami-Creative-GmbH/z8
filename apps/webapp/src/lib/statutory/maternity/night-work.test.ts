@@ -208,6 +208,29 @@ describe("planned, running and recorded work", () => {
 		expect(piece({ inProgress: true })).toEqual([false, false]);
 	});
 
+	it("blocks publication of a shift being worked while its time ahead lies in forbidden hours", () => {
+		const blocks = (from: string, to: string, ahead: string) =>
+			judge([
+				work("work:a", from, to, {
+					inProgress: true,
+					plannedShift: { ref: "shift:a", start: at(from), end: at(to) },
+					stillScheduled: { start: at(ahead), end: at(to) },
+				}),
+			]).map((finding) => [finding.kind, finding.subjectKey, finding.blocksPublication]);
+		const evening = (ahead: string) => blocks("2027-03-04T16:00", "2027-03-04T23:00", ahead);
+		expect(evening("2027-03-04T16:05")).toEqual([
+			["muschg_evening_work", "shift:a", true],
+			["muschg_night_work", "shift:a", true],
+		]);
+		expect(evening("2027-03-04T22:00")).toEqual([
+			["muschg_evening_work", "shift:a", false],
+			["muschg_night_work", "shift:a", true],
+		]);
+		const morning = (ahead: string) => blocks("2027-03-04T05:00", "2027-03-04T12:00", ahead);
+		expect(morning("2027-03-04T05:59")).toEqual([["muschg_night_work", "shift:a", true]]);
+		expect(morning("2027-03-04T06:00")).toEqual([["muschg_night_work", "shift:a", false]]);
+	});
+
 	it("keeps the evening acknowledgeable as its shift while it is worked as planned", () => {
 		for (const pieces of [
 			[work("work:1", "2027-03-04T13:55", "2027-03-04T21:30", { recorded: true, plannedShift })],

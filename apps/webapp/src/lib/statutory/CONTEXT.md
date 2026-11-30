@@ -542,7 +542,9 @@ the limit by name only, "the contractual weekly hours on monthly average": a fig
 contract term. They are not told the month either: Scheduling's finding has no day or period, and an
 identifier keyed with the server's secret stands for its month. What a warning cannot hide is that planned hours are past it.
 A breach of the other limits is a finding on each piece of work of the day judged; it blocks publication on planned work,
-never on recorded or running work, and refuses also a shift that takes an already published day past
+never on recorded or running work. A clock-in on a shift makes only the past running work: while the
+shift's time still ahead lies on the day judged, or in the 11 hours cut short, the finding is on the
+shift and blocks, as before the clock-in. It refuses also a shift that takes an already published day past
 its limit, or deepens it. What goes live is judged with published shifts, recorded work and the drafts
 published with it: a draft outside the publication does not count until it is published itself, and
 an edit of a published shift or an approved shift request counts no draft. Scheduling's findings,
@@ -555,8 +557,8 @@ parts, each a finding of its own: **evening work** from 20:00 to 22:00, which th
 allow, and **night work** from 22:00 to 06:00, which nothing acknowledges (a § 29 authorization may cover
 it, #2121). Of a night shift into or out of the period only the hours on its days count. The whole time
 between start and end counts, breaks included: where one lies is not known. A finding is about a shift
-with the work recorded for it, or about work without a shift; it blocks publication while any of it is
-planned. Restricted readers get "no work after 20:00" or "no work between 22:00 and 06:00", and nothing
+with the work recorded for it, or about work without a shift; it blocks publication while time still
+scheduled lies in these hours, also while she is clocked in on the shift: what was worked blocks nothing. Restricted readers get "no work after 20:00" or "no work between 22:00 and 06:00", and nothing
 for evening work an acknowledgement covers.
 The **evening exception** is acknowledged per finding, by an org admin, with the conditions above, confirmed
 one by one, and the day the authority received the complete application, which is not after today or
@@ -564,8 +566,8 @@ the day of the work. No reason or note is taken: it could hold a health fact. It
 shift's exact times, its evening hours and the evening work outside it in started quarters of an hour,
 so the shift worked as planned stays covered and one moved or overrun does not. A **refusal** or
 **provisional prohibition** (an *ending*, per employee) ends, from its recording on, the exceptions
-acknowledged up to then and those for an application received before its day; a later application is
-acknowledged anew. Evening work done before stays documented; published shifts become findings and stay
+acknowledged up to then and those for an application received before or on its day (organization zone);
+only one received on a later day is acknowledged anew. Evening work done before stays documented; published shifts become findings and stay
 published. An ending the authority lifted, or recorded in error, is withdrawn, never edited, and what it
 ended applies again from then on.
 

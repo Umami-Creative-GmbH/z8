@@ -5,8 +5,8 @@
  *
  * An acknowledgement covers the finding it was given for, by its input fingerprint, like every
  * statutory acknowledgement. A refusal or a provisional prohibition ends those recorded up to then,
- * and those for an application received before its day (the one it decided on): evening work from its
- * recording on is not covered, until the ending is withdrawn. Evening work done before stays
+ * and those for an application received up to and on its day (the one it decided on): evening work from
+ * its recording on is not covered, until the ending is withdrawn. Evening work done before stays
  * documented. A later application may be acknowledged anew.
  *
  * Only evening findings have the kind (`night-work.ts`): no acknowledgement covers work after 22:00,
@@ -52,14 +52,17 @@ export function applicationReceivedOnOf(
 	return typeof applicationReceivedOn === "string" ? applicationReceivedOn : null;
 }
 
-/** Whether an ending is about an application received on `receivedOn`: one received before its day. */
+/**
+ * Whether an ending is about an application received on `receivedOn`: only one received after the
+ * organization-local day of its recording is another one, as on that day nothing tells them apart.
+ */
 export function decidesOn(
 	ending: Pick<EveningEnding, "recordedAt">,
 	receivedOn: string | null,
 	timezone: string,
 ): boolean {
 	const day = plainDateAt(instantFromDate(ending.recordedAt), timezone).toString();
-	return receivedOn === null || receivedOn < day;
+	return receivedOn === null || receivedOn <= day;
 }
 
 function isEndedBy(

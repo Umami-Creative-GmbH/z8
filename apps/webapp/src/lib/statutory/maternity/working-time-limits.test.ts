@@ -195,6 +195,23 @@ describe("8.5 hours on a local day", () => {
 		expect(finding.blocksPublication).toBe(false);
 	});
 
+	it("finds a shift being worked on the shift while its time ahead lies on the day judged", () => {
+		// 15:29 to 06:00: a minute past the limit on the first day.
+		const running = (ahead: string) => {
+			const [start, end] = ["2027-03-04T15:29", "2027-03-05T06:00"];
+			const plannedShift = { ref: "shift:a", start: at(start), end: at(end) };
+			return judge([
+				work("work:a", start, end, {
+					inProgress: true,
+					plannedShift,
+					stillScheduled: { start: at(ahead), end: at(end) },
+				}),
+			]).map((finding) => [finding.kind, finding.subjectKey, finding.blocksPublication]);
+		};
+		expect(running("2027-03-04T23:59")).toEqual([["muschg_daily_hours", "shift:a", true]]);
+		expect(running("2027-03-05T00:00")).toEqual([["muschg_daily_hours", "work:a", false]]);
+	});
+
 	it("splits work across midnight into its local days", () => {
 		// 15:30–24:00 is exactly 8.5 hours, 15:29–24:00 one minute more; the night's rest is the next day's.
 		expect(judge([work("shift:a", "2027-03-04T15:30", "2027-03-05T06:00")])).toEqual([]);

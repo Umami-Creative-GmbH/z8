@@ -266,6 +266,7 @@ export function workIntervalsOf(input: {
 			input.withoutRunningGrowth ? shift.end : later(input.now, shift.end),
 			record.start,
 		);
+		const ahead = later(later(input.now, record.start), shift.start);
 		intervals.push({
 			ref,
 			start: record.start,
@@ -281,6 +282,9 @@ export function workIntervalsOf(input: {
 			),
 			recorded: false,
 			inProgress: true,
+			...(compareInstants(ahead, shift.end) < 0
+				? { stillScheduled: { start: ahead, end: shift.end } }
+				: {}),
 			plannedShift: plannedShiftOf(`shift:${shift.id}`, shift),
 		});
 		state.open = true;

@@ -444,6 +444,18 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		}
 		await endFor(employee);
 		expect(await restrictions()).toEqual([["no_evening_work", `shift:${id}`, DAY, true]]);
+		// The original date again, the same day and later: it is the application decided on.
+		for (const now of ["2027-02-25T10:00:00Z", "2027-02-27T09:00:00Z"]) {
+			clock.now = now;
+			expect(
+				await acknowledge(`shift:${id}`, { applicationReceivedOn: "2027-02-25" }),
+			).toMatchObject({ success: false, refusal: "maternity_evening_ended" });
+			expect(await publish()).toMatchObject(REFUSED);
+		}
+		expect(await acknowledge(`shift:${id}`, { applicationReceivedOn: "2027-02-26" })).toMatchObject(
+			{ success: true },
+		);
+		expect(await restrictions()).toEqual([]);
 	});
 
 	it("applies again when the ending is withdrawn, once", async () => {

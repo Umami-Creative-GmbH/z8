@@ -12,8 +12,8 @@
  * its last, the hours inside. Any time of the work counts, its breaks too: where a break lies is not
  * known, and a guess must not hide work at night.
  *
- * A finding is about a shift, with the work recorded for it, or about work without a shift. Planned work
- * blocks publication, recorded and running work never does.
+ * A finding is about a shift, with the work recorded for it, or about work without a shift. Time still
+ * scheduled in these hours blocks publication, also the rest of a shift being worked; work done never does.
  */
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
@@ -28,7 +28,7 @@ import {
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
-import { type LimitsPeriod, shiftRefOf } from "./working-time-limits";
+import { type LimitsPeriod, shiftRefOf, stillScheduledOf } from "./working-time-limits";
 
 export const MATERNITY_EVENING_WORK_KIND = "muschg_evening_work";
 export const MATERNITY_NIGHT_WORK_KIND = "muschg_night_work";
@@ -235,7 +235,10 @@ export function nightWorkFindingsOf(
 									night: spans.map((span) => [span.start, span.end]),
 								}),
 						acknowledgementKind: evening ? "maternity_evening_exception" : null,
-						blocksPublication: pieces.some((piece) => !piece.recorded && !piece.inProgress),
+						blocksPublication: pieces.some((piece) => {
+							const ahead = stillScheduledOf(piece);
+							return ahead !== null && forbiddenSpans(input, kind, ahead).length > 0;
+						}),
 						coveredMinutes: minutes,
 					},
 				];

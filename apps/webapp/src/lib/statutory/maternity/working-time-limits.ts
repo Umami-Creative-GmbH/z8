@@ -109,6 +109,8 @@ interface Breach {
 	readonly month?: string;
 	/** The work that carries the finding; for a month, the work counted. */
 	readonly work: readonly LocatedWork[];
+	/** The time in which work breaks the limit; left out for a month, which blocks nothing. */
+	readonly during?: { readonly start: Instant; readonly end: Instant };
 	/** Days whose work the breach depends on, or would if there were any. */
 	readonly involves: ReadonlySet<string>;
 	/** Exact, in milliseconds. */
@@ -126,6 +128,8 @@ interface Facts {
 	readonly byDay: ReadonlyMap<string, readonly LocatedWork[]>;
 	/** Working time of a local day, in milliseconds. */
 	readonly timeOn: (day: string) => number;
+	/** The instants of a local day. */
+	readonly instantsOf: (day: string) => { readonly start: Instant; readonly end: Instant };
 	readonly isLimited: (day: string) => boolean;
 	readonly isMinor: (day: string) => boolean;
 	readonly limitsOn: (day: string) => MaternityLimits | null;
@@ -226,6 +230,7 @@ function dailyHours(facts: Facts): Breach[] {
 				kind: MATERNITY_DAILY_HOURS_KIND,
 				day,
 				work,
+				during: facts.instantsOf(day),
 				involves: touchedDays(work),
 				actual,
 				limit,
@@ -255,6 +260,7 @@ function fourteenDayHours(facts: Facts): Breach[] {
 				kind: MATERNITY_14_DAY_HOURS_KIND,
 				day,
 				work,
+				during: facts.instantsOf(day),
 				involves: touchedDays(inWindow),
 				actual,
 				limit,
@@ -314,6 +320,27 @@ const timeBetween = (from: Instant, to: Instant) => to.epochMilliseconds - from.
 /** The shift a piece of work belongs to, else the work itself. */
 export const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
 
+/**
+ * The part of a piece of work that is still planned, and so what a publication can let go live: all of
+ * a shift, the time still ahead of one she is clocked in on, nothing of other work.
+ */
+export function stillScheduledOf(
+	piece: YouthWorkInterval,
+): { readonly start: Instant; readonly end: Instant } | null {
+	if (piece.recorded) return null;
+	return piece.inProgress ? (piece.stillScheduled ?? null) : piece;
+}
+
+function isScheduledDuring(piece: YouthWorkInterval, during: Breach["during"]): boolean {
+	const ahead = stillScheduledOf(piece);
+	return (
+		!!ahead &&
+		!!during &&
+		compareInstants(ahead.start, during.end) < 0 &&
+		compareInstants(during.start, ahead.end) < 0
+	);
+}
+
 /** Whether `piece`, after a gap shorter than the rest, belongs to the working day so far. */
 function continuesWorkingDay(
 	workingDay: readonly LocatedWork[],
@@ -348,34 +375,42 @@ export function workOfWorkingDays(input: {
  * so a judgement with such work and one without it judge the same rests.
  */
 function uninterruptedRest(facts: Facts): Breach[] {
-	return workingDaysOf(facts.work, facts.limitsOn).flatMap(({ work: [piece], cutRest }) => {
-		if (!cutRest) return [];
-		const { before, preceding, rest, limits } = cutRest;
-		if (![...touchedDays([before, piece])].some(facts.isLimited)) return [];
-		return [
-			{
-				kind: MATERNITY_REST_KIND,
-				day: piece.startDay,
-				work: [piece],
-				involves: new Set([
-					addDays(preceding[0].startDay, -1),
-					...touchedDays([...preceding, before, piece]),
-				]),
-				actual: rest,
-				limit: limits.minRestMinutes,
-				evidence: [
-					...preceding.flatMap((other) => [
-						other.ref,
-						other.start.toString(),
-						other.end.toString(),
+	return workingDaysOf(facts.work, facts.limitsOn).flatMap(
+		({ work: [piece, ...others], cutRest }) => {
+			if (!cutRest) return [];
+			const { before, preceding, rest, limits } = cutRest;
+			if (![...touchedDays([before, piece])].some(facts.isLimited)) return [];
+			const during = { start: before.end, end: before.end.add({ minutes: limits.minRestMinutes }) };
+			// Already worked into the rest, its shift is still planned in it: that is found on the shift too.
+			const restOfShift = others.filter(
+				(other) => shiftRefOf(other) === shiftRefOf(piece) && isScheduledDuring(other, during),
+			);
+			return [
+				{
+					kind: MATERNITY_REST_KIND,
+					day: piece.startDay,
+					work: [piece, ...restOfShift],
+					during,
+					involves: new Set([
+						addDays(preceding[0].startDay, -1),
+						...touchedDays([...preceding, before, piece]),
 					]),
-					before.ref,
-					before.end.toString(),
-					piece.start.toString(),
-				],
-			},
-		];
-	});
+					actual: rest,
+					limit: limits.minRestMinutes,
+					evidence: [
+						...preceding.flatMap((other) => [
+							other.ref,
+							other.start.toString(),
+							other.end.toString(),
+						]),
+						before.ref,
+						before.end.toString(),
+						piece.start.toString(),
+					],
+				},
+			];
+		},
+	);
 }
 
 const DAYS_PER_WEEK = 7;
@@ -487,6 +522,10 @@ export function workingTimeFindingsOf(input: {
 		work,
 		byDay,
 		timeOn: (day) => time.get(day) ?? 0,
+		instantsOf: (day) => {
+			const { start, endExclusive } = localDayRange(day, input.timezone);
+			return { start, end: endExclusive };
+		},
 		isLimited: (day) =>
 			input.periods.some((period) => period.startsOn <= day && day <= period.endsOn),
 		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
@@ -541,16 +580,22 @@ export function workingTimeFindingsOf(input: {
 		});
 }
 
-/** What a breach is found on: each piece of its work, or its month, which blocks nothing. */
+/**
+ * What a breach is found on: each piece of its work, or its month, which blocks nothing. A shift she is
+ * clocked in on carries it itself while its time ahead breaks the limit: the publication is about it.
+ */
 function subjectsOf(
 	breach: Breach,
 ): readonly { readonly subjectKey: string; readonly blocksPublication: boolean }[] {
 	if (breach.month) return [{ subjectKey: breach.month, blocksPublication: false }];
-	return breach.work.map((piece) => ({
-		subjectKey: piece.ref,
+	return breach.work.map((piece) => {
 		// Recorded or running work cannot be unpublished; only planned work blocks publication.
-		blocksPublication: !piece.recorded && !piece.inProgress,
-	}));
+		const blocksPublication = isScheduledDuring(piece, breach.during);
+		return {
+			subjectKey: blocksPublication ? shiftRefOf(piece) : piece.ref,
+			blocksPublication,
+		};
+	});
 }
 
 /**
