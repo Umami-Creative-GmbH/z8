@@ -77,8 +77,8 @@ export async function loadAdditionalLeave(
 	 */
 	const derive = async (
 		rows: readonly { employeeId: string; validFrom: string; validUntil: string | null }[],
-		/** When the stated days are read; now unless a baseline at an earlier instant. */
-		alreadyGrantedAt?: Date,
+		/** The stated days as of an earlier instant, for a baseline; read live when absent. */
+		statedDays?: ReadonlyMap<string, number>,
 	) => {
 		const result = new Map<string, AdditionalLeaveEntitlement>();
 		if (!german?.size) return result;
@@ -89,9 +89,7 @@ export async function loadAdditionalLeave(
 			employeeIds: [...grouped.keys()],
 			leaveYear: input.year,
 		};
-		const alreadyGranted = alreadyGrantedAt
-			? (await loadEmployeesAlreadyGrantedAsOf(database, { ...scope, at: alreadyGrantedAt })).days
-			: await loadEmployeesAlreadyGranted(database, scope);
+		const alreadyGranted = statedDays ?? (await loadEmployeesAlreadyGranted(database, scope));
 		for (const [employeeId, status] of grouped) {
 			const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
 			const derived = additionalLeaveForYear({
@@ -148,7 +146,8 @@ export async function loadAdditionalLeave(
 			...asOf,
 			leaveYear: input.year,
 		});
-		atClose = await derive(status.periods, close);
+		// One read of the stated days at the close, for the baseline and its ambiguity alike.
+		atClose = await derive(status.periods, granted.days);
 		// Fail closed: a record whose writes after the close cannot be ordered has an unknown
 		// baseline. It counts none, so the whole derived amount waits for HR review; never a guess.
 		for (const employeeId of [...status.ambiguous, ...granted.ambiguous])

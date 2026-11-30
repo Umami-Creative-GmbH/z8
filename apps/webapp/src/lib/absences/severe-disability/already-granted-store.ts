@@ -9,7 +9,7 @@ import { AuditAction } from "@/lib/audit-logger";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
 import { undoBySequence } from "./audit-replay";
-import { recordSequenceOf, type Transaction } from "./store";
+import { loadUnorderableRecords, recordSequenceOf, type Transaction } from "./store";
 import type { AlreadyGrantedDaysView, AlreadyGrantedHistoryEntry } from "./types";
 
 /*
@@ -165,6 +165,8 @@ export async function loadEmployeesAlreadyGrantedAsOf(
 			else days.delete(statement.employeeId);
 		},
 	});
+	// The whole record must be orderable, not only its statements of this leave year.
+	for (const employeeId of await loadUnorderableRecords(db, scope)) ambiguous.add(employeeId);
 	for (const employeeId of ambiguous) days.delete(employeeId);
 	return { days, ambiguous };
 }

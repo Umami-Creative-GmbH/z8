@@ -264,6 +264,37 @@ export async function nextRecordSequence(
 	return Number(row?.last ?? 0) + 1;
 }
 
+/**
+ * The employees whose record cannot be replayed back to `at` (#2141): among every audited write of
+ * the record after `at`, whatever its kind (periods, already granted days, review decisions), one
+ * lacks a sequence or shares one with another. Checked across all kinds before any reader filters
+ * by action or leave year, since the sequence numbers the record as a whole.
+ */
+export async function loadUnorderableRecords(
+	db: Reader,
+	scope: { organizationId: string; employeeIds: readonly string[]; at: Date },
+): Promise<Set<string>> {
+	const unorderable = new Set<string>();
+	if (scope.employeeIds.length === 0) return unorderable;
+	const writes = await db
+		.select({ employeeId: auditLog.employeeId, metadata: auditLog.metadata })
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.organizationId, scope.organizationId),
+				eq(auditLog.entityType, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE),
+				inArray(auditLog.employeeId, [...scope.employeeIds]),
+				gt(auditLog.timestamp, scope.at),
+			),
+		);
+	for (const [employeeId, group] of Map.groupBy(writes, (write) => write.employeeId ?? "")) {
+		const sequences = group.map((write) => recordSequenceOf(write.metadata));
+		if (sequences.includes(null) || new Set(sequences).size !== sequences.length)
+			unorderable.add(employeeId);
+	}
+	return unorderable;
+}
+
 /** An audited write's record sequence (`nextRecordSequence`); null when it has none. */
 export function recordSequenceOf(metadata: unknown): number | null {
 	const parsed = parseJson(metadata);
@@ -325,6 +356,8 @@ export async function loadEmployeesPeriodsAsOf(
 			),
 		);
 	const periods = new Map(current.map((row) => [row.id, row]));
+	// The whole record must be orderable, not only its period writes.
+	const unorderable = await loadUnorderableRecords(db, scope);
 	const { ambiguous } = undoBySequence(later, {
 		employee: (event) => event.employeeId ?? "",
 		sequence: (event) => recordSequenceOf(event.metadata),
@@ -346,6 +379,7 @@ export async function loadEmployeesPeriodsAsOf(
 			}
 		},
 	});
+	for (const employeeId of unorderable) ambiguous.add(employeeId);
 	return {
 		periods: [...periods.values()]
 			.filter(

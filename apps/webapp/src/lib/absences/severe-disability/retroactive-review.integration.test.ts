@@ -850,6 +850,22 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 			]);
 		});
 
+		it("fails closed on a number shared across a status change and a statement", async () => {
+			const { atClose } = await repeatedValuesAfterTheClose();
+			// Periods 2, 3, 4 and statements 5, 6, 7 after the close: give the first statement 2.
+			await fixture.pool.query(
+				`update audit_log set metadata = jsonb_set((metadata)::jsonb, '{sequence}', '2')::text
+				 where employee_id = $1 and ((metadata)::jsonb ->> 'sequence')::integer = 5`,
+				[worker.employeeId],
+			);
+			expect((await balanceOf(2026, new Date("2027-01-20T00:00:00.000Z")))?.totalDays).toBe(
+				(atClose?.totalDays ?? 0) - 5,
+			);
+			expect(await differences()).toEqual([
+				expect.objectContaining({ earningYear: 2026, committedDays: 0, review: null }),
+			]);
+		});
+
 		it("gives concurrent writers distinct, increasing numbers", async () => {
 			await germanPolicy();
 			await Promise.all([
