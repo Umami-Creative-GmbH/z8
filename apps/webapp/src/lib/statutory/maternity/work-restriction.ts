@@ -95,17 +95,21 @@ function opaqueSubjectOf(finding: StatutoryFinding): string {
 	return `period:${mac.subarray(0, 16).toString("base64url")}`;
 }
 
-/** The period Scheduling may show beside a finding: none for a limit that names no day. */
+/**
+ * The period Scheduling may show beside a finding: none for a limit that names no day, and the work's
+ * own days where the judged ones would tell a limits period's edge (night work).
+ */
 export function schedulingPeriodOf(finding: StatutoryFinding): StatutoryFindingPeriod | null {
 	return isWorkRestrictionFinding(finding) && operativeLimitOf(finding) === "monthly_average"
 		? null
-		: { start: finding.periodStart, endExclusive: finding.periodEnd };
+		: (finding.workDays ?? { start: finding.periodStart, endExclusive: finding.periodEnd });
 }
 
 export function workRestrictionProjection(finding: StatutoryFinding): StatutoryComplianceFinding {
 	const restriction = operativeLimitOf(finding);
 	// The monthly average is judged for a month by contractual hours; no planner is told either.
 	const monthly = restriction === "monthly_average";
+	const day = schedulingPeriodOf(finding)?.start;
 	const limit = monthly ? undefined : restrictedSummary(finding).limit;
 	const subjectKey = monthly ? opaqueSubjectOf(finding) : finding.subjectKey;
 	// Unique per operative limit, so two limits broken by one shift stay two findings; a limit of a
@@ -118,8 +122,7 @@ export function workRestrictionProjection(finding: StatutoryFinding): StatutoryC
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
-		findingId:
-			restriction === "no_work" || monthly ? findingId : `${findingId}:${finding.periodStart}`,
+		findingId: restriction === "no_work" || !day ? findingId : `${findingId}:${day}`,
 		statutoryKind: WORK_RESTRICTION_KIND,
 		domain: "work_restriction",
 		severity: finding.severity,
@@ -128,7 +131,7 @@ export function workRestrictionProjection(finding: StatutoryFinding): StatutoryC
 		// The limit only: how far the work breaks it, or lies inside a ban period, is admin detail.
 		summary: limit ? { limit } : {},
 		restriction,
-		...(monthly ? {} : { day: finding.periodStart }),
+		...(day ? { day } : {}),
 		// Nothing a planner can do documents a work restriction.
 		acknowledgementStatus: null,
 		blocksPublication: finding.blocksPublication ?? false,

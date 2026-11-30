@@ -497,3 +497,18 @@ describe("several maternity rest breaches on one day (#2117)", () => {
 		expect(caused(twice, [cut("a", 360), cut("b", 600)])).toEqual(["shift:b"]);
 	});
 });
+
+describe("maternity night work of one shift (#2119)", () => {
+	const night = (coveredMinutes: number) =>
+		breach("muschg_night_work", "a", "2027-03-05", undefined, {
+			domain: "maternity_protection",
+			coveredMinutes,
+		});
+
+	it("counts one judged on both days of an edit once", () => {
+		expect(causedBlockingFindings([night(300)], [night(240), night(240)])).toEqual([]);
+		expect(kinds(causedBlockingFindings([night(240), night(240)], [night(300)]))).toEqual([
+			"muschg_night_work",
+		]);
+	});
+});

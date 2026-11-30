@@ -2,6 +2,8 @@ import { Temporal } from "temporal-polyfill";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { redactStatutoryFinding } from "../redaction";
 import { statutoryReviewDomainOf } from "../review-domains";
+import { schedulingPeriodOf } from "./work-restriction";
+import { nightWorkFindingsOf } from "./night-work";
 import { toStatutoryComplianceFinding } from "../scheduling/evaluate";
 import { statutoryPublicationRefusal } from "../scheduling/publication-block";
 import { workBanFindingsOf } from "./work-ban";
@@ -165,6 +167,57 @@ describe("the neutral work-restriction projection", () => {
 		expect(() =>
 			toStatutoryComplianceFinding({ ...banFinding, kind: "muschg_weekly_hours_missing" }),
 		).toThrow();
+	});
+
+	describe("night work across a limits period's edge (#2119)", () => {
+		const shown = (
+			startsOn: string,
+			endsOn: string,
+			from: readonly [string, string],
+			to: readonly [string, string],
+		) =>
+			JSON.stringify(
+				nightWorkFindingsOf({
+					organizationId: "org-1",
+					employeeId: "employee-1",
+					timezone: ZONE,
+					periods: [{ id: "limits-1", startsOn, endsOn }],
+					intervals: [
+						{
+							ref: "shift:a",
+							start: at(...from),
+							end: at(...to),
+							workMinutes: 420,
+							recorded: false,
+						},
+					],
+					hoursOn: () => ({ startMinute: 1200, eveningEndMinute: 1320, endMinute: 360 }),
+					judged: { start: "2027-03-01", endExclusive: "2027-04-01" },
+				}).map((finding) => [toStatutoryComplianceFinding(finding), schedulingPeriodOf(finding)]),
+			);
+
+		it("shows the shift's own days, as fully inside the period", () => {
+			const night = [
+				["2027-03-04", "22:00"],
+				["2027-03-05", "05:00"],
+			] as const;
+			const inside = shown("2027-03-01", "2027-03-31", ...night);
+			expect(JSON.parse(inside)).toMatchObject([
+				[{ day: "2027-03-04" }, { start: "2027-03-04", endExclusive: "2027-03-06" }],
+			]);
+			expect(shown("2027-03-05", "2027-03-31", ...night)).toBe(inside);
+			expect(shown("2027-03-01", "2027-03-04", ...night)).toBe(inside);
+		});
+
+		it("shows them also for a shift that has night work on two of its days only inside", () => {
+			const long = [
+				["2027-03-04", "22:30"],
+				["2027-03-05", "20:30"],
+			] as const;
+			const inside = shown("2027-03-01", "2027-03-31", ...long);
+			expect(JSON.parse(inside)).toHaveLength(2);
+			expect(shown("2027-03-05", "2027-03-31", ...long)).toBe(inside);
+		});
 	});
 
 	it("refuses publication without naming the law", () => {

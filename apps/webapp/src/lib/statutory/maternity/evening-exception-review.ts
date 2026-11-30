@@ -38,8 +38,8 @@ import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
 import {
 	applicationReceivedOnOf,
-	decidesOn,
 	eveningExceptionOf,
+	isEndedBy,
 	isEveningExceptionFinding,
 	loadEveningExceptionFacts,
 	MATERNITY_EVENING_EXCEPTION,
@@ -58,7 +58,7 @@ export type MaternityEveningExceptionRefusal =
 	| "maternity_evening_conditions"
 	/** Not a day, after today, or after the day of the work. */
 	| "maternity_evening_application_date"
-	/** A refusal or provisional prohibition in force decided on that application. */
+	/** A refusal or provisional prohibition in force during the work decided on that application. */
 	| "maternity_evening_ended";
 
 /** What the admin confirms (§ 28 Abs. 1 MuSchG). */
@@ -292,8 +292,19 @@ export async function acknowledgeEveningException(
 		const facts = (
 			await loadEveningExceptionFacts(tx, { organizationId, employeeIds: [employeeId] })
 		).get(employeeId);
-		const inForce = (facts?.endings ?? []).filter((ending) => ending.withdrawnAt === null);
-		if (inForce.some((ending) => decidesOn(ending, applicationReceivedOn, timezone))) {
+		const metadata = {
+			willingness: true,
+			medicalClearance: true,
+			loneWorkRiskRuledOut: true,
+			applicationReceivedOn,
+			workDay: finding.periodStart,
+		};
+		const acknowledgedAt = dateFromInstant(now);
+		// As coverage is judged: what would cover nothing is refused, and nothing else is.
+		const endings = facts?.endings ?? [];
+		if (
+			endings.some((ending) => isEndedBy(ending, { acknowledgedAt, metadata }, finding, timezone))
+		) {
 			refuse("maternity_evening_ended", "The authority's decision on this application ends it");
 		}
 		const record = await recordStatutoryAcknowledgement(tx, {
@@ -302,16 +313,10 @@ export async function acknowledgeEveningException(
 			actorUserId,
 			inputFingerprint: finding.inputFingerprint,
 			reason: CONDITIONS_CONFIRMED,
-			metadata: {
-				willingness: true,
-				medicalClearance: true,
-				loneWorkRiskRuledOut: true,
-				applicationReceivedOn,
-				workDay: finding.periodStart,
-			},
+			metadata,
 			// Another application, or one acknowledged after an ending, is another acknowledgement.
-			revision: JSON.stringify([applicationReceivedOn, inForce.map((ending) => ending.id).sort()]),
-			acknowledgedAt: dateFromInstant(now),
+			revision: JSON.stringify([applicationReceivedOn, endings.map((ending) => ending.id).sort()]),
+			acknowledgedAt,
 		});
 		// One that was recorded before is not recorded again, nor audited.
 		if (!facts?.acknowledgements.some((known) => known.id === record.id)) {

@@ -558,8 +558,9 @@ allow, and **night work** from 22:00 to 06:00, which nothing acknowledges (a § 
 it, #2121). Of a night shift into or out of the period only the hours on its days count. The whole time
 between start and end counts, breaks included: where one lies is not known. A finding is about a shift
 with the work recorded for it, or about work without a shift; it blocks publication while time still
-scheduled lies in these hours, also while she is clocked in on the shift: what was worked blocks nothing. Restricted readers get "no work after 20:00" or "no work between 22:00 and 06:00", and nothing
-for evening work an acknowledgement covers.
+scheduled lies in these hours, also while she is clocked in on the shift: what was worked blocks nothing. Restricted readers get "no work after 20:00" or "no work between 22:00 and 06:00", dated by the work's own
+days: those of its hours in the period are for org admins only, as they would tell where the period
+starts or ends. They get nothing for evening work an acknowledgement covers.
 The **evening exception** is acknowledged per finding, by an org admin, with the conditions above, confirmed
 one by one, and the day the authority received the complete application, which is not after today or
 the day of the work. No reason or note is taken: it could hold a health fact. Its fingerprint is the
@@ -567,7 +568,9 @@ shift's exact times, its evening hours and the evening work outside it in starte
 so the shift worked as planned stays covered and one moved or overrun does not. A **refusal** or
 **provisional prohibition** (an *ending*, per employee) ends, from its recording on, the exceptions
 acknowledged up to then and those for an application received before or on its day (organization zone);
-only one received on a later day is acknowledged anew. Evening work done before stays documented; published shifts become findings and stay
+only one received on a later day is acknowledged anew. Whether an ending was in force is judged at the
+time of the evening work, for coverage and for acknowledging alike: one withdrawn after the work began still ends the
+exception for it, and one recorded after the work was done neither ends nor refuses it. Evening work done before stays documented; published shifts become findings and stay
 published. An ending the authority lifted, or recorded in error, is withdrawn, never edited, and what it
 ended applies again from then on.
 

@@ -55,11 +55,12 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 
 /**
  * The minutes of work `findings` cover (`coveredMinutes`): work at the same time on several
- * findings (`coveredSpan`, overlapping shifts) counted once.
+ * findings (`coveredSpan`, overlapping shifts) counted once, and a finding an edit judges on two
+ * days too.
  */
 function coveredTotal(findings: readonly StatutoryFinding[]): number {
 	const spans: { start: number; end: number }[] = [];
-	let unplaced = 0;
+	const unplaced = new Map<string, number>();
 	for (const finding of findings) {
 		if (finding.coveredSpan) {
 			spans.push({
@@ -67,7 +68,8 @@ function coveredTotal(findings: readonly StatutoryFinding[]): number {
 				end: Temporal.Instant.from(finding.coveredSpan.end).epochMilliseconds,
 			});
 		} else {
-			unplaced += finding.coveredMinutes ?? 0;
+			const key = JSON.stringify([finding.id, finding.periodStart, finding.periodEnd]);
+			unplaced.set(key, Math.max(unplaced.get(key) ?? 0, finding.coveredMinutes ?? 0));
 		}
 	}
 	spans.sort((a, b) => a.start - b.start);
@@ -78,7 +80,8 @@ function coveredTotal(findings: readonly StatutoryFinding[]): number {
 		if (span.end > from) covered += span.end - from;
 		reach = Math.max(reach, span.end);
 	}
-	return unplaced + covered / MILLISECONDS_PER_MINUTE;
+	const unplacedTotal = [...unplaced.values()].reduce((sum, minutes) => sum + minutes, 0);
+	return unplacedTotal + covered / MILLISECONDS_PER_MINUTE;
 }
 
 const sameCoverage = (prior: StatutoryFinding, after: StatutoryFinding) =>

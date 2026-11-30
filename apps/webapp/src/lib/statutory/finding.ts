@@ -77,6 +77,11 @@ export interface StatutoryFinding<Kind extends string = string> {
 	/** Evaluated plain-date period, `periodEnd` exclusive. */
 	readonly periodStart: string;
 	readonly periodEnd: string;
+	/**
+	 * Maternity night work (#2119): the local days of the work itself, which a planner is shown for it.
+	 * Its `periodStart` and `periodEnd` are admin-only: they end where a limits period does.
+	 */
+	readonly workDays?: { readonly start: string; readonly endExclusive: string };
 	readonly legalReference: string;
 	readonly summary: StatutoryFindingSummary;
 	/**

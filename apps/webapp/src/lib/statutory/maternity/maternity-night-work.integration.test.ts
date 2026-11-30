@@ -28,7 +28,11 @@ import {
 } from "@/test/statutory-fixtures";
 import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
-import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
+import {
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+	voidMaternityProtectionRecord,
+} from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
 
@@ -250,7 +254,7 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 	it("refuses a shift across midnight, and one across DST, by the hours on the period's days", async () => {
 		const employee = await limited("midnight", "2027-03-28", "2027-04-30");
 		const id = await shift(employee, "22:00", "03:30", { date: "2027-03-27" });
-		expect(await restrictions()).toEqual([["no_night_work", `shift:${id}`, "2027-03-28", true]]);
+		expect(await restrictions()).toEqual([["no_night_work", `shift:${id}`, "2027-03-27", true]]);
 		expect(await publish()).toMatchObject(REFUSED);
 		await setTimes(id, "22:00", "00:00");
 		expect(await restrictions()).toEqual([]);
@@ -495,6 +499,66 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		expect(await listed(true)).toMatchObject([{ acknowledgementStatus: "current" }]);
 	});
 
+	describe("an ending that does not stand today", () => {
+		/** Evening work from 20:00 to 20:30 on 24 February. */
+		const work = async (who: FixtureEmployee) =>
+			`work:${(await seed.work(org, who, "2027-02-24", "18:00", 150)).id}`;
+
+		it("acknowledges no work begun before it was withdrawn", async () => {
+			const employee = await limited("withdrawn-during");
+			const id = await work(employee);
+			clock.now = "2027-02-24T09:00:00Z";
+			const endingId = await endFor(employee);
+			clock.now = "2027-02-24T19:15:00Z";
+			await withdrawEveningEndingAction({ employeeId: employee.employeeId, endingId });
+			clock.now = NOW;
+			expect(await acknowledge(id)).toMatchObject({
+				success: false,
+				refusal: "maternity_evening_ended",
+			});
+			const { rows } = await admin.query(
+				"select 1 from contract_review_acknowledgement where organization_id = $1",
+				[org.id],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("acknowledges work done after it was withdrawn", async () => {
+			const employee = await limited("withdrawn-before");
+			const id = await work(employee);
+			clock.now = "2027-02-24T09:00:00Z";
+			const endingId = await endFor(employee);
+			clock.now = "2027-02-24T19:00:00Z";
+			await withdrawEveningEndingAction({ employeeId: employee.employeeId, endingId });
+			clock.now = NOW;
+			expect(await acknowledge(id)).toMatchObject({ success: true });
+			expect(await listed(true)).toMatchObject([{ acknowledgementStatus: "current" }]);
+		});
+
+		it("acknowledges work done before it was recorded, though it stands", async () => {
+			const employee = await limited("done-before");
+			const id = await work(employee);
+			await endFor(employee);
+			expect(await acknowledge(id)).toMatchObject({ success: true });
+			expect(await listed()).toEqual([]);
+			expect(await listed(true)).toMatchObject([
+				{ acknowledgementStatus: "current", acknowledgements: [{ covers: true }] },
+			]);
+		});
+
+		it("acknowledges no work still under way when it was recorded", async () => {
+			const employee = await limited("done-after");
+			const id = await work(employee);
+			clock.now = "2027-02-24T19:29:00Z";
+			await endFor(employee);
+			clock.now = NOW;
+			expect(await acknowledge(id)).toMatchObject({
+				success: false,
+				refusal: "maternity_evening_ended",
+			});
+		});
+	});
+
 	it("refuses an ending for an employee without a limits period", async () => {
 		const employee = await fx.employee(org, "unlimited");
 		expect(
@@ -520,6 +584,53 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		expect(await edit("16:00", "20:30")).toMatchObject({ success: true });
 		expect(await edit("15:00", "20:00")).toMatchObject({ success: true });
 		expect(await edit("15:00", "20:01")).toMatchObject(REFUSED);
+	});
+
+	it("allows an edit of a published shift that reduces its night work in the period", async () => {
+		const employee = await limited("edited-edge", "2027-03-05");
+		const id = await shift(employee, "01:00", "06:00", {
+			date: "2027-03-05",
+			status: "published",
+		});
+		const edit = (date: string, startTime: string, endTime: string) =>
+			upsertShift({ id, employeeId: employee.employeeId, subareaId, date, startTime, endTime });
+		// Judged on both days: four hours of the fifth, once.
+		expect(await edit("2027-03-04", "23:00", "04:00")).toMatchObject({ success: true });
+		expect(await edit("2027-03-05", "00:00", "05:00")).toMatchObject(REFUSED);
+	});
+
+	it("tells planners nothing of a limits period's edge within a shift", async () => {
+		const employee = await fx.employee(org, "edge");
+		await fx.membership(org, employee, "member");
+		await shift(employee, "22:00", "05:00", { date: "2027-03-17" });
+		const manager = await fx.employee(org, "manager", { role: "manager" });
+		await fx.membership(org, manager, "member");
+		await admin.query(
+			`insert into employee_managers (employee_id, manager_id, is_primary, assigned_by)
+			 values ($1, $2, true, $3)`,
+			[employee.employeeId, manager.employeeId, owner.userId],
+		);
+		caller.userId = manager.userId;
+		caller.membershipRole = "member";
+		caller.employee = { id: manager.employeeId, role: "manager" };
+		const shown = async (startsOn: string, endsOn: string) => {
+			const { id } = await recordMaternityLimitsPeriod(db, period(employee, startsOn, endsOn));
+			const summary = await getScheduleComplianceSummary(RANGE);
+			const refusal = await publishShifts(RANGE);
+			expect(summary).toMatchObject({ success: true });
+			expect(refusal).toMatchObject(REFUSED);
+			await voidMaternityProtectionRecord(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				recordId: id,
+			});
+			return JSON.stringify([summary, refusal]);
+		};
+		const inside = await shown("2027-02-01", "2027-06-30");
+		expect(inside).toContain("no_night_work");
+		expect(await shown("2027-03-18", "2027-06-30")).toBe(inside);
+		expect(await shown("2027-02-01", "2027-03-17")).toBe(inside);
 	});
 
 	it("shows org admins the detail: evening work to acknowledge, night work to act on", async () => {

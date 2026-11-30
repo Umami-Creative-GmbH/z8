@@ -56,7 +56,7 @@ export function applicationReceivedOnOf(
  * Whether an ending is about an application received on `receivedOn`: only one received after the
  * organization-local day of its recording is another one, as on that day nothing tells them apart.
  */
-export function decidesOn(
+function decidesOn(
 	ending: Pick<EveningEnding, "recordedAt">,
 	receivedOn: string | null,
 	timezone: string,
@@ -65,9 +65,13 @@ export function decidesOn(
 	return receivedOn === null || receivedOn <= day;
 }
 
-function isEndedBy(
+/**
+ * Whether an ending takes an acknowledgement from a finding: it was in force during the work (one
+ * withdrawn since too), and is about the acknowledgement. The same for one about to be recorded.
+ */
+export function isEndedBy(
 	ending: EveningEnding,
-	record: StatutoryAcknowledgementRecord,
+	record: Pick<StatutoryAcknowledgementRecord, "acknowledgedAt" | "metadata">,
 	finding: StatutoryFinding,
 	timezone: string,
 ): boolean {

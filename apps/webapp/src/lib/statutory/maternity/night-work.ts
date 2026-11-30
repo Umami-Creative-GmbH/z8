@@ -183,6 +183,13 @@ export function nightWorkFindingsOf(
 
 	return [...subjects].flatMap(([subjectKey, pieces]) => {
 		if (!pieces.some((piece) => localDaysOf(piece, input.timezone).some(isJudged))) return [];
+		const workEnd = pieces.map((piece) => piece.end).reduce(laterInstant);
+		const ownDays = localDaysOf({ start: pieces[0].start, end: workEnd }, input.timezone);
+		// Whatever part of the work lies in a period.
+		const workDays = {
+			start: ownDays[0].toString(),
+			endExclusive: ownDays[ownDays.length - 1].add({ days: 1 }).toString(),
+		};
 		return ([MATERNITY_EVENING_WORK_KIND, MATERNITY_NIGHT_WORK_KIND] as const).flatMap(
 			(kind): StatutoryFinding<MaternityNightWorkKind>[] => {
 				const spans = pieces.flatMap((piece) => forbiddenSpans(input, kind, piece));
@@ -210,9 +217,10 @@ export function nightWorkFindingsOf(
 						kind,
 						severity: "critical",
 						subjectKey,
-						// The days of the forbidden work, never the period's dates.
+						// The days of the forbidden work: within the period's, so for org admins only.
 						periodStart: periodStart.toString(),
 						periodEnd: periodEnd.toString(),
+						workDays,
 						legalReference: MATERNITY_NIGHT_WORK_REFERENCE,
 						summary: {
 							tier: "exceeded",
