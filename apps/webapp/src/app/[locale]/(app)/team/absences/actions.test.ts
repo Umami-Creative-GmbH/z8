@@ -970,7 +970,6 @@ describe("manager absence metrics", () => {
 						days: 2.5,
 						floorApplied: false,
 						floorEligible: false,
-						statutoryDays: 2.5,
 					},
 				],
 			},

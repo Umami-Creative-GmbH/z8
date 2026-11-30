@@ -357,7 +357,7 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			});
 		});
 
-		it("never puts a floor-eligible stint's statutory share below the floor", () => {
+		it("counts a floor-eligible stint's whole prorated minimum as statutory", () => {
 			// 1 Jan–30 Nov, German 20-day Jan–Jun (youth 20.83…), non-German 24.09-day Jul–Dec:
 			// 11 months share (6 × 20.83 + 5 × 24.09) / 12 = 20.454…, shown as 20.46, which is the
 			// floor roundUp((6 × 20.83 + 5 × 20) / 11) = 20.46, so the floor itself is not applied.
@@ -377,7 +377,11 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 				employments: [{ days: 20.46, floorEligible: true, floorApplied: false }],
 			});
 			expect(
-				allowance.reason.kind === "prorated" && allowance.reason.employments[0]?.statutoryDays,
+				ownYearStatutoryDays({
+					policy: { defaultAnnualDays: "20", statutoryMinimumDays: "20" },
+					allowance,
+					earnedDays: allowance.days,
+				}),
 			).toBe(20.46);
 		});
 
@@ -417,11 +421,14 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			).toEqual({ days: 20, statutory: 16.67 });
 		});
 
-		it("prorates the statutory share for a hire still in the waiting period at year-end", () => {
-			// Hired 1 August: 5/12 × 30 = 12.5 → 13 earned, 25/30 of them statutory.
-			expect(shareOf(30, [stint("2026-08-01")])).toBe(10.83);
-			// Hired 1 September: 4/12 × 30 = 10 earned, 25/30 of them statutory.
-			expect(shareOf(30, [stint("2026-09-01")])).toBe(8.33);
+		it("counts months/12 of the statutory minimum itself as statutory (§ 5 BUrlG Teilurlaub), not the policy's ratio", () => {
+			// A hire still in the waiting period at year-end: the statutory part of the leave is
+			// months/12 of the minimum, never 25/30 of the policy's prorated days (#2137). Hired
+			// 1 August: 13 earned, 25 × 5/12 = 10.42 statutory (not 13 × 25/30 = 10.83).
+			expect(shareOf(30, [stint("2026-08-01")])).toBe(10.42);
+			// Hired 1 September: 10 earned, 25 × 4/12 = 8.33… → 8.34 statutory, rounded up once (not
+			// 10 × 25/30 = 8.33).
+			expect(shareOf(30, [stint("2026-09-01")])).toBe(8.34);
 		});
 
 		it("keeps an adult's statutory share at the policy's ratio", () => {
@@ -523,7 +530,7 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 		});
 	});
 
-	it("leaves a custom allowance final but reports the effective minimum", () => {
+	it("floors a custom allowance at the youth minimum and reports the effective minimum (#2137)", () => {
 		const allowance = resolveVacationAllowance({
 			policy: {
 				defaultAnnualDays: "20",
@@ -537,7 +544,8 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 			birthday: parsePlainDate("2010-06-01"),
 			year: 2026,
 		});
-		expect(allowance.days).toBe(18);
+		expect(allowance.days).toBe(25);
+		expect(allowance.customAllowanceDays).toBe(18);
 		expect(allowance.statutoryMinimum?.days).toBe(25);
 	});
 });

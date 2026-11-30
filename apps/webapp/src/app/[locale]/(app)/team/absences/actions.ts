@@ -1058,6 +1058,7 @@ async function selectMetricSortedRows(params: {
 		params.year,
 		params.organizationId,
 		params.viewerUserId,
+		params.managerId === undefined,
 	);
 	const sortedRows = sortManagerAbsenceRows(
 		allRowsWithMetrics,
@@ -1087,7 +1088,13 @@ async function selectNonMetricSortedRows(params: {
 		offset: params.offset,
 	});
 
-	return await addMetricsToRows(pageRows, params.year, params.organizationId, params.viewerUserId);
+	return await addMetricsToRows(
+		pageRows,
+		params.year,
+		params.organizationId,
+		params.viewerUserId,
+		params.managerId === undefined,
+	);
 }
 
 function buildNonMetricEmployeeOrderBy(
@@ -1146,6 +1153,8 @@ async function addMetricsToRows(
 	year: number,
 	organizationId: string,
 	viewerUserId: string,
+	/** An admin's organization-wide view: HR, who sees the HR-only allowance notes (#2137). */
+	hrNotes: boolean,
 ): Promise<ManagerAbsenceEmployeeRow[]> {
 	if (rows.length === 0) {
 		return [];
@@ -1168,6 +1177,7 @@ async function addMetricsToRows(
 				employeeIds,
 				year,
 				timezone: await loadOrganizationTimezone(db, organizationId),
+				hrNotes,
 			}),
 			db.query.absenceEntry.findMany({
 				where: and(

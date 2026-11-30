@@ -461,6 +461,8 @@ function TeamAbsencesRowsTable({
 									<VacationAllowanceExplanation
 										allowance={employee.proratedAllowance}
 										year={year}
+										// The server keeps HR-only notes for an admin's view only (#2137).
+										hrNotes
 										className="ml-auto mt-1 max-w-56 whitespace-normal text-xs"
 									/>
 								</TableCell>

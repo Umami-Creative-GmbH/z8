@@ -10,7 +10,11 @@ import {
 	loadWorkingDaysForEmployees,
 	loadWorkingWeekPeriodsForEmployees,
 } from "./absence-days-resolver";
-import { FIRST_WORKING_WEEK_YEAR, outsideVacationInYear } from "./prorated-allowance";
+import {
+	FIRST_WORKING_WEEK_YEAR,
+	outsideVacationInYear,
+	withoutHrNotes,
+} from "./prorated-allowance";
 import {
 	loadEmployeeEmployments,
 	loadEmployeeVacationOverrides,
@@ -253,6 +257,11 @@ export async function loadVacationBalances(
 		incapacityAssumedAt?: Temporal.Instant;
 		/** Reviewed aggregate proposed by an authorized historical-usage preview. */
 		previouslyTakenOverride?: { employeeId: string; days: number };
+		/**
+		 * Keeps notes meant for HR only in the allowances, such as a youth minimum that could not be
+		 * assessed (#2137). Only HR reads set it; every other balance is stripped of them.
+		 */
+		hrNotes?: boolean;
 		/** Proposed dated history uses the production calculator during reconciliation review. */
 		absenceChanges?: readonly {
 			existingAbsenceId?: string;
@@ -502,7 +511,8 @@ export async function loadVacationBalances(
 	const adjustments = new Map<string, VacationAdjustmentSums>();
 	const yearLeave: VacationBalances["yearLeave"] = new Map();
 	const additionalLeave: VacationBalances["additionalLeave"] = new Map();
-	for (const [employeeId, allowance] of allowances) {
+	for (const [employeeId, loadedAllowance] of allowances) {
+		const allowance = input.hrNotes ? loadedAllowance : withoutHrNotes(loadedAllowance);
 		const employeePolicy = policies.get(employeeId);
 		if (!employeePolicy) continue;
 		const sums = adjustmentSums.get(employeeId) ?? { manual: 0, accrual: 0 };
