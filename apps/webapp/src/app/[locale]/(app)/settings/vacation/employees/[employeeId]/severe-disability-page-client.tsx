@@ -3,7 +3,9 @@
 import { useTranslate } from "@tolgee/react";
 import { use } from "react";
 import { SevereDisabilityStatusCard } from "@/components/settings/vacation/severe-disability-status";
+import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { Link } from "@/navigation";
 
 /**
  * An employee's vacation settings page for a holder of the severe disability permission who is no
@@ -23,6 +25,13 @@ export function SevereDisabilityPageClient({
 					title={t("settings.vacation.severeDisability.pageTitle", "Severe disability status")}
 				/>
 				<SevereDisabilityStatusCard employeeId={employeeId} />
+				<div>
+					<Button asChild variant="outline">
+						<Link href="/settings/vacation/severe-disability">
+							{t("settings.vacation.severeDisability.picker.back", "Back to employees")}
+						</Link>
+					</Button>
+				</div>
 			</div>
 		</div>
 	);

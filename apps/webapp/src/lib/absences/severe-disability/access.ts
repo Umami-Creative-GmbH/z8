@@ -63,6 +63,22 @@ export async function holdsSevereDisabilityPermission(
 	if (access === null) return false;
 	if (meetsSettingsAccess(access, "orgAdmin")) return true;
 	if (!facts.employee) return false;
+	return employeeHoldsSevereDisabilityGrant(db, {
+		organizationId: input.organizationId,
+		employeeId: facts.employee.id,
+	});
+}
+
+/**
+ * Whether this employee holds the permission through an active custom role of the organization.
+ * It does not check that the employee is on the current roster or that their membership grants
+ * organization access: callers establish that first (`holdsSevereDisabilityPermission`, or the
+ * Settings capabilities, which run only for a caller with Settings access).
+ */
+export async function employeeHoldsSevereDisabilityGrant(
+	db: Reader,
+	input: { organizationId: string; employeeId: string },
+): Promise<boolean> {
 	const [grant] = await db
 		.select({ roleId: customRole.id })
 		.from(employeeCustomRole)
@@ -70,7 +86,7 @@ export async function holdsSevereDisabilityPermission(
 		.innerJoin(customRolePermission, eq(customRolePermission.customRoleId, customRole.id))
 		.where(
 			and(
-				eq(employeeCustomRole.employeeId, facts.employee.id),
+				eq(employeeCustomRole.employeeId, input.employeeId),
 				eq(customRole.organizationId, input.organizationId),
 				eq(customRole.isActive, true),
 				eq(customRolePermission.action, SEVERE_DISABILITY_PERMISSION.action),

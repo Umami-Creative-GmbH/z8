@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { db } from "@/db";
+import { employeeHoldsSevereDisabilityGrant } from "@/lib/absences/severe-disability/access";
 import type { AuthorizedOrganizationIdentity } from "@/lib/auth/organization-identity";
 import {
 	getRenderOrganizationAbility,
@@ -46,7 +47,7 @@ export interface ResolveSettingsCapabilitiesInput {
 }
 
 /**
- * Computes all five non-tier Settings visibility capabilities for one authorized
+ * Computes all six non-tier Settings visibility capabilities for one authorized
  * organization identity (ADR 0003). Returns all-false without touching the database
  * whenever `settingsAccess` is `null` (former employees, unapproved/missing
  * memberships, or no active organization).
@@ -104,13 +105,28 @@ export async function resolveSettingsCapabilitiesForIdentity(
 		});
 	};
 
-	const [ability, canManageProjects, canManageDrivingLicence, hasActiveReportShareLinks] =
-		await Promise.all([
-			loadAbility(),
-			loadCanManageProjects(),
-			loadCanManageDrivingLicence(),
-			loadHasActiveReportShareLinks(),
-		]);
+	// Decided by its own grant, never `ability.can` (see `SEVERE_DISABILITY_PERMISSION`).
+	const loadCanPickSevereDisabilityEmployees = async (): Promise<boolean> => {
+		if (isOrgAdmin || !identity.employee) return false;
+		return employeeHoldsSevereDisabilityGrant(database, {
+			organizationId: identity.organizationId,
+			employeeId: identity.employee.id,
+		});
+	};
+
+	const [
+		ability,
+		canManageProjects,
+		canManageDrivingLicence,
+		hasActiveReportShareLinks,
+		canPickSevereDisabilityEmployees,
+	] = await Promise.all([
+		loadAbility(),
+		loadCanManageProjects(),
+		loadCanManageDrivingLicence(),
+		loadHasActiveReportShareLinks(),
+		loadCanPickSevereDisabilityEmployees(),
+	]);
 
 	const canAccessClosedMonths =
 		isOrgAdmin ||
@@ -126,6 +142,7 @@ export async function resolveSettingsCapabilitiesForIdentity(
 		canManageProjects,
 		canManageDrivingLicence,
 		hasActiveReportShareLinks,
+		canPickSevereDisabilityEmployees,
 	};
 }
 

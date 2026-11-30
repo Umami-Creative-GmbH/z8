@@ -14,6 +14,12 @@ export interface SettingsCapabilities {
 	canManageDrivingLicence: boolean;
 	/** Organization has at least one active (unrevoked, unexpired) report share link. */
 	hasActiveReportShareLinks: boolean;
+	/**
+	 * A holder of the severe disability permission through a custom role who is no org admin
+	 * (#2160): offers the employee picker that leads to the severe disability card. Org admins
+	 * reach the card through Employee Allowances and never get this.
+	 */
+	canPickSevereDisabilityEmployees: boolean;
 }
 
 export type SettingsCapabilityKey = keyof SettingsCapabilities;
@@ -24,6 +30,7 @@ export const DEFAULT_SETTINGS_CAPABILITIES: SettingsCapabilities = {
 	canManageProjects: false,
 	canManageDrivingLicence: false,
 	hasActiveReportShareLinks: false,
+	canPickSevereDisabilityEmployees: false,
 };
 
 export function resolveSettingsCapabilitiesInput(

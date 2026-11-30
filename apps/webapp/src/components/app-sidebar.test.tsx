@@ -144,6 +144,10 @@ vi.mock("@/lib/projects/report-share/report-share-links", () => ({
 	hasActiveOrganizationShareLinks: hasActiveOrganizationShareLinksMock,
 }));
 
+vi.mock("@/lib/absences/severe-disability/access", () => ({
+	employeeHoldsSevereDisabilityGrant: async () => false,
+}));
+
 vi.mock("@/lib/organization/equipment/access", () => ({
 	readEquipmentNavigation: readEquipmentNavigationMock,
 }));
