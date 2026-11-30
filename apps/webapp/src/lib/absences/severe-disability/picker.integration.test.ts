@@ -84,6 +84,15 @@ describe("severe disability employee picker", () => {
 		await expect(pick(withoutRecord)).resolves.toBeNull();
 	});
 
+	it("lists nothing once the holder's custom role is deactivated", async () => {
+		await fixture.pool.query(
+			`update custom_role set is_active = false
+			 where id in (select custom_role_id from employee_custom_role where employee_id = $1)`,
+			[hr.employeeId],
+		);
+		await expect(pick(hr)).resolves.toBeNull();
+	});
+
 	it("names the organization's employees, sorted by name, to a holder", async () => {
 		const otherOrganizationId = await fixture.createOrganization();
 		await fixture.seedEmployee({ organizationId: otherOrganizationId });
@@ -100,18 +109,59 @@ describe("severe disability employee picker", () => {
 			employeeId: withRecord.employeeId,
 			name: "Rita Record",
 			employeeNumber: null,
-			isCurrent: true,
+			shortId: null,
 		});
 	});
 
-	it("marks a former employee, whose record HR may still need", async () => {
+	it("never falls back to the email address for an employee without a name", async () => {
+		await fixture.pool.query(
+			`update "user" set name = '', first_name = null, last_name = null where id = $1`,
+			[withoutRecord.userId],
+		);
+		const { rows } = await fixture.pool.query<{ email: string }>(
+			`select email from "user" where id = $1`,
+			[withoutRecord.userId],
+		);
+		const entries = await pick(hr);
+
+		expect(JSON.stringify(entries)).not.toContain(rows[0].email);
+		expect(entries?.find((entry) => entry.employeeId === withoutRecord.employeeId)).toEqual({
+			employeeId: withoutRecord.employeeId,
+			name: "",
+			employeeNumber: null,
+			shortId: withoutRecord.employeeId.slice(0, 8),
+		});
+	});
+
+	it("tells namesakes apart by personnel number, else by the start of their ID", async () => {
+		await rename(withoutRecord, "Rita Record");
+		const third = await fixture.seedEmployee({ organizationId });
+		await rename(third, "rita record");
+		await fixture.pool.query(`update employee set employee_number = 'P-3' where id = $1`, [
+			third.employeeId,
+		]);
+
+		const namesakes = (await pick(hr))?.filter(
+			(entry) => entry.name.toLowerCase() === "rita record",
+		);
+
+		expect(namesakes).toHaveLength(3);
+		expect(new Set(namesakes?.map((entry) => entry.employeeNumber ?? entry.shortId)).size).toBe(3);
+		expect(namesakes?.find((entry) => entry.employeeId === third.employeeId)).toMatchObject({
+			employeeNumber: "P-3",
+			shortId: null,
+		});
+		expect(namesakes?.find((entry) => entry.employeeId === withRecord.employeeId)).toMatchObject({
+			shortId: withRecord.employeeId.slice(0, 8),
+		});
+	});
+
+	it("offers only the current roster, like every picker", async () => {
 		await fixture.pool.query(`update employee set is_active = false where id = $1`, [
 			withoutRecord.employeeId,
 		]);
 		const entries = await pick(hr);
-		expect(entries?.find((entry) => entry.employeeId === withoutRecord.employeeId)).toMatchObject({
-			isCurrent: false,
-		});
+		expect(entries?.map((entry) => entry.name)).toEqual(["Ada Admin", "Hanna HR", "Rita Record"]);
 	});
 
 	it("serializes only names and identifiers, the same whether or not an employee has a record", async () => {
@@ -137,8 +187,8 @@ describe("severe disability employee picker", () => {
 			expect(Object.keys(entry).sort()).toEqual([
 				"employeeId",
 				"employeeNumber",
-				"isCurrent",
 				"name",
+				"shortId",
 			]);
 		}
 		expect(after).not.toMatch(/allowance|balance|days|disabilit|valid/i);

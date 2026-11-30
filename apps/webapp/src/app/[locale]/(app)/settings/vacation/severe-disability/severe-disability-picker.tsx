@@ -3,7 +3,6 @@
 import { IconChevronRight, IconSearch } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useDeferredValue, useState } from "react";
-import { Badge } from "@/components/ui/badge";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Input } from "@/components/ui/input";
 import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item";
@@ -27,7 +26,8 @@ export function SevereDisabilityPicker({
 		? employees.filter(
 				(entry) =>
 					entry.name.toLocaleLowerCase().includes(needle) ||
-					(entry.employeeNumber?.toLocaleLowerCase().includes(needle) ?? false),
+					(entry.employeeNumber?.toLocaleLowerCase().includes(needle) ?? false) ||
+					(entry.shortId?.includes(needle) ?? false),
 			)
 		: employees;
 	const searchLabel = t("settings.vacation.severeDisability.picker.search", "Search employees");
@@ -77,7 +77,10 @@ export function SevereDisabilityPicker({
 								href={`/settings/vacation/employees/${entry.employeeId}`}
 							>
 								<ItemContent className="min-w-0">
-									<ItemTitle className="truncate">{entry.name}</ItemTitle>
+									<ItemTitle className="truncate">
+										{entry.name ||
+											t("settings.vacation.severeDisability.picker.unnamed", "Unnamed employee")}
+									</ItemTitle>
 									{entry.employeeNumber ? (
 										<ItemDescription>
 											{t(
@@ -88,13 +91,14 @@ export function SevereDisabilityPicker({
 												},
 											)}
 										</ItemDescription>
+									) : entry.shortId ? (
+										<ItemDescription>
+											{t("settings.vacation.severeDisability.picker.shortId", "ID {id}", {
+												id: entry.shortId,
+											})}
+										</ItemDescription>
 									) : null}
 								</ItemContent>
-								{entry.isCurrent ? null : (
-									<Badge variant="secondary">
-										{t("settings.vacation.severeDisability.picker.former", "Former employee")}
-									</Badge>
-								)}
 								<IconChevronRight
 									aria-hidden="true"
 									className="size-4 shrink-0 text-muted-foreground"

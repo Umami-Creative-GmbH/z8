@@ -3,9 +3,9 @@ import { SettingsContentLoading } from "@/components/shells/settings-content-loa
 import { PageHeader } from "@/components/ui/page-header";
 import { db } from "@/db";
 import { listSevereDisabilityPickerEmployees } from "@/lib/absences/severe-disability/picker";
-import { getCurrentSettingsAccess, requireUser } from "@/lib/auth-helpers";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getTranslate } from "@/tolgee/server";
+import { requireSettingsCallerOfActiveOrganization } from "../employees/[employeeId]/page-access";
 import { SevereDisabilityPicker } from "./severe-disability-picker";
 
 /**
@@ -14,14 +14,7 @@ import { SevereDisabilityPicker } from "./severe-disability-picker";
  * settings hub, like the card's page.
  */
 async function SevereDisabilityPickerContent() {
-	const authContext = await requireUser();
-	const caller = await getCurrentSettingsAccess();
-	if (
-		!caller?.settingsAccess ||
-		caller.organizationId !== authContext.session.activeOrganizationId
-	) {
-		return redirectWithLocale("/settings");
-	}
+	const caller = await requireSettingsCallerOfActiveOrganization();
 	const [employees, t] = await Promise.all([
 		listSevereDisabilityPickerEmployees(
 			{ organizationId: caller.organizationId, actorUserId: caller.userId },

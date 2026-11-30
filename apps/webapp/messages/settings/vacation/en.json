@@ -356,10 +356,11 @@
           "back": "Back to employees",
           "description": "Choose an employee to open their severe disability status.",
           "employeeNumber": "No. {number}",
-          "former": "Former employee",
           "noEmployees": "There are no employees in this organization yet.",
           "noMatches": "No employees match your search.",
-          "search": "Search employees"
+          "search": "Search employees",
+          "shortId": "ID {id}",
+          "unnamed": "Unnamed employee"
         },
         "removed": "Severe disability period deleted",
         "save": "Save period",

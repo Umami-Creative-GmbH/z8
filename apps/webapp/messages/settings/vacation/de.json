@@ -356,10 +356,11 @@
           "back": "Zurück zu den Mitarbeitenden",
           "description": "Wählen Sie eine Person aus, um ihren Schwerbehindertenstatus zu öffnen.",
           "employeeNumber": "Nr. {number}",
-          "former": "Ausgeschieden",
           "noEmployees": "Diese Organisation hat noch keine Mitarbeitenden.",
           "noMatches": "Keine Person entspricht Ihrer Suche.",
-          "search": "Mitarbeitende suchen"
+          "search": "Mitarbeitende suchen",
+          "shortId": "ID {id}",
+          "unnamed": "Person ohne Namen"
         },
         "removed": "Zeitraum der Schwerbehinderung gelöscht",
         "save": "Zeitraum speichern",
