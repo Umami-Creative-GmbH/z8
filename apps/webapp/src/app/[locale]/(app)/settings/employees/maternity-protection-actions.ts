@@ -12,6 +12,7 @@ import {
 	recordMaternityWorkBan,
 	voidMaternityProtectionRecord,
 } from "@/lib/statutory/maternity/protection-records";
+import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
 
 // Maternity protection records (#2115, spec #2058). Org admins create, void and read an employee's
 // records; the employee reads her own. Inputs are effective dates only: strict schemas refuse a
@@ -27,12 +28,14 @@ export const listMaternityProtectionRecordsAction = organizationAction(
 		schema: z.strictObject({ employeeId: uuidSchema }),
 	},
 	({ organizationId, input }) =>
-		storeStep("maternityProtection.list", async (db) => {
-			const scope = { organizationId, employeeId: input.employeeId };
-			// Another organization's employee is not found, not an empty list.
-			await loadEmployeeInOrganization(db, scope);
-			return listMaternityProtectionRecords(db, scope);
-		}),
+		storeStep("maternityProtection.list", (db) =>
+			withoutBoundValues("listMaternityProtectionRecords", async () => {
+				const scope = { organizationId, employeeId: input.employeeId };
+				// Another organization's employee is not found, not an empty list.
+				await loadEmployeeInOrganization(db, scope);
+				return listMaternityProtectionRecords(db, scope);
+			}),
+		),
 );
 
 export const recordMaternityWorkBanAction = organizationAction(

@@ -10,7 +10,8 @@
  *
  * Every write runs in its own transaction, waits for shifts of the employee that are just going
  * live (`protection-lock.ts`) and commits with its audit entry or not at all. The entry holds event
- * type, actor, time and the record id alone.
+ * type, actor, time and the record id alone. A failed query names no value it bound
+ * (`value-free-failure.ts`).
  */
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { employeeMaternityProtection } from "@/db/schema";
@@ -26,6 +27,7 @@ import type {
 	MaternityWorkBanKind,
 } from "./protection-record-kinds";
 import { lockProtectionRecordsForWrite } from "./protection-lock";
+import { withoutBoundValues } from "./value-free-failure";
 import type { WorkBanPeriod } from "./work-ban";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -74,17 +76,20 @@ interface RecordWrite {
 	readonly actorUserId: string;
 }
 
-/** The one way records are written: locked, audited, all or nothing. */
+/** The one way records are written: locked, audited, all or nothing, with a value-free failure. */
 async function inRecordWriteTransaction<T>(
+	operation: string,
 	db: Pick<DatabaseClient, "transaction">,
 	scope: RecordWrite,
 	write: (tx: Transaction, audit: AuditTrail) => Promise<T>,
 ): Promise<T> {
-	return withAuditTrail((audit) =>
-		db.transaction(async (tx) => {
-			await lockProtectionRecordsForWrite(tx, scope);
-			return write(tx, audit);
-		}),
+	return withoutBoundValues(operation, () =>
+		withAuditTrail((audit) =>
+			db.transaction(async (tx) => {
+				await lockProtectionRecordsForWrite(tx, scope);
+				return write(tx, audit);
+			}),
+		),
 	);
 }
 
@@ -118,7 +123,7 @@ export async function recordMaternityWorkBan(
 	},
 ): Promise<{ id: string }> {
 	checkPeriod(input.startsOn, input.endsOn);
-	return inRecordWriteTransaction(db, input, async (tx, audit) => {
+	return inRecordWriteTransaction("recordMaternityWorkBan", db, input, async (tx, audit) => {
 		await loadEmployeeInOrganization(tx, input);
 		const [row] = await tx
 			.insert(employeeMaternityProtection)
@@ -150,7 +155,7 @@ export async function voidMaternityProtectionRecord(
 		readonly actorUserId: string;
 	},
 ): Promise<void> {
-	await inRecordWriteTransaction(db, input, async (tx, audit) => {
+	await inRecordWriteTransaction("voidMaternityProtectionRecord", db, input, async (tx, audit) => {
 		const rows = await tx
 			.update(employeeMaternityProtection)
 			.set({ voidedAt: currentTimestamp(), voidedBy: input.actorUserId })
@@ -182,24 +187,29 @@ export async function listMaternityProtectionRecords(
 	db: Reader,
 	input: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<MaternityProtectionRecordView[]> {
-	return db
-		.select({
-			id: employeeMaternityProtection.id,
-			recordKind: employeeMaternityProtection.recordKind,
-			workBanKind: employeeMaternityProtection.workBanKind,
-			startsOn: employeeMaternityProtection.startsOn,
-			endsOn: employeeMaternityProtection.endsOn,
-			createdAt: employeeMaternityProtection.createdAt,
-			voidedAt: employeeMaternityProtection.voidedAt,
-		})
-		.from(employeeMaternityProtection)
-		.where(
-			and(
-				eq(employeeMaternityProtection.organizationId, input.organizationId),
-				eq(employeeMaternityProtection.employeeId, input.employeeId),
+	return withoutBoundValues("listMaternityProtectionRecords", async () =>
+		db
+			.select({
+				id: employeeMaternityProtection.id,
+				recordKind: employeeMaternityProtection.recordKind,
+				workBanKind: employeeMaternityProtection.workBanKind,
+				startsOn: employeeMaternityProtection.startsOn,
+				endsOn: employeeMaternityProtection.endsOn,
+				createdAt: employeeMaternityProtection.createdAt,
+				voidedAt: employeeMaternityProtection.voidedAt,
+			})
+			.from(employeeMaternityProtection)
+			.where(
+				and(
+					eq(employeeMaternityProtection.organizationId, input.organizationId),
+					eq(employeeMaternityProtection.employeeId, input.employeeId),
+				),
+			)
+			.orderBy(
+				asc(employeeMaternityProtection.startsOn),
+				asc(employeeMaternityProtection.createdAt),
 			),
-		)
-		.orderBy(asc(employeeMaternityProtection.startsOn), asc(employeeMaternityProtection.createdAt));
+	);
 }
 
 /** A record with who entered and voided it, as the personal data export shows it. */
@@ -216,26 +226,31 @@ export async function readMaternityProtectionRecordsForExport(
 	db: Reader,
 	scope: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<MaternityProtectionRecordForExport[]> {
-	return db
-		.select({
-			id: employeeMaternityProtection.id,
-			recordKind: employeeMaternityProtection.recordKind,
-			workBanKind: employeeMaternityProtection.workBanKind,
-			startsOn: employeeMaternityProtection.startsOn,
-			endsOn: employeeMaternityProtection.endsOn,
-			createdAt: employeeMaternityProtection.createdAt,
-			createdBy: employeeMaternityProtection.createdBy,
-			voidedAt: employeeMaternityProtection.voidedAt,
-			voidedBy: employeeMaternityProtection.voidedBy,
-		})
-		.from(employeeMaternityProtection)
-		.where(
-			and(
-				eq(employeeMaternityProtection.organizationId, scope.organizationId),
-				eq(employeeMaternityProtection.employeeId, scope.employeeId),
+	return withoutBoundValues("readMaternityProtectionRecordsForExport", async () =>
+		db
+			.select({
+				id: employeeMaternityProtection.id,
+				recordKind: employeeMaternityProtection.recordKind,
+				workBanKind: employeeMaternityProtection.workBanKind,
+				startsOn: employeeMaternityProtection.startsOn,
+				endsOn: employeeMaternityProtection.endsOn,
+				createdAt: employeeMaternityProtection.createdAt,
+				createdBy: employeeMaternityProtection.createdBy,
+				voidedAt: employeeMaternityProtection.voidedAt,
+				voidedBy: employeeMaternityProtection.voidedBy,
+			})
+			.from(employeeMaternityProtection)
+			.where(
+				and(
+					eq(employeeMaternityProtection.organizationId, scope.organizationId),
+					eq(employeeMaternityProtection.employeeId, scope.employeeId),
+				),
+			)
+			.orderBy(
+				asc(employeeMaternityProtection.startsOn),
+				asc(employeeMaternityProtection.createdAt),
 			),
-		)
-		.orderBy(asc(employeeMaternityProtection.startsOn), asc(employeeMaternityProtection.createdAt));
+	);
 }
 
 /**
@@ -261,26 +276,28 @@ export async function loadActiveWorkBans(
 				gte(employeeMaternityProtection.endsOn, input.range.from),
 			]
 		: [];
-	const rows = await db
-		.select({
-			id: employeeMaternityProtection.id,
-			employeeId: employeeMaternityProtection.employeeId,
-			workBanKind: employeeMaternityProtection.workBanKind,
-			startsOn: employeeMaternityProtection.startsOn,
-			endsOn: employeeMaternityProtection.endsOn,
-		})
-		.from(employeeMaternityProtection)
-		.where(
-			and(
-				eq(employeeMaternityProtection.organizationId, input.organizationId),
-				// Sorted, so callers passing the same employees share one memoized read.
-				inArray(employeeMaternityProtection.employeeId, [...new Set(input.employeeIds)].sort()),
-				eq(employeeMaternityProtection.recordKind, "work_ban"),
-				isNull(employeeMaternityProtection.voidedAt),
-				...inRange,
-			),
-		)
-		.orderBy(asc(employeeMaternityProtection.startsOn), asc(employeeMaternityProtection.id));
+	const rows = await withoutBoundValues("loadActiveWorkBans", async () =>
+		db
+			.select({
+				id: employeeMaternityProtection.id,
+				employeeId: employeeMaternityProtection.employeeId,
+				workBanKind: employeeMaternityProtection.workBanKind,
+				startsOn: employeeMaternityProtection.startsOn,
+				endsOn: employeeMaternityProtection.endsOn,
+			})
+			.from(employeeMaternityProtection)
+			.where(
+				and(
+					eq(employeeMaternityProtection.organizationId, input.organizationId),
+					// Sorted, so callers passing the same employees share one memoized read.
+					inArray(employeeMaternityProtection.employeeId, [...new Set(input.employeeIds)].sort()),
+					eq(employeeMaternityProtection.recordKind, "work_ban"),
+					isNull(employeeMaternityProtection.voidedAt),
+					...inRange,
+				),
+			)
+			.orderBy(asc(employeeMaternityProtection.startsOn), asc(employeeMaternityProtection.id)),
+	);
 	for (const row of rows) {
 		if (!row.workBanKind) continue;
 		const bans = result.get(row.employeeId) ?? [];

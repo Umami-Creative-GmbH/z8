@@ -197,6 +197,26 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		expect(await shiftStatus(outside)).toBe("published");
 	});
 
+	it("keeps the publish fingerprint whatever the overlap with the period", async () => {
+		const employee = await fx.employee(org, "probed");
+		// 22:00 to 06:00: the first period covers six hours of it, the second all eight.
+		await shift(employee, "2027-03-02", "22:00", "06:00");
+		const fingerprints: string[] = [];
+		for (const startsOn of ["2027-03-03", "2027-03-02"]) {
+			const record = await ban(employee, startsOn, "2027-04-20");
+			const evaluation = await evaluateWeek();
+			expect(evaluation.findings).toHaveLength(1);
+			fingerprints.push(evaluation.evaluationFingerprint);
+			await voidMaternityProtectionRecord(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				recordId: record.id,
+				actorUserId: owner.userId,
+			});
+		}
+		expect(fingerprints[0]).toBe(fingerprints[1]);
+	});
+
 	it("re-judges published shifts when a record is entered or voided, never unpublishing them", async () => {
 		const employee = await fx.employee(org, "published");
 		const published = await shift(employee, "2027-03-04", "08:00", "14:00", "published");

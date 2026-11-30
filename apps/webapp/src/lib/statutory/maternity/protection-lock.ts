@@ -17,6 +17,7 @@
  */
 import { sql } from "drizzle-orm";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { withoutBoundValues } from "./value-free-failure";
 
 type Executor = Pick<DatabaseClient, "execute">;
 
@@ -52,13 +53,15 @@ export async function holdProtectionRecords(
 	const keys = [...new Set(employeeIds)].map((id) => lockKey(organizationId, id));
 	// Locked in key order (as the database computes the keys): the subquery sorts before the outer
 	// query takes each lock.
-	await tx.execute(sql`
-		select pg_advisory_xact_lock_shared(ordered.key)
-		from (
-			select hashtextextended(name, 0) as key
-			from unnest(${sql.param(keys)}::text[]) as name
-			order by 1
-			offset 0
-		) ordered
-	`);
+	await withoutBoundValues("holdProtectionRecords", () =>
+		tx.execute(sql`
+			select pg_advisory_xact_lock_shared(ordered.key)
+			from (
+				select hashtextextended(name, 0) as key
+				from unnest(${sql.param(keys)}::text[]) as name
+				order by 1
+				offset 0
+			) ordered
+		`),
+	);
 }

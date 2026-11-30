@@ -484,6 +484,9 @@ going live: publication, shift request approval and edits of published shifts lo
 then hold the employee's records until they commit (`maternity/protection-lock.ts`). The personal
 data export holds the employee's records, voided ones included, in the employee and the admin
 export; only she and org admins can start one.
+Queries on protection records, or on what only protected employees are read for, run in
+`withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
+rejects with a failure that carries no bound value, cause or detail.
 
 **Out of scope** (#2058): a maternity-protection absence category and its payroll mapping
 (follow-up), § 3 Abs. 4 early return after a child's death, partial § 16 bans, § 7 nursing breaks,

@@ -20,6 +20,7 @@ import {
 	type ComplianceWarning,
 	WorkPolicyService,
 } from "@/lib/effect/services/work-policy.service";
+import { errorLogSummary } from "@/lib/error-log-summary";
 import { createLogger } from "@/lib/logger";
 import { workRestrictionWarningsAfterClockOut } from "@/lib/statutory/maternity/clock-out";
 import { recordJarbschgViolationsAfterClockOut } from "@/lib/statutory/youth/clock-out";
@@ -123,16 +124,17 @@ export async function checkComplianceAfterClockOut(
 		logger.error({ error }, "Failed to check compliance after clock-out");
 	}
 	if (options.youthProtection !== false) await recordYouthProtectionAfterClockOut(input, options);
-	return [...warnings, ...(await workRestrictionWarnings(input, options))];
+	return [...warnings, ...(await workRestrictionWarnings(input))];
 }
 
 /**
  * Maternity protection (#2115): work in a work-ban period is recorded, and the clock-out warns
- * neutrally. Applies whatever the work policy; it writes nothing, so a retry is safe.
+ * neutrally. Applies whatever the work policy. Always best effort, also for durable callers: it runs
+ * after the policy check logged its violations (without dedupe), so its failure must not make an
+ * outbox retry log them again. It writes nothing; org admins find the work in the review domain.
  */
 async function workRestrictionWarnings(
 	input: ClockOutComplianceInput,
-	options: { throwOnError?: boolean },
 ): Promise<ComplianceWarning[]> {
 	try {
 		return await workRestrictionWarningsAfterClockOut(db, {
@@ -142,8 +144,10 @@ async function workRestrictionWarnings(
 			work: input.work,
 		});
 	} catch (error) {
-		if (options.throwOnError) throw error;
-		logger.error({ error }, "Failed to check work restrictions after clock-out");
+		logger.error(
+			{ error: errorLogSummary(error) },
+			"Failed to check work restrictions after clock-out",
+		);
 		return [];
 	}
 }

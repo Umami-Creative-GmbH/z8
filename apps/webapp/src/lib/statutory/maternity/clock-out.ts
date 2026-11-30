@@ -15,20 +15,31 @@ import type { ComplianceWarning } from "@/lib/effect/services/work-policy.servic
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { loadActiveWorkBans } from "./protection-records";
+import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
 
 /** The neutral clock-out warning of work in a work-ban period. */
 export const WORK_RESTRICTION_NO_WORK_MESSAGE =
 	"This work conflicts with a work restriction: no work may be planned in this period.";
 
+interface ClockOutWork {
+	readonly organizationId: string;
+	readonly employeeId: string;
+	readonly workPeriodId: string;
+	readonly work: { readonly start: Instant; readonly end: Instant };
+}
+
 export async function workRestrictionWarningsAfterClockOut(
 	db: Pick<DatabaseClient, "select">,
-	input: {
-		readonly organizationId: string;
-		readonly employeeId: string;
-		readonly workPeriodId: string;
-		readonly work: { readonly start: Instant; readonly end: Instant };
-	},
+	input: ClockOutWork,
+): Promise<ComplianceWarning[]> {
+	// Whole: what is read after the records is read for protected employees only.
+	return withoutBoundValues("workRestrictionWarningsAfterClockOut", () => judge(db, input));
+}
+
+async function judge(
+	db: Pick<DatabaseClient, "select">,
+	input: ClockOutWork,
 ): Promise<ComplianceWarning[]> {
 	// Work-ban periods are days of the organization's calendar, like the shifts they judge.
 	const timezone = await loadOrganizationTimezone(db, input.organizationId);

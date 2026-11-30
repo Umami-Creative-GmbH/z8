@@ -25,6 +25,7 @@ import type {
 import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { loadActiveWorkBans } from "./protection-records";
+import { withoutBoundValues } from "./value-free-failure";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
 
 async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFinding[]> {
@@ -125,5 +126,7 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 
 export const maternityScheduleContributor: StatutoryScheduleContributor = {
 	domain: "maternity_protection",
-	evaluate,
+	// Whole: what is read after the records is read for protected employees only.
+	evaluate: (context) =>
+		withoutBoundValues("maternityScheduleContributor", () => evaluate(context)),
 };

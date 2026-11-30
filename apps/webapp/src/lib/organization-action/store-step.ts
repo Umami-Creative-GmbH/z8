@@ -1,44 +1,7 @@
 import { Effect } from "effect";
-import {
-	AbsenceDaysRefusedError,
-	type AnyAppError,
-	AuthenticationError,
-	AuthorizationError,
-	BillingError,
-	ConflictError,
-	DatabaseError,
-	EmailError,
-	ExternalServiceError,
-	KioskSeatsNotConfiguredError,
-	MonthClosedError,
-	NotFoundError,
-	QueueError,
-	StripeError,
-	ValidationError,
-} from "@/lib/effect/errors";
+import { type AnyAppError, DatabaseError, isAppError, ValidationError } from "@/lib/effect/errors";
 import type { ActionRefusal } from "@/lib/effect/refusal-action";
 import { type DatabaseClient, DatabaseService } from "@/lib/effect/services/database.service";
-
-const APP_ERRORS = [
-	ValidationError,
-	AuthenticationError,
-	AuthorizationError,
-	DatabaseError,
-	EmailError,
-	NotFoundError,
-	ConflictError,
-	StripeError,
-	BillingError,
-	KioskSeatsNotConfiguredError,
-	QueueError,
-	ExternalServiceError,
-	MonthClosedError,
-	AbsenceDaysRefusedError,
-];
-
-function isAppError(error: unknown): error is AnyAppError {
-	return APP_ERRORS.some((errorClass) => error instanceof errorClass);
-}
 
 export interface StoreStepOptions<Code extends string, Details extends object> {
 	/**
@@ -46,9 +9,7 @@ export interface StoreStepOptions<Code extends string, Details extends object> {
 	 * `refusal` is its stable code (the client's `result.refusal`) and whose
 	 * `value` holds its details, if any (the client's `result.details`).
 	 */
-	readonly refusal?: abstract new (
-		...args: never[]
-	) => ActionRefusal<Code, Details>;
+	readonly refusal?: abstract new (...args: never[]) => ActionRefusal<Code, Details>;
 	/** The message of a `DatabaseError` for any other failure; the query's own by default. */
 	readonly failure?: string;
 }
