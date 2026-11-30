@@ -198,7 +198,7 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		).toBeTruthy();
 		expect(
 			screen.getByText(
-				"Provisional: no published roster from Nov 18, 2026. Days from then on are unknown, not free.",
+				"Provisional: rests on days without a published roster, the first on Nov 18, 2026. They are unknown, not free.",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText(/is left as its own replacement rest day/)).toBeNull();

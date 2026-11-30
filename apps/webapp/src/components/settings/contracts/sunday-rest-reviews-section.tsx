@@ -141,7 +141,7 @@ function SundayRestReviewItem({
 					{isReplacement(review)
 						? t(
 								"settings.contracts.reviews.sundayRest.replacementProvisional",
-								"Provisional: no published roster from {date}. Days from then on are unknown, not free.",
+								"Provisional: rests on days without a published roster, the first on {date}. They are unknown, not free.",
 								{
 									date: formatPlainDate(
 										parsePlainDate(review.evidence.endExclusive),
