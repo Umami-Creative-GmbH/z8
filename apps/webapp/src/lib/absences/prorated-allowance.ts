@@ -614,7 +614,7 @@ function accrualFloor(context: {
 		const eligible = atYearEnd === null || atYearEnd.employment.floorEligible;
 		const waitingPeriodEnd = employmentMonthEnd(employment.startDate, WAITING_PERIOD_MONTHS);
 		if (eligible && comparePlainDates(asOf, waitingPeriodEnd) >= 0)
-			return { combinedDays: minimum, roundUp: false, fullMinimum: minimum, prorated: false };
+			return { combinedDays: minimum, fullMinimum: minimum, prorated: false };
 		// Otherwise only the full employment months completed by `asOf` have arisen, each at the
 		// German-designated minimum of its own dates.
 		const countFrom = atYearEnd?.employment.startDate
@@ -630,7 +630,6 @@ function accrualFloor(context: {
 		// Each month earns 1/12 of the German-designated minimum of its own dates; the shares are
 		// summed at full precision and rounded once below.
 		let share = 0;
-		let roundUp = false;
 		for (let month = 1; month <= months; month++) {
 			const monthFrom =
 				month === 1 ? countFrom : employmentMonthEnd(countFrom, month - 1).add({ days: 1 });
@@ -640,21 +639,19 @@ function accrualFloor(context: {
 				youthWerktage,
 			);
 			share += monthRate.germanMinimumRaw / MONTHS_PER_YEAR;
-			roundUp ||= monthRate.youthRaisesMinimum;
 		}
-		if (share === 0) return { combinedDays: 0, roundUp: false, fullMinimum: null, prorated: true };
 		const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
 		return {
 			// The half-day rule per employment; a smaller fraction stays at full precision until the
-			// year's sum, which is rounded once (#2135's round-once rule).
+			// year's sum, which is rounded once, upwards.
 			combinedDays: halfDayRounded ? Math.floor(share) + 1 : share,
-			roundUp,
 			fullMinimum: null,
 			prorated: true,
 		};
 	});
 	const total = shares.reduce((sum, share) => sum + share.combinedDays, 0);
-	const sum = shares.some((share) => share.roundUp) ? roundDaysUp(total) : roundDays(total);
+	// Rounded once, upwards, whichever minimum binds: a statutory floor never rounds below itself.
+	const sum = roundDaysUp(total);
 	const cap = Math.max(
 		yearMinimum,
 		...shares.flatMap((share) => (share.fullMinimum === null ? [] : [share.fullMinimum])),
@@ -719,7 +716,7 @@ function bindingPeriodsOf(
 				startDate: from.toString(),
 				endDate: through.toString(),
 				binding: youthBinds ? "youth" : "policy",
-				days: youthBinds ? roundDaysUp(youthDays as number) : roundDays(policyDays),
+				days: roundDaysUp(youthBinds ? (youthDays as number) : policyDays),
 				werktage: youthBinds ? youthWerktage : null,
 				workingDaysPerWeek: rate.workingDaysPerWeek,
 			};
@@ -918,9 +915,7 @@ function averageRate(
 		flooredRaw: floored / weight,
 		youthRaises: youthRaisesAllowance,
 		minimum: policyMinimum,
-		germanMinimum: youthRaisesMinimum
-			? roundDaysUp(germanMinimum / weight)
-			: roundDays(germanMinimum / weight),
+		germanMinimum: roundDaysUp(germanMinimum / weight),
 		germanMinimumRaw: germanMinimum / weight,
 		youthRaisesMinimum,
 		workingWeek: converted
@@ -947,7 +942,7 @@ interface AverageRate {
 	minimum: number;
 	/**
 	 * The effective statutory minimum over the German-designated dates only, weighted over all the
-	 * dates (0 without one): an accrual policy's floor (#2136). Rounded like `statutoryMinimum`.
+	 * dates (0 without one): an accrual policy's floor (#2136). Rounded once, upwards.
 	 */
 	germanMinimum: number;
 	/** `germanMinimum` before rounding, which the accrual floor prorates. */

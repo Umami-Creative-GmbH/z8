@@ -74,7 +74,7 @@ export function explainVacationAllowance(input: {
 			: t(
 					"common.vacationAllowance.policyStatutoryMinimum",
 					"the policy's statutory minimum (§ 3 BUrlG): {days} days",
-					{ days: effective?.policyDays ?? allowance.accrualFloorDays },
+					{ days: floorBasis?.germanDays ?? effective?.policyDays ?? allowance.accrualFloorDays },
 				);
 		return explainAccrualFloor({
 			floor: allowance.accrualFloorDays,

@@ -608,6 +608,30 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			expect(allowance.accrualFloorDays).toBe(10);
 		});
 
+		it("rounds the year's sum once, upwards, when only the policy's minimum binds", () => {
+			// One two-month employment: 2 × 20/12 = 3.3333 → 3.34.
+			expect(
+				allowanceWith({
+					birthday: "1990-01-01",
+					employments: [stint("2026-01-01", "2026-02-28")],
+					rates: [slice("2026-01-01", "2026-12-31")],
+				}).accrualFloorDays,
+			).toBe(3.34);
+			// A continuing adult German-designated from 1 August: 20 × 5/12 = 8.3333 → 8.34.
+			const fromAugust = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01")],
+				rates: [
+					slice("2026-01-01", "2026-07-31", { german: false }),
+					slice("2026-08-01", "2026-12-31"),
+				],
+			});
+			expect(fromAugust.accrualFloorDays).toBe(8.34);
+			expect(explain(balanceOf(fromAugust, 4))).toBe(
+				"8.34 days instead of the 4 days accrued: the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates 1 Aug 2026 to 31 Dec 2026: 8.34 days",
+			);
+		});
+
 		it("explains each period's binding minimum when it changes during the year", () => {
 			// A 15-year-old (25 days) under a policy minimum of 20 to June and 30 from July: the youth
 			// minimum binds to June, the policy's from July, 25 × ½ + 30 × ½ = 27.5.
