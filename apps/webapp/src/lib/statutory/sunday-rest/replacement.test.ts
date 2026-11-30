@@ -4,6 +4,7 @@ import type { SundayRestDayStatus } from "./days";
 import {
 	judgeReplacementDays,
 	type ReplacementDayFacts,
+	type ReplacementJudgement,
 	type ReplacementObligation,
 } from "./replacement";
 
@@ -391,6 +392,80 @@ describe("judgeReplacementDays", () => {
 		expect(chain("2026-07-01")).toMatchObject({ outcome: "replaced", settled: false });
 	});
 
+	// Sundays 2026-02-22, 2026-03-08 and 2026-03-15 worked, Tuesday 2026-03-03 the only known free
+	// day, no roster Friday 2026-03-20 and Tuesday the 24th.
+	const competing = (from: string, free: readonly string[] = ["2026-03-03"]) =>
+		judgeReplacementDays({
+			obligations: ["2026-02-22", "2026-03-08", "2026-03-15"]
+				.filter((worked) => worked >= from)
+				.map(sunday),
+			dayOn: calendar({ from, until: "2026-06-01", free, unknown: ["2026-03-20", "2026-03-24"] }),
+			unreadBefore: { day: day(from), windowDays: 14 },
+		}).at(-1);
+
+	it("settles no date it rests on that worked days before the days read could still change", () => {
+		// The 22nd takes the 3rd, the 8th the 20th whenever that is free: only the 24th is left for
+		// the 15th.
+		expect(competing("2026-01-01")).toMatchObject({
+			outcome: "provisional",
+			settled: true,
+			evidence: { start: "2026-03-02", endExclusive: "2026-03-24" },
+		});
+		// Without the 22nd the 8th takes the 3rd, and the 20th would replace the 15th.
+		expect(competing("2026-02-23")).toMatchObject({ outcome: "provisional", settled: false });
+	});
+
+	it("settles no date a worked day not read could take first", () => {
+		// Sunday 2026-03-15 (window 2026-03-02 … 28), no roster Friday the 6th and Tuesday the 24th.
+		const judge = (from: string, worked: readonly string[], unknown: readonly string[]) =>
+			judgeReplacementDays({
+				obligations: worked.map(sunday),
+				dayOn: calendar({ from, until: "2026-06-01", unknown }),
+				unreadBefore: { day: day(from), windowDays: 14 },
+			}).at(-1);
+		const both = ["2026-03-06", "2026-03-24"];
+		// The unread 22nd of February reaches Saturday the 7th and takes the 6th whenever that is free.
+		expect(judge("2026-01-01", ["2026-02-22", "2026-03-15"], both)).toMatchObject({
+			settled: true,
+			evidence: { endExclusive: "2026-03-24" },
+		});
+		expect(judge("2026-02-23", ["2026-03-15"], both)).toMatchObject({ settled: false });
+
+		// Sunday the 8th may be replaced before the days read, or take the 20th whenever that is free.
+		const later = ["2026-03-20", "2026-03-24"];
+		expect(judge("2026-01-01", ["2026-03-08", "2026-03-15"], later)).toMatchObject({
+			settled: true,
+			evidence: { endExclusive: "2026-03-24" },
+		});
+		expect(judge("2026-02-24", ["2026-03-08", "2026-03-15"], later)).toMatchObject({
+			settled: false,
+		});
+	});
+
+	it("settles the date it rests on once a worked day competing for it has a day to spare", () => {
+		// Sundays 2026-03-08 (window to Saturday the 21st) and 2026-03-29 (from Monday the 16th) worked,
+		// no roster Friday 2026-03-20 and Tuesday the 24th. Whichever known day the unread worked days,
+		// which reach Saturday the 7th, leave the 8th, it never needs the 20th.
+		const judge = (free: readonly string[]) =>
+			judgeReplacementDays({
+				obligations: [sunday("2026-03-08"), sunday("2026-03-29")],
+				dayOn: calendar({
+					from: "2026-02-23",
+					until: "2026-06-01",
+					free,
+					unknown: ["2026-03-20", "2026-03-24"],
+				}),
+				unreadBefore: { day: day("2026-02-23"), windowDays: 14 },
+			})[1];
+		expect(judge(["2026-03-03", "2026-03-09", "2026-03-10"])).toMatchObject({
+			outcome: "provisional",
+			settled: true,
+			evidence: { start: "2026-03-16", endExclusive: "2026-03-20" },
+		});
+		// Left without a known day it would take the 20th whenever that is free.
+		expect(judge(["2026-03-03"])).toMatchObject({ outcome: "provisional", settled: false });
+	});
+
 	it("settles an outcome once days to spare absorb whatever was worked before", () => {
 		// Every Sunday of 2026 worked, every Monday and Wednesday free.
 		const obligations: ReplacementObligation[] = [];
@@ -418,16 +493,20 @@ describe("judgeReplacementDays", () => {
 	});
 
 	it("judges every worked day as the whole history does wherever it is settled", () => {
-		const comparable = (judgement: { outcome: string; replacement: PlainDate | null }) => [
-			judgement.outcome,
-			judgement.replacement?.toString() ?? null,
+		const comparable = ({ outcome, replacement, evidence }: ReplacementJudgement) => [
+			outcome,
+			replacement?.toString() ?? null,
+			evidence,
 		];
 		let settled = 0;
+		let settledProvisional = 0;
 		let unsettled = 0;
-		for (let seed = 1; seed <= 60; seed += 1) {
+		for (let seed = 1; seed <= 120; seed += 1) {
 			const next = random(seed);
-			const freeShare = 0.05 + next() * 0.3;
-			const sundayShare = 0.4 + next() * 0.6;
+			// Half of them scarce: about one free Werktag a week, nearly every Sunday worked.
+			const scarce = seed % 2 === 0;
+			const freeShare = scarce ? 0.15 + next() * 0.07 : 0.05 + next() * 0.3;
+			const sundayShare = scarce ? 0.85 + next() * 0.15 : 0.4 + next() * 0.6;
 			const obligations: ReplacementObligation[] = [];
 			const free: string[] = [];
 			const unknown: string[] = [];
@@ -446,7 +525,7 @@ describe("judgeReplacementDays", () => {
 					(judgement) => [judgement.worked.toString(), comparable(judgement)],
 				),
 			);
-			for (const from of ["2025-12-01", "2026-03-11", "2026-06-07"]) {
+			for (const from of ["2025-12-01", "2026-03-11", "2026-06-07", "2026-08-16"]) {
 				for (const judgement of judgeReplacementDays({
 					obligations: obligations.filter(({ worked }) => worked.toString() >= from),
 					dayOn: calendar({ ...days, from }),
@@ -457,11 +536,12 @@ describe("judgeReplacementDays", () => {
 						continue;
 					}
 					settled += 1;
+					if (judgement.outcome === "provisional") settledProvisional += 1;
 					expect(comparable(judgement)).toEqual(whole.get(judgement.worked.toString()));
 				}
 			}
 			// Worked days whose window ends later never take a day from an earlier one's.
-			const until = "2026-06-07";
+			const until = "2026-12-07";
 			for (const judgement of judgeReplacementDays({
 				obligations: obligations.filter(
 					({ worked, windowDays }) => worked.add({ days: windowDays }).toString() <= until,
@@ -471,8 +551,9 @@ describe("judgeReplacementDays", () => {
 				expect(comparable(judgement)).toEqual(whole.get(judgement.worked.toString()));
 			}
 		}
-		// Both happen often enough for the comparison to mean something.
+		// All happen often enough for the comparison to mean something.
 		expect(settled).toBeGreaterThan(1000);
+		expect(settledProvisional).toBeGreaterThan(200);
 		expect(unsettled).toBeGreaterThan(1000);
 	});
 

@@ -19,7 +19,9 @@
  * change it. Taking days away from the matching only ever makes a worked day's match later or lost
  * (each step takes the earliest day left, so whoever had a day before finds it taken or takes a
  * later one). The truth lies between two matchings: one where the worked days not read take no day,
- * and one where they take every day they could reach. Where the two agree, it is the truth.
+ * and one where they take every day they could reach. Where the two agree, it is the truth. What a
+ * provisional worked day rests on (`evidence`) also needs the worked days competing with it for
+ * unknown days to be matched the same in both (`restsOnSettled`).
  */
 import { comparePlainDates, type PlainDate } from "@/lib/datetime/temporal-core";
 import type { SundayRestDayStatus } from "./days";
@@ -54,8 +56,8 @@ export interface ReplacementJudgement extends ReplacementObligation {
 	/** The day that replaces the worked day; null unless replaced. */
 	readonly replacement: PlainDate | null;
 	/**
-	 * Whether the outcome and the replacement day hold whatever was worked on days not read
-	 * (`unreadBefore`). Always true when every worked day was given.
+	 * Whether the outcome, the replacement day and the evidence hold whatever was worked on days not
+	 * read (`unreadBefore`). Always true when every worked day was given.
 	 */
 	readonly settled: boolean;
 	/**
@@ -147,17 +149,33 @@ export function judgeReplacementDays(input: {
 	};
 	const { known, hoped } = matchBoth(false);
 	const pressed = unread ? matchBoth(true) : { known, hoped };
-	const isSettled = (index: number, start: number) =>
-		(readFrom === null || start >= readFrom) &&
-		known[index] === pressed.known[index] &&
-		(hoped[index] === null) === (pressed.hoped[index] === null);
+	// Matched to the same known day, or to none, and nothing before the days read to take.
+	const hasMatch = ({ index, start }: OffsetWindow) =>
+		(readFrom === null || start >= readFrom) && known[index] === pressed.known[index];
+	const hasOutcome = (window: OffsetWindow) =>
+		hasMatch(window) && (hoped[window.index] === null) === (pressed.hoped[window.index] === null);
+	const isSettled = (window: OffsetWindow) => {
+		if (!hasOutcome(window)) return false;
+		const provisional = known[window.index] === null && hoped[window.index] !== null;
+		if (!provisional || unreadReach === null) return true;
+		return restsOnSettled({
+			own: window,
+			order,
+			candidates,
+			known,
+			pressed: pressed.known,
+			unreadReach,
+			hasMatch,
+		});
+	};
 	const rosters = missingRosters({
 		order: order.filter(({ start }) => readFrom === null || start >= readFrom),
 		candidates,
 		known,
 	});
 	const dateAt = (offset: number) => first.add({ days: offset });
-	return judged.map(({ index, start, last }) => {
+	return judged.map((window) => {
+		const { index, start, last } = window;
 		const obligation = input.obligations[index] as ReplacementObligation;
 		const replacement = known[index] ?? null;
 		const outcome: ReplacementOutcome =
@@ -168,7 +186,7 @@ export function judgeReplacementDays(input: {
 			window: { start: dateAt(start).toString(), endExclusive: dateAt(last + 1).toString() },
 			outcome,
 			replacement: replacement === null ? null : dateAt(replacement),
-			settled: isSettled(index, start),
+			settled: isSettled(window),
 			evidence: {
 				start: dateAt(missingRoster?.knownFrom ?? start).toString(),
 				endExclusive: dateAt(missingRoster?.firstUnknown ?? last + 1).toString(),
@@ -287,4 +305,69 @@ function missingRosters(input: {
 		});
 	}
 	return rosters;
+}
+
+/**
+ * Whether the unknown days `own`, a provisional worked day, rests on are the same whatever was
+ * worked on days not read.
+ *
+ * A worked day with a known day to **spare** (one left over in its window, or held there by another
+ * such worked day) can change nothing: no worked day without one can use the known day it holds (it
+ * would have a day to spare itself), so it keeps that day however many unknown days are free. A day
+ * counts as left over only when it is even where what was not read takes every day it could.
+ *
+ * So only the worked days without one that share a day with `own`, or with another of those, matter.
+ * When each of them is matched the same either way and none shares a day with what was not read,
+ * they, their days and their matching are those of the whole history, and so is the result.
+ */
+function restsOnSettled(input: {
+	readonly own: OffsetWindow;
+	/** In matching order; worked days after `own` never take a day from it. */
+	readonly order: readonly OffsetWindow[];
+	readonly candidates: readonly Candidate[];
+	/** The known day each worked day is matched to, by index, where what was not read takes none. */
+	readonly known: readonly (number | null)[];
+	/** The same where it takes every day up to `unreadReach`. */
+	readonly pressed: readonly (number | null)[];
+	readonly unreadReach: number;
+	/** Whether the worked day is matched to the same known day, or to none, in both. */
+	readonly hasMatch: (window: OffsetWindow) => boolean;
+}): boolean {
+	const { own, candidates, known, pressed, unreadReach, hasMatch } = input;
+	const competing = input.order.slice(0, input.order.indexOf(own) + 1);
+	const pressedDays = new Set(competing.map(({ index }) => pressed[index]));
+
+	// The worked days with a day to spare, from the known days left over however much is taken.
+	const spared = new Set<OffsetWindow>();
+	const spare: number[] = [];
+	for (let offset = Math.max(0, unreadReach + 1); offset <= own.last; offset += 1) {
+		if (candidates[offset] === "free" && !pressedDays.has(offset)) spare.push(offset);
+	}
+	// Grows while it is walked: the day of every worked day that could move to one joins.
+	for (const offset of spare) {
+		for (const window of competing) {
+			if (spared.has(window) || offset < window.start || window.last < offset) continue;
+			spared.add(window);
+			const held = known[window.index] ?? null;
+			if (held !== null && hasMatch(window)) spare.push(held);
+		}
+	}
+
+	const component = new Set([own]);
+	const seen = new Set<number>();
+	// Grows while it is walked: every worked day sharing a day with one of them joins.
+	for (const window of component) {
+		if (!hasMatch(window)) return false;
+		for (let offset = window.start; offset <= window.last; offset += 1) {
+			if (!candidates[offset] || seen.has(offset)) continue;
+			if (offset <= unreadReach) return false;
+			seen.add(offset);
+			for (const other of competing) {
+				if (other.start <= offset && offset <= other.last && !spared.has(other)) {
+					component.add(other);
+				}
+			}
+		}
+	}
+	return true;
 }

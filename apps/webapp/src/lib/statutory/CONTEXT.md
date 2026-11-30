@@ -481,13 +481,15 @@ that holds the unknown day). An unknown day another worked day takes whenever it
 Days after `endExclusive` may be known again, so Scheduling names it as the first day without a roster
 the finding rests on, not as the end of the roster. Its fingerprint covers the worked day, the window length and the
 outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
-window reaches the judged days is judged, and for the same facts its outcome and replacement day are
-the same whatever days are judged: a worked day competes with the ones before it whose days it
+window reaches the judged days is judged, and for the same facts its outcome, replacement day and
+`evidence` are the same whatever days are judged: a worked day competes with the ones before it whose days it
 shares, and those with the ones before them, so a look-back of fixed length is never enough. The days
 read (the judged days widened by four windows back and two ahead) **settle** a worked day when it is
 matched to the same day whether the worked days not read take none of the days they could reach or
 all of them; that is what happens once a few free days to spare, an absence or another gap lies
-between. Employees with a worked day that is not settled are read again together, twice as far back
+between. A provisional one is settled only when the same holds for every worked day linked to it by
+shared days, none of which the worked days not read could reach; links end at a worked day with a free
+day to spare, which never needs an unknown day. Employees with a worked day that is not settled are read again together, twice as far back
 each time, until it is, or until their first recorded work. A worked day whose window ends later never
 takes a day from one whose window ends earlier, so two windows ahead are enough. The review inbox judges replacement days over its horizon only: the 31 March grace is for
 the annual finding, and a replacement finding leaves the inbox a week after its window closed.
