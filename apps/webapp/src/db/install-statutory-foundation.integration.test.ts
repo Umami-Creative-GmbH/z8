@@ -5,9 +5,11 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
+ * #2130: migration 0368 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
+ * declares.
  */
 import { readFile } from "node:fs/promises";
-import { getTableConfig } from "drizzle-orm/pg-core";
+import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
@@ -313,6 +315,243 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			} finally {
 				await apply0337();
 				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
+			}
+		});
+	});
+
+	describe("migration 0368 (#2130)", () => {
+		const CHECK = "organization_statutory_preference_arbzg_deviation_check";
+
+		async function apply0367() {
+			const migration = await readFile(
+				new URL("../../drizzle/0368_arbzg_section_7_deviation.sql", import.meta.url),
+				"utf8",
+			);
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query("SET LOCAL search_path TO public");
+				await client.query(migration);
+				await client.query("COMMIT");
+			} catch (error) {
+				await client.query("ROLLBACK");
+				throw error;
+			} finally {
+				client.release();
+			}
+		}
+
+		async function deviation() {
+			const columns = await pool.query<{
+				column_name: string;
+				column_default: string | null;
+				is_nullable: string;
+				data_type: string;
+			}>(
+				`SELECT column_name, column_default, is_nullable, data_type
+				 FROM information_schema.columns
+				 WHERE table_schema = 'public' AND table_name = 'organization_statutory_preference'
+					AND column_name LIKE 'arbzg_deviation_%'
+				 ORDER BY column_name`,
+			);
+			const check = await pool.query<{ definition: string }>(
+				`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = $1`,
+				[CHECK],
+			);
+			return { columns: columns.rows, check: check.rows.map((row) => row.definition) };
+		}
+
+		async function storedPreference(organizationId: string) {
+			const { rows } = await pool.query(
+				`SELECT warning_threshold_percent, arbzg_deviation_agreement_reference,
+					arbzg_deviation_standard_window_weeks, arbzg_deviation_night_worker_window_weeks
+				 FROM organization_statutory_preference WHERE organization_id = $1`,
+				[organizationId],
+			);
+			return rows;
+		}
+
+		async function organization() {
+			const organizationId = `t2130-deviation-${crypto.randomUUID()}`;
+			await pool.query(
+				`INSERT INTO organization (id, name, slug, created_at) VALUES ($1, $1, $1, now())`,
+				[organizationId],
+			);
+			return organizationId;
+		}
+
+		it("re-applies over a database that already has the deviation, twice, keeping a stored one", async () => {
+			const before = await deviation();
+			expect(before.columns).toEqual([
+				{
+					column_name: "arbzg_deviation_agreement_reference",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "text",
+				},
+				{
+					column_name: "arbzg_deviation_night_worker_window_weeks",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "integer",
+				},
+				{
+					column_name: "arbzg_deviation_standard_window_weeks",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "integer",
+				},
+			]);
+			expect(before.check).toHaveLength(1);
+			const organizationId = await organization();
+			try {
+				await pool.query(
+					`INSERT INTO organization_statutory_preference (
+						organization_id, warning_threshold_percent, arbzg_deviation_agreement_reference,
+						arbzg_deviation_standard_window_weeks, arbzg_deviation_night_worker_window_weeks
+					 ) VALUES ($1, 70, 'MTV Metall NRW, § 3 Nr. 2', 26, 8)`,
+					[organizationId],
+				);
+
+				await apply0367();
+				await apply0367();
+
+				expect(await deviation()).toEqual(before);
+				expect(await storedPreference(organizationId)).toEqual([
+					{
+						warning_threshold_percent: 70,
+						arbzg_deviation_agreement_reference: "MTV Metall NRW, § 3 Nr. 2",
+						arbzg_deviation_standard_window_weeks: 26,
+						arbzg_deviation_night_worker_window_weeks: 8,
+					},
+				]);
+			} finally {
+				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
+			}
+		});
+
+		it("leaves an organization's existing preferences without a deviation", async () => {
+			const before = await deviation();
+			const organizationId = await organization();
+			// Dropping the columns drops the check over them too.
+			await pool.query(
+				`ALTER TABLE "organization_statutory_preference"
+				 DROP COLUMN "arbzg_deviation_agreement_reference",
+				 DROP COLUMN "arbzg_deviation_standard_window_weeks",
+				 DROP COLUMN "arbzg_deviation_night_worker_window_weeks"`,
+			);
+			try {
+				expect(await deviation()).toEqual({ columns: [], check: [] });
+				await pool.query(
+					`INSERT INTO organization_statutory_preference (organization_id, warning_threshold_percent)
+					 VALUES ($1, 70)`,
+					[organizationId],
+				);
+
+				await apply0367();
+
+				expect(await deviation()).toEqual(before);
+				expect(await storedPreference(organizationId)).toEqual([
+					{
+						warning_threshold_percent: 70,
+						arbzg_deviation_agreement_reference: null,
+						arbzg_deviation_standard_window_weeks: null,
+						arbzg_deviation_night_worker_window_weeks: null,
+					},
+				]);
+			} finally {
+				await apply0367();
+				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
+			}
+		});
+
+		it("creates the check Drizzle declares, with the same verdict on every deviation", async () => {
+			const declared = getTableConfig(organizationStatutoryPreference).checks.find(
+				(check) => check.name === CHECK,
+			);
+			if (!declared) throw new Error("expected the deviation check in the Drizzle schema");
+			const schemaExpression = new PgDialect().sqlToQuery(declared.value).sql;
+			const { rows } = await pool.query<{ expression: string }>(
+				`SELECT pg_get_expr(conbin, conrelid) AS expression FROM pg_constraint WHERE conname = $1`,
+				[CHECK],
+			);
+			const migratedExpression = rows[0]?.expression;
+			if (!migratedExpression) throw new Error("expected the deviation check in the database");
+
+			// PostgreSQL normalizes both to the same constraint.
+			const [migratedDefinition] = (await deviation()).check;
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query(
+					`ALTER TABLE public.organization_statutory_preference DROP CONSTRAINT "${CHECK}",
+					 ADD CONSTRAINT "${CHECK}" CHECK (${schemaExpression})`,
+				);
+				const rebuilt = await client.query<{ definition: string }>(
+					`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = $1`,
+					[CHECK],
+				);
+				expect(rebuilt.rows).toEqual([{ definition: migratedDefinition }]);
+			} finally {
+				await client.query("ROLLBACK");
+				client.release();
+			}
+
+			const cases: readonly (readonly [
+				reference: string | null,
+				standardWeeks: number | null,
+				nightWorkerWeeks: number | null,
+				valid: boolean,
+			])[] = [
+				[null, null, null, true],
+				["MTV Metall NRW, § 3 Nr. 2", 1, 52, true],
+				["MTV Metall NRW, § 3 Nr. 2", 52, 1, true],
+				["\t\u00a0x\n", 26, 8, true],
+				// Letters and backslashes of the escapes are themselves ordinary characters.
+				["t", 26, 8, true],
+				["u", 26, 8, true],
+				["\\", 26, 8, true],
+				// JavaScript's trim() keeps a zero-width space.
+				["\u200b", 26, 8, true],
+				["x".repeat(500), 26, 8, true],
+				[` ${"x".repeat(500)} `, 26, 8, true],
+				["x".repeat(501), 26, 8, false],
+				["", 26, 8, false],
+				...[
+					..."\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009",
+					..."\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
+				].map((blank) => [blank, 26, 8, false] as const),
+				[" \t\r\n\u2003\ufeff", 26, 8, false],
+				["MTV", 0, 8, false],
+				["MTV", 53, 8, false],
+				["MTV", 26, 0, false],
+				["MTV", 26, 53, false],
+				[null, 26, 8, false],
+				["MTV", null, 8, false],
+				["MTV", 26, null, false],
+				["MTV", null, null, false],
+			];
+			const expected = cases.map(([reference, standard, night, valid]) => ({
+				deviation: [reference, standard, night],
+				valid,
+			}));
+			for (const expression of [schemaExpression, migratedExpression]) {
+				const verdicts = [];
+				for (const [reference, standard, night] of cases) {
+					// Like a CHECK, an unknown result passes.
+					const verdict = await pool.query<{ valid: boolean }>(
+						`SELECT (${expression}) IS NOT FALSE AS valid
+						 FROM (SELECT $1::text AS arbzg_deviation_agreement_reference,
+							$2::integer AS arbzg_deviation_standard_window_weeks,
+							$3::integer AS arbzg_deviation_night_worker_window_weeks) AS deviation`,
+						[reference, standard, night],
+					);
+					verdicts.push({
+						deviation: [reference, standard, night],
+						valid: verdict.rows[0]?.valid,
+					});
+				}
+				expect(verdicts).toEqual(expected);
 			}
 		});
 	});

@@ -401,6 +401,7 @@ async function validateBulkActionInputs(
 				defaultCurrency: row.version.defaultCurrency,
 				defaultEmploymentProfile: row.version.defaultEmploymentProfile,
 				defaultArbzgScope: row.version.defaultArbzgScope,
+				defaultArbzgNightWorker: row.version.defaultArbzgNightWorker,
 				defaultOnCallHoursKind: row.version.defaultOnCallHoursKind,
 				defaultOnCallWeeklyMinutes: row.version.defaultOnCallWeeklyMinutes,
 				defaultOnCallDailyMinutes: row.version.defaultOnCallDailyMinutes,
@@ -431,7 +432,8 @@ async function validateBulkActionInputs(
 			c.hourlyRate !== undefined ||
 			c.currency !== undefined ||
 			c.employmentProfile !== undefined ||
-			c.arbzgScope !== undefined;
+			c.arbzgScope !== undefined ||
+			c.arbzgNightWorker !== undefined;
 
 		if (!hasAnyField) {
 			throw new ValidationError({

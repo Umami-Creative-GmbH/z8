@@ -190,9 +190,10 @@ describe("memoized statutory runs find what unmemoized runs find (PostgreSQL)", 
 			proposedShifts,
 			replacesShiftId: openShiftId,
 		});
-		// Every monitor is in breach, the acknowledgement is current, the proposal deepens breaches.
+		// Every monitor of planned shifts (the § 3 ArbZG average is none) is in breach, the
+		// acknowledgement is current, the proposal deepens breaches.
 		expect([...new Set(baseline.map((finding) => finding.domain))].sort()).toEqual(
-			[...statutoryDomains].sort(),
+			statutoryDomains.filter((domain) => domain !== "arbzg_working_time").sort(),
 		);
 		expect(baseline.some((finding) => finding.acknowledgement?.status === "current")).toBe(true);
 		const before = new Map(

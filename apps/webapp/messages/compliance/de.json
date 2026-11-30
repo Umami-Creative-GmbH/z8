@@ -75,6 +75,7 @@
         "reviewComplianceExceptions": "Compliance-Ausnahmen überprüfen",
         "reviewPolicyViolations": "Richtlinienverstöße überprüfen",
         "statutoryDomain": {
+          "arbzg_working_time": "Arbeitszeitdurchschnitt: {count} offen",
           "minijob": "Minijob: {count} offen",
           "on_call": "Rufbereitschaft: {count} offen",
           "short_term": "Kurzfristig: {count} offen",

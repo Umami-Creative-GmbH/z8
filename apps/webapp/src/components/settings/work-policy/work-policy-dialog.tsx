@@ -1614,12 +1614,13 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 						{(field) => (
 							<div className="space-y-2">
 								<Label htmlFor="work-policy-max-weekly">
-									{t("settings.timeRegulations.maxWeekly", "Max Weekly")}
+									{t("settings.timeRegulations.companyWeeklyLimit", "Company weekly limit")}
 								</Label>
 								<div className="flex items-center gap-2">
 									<Input
 										id="work-policy-max-weekly"
 										name="maxWeeklyHours"
+										aria-describedby="work-policy-max-weekly-description"
 										inputMode="numeric"
 										type="number"
 										min="1"
@@ -1637,6 +1638,15 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 										{t("settings.workSchedules.hoursUnit", "hours")}
 									</span>
 								</div>
+								<p
+									id="work-policy-max-weekly-description"
+									className="text-xs text-muted-foreground"
+								>
+									{t(
+										"settings.timeRegulations.companyWeeklyLimitHint",
+										"Optional company rule, not a statutory limit. Leave empty for no weekly limit.",
+									)}
+								</p>
 							</div>
 						)}
 					</form.Field>

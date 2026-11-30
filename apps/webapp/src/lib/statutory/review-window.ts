@@ -1,7 +1,8 @@
 /**
  * The planning horizon of the statutory review inbox (#1994): the last week to eight weeks ahead.
- * Every review list the inbox reads covers at least these days, so a finding inside the horizon is
- * never left to a list that does not judge it.
+ * Every review list that judges planned work covers at least these days, so a finding inside the
+ * horizon is never left to a list that does not judge it. The § 3 ArbZG working-time average judges
+ * completed work only: its list covers the current week and the seven before it instead.
  */
 import type { PlainDate } from "@/lib/datetime/temporal-core";
 

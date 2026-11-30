@@ -459,6 +459,7 @@ describe("employee detail Team field (#1575)", () => {
 					contractType: "fixed",
 					employmentProfile: "regular",
 					arbzgScope: "standard",
+					arbzgNightWorker: false,
 					onCallTerms: null,
 				},
 				mismatchWarning: null,

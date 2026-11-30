@@ -1,14 +1,17 @@
 /**
  * The unified statutory review inbox (#1994): every open statutory finding and every pending or
- * stale acknowledgement of an organization, across the five Milestone 2 monitors, for the
+ * stale acknowledgement of an organization, across the Milestone 2 monitors and the § 3 ArbZG
+ * working-time average, for the
  * Compliance Command Center and Settings → Contracts → Reviews & Conflicts. Org admins only.
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
  * decides what needs an org admin's review (Minijob exceedance months, Berufsmäßigkeit prompts,
- * working-student weeks, on-call findings, JArbSchG sector exceptions), plus the monitor findings
- * no review list carries because they cannot be acknowledged (Minijob tiers and the rolling
- * 12-month cap, short-term day and month limits, JArbSchG hard limits, apprentice release
- * conflicts) within the planning horizon (`review-window.ts`), which every review list covers.
+ * working-student weeks, on-call findings, JArbSchG sector exceptions, ArbZG working-time
+ * averages), plus the monitor findings no review list carries because they cannot be acknowledged
+ * (Minijob tiers and the rolling 12-month cap, short-term day and month limits, JArbSchG hard
+ * limits, apprentice release conflicts) within the planning horizon (`review-window.ts`). Every
+ * review list covers that horizon except the working-time average's, which judges completed work
+ * only: the current week and the seven before it.
  *
  * One load evaluates each monitor once: the Minijob review months and the JArbSchG and apprentice
  * horizon each give both their review items and their other findings, and every read goes through
@@ -16,16 +19,16 @@
  * monitors share are read once. A domain that fails to load is reported `unavailable` instead of
  * failing the whole inbox.
  */
-import { employee } from "@/db/schema";
 import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import type { StatutoryAcknowledgementKind } from "./acknowledgement-kinds";
 import { employeeDisplayNames } from "./employee-display-names";
+import { loadCurrentRosterIds } from "./employee-scope";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
+import { listArbzgWorkingTimeReviewItems } from "./arbzg-working-time/monitor";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
 import {
 	evaluateMinijobReviewFindings,
@@ -209,11 +212,7 @@ function inboxContext(
 		...input,
 		window: statutoryReviewWindow(plainDateAt(input.now, input.timezone)),
 		roster: () => {
-			roster ??= db
-				.select({ id: employee.id })
-				.from(employee)
-				.where(onCurrentRoster(input.organizationId, employee, input.now))
-				.then((rows) => rows.map((row) => row.id));
+			roster ??= loadCurrentRosterIds(db, input.organizationId, input.now);
 			return roster;
 		},
 	};
@@ -332,6 +331,15 @@ const domainLoaders: Record<
 			...minorContractors.map((finding) => itemOf(finding, "", "review")),
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
+	},
+	async arbzg_working_time(db, context) {
+		const items = await listArbzgWorkingTimeReviewItems(db, {
+			organizationId: context.organizationId,
+			now: context.now,
+			withNames: context.withNames,
+			roster: await context.roster(),
+		});
+		return items.map((item) => itemOf(item.finding, item.employeeName, "review"));
 	},
 };
 

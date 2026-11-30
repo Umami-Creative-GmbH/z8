@@ -916,6 +916,44 @@ describe("durable bulk contracts, crash recovery & CSV imports (PostgreSQL, #192
 		expect(c3?.employmentProfile).toBe("apprentice");
 	});
 
+	it("imports the ArbZG night-worker flag from an arbzg_night_worker column (#2129)", async () => {
+		const flagged = await seedEmployee({ key: "csv-night-1", employeeNumber: "NW-101" });
+		await seedEmployee({ key: "csv-night-2", employeeNumber: "NW-102" });
+
+		const badPreview = await previewCsvContractImport(db, {
+			organizationId: ORG_ID,
+			csvText:
+				"employee_number,effective_from_date,arbzg_night_worker\nNW-102,2026-07-01,sometimes",
+		});
+		expect(badPreview.canCommit).toBe(false);
+		expect(badPreview.rows[0]?.errorDetails[0]).toMatchObject({
+			code: "invalid_boolean",
+			params: { field: "arbzg_night_worker", value: "sometimes" },
+		});
+
+		const csvText =
+			"employee_number,effective_from_date,arbzg_night_worker\nNW-101,2026-07-01,true";
+		const preview = await previewCsvContractImport(db, { organizationId: ORG_ID, csvText });
+		expect(preview.canCommit).toBe(true);
+		expect(preview.rows[0]?.previewDiff.arbzgNightWorker).toEqual({ before: false, after: true });
+
+		const receipt = await commitCsvImportBatch(db, {
+			organizationId: ORG_ID,
+			actorUserId: ADMIN_USER_ID,
+			operationKind: "csv_contract_import",
+			csvText,
+			confirmationFingerprint: preview.confirmationFingerprint,
+			runnerOptions: { skipBalanceDirtyNotification: true },
+		});
+		expect(receipt.batch.status).toBe("completed");
+		const contract = await resolveEffectiveContractOnDay(db, {
+			organizationId: ORG_ID,
+			employeeId: flagged.employeeId,
+			date: "2026-07-01",
+		});
+		expect(contract?.arbzgNightWorker).toBe(true);
+	});
+
 	it("previews a contractor's retrospective leaving date over settled payroll without the payroll reconciliation warning (#1995)", async () => {
 		const fixedNow = parseInstant("2026-06-15T10:00:00Z");
 		const contractor = await seedEmployee({
