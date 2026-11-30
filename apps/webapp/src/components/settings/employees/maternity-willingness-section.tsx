@@ -43,16 +43,17 @@ const refusals = {
 
 type Translate = ReturnType<typeof useTranslate>["t"];
 
-/** What can be recorded: scheduled willingness can be brought forward, or revoked before it starts. */
-const eventKindsByStatus: Record<
-	WillingnessView["status"],
-	readonly MaternityWillingnessEventKind[]
-> = {
-	willing: ["revocation"],
-	scheduled: ["declaration", "revocation"],
-	not_willing: ["declaration"],
-	ended: [],
-};
+/** What the server accepts: what she enters takes effect now, what is attested at a given time. */
+function offeredEventKinds(
+	view: "employee" | "self",
+	{ accepts }: WillingnessView,
+): MaternityWillingnessEventKind[] {
+	const declaration = view === "self" ? accepts.declarationNow : accepts.attestedDeclaration;
+	return [
+		...(declaration ? (["declaration"] as const) : []),
+		...(accepts.revocation ? (["revocation"] as const) : []),
+	];
+}
 
 function statusText(
 	{ status, changesAt }: WillingnessView,
@@ -109,7 +110,7 @@ export function MaternityWillingnessSection(props: MaternityWillingnessSectionPr
 			{ locale, timezone: willingness.timezone, timeFormat },
 			"dateTimeMedium",
 		);
-	const eventKinds = voided ? [] : eventKindsByStatus[willingness.status];
+	const eventKinds = voided ? [] : offeredEventKinds(props.view, willingness);
 	return (
 		<div className="w-full space-y-2 text-xs">
 			{voided ? null : (
@@ -144,6 +145,15 @@ export function MaternityWillingnessSection(props: MaternityWillingnessSectionPr
 						);
 					})}
 				</ul>
+			) : null}
+			{props.view === "self" && !voided && willingness.announcedRevocationAt ? (
+				<p>
+					{t(
+						"settings.maternityProtection.willingness.announcedRevocation",
+						"A revocation takes effect {effective}, by the time this period starts. You can declare your willingness again from then on.",
+						{ effective: dateTime(willingness.announcedRevocationAt) },
+					)}
+				</p>
 			) : null}
 			{eventKinds.length > 0 ? (
 				<div className="flex flex-wrap items-start gap-2">
@@ -255,6 +265,10 @@ function AttestWillingnessForm({
 		},
 		onSettled: () => queryClient.invalidateQueries({ queryKey }),
 	});
+	const acceptedNow =
+		eventKind === "revocation"
+			? willingness.accepts.revocation
+			: willingness.accepts.declarationNow;
 	const form = useForm({
 		defaultValues: { effectiveFrom: "" },
 		onSubmit: async ({ value }) => {
@@ -293,6 +307,7 @@ function AttestWillingnessForm({
 						<Input
 							id={inputId}
 							type="datetime-local"
+							required={!acceptedNow}
 							value={field.state.value}
 							onChange={(event) => field.handleChange(event.target.value)}
 						/>
@@ -300,15 +315,20 @@ function AttestWillingnessForm({
 				)}
 			</form.Field>
 			<p className="text-muted-foreground">
-				{eventKind === "declaration"
+				{eventKind === "revocation"
 					? t(
-							"settings.maternityProtection.willingness.attestDeclarationHint",
-							"Leave empty for now. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it at any time.",
-						)
-					: t(
 							"settings.maternityProtection.willingness.attestRevocationHint",
 							"Leave empty for now. A revocation has effect for the future only; published shifts stay published and are listed as conflicts.",
-						)}
+						)
+					: acceptedNow
+						? t(
+								"settings.maternityProtection.willingness.attestDeclarationHint",
+								"Leave empty for now. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it at any time.",
+							)
+						: t(
+								"settings.maternityProtection.willingness.attestDeclarationTimeHint",
+								"Enter a time from which she declared her willingness and is not willing yet; a revocation ends every declaration effective before it. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it for the future at any time.",
+							)}
 			</p>
 			{mutation.isError ? (
 				<p className="text-destructive" role="alert">

@@ -19,7 +19,15 @@ vi.mock("@/app/[locale]/(app)/settings/employees/maternity-protection-actions", 
 
 const { MaternityProtectionCard } = await import("./maternity-protection-card");
 
-const waivable = (willingness: object) => ({
+/** What the server accepts in each state, without gaps before now or announced revocations. */
+const accepts = {
+	not_willing: { declarationNow: true, attestedDeclaration: true, revocation: false },
+	scheduled: { declarationNow: true, attestedDeclaration: true, revocation: true },
+	willing: { declarationNow: false, attestedDeclaration: false, revocation: true },
+	ended: { declarationNow: false, attestedDeclaration: false, revocation: false },
+};
+
+const waivable = (willingness: { status?: keyof typeof accepts } & object) => ({
 	id: "r1",
 	recordKind: "work_ban",
 	workBanKind: "waivable",
@@ -30,6 +38,8 @@ const waivable = (willingness: object) => ({
 	willingness: {
 		status: "not_willing",
 		changesAt: null,
+		accepts: accepts[willingness.status ?? "not_willing"],
+		announcedRevocationAt: null,
 		timezone: "Europe/Berlin",
 		events: [],
 		...willingness,
@@ -228,6 +238,86 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 		expect(screen.getByRole("button", { name: "Revoke willingness" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Declare willingness" })).toBeNull();
 	});
+
+	it.each([
+		["willing until an announced revocation", "willing", new Date("2027-04-01T06:00:00Z")],
+		["willing, with days before that a paper declaration may cover", "willing", null],
+		["not willing any more as the period has ended", "ended", null],
+	] as const)(
+		"lets an org admin attest a declaration for a given time while she is %s",
+		async (_, status, changesAt) => {
+			mocks.listMaternityProtectionRecordsAction.mockResolvedValue({
+				success: true,
+				data: [
+					waivable({
+						status,
+						changesAt,
+						accepts: { ...accepts[status], attestedDeclaration: true },
+					}),
+				],
+			});
+			mocks.attestWillingnessAction.mockResolvedValue({ success: true, data: { id: "e" } });
+			renderCard("employee");
+
+			fireEvent.click(await screen.findByRole("button", { name: "Attest declaration" }));
+			// The server refuses one effective now.
+			expect(screen.queryByText(/Leave empty for now/)).toBeNull();
+			fireEvent.click(screen.getByRole("button", { name: "Record attestation" }));
+			expect(screen.getByLabelText<HTMLInputElement>(/Effective from/).validity.valueMissing).toBe(
+				true,
+			);
+			fireEvent.change(screen.getByLabelText(/Effective from/), {
+				target: { value: "2027-04-02T07:30" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Record attestation" }));
+			await waitFor(() =>
+				expect(mocks.attestWillingnessAction).toHaveBeenCalledExactlyOnceWith({
+					employeeId: "employee-a",
+					recordId: "r1",
+					eventKind: "declaration",
+					effectiveAt: { date: "2027-04-02", time: "07:30" },
+				}),
+			);
+			expect(screen.queryAllByRole("button", { name: "Attest revocation" })).toHaveLength(
+				status === "willing" ? 1 : 0,
+			);
+		},
+	);
+
+	it("offers an org admin no declaration once it would change nothing", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [waivable({ status: "willing" })],
+		});
+		renderCard("employee");
+		expect(await screen.findByRole("button", { name: "Attest revocation" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Attest declaration" })).toBeNull();
+	});
+
+	it.each([
+		["not_willing", []],
+		["scheduled", ["Revoke willingness"]],
+	] as const)(
+		"names the announced revocation instead of a declaration it cuts off (%s)",
+		async (status, buttons) => {
+			mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue({
+				success: true,
+				data: [
+					waivable({
+						status,
+						changesAt: status === "scheduled" ? new Date("2027-04-01T06:00:00Z") : null,
+						accepts: { ...accepts[status], declarationNow: false },
+						announcedRevocationAt: new Date("2027-03-09T11:00:00Z"),
+					}),
+				],
+			});
+			renderCard("self");
+			expect(
+				await screen.findByText(/A revocation takes effect Mar 9, 2027, 12:00.*declare/),
+			).toBeTruthy();
+			expect(screen.queryAllByRole("button").map((button) => button.textContent)).toEqual(buttons);
+		},
+	);
 
 	it.each(["self", "employee"] as const)(
 		"keeps a voided period's willingness history readable, without controls (%s view)",

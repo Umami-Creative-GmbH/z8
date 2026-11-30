@@ -496,6 +496,10 @@ the minute, so a revocation leaves earlier work alone and makes published future
 corrected period (void and new record) needs a new declaration; the voided record's events stay
 readable for the employee and org admins. What they read tells current willingness from willingness
 that starts later (`scheduled`), which can be declared from now or revoked before it starts.
+It also says which events the server would accept now (`accepts`, by the write's own check), and the
+controls offer those alone: an announced revocation cuts off declarations effective before it, so she
+may have to wait for it, while an org admin may attest one for later or backdate a paper declaration,
+also after the period.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

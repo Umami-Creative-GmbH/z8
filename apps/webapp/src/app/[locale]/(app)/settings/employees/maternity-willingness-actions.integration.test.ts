@@ -10,7 +10,20 @@ import { integrationAdminPool } from "@/test/integration-database";
 import type { StubCaller } from "@/test/organization-action";
 import { type FixtureEmployee, statutoryFixture } from "@/test/statutory-fixtures";
 
-const harness = vi.hoisted(() => ({ caller: null as StubCaller | null }));
+const harness = vi.hoisted(() => ({
+	caller: null as StubCaller | null,
+	now: null as Temporal.Instant | null,
+}));
+
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () => harness.now ?? original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 vi.mock("@/lib/effect/runtime", async () => {
 	const { db } = await import("@/db");
@@ -39,6 +52,7 @@ describe("willingness actions (PostgreSQL)", () => {
 
 	beforeEach(async () => {
 		harness.caller = null;
+		harness.now = null;
 		await fx.cleanup();
 	});
 	afterAll(fx.cleanup);
@@ -121,7 +135,14 @@ describe("willingness actions (PostgreSQL)", () => {
 		const recordId = await record();
 		asMember(employee);
 		expect(await willingness()).toEqual([
-			{ status: "not_willing", changesAt: null, timezone: ZONE, events: [] },
+			{
+				status: "not_willing",
+				changesAt: null,
+				accepts: { declarationNow: true, attestedDeclaration: true, revocation: false },
+				announcedRevocationAt: null,
+				timezone: ZONE,
+				events: [],
+			},
 		]);
 
 		expect(await recordOwnWillingnessAction({ recordId, eventKind: "declaration" })).toMatchObject({
@@ -381,6 +402,154 @@ describe("willingness actions (PostgreSQL)", () => {
 		expect(await own("declaration", past)).toMatchObject(unchanged);
 		expect(await willingness()).toMatchObject([{ status: "ended" }, { status: "willing" }]);
 		expect(await events(org.id)).toHaveLength(1);
+	});
+
+	describe("offers only what the server accepts", () => {
+		const unchanged = { success: false, refusal: "maternity_willingness_unchanged" };
+
+		async function scenario(startsOn: string, endsOn: string) {
+			const fixture = await setup();
+			const recordId = await fixture.record("waivable", startsOn, endsOn);
+			const attest = (
+				eventKind: "declaration" | "revocation",
+				effectiveAt?: { date: string; time: string },
+			) => {
+				fixture.asAdmin();
+				return attestWillingnessAction({
+					employeeId: fixture.employee.employeeId,
+					recordId,
+					eventKind,
+					effectiveAt,
+				});
+			};
+			const own = (eventKind: "declaration" | "revocation") => {
+				fixture.asMember(fixture.employee);
+				return recordOwnWillingnessAction({ recordId, eventKind });
+			};
+			const views = () => {
+				fixture.asMember(fixture.employee);
+				return willingness();
+			};
+			return { attest, own, views };
+		}
+
+		it("takes an attested declaration from an announced revocation on, none before it", async () => {
+			const { attest, own, views } = await scenario(day(-5), day(30));
+			await own("declaration");
+			expect(await attest("declaration", { date: day(-5), time: "00:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([
+				{ accepts: { declarationNow: false, attestedDeclaration: false, revocation: true } },
+			]);
+			expect(await attest("revocation", { date: day(4), time: "12:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([
+				{
+					status: "willing",
+					changesAt: at(4, "12:00"),
+					announcedRevocationAt: null,
+					accepts: { declarationNow: false, attestedDeclaration: true, revocation: true },
+				},
+			]);
+			expect(await attest("declaration", { date: day(4), time: "11:59" })).toMatchObject(unchanged);
+			expect(await own("declaration")).toMatchObject(unchanged);
+			expect(await attest("declaration", { date: day(4), time: "12:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([
+				{ status: "willing", changesAt: null, accepts: { attestedDeclaration: false } },
+			]);
+		});
+
+		it("names the revocation announced before a future period, which refuses a declaration now", async () => {
+			const { attest, own, views } = await scenario(day(5), day(20));
+			await own("declaration");
+			expect(await attest("revocation", { date: day(4), time: "12:00" })).toMatchObject({
+				success: true,
+			});
+			const waiting = {
+				announcedRevocationAt: at(4, "12:00"),
+				accepts: { declarationNow: false, attestedDeclaration: true },
+			};
+			expect(await views()).toMatchObject([
+				{ ...waiting, status: "not_willing", accepts: { ...waiting.accepts, revocation: false } },
+			]);
+			expect(await own("declaration")).toMatchObject(unchanged);
+			expect(await own("revocation")).toMatchObject(unchanged);
+			// Attested for a later day of the period, it still cannot be brought forward to now.
+			expect(await attest("declaration", { date: day(8), time: "08:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([
+				{ ...waiting, status: "scheduled", accepts: { ...waiting.accepts, revocation: true } },
+			]);
+			expect(await own("declaration")).toMatchObject(unchanged);
+			// Once the whole period is covered there is nothing left to wait for.
+			expect(await attest("declaration", { date: day(4), time: "12:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([
+				{
+					status: "willing",
+					announcedRevocationAt: null,
+					accepts: { declarationNow: false, attestedDeclaration: false, revocation: true },
+				},
+			]);
+			expect(await own("revocation")).toMatchObject({ success: true });
+		});
+
+		it("takes a backdated paper declaration while she is willing", async () => {
+			const { attest, own, views } = await scenario(day(-5), day(30));
+			await own("declaration");
+			expect(await views()).toMatchObject([
+				{ status: "willing", accepts: { declarationNow: false, attestedDeclaration: true } },
+			]);
+			expect(await attest("declaration")).toMatchObject(unchanged);
+			expect(await attest("declaration", { date: day(-3), time: "08:00" })).toMatchObject({
+				success: true,
+			});
+		});
+
+		it("takes a backdated paper declaration after the period, until it is covered", async () => {
+			const { attest, own, views } = await scenario(day(-60), day(-40));
+			const ended = { status: "ended", announcedRevocationAt: null };
+			expect(await views()).toMatchObject([
+				{
+					...ended,
+					accepts: { declarationNow: false, attestedDeclaration: true, revocation: false },
+				},
+			]);
+			expect(await own("declaration")).toMatchObject(unchanged);
+			expect(await attest("declaration", { date: day(-50), time: "08:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([{ ...ended, accepts: { attestedDeclaration: true } }]);
+			expect(await attest("declaration", { date: day(-60), time: "00:00" })).toMatchObject({
+				success: true,
+			});
+			expect(await views()).toMatchObject([{ ...ended, accepts: { attestedDeclaration: false } }]);
+		});
+
+		it("offers no attestation for a gap that holds no minute to enter", async () => {
+			const { attest, own, views } = await scenario(day(-5), day(30));
+			expect(await attest("declaration", { date: day(-5), time: "00:00" })).toMatchObject({
+				success: true,
+			});
+			try {
+				harness.now = Temporal.Instant.from(`${day(0)}T10:00:10Z`);
+				expect(await own("revocation")).toMatchObject({ success: true });
+				harness.now = Temporal.Instant.from(`${day(0)}T10:00:40Z`);
+				expect(await own("declaration")).toMatchObject({ success: true });
+				expect(await views()).toMatchObject([
+					{ status: "willing", accepts: { declarationNow: false, attestedDeclaration: false } },
+				]);
+			} finally {
+				harness.now = null;
+			}
+			expect(await attest("declaration", { date: day(0), time: "00:00" })).toMatchObject(unchanged);
+		});
 	});
 
 	it("records one of two declarations entered at the same time", async () => {

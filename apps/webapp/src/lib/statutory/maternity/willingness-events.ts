@@ -74,6 +74,20 @@ export interface WillingnessView {
 	readonly status: "willing" | "scheduled" | "not_willing" | "ended";
 	/** When `scheduled` willingness starts, or `willing` ends before the period does; else null. */
 	readonly changesAt: Date | null;
+	/** Which events would change anything now, so that nothing the server refuses is offered. */
+	readonly accepts: {
+		/** A declaration effective now: hers, or one attested without a time. */
+		readonly declarationNow: boolean;
+		/** A declaration attested with some effective time, past or future. */
+		readonly attestedDeclaration: boolean;
+		/** A revocation, hers or attested. */
+		readonly revocation: boolean;
+	};
+	/**
+	 * The announced revocation, effective before or with the period's first day, that cuts off a
+	 * declaration made now; she can declare again from then on. Null when none does.
+	 */
+	readonly announcedRevocationAt: Date | null;
 	/** The organization's timezone, in which effective times are entered and shown. */
 	readonly timezone: string;
 	/** In recording order. */
@@ -118,6 +132,19 @@ const sameSpans = (
 			compareInstants(span.start, right[index].start) === 0 &&
 			compareInstants(span.end, right[index].end) === 0,
 	);
+
+/** Whether one more event changes when she is willing in the period; one that does not is refused. */
+function changesPeriod(
+	events: readonly WillingnessEvent[],
+	period: { readonly start: Instant; readonly end: Instant },
+	eventKind: MaternityWillingnessEventKind,
+	effectiveAt: Instant,
+): boolean {
+	const inPeriod = (all: readonly WillingnessEvent[]) =>
+		willingSpansWithin(willingSpans(all), period);
+	const next = { sequence: (events.at(-1)?.sequence ?? 0) + 1, eventKind, effectiveAt };
+	return !sameSpans(inPeriod(events), inPeriod([...events, next]));
+}
 
 interface WillingnessWrite {
 	readonly organizationId: string;
@@ -171,14 +198,7 @@ async function recordEvent(
 				input.recordId,
 			) ?? [];
 		const period = periodSpan(record, timezone);
-		const inPeriod = (all: readonly WillingnessEvent[]) =>
-			willingSpansWithin(willingSpans(all), period);
-		const next: WillingnessEvent = {
-			sequence: (events.at(-1)?.sequence ?? 0) + 1,
-			eventKind: input.eventKind,
-			effectiveAt,
-		};
-		if (sameSpans(inPeriod(events), inPeriod([...events, next]))) {
+		if (!changesPeriod(events, period, input.eventKind, effectiveAt)) {
 			refuse("maternity_willingness_unchanged", "This changes nothing in the period");
 		}
 
@@ -288,6 +308,52 @@ function currentWillingness(
 	return { status: "willing", changesAt: endsEarly ? dateFromInstant(next.end) : null };
 }
 
+function acceptedEvents(
+	events: readonly WillingnessEvent[],
+	period: { readonly start: Instant; readonly end: Instant },
+	now: Instant,
+): WillingnessView["accepts"] {
+	const declarationNow = changesPeriod(events, period, "declaration", now);
+	// Whatever is not covered yet starts with the period or where willingness ends, and is declared
+	// from its first minute on: effective times are entered to the minute.
+	const gapStarts = [
+		period.start,
+		...willingSpansWithin(willingSpans(events), period).map((span) => span.end),
+	];
+	return {
+		declarationNow,
+		attestedDeclaration:
+			declarationNow ||
+			gapStarts.some((start) =>
+				changesPeriod(
+					events,
+					period,
+					"declaration",
+					start.round({ smallestUnit: "minute", roundingMode: "ceil" }),
+				),
+			),
+		// One for later ends no more than one effective now does.
+		revocation: changesPeriod(events, period, "revocation", now),
+	};
+}
+
+/** The last revocation still to come by the period's start: what a declaration made now runs into. */
+function announcedRevocation(
+	events: readonly WillingnessEvent[],
+	period: { readonly start: Instant },
+	now: Instant,
+): Instant | null {
+	const announced = events
+		.filter(
+			(event) =>
+				event.eventKind === "revocation" &&
+				compareInstants(event.effectiveAt, now) > 0 &&
+				compareInstants(event.effectiveAt, period.start) <= 0,
+		)
+		.map((event) => event.effectiveAt);
+	return announced.sort(compareInstants).at(-1) ?? null;
+}
+
 /** What org admins and the employee read of her willingness in waivable periods, by record. */
 export async function loadWillingnessViews(
 	db: Reader,
@@ -305,11 +371,15 @@ export async function loadWillingnessViews(
 	const now = systemClock.nowInstant();
 	for (const record of records) {
 		const own = rows.filter((row) => row.protectionRecordId === record.id);
-		const spans = willingSpans(
-			own.map((row) => ({ ...row, effectiveAt: instantFromDate(row.effectiveAt) })),
-		);
+		const events = own.map((row) => ({ ...row, effectiveAt: instantFromDate(row.effectiveAt) }));
+		const period = periodSpan(record, timezone);
+		const current = currentWillingness(willingSpans(events), period, now);
+		const announced =
+			current.status === "willing" ? null : announcedRevocation(events, period, now);
 		result.set(record.id, {
-			...currentWillingness(spans, periodSpan(record, timezone), now),
+			...current,
+			accepts: acceptedEvents(events, period, now),
+			announcedRevocationAt: announced && dateFromInstant(announced),
 			timezone,
 			events: own.map(({ sequence: _, protectionRecordId: __, ...event }) => event),
 		});
