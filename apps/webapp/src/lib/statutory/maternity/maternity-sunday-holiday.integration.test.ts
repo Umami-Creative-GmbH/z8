@@ -416,14 +416,16 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				{ day: 22, holidayType: "public" },
 				{ day: 23, holidayType: "bank", categoryType: "public_holiday" },
 				{ day: 24, categoryType: "custom" },
+				{ day: 25, holidayType: "public", categoryType: "company_holiday" },
 			);
-			for (const day of [15, 16, 17, 22, 23, 24]) {
+			for (const day of [15, 16, 17, 22, 23, 24, 25]) {
 				await shift(employee, "09:00", "12:00", { date: `2027-03-${day}` });
 			}
 			expect((await restrictions()).map(([, , day]) => day)).toEqual([
 				"2027-03-22",
 				"2027-03-23",
 				"2027-03-24",
+				"2027-03-25",
 			]);
 		});
 

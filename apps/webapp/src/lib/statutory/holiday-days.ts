@@ -44,7 +44,7 @@ export async function loadHolidayDateKeys(
 /**
  * Like `loadHolidayDateKeys`, but for maternity protection (#2120), which lets a day count unless
  * something says it is no public holiday: without the days the organization categorizes as its own
- * (company holidays, training days), and the bank, optional, school and observance days a preset
+ * (company holidays, training days; a preset's public holiday counts in any category), and the bank, optional, school and observance days a preset
  * imported without a category. A day nothing says this of counts.
  */
 export async function loadPublicHolidayDateKeys(
@@ -135,8 +135,8 @@ const OWN_DAY_CATEGORIES: ReadonlySet<string> = new Set(["company_holiday", "tra
 const protectivePublicHolidayFilter =
 	(categoryTypes: CategoryTypes): HolidayFilter =>
 	(holiday) => {
+		// An import may give all its holidays one category: a public one stays public in any.
+		if (holiday.presetHolidayType === "public") return true;
 		const type = holiday.categoryId ? categoryTypes.get(holiday.categoryId) : undefined;
-		return type
-			? !OWN_DAY_CATEGORIES.has(type)
-			: !holiday.presetHolidayType || holiday.presetHolidayType === "public";
+		return type ? !OWN_DAY_CATEGORIES.has(type) : !holiday.presetHolidayType;
 	};

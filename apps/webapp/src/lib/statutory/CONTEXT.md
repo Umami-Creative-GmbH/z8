@@ -838,7 +838,8 @@ Sundays and public holidays", dated by the work's own days, and nothing of work 
 **Public holidays of the worksite** are those of the holiday calendar assigned to the employee: to her,
 to her Primary Team (a site's calendar) or to the organization, all of them together, as for minors. A
 location has no calendar of its own, so a shift at another location changes nothing. Days the
-organization categorizes as its own (company holiday, training day) are no public holidays, nor is what a
+organization categorizes as its own (company holiday, training day) are no public holidays (a day a
+preset imported as `public` is one in any category), nor is what a
 preset imported without a category as another type than `public` (bank day, observance…); a day nothing
 says this of counts. ArbZG § 11 reads holidays more narrowly (`publicOnly`, above); the two are judged
 independently, so a worked Sunday may show both a work restriction and a missing replacement day. An assignment gives the days of a holiday inside its effective dates, several together.
