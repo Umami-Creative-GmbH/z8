@@ -4,8 +4,9 @@
  * a limits period. Pure: judges one employee's planned and recorded work.
  *
  * Days are local days of the organization's calendar zone, like the shifts they judge. Work across
- * midnight is split into its days, minutes are real elapsed minutes (a DST change counts the hours
- * really worked), and work at the same time counts once. Where a break lies is not known, neither in
+ * midnight is split into its days, time is real elapsed time (a DST change counts the hours really
+ * worked), compared with the limits exactly (only the reported minutes are rounded, to the breach's
+ * side of the limit), and work at the same time counts once. Where a break lies is not known, neither in
  * a planned shift nor in recorded work, so it is taken in the middle of the work. Planned shifts carry
  * wall times only: the minimum break of § 4 ArbZG (a minor's: § 11 JArbSchG) is assumed to be taken.
  *
@@ -94,7 +95,9 @@ interface Breach {
 	readonly work: readonly LocatedWork[];
 	/** Days whose work the breach depends on. */
 	readonly involves: ReadonlySet<string>;
+	/** Exact, in milliseconds. */
 	readonly actual: number;
+	/** In minutes. */
 	readonly limit: number;
 	/** What the verdict was reached on, for the fingerprint. */
 	readonly evidence: readonly (string | number)[];
@@ -105,8 +108,8 @@ interface Facts {
 	/** In start order. */
 	readonly work: readonly LocatedWork[];
 	readonly byDay: ReadonlyMap<string, readonly LocatedWork[]>;
-	/** Working minutes of a local day. */
-	readonly minutesOn: (day: string) => number;
+	/** Working time of a local day, in milliseconds. */
+	readonly timeOn: (day: string) => number;
 	readonly isLimited: (day: string) => boolean;
 	readonly isMinor: (day: string) => boolean;
 	readonly limitsOn: (day: string) => MaternityLimits | null;
@@ -117,15 +120,18 @@ const MINUTES_PER_DAY = 24 * 60;
 
 const addDays = (day: string, days: number) => parsePlainDate(day).add({ days }).toString();
 
-/** The working time of an interval: all of it, less its break in the middle. */
+/**
+ * The working time of an interval: all of it, less its break in the middle. A work record stores its
+ * elapsed time in whole minutes: what that drops (less than a minute) is work, not a break.
+ */
 function workingSpans(interval: YouthWorkInterval): Span[] {
 	const start = interval.start.epochMilliseconds;
 	const end = interval.end.epochMilliseconds;
-	const working = Math.min(
-		end - start,
-		Math.max(0, interval.workMinutes * MILLISECONDS_PER_MINUTE),
-	);
-	if (working >= end - start) return [{ start, end }];
+	const working = Math.max(0, Math.round(interval.workMinutes * MILLISECONDS_PER_MINUTE));
+	const unworked = end - start - working;
+	if (unworked <= 0 || (interval.recorded && unworked < MILLISECONDS_PER_MINUTE)) {
+		return [{ start, end }];
+	}
 	const half = working / 2;
 	return [
 		{ start, end: start + half },
@@ -189,8 +195,8 @@ function dailyHours(facts: Facts): Breach[] {
 		const limits = facts.isLimited(day) ? facts.limitsOn(day) : null;
 		if (!limits) return [];
 		const limit = facts.isMinor(day) ? limits.maxDailyMinorMinutes : limits.maxDailyMinutes;
-		const actual = facts.minutesOn(day);
-		if (actual <= limit) return [];
+		const actual = facts.timeOn(day);
+		if (actual <= limit * MILLISECONDS_PER_MINUTE) return [];
 		return [
 			{
 				kind: MATERNITY_DAILY_HOURS_KIND,
@@ -217,8 +223,8 @@ function fourteenDayHours(facts: Facts): Breach[] {
 		const limit = facts.isMinor(day) ? limits.max14DayMinorMinutes : limits.max14DayMinutes;
 		const first = addDays(day, 1 - MATERNITY_WINDOW_DAYS);
 		const days = daysBetween(parsePlainDate(first), parsePlainDate(day));
-		const actual = days.reduce((total, other) => total + facts.minutesOn(other), 0);
-		if (actual <= limit) return [];
+		const actual = days.reduce((total, other) => total + facts.timeOn(other), 0);
+		if (actual <= limit * MILLISECONDS_PER_MINUTE) return [];
 		const inWindow = facts.work.filter((piece) => days.some((other) => piece.days.has(other)));
 		return [
 			{
@@ -254,8 +260,8 @@ function uninterruptedRest(facts: Facts): Breach[] {
 			workingDay = [piece];
 			continue;
 		}
-		const rest = minutesBetween(before.end, piece.start);
-		if (rest >= limits.minRestMinutes) {
+		const rest = timeBetween(before.end, piece.start);
+		if (rest >= limits.minRestMinutes * MILLISECONDS_PER_MINUTE) {
 			workingDay = [piece];
 			continue;
 		}
@@ -279,8 +285,7 @@ function uninterruptedRest(facts: Facts): Breach[] {
 	return breaches;
 }
 
-const minutesBetween = (from: Instant, to: Instant) =>
-	Math.round((to.epochMilliseconds - from.epochMilliseconds) / MILLISECONDS_PER_MINUTE);
+const timeBetween = (from: Instant, to: Instant) => to.epochMilliseconds - from.epochMilliseconds;
 
 const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
 
@@ -297,7 +302,8 @@ function continuesWorkingDay(
 		return true;
 	return (
 		first.startDay === piece.startDay &&
-		minutesBetween(first.start, piece.end) <= MINUTES_PER_DAY - limits.minRestMinutes
+		timeBetween(first.start, piece.end) <=
+			(MINUTES_PER_DAY - limits.minRestMinutes) * MILLISECONDS_PER_MINUTE
 	);
 }
 
@@ -312,6 +318,10 @@ const LEGAL_REFERENCE: Record<MaternityWorkingTimeKind, string> = {
 	muschg_14_day_hours: "§ 4 Abs. 1 MuSchG",
 	muschg_rest: "§ 4 Abs. 2 MuSchG",
 };
+
+/** The minutes a breach reports, never rounded back to the limit: hours up, a shortened rest down. */
+const reportedMinutes = ({ kind, actual }: Breach) =>
+	(kind === MATERNITY_REST_KIND ? Math.floor : Math.ceil)(actual / MILLISECONDS_PER_MINUTE);
 
 export function workingTimeFindingsOf(input: {
 	readonly organizationId: string;
@@ -339,12 +349,10 @@ export function workingTimeFindingsOf(input: {
 			else byDay.set(day, [piece]);
 		}
 	}
-	const minutes = new Map(
+	const time = new Map(
 		[...byDay].map(([day, pieces]) => [
 			day,
-			Math.round(
-				covered(pieces.flatMap((piece) => piece.days.get(day) ?? [])) / MILLISECONDS_PER_MINUTE,
-			),
+			covered(pieces.flatMap((piece) => piece.days.get(day) ?? [])),
 		]),
 	);
 	const coveringPeriods = (day: string) =>
@@ -352,7 +360,7 @@ export function workingTimeFindingsOf(input: {
 	const facts: Facts = {
 		work,
 		byDay,
-		minutesOn: (day) => minutes.get(day) ?? 0,
+		timeOn: (day) => time.get(day) ?? 0,
 		isLimited: (day) => coveringPeriods(day).length > 0,
 		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
 		limitsOn: (day) => input.limitsOn(parsePlainDate(day)),
@@ -378,7 +386,7 @@ export function workingTimeFindingsOf(input: {
 				legalReference: LEGAL_REFERENCE[breach.kind],
 				summary: {
 					tier: "exceeded",
-					used: { unit: "minutes", value: breach.actual },
+					used: { unit: "minutes", value: reportedMinutes(breach) },
 					limit: { unit: "minutes", value: breach.limit },
 					...(breach.kind === MATERNITY_REST_KIND ? { limitDirection: "floor" as const } : {}),
 				},
@@ -394,7 +402,7 @@ export function workingTimeFindingsOf(input: {
 					kind: breach.kind,
 					subjectKey: piece.ref,
 					day: breach.day,
-					actual: breach.actual,
+					actual: reportedMinutes(breach),
 					limit: breach.limit,
 					evidence: [...breach.evidence],
 				}),

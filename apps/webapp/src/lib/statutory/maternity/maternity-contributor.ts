@@ -9,6 +9,8 @@
  * (`working-time-limits.ts`) judge them together: recorded work, open clock-ins and the planned shifts
  * not yet worked, each counted once (`workIntervalsOf`, as for youth limits, which a minor's work is
  * held to independently). External Contractor time is no employee's and is not judged (#2010).
+ * For the publish block's guards, drafts other than those going live are left out: they may never be
+ * published, and each is judged when it is. Planners' findings consider every draft.
  * Findings carry the MuSchG detail; the scheduling seam projects them as neutral work restrictions
  * for every reader (`work-restriction.ts`).
  *
@@ -71,6 +73,7 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		...range,
 		excludeShiftId: context.replacesShiftId,
 		excludeShiftIds: context.excludedShiftIds,
+		onlyDrafts: context.draftsGoingLive,
 		employeeTime,
 	});
 	const work = await loadYouthWork(context.db, {
@@ -161,15 +164,13 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 						now: context.now,
 						timezone: context.timezone,
 						plannedMinutes,
+						exact: true,
 					}),
 					...ownProposals.map(({ subjectKey, date, start, end }) => ({
 						ref: subjectKey,
 						start,
 						end,
-						workMinutes: plannedMinutes(
-							Math.round(start.until(end).total({ unit: "minutes" })),
-							date,
-						),
+						workMinutes: plannedMinutes(start.until(end).total({ unit: "minutes" }), date),
 						recorded: false,
 					})),
 				],

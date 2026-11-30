@@ -102,7 +102,9 @@ export async function loadWorkingTimeBaselines(
 		},
 		plannedMinutesOf: (employeeId) => (gross, day) => {
 			if (isMinorOn(birthdayOf(employeeId), day)) {
-				return plannedYouthMinutes(gross, youthLimitsOn(day));
+				// The youth rule judges whole minutes: its break comes off the exact time.
+				const whole = Math.round(gross);
+				return gross - (whole - plannedYouthMinutes(whole, youthLimitsOn(day)));
 			}
 			const date = day.toString();
 			const after360Minutes = table.valueOn("de_arbzg_break_after_360_minutes", date);

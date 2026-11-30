@@ -29,6 +29,7 @@ export interface StatutoryScheduleRequest {
 	readonly comparedProposedShifts?: readonly StatutoryProposedShift[];
 	readonly replacesShiftId?: string | null;
 	readonly excludedShiftIds?: readonly string[];
+	readonly draftsGoingLive?: readonly string[];
 }
 
 /** The wage-free Scheduling projection of a statutory finding. */
@@ -76,6 +77,7 @@ async function runContributors(
 		comparedProposedShifts: request.comparedProposedShifts,
 		replacesShiftId: request.replacesShiftId ?? null,
 		excludedShiftIds: request.excludedShiftIds,
+		draftsGoingLive: request.draftsGoingLive,
 		preferences,
 		now: request.now,
 	};

@@ -171,6 +171,8 @@ export async function loadYouthShifts(
 		readonly until: string;
 		readonly excludeShiftId?: string | null;
 		readonly excludeShiftIds?: readonly string[];
+		/** The only drafts read, beside published shifts. Unset: every draft. */
+		readonly onlyDrafts?: readonly string[];
 		readonly employeeTime: EmployeeTime;
 	},
 ): Promise<YouthShiftRecord[]> {
@@ -185,6 +187,13 @@ export async function loadYouthShifts(
 	if (input.excludeShiftId) conditions.push(ne(shift.id, input.excludeShiftId));
 	if (input.excludeShiftIds?.length) {
 		conditions.push(notInArray(shift.id, [...input.excludeShiftIds]));
+	}
+	if (input.onlyDrafts) {
+		const published = eq(shift.status, "published");
+		const counted = input.onlyDrafts.length
+			? or(published, inArray(shift.id, [...input.onlyDrafts]))
+			: published;
+		if (counted) conditions.push(counted);
 	}
 	const rows = employeeShiftRows(
 		input.employeeTime,

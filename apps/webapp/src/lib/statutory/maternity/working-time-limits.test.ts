@@ -1,6 +1,7 @@
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+import { workIntervalsOf } from "../youth/youth-intervals";
 import {
 	type MaternityLimits,
 	plannedWorkMinutes,
@@ -104,6 +105,68 @@ describe("8.5 hours on a local day", () => {
 			acknowledgementKind: null,
 			blocksPublication: true,
 		});
+	});
+
+	it("compares the exact time of the day and rounds only what it reports", () => {
+		const recorded = { recorded: true };
+		// Ends at seconds: 4:15:10 twice is 8:30:20, 4:14:50 and 4:15:10 exactly 8:30.
+		const morning = work("work:a", "2027-03-04T08:00:00", "2027-03-04T12:15:10", recorded);
+		expect(
+			brief(
+				judge([morning, work("work:b", "2027-03-04T13:00:00", "2027-03-04T17:15:10", recorded)]),
+			),
+		).toEqual([
+			["muschg_daily_hours", "work:a", "2027-03-04", 511, 510],
+			["muschg_daily_hours", "work:b", "2027-03-04", 511, 510],
+		]);
+		expect(
+			judge([morning, work("work:b", "2027-03-04T13:00:00", "2027-03-04T17:14:50", recorded)]),
+		).toEqual([]);
+	});
+
+	it("counts the seconds a recorded whole-minute duration drops, up or down", () => {
+		// Work records store the elapsed time in whole minutes: 8:30:20 as 510.
+		const stored = (to: string, workMinutes: number) =>
+			judge([work("work:a", "2027-03-04T08:00:00", to, { recorded: true, workMinutes })]);
+		expect(brief(stored("2027-03-04T16:30:20", 510))).toEqual([
+			["muschg_daily_hours", "work:a", "2027-03-04", 511, 510],
+		]);
+		expect(stored("2027-03-04T16:29:40", 510)).toEqual([]);
+		// A stored duration short of the elapsed time by whole minutes is time not worked.
+		expect(stored("2027-03-04T17:00:00", 510)).toEqual([]);
+	});
+
+	it("keeps a planned shift's hours while it is worked, to the second", () => {
+		// 08:00 to 17:00 is 8.5 hours with its break; she clocks out at seconds and works on later.
+		const shift = {
+			id: "a",
+			employeeId: "employee-1",
+			date: Temporal.PlainDate.from("2027-03-04"),
+			start: at("2027-03-04T08:00"),
+			end: at("2027-03-04T17:00"),
+		};
+		const worked = (start: string, end: string | null, durationMinutes: number | null) => ({
+			id: "w",
+			employeeId: "employee-1",
+			start: at(`2027-03-04T${start}`),
+			end: end ? at(`2027-03-04T${end}`) : null,
+			durationMinutes,
+		});
+		const during = (work: ReturnType<typeof worked>) =>
+			judge(
+				workIntervalsOf({
+					work: [work],
+					shifts: [shift],
+					now: at("2027-03-04T12:00:20"),
+					timezone: ZONE,
+					plannedMinutes: (gross) =>
+						plannedWorkMinutes(gross, { after360Minutes: 30, after540Minutes: 45 }),
+					exact: true,
+				}),
+			);
+		expect(during(worked("08:00:00", "12:00:20", 240))).toEqual([]);
+		expect(during(worked("08:00:00", null, null))).toEqual([]);
+		expect(during(worked("07:59:40", "12:00:20", 240))).toHaveLength(2);
 	});
 
 	it("adds up the day's work and flags all of it, recorded work without blocking", () => {
@@ -222,6 +285,20 @@ describe("90 hours in any 14 consecutive days", () => {
 		});
 	});
 
+	it("adds up the exact time of the window, not the days' rounded minutes", () => {
+		// Ten days of 8:15:30 and one of 7:25 are exactly 90 hours; each day rounds up to 496.
+		const exact = (lastEnd: string) => [
+			...Array.from({ length: 10 }, (_, offset) =>
+				work(`shift:${offset}`, `${date(offset)}T08:00:00`, `${date(offset)}T16:15:30`),
+			),
+			work("shift:last", "2027-03-12T08:00:00", `2027-03-12T${lastEnd}`),
+		];
+		expect(judge(exact("15:25:00"))).toEqual([]);
+		expect(brief(judge(exact("15:25:01")))).toEqual([
+			["muschg_14_day_hours", "shift:last", "2027-03-12", 5401, 5400],
+		]);
+	});
+
 	it("starts a window on any day: the fifteenth day frees the first", () => {
 		// Day 15 replaces day 1 (510 minutes): 510 more fit, 511 do not (and break the day as well).
 		expect(judge(days(...fortnight, 510))).toEqual([]);
@@ -311,6 +388,28 @@ describe("11 hours of uninterrupted rest", () => {
 			acknowledgementKind: null,
 			blocksPublication: true,
 		});
+	});
+
+	it("compares the exact rest: 10:59:40 is not 11 hours", () => {
+		const after = (end: string, start: string) =>
+			judge([
+				work("work:a", "2027-03-04T13:00:00", `2027-03-04T${end}`, { recorded: true }),
+				work("shift:b", `2027-03-05T${start}`, "2027-03-05T12:00:00"),
+			]);
+		expect(brief(after("20:00:20", "07:00:00"))).toEqual([
+			["muschg_rest", "shift:b", "2027-03-05", 659, 660],
+		]);
+		expect(after("20:00:20", "07:00:20")).toEqual([]);
+	});
+
+	it("holds a working day to exactly 13 hours", () => {
+		const parts = (end: string) =>
+			judge([
+				work("work:a", "2027-03-04T08:00:00", "2027-03-04T12:00:00", { recorded: true }),
+				work("work:b", "2027-03-04T17:00:00", `2027-03-04T${end}`, { recorded: true }),
+			]);
+		expect(parts("21:00:00")).toEqual([]);
+		expect(brief(parts("21:00:20"))).toEqual([["muschg_rest", "work:b", "2027-03-04", 300, 660]]);
 	});
 
 	it("is interrupted by work in between, however short", () => {

@@ -121,18 +121,18 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 	const run = (effect: Effect.Effect<unknown, unknown, ShiftService | ShiftRequestService>) =>
 		Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.result)) as Promise<Outcome>;
 
-	const publish = () =>
+	const publish = (window: { start: string; endExclusive: string } = WINDOW) =>
 		run(
 			Effect.gen(function* () {
 				const service = yield* ShiftService;
 				return yield* service.publishShifts(
 					org.id,
 					{
-						start: shiftDateBounds(WINDOW.start, org.timezone).start,
-						endExclusive: shiftDateBounds(WINDOW.endExclusive, org.timezone).start,
+						start: shiftDateBounds(window.start, org.timezone).start,
+						endExclusive: shiftDateBounds(window.endExclusive, org.timezone).start,
 					},
 					owner.userId,
-					{ timezone: org.timezone, window: WINDOW, now: NOW },
+					{ timezone: org.timezone, window, now: NOW },
 				);
 			}),
 		);
@@ -220,7 +220,12 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			name: "a publication",
 			prepare: async () => {
 				const id = await shift("2027-03-05", "draft");
-				return { step: publish, unchanged: { status: "draft" }, id, live: { status: "published" } };
+				return {
+					step: () => publish(),
+					unchanged: { status: "draft" },
+					id,
+					live: { status: "published" },
+				};
 			},
 		},
 		{
@@ -401,6 +406,34 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 				_tag: "Failure",
 				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
 			});
+		});
+
+		it("judges two publications one after the other, though each ignores the other's drafts", async () => {
+			await limits();
+			const sunday = await shift("2027-03-07", "draft");
+			const monday = await shift("2027-03-08", "draft");
+			// Ten hours of rest between them.
+			await admin.query("update shift set start_time = '14:00', end_time = '22:00' where id = $1", [
+				sunday,
+			]);
+			const release = await holdWritesTo("shift");
+			let publications: Promise<Outcome>[] = [];
+			try {
+				publications = [publish({ start: "2027-03-08", endExclusive: "2027-03-09" })];
+				await waitingFor("shift");
+				publications.push(publish({ start: "2027-03-07", endExclusive: "2027-03-08" }));
+				expect(await Promise.race([finished(publications[1]), waitingFor("advisory")])).toBe(
+					"waiting",
+				);
+				await release();
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await publications[0]).toMatchObject({ _tag: "Success" });
+			expect(await publications[1]).toMatchObject({ _tag: "Failure" });
+			expect(await shiftRow(monday)).toMatchObject({ status: "published" });
+			expect(await shiftRow(sunday)).toMatchObject({ status: "draft" });
 		});
 
 		it("waits for a limits period being entered, and is refused once it is", async () => {

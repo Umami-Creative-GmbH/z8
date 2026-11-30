@@ -12,8 +12,8 @@
  * wait sees what the other committed).
  *
  * The § 4 limits (#2117) judge an employee's shifts together, so letting two of them go live at once
- * must not judge each without the other: for an employee with a limits period a second lock lets
- * one go live after the other.
+ * must not judge each without the other (a publication does not count another one's drafts): for an
+ * employee with a limits period a second lock lets one go live after the other.
  *
  * Lock order: the shift rows first, then this lock (the second one after the first), several
  * employees' locks in key order. A record write takes no shift row, and takes the organization's and

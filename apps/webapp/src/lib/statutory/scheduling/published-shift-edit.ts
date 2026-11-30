@@ -10,7 +10,8 @@
  * (`causedBlockingFindings`). A current sector exception lifts the block as at
  * publication; the edit that makes it stale is judged as if the breach had blocked before (eased
  * saves, deepened or carried elsewhere is refused), since the new state cannot be acknowledged
- * before it is saved. Drafts are judged when they are published.
+ * before it is saved. Drafts are judged when they are published; maternity limits (#2117) do not
+ * count them here.
  */
 import type { Instant, PlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
@@ -90,6 +91,7 @@ export async function guardPublishedShiftEdit<T>(
 						window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
 						employeeIds: [employeeId],
 						now: edit.now,
+						draftsGoingLive: [],
 					},
 					contributors,
 				)),

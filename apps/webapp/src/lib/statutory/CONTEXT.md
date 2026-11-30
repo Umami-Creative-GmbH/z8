@@ -461,7 +461,10 @@ so). Work for other employers is not known and not judged. The values are statut
 `maternity_protection` domain.
 Days are local days of the organization's calendar zone (the zone shifts are planned in), at clock-out
 too. Work across midnight is split into its days, minutes are real elapsed minutes, so a DST change
-counts the hours worked, and work at the same time counts once. Recorded work counts as recorded; a
+counts the hours worked, and work at the same time counts once. The exact time is compared with the
+limits, over the whole day, window or rest; only the minutes a finding reports are rounded, to the
+breach's side of the limit, and the part of a minute a work record's whole-minute duration drops is
+work. Recorded work counts as recorded; a
 planned shift carries wall times only, so the minimum break is assumed to be taken (§ 4 ArbZG: 30
 minutes past 6 hours of work, 45 past 9; under 18 § 11 JArbSchG), as for youth limits. Where a break
 lies is not known: it is taken in the middle of the work. A planned shift already worked, or still
@@ -470,7 +473,9 @@ What a limits period covers: the **daily limit** judges its days, so of a night 
 day only the hours on that day. The **14-day limit** judges, for each of its days, the 14 days up to
 and including that day: work before the period counts (an employee protected from today may already
 have worked most of her 90 hours), work after its last day does not. Every window of 14 consecutive
-days that ends in the period is judged this way, whatever weekday it starts on. **Rest** is owed when
+days that ends in the period is judged this way, whatever weekday it starts on; one that ends on an
+unworked protected day adds nothing, because every window that contains protected work is covered by
+its last worked protected day, and work wholly before the period is not judged. **Rest** is owed when
 the work before or after it lies, in part, on one of its days. The age on the day judged decides
 between 8.5/90 and 8/80; an unknown birthday is judged as an adult's.
 A gap shorter than 11 hours is a break only within one **working day**: pieces of one shift, recorded
@@ -478,7 +483,10 @@ work without a gap, or work starting on the same local day whose last end lies w
 first start (24 hours less the rest). Any other one cuts the rest short, on the work that follows it.
 A breach is a finding on each piece of work of the day judged; it blocks publication on planned work,
 never on recorded or running work, and refuses also a shift that takes an already published day past
-its limit, or deepens it.
+its limit, or deepens it. What goes live is judged with published shifts, recorded work and the drafts
+published with it: a draft outside the publication does not count until it is published itself, and
+an edit of a published shift or an approved shift request counts no draft. Scheduling's findings,
+which planners read, consider every draft.
 
 **Maternity retention**:
 An employee's protection records, willingness events, acknowledgements and authorizations are kept
@@ -521,14 +529,16 @@ controls offer those alone: an announced revocation cuts off declarations effect
 may have to wait for it, while an org admin may attest one for later or backdate a paper declaration,
 also after the period.
 **Working-time limits** (#2117): org admins record a limits period beside work bans
-(`recordMaternityLimitsPeriod`, at most 731 days, both dates required). The baselines `de_muschg_*` and
+(`recordMaternityLimitsPeriod`, at most 731 days, both dates required). The 731-day cap is an input
+sanity bound: longer protection is recorded as successive periods. The baselines `de_muschg_*` and
 the assumed breaks `de_arbzg_break_*` are seeded by migration 0367, which `db:push` re-applies. The
 rules are functions in `maternity/working-time-limits.ts` (pure; later § 4 to § 6 rules join its
 `rules`), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a
 judged day helps cause; the publish and edit guards compare breaches by rule and judged day
-(`maternityBreachScopeOf`). Letting shifts of an employee with a limits period go live is serialized
-(`protection-lock.ts`), since two shifts may break a limit only together. Clock-out judges recorded
+(`maternityBreachScopeOf`), and tell the contributor which drafts go live (`draftsGoingLive`); the
+youth monitors count all drafts there. Letting shifts of an employee with a limits period go live is
+serialized (`protection-lock.ts`), since two shifts may break a limit only together. Clock-out judges recorded
 work alone, up to the closed work, and gives one neutral warning per broken limit. Staffing is told
 that a proposal deepens a broken limit, never by how much.
 Queries on protection records, or on what only protected employees are read for, run in

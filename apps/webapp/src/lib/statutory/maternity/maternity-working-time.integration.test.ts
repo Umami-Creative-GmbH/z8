@@ -346,6 +346,90 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 		expect(await restrictions(WEEK_1)).toEqual([["min_rest", `shift:${early}`, "2027-03-08", 660]]);
 	});
 
+	describe("drafts outside the publication", () => {
+		const SUNDAY = { startDate: "2027-03-07", endDateExclusive: "2027-03-08" };
+		const MONDAY = { startDate: "2027-03-08", endDateExclusive: "2027-03-09" };
+		const BOTH = { startDate: "2027-03-07", endDateExclusive: "2027-03-09" };
+
+		it("do not cut the rest before a published day, only before one published with them", async () => {
+			const employee = await limited("draft-rest");
+			const sunday = await shift(employee, "2027-03-07", "14:00", "22:00");
+			const monday = await shift(employee, "2027-03-08", "08:00", "12:00");
+			expect(await publish(BOTH)).toMatchObject(REFUSED);
+
+			// The planner is told what the drafts add up to, and that it does not stop this publication.
+			expect(await restrictions(MONDAY)).toEqual([
+				["min_rest", `shift:${monday}`, "2027-03-08", 660],
+			]);
+			const summary = await getScheduleComplianceSummary(MONDAY);
+			expect(summary).toMatchObject({
+				success: true,
+				data: { statutoryFindings: { items: [{ blocksThisPublication: false }] } },
+			});
+			expect(await publish(MONDAY)).toMatchObject(PUBLISHED);
+			expect(await shiftStatus(sunday)).toBe("draft");
+
+			// Now it is published: the Sunday draft would cut its rest.
+			expect(await publish(SUNDAY)).toMatchObject(REFUSED);
+			await setTimes(sunday, "13:00", "21:00");
+			expect(await publish(SUNDAY)).toMatchObject(PUBLISHED);
+		});
+
+		it("do not add to a day's hours", async () => {
+			const employee = await limited("draft-day");
+			const night = await shift(employee, "2027-03-07", "18:00", "04:00");
+			await shift(employee, "2027-03-08", "15:00", "20:00");
+			expect(await publish(BOTH)).toMatchObject(REFUSED);
+			expect(await publish(MONDAY)).toMatchObject(PUBLISHED);
+			expect(await publish(SUNDAY)).toMatchObject(REFUSED);
+			await setTimes(night, "16:30", "00:00");
+			expect(await publish(SUNDAY)).toMatchObject(PUBLISHED);
+		});
+
+		it("do not add to a window's hours", async () => {
+			const employee = await limited("draft-window");
+			await fullDays(employee, [1, 2, 3, 4, 5, 6]);
+			await fullDays(employee, [8, 9, 10, 11, 12]);
+			expect(await publish(RANGE)).toMatchObject(REFUSED);
+			expect(await publish(WEEK_2)).toMatchObject(PUBLISHED);
+			expect(await publish(WEEK_1)).toMatchObject(REFUSED);
+		});
+
+		it("do not refuse the edit of a published shift", async () => {
+			const employee = await limited("draft-edit");
+			const draft = await shift(employee, "2027-03-07", "14:00", "22:00");
+			const published = await shift(employee, "2027-03-08", "10:00", "14:00", "published");
+			const edit = (startTime: string) =>
+				upsertShift({
+					id: published,
+					employeeId: employee.employeeId,
+					subareaId,
+					date: "2027-03-08",
+					startTime,
+					endTime: "14:00",
+				});
+			expect(await edit("08:00")).toMatchObject({ success: true });
+			expect(await edit("10:00")).toMatchObject({ success: true });
+			await setTimes(draft, "13:00", "21:00");
+			expect(await publish(SUNDAY)).toMatchObject(PUBLISHED);
+			expect(await edit("07:59")).toMatchObject(REFUSED);
+		});
+
+		it("still count for youth protection", async () => {
+			const employee = await limited("draft-youth", { birthday: "2010-06-01" });
+			await seed.blockJarbschgPublish(org);
+			// 11.5 hours of rest: enough here, not for a minor, whose drafts all count.
+			await shift(employee, "2027-03-03", "14:00", "19:00");
+			await shift(employee, "2027-03-04", "06:30", "12:00");
+			const refused = await publish({
+				startDate: "2027-03-04",
+				endDateExclusive: "2027-03-05",
+			});
+			expect(refused).toMatchObject(REFUSED);
+			expect(JSON.stringify(refused)).toMatch(/JArbSchG/);
+		});
+	});
+
 	it("splits a night shift into its local days, across the range's edge", async () => {
 		const employee = await limited("night");
 		// 14:00 to 24:00 is past the limit for the first day, whatever follows midnight.

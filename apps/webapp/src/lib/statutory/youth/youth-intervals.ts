@@ -50,6 +50,10 @@ type LimitsOn = (day: PlainDate) => JarbschgLimits | null;
 const minutesBetween = (from: Instant, to: Instant) =>
 	Math.max(0, Math.round(from.until(to).total({ unit: "minutes" })));
 
+/** The same without rounding: fractions of a minute are kept. */
+const exactMinutesBetween = (from: Instant, to: Instant) =>
+	Math.max(0, from.until(to).total({ unit: "minutes" }));
+
 const later = (left: Instant, right: Instant) => (compareInstants(left, right) >= 0 ? left : right);
 
 /**
@@ -149,17 +153,18 @@ function restOfShiftMinutes(
 	pieces: readonly { readonly start: Instant; readonly end: Instant }[],
 	plannedMinutes: PlannedWorkMinutes,
 	day: PlainDate,
+	minutes: typeof minutesBetween,
 	restEnd: Instant = shift.end,
 ): number {
-	const gross = minutesBetween(shift.start, shift.end);
+	const gross = minutes(shift.start, shift.end);
 	const owedBreak = gross - plannedMinutes(gross, day);
 	const workedBefore = pieces.reduce(
 		(total, piece) =>
-			total + minutesBetween(later(piece.start, shift.start), earlier(piece.end, restStart)),
+			total + minutes(later(piece.start, shift.start), earlier(piece.end, restStart)),
 		0,
 	);
-	const breakTaken = Math.max(0, minutesBetween(shift.start, restStart) - workedBefore);
-	return Math.max(0, minutesBetween(restStart, restEnd) - Math.max(0, owedBreak - breakTaken));
+	const breakTaken = Math.max(0, minutes(shift.start, restStart) - workedBefore);
+	return Math.max(0, minutes(restStart, restEnd) - Math.max(0, owedBreak - breakTaken));
 }
 
 /** The working minutes of `grossMinutes` planned on `day`: less the breaks assumed to be taken. */
@@ -192,7 +197,10 @@ export function workIntervalsOf(input: {
 	/** The work in planned time: shifts carry wall times only. */
 	readonly plannedMinutes: PlannedWorkMinutes;
 	readonly withoutRunningGrowth?: boolean;
+	/** Keep the seconds of planned and running work (#2117); otherwise each is rounded to minutes. */
+	readonly exact?: boolean;
 }): YouthWorkInterval[] {
+	const minutes = input.exact ? exactMinutesBetween : minutesBetween;
 	const intervals: YouthWorkInterval[] = [];
 	const planned = (
 		ref: string,
@@ -202,7 +210,7 @@ export function workIntervalsOf(input: {
 		ref,
 		start: bounds.start,
 		end: bounds.end,
-		workMinutes: input.plannedMinutes(minutesBetween(bounds.start, bounds.end), day),
+		workMinutes: input.plannedMinutes(minutes(bounds.start, bounds.end), day),
 		recorded: false,
 	});
 	/** Per shift id: whether open work belongs to it, and its completed work. */
@@ -268,6 +276,7 @@ export function workIntervalsOf(input: {
 				state.pieces,
 				input.plannedMinutes,
 				shift.date,
+				minutes,
 				end,
 			),
 			recorded: false,
@@ -299,6 +308,7 @@ export function workIntervalsOf(input: {
 					state.pieces,
 					input.plannedMinutes,
 					shift.date,
+					minutes,
 				),
 				recorded: false,
 				plannedShift: plannedShiftOf(ref, shift),

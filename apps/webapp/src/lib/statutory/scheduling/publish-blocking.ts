@@ -5,7 +5,7 @@
  * shifts that the drafts newly cause (absent without them) or deepen past their limit. A blocked
  * shift that is already published and that the drafts leave as it is, e.g. another employee's, does
  * not stop the publication: publishing cannot change it. A breach on a draft outside the range is
- * judged when that draft is published.
+ * judged when that draft is published; maternity limits (#2117) do not count such a draft at all.
  */
 import { and, eq, gte, lt } from "drizzle-orm";
 import { shift } from "@/db/schema";
@@ -100,6 +100,7 @@ export async function findingsBlockingDraftPublication(
 		window: scope.window,
 		employeeIds,
 		now: scope.now,
+		draftsGoingLive: drafts.map((draft) => draft.id),
 	};
 	// Only monitors that can block publication: the publication runs in its transaction.
 	const findings = await evaluateStatutoryFindings(
@@ -119,7 +120,7 @@ export async function findingsBlockingDraftPublication(
 		(finding) => !draftSubjects.has(finding.subjectKey) && draftEmployees.has(finding.employeeId),
 	);
 	// Only published shifts go live with the publication. A breach on a draft outside the range
-	// (counted as planned work) is judged when that draft is published.
+	// (counted as planned work, except by maternity limits) is judged when that draft is published.
 	const published = await publishedShiftSubjects(
 		db,
 		scope.organizationId,
