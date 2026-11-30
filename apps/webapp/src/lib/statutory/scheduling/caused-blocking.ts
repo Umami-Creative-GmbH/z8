@@ -41,12 +41,15 @@ export function breachScopeOf(
  * breach whose block a current acknowledgement lifted (an acknowledged sector exception) counts as
  * blocking: the change makes that acknowledgement stale, and the new state cannot be acknowledged
  * before it is saved. Not so where the change leaves it no exception at all (#2120: it takes the week's
- * substitute day): nothing can be acknowledged afterwards either, so that is a breach it causes.
+ * substitute day): nothing can be acknowledged afterwards either, so that is a breach it causes; a
+ * week that had none before loses nothing, also where no planned work blocked yet.
  */
 function sameScope(prior: StatutoryFinding, finding: StatutoryFinding, scope: string): boolean {
 	return (
 		((prior.blocksPublication ?? false) ||
-			(!finding.exceptionUnavailable && (prior.publicationBlockLifted ?? false))) &&
+			(finding.exceptionUnavailable
+				? (prior.exceptionUnavailable ?? false)
+				: (prior.publicationBlockLifted ?? false))) &&
 		prior.severity === finding.severity &&
 		(prior.summary.tier ?? null) === (finding.summary.tier ?? null) &&
 		breachScopeOf(prior) === scope
@@ -159,32 +162,39 @@ export function causedBlockingFindings<F extends StatutoryFinding>(
 const SHIFT_SUBJECT = /^shift:([0-9a-f-]{36})$/i;
 
 /**
- * The subjects of `subjectKeys` that are published shifts of the organization. A finding on a
- * draft is judged when that draft is published; recorded work cannot be unpublished.
+ * Those of `findings` a change can cause besides the ones on its own shifts: on published shifts of the
+ * organization, and on work whose exception is lost (#2120), recorded without a published shift too (for
+ * the guards, maternity protection judges no other draft's plan). A finding on another draft is judged
+ * when that draft is published.
  */
-export async function publishedShiftSubjects(
+export async function findingsInForce<F extends StatutoryFinding>(
 	db: Reader,
 	organizationId: string,
-	subjectKeys: Iterable<string>,
-): Promise<Set<string>> {
+	findings: readonly F[],
+): Promise<F[]> {
 	const ids = [
 		...new Set(
-			[...subjectKeys].flatMap((subjectKey) => {
+			findings.flatMap(({ subjectKey }) => {
 				const match = SHIFT_SUBJECT.exec(subjectKey);
 				return match ? [match[1]] : [];
 			}),
 		),
 	];
-	if (ids.length === 0) return new Set();
-	const rows = await db
-		.select({ id: shift.id })
-		.from(shift)
-		.where(
-			and(
-				eq(shift.organizationId, organizationId),
-				inArray(shift.id, ids),
-				eq(shift.status, "published"),
-			),
-		);
-	return new Set(rows.map((row) => `shift:${row.id}`));
+	const rows =
+		ids.length === 0
+			? []
+			: await db
+					.select({ id: shift.id })
+					.from(shift)
+					.where(
+						and(
+							eq(shift.organizationId, organizationId),
+							inArray(shift.id, ids),
+							eq(shift.status, "published"),
+						),
+					);
+	const published = new Set(rows.map((row) => `shift:${row.id}`));
+	return findings.filter(
+		(finding) => finding.substituteDayTakenBy || published.has(finding.subjectKey),
+	);
 }

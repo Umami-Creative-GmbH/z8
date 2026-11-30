@@ -587,7 +587,8 @@ to her Primary Team (a site's calendar) or to the organization, all of them toge
 location has no calendar of its own, so a shift at another location changes nothing. Days the
 organization categorizes as its own (company holiday, training day) are no public holidays, nor is what a
 preset imported without a category as another type than `public` (bank day, observance…); a day nothing
-says this of counts. Without an assigned calendar no day is known to be a holiday: Sundays alone are
+says this of counts. An assignment gives the days of a holiday inside its effective dates, several together.
+Without an assigned calendar no day is known to be a holiday: Sundays alone are
 judged, and the limits-period form says so.
 The **Sunday and holiday exception** is acknowledged per finding by an org admin, who confirms her
 willingness and that no unacceptable danger from working alone exists, and names the number of § 10 ArbZG that
@@ -601,12 +602,16 @@ none is given meanwhile.
 - The **substitute day** is a whole local day of that week without any work, that is no Sunday and no
   public holiday: those are free anyway. It must follow the uninterrupted rest of 11 hours, so the
   work-free time around the day lasts 11 hours longer than the day (35 hours), into the neighbouring week
-  too. One serves every restricted day of its week. Why the day is free does not matter (an absence too).
+  too; while that rest's baseline is missing no day is one. One serves every restricted day of its week. Why the day is free does not matter (an absence too).
 Work is what the other limits count: recorded, running and planned, every draft for planners and the review,
 in the publish guards only drafts going live, at clock-out none. A publication or an edit that takes the substitute day from a published,
 acknowledged shift is refused, whatever day of the week it is about, as an edit that shortens the rest
 before that day is; also when the holiday was already worked on its shift and what is published is later work of its week.
-Work recorded anyway leaves the shift a finding; a week already without one does not lock its other shifts.
+Work recorded without a shift, or in the time of a draft (whose plan alone the guards leave out), is protected likewise. What takes the day is refused and told, on every
+restricted surface, as a conflict of the planned work that takes it (in the findings list, of the planned work of
+the window), never of the acknowledged work: outside the acknowledged work's own days nothing else would show
+that an acknowledgement exists. Work recorded anyway leaves the shift a finding; a week already without one does not
+lock its other shifts. Clock-out warns also where the closed work, beyond what was planned, takes the day of other acknowledged work.
 
 **Maternity retention**:
 An employee's protection records, willingness events, acknowledgements and authorizations are kept
@@ -682,7 +687,9 @@ whole or comes before it.
 `loadPublicHolidayDateKeys` (`holiday-days.ts`). The kind `maternity_sunday_holiday_exception` is stored like
 the evening one; no table and no ending. `sunday-holiday-exception.ts` attaches its state: work outside the
 judged days is reported only where its week takes the exception from it, and then blocks while planned work
-takes part in that week. `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
+takes part in that week. It names what takes the day (`substituteDayTakenBy`) and withholds the acknowledged
+work (`subjectWithheld`); `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
+`exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
 whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and

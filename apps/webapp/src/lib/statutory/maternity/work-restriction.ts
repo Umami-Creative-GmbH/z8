@@ -6,7 +6,8 @@
  * conflicts with a work restriction, and the operative limit. The projection carries no law name,
  * § reference, rule ID, record kind, reason, record ID, admin detail or fingerprint: its kind is
  * `work_restriction`, its ID names the operative limit and the shift or work it judges. A finding on a
- * month (the monthly average) names none: its identifier is opaque and it has no day or period.
+ * month (the monthly average) names none: its identifier is opaque and it has no day or period. Likewise
+ * a finding whose subject is withheld (#2120), unless it is told on the planned work that causes it.
  *
  * Every Scheduling surface (banner, publish dialog and refusal, Staffing, the review inbox's warning
  * text) reads statutory findings through `toStatutoryComplianceFinding`, which projects these, and
@@ -77,7 +78,7 @@ export function isLiftedWorkRestriction(
 const OPAQUE_SUBJECT_INFO = "z8/statutory/work-restriction-subject/v1";
 
 /**
- * Stands for a subject that would tell its month. The same for one employee's month on every
+ * Stands for a subject that must not be told (its month). The same for one employee's month on every
  * evaluation and server, so findings are matched, acknowledged and listed by it; keyed, as a plain
  * hash of the few months there are would confirm a guess.
  */
@@ -98,12 +99,37 @@ function opaqueSubjectOf(finding: StatutoryFinding): string {
 	return `period:${mac.subarray(0, 16).toString("base64url")}`;
 }
 
+/** Whether a projection may name neither the finding's subject nor its days. */
+const namesNoWork = (finding: StatutoryFinding) =>
+	operativeLimitOf(finding) === "monthly_average" || (finding.subjectWithheld ?? false);
+
+/**
+ * A finding as restricted readers are told it: one that work takes the substitute day of (#2120), on
+ * each such planned work that `isShown`; any other, and where none is, the finding itself.
+ */
+export function onTakingWork(
+	finding: StatutoryFinding,
+	isShown: (taking: NonNullable<StatutoryFinding["substituteDayTakenBy"]>[number]) => boolean,
+): StatutoryFinding[] {
+	const shown = (finding.substituteDayTakenBy ?? []).filter(isShown);
+	if (shown.length === 0) return [finding];
+	return shown.map(({ subjectKey, workDays }) => ({
+		...finding,
+		id: statutoryFindingId(finding.kind, finding.employeeId, subjectKey),
+		subjectKey,
+		workDays,
+		subjectWithheld: false,
+		substituteDayTakenBy: undefined,
+	}));
+}
+
 /**
  * The period Scheduling may show beside a finding: none for a limit that names no day, and the work's
  * own days where the judged ones would tell a limits period's edge (night, Sunday and holiday work).
+ * None either where the subject is withheld.
  */
 export function schedulingPeriodOf(finding: StatutoryFinding): StatutoryFindingPeriod | null {
-	return isWorkRestrictionFinding(finding) && operativeLimitOf(finding) === "monthly_average"
+	return isWorkRestrictionFinding(finding) && namesNoWork(finding)
 		? null
 		: (finding.workDays ?? { start: finding.periodStart, endExclusive: finding.periodEnd });
 }
@@ -114,7 +140,7 @@ export function workRestrictionProjection(finding: StatutoryFinding): StatutoryC
 	const monthly = restriction === "monthly_average";
 	const day = schedulingPeriodOf(finding)?.start;
 	const limit = monthly ? undefined : restrictedSummary(finding).limit;
-	const subjectKey = monthly ? opaqueSubjectOf(finding) : finding.subjectKey;
+	const subjectKey = namesNoWork(finding) ? opaqueSubjectOf(finding) : finding.subjectKey;
 	// Unique per operative limit, so two limits broken by one shift stay two findings; a limit of a
 	// day may be broken on each day a shift touches.
 	const findingId = statutoryFindingId(

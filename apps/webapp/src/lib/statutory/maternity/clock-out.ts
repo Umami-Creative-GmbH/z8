@@ -33,6 +33,7 @@ import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
 import { withSundayHolidayExceptions } from "./sunday-holiday-exception";
 import { sundayHolidayWorkOf } from "./sunday-holiday-work";
+import { withoutUncountedPlans } from "./work-spans";
 import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
 import { isLiftedWorkRestriction, operativeLimitOf } from "./work-restriction";
@@ -96,11 +97,20 @@ async function judge(
 		await loadActiveProtection(db, {
 			organizationId: input.organizationId,
 			employeeIds: [input.employeeId],
-			// The days before too: rest after work on a period's last day is owed into them.
-			range: { from: from.subtract({ days: 2 }).toString(), until: closedOn.endExclusive },
+			// The days before too: rest after work on a period's last day is owed into them. And the weeks whose
+			// substitute day the work may take.
+			range: {
+				from: weekAround(closedOn.start).from,
+				until: weekAround(closedOn.endExclusive).until,
+			},
 		})
 	).get(input.employeeId);
 	if (!protection) return [];
+	const nearFrom = from.subtract({ days: 2 }).toString();
+	const isNear = (period: { readonly startsOn: string; readonly endsOn: string }) =>
+		period.startsOn < closedOn.endExclusive && period.endsOn >= nearFrom;
+	const bans = protection.bans.filter(isNear);
+	const limits = protection.limits.filter(isNear);
 
 	// External Contractor time is no employee's (#2010): only the employee part of work is judged.
 	const employeeTime = await loadEmployeeTime(db, input.organizationId, [input.employeeId]);
@@ -123,7 +133,10 @@ async function judge(
 		organizationTimezone: timezone,
 		employeeTime,
 	});
-	const baselines = await loadWorkingTimeBaselines(db, employees);
+	const baselines = await loadWorkingTimeBaselines(db, {
+		...employees,
+		until: weekAround(closedOn.endExclusive).until,
+	});
 	const intervals = withPlannedShifts(
 		(work.get(input.employeeId) ?? []).flatMap((record) =>
 			record.end ? [completedYouthInterval({ ...record, end: record.end })] : [],
@@ -148,7 +161,7 @@ async function judge(
 	};
 	const weeklyMinutes = await loadContractualWeeklyMinutes(db, {
 		organizationId: input.organizationId,
-		employeeIds: protection.limits.length > 0 ? [input.employeeId] : [],
+		employeeIds: limits.length > 0 ? [input.employeeId] : [],
 		timezone,
 		...monthlyAverageRange(scope.judged),
 	});
@@ -158,7 +171,7 @@ async function judge(
 	const findings: StatutoryFinding[] = [
 		...workBanFindingsOf({
 			...scope,
-			bans: protection.bans,
+			bans,
 			intervals: workingDay.map(({ ref, start, end }) => ({
 				subjectKey: ref,
 				start,
@@ -168,7 +181,7 @@ async function judge(
 		}),
 		...workingTimeFindingsOf({
 			...scope,
-			periods: protection.limits,
+			periods: limits,
 			birthday: baselines.birthdayOf(input.employeeId),
 			limitsOn: baselines.limitsOn,
 			weeklyMinutesOn: weeklyMinutes(input.employeeId),
@@ -179,7 +192,7 @@ async function judge(
 		),
 		...nightWorkFindingsOf({
 			...scope,
-			periods: protection.limits,
+			periods: limits,
 			hoursOn: baselines.nightHoursOn,
 			intervals,
 		}).filter((finding) => shiftRefs.has(finding.subjectKey)),
@@ -199,20 +212,38 @@ async function judge(
 		minRestOn: baselines.minRestOn,
 		intervals,
 	};
-	const onRestrictedDays = ({ finding }: { readonly finding: StatutoryFinding }) =>
-		shiftRefs.has(finding.subjectKey);
-	const sundayHolidayWork = sundayHolidayWorkOf(sundayHoliday).some(onRestrictedDays)
-		? sundayHolidayWorkOf({
-				...sundayHoliday,
-				weekWork: await loadWeekWork(db, {
+	const week =
+		protection.limits.length > 0
+			? await loadWeekWork(db, {
 					...input,
 					timezone,
 					from: weekAround(firstDay).from,
 					until: weekAround(closedOn.endExclusive).until,
 					employeeTime,
-				}),
-			}).filter(onRestrictedDays)
-		: [];
+					workingDay: new Set(workingDay.map((piece) => piece.ref)),
+				})
+			: { work: [], withoutWorkingDay: [] };
+	const isOwn = ({ finding }: { readonly finding: StatutoryFinding }) =>
+		shiftRefs.has(finding.subjectKey);
+	const sundayHolidayWork = sundayHolidayWorkOf({ ...sundayHoliday, weekWork: week.work }).filter(
+		isOwn,
+	);
+	// Other work whose substitute day this work took, also planned work: the week had one without it.
+	const ofWeek = { ...sundayHoliday, intervals: week.work };
+	const uncoveredAnyway = new Set(
+		sundayHolidayWorkOf({ ...ofWeek, weekWork: week.withoutWorkingDay }).flatMap(({ finding }) =>
+			finding.exceptionUnavailable ? [finding.subjectKey] : [],
+		),
+	);
+	const uncovered = sundayHolidayWorkOf(ofWeek)
+		.filter(
+			(found) =>
+				!isOwn(found) &&
+				found.finding.exceptionUnavailable &&
+				!uncoveredAnyway.has(found.finding.subjectKey),
+		)
+		// Only where an exception is lost: what else is wrong with other work was told with it.
+		.map((found) => ({ ...found, onlyThroughItsWeek: true }));
 	// Work an exception covers conflicts with nothing (#2119, #2120).
 	const restricting = [
 		...(await withEveningExceptions(
@@ -220,7 +251,10 @@ async function judge(
 			{ organizationId: input.organizationId, timezone },
 			findings,
 		)),
-		...(await withSundayHolidayExceptions(db, input.organizationId, sundayHolidayWork)),
+		...(await withSundayHolidayExceptions(db, input.organizationId, [
+			...sundayHolidayWork,
+			...uncovered,
+		])),
 	].filter((finding) => !isLiftedWorkRestriction(finding));
 
 	// The work itself, which she knows; the minutes inside a period would tell its edge.
@@ -256,7 +290,11 @@ function weekAround(date: string): { readonly from: string; readonly until: stri
 	};
 }
 
-/** All work of the days: recorded, also later than the closed work, and published shifts still ahead. */
+/**
+ * All work of the days: recorded, also later than the closed work, and published shifts still ahead. And
+ * the same without the work of the working day, but with the published shifts it was planned in: what
+ * was planned took a day before it was worked.
+ */
 async function loadWeekWork(
 	db: Pick<DatabaseClient, "select">,
 	input: ClockOutWork & {
@@ -264,6 +302,8 @@ async function loadWeekWork(
 		readonly from: string;
 		readonly until: string;
 		readonly employeeTime: EmployeeTime;
+		/** The refs of the working day's work. */
+		readonly workingDay: ReadonlySet<string>;
 	},
 ) {
 	const days = {
@@ -278,13 +318,14 @@ async function loadWeekWork(
 		timezone: input.timezone,
 		select: "overlapping",
 	});
-	const shifts = await loadYouthShifts(db, {
-		...days,
-		organizationTimezone: input.timezone,
-		// What may never be published takes no substitute day.
-		onlyDrafts: [],
-	});
-	return workIntervalsOf({
+	const dayShifts = { ...days, organizationTimezone: input.timezone };
+	// Work recorded in a draft's time belongs to it, as everywhere; what may never be published takes no
+	// substitute day.
+	const shifts = await loadYouthShifts(db, dayShifts);
+	const published = new Set(
+		(await loadYouthShifts(db, { ...dayShifts, onlyDrafts: [] })).map(({ id }) => `shift:${id}`),
+	);
+	const intervals = workIntervalsOf({
 		work: work.get(input.employeeId) ?? [],
 		shifts,
 		now: input.work.end,
@@ -293,4 +334,19 @@ async function loadWeekWork(
 		plannedMinutes: (grossMinutes) => grossMinutes,
 		exact: true,
 	});
+	const all = withoutUncountedPlans(intervals, {
+		counted: published,
+		now: input.work.end,
+		workMinutes: (grossMinutes) => grossMinutes,
+	});
+	return {
+		work: all,
+		withoutWorkingDay: all.flatMap((piece) => {
+			if (!input.workingDay.has(piece.ref)) return [piece];
+			const planned = piece.plannedShift;
+			return planned && published.has(planned.ref)
+				? [{ ...piece, ...planned, plannedShift: undefined, recorded: false }]
+				: [];
+		}),
+	};
 }

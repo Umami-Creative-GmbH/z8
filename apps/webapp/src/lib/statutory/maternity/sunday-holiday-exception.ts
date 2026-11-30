@@ -52,12 +52,14 @@ export const sundayHolidayExceptionOf = (
  * The findings with the state of their acknowledgements (`records`, newest first). Work outside the
  * judged days is reported only where its week takes the exception from it. There the planned work of
  * the week blocks publication too: it is what takes the substitute day, also of work already done.
+ * Restricted readers are told so on that planned work (`onTakingWork`); the work reported for its week
+ * alone is withheld from them, as nothing tells of it without an acknowledgement.
  */
 export function coveredSundayHolidayFindings(
 	work: readonly SundayHolidayWork[],
 	records: readonly StatutoryAcknowledgementRecord[],
 ): StatutoryFinding[] {
-	return work.flatMap(({ finding, onlyThroughItsWeek, substituteDayStillTaken }) => {
+	return work.flatMap(({ finding, onlyThroughItsWeek, substituteDayTakenBy }) => {
 		const covering = sundayHolidayExceptionOf(finding, records);
 		const lost = !covering && !!sundayHolidayAcknowledgementOf(finding, records);
 		if (onlyThroughItsWeek && !lost) return [];
@@ -65,7 +67,9 @@ export function coveredSundayHolidayFindings(
 		return [
 			{
 				...finding,
-				blocksPublication: finding.blocksPublication || (lost && substituteDayStillTaken),
+				blocksPublication: finding.blocksPublication || (lost && substituteDayTakenBy.length > 0),
+				...(lost ? { substituteDayTakenBy } : {}),
+				...(onlyThroughItsWeek ? { subjectWithheld: true } : {}),
 				acknowledgement: {
 					status: covering ? ("current" as const) : latest ? ("stale" as const) : ("none" as const),
 					acknowledgedAt: latest?.acknowledgedAt ?? null,

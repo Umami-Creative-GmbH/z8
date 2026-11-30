@@ -10,7 +10,8 @@
  * not yet worked, each counted once (`workIntervalsOf`, as for youth limits, which a minor's work is
  * held to independently). External Contractor time is no employee's and is not judged (#2010).
  * For the publish block's guards, drafts other than those going live are left out: they may never be
- * published, and each is judged when it is. Planners' findings consider every draft.
+ * published, and each is judged when it is, but not the work recorded in their time, which belongs to
+ * them for every reader. Planners' findings consider every draft.
  * Findings carry the MuSchG detail; the scheduling seam projects them as neutral work restrictions
  * for every reader (`work-restriction.ts`).
  *
@@ -23,7 +24,7 @@
  * (§ 6, #2120, `sunday-holiday-work.ts`) likewise, by the public holidays assigned to her; its
  * acknowledgement lifts it while the week has a substitute day (`sunday-holiday-exception.ts`).
  */
-import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeProposedShifts } from "../employee-time";
@@ -43,6 +44,7 @@ import { loadActiveProtection } from "./protection-records";
 import { withSundayHolidayExceptions } from "./sunday-holiday-exception";
 import { type SundayHolidayWork, sundayHolidayWorkOf } from "./sunday-holiday-work";
 import { withoutBoundValues } from "./value-free-failure";
+import { withoutUncountedPlans } from "./work-spans";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
 import {
 	loadWorkingTimeBaselines,
@@ -82,16 +84,21 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		context.organizationId,
 		protectedEmployees,
 	);
-	const shifts = await loadYouthShifts(context.db, {
+	const shiftsOf = {
 		organizationId: context.organizationId,
 		organizationTimezone: context.timezone,
 		employeeIds: protectedEmployees,
 		...range,
 		excludeShiftId: context.replacesShiftId,
+		employeeTime,
+	};
+	const shifts = await loadYouthShifts(context.db, {
+		...shiftsOf,
 		excludeShiftIds: context.excludedShiftIds,
 		onlyDrafts: context.draftsGoingLive,
-		employeeTime,
 	});
+	// The drafts that do not count too: work recorded in their time keeps its subject.
+	const shiftsWorkedIn = await loadYouthShifts(context.db, shiftsOf);
 	const work = await loadYouthWork(context.db, {
 		organizationId: context.organizationId,
 		employeeIds: protectedEmployees,
@@ -180,14 +187,22 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		if (!limitedEmployees.includes(employeeId)) continue;
 		const plannedMinutes = baselines.plannedMinutesOf(employeeId);
 		const allWork = [
-			...workIntervalsOf({
-				work: ownWork,
-				shifts: ownShifts,
-				now: context.now,
-				timezone: context.timezone,
-				plannedMinutes,
-				exact: true,
-			}),
+			...withoutUncountedPlans(
+				workIntervalsOf({
+					work: ownWork,
+					shifts: shiftsWorkedIn.filter((shift) => shift.employeeId === employeeId),
+					now: context.now,
+					timezone: context.timezone,
+					plannedMinutes,
+					exact: true,
+				}),
+				{
+					counted: new Set(ownShifts.map(({ id }) => `shift:${id}`)),
+					now: context.now,
+					workMinutes: (grossMinutes, start) =>
+						plannedMinutes(grossMinutes, plainDateAt(start, context.timezone)),
+				},
+			),
 			...ownProposals.map(({ subjectKey, date, start, end }) => ({
 				ref: subjectKey,
 				start,

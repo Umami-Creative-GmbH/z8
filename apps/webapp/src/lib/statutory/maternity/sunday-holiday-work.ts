@@ -35,7 +35,7 @@ import {
 	type WorkSpan,
 	workBySubject,
 } from "./work-spans";
-import { type LimitsPeriod, stillScheduledOf } from "./working-time-limits";
+import { type LimitsPeriod, shiftRefOf, stillScheduledOf } from "./working-time-limits";
 
 export const MATERNITY_SUNDAY_HOLIDAY_KIND = "muschg_sunday_holiday_work";
 export const MATERNITY_SUNDAY_HOLIDAY_REFERENCE = "§ 6 Abs. 1 MuSchG";
@@ -47,10 +47,10 @@ export interface SundayHolidayWork {
 	/** No part of the work lies on a judged day: only the missing substitute day of its week does. */
 	readonly onlyThroughItsWeek: boolean;
 	/**
-	 * Work still scheduled takes part in the week that lacks a substitute day. A publication may
+	 * The work still scheduled in the week that lacks a substitute day, in start order. A publication may
 	 * then be what takes it, also when the restricted work itself is done.
 	 */
-	readonly substituteDayStillTaken: boolean;
+	readonly substituteDayTakenBy: NonNullable<StatutoryFinding["substituteDayTakenBy"]>;
 }
 
 interface SundayHolidayInput {
@@ -63,7 +63,7 @@ interface SundayHolidayInput {
 	readonly intervals: readonly YouthWorkInterval[];
 	/** The work of the week, when the findings judge other work; default: the same. */
 	readonly weekWork?: readonly YouthWorkInterval[];
-	/** The uninterrupted rest (§ 4 Abs. 2) in minutes; null when the baseline is missing: none is asked for. */
+	/** The uninterrupted rest (§ 4 Abs. 2) in minutes; null when the baseline is missing: no day is known to follow it. */
 	readonly minRestOn: (day: PlainDate) => number | null;
 	/** Organization-local days judged, `[start, endExclusive)`: report work touching them. */
 	readonly judged: { readonly start: string; readonly endExclusive: string };
@@ -105,7 +105,8 @@ function isSubstituteDay(
 	day: PlainDate,
 	work: readonly YouthWorkInterval[],
 ): boolean {
-	if (isRestrictedDay(day, input.holidays)) return false;
+	const minRest = input.minRestOn(day);
+	if (minRest === null || isRestrictedDay(day, input.holidays)) return false;
 	const free = spanOf(day, input.timezone);
 	if (work.some((piece) => overlap(piece, free).length > 0)) return false;
 	const before = work
@@ -116,7 +117,30 @@ function isSubstituteDay(
 		.reduce((first, piece) => Math.min(first, piece.start.epochMilliseconds), Infinity);
 	const restOutsideDay =
 		free.start.epochMilliseconds - before + (after - free.end.epochMilliseconds);
-	return restOutsideDay >= (input.minRestOn(day) ?? 0) * 60_000;
+	return restOutsideDay >= minRest * 60_000;
+}
+
+/** The work still scheduled on any of `days`, once per shift, with the local days of its own. */
+function scheduledOn(
+	days: readonly PlainDate[],
+	work: readonly YouthWorkInterval[],
+	timezone: string,
+): SundayHolidayWork["substituteDayTakenBy"] {
+	const taking = new Map<string, SundayHolidayWork["substituteDayTakenBy"][number]>();
+	for (const piece of work.toSorted((a, b) => compareInstants(a.start, b.start))) {
+		const ahead = stillScheduledOf(piece);
+		if (!ahead || !days.some((day) => overlap(spanOf(day, timezone), ahead).length > 0)) continue;
+		const own = localDaysOf(piece.plannedShift ?? piece, timezone);
+		const subjectKey = shiftRefOf(piece);
+		taking.set(subjectKey, {
+			subjectKey,
+			workDays: {
+				start: own[0].toString(),
+				endExclusive: own[own.length - 1].add({ days: 1 }).toString(),
+			},
+		});
+	}
+	return [...taking.values()];
 }
 
 export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWork[] {
@@ -212,13 +236,7 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 				{
 					finding,
 					onlyThroughItsWeek: !ownDaysJudged,
-					substituteDayStillTaken: weekWork.some((piece) => {
-						const ahead = stillScheduledOf(piece);
-						return (
-							ahead !== null &&
-							daysTaken.some((day) => overlap(spanOf(day, timezone), ahead).length > 0)
-						);
-					}),
+					substituteDayTakenBy: scheduledOn(daysTaken, weekWork, timezone),
 				},
 			];
 		},

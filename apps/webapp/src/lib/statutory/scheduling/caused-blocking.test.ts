@@ -135,6 +135,13 @@ describe("causedBlockingFindings", () => {
 			expect(causedBlockingFindings([without], [without])).toEqual([]);
 			expect(causedBlockingFindings([sunday({})], [without])).toEqual([]);
 			expect(causedBlockingFindings([lifted], [sunday({ coveredMinutes: 60 })])).toEqual([]);
+			// Worked, so only planned work of its week blocks: there was none.
+			expect(
+				causedBlockingFindings(
+					[sunday({ exceptionUnavailable: true, blocksPublication: false })],
+					[without],
+				),
+			).toEqual([]);
 		});
 	});
 

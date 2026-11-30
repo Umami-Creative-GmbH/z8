@@ -5,6 +5,7 @@ import { attachAcknowledgementStates } from "../acknowledgements";
 import {
 	isLiftedWorkRestriction,
 	isWorkRestrictionFinding,
+	onTakingWork,
 	schedulingPeriodOf,
 	workRestrictionProjection,
 } from "../maternity/work-restriction";
@@ -21,6 +22,7 @@ import { isPastVisibleLimit, statutoryFindingChangeKey, statutoryPublishKey } fr
 import type { StatutoryFindingPeriod } from "./findings-list";
 import { memoizedReader } from "./read-memo";
 import type { StatutoryDomain } from "../threshold-catalog";
+import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
@@ -64,6 +66,19 @@ export function toStatutoryComplianceFinding(
 			: null,
 		blocksPublication: finding.blocksPublication ?? false,
 	};
+}
+
+/** Projections of `findings` in order, one work restriction (several may be told on one shift) once. */
+export function toStatutoryComplianceFindings(
+	findings: readonly StatutoryFinding[],
+): StatutoryComplianceFinding[] {
+	const told = new Set<string>();
+	return findings.map(toStatutoryComplianceFinding).filter((projected) => {
+		if (projected.domain !== "work_restriction") return true;
+		if (told.has(projected.findingId)) return false;
+		told.add(projected.findingId);
+		return true;
+	});
 }
 
 async function runContributors(
@@ -144,9 +159,31 @@ export async function evaluateStatutoryScheduleWindow(
 	const findings: StatutoryComplianceFinding[] = [];
 	const publishKeys: string[] = [];
 	const periods: (StatutoryFindingPeriod | null)[] = [];
-	for (const finding of await evaluateStatutoryFindings(db, request, contributors)) {
-		if (isLiftedWorkRestriction(finding)) continue;
+	const evaluated = (await evaluateStatutoryFindings(db, request, contributors)).filter(
+		(finding) => !isLiftedWorkRestriction(finding),
+	);
+	// Work outside the window that loses its exception is told on the window's planned work (#2120).
+	const toldElsewhere = evaluated
+		.filter((finding) => finding.subjectWithheld)
+		.flatMap((finding) =>
+			onTakingWork(
+				finding,
+				({ workDays }) =>
+					workDays.start < request.window.endExclusive &&
+					request.window.start < workDays.endExclusive,
+			),
+		)
+		.filter((finding) => !finding.subjectWithheld);
+	const told = new Set<string>();
+	for (const finding of [
+		...evaluated.filter((candidate) => !candidate.subjectWithheld),
+		...toldElsewhere,
+	]) {
 		const projected = toStatutoryComplianceFinding(finding);
+		if (projected.domain === "work_restriction") {
+			if (told.has(projected.findingId)) continue;
+			told.add(projected.findingId);
+		}
 		findings.push(projected);
 		publishKeys.push(statutoryPublishKey(projected, finding));
 		periods.push(schedulingPeriodOf(finding));
@@ -177,8 +214,8 @@ export async function addedStatutoryScheduleFindings(
 	},
 	contributors: readonly StatutoryScheduleContributor[] = statutoryScheduleContributors,
 ): Promise<Map<string, StatutoryComplianceFinding[]>> {
-	const added = new Map<string, StatutoryComplianceFinding[]>();
-	if (contributors.length === 0 || request.employeeIds.length === 0) return added;
+	if (contributors.length === 0 || request.employeeIds.length === 0) return new Map();
+	const added = new Map<string, StatutoryFinding[]>();
 
 	const proposedShifts = request.employeeIds.map((employeeId) => ({
 		employeeId,
@@ -209,9 +246,20 @@ export async function addedStatutoryScheduleFindings(
 		// read from the finding itself, and only that it does is told.
 		const after = isWorkRestrictionFinding(finding) ? finding : projected;
 		if (before && !deepensBreachedLimit(before, after)) continue;
-		added.set(finding.employeeId, [...(added.get(finding.employeeId) ?? []), projected]);
+		added.set(finding.employeeId, [...(added.get(finding.employeeId) ?? []), finding]);
 	}
-	return added;
+	// A proposal that takes a substitute day is what conflicts, not the work it was taken from (#2120).
+	const proposal = proposedShiftSubjectKey(request.proposedShift);
+	return new Map(
+		[...added].map(([employeeId, findings]) => [
+			employeeId,
+			toStatutoryComplianceFindings(
+				findings.flatMap((finding) =>
+					onTakingWork(finding, ({ subjectKey }) => subjectKey === proposal),
+				),
+			),
+		]),
+	);
 }
 
 /**

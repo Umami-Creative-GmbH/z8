@@ -54,6 +54,38 @@ export function coveredMinutes(spans: readonly WorkSpan[]): number {
 	return total / 60_000;
 }
 
+/**
+ * `work` without what is only planned in shifts that do not count (drafts not going live): their time
+ * ahead. What was recorded in their time still belongs to them, as everywhere, so that it keeps its
+ * subject and what was acknowledged for it. Work she is clocked in on counts until `now`.
+ */
+export function withoutUncountedPlans(
+	work: readonly YouthWorkInterval[],
+	input: {
+		/** `shift:<id>` of the shifts that count. */
+		readonly counted: ReadonlySet<string>;
+		readonly now: Instant;
+		/** The working minutes of time she is clocked in for. */
+		readonly workMinutes: (grossMinutes: number, start: Instant) => number;
+	},
+): YouthWorkInterval[] {
+	return work.flatMap((piece): YouthWorkInterval[] => {
+		if (piece.recorded || input.counted.has(shiftRefOf(piece))) return [piece];
+		if (!piece.inProgress) return [];
+		if (!piece.plannedShift) return [piece];
+		const end = laterInstant(input.now, piece.start);
+		const gross = piece.start.until(end).total({ unit: "minutes" });
+		return [
+			{
+				...piece,
+				end,
+				workMinutes: input.workMinutes(gross, piece.start),
+				stillScheduled: undefined,
+			},
+		];
+	});
+}
+
 /** The pieces of each shift, with the work recorded for it, or of work without a shift; in start order. */
 export function workBySubject(
 	intervals: readonly YouthWorkInterval[],

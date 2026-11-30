@@ -18,6 +18,10 @@ import {
 	StaffingSuggestionService,
 	StaffingSuggestionServiceLive,
 } from "@/lib/effect/services/staffing-suggestion.service";
+import {
+	ShiftRequestService,
+	ShiftRequestServiceLive,
+} from "@/lib/effect/services/shift-request.service";
 import { WorkPolicyServiceLive } from "@/lib/effect/services/work-policy.service";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { shiftDateBounds } from "@/lib/scheduling/shift-date";
@@ -120,6 +124,10 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 	// A preset's holidays hold their categories.
 	const cleanup = async () => {
 		await admin.query("delete from holiday_preset where organization_id like 't2120-org-%'");
+		await admin.query(
+			`delete from shift_request where shift_id in
+			 (select id from shift where organization_id like 't2120-org-%')`,
+		);
 		await fx.cleanup();
 	};
 	beforeEach(async () => {
@@ -239,7 +247,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 	/** A holiday calendar for March, assigned to a team (a worksite's) or an employee. */
 	const calendar = async (
 		target: { teamId: string } | { employeeId: string },
-		...days: { day: number; categoryType?: string; holidayType?: string }[]
+		...days: { day: number; categoryType?: string; holidayType?: string; durationDays?: number }[]
 	) => {
 		const presetId = randomUUID();
 		await admin.query(
@@ -247,7 +255,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			 values ($1, $2, 'Calendar', 'DE', $3, $4, now())`,
 			[presetId, org.id, presetId.slice(0, 8), owner.userId],
 		);
-		for (const { day, categoryType, holidayType } of days) {
+		for (const { day, categoryType, holidayType, durationDays } of days) {
 			const categoryId = categoryType ? randomUUID() : null;
 			if (categoryId) {
 				await admin.query(
@@ -257,9 +265,10 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				);
 			}
 			await admin.query(
-				`insert into holiday_preset_holiday (preset_id, name, month, day, holiday_type, category_id)
-				 values ($1, $2, 3, $3, $4, $5)`,
-				[presetId, `Day ${day}`, day, holidayType ?? null, categoryId],
+				`insert into holiday_preset_holiday
+				   (preset_id, name, month, day, holiday_type, category_id, duration_days)
+				 values ($1, $2, 3, $3, $4, $5, $6)`,
+				[presetId, `Day ${day}`, day, holidayType ?? null, categoryId, durationDays ?? 1],
 			);
 		}
 		const teamId = "teamId" in target ? target.teamId : null;
@@ -270,6 +279,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			 values ($1, $2, $3, $4, $5, $6, now())`,
 			[presetId, org.id, teamId ? "team" : "employee", teamId, employeeId, owner.userId],
 		);
+		return presetId;
 	};
 	const edit = (who: FixtureEmployee, id: string, date: string, from: string, to: string) =>
 		upsertShift({
@@ -405,6 +415,30 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				"2027-03-22",
 				"2027-03-23",
 				"2027-03-24",
+			]);
+		});
+
+		it("count on the days their calendar is assigned for alone, each assignment's together", async () => {
+			const { employee, teamId } = await onTeam("assigned-days");
+			const presetId = await calendar({ teamId }, { day: 15, durationDays: 5 });
+			await admin.query(
+				"update holiday_preset_assignment set effective_until = '2027-03-16 23:59:59.999' where preset_id = $1",
+				[presetId],
+			);
+			await admin.query(
+				`insert into holiday_preset_assignment
+				   (preset_id, organization_id, assignment_type, employee_id, effective_from, created_by, updated_at)
+				 values ($1, $2, 'employee', $3, '2027-03-18 00:00:00', $4, now())`,
+				[presetId, org.id, employee.employeeId, owner.userId],
+			);
+			for (const day of [15, 16, 17, 18, 19, 20]) {
+				await shift(employee, "09:00", "12:00", { date: `2027-03-${day}` });
+			}
+			expect((await restrictions()).map(([, , day]) => day)).toEqual([
+				"2027-03-15",
+				"2027-03-16",
+				"2027-03-18",
+				"2027-03-19",
 			]);
 		});
 
@@ -680,11 +714,185 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			expect(JSON.stringify(refused)).not.toMatch(REVEALING);
 		});
 
+		describe("of work recorded without a shift", () => {
+			/** Thursday, 4 March, a holiday, worked without a shift and acknowledged; Saturday is free. */
+			const workedHoliday = async (label: string) => {
+				const employee = await limited(label);
+				await calendar({ employeeId: employee.employeeId }, { day: 4 });
+				clock.now = "2027-03-05T16:00:00Z";
+				for (const day of [1, 2, 3, 5]) {
+					await seed.work(org, employee, `2027-03-0${day}`, "09:00", 180);
+				}
+				const { id } = await seed.work(org, employee, "2027-03-04", "09:00", 180);
+				expect(await acknowledge(`work:${id}`)).toMatchObject({ success: true });
+				return { employee, work: `work:${id}` };
+			};
+			const SATURDAY = { startDate: "2027-03-06", endDateExclusive: "2027-03-07" };
+
+			it("is not taken by a publication, but by no other draft", async () => {
+				const { employee } = await workedHoliday("unplanned");
+				await shift(employee, "09:00", "12:00", { date: "2027-03-08" });
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				expect(
+					await publish({ startDate: "2027-03-08", endDateExclusive: "2027-03-09" }),
+				).toMatchObject(PUBLISHED);
+				for (const range of [SATURDAY, RANGE]) {
+					const refused = await publish(range);
+					expect(refused).toMatchObject(REFUSED);
+					expect(JSON.stringify(refused)).not.toMatch(REVEALING);
+					expect(await shiftStatus(saturday)).toBe("draft");
+				}
+			});
+
+			it("is not taken by an edit, nor by an approved request", async () => {
+				const { employee } = await workedHoliday("moved");
+				const monday = await shift(employee, "09:00", "12:00", {
+					date: "2027-03-08",
+					status: "published",
+				});
+				expect(await edit(employee, monday, "2027-03-06", "09:00", "12:00")).toMatchObject(REFUSED);
+				expect(await edit(employee, monday, "2027-03-09", "09:00", "12:00")).toMatchObject({
+					success: true,
+				});
+				const approve = async (date: string) => {
+					const open = await shift(employee, "13:00", "15:00", { date, status: "published" });
+					await admin.query("update shift set employee_id = null where id = $1", [open]);
+					const run = <A, E>(effect: Effect.Effect<A, E, ShiftRequestService>) =>
+						Effect.runPromise(
+							effect.pipe(
+								Effect.provide(ShiftRequestServiceLive.pipe(Layer.provide(DatabaseServiceLive))),
+								Effect.result,
+							),
+						);
+					await run(
+						Effect.gen(function* () {
+							const service = yield* ShiftRequestService;
+							return yield* service.requestPickup(org.id, {
+								shiftId: open,
+								requesterId: employee.employeeId,
+							});
+						}),
+					);
+					const { rows } = await admin.query<{ id: string }>(
+						"select id from shift_request where shift_id = $1",
+						[open],
+					);
+					return run(
+						Effect.gen(function* () {
+							const service = yield* ShiftRequestService;
+							return yield* service.approveRequest(org.id, rows[0].id, owner.employeeId);
+						}),
+					);
+				};
+				const refused = await approve("2027-03-06");
+				expect(refused).toMatchObject({ _tag: "Failure" });
+				expect(JSON.stringify(refused)).toMatch(/work restriction/);
+				expect(await approve("2027-03-08")).toMatchObject({ _tag: "Success" });
+			});
+
+			it("is not taken after a draft that was never published was worked", async () => {
+				const employee = await limited("worked-draft");
+				await calendar({ employeeId: employee.employeeId }, { day: 4 });
+				const thursday = await shift(employee, "09:00", "12:00", { date: "2027-03-04" });
+				clock.now = "2027-03-05T16:00:00Z";
+				for (const day of [1, 2, 3, 4, 5]) {
+					await seed.work(org, employee, `2027-03-0${day}`, "09:00", 180);
+				}
+				expect(await acknowledge(`shift:${thursday}`)).toMatchObject({ success: true });
+				const monday = await shift(employee, "09:00", "12:00", {
+					date: "2027-03-08",
+					status: "published",
+				});
+				expect(await edit(employee, monday, "2027-03-06", "09:00", "12:00")).toMatchObject(REFUSED);
+				expect(await edit(employee, monday, "2027-03-09", "09:00", "12:00")).toMatchObject({
+					success: true,
+				});
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				for (const range of [SATURDAY, RANGE]) {
+					const refused = await publish(range);
+					expect(refused).toMatchObject(REFUSED);
+					if (range === SATURDAY) expect(JSON.stringify(refused)).not.toContain(thursday);
+					expect(await shiftStatus(saturday)).toBe("draft");
+				}
+				// Lost anyway: neither the worked draft nor another is locked.
+				await seed.work(org, employee, "2027-03-06", "07:00", 60);
+				expect(await publish()).toMatchObject(PUBLISHED);
+				expect(await shiftStatus(thursday)).toBe("published");
+			});
+
+			it("once lost to recorded work does not lock the week", async () => {
+				const { employee } = await workedHoliday("lost");
+				await seed.work(org, employee, "2027-03-06", "09:00", 60);
+				clock.now = "2027-03-06T11:00:00Z";
+				await shift(employee, "13:00", "15:00", { date: "2027-03-06" });
+				expect(await publish(SATURDAY)).toMatchObject(PUBLISHED);
+			});
+		});
+
+		it("is told planners on the work that takes it, never on the work it was acknowledged for", async () => {
+			const employee = await limited("attributed");
+			const asManager = await asScopedManager(employee);
+			await published(employee, 1, 2, 3, 4, 5);
+			const sunday = await shift(employee, "09:00", "12:00");
+			await acknowledge(`shift:${sunday}`);
+			expect(await publish()).toMatchObject(PUBLISHED);
+			const monday = await shift(employee, "09:00", "12:00", {
+				date: "2027-03-08",
+				status: "published",
+			});
+			const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+			const saturdayOnly = { startDate: "2027-03-06", endDateExclusive: "2027-03-07" };
+			const onSaturday = {
+				finding: {
+					restriction: "no_sunday_holiday_work",
+					subjectKey: `shift:${saturday}`,
+					day: "2027-03-06",
+				},
+				blocksThisPublication: true,
+			};
+			asManager();
+			const summary = await getScheduleComplianceSummary(saturdayOnly);
+			expect(summary).toMatchObject({
+				success: true,
+				data: { statutoryFindings: { items: [onSaturday] } },
+			});
+			const whole = await getScheduleComplianceSummary(RANGE);
+			if (!whole.success) throw new Error(whole.error);
+			// The Sunday is listed as it is without an acknowledgement; what is refused is the Saturday.
+			expect(whole.data.statutoryFindings.items).toMatchObject([
+				onSaturday,
+				{ finding: { subjectKey: `shift:${sunday}` }, blocksThisPublication: false },
+			]);
+			const payloads: unknown[] = [summary];
+			for (const range of [saturdayOnly, RANGE]) {
+				const refused = await publishShifts(range);
+				expect(refused).toMatchObject({
+					...REFUSED,
+					details: { statutoryFindings: { items: [onSaturday] } },
+				});
+				payloads.push(refused);
+			}
+			await remove(saturday);
+			asOwner();
+			payloads.push(await edit(employee, monday, "2027-03-06", "09:00", "12:00"));
+			expect(payloads.at(-1)).toMatchObject(REFUSED);
+			for (const payload of payloads) {
+				expect(JSON.stringify(payload)).not.toContain(sunday);
+				expect(JSON.stringify(payload)).not.toContain(`"day":"${SUNDAY}"`);
+				expect(JSON.stringify(payload)).not.toMatch(REVEALING);
+			}
+		});
+
 		it("is told Staffing as the restriction it takes", async () => {
 			const employee = await limited("candidate");
 			await published(employee, 1, 2, 3, 4, 5);
 			const sunday = await shift(employee, "09:00", "12:00");
 			const warningsOn = async (date: string) => {
+				const warnings = await allWarningsOn(date);
+				expect(warnings).not.toContain(sunday);
+				return warnings;
+			};
+			const allWarningsOn = async (date: string) => {
 				const suggestions = await Effect.runPromise(
 					Effect.gen(function* () {
 						const service = yield* StaffingSuggestionService;
@@ -706,7 +914,10 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			// Not acknowledged: the Sunday is a breach with and without a free Saturday.
 			expect(await warningsOn("2027-03-06")).not.toContain("no_sunday_holiday_work");
 			await acknowledge(`shift:${sunday}`);
-			expect(await warningsOn("2027-03-06")).toContain("no_sunday_holiday_work");
+			const warned = await warningsOn("2027-03-06");
+			expect(warned).toContain("no_sunday_holiday_work");
+			expect(warned).toContain("proposed:2027-03-06");
+			expect(warned).toContain('"day":"2027-03-06"');
 		});
 	});
 
@@ -899,6 +1110,59 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			expect(
 				(await clockOut(employee, "2027-03-04", "12:00", 20)).map((item) => item.restriction),
 			).toEqual(["no_sunday_holiday_work"]);
+		});
+
+		it("warns about work that takes the substitute day of work an exception covered", async () => {
+			const employee = await limited("reverse");
+			await calendar({ employeeId: employee.employeeId }, { day: 4 });
+			clock.now = "2027-03-06T16:00:00Z";
+			for (const day of [1, 2, 3, 5]) {
+				await seed.work(org, employee, `2027-03-0${day}`, "09:00", 180);
+			}
+			const { id } = await seed.work(org, employee, "2027-03-04", "09:00", 180);
+			await acknowledge(`work:${id}`);
+			const warnings = await clockOut(employee, "2027-03-06", "09:00", 60);
+			expect(warnings).toEqual([
+				{
+					type: "work_restriction",
+					restriction: "no_sunday_holiday_work",
+					message:
+						"This work conflicts with a work restriction: no work on Sundays and public holidays.",
+					actualValue: 60,
+					limitValue: 0,
+					severity: "violation",
+				},
+			]);
+			// After a break, whose part told nobody.
+			expect(
+				(await clockOut(employee, "2027-03-06", "11:00", 60)).map((item) => item.restriction),
+			).toEqual(["no_sunday_holiday_work"]);
+		});
+
+		it("warns so also where the acknowledged Sunday is still ahead, and the period starts on it", async () => {
+			const employee = await limited("ahead", SUNDAY, "2027-06-30");
+			await published(employee, 1, 2, 3, 4, 5);
+			const sunday = await shift(employee, "09:00", "12:00", { status: "published" });
+			await acknowledge(`shift:${sunday}`);
+			for (const day of [1, 2, 3, 4]) {
+				await seed.work(org, employee, `2027-03-0${day}`, "09:00", 180);
+			}
+			expect(await clockOut(employee, "2027-03-05", "09:00", 180)).toEqual([]);
+			expect(
+				(await clockOut(employee, "2027-03-06", "09:00", 60)).map((item) => item.restriction),
+			).toEqual(["no_sunday_holiday_work"]);
+			// Planned and worked as planned: the Saturday took the day.
+			expect(await clockOut(employee, "2027-03-05", "09:00", 180)).toEqual([]);
+		});
+
+		it("does not warn about a week whose Sunday no exception covered", async () => {
+			const employee = await limited("uncovered");
+			await published(employee, 1, 2, 3, 4, 5);
+			for (const day of [1, 2, 3, 4, 5]) {
+				await seed.work(org, employee, `2027-03-0${day}`, "09:00", 180);
+			}
+			await shift(employee, "09:00", "12:00", { status: "published" });
+			expect(await clockOut(employee, "2027-03-06", "09:00", 60)).toEqual([]);
 		});
 	});
 });

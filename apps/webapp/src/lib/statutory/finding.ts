@@ -104,6 +104,19 @@ export interface StatutoryFinding<Kind extends string = string> {
 	 */
 	readonly exceptionUnavailable?: boolean;
 	/**
+	 * Where an acknowledged exception is lost with its substitute day (#2120): the work still planned in
+	 * the week. What a change takes the day with is told restricted readers on it.
+	 */
+	readonly substituteDayTakenBy?: readonly {
+		readonly subjectKey: string;
+		readonly workDays: { readonly start: string; readonly endExclusive: string };
+	}[];
+	/**
+	 * True where a finding is reported for that loss alone, outside its own days (#2120): it would not be
+	 * without an acknowledgement, so its subject and days are for org admins only.
+	 */
+	readonly subjectWithheld?: boolean;
+	/**
 	 * True when this finding must stop shift publication (JArbSchG hard limits while the
 	 * organization's `blockJarbschgShiftPublish` is on). Contributors report the raw hard-limit
 	 * block; the scheduling seam lifts it once the finding's acknowledgement is `current` (e.g. an

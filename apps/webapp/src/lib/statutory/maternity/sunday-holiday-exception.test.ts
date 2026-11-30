@@ -2,6 +2,8 @@ import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import type { StatutoryAcknowledgementRecord } from "../acknowledgements";
 import { coveredSundayHolidayFindings } from "./sunday-holiday-exception";
+import { onTakingWork, schedulingPeriodOf } from "./work-restriction";
+import { toStatutoryComplianceFinding } from "../scheduling/evaluate";
 import { sundayHolidayWorkOf } from "./sunday-holiday-work";
 
 const at = (local: string) =>
@@ -87,6 +89,32 @@ describe("the Sunday and public-holiday exception", () => {
 		expect(states(wednesday, [])).toEqual([]);
 		expect(states(wednesday, [acknowledged({ inputFingerprint: "v1:other" })])).toEqual([]);
 		expect(states(wednesday, [acknowledged()])).toEqual([["shift:7", "stale", true]]);
+	});
+
+	it("withholds the work where only its week is judged, and names what takes the day", () => {
+		const record = acknowledged();
+		const saturday = { start: "2027-03-06", endExclusive: "2027-03-07" };
+		const [lost] = coveredSundayHolidayFindings(judgeWork(FULL_WEEK, saturday), [record]);
+		expect(lost.subjectWithheld).toBe(true);
+		const projected = toStatutoryComplianceFinding(lost);
+		expect(projected).toMatchObject({ restriction: "no_sunday_holiday_work" });
+		expect(projected.day).toBeUndefined();
+		expect(JSON.stringify(projected)).not.toContain("shift:7");
+		expect(schedulingPeriodOf(lost)).toBeNull();
+		expect(
+			onTakingWork(lost, ({ subjectKey }) => subjectKey === "shift:6").map(
+				toStatutoryComplianceFinding,
+			),
+		).toMatchObject([{ subjectKey: "shift:6", day: "2027-03-06", blocksPublication: true }]);
+
+		const [own] = coveredSundayHolidayFindings(judgeWork(FULL_WEEK), [record]);
+		expect(toStatutoryComplianceFinding(own)).toMatchObject({
+			subjectKey: "shift:7",
+			day: "2027-03-07",
+		});
+		// Not acknowledged: the week takes nothing from it.
+		const [never] = coveredSundayHolidayFindings(judgeWork(FULL_WEEK), []);
+		expect(onTakingWork(never, () => true)).toEqual([never]);
 	});
 
 	it("blocks what still takes the substitute day of work already done, where the exception is lost", () => {

@@ -83,7 +83,7 @@ describe("Sundays and public holidays", () => {
 					exceptionUnavailable: false,
 				}),
 				onlyThroughItsWeek: false,
-				substituteDayStillTaken: false,
+				substituteDayTakenBy: [],
 			},
 		]);
 	});
@@ -200,7 +200,10 @@ describe("the substitute day of the week", () => {
 		expect(unavailable(week("21:00", "08:00"))).toEqual([false]);
 		expect(unavailable(week("21:01", "08:00"))).toEqual([true]);
 		expect(unavailable(week("21:00", "07:59"))).toEqual([true]);
-		expect(unavailable(week("21:01", "07:59"), { minRestOn: () => null })).toEqual([false]);
+	});
+
+	it("is none while the uninterrupted rest is not known", () => {
+		expect(unavailable(march(1, 7), { minRestOn: () => null })).toEqual([true]);
 	});
 
 	it("is no day a night shift runs into, from the Sunday before the week too", () => {
@@ -295,9 +298,19 @@ describe("planned, running and recorded work", () => {
 					work("shift:s", "2027-03-20T09:00", "2027-03-20T17:00", saturday),
 				],
 				{ holidays: new Set(["2027-03-18"]) },
-			).map((found) => [found.finding.blocksPublication, found.substituteDayStillTaken]);
-		expect(taken({})).toEqual([[false, true]]);
-		expect(taken({ recorded: true })).toEqual([[false, false]]);
+			).map((found) => [found.finding.blocksPublication, found.substituteDayTakenBy]);
+		expect(taken({})).toEqual([
+			[
+				false,
+				[
+					{
+						subjectKey: "shift:s",
+						workDays: { start: "2027-03-20", endExclusive: "2027-03-21" },
+					},
+				],
+			],
+		]);
+		expect(taken({ recorded: true })).toEqual([[false, []]]);
 	});
 
 	it("keeps the fingerprint while the shift is worked as planned, whatever the week holds", () => {
