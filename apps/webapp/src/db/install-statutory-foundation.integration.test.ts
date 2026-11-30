@@ -5,6 +5,8 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
+ * #2116: `db:push` re-applies migration 0366 for the guard that keeps willingness events append-only;
+ * migration 0365 (protection records) has nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -12,6 +14,8 @@ import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	employeeApprenticeRelease,
+	employeeMaternityProtection,
+	employeeMaternityWillingnessEvent,
 	employeeStatutoryOffset,
 	employeeStudyPeriod,
 	organizationStatutoryPreference,
@@ -81,6 +85,44 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		const upgraded = await snapshot();
 		expect(upgraded.constraints).toHaveLength(5);
 		expect(upgraded.releaseOverlap).toContain("pre_exam_day");
+	});
+
+	it("restores the guard that keeps willingness events append-only (#2116)", async () => {
+		async function guard() {
+			const { rows } = await pool.query<{ trigger: string; body: string; tgenabled: string }>(
+				`SELECT pg_get_triggerdef(t.oid) AS trigger, p.prosrc AS body, t.tgenabled
+				 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+				 WHERE NOT t.tgisinternal
+					AND t.tgrelid = 'public.employee_maternity_willingness_event'::regclass`,
+			);
+			return rows;
+		}
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.trigger).toContain("BEFORE DELETE OR UPDATE");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_maternity_willingness_event"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("declares in Drizzle every index the migrations create on maternity protection tables (#2116)", async () => {
+		for (const table of [employeeMaternityProtection, employeeMaternityWillingnessEvent]) {
+			const config = getTableConfig(table);
+			const { rows } = await pool.query<{ relname: string }>(
+				`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+				 WHERE i.indrelid = to_regclass($1) AND NOT i.indisprimary ORDER BY c.relname`,
+				[`public.${config.name}`],
+			);
+			expect(config.indexes.map((index) => index.config.name).sort(), config.name).toEqual(
+				rows.map((row) => row.relname),
+			);
+		}
 	});
 
 	describe("migration 0335 (#1993)", () => {
@@ -325,6 +367,8 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ conname: string }>(
@@ -350,6 +394,8 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ column_name: string }>(

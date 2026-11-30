@@ -5,7 +5,8 @@
  * - **`entries`**: rows about the employee (`employee_id` is them, the
  *   audited entity is their employee record, or it is one of their own
  *   records: time entries, work periods, absences, requests, period
- *   submissions, expense reports and claims), with who acted, the change and
+ *   submissions, expense reports and claims, maternity protection records and
+ *   willingness events), with who acted, the change and
  *   its context. Another actor's IP address, user agent and email never go in;
  *   stored-object references inside the JSON are removed.
  * - **`actions_on_others`**: everything the employee did that is not about
@@ -38,6 +39,8 @@ import {
 	customFieldDefinition,
 	employee,
 	employeeDocument,
+	employeeMaternityProtection,
+	employeeMaternityWillingnessEvent,
 	periodSubmission,
 	timeEntry,
 	travelExpenseClaim,
@@ -48,6 +51,7 @@ import {
 } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { PERSONNEL_FILE_AUDIT_ENTITY_TYPE } from "@/lib/personnel-file/audit";
+import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
 import { isUuid } from "@/lib/validations/uuid";
 import {
 	type CollectedCategory,
@@ -223,6 +227,11 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
 	AuditAction.EMERGENCY_CONTACTS_CHANGED,
 	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
+	// Maternity protection (#2115, #2116): a record or event id only, and the employee reads both anyway.
+	AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
+	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
+	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
+	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
@@ -523,6 +532,15 @@ function ownedRecordSources(
 				owner: string | null;
 			}>,
 	});
+	// Read only for rows on protected employees, so a failure must not repeat the ids (#2115). `ownedBy`
+	// binds the exported employee alone, in every export.
+	const maternityProtection = (...source: Parameters<typeof inOrganization>): OwnedRecordSource => {
+		const records = inOrganization(...source);
+		return {
+			...records,
+			owners: (ids) => withoutBoundValues("auditedRecordOwners", () => records.owners(ids)),
+		};
+	};
 	const absenceInOrganization = and(
 		eq(employee.id, absenceEntry.employeeId),
 		eq(employee.organizationId, organizationId),
@@ -573,6 +591,17 @@ function ownedRecordSources(
 			id: travelExpenseClaim.id,
 			owner: travelExpenseClaim.employeeId,
 			organizationId: travelExpenseClaim.organizationId,
+		}),
+		// Their audit rows name no employee (#2115, #2116): only the record or event says whose it is.
+		maternityProtection(["statutory_context"], employeeMaternityProtection, {
+			id: employeeMaternityProtection.id,
+			owner: employeeMaternityProtection.employeeId,
+			organizationId: employeeMaternityProtection.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityWillingnessEvent, {
+			id: employeeMaternityWillingnessEvent.id,
+			owner: employeeMaternityWillingnessEvent.employeeId,
+			organizationId: employeeMaternityWillingnessEvent.organizationId,
 		}),
 	];
 }

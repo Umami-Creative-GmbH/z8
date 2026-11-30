@@ -380,7 +380,7 @@ export const employeeMaternityProtection = pgTable(
 /**
  * Willingness events (#2116, migration 0366): the employee's declarations and revocations for a
  * waivable work-ban period, append-only (a trigger refuses an update, and a delete that is not a
- * cascade). `sequence` is the recording order.
+ * cascade; `db:push` re-applies it like 0333's). `sequence` is the recording order.
  */
 export const employeeMaternityWillingnessEvent = pgTable(
 	"employee_maternity_willingness_event",
