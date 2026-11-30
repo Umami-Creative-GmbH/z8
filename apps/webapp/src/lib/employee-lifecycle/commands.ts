@@ -1105,6 +1105,7 @@ async function correctPastDepartureDate(
 								onCallHoursKind: finalTerm.onCallHoursKind,
 								onCallWeeklyMinutes: finalTerm.onCallWeeklyMinutes,
 								onCallDailyMinutes: finalTerm.onCallDailyMinutes,
+								onCallFrame: finalTerm.onCallFrame,
 								migratedLegacyTerms: finalTerm.migratedLegacyTerms,
 								hourlyRate: finalTerm.hourlyRate,
 								currency: finalTerm.currency,

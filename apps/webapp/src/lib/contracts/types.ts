@@ -2,6 +2,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -137,6 +138,11 @@ export interface ResolvedOnCallTerms {
 	readonly callInMinBandMinutes: number | null;
 	readonly callInMaxBandMinutes: number | null;
 	readonly dailyMinutes: number | null;
+	/**
+	 * Employer-defined § 12 Abs. 3 TzBfG on-call frame in canonical slot order; `[]` = not recorded.
+	 * Slot times are wall-clock minutes in the organization timezone.
+	 */
+	readonly frame: OnCallFrame;
 	readonly statutoryMinDailyMinutes: number;
 }
 

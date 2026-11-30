@@ -17,6 +17,7 @@ import {
 } from "@/app/[locale]/(app)/settings/contracts/bulk-actions";
 import { listTeams } from "@/app/[locale]/(app)/settings/teams/actions";
 import { ExternalContractorBadge } from "@/components/engagement/engagement-kind-ui";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -498,6 +499,7 @@ export function ContractsBulkCsvTab({
 			clearBulkPreview();
 			setSelectedBatchId(receipt.batch.id);
 			void queryClient.invalidateQueries({ queryKey: ["contracts", "batches", organizationId] });
+			void invalidateOnCallViews(queryClient, organizationId);
 		},
 		onError: (err) => {
 			toast.error(
@@ -591,6 +593,7 @@ export function ContractsBulkCsvTab({
 			setCsvText("");
 			setSelectedBatchId(receipt.batch.id);
 			void queryClient.invalidateQueries({ queryKey: ["contracts", "batches", organizationId] });
+			void invalidateOnCallViews(queryClient, organizationId);
 		},
 		onError: (err) => {
 			toast.error(

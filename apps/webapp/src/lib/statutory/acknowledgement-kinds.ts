@@ -14,6 +14,8 @@ export const statutoryAcknowledgementKindDomains = {
 	working_student_over_20h_week: "working_student",
 	/** #1992: employee voluntarily agreed to a call-in with less than 4 full days' notice. */
 	on_call_short_notice_agreement: "on_call",
+	/** #2134: employee voluntarily agreed to a published call outside the on-call frame. */
+	on_call_outside_frame_agreement: "on_call",
 	/** #1993: a configured JArbSchG statutory sector exception (night, weekend, holiday work). */
 	jarbschg_sector_exception: "youth_protection",
 	/** #2022: a reviewed minor contractor engagement (§ 1 Abs. 1 Nr. 3 JArbSchG). */

@@ -7,9 +7,11 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
+import { statutoryAcknowledgementSubjectOf } from "../acknowledgements";
+import { acknowledgeOnCallShortNotice } from "./acknowledge";
 import { evaluateOnCallFindings } from "./monitor";
 import { localInstant, onCallFixture } from "./__tests__/on-call-fixture";
-import { loadOnCallEmployeeStatus } from "./views";
+import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./views";
 
 describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -1290,7 +1292,8 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const week11 = { start: "2026-03-09", endExclusive: "2026-03-16" };
 			const workersFindings = async () =>
 				(await findingsOf(org, null, week11, now)).filter(
-					([employeeId]) => employeeId === worker.employeeId,
+					([employeeId, kind]) =>
+						employeeId === worker.employeeId && kind !== "on_call_frame_unrecorded",
 				);
 			const before = await workersFindings();
 			// Sunday's two planned hours are in 2026-W11; Monday's hour, worked too, is in 2026-W12.
@@ -1298,6 +1301,616 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 
 			await onCall.openWork(org, colleague, { date: "2026-03-25", startTime: "08:00" });
 			expect(await workersFindings()).toEqual(before);
+		});
+	});
+
+	describe("on-call frame not recorded (§ 12 Abs. 3 TzBfG)", () => {
+		/** Two weeks, 2026-W10 and W11, judged on Wednesday of the first. */
+		const WINDOW = { start: "2026-03-02", endExclusive: "2026-03-16" };
+		const NOW = Temporal.Instant.from("2026-03-04T10:00:00Z");
+		const FRAME = [{ weekday: 1, startMinute: 8 * 60, endMinute: 18 * 60 }];
+
+		async function unrecorded(organizationId: string, window = WINDOW) {
+			return (
+				await evaluateOnCallFindings(db, {
+					organizationId,
+					timezone: "Europe/Berlin",
+					window,
+					now: NOW,
+				})
+			)
+				.filter((f) => f.kind === "on_call_frame_unrecorded")
+				.map((f) => ({
+					employeeId: f.employeeId,
+					subjectKey: f.subjectKey,
+					periodStart: f.periodStart,
+					periodEnd: f.periodEnd,
+				}));
+		}
+
+		it("raises one informational notice per unrecorded terms period, with or without shifts", async () => {
+			const org = await onCall.organization("a");
+			const planned = await fx.employee(org, "planned", { contractType: "hourly" });
+			const idle = await fx.employee(org, "idle", { contractType: "hourly" });
+			const plannedTerms = await onCall.onCallTerms(org, planned, { kind: "unspecified" });
+			const idleTerms = await onCall.onCallTerms(org, idle, { kind: "unspecified" });
+			for (const date of ["2026-03-03", "2026-03-07", "2026-03-12"]) {
+				await onCall.shift(org, {
+					employeeId: planned.employeeId,
+					date,
+					startTime: "09:00",
+					endTime: "13:00",
+					publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+				});
+			}
+
+			const findings = (
+				await evaluateOnCallFindings(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					window: WINDOW,
+					now: NOW,
+				})
+			).filter((f) => f.kind === "on_call_frame_unrecorded");
+
+			expect(findings.map((f) => [f.employeeId, f.subjectKey]).toSorted()).toEqual(
+				[
+					[planned.employeeId, `terms:${plannedTerms}`],
+					[idle.employeeId, `terms:${idleTerms}`],
+				].toSorted(),
+			);
+			for (const finding of findings) {
+				expect(finding).toMatchObject({
+					domain: "on_call",
+					severity: "info",
+					legalReference: "§ 12 Abs. 3 TzBfG",
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-16",
+					acknowledgementKind: null,
+					adminDetail: null,
+				});
+			}
+		});
+		it("raises one notice for each successive unrecorded period, none for recorded terms", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			const first = await onCall.onCallTerms(org, worker, {
+				kind: "unspecified",
+				until: "2026-03-05",
+			});
+			await onCall.onCallTerms(org, worker, {
+				kind: "unspecified",
+				from: "2026-03-05",
+				until: "2026-03-10",
+				frame: FRAME,
+			});
+			const third = await onCall.onCallTerms(org, worker, {
+				kind: "minimum",
+				weeklyMinutes: 600,
+				from: "2026-03-10",
+			});
+			await onCall.shift(org, {
+				employeeId: worker.employeeId,
+				date: "2026-03-11",
+				startTime: "09:00",
+				endTime: "13:00",
+				publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+			});
+
+			expect(await unrecorded(org.id)).toEqual([
+				{
+					employeeId: worker.employeeId,
+					subjectKey: `terms:${first}`,
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-05",
+				},
+				{
+					employeeId: worker.employeeId,
+					subjectKey: `terms:${third}`,
+					periodStart: "2026-03-10",
+					periodEnd: "2026-03-16",
+				},
+			]);
+		});
+
+		it("raises no notice for a contractor on on-call terms", async () => {
+			const org = await onCall.organization("a");
+			const contractor = await fx.employee(org, "contractor", { contractType: "hourly" });
+			await fx.stint(contractor, "contractor", "2024-12-31T23:00:00Z");
+			await onCall.onCallTerms(org, contractor, { kind: "unspecified" });
+			const employee = await fx.employee(org, "employee", { contractType: "hourly" });
+			const employeeTerms = await onCall.onCallTerms(org, employee, { kind: "unspecified" });
+
+			expect((await unrecorded(org.id)).map((f) => f.subjectKey)).toEqual([
+				`terms:${employeeTerms}`,
+			]);
+		});
+
+		it("clears once a frame is recorded or the period leaves the window", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			const ended = await onCall.onCallTerms(org, worker, {
+				kind: "unspecified",
+				until: "2026-03-09",
+			});
+			const current = await onCall.onCallTerms(org, worker, {
+				kind: "unspecified",
+				from: "2026-03-09",
+			});
+			expect((await unrecorded(org.id)).map((f) => f.subjectKey)).toEqual([
+				`terms:${ended}`,
+				`terms:${current}`,
+			]);
+
+			// A later window no longer reaches the ended terms.
+			expect(
+				(await unrecorded(org.id, { start: "2026-03-09", endExclusive: "2026-03-23" })).map(
+					(f) => f.subjectKey,
+				),
+			).toEqual([`terms:${current}`]);
+
+			await admin.query(`UPDATE employee_employment_history SET on_call_frame = $2 WHERE id = $1`, [
+				current,
+				JSON.stringify(FRAME),
+			]);
+			expect((await unrecorded(org.id)).map((f) => f.subjectKey)).toEqual([`terms:${ended}`]);
+		});
+
+		it("ends the notice's period at a mid-window conversion to a contractor", async () => {
+			const org = await onCall.organization("a");
+			const converted = await fx.employee(org, "converted", { contractType: "hourly" });
+			const employeeStint = await fx.stint(converted, "employee", "2024-12-31T23:00:00Z");
+			const conversion = localInstant("2026-03-10", "00:00", org.timezone).toString();
+			await fx.endStint(employeeStint, conversion);
+			await fx.stint(converted, "contractor", conversion);
+			const terms = await onCall.onCallTerms(org, converted, { kind: "unspecified" });
+
+			expect(await unrecorded(org.id)).toEqual([
+				{
+					employeeId: converted.employeeId,
+					subjectKey: `terms:${terms}`,
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-10",
+				},
+			]);
+			// Once only contractor days are left in the window, nothing is missing any more.
+			expect(await unrecorded(org.id, { start: "2026-03-10", endExclusive: "2026-03-23" })).toEqual(
+				[],
+			);
+		});
+
+		it("ends the notice's period when the employment ends inside the window", async () => {
+			const org = await onCall.organization("a");
+			const leaver = await fx.employee(org, "leaver", { contractType: "hourly" });
+			const employmentPeriodId = await fx.stint(
+				leaver,
+				"employee",
+				"2024-12-31T23:00:00Z",
+				localInstant("2026-03-07", "00:00", org.timezone).toString(),
+			);
+			const terms = await onCall.onCallTerms(org, leaver, {
+				kind: "unspecified",
+				employmentPeriodId,
+			});
+
+			expect(await unrecorded(org.id)).toEqual([
+				{
+					employeeId: leaver.employeeId,
+					subjectKey: `terms:${terms}`,
+					periodStart: "2026-03-02",
+					periodEnd: "2026-03-07",
+				},
+			]);
+		});
+
+		it("takes no acknowledgement: the server refuses while only the notice is open", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			// From next week on, so no week below the band is judged yet.
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-03-09" });
+			const shiftId = await onCall.shift(org, {
+				employeeId: worker.employeeId,
+				date: "2026-03-12",
+				startTime: "09:00",
+				endTime: "13:00",
+				publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+			});
+			const items = await listOnCallReviewItems(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now: NOW,
+			});
+			expect(items.map((item) => item.finding.kind)).toEqual(["on_call_frame_unrecorded"]);
+			const [{ finding: notice }] = items;
+
+			expect(statutoryAcknowledgementSubjectOf(notice)).toBeNull();
+			await expect(
+				acknowledgeOnCallShortNotice(db, {
+					organizationId: org.id,
+					actorUserId: org.plannerUserId,
+					shiftId,
+					expectedFingerprint: notice.inputFingerprint,
+					reason: "Dismiss the notice",
+					now: NOW,
+				}),
+			).rejects.toMatchObject({ refusal: "on_call_notice_finding_not_open" });
+			const { rows } = await admin.query(
+				`SELECT id FROM contract_review_acknowledgement WHERE employee_id = $1`,
+				[worker.employeeId],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("gives reviewers the terms' own dates, which do not move with the window", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", until: "2026-03-09" });
+			await onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-03-09" });
+			const notices = async (now: Temporal.Instant) =>
+				(
+					await listOnCallReviewItems(db, {
+						organizationId: org.id,
+						timezone: org.timezone,
+						now,
+					})
+				).filter((item) => item.finding.kind === "on_call_frame_unrecorded");
+
+			const today = await notices(NOW);
+			const tomorrow = await notices(NOW.add({ hours: 24 }));
+
+			expect(today.map((item) => item.terms)).toEqual([
+				{ validFrom: "2025-01-01", validUntil: "2026-03-09" },
+				{ validFrom: "2026-03-09", validUntil: null },
+			]);
+			const stable = (items: typeof today) =>
+				items.map(({ terms, finding }) => [finding.id, finding.inputFingerprint, terms]);
+			expect(stable(tomorrow)).toEqual(stable(today));
+			// Findings on weeks and shifts carry no terms.
+			const others = (
+				await listOnCallReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: NOW,
+				})
+			).filter((item) => item.finding.kind !== "on_call_frame_unrecorded");
+			expect(others.length).toBeGreaterThan(0);
+			expect(others.every((item) => item.terms === null)).toBe(true);
+		});
+
+		it("lists the notice for review without an acknowledgement until a frame is recorded", async () => {
+			const org = await onCall.organization("a");
+			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+			const terms = await onCall.onCallTerms(org, worker, { kind: "unspecified" });
+			const notices = async () =>
+				(
+					await listOnCallReviewItems(db, {
+						organizationId: org.id,
+						timezone: org.timezone,
+						now: NOW,
+					})
+				)
+					.filter((item) => item.finding.kind === "on_call_frame_unrecorded")
+					.map((item) => ({
+						employeeId: item.employeeId,
+						subjectKey: item.finding.subjectKey,
+						severity: item.finding.severity,
+						acknowledgementKind: item.finding.acknowledgementKind,
+					}));
+
+			expect(await notices()).toEqual([
+				{
+					employeeId: worker.employeeId,
+					subjectKey: `terms:${terms}`,
+					severity: "info",
+					acknowledgementKind: null,
+				},
+			]);
+
+			await admin.query(`UPDATE employee_employment_history SET on_call_frame = $2 WHERE id = $1`, [
+				terms,
+				JSON.stringify(FRAME),
+			]);
+			expect(await notices()).toEqual([]);
+		});
+	});
+
+	describe("calls outside the on-call frame (§ 12 Abs. 3 Satz 2 TzBfG)", () => {
+		const NOW = Temporal.Instant.from("2026-03-04T10:00:00Z");
+		const ANNOUNCED = Temporal.Instant.from("2026-02-01T09:00:00Z");
+		const slot = (weekday: number, start: number, end: number) => ({
+			weekday,
+			startMinute: start * 60,
+			endMinute: end * 60,
+		});
+		/** Saturday 08:00–14:00; 2026-03-07 is a Saturday. */
+		const SATURDAY = [slot(6, 8, 14)];
+
+		async function evaluate(
+			organizationId: string,
+			window = { start: "2026-03-02", endExclusive: "2026-03-16" },
+		) {
+			return evaluateOnCallFindings(db, {
+				organizationId,
+				timezone: "Europe/Berlin",
+				window,
+				now: NOW,
+			});
+		}
+		async function outsideFrame(...args: Parameters<typeof evaluate>) {
+			return (await evaluate(...args)).filter((f) => f.kind === "on_call_outside_frame");
+		}
+		async function worker(frame?: readonly ReturnType<typeof slot>[]) {
+			const org = await onCall.organization("a");
+			const who = await fx.employee(org, "worker", { contractType: "hourly" });
+			await onCall.onCallTerms(org, who, { kind: "unspecified", frame });
+			return { org, who };
+		}
+		const shiftOf = (
+			org: Awaited<ReturnType<typeof onCall.organization>>,
+			employeeId: string,
+			date: string,
+			startTime: string,
+			endTime: string,
+			more: { status?: "draft" | "published"; assignmentChangedAt?: Temporal.Instant } = {},
+		) =>
+			onCall.shift(org, {
+				employeeId,
+				date,
+				startTime,
+				endTime,
+				publishedAt: more.status === "draft" ? null : ANNOUNCED,
+				...more,
+			});
+
+		it("warns of the elapsed minutes outside the frame, for draft and published shifts", async () => {
+			const { org, who } = await worker([...SATURDAY, slot(1, 8, 14)]);
+			await shiftOf(org, who.employeeId, "2026-03-07", "08:00", "14:00");
+			const partly = await shiftOf(org, who.employeeId, "2026-03-14", "12:00", "15:30");
+			const draft = await shiftOf(org, who.employeeId, "2026-03-09", "14:00", "18:00", {
+				status: "draft",
+			});
+
+			const findings = await outsideFrame(org.id);
+
+			expect(
+				findings
+					.map((f) => [f.subjectKey, f.summary, f.acknowledgementKind] as const)
+					.toSorted((a, b) => (a[1].used?.value ?? 0) - (b[1].used?.value ?? 0)),
+			).toEqual([
+				[
+					`shift:${partly}`,
+					{
+						used: { unit: "minutes", value: 90 },
+						limit: { unit: "minutes", value: 0 },
+						limitDirection: "ceiling",
+					},
+					"on_call_outside_frame_agreement",
+				],
+				[
+					`shift:${draft}`,
+					{
+						used: { unit: "minutes", value: 240 },
+						limit: { unit: "minutes", value: 0 },
+						limitDirection: "ceiling",
+					},
+					// A draft announces nothing the employee could have agreed to.
+					null,
+				],
+			]);
+			expect(findings.find((f) => f.subjectKey === `shift:${partly}`)).toMatchObject({
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				domain: "on_call",
+				severity: "warning",
+				periodStart: "2026-03-14",
+				periodEnd: "2026-03-15",
+				legalReference: "§ 12 Abs. 3 TzBfG",
+				adminDetail: null,
+			});
+			expect(findings.some((f) => f.blocksPublication)).toBe(false);
+		});
+
+		it("raises both findings for a call announced late and placed outside the frame", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const shiftId = await shiftOf(org, who.employeeId, "2026-03-07", "13:00", "17:00", {
+				assignmentChangedAt: Temporal.Instant.from("2026-03-04T09:00:00Z"),
+			});
+
+			expect(
+				(await evaluate(org.id))
+					.filter((f) => f.subjectKey === `shift:${shiftId}`)
+					.map((f) => [f.kind, f.summary.used, f.acknowledgementKind])
+					.toSorted(),
+			).toEqual([
+				[
+					"on_call_outside_frame",
+					{ unit: "minutes", value: 180 },
+					"on_call_outside_frame_agreement",
+				],
+				["on_call_short_notice", { unit: "days", value: 2 }, "on_call_short_notice_agreement"],
+			]);
+		});
+
+		it("judges a call across midnight by the terms of its shift day, Sunday into Monday", async () => {
+			const org = await onCall.organization("a");
+			const who = await fx.employee(org, "worker", { contractType: "hourly" });
+			// Sunday night to Monday morning, until Monday 2026-03-09; then no such slots.
+			await onCall.onCallTerms(org, who, {
+				kind: "unspecified",
+				until: "2026-03-09",
+				frame: [slot(7, 22, 24), slot(1, 0, 6)],
+			});
+			await onCall.onCallTerms(org, who, {
+				kind: "unspecified",
+				from: "2026-03-09",
+				frame: [slot(3, 8, 12)],
+			});
+			await shiftOf(org, who.employeeId, "2026-03-08", "22:00", "06:00");
+			const later = await shiftOf(org, who.employeeId, "2026-03-15", "22:00", "06:00");
+
+			expect(
+				(await outsideFrame(org.id)).map((f) => [f.subjectKey, f.summary.used?.value]),
+			).toEqual([[`shift:${later}`, 480]]);
+		});
+
+		it("measures a DST-change day in elapsed minutes of the organization timezone", async () => {
+			const { org, who } = await worker([slot(7, 1, 4)]);
+			// 02:00–03:00 does not exist on 2026-03-29.
+			await shiftOf(org, who.employeeId, "2026-03-29", "00:00", "05:00");
+
+			expect(
+				(await outsideFrame(org.id, { start: "2026-03-29", endExclusive: "2026-03-30" })).map(
+					(f) => f.summary.used?.value,
+				),
+			).toEqual([120]);
+		});
+
+		it("judges no call while the terms have no frame recorded", async () => {
+			const { org, who } = await worker();
+			await shiftOf(org, who.employeeId, "2026-03-07", "20:00", "23:00");
+
+			const findings = await evaluate(org.id);
+			expect(findings.some((f) => f.kind === "on_call_outside_frame")).toBe(false);
+			expect(findings.some((f) => f.kind === "on_call_frame_unrecorded")).toBe(true);
+		});
+
+		it("judges no contractor, and only the requested organization", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const contractor = await fx.employee(org, "contractor", { contractType: "hourly" });
+			await fx.stint(contractor, "contractor", "2024-12-31T23:00:00Z");
+			await onCall.onCallTerms(org, contractor, { kind: "unspecified", frame: SATURDAY });
+			const otherOrg = await onCall.organization("b");
+			const stranger = await fx.employee(otherOrg, "stranger", { contractType: "hourly" });
+			await onCall.onCallTerms(otherOrg, stranger, { kind: "unspecified", frame: SATURDAY });
+			const own = await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(org, contractor.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(otherOrg, stranger.employeeId, "2026-03-07", "18:00", "22:00");
+
+			expect((await outsideFrame(org.id)).map((f) => f.subjectKey)).toEqual([`shift:${own}`]);
+		});
+
+		it("raises nothing for recorded work, with or without a shift", async () => {
+			const { org, who } = await worker([slot(1, 8, 14), slot(2, 8, 14)]);
+			// Unplanned work on Monday night, and Tuesday's planned call worked past its end.
+			await onCall.work(org, who, { date: "2026-03-02", startTime: "18:00", endTime: "22:00" });
+			await shiftOf(org, who.employeeId, "2026-03-03", "10:00", "14:00");
+			await onCall.work(org, who, { date: "2026-03-03", startTime: "10:00", endTime: "16:00" });
+
+			expect(await outsideFrame(org.id)).toEqual([]);
+		});
+
+		it("judges a planned shift that has ended, however late it was entered", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const day = { start: "2026-02-28", endExclusive: "2026-03-01" };
+			const announced = await shiftOf(org, who.employeeId, "2026-02-28", "18:00", "22:00");
+			const entered = await shiftOf(org, who.employeeId, "2026-02-28", "16:00", "17:00", {
+				assignmentChangedAt: Temporal.Instant.from("2026-03-01T09:00:00Z"),
+			});
+			const draft = await shiftOf(org, who.employeeId, "2026-02-28", "22:00", "23:30", {
+				status: "draft",
+				assignmentChangedAt: ANNOUNCED,
+			});
+
+			const findings = await evaluate(org.id, day);
+			expect(
+				findings
+					.filter((f) => f.kind === "on_call_outside_frame")
+					.map((f) => [f.subjectKey, f.summary.used?.value, f.acknowledgementKind])
+					.toSorted((a, b) => Number(a[1]) - Number(b[1])),
+			).toEqual([
+				[`shift:${entered}`, 60, "on_call_outside_frame_agreement"],
+				[`shift:${draft}`, 90, null],
+				[`shift:${announced}`, 240, "on_call_outside_frame_agreement"],
+			]);
+			// A shift entered after it ended called nobody in: its notice is still not judged.
+			expect(findings.some((f) => f.kind === "on_call_short_notice")).toBe(false);
+		});
+
+		it("shows the employee published calls only, with the minutes but no fingerprint", async () => {
+			const { org, who } = await worker(SATURDAY);
+			await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+			await shiftOf(org, who.employeeId, "2026-03-14", "18:00", "22:00", { status: "draft" });
+
+			const status = await loadOnCallEmployeeStatus(db, {
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				timezone: org.timezone,
+				now: NOW,
+				audience: "restricted",
+				selfView: true,
+				method: "three_months",
+			});
+
+			expect(
+				status.findings
+					.filter((f) => f.kind === "on_call_outside_frame")
+					.map((f) => [f.periodStart, f.summary.used?.value, f.inputFingerprint]),
+			).toEqual([["2026-03-07", 240, null]]);
+		});
+
+		it("lists the finding for review with its agreement state", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const shiftId = await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
+
+			const items = await listOnCallReviewItems(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now: NOW,
+			});
+			expect(
+				items
+					.filter((item) => item.finding.kind === "on_call_outside_frame")
+					.map((item) => [
+						item.finding.subjectKey,
+						item.finding.acknowledgement?.status,
+						item.terms,
+					]),
+			).toEqual([[`shift:${shiftId}`, "none", null]]);
+		});
+
+		it("lists each call's start and end for review, without changing what the agreement covers", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const morning = await shiftOf(org, who.employeeId, "2026-03-07", "05:00", "07:00");
+			const night = await shiftOf(org, who.employeeId, "2026-03-07", "22:00", "02:00");
+			const list = (withNames?: boolean) =>
+				listOnCallReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: NOW,
+					withNames,
+				});
+
+			const items = (await list()).filter((item) => item.finding.kind === "on_call_outside_frame");
+			expect(new Map(items.map((item) => [item.finding.subjectKey, item.call]))).toEqual(
+				new Map([
+					[
+						`shift:${morning}`,
+						{
+							start: "2026-03-07T04:00:00Z",
+							end: "2026-03-07T06:00:00Z",
+							timezone: "Europe/Berlin",
+						},
+					],
+					[
+						`shift:${night}`,
+						{
+							start: "2026-03-07T21:00:00Z",
+							end: "2026-03-08T01:00:00Z",
+							timezone: "Europe/Berlin",
+						},
+					],
+				]),
+			);
+			expect(new Set(items.map((item) => item.finding.inputFingerprint))).toEqual(
+				new Set((await outsideFrame(org.id)).map((finding) => finding.inputFingerprint)),
+			);
+			// Findings judged as a whole week or call carry no call of their own.
+			expect(
+				(await list())
+					.filter((item) => item.finding.kind !== "on_call_outside_frame")
+					.every((item) => item.call === null),
+			).toBe(true);
+			expect((await list(false)).every((item) => item.call === null)).toBe(true);
 		});
 	});
 
@@ -1325,6 +1938,8 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 				}).then((status) =>
 					status.findings
 						.filter((f) => f.periodStart <= "2026-03-07" && f.periodEnd > "2026-03-07")
+						// The terms have no frame recorded; that notice is covered above.
+						.filter((f) => f.kind !== "on_call_frame_unrecorded")
 						.map((f) => [f.kind, f.summary.used?.value])
 						.toSorted(),
 				);
