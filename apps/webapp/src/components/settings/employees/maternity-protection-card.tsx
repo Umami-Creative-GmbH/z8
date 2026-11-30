@@ -317,7 +317,7 @@ function RecordPeriodForm({
 									: field.state.value === "limits"
 										? t(
 												"settings.maternityProtection.form.limitsGuidance",
-												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), at least 11 hours of uninterrupted rest, and no work between 20:00 and 06:00 (until 22:00 with an exception acknowledged in Reviews & Conflicts). Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
+												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), at least 11 hours of uninterrupted rest, no work between 20:00 and 06:00, and none on Sundays and public holidays (exceptions until 22:00 and for Sundays and holidays are acknowledged in Reviews & Conflicts). Public holidays are those assigned to the employee in the holiday settings; without any, only Sundays are judged. Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
 											)
 										: t(
 												"settings.maternityProtection.form.waivableGuidance",

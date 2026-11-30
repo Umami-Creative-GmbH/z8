@@ -1,6 +1,6 @@
 /**
  * Maternity protection at clock-out (#2115, #2117). Runs after the closure has committed and never
- * blocks recording: work in a work-ban period, or past a § 4 or § 5 limit in a limits period, is recorded
+ * blocks recording: work in a work-ban period, or past a § 4 to § 6 limit in a limits period, is recorded
  * like any other, and the clock-out answers with a neutral warning per limit. The employee at
  * clock-out is a restricted reader (spec #2058): a warning says only that the work conflicts with a
  * work restriction, and the operative limit.
@@ -8,23 +8,31 @@
  * Judged is the whole working day the closed work belongs to, not only its last part: a break closes
  * the parts before it without telling anyone, and break enforcement divides the closed work. The § 4
  * limits judge recorded work alone: the days of the working day, the 14 days up to each of them, the
- * calendar month up to them (#2118), and the rest before it. Nothing is written: the org admin finds
+ * calendar month up to them (#2118), and the rest before it. Whether a Sunday or holiday exception covers
+ * the work (#2120) depends on its week's substitute day, so on published shifts still ahead too. Nothing is written: the org admin finds
  * the recorded work in the Maternity protection review domain (`maternity-contributor.ts` judges it as
  * non-blocking findings).
  */
-import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { ComplianceWarning } from "@/lib/effect/services/work-policy.service";
-import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
+import { type EmployeeTime, loadEmployeeTime } from "@/lib/engagement/engagement-stints";
 import type { WorkRestrictionLimit } from "@/lib/scheduling/compliance/types";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryFinding } from "../finding";
+import { loadPublicHolidayDateKeys } from "../holiday-days";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
-import { completedYouthInterval, withPlannedShifts } from "../youth/youth-intervals";
+import {
+	completedYouthInterval,
+	withPlannedShifts,
+	workIntervalsOf,
+} from "../youth/youth-intervals";
 import { loadContractualWeeklyMinutes } from "./contractual-hours";
 import { withEveningExceptions } from "./evening-exception";
 import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
+import { withSundayHolidayExceptions } from "./sunday-holiday-exception";
+import { sundayHolidayWorkOf } from "./sunday-holiday-work";
 import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
 import { isLiftedWorkRestriction, operativeLimitOf } from "./work-restriction";
@@ -53,6 +61,7 @@ export function workRestrictionMessage(
 		min_rest: `at least ${hours} hours of uninterrupted rest`,
 		no_evening_work: "no work after 20:00",
 		no_night_work: "no work between 22:00 and 06:00",
+		no_sunday_holiday_work: "no work on Sundays and public holidays",
 		monthly_average: "no more than the contractual weekly hours on monthly average",
 	};
 	return `This work conflicts with a work restriction: ${limit[restriction]}.`;
@@ -175,10 +184,44 @@ async function judge(
 			intervals,
 		}).filter((finding) => shiftRefs.has(finding.subjectKey)),
 	];
-	// Evening work an exception covers conflicts with nothing (#2119).
-	const restricting = (
-		await withEveningExceptions(db, { organizationId: input.organizationId, timezone }, findings)
-	).filter((finding) => !isLiftedWorkRestriction(finding));
+	const sundayHoliday = {
+		...scope,
+		periods: protection.limits,
+		holidays:
+			(
+				await loadPublicHolidayDateKeys(db, {
+					organizationId: input.organizationId,
+					employeeIds: protection.limits.length > 0 ? [input.employeeId] : [],
+					from: weekAround(firstDay).from,
+					until: weekAround(closedOn.endExclusive).until,
+				})
+			).get(input.employeeId) ?? new Set<string>(),
+		minRestOn: baselines.minRestOn,
+		intervals,
+	};
+	const onRestrictedDays = ({ finding }: { readonly finding: StatutoryFinding }) =>
+		shiftRefs.has(finding.subjectKey);
+	const sundayHolidayWork = sundayHolidayWorkOf(sundayHoliday).some(onRestrictedDays)
+		? sundayHolidayWorkOf({
+				...sundayHoliday,
+				weekWork: await loadWeekWork(db, {
+					...input,
+					timezone,
+					from: weekAround(firstDay).from,
+					until: weekAround(closedOn.endExclusive).until,
+					employeeTime,
+				}),
+			}).filter(onRestrictedDays)
+		: [];
+	// Work an exception covers conflicts with nothing (#2119, #2120).
+	const restricting = [
+		...(await withEveningExceptions(
+			db,
+			{ organizationId: input.organizationId, timezone },
+			findings,
+		)),
+		...(await withSundayHolidayExceptions(db, input.organizationId, sundayHolidayWork)),
+	].filter((finding) => !isLiftedWorkRestriction(finding));
 
 	// The work itself, which she knows; the minutes inside a period would tell its edge.
 	const actualValue = workingDay.reduce(
@@ -201,4 +244,53 @@ async function judge(
 		});
 	}
 	return [...warnings.values()];
+}
+
+/** The days whose work decides the substitute day of a day's week, and a day more on either side. */
+function weekAround(date: string): { readonly from: string; readonly until: string } {
+	const day = parsePlainDate(date);
+	const monday = day.subtract({ days: day.dayOfWeek - 1 });
+	return {
+		from: monday.subtract({ days: 2 }).toString(),
+		until: monday.add({ days: 9 }).toString(),
+	};
+}
+
+/** All work of the days: recorded, also later than the closed work, and published shifts still ahead. */
+async function loadWeekWork(
+	db: Pick<DatabaseClient, "select">,
+	input: ClockOutWork & {
+		readonly timezone: string;
+		readonly from: string;
+		readonly until: string;
+		readonly employeeTime: EmployeeTime;
+	},
+) {
+	const days = {
+		organizationId: input.organizationId,
+		employeeIds: [input.employeeId],
+		from: input.from,
+		until: input.until,
+		employeeTime: input.employeeTime,
+	};
+	const work = await loadYouthWork(db, {
+		...days,
+		timezone: input.timezone,
+		select: "overlapping",
+	});
+	const shifts = await loadYouthShifts(db, {
+		...days,
+		organizationTimezone: input.timezone,
+		// What may never be published takes no substitute day.
+		onlyDrafts: [],
+	});
+	return workIntervalsOf({
+		work: work.get(input.employeeId) ?? [],
+		shifts,
+		now: input.work.end,
+		timezone: input.timezone,
+		// Only where the work lies counts.
+		plannedMinutes: (grossMinutes) => grossMinutes,
+		exact: true,
+	});
 }

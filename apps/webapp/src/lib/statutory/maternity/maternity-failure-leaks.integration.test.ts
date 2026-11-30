@@ -93,6 +93,11 @@ const {
 } = await import("./evening-exception-endings");
 const { acknowledgeEveningException, listEveningExceptions, readEveningExceptionsForExport } =
 	await import("./evening-exception-review");
+const {
+	acknowledgeSundayHolidayException,
+	listSundayHolidayExceptions,
+	readSundayHolidayExceptionsForExport,
+} = await import("./sunday-holiday-exception-review");
 const { withoutBoundValues } = await import("./value-free-failure");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -511,6 +516,59 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			expect(printed(harness.output)).not.toContain(work.id);
 			expect(printed(harness.output)).not.toContain(endingId);
 			expect(printed(harness.output)).not.toMatch(/2027-02-20|2027-02-24|evening_work|refusal|v1:/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable Sunday exception (#2120)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const work = await seed.work(org, employee, "2027-02-21", "09:00", 150);
+			const now = parseInstant(clock.now);
+			const { items } = await listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			const acknowledge = () =>
+				acknowledgeSundayHolidayException(db, {
+					...scope,
+					subjectKey: items[0].subjectKey,
+					periodStart: items[0].periodStart,
+					expectedFingerprint: items[0].inputFingerprint,
+					willingness: true,
+					loneWorkRiskRuledOut: true,
+					arbzgGround: "abs_1_nr_3",
+				});
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(acknowledge, "23514"), "contract_review_acknowledgement");
+			const list = () => listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			await whileTableMissing("contract_review_acknowledgement", async () => {
+				for (const read of [
+					acknowledge,
+					list,
+					() => readSundayHolidayExceptionsForExport(db, scope),
+				]) {
+					await refused(read, "42P01");
+				}
+			});
+			// Holidays are read for protected employees only.
+			await whileTableMissing("holiday_assignment", async () => {
+				for (const read of [acknowledge, list]) await refused(read, "42P01");
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(work.id);
+			expect(printed(harness.output)).not.toContain(employee.employeeId);
+			expect(printed(harness.output)).not.toMatch(/2027-02-21|sunday_holiday_work|abs_1|v1:/);
 		} finally {
 			clock.now = null;
 		}

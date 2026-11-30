@@ -54,6 +54,12 @@ vi.mock("./night-work", async (importOriginal) => ({
 	nightWorkFindingsOf: () => [],
 }));
 
+/** Sunday and holiday work (§ 6) has its own suite; here work lies on any day. */
+vi.mock("./sunday-holiday-work", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./sunday-holiday-work")>()),
+	sundayHolidayWorkOf: () => [],
+}));
+
 const caller = vi.hoisted(() => ({
 	userId: "",
 	organizationId: "",

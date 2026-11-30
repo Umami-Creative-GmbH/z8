@@ -1174,13 +1174,22 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 					"personalDataExport.readme.fields.employment.maternityProtectionRecords.workBanKind",
 					"mandatory or waivable, for a work ban.",
 				),
-				starts_on: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.startsOn", "The first day of the period."),
-				ends_on: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.endsOn", "The last day of the period."),
+				starts_on: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.startsOn",
+					"The first day of the period.",
+				),
+				ends_on: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.endsOn",
+					"The last day of the period.",
+				),
 				voided_at: t(
 					"personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedAt",
 					"When the record was voided, if it was. A voided record no longer applies.",
 				),
-				voided_by: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedBy", "Who voided the record."),
+				voided_by: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedBy",
+					"Who voided the record.",
+				),
 			},
 		},
 		maternity_willingness_events: {
@@ -1225,7 +1234,10 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				"The exceptions from the limit on evening work that an organization admin recorded for you, each for one piece of work.",
 			),
 			fields: {
-				work_day: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.workDay", "The day of the work."),
+				work_day: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.workDay",
+					"The day of the work.",
+				),
 				willingness: t(
 					"personalDataExport.readme.fields.employment.maternityEveningExceptions.willingness",
 					"Whether the admin confirmed that you expressly declared your willingness.",
@@ -1242,8 +1254,46 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 					"personalDataExport.readme.fields.employment.maternityEveningExceptions.applicationReceivedOn",
 					"The day the authority received the complete application.",
 				),
-				acknowledged_at: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedAt", "When it was recorded."),
-				acknowledged_by: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedBy", "Who recorded it."),
+				acknowledged_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedAt",
+					"When it was recorded.",
+				),
+				acknowledged_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedBy",
+					"Who recorded it.",
+				),
+			},
+		},
+		maternity_sunday_holiday_exceptions: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.summary",
+				"The exceptions from the limit on Sunday and public-holiday work that an organization admin recorded for you, each for one piece of work.",
+			),
+			fields: {
+				work_day: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.workDay",
+					"The day of the work.",
+				),
+				willingness: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.willingness",
+					"Whether the admin confirmed that you expressly declared your willingness.",
+				),
+				lone_work_risk_ruled_out: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.loneWork",
+					"Whether the admin confirmed that working alone is no unacceptable risk for you.",
+				),
+				arbzg_ground: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.arbzgGround",
+					"The paragraph and number of § 10 ArbZG that allows the work.",
+				),
+				acknowledged_at: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.acknowledgedAt",
+					"When it was recorded.",
+				),
+				acknowledged_by: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.acknowledgedBy",
+					"Who recorded it.",
+				),
 			},
 		},
 		maternity_evening_exception_endings: {
@@ -1252,14 +1302,26 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				"The authority's decisions recorded for you that end such exceptions.",
 			),
 			fields: {
-				ending_kind: t("personalDataExport.readme.fields.employment.maternityEveningEndings.endingKind", "refusal or provisional_prohibition."),
-				recorded_at: t("personalDataExport.readme.fields.employment.maternityEveningEndings.recordedAt", "When it was recorded. It applies from then on."),
-				recorded_by: t("personalDataExport.readme.fields.employment.maternityEveningEndings.recordedBy", "Who recorded it."),
+				ending_kind: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.endingKind",
+					"refusal or provisional_prohibition.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.recordedAt",
+					"When it was recorded. It applies from then on.",
+				),
+				recorded_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.recordedBy",
+					"Who recorded it.",
+				),
 				withdrawn_at: t(
 					"personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnAt",
 					"When it was withdrawn, if it was. It no longer applies from then on.",
 				),
-				withdrawn_by: t("personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnBy", "Who withdrew it."),
+				withdrawn_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnBy",
+					"Who withdrew it.",
+				),
 			},
 		},
 		private_phone_number: {

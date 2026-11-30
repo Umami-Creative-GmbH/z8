@@ -574,6 +574,40 @@ exception for it, and one recorded after the work was done neither ends nor refu
 published. An ending the authority lifted, or recorded in error, is withdrawn, never edited, and what it
 ended applies again from then on.
 
+**Maternity Sunday and holiday work** (§ 6 Abs. 1):
+No work on Sundays and public holidays on the days of a limits period: the whole local day of the
+organization's calendar zone (the zone shifts are planned in; at clock-out too), in real time across a DST
+change. Of work across midnight only the hours on a restricted day of the period count; a minute is
+work. Z8 knows no half holidays. Breaks count, and a finding is about a shift with the work recorded for
+it, or about work without one, as for night work; it blocks publication while time still scheduled lies on
+such a day. Work from a Sunday into a holiday is one finding. Restricted readers get "no work on
+Sundays and public holidays", dated by the work's own days, and nothing of work an acknowledgement covers.
+**Public holidays of the worksite** are those of the holiday calendar assigned to the employee: to her,
+to her Primary Team (a site's calendar) or to the organization, all of them together, as for minors. A
+location has no calendar of its own, so a shift at another location changes nothing. Days the
+organization categorizes as its own (company holiday, training day) are no public holidays, nor is what a
+preset imported without a category as another type than `public` (bank day, observance…); a day nothing
+says this of counts. Without an assigned calendar no day is known to be a holiday: Sundays alone are
+judged, and the limits-period form says so.
+The **Sunday and holiday exception** is acknowledged per finding by an org admin, who confirms her
+willingness and that no unacceptable danger from working alone exists, and names the number of § 10 ArbZG that
+allows the work (a fixed list). No note or reason is taken. Its fingerprint is the shift's exact times,
+its hours on restricted days and the restricted work outside it in started quarters of an hour. It covers
+only while each week with restricted hours of the work has a **substitute day**, judged anew each time and
+not in the fingerprint: without one the acknowledgement documents nothing, with one it applies again, and
+none is given meanwhile.
+- The **week** is the compliance week, Monday to Sunday, that holds the Sunday or holiday worked: for a
+  Sunday, the six days before it. A free day of another week is none of this one's.
+- The **substitute day** is a whole local day of that week without any work, that is no Sunday and no
+  public holiday: those are free anyway. It must follow the uninterrupted rest of 11 hours, so the
+  work-free time around the day lasts 11 hours longer than the day (35 hours), into the neighbouring week
+  too. One serves every restricted day of its week. Why the day is free does not matter (an absence too).
+Work is what the other limits count: recorded, running and planned, every draft for planners and the review,
+in the publish guards only drafts going live, at clock-out none. A publication or an edit that takes the substitute day from a published,
+acknowledged shift is refused, whatever day of the week it is about, as an edit that shortens the rest
+before that day is; also when the holiday was already worked on its shift and what is published is later work of its week.
+Work recorded anyway leaves the shift a finding; a week already without one does not lock its other shifts.
+
 **Maternity retention**:
 An employee's protection records, willingness events, acknowledgements and authorizations are kept
 until two years after the later of the last record's end date and the last substantive change to
@@ -618,8 +652,7 @@ also after the period.
 (`recordMaternityLimitsPeriod`, at most 731 days, both dates required). The 731-day cap is an input
 sanity bound: longer protection is recorded as successive periods. The baselines `de_muschg_*` and
 the assumed breaks `de_arbzg_break_*` are seeded by migration 0368, which `db:push` re-applies. The
-rules are functions in `maternity/working-time-limits.ts` (pure; later § 4 to § 6 rules join its
-`rules`), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
+rules are functions in `maternity/working-time-limits.ts` (pure), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a
 judged day helps cause; the publish and edit guards compare breaches by rule and judged day
 (`maternityBreachScopeOf`), rests cut short on one day one by one (a rest is judged with every day
@@ -645,6 +678,12 @@ the fingerprint; `evening-exception-review.ts` lists and acknowledges for Review
 `evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
 `record-write.ts` (lock, audit with an opaque id, value-free failure), so a publication sees an ending
 whole or comes before it.
+**Sunday and holiday work** (#2120): the pure rule is `maternity/sunday-holiday-work.ts`, holidays are read by
+`loadPublicHolidayDateKeys` (`holiday-days.ts`). The kind `maternity_sunday_holiday_exception` is stored like
+the evening one; no table and no ending. `sunday-holiday-exception.ts` attaches its state: work outside the
+judged days is reported only where its week takes the exception from it, and then blocks while planned work
+takes part in that week. `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
+whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

@@ -44,6 +44,11 @@ export function workRestrictionWarningMessage(
 				"timeTracking.compliance.workRestrictionNoNightWork",
 				"This work conflicts with a work restriction: no work between 22:00 and 06:00.",
 			);
+		case "no_sunday_holiday_work":
+			return t(
+				"timeTracking.compliance.workRestrictionNoSundayHolidayWork",
+				"This work conflicts with a work restriction: no work on Sundays and public holidays.",
+			);
 		case "monthly_average":
 			return t(
 				"timeTracking.compliance.workRestrictionMonthlyAverage",

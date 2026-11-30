@@ -30,6 +30,8 @@ export interface AssignedHolidayRange {
 	categoryId?: string | null;
 	color?: string | null;
 	description?: string | null;
+	/** Of a preset's holiday: its type as imported (`public`, `bank`, `observance`…). */
+	holidayType?: string | null;
 	metadata?: Partial<HolidayEvent["metadata"]>;
 }
 
@@ -79,6 +81,7 @@ type HolidayPresetAssignmentWithPreset = {
 					| "day"
 					| "durationDays"
 					| "categoryId"
+					| "holidayType"
 					| "isActive"
 				>[];
 		  })
@@ -196,7 +199,7 @@ function expandPresetHolidayForYear(params: {
 	presetColor: string | null;
 	presetHoliday: Pick<
 		typeof holidayPresetHoliday.$inferSelect,
-		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId"
+		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId" | "holidayType"
 	>;
 	year: number;
 }): AssignedHolidayRange | null {
@@ -226,6 +229,7 @@ function expandPresetHolidayForYear(params: {
 		categoryId: params.presetHoliday.categoryId,
 		color: params.presetColor,
 		description: params.presetHoliday.description,
+		holidayType: params.presetHoliday.holidayType,
 		metadata: {
 			isRecurring: true,
 			presetId: params.presetId,
@@ -552,6 +556,7 @@ export async function getAssignedHolidaysForEmployees(params: {
 							day: true,
 							durationDays: true,
 							categoryId: true,
+							holidayType: true,
 							isActive: true,
 						},
 					},

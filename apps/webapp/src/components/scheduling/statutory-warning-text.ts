@@ -85,6 +85,11 @@ function workRestrictionWarningText(
 				"scheduling:scheduling.statutory.workRestriction.noNightWork",
 				"Conflicts with a work restriction: no work between 22:00 and 06:00",
 			);
+		case "no_sunday_holiday_work":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.noSundayHolidayWork",
+				"Conflicts with a work restriction: no work on Sundays and public holidays",
+			);
 		case "monthly_average":
 			return t(
 				"scheduling:scheduling.statutory.workRestriction.monthlyAverage",

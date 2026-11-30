@@ -25,3 +25,34 @@ export type MaternityWillingnessProvenance = (typeof maternityWillingnessProvena
 /** The authority's decisions that end the evening exception (§ 28, #2119). */
 export const maternityEveningEndingKinds = ["refusal", "provisional_prohibition"] as const;
 export type MaternityEveningEndingKind = (typeof maternityEveningEndingKinds)[number];
+
+/**
+ * The grounds of § 10 ArbZG that allow work on Sundays and public holidays (§ 6 Abs. 1 Satz 2 Nr. 2
+ * MuSchG, #2120): the numbers of its Abs. 1, and its Abs. 2 to 4. An org admin names one; nothing else
+ * says why.
+ */
+export const arbzgSundayGrounds = [
+	"abs_1_nr_1",
+	"abs_1_nr_2",
+	"abs_1_nr_3",
+	"abs_1_nr_4",
+	"abs_1_nr_5",
+	"abs_1_nr_6",
+	"abs_1_nr_7",
+	"abs_1_nr_8",
+	"abs_1_nr_9",
+	"abs_1_nr_10",
+	"abs_1_nr_11",
+	"abs_1_nr_12",
+	"abs_1_nr_13",
+	"abs_1_nr_14",
+	"abs_1_nr_15",
+	"abs_1_nr_16",
+	"abs_2",
+	"abs_3",
+	"abs_4",
+] as const;
+export type ArbzgSundayGround = (typeof arbzgSundayGrounds)[number];
+
+export const isArbzgSundayGround = (value: unknown): value is ArbzgSundayGround =>
+	(arbzgSundayGrounds as readonly unknown[]).includes(value);

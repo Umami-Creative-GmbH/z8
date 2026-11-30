@@ -5,7 +5,7 @@
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
  * decides what needs an org admin's review (Minijob exceedance months, Berufsmäßigkeit prompts,
- * working-student weeks, on-call findings, JArbSchG sector exceptions, maternity evening exceptions), plus the monitor findings
+ * working-student weeks, on-call findings, JArbSchG sector exceptions, maternity exceptions), plus the monitor findings
  * no review list carries because they cannot be acknowledged (Minijob tiers and the rolling
  * 12-month cap, short-term day and month limits, JArbSchG hard limits, apprentice release
  * conflicts) within the planning horizon (`review-window.ts`), which every review list covers.
@@ -34,6 +34,7 @@ import {
 } from "./minijob/minijob-reviews";
 import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
 import { isEveningExceptionFinding } from "./maternity/evening-exception";
+import { isSundayHolidayExceptionFinding } from "./maternity/sunday-holiday-exception";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
@@ -358,13 +359,18 @@ const domainLoaders: Record<
 	},
 	async maternity_protection(db, context) {
 		// #2115, #2117: shifts and recorded work in work-ban and limits periods, and #2118: missing
-		// contractual hours. #2119: of these only evening work can be acknowledged.
+		// contractual hours. #2119, #2120: of these only evening, Sunday and holiday work can be acknowledged.
 		const [findings, missingHours] = await Promise.all([
 			horizonFindings(db, context, [maternityScheduleContributor]),
 			missingWeeklyHoursItems(db, context),
 		]);
 		return [
-			...findings.filter(isEveningExceptionFinding).map((finding) => itemOf(finding, "", "review")),
+			...findings
+				.filter(
+					(finding) =>
+						isEveningExceptionFinding(finding) || isSundayHolidayExceptionFinding(finding),
+				)
+				.map((finding) => itemOf(finding, "", "review")),
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 			...missingHours,
 		];

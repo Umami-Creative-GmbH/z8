@@ -19,14 +19,16 @@
  * would read a gap in the contract; the review domain asks for them.
  *
  * Night work (§ 5, #2119, `night-work.ts`) is judged on the same work, shift by shift; a current
- * acknowledgement lifts its evening findings (`evening-exception.ts`). Later rules of #2058 (§ 6 Sundays
- * and holidays) need their operative limit in `work-restriction.ts` too.
+ * acknowledgement lifts its evening findings (`evening-exception.ts`). Sunday and public-holiday work
+ * (§ 6, #2120, `sunday-holiday-work.ts`) likewise, by the public holidays assigned to her; its
+ * acknowledgement lifts it while the week has a substitute day (`sunday-holiday-exception.ts`).
  */
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeProposedShifts } from "../employee-time";
 import type { StatutoryFinding } from "../finding";
+import { loadPublicHolidayDateKeys } from "../holiday-days";
 import type {
 	StatutoryScheduleContext,
 	StatutoryScheduleContributor,
@@ -38,6 +40,8 @@ import { loadContractualWeeklyMinutes } from "./contractual-hours";
 import { withEveningExceptions } from "./evening-exception";
 import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
+import { withSundayHolidayExceptions } from "./sunday-holiday-exception";
+import { type SundayHolidayWork, sundayHolidayWorkOf } from "./sunday-holiday-work";
 import { withoutBoundValues } from "./value-free-failure";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
 import {
@@ -108,6 +112,11 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		timezone: context.timezone,
 		...monthlyAverageRange(context.window),
 	});
+	const holidays = await loadPublicHolidayDateKeys(context.db, {
+		organizationId: context.organizationId,
+		employeeIds: limitedEmployees,
+		...range,
+	});
 	const proposals = employeeProposedShifts(
 		employeeTime,
 		context.proposedShifts.filter((proposal) => protection.has(proposal.employeeId)),
@@ -126,6 +135,7 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 	});
 
 	const findings: StatutoryFinding[] = [];
+	const sundayHolidayWork: SundayHolidayWork[] = [];
 	for (const employeeId of protectedEmployees) {
 		const scope = {
 			organizationId: context.organizationId,
@@ -202,8 +212,20 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 				intervals: allWork,
 			}),
 		);
+		sundayHolidayWork.push(
+			...sundayHolidayWorkOf({
+				...scope,
+				periods: limits,
+				holidays: holidays.get(employeeId) ?? new Set(),
+				minRestOn: baselines.minRestOn,
+				intervals: allWork,
+			}),
+		);
 	}
-	return withEveningExceptions(context.db, context, findings);
+	return [
+		...(await withEveningExceptions(context.db, context, findings)),
+		...(await withSundayHolidayExceptions(context.db, context.organizationId, sundayHolidayWork)),
+	];
 }
 
 export const maternityScheduleContributor: StatutoryScheduleContributor = {

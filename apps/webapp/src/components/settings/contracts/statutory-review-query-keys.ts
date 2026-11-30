@@ -20,6 +20,10 @@ export const youthReviewQueryKeys = {
 export const eveningExceptionsQueryKey = (organizationId: string) =>
 	["contracts", "maternity-evening-exceptions", organizationId] as const;
 
+/** The maternity Sunday and public-holiday exceptions (#2120). */
+export const sundayHolidayExceptionsQueryKey = (organizationId: string) =>
+	["contracts", "maternity-sunday-holiday-exceptions", organizationId] as const;
+
 /** Working-student data (#1991): the monitor cards on Employee Detail and the review list. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */

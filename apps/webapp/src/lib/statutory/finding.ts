@@ -78,7 +78,7 @@ export interface StatutoryFinding<Kind extends string = string> {
 	readonly periodStart: string;
 	readonly periodEnd: string;
 	/**
-	 * Maternity night work (#2119): the local days of the work itself, which a planner is shown for it.
+	 * Maternity night, Sunday and holiday work (#2119, #2120): the local days of the work itself, which a planner is shown for it.
 	 * Its `periodStart` and `periodEnd` are admin-only: they end where a limits period does.
 	 */
 	readonly workDays?: { readonly start: string; readonly endExclusive: string };
@@ -97,6 +97,12 @@ export interface StatutoryFinding<Kind extends string = string> {
 	/** The acknowledgement kind that documents this finding, or null when it cannot be acknowledged. */
 	readonly acknowledgementKind: StatutoryAcknowledgementKind | null;
 	readonly acknowledgement?: StatutoryFindingAcknowledgement;
+	/**
+	 * True while an exception's condition beside the finding itself fails, so that no acknowledgement
+	 * covers it (#2120: the week has no work-free substitute day). What brings that about causes the
+	 * breach, though it leaves the work as it is.
+	 */
+	readonly exceptionUnavailable?: boolean;
 	/**
 	 * True when this finding must stop shift publication (JArbSchG hard limits while the
 	 * organization's `blockJarbschgShiftPublish` is on). Contributors report the raw hard-limit

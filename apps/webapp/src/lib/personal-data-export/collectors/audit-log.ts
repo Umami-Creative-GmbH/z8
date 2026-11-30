@@ -6,7 +6,7 @@
  *   audited entity is their employee record, or it is one of their own
  *   records: time entries, work periods, absences, requests, period
  *   submissions, expense reports and claims, maternity protection records and
- *   willingness events, evening exceptions and their endings), with who acted, the change and
+ *   willingness events, exceptions and what ends them), with who acted, the change and
  *   its context. Another actor's IP address, user agent and email never go in;
  *   stored-object references inside the JSON are removed.
  * - **`actions_on_others`**: everything the employee did that is not about
@@ -234,7 +234,7 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
 	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
-	// Evening exceptions (#2119): an id only, and her export holds what it names.
+	// Evening, Sunday and holiday exceptions (#2119, #2120): an id only, and her export holds what it names.
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
@@ -609,7 +609,7 @@ function ownedRecordSources(
 			owner: employeeMaternityWillingnessEvent.employeeId,
 			organizationId: employeeMaternityWillingnessEvent.organizationId,
 		}),
-		// #2119: the only acknowledgements audited as statutory context.
+		// #2119, #2120: the only acknowledgements audited as statutory context.
 		maternityProtection(["statutory_context"], contractReviewAcknowledgement, {
 			id: contractReviewAcknowledgement.id,
 			owner: contractReviewAcknowledgement.employeeId,

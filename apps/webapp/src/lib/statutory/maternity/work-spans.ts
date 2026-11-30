@@ -1,0 +1,93 @@
+/**
+ * Spans of work, for the maternity rules that judge work by the hours or days it lies in (night work,
+ * Sundays and public holidays): pure, in real elapsed time, on local days of the organization's zone.
+ */
+import {
+	compareInstants,
+	earlierInstant,
+	type Instant,
+	laterInstant,
+	type PlainDate,
+	plainDateAt,
+} from "@/lib/datetime/temporal-core";
+import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+import { shiftRefOf } from "./working-time-limits";
+
+export interface WorkSpan {
+	readonly start: Instant;
+	readonly end: Instant;
+}
+
+/** The step of minutes outside a shift, or without one, an acknowledgement is given in. */
+const EXCEPTION_STEP_MINUTES = 15;
+const toStep = (minutes: number) =>
+	Math.ceil(minutes / EXCEPTION_STEP_MINUTES) * EXCEPTION_STEP_MINUTES;
+
+/** The common part of two spans: one span, or none. */
+export function overlap(a: WorkSpan, b: WorkSpan): WorkSpan[] {
+	const span = { start: laterInstant(a.start, b.start), end: earlierInstant(a.end, b.end) };
+	return compareInstants(span.start, span.end) < 0 ? [span] : [];
+}
+
+export function localDaysOf(span: WorkSpan, timezone: string): PlainDate[] {
+	const last = plainDateAt(span.end.subtract({ nanoseconds: 1 }), timezone);
+	const days: PlainDate[] = [];
+	for (
+		let day = plainDateAt(span.start, timezone);
+		last.since(day).sign >= 0;
+		day = day.add({ days: 1 })
+	) {
+		days.push(day);
+	}
+	return days;
+}
+
+/** The exact minutes covered by `spans`, time covered twice counted once. */
+export function coveredMinutes(spans: readonly WorkSpan[]): number {
+	let total = 0;
+	let reach = Number.NEGATIVE_INFINITY;
+	for (const span of spans.toSorted((a, b) => compareInstants(a.start, b.start))) {
+		const end = span.end.epochMilliseconds;
+		total += Math.max(0, end - Math.max(span.start.epochMilliseconds, reach));
+		reach = Math.max(reach, end);
+	}
+	return total / 60_000;
+}
+
+/** The pieces of each shift, with the work recorded for it, or of work without a shift; in start order. */
+export function workBySubject(
+	intervals: readonly YouthWorkInterval[],
+): Map<string, readonly [YouthWorkInterval, ...YouthWorkInterval[]]> {
+	const subjects = new Map<string, [YouthWorkInterval, ...YouthWorkInterval[]]>();
+	for (const piece of intervals
+		.filter((interval) => compareInstants(interval.end, interval.start) > 0)
+		.toSorted((a, b) => compareInstants(a.start, b.start))) {
+		const subjectKey = shiftRefOf(piece);
+		const pieces = subjects.get(subjectKey);
+		if (pieces) pieces.push(piece);
+		else subjects.set(subjectKey, [piece]);
+	}
+	return subjects;
+}
+
+/**
+ * What an acknowledgement of forbidden work depends on (as for a youth sector exception). Of a shift:
+ * its exact times, its forbidden time, and how much forbidden work lies outside it, in started quarters
+ * of an hour, so it stays current while the shift is worked as planned. Of work without a shift: its
+ * start and its forbidden work in started quarters of an hour.
+ */
+export function exceptionInputsOf(
+	[first]: readonly [YouthWorkInterval, ...YouthWorkInterval[]],
+	spans: readonly WorkSpan[],
+	forbiddenSpans: (span: WorkSpan) => readonly WorkSpan[],
+) {
+	const shift = first.plannedShift ?? (first.recorded || first.inProgress ? null : first);
+	if (!shift) return { start: first.start, covered: toStep(coveredMinutes(spans)) };
+	const inside = spans.flatMap((span) => overlap(span, shift));
+	return {
+		start: shift.start,
+		end: shift.end,
+		inShift: forbiddenSpans(shift).map((span) => [span.start, span.end]),
+		outside: toStep(coveredMinutes(spans) - coveredMinutes(inside)),
+	};
+}

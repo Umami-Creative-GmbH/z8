@@ -22,6 +22,8 @@ export const statutoryAcknowledgementKindDomains = {
 	jarbschg_minor_contractor_review: "youth_protection",
 	/** #2119: work from 20:00 to 22:00 under § 28 MuSchG; recorded by `maternity/evening-exception-review.ts`. */
 	maternity_evening_exception: "maternity_protection",
+	/** #2120: Sunday and public-holiday work under § 6 Abs. 1 MuSchG; recorded by `maternity/sunday-holiday-exception-review.ts`. */
+	maternity_sunday_holiday_exception: "maternity_protection",
 } as const satisfies Record<string, StatutoryDomain>;
 
 export type StatutoryAcknowledgementKind = keyof typeof statutoryAcknowledgementKindDomains;

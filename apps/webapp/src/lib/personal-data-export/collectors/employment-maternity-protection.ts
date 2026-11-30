@@ -1,13 +1,15 @@
 /**
  * Maternity protection in the Employment category (#2115, #2116, spec #2058): the effective periods
  * recorded for the employee, voided ones included, her willingness declarations and revocations, and the
- * evening exceptions acknowledged for her with the authority's decisions that end them (#2119). In both export kinds: not withheld
+ * evening exceptions acknowledged for her with the authority's decisions that end them (#2119), and the
+ * Sunday and public-holiday exceptions (#2120). In both export kinds: not withheld
  * data, the employee reads her own records. Only she and org admins can start an export of her
  * data, the same people who may read the records.
  */
 
 import type { EveningEndingForExport } from "@/lib/statutory/maternity/evening-exception-endings";
 import type { EveningExceptionForExport } from "@/lib/statutory/maternity/evening-exception-review";
+import type { SundayHolidayExceptionForExport } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
 import type { MaternityProtectionRecordForExport } from "@/lib/statutory/maternity/protection-records";
 import { type PersonalDataPart, tablePart } from "../collector";
 import { instantText, type NameLookup } from "../values";
@@ -133,4 +135,29 @@ export function eveningExceptionParts(
 			})),
 		),
 	];
+}
+
+export function sundayHolidayExceptionPart(
+	exceptions: readonly SundayHolidayExceptionForExport[],
+	byUser: NameLookup,
+): PersonalDataPart {
+	return tablePart(
+		"maternity_sunday_holiday_exceptions",
+		[
+			"work_day",
+			"willingness",
+			"lone_work_risk_ruled_out",
+			"arbzg_ground",
+			"acknowledged_at",
+			"acknowledged_by",
+		],
+		exceptions.map((exception) => ({
+			work_day: exception.workDay,
+			willingness: exception.willingness,
+			lone_work_risk_ruled_out: exception.loneWorkRiskRuledOut,
+			arbzg_ground: exception.arbzgGround,
+			acknowledged_at: instantText(exception.acknowledgedAt),
+			acknowledged_by: byUser(exception.acknowledgedBy),
+		})),
+	);
 }

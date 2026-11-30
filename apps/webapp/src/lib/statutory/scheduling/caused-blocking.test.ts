@@ -115,6 +115,29 @@ describe("deepensBreachedLimit against several priors", () => {
 });
 
 describe("causedBlockingFindings", () => {
+	describe("work whose exception becomes unavailable (#2120)", () => {
+		const sunday = (overrides: Partial<StatutoryFinding>) =>
+			breach("muschg_sunday_holiday_work", "x", "2027-03-07", undefined, {
+				domain: "maternity_protection",
+				coveredMinutes: 180,
+				...overrides,
+			});
+		const lifted = sunday({ blocksPublication: false, publicationBlockLifted: true });
+		const without = sunday({ exceptionUnavailable: true });
+
+		it("is caused by what makes it so, though the work stays the same or is reduced", () => {
+			expect(causedBlockingFindings([lifted], [without])).toEqual([without]);
+			const shorter = sunday({ exceptionUnavailable: true, coveredMinutes: 60 });
+			expect(causedBlockingFindings([lifted], [shorter])).toEqual([shorter]);
+		});
+
+		it("is not caused where the work was a breach before, or an exception can still be given", () => {
+			expect(causedBlockingFindings([without], [without])).toEqual([]);
+			expect(causedBlockingFindings([sunday({})], [without])).toEqual([]);
+			expect(causedBlockingFindings([lifted], [sunday({ coveredMinutes: 60 })])).toEqual([]);
+		});
+	});
+
 	describe("a breach attributed by position", () => {
 		it("is caused when the shift carries it into another week, at the same figures", () => {
 			// X was the sixth day of week 1 and is moved to the sixth day of week 2.

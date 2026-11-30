@@ -9,11 +9,7 @@
  * The write goes through `record-write.ts`: judged and recorded under the lock, so neither a
  * publication nor an ending slips in between, and audited with the opaque acknowledgement id only.
  */
-import { inArray } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
-import { employee } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import {
 	dateFromInstant,
 	type Instant,
@@ -24,7 +20,6 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	listStatutoryAcknowledgements,
@@ -33,8 +28,6 @@ import {
 } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
-import type { StatutoryFinding } from "../finding";
-import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
 import {
 	applicationReceivedOnOf,
@@ -44,7 +37,13 @@ import {
 	loadEveningExceptionFacts,
 	MATERNITY_EVENING_EXCEPTION,
 } from "./evening-exception";
-import { maternityScheduleContributor } from "./maternity-contributor";
+import {
+	CONDITIONS_CONFIRMED,
+	currentRosterIds,
+	evaluateMaternityFindings,
+	exceptionActorNames,
+	isDay,
+} from "./exception-review";
 import { forbiddenWorkOf } from "./night-work";
 import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
@@ -72,9 +71,6 @@ export interface EveningExceptionConditions {
 	/** `YYYY-MM-DD`. */
 	readonly applicationReceivedOn: string;
 }
-
-/** What is stored as the acknowledgement's reason: never free text. */
-const CONDITIONS_CONFIRMED = "conditions_confirmed";
 
 export interface EveningExceptionAcknowledgementView {
 	readonly id: string;
@@ -111,25 +107,10 @@ export interface EveningExceptionList {
 	readonly items: readonly EveningExceptionItem[];
 }
 
-async function evaluateEveningFindings(
+const evaluateEveningFindings = async (
 	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly employeeIds: readonly string[];
-		readonly window: { readonly start: string; readonly endExclusive: string };
-	},
-): Promise<StatutoryFinding[]> {
-	const findings = await maternityScheduleContributor.evaluate({
-		...input,
-		db,
-		proposedShifts: [],
-		replacesShiftId: null,
-		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
-	});
-	return findings.filter(isEveningExceptionFinding);
-}
+	input: Parameters<typeof evaluateMaternityFindings>[1],
+) => (await evaluateMaternityFindings(db, input)).filter(isEveningExceptionFinding);
 
 /** The organization's evening findings in the review horizon, oldest day first. */
 export async function listEveningExceptions(
@@ -144,21 +125,17 @@ export async function listEveningExceptions(
 		const { organizationId, now } = input;
 		const timezone = await loadOrganizationTimezone(db, organizationId);
 		const today = plainDateAt(now, timezone);
-		const roster = await db
-			.select({ id: employee.id })
-			.from(employee)
-			.where(onCurrentRoster(organizationId, employee, now));
 		const findings = await evaluateEveningFindings(db, {
 			organizationId,
 			timezone,
 			now,
-			employeeIds: roster.map((row) => row.id),
+			employeeIds: await currentRosterIds(db, organizationId, now),
 			window: statutoryReviewWindow(today),
 		});
 		const employeeIds = [...new Set(findings.map((finding) => finding.employeeId))];
 		const facts = await loadEveningExceptionFacts(db, { organizationId, employeeIds });
 		const names = await employeeDisplayNames(db, organizationId, employeeIds);
-		const actorName = await userNames(
+		const actorName = await exceptionActorNames(
 			db,
 			[...facts.values()].flatMap((own) =>
 				own.acknowledgements.map((record) => record.acknowledgedBy),
@@ -206,35 +183,8 @@ export async function listEveningExceptions(
 	});
 }
 
-async function userNames(db: Reader, userIds: readonly string[]) {
-	const rows =
-		userIds.length === 0
-			? []
-			: await db
-					.select({
-						id: user.id,
-						firstName: user.firstName,
-						lastName: user.lastName,
-						name: user.name,
-						email: user.email,
-					})
-					.from(user)
-					.where(inArray(user.id, [...new Set(userIds)].sort()));
-	const names = new Map(rows.map((row) => [row.id, buildAuthUserDisplayName(row)]));
-	return (id: string) => names.get(id) || id;
-}
-
 function refuse(refusal: MaternityEveningExceptionRefusal, message: string): never {
 	throw new ValidationError({ message, refusal });
-}
-
-function isDay(value: string): boolean {
-	try {
-		parsePlainDate(value);
-		return true;
-	} catch {
-		return false;
-	}
 }
 
 /** Acknowledges the evening exception for one finding as an org admin. */

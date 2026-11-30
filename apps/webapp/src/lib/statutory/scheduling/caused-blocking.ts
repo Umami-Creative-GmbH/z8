@@ -40,11 +40,13 @@ export function breachScopeOf(
  * Whether `prior` (before the change) is a blocking breach of the same scope and standing. A
  * breach whose block a current acknowledgement lifted (an acknowledged sector exception) counts as
  * blocking: the change makes that acknowledgement stale, and the new state cannot be acknowledged
- * before it is saved.
+ * before it is saved. Not so where the change leaves it no exception at all (#2120: it takes the week's
+ * substitute day): nothing can be acknowledged afterwards either, so that is a breach it causes.
  */
 function sameScope(prior: StatutoryFinding, finding: StatutoryFinding, scope: string): boolean {
 	return (
-		((prior.blocksPublication ?? false) || (prior.publicationBlockLifted ?? false)) &&
+		((prior.blocksPublication ?? false) ||
+			(!finding.exceptionUnavailable && (prior.publicationBlockLifted ?? false))) &&
 		prior.severity === finding.severity &&
 		(prior.summary.tier ?? null) === (finding.summary.tier ?? null) &&
 		breachScopeOf(prior) === scope

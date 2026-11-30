@@ -1,5 +1,5 @@
 /**
- * Database reads of the maternity working-time limits (#2117) and night work (#2119), shared by Scheduling / Staffing and
+ * Database reads of the maternity working-time limits (#2117), night work (#2119) and the rest before a substitute day (#2120), shared by Scheduling / Staffing and
  * the clock-out warning. Values come from the statutory baselines in force on each judged day.
  */
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
@@ -61,6 +61,8 @@ export interface WorkingTimeBaselines {
 	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
 	/** Likewise, for night work. */
 	readonly nightHoursOn: (day: PlainDate) => NightHours | null;
+	/** The uninterrupted rest alone, in minutes; null when its baseline is missing. */
+	readonly minRestOn: (day: PlainDate) => number | null;
 	readonly birthdayOf: (employeeId: string) => PlainDate | null;
 	/** The working minutes of planned time: less the minimum break for the employee's age. */
 	readonly plannedMinutesOf: (employeeId: string) => PlannedWorkMinutes;
@@ -69,6 +71,7 @@ export interface WorkingTimeBaselines {
 const NO_BASELINES: WorkingTimeBaselines = {
 	limitsOn: () => null,
 	nightHoursOn: () => null,
+	minRestOn: () => null,
 	birthdayOf: () => null,
 	plannedMinutesOf: () => (gross) => gross,
 };
@@ -128,6 +131,7 @@ export async function loadWorkingTimeBaselines(
 						minRestMinutes,
 					};
 		},
+		minRestOn: (day) => table.valueOn("de_muschg_min_rest_minutes", day.toString()),
 		nightHoursOn(day) {
 			const date = day.toString();
 			const startMinute = table.valueOn("de_muschg_night_start", date);

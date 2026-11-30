@@ -23,6 +23,7 @@ import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { restrictedSummary } from "../redaction";
 import type { StatutoryFindingPeriod } from "../scheduling/findings-list";
 import { MATERNITY_EVENING_WORK_KIND, MATERNITY_NIGHT_WORK_KIND } from "./night-work";
+import { MATERNITY_SUNDAY_HOLIDAY_KIND } from "./sunday-holiday-work";
 import { MATERNITY_WORK_BAN_KIND } from "./work-ban";
 import {
 	MATERNITY_14_DAY_HOURS_KIND,
@@ -55,6 +56,8 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 			return "no_evening_work";
 		case MATERNITY_NIGHT_WORK_KIND:
 			return "no_night_work";
+		case MATERNITY_SUNDAY_HOLIDAY_KIND:
+			return "no_sunday_holiday_work";
 		default:
 			// A new maternity rule must name its operative limit here before it can reach Scheduling.
 			throw new Error("A maternity protection finding has no operative limit");
@@ -63,7 +66,7 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 
 /**
  * Whether a finding restricts nothing any more: a current acknowledgement documents a lawful exception
- * (#2119). Restricted readers are then told nothing, as of a work ban she is willing to work in.
+ * (#2119, #2120). Restricted readers are then told nothing, as of a work ban she is willing to work in.
  */
 export function isLiftedWorkRestriction(
 	finding: Pick<StatutoryFinding, "domain" | "acknowledgement">,
@@ -97,7 +100,7 @@ function opaqueSubjectOf(finding: StatutoryFinding): string {
 
 /**
  * The period Scheduling may show beside a finding: none for a limit that names no day, and the work's
- * own days where the judged ones would tell a limits period's edge (night work).
+ * own days where the judged ones would tell a limits period's edge (night, Sunday and holiday work).
  */
 export function schedulingPeriodOf(finding: StatutoryFinding): StatutoryFindingPeriod | null {
 	return isWorkRestrictionFinding(finding) && operativeLimitOf(finding) === "monthly_average"
