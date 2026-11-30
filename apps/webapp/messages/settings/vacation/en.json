@@ -46,10 +46,10 @@
         "detail": {
           "accruedOfAnnualDays": "of {days} days per year",
           "accruedToDate": "Accrued to Date",
-          "addManualAdjustment": "Add Manual Adjustment",
           "additionalLeave": "Additional leave (§ 208 SGB IX)",
           "additionalLeaveAlreadyGranted": "{days} days already included in the allowance or adjustments",
           "additionalLeavePartlyGranted": "Part of it is already included in the allowance or adjustments",
+          "addManualAdjustment": "Add Manual Adjustment",
           "addManualAdjustmentDescription": "Create a new adjustment entry for special circumstances (e.g., bonus days, corrections). Each adjustment is recorded in the audit log.",
           "adjustmentDays": "Adjustment Days",
           "adjustmentDaysDescription": "Use positive numbers to add days, negative to subtract",
@@ -241,6 +241,11 @@
         "sourceTeam": "Team assignment",
         "teamDescription": "Set a dated policy for a team. Employee assignments take precedence."
       },
+      "leaveNotices": {
+        "history": {
+          "severeDisabilityRestoration": "{days, plural, one {# day} other {# days}} of additional leave (§ 208 SGB IX) of {year} restored after review; available in {intoYear}"
+        }
+      },
       "next": "Next",
       "noDefaultPolicy": "No Company Default Policy",
       "noDefaultPolicyDescription": "Create a policy and mark it as Company Default in the Policies tab.",
@@ -304,38 +309,6 @@
       },
       "required": "Required",
       "saveFailed": "Failed to save policy",
-      "sickNotes": {
-        "description": "Sick notes are kept in the employee's personnel file. Approvers and managers only see that one is attached.",
-        "disabled": "Employees can no longer attach sick notes",
-        "enabled": "Employees can now attach sick notes",
-        "help": "Employees attach photos or PDFs of their sick notes to their own sick leave. In Germany, employers fetch the electronic sick note (eAU) from health insurers, so photos matter mainly for private insurance, mini-jobs, Austria and Switzerland, and child-sick notes.",
-        "openOrganizationSettings": "Open organization settings",
-        "personnelFilesRequired": "Sick notes are stored in personnel files. Turn on personnel files in the organization settings first.",
-        "title": "Sick notes",
-        "toggle": "Employees can attach sick notes"
-      },
-      "since": "since",
-      "startingOn": "starting on",
-      "tab": {
-        "assignments": "Assignments",
-        "categories": "Categories",
-        "policies": "Policies"
-      },
-      "title": "Vacation Management",
-      "updatePolicy": "Update Policy",
-      "vacationPolicies": "Vacation Policies",
-      "workingWeekNotice": {
-        "convertedAllowance": "Working-week allowance",
-        "days": "{days, plural, one {# day} other {# days}}",
-        "description": "Policy allowances are stated for a five-day week and now convert to each employee's scheduled working days per week. These employees work fewer days, so their 2026 allowance is lower. Employees with a custom allowance keep it and aren't listed. Overdrawn vacation is shown, never reclaimed, and existing requests stay unchanged.",
-        "dismiss": "Dismiss for everyone",
-        "dismissed": "The notice is dismissed for every owner and admin",
-        "employee": "Employee",
-        "notOverdrawn": "None",
-        "overdrawn": "Overdrawn",
-        "referenceAllowance": "Five-day allowance",
-        "title": "2026 vacation allowances now follow working days per week"
-      },
       "severeDisability": {
         "add": "Add period",
         "addTitle": "Add severe disability period",
@@ -391,41 +364,68 @@
         "validUntilDescription": "The last eligible day. Leave it empty while the status has no known end."
       },
       "severeDisabilityReview": {
+        "alreadyReviewed": "This difference has already been decided.",
+        "days": "{days, plural, one {# day} other {# days}}",
+        "description": "The status now covers leave years whose carryover was already committed. Those years stay as committed; the extra days can be neither requested nor carried over until you decide. Restore them once to their leave year, or document why not.",
+        "differenceChanged": "The difference changed since you opened it. Reload and review it again.",
+        "loadFailed": "The differences in closed leave years could not be loaded.",
         "notAllowed": "You do not have the permission to review this difference.",
         "notFound": "This difference is no longer pending.",
-        "differenceChanged": "The difference changed since you opened it. Reload and review it again.",
-        "alreadyReviewed": "This difference has already been decided.",
-        "reasonRequired": "Choose why no restoration is made.",
-        "loadFailed": "The differences in closed leave years could not be loaded.",
-        "days": "{days, plural, one {# day} other {# days}}",
-        "title": "Additional leave in closed leave years",
-        "description": "The status now covers leave years whose carryover was already committed. Those years stay as committed; the extra days can be neither requested nor carried over until you decide. Restore them once to their leave year, or document why not.",
-        "row": "{year}: {days} beyond the {committed} committed",
-        "restoredStatus": "Restored to {earningYear}, requestable in {year}",
-        "notRestoredStatus": "Not restored",
-        "pending": "Pending review",
-        "review": "Review",
-        "restored": "Days restored to their leave year",
-        "recorded": "Decision recorded",
-        "saveFailed": "Failed to record the decision",
-        "panelTitle": "{days} of additional leave for {earningYear}",
-        "panelDescription": "The leave year was committed before the status was recorded for it. You decide once.",
-        "restoreOption": "Restore the days to their leave year",
-        "restoreHelp": "The employee can request them at once. They keep their leave year and statutory protection and never expire automatically.",
-        "notRestoredOption": "Do not restore",
         "notRestoredHelp": "Choose the reason. Do not enter any health details anywhere.",
-        "whyNot": "Why no restoration is made",
-        "submit": "Record decision",
+        "notRestoredOption": "Do not restore",
+        "notRestoredStatus": "Not restored",
+        "panelDescription": "The leave year was committed before the status was recorded for it. You decide once.",
+        "panelTitle": "{days} of additional leave for {earningYear}",
+        "pending": "Pending review",
+        "reasonRequired": "Choose why no restoration is made.",
         "reasons": {
+          "earlierEntryCorrected": "Correction of an earlier entry",
           "grantedOutsideZ8": "Already granted or compensated outside Z8",
-          "statusNotConfirmed": "Status not confirmed for this period",
-          "earlierEntryCorrected": "Correction of an earlier entry"
-        }
+          "statusNotConfirmed": "Status not confirmed for this period"
+        },
+        "recorded": "Decision recorded",
+        "restored": "Days restored to their leave year",
+        "restoredStatus": "Restored to {earningYear}, requestable in {year}",
+        "restoreHelp": "The employee can request them at once. They keep their leave year and statutory protection and never expire automatically.",
+        "restoreOption": "Restore the days to their leave year",
+        "review": "Review",
+        "row": "{year}: {days} beyond the {committed} committed",
+        "saveFailed": "Failed to record the decision",
+        "submit": "Record decision",
+        "title": "Additional leave in closed leave years",
+        "whyNot": "Why no restoration is made"
       },
-      "leaveNotices": {
-        "history": {
-          "severeDisabilityRestoration": "{days, plural, one {# day} other {# days}} of additional leave (§ 208 SGB IX) of {year} restored after review; available in {intoYear}"
-        }
+      "sickNotes": {
+        "description": "Sick notes are kept in the employee's personnel file. Approvers and managers only see that one is attached.",
+        "disabled": "Employees can no longer attach sick notes",
+        "enabled": "Employees can now attach sick notes",
+        "help": "Employees attach photos or PDFs of their sick notes to their own sick leave. In Germany, employers fetch the electronic sick note (eAU) from health insurers, so photos matter mainly for private insurance, mini-jobs, Austria and Switzerland, and child-sick notes.",
+        "openOrganizationSettings": "Open organization settings",
+        "personnelFilesRequired": "Sick notes are stored in personnel files. Turn on personnel files in the organization settings first.",
+        "title": "Sick notes",
+        "toggle": "Employees can attach sick notes"
+      },
+      "since": "since",
+      "startingOn": "starting on",
+      "tab": {
+        "assignments": "Assignments",
+        "categories": "Categories",
+        "policies": "Policies"
+      },
+      "title": "Vacation Management",
+      "updatePolicy": "Update Policy",
+      "vacationPolicies": "Vacation Policies",
+      "workingWeekNotice": {
+        "convertedAllowance": "Working-week allowance",
+        "days": "{days, plural, one {# day} other {# days}}",
+        "description": "Policy allowances are stated for a five-day week and now convert to each employee's scheduled working days per week. These employees work fewer days, so their 2026 allowance is lower. Employees with a custom allowance keep it and aren't listed. Overdrawn vacation is shown, never reclaimed, and existing requests stay unchanged.",
+        "dismiss": "Dismiss for everyone",
+        "dismissed": "The notice is dismissed for every owner and admin",
+        "employee": "Employee",
+        "notOverdrawn": "None",
+        "overdrawn": "Overdrawn",
+        "referenceAllowance": "Five-day allowance",
+        "title": "2026 vacation allowances now follow working days per week"
       }
     }
   },

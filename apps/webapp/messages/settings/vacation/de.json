@@ -46,10 +46,10 @@
         "detail": {
           "accruedOfAnnualDays": "von {days} Tagen pro Jahr",
           "accruedToDate": "Bis heute erworben",
-          "addManualAdjustment": "Manuelle Anpassung hinzufügen",
           "additionalLeave": "Zusatzurlaub (§ 208 SGB IX)",
           "additionalLeaveAlreadyGranted": "{days} Tage bereits im Urlaubsanspruch oder in den Anpassungen enthalten",
           "additionalLeavePartlyGranted": "Ein Teil davon ist bereits im Urlaubsanspruch oder in den Anpassungen enthalten",
+          "addManualAdjustment": "Manuelle Anpassung hinzufügen",
           "addManualAdjustmentDescription": "Erstellen Sie einen neuen Anpassungseintrag für besondere Umstände (z. B. Bonustage, Korrekturen). Jede Anpassung wird im Audit-Log protokolliert.",
           "adjustmentDays": "Anpassungstage",
           "adjustmentDaysDescription": "Verwenden Sie positive Zahlen zum Hinzufügen von Tagen, negative zum Abziehen",
@@ -241,6 +241,11 @@
         "sourceTeam": "Teamzuweisung",
         "teamDescription": "Legen Sie eine datierte Richtlinie für ein Team fest. Mitarbeiterzuweisungen haben Vorrang."
       },
+      "leaveNotices": {
+        "history": {
+          "severeDisabilityRestoration": "{days, plural, one {# Tag} other {# Tage}} Zusatzurlaub (§ 208 SGB IX) aus {year} nach Prüfung nachgewährt; verfügbar in {intoYear}"
+        }
+      },
       "next": "Weiter",
       "noDefaultPolicy": "Keine Unternehmensstandardrichtlinie",
       "noDefaultPolicyDescription": "Erstellen Sie eine Richtlinie und markieren Sie diese im Reiter „Richtlinien“ als Unternehmensstandard.",
@@ -304,38 +309,6 @@
       },
       "required": "Erforderlich",
       "saveFailed": "Speichern der Richtlinie fehlgeschlagen",
-      "sickNotes": {
-        "description": "Krankmeldungen werden in der Personalakte der Mitarbeitenden aufbewahrt. Genehmigende und Führungskräfte sehen nur, dass ein Dokument angehängt ist.",
-        "disabled": "Mitarbeitende können keine Krankmeldungen mehr anhängen",
-        "enabled": "Mitarbeitende können jetzt Krankmeldungen anhängen",
-        "help": "Mitarbeitende hängen Fotos oder PDFs ihrer Krankmeldungen an ihre eigene Krankmeldung an. In Deutschland rufen Arbeitgeber die elektronische Arbeitsunfähigkeitsbescheinigung (eAU) bei den Krankenkassen ab, daher sind Fotos hauptsächlich für Privatversicherte, Minijobs, Österreich und die Schweiz sowie Kind-Krankmeldungen relevant.",
-        "openOrganizationSettings": "Organisationseinstellungen öffnen",
-        "personnelFilesRequired": "Krankmeldungen werden in Personalakten gespeichert. Aktivieren Sie Personalakten zuerst in den Organisationseinstellungen.",
-        "title": "Krankmeldungen",
-        "toggle": "Mitarbeitende können Krankmeldungen anhängen"
-      },
-      "since": "seit",
-      "startingOn": "beginnend am",
-      "tab": {
-        "assignments": "Zuweisungen",
-        "categories": "Kategorien",
-        "policies": "Richtlinien"
-      },
-      "title": "Urlaubsverwaltung",
-      "updatePolicy": "Richtlinie aktualisieren",
-      "vacationPolicies": "Urlaubsrichtlinien",
-      "workingWeekNotice": {
-        "convertedAllowance": "Anspruch pro Arbeitswoche",
-        "days": "{days, plural, one {# Tag} other {# Tage}}",
-        "description": "Richtlinienansprüche gelten für eine 5-Tage-Woche und werden nun auf die geplanten wöchentlichen Arbeitstage jedes Mitarbeitenden umgerechnet. Diese Mitarbeitenden arbeiten an weniger Tagen, weshalb ihr Anspruch für 2026 geringer ausfällt. Mitarbeitende mit einem individuellen Anspruch behalten diesen und werden nicht aufgeführt. Überzogener Urlaub wird angezeigt, nie zurückgefordert, und bestehende Anträge bleiben unverändert.",
-        "dismiss": "Für alle ausblenden",
-        "dismissed": "Der Hinweis wird für alle Inhaber und Admins ausgeblendet",
-        "employee": "Mitarbeiter",
-        "notOverdrawn": "Keine",
-        "overdrawn": "Überzogen",
-        "referenceAllowance": "5-Tage-Anspruch",
-        "title": "Urlaubsansprüche für 2026 richten sich jetzt nach den Arbeitstagen pro Woche"
-      },
       "severeDisability": {
         "add": "Zeitraum hinzufügen",
         "addTitle": "Zeitraum der Schwerbehinderung hinzufügen",
@@ -391,41 +364,68 @@
         "validUntilDescription": "Der letzte berechtigte Tag. Lassen Sie das Feld leer, solange kein Ende bekannt ist."
       },
       "severeDisabilityReview": {
+        "alreadyReviewed": "Über diese Differenz wurde bereits entschieden.",
+        "days": "{days, plural, one {# Tag} other {# Tage}}",
+        "description": "Der Status reicht jetzt in Urlaubsjahre zurück, deren Übertrag bereits festgeschrieben ist. Diese Jahre bleiben unverändert; die zusätzlichen Tage können weder beantragt noch übertragen werden, bis Sie entscheiden. Gewähren Sie sie einmalig für ihr Urlaubsjahr nach oder begründen Sie, warum nicht.",
+        "differenceChanged": "Die Differenz hat sich geändert, seit Sie sie geöffnet haben. Laden Sie neu und prüfen Sie sie erneut.",
+        "loadFailed": "Die Differenzen in abgeschlossenen Urlaubsjahren konnten nicht geladen werden.",
         "notAllowed": "Sie haben nicht die Berechtigung, diese Differenz zu prüfen.",
         "notFound": "Diese Differenz ist nicht mehr offen.",
-        "differenceChanged": "Die Differenz hat sich geändert, seit Sie sie geöffnet haben. Laden Sie neu und prüfen Sie sie erneut.",
-        "alreadyReviewed": "Über diese Differenz wurde bereits entschieden.",
-        "reasonRequired": "Wählen Sie, warum keine Nachgewährung erfolgt.",
-        "loadFailed": "Die Differenzen in abgeschlossenen Urlaubsjahren konnten nicht geladen werden.",
-        "days": "{days, plural, one {# Tag} other {# Tage}}",
-        "title": "Zusatzurlaub in abgeschlossenen Urlaubsjahren",
-        "description": "Der Status reicht jetzt in Urlaubsjahre zurück, deren Übertrag bereits festgeschrieben ist. Diese Jahre bleiben unverändert; die zusätzlichen Tage können weder beantragt noch übertragen werden, bis Sie entscheiden. Gewähren Sie sie einmalig für ihr Urlaubsjahr nach oder begründen Sie, warum nicht.",
-        "row": "{year}: {days} über die festgeschriebenen {committed} hinaus",
-        "restoredStatus": "Für {earningYear} nachgewährt, beantragbar in {year}",
-        "notRestoredStatus": "Nicht nachgewährt",
-        "pending": "Prüfung offen",
-        "review": "Prüfen",
-        "restored": "Tage für ihr Urlaubsjahr nachgewährt",
-        "recorded": "Entscheidung gespeichert",
-        "saveFailed": "Die Entscheidung konnte nicht gespeichert werden",
-        "panelTitle": "{days} Zusatzurlaub für {earningYear}",
-        "panelDescription": "Das Urlaubsjahr wurde festgeschrieben, bevor der Status dafür erfasst wurde. Sie entscheiden einmalig.",
-        "restoreOption": "Tage für ihr Urlaubsjahr nachgewähren",
-        "restoreHelp": "Die Person kann sie sofort beantragen. Sie behalten ihr Urlaubsjahr und ihren gesetzlichen Schutz und verfallen nie automatisch.",
-        "notRestoredOption": "Nicht nachgewähren",
         "notRestoredHelp": "Wählen Sie den Grund. Geben Sie nirgends Gesundheitsangaben ein.",
-        "whyNot": "Warum keine Nachgewährung erfolgt",
-        "submit": "Entscheidung speichern",
+        "notRestoredOption": "Nicht nachgewähren",
+        "notRestoredStatus": "Nicht nachgewährt",
+        "panelDescription": "Das Urlaubsjahr wurde festgeschrieben, bevor der Status dafür erfasst wurde. Sie entscheiden einmalig.",
+        "panelTitle": "{days} Zusatzurlaub für {earningYear}",
+        "pending": "Prüfung offen",
+        "reasonRequired": "Wählen Sie, warum keine Nachgewährung erfolgt.",
         "reasons": {
+          "earlierEntryCorrected": "Korrektur eines früheren Eintrags",
           "grantedOutsideZ8": "Bereits außerhalb von Z8 gewährt oder ausgeglichen",
-          "statusNotConfirmed": "Status für diesen Zeitraum nicht bestätigt",
-          "earlierEntryCorrected": "Korrektur eines früheren Eintrags"
-        }
+          "statusNotConfirmed": "Status für diesen Zeitraum nicht bestätigt"
+        },
+        "recorded": "Entscheidung gespeichert",
+        "restored": "Tage für ihr Urlaubsjahr nachgewährt",
+        "restoredStatus": "Für {earningYear} nachgewährt, beantragbar in {year}",
+        "restoreHelp": "Die Person kann sie sofort beantragen. Sie behalten ihr Urlaubsjahr und ihren gesetzlichen Schutz und verfallen nie automatisch.",
+        "restoreOption": "Tage für ihr Urlaubsjahr nachgewähren",
+        "review": "Prüfen",
+        "row": "{year}: {days} über die festgeschriebenen {committed} hinaus",
+        "saveFailed": "Die Entscheidung konnte nicht gespeichert werden",
+        "submit": "Entscheidung speichern",
+        "title": "Zusatzurlaub in abgeschlossenen Urlaubsjahren",
+        "whyNot": "Warum keine Nachgewährung erfolgt"
       },
-      "leaveNotices": {
-        "history": {
-          "severeDisabilityRestoration": "{days, plural, one {# Tag} other {# Tage}} Zusatzurlaub (§ 208 SGB IX) aus {year} nach Prüfung nachgewährt; verfügbar in {intoYear}"
-        }
+      "sickNotes": {
+        "description": "Krankmeldungen werden in der Personalakte der Mitarbeitenden aufbewahrt. Genehmigende und Führungskräfte sehen nur, dass ein Dokument angehängt ist.",
+        "disabled": "Mitarbeitende können keine Krankmeldungen mehr anhängen",
+        "enabled": "Mitarbeitende können jetzt Krankmeldungen anhängen",
+        "help": "Mitarbeitende hängen Fotos oder PDFs ihrer Krankmeldungen an ihre eigene Krankmeldung an. In Deutschland rufen Arbeitgeber die elektronische Arbeitsunfähigkeitsbescheinigung (eAU) bei den Krankenkassen ab, daher sind Fotos hauptsächlich für Privatversicherte, Minijobs, Österreich und die Schweiz sowie Kind-Krankmeldungen relevant.",
+        "openOrganizationSettings": "Organisationseinstellungen öffnen",
+        "personnelFilesRequired": "Krankmeldungen werden in Personalakten gespeichert. Aktivieren Sie Personalakten zuerst in den Organisationseinstellungen.",
+        "title": "Krankmeldungen",
+        "toggle": "Mitarbeitende können Krankmeldungen anhängen"
+      },
+      "since": "seit",
+      "startingOn": "beginnend am",
+      "tab": {
+        "assignments": "Zuweisungen",
+        "categories": "Kategorien",
+        "policies": "Richtlinien"
+      },
+      "title": "Urlaubsverwaltung",
+      "updatePolicy": "Richtlinie aktualisieren",
+      "vacationPolicies": "Urlaubsrichtlinien",
+      "workingWeekNotice": {
+        "convertedAllowance": "Anspruch pro Arbeitswoche",
+        "days": "{days, plural, one {# Tag} other {# Tage}}",
+        "description": "Richtlinienansprüche gelten für eine 5-Tage-Woche und werden nun auf die geplanten wöchentlichen Arbeitstage jedes Mitarbeitenden umgerechnet. Diese Mitarbeitenden arbeiten an weniger Tagen, weshalb ihr Anspruch für 2026 geringer ausfällt. Mitarbeitende mit einem individuellen Anspruch behalten diesen und werden nicht aufgeführt. Überzogener Urlaub wird angezeigt, nie zurückgefordert, und bestehende Anträge bleiben unverändert.",
+        "dismiss": "Für alle ausblenden",
+        "dismissed": "Der Hinweis wird für alle Inhaber und Admins ausgeblendet",
+        "employee": "Mitarbeiter",
+        "notOverdrawn": "Keine",
+        "overdrawn": "Überzogen",
+        "referenceAllowance": "5-Tage-Anspruch",
+        "title": "Urlaubsansprüche für 2026 richten sich jetzt nach den Arbeitstagen pro Woche"
       }
     }
   },

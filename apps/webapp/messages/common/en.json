@@ -587,19 +587,17 @@
     "uploading": "Uploading...",
     "vacationAllowance": {
       "accrualFloor": "{days} days instead of the {accrued} days accrued: {minimum}",
-      "accrualFloorShare": "{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",
-      "cappedAtFullAllowance": "capped at the full allowance",
-      "datePeriod": "{start} to {end}",
-      "policyMinimumPeriod": "the policy's statutory minimum (§ 3 BUrlG) from {start} to {end}: {days} days a year",
-      "accrualFloorEmploymentPolicy": "the policy's statutory minimum (§ 3 BUrlG) for the employment from {start} to {end}: {days} days",
       "accrualFloorEmploymentPeriods": "the minimum of the employment from {start} to {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "the policy's statutory minimum (§ 3 BUrlG) for the employment from {start} to {end}: {days} days",
       "accrualFloorEmploymentYouth": "the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from {start} to {end}: {werktage} Werktage on {weeks} = {days} days",
       "accrualFloorPolicyMinimum": "the policy's statutory minimum (§ 3 BUrlG): {days} days",
-      "policyStatutoryMinimumDated": "the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates {periods}: {days} days",
+      "accrualFloorShare": "{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",
+      "cappedAtFullAllowance": "capped at the full allowance",
       "convertedSummary": "{allowance} days: {conversion}",
       "customAllowanceRaised": "custom allowance of {custom} days raised to the {minimum}",
       "customBelowMinimum": "Below {minimum} of {floor} days. You can save it, but the balance uses {floor} days.",
       "customBelowMinimumAccrual": "Below {minimum} of {floor} days. You can save it, but the employee is still entitled to {floor} days.",
+      "datePeriod": "{start} to {end}",
       "employmentMonths": "{months, plural, one {# full employment month} other {# full employment months}}",
       "floorCheckedOnSave": "The statutory floor will be checked when you save.",
       "lastWorkingDay": "last working day {date}",
@@ -611,7 +609,9 @@
       "notEmployed": "{allowance} of {fullAllowance} days: not employed in {year}",
       "overdrawn": "{days, plural, one {# day overdrawn} other {# days overdrawn}}",
       "overdrawnHint": "Vacation taken beyond the allowance. Shown for information only: nothing is deducted.",
+      "policyMinimumPeriod": "the policy's statutory minimum (§ 3 BUrlG) from {start} to {end}: {days} days a year",
       "policyStatutoryMinimum": "statutory minimum (§ 3 BUrlG, vacation policy) = {days} days",
+      "policyStatutoryMinimumDated": "the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates {periods}: {days} days",
       "proratedSummary": "{allowance} of {fullAllowance} days, prorated: {details}",
       "savedBelowMinimum": "The saved custom allowance is below the statutory minimum; the balance applies the minimum.",
       "started": "started {date}",
@@ -623,9 +623,9 @@
       "workingWeekConversion": "{reference} reference days converted to {weeks}",
       "workingWeekPeriod": "{week} from {start} to {end}",
       "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days",
-      "youthMinimumPeriod": "youth minimum (§ 19 Abs. 2 JArbSchG) from {start} to {end}: {werktage} Werktage on {week} = {days} days a year",
       "youthMinimumName": "the youth minimum (§ 19 Abs. 2 JArbSchG)",
-      "youthMinimumNotAssessed": "Youth minimum (§ 19 Abs. 2 JArbSchG) not assessed: no birthday is recorded. Add it if the employee may be under 18."
+      "youthMinimumNotAssessed": "Youth minimum (§ 19 Abs. 2 JArbSchG) not assessed: no birthday is recorded. Add it if the employee may be under 18.",
+      "youthMinimumPeriod": "youth minimum (§ 19 Abs. 2 JArbSchG) from {start} to {end}: {werktage} Werktage on {week} = {days} days a year"
     },
     "validate": "Validate",
     "validationError": "Validation error",
@@ -2484,6 +2484,29 @@
             "status": "Whether the absence is pending, approved or rejected.",
             "summary": "Your absences, such as vacation, sickness or home office, with their approval."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "The days already granted that year.",
+            "leaveYear": "The leave year (calendar year) the statement is for.",
+            "summary": "The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "The additional leave days that year already counted, including earlier decisions.",
+            "decidedAt": "When HR decided (UTC).",
+            "decidedBy": "Who decided.",
+            "decision": "restored: the days were added to your vacation; not_restored: HR documented why not.",
+            "derivedDays": "The additional leave days the recorded status gives for that year.",
+            "differenceDays": "The days HR decided on.",
+            "earningYear": "The closed leave year the additional leave belongs to.",
+            "reasonCode": "Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration.",
+            "restoredDays": "The days restored; 0 when none were.",
+            "restoredIntoYear": "The vacation year in which the restored days can be taken; empty when none were restored.",
+            "summary": "HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
+            "validFrom": "The first day the status applies (YYYY-MM-DD).",
+            "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
+          },
           "shared": {
             "year": "The vacation year."
           },
@@ -2517,29 +2540,6 @@
             "summary": "The vacation policies that apply to you: assigned to you, to your teams, or the organization's default.",
             "validFrom": "The first day the policy applies (YYYY-MM-DD).",
             "validUntil": "The last day the policy applies (YYYY-MM-DD); empty while it applies."
-          },
-          "severeDisabilityPeriods": {
-            "summary": "The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
-            "validFrom": "The first day the status applies (YYYY-MM-DD).",
-            "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
-          },
-          "severeDisabilityAlreadyGranted": {
-            "summary": "The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice.",
-            "leaveYear": "The leave year (calendar year) the statement is for.",
-            "days": "The days already granted that year."
-          },
-          "severeDisabilityLeaveReviews": {
-            "summary": "HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year.",
-            "earningYear": "The closed leave year the additional leave belongs to.",
-            "committedDays": "The additional leave days that year already counted, including earlier decisions.",
-            "derivedDays": "The additional leave days the recorded status gives for that year.",
-            "differenceDays": "The days HR decided on.",
-            "decision": "restored: the days were added to your vacation; not_restored: HR documented why not.",
-            "restoredDays": "The days restored; 0 when none were.",
-            "restoredIntoYear": "The vacation year in which the restored days can be taken; empty when none were restored.",
-            "decidedAt": "When HR decided (UTC).",
-            "decidedBy": "Who decided.",
-            "reasonCode": "Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration."
           }
         },
         "account": {
