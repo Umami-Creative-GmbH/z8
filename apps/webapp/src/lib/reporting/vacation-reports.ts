@@ -211,17 +211,9 @@ export async function generateExpirationReport(
 }
 
 /**
- * Generate accrual projection report for an employee
+ * The accrual projection report for an employee. A policy gap or conflict remains visible to
+ * callers that display projection availability.
  */
-export async function generateAccrualProjection(
-	employeeId: string,
-	year: number,
-	organizationId: string,
-): Promise<AccrualProjection[]> {
-	return (await generateAccrualProjectionResult(employeeId, year, organizationId)).projections;
-}
-
-/** A policy gap or conflict remains visible to callers that display projection availability. */
 export async function generateAccrualProjectionResult(
 	employeeId: string,
 	year: number,
