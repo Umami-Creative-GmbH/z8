@@ -47,6 +47,7 @@ import {
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
 import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { createLogger } from "@/lib/logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ConflictError, DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
@@ -124,6 +125,8 @@ const employeeYearSchema = z.object({
 });
 
 const idSchema = z.string().min(1);
+
+const logger = createLogger("VacationSettingsActions");
 
 function normalizeOptionalText(value: string | null | undefined) {
 	const trimmed = value?.trim();
@@ -678,12 +681,38 @@ export const updateEmployeeAllowance = organizationAction(
 						),
 					),
 				);
+			// Every save is audited with what was written, never the floor (#2137): the one-bit
+			// "below the minimum" answer is accepted only because each attempt leaves a trace.
+			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
+				dbService.db
+					.select({ email: user.email })
+					.from(user)
+					.where(eq(user.id, actor.userId))
+					.limit(1),
+			);
+			yield* Effect.promise(() =>
+				logAudit({
+					action: AuditAction.VACATION_ALLOWANCE_UPDATED,
+					actorId: actor.userId,
+					actorEmail: actorUser?.email,
+					targetId: employeeId,
+					targetType: "vacation",
+					organizationId,
+					employeeId,
+					timestamp: new Date(),
+					changes: {
+						customAnnualDays: saved?.customAnnualDays ?? null,
+						customCarryoverDays: saved?.customCarryoverDays ?? null,
+					},
+					metadata: { year, employeeId },
+				}),
+			);
 			// Whether the saved custom allowance is below the statutory floor as it stands after the
-			// write (#2137). Only this boolean leaves the server: the floor itself would reveal the
-			// age band or, against the totals, additional leave to an editor with a totals-only view.
-			const belowStatutoryMinimum = yield* dbService.query(
-				"checkCustomAllowanceFloor",
-				async () => {
+			// write (#2137). Only this answer leaves the server: the floor itself would reveal the age
+			// band or, against the totals, additional leave to an editor with a totals-only view. The
+			// write has committed, so a failed lookup still reports the save, as unknown (null).
+			const belowStatutoryMinimum = yield* dbService
+				.query("checkCustomAllowanceFloor", async (): Promise<boolean | null> => {
 					const customDays = Number.parseFloat(saved?.customAnnualDays ?? "");
 					if (!Number.isFinite(customDays)) return false;
 					const { balances } = await loadVacationBalances(dbService.db, {
@@ -694,9 +723,19 @@ export const updateEmployeeAllowance = organizationAction(
 					});
 					const floor = balances.get(employeeId)?.allowance?.statutoryFloor;
 					return floor !== undefined && customDays < floor.days;
-				},
-			);
-			return { ...saved, belowStatutoryMinimum };
+				})
+				.pipe(
+					Effect.catch((error) =>
+						Effect.sync(() => {
+							logger.warn(
+								{ error, organizationId, employeeId, year },
+								"Custom allowance saved; its statutory floor could not be checked",
+							);
+							return null;
+						}),
+					),
+				);
+			return { belowStatutoryMinimum };
 		}),
 );
 

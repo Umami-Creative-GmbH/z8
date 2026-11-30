@@ -194,10 +194,12 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 					if (value.customAnnualDays || value.customCarryoverDays) {
 						plans.push({
 							step: "allowance",
+							// The selected policy too: a changed policy can change the floor the save checks.
 							signature: JSON.stringify([
 								currentYear,
 								value.customAnnualDays,
 								value.customCarryoverDays,
+								value.policyId,
 							]),
 							run: async () => {
 								const result = await updateEmployeeAllowance({
@@ -210,7 +212,9 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 									},
 								});
 								// Kept across a retry that skips this saved step (#2137).
-								if (result.success) savedBelowMinimum.current = result.data.belowStatutoryMinimum;
+								// Null when the save could not tell: no warning then.
+								if (result.success)
+									savedBelowMinimum.current = result.data.belowStatutoryMinimum === true;
 								return stepResult(result);
 							},
 						});
@@ -741,7 +745,8 @@ function AllowanceSettingsFields({
 							customAnnualDays={field.state.value}
 							floor={statutoryFloorOf(balanceView?.balance)}
 							accrualPolicy={balanceView?.accrualPolicy ?? false}
-							checkedOnSave={policyChanged || totalsOnly}
+							policyChanged={policyChanged}
+							totalsOnly={totalsOnly}
 						/>
 						{field.state.meta.errors.length > 0 && (
 							<p className="text-sm text-destructive">
@@ -797,27 +802,28 @@ function statutoryFloorOf(
 
 /**
  * A warning, not a block (#2137): the entered custom allowance is below the statutory floor,
- * which the balance applies instead. With `checkedOnSave` it only says the floor is checked on
- * saving, and the save reports whether the saved allowance is below it.
+ * which the balance applies instead. When the loaded floor does not apply or is not shown, it
+ * only says the floor is checked on saving, and the save reports whether the saved allowance is
+ * below it.
  */
 export function CustomAllowanceFloorWarning({
 	customAnnualDays,
 	floor,
 	accrualPolicy = false,
-	checkedOnSave = false,
+	policyChanged = false,
+	totalsOnly = false,
 }: {
 	customAnnualDays: string;
 	floor: StatutoryFloor | undefined;
 	accrualPolicy?: boolean;
-	/**
-	 * The loaded floor does not apply or is not shown: HR changed the policy in the form, or the
-	 * editor reads totals only (#2139).
-	 */
-	checkedOnSave?: boolean;
+	/** HR changed the policy in the form, so the loaded floor may not apply. */
+	policyChanged?: boolean;
+	/** The editor reads totals only (#2139): no floor is shown, so the hint always is. */
+	totalsOnly?: boolean;
 }) {
 	const { t } = useTranslate();
-	if (checkedOnSave) {
-		if (!customAnnualDays) return null;
+	if (totalsOnly || policyChanged) {
+		if (!totalsOnly && !customAnnualDays) return null;
 		return (
 			<p role="status" className="text-sm text-muted-foreground">
 				{t(

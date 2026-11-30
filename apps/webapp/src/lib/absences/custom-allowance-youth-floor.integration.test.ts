@@ -16,7 +16,21 @@ vi.setConfig({ testTimeout: 60_000 });
 const harness = vi.hoisted(() => ({
 	userId: null as string | null,
 	organizationId: null as string | null,
+	/** Makes the next balance read fail, as a floor lookup after the write might. */
+	failNextBalanceRead: false,
 }));
+
+vi.mock("@/lib/absences/vacation-balance-store", async (original) => {
+	const actual = await original<typeof import("@/lib/absences/vacation-balance-store")>();
+	return {
+		...actual,
+		loadVacationBalances: (...args: Parameters<typeof actual.loadVacationBalances>) => {
+			if (!harness.failNextBalanceRead) return actual.loadVacationBalances(...args);
+			harness.failNextBalanceRead = false;
+			return Promise.reject(new Error("balance read failed"));
+		},
+	};
+});
 
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
@@ -226,14 +240,11 @@ describe("custom allowance statutory floor (#2137)", () => {
 
 			const result = await save(employeeId, "18");
 			if (!result.success) throw new Error(result.error);
-			expect(result.data.belowStatutoryMinimum).toBe(true);
-			// No floor, basis or raised allowance: nothing to derive the age band or § 208 from.
-			const serialized = JSON.stringify(result.data);
-			expect(serialized).not.toMatch(/floor|basis|youth|"25"|:25\b/i);
-			expect(Number(result.data.customAnnualDays)).toBe(18);
+			// Exactly the one bit: no floor, basis, raised allowance or stored row.
+			expect(result.data).toEqual({ belowStatutoryMinimum: true });
 
 			const above = await save(employeeId, "26");
-			expect(above.success && above.data.belowStatutoryMinimum).toBe(false);
+			expect(above.success && above.data).toEqual({ belowStatutoryMinimum: false });
 		});
 
 		it("tells an admin the same, and the save is stored", async () => {
@@ -241,13 +252,56 @@ describe("custom allowance statutory floor (#2137)", () => {
 
 			const result = await save(employeeId, "18");
 			if (!result.success) throw new Error(result.error);
-			expect(result.data.belowStatutoryMinimum).toBe(true);
+			expect(result.data).toEqual({ belowStatutoryMinimum: true });
+			expect(await storedCustomDays(employeeId)).toBe(18);
+		});
+
+		it("audits every save with the written amounts, never the floor", async () => {
+			const { employeeId, managerUserId } = await minorWithManager();
+			harness.userId = managerUserId;
+
+			await save(employeeId, "18");
+			await save(employeeId, "19");
+
+			const entries = (
+				await fixture.pool.query(
+					"select performed_by, organization_id, employee_id, changes, metadata from audit_log where action=$1 and entity_id=$2 order by timestamp",
+					["vacation.allowance_updated", employeeId],
+				)
+			).rows;
+			expect(entries).toHaveLength(2);
+			expect(entries[0]).toMatchObject({
+				performed_by: managerUserId,
+				organization_id: fixture.organizationId,
+				employee_id: employeeId,
+			});
+			const parse = (value: unknown) => (typeof value === "string" ? JSON.parse(value) : value);
+			expect(parse(entries[0].changes)).toMatchObject({ customAnnualDays: "18" });
+			expect(parse(entries[1].changes)).toMatchObject({ customAnnualDays: "19" });
+			expect(parse(entries[0].metadata)).toMatchObject({ year });
+			const recorded = JSON.stringify(entries.map((entry) => [entry.changes, entry.metadata]));
+			expect(recorded).not.toMatch(/floor|basis|youth|belowStatutoryMinimum|birthday|"25"|:25\b/i);
+		});
+
+		it("reports a saved allowance as successful when the floor lookup after the write fails", async () => {
+			const { employeeId } = await minorWithManager();
+			harness.failNextBalanceRead = true;
+
+			const result = await save(employeeId, "18");
+			if (!result.success) throw new Error(result.error);
+			// Unknown, which the client treats as no warning; the write itself stands.
+			expect(result.data).toEqual({ belowStatutoryMinimum: null });
+			expect(harness.failNextBalanceRead).toBe(false);
+			expect(await storedCustomDays(employeeId)).toBe(18);
+		});
+
+		async function storedCustomDays(employeeId: string) {
 			const stored = await fixture.pool.query(
 				"select custom_annual_days from employee_vacation_allowance where employee_id=$1 and year=$2",
 				[employeeId, year],
 			);
-			expect(Number(stored.rows[0].custom_annual_days)).toBe(18);
-		});
+			return Number(stored.rows[0].custom_annual_days);
+		}
 	});
 
 	describe("a missing birthday", () => {

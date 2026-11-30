@@ -236,7 +236,10 @@ describe("the custom allowance save warning (#2137)", () => {
 	it("gives an editor with a totals-only view the hint and the save's warning, never a floor", async () => {
 		const user = arrange(totalsOnlyBalance);
 
-		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
+		const customDays = await screen.findByLabelText("Custom Annual Days (Optional)");
+		// Shown before anything is entered, too.
+		expect(screen.getByRole("status").textContent).toBe(checkedOnSave);
+		await user.type(customDays, "18");
 		expect(screen.getByRole("status").textContent).toBe(checkedOnSave);
 
 		await saveAndExpectSuccess(user);
@@ -252,5 +255,46 @@ describe("the custom allowance save warning (#2137)", () => {
 		await saveAndExpectSuccess(user);
 		expect(mocks.createVacationAdjustmentAction).toHaveBeenCalledTimes(1);
 		expect(mocks.getEmployeeVacationBalance).toHaveBeenCalledTimes(1);
+	});
+
+	it("saves the custom allowance again when the policy changes before a retry", async () => {
+		const user = arrange(totalsOnlyBalance);
+		// The adjustment fails once, after the custom allowance was saved.
+		mocks.createVacationAdjustmentAction.mockResolvedValueOnce({
+			success: false,
+			error: "Adjustments are locked",
+		});
+
+		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
+		await user.type(screen.getByLabelText("Adjustment Days"), "2");
+		await user.type(screen.getByLabelText("Reason for Adjustment"), "Bonus");
+		await user.click(screen.getByRole("button", { name: "Save Changes" }));
+		await screen.findByText("Some changes were not saved");
+		expect(mocks.updateEmployeeAllowance).toHaveBeenCalledTimes(1);
+
+		// A different policy can change the floor: the retry saves and checks the allowance again.
+		await user.click(screen.getByRole("combobox", { name: "Assigned Policy" }));
+		await user.click(await screen.findByRole("option", { name: "German (20 days)" }));
+		await user.click(screen.getByRole("button", { name: "Retry unsaved changes" }));
+
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/settings/vacation/employees"));
+		expect(mocks.updateEmployeeAllowance).toHaveBeenCalledTimes(2);
+		expect(mocks.setEmployeePolicyAssignment).toHaveBeenCalledTimes(1);
+		expect(mocks.createVacationAdjustmentAction).toHaveBeenCalledTimes(2);
+	});
+
+	it("gives no warning when the save could not tell whether the allowance is below the floor", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.updateEmployeeAllowance.mockResolvedValue({
+			success: true,
+			data: { belowStatutoryMinimum: null },
+		});
+
+		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
+		await user.click(screen.getByRole("button", { name: "Save Changes" }));
+
+		await waitFor(() => expect(mocks.push).toHaveBeenCalledWith("/settings/vacation/employees"));
+		expect(mocks.toast.success).toHaveBeenCalled();
+		expect(mocks.toast.warning).not.toHaveBeenCalled();
 	});
 });
