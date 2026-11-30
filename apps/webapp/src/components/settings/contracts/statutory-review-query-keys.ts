@@ -16,6 +16,10 @@ export const youthReviewQueryKeys = {
 		["contracts", "minor-contractor-reviews", organizationId] as const,
 };
 
+/** The ArbZG § 11 Sunday and holiday rest review list (#2123). */
+export const sundayRestReviewQueryKey = (organizationId: string) =>
+	["contracts", "sunday-rest-reviews", organizationId] as const;
+
 /** Working-student data (#1991): the monitor cards on Employee Detail and the review list. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */
@@ -88,6 +92,8 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: youthReviewQueryKeys.minorContractors(organizationId),
 		}),
+		// #2123: the warning tiers decide which annual free-Sunday findings warn.
+		queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
 		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.
 		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
 	]);

@@ -48,6 +48,8 @@ export function toStatutoryComplianceFinding(
 		...(finding.domain === "apprenticeship" ? { releaseDay: finding.periodStart } : {}),
 		...(finding.domain === "youth_protection" ? { day: finding.periodStart } : {}),
 		...(finding.beyondSectorHours ? { beyondSectorHours: finding.beyondSectorHours } : {}),
+		...(finding.provisional !== undefined ? { provisional: finding.provisional } : {}),
+		...(finding.evidence ? { evidence: finding.evidence } : {}),
 		acknowledgementStatus: finding.acknowledgementKind
 			? (finding.acknowledgement?.status ?? "none")
 			: null,

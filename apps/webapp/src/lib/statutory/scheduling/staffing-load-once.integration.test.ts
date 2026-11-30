@@ -102,7 +102,7 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			replacesShiftId: null,
 		});
 
-		expect(statutoryScheduleContributors).toHaveLength(6);
+		expect(statutoryScheduleContributors).toHaveLength(7);
 		// Every monitor read its own facts: Minijob offsets, study periods, on-call terms, birthdays,
 		// apprentice releases, and the shifts and work of the lookbacks.
 		const read = logging.statements.join("\n");

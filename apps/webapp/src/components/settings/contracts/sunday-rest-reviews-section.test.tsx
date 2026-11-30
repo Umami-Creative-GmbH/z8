@@ -1,0 +1,369 @@
+/* @vitest-environment jsdom */
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { TolgeeProvider } from "@tolgee/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
+import { createTestTolgee } from "@/test/render-with-translations";
+
+// #2123: adult ArbZG § 11 annual free-Sunday findings in Reviews & Conflicts.
+
+const mocks = vi.hoisted(() => ({
+	listSundayRestReviewsAction: vi.fn(),
+	acknowledgeSundayRestFindingAction: vi.fn(),
+	listStatutoryAcknowledgementHistoryAction: vi.fn(),
+	toastSuccess: vi.fn(),
+	toastError: vi.fn(),
+}));
+
+vi.mock("sonner", () => ({
+	toast: { success: mocks.toastSuccess, error: mocks.toastError },
+}));
+
+vi.mock("@/app/[locale]/(app)/settings/contracts/sunday-rest-review-actions", () => ({
+	listSundayRestReviewsAction: mocks.listSundayRestReviewsAction,
+	acknowledgeSundayRestFindingAction: mocks.acknowledgeSundayRestFindingAction,
+}));
+
+vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => ({
+	listStatutoryAcknowledgementHistoryAction: mocks.listStatutoryAcknowledgementHistoryAction,
+}));
+
+const { SundayRestReviewsSection } = await import("./sunday-rest-reviews-section");
+
+const review: SundayRestReview = {
+	findingId: "arbzg_free_sundays_annual:e1:2026",
+	employeeId: "11111111-1111-4111-8111-111111111111",
+	employeeName: "Mia Klein",
+	kind: "arbzg_free_sundays_annual",
+	subjectKey: "2026",
+	severity: "warning",
+	legalReference: "§ 11 Abs. 1 ArbZG",
+	workedSundays: 30,
+	workableSundays: 37,
+	requiredFreeSundays: 15,
+	provisional: true,
+	evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
+	window: null,
+	requiredRestMinutes: null,
+	replacementDays: [],
+	arrangements: [],
+	acknowledgementStatus: "none",
+	inputFingerprint: "v1:shown",
+};
+
+// #2124: a worked Sunday without its own replacement rest day.
+const replacement: SundayRestReview = {
+	...review,
+	findingId: "arbzg_sunday_replacement_missing:e1:2026-11-15",
+	kind: "arbzg_sunday_replacement_missing",
+	subjectKey: "2026-11-15",
+	severity: "critical",
+	legalReference: "§ 11 Abs. 3 Satz 1 ArbZG",
+	workedSundays: 0,
+	workableSundays: 0,
+	requiredFreeSundays: null,
+	provisional: false,
+	evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
+	window: { start: "2026-11-02", endExclusive: "2026-11-29" },
+};
+
+// #2126: a worked Sunday whose replacement rest days have no § 5 rest beside them.
+const restless: SundayRestReview = {
+	...replacement,
+	findingId: "arbzg_replacement_rest_adjacency:e1:2026-11-15",
+	kind: "arbzg_replacement_rest_adjacency",
+	severity: "warning",
+	legalReference: "§ 11 Abs. 4 ArbZG",
+	requiredRestMinutes: 660,
+	replacementDays: [
+		{ date: "2026-11-10", requiredMinutes: 660, before: 420, after: 495 },
+		{ date: "2026-11-12", requiredMinutes: 660, before: "running", after: null },
+		{ date: "2026-11-21", requiredMinutes: 660, before: 0, after: 660 },
+	],
+};
+
+function show(shown: SundayRestReview[] = [review]) {
+	mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: shown });
+	return renderSection();
+}
+
+function renderSection({ showWhenEmpty = false, locale = "en" } = {}) {
+	mocks.listStatutoryAcknowledgementHistoryAction.mockResolvedValue({
+		success: true,
+		data: { timezone: "Europe/Berlin", entries: [] },
+	});
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	return render(
+		<TolgeeProvider tolgee={createTestTolgee(locale, {})}>
+			<QueryClientProvider client={client}>
+				<SundayRestReviewsSection organizationId="org" showWhenEmpty={showWhenEmpty} />
+			</QueryClientProvider>
+		</TolgeeProvider>,
+	);
+}
+
+describe("SundayRestReviewsSection (#2123)", () => {
+	afterEach(cleanup);
+	beforeEach(() => vi.clearAllMocks());
+
+	it("shows the worked Sundays against the annual minimum and marks a provisional finding", async () => {
+		show();
+
+		expect(await screen.findByText("Mia Klein")).toBeTruthy();
+		expect(screen.getByText("Annual minimum of free Sundays at risk")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"2026: 30 of 37 Sundays that can be worked are worked or published. 15 Sundays must stay free.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Provisional: no published roster from Dec 6, 2026. Sundays from then on are unknown, not free.",
+			),
+		).toBeTruthy();
+	});
+
+	it("says it is loading before it says that nothing is at risk", async () => {
+		let answer: (result: unknown) => void = () => {};
+		mocks.listSundayRestReviewsAction.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		renderSection({ showWhenEmpty: true });
+
+		expect(screen.getByRole("status").textContent).toBe("Loading…");
+		expect(screen.queryByText(/at risk\.$/)).toBeNull();
+
+		answer({ success: true, data: [] });
+		expect(
+			await screen.findByText("No employee's free Sundays or replacement rest days are at risk."),
+		).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("offers to load again after a failure", async () => {
+		mocks.listSundayRestReviewsAction.mockResolvedValueOnce({ success: false, error: "down" });
+		mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		renderSection();
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Could not load the Sunday rest findings.",
+		);
+		expect(screen.queryByText(/at risk\.$/)).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("Mia Klein")).toBeTruthy();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
+	it("names the collective arrangements a finding rests on (#2125)", async () => {
+		show([{ ...review, arrangements: ["TV Hospital 2025", "TV Kino"] }]);
+
+		expect(
+			await screen.findByText("Collective arrangement (§ 12 ArbZG): TV Hospital 2025; TV Kino"),
+		).toBeTruthy();
+	});
+
+	it("names an unreachable minimum", async () => {
+		show([{ ...review, severity: "critical", workedSundays: 38, provisional: false }]);
+
+		expect(await screen.findByText("Annual minimum of free Sundays unreachable")).toBeTruthy();
+		expect(screen.queryByText(/^Provisional:/)).toBeNull();
+	});
+
+	it("documents the review with a reason against the fingerprint shown", async () => {
+		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
+			success: true,
+			data: { id: "a1", acknowledgedAt: new Date() },
+		});
+		show();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		const refused = await screen.findByRole("alert");
+		expect(refused.textContent).toBe("Explain what you reviewed and why.");
+		const reason = screen.getByLabelText("What you reviewed and why");
+		expect(reason.getAttribute("aria-invalid")).toBe("true");
+		expect(reason.getAttribute("aria-describedby")?.split(" ")).toContain(refused.id);
+		expect(mocks.acknowledgeSundayRestFindingAction).not.toHaveBeenCalled();
+
+		fireEvent.change(screen.getByLabelText("What you reviewed and why"), {
+			target: { value: "Trade fair season" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		await waitFor(() =>
+			expect(mocks.acknowledgeSundayRestFindingAction).toHaveBeenCalledWith({
+				employeeId: review.employeeId,
+				findingKind: "arbzg_free_sundays_annual",
+				subjectKey: "2026",
+				expectedFingerprint: "v1:shown",
+				reason: "Trade fair season",
+				legalNote: null,
+			}),
+		);
+		expect(mocks.toastSuccess).toHaveBeenCalledWith("Review documented");
+	});
+
+	it("explains a refusal when what the finding rests on changed", async () => {
+		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
+			success: false,
+			error: "changed",
+			code: "VALIDATION_ERROR",
+			refusal: "sunday_rest_finding_changed",
+		});
+		show();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
+		fireEvent.change(screen.getByLabelText("What you reviewed and why"), {
+			target: { value: "Reviewed" },
+		});
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		await waitFor(() =>
+			expect(mocks.toastError).toHaveBeenCalledWith(
+				"What this finding rests on changed since this list was loaded. Review it again.",
+			),
+		);
+	});
+
+	it("shows a worked Sunday without its own replacement rest day", async () => {
+		show([replacement]);
+
+		expect(await screen.findByText("Replacement rest day missing")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Sunday Nov 15, 2026 worked: no free Monday–Saturday from Nov 2, 2026 to Nov 28, 2026 is left as its own replacement rest day.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/Sundays that can be worked/)).toBeNull();
+	});
+
+	it("marks a worked holiday whose replacement day may still come from an unpublished roster", async () => {
+		show([
+			{
+				...replacement,
+				kind: "arbzg_holiday_replacement_missing",
+				subjectKey: "2026-10-03",
+				severity: "warning",
+				legalReference: "§ 11 Abs. 3 Satz 2 ArbZG",
+				provisional: true,
+				evidence: { start: "2026-08-09", endExclusive: "2026-11-18" },
+				window: { start: "2026-08-09", endExclusive: "2026-11-28" },
+			},
+		]);
+
+		expect(await screen.findByText("No replacement rest day planned yet")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Public holiday Oct 3, 2026 worked: no replacement rest day planned yet from Aug 9, 2026 to Nov 27, 2026.",
+			),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Provisional: rests on days without a published roster, the first on Nov 18, 2026. They are unknown, not free.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/is left as its own replacement rest day/)).toBeNull();
+	});
+
+	it("shows the rest beside each free day of a worked Sunday without adjacent rest", async () => {
+		show([restless]);
+
+		expect(await screen.findByText("No daily rest beside the replacement rest day")).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Sunday Nov 15, 2026 worked: no replacement rest day from Nov 2, 2026 to Nov 28, 2026 with 11 hours of uninterrupted rest directly before or after it is left.",
+			),
+		).toBeTruthy();
+		expect(screen.getByText("Nov 10, 2026: 7 hr before; 8 hr, 15 min after")).toBeTruthy();
+		expect(
+			screen.getByText("Nov 12, 2026: clock-in still running before; no roster yet after"),
+		).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Nov 21, 2026: 0 min before; 11 hr or more after (replaces another worked day)",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText("Replacement rest day missing")).toBeNull();
+	});
+
+	it("writes the rest beside a free day in the page language", async () => {
+		mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: [restless] });
+		renderSection({ locale: "de" });
+
+		expect(await screen.findByText(/: 7 Std\. before; 8 Std\., 15 Min\. after$/)).toBeTruthy();
+	});
+
+	it("marks missing rest that days without a published roster may still bring", async () => {
+		show([
+			{
+				...restless,
+				subjectKey: "2026-10-03",
+				provisional: true,
+				evidence: { start: "2026-08-09", endExclusive: "2026-11-18" },
+			},
+		]);
+
+		expect(
+			await screen.findByText("No daily rest beside the replacement rest day planned yet"),
+		).toBeTruthy();
+		expect(screen.getByText(/^Public holiday Oct 3, 2026 worked: no replacement/)).toBeTruthy();
+		expect(
+			screen.getByText(
+				"Provisional: rests on days without a published roster, the first on Nov 18, 2026. They are unknown, not free.",
+			),
+		).toBeTruthy();
+	});
+
+	it("asks for the technical or organizational reason of missing rest", async () => {
+		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
+			success: true,
+			data: { id: "a1", acknowledgedAt: new Date() },
+		});
+		show([restless]);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
+		expect(
+			screen.getByText(
+				"The reason covers only the missing rest. It neither supplies a replacement rest day nor clears a missing one.",
+			),
+		).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		expect(await screen.findByText("Give the technical or organizational reason.")).toBeTruthy();
+		fireEvent.change(
+			screen.getByLabelText("Technical or organizational reason (§ 11 Abs. 4 ArbZG)"),
+			{
+				target: { value: "Continuous furnace" },
+			},
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
+		await waitFor(() =>
+			expect(mocks.acknowledgeSundayRestFindingAction).toHaveBeenCalledWith(
+				expect.objectContaining({
+					findingKind: "arbzg_replacement_rest_adjacency",
+					subjectKey: "2026-11-15",
+					expectedFingerprint: "v1:shown",
+					reason: "Continuous furnace",
+				}),
+			),
+		);
+	});
+
+	it("says a worked Sunday has no replacement day planned yet while its roster is unpublished", async () => {
+		show([
+			{
+				...replacement,
+				severity: "warning",
+				provisional: true,
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-18" },
+			},
+		]);
+
+		expect(
+			await screen.findByText(
+				"Sunday Nov 15, 2026 worked: no replacement rest day planned yet from Nov 2, 2026 to Nov 28, 2026.",
+			),
+		).toBeTruthy();
+	});
+});

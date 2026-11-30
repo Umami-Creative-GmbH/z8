@@ -52,6 +52,7 @@ import { MinorContractorReviewsSection } from "./minor-contractor-reviews-sectio
 import { OnCallReviewsSection } from "./on-call-reviews-section";
 import { ShortTermBerufsmaessigkeitReviews } from "./short-term-berufsmaessigkeit-reviews";
 import { StatutoryMonitorFindingsSection } from "./statutory-monitor-findings-section";
+import { SundayRestReviewsSection } from "./sunday-rest-reviews-section";
 import {
 	parseReviewDomainFilter,
 	type ReviewDomainFilter,
@@ -178,6 +179,13 @@ export function ContractsReviewsTab({
 					organizationId={organizationId}
 					includeResolved={includeResolved}
 					showWhenEmpty={false}
+				/>
+			)}
+			{shows("sunday_holiday_rest") && (
+				<SundayRestReviewsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "sunday_holiday_rest"}
 				/>
 			)}
 			{shows("arbzg_working_time") && (

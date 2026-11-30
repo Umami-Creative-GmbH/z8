@@ -168,6 +168,17 @@ const workPolicyFieldsSchema = z.object({
 			overtimeMonthlyThresholdMinutes: z.number().int().min(1).max(44640).nullable().optional(),
 			alertBeforeLimitMinutes: z.number().int().min(0).max(1440).nullable().optional(),
 			alertThresholdPercent: z.number().int().min(1).max(100).nullable().optional(),
+			// Shape only: the writer refuses with a stable code (`collectiveArrangementRefusals`).
+			collectiveArrangement: z
+				.object({
+					reference: z.string(),
+					sector: z.string(),
+					minFreeSundays: z.number(),
+					holidayRule: z.string(),
+					holidayWindowDays: z.number().nullable().default(null),
+				})
+				.nullable()
+				.optional(),
 			breakRules: z.array(breakRuleSchema),
 		})
 		.optional(),

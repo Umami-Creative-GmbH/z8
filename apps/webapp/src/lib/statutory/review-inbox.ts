@@ -1,7 +1,7 @@
 /**
  * The unified statutory review inbox (#1994): every open statutory finding and every pending or
- * stale acknowledgement of an organization, across the Milestone 2 monitors and the § 3 ArbZG
- * working-time average, for the
+ * stale acknowledgement of an organization, across the Milestone 2 monitors, the ArbZG § 11 Sunday
+ * rest monitor and the § 3 ArbZG working-time average, for the
  * Compliance Command Center and Settings → Contracts → Reviews & Conflicts. Org admins only.
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
@@ -29,7 +29,7 @@ import { employeeDisplayNames } from "./employee-display-names";
 import { loadCurrentRosterIds } from "./employee-scope";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
 import { listArbzgWorkingTimeReviewItems } from "./arbzg-working-time/monitor";
-import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import type { StatutoryEvidenceDates, StatutoryFinding, StatutorySeverity } from "./finding";
 import {
 	evaluateMinijobReviewFindings,
 	isMinijobExceedanceReviewFinding,
@@ -50,6 +50,7 @@ import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./sched
 import { memoizedReader } from "./scheduling/read-memo";
 import { shortTermScheduleContributor } from "./short-term/contributor";
 import { listShortTermBerufsmaessigkeitReviews } from "./short-term/monitor";
+import { listSundayRestReviewItems } from "./sunday-rest/views";
 import type { StatutoryDomain } from "./threshold-catalog";
 import { listWorkingStudentReviewItems } from "./working-student/views";
 import { jarbschgScheduleContributor } from "./youth/jarbschg-contributor";
@@ -98,6 +99,10 @@ export interface StatutoryReviewInboxItem {
 	readonly source: "review" | "monitor";
 	/** Monitor findings only: the wage-free projection Scheduling shows, for its warning text. */
 	readonly warning?: StatutoryComplianceFinding;
+	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
+	readonly provisional?: boolean;
+	/** The plain dates `[start, endExclusive)` the finding's decision rests on. */
+	readonly evidence?: StatutoryEvidenceDates;
 }
 
 export interface StatutoryReviewDomainSummary {
@@ -150,6 +155,8 @@ function itemOf(
 		acknowledgementStatus,
 		acknowledgeable: finding.acknowledgementKind !== null,
 		source,
+		...(finding.provisional !== undefined ? { provisional: finding.provisional } : {}),
+		...(finding.evidence ? { evidence: finding.evidence } : {}),
 	};
 }
 
@@ -331,6 +338,18 @@ const domainLoaders: Record<
 			...minorContractors.map((finding) => itemOf(finding, "", "review")),
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
+	},
+	async sunday_holiday_rest(db, context) {
+		// Recorded work and published shifts of the whole roster: unscheduled Sunday work counts,
+		// drafts never do. The annual count reads the whole calendar year, not just the horizon.
+		const items = await listSundayRestReviewItems(db, {
+			organizationId: context.organizationId,
+			timezone: context.timezone,
+			now: context.now,
+			employeeIds: await context.roster(),
+			withNames: context.withNames,
+		});
+		return items.map((item) => itemOf(item.finding, item.employeeName, "review"));
 	},
 	async arbzg_working_time(db, context) {
 		const items = await listArbzgWorkingTimeReviewItems(db, {

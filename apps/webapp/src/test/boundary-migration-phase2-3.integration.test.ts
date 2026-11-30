@@ -43,6 +43,7 @@ import {
 	parseIntegrationDatabaseUrl,
 } from "@/test/integration-database";
 import { migrationsFolderThrough } from "@/test/migrations-through";
+import { addWorkPolicyWriterColumns } from "@/test/work-policy-writer-columns";
 import {
 	extractPostgresErrorCode,
 	runBoundaryAwareMigrations,
@@ -965,6 +966,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 
 				// While parked at 0326 (bridge triggers dropped, sealed_cutover_at IS NULL):
 				// Policy creation & enablement flag edits MUST succeed cleanly!
+				await addWorkPolicyWriterColumns(sibling.pool);
 				const db = wrapPoolAsDrizzle(sibling.pool);
 				const createdParked = await createVersionedWorkPolicy(db, {
 					organizationId: orgId,
@@ -1065,6 +1067,8 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 						logger: silentLogger,
 					}),
 				]);
+				await addWorkPolicyWriterColumns(dbEditorFirst.pool);
+				await addWorkPolicyWriterColumns(dbSealFirst.pool);
 
 				// --- Part A: Editor-first vs 0327 + concurrent assignment/contract FK writes (zero 40P01) ---
 				const orgA = `org_ef_${randomBytes(4).toString("hex")}`;
@@ -1700,6 +1704,7 @@ describe("Phase 2A/2B constraints, O(1) policy metadata swap, and zero-DDL v1 se
 					logger: silentLogger,
 				});
 				expect(parkedRes.stoppedAtGate).toBe("drain_gate_2");
+				await addWorkPolicyWriterColumns(sibling.pool);
 
 				// Measure concurrent policy-writer wait through 0327 commit sealing 1,050+ policies (< 1000ms target)
 				const samplePolicyId = (

@@ -12,6 +12,7 @@ export const statutoryDomains = [
 	"on_call",
 	"youth_protection",
 	"apprenticeship",
+	"sunday_holiday_rest",
 	"arbzg_working_time",
 ] as const;
 export type StatutoryDomain = (typeof statutoryDomains)[number];
@@ -59,6 +60,10 @@ export const statutoryThresholdCatalog = {
 	de_jarbschg_max_uninterrupted_minutes: { domain: "youth_protection", unit: "minutes" },
 	de_jarbschg_night_start: { domain: "youth_protection", unit: "minute_of_day" },
 	de_jarbschg_night_end: { domain: "youth_protection", unit: "minute_of_day" },
+	de_arbzg_min_free_sundays_per_year: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_sunday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_holiday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
+	de_arbzg_min_daily_rest_minutes: { domain: "sunday_holiday_rest", unit: "minutes" },
 	/** § 3 Satz 2 ArbZG: the average a Werktag may not exceed over the averaging window. */
 	de_arbzg_average_daily_minutes: { domain: "arbzg_working_time", unit: "minutes" },
 	/** § 3 Satz 2 ArbZG: the standard averaging window, in whole weeks (24). */

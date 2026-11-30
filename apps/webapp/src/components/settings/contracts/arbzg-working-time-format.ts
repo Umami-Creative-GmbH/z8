@@ -1,8 +1,8 @@
-// ArbZG working-time average formatting: Reviews & Conflicts (#2128).
+// ArbZG duration formatting in Reviews & Conflicts (#2126, #2128).
 
 /**
  * Minutes as exact hours and minutes in the page language, e.g. "1,152 hr, 1 min" or
- * "1.152 Std., 1 Min.". Never rounded: a one-minute breach of the window must stay visible.
+ * "1.152 Std., 1 Min.". Never rounded: a one-minute breach must stay visible.
  */
 export function exactHoursAndMinutes(totalMinutes: number, locale: string): string {
 	const unit = (value: number, name: "hour" | "minute") =>

@@ -25,6 +25,9 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 			"0369_employee_severe_disability_period.sql",
 			// The severe disability leave review's final-decision guard (#2141); push creates no trigger.
 			"0371_severe_disability_retroactive_review.sql",
+			// The adult ArbZG Sunday rest baselines (#2123, #2126); 0373's columns and check are Drizzle's.
+			"0372_arbzg_free_sunday_baselines.sql",
+			"0374_arbzg_daily_rest_baseline.sql",
 		]) {
 			await client.query(
 				await readFile(new URL(`../../drizzle/${later}`, import.meta.url), "utf8"),
