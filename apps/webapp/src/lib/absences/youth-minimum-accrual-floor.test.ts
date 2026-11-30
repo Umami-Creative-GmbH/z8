@@ -649,6 +649,39 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			);
 		});
 
+		it("adds a full-minimum employment to the year's sum unrounded", () => {
+			// Employed to 31 July: a 10-day minimum to June, 11 in July, floor-eligible, 71/7 =
+			// 10.142857. Rehired 1 December at a 40-day minimum: one month, 40/12. Exactly 13.4762,
+			// rounded once to 13.48, not 10.15 + 3.3333 = 13.49.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-12-01")],
+				rates: [
+					{ ...slice("2026-01-01", "2026-06-30"), referenceStatutoryMinimumDays: 10 },
+					{ ...slice("2026-07-01", "2026-11-30"), referenceStatutoryMinimumDays: 11 },
+					{ ...slice("2026-12-01", "2026-12-31"), referenceStatutoryMinimumDays: 40 },
+				],
+			});
+			expect(allowance.accrualFloorDays).toBe(13.48);
+		});
+
+		it("names the employment whose full minimum sets the floor", () => {
+			// January–February at a 20-day minimum (2 months, 3.33), then 1 May onwards at 30 and
+			// floor-eligible: the year keeps that employment's 30, above the weighted 28.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01", "2026-02-28"), stint("2026-05-01")],
+				rates: [
+					slice("2026-01-01", "2026-04-30"),
+					{ ...slice("2026-05-01", "2026-12-31"), referenceStatutoryMinimumDays: 30 },
+				],
+			});
+			expect(allowance.accrualFloorDays).toBe(30);
+			expect(explain(balanceOf(allowance, 20))).toBe(
+				"30 days instead of the 20 days accrued: the policy's statutory minimum (§ 3 BUrlG) for the employment from 1 May 2026 to 31 Dec 2026: 30 days",
+			);
+		});
+
 		it("explains each period's binding minimum when it changes during the year", () => {
 			// A 15-year-old (25 days) under a policy minimum of 20 to June and 30 from July: the youth
 			// minimum binds to June, the policy's from July, 25 × ½ + 30 × ½ = 27.5.

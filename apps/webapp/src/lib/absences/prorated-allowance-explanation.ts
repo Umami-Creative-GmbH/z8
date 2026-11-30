@@ -9,6 +9,7 @@
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import type {
+	AccrualFloorBasis,
 	AccrualFloorPeriod,
 	ProratedAllowance,
 	ProratedEmployment,
@@ -81,11 +82,13 @@ export function explainVacationAllowance(input: {
 			floor: allowance.accrualFloorDays,
 			accrued: allowance.accrualFloorRaisedFrom,
 			prorated: floorBasis?.prorated ?? false,
-			basis: floorBasis?.bindingPeriods
-				? explainBindingPeriods(floorBasis.bindingPeriods, floorBasis.germanDays, input.locale, t)
-				: floorYouth && youthBinds
-					? explainYouthMinimum(floorYouth, input.locale, t)
-					: policyMinimum,
+			basis: floorBasis?.employment
+				? explainFloorEmployment(floorBasis.employment, input.locale, t)
+				: floorBasis?.bindingPeriods
+					? explainBindingPeriods(floorBasis.bindingPeriods, floorBasis.germanDays, input.locale, t)
+					: floorYouth && youthBinds
+						? explainYouthMinimum(floorYouth, input.locale, t)
+						: policyMinimum,
 			t,
 		});
 	}
@@ -196,6 +199,33 @@ function explainAccrualFloor(input: {
 		: input.t(
 				"common.vacationAllowance.accrualFloor",
 				"{days} days instead of the {accrued} days accrued: {minimum}",
+				params,
+			);
+}
+
+/**
+ * "the policy's statutory minimum (§ 3 BUrlG) for the employment from 1 May 2026 to 31 Dec 2026:
+ * 30 days" (#2136): the floor-eligible employment whose own full minimum the year keeps.
+ */
+function explainFloorEmployment(
+	employment: NonNullable<AccrualFloorBasis["employment"]>,
+	locale: string,
+	t: Translate,
+): string {
+	const params = {
+		start: formatPlainDate(parsePlainDate(employment.startDate), locale, "dateMedium"),
+		end: formatPlainDate(parsePlainDate(employment.endDate), locale, "dateMedium"),
+		days: employment.days,
+	};
+	return employment.binding === "youth"
+		? t(
+				"common.vacationAllowance.accrualFloorEmploymentYouth",
+				"the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from {start} to {end}: {days} days",
+				params,
+			)
+		: t(
+				"common.vacationAllowance.accrualFloorEmploymentPolicy",
+				"the policy's statutory minimum (§ 3 BUrlG) for the employment from {start} to {end}: {days} days",
 				params,
 			);
 }

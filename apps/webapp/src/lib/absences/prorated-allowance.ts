@@ -296,6 +296,16 @@ export interface AccrualFloorBasis {
 	 * in some periods and the policy's in others; null when one kind binds throughout.
 	 */
 	bindingPeriods: AccrualFloorPeriod[] | null;
+	/**
+	 * The floor-eligible employment whose own full minimum sets the floor above the year's weighted
+	 * minimum (§ 6 Abs. 1 BUrlG: one minimum, the larger); null otherwise.
+	 */
+	employment: {
+		startDate: string;
+		endDate: string;
+		days: number;
+		binding: "youth" | "policy";
+	} | null;
 }
 
 /** One period of an accrual floor (#2136) with the minimum that binds in it. */
@@ -885,7 +895,10 @@ function accrualFloor(context: {
 	const begunYear = germanRate(employedDates);
 	const yearMinimum = roundDaysUp(begunYear.rate);
 	// The explanation names what the floor credits.
-	const basis = (prorated: boolean): AccrualFloorBasis => {
+	const basis = (
+		prorated: boolean,
+		employment: AccrualFloorBasis["employment"] = null,
+	): AccrualFloorBasis => {
 		const youth = begunYear.youthBinds
 			? averageRate(begun, employedDates, youthWerktage).statutoryMinimum?.youth
 			: null;
@@ -895,6 +908,7 @@ function accrualFloor(context: {
 			germanDays: yearMinimum,
 			youth: youth ?? null,
 			bindingPeriods: bindingPeriodsOf(begun, employedDates, youthWerktage),
+			employment,
 		};
 	};
 	if (inYear.some((employment) => employment.startDate === null))
@@ -902,13 +916,21 @@ function accrualFloor(context: {
 
 	const shares = (inYear as Array<EmploymentStint & { startDate: PlainDate }>).map((employment) => {
 		const [countFrom, countTo] = employedRange(employment, yearStart, yearEnd);
-		const minimum = roundDaysUp(germanRate([[countFrom, countTo]]).rate);
+		const stintRate = germanRate([[countFrom, countTo]]);
+		// The rounded minimum caps the year; the sum takes it unrounded and rounds once.
+		const minimum = roundDaysUp(stintRate.rate);
+		const stint = {
+			startDate: countFrom.toString(),
+			endDate: countTo.toString(),
+			days: minimum,
+			binding: stintRate.youthBinds ? ("youth" as const) : ("policy" as const),
+		};
 		// #2137's terms decide floor eligibility (waiting period, 30 June); null for a whole year.
 		const terms = employmentTerms(employment, input.year);
 		const eligible = terms === null || terms.floorEligible;
 		const waitingPeriodEnd = employmentMonthEnd(employment.startDate, WAITING_PERIOD_MONTHS);
 		if (eligible && comparePlainDates(asOf, waitingPeriodEnd) >= 0)
-			return { combinedDays: minimum, fullMinimum: minimum, prorated: false };
+			return { combinedDays: stintRate.rate, fullMinimum: minimum, stint, prorated: false };
 		// Otherwise only the full employment months completed by `asOf` have arisen.
 		const months = fullMonthsBetween(
 			countFrom,
@@ -920,7 +942,8 @@ function accrualFloor(context: {
 		for (let month = 1; month <= months; month++) {
 			const monthFrom =
 				month === 1 ? countFrom : employmentMonthEnd(countFrom, month - 1).add({ days: 1 });
-			share += germanRate([[monthFrom, employmentMonthEnd(countFrom, month)]]).rate / MONTHS_PER_YEAR;
+			share +=
+				germanRate([[monthFrom, employmentMonthEnd(countFrom, month)]]).rate / MONTHS_PER_YEAR;
 		}
 		const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
 		return {
@@ -928,19 +951,28 @@ function accrualFloor(context: {
 			// year's sum, which is rounded once, upwards.
 			combinedDays: halfDayRounded ? Math.floor(share) + 1 : share,
 			fullMinimum: null,
+			stint,
 			prorated: true,
 		};
 	});
 	const total = shares.reduce((sum, share) => sum + share.combinedDays, 0);
 	// Rounded once, upwards, whichever minimum binds: a statutory floor never rounds below itself.
 	const sum = roundDaysUp(total);
-	const cap = Math.max(
-		yearMinimum,
-		...shares.flatMap((share) => (share.fullMinimum === null ? [] : [share.fullMinimum])),
-	);
+	// One minimum for the year: the weighted one, or a floor-eligible employment's own when larger.
+	const retained = shares
+		.filter((share) => share.fullMinimum !== null && share.fullMinimum > yearMinimum)
+		.toSorted((left, right) => (right.fullMinimum ?? 0) - (left.fullMinimum ?? 0))[0];
+	const cap = retained?.fullMinimum ?? yearMinimum;
 	const days = Math.min(sum, cap);
-	// Only a floor below the full minimum is a share of the employment months.
-	return { days, basis: basis(shares.some((share) => share.prorated) && days < cap) };
+	// Only a floor below the full minimum is a share of the employment months; a floor an
+	// employment's own minimum sets is explained by that employment.
+	return {
+		days,
+		basis: basis(
+			shares.some((share) => share.prorated) && days < cap,
+			retained && days === cap ? retained.stint : null,
+		),
+	};
 }
 
 /**

@@ -591,6 +591,8 @@
       "cappedAtFullAllowance": "capped at the full allowance",
       "datePeriod": "{start} to {end}",
       "policyMinimumPeriod": "the policy's statutory minimum (§ 3 BUrlG) from {start} to {end}: {days} days a year",
+      "accrualFloorEmploymentPolicy": "the policy's statutory minimum (§ 3 BUrlG) for the employment from {start} to {end}: {days} days",
+      "accrualFloorEmploymentYouth": "the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from {start} to {end}: {days} days",
       "accrualFloorPolicyMinimum": "the policy's statutory minimum (§ 3 BUrlG): {days} days",
       "policyStatutoryMinimumDated": "the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates {periods}: {days} days",
       "convertedSummary": "{allowance} days: {conversion}",
