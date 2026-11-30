@@ -211,6 +211,28 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		});
 	});
 
+	it("stays healthy when on-call terms only lack a recorded frame (#2133)", async () => {
+		const org = await domains.onCall.organization("frames");
+		const worker = await fx.employee(org, "frames-worker", { contractType: "hourly" });
+		// From next week on, so the informational notice is the only finding.
+		await domains.onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-11-23" });
+
+		const section = await getWorkforceComplianceSection(org.id, { now });
+
+		expect(section.card.status).toBe("healthy");
+		expect(section.card.facts).toContainEqual({
+			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
+			params: { critical: 0, warning: 0 },
+		});
+		expect(section.card.facts).not.toContainEqual(
+			expect.objectContaining({
+				key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
+			}),
+		);
+		expect(section.card.links ?? []).toEqual([]);
+		expect(section.recentCriticalEvents).toEqual([]);
+	});
+
 	it("counts only its own organization's statutory findings", async () => {
 		await domains.seed("a");
 		domains.reset();

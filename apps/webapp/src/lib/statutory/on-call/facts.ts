@@ -28,6 +28,8 @@ import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeShiftRows, employeeWorkRows } from "../employee-time";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
+import { isOnCallFrameRecorded } from "./frame";
+import { loadOnCallFrameChanges, type OnCallFrameChange } from "./frame-changes";
 import { loadOnCallReleasedDays, type OnCallReleaseReason } from "./released-days";
 
 /** Selects, and the relational reads of the shared holiday reader. */
@@ -80,10 +82,17 @@ const ON_CALL_TOUCHING_GAP_MINUTES = 1;
 /** Longer than any finished work period: how far before the loaded days finished work is read. */
 const WORK_PERIOD_LOOKBACK_DAYS = 2;
 
+/** The on-call terms in effect on one day, with the employment history row (terms period) they come from. */
+export interface OnCallDayTerms extends ResolvedOnCallTerms {
+	readonly employmentHistoryId: string | null;
+}
+
 export interface OnCallFacts {
 	readonly thresholds: StatutoryThresholdTable;
 	/** Employees on call on at least one loaded day, with their terms per day (`YYYY-MM-DD`). */
-	readonly termsByEmployee: ReadonlyMap<string, ReadonlyMap<string, ResolvedOnCallTerms>>;
+	readonly termsByEmployee: ReadonlyMap<string, ReadonlyMap<string, OnCallDayTerms>>;
+	/** Recorded frame changes of the employees with a frame on a loaded day. */
+	readonly frameChangesByEmployee: ReadonlyMap<string, readonly OnCallFrameChange[]>;
 	readonly shiftsByEmployee: ReadonlyMap<string, readonly OnCallShift[]>;
 	/**
 	 * The persisted shift `replacesShiftId` names, left out of `shiftsByEmployee` (null when not
@@ -157,6 +166,7 @@ export async function loadOnCallFacts(
 	const empty: OnCallFacts = {
 		thresholds,
 		termsByEmployee: new Map(),
+		frameChangesByEmployee: new Map(),
 		shiftsByEmployee: new Map(),
 		replacedShift: null,
 		workCallsByEmployee: new Map(),
@@ -197,17 +207,28 @@ export async function loadOnCallFacts(
 		timezoneOverride: input.timezone,
 		organizationTimezone: input.timezone,
 	});
-	const termsByEmployee = new Map<string, Map<string, ResolvedOnCallTerms>>();
+	const termsByEmployee = new Map<string, Map<string, OnCallDayTerms>>();
 	for (const [employeeId, byDay] of contracts) {
 		for (const [day, contract] of byDay) {
 			if (!contract.isEmployedOnDay || !contract.onCallTerms) continue;
-			const terms = termsByEmployee.get(employeeId) ?? new Map<string, ResolvedOnCallTerms>();
-			terms.set(day, contract.onCallTerms);
+			const terms = termsByEmployee.get(employeeId) ?? new Map<string, OnCallDayTerms>();
+			terms.set(day, {
+				...contract.onCallTerms,
+				employmentHistoryId: contract.employmentHistoryId,
+			});
 			termsByEmployee.set(employeeId, terms);
 		}
 	}
 	const onCallIds = [...termsByEmployee.keys()].toSorted();
 	if (onCallIds.length === 0) return empty;
+	const frameChangesByEmployee = await loadOnCallFrameChanges(db, {
+		organizationId: input.organizationId,
+		employeeIds: onCallIds.filter((employeeId) =>
+			[...(termsByEmployee.get(employeeId)?.values() ?? [])].some((terms) =>
+				isOnCallFrameRecorded(terms.frame),
+			),
+		),
+	});
 
 	// Shifts and work one day either side of the loaded days, for every employee alike, so a day's
 	// figures depend neither on the range it is loaded in nor on other employees: a shift runs at
@@ -361,6 +382,7 @@ export async function loadOnCallFacts(
 	return {
 		thresholds,
 		termsByEmployee,
+		frameChangesByEmployee,
 		shiftsByEmployee,
 		replacedShift,
 		workCallsByEmployee,
