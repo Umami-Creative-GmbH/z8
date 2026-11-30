@@ -493,7 +493,9 @@ not before it is recorded. `maternity/willingness.ts` derives when she is willin
 every declaration effective before it and every one recorded before it, so only a declaration recorded
 afterwards, for a later time, starts it again. A waivable period bans the work outside these spans, to
 the minute, so a revocation leaves earlier work alone and makes published future shifts findings. A
-corrected period (void and new record) needs a new declaration.
+corrected period (void and new record) needs a new declaration; the voided record's events stay
+readable for the employee and org admins. What they read tells current willingness from willingness
+that starts later (`scheduled`), which can be declared from now or revoked before it starts.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

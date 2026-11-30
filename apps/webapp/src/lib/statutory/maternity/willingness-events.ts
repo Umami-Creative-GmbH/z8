@@ -21,6 +21,7 @@ import {
 	dateFromInstant,
 	type Instant,
 	instantFromDate,
+	laterInstant,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
 import { NotFoundError, ValidationError } from "@/lib/effect/errors";
@@ -32,7 +33,12 @@ import type {
 } from "./protection-record-kinds";
 import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
-import { type WillingnessEvent, willingSpans, willingSpansWithin } from "./willingness";
+import {
+	type WillingnessEvent,
+	type WillingSpan,
+	willingSpans,
+	willingSpansWithin,
+} from "./willingness";
 import { periodSpan } from "./work-ban";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -61,8 +67,13 @@ export interface WillingnessEventView {
 }
 
 export interface WillingnessView {
-	/** Whether she is willing at some time still to come in the period; `ended` once it is over. */
-	readonly status: "willing" | "not_willing" | "ended";
+	/**
+	 * Whether she is willing now, or from the first day of a period still to come; `scheduled` when
+	 * she is not but a declaration takes effect later in the period; `ended` once it is over.
+	 */
+	readonly status: "willing" | "scheduled" | "not_willing" | "ended";
+	/** When `scheduled` willingness starts, or `willing` ends before the period does; else null. */
+	readonly changesAt: Date | null;
 	/** The organization's timezone, in which effective times are entered and shown. */
 	readonly timezone: string;
 	/** In recording order. */
@@ -261,6 +272,22 @@ export async function loadWillingnessEvents(
 	return result;
 }
 
+function currentWillingness(
+	spans: readonly WillingSpan[],
+	period: { readonly start: Instant; readonly end: Instant },
+	now: Instant,
+): Pick<WillingnessView, "status" | "changesAt"> {
+	if (compareInstants(period.end, now) <= 0) return { status: "ended", changesAt: null };
+	const from = laterInstant(now, period.start);
+	const [next] = willingSpansWithin(spans, { start: from, end: period.end });
+	if (!next) return { status: "not_willing", changesAt: null };
+	if (compareInstants(next.start, from) > 0) {
+		return { status: "scheduled", changesAt: dateFromInstant(next.start) };
+	}
+	const endsEarly = compareInstants(next.end, period.end) < 0;
+	return { status: "willing", changesAt: endsEarly ? dateFromInstant(next.end) : null };
+}
+
 /** What org admins and the employee read of her willingness in waivable periods, by record. */
 export async function loadWillingnessViews(
 	db: Reader,
@@ -278,14 +305,11 @@ export async function loadWillingnessViews(
 	const now = systemClock.nowInstant();
 	for (const record of records) {
 		const own = rows.filter((row) => row.protectionRecordId === record.id);
-		const spans = willingSpansWithin(
-			willingSpans(own.map((row) => ({ ...row, effectiveAt: instantFromDate(row.effectiveAt) }))),
-			periodSpan(record, timezone),
+		const spans = willingSpans(
+			own.map((row) => ({ ...row, effectiveAt: instantFromDate(row.effectiveAt) })),
 		);
-		const ended = compareInstants(periodSpan(record, timezone).end, now) <= 0;
-		const willing = spans.some((span) => compareInstants(span.end, now) > 0);
 		result.set(record.id, {
-			status: ended ? "ended" : willing ? "willing" : "not_willing",
+			...currentWillingness(spans, periodSpan(record, timezone), now),
 			timezone,
 			events: own.map(({ sequence: _, protectionRecordId: __, ...event }) => event),
 		});

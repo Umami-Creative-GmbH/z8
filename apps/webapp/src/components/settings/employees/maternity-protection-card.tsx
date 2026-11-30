@@ -131,11 +131,12 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 										recordId={record.id}
 									/>
 								) : null}
-								{record.willingness && !record.voidedAt ? (
+								{record.willingness ? (
 									<MaternityWillingnessSection
 										view={props.view}
 										employeeId={props.employeeId}
 										recordId={record.id}
+										voided={record.voidedAt !== null}
 										willingness={record.willingness}
 										queryKey={queryKey(props.view, props.organizationId, props.employeeId)}
 									/>

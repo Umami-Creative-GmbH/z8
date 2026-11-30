@@ -104,6 +104,12 @@ describe("willingness actions (PostgreSQL)", () => {
 			)
 		).rows;
 
+	/** An org-local time as an instant. */
+	const at = (days: number, time: string) =>
+		new Date(
+			Temporal.PlainDateTime.from(`${day(days)}T${time}`).toZonedDateTime(ZONE).epochMilliseconds,
+		);
+
 	const willingness = async (): Promise<unknown[]> => {
 		const listed = await listOwnMaternityProtectionRecordsAction();
 		if (!listed.success) throw new Error(JSON.stringify(listed));
@@ -114,7 +120,9 @@ describe("willingness actions (PostgreSQL)", () => {
 		const { org, employee, asMember, record } = await setup();
 		const recordId = await record();
 		asMember(employee);
-		expect(await willingness()).toEqual([{ status: "not_willing", timezone: ZONE, events: [] }]);
+		expect(await willingness()).toEqual([
+			{ status: "not_willing", changesAt: null, timezone: ZONE, events: [] },
+		]);
 
 		expect(await recordOwnWillingnessAction({ recordId, eventKind: "declaration" })).toMatchObject({
 			success: true,
@@ -163,11 +171,82 @@ describe("willingness actions (PostgreSQL)", () => {
 			}),
 		).toMatchObject({ success: true });
 		asMember(employee);
-		expect(await willingness()).toMatchObject([{ status: "willing" }]);
+		expect(await willingness()).toMatchObject([{ status: "scheduled", changesAt: at(3, "08:00") }]);
 		expect(await recordOwnWillingnessAction({ recordId, eventKind: "revocation" })).toMatchObject({
 			success: true,
 		});
 		expect(await willingness()).toMatchObject([{ status: "not_willing" }]);
+	});
+
+	it("lets her declare now although willingness was attested for later, and revoke all of it", async () => {
+		const { org, employee, asAdmin, asMember, record } = await setup();
+		const recordId = await record();
+		asAdmin();
+		expect(
+			await attestWillingnessAction({
+				employeeId: employee.employeeId,
+				recordId,
+				eventKind: "declaration",
+				effectiveAt: { date: day(3), time: "08:00" },
+			}),
+		).toMatchObject({ success: true });
+		asMember(employee);
+		expect(await recordOwnWillingnessAction({ recordId, eventKind: "declaration" })).toMatchObject({
+			success: true,
+		});
+		expect(await willingness()).toMatchObject([{ status: "willing", changesAt: null }]);
+		expect(await recordOwnWillingnessAction({ recordId, eventKind: "revocation" })).toMatchObject({
+			success: true,
+		});
+		expect(await willingness()).toMatchObject([{ status: "not_willing", changesAt: null }]);
+		expect(await events(org.id)).toHaveLength(3);
+	});
+
+	it("counts willingness for a period still to come from its first day", async () => {
+		const { employee, asAdmin, asMember, record } = await setup();
+		const whole = await record("waivable", day(5), day(20));
+		const part = await record("waivable", day(30), day(40));
+		asAdmin();
+		for (const [recordId, date] of [
+			[whole, day(2)],
+			[part, day(33)],
+		]) {
+			expect(
+				await attestWillingnessAction({
+					employeeId: employee.employeeId,
+					recordId,
+					eventKind: "declaration",
+					effectiveAt: { date, time: "08:00" },
+				}),
+			).toMatchObject({ success: true });
+		}
+		asMember(employee);
+		expect(await willingness()).toMatchObject([
+			{ status: "willing", changesAt: null },
+			{ status: "scheduled", changesAt: at(33, "08:00") },
+		]);
+		// Only the second can be brought forward.
+		expect(
+			await recordOwnWillingnessAction({ recordId: whole, eventKind: "declaration" }),
+		).toMatchObject({ success: false, refusal: "maternity_willingness_unchanged" });
+		expect(
+			await recordOwnWillingnessAction({ recordId: part, eventKind: "declaration" }),
+		).toMatchObject({ success: true });
+	});
+
+	it("keeps a voided record's events readable for the admin and the employee", async () => {
+		const { employee, asAdmin, asMember, record } = await setup();
+		const recordId = await record();
+		asMember(employee);
+		await recordOwnWillingnessAction({ recordId, eventKind: "declaration" });
+		asAdmin();
+		await voidMaternityProtectionRecordAction({ employeeId: employee.employeeId, recordId });
+		const history = [{ willingness: { events: [{ eventKind: "declaration" }] } }];
+		expect(
+			await listMaternityProtectionRecordsAction({ employeeId: employee.employeeId }),
+		).toMatchObject({ success: true, data: history });
+		asMember(employee);
+		expect(await listOwnMaternityProtectionRecordsAction()).toMatchObject({ data: history });
 	});
 
 	it("lets an org admin attest with an effective time in the organization's timezone", async () => {
@@ -191,10 +270,6 @@ describe("willingness actions (PostgreSQL)", () => {
 			}),
 		).toMatchObject({ success: true });
 
-		const at = (days: number, time: string) =>
-			new Date(
-				Temporal.PlainDateTime.from(`${day(days)}T${time}`).toZonedDateTime(ZONE).epochMilliseconds,
-			);
 		const rows = await events(org.id);
 		expect(rows).toMatchObject([
 			{
@@ -211,7 +286,7 @@ describe("willingness actions (PostgreSQL)", () => {
 		const listed = await listMaternityProtectionRecordsAction({ employeeId: employee.employeeId });
 		expect(listed).toMatchObject({
 			success: true,
-			data: [{ willingness: { status: "willing", events: [{}, {}] } }],
+			data: [{ willingness: { status: "willing", changesAt: at(4, "12:00"), events: [{}, {}] } }],
 		});
 		asMember(employee);
 		expect(await willingness()).toEqual(

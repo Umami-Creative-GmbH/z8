@@ -27,7 +27,13 @@ const waivable = (willingness: object) => ({
 	endsOn: "2027-04-20",
 	createdAt: new Date("2027-01-01T00:00:00Z"),
 	voidedAt: null,
-	willingness: { status: "not_willing", timezone: "Europe/Berlin", events: [], ...willingness },
+	willingness: {
+		status: "not_willing",
+		changesAt: null,
+		timezone: "Europe/Berlin",
+		events: [],
+		...willingness,
+	},
 });
 
 function renderCard(view: "self" | "employee") {
@@ -134,6 +140,134 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 		);
 		expect(mocks.attestWillingnessAction).not.toHaveBeenCalled();
 	});
+
+	const scheduled = () =>
+		waivable({
+			status: "scheduled",
+			changesAt: new Date("2027-04-01T06:00:00Z"),
+			events: [
+				{
+					id: "e1",
+					eventKind: "declaration",
+					provenance: "org_admin_attestation",
+					effectiveAt: new Date("2027-04-01T06:00:00Z"),
+					recordedAt: new Date("2027-03-12T08:00:00Z"),
+				},
+			],
+		});
+
+	it("shows willingness that starts later as such, and lets the employee declare it from now", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [scheduled()],
+		});
+		mocks.recordOwnWillingnessAction.mockResolvedValue({ success: true, data: { id: "e" } });
+		renderCard("self");
+
+		// In the organization's timezone.
+		expect(await screen.findByText(/^Not willing to work yet, willing from .*8:00/)).toBeTruthy();
+		expect(screen.queryByText("Willing to work")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Declare willingness" }));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm declaration" }));
+		await waitFor(() =>
+			expect(mocks.recordOwnWillingnessAction).toHaveBeenCalledWith({
+				recordId: "r1",
+				eventKind: "declaration",
+			}),
+		);
+	});
+
+	it("lets the employee revoke willingness that starts later, in one step", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [scheduled()],
+		});
+		mocks.recordOwnWillingnessAction.mockResolvedValue({ success: true, data: { id: "e" } });
+		renderCard("self");
+
+		fireEvent.click(await screen.findByRole("button", { name: "Revoke willingness" }));
+		await waitFor(() =>
+			expect(mocks.recordOwnWillingnessAction).toHaveBeenCalledExactlyOnceWith({
+				recordId: "r1",
+				eventKind: "revocation",
+			}),
+		);
+	});
+
+	it.each([
+		["Attest declaration", "declaration"],
+		["Attest revocation", "revocation"],
+	])("lets an org admin %s while willingness starts later", async (name, eventKind) => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [scheduled()],
+		});
+		mocks.attestWillingnessAction.mockResolvedValue({ success: true, data: { id: "e" } });
+		renderCard("employee");
+
+		expect(await screen.findByText(/^Not willing to work yet, willing from/)).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name }));
+		fireEvent.click(screen.getByRole("button", { name: "Record attestation" }));
+		await waitFor(() =>
+			expect(mocks.attestWillingnessAction).toHaveBeenCalledExactlyOnceWith({
+				employeeId: "employee-a",
+				recordId: "r1",
+				eventKind,
+				effectiveAt: undefined,
+			}),
+		);
+	});
+
+	it("shows when current willingness ends", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [waivable({ status: "willing", changesAt: new Date("2027-04-01T06:00:00Z") })],
+		});
+		renderCard("self");
+		expect(await screen.findByText(/^Willing to work until .*8:00/)).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Revoke willingness" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Declare willingness" })).toBeNull();
+	});
+
+	it.each(["self", "employee"] as const)(
+		"keeps a voided period's willingness history readable, without controls (%s view)",
+		async (view) => {
+			const listed = {
+				success: true,
+				data: [
+					{ ...scheduled(), voidedAt: new Date("2027-03-20T00:00:00Z") },
+					{
+						...waivable({
+							status: "willing",
+							events: [
+								{
+									id: "e2",
+									eventKind: "declaration",
+									provenance: "employee_declaration",
+									effectiveAt: new Date("2027-03-01T08:00:00Z"),
+									recordedAt: new Date("2027-03-01T08:00:00Z"),
+								},
+							],
+						}),
+						id: "r2",
+						voidedAt: new Date("2027-03-21T00:00:00Z"),
+					},
+				],
+			};
+			mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(listed);
+			mocks.listMaternityProtectionRecordsAction.mockResolvedValue(listed);
+			renderCard(view);
+
+			expect(await screen.findByText(/Declaration attested by an org admin/)).toBeTruthy();
+			expect(screen.getByText(/Declared in Z8/)).toBeTruthy();
+			// It lifts nothing any more.
+			expect(screen.queryByText(/^(Not willing|Willing) to work/)).toBeNull();
+			// The admin's form for a new period is the only control left.
+			expect(screen.queryAllByRole("button").map((button) => button.textContent)).toEqual(
+				view === "self" ? [] : ["Record period"],
+			);
+		},
+	);
 
 	it("offers nothing on an ended, a voided or a mandatory period", async () => {
 		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue({

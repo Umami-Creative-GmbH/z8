@@ -41,10 +41,52 @@ const refusals = {
 	],
 } as const satisfies RefusalMessages<MaternityWillingnessRefusal>;
 
+type Translate = ReturnType<typeof useTranslate>["t"];
+
+/** What can be recorded: scheduled willingness can be brought forward, or revoked before it starts. */
+const eventKindsByStatus: Record<
+	WillingnessView["status"],
+	readonly MaternityWillingnessEventKind[]
+> = {
+	willing: ["revocation"],
+	scheduled: ["declaration", "revocation"],
+	not_willing: ["declaration"],
+	ended: [],
+};
+
+function statusText(
+	{ status, changesAt }: WillingnessView,
+	dateTime: (value: Date) => string,
+	t: Translate,
+): string {
+	if (status === "ended") {
+		return t("settings.maternityProtection.willingness.ended", "Period ended");
+	}
+	if (status === "scheduled" && changesAt) {
+		return t(
+			"settings.maternityProtection.willingness.scheduled",
+			"Not willing to work yet, willing from {effective}",
+			{ effective: dateTime(changesAt) },
+		);
+	}
+	if (status === "willing") {
+		return changesAt
+			? t(
+					"settings.maternityProtection.willingness.willingUntil",
+					"Willing to work until {effective}",
+					{ effective: dateTime(changesAt) },
+				)
+			: t("settings.maternityProtection.willingness.willing", "Willing to work");
+	}
+	return t("settings.maternityProtection.willingness.notWilling", "Not willing to work");
+}
+
 interface MaternityWillingnessSectionProps {
 	readonly view: "employee" | "self";
 	readonly employeeId: string;
 	readonly recordId: string;
+	/** A voided record's willingness lifts nothing any more; its events stay readable. */
+	readonly voided: boolean;
 	readonly willingness: WillingnessView;
 	/** The records' query, refreshed after an event. */
 	readonly queryKey: readonly string[];
@@ -52,36 +94,31 @@ interface MaternityWillingnessSectionProps {
 
 /**
  * Willingness in a waivable work-ban period (#2116): the employee declares (after confirming) and
- * revokes (at once) for herself, an org admin attests with an effective time. Both read the events.
+ * revokes (at once) for herself, an org admin attests with an effective time. Both read the events,
+ * also those of a voided record.
  */
 export function MaternityWillingnessSection(props: MaternityWillingnessSectionProps) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const timeFormat = useTimeFormat();
-	const { willingness } = props;
-	const next: MaternityWillingnessEventKind =
-		willingness.status === "willing" ? "revocation" : "declaration";
+	const { willingness, voided } = props;
+	if (voided && willingness.events.length === 0) return null;
+	const dateTime = (value: Date) =>
+		formatInstant(
+			instantFromDate(value),
+			{ locale, timezone: willingness.timezone, timeFormat },
+			"dateTimeMedium",
+		);
+	const eventKinds = voided ? [] : eventKindsByStatus[willingness.status];
 	return (
 		<div className="w-full space-y-2 text-xs">
-			<p className="text-muted-foreground">
-				{willingness.status === "willing"
-					? t("settings.maternityProtection.willingness.willing", "Willing to work")
-					: willingness.status === "ended"
-						? t("settings.maternityProtection.willingness.ended", "Period ended")
-						: t("settings.maternityProtection.willingness.notWilling", "Not willing to work")}
-			</p>
+			{voided ? null : (
+				<p className="text-muted-foreground">{statusText(willingness, dateTime, t)}</p>
+			)}
 			{willingness.events.length > 0 ? (
 				<ul className="space-y-1">
 					{willingness.events.map((event) => {
-						const effective = formatInstant(
-							instantFromDate(event.effectiveAt),
-							{
-								locale,
-								timezone: willingness.timezone,
-								timeFormat,
-							},
-							"dateTimeMedium",
-						);
+						const effective = dateTime(event.effectiveAt);
 						const provenance =
 							event.provenance === "employee_declaration"
 								? event.eventKind === "declaration"
@@ -108,11 +145,17 @@ export function MaternityWillingnessSection(props: MaternityWillingnessSectionPr
 					})}
 				</ul>
 			) : null}
-			{willingness.status === "ended" ? null : props.view === "self" ? (
-				<OwnWillingnessButton key={next} {...props} eventKind={next} />
-			) : (
-				<AttestWillingnessForm key={next} {...props} eventKind={next} />
-			)}
+			{eventKinds.length > 0 ? (
+				<div className="flex flex-wrap items-start gap-2">
+					{eventKinds.map((eventKind) =>
+						props.view === "self" ? (
+							<OwnWillingnessButton key={eventKind} {...props} eventKind={eventKind} />
+						) : (
+							<AttestWillingnessForm key={eventKind} {...props} eventKind={eventKind} />
+						),
+					)}
+				</div>
+			) : null}
 		</div>
 	);
 }
