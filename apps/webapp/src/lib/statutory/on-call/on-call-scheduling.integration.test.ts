@@ -7,6 +7,8 @@ import type { PoolClient } from "pg";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { deleteOldAuditLogs } from "@/lib/audit/cleanup";
+import { commitContractChange } from "@/lib/contracts/commit-contract-change";
 import { ValidationError } from "@/lib/effect/errors";
 import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
 import {
@@ -15,6 +17,11 @@ import {
 } from "@/lib/effect/services/schedule-compliance.service";
 import { ShiftService, ShiftServiceLive } from "@/lib/effect/services/shift.service";
 import { WorkPolicyService } from "@/lib/effect/services/work-policy.service";
+import {
+	cancelEmploymentTerms,
+	changeHourlyWage,
+	confirmEmploymentTerms,
+} from "@/lib/employment-history/write-terms";
 import { shiftDateRangeBounds, shiftStoredDate } from "@/lib/scheduling/shift-date";
 import { withCanonicalRecords } from "@/lib/time-tracking/work-records/__tests__/historical-work";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -1391,6 +1398,25 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			]);
 		});
 
+		it("records the agreement to a published shift that has ended, but none to an ended draft", async () => {
+			const ended = await scenario({ date: "2026-03-03" });
+			// Entered after the shift ended.
+			await admin.query(
+				`UPDATE shift SET assignment_changed_at = '2026-03-04T09:00:00Z' WHERE id = $1`,
+				[ended.shiftId],
+			);
+			await ended.acknowledge();
+			expect(await ended.statusOn()).toEqual(["current"]);
+
+			await admin.query(`UPDATE shift SET status = 'draft', published_at = NULL WHERE id = $1`, [
+				ended.shiftId,
+			]);
+			expect((await ended.shown()).acknowledgementKind).toBeNull();
+			await expect(ended.acknowledge()).rejects.toMatchObject({
+				refusal: "on_call_frame_shift_not_published",
+			});
+		});
+
 		it("takes no agreement to a draft, which announces nothing yet", async () => {
 			const { acknowledge, statusOn, acknowledgements } = await scenario({ status: "draft" });
 			expect(await statusOn()).toEqual([null]);
@@ -1480,6 +1506,167 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			await setFrame(days.slice(1));
 			expect((await shown()).summary.used?.value).toBe(240);
 			expect(await statusOn()).toEqual(["stale"]);
+		});
+
+		describe("when the frame is changed and the change undone", () => {
+			const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+			const agreed = ALL_DAYS.map((weekday) => slot(weekday, 8, 14));
+			const changed = ALL_DAYS.map((weekday) => slot(weekday, 8, 13));
+			type Scenario = Awaited<ReturnType<typeof scenario>>;
+
+			/** Terms through the versioned writer, with a recorded employment period. */
+			async function versioned() {
+				const s = await scenario();
+				await admin.query(`DELETE FROM employee_employment_history WHERE id = $1`, [s.termsId]);
+				await onCall.employmentPeriod(s.org, s.worker, "2025-01-01T00:00:00Z");
+				await writeTerms(s, "2026-01-01", { onCallFrame: agreed });
+				return s;
+			}
+			const writeTerms = (
+				s: Scenario,
+				validFromDate: string,
+				more: Partial<Parameters<typeof commitContractChange>[1]> = {},
+			) =>
+				commitContractChange(db, {
+					organizationId: s.org.id,
+					employeeId: s.worker.employeeId,
+					actorUserId: s.hr.userId,
+					validFromDate,
+					contractType: "hourly",
+					hourlyRate: 15,
+					scheduleSource: "on_call",
+					onCallHoursKind: "unspecified",
+					...more,
+				});
+			const scope = (s: Scenario) => ({
+				organizationId: s.org.id,
+				employeeId: s.worker.employeeId,
+				actorUserId: s.hr.userId,
+			});
+			const changeWage = (s: Scenario, effectiveOn: string, reviewState: "confirmed" | "draft") =>
+				db.transaction((tx) =>
+					changeHourlyWage(tx, {
+						...scope(s),
+						effectiveOn: Temporal.PlainDate.from(effectiveOn),
+						hourlyRate: 17,
+						changeReason: "Raise",
+						reviewState,
+					}),
+				);
+
+			it.each([
+				["from the same day", "2026-03-10", "2026-03-10"],
+				["from a later day before the call", "2026-03-05", "2026-03-12"],
+				["from the terms' own first day", "2026-01-01", "2026-01-01"],
+			])("does not revive the agreement when it is undone %s", async (_when, from, undoneFrom) => {
+				const s = await versioned();
+				await s.acknowledge();
+				expect(await s.statusOn()).toEqual(["current"]);
+
+				await writeTerms(s, from, { onCallFrame: changed });
+				expect(await s.statusOn()).toEqual(["stale"]);
+				await writeTerms(s, undoneFrom, { onCallFrame: agreed });
+				expect(await s.statusOn()).toEqual(["stale"]);
+
+				// The employee can agree anew, which later unrelated edits keep current.
+				await s.acknowledge();
+				expect(await s.statusOn()).toEqual(["current"]);
+				await writeTerms(s, "2026-03-13", { hourlyRate: 16 });
+				expect(await s.statusOn()).toEqual(["current"]);
+			});
+
+			it("does not revive it when the changed terms are canceled", async () => {
+				const s = await versioned();
+				await s.acknowledge();
+				const { employmentHistory } = await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					cancelEmploymentTerms(tx, {
+						...scope(s),
+						termsId: employmentHistory.id,
+						now: new Date("2026-03-04T12:00:00Z"),
+					}),
+				);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("does not revive it when canceling terms brings back earlier terms with the agreed frame", async () => {
+				const s = await versioned();
+				await writeTerms(s, "2026-03-06", { onCallFrame: changed });
+				const back = await writeTerms(s, "2026-03-10", { onCallFrame: agreed });
+				await s.acknowledge();
+				const cancel = (termsId: string) =>
+					db.transaction((tx) =>
+						cancelEmploymentTerms(tx, {
+							...scope(s),
+							termsId,
+							now: new Date("2026-03-04T12:00:00Z"),
+						}),
+					);
+				const between = (
+					await admin.query<{ id: string }>(
+						`SELECT id FROM employee_employment_history
+						 WHERE employee_id = $1 AND valid_from_date = '2026-03-06'`,
+						[s.worker.employeeId],
+					)
+				).rows[0].id;
+
+				await cancel(back.employmentHistory.id);
+				expect(await s.statusOn()).toEqual(["stale"]);
+				await cancel(between);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("does not revive it when a draft with the agreed frame is confirmed over the change", async () => {
+				const s = await versioned();
+				const draft = await changeWage(s, "2026-03-10", "draft");
+				await s.acknowledge();
+				await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					confirmEmploymentTerms(tx, { ...scope(s), termsId: draft.id }),
+				);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("keeps it through terms edits that leave the frame of the shift day unchanged", async () => {
+				const s = await versioned();
+				const draft = await changeWage(s, "2026-03-08", "draft");
+				const future = await writeTerms(s, "2026-04-01", { onCallFrame: changed });
+				await s.acknowledge();
+
+				// Splitting the period, other on-call terms, pay, a confirmed draft, reordered slots.
+				await writeTerms(s, "2026-03-05");
+				await writeTerms(s, "2026-03-05", { onCallHoursKind: "exact", onCallWeeklyMinutes: 900 });
+				await changeWage(s, "2026-03-07", "confirmed");
+				await db.transaction((tx) =>
+					confirmEmploymentTerms(tx, { ...scope(s), termsId: draft.id }),
+				);
+				await writeTerms(s, "2026-03-09", { onCallFrame: agreed.toReversed() });
+				expect(await s.statusOn()).toEqual(["current"]);
+
+				// A frame of other days only: past days, and later ones, set and canceled again.
+				await writeTerms(s, "2026-02-01", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					cancelEmploymentTerms(tx, {
+						...scope(s),
+						termsId: future.employmentHistory.id,
+						now: new Date("2026-03-04T12:00:00Z"),
+					}),
+				);
+				expect(await s.statusOn()).toEqual(["current"]);
+			});
+
+			it("survives the audit log's retention", async () => {
+				const s = await versioned();
+				await s.acknowledge();
+				await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await writeTerms(s, "2026-03-10", { onCallFrame: agreed });
+				await admin.query(
+					`UPDATE audit_log SET timestamp = '2020-01-01' WHERE organization_id = $1`,
+					[s.org.id],
+				);
+				await deleteOldAuditLogs();
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
 		});
 
 		it("makes the agreement stale when the organization's timezone changes", async () => {

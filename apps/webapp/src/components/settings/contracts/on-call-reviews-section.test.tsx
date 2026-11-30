@@ -242,6 +242,9 @@ describe("OnCallReviewsSection (#1992)", () => {
 			}),
 		);
 		expect(mocks.acknowledgeOnCallShortNoticeAction).not.toHaveBeenCalled();
+		await waitFor(() =>
+			expect(mocks.toastSuccess).toHaveBeenCalledWith("Employee agreement recorded"),
+		);
 	});
 
 	it("drops an unsent reason when the call it was typed for changes", async () => {

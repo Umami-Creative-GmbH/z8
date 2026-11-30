@@ -27,6 +27,13 @@ import {
 	redactStatutoryFindings,
 	type StatutoryAudience,
 } from "../redaction";
+import {
+	isOnCallAgreementFindingKind,
+	shiftIdOfSubject,
+	shiftSubjectKey,
+	termsIdOfSubject,
+	termsSubjectKey,
+} from "./finding-subject";
 import { evaluateOnCallFindings, type OnCallFinding, type OnCallFindingKind } from "./monitor";
 import { ON_CALL_PAYROLL_MAX_MONTHS, onCallPayrollRangeTooLong } from "./payroll-range";
 import {
@@ -77,8 +84,6 @@ export interface OnCallReviewCall {
 	readonly timezone: string;
 }
 
-const TERMS_SUBJECT_PREFIX = "terms:";
-
 /** The terms' own dates per finding subject (`terms:<employment history id>`). */
 async function termsPeriodsBySubject(
 	db: Reader,
@@ -86,8 +91,8 @@ async function termsPeriodsBySubject(
 	findings: readonly OnCallFinding[],
 ): Promise<ReadonlyMap<string, OnCallReviewItem["terms"]>> {
 	const ids = findings
-		.filter((finding) => finding.subjectKey.startsWith(TERMS_SUBJECT_PREFIX))
-		.map((finding) => finding.subjectKey.slice(TERMS_SUBJECT_PREFIX.length));
+		.map((finding) => termsIdOfSubject(finding.subjectKey))
+		.filter((id) => id !== null);
 	if (ids.length === 0) return new Map();
 	const rows = await db
 		.select({
@@ -102,12 +107,8 @@ async function termsPeriodsBySubject(
 				inArray(employeeEmploymentHistory.id, ids),
 			),
 		);
-	return new Map(
-		rows.map(({ id, ...period }) => [`${TERMS_SUBJECT_PREFIX}${id}`, period] as const),
-	);
+	return new Map(rows.map(({ id, ...period }) => [termsSubjectKey(id), period] as const));
 }
-
-const SHIFT_SUBJECT_PREFIX = "shift:";
 
 /** The calls of findings judged per call, by subject (`shift:<id>`), in the organization's zone. */
 async function callsBySubject(
@@ -117,9 +118,7 @@ async function callsBySubject(
 ): Promise<ReadonlyMap<string, OnCallReviewCall>> {
 	const ids = [
 		...new Set(
-			findings
-				.filter((finding) => finding.subjectKey.startsWith(SHIFT_SUBJECT_PREFIX))
-				.map((finding) => finding.subjectKey.slice(SHIFT_SUBJECT_PREFIX.length)),
+			findings.map((finding) => shiftIdOfSubject(finding.subjectKey)).filter((id) => id !== null),
 		),
 	];
 	if (ids.length === 0) return new Map();
@@ -143,16 +142,11 @@ async function callsBySubject(
 				input.timezone,
 			);
 			return [
-				`${SHIFT_SUBJECT_PREFIX}${row.id}`,
+				shiftSubjectKey(row.id),
 				{ start: start.toString(), end: end.toString(), timezone: input.timezone },
 			] as const;
 		}),
 	);
-}
-
-/** Whether the finding is about one shift as a call; a short call may span several shifts. */
-function isJudgedPerShift(finding: OnCallFinding): boolean {
-	return finding.kind === "on_call_short_notice" || finding.kind === "on_call_outside_frame";
 }
 
 function reviewWindow(now: Instant, timezone: string) {
@@ -208,14 +202,20 @@ export async function listOnCallReviewItems(
 	const calls =
 		input.withNames === false
 			? new Map<string, OnCallReviewCall>()
-			: await callsBySubject(db, input, findings.filter(isJudgedPerShift));
+			: await callsBySubject(
+					db,
+					input,
+					findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
+				);
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,
 			employeeName: names.get(finding.employeeId) || finding.employeeId,
 			finding,
 			terms: terms.get(finding.subjectKey) ?? null,
-			call: isJudgedPerShift(finding) ? (calls.get(finding.subjectKey) ?? null) : null,
+			call: isOnCallAgreementFindingKind(finding.kind)
+				? (calls.get(finding.subjectKey) ?? null)
+				: null,
 		}))
 		.toSorted(
 			(a, b) =>

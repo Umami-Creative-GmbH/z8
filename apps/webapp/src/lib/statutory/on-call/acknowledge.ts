@@ -11,7 +11,7 @@
  * Moving the shift to another day, reassigning it or re-announcing it before it starts changes both
  * fingerprints and makes the agreements stale. Correcting the times after the shift started leaves
  * the notice agreement current but not the frame agreement, which covers the call's times; a changed
- * frame makes the latter stale as well. Only a published shift takes an agreement: a draft announces
+ * frame, even one changed back, makes the latter stale as well. Only a published shift takes an agreement: a draft announces
  * no call yet. Neither publishing nor clocking is ever blocked by these findings.
  */
 import { and, eq } from "drizzle-orm";
@@ -27,7 +27,8 @@ import {
 	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
-import { evaluateOnCallFindings, type OnCallFinding, type OnCallFindingKind } from "./monitor";
+import { type OnCallAgreementFindingKind, shiftSubjectKey } from "./finding-subject";
+import { evaluateOnCallFindings, type OnCallFinding } from "./monitor";
 
 export type OnCallAcknowledgementRefusal =
 	| "on_call_notice_shift_not_published"
@@ -53,7 +54,7 @@ interface OnCallAgreementInput {
 
 /** One kind of per-shift finding an employee can agree to. */
 interface OnCallAgreementKind {
-	readonly findingKind: OnCallFindingKind;
+	readonly findingKind: OnCallAgreementFindingKind;
 	readonly refusals: Readonly<
 		Record<"notPublished" | "notOpen" | "changed", OnCallAcknowledgementRefusal>
 	>;
@@ -193,7 +194,8 @@ async function judgeAndRecordOnCallAgreement(
 	});
 	const finding = findings.find(
 		(candidate) =>
-			candidate.kind === agreement.findingKind && candidate.subjectKey === `shift:${input.shiftId}`,
+			candidate.kind === agreement.findingKind &&
+			candidate.subjectKey === shiftSubjectKey(input.shiftId),
 	);
 	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
 	if (!finding || !subject) {

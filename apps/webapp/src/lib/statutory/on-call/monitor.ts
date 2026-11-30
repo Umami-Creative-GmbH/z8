@@ -58,6 +58,8 @@ import {
 	shiftMinutes,
 } from "./facts";
 import { canonicalOnCallFrame, isOnCallFrameRecorded, type OnCallFrame } from "./frame";
+import { onCallFrameChangesOn } from "./frame-changes";
+import { shiftSubjectKey, termsSubjectKey } from "./finding-subject";
 import { fullNoticeDays, notificationDay, shiftNotificationInstant } from "./notice";
 import { minutesOutsideOnCallFrame } from "./outside-frame";
 
@@ -141,7 +143,7 @@ function finding(
 }
 
 function shiftSubject(shift: OnCallShift): string {
-	return shift.id ? `shift:${shift.id}` : `proposed:${shift.date}T${shift.startTime}`;
+	return shift.id ? shiftSubjectKey(shift.id) : `proposed:${shift.date}T${shift.startTime}`;
 }
 
 /**
@@ -211,17 +213,17 @@ function noticeFinding(
 
 /**
  * A planned call outside the frame of the terms in effect on its shift day (a call across midnight
- * included). The employee may decline it: it is voluntary, not unlawful, so it only warns.
+ * included), whether it is still to come or over. The employee may decline it: it is voluntary, not
+ * unlawful, so it only warns.
  */
 function outsideFrameFinding(
 	base: Base,
 	shift: OnCallShift,
 	termsFrame: OnCallFrame,
+	facts: OnCallFacts,
 	timezone: string,
-	now: Instant,
 ): OnCallFinding | null {
 	if (!isOnCallFrameRecorded(termsFrame)) return null;
-	if (callInInstant(shift, timezone, now) === null) return null;
 	const frame = canonicalOnCallFrame(termsFrame);
 	const outsideMinutes = minutesOutsideOnCallFrame(shift, frame, timezone);
 	if (outsideMinutes <= 0) return null;
@@ -242,7 +244,8 @@ function outsideFrameFinding(
 			limitDirection: "ceiling",
 		},
 		// What the employee agrees to: this call, at these times, outside this frame, as it was last
-		// announced to them. Moving it away and back announces it anew, so the agreement stays stale.
+		// announced to them. Moving it away and back announces it anew, and changing the frame of the
+		// shift day and back records each change, so the agreement stays stale.
 		inputFingerprint: statutoryInputFingerprint({
 			kind: "on_call_outside_frame",
 			employeeId: base.employeeId,
@@ -251,8 +254,12 @@ function outsideFrameFinding(
 			start: interval.start,
 			end: interval.end,
 			frame: frame.map((slot) => [slot.weekday, slot.startMinute, slot.endMinute]),
+			frameChanges: onCallFrameChangesOn(
+				facts.frameChangesByEmployee.get(base.employeeId),
+				shift.date.toString(),
+			),
 			timezone,
-			announcedBy: shift.assignmentChangedAt,
+			assignmentChangedAt: shift.assignmentChangedAt,
 		}),
 		// As for short notice: a draft or a proposal announces nothing the employee could agree to.
 		acknowledgementKind: shift.status === "published" ? "on_call_outside_frame_agreement" : null,
@@ -746,7 +753,7 @@ function frameUnrecordedFindings(
 		else periods.set(dayTerms.employmentHistoryId, { first: day, last: day });
 	}
 	return [...periods].map(([employmentHistoryId, period]) => {
-		const subjectKey = `terms:${employmentHistoryId}`;
+		const subjectKey = termsSubjectKey(employmentHistoryId);
 		return finding(base, {
 			kind: "on_call_frame_unrecorded",
 			severity: "info",
@@ -857,13 +864,7 @@ export async function evaluateOnCallFindings(
 			if (!dayTerms) continue;
 			const notice = noticeFinding(base, shift, facts, request.timezone, request.now);
 			if (notice) findings.push(notice);
-			const outside = outsideFrameFinding(
-				base,
-				shift,
-				dayTerms.frame,
-				request.timezone,
-				request.now,
-			);
+			const outside = outsideFrameFinding(base, shift, dayTerms.frame, facts, request.timezone);
 			if (outside) findings.push(outside);
 		}
 

@@ -5,7 +5,6 @@ import { useTranslate } from "@tolgee/react";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -13,31 +12,13 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { DAY_OF_WEEK_ORDER } from "@/lib/contracts/custom-days";
 import { MAX_ON_CALL_FRAME_SLOTS, type OnCallFrameIssue } from "@/lib/statutory/on-call/frame";
+import { dayOfWeekLabel } from "./day-of-week-label";
 import { draftRowsToOnCallFrame, type OnCallFrameDraftRow } from "./on-call-frame-draft";
 
-const WEEKDAYS = ["1", "2", "3", "4", "5", "6", "7"] as const;
-
 type Translate = ReturnType<typeof useTranslate>["t"];
-
-function weekdayLabel(weekday: string, t: Translate): string {
-	switch (weekday) {
-		case "1":
-			return t("settings.contracts.days.monday", "Monday");
-		case "2":
-			return t("settings.contracts.days.tuesday", "Tuesday");
-		case "3":
-			return t("settings.contracts.days.wednesday", "Wednesday");
-		case "4":
-			return t("settings.contracts.days.thursday", "Thursday");
-		case "5":
-			return t("settings.contracts.days.friday", "Friday");
-		case "6":
-			return t("settings.contracts.days.saturday", "Saturday");
-		default:
-			return t("settings.contracts.days.sunday", "Sunday");
-	}
-}
 
 function frameIssueMessage(issue: OnCallFrameIssue, t: Translate): string {
 	switch (issue) {
@@ -92,13 +73,15 @@ export function OnCallFrameEditor({
 	const { t } = useTranslate();
 	const id = useId();
 	const errorId = `${id}-error`;
+	const affectedRows = error ? draftRowsToOnCallFrame(rows).issueRows : [];
 	const update = (index: number, patch: Partial<OnCallFrameDraftRow>) =>
 		onChange(rows.map((row, i) => (i === index ? { ...row, ...patch } : row)));
 
 	return (
 		<fieldset
 			className="space-y-3"
-			aria-describedby={error ? `${id}-help ${errorId}` : `${id}-help`}
+			// An issue of certain rows describes those rows' fields, any other the whole frame.
+			aria-describedby={error && affectedRows.length === 0 ? `${id}-help ${errorId}` : `${id}-help`}
 		>
 			<legend className="font-medium text-sm">
 				{variant === "template_default"
@@ -136,77 +119,89 @@ export function OnCallFrameEditor({
 				<p className="text-sm">{t("settings.contracts.onCallFrame.notRecorded", "Not recorded")}</p>
 			) : (
 				<ul className="space-y-2">
-					{rows.map((row, index) => (
-						// oxlint-disable-next-line react/no-array-index-key -- slots have no identity beyond their position
-						<li key={index} className="flex flex-wrap items-end gap-2">
-							<div className="space-y-1">
-								<Label htmlFor={`${id}-${index}-weekday`} className="text-xs">
-									{t("settings.contracts.onCallFrame.weekday", "Weekday")}
-								</Label>
-								<Select value={row.weekday} onValueChange={(weekday) => update(index, { weekday })}>
-									<SelectTrigger id={`${id}-${index}-weekday`} className="w-36">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										{WEEKDAYS.map((weekday) => (
-											<SelectItem key={weekday} value={weekday}>
-												{weekdayLabel(weekday, t)}
-											</SelectItem>
-										))}
-									</SelectContent>
-								</Select>
-							</div>
-							<div className="space-y-1">
-								<Label htmlFor={`${id}-${index}-start`} className="text-xs">
-									{t("settings.contracts.onCallFrame.from", "From")}
-								</Label>
-								<Input
-									id={`${id}-${index}-start`}
-									inputMode="numeric"
-									placeholder="08:00"
-									maxLength={5}
-									className="w-24 tabular-nums"
-									value={row.start}
-									aria-invalid={Boolean(error)}
-									onBlur={onBlur}
-									onChange={(event) => update(index, { start: event.target.value })}
-								/>
-							</div>
-							<div className="space-y-1">
-								<Label htmlFor={`${id}-${index}-end`} className="text-xs">
-									{t("settings.contracts.onCallFrame.until", "Until")}
-								</Label>
-								<Input
-									id={`${id}-${index}-end`}
-									inputMode="numeric"
-									placeholder="24:00"
-									maxLength={5}
-									className="w-24 tabular-nums"
-									value={row.end}
-									aria-invalid={Boolean(error)}
-									onBlur={onBlur}
-									onChange={(event) => update(index, { end: event.target.value })}
-								/>
-							</div>
-							<Button
-								type="button"
-								variant="ghost"
-								size="icon"
-								aria-label={t("settings.contracts.onCallFrame.removeSlot", "Remove slot")}
-								onClick={() => onChange(rows.filter((_, i) => i !== index))}
-							>
-								<IconTrash className="size-4" aria-hidden="true" />
-							</Button>
-						</li>
-					))}
+					{rows.map((row, index) => {
+						const affected = affectedRows.includes(index);
+						const describedBy = affected ? errorId : undefined;
+						return (
+							// oxlint-disable-next-line react/no-array-index-key -- slots have no identity beyond their position
+							<li key={index} className="flex flex-wrap items-end gap-2">
+								<TFormItem className="gap-1">
+									<TFormLabel hasError={affected} className="text-xs">
+										{t("settings.contracts.onCallFrame.weekday", "Weekday")}
+									</TFormLabel>
+									<Select
+										value={row.weekday}
+										onValueChange={(weekday) => update(index, { weekday })}
+									>
+										<TFormControl hasError={affected} aria-describedby={describedBy}>
+											<SelectTrigger className="w-36">
+												<SelectValue />
+											</SelectTrigger>
+										</TFormControl>
+										<SelectContent>
+											{DAY_OF_WEEK_ORDER.map((day, position) => (
+												<SelectItem key={day} value={String(position + 1)}>
+													{dayOfWeekLabel(day, t)}
+												</SelectItem>
+											))}
+										</SelectContent>
+									</Select>
+								</TFormItem>
+								<TFormItem className="gap-1">
+									<TFormLabel hasError={affected} className="text-xs">
+										{t("settings.contracts.onCallFrame.from", "From")}
+									</TFormLabel>
+									<TFormControl hasError={affected} aria-describedby={describedBy}>
+										<Input
+											inputMode="numeric"
+											placeholder="08:00"
+											maxLength={5}
+											className="w-24 tabular-nums"
+											value={row.start}
+											onBlur={onBlur}
+											onChange={(event) => update(index, { start: event.target.value })}
+										/>
+									</TFormControl>
+								</TFormItem>
+								<TFormItem className="gap-1">
+									<TFormLabel hasError={affected} className="text-xs">
+										{t("settings.contracts.onCallFrame.until", "Until")}
+									</TFormLabel>
+									<TFormControl hasError={affected} aria-describedby={describedBy}>
+										<Input
+											inputMode="numeric"
+											placeholder="24:00"
+											maxLength={5}
+											className="w-24 tabular-nums"
+											value={row.end}
+											onBlur={onBlur}
+											onChange={(event) => update(index, { end: event.target.value })}
+										/>
+									</TFormControl>
+								</TFormItem>
+								<Button
+									type="button"
+									variant="ghost"
+									size="icon"
+									aria-label={t(
+										"settings.contracts.onCallFrame.removeSlot",
+										"Remove slot {number} ({day})",
+										{
+											number: index + 1,
+											day: dayOfWeekLabel(DAY_OF_WEEK_ORDER[Number(row.weekday) - 1], t),
+										},
+									)}
+									onClick={() => onChange(rows.filter((_, i) => i !== index))}
+								>
+									<IconTrash className="size-4" aria-hidden="true" />
+								</Button>
+							</li>
+						);
+					})}
 				</ul>
 			)}
 
-			{error ? (
-				<p id={errorId} role="alert" className="text-destructive text-sm">
-					{error}
-				</p>
-			) : null}
+			<TFormMessage id={errorId}>{error}</TFormMessage>
 
 			<Button
 				type="button"

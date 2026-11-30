@@ -173,8 +173,8 @@ acknowledgement, clears once a frame is recorded or the period leaves the window
 of Scheduling, which judges shifts. A **call outside the frame** (`on_call_outside_frame`, per shift,
 `warning`) is a planned call (draft, published or a Staffing proposal) with elapsed minutes outside
 the frame of the terms in effect on its shift day, a call across midnight included; `used` is those
-minutes, `limit` 0. Recorded work is never judged against the frame, nor a shift entered once it had
-ended. The frame's slots resolve by the same DST rule as shift times (`outside-frame.ts`). It never
+minutes, `limit` 0. A shift that has ended is judged too, however late it was entered (unlike its
+notice); recorded work never is. The frame's slots resolve by the same DST rule as shift times (`outside-frame.ts`). It never
 blocks publishing or clocking.
 _Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
 
@@ -183,7 +183,10 @@ The employee's voluntary agreement to a published call they need not work, recor
 with a reason: `on_call_short_notice_agreement` or `on_call_outside_frame_agreement`, one per finding.
 A draft or a proposal announces nothing to agree to. The frame agreement covers the assignee, the
 shift day and resolved times, the frame, the timezone and the last announcement; a change of any of
-them makes it stale, and moving the call back once re-announced does not revive it.
+them makes it stale, and moving the call back once re-announced does not revive it. Nor does
+changing the frame back: the terms writers record each change of a day's frame as a durable audit-log
+entry (`frame-changes.ts`), and the agreement holds those of its shift day. Edits that leave that
+day's frame alone (pay, hours, splitting the period) keep it current.
 _Avoid_: acknowledging the warning (the planner's publish acknowledgement, which records no agreement)
 
 **Block-week training allowance**:

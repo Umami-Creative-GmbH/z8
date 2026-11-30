@@ -55,7 +55,7 @@ describe("deleteOldAuditLogs", () => {
 		vi.useRealTimers();
 	});
 
-	it("deletes audit logs older than the retention cutoff while preserving durable work_policy.retired boundaries", async () => {
+	it("deletes audit logs older than the retention cutoff while preserving durable work_policy.retired boundaries and on-call frame changes", async () => {
 		returningMock.mockResolvedValue([{ id: "audit-1" }, { id: "audit-2" }]);
 
 		const result = await deleteOldAuditLogs(365);
@@ -68,12 +68,15 @@ describe("deleteOldAuditLogs", () => {
 				" < ",
 				" AND NOT (",
 				" = 'work_policy' AND ",
-				" = 'work_policy.retired')",
+				" = 'work_policy.retired') AND ",
+				" <> ",
 			]),
 			auditLog.timestamp,
 			new Date("2025-05-24T12:00:00.000Z"),
 			auditLog.entityType,
 			auditLog.action,
+			auditLog.action,
+			"employee_on_call_frame.changed",
 		);
 		expect(whereMock).toHaveBeenCalledWith({
 			strings: expect.arrayContaining([
@@ -81,13 +84,16 @@ describe("deleteOldAuditLogs", () => {
 				" < ",
 				" AND NOT (",
 				" = 'work_policy' AND ",
-				" = 'work_policy.retired')",
+				" = 'work_policy.retired') AND ",
+				" <> ",
 			]),
 			values: [
 				auditLog.timestamp,
 				new Date("2025-05-24T12:00:00.000Z"),
 				auditLog.entityType,
 				auditLog.action,
+				auditLog.action,
+				"employee_on_call_frame.changed",
 			],
 		});
 		expect(returningMock).toHaveBeenCalledWith({ id: auditLog.id });
@@ -109,6 +115,8 @@ describe("deleteOldAuditLogs", () => {
 			new Date("2025-05-24T12:00:00.000Z"),
 			auditLog.entityType,
 			auditLog.action,
+			auditLog.action,
+			"employee_on_call_frame.changed",
 		);
 	});
 

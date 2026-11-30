@@ -28,6 +28,8 @@ import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { employeeShiftRows, employeeWorkRows } from "../employee-time";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
+import { isOnCallFrameRecorded } from "./frame";
+import { loadOnCallFrameChanges, type OnCallFrameChange } from "./frame-changes";
 import { loadOnCallReleasedDays, type OnCallReleaseReason } from "./released-days";
 
 /** Selects, and the relational reads of the shared holiday reader. */
@@ -89,6 +91,8 @@ export interface OnCallFacts {
 	readonly thresholds: StatutoryThresholdTable;
 	/** Employees on call on at least one loaded day, with their terms per day (`YYYY-MM-DD`). */
 	readonly termsByEmployee: ReadonlyMap<string, ReadonlyMap<string, OnCallDayTerms>>;
+	/** Recorded frame changes of the employees with a frame on a loaded day. */
+	readonly frameChangesByEmployee: ReadonlyMap<string, readonly OnCallFrameChange[]>;
 	readonly shiftsByEmployee: ReadonlyMap<string, readonly OnCallShift[]>;
 	/**
 	 * The persisted shift `replacesShiftId` names, left out of `shiftsByEmployee` (null when not
@@ -162,6 +166,7 @@ export async function loadOnCallFacts(
 	const empty: OnCallFacts = {
 		thresholds,
 		termsByEmployee: new Map(),
+		frameChangesByEmployee: new Map(),
 		shiftsByEmployee: new Map(),
 		replacedShift: null,
 		workCallsByEmployee: new Map(),
@@ -216,6 +221,14 @@ export async function loadOnCallFacts(
 	}
 	const onCallIds = [...termsByEmployee.keys()].toSorted();
 	if (onCallIds.length === 0) return empty;
+	const frameChangesByEmployee = await loadOnCallFrameChanges(db, {
+		organizationId: input.organizationId,
+		employeeIds: onCallIds.filter((employeeId) =>
+			[...(termsByEmployee.get(employeeId)?.values() ?? [])].some((terms) =>
+				isOnCallFrameRecorded(terms.frame),
+			),
+		),
+	});
 
 	// Shifts and work one day either side of the loaded days, for every employee alike, so a day's
 	// figures depend neither on the range it is loaded in nor on other employees: a shift runs at
@@ -369,6 +382,7 @@ export async function loadOnCallFacts(
 	return {
 		thresholds,
 		termsByEmployee,
+		frameChangesByEmployee,
 		shiftsByEmployee,
 		replacedShift,
 		workCallsByEmployee,

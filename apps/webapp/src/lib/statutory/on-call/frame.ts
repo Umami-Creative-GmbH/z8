@@ -46,20 +46,38 @@ function compareSlots(a: OnCallFrameSlot, b: OnCallFrameSlot): number {
 	return a.weekday - b.weekday || a.startMinute - b.startMinute || a.endMinute - b.endMinute;
 }
 
-/** Returns the first rule a candidate frame breaks, or null when it is a valid frame. */
-export function findOnCallFrameIssue(value: unknown): OnCallFrameIssue | null {
-	if (!Array.isArray(value)) return "invalid_on_call_frame_slot";
-	if (!value.every(isSlot)) return "invalid_on_call_frame_slot";
-	if (value.length > MAX_ON_CALL_FRAME_SLOTS) return "too_many_on_call_frame_slots";
-	const sorted = [...value].sort(compareSlots);
+/**
+ * The first rule a candidate frame breaks, with the positions of the slots that break it (none when
+ * it concerns the frame as a whole), or null when it is a valid frame.
+ */
+export function locateOnCallFrameIssue(
+	value: unknown,
+): { readonly issue: OnCallFrameIssue; readonly slots: readonly number[] } | null {
+	if (!Array.isArray(value)) return { issue: "invalid_on_call_frame_slot", slots: [] };
+	const malformed = value.flatMap((slot, position) => (isSlot(slot) ? [] : [position]));
+	if (malformed.length > 0) return { issue: "invalid_on_call_frame_slot", slots: malformed };
+	if (value.length > MAX_ON_CALL_FRAME_SLOTS) {
+		return { issue: "too_many_on_call_frame_slots", slots: [] };
+	}
+	const sorted = (value as OnCallFrameSlot[])
+		.map((slot, position) => ({ slot, position }))
+		.sort((a, b) => compareSlots(a.slot, b.slot));
 	for (let i = 1; i < sorted.length; i++) {
 		const prev = sorted[i - 1];
 		const cur = sorted[i];
-		if (prev.weekday === cur.weekday && cur.startMinute < prev.endMinute) {
-			return "on_call_frame_slots_overlap";
+		if (prev.slot.weekday === cur.slot.weekday && cur.slot.startMinute < prev.slot.endMinute) {
+			return {
+				issue: "on_call_frame_slots_overlap",
+				slots: [prev.position, cur.position].sort((a, b) => a - b),
+			};
 		}
 	}
 	return null;
+}
+
+/** The first rule a candidate frame breaks, or null when it is a valid frame. */
+export function findOnCallFrameIssue(value: unknown): OnCallFrameIssue | null {
+	return locateOnCallFrameIssue(value)?.issue ?? null;
 }
 
 const issueMessages: Record<OnCallFrameIssue, string> = {
@@ -83,14 +101,12 @@ export function normalizeOnCallFrame(value: unknown): OnCallFrame {
 			refusal: issue,
 		});
 	}
-	return (value as OnCallFrameSlot[])
-		.map(({ weekday, startMinute, endMinute }) => ({ weekday, startMinute, endMinute }))
-		.sort(compareSlots);
+	return canonicalOnCallFrame(value as OnCallFrame);
 }
 
 /**
- * Canonical slot order (weekday, start, end) of a stored frame, which the database already
- * validated; readers use it so consumers and fingerprints see one order.
+ * Canonical slot order (weekday, start, end), with only the slot fields, of a frame that is already
+ * valid (a stored one); readers use it so consumers and fingerprints see one order.
  */
 export function canonicalOnCallFrame(frame: OnCallFrame | null | undefined): OnCallFrame {
 	return (frame ?? [])

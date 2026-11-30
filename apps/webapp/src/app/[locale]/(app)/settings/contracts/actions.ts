@@ -39,7 +39,6 @@ import {
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
 import { storeStep } from "@/lib/organization-action/store-step";
-import { MAX_ON_CALL_FRAME_SLOTS } from "@/lib/statutory/on-call/frame";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	markEmployeeWorkBalanceDirty,
@@ -65,16 +64,21 @@ const employmentProfileSchema = z.enum([
 ]);
 const arbzgScopeSchema = z.enum(["standard", "executive_exempt"]);
 const onCallHoursKindSchema = z.enum(["exact", "minimum", "maximum", "unspecified"]);
-/** Shape only; `validateOnCallTerms` applies the frame rules (ranges, overlaps, on-call source). */
+/** Bounds the input size only, far above a valid frame: see `onCallFrameSchema`. */
+const MAX_SUBMITTED_FRAME_SLOTS = 500;
+/**
+ * Shape only; `validateOnCallTerms` applies the frame rules (ranges, overlaps, slot count, on-call
+ * source), each with its own refusal.
+ */
 const onCallFrameSchema = z
 	.array(
 		z.strictObject({
-			weekday: z.number().int().min(1).max(7),
-			startMinute: z.number().int().min(0).max(1439),
-			endMinute: z.number().int().min(1).max(1440),
+			weekday: z.number(),
+			startMinute: z.number(),
+			endMinute: z.number(),
 		}),
 	)
-	.max(MAX_ON_CALL_FRAME_SLOTS)
+	.max(MAX_SUBMITTED_FRAME_SLOTS)
 	.readonly();
 const agreementKindSchema = z.enum(["permanent", "fixed_term"]);
 const departureSyncActionSchema = z.enum([

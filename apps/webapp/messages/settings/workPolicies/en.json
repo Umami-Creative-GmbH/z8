@@ -467,7 +467,7 @@
         "fixValidation": "Fix the on-call time frame before saving.",
         "from": "From",
         "notRecorded": "Not recorded",
-        "removeSlot": "Remove slot",
+        "removeSlot": "Remove slot {number} ({day})",
         "summary": "Time frame for calls: {frame} ({timezone})",
         "templateHelp": "Copied into on-call terms created from this template. The employee's terms keep their own frame afterwards.",
         "templateLegend": "Default time frame for calls (reference days and hours)",

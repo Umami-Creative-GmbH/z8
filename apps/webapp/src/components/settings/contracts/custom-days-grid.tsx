@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { DAY_OF_WEEK_ORDER, distributeMinutesLargestRemainder } from "@/lib/contracts/custom-days";
 import type { CustomWorkDay, DayOfWeek } from "@/lib/contracts/types";
 import { cn } from "@/lib/utils";
+import { dayOfWeekLabel } from "./day-of-week-label";
 
 const CLOCK_IN_REGEX = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const GRID_COLUMN_COUNT = 4; // 0: isWorkDay, 1: hours, 2: minutes, 3: latestClockIn
@@ -116,28 +117,6 @@ export function CustomDaysGrid({
 	const { t } = useTranslate();
 	const rows = useMemo(() => normalizeCustomDaysGridValue(value), [value]);
 	const cellRefs = useRef<Map<string, HTMLElement>>(new Map());
-
-	const dayLabel = useCallback(
-		(day: DayOfWeek): string => {
-			switch (day) {
-				case "monday":
-					return t("settings.contracts.days.monday", "Monday");
-				case "tuesday":
-					return t("settings.contracts.days.tuesday", "Tuesday");
-				case "wednesday":
-					return t("settings.contracts.days.wednesday", "Wednesday");
-				case "thursday":
-					return t("settings.contracts.days.thursday", "Thursday");
-				case "friday":
-					return t("settings.contracts.days.friday", "Friday");
-				case "saturday":
-					return t("settings.contracts.days.saturday", "Saturday");
-				case "sunday":
-					return t("settings.contracts.days.sunday", "Sunday");
-			}
-		},
-		[t],
-	);
 
 	const registerCell = useCallback(
 		(rowIndex: number, colIndex: number) => (node: HTMLElement | null) => {
@@ -288,7 +267,7 @@ export function CustomDaysGrid({
 					</div>
 
 					{rows.map((day, rowIndex) => {
-						const label = dayLabel(day.dayOfWeek);
+						const label = dayOfWeekLabel(day.dayOfWeek, t);
 						const hours = Math.floor(day.minutesPerDay / 60);
 						const minutes = day.minutesPerDay % 60;
 						const hasDayMinuteError =

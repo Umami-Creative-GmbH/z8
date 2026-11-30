@@ -27,6 +27,7 @@ import {
 } from "@/lib/employee-lifecycle/employment-periods";
 import { utcMidnight } from "@/lib/employment-history/terms-in-force";
 import { shouldUpdateCurrentEmployeeFields } from "@/lib/employment-history/write-terms";
+import { recordOnCallFrameChange } from "@/lib/statutory/on-call/frame-changes";
 import type { ContractType } from "@/lib/validations/employee";
 import {
 	type EmploymentReviewState,
@@ -209,6 +210,18 @@ async function findLatestConfirmedTermsInPeriod(
 			(row.validUntilDate === null || row.validUntilDate > input.validFromDate),
 	);
 	return covering.at(-1) ?? null;
+}
+
+/** The frame the new terms record; see `onCallFrame` and `onCallFrameDisplayed` of the input. */
+function frameToWrite(
+	input: Pick<CommitContractChangeInput, "onCallFrame" | "onCallFrameDisplayed">,
+	scheduleSource: ScheduleSource | null,
+	priorConfirmed: EmployeeEmploymentHistory | null,
+): OnCallFrame | null {
+	if (input.onCallFrame !== undefined) return input.onCallFrame;
+	if (scheduleSource !== "on_call") return null;
+	if (priorConfirmed?.scheduleSource === "on_call") return priorConfirmed.onCallFrame;
+	return input.onCallFrameDisplayed ?? null;
 }
 
 /**
@@ -397,14 +410,7 @@ export async function commitContractChangeInTx(
 		onCallHoursKind: input.onCallHoursKind,
 		onCallWeeklyMinutes: input.onCallWeeklyMinutes,
 		onCallDailyMinutes: input.onCallDailyMinutes,
-		onCallFrame:
-			input.onCallFrame !== undefined
-				? input.onCallFrame
-				: scheduleSource !== "on_call"
-					? null
-					: priorConfirmed?.scheduleSource === "on_call"
-						? priorConfirmed.onCallFrame
-						: (input.onCallFrameDisplayed ?? null),
+		onCallFrame: frameToWrite(input, scheduleSource, priorConfirmed),
 		requireKindWhenOnCall: true,
 	});
 
@@ -521,6 +527,17 @@ export async function commitContractChangeInTx(
 
 	if (!inserted) {
 		throw new Error("employee_employment_history insert returned no row");
+	}
+
+	if (reviewState === "confirmed") {
+		await recordOnCallFrameChange(tx, {
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			actorUserId: input.actorUserId,
+			days: { from: validFromDate, until: validUntilDate },
+			before: priorConfirmed?.onCallFrame ?? [],
+			after: inserted.onCallFrame,
+		});
 	}
 
 	// 10. Persist normalized custom working days when scheduleMode === 'custom_days'

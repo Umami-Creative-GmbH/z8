@@ -27,6 +27,7 @@ const {
 	listOnCallPayrollReferenceRowsAction,
 	listOnCallReviewItemsAction,
 } = await import("./on-call-actions");
+const { commitEmployeeContractChangeAction } = await import("./actions");
 
 describe("on-call actions (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -127,6 +128,43 @@ describe("on-call actions (PostgreSQL)", () => {
 						.acknowledgement
 				: null,
 		).toMatchObject({ status: "current", reason: "Worker asked for the extra call" });
+	});
+
+	it("refuses each invalid frame with its own reason, and only oversized input outright", async () => {
+		const { org, owner, worker, as } = await scenario();
+		as(owner, "owner", null);
+		const slot = (weekday: number, startMinute: number, endMinute: number) => ({
+			weekday,
+			startMinute,
+			endMinute,
+		});
+		const many = (count: number) =>
+			Array.from({ length: count }, (_, i) => slot((i % 7) + 1, i * 2, i * 2 + 1));
+		const commit = (onCallFrame: ReturnType<typeof slot>[]) =>
+			commitEmployeeContractChangeAction({
+				employeeId: worker.employeeId,
+				validFromDate: "2026-06-01",
+				contractType: "hourly",
+				hourlyRate: 15,
+				scheduleSource: "on_call",
+				onCallHoursKind: "unspecified",
+				onCallFrame,
+			});
+		await onCall.employmentPeriod(org, worker, "2025-01-01T00:00:00Z");
+
+		for (const [frame, refusal] of [
+			[[slot(8, 0, 60)], "invalid_on_call_frame_slot"],
+			[[slot(1, 0.5, 60)], "invalid_on_call_frame_slot"],
+			[[slot(1, 600, 1441)], "invalid_on_call_frame_slot"],
+			[[slot(1, 0, 60), slot(1, 30, 90)], "on_call_frame_slots_overlap"],
+			[many(71), "too_many_on_call_frame_slots"],
+		] as const) {
+			expect(await commit([...frame])).toMatchObject({ success: false, refusal });
+		}
+		const oversized = await commit(many(501));
+		expect(oversized).toMatchObject({ success: false });
+		expect(oversized).not.toMatchObject({ refusal: "too_many_on_call_frame_slots" });
+		expect(await commit([slot(1, 0, 1440)])).toMatchObject({ success: true });
 	});
 
 	it("lets only an org admin record the employee's agreement to a call outside the frame", async () => {

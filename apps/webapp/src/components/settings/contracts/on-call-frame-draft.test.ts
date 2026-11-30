@@ -17,11 +17,11 @@ describe("on-call frame editor rows", () => {
 			{ weekday: "1", start: "00:00", end: "06:00" },
 			{ weekday: "7", start: "22:00", end: "24:00" },
 		]);
-		expect(draftRowsToOnCallFrame(rows)).toEqual({ frame, issue: null });
+		expect(draftRowsToOnCallFrame(rows)).toEqual({ frame, issue: null, issueRows: [] });
 	});
 
 	it("treats no rows as the frame not being recorded", () => {
-		expect(draftRowsToOnCallFrame([])).toEqual({ frame: [], issue: null });
+		expect(draftRowsToOnCallFrame([])).toEqual({ frame: [], issue: null, issueRows: [] });
 	});
 
 	it("reports unreadable times, reversed slots and overlaps", () => {

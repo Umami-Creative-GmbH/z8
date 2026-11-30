@@ -31,6 +31,7 @@ import {
 	resolveTermsEmploymentPeriod,
 } from "@/lib/employee-lifecycle/employment-periods";
 import type { LifecycleClient } from "@/lib/employee-lifecycle/types";
+import { onCallFrameOn, recordOnCallFrameChange } from "@/lib/statutory/on-call/frame-changes";
 import type { ContractType } from "@/lib/validations/employee";
 import {
 	type EmploymentReviewState,
@@ -255,6 +256,24 @@ async function adjustNeighbours(
 	};
 }
 
+/** Records the days whose on-call frame the confirmed `written` terms changed from `existing`. */
+async function recordFrameChange(
+	tx: TermsWriteClient,
+	scope: TermsWriteScope,
+	existing: EmployeeEmploymentHistory[],
+	written: EmployeeEmploymentHistory,
+) {
+	if (written.reviewState !== "confirmed") return;
+	await recordOnCallFrameChange(tx, {
+		organizationId: scope.organizationId,
+		employeeId: scope.employeeId,
+		actorUserId: scope.actorUserId,
+		days: { from: written.validFromDate, until: written.validUntilDate },
+		before: onCallFrameOn(existing, written.validFromDate),
+		after: written.onCallFrame,
+	});
+}
+
 /** Projects the contract type of the terms in force today onto `employee.contract_type`. */
 async function projectCurrentTerms(
 	tx: TermsWriteClient,
@@ -365,6 +384,7 @@ async function insertTerms(
 		})
 		.returning();
 	if (!inserted) throw new Error("Employment history insert returned no row");
+	await recordFrameChange(tx, scope, existing, inserted);
 
 	await projectCurrentTerms(tx, scope, inserted);
 	return inserted;
@@ -487,6 +507,7 @@ export async function confirmEmploymentTerms(
 		)
 		.returning();
 	if (!updated) throw new Error("Employment history update returned no row");
+	await recordFrameChange(tx, scope, periodExisting, updated);
 
 	if (updated.workPolicyId) {
 		const trimmedPredecessor = previewAdjusted.updates.find(
@@ -692,12 +713,27 @@ export async function cancelEmploymentTerms(
 		.delete(employeeEmploymentHistory)
 		.where(and(termsScope, eq(employeeEmploymentHistory.id, target.id)));
 	if (target.reviewState !== "confirmed") return target;
+	// Superseded terms own no days, so canceling them changes no day's frame.
+	const ownsDays = target.validUntilDate === null || target.validUntilDate > target.validFromDate;
+	/** The canceled days, up to `until`, get `frame`. */
+	const recordRestoredFrame = async (frame: OnCallFrame, until: string | null) => {
+		if (!ownsDays) return;
+		await recordOnCallFrameChange(tx, {
+			organizationId: scope.organizationId,
+			employeeId: scope.employeeId,
+			actorUserId: scope.actorUserId,
+			days: { from: target.validFromDate, until },
+			before: target.onCallFrame,
+			after: frame,
+		});
+	};
 
 	const period = await resolveCurrentEmploymentPeriod(tx, {
 		organizationId: scope.organizationId,
 		employeeId: scope.employeeId,
 	});
 	if (!period || (target.employmentPeriodId && target.employmentPeriodId !== period.id)) {
+		await recordRestoredFrame([], target.validUntilDate);
 		return target;
 	}
 	const confirmed = existing
@@ -734,8 +770,10 @@ export async function cancelEmploymentTerms(
 	if (
 		!previous?.validUntil ||
 		compareInstants(instantFromDate(previous.validUntil), instantFromDate(target.validFrom)) !== 0
-	)
+	) {
+		await recordRestoredFrame([], target.validUntilDate);
 		return target;
+	}
 	const next = confirmed.find(
 		(row) => compareInstants(instantFromDate(row.validFrom), instantFromDate(target.validFrom)) > 0,
 	);
@@ -749,5 +787,6 @@ export async function cancelEmploymentTerms(
 			updatedAt: scope.now,
 		})
 		.where(and(termsScope, eq(employeeEmploymentHistory.id, previous.id)));
+	await recordRestoredFrame(previous.onCallFrame, next?.validFromDate ?? null);
 	return target;
 }

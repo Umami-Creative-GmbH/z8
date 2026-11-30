@@ -1,8 +1,8 @@
 import type { OnCallFrame } from "@/db/schema/contract-types";
 import {
 	canonicalOnCallFrame,
-	findOnCallFrameIssue,
 	formatFrameMinute,
+	locateOnCallFrameIssue,
 	type OnCallFrameIssue,
 	onCallFramesEqual,
 	parseFrameTime,
@@ -25,19 +25,23 @@ export function onCallFrameToDraftRows(
 	}));
 }
 
-/** Converts editor rows to a frame in canonical order, or names the first rule they break. */
+/**
+ * Converts editor rows to a frame in canonical order, or names the first rule they break and the
+ * rows that break it (none when it concerns the frame as a whole).
+ */
 export function draftRowsToOnCallFrame(rows: readonly OnCallFrameDraftRow[]): {
 	frame: OnCallFrame;
 	issue: OnCallFrameIssue | null;
+	issueRows: readonly number[];
 } {
 	const slots = rows.map((row) => ({
 		weekday: Number(row.weekday),
 		startMinute: parseFrameTime(row.start),
 		endMinute: parseFrameTime(row.end),
 	}));
-	const issue = findOnCallFrameIssue(slots);
-	if (issue) return { frame: [], issue };
-	return { frame: canonicalOnCallFrame(slots as OnCallFrame), issue: null };
+	const located = locateOnCallFrameIssue(slots);
+	if (located) return { frame: [], issue: located.issue, issueRows: located.slots };
+	return { frame: canonicalOnCallFrame(slots as OnCallFrame), issue: null, issueRows: [] };
 }
 
 /**

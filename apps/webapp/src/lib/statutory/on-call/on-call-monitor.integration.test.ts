@@ -1799,19 +1799,31 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			expect(await outsideFrame(org.id)).toEqual([]);
 		});
 
-		it("raises nothing for a shift entered once it had ended: it called nobody in", async () => {
+		it("judges a planned shift that has ended, however late it was entered", async () => {
 			const { org, who } = await worker(SATURDAY);
 			const day = { start: "2026-02-28", endExclusive: "2026-03-01" };
-			const shiftId = await shiftOf(org, who.employeeId, "2026-02-28", "18:00", "22:00", {
+			const announced = await shiftOf(org, who.employeeId, "2026-02-28", "18:00", "22:00");
+			const entered = await shiftOf(org, who.employeeId, "2026-02-28", "16:00", "17:00", {
 				assignmentChangedAt: Temporal.Instant.from("2026-03-01T09:00:00Z"),
 			});
-			expect(await outsideFrame(org.id, day)).toEqual([]);
+			const draft = await shiftOf(org, who.employeeId, "2026-02-28", "22:00", "23:30", {
+				status: "draft",
+				assignmentChangedAt: ANNOUNCED,
+			});
 
-			// Announced beforehand, it stays listed once it is over.
-			await admin.query(`UPDATE shift SET assignment_changed_at = published_at WHERE id = $1`, [
-				shiftId,
+			const findings = await evaluate(org.id, day);
+			expect(
+				findings
+					.filter((f) => f.kind === "on_call_outside_frame")
+					.map((f) => [f.subjectKey, f.summary.used?.value, f.acknowledgementKind])
+					.toSorted((a, b) => Number(a[1]) - Number(b[1])),
+			).toEqual([
+				[`shift:${entered}`, 60, "on_call_outside_frame_agreement"],
+				[`shift:${draft}`, 90, null],
+				[`shift:${announced}`, 240, "on_call_outside_frame_agreement"],
 			]);
-			expect((await outsideFrame(org.id, day)).map((f) => f.summary.used?.value)).toEqual([240]);
+			// A shift entered after it ended called nobody in: its notice is still not judged.
+			expect(findings.some((f) => f.kind === "on_call_short_notice")).toBe(false);
 		});
 
 		it("shows the employee published calls only, with the minutes but no fingerprint", async () => {

@@ -32,6 +32,11 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { OnCallAcknowledgementRefusal } from "@/lib/statutory/on-call/acknowledge";
+import {
+	isOnCallAgreementFindingKind,
+	type OnCallAgreementFindingKind,
+	shiftIdOfSubject,
+} from "@/lib/statutory/on-call/finding-subject";
 import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
@@ -42,15 +47,8 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 
-/** The findings an org admin records an employee's agreement for; the rest are only listed. */
-type AgreementFindingKind = "on_call_short_notice" | "on_call_outside_frame";
-
-function isAgreementFindingKind(kind: string): kind is AgreementFindingKind {
-	return kind === "on_call_short_notice" || kind === "on_call_outside_frame";
-}
-
 /** What the agreement form of one finding kind records and how it reads. */
-function useAgreementForm(kind: AgreementFindingKind) {
+function useAgreementForm(kind: OnCallAgreementFindingKind) {
 	const { t } = useTranslate();
 	if (kind === "on_call_outside_frame") {
 		return {
@@ -69,6 +67,7 @@ function useAgreementForm(kind: AgreementFindingKind) {
 				"Records that the employee agreed to this published call. Confirming the warning when publishing does not record this agreement.",
 			),
 			submit: t("common.onCall.reviews.frameAcknowledge", "Record employee agreement"),
+			recorded: t("common.onCall.reviews.frameAcknowledged", "Employee agreement recorded"),
 		};
 	}
 	return {
@@ -80,6 +79,7 @@ function useAgreementForm(kind: AgreementFindingKind) {
 		),
 		hint: null,
 		submit: t("common.onCall.reviews.acknowledge", "Document agreement"),
+		recorded: t("common.onCall.reviews.acknowledged", "Agreement documented"),
 	};
 }
 
@@ -89,7 +89,7 @@ function EmployeeAgreementForm({
 	shiftId,
 	fingerprint,
 }: {
-	readonly kind: AgreementFindingKind;
+	readonly kind: OnCallAgreementFindingKind;
 	readonly organizationId: string;
 	readonly shiftId: string;
 	/** The fingerprint of the finding shown: the server refuses if the shift changed since. */
@@ -136,7 +136,7 @@ function EmployeeAgreementForm({
 			return result.data;
 		},
 		onSuccess: () => {
-			toast.success(t("common.onCall.reviews.acknowledged", "Agreement documented"));
+			toast.success(agreement.recorded);
 			// Reviews & Conflicts and every Employee Detail status show these findings.
 			void invalidateOnCallViews(queryClient, organizationId);
 			void invalidateStatutoryReviewViews(queryClient, organizationId);
@@ -256,7 +256,7 @@ function ReviewRow({
 	const { t } = useTranslate();
 	const { finding } = item;
 	const status = finding.acknowledgement?.status ?? null;
-	const shiftId = finding.subjectKey.startsWith("shift:") ? finding.subjectKey.slice(6) : null;
+	const shiftId = shiftIdOfSubject(finding.subjectKey);
 
 	return (
 		<li className={cn("space-y-1 rounded-lg border p-3", invalidatedItemClassName(status))}>
@@ -276,9 +276,13 @@ function ReviewRow({
 			</div>
 			{status === "current" ? (
 				<p className="mt-1 text-muted-foreground text-sm">
-					{t("common.onCall.reviews.documented", "Agreement documented: {reason}", {
-						reason: finding.acknowledgement?.reason ?? "",
-					})}
+					{finding.kind === "on_call_outside_frame"
+						? t("common.onCall.reviews.frameDocumented", "Employee agreement recorded: {reason}", {
+								reason: finding.acknowledgement?.reason ?? "",
+							})
+						: t("common.onCall.reviews.documented", "Agreement documented: {reason}", {
+								reason: finding.acknowledgement?.reason ?? "",
+							})}
 				</p>
 			) : null}
 			{status === "stale" ? (
@@ -307,7 +311,7 @@ function ReviewRow({
 					currentStatus={status}
 				/>
 			) : null}
-			{isAgreementFindingKind(finding.kind) &&
+			{isOnCallAgreementFindingKind(finding.kind) &&
 			finding.acknowledgementKind &&
 			shiftId &&
 			status !== "current" ? (
@@ -320,7 +324,7 @@ function ReviewRow({
 					fingerprint={finding.inputFingerprint}
 				/>
 			) : null}
-			{isAgreementFindingKind(finding.kind) && !finding.acknowledgementKind ? (
+			{isOnCallAgreementFindingKind(finding.kind) && !finding.acknowledgementKind ? (
 				// A draft announces no call yet: there is no agreement to document until it is published.
 				<p className="mt-1 text-muted-foreground text-sm">
 					{t(
@@ -373,7 +377,7 @@ export function OnCallReviewsSection({
 				</CardTitle>
 				<CardDescription>
 					{t(
-						"common.onCall.reviews.description",
+						"common.onCall.reviews.scope",
 						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
