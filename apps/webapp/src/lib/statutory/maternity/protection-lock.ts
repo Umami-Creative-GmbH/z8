@@ -5,7 +5,7 @@
  * check and the write would be missed by both sides.
  *
  * One advisory lock per organization and employee. Writing a record, or a willingness event for one
- * (#2116), takes it exclusively, letting
+ * (#2116), and erasing them when their retention expires (#2122), takes it exclusively, letting
  * a shift go live takes it shared: planners do not wait for each other, only for a record being
  * written. Either side reads after it has the lock and keeps it until its transaction ends, so
  * whichever comes first is complete when the other looks (READ COMMITTED: each statement after the

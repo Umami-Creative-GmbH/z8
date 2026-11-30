@@ -15,7 +15,11 @@
  *   time entries created for them, work-policy violations acknowledged,
  *   vacation adjustments made). Like approval decisions on others
  *   (`redaction.ts`): kind, action, time and an opaque id for the colleague,
- *   never their name, record ids, reasons or the change itself.
+ *   never their name, record ids, reasons or the change itself. Audit rows on
+ *   maternity protection name no employee, so once the records are erased
+ *   (#2122) nothing says whose they were: what the employee did, on her own
+ *   records too, is an action here with no person, and what others did about
+ *   her is in no export of hers.
  *
  * The employee export holds an entry only when its action is on an explicit
  * allowlist and passes its per-row check, so audit rows never leak withheld

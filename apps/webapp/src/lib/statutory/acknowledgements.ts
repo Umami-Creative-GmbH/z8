@@ -11,7 +11,8 @@
  *
  * Rows are immutable (a database trigger refuses updates and direct deletes) and belong to the
  * employee, never to an employment history row or agreement, so cancelling terms cannot cascade
- * into the audit trail; only deleting the employee or organization removes them. Recording the same
+ * into the audit trail; only deleting the employee or organization removes them, and for maternity
+ * kinds the end of their retention (`maternity/retention.ts`, #2122). Recording the same
  * fingerprint twice is idempotent; a changed fingerprint is recorded as a new row, so the history
  * stays complete. An acknowledgement is `current` when any row of the subject matches the
  * fingerprint of the latest evaluation, `stale` when the subject has rows but none matches, and

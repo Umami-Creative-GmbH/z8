@@ -2,7 +2,7 @@
  * The one way protection records, willingness events and exceptions (#2119, #2121) are written: in a
  * transaction of their own that waits for shifts of the employee just going live
  * (`protection-lock.ts`) and commits with its audit entry or not at all. A failed query names no
- * value it bound (`value-free-failure.ts`).
+ * value it bound (`value-free-failure.ts`). Only `retention.ts` deletes them, under the same lock.
  */
 import type { AuditAction } from "@/lib/audit-logger";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";

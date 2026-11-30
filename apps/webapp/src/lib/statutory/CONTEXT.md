@@ -693,6 +693,13 @@ until two years after the later of the last record's end date and the last subst
 any of them (§ 27 Abs. 5 MuSchG is the minimum), then deleted by a scheduled job. Reading and
 recomputing do not extend the period. Audit log entries keep only the event type, actor, time and
 an opaque record id: no dates, kinds, rule names or fingerprints. Legal holds follow #2064.
+The period is one per employee and organization, over all of these, evening endings included, and they
+go together. Days are the organization's calendar days, and the two years run from the end of the last
+one, so the whole anniversary day is kept; two years after 29 February end with 28 February. The end
+date is that of the records in force: a voided one protects on no day and counts by its void. An
+authorization's validity does not count, as it applies on protected days alone. A substantive change is
+what writes one of these rows: a record or its void, a declaration or revocation, an acknowledgement,
+an ending or its withdrawal, an authorization or its void.
 
 **Where it lives** (#2115): records in `employee_maternity_protection` (migration 0372, void-only,
 no void reason) through `maternity/protection-records.ts`; org-admin actions and the employee's own
@@ -769,6 +776,15 @@ whose block was lifted is caused by the change. `sunday-holiday-exception-review
 written by `maternity/authorization-records.ts` through `record-write.ts`. `authorization.ts` (pure) says whether
 they cover days; the § 4 and night rules attach it as a `current` acknowledgement state to a finding without
 an acknowledgement kind (`isAuthorizedWorkRestriction`), which the seam lifts like an acknowledged one.
+**Retention** (#2122): the hourly cron job `cron:maternity-retention` (`lib/jobs/maternity-retention.ts`)
+erases what has expired, organization by organization. `maternity/retention-deadline.ts` (pure) says when,
+`maternity/retention.ts` judges each employee again and erases her data in one transaction under the
+records' lock. The acknowledgements' guard admits it alone (migration 0377, which `db:push` re-applies):
+the transaction names the employee, and only her maternity kinds older than two years may go; willingness
+events go with their record. The erasure writes no audit entry, having no actor. The retained entries name
+no employee, so nothing attributes them any more: in the personal data export what she did herself becomes
+an action with no person, what others did about her leaves hers, and an org admin's remain actions
+with no person.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

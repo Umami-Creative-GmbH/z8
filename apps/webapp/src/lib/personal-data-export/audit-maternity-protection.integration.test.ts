@@ -1,5 +1,5 @@
 /**
- * #2116, #2119, #2121: audit rows on maternity protection records, willingness events, evening exceptions
+ * #2116, #2119, #2121, #2122: audit rows on maternity protection records, willingness events, evening exceptions
  * and authorizations
  * name only the record or event, never the employee. The personal data export still knows whose they are: hers are entries
  * about her in both export kinds, an org admin's are actions on a colleague. The rows are the ones
@@ -254,6 +254,46 @@ describe("personal data export: audit rows on maternity protection (#2116)", () 
 			for (const hidden of [acknowledged.id, ending.id, authorization.id, employee.employeeId]) {
 				expect(JSON.stringify(theirs), kind).not.toContain(hidden);
 			}
+		}
+	});
+
+	it("attributes nothing once the records are erased (#2122)", async () => {
+		const { employee, orgAdmin } = await setup();
+		const recordId = await recordFor(employee, orgAdmin);
+		const attested = await attestWillingness(db, {
+			...eventFor(employee, recordId, orgAdmin),
+			eventKind: "declaration",
+			effectiveAt: null,
+		});
+		const revocation = await recordOwnWillingness(db, {
+			...eventFor(employee, recordId, employee),
+			eventKind: "revocation",
+		});
+		// As the retention job erases them; the willingness events go with their record.
+		await admin.query("delete from employee_maternity_protection where id = $1", [recordId]);
+
+		for (const kind of EXPORTS) {
+			const hers = await collect(employee, kind);
+			expect(table(hers, "entries"), kind).toEqual([]);
+			// What she did herself stays hers, with nobody it was about.
+			expect(
+				table(hers, "actions_on_others").map((row) => [row.action, row.other_person]),
+				kind,
+			).toEqual([["statutory.protection_revocation_recorded", null]]);
+
+			const theirs = await collect(orgAdmin, kind);
+			expect(table(theirs, "entries"), kind).toEqual([]);
+			expect(
+				table(theirs, "actions_on_others").map((row) => [row.action, row.other_person]),
+				kind,
+			).toEqual([
+				["statutory.protection_record_created", null],
+				["statutory.protection_declaration_recorded", null],
+			]);
+			for (const hidden of [recordId, attested.id, revocation.id, employee.employeeId]) {
+				expect(JSON.stringify(theirs), kind).not.toContain(hidden);
+			}
+			expect(JSON.stringify(hers), kind).not.toContain(revocation.id);
 		}
 	});
 });

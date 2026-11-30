@@ -39,3 +39,8 @@ export function isStatutoryAcknowledgementKind(
 ): value is StatutoryAcknowledgementKind {
 	return Object.hasOwn(statutoryAcknowledgementKindDomains, value);
 }
+
+/** The kinds erased with an employee's maternity protection data (#2122; the guard of migration 0377 names them too). */
+export const maternityAcknowledgementKinds = (
+	Object.keys(statutoryAcknowledgementKindDomains) as StatutoryAcknowledgementKind[]
+).filter((kind) => statutoryAcknowledgementKindDomains[kind] === "maternity_protection");

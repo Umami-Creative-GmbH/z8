@@ -6,8 +6,9 @@ import type { Pool } from "pg";
  * baselines, guard triggers and overlap exclusions (0333), agricultural short-term work (0345), the
  * ArbZG working-time average's baselines (0366, 0367), the severe disability periods' overlap
  * exclusion (#2138, 0369) and leave review's final-decision guard (#2141, 0371), the guard that keeps
- * willingness events append-only (0373), and the maternity working-time and night-work baselines
- * (0374, 0375).
+ * willingness events append-only (0373), the maternity working-time and night-work baselines
+ * (0374, 0375), and the acknowledgement guard that lets the maternity retention erase (0377, after the
+ * 0333 it replaces).
  */
 const MIGRATIONS = [
 	"0333_statutory_foundation.sql",
@@ -19,6 +20,7 @@ const MIGRATIONS = [
 	"0373_maternity_willingness_event.sql",
 	"0374_maternity_working_time_baselines.sql",
 	"0375_maternity_night_work.sql",
+	"0377_maternity_retention.sql",
 ];
 
 /**

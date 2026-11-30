@@ -10,7 +10,8 @@
  * #2138: migration 0369 re-applies the severe disability periods' overlap exclusion.
  * #2116: `db:push` re-applies migration 0373 for the guard that keeps willingness events append-only;
  * #2117: it re-applies migration 0374 for the maternity working-time baselines;
- * #2119: and 0375 for the night-work baselines.
+ * #2119: and 0375 for the night-work baselines;
+ * #2122: and 0377 for the acknowledgement guard's one path, after the 0333 it replaces.
  * Migrations 0372 (protection records) and 0376 (authorizations, #2121) have nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
@@ -111,6 +112,29 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 
 		// As schema push leaves the table: no trigger, no function.
 		await pool.query(`DROP FUNCTION "z8_guard_maternity_willingness_event"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the acknowledgement guard with the maternity retention's path (#2122)", async () => {
+		const guard = async () =>
+			(
+				await pool.query<{ body: string; tgenabled: string }>(
+					`SELECT p.prosrc AS body, t.tgenabled
+					 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+					 WHERE t.tgname = 'contract_review_ack_statutory_immutable'`,
+				)
+			).rows;
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.body).toContain("z8.maternity_retention_erasure");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_statutory_acknowledgement"() CASCADE`);
 		expect(await guard()).toEqual([]);
 
 		await installStatutoryFoundation(pool);
