@@ -3720,6 +3720,7 @@
       "retentionCategoryNone": "{category}: keine Aufbewahrungsfrist festgelegt",
       "retentionCategoryYears": "{years, plural, one {{category}: # Jahr} other {{category}: # Jahre}}",
       "retentionDocuments": "Dokumente in Ihrer Personalakte werden für den Zeitraum aufbewahrt, den {organization} für ihre Kategorie festgelegt hat. Die Frist beginnt am 1. Januar nach dem jeweils späteren Jahr: dem Jahr, in dem Ihre Beschäftigung endete, oder dem Jahr des Dokuments. Dokumente einer Kategorie ohne Frist werden aufbewahrt, bis jemand sie löscht.",
+      "retentionOnCallFrame": "Ausnahme: Einträge über eine Änderung Ihres Zeitrahmens für Arbeit auf Abruf werden aufbewahrt, solange Ihr Mitarbeiterdatensatz besteht. Nach {days} Tagen enthalten sie die Tage und Uhrzeiten des Zeitrahmens nicht mehr, sondern nur noch, wer die Änderung wann und für welchen Zeitraum vorgenommen hat.",
       "retentionOther": "Sofern oben nicht anders angegeben, werden Ihre sonstigen Daten aufbewahrt, bis {organization} sie löscht oder Ihr Mitarbeiterdatensatz gelöscht wird.",
       "retentionTitle": "Wie lange Ihre Daten gespeichert werden",
       "rightsAccess": "Zugang zu Ihren personenbezogenen Daten und eine Kopie davon erhalten (Art. 15 DSGVO)",

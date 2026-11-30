@@ -4,8 +4,8 @@
  *
  * The terms timeline alone cannot tell: canceling terms deletes their row, and a draft confirmed
  * later keeps its creation time. Each terms write that gives days another frame therefore records
- * them as a durable `audit_log` boundary (as `work_policy.retired` is), which the audit cleanup
- * keeps. Writes that leave the frame of their days alone (pay, minutes, splitting the period)
+ * them as a durable `audit_log` boundary (as `work_policy.retired` is). The audit cleanup keeps it,
+ * without the old and new frame, while the employee exists. Writes that leave the frame of their days alone (pay, minutes, splitting the period)
  * record nothing. The agreement fingerprint holds the changes covering the shift day: they only
  * ever grow, so a frame that returns finds more of them than the consent did.
  */
@@ -69,6 +69,7 @@ export async function recordOnCallFrameChange(
 		entityId: input.employeeId,
 		action: ON_CALL_FRAME_CHANGE_ACTION,
 		performedBy: input.actorUserId,
+		employeeId: input.employeeId,
 		changes: JSON.stringify({
 			onCallFrame: {
 				from: canonicalOnCallFrame(input.before),

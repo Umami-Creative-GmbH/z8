@@ -3720,6 +3720,7 @@
       "retentionCategoryNone": "{category}: no retention period set",
       "retentionCategoryYears": "{years, plural, one {{category}: # year} other {{category}: # years}}",
       "retentionDocuments": "Documents in your personnel file are kept for the period {organization} set for their category. The period counts from 1 January after the later of the year your employment ended and the year of the document. Documents of a category without a period are kept until someone deletes them.",
+      "retentionOnCallFrame": "Exception: entries about a change of your on-call frame are kept as long as your employee record exists. After {days} days they no longer hold the days and hours of the frame, only who made the change, when, and for which dates.",
       "retentionOther": "Unless stated above, your other data is kept until {organization} deletes it or your employee record is deleted.",
       "retentionTitle": "How long your data is kept",
       "rightsAccess": "get access to your personal data and a copy of it (Art. 15 GDPR)",
