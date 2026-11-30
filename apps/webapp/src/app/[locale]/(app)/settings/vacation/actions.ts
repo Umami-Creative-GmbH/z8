@@ -39,10 +39,6 @@ import {
 	mayViewAdditionalLeave,
 } from "@/lib/absences/severe-disability/additional-leave-visibility";
 import { balanceView } from "@/lib/absences/severe-disability/balance-view";
-import {
-	loadStatutoryFloorPreview,
-	type StatutoryFloorPreview,
-} from "@/lib/absences/statutory-floor-preview";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -1216,36 +1212,6 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 						})),
 					};
 				},
-			);
-		}),
-);
-
-/**
- * The statutory floor an employee's custom allowance would have for a year once the selected
- * employee assignment is saved from today (#2137), so the edit page warns before an assignment
- * and a custom allowance are saved together. Null policy previews clearing the assignment. Null
- * when saving would refuse the assignment.
- */
-export const getStatutoryFloorPreview = organizationAction(
-	{
-		name: "vacation.statutoryFloorPreview",
-		requires: "scopedManager",
-		schema: employeeYearSchema.extend({ policyId: z.string().min(1).nullable() }),
-	},
-	({ actor, organizationId, input: { employeeId, year, policyId } }) =>
-		Effect.gen(function* () {
-			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "read");
-			const dbService = yield* DatabaseService;
-			return yield* dbService.query(
-				"getStatutoryFloorPreview",
-				(): Promise<StatutoryFloorPreview | null> =>
-					loadStatutoryFloorPreview(dbService.db, {
-						organizationId,
-						employeeId,
-						year,
-						policyId,
-						createdBy: actor.userId,
-					}),
 			);
 		}),
 );

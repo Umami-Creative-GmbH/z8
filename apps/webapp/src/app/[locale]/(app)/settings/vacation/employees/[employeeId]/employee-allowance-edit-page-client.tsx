@@ -52,7 +52,6 @@ import { useDisplayContext } from "@/hooks/use-display-context";
 import type { StatutoryFloor } from "@/lib/absences/prorated-allowance";
 import { explainCustomAllowanceBelowStatutoryFloor } from "@/lib/absences/prorated-allowance-explanation";
 import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
-import type { StatutoryFloorPreview } from "@/lib/absences/statutory-floor-preview";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -65,7 +64,6 @@ import {
 	getEmployeeAdjustmentSummary,
 	getEmployeeAllowance,
 	getEmployeeVacationBalance,
-	getStatutoryFloorPreview,
 	updateEmployeeAllowance,
 } from "../../actions";
 import {
@@ -550,8 +548,6 @@ export function EmployeeAllowanceEditPageClient({
 								policies={policies}
 								currentAssignment={currentAssignment}
 								defaultDays={defaultDays}
-								employeeId={employeeId}
-								year={currentYear}
 								balanceView={balanceView}
 							/>
 
@@ -629,28 +625,18 @@ function AllowanceSettingsFields({
 	policies,
 	currentAssignment,
 	defaultDays,
-	employeeId,
-	year,
 	balanceView,
 }: {
 	form: EmployeeAllowanceFormApi;
 	policies: EmployeeAllowanceEditorState["policies"];
 	currentAssignment: EmployeeAllowanceEditorState["currentAssignment"];
 	defaultDays: string;
-	employeeId: string;
-	year: number;
 	/** The loaded balance, whose statutory floor applies while the assignment is unchanged. */
 	balanceView: EmployeeVacationBalanceView | null;
 }) {
 	const { t } = useTranslate();
 	const selectedPolicyId = useStore(form.store, (state) => state.values.policyId);
-	const statutoryFloor = useSelectedStatutoryFloor({
-		employeeId,
-		year,
-		selectedPolicyId,
-		currentPolicyId: currentAssignment?.policyId || DEFAULT_POLICY_VALUE,
-		balanceView,
-	});
+	const policyChanged = selectedPolicyId !== (currentAssignment?.policyId || DEFAULT_POLICY_VALUE);
 	const assignedPolicyId = useId();
 	const customAnnualDaysId = useId();
 	const carryoverDaysId = useId();
@@ -749,8 +735,9 @@ function AllowanceSettingsFields({
 						</p>
 						<CustomAllowanceFloorWarning
 							customAnnualDays={field.state.value}
-							floor={statutoryFloor.floor}
-							accrualPolicy={statutoryFloor.accrualPolicy}
+							floor={statutoryFloorOf(balanceView?.balance)}
+							accrualPolicy={balanceView?.accrualPolicy ?? false}
+							policyChanged={policyChanged}
 						/>
 						{field.state.meta.errors.length > 0 && (
 							<p className="text-sm text-destructive">
@@ -805,60 +792,34 @@ function statutoryFloorOf(
 }
 
 /**
- * The statutory floor of the selected assignment (#2137): the loaded balance's while the
- * assignment is unchanged, otherwise a server preview under the selected policy.
- */
-function useSelectedStatutoryFloor(input: {
-	employeeId: string;
-	year: number;
-	selectedPolicyId: string;
-	currentPolicyId: string;
-	balanceView: EmployeeVacationBalanceView | null;
-}): { floor: StatutoryFloor | undefined; accrualPolicy: boolean } {
-	const { employeeId, year, selectedPolicyId } = input;
-	const unchanged = selectedPolicyId === input.currentPolicyId;
-	const key = `${year}:${selectedPolicyId}`;
-	const [preview, setPreview] = useState<{
-		key: string;
-		value: StatutoryFloorPreview | null;
-	} | null>(null);
-	useEffect(() => {
-		if (unchanged) return;
-		let active = true;
-		void getStatutoryFloorPreview({
-			employeeId,
-			year,
-			policyId: selectedPolicyId === DEFAULT_POLICY_VALUE ? null : selectedPolicyId,
-		}).then((result) => {
-			if (active) setPreview({ key, value: result.success ? result.data : null });
-		});
-		return () => {
-			active = false;
-		};
-	}, [employeeId, year, selectedPolicyId, unchanged, key]);
-	if (unchanged)
-		return {
-			floor: statutoryFloorOf(input.balanceView?.balance),
-			accrualPolicy: input.balanceView?.accrualPolicy ?? false,
-		};
-	const value = preview?.key === key ? preview.value : null;
-	return { floor: value?.floor ?? undefined, accrualPolicy: value?.accrualPolicy ?? false };
-}
-
-/**
  * A warning, not a block (#2137): the entered custom allowance is below the statutory floor,
- * which the balance applies instead.
+ * which the balance applies instead. With `policyChanged` the loaded floor no longer applies, so
+ * it only says the floor is checked on saving; the save's toast then warns with the saved floor.
  */
 export function CustomAllowanceFloorWarning({
 	customAnnualDays,
 	floor,
 	accrualPolicy = false,
+	policyChanged = false,
 }: {
 	customAnnualDays: string;
 	floor: StatutoryFloor | undefined;
 	accrualPolicy?: boolean;
+	/** HR changed the policy in the form, so the loaded balance's floor may not apply. */
+	policyChanged?: boolean;
 }) {
 	const { t } = useTranslate();
+	if (policyChanged) {
+		if (!customAnnualDays) return null;
+		return (
+			<p role="status" className="text-sm text-muted-foreground">
+				{t(
+					"common.vacationAllowance.floorCheckedOnSave",
+					"The statutory floor will be checked when you save.",
+				)}
+			</p>
+		);
+	}
 	const warning = explainCustomAllowanceBelowStatutoryFloor({
 		customAnnualDays,
 		floor,

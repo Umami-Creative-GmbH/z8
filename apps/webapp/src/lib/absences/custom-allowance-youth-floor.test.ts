@@ -325,6 +325,45 @@ describe("custom allowance floored at the statutory minimum (#2137)", () => {
 			);
 		});
 
+		it("names the whole minimum a capped rehire on a reduced schedule keeps", () => {
+			// Jan–Jul on 5 days owes the full 20; rehired 1 October on 2 days: 8 × 3/12 = 2. The year
+			// keeps one minimum of 20, though its weighted annual minimum is only 16.4.
+			const allowance = allowanceOf({
+				custom: "3",
+				birthday: "1990-06-01",
+				rates: [
+					germanRate("2026-01-01", "2026-07-31"),
+					germanRate("2026-08-01", "2026-12-31", { workingDaysPerWeek: 2 }),
+				],
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-10-01")],
+			});
+			expect(allowance.days).toBe(20);
+			expect(explain(allowance)).toBe(
+				"20 days: custom allowance of 3 days raised to the statutory minimum (§ 3 BUrlG, vacation policy) = 20 days",
+			);
+		});
+
+		it("rounds the whole year's prorated minimum in the explanation, not one employment", () => {
+			// Jan–Jul owes its full 10-day minimum; rehired 5 November at a 30-day minimum: one full
+			// month, 2.5 → 3. Together 12.5, rounded up to 13.
+			const allowance = allowanceOf({
+				custom: "1",
+				birthday: "1990-06-01",
+				rates: [
+					germanRate("2026-01-01", "2026-07-31", { referenceStatutoryMinimumDays: 10 }),
+					germanRate("2026-08-01", "2026-12-31", {
+						referenceAnnualDays: 30,
+						referenceStatutoryMinimumDays: 30,
+					}),
+				],
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-11-05")],
+			});
+			expect(allowance.days).toBe(13);
+			expect(explain(allowance)).toContain(
+				"prorated over 2 employments = 12.5, rounded up to 13 days (§ 5 Abs. 2 BUrlG)",
+			);
+		});
+
 		it("names § 3 BUrlG when the policy's statutory minimum binds", () => {
 			expect(explain(allowanceOf({ custom: "15", birthday: "1990-06-01" }))).toBe(
 				"20 days: custom allowance of 15 days raised to the statutory minimum (§ 3 BUrlG, vacation policy) = 20 days",

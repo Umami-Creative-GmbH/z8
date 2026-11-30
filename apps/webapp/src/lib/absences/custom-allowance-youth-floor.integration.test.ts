@@ -57,7 +57,7 @@ const { loadVacationBalances } = await import("./vacation-balance-store");
 const { explainVacationAllowance } = await import("./prorated-allowance-explanation");
 const { createTestTolgee } = await import("@/test/render-with-translations");
 const { getVacationBalance } = await import("@/app/[locale]/(app)/absences/queries");
-const { getEmployeesWithAllowances, getEmployeeVacationBalance, getStatutoryFloorPreview } =
+const { getEmployeesWithAllowances, getEmployeeVacationBalance } =
 	await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 
@@ -197,61 +197,6 @@ describe("custom allowance statutory floor (#2137)", () => {
 		});
 	});
 
-	describe("the save warning's preview of a policy change from today", () => {
-		const adult = new Date("1990-06-01T00:00:00.000Z");
-		const assignments = async (employeeId: string) =>
-			(
-				await fixture.pool.query(
-					"select policy_id, effective_end_date from vacation_policy_assignment where employee_id=$1 order by effective_start_date",
-					[employeeId],
-				)
-			).rows;
-
-		it("keeps the floor of the German months before the switch, and writes nothing", async () => {
-			const { employeeId } = await employeeUnder(
-				await germanPolicy(`${year}-01-01`),
-				adult,
-				`${year}-01-01`,
-			);
-			const before = await assignments(employeeId);
-
-			const preview = await getStatutoryFloorPreview({
-				employeeId,
-				year,
-				policyId: await ownTermsPolicy(`${year}-01-01`),
-			});
-			if (!preview.success) throw new Error(preview.error);
-			// The German months up to today still owe their share of the 20-day minimum.
-			expect(preview.data?.floor).toMatchObject({ basis: "policy_minimum" });
-			expect(preview.data?.floor?.days).toBeGreaterThan(0);
-			expect(preview.data?.floor?.days).toBeLessThan(20);
-			expect(await assignments(employeeId)).toEqual(before);
-		});
-
-		it("previews clearing the assignment with the default that then applies", async () => {
-			// The company default follows its own terms; an organization assignment is German.
-			await ownTermsPolicy(`${year}-01-01`, { companyDefault: true });
-			await fixture.db.insert(vacationPolicyAssignment).values({
-				organizationId: fixture.organizationId,
-				policyId: await germanPolicy(`${year}-01-01`),
-				assignmentType: "organization",
-				effectiveStartDate: `${year}-01-01`,
-				createdBy: fixture.ownerUserId,
-			});
-			const { employeeId } = await employeeUnder(
-				await ownTermsPolicy(`${year}-01-01`),
-				adult,
-				`${year}-01-01`,
-			);
-
-			const preview = await getStatutoryFloorPreview({ employeeId, year, policyId: null });
-			if (!preview.success) throw new Error(preview.error);
-			// From today the German organization assignment applies, not the company default.
-			expect(preview.data?.floor?.basis).toBe("policy_minimum");
-			expect(preview.data?.floor?.days).toBeGreaterThan(0);
-		});
-	});
-
 	describe("a missing birthday", () => {
 		it("gives the policy allowance; only an HR read carries the 'not assessed' note", async () => {
 			const { employeeId } = await employeeUnder(
@@ -318,7 +263,8 @@ describe("custom allowance statutory floor (#2137)", () => {
 			expect(noted(row)).toBe(false);
 			const managerDetail = await getEmployeeVacationBalance(employee.employeeId);
 			if (!managerDetail.success) throw new Error(managerDetail.error);
-			expect(managerDetail.data.balance?.allowanceDays).toBe(20);
+			// A line manager reads totals only (#2139).
+			expect(managerDetail.data.balance?.totalDays).toBe(20);
 			expect(noted(managerDetail.data.balance)).toBe(false);
 			const managerList = await getEmployeesWithAllowances(year);
 			if (!managerList.success) throw new Error(managerList.error);

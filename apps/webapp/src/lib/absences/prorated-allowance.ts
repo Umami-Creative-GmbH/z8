@@ -146,8 +146,9 @@ export interface StatutoryFloor {
 		/** The number of employments in the year. */
 		employments: number;
 		/**
-		 * The prorated shares before the half-day rule (§ 5 Abs. 2 BUrlG) rounded a fraction of
-		 * ½ day or more up to a whole day; present only when it did.
+		 * The year's minimum before the half-day rule (§ 5 Abs. 2 BUrlG) rounded a share's fraction
+		 * of ½ day or more up to a whole day: every employment's share, unrounded, summed. Present
+		 * only when the rule rounded.
 		 */
 		exactDays?: number;
 	} | null;
@@ -614,10 +615,12 @@ function proratedMinimum(
 		).rate;
 		if (!terms) {
 			sum += rate;
+			exactShares += rate;
 			continue;
 		}
 		if (terms.floorEligible) {
 			sum += rate;
+			exactShares += rate;
 			cap = Math.max(cap, rate);
 			continue;
 		}

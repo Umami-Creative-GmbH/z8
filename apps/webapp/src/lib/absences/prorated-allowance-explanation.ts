@@ -140,7 +140,9 @@ function explainRaisedCustomAllowance(
 			: t(
 					"common.vacationAllowance.policyStatutoryMinimum",
 					"statutory minimum (§ 3 BUrlG, vacation policy) = {days} days",
-					{ days: floor.annualDays },
+					// The whole minimum the year keeps, which a capped rehire can raise above the
+					// weighted annual minimum; the annual minimum is what a proration starts from.
+					{ days: floor.proration ? floor.annualDays : floor.days },
 				);
 	const raised = t(
 		"common.vacationAllowance.customAllowanceRaised",
@@ -167,8 +169,8 @@ function explainRaisedCustomAllowance(
 				)
 			: t(
 					"common.vacationAllowance.minimumProratedEmployments",
-					"prorated over {months, plural, one {# full employment month} other {# full employment months}} = {result}",
-					{ months: employmentMonths, result },
+					"prorated over {employments} employments = {result}",
+					{ employments: floor.proration.employments, result },
 				);
 	return `${raised}, ${proration}`;
 }
