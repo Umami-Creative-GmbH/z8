@@ -18,10 +18,10 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
  *
  * `publicOnly` keeps statutory public holidays only (ArbZG § 11, #2124): an organization's own
  * holiday counts when its category is a public holiday, never a company holiday, training day or
- * custom category; a preset (country or region) holiday counts unless it was imported as another
- * type (a school holiday, an observance), whatever category it was given, or its category says
- * otherwise. Without it every assigned holiday counts, as the JArbSchG and on-call monitors have
- * always read them.
+ * custom category; a preset (country or region) holiday counts by the type it was imported as,
+ * whatever category it was given (public, never a school holiday or an observance), and without a
+ * type unless its category says otherwise. Without it every assigned holiday counts, as the JArbSchG
+ * and on-call monitors have always read them.
  */
 export async function loadHolidayDateKeys(
 	db: Pick<DatabaseClient, "select">,
@@ -90,10 +90,12 @@ async function publicHolidayFilter(
 	);
 	return (holiday) => {
 		// An import stores the type of each holiday and may give all of them one category: a school
-		// holiday in a public holiday category is still a school holiday.
-		if ((holiday.presetHolidayType ?? "public") !== "public") return false;
+		// holiday in a public holiday category is still a school holiday, and a public one in a company
+		// holiday category still a public one.
+		const { presetHolidayType } = holiday;
+		if (presetHolidayType) return presetHolidayType === "public";
 		if (holiday.categoryId) return categoryTypes.get(holiday.categoryId) === "public_holiday";
 		// Only preset holidays may lack a category.
-		return holiday.presetHolidayType !== undefined || Boolean(holiday.metadata?.presetId);
+		return presetHolidayType !== undefined || Boolean(holiday.metadata?.presetId);
 	};
 }

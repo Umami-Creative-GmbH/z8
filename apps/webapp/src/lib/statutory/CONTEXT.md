@@ -544,9 +544,10 @@ baselines `de_arbzg_sunday_replacement_window_days` (14) and
 before or after it, across year boundaries. Only **covered** worked days need one (as for free
 Sundays: adult employee, not `executive_exempt`, not an External Contractor day). Public holidays
 are the employee's assigned statutory ones (`loadHolidayDateKeys` with `publicOnly`): an
-organization's own holiday counts when its category is a public holiday, a preset (country or
-region) holiday unless it was imported as another type (school holiday, observance), whatever
-category the import gave it, or its category says otherwise; company holidays never count. A Werktag holiday, Saturday included, triggers
+organization's own holiday counts when its category is a public holiday, never a company holiday; a
+preset (country or region) holiday counts by the type it was imported as (public, never a school
+holiday or an observance), whatever category it was given, and without a type unless its category
+says otherwise. A Werktag holiday, Saturday included, triggers
 the holiday rule; a Sunday holiday is a Sunday and triggers only the Sunday rule. A replacement day
 is free of work (a **free** day as for Sundays: past days without recorded work, future days only
 where a roster covers them), no public holiday, no day of any approved absence (vacation, sick and

@@ -98,7 +98,7 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 		]);
 	});
 
-	it("never reads a school holiday as public, whatever category the import gave it", async () => {
+	it("reads a preset holiday by its own type, whatever category the import gave it", async () => {
 		const org = await fx.organization("a");
 		const owner = await fx.user("owner");
 		const worker = await fx.employee(org, "worker");
@@ -108,11 +108,14 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 			{ month: 10, day: 3, holidayType: "public", category: "public_holiday" },
 			{ month: 12, day: 26, holidayType: null, category: "public_holiday" },
 			{ month: 12, day: 24, holidayType: "public", category: "company_holiday" },
+			// Without a type of its own its category decides.
+			{ month: 12, day: 31, holidayType: null, category: "company_holiday" },
 		]);
 
 		const facts = await factsOf(org, worker, 2026);
 		expect([...(facts.publicHolidaysByEmployee.get(worker.employeeId) ?? [])].sort()).toEqual([
 			"2026-10-03",
+			"2026-12-24",
 			"2026-12-26",
 		]);
 		// The JArbSchG and on-call monitors read every assigned holiday, as ever.
@@ -128,6 +131,7 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 			"2026-10-03",
 			"2026-12-24",
 			"2026-12-26",
+			"2026-12-31",
 		]);
 	});
 
