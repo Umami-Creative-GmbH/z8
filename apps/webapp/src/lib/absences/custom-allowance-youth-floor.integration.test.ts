@@ -114,8 +114,9 @@ describe("custom allowance statutory floor (#2137)", () => {
 		harness.organizationId = fixture.organizationId;
 	});
 	afterEach(async () => {
-		await fixture?.close();
+		// Restore the clock first: a failing cleanup must not leave it pinned.
 		harness.now = null;
+		await fixture?.close();
 	});
 
 	async function germanPolicy(startDate: string) {
