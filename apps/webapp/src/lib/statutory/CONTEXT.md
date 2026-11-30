@@ -473,8 +473,13 @@ replaced (the matched day is kept for § 11 Abs. 4 adjacency, #2126); matched on
 it is **provisional** (`warning`: no replacement day planned yet, but days no roster covers could
 still hold one); matched neither time it is **missing** (`critical`). One finding per worked day,
 subject the worked date (`arbzg_sunday_replacement_missing`, § 11 Abs. 3 Satz 1;
-`arbzg_holiday_replacement_missing`, § 11 Abs. 3 Satz 2), `evidence` the window up to its first
-unknown day that could replace it. Its fingerprint covers the worked day, the window length and the
+`arbzg_holiday_replacement_missing`, § 11 Abs. 3 Satz 2), `evidence` the dates it knows: the whole window
+of a missing one, which no unknown day can change; up to the first unknown day that can change whether
+it is replaced for a provisional one. That day need not lie in its window: a worked day competing with
+it may move to an unknown day and leave it a known one (then `evidence` starts with the earliest window
+that holds the unknown day). An unknown day another worked day takes whenever it is free is not one.
+Days after `endExclusive` may be known again, so Scheduling names it as the first day without a roster
+the finding rests on, not as the end of the roster. Its fingerprint covers the worked day, the window length and the
 outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
 window reaches the judged days is judged, and for the same facts its outcome and replacement day are
 the same whatever days are judged: a worked day competes with the ones before it whose days it

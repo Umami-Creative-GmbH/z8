@@ -108,7 +108,10 @@ export interface StatutoryComplianceFinding {
 	 * change. Never lowers the severity.
 	 */
 	provisional?: boolean;
-	/** The plain dates `[start, endExclusive)` the finding's decision rests on. Dates, never money. */
+	/**
+	 * The plain dates `[start, endExclusive)` the finding's decision knows, up to the first day
+	 * without a roster it rests on while `provisional`. Dates, never money.
+	 */
 	evidence?: StatutoryEvidenceDates;
 	/** Null when the finding cannot be acknowledged. */
 	acknowledgementStatus: "none" | "current" | "stale" | null;

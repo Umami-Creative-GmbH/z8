@@ -228,6 +228,19 @@ function SundayRestFigures({ review, locale }: { review: SundayRestReview; local
 		const until = window
 			? date(parsePlainDate(window.endExclusive).subtract({ days: 1 }).toString())
 			: "";
+		if (review.provisional) {
+			return review.kind === "arbzg_sunday_replacement_missing"
+				? t(
+						"settings.contracts.reviews.sundayRest.sundayReplacementUnplanned",
+						"Sunday {date} worked: no replacement rest day planned yet from {from} to {until}.",
+						{ date: worked, from, until },
+					)
+				: t(
+						"settings.contracts.reviews.sundayRest.holidayReplacementUnplanned",
+						"Public holiday {date} worked: no replacement rest day planned yet from {from} to {until}.",
+						{ date: worked, from, until },
+					);
+		}
 		return review.kind === "arbzg_sunday_replacement_missing"
 			? t(
 					"settings.contracts.reviews.sundayRest.sundayReplacement",

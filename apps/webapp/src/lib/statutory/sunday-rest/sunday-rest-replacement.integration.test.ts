@@ -280,6 +280,151 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		);
 	});
 
+	it("makes a documented provisional finding stale once the rest of its window is published", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		// Every day 2026-11-02 … 2026-11-17 worked; the window of Sunday the 15th ends on the 28th.
+		await workEveryDay(org, worker, "2026-11-02", "2026-11-18");
+		const [provisional] = await reviewItems(org);
+		expect(provisional?.finding).toMatchObject({
+			subjectKey: "2026-11-15",
+			severity: "warning",
+			provisional: true,
+			evidence: { start: "2026-11-02", endExclusive: "2026-11-18" },
+		});
+		if (!provisional) return;
+		await acknowledgeSundayRestFinding(db, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			actorUserId: hr.userId,
+			employeeId: worker.employeeId,
+			findingKind: "arbzg_sunday_replacement_missing",
+			subjectKey: "2026-11-15",
+			expectedFingerprint: provisional.finding.inputFingerprint,
+			reason: "The roster of the coming week will hold the replacement day",
+			now: NOW,
+		});
+		const publish = async (dates: readonly string[]) => {
+			for (const date of dates) {
+				await seed.shift(org, worker, {
+					subareaId,
+					creatorUserId: planner.userId,
+					date,
+					startTime: "08:00",
+					endTime: "12:00",
+					status: "published",
+				});
+			}
+		};
+		// Published for the first week only: still provisional, the review still current.
+		await publish(["2026-11-18", "2026-11-19", "2026-11-20", "2026-11-21"]);
+		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+			expect.objectContaining({
+				subjectKey: "2026-11-15",
+				severity: "warning",
+				provisional: true,
+				// Sunday the 22nd could not replace it.
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-23" },
+				acknowledgement: expect.objectContaining({ status: "current" }),
+			}),
+		]);
+
+		await publish([
+			"2026-11-23",
+			"2026-11-24",
+			"2026-11-25",
+			"2026-11-26",
+			"2026-11-27",
+			"2026-11-28",
+		]);
+		expect((await reviewItems(org)).map(({ finding }) => finding)).toEqual([
+			expect.objectContaining({
+				subjectKey: "2026-11-15",
+				severity: "critical",
+				provisional: false,
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
+				acknowledgement: expect.objectContaining({ status: "stale" }),
+			}),
+		]);
+	});
+
+	it("is provisional in Scheduling while a window reaches past the judged schedule", async () => {
+		const org = await fx.organization("a");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		await workEveryDay(org, worker, "2026-11-09", "2026-11-18");
+		// Drafts from today to Saturday 2026-11-28, Sunday the 22nd included: its window (2026-11-09 …
+		// 2026-12-05) reaches past the schedule. Sunday the 15th has the free week before the 9th.
+		for (let date = parsePlainDate("2026-11-18"); date.toString() < "2026-11-29";) {
+			await seed.shift(org, worker, {
+				subareaId,
+				creatorUserId: planner.userId,
+				date: date.toString(),
+				startTime: "08:00",
+				endTime: "12:00",
+			});
+			date = date.add({ days: 1 });
+		}
+		expect(await schedule(org, [worker.employeeId])).toEqual([
+			expect.objectContaining({
+				statutoryKind: "arbzg_sunday_replacement_missing",
+				subjectKey: "2026-11-22",
+				severity: "warning",
+				provisional: true,
+				evidence: { start: "2026-11-09", endExclusive: "2026-11-30" },
+				acknowledgementStatus: "none",
+				blocksPublication: false,
+			}),
+		]);
+
+		// The schedule judged one week longer covers the window, whose last week is free.
+		expect(
+			await schedule(org, [worker.employeeId], {
+				window: { start: "2026-11-16", endExclusive: "2026-12-07" },
+			}),
+		).toEqual([]);
+	});
+
+	it("names in Scheduling the days without a roster before a later judged schedule", async () => {
+		const org = await fx.organization("a");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		// Thursday 2026-11-26: 23 to 25 November worked, no roster to Saturday the 28th, every day of
+		// the schedule to 2026-12-27 planned except Wednesday 2 December, which Sunday the 6th takes.
+		// Sunday the 13th has a day only if the 6th gets one of 26 to 28 November instead.
+		await workEveryDay(org, worker, "2026-11-23", "2026-11-26");
+		for (let date = parsePlainDate("2026-11-30"); date.toString() < "2026-12-28";) {
+			if (date.toString() !== "2026-12-02") {
+				await seed.shift(org, worker, {
+					subareaId,
+					creatorUserId: planner.userId,
+					date: date.toString(),
+					startTime: "08:00",
+					endTime: "12:00",
+				});
+			}
+			date = date.add({ days: 1 });
+		}
+		expect(
+			await schedule(org, [worker.employeeId], {
+				window: { start: "2026-11-30", endExclusive: "2027-01-11" },
+				now: localInstant("2026-11-26", "11:00", org.timezone),
+			}),
+		).toEqual([
+			expect.objectContaining({
+				subjectKey: "2026-12-13",
+				severity: "warning",
+				provisional: true,
+				evidence: { start: "2026-11-23", endExclusive: "2026-11-26" },
+			}),
+		]);
+	});
+
 	it("judges replacement days across New Year by the horizon, without last year's grace", async () => {
 		const org = await fx.organization("a");
 		const worker = await fx.employee(org, "worker");

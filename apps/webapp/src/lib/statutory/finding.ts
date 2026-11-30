@@ -139,7 +139,11 @@ export interface StatutoryFinding<Kind extends string = string> {
 	 * without a plan is unknown, not free, so the result may still change. Never lowers a severity.
 	 */
 	readonly provisional?: boolean;
-	/** The plain dates `[start, endExclusive)` whose days the finding's decision rests on. */
+	/**
+	 * The plain dates `[start, endExclusive)` the finding's decision knows. While it is provisional,
+	 * `endExclusive` is the first day without a roster that the decision rests on; days after it may
+	 * be known again.
+	 */
 	readonly evidence?: StatutoryEvidenceDates;
 }
 

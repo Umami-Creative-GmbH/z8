@@ -193,12 +193,30 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		expect(await screen.findByText("No replacement rest day planned yet")).toBeTruthy();
 		expect(
 			screen.getByText(
-				"Public holiday Oct 3, 2026 worked: no free Monday–Saturday from Aug 9, 2026 to Nov 27, 2026 is left as its own replacement rest day.",
+				"Public holiday Oct 3, 2026 worked: no replacement rest day planned yet from Aug 9, 2026 to Nov 27, 2026.",
 			),
 		).toBeTruthy();
 		expect(
 			screen.getByText(
 				"Provisional: no published roster from Nov 18, 2026. Days from then on are unknown, not free.",
+			),
+		).toBeTruthy();
+		expect(screen.queryByText(/is left as its own replacement rest day/)).toBeNull();
+	});
+
+	it("says a worked Sunday has no replacement day planned yet while its roster is unpublished", async () => {
+		show([
+			{
+				...replacement,
+				severity: "warning",
+				provisional: true,
+				evidence: { start: "2026-11-02", endExclusive: "2026-11-18" },
+			},
+		]);
+
+		expect(
+			await screen.findByText(
+				"Sunday Nov 15, 2026 worked: no replacement rest day planned yet from Nov 2, 2026 to Nov 28, 2026.",
 			),
 		).toBeTruthy();
 	});

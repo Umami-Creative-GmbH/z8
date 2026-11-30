@@ -125,7 +125,7 @@ describe("ArbZG § 11 replacement rest day warning text (#2124)", () => {
 				"en",
 			),
 		).toBe(
-			"Sunday Nov 15, 2026 worked: no replacement rest day planned yet (provisional: no roster from Nov 18, 2026)",
+			"Sunday Nov 15, 2026 worked: no replacement rest day planned yet (provisional: rests on days without a roster, the first on Nov 18, 2026)",
 		);
 	});
 });

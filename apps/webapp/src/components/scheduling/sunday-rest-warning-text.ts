@@ -7,7 +7,9 @@ type Translate = ReturnType<typeof useTranslate>["t"];
 
 /**
  * Planner text for adult ArbZG § 11 Sunday rest findings (#2123, #2124) in Scheduling and Staffing;
- * null for any other finding. Days only. A provisional finding says from which day no roster exists.
+ * null for any other finding. Days only. A provisional annual finding says from which day no
+ * roster exists; a provisional replacement finding names the first day without a roster it rests on
+ * (Scheduling may cover days after it, and it may lie before the worked day's window).
  */
 export function sundayRestWarningText(
 	finding: StatutoryComplianceFinding,
@@ -58,7 +60,15 @@ function replacementWarningText(
 					"Public holiday {date} worked: no replacement rest day planned yet",
 					{ date: worked },
 				);
-		return provisionalText(finding, text, t, locale);
+		if (!finding.evidence) return text;
+		return t(
+			"scheduling:scheduling.statutory.sundayRest.replacementProvisional",
+			"{text} (provisional: rests on days without a roster, the first on {date})",
+			{
+				text,
+				date: formatPlainDate(parsePlainDate(finding.evidence.endExclusive), locale, "dateMedium"),
+			},
+		);
 	}
 	return sunday
 		? t(

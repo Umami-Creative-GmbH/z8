@@ -59,8 +59,11 @@ export interface ReplacementJudgement extends ReplacementObligation {
 	 */
 	readonly settled: boolean;
 	/**
-	 * The dates `[start, endExclusive)` the judgement knows: the window up to its first unknown day
-	 * that could be a replacement day, or the whole window.
+	 * The dates `[start, endExclusive)` the judgement knows. A replaced or missing worked day: its
+	 * whole window, for no unknown day can change it. A provisional one: up to the first unknown day
+	 * that can change whether it is replaced, from the start of its window. That day can lie before
+	 * its window, where a worked day competing with it could move and leave it a day: `start` is then
+	 * the start of that one's window (the earliest, also when its own window holds the day).
 	 */
 	readonly evidence: { readonly start: string; readonly endExclusive: string };
 }
@@ -148,28 +151,140 @@ export function judgeReplacementDays(input: {
 		(readFrom === null || start >= readFrom) &&
 		known[index] === pressed.known[index] &&
 		(hoped[index] === null) === (pressed.hoped[index] === null);
+	const rosters = missingRosters({
+		order: order.filter(({ start }) => readFrom === null || start >= readFrom),
+		candidates,
+		known,
+	});
 	const dateAt = (offset: number) => first.add({ days: offset });
 	return judged.map(({ index, start, last }) => {
 		const obligation = input.obligations[index] as ReplacementObligation;
-		let firstUnknown = last + 1;
-		for (let offset = start; offset <= last; offset += 1) {
-			if (candidates[offset] === "unknown") {
-				firstUnknown = offset;
-				break;
-			}
-		}
 		const replacement = known[index] ?? null;
+		const outcome: ReplacementOutcome =
+			replacement !== null ? "replaced" : hoped[index] !== null ? "provisional" : "missing";
+		const missingRoster = outcome === "provisional" ? rosters.get(index) : undefined;
 		return {
 			...obligation,
 			window: { start: dateAt(start).toString(), endExclusive: dateAt(last + 1).toString() },
-			outcome:
-				replacement !== null ? "replaced" : hoped[index] !== null ? "provisional" : "missing",
+			outcome,
 			replacement: replacement === null ? null : dateAt(replacement),
 			settled: isSettled(index, start),
 			evidence: {
-				start: dateAt(start).toString(),
-				endExclusive: dateAt(firstUnknown).toString(),
+				start: dateAt(missingRoster?.knownFrom ?? start).toString(),
+				endExclusive: dateAt(missingRoster?.firstUnknown ?? last + 1).toString(),
 			},
 		};
 	});
+}
+
+/** A window to match, as day offsets. */
+interface OffsetWindow {
+	readonly index: number;
+	readonly start: number;
+	readonly last: number;
+}
+
+/** The unknown days a provisional worked day rests on. */
+interface MissingRoster {
+	/** The first of them. */
+	readonly firstUnknown: number;
+	/** The start of the earliest window among those the worked day competes with that hold it. */
+	readonly knownFrom: number;
+}
+
+/**
+ * What every worked day matched only when unknown days count as free rests on, by index: the
+ * unknown days that can change whether it is replaced, whatever the others turn out to be.
+ *
+ * Starting from the known matching, worked days in matching order are given an unknown day, moving
+ * the ones holding a day of their window along where needed (augmenting paths), so known days stay
+ * taken. Two days are then exchangeable when one can take the other's place in that matching, and
+ * a worked day rests on the unknown days linked to its own place by such exchanges. An unknown day
+ * a worked day before it takes whenever it is free is not linked: it changes nothing.
+ */
+function missingRosters(input: {
+	/** In matching order. */
+	readonly order: readonly OffsetWindow[];
+	readonly candidates: readonly Candidate[];
+	/** The known day each worked day is matched to, by index. */
+	readonly known: readonly (number | null)[];
+}): ReadonlyMap<number, MissingRoster> {
+	const { order, candidates, known } = input;
+	const holders = new Map<number, OffsetWindow>();
+	for (const window of order) {
+		const offset = known[window.index] ?? null;
+		if (offset !== null) holders.set(offset, window);
+	}
+
+	/**
+	 * The windows `from` can pass a day on to, `from` included, with the window and day each was
+	 * reached through, and the days nobody holds that end such a passing.
+	 */
+	const walk = (from: OffsetWindow) => {
+		const windows = [from];
+		const through = new Map<OffsetWindow, { window: OffsetWindow; offset: number } | null>([
+			[from, null],
+		]);
+		const open = new Map<number, OffsetWindow>();
+		// Grows while it is walked: every holder of a day joins once.
+		for (const window of windows) {
+			for (let offset = window.start; offset <= window.last; offset += 1) {
+				if (!candidates[offset]) continue;
+				const holder = holders.get(offset);
+				if (!holder) {
+					if (!open.has(offset)) open.set(offset, window);
+				} else if (!through.has(holder)) {
+					through.set(holder, { window, offset });
+					windows.push(holder);
+				}
+			}
+		}
+		return { windows, through, open };
+	};
+
+	const rosters = new Map<number, MissingRoster>();
+	for (const own of order) {
+		if ((known[own.index] ?? null) !== null) continue;
+		const { through, open } = walk(own);
+		const [end] = open;
+		if (!end) continue;
+		// Every window along the way takes the day the next one gives up.
+		let [offset, window] = end;
+		for (;;) {
+			holders.set(offset, window);
+			const step = through.get(window);
+			if (!step) break;
+			({ offset, window } = step);
+		}
+
+		// Exchanges of each unknown day held, and from `own`'s place on those linked to it.
+		let exchanges = [...holders]
+			.filter(([held]) => candidates[held] === "unknown")
+			.map(([held, holder]) => ({ held, ...walk(holder) }));
+		const unknown = new Set<number>();
+		const windows = [own];
+		for (;;) {
+			const linked = exchanges.filter(
+				(exchange) =>
+					exchange.through.has(own) || [...exchange.open.keys()].some((day) => unknown.has(day)),
+			);
+			if (linked.length === 0) break;
+			exchanges = exchanges.filter((exchange) => !linked.includes(exchange));
+			for (const exchange of linked) {
+				unknown.add(exchange.held);
+				for (const day of exchange.open.keys()) unknown.add(day);
+				windows.push(...exchange.windows);
+			}
+		}
+		const firstUnknown = Math.min(...unknown);
+		rosters.set(own.index, {
+			firstUnknown,
+			knownFrom: Math.min(
+				...windows
+					.filter(({ start, last }) => start <= firstUnknown && firstUnknown <= last)
+					.map(({ start }) => start),
+			),
+		});
+	}
+	return rosters;
 }

@@ -59,6 +59,14 @@ const holiday = (worked: string): ReplacementObligation => ({
 	windowDays: 56,
 });
 
+// Deterministic pseudo-random rosters (mulberry32).
+const random = (seed: number) => () => {
+	seed = (seed + 0x6d2b79f5) | 0;
+	let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+	t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+
 const WIDE = { from: "2025-01-01", until: "2028-01-01" };
 
 describe("judgeReplacementDays", () => {
@@ -264,6 +272,98 @@ describe("judgeReplacementDays", () => {
 		]);
 	});
 
+	it("names the roster a competing worked day waits for when its own window has none missing", () => {
+		// Worked every day 2026-11-23 … 2026-12-27 except Wednesday 2026-12-02; no roster Thursday
+		// 2026-11-26 to Saturday the 28th. Sunday 2026-12-06 (window 2026-11-23 … 2026-12-19) takes the
+		// 2nd and leaves Sunday 2026-12-13 (2026-11-30 … 2026-12-26) none, unless it moves to one of
+		// those three days.
+		const judged = judgeReplacementDays({
+			obligations: [sunday("2026-12-06"), sunday("2026-12-13")],
+			dayOn: calendar({
+				...WIDE,
+				free: ["2026-12-02"],
+				unknown: ["2026-11-26", "2026-11-27", "2026-11-28"],
+			}),
+		});
+		expect(judged).toMatchObject([
+			{ outcome: "replaced" },
+			{
+				outcome: "provisional",
+				window: { start: "2026-11-30", endExclusive: "2026-12-27" },
+				evidence: { start: "2026-11-23", endExclusive: "2026-11-26" },
+			},
+		]);
+	});
+
+	it("rests on a day without a roster whatever worked days that may be replaced before the days read", () => {
+		// Read from 2026-03-02: Sunday the 8th may be replaced before it, Sunday the 15th may not.
+		const judged = judgeReplacementDays({
+			obligations: [sunday("2026-03-08"), sunday("2026-03-15")],
+			dayOn: calendar({ from: "2026-03-02", until: "2026-06-01", unknown: ["2026-03-20"] }),
+			unreadBefore: { day: day("2026-03-02"), windowDays: 14 },
+		});
+		expect(judged[1]).toMatchObject({
+			outcome: "provisional",
+			evidence: { start: "2026-03-02", endExclusive: "2026-03-20" },
+		});
+	});
+
+	it("rests on the first day without a roster that can still change the result", () => {
+		let provisional = 0;
+		let outside = 0;
+		for (let seed = 1; seed <= 60; seed += 1) {
+			const next = random(seed);
+			const obligations: ReplacementObligation[] = [];
+			for (let on = day("2026-03-01"); on.month <= 4; on = on.add({ days: 7 })) {
+				if (next() < 0.7) obligations.push(sunday(on.toString()));
+			}
+			if (next() < 0.5) {
+				// A holiday's window, shortened so that few days stay enough to compete for.
+				obligations.push({ worked: day("2026-04-06"), rule: "holiday", windowDays: 24 });
+			}
+			const free: string[] = [];
+			const unknown: string[] = [];
+			for (let on = day("2026-02-16"); on.toString() < "2026-05-16"; on = on.add({ days: 1 })) {
+				if (on.dayOfWeek === 7) continue;
+				const draw = next();
+				if (draw < 0.06) free.push(on.toString());
+				else if (draw < 0.14 && unknown.length < 6) unknown.push(on.toString());
+			}
+			const judge = (also: readonly string[], open: readonly string[]) =>
+				judgeReplacementDays({
+					obligations,
+					dayOn: calendar({ ...WIDE, free: [...free, ...also], unknown: open }),
+				});
+			// Whether each worked day is replaced, for every way the roster may still turn out.
+			const replaced = Array.from({ length: 2 ** unknown.length }, (_, rosters) =>
+				judge(
+					unknown.filter((_, bit) => rosters & (1 << bit)),
+					[],
+				).map(({ outcome }) => outcome === "replaced"),
+			);
+			for (const [index, judgement] of judge([], unknown).entries()) {
+				if (judgement.outcome !== "provisional") {
+					// Definite: no roster changes it, and it knows its whole window.
+					expect(new Set(replaced.map((outcomes) => outcomes[index])).size).toBe(1);
+					expect(judgement.evidence).toEqual(judgement.window);
+					continue;
+				}
+				provisional += 1;
+				const decisive = unknown.find((_, bit) =>
+					replaced.some(
+						(outcomes, rosters) => outcomes[index] !== replaced[rosters | (1 << bit)]?.[index],
+					),
+				);
+				expect(judgement.evidence.endExclusive).toBe(decisive);
+				expect(judgement.evidence.start <= judgement.evidence.endExclusive).toBe(true);
+				if (judgement.evidence.endExclusive < judgement.window.start) outside += 1;
+			}
+		}
+		// Both happen often enough for the comparison to mean something.
+		expect(provisional).toBeGreaterThan(50);
+		expect(outside).toBeGreaterThan(2);
+	});
+
 	// 23 Sundays 2026-06-28 … 2026-11-29 worked, the 22 Mondays after the first 22 free: the Sundays
 	// each take one and the last finds none.
 	const chain = (from: string) => {
@@ -318,13 +418,6 @@ describe("judgeReplacementDays", () => {
 	});
 
 	it("judges every worked day as the whole history does wherever it is settled", () => {
-		// Deterministic pseudo-random rosters (mulberry32).
-		const random = (seed: number) => () => {
-			seed = (seed + 0x6d2b79f5) | 0;
-			let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-			t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-			return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-		};
 		const comparable = (judgement: { outcome: string; replacement: PlainDate | null }) => [
 			judgement.outcome,
 			judgement.replacement?.toString() ?? null,
