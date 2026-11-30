@@ -6,6 +6,7 @@
  * day (`clipRecordToEmployeeTime`): work before a conversion instant is contractor time, work
  * after it employee time. Employees without a contractor stint read exactly as before.
  */
+import { Temporal } from "temporal-polyfill";
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
 	compareInstants,
@@ -52,7 +53,7 @@ export function employeeWorkRows<T extends WorkRow>(time: EmployeeTime, rows: re
 		const whole = owns(row);
 		if (whole !== null) return whole ? [row] : [];
 		const startAt = instantFromDate(row.startTime);
-		const endAt = endOf(row, startAt);
+		const endAt = endOf(row);
 		const clipped = clipRecordToEmployeeTime(time, row.employeeId, {
 			startAt,
 			endAt,
@@ -101,7 +102,7 @@ function wholeRowsOf(time: EmployeeTime, employeeId: string): (row: WorkRow) => 
 	};
 }
 
-/** The milliseconds of `endOf`. */
+/** When a row that started at `start` ended, in epoch milliseconds; null while it is open. */
 function endMillisecondsOf(row: WorkRow, start: number): number | null {
 	if (row.isActive) return null;
 	if (row.endTime) return row.endTime.getTime();
@@ -235,13 +236,9 @@ function employeeWallTimes(
 	return { startTime: wallTime(start, timezone), endTime: wallTime(end, timezone) };
 }
 
-function endOf(row: WorkRow, startAt: Instant): Instant | null {
-	if (row.isActive) return null;
-	if (row.endTime) return instantFromDate(row.endTime);
-	if (row.isActive === false && row.durationMinutes !== null) {
-		return startAt.add({ minutes: row.durationMinutes });
-	}
-	return null;
+function endOf(row: WorkRow): Instant | null {
+	const end = endMillisecondsOf(row, row.startTime.getTime());
+	return end === null ? null : Temporal.Instant.fromEpochMilliseconds(end);
 }
 
 function floorToMinute(instant: Instant): Instant {

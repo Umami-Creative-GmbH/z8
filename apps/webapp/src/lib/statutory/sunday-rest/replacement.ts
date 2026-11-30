@@ -26,7 +26,8 @@
  * unknown days to be matched the same in both (`restsOnSettled`).
  */
 import type { PlainDate } from "@/lib/datetime/temporal-core";
-import { dateOf, epochDayOf, type SundayRestDayStatus } from "./days";
+import type { StatutoryEvidenceDates } from "../finding";
+import { dateOf, epochDayOf, type LocalDays, type SundayRestDayStatus } from "./days";
 import { once } from "./once";
 
 export type ReplacementRule = "sunday" | "holiday";
@@ -59,7 +60,7 @@ export type ReplacementOutcome = "replaced" | "provisional" | "missing";
 
 export interface ReplacementJudgement extends ReplacementObligation {
 	/** The days that can replace the worked day, `[start, endExclusive)`. */
-	readonly window: { readonly start: string; readonly endExclusive: string };
+	readonly window: LocalDays;
 	readonly outcome: ReplacementOutcome;
 	/** The day that replaces the worked day; null unless replaced. */
 	readonly replacement: PlainDate | null;
@@ -80,7 +81,7 @@ export interface ReplacementJudgement extends ReplacementObligation {
 	 * its window, where a worked day competing with it could move and leave it a day: `start` is then
 	 * the start of that one's window (the earliest, also when its own window holds the day).
 	 */
-	readonly evidence: { readonly start: string; readonly endExclusive: string };
+	readonly evidence: StatutoryEvidenceDates;
 }
 
 /** Whether a day may replace a worked day, given what counts as free. */

@@ -396,6 +396,9 @@ describe("WorkPolicyDialog", () => {
 			expect(reference.value).toBe("TVöD-K § 6.1");
 			expect((screen.getByLabelText("Agreed free Sundays") as HTMLInputElement).value).toBe("10");
 			expect((screen.getByLabelText("Window in days") as HTMLInputElement).value).toBe("90");
+			expect(screen.getByLabelText("Sector").textContent).toBe(
+				"Hospitals, treatment and care (from 10)",
+			);
 
 			fireEvent.change(screen.getByLabelText("Agreed free Sundays"), { target: { value: "12" } });
 			save();

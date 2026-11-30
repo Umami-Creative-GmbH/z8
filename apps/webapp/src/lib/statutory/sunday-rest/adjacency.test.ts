@@ -1,13 +1,14 @@
 import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import { type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { judgeReplacementRest, type ReplacementRestDay } from "./adjacency";
+import { judgeReplacementRest } from "./adjacency";
 import { type RestSide, sundayRestDays } from "./days";
 import {
 	judgeReplacementDays,
 	type ReplacementDayFacts,
 	type ReplacementObligation,
 } from "./replacement";
+import type { ReplacementRestDay } from "./replacement-rest-day";
 
 const day = parsePlainDate;
 const sunday = (worked: string): ReplacementObligation => ({

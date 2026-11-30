@@ -45,25 +45,21 @@ import { employeeProposedShifts } from "../employee-time";
 import {
 	type StatutoryFinding,
 	type StatutoryFindingAcknowledgement,
+	type StatutoryFindingAdminDetail,
 	statutoryFindingId,
 } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { DEFAULT_STATUTORY_PREFERENCES, type StatutoryPreferences } from "../preferences";
 import type { StatutoryProposedShift } from "../scheduling/contributor";
+import type { StatutoryThresholdKey } from "../threshold-catalog";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
-import {
-	couldHaveAdjacentRest,
-	couldReplace,
-	hasAdjacentRest,
-	judgeReplacementRest,
-	type ReplacementRestDay,
-	type ReplacementRestJudgement,
-} from "./adjacency";
+import { couldReplace, judgeReplacementRest, type ReplacementRestJudgement } from "./adjacency";
 import { type AnnualSundayJudgement, type CoveredSunday, judgeAnnualFreeSundays } from "./annual";
 import {
 	dateOf,
 	epochDayOf,
+	type LocalDays,
 	type OrganizationDayStarts,
 	organizationDayStarts,
 	REST_REACHES_DAYS,
@@ -95,6 +91,11 @@ import {
 	type ReplacementObligation,
 	type ReplacementRule,
 } from "./replacement";
+import {
+	couldHaveAdjacentRest,
+	hasAdjacentRest,
+	type ReplacementRestDay,
+} from "./replacement-rest-day";
 import { inTurns } from "./turns";
 
 export const sundayRestFindingKinds = [
@@ -104,7 +105,14 @@ export const sundayRestFindingKinds = [
 	"arbzg_replacement_rest_adjacency",
 ] as const;
 export type SundayRestFindingKind = (typeof sundayRestFindingKinds)[number];
-export type SundayRestFinding = StatutoryFinding<SundayRestFindingKind>;
+/** Of a rest finding (#2126) also the free days it rests on, with the rest beside them. */
+interface SundayRestAdminDetail extends StatutoryFindingAdminDetail {
+	readonly replacementDays?: readonly ReplacementRestDay[];
+}
+
+export interface SundayRestFinding extends StatutoryFinding<SundayRestFindingKind> {
+	readonly adminDetail: SundayRestAdminDetail | null;
+}
 
 export function isSundayRestFindingKind(kind: string): kind is SundayRestFindingKind {
 	return (sundayRestFindingKinds as readonly string[]).includes(kind);
@@ -116,10 +124,23 @@ const ANNUAL_ARRANGEMENT_REFERENCE = " i. V. m. § 12 Satz 1 Nr. 1 ArbZG";
 const HOLIDAY_ARRANGEMENT_REFERENCE = " i. V. m. § 12 Satz 1 Nr. 2 ArbZG";
 const REPLACEMENT: Record<
 	ReplacementRule,
-	{ readonly kind: SundayRestFindingKind; readonly reference: string }
+	{
+		readonly kind: SundayRestFindingKind;
+		readonly reference: string;
+		/** The baseline that sets its statutory window. */
+		readonly windowKey: StatutoryThresholdKey;
+	}
 > = {
-	sunday: { kind: "arbzg_sunday_replacement_missing", reference: "§ 11 Abs. 3 Satz 1 ArbZG" },
-	holiday: { kind: "arbzg_holiday_replacement_missing", reference: "§ 11 Abs. 3 Satz 2 ArbZG" },
+	sunday: {
+		kind: "arbzg_sunday_replacement_missing",
+		reference: "§ 11 Abs. 3 Satz 1 ArbZG",
+		windowKey: "de_arbzg_sunday_replacement_window_days",
+	},
+	holiday: {
+		kind: "arbzg_holiday_replacement_missing",
+		reference: "§ 11 Abs. 3 Satz 2 ArbZG",
+		windowKey: "de_arbzg_holiday_replacement_window_days",
+	},
 };
 
 export interface SundayRestEvaluationRequest {
@@ -127,13 +148,13 @@ export interface SundayRestEvaluationRequest {
 	/** Organization calendar timezone: shifts, "today" and the calendar year. */
 	readonly timezone: string;
 	/** Organization-local days judged, `[start, endExclusive)`: every calendar year they touch. */
-	readonly window: { readonly start: string; readonly endExclusive: string };
+	readonly window: LocalDays;
 	/**
 	 * The days whose replacement rest days are judged: every worked Sunday or holiday whose window
 	 * reaches them. `window` when left out. The review inbox passes its horizon here, so the 31 March
 	 * grace of last year's annual finding never lists last year's replacement days again.
 	 */
-	readonly replacementWindow?: { readonly start: string; readonly endExclusive: string };
+	readonly replacementWindow?: LocalDays;
 	readonly employeeIds: readonly string[];
 	/** Scheduling: draft and published. Review inbox: published only. */
 	readonly shiftStatuses: readonly SundayRestShiftStatus[];
@@ -141,7 +162,7 @@ export interface SundayRestEvaluationRequest {
 	 * Organization-local days from today on that a roster covers, `[start, endExclusive)`: a future
 	 * day without work is free there and unknown elsewhere.
 	 */
-	readonly coveredFuture: { readonly start: string; readonly endExclusive: string };
+	readonly coveredFuture: LocalDays;
 	readonly proposedShifts?: readonly StatutoryProposedShift[];
 	readonly replacesShiftId?: string | null;
 	readonly excludedShiftIds?: readonly string[];
@@ -211,12 +232,7 @@ function replacementWindowOn(
 			return { windowDays: holidayWindowDays, arrangement: reference };
 		}
 	}
-	const windowDays = thresholds.valueOn(
-		rule === "sunday"
-			? "de_arbzg_sunday_replacement_window_days"
-			: "de_arbzg_holiday_replacement_window_days",
-		worked.toString(),
-	);
+	const windowDays = thresholds.valueOn(REPLACEMENT[rule].windowKey, worked.toString());
 	return windowDays === null || windowDays < 1 ? null : { windowDays, arrangement: null };
 }
 
@@ -225,11 +241,8 @@ function longestStatutoryWindow(
 	thresholds: StatutoryThresholdTable,
 	rule: ReplacementRule,
 ): number {
-	const key =
-		rule === "sunday"
-			? "de_arbzg_sunday_replacement_window_days"
-			: "de_arbzg_holiday_replacement_window_days";
-	return Math.max(0, ...thresholds.rows(key).map((row) => row.value));
+	const rows = thresholds.rows(REPLACEMENT[rule].windowKey);
+	return Math.max(0, ...rows.map((row) => row.value));
 }
 
 /**
@@ -297,28 +310,16 @@ export function sundayRestArrangementsOf(finding: StatutoryFinding): readonly st
 	return Array.isArray(references) ? references : [];
 }
 
-/** A free day as a rest finding's admin detail holds it: date, rest needed, before, after. */
-function restDayFact(day: ReplacementRestDay): string {
+/** A free day as a rest finding's fingerprint hashes it: date, rest needed, before, after. */
+function restDayInput(day: ReplacementRestDay): string {
 	return [day.date, day.requiredMinutes, day.before ?? "unknown", day.after ?? "unknown"].join(" ");
 }
 
 /** The free days a rest finding (#2126) rests on with the rest beside them, from its admin detail. */
 export function sundayRestReplacementRestDaysOf(
-	finding: StatutoryFinding,
+	finding: SundayRestFinding,
 ): readonly ReplacementRestDay[] {
-	const facts = finding.adminDetail?.facts?.replacementDays;
-	if (!Array.isArray(facts)) return [];
-	const minutes = (text: string | undefined) =>
-		text === "running" ? text : text === undefined || text === "unknown" ? null : Number(text);
-	return facts.map((fact: string) => {
-		const [date = "", required, before, after] = fact.split(" ");
-		return {
-			date,
-			requiredMinutes: Number(required),
-			before: minutes(before),
-			after: minutes(after),
-		};
-	});
+	return finding.adminDetail?.replacementDays ?? [];
 }
 
 function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRestFinding | null {
@@ -441,7 +442,6 @@ function replacementRestFinding(
 	const subjectKey = judgement.worked.toString();
 	const provisional = rest.outcome === "provisional";
 	const days = rest.days();
-	const replacementDays = days.map(restDayFact);
 	// None is listed where the only days without rest are still undecided.
 	const limit = days.length > 0 && {
 		unit: "minutes" as const,
@@ -470,8 +470,8 @@ function replacementRestFinding(
 				windowStart: judgement.window.start,
 				windowEndExclusive: judgement.window.endExclusive,
 				arrangements: judgement.arrangement ? [judgement.arrangement] : [],
-				replacementDays,
 			},
+			replacementDays: days,
 		},
 		// What the decision rests on: the worked day and every day without rest that could replace it, with
 		// the rest on either side and the rest needed. Another replacement day or another rest is another
@@ -486,7 +486,7 @@ function replacementRestFinding(
 			outcome: rest.outcome,
 			replacementDays: days
 				.filter((day) => (provisional ? !hasAdjacentRest(day) : !couldHaveAdjacentRest(day)))
-				.map(restDayFact),
+				.map(restDayInput),
 		}),
 		acknowledgementKind: "arbzg_sunday_rest_review",
 		provisional,

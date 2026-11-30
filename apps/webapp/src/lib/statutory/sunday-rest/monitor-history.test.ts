@@ -26,13 +26,10 @@ interface Roster {
 const state = vi.hoisted(() => ({
 	roster: null as unknown,
 	/** The days each read of work covers. */
-	reads: [] as {
-		from: string;
-		until: string;
-		contractDates: readonly string[];
-		holidaysFrom: string;
-		holidaysUntil: string;
-	}[],
+	reads: [] as Pick<
+		Parameters<typeof loadSundayRestFacts>[1],
+		"from" | "until" | "contractDates" | "holidaysFrom" | "holidaysUntil"
+	>[],
 	/** How often the rest of a worked day was worked out. */
 	judged: 0,
 	turns: 0,

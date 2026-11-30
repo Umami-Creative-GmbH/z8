@@ -43,8 +43,6 @@ const review: SundayRestReview = {
 	workedSundays: 30,
 	workableSundays: 37,
 	requiredFreeSundays: 15,
-	coveredSundays: 52,
-	unknownSundays: 4,
 	provisional: true,
 	evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
 	window: null,
@@ -66,8 +64,6 @@ const replacement: SundayRestReview = {
 	workedSundays: 0,
 	workableSundays: 0,
 	requiredFreeSundays: null,
-	coveredSundays: null,
-	unknownSundays: null,
 	provisional: false,
 	evidence: { start: "2026-11-02", endExclusive: "2026-11-29" },
 	window: { start: "2026-11-02", endExclusive: "2026-11-29" },
@@ -90,15 +86,19 @@ const restless: SundayRestReview = {
 
 function show(shown: SundayRestReview[] = [review]) {
 	mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: shown });
+	return renderSection();
+}
+
+function renderSection({ showWhenEmpty = false, locale = "en" } = {}) {
 	mocks.listStatutoryAcknowledgementHistoryAction.mockResolvedValue({
 		success: true,
 		data: { timezone: "Europe/Berlin", entries: [] },
 	});
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
-		<TolgeeProvider tolgee={createTestTolgee("en", {})}>
+		<TolgeeProvider tolgee={createTestTolgee(locale, {})}>
 			<QueryClientProvider client={client}>
-				<SundayRestReviewsSection organizationId="org" />
+				<SundayRestReviewsSection organizationId="org" showWhenEmpty={showWhenEmpty} />
 			</QueryClientProvider>
 		</TolgeeProvider>,
 	);
@@ -125,6 +125,39 @@ describe("SundayRestReviewsSection (#2123)", () => {
 		).toBeTruthy();
 	});
 
+	it("says it is loading before it says that nothing is at risk", async () => {
+		let answer: (result: unknown) => void = () => {};
+		mocks.listSundayRestReviewsAction.mockReturnValue(
+			new Promise((resolve) => {
+				answer = resolve;
+			}),
+		);
+		renderSection({ showWhenEmpty: true });
+
+		expect(screen.getByRole("status").textContent).toBe("Loading…");
+		expect(screen.queryByText(/at risk\.$/)).toBeNull();
+
+		answer({ success: true, data: [] });
+		expect(
+			await screen.findByText("No employee's free Sundays or replacement rest days are at risk."),
+		).toBeTruthy();
+		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("offers to load again after a failure", async () => {
+		mocks.listSundayRestReviewsAction.mockResolvedValueOnce({ success: false, error: "down" });
+		mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		renderSection();
+
+		expect((await screen.findByRole("alert")).textContent).toBe(
+			"Could not load the Sunday rest findings.",
+		);
+		expect(screen.queryByText(/at risk\.$/)).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+		expect(await screen.findByText("Mia Klein")).toBeTruthy();
+		expect(screen.queryByRole("alert")).toBeNull();
+	});
+
 	it("names the collective arrangements a finding rests on (#2125)", async () => {
 		show([{ ...review, arrangements: ["TV Hospital 2025", "TV Kino"] }]);
 
@@ -149,7 +182,11 @@ describe("SundayRestReviewsSection (#2123)", () => {
 
 		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
 		fireEvent.click(screen.getByRole("button", { name: "Document review" }));
-		expect(await screen.findByText("Explain what you reviewed and why.")).toBeTruthy();
+		const refused = await screen.findByRole("alert");
+		expect(refused.textContent).toBe("Explain what you reviewed and why.");
+		const reason = screen.getByLabelText("What you reviewed and why");
+		expect(reason.getAttribute("aria-invalid")).toBe("true");
+		expect(reason.getAttribute("aria-describedby")?.split(" ")).toContain(refused.id);
 		expect(mocks.acknowledgeSundayRestFindingAction).not.toHaveBeenCalled();
 
 		fireEvent.change(screen.getByLabelText("What you reviewed and why"), {
@@ -239,16 +276,23 @@ describe("SundayRestReviewsSection (#2123)", () => {
 				"Sunday Nov 15, 2026 worked: no replacement rest day from Nov 2, 2026 to Nov 28, 2026 with 11 hours of uninterrupted rest directly before or after it is left.",
 			),
 		).toBeTruthy();
-		expect(screen.getByText("Nov 10, 2026: 7:00 h before, 8:15 h after")).toBeTruthy();
+		expect(screen.getByText("Nov 10, 2026: 7 hr before; 8 hr, 15 min after")).toBeTruthy();
 		expect(
-			screen.getByText("Nov 12, 2026: clock-in still running before, no roster yet after"),
+			screen.getByText("Nov 12, 2026: clock-in still running before; no roster yet after"),
 		).toBeTruthy();
 		expect(
 			screen.getByText(
-				"Nov 21, 2026: 0:00 h before, 11:00 h or more after (replaces another worked day)",
+				"Nov 21, 2026: 0 min before; 11 hr or more after (replaces another worked day)",
 			),
 		).toBeTruthy();
 		expect(screen.queryByText("Replacement rest day missing")).toBeNull();
+	});
+
+	it("writes the rest beside a free day in the page language", async () => {
+		mocks.listSundayRestReviewsAction.mockResolvedValue({ success: true, data: [restless] });
+		renderSection({ locale: "de" });
+
+		expect(await screen.findByText(/: 7 Std\. before; 8 Std\., 15 Min\. after$/)).toBeTruthy();
 	});
 
 	it("marks missing rest that days without a published roster may still bring", async () => {

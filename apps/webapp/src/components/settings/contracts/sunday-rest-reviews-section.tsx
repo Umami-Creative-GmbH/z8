@@ -14,14 +14,19 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { ReplacementRestDay } from "@/lib/statutory/sunday-rest/adjacency";
+import {
+	hasAdjacentRest,
+	type ReplacementRestDay,
+} from "@/lib/statutory/sunday-rest/replacement-rest-day";
 import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
 import { cn } from "@/lib/utils";
+import { exactHoursAndMinutes } from "./arbzg-working-time-format";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	invalidateStatutoryReviewViews,
@@ -61,7 +66,9 @@ export function SundayRestReviewsSection({
 		},
 	});
 	const reviews = query.data ?? [];
-	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
+	// Without the domain filter the card shows only with something to say; a retry keeps it.
+	const shown = showWhenEmpty || query.isError || (query.isPending && query.errorUpdateCount > 0);
+	if (reviews.length === 0 && !shown) return null;
 
 	return (
 		<Card>
@@ -77,22 +84,40 @@ export function SundayRestReviewsSection({
 					)}
 				</CardDescription>
 			</CardHeader>
-			<CardContent>
+			<CardContent className="space-y-3">
 				{query.isError ? (
-					<p className="text-destructive text-sm">
-						{t(
-							"settings.contracts.reviews.sundayRest.loadFailed",
-							"Could not load the Sunday rest findings.",
-						)}
+					<div className="flex flex-wrap items-center justify-between gap-3">
+						<p className="text-destructive text-sm" role="alert">
+							{t(
+								"settings.contracts.reviews.sundayRest.loadFailed",
+								"Could not load the Sunday rest findings.",
+							)}
+						</p>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							disabled={query.isFetching}
+							onClick={() => void query.refetch()}
+						>
+							{t("common.retry", "Retry")}
+						</Button>
+					</div>
+				) : null}
+				{query.isPending ? (
+					<p className="text-muted-foreground text-sm" role="status">
+						{t("common.loading", "Loading…")}
 					</p>
 				) : reviews.length === 0 ? (
-					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
-						<IconInfoCircle className="size-4" aria-hidden="true" />
-						{t(
-							"settings.contracts.reviews.sundayRest.empty",
-							"No employee's free Sundays or replacement rest days are at risk.",
-						)}
-					</div>
+					query.isError ? null : (
+						<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
+							<IconInfoCircle className="size-4" aria-hidden="true" />
+							{t(
+								"settings.contracts.reviews.sundayRest.empty",
+								"No employee's free Sundays or replacement rest days are at risk.",
+							)}
+						</div>
+					)
 				) : (
 					<ul className="divide-y rounded-md border">
 						{reviews.map((review) => (
@@ -213,8 +238,6 @@ function isReplacementRest(review: SundayRestReview): boolean {
 /** A free day that could replace the worked day, with the rest directly before and after it. */
 function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; locale: string }) {
 	const { t } = useTranslate();
-	const hours = (minutes: number) =>
-		`${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}`;
 	const before =
 		day.before === null
 			? t("settings.contracts.reviews.sundayRest.restBeforeUnknown", "no roster yet before")
@@ -226,11 +249,11 @@ function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; loca
 				: day.before >= day.requiredMinutes
 					? t(
 							"settings.contracts.reviews.sundayRest.restBeforeEnough",
-							"{hours} h or more before",
-							{ hours: hours(day.before) },
+							"{duration} or more before",
+							{ duration: exactHoursAndMinutes(day.before, locale) },
 						)
-					: t("settings.contracts.reviews.sundayRest.restBefore", "{hours} h before", {
-							hours: hours(day.before),
+					: t("settings.contracts.reviews.sundayRest.restBefore", "{duration} before", {
+							duration: exactHoursAndMinutes(day.before, locale),
 						});
 	const after =
 		day.after === null
@@ -241,11 +264,11 @@ function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; loca
 						"clock-in still running after",
 					)
 				: day.after >= day.requiredMinutes
-					? t("settings.contracts.reviews.sundayRest.restAfterEnough", "{hours} h or more after", {
-							hours: hours(day.after),
+					? t("settings.contracts.reviews.sundayRest.restAfterEnough", "{duration} or more after", {
+							duration: exactHoursAndMinutes(day.after, locale),
 						})
-					: t("settings.contracts.reviews.sundayRest.restAfter", "{hours} h after", {
-							hours: hours(day.after),
+					: t("settings.contracts.reviews.sundayRest.restAfter", "{duration} after", {
+							duration: exactHoursAndMinutes(day.after, locale),
 						});
 	const values = {
 		date: formatPlainDate(parsePlainDate(day.date), locale, "dateMedium"),
@@ -253,13 +276,13 @@ function ReplacementRestDayText({ day, locale }: { day: ReplacementRestDay; loca
 		after,
 	};
 	// Enough rest, yet none is left for this worked day: another one takes it.
-	return day.before === day.requiredMinutes || day.after === day.requiredMinutes
+	return hasAdjacentRest(day)
 		? t(
 				"settings.contracts.reviews.sundayRest.restDayTaken",
-				"{date}: {before}, {after} (replaces another worked day)",
+				"{date}: {before}; {after} (replaces another worked day)",
 				values,
 			)
-		: t("settings.contracts.reviews.sundayRest.restDay", "{date}: {before}, {after}", values);
+		: t("settings.contracts.reviews.sundayRest.restDay", "{date}: {before}; {after}", values);
 }
 
 function SundayRestBadge({ review }: { review: SundayRestReview }) {
@@ -453,6 +476,8 @@ function SundayRestAcknowledgement({
 	}
 	return (
 		<form
+			noValidate
+			aria-busy={mutation.isPending}
 			className="grid gap-3 sm:grid-cols-2"
 			onSubmit={(event) => {
 				event.preventDefault();
@@ -494,47 +519,53 @@ function SundayRestAcknowledgement({
 				}}
 			>
 				{(field) => (
-					<div className="space-y-1.5 sm:col-span-2">
-						<Label htmlFor={`sunday-rest-reason-${review.findingId}`}>
+					<TFormItem className="sm:col-span-2">
+						<TFormLabel hasError={fieldHasError(field)}>
 							{isReplacementRest(review)
 								? t(
 										"settings.contracts.reviews.sundayRest.restReason",
 										"Technical or organizational reason (§ 11 Abs. 4 ArbZG)",
 									)
 								: t("settings.contracts.reviews.sundayRest.reason", "What you reviewed and why")}
-						</Label>
-						<Textarea
-							id={`sunday-rest-reason-${review.findingId}`}
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={1000}
-							aria-invalid={field.state.meta.errors.length > 0}
-						/>
-						{field.state.meta.errors.length > 0 ? (
-							<p className="text-destructive text-xs">{field.state.meta.errors.join(" ")}</p>
-						) : null}
-					</div>
+						</TFormLabel>
+						<TFormControl hasError={fieldHasError(field)}>
+							<Textarea
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(event) => field.handleChange(event.target.value)}
+								maxLength={1000}
+							/>
+						</TFormControl>
+						<TFormMessage field={field} />
+					</TFormItem>
 				)}
 			</form.Field>
 			<form.Field name="legalNote">
 				{(field) => (
-					<div className="space-y-1.5 sm:col-span-2">
-						<Label htmlFor={`sunday-rest-legal-${review.findingId}`}>
+					<TFormItem className="sm:col-span-2">
+						<TFormLabel>
 							{t("settings.contracts.reviews.sundayRest.legalNote", "Legal note (optional)")}
-						</Label>
-						<Input
-							id={`sunday-rest-legal-${review.findingId}`}
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={500}
-						/>
-					</div>
+						</TFormLabel>
+						<TFormControl>
+							<Input
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(event) => field.handleChange(event.target.value)}
+								maxLength={500}
+							/>
+						</TFormControl>
+					</TFormItem>
 				)}
 			</form.Field>
 			<div className="flex gap-2 sm:col-span-2">
 				<Button type="submit" size="sm" disabled={mutation.isPending}>
 					{mutation.isPending ? (
-						<IconLoader2 className="mr-1.5 size-4 animate-spin" aria-hidden="true" />
+						<IconLoader2
+							className="mr-1.5 size-4 animate-spin motion-reduce:animate-none"
+							aria-hidden="true"
+						/>
 					) : (
 						<IconShieldCheck className="mr-1.5 size-4" aria-hidden="true" />
 					)}

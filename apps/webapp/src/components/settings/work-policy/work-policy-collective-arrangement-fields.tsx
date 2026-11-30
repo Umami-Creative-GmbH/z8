@@ -2,7 +2,7 @@
 
 import { useStore } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
-import type { ReactNode } from "react";
+import { FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -23,6 +23,7 @@ import {
 	type CollectiveArrangementSector,
 	collectiveArrangementOf,
 	collectiveArrangementRefusals,
+	collectiveArrangementSectors,
 	MAX_AGREED_FREE_SUNDAYS,
 	MAX_ARRANGEMENT_REFERENCE_LENGTH,
 	MAX_HOLIDAY_WINDOW_DAYS,
@@ -109,6 +110,64 @@ export function WorkPolicyCollectiveArrangementFields({ form }: { form: WorkPoli
 			"settings.workPolicies.collectiveArrangement.windowRange",
 			"Enter a whole number of days from {min} to {max}",
 			{ min: MIN_HOLIDAY_WINDOW_DAYS, max: MAX_HOLIDAY_WINDOW_DAYS },
+		),
+	};
+	const sectorFloor = (of: CollectiveArrangementSector) => ({ floor: agreedFreeSundaysFloor(of) });
+	const sectorLabels: Record<CollectiveArrangementSector, string> = {
+		public_order: t(
+			"settings.workPolicies.collectiveArrangement.sectors.publicOrder",
+			"Public order, courts and authorities, defence (from {floor})",
+			sectorFloor("public_order"),
+		),
+		hospital_care: t(
+			"settings.workPolicies.collectiveArrangement.sectors.hospitalCare",
+			"Hospitals, treatment and care (from {floor})",
+			sectorFloor("hospital_care"),
+		),
+		hospitality_household: t(
+			"settings.workPolicies.collectiveArrangement.sectors.hospitality",
+			"Restaurants, catering, accommodation, households (from {floor})",
+			sectorFloor("hospitality_household"),
+		),
+		transport: t(
+			"settings.workPolicies.collectiveArrangement.sectors.transport",
+			"Transport operators, perishable goods (from {floor})",
+			sectorFloor("transport"),
+		),
+		broadcasting: t(
+			"settings.workPolicies.collectiveArrangement.sectors.broadcasting",
+			"Broadcasting (from {floor})",
+			sectorFloor("broadcasting"),
+		),
+		theatre: t(
+			"settings.workPolicies.collectiveArrangement.sectors.theatre",
+			"Theatres (from {floor})",
+			sectorFloor("theatre"),
+		),
+		orchestra: t(
+			"settings.workPolicies.collectiveArrangement.sectors.orchestra",
+			"Orchestras (from {floor})",
+			sectorFloor("orchestra"),
+		),
+		shows: t(
+			"settings.workPolicies.collectiveArrangement.sectors.shows",
+			"Shows and fairground entertainment (from {floor})",
+			sectorFloor("shows"),
+		),
+		cinema: t(
+			"settings.workPolicies.collectiveArrangement.sectors.cinema",
+			"Cinemas (from {floor})",
+			sectorFloor("cinema"),
+		),
+		animal_husbandry: t(
+			"settings.workPolicies.collectiveArrangement.sectors.animalHusbandry",
+			"Animal husbandry (from {floor})",
+			sectorFloor("animal_husbandry"),
+		),
+		other: t(
+			"settings.workPolicies.collectiveArrangement.sectors.other",
+			"Other sector ({floor}, holiday rule only)",
+			sectorFloor("other"),
 		),
 	};
 	/** Checked when the form is submitted, and from then on as it is edited. */
@@ -226,72 +285,11 @@ export function WorkPolicyCollectiveArrangementFields({ form }: { form: WorkPoli
 												/>
 											</SelectTrigger>
 											<SelectContent>
-												<SelectItem value="public_order">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.publicOrder",
-														"Public order, courts and authorities, defence (from 10)",
-													)}
-												</SelectItem>
-												<SelectItem value="hospital_care">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.hospitalCare",
-														"Hospitals, treatment and care (from 10)",
-													)}
-												</SelectItem>
-												<SelectItem value="hospitality_household">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.hospitality",
-														"Restaurants, catering, accommodation, households (from 10)",
-													)}
-												</SelectItem>
-												<SelectItem value="transport">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.transport",
-														"Transport operators, perishable goods (from 10)",
-													)}
-												</SelectItem>
-												<SelectItem value="broadcasting">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.broadcasting",
-														"Broadcasting (from 8)",
-													)}
-												</SelectItem>
-												<SelectItem value="theatre">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.theatre",
-														"Theatres (from 8)",
-													)}
-												</SelectItem>
-												<SelectItem value="orchestra">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.orchestra",
-														"Orchestras (from 8)",
-													)}
-												</SelectItem>
-												<SelectItem value="shows">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.shows",
-														"Shows and fairground entertainment (from 8)",
-													)}
-												</SelectItem>
-												<SelectItem value="cinema">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.cinema",
-														"Cinemas (from 6)",
-													)}
-												</SelectItem>
-												<SelectItem value="animal_husbandry">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.animalHusbandry",
-														"Animal husbandry (from 6)",
-													)}
-												</SelectItem>
-												<SelectItem value="other">
-													{t(
-														"settings.workPolicies.collectiveArrangement.sectors.other",
-														"Other sector (15, holiday rule only)",
-													)}
-												</SelectItem>
+												{collectiveArrangementSectors.map((each) => (
+													<SelectItem key={each} value={each}>
+														{sectorLabels[each]}
+													</SelectItem>
+												))}
 											</SelectContent>
 										</Select>
 										<FieldError id="work-policy-arrangement-sector-error">{error}</FieldError>
@@ -440,7 +438,7 @@ export function WorkPolicyCollectiveArrangementFields({ form }: { form: WorkPoli
 										<p className="text-xs text-muted-foreground">
 											{t(
 												"settings.workPolicies.collectiveArrangement.holidayWindowHint",
-												"Calendar days, the worked holiday included, before or after it. The statutory window is 56.",
+												"Calendar days, the worked holiday included, before or after it.",
 											)}
 										</p>
 										<FieldError id="work-policy-arrangement-window-error">{error}</FieldError>
@@ -453,14 +451,6 @@ export function WorkPolicyCollectiveArrangementFields({ form }: { form: WorkPoli
 			) : null}
 		</div>
 	);
-}
-
-function FieldError({ id, children }: { id: string; children: ReactNode }) {
-	return children ? (
-		<p id={id} role="alert" className="text-sm text-destructive">
-			{children}
-		</p>
-	) : null;
 }
 
 function HolidayRuleOption({

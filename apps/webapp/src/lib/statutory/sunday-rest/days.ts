@@ -50,6 +50,12 @@ export interface SundayRestPlannedShift {
 	readonly end: Instant;
 }
 
+/** Local calendar days `[start, endExclusive)`, as `YYYY-MM-DD`. */
+export interface LocalDays {
+	readonly start: string;
+	readonly endExclusive: string;
+}
+
 export type SundayRestDayStatus = "worked" | "free" | "unknown";
 
 /** The time without work directly before or after a day (§ 11 Abs. 4 ArbZG, #2126). */
@@ -333,7 +339,7 @@ export function sundayRestDays(input: {
 	/** Organization calendar timezone: shifts' calendar and "today". */
 	readonly timezone: string;
 	/** Organization-local days from today on that a roster covers, `[start, endExclusive)`. */
-	readonly coveredFuture: { readonly start: string; readonly endExclusive: string };
+	readonly coveredFuture: LocalDays;
 	/** Shared between the employees judged together. */
 	readonly dayStarts?: OrganizationDayStarts;
 }): SundayRestDays {

@@ -18,6 +18,7 @@ import { comparePlainDates, type PlainDate } from "@/lib/datetime/temporal-core"
 import { Temporal } from "temporal-polyfill";
 import {
 	classifyStatutoryUsage,
+	type StatutoryEvidenceDates,
 	type StatutorySeverity,
 	type StatutoryUsageTier,
 } from "../finding";
@@ -54,7 +55,7 @@ export interface AnnualSundayJudgement {
 	/** True while unknown Sundays could still raise the severity. */
 	readonly provisional: boolean;
 	/** The plain dates `[start, endExclusive)` the judgement knows: up to the first unknown Sunday. */
-	readonly evidence: { readonly start: string; readonly endExclusive: string };
+	readonly evidence: StatutoryEvidenceDates;
 }
 
 /** Every Sunday of the calendar year, in order. */

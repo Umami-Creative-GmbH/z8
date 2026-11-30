@@ -12,11 +12,11 @@ import { employee } from "@/db/schema";
 import { type Instant, type PlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { employeeDisplayNames } from "../employee-display-names";
-import type { StatutoryQuantity } from "../finding";
+import type { StatutoryEvidenceDates, StatutoryQuantity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
+import type { LocalDays } from "./days";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
-import type { ReplacementRestDay } from "./adjacency";
 import {
 	evaluateSundayRestFindings,
 	type JudgedSundayRestFinding,
@@ -26,6 +26,7 @@ import {
 	sundayRestArrangementsOf,
 	sundayRestReplacementRestDaysOf,
 } from "./monitor";
+import type { ReplacementRestDay } from "./replacement-rest-day";
 
 export interface SundayRestReviewItem {
 	readonly employeeId: string;
@@ -41,7 +42,7 @@ const ANNUAL_REVIEW_GRACE_LAST_MONTH = 3;
  * The days the review projection judges: the inbox's horizon, and through 31 March also the
  * previous calendar year, so its final annual finding stays listed and can be documented.
  */
-function sundayRestReviewWindow(today: PlainDate): { start: string; endExclusive: string } {
+function sundayRestReviewWindow(today: PlainDate): LocalDays {
 	const window = statutoryReviewWindow(today);
 	if (today.month > ANNUAL_REVIEW_GRACE_LAST_MONTH) return window;
 	return { ...window, start: today.with({ year: today.year - 1, month: 1, day: 1 }).toString() };
@@ -142,12 +143,10 @@ export interface SundayRestReview {
 	readonly workedSundays: number;
 	readonly workableSundays: number;
 	readonly requiredFreeSundays: number | null;
-	readonly coveredSundays: number | null;
-	readonly unknownSundays: number | null;
 	readonly provisional: boolean;
-	readonly evidence: { readonly start: string; readonly endExclusive: string } | null;
+	readonly evidence: StatutoryEvidenceDates | null;
 	/** A missing replacement day (#2124): the days `[start, endExclusive)` that could replace it. */
-	readonly window: { readonly start: string; readonly endExclusive: string } | null;
+	readonly window: LocalDays | null;
 	/** Missing rest beside a replacement day (#2126): the rest needed, in minutes; else null. */
 	readonly requiredRestMinutes: number | null;
 	/** The free days that could replace the worked day, with the rest beside them (#2126). */
@@ -205,8 +204,6 @@ export async function listSundayRestReviews(
 			workedSundays: quantity(finding.summary.used, "days") ?? 0,
 			workableSundays: quantity(finding.summary.limit, "days") ?? 0,
 			requiredFreeSundays: factNumber(finding, "requiredFreeSundays"),
-			coveredSundays: factNumber(finding, "coveredSundays"),
-			unknownSundays: factNumber(finding, "unknownSundays"),
 			provisional: finding.provisional ?? false,
 			evidence: finding.evidence ?? null,
 			window: replacementWindowOf(finding),
