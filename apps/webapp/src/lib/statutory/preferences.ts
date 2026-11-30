@@ -4,6 +4,11 @@ import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import {
+	ARBZG_DEVIATION_REFERENCE_MAX_LENGTH,
+	type ArbzgAveragingDeviation,
+	isArbzgDeviationWindowWeeks,
+} from "./arbzg-deviation";
+import {
 	DEFAULT_WORKING_STUDENT_DAYTIME_END_MINUTE,
 	DEFAULT_WORKING_STUDENT_DAYTIME_START_MINUTE,
 	isWorkingStudentDaytimeMinute,
@@ -12,7 +17,7 @@ import {
 /**
  * Organization statutory preferences: warning tiers (percentages of a statutory cap, 1..100,
  * warning < critical), the JArbSchG shift-publish block, whether minor contractors are judged
- * under JArbSchG, and the working-student daytime band.
+ * under JArbSchG, the working-student daytime band and the § 7 ArbZG averaging deviation.
  */
 export interface StatutoryPreferences {
 	readonly warningThresholdPercent: number;
@@ -32,6 +37,8 @@ export interface StatutoryPreferences {
 	 */
 	readonly workingStudentDaytimeStartMinute: number;
 	readonly workingStudentDaytimeEndMinute: number;
+	/** The § 7 ArbZG averaging deviation; null: the statutory windows apply. */
+	readonly arbzgDeviation: ArbzgAveragingDeviation | null;
 }
 
 export interface LoadedStatutoryPreferences extends StatutoryPreferences {
@@ -46,13 +53,16 @@ export const DEFAULT_STATUTORY_PREFERENCES: StatutoryPreferences = Object.freeze
 	applyJarbschgToMinorContractors: false,
 	workingStudentDaytimeStartMinute: DEFAULT_WORKING_STUDENT_DAYTIME_START_MINUTE,
 	workingStudentDaytimeEndMinute: DEFAULT_WORKING_STUDENT_DAYTIME_END_MINUTE,
+	arbzgDeviation: null,
 });
 
 export type StatutoryPreferenceRefusal =
 	| "statutory_percent_out_of_range"
 	| "statutory_warning_not_below_critical"
 	| "statutory_daytime_band_out_of_range"
-	| "statutory_daytime_band_start_not_before_end";
+	| "statutory_daytime_band_start_not_before_end"
+	| "statutory_arbzg_deviation_reference_invalid"
+	| "statutory_arbzg_deviation_weeks_out_of_range";
 
 /**
  * The preference columns, read when a query runs rather than when the module loads: services far
@@ -66,7 +76,60 @@ const preferenceColumns = () => ({
 	workingStudentDaytimeStartMinute:
 		organizationStatutoryPreference.workingStudentDaytimeStartMinute,
 	workingStudentDaytimeEndMinute: organizationStatutoryPreference.workingStudentDaytimeEndMinute,
+	arbzgDeviationAgreementReference:
+		organizationStatutoryPreference.arbzgDeviationAgreementReference,
+	arbzgDeviationStandardWindowWeeks:
+		organizationStatutoryPreference.arbzgDeviationStandardWindowWeeks,
+	arbzgDeviationNightWorkerWindowWeeks:
+		organizationStatutoryPreference.arbzgDeviationNightWorkerWindowWeeks,
 });
+
+/** The stored deviation columns; the table's check keeps them all set or all null. */
+function deviationOf(row: {
+	arbzgDeviationAgreementReference: string | null;
+	arbzgDeviationStandardWindowWeeks: number | null;
+	arbzgDeviationNightWorkerWindowWeeks: number | null;
+}): ArbzgAveragingDeviation | null {
+	const {
+		arbzgDeviationAgreementReference: agreementReference,
+		arbzgDeviationStandardWindowWeeks: standardWindowWeeks,
+		arbzgDeviationNightWorkerWindowWeeks: nightWorkerWindowWeeks,
+	} = row;
+	if (
+		agreementReference === null ||
+		standardWindowWeeks === null ||
+		nightWorkerWindowWeeks === null
+	) {
+		return null;
+	}
+	return { agreementReference, standardWindowWeeks, nightWorkerWindowWeeks };
+}
+
+function deviationColumnsOf(deviation: ArbzgAveragingDeviation | null) {
+	return {
+		arbzgDeviationAgreementReference: deviation?.agreementReference ?? null,
+		arbzgDeviationStandardWindowWeeks: deviation?.standardWindowWeeks ?? null,
+		arbzgDeviationNightWorkerWindowWeeks: deviation?.nightWorkerWindowWeeks ?? null,
+	};
+}
+
+type PreferenceRow = Pick<
+	typeof organizationStatutoryPreference.$inferSelect,
+	keyof ReturnType<typeof preferenceColumns>
+>;
+
+function storedPreferencesOf(row: PreferenceRow): LoadedStatutoryPreferences {
+	return {
+		warningThresholdPercent: row.warningThresholdPercent,
+		criticalThresholdPercent: row.criticalThresholdPercent,
+		blockJarbschgShiftPublish: row.blockJarbschgShiftPublish,
+		applyJarbschgToMinorContractors: row.applyJarbschgToMinorContractors,
+		workingStudentDaytimeStartMinute: row.workingStudentDaytimeStartMinute,
+		workingStudentDaytimeEndMinute: row.workingStudentDaytimeEndMinute,
+		arbzgDeviation: deviationOf(row),
+		isDefault: false,
+	};
+}
 
 export async function loadOrganizationStatutoryPreferences(
 	db: Pick<DatabaseClient, "select">,
@@ -77,10 +140,11 @@ export async function loadOrganizationStatutoryPreferences(
 		.from(organizationStatutoryPreference)
 		.where(eq(organizationStatutoryPreference.organizationId, organizationId))
 		.limit(1);
-	return row ? { ...row, isDefault: false } : { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+	if (!row) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+	return storedPreferencesOf(row);
 }
 
-/** Validates tiers and the daytime band; throws a `ValidationError` with a `StatutoryPreferenceRefusal`. */
+/** Validates tiers, the daytime band and the § 7 deviation; throws a `ValidationError` with a `StatutoryPreferenceRefusal`. */
 export function validateStatutoryPreferences(input: StatutoryPreferences): void {
 	for (const [field, value] of [
 		["warningThresholdPercent", input.warningThresholdPercent],
@@ -124,18 +188,47 @@ export function validateStatutoryPreferences(input: StatutoryPreferences): void 
 			refusal: "statutory_daytime_band_start_not_before_end" satisfies StatutoryPreferenceRefusal,
 		});
 	}
+	if (input.arbzgDeviation !== null) validateArbzgDeviation(input.arbzgDeviation);
+}
+
+function validateArbzgDeviation(deviation: ArbzgAveragingDeviation): void {
+	const reference =
+		typeof deviation.agreementReference === "string" ? deviation.agreementReference.trim() : "";
+	if (reference.length === 0 || reference.length > ARBZG_DEVIATION_REFERENCE_MAX_LENGTH) {
+		throw new ValidationError({
+			message:
+				"Name the collective or works agreement and its enabling clause (up to 500 characters)",
+			field: "arbzgDeviation.agreementReference",
+			value: deviation.agreementReference,
+			refusal: "statutory_arbzg_deviation_reference_invalid" satisfies StatutoryPreferenceRefusal,
+		});
+	}
+	for (const [field, value] of [
+		["arbzgDeviation.standardWindowWeeks", deviation.standardWindowWeeks],
+		["arbzgDeviation.nightWorkerWindowWeeks", deviation.nightWorkerWindowWeeks],
+	] as const) {
+		if (!isArbzgDeviationWindowWeeks(value)) {
+			throw new ValidationError({
+				message: "Averaging windows must be whole weeks from 1 to 52",
+				field,
+				value,
+				refusal:
+					"statutory_arbzg_deviation_weeks_out_of_range" satisfies StatutoryPreferenceRefusal,
+			});
+		}
+	}
 }
 
 /**
  * Org-admin write; the caller authorizes (`organizationAction` with `requires: "orgAdmin"`).
- * Returns the stored preferences and the ones they replaced (for the audit log).
+ * Returns the stored preferences and the ones they replaced (for the audit log): concurrent saves
+ * of one organization take turns, so each returns the preferences it actually replaced.
  */
 export async function saveOrganizationStatutoryPreferences(
-	db: Pick<DatabaseClient, "insert" | "select">,
+	db: Pick<DatabaseClient, "transaction">,
 	input: StatutoryPreferences & { organizationId: string; actorUserId: string },
 ): Promise<LoadedStatutoryPreferences & { readonly previous: LoadedStatutoryPreferences }> {
 	validateStatutoryPreferences(input);
-	const previous = await loadOrganizationStatutoryPreferences(db, input.organizationId);
 	const preferences: StatutoryPreferences = {
 		warningThresholdPercent: input.warningThresholdPercent,
 		criticalThresholdPercent: input.criticalThresholdPercent,
@@ -143,14 +236,39 @@ export async function saveOrganizationStatutoryPreferences(
 		applyJarbschgToMinorContractors: input.applyJarbschgToMinorContractors,
 		workingStudentDaytimeStartMinute: input.workingStudentDaytimeStartMinute,
 		workingStudentDaytimeEndMinute: input.workingStudentDaytimeEndMinute,
+		arbzgDeviation: input.arbzgDeviation && {
+			agreementReference: input.arbzgDeviation.agreementReference.trim(),
+			standardWindowWeeks: input.arbzgDeviation.standardWindowWeeks,
+			nightWorkerWindowWeeks: input.arbzgDeviation.nightWorkerWindowWeeks,
+		},
 	};
-	const values = { ...preferences, updatedBy: input.actorUserId };
-	await db
-		.insert(organizationStatutoryPreference)
-		.values({ organizationId: input.organizationId, ...values })
-		.onConflictDoUpdate({
-			target: organizationStatutoryPreference.organizationId,
-			set: { ...values, updatedAt: currentTimestamp() },
-		});
+	const { arbzgDeviation, ...columns } = preferences;
+	const values = {
+		...columns,
+		...deviationColumnsOf(arbzgDeviation),
+		updatedBy: input.actorUserId,
+	};
+	const previous = await db.transaction(async (tx): Promise<LoadedStatutoryPreferences> => {
+		// The first save inserts the row; a concurrent first save waits here for it to commit.
+		const inserted = await tx
+			.insert(organizationStatutoryPreference)
+			.values({ organizationId: input.organizationId, ...values })
+			.onConflictDoNothing({ target: organizationStatutoryPreference.organizationId })
+			.returning({ organizationId: organizationStatutoryPreference.organizationId });
+		if (inserted.length > 0) return { ...DEFAULT_STATUTORY_PREFERENCES, isDefault: true };
+		const ownRow = eq(organizationStatutoryPreference.organizationId, input.organizationId);
+		// The lock keeps the row read here the one the update replaces.
+		const [row] = await tx
+			.select(preferenceColumns())
+			.from(organizationStatutoryPreference)
+			.where(ownRow)
+			.for("update");
+		if (!row) throw new Error("The organization's statutory preferences were removed meanwhile");
+		await tx
+			.update(organizationStatutoryPreference)
+			.set({ ...values, updatedAt: currentTimestamp() })
+			.where(ownRow);
+		return storedPreferencesOf(row);
+	});
 	return { ...preferences, isDefault: false, previous };
 }

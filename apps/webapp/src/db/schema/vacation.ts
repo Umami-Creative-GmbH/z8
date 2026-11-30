@@ -362,7 +362,7 @@ export const vacationEarningYearLeave = pgTable(
 		undatedDays: decimal("undated_days").default("0").notNull(),
 		/**
 		 * Of `undatedDays`, restored § 208 days that never expire automatically, neither by a leave
-		 * notice nor by the 15-month rule (#2141, migration 0368).
+		 * notice nor by the 15-month rule (#2141, migration 0371).
 		 */
 		neverExpiringDays: decimal("never_expiring_days").default("0").notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

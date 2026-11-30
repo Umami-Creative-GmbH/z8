@@ -35,9 +35,45 @@ export interface OnCallReleasedDays {
 	readonly sickLeaves: readonly { readonly startDate: string; readonly endDate: string }[];
 	/** Assigned public holidays in the range. */
 	readonly holidays: ReadonlySet<string>;
+	/**
+	 * Absence days of the range that only a morning or only an afternoon half released: no absence
+	 * covers the whole day, nor do two halves together. The on-call readers release them whole; the
+	 * ArbZG average does not.
+	 */
+	readonly partialAbsenceDays: ReadonlySet<string>;
 }
 
-const NONE: OnCallReleasedDays = { reasonByDay: new Map(), sickLeaves: [], holidays: new Set() };
+const NONE: OnCallReleasedDays = {
+	reasonByDay: new Map(),
+	sickLeaves: [],
+	holidays: new Set(),
+	partialAbsenceDays: new Set(),
+};
+
+/**
+ * The half of `day` an absence covers when it covers only one: a single day with one half
+ * (`am`/`am` or `pm`/`pm`), an afternoon start or a morning end, as `countAbsenceDays` counts it.
+ * Null when it covers the whole day.
+ */
+function halfOf(
+	absence: {
+		readonly startDate: string;
+		readonly endDate: string;
+		readonly startPeriod: string;
+		readonly endPeriod: string;
+	},
+	day: string,
+): "am" | "pm" | null {
+	if (absence.startDate === absence.endDate) {
+		return absence.startPeriod === absence.endPeriod &&
+			(absence.startPeriod === "am" || absence.startPeriod === "pm")
+			? absence.startPeriod
+			: null;
+	}
+	if (day === absence.startDate && absence.startPeriod === "pm") return "pm";
+	if (day === absence.endDate && absence.endPeriod === "am") return "am";
+	return null;
+}
 
 /**
  * How far past the range follow-up sick leave is read. The § 3 Abs. 3 EFZG claim arises at most
@@ -105,7 +141,9 @@ export async function loadOnCallReleasedDays(
 		.select({
 			employeeId: absenceEntry.employeeId,
 			startDate: absenceEntry.startDate,
+			startPeriod: absenceEntry.startPeriod,
 			endDate: absenceEntry.endDate,
+			endPeriod: absenceEntry.endPeriod,
 			sickDetail: absenceEntry.sickDetail,
 			type: absenceCategory.type,
 			requiresWorkTime: absenceCategory.requiresWorkTime,
@@ -162,6 +200,15 @@ export async function loadOnCallReleasedDays(
 			}
 			return days;
 		};
+		const halvesByDay = new Map<string, Set<"am" | "pm">>();
+		const fullDays = new Set<string>();
+		const markCoverage = (absence: (typeof absences)[number], days: readonly string[]) => {
+			for (const day of days) {
+				const half = halfOf(absence, day);
+				if (half === null) fullDays.add(day);
+				else halvesByDay.set(day, (halvesByDay.get(day) ?? new Set()).add(half));
+			}
+		};
 		const sickLeaves: { startDate: string; endDate: string }[] = [];
 		const childSickDays: string[] = [];
 		const own = absencesByEmployee.get(employeeId) ?? [];
@@ -174,14 +221,18 @@ export async function loadOnCallReleasedDays(
 			// replaces it. It is not their own illness, so no § 3 EFZG continued pay and no
 			// § 12 Abs. 4 TzBfG event.
 			if (absence.type === "sick" && absence.sickDetail === "child_sick") {
-				childSickDays.push(...daysOfAbsence(absence));
+				const days = daysOfAbsence(absence);
+				childSickDays.push(...days);
+				markCoverage(absence, days);
 				continue;
 			}
 			const reason = UNPAID_ABSENCE_TYPES.has(absence.type) ? "unpaid_absence" : "paid_absence";
 			if (absence.type === "sick") {
 				sickLeaves.push({ startDate: absence.startDate, endDate: absence.endDate });
 			}
-			for (const day of daysOfAbsence(absence)) release(day, reason);
+			const days = daysOfAbsence(absence);
+			markCoverage(absence, days);
+			for (const day of days) release(day, reason);
 		}
 		sickLeaves.push(
 			...followUpsOf(
@@ -203,7 +254,17 @@ export async function loadOnCallReleasedDays(
 			employeeId,
 			reasonByDay.size === 0 && sickLeaves.length === 0
 				? NONE
-				: { reasonByDay, sickLeaves, holidays },
+				: {
+						reasonByDay,
+						sickLeaves,
+						holidays,
+						// A morning and a separate afternoon off release the whole day.
+						partialAbsenceDays: new Set(
+							[...halvesByDay]
+								.filter(([day, halves]) => !fullDays.has(day) && halves.size < 2)
+								.map(([day]) => day),
+						),
+					},
 		);
 	}
 	return result;

@@ -25,7 +25,7 @@ import { vacationAllowance, vacationCarryoverTransfer } from "./vacation";
  * severe disability module (`lib/absences/severe-disability`) reads or writes it;
  * the vacation balance also reads restored differences (`restored-leave-store.ts`, #2141).
  *
- * Migration: 0366_employee_severe_disability_period.sql. The overlap exclusion
+ * Migration: 0369_employee_severe_disability_period.sql. The overlap exclusion
  * lives only there; `db:install-statutory-foundation` (run by `db:push`)
  * re-applies it to a pushed table.
  */
@@ -79,7 +79,7 @@ export const employeeSevereDisabilityPeriod = pgTable(
  * allowance or manual adjustments of one leave year already include (#2140, spec #2062), so the
  * derived § 208 leave is not granted twice. No row means 0; only a stated amount counts, never a
  * matching number of days elsewhere. Read and written only by the severe disability module, under
- * the severe disability permission. Migration: 0367_employee_severe_disability_already_granted.sql.
+ * the severe disability permission. Migration: 0370_employee_severe_disability_already_granted.sql.
  */
 export const employeeSevereDisabilityAlreadyGranted = pgTable(
 	"employee_severe_disability_already_granted",
@@ -127,7 +127,7 @@ export const employeeSevereDisabilityAlreadyGranted = pgTable(
  * entered or changed afterwards only raises a historical difference for HR review
  * (`severeDisabilityLeaveReview`). No row for a committed year means it counted none.
  *
- * Migration: 0368_severe_disability_retroactive_review.sql.
+ * Migration: 0371_severe_disability_retroactive_review.sql.
  */
 export const severeDisabilityCommittedLeave = pgTable(
 	"severe_disability_committed_leave",
@@ -192,7 +192,7 @@ export type SevereDisabilityNotRestoredReason =
  * one, so one difference is decided once: a second decision of the same difference has the same
  * value and the unique index refuses it. An update trigger refuses changes.
  *
- * Migration: 0368_severe_disability_retroactive_review.sql.
+ * Migration: 0371_severe_disability_retroactive_review.sql.
  */
 export const severeDisabilityLeaveReview = pgTable(
 	"severe_disability_leave_review",

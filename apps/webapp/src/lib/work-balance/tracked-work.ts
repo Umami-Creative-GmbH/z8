@@ -225,6 +225,14 @@ export function allocateTrackedDailyWorkMinutes(
 }
 
 type TrackingWindow = ReturnType<typeof employeePayrollWindow>;
+
+/** A record whose stored minutes disagree with its interval across the tracking boundary. */
+export class IntervalReconciliationError extends Error {
+	constructor() {
+		super("Recorded work crossing the tracking boundary needs interval reconciliation.");
+		this.name = "IntervalReconciliationError";
+	}
+}
 type TrackedWorkPeriod = Pick<
 	typeof workPeriod.$inferSelect,
 	"startTime" | "endTime" | "durationMinutes"
@@ -272,10 +280,7 @@ export function allocateTrackedWorkMinutes(
 		const allocation = stints
 			? allocateEmployeeMinutes(segment, window, stints)
 			: allocateProtectedMinutes(segment, window);
-		if (allocation.status === "blocked")
-			throw new Error(
-				"Recorded work crossing the tracking boundary needs interval reconciliation.",
-			);
+		if (allocation.status === "blocked") throw new IntervalReconciliationError();
 		if (allocation.status === "allocated") total += allocation.minutes;
 	}
 	return total;

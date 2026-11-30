@@ -475,14 +475,15 @@ export const WorkPolicyServiceLive = Layer.effect(
 						});
 					}
 
-					// Check max weekly
+					// Company weekly limit: an optional rule the organization sets. It is not a statutory
+					// cap; the ArbZG average is judged by the statutory working-time monitor (#2060).
 					if (
 						regulation.maxWeeklyMinutes &&
 						input.totalWeeklyMinutes > regulation.maxWeeklyMinutes
 					) {
 						warnings.push({
 							type: "max_weekly",
-							message: `Weekly working time (${formatMinutes(input.totalWeeklyMinutes)}) exceeds limit (${formatMinutes(regulation.maxWeeklyMinutes)})`,
+							message: `Weekly working time (${formatMinutes(input.totalWeeklyMinutes)}) exceeds the company weekly limit (${formatMinutes(regulation.maxWeeklyMinutes)})`,
 							actualValue: input.totalWeeklyMinutes,
 							limitValue: regulation.maxWeeklyMinutes,
 							severity: "violation",

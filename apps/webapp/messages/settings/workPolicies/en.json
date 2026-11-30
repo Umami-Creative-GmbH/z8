@@ -26,10 +26,44 @@
         "syncUpdate": "Update pending leaving date to match the new end date",
         "title": "Employment Agreements & Fixed-Term Chain"
       },
+      "arbzgNightWorker": {
+        "no": "No",
+        "shiftNote": "Confirm this only for employees who regularly work nights (shift work with night shifts, or night work on at least 48 days a year), not for a single night shift. Their working-time average is judged over 4 weeks; a 4-week window without a shift with more than two hours between 23:00 and 06:00 is judged over the standard 24 weeks.",
+        "yes": "Night worker (§ 2 Abs. 5 ArbZG)"
+      },
       "arbzgScope": {
         "executiveExempt": "Executive exempt (§ 18 ArbZG)",
         "executiveExemptNote": "Executive exempt (leitende Angestellte as defined in § 5 Abs. 3 BetrVG, § 18 Abs. 1 Nr. 1 ArbZG): no adult ArbZG checks, automatic break deductions or break reminders. Use it only for employees who meet that definition; team leads and other managers usually do not. Youth protection (JArbSchG) still applies while the employee is under 18.",
         "standard": "Standard (ArbZG applies)"
+      },
+      "arbzgWorkingTime": {
+        "loadFailed": "Could not load the working-time average reviews.",
+        "reviews": {
+          "acknowledge": "Acknowledge",
+          "acknowledged": "Week acknowledged",
+          "changed": "The window's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
+          "dayAbove": "{worked} (+{excess})",
+          "daysAboveAverage": "{count, plural, one {# day above {limit}} other {# days above {limit}}}",
+          "descriptionWindows": "Weeks whose rolling window averages more than 8 hours per Werktag: 24 weeks by default (§ 3 ArbZG), 4 weeks for night workers when the window holds night work (§ 6 Abs. 2 ArbZG). The rolling window can be stricter than the period your company applies; acknowledge a week once you have reviewed it.",
+          "deviation": "Window set under § 7 ArbZG by: {agreement}",
+          "empty": "No week above the working-time average to review.",
+          "legalNote": "Legal note (optional)",
+          "notFound": "This week no longer has the finding. Reload the reviews.",
+          "reason": "Reason",
+          "reasonPlaceholder": "e.g. compensated within the six-month period the company applies",
+          "reasonRequired": "Explain why this week is acknowledged.",
+          "rule": {
+            "nightWorker": "night-worker window (§ 6 Abs. 2 ArbZG)",
+            "standard": "standard window (§ 3 ArbZG)"
+          },
+          "title": "Working-time average above 8 hours per Werktag",
+          "unjudged": "The averaging window of these weeks holds recorded work that cannot be allocated to days, because its stored minutes do not match its start and end. Correct the records to have the weeks judged.",
+          "unjudgedTitle": "Some weeks could not be judged",
+          "windowRule": "{range}: {worked} worked against {limit} allowed ({days} Werktage × {daily}, {weeks}-week {rule})."
+        },
+        "severity": {
+          "critical": "Critical"
+        }
       },
       "balanceMode": {
         "excluded": "Excluded (External Contractor, no work balance)",
@@ -341,6 +375,7 @@
         "workingStudent": "Working student"
       },
       "fields": {
+        "arbzgNightWorker": "Night worker",
         "arbzgScope": "ArbZG scope",
         "balanceMode": "Balance mode",
         "contractType": "Contract type",
@@ -504,6 +539,7 @@
         "dismiss": "Dismiss",
         "domain": {
           "all": "All",
+          "arbzgWorkingTime": "Working-Time Average",
           "label": "Area",
           "migrationDeparture": "Migration & Departure",
           "minijob": "Minijob",
@@ -735,6 +771,7 @@
         },
         "domain": {
           "apprenticeship": "Apprentices (BBiG)",
+          "arbzgWorkingTime": "Working-time average (§ 3 ArbZG)",
           "minijob": "Minijob (§ 8 SGB IV)",
           "onCall": "On-call work (§ 12 TzBfG)",
           "shortTerm": "Short-term employment",
@@ -745,6 +782,9 @@
         "effectiveRange": "{from} – {until}",
         "empty": "No statutory baselines are available.",
         "key": {
+          "arbzgAverageDaily": "Average working time per Werktag",
+          "arbzgAverageWindow": "Averaging window",
+          "arbzgNightWorkerWindow": "Averaging window for night workers",
           "minijobMonthlyLimit": "Monthly earnings limit",
           "minijobUnforeseeableMonths": "Unforeseeable exceedance months per 12 months",
           "minijobUnforeseeableMultiplier": "Maximum earnings in an exceedance month",
@@ -775,6 +815,17 @@
         },
         "loadFailed": "Could not load the statutory baselines. Try again.",
         "preferences": {
+          "arbzgDeviation": "Apply a collective or works agreement (§ 7 ArbZG)",
+          "arbzgDeviationHelp": "By law, working time averages 8 hours per working day over 24 weeks, or 4 weeks for night workers. A collective agreement, or a works agreement it permits, may set other periods. They then judge every week in Reviews & Conflicts, and each finding names the agreement.",
+          "arbzgDeviationNightWorker": "Night workers",
+          "arbzgDeviationNightWorkerHelp": "Night workers whose window holds night work.",
+          "arbzgDeviationReference": "Agreement and enabling clause",
+          "arbzgDeviationReferenceHelp": "For example: Collective agreement for the metal industry NRW, § 3 No. 2.",
+          "arbzgDeviationReferenceRequired": "Name the collective or works agreement and its enabling clause.",
+          "arbzgDeviationStandard": "Averaging window",
+          "arbzgDeviationStandardHelp": "Also judges night workers whose window holds no night work.",
+          "arbzgDeviationWeeksRange": "Enter whole weeks from 1 to 52.",
+          "arbzgDeviationWeeksUnit": "weeks",
           "blockJarbschg": "Block publishing shifts that break youth protection limits",
           "blockJarbschgHelp": "Shifts for employees under 18 cannot be published while they break a JArbSchG limit, unless a statutory exception is acknowledged. Recorded working time is never blocked.",
           "critical": "Critical at",
@@ -1008,11 +1059,12 @@
       "breakRequired": "Break required",
       "breakRule": "Break Rule",
       "breakRules": "Break Rules",
+      "companyWeeklyLimit": "Company weekly limit",
+      "companyWeeklyLimitHint": "Optional company rule, not a statutory limit. Leave empty for no weekly limit.",
       "hours": "hours",
       "longestMin": "longest min",
       "maxDaily": "Max Daily",
       "maxUninterrupted": "Max Uninterrupted",
-      "maxWeekly": "Max Weekly",
       "minPerSplit": "min each",
       "minRestPeriod": "Minimum Rest Period",
       "minRestPeriodError": "Must be greater than 0 and at most 24 hours",
@@ -1213,11 +1265,11 @@
         "afterWorkingHours": "After working hours",
         "breakRequiredMinutes": "Break required minutes",
         "breakRuleNumber": "Break rule {number}",
+        "companyWeeklyLimitHours": "Company weekly limit (hours)",
         "copyName": "{name} Copy",
         "longestSplitMinutes": "Longest split minutes",
         "maxDailyHours": "Max daily hours",
         "maxUninterruptedHours": "Max uninterrupted hours",
-        "maxWeeklyHours": "Max weekly hours",
         "minSplitMinutes": "Min split minutes",
         "nameRequired": "Enter a name",
         "removeBreakOptionNumber": "Remove option {option} of break rule {rule}",
@@ -1228,6 +1280,7 @@
       "presetReviewError": "Failed to save preset",
       "presets": {
         "breakSummary": "{breakDuration} after {workDuration}",
+        "companyWeeklySummary": "Company weekly limit {duration}",
         "cycleSummary": "Cycle {cycle}",
         "dailySummary": "Daily {duration}",
         "failedToFetchPresets": "Failed to fetch presets",
@@ -1237,8 +1290,7 @@
         "presetCountry": "Preset country",
         "presetSource": "Preset source",
         "searchPresets": "Search presets...",
-        "uninterruptedSummary": "Uninterrupted {duration}",
-        "weeklySummary": "Weekly {duration}"
+        "uninterruptedSummary": "Uninterrupted {duration}"
       },
       "presetsLoadError": "Failed to load presets",
       "publishVersion": "Publish version",
@@ -1302,6 +1354,7 @@
       "violationsLoadError": "Failed to load violations",
       "violationType": {
         "breakRequired": "Required Break Missing",
+        "companyWeeklyLimit": "Company weekly limit exceeded",
         "jarbschgBreak": "Youth Required Break Missing",
         "jarbschgDailyMax": "Youth Max Daily Exceeded",
         "jarbschgDaysPerWeek": "Youth Working Days Exceeded",
@@ -1316,7 +1369,6 @@
         "jarbschgWeeklyMax": "Youth Max Weekly Exceeded",
         "maxDaily": "Max Daily Exceeded",
         "maxUninterrupted": "Max Continuous Exceeded",
-        "maxWeekly": "Max Weekly Exceeded",
         "scheduleDeviation": "Schedule Deviation"
       },
       "weeklyHours": "Weekly Hours",

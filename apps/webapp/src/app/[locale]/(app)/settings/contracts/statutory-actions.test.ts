@@ -55,6 +55,7 @@ const validPreferences = {
 	applyJarbschgToMinorContractors: true,
 	workingStudentDaytimeStartMinute: 420,
 	workingStudentDaytimeEndMinute: 1140,
+	arbzgDeviation: null,
 };
 
 describe("statutory settings actions (#1988)", () => {

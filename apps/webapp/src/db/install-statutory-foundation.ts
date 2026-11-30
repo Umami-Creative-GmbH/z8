@@ -17,26 +17,19 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 		await client.query("SET LOCAL search_path TO public");
 		await client.query("SET LOCAL lock_timeout = '10s'");
 		await client.query(migration);
-		await client.query(
-			await readFile(
-				new URL("../../drizzle/0345_agricultural_short_term.sql", import.meta.url),
-				"utf8",
-			),
-		);
-		// The severe disability periods' overlap exclusion (#2138); push creates the table without it.
-		await client.query(
-			await readFile(
-				new URL("../../drizzle/0366_employee_severe_disability_period.sql", import.meta.url),
-				"utf8",
-			),
-		);
-		// The severe disability leave review's final-decision guard (#2141); push creates no trigger.
-		await client.query(
-			await readFile(
-				new URL("../../drizzle/0368_severe_disability_retroactive_review.sql", import.meta.url),
-				"utf8",
-			),
-		);
+		for (const later of [
+			"0345_agricultural_short_term.sql",
+			"0366_arbzg_working_time_average.sql",
+			"0367_arbzg_night_worker.sql",
+			// The severe disability periods' overlap exclusion (#2138); push creates the table without it.
+			"0369_employee_severe_disability_period.sql",
+			// The severe disability leave review's final-decision guard (#2141); push creates no trigger.
+			"0371_severe_disability_retroactive_review.sql",
+		]) {
+			await client.query(
+				await readFile(new URL(`../../drizzle/${later}`, import.meta.url), "utf8"),
+			);
+		}
 		await client.query("COMMIT");
 	} catch (error) {
 		await client.query("ROLLBACK");

@@ -45,7 +45,7 @@ export type EmploymentVacationRefresh = {
 			days: string;
 			/** Of `days`, those without the configured deadline (migration 0354). */
 			undatedDays?: string;
-			/** Of `undatedDays`, restored § 208 days that never expire (#2141, migration 0368). */
+			/** Of `undatedDays`, restored § 208 days that never expire (#2141, migration 0371). */
 			neverExpiringDays?: string;
 		}>;
 	}>;

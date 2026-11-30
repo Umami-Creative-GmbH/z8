@@ -80,6 +80,7 @@ const bulkChangesSchema = z.strictObject({
 	currency: z.string().min(3).max(10).optional(),
 	employmentProfile: employmentProfileSchema.optional(),
 	arbzgScope: arbzgScopeSchema.optional(),
+	arbzgNightWorker: z.boolean().optional(),
 	onCallHoursKind: onCallHoursKindSchema.nullable().optional(),
 	onCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	onCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),

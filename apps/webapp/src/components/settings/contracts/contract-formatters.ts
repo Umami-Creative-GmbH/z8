@@ -195,6 +195,11 @@ export function useContractLabels() {
 		}
 	};
 
+	const arbzgNightWorker = (nightWorker: boolean): string =>
+		nightWorker
+			? t("settings.contracts.arbzgNightWorker.yes", "Night worker (§ 2 Abs. 5 ArbZG)")
+			: t("settings.contracts.arbzgNightWorker.no", "No");
+
 	const onCallHoursKind = (kind: OnCallHoursKind): string => {
 		switch (kind) {
 			case "exact":
@@ -253,6 +258,7 @@ export function useContractLabels() {
 		contractType,
 		employmentProfile,
 		arbzgScope,
+		arbzgNightWorker,
 		onCallHoursKind,
 		operationalFieldName,
 	};

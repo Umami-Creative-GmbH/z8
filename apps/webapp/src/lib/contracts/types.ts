@@ -209,6 +209,8 @@ export interface EffectiveContractOnDay {
 	/** Null on a contractor day: an External Contractor has no employee statutory profile. */
 	readonly employmentProfile: EmploymentProfile | null;
 	readonly arbzgScope: ArbzgScope;
+	/** Employer-confirmed night worker (§ 2 Abs. 5 ArbZG); false on a contractor day. */
+	readonly arbzgNightWorker: boolean;
 	readonly onCallTerms: ResolvedOnCallTerms | null;
 	readonly migratedLegacyTerms: boolean;
 }

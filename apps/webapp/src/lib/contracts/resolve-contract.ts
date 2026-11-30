@@ -115,6 +115,7 @@ export interface EmploymentHistorySnapshot {
 	readonly scheduleSource: ScheduleSource | null;
 	readonly employmentProfile: EmploymentProfile;
 	readonly arbzgScope: ArbzgScope;
+	readonly arbzgNightWorker: boolean;
 	readonly onCallHoursKind: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes: number | null;
 	readonly onCallDailyMinutes: number | null;
@@ -765,6 +766,7 @@ export function employmentHistorySnapshotOf(
 		scheduleSource: row.scheduleSource,
 		employmentProfile: row.employmentProfile,
 		arbzgScope: row.arbzgScope,
+		arbzgNightWorker: row.arbzgNightWorker,
 		onCallHoursKind: row.onCallHoursKind,
 		onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 		onCallDailyMinutes: row.onCallDailyMinutes,
@@ -1493,6 +1495,7 @@ function contractorEngagementOnDay(args: {
 		currency: "EUR",
 		employmentProfile: null,
 		arbzgScope: "standard",
+		arbzgNightWorker: false,
 		onCallTerms: null,
 		migratedLegacyTerms: false,
 	};
@@ -1963,6 +1966,7 @@ export function resolveEffectiveContractPure(
 		currency: employeeTerms?.currency ?? "EUR",
 		employmentProfile: employeeTerms?.employmentProfile ?? "regular",
 		arbzgScope: employeeTerms?.arbzgScope ?? "standard",
+		arbzgNightWorker: employeeTerms?.arbzgNightWorker ?? false,
 		onCallTerms: scheduleSourceRes.value === "on_call" ? buildOnCallTerms(employeeTerms) : null,
 		migratedLegacyTerms: employeeTerms?.migratedLegacyTerms ?? false,
 	};
