@@ -205,7 +205,9 @@ function explainAccrualFloor(input: {
 
 /**
  * "the policy's statutory minimum (§ 3 BUrlG) for the employment from 1 May 2026 to 31 Dec 2026:
- * 30 days" (#2136): the floor-eligible employment whose own full minimum the year keeps.
+ * 30 days" (#2136): the floor-eligible employment whose own full minimum the year keeps. A youth
+ * minimum shows its Werktage conversion; when the binding minimum changes within the employment,
+ * each period and the result weighted over the employment.
  */
 function explainFloorEmployment(
 	employment: NonNullable<AccrualFloorBasis["employment"]>,
@@ -217,11 +219,32 @@ function explainFloorEmployment(
 		end: formatPlainDate(parsePlainDate(employment.endDate), locale, "dateMedium"),
 		days: employment.days,
 	};
-	return employment.binding === "youth"
+	const bindings = new Set(employment.periods.map((period) => period.binding));
+	if (bindings.size > 1)
+		return t(
+			"common.vacationAllowance.accrualFloorEmploymentPeriods",
+			"the minimum of the employment from {start} to {end}: {periods}",
+			{
+				...params,
+				periods: explainBindingPeriods(
+					employment.periods,
+					employment.days,
+					locale,
+					t,
+					"employment",
+				),
+			},
+		);
+	const [first] = employment.periods;
+	return first?.binding === "youth"
 		? t(
 				"common.vacationAllowance.accrualFloorEmploymentYouth",
-				"the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from {start} to {end}: {days} days",
-				params,
+				"the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from {start} to {end}: {werktage} Werktage on {weeks} = {days} days",
+				{
+					...params,
+					werktage: first.werktage ?? 0,
+					weeks: explainWeeks(employment.periods, locale, t),
+				},
 			)
 		: t(
 				"common.vacationAllowance.accrualFloorEmploymentPolicy",
@@ -240,6 +263,8 @@ function explainBindingPeriods(
 	weightedDays: number,
 	locale: string,
 	t: Translate,
+	/** What the periods are weighted over: the employed year, or one employment's dates. */
+	scope: "year" | "employment" = "year",
 ): string {
 	const parts = periods.map((period) => {
 		const dates = {
@@ -263,11 +288,18 @@ function explainBindingPeriods(
 					{ ...dates, days: period.days },
 				);
 	});
-	return t(
-		"common.vacationAllowance.weightedMinimum",
-		"{periods}; weighted over the year = {days} days",
-		{ periods: parts.join("; "), days: weightedDays },
-	);
+	const values = { periods: parts.join("; "), days: weightedDays };
+	return scope === "employment"
+		? t(
+				"common.vacationAllowance.weightedMinimumEmployment",
+				"{periods}; weighted over the employment = {days} days",
+				values,
+			)
+		: t(
+				"common.vacationAllowance.weightedMinimum",
+				"{periods}; weighted over the year = {days} days",
+				values,
+			);
 }
 
 /**

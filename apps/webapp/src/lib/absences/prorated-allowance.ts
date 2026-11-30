@@ -303,8 +303,10 @@ export interface AccrualFloorBasis {
 	employment: {
 		startDate: string;
 		endDate: string;
+		/** The employment's own full minimum, weighted over its dates. */
 		days: number;
-		binding: "youth" | "policy";
+		/** Its German-designated periods with the minimum that binds in each, oldest first. */
+		periods: AccrualFloorPeriod[];
 	} | null;
 }
 
@@ -923,7 +925,8 @@ function accrualFloor(context: {
 			startDate: countFrom.toString(),
 			endDate: countTo.toString(),
 			days: minimum,
-			binding: stintRate.youthBinds ? ("youth" as const) : ("policy" as const),
+			// Each German-designated period of the employment with the minimum that binds in it.
+			periods: floorPeriodsOf(begun, [[countFrom, countTo]], youthWerktage),
 		};
 		// #2137's terms decide floor eligibility (waiting period, 30 June); null for a whole year.
 		const terms = employmentTerms(employment, input.year);
@@ -998,15 +1001,28 @@ function begunGermanRates(rates: readonly AllowanceRate[], asOf: PlainDate): All
 }
 
 /**
- * The German-designated employed dates with the minimum that binds in each (#2136): the youth
- * minimum where it exceeds the policy's, otherwise the policy's. Null unless both kinds bind
- * somewhere in the year.
+ * The German-designated employed dates with the minimum that binds in each (#2136), as in
+ * `floorPeriodsOf`. Null unless both kinds bind somewhere in the dates.
  */
 function bindingPeriodsOf(
 	rates: readonly AllowanceRate[],
 	ranges: readonly DateRange[],
 	youthWerktage: number | null,
 ): AccrualFloorPeriod[] | null {
+	const periods = floorPeriodsOf(rates, ranges, youthWerktage);
+	return new Set(periods.map((period) => period.binding)).size > 1 ? periods : null;
+}
+
+/**
+ * The German-designated employed dates with the minimum that binds in each (#2136): the youth
+ * minimum where it exceeds the policy's, otherwise the policy's; oldest first, adjacent periods
+ * with the same terms joined.
+ */
+function floorPeriodsOf(
+	rates: readonly AllowanceRate[],
+	ranges: readonly DateRange[],
+	youthWerktage: number | null,
+): AccrualFloorPeriod[] {
 	const periods: AccrualFloorPeriod[] = [];
 	const sortedRanges = ranges.toSorted((left, right) => comparePlainDates(left[0], right[0]));
 	const sortedRates = rates.toSorted((left, right) =>
@@ -1046,7 +1062,7 @@ function bindingPeriodsOf(
 			else periods.push(period);
 		}
 	}
-	return new Set(periods.map((period) => period.binding)).size > 1 ? periods : null;
+	return periods;
 }
 
 /**

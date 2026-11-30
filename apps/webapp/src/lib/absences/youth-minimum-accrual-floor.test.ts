@@ -682,6 +682,41 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			);
 		});
 
+		it("explains a retained employment's periods when its binding minimum changes", () => {
+			// A 15-year-old works January–February and is rehired 1 May. The youth minimum (25)
+			// binds to August, a 30-day policy minimum from September: the employment keeps
+			// 25 × 4/8 + 30 × 4/8 = 27.5, above the year's weighted 27.
+			const allowance = allowanceWith({
+				birthday: "2010-06-01",
+				employments: [stint("2020-01-01", "2026-02-28"), stint("2026-05-01")],
+				rates: [
+					slice("2026-01-01", "2026-08-31"),
+					{ ...slice("2026-09-01", "2026-12-31"), referenceStatutoryMinimumDays: 30 },
+				],
+			});
+			expect(allowance.accrualFloorDays).toBe(27.5);
+			expect(explain(balanceOf(allowance, 20))).toBe(
+				"27.5 days instead of the 20 days accrued: the minimum of the employment from 1 May 2026 to 31 Dec 2026: youth minimum (§ 19 Abs. 2 JArbSchG) from 1 May 2026 to 31 Aug 2026: 30 Werktage on 5 working days per week = 25 days a year; the policy's statutory minimum (§ 3 BUrlG) from 1 Sept 2026 to 31 Dec 2026: 30 days a year; weighted over the employment = 27.5 days",
+			);
+		});
+
+		it("shows the Werktage conversion of a retained employment's youth minimum", () => {
+			// A 15-year-old on a 4-day week to April (30 × 4/6 = 20), 5 days from May (25): rehired
+			// 1 May, the employment keeps 25, above the year's weighted 24.
+			const allowance = allowanceWith({
+				birthday: "2010-06-01",
+				employments: [stint("2020-01-01", "2026-02-28"), stint("2026-05-01")],
+				rates: [
+					slice("2026-01-01", "2026-04-30", { workingDaysPerWeek: 4 }),
+					slice("2026-05-01", "2026-12-31"),
+				],
+			});
+			expect(allowance.accrualFloorDays).toBe(25);
+			expect(explain(balanceOf(allowance, 20))).toBe(
+				"25 days instead of the 20 days accrued: the youth minimum (§ 19 Abs. 2 JArbSchG) for the employment from 1 May 2026 to 31 Dec 2026: 30 Werktage on 5 working days per week = 25 days",
+			);
+		});
+
 		it("explains each period's binding minimum when it changes during the year", () => {
 			// A 15-year-old (25 days) under a policy minimum of 20 to June and 30 from July: the youth
 			// minimum binds to June, the policy's from July, 25 × ½ + 30 × ½ = 27.5.
