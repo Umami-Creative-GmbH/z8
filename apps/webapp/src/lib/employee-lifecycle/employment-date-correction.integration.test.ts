@@ -357,6 +357,121 @@ describe("reviewed actual employment corrections through public admin actions", 
 		});
 		expect(expired.balances.get(employeeId)?.carryoverDays ?? 0).toBe(0);
 	});
+	it("keeps restored § 208 days never expiring through a recomputed carryover (#2141)", async () => {
+		vi.setSystemTime(new Date("2028-02-01T10:00:00Z"));
+		await fixture.pool.query("update employee set start_date='2027-05-21' where id=$1", [
+			employeeId,
+		]);
+		await fixture.pool.query(
+			"update employee_employment_period set started_at='2027-05-20T22:00:00Z' where employee_id=$1",
+			[employeeId],
+		);
+		await fixture.pool.query(
+			"update vacation_policy_rollout set calculations_enabled=true where organization_id=$1",
+			[fixture.organizationId],
+		);
+		await fixture.pool.query(
+			"insert into vacation_policy_expiry_classification(organization_id,policy_id,expiry_rules,classified_by) select organization_id,id,'german',$2 from vacation_allowance where organization_id=$1",
+			[fixture.organizationId, fixture.ownerUserId],
+		);
+		const policy = await fixture.pool.query(
+			"select id from vacation_allowance where organization_id=$1",
+			[fixture.organizationId],
+		);
+		const policyId = policy.rows[0].id as string;
+		// HR restored 3 days of a 2026 § 208 difference into 2027.
+		await fixture.pool.query(
+			`insert into severe_disability_leave_review (organization_id,employee_id,earning_year,earning_policy_id,committed_days,derived_days,difference_days,reviewed_through_days,decision,restored_days,restored_into_year,decided_by,decided_at)
+			 values ($1,$2,2026,$3,0,3,3,3,'restored',3,2027,$4,'2027-02-15T09:00:00Z')`,
+			[fixture.organizationId, employeeId, policyId, fixture.ownerUserId],
+		);
+		// The 2027 year-end carried them all; 2 days of 2027 vacation were approved afterwards and
+		// use them first, so a recomputed carryover holds only 1 of them.
+		const { absenceCategory, absenceEntry, vacationCarryoverTransfer, vacationEarningYearLeave } =
+			await import("@/db/schema");
+		const [category] = await fixture.db
+			.insert(absenceCategory)
+			.values({ organizationId: fixture.organizationId, name: "Vacation", type: "vacation" })
+			.returning();
+		await fixture.db.insert(absenceEntry).values({
+			organizationId: fixture.organizationId,
+			employeeId,
+			categoryId: category.id,
+			startDate: "2027-07-05",
+			endDate: "2027-07-06",
+			status: "approved",
+		});
+		const allowance = await fixture.pool.query(
+			"insert into employee_vacation_allowance(employee_id,year,custom_carryover_days,updated_at) values ($1,2028,21,'2028-01-01T00:00:00Z') returning id",
+			[employeeId],
+		);
+		const [transfer] = await fixture.db
+			.insert(vacationCarryoverTransfer)
+			.values({
+				organizationId: fixture.organizationId,
+				employeeId,
+				sourceYear: 2027,
+				allowanceId: allowance.rows[0].id,
+				outcome: "generated",
+				days: "21",
+				originalDays: "21",
+				performedBy: fixture.ownerUserId,
+				timezone: "Europe/Berlin",
+				sourcePolicyId: policyId,
+				receivingPolicyId: policyId,
+				earningYearPlan: true,
+				createdAt: new Date("2028-01-01T00:00:00Z"),
+			})
+			.returning();
+		await fixture.db.insert(vacationEarningYearLeave).values([
+			{
+				organizationId: fixture.organizationId,
+				employeeId,
+				transferId: transfer.id,
+				receivingYear: 2028,
+				earningYear: 2026,
+				earningPolicyId: policyId,
+				portion: "statutory",
+				days: "3",
+				undatedDays: "3",
+				neverExpiringDays: "3",
+				timezone: "Europe/Berlin",
+				createdAt: new Date("2028-01-01T00:00:00Z"),
+			},
+			{
+				organizationId: fixture.organizationId,
+				employeeId,
+				transferId: transfer.id,
+				receivingYear: 2028,
+				earningYear: 2027,
+				earningPolicyId: policyId,
+				portion: "all",
+				days: "18",
+				timezone: "Europe/Berlin",
+				createdAt: new Date("2028-01-01T00:00:00Z"),
+			},
+		]);
+
+		expect(await commit(await preview())).toMatchObject({ success: true });
+		const rows = await fixture.pool.query(
+			"select undated_days, never_expiring_days from vacation_earning_year_leave where transfer_id=$1 and earning_year=2026",
+			[transfer.id],
+		);
+		expect(rows.rows).toEqual([{ undated_days: "1", never_expiring_days: "1" }]);
+		const after = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [employeeId],
+			year: 2028,
+			timezone: "Europe/Berlin",
+			currentDate: new Date("2029-06-01T10:00:00Z"),
+		});
+		expect(
+			after.balances
+				.get(employeeId)
+				?.earningYears?.find((row) => row.earningYear === 2026 && row.portion === "statutory"),
+		).toMatchObject({ days: 1, expired: false, expiryDate: null });
+	});
+
 	it("blocks a reviewed correction when dated team policies conflict", async () => {
 		vi.setSystemTime(new Date("2027-06-01T10:00:00Z"));
 		const { vacationAllowance, vacationPolicyAssignment, team, teamMembership } =

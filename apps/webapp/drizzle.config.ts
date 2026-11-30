@@ -19,6 +19,8 @@ export default defineConfig({
 		"./src/db/schema/personal-details.ts",
 		// The emergency contacts module's tables (#2110), outside the barrel for the same reason.
 		"./src/db/schema/emergency-contacts.ts",
+		// The severe disability module's table (#2138), outside the barrel for the same reason.
+		"./src/db/schema/severe-disability.ts",
 	],
 	dialect: "postgresql",
 	dbCredentials: {

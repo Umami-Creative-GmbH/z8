@@ -21,6 +21,10 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 			"0345_agricultural_short_term.sql",
 			"0366_arbzg_working_time_average.sql",
 			"0367_arbzg_night_worker.sql",
+			// The severe disability periods' overlap exclusion (#2138); push creates the table without it.
+			"0369_employee_severe_disability_period.sql",
+			// The severe disability leave review's final-decision guard (#2141); push creates no trigger.
+			"0371_severe_disability_retroactive_review.sql",
 		]) {
 			await client.query(
 				await readFile(new URL(`../../drizzle/${later}`, import.meta.url), "utf8"),

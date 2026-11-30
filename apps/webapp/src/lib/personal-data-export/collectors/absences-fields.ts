@@ -195,5 +195,88 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		severe_disability_periods: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityPeriods.summary",
+				"The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
+			),
+			fields: {
+				...common("id", "created_at", "created_by", "updated_at", "updated_by"),
+				valid_from: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityPeriods.validFrom",
+					"The first day the status applies (YYYY-MM-DD).",
+				),
+				valid_until: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityPeriods.validUntil",
+					"The last day the status applies (YYYY-MM-DD); empty while it has no known end.",
+				),
+			},
+		},
+		severe_disability_leave_reviews: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.summary",
+				"HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year.",
+			),
+			fields: {
+				...common("id"),
+				earning_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.earningYear",
+					"The closed leave year the additional leave belongs to.",
+				),
+				committed_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.committedDays",
+					"The additional leave days that year already counted, including earlier decisions.",
+				),
+				derived_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.derivedDays",
+					"The additional leave days the recorded status gives for that year.",
+				),
+				difference_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.differenceDays",
+					"The days HR decided on.",
+				),
+				decision: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decision",
+					"restored: the days were added to your vacation; not_restored: HR documented why not.",
+				),
+				restored_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.restoredDays",
+					"The days restored; 0 when none were.",
+				),
+				restored_into_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.restoredIntoYear",
+					"The vacation year in which the restored days can be taken; empty when none were restored.",
+				),
+				reason_code: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.reasonCode",
+					"Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration.",
+				),
+				decided_at: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decidedAt",
+					"When HR decided (UTC).",
+				),
+				decided_by: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decidedBy",
+					"Who decided.",
+				),
+			},
+		},
+		severe_disability_already_granted: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.summary",
+				"The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				leave_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.leaveYear",
+					"The leave year (calendar year) the statement is for.",
+				),
+				days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.days",
+					"The days already granted that year.",
+				),
+			},
+		},
 	};
 };

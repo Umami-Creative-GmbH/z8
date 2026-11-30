@@ -7,6 +7,7 @@
  * - `review`: the days of a row under HR review (#2081).
  * - `undated`: the days of a row that never take its configured deadline, such as restored leave
  *   a later year-end carried into it (#2087).
+ * - `never_expiring`: the restored § 208 days of a row, which never expire automatically (#2141).
  * - `manual`: a manual carryover amount that replaced a transfer's rows (ADR 0006).
  * - `own`: the vacation year's own leave.
  * - `restored`: leave HR restored into a year without a stored row (#2086, #2087).
@@ -22,6 +23,7 @@ export type LeaveItemKey =
 	| { kind: "notice"; source: NoticeSource; noticeId: string; rowId: string }
 	| { kind: "review"; rowId: string }
 	| { kind: "undated"; rowId: string }
+	| { kind: "never_expiring"; rowId: string }
 	| { kind: "manual"; transferId: string }
 	| { kind: "own"; year: number; portion: EarningYearLeavePortion }
 	| { kind: "restored"; id: string };
@@ -29,6 +31,7 @@ export type LeaveItemKey =
 const NOTICE = "notice:";
 const REVIEW = "review:";
 const UNDATED = "undated:";
+const NEVER_EXPIRING = "never-expiring:";
 const MANUAL = "manual:";
 const OWN = "own:";
 const RESTORED = "restored:";
@@ -43,6 +46,8 @@ export function leaveItemKey(key: LeaveItemKey): string {
 			return `${REVIEW}${key.rowId}`;
 		case "undated":
 			return `${UNDATED}${key.rowId}`;
+		case "never_expiring":
+			return `${NEVER_EXPIRING}${key.rowId}`;
 		case "manual":
 			return `${MANUAL}${key.transferId}`;
 		case "own":
@@ -59,6 +64,8 @@ export function parseLeaveItemKey(key: string): LeaveItemKey {
 	}
 	if (key.startsWith(REVIEW)) return { kind: "review", rowId: key.slice(REVIEW.length) };
 	if (key.startsWith(UNDATED)) return { kind: "undated", rowId: key.slice(UNDATED.length) };
+	if (key.startsWith(NEVER_EXPIRING))
+		return { kind: "never_expiring", rowId: key.slice(NEVER_EXPIRING.length) };
 	if (key.startsWith(MANUAL)) return { kind: "manual", transferId: key.slice(MANUAL.length) };
 	if (key.startsWith(OWN)) {
 		const [year, portion] = key.slice(OWN.length).split(":");

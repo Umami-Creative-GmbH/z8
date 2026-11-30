@@ -586,19 +586,46 @@
     "updating": "Aktualisiere...",
     "uploading": "Hochladen...",
     "vacationAllowance": {
+      "accrualFloor": "{days} Tage statt der {accrued} angesammelten Tage: {minimum}",
+      "accrualFloorEmploymentPeriods": "Mindesturlaub der Beschäftigung vom {start} bis {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG) für die Beschäftigung vom {start} bis {end}: {days} Tage",
+      "accrualFloorEmploymentYouth": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) für die Beschäftigung vom {start} bis {end}: {werktage} Werktage bei {weeks} = {days} Tage",
+      "accrualFloorPolicyMinimum": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG): {days} Tage",
+      "accrualFloorShare": "{days} Tage statt der {accrued} angesammelten Tage: anteilig für die vollen Beschäftigungsmonate, {minimum}",
       "cappedAtFullAllowance": "auf den vollen Anspruch begrenzt",
       "convertedSummary": "{allowance} Tage: {conversion}",
+      "customAllowanceRaised": "individueller Anspruch von {custom} Tagen angehoben auf den {minimum}",
+      "customBelowMinimum": "Unter {minimum} von {floor} Tagen. Speichern ist möglich, der Saldo verwendet aber {floor} Tage.",
+      "customBelowMinimumAccrual": "Unter {minimum} von {floor} Tagen. Speichern ist möglich, der Person stehen aber weiterhin {floor} Tage zu.",
+      "datePeriod": "{start} bis {end}",
       "employmentMonths": "{months, plural, one {# voller Beschäftigungsmonat} other {# volle Beschäftigungsmonate}}",
+      "floorCheckedOnSave": "Der gesetzliche Mindestanspruch wird beim Speichern geprüft.",
       "lastWorkingDay": "letzter Arbeitstag {date}",
+      "minimumProrated": "anteilig {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "anteilig über {employments} Beschäftigungen = {result}",
+      "minimumProratedHalfDay": "{exact}, aufgerundet auf {days} Tage (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} Tage",
+      "minimumRetained": "{minimum}, das Jahr behält den vollen Mindestanspruch von {days} Tagen",
       "notEmployed": "{allowance} von {fullAllowance} Tagen: nicht beschäftigt im Jahr {year}",
       "overdrawn": "{days, plural, one {# Tag überzogen} other {# Tage überzogen}}",
       "overdrawnHint": "Urlaub über den Anspruch hinaus genommen. Dient nur zur Information: Es wird nichts abgezogen.",
+      "policyMinimumPeriod": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG) vom {start} bis {end}: {days} Tage im Jahr",
+      "policyStatutoryMinimum": "gesetzlichen Mindesturlaub (§ 3 BUrlG, Urlaubsrichtlinie) = {days} Tage",
+      "policyStatutoryMinimumDated": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG) an den für deutsche Urlaubsregeln bestimmten Tagen {periods}: {days} Tage",
       "proratedSummary": "{allowance} von {fullAllowance} Tagen, anteilig: {details}",
+      "savedBelowMinimum": "Der gespeicherte individuelle Anspruch liegt unter dem gesetzlichen Mindestanspruch; der Saldo verwendet den Mindestanspruch.",
       "started": "begonnen am {date}",
       "statutoryMinimumApplies": "es gilt der gesetzliche Mindestanspruch",
+      "statutoryMinimumName": "dem gesetzlichen Mindesturlaub (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; über das Jahr gewichtet = {days} Tage",
+      "weightedMinimumEmployment": "{periods}; über die Beschäftigung gewichtet = {days} Tage",
       "workingDaysPerWeek": "{days, plural, one {# Arbeitstag pro Woche} other {# Arbeitstage pro Woche}}",
       "workingWeekConversion": "{reference} Referenztage umgerechnet in {weeks}",
-      "workingWeekPeriod": "{week} von {start} bis {end}"
+      "workingWeekPeriod": "{week} von {start} bis {end}",
+      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage",
+      "youthMinimumName": "dem Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) nicht geprüft: Es ist kein Geburtsdatum hinterlegt. Bitte ergänzen, falls die Person unter 18 sein könnte.",
+      "youthMinimumPeriod": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) vom {start} bis {end}: {werktage} Werktage bei {week} = {days} Tage im Jahr"
     },
     "validate": "Validieren",
     "validationError": "Validierungsfehler",
@@ -2407,6 +2434,7 @@
       "accessPayrollOfficers": "Lohnbuchhaltungszugriff (Ihre Arbeitszeiten und Abwesenheiten, exportiert für die Lohnabrechnung):",
       "accessPayrollTeam": "Ihr Team",
       "accessPersonnelFileOfficers": "Personalaktenbeauftragte (die Dokumente in Ihrer Personalakte dieser Kategorien):",
+      "accessSevereDisabilityStatus": "Schwerbehindertenstatus, neben Inhabern und Administratoren (die Zeiträume einer anerkannten Schwerbehinderung, falls für Sie welche erfasst sind):",
       "accessTitle": "Wer auf Ihre Daten zugreifen kann",
       "category": {
         "absences": "Ihre Abwesenheiten, Urlaubsansprüche und Urlaubsanpassungen.",
@@ -2455,6 +2483,29 @@
             "startPeriod": "Zu welchem Teil des ersten Tages Sie abwesend sind: full_day (ganztägig), am (vormittags) oder pm (nachmittags).",
             "status": "Gibt an, ob die Abwesenheit ausstehend, genehmigt oder abgelehnt ist.",
             "summary": "Ihre Abwesenheiten wie Urlaub, Krankheit oder Homeoffice mitsamt Genehmigungsstatus."
+          },
+          "severeDisabilityAlreadyGranted": {
+            "days": "Die in diesem Jahr bereits gewährten Tage.",
+            "leaveYear": "Das Urlaubsjahr (Kalenderjahr), für das die Angabe gilt.",
+            "summary": "Die Tage Zusatzurlaub wegen Schwerbehinderung, die laut Personalabteilung in Ihrem individuellen Urlaubsanspruch oder in manuellen Anpassungen eines Urlaubsjahres bereits enthalten sind. Sie werden vom Zusatzurlaub dieses Jahres abgezogen, damit er nicht doppelt gewährt wird."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Die Tage Zusatzurlaub, die das Jahr bereits enthielt, einschließlich früherer Entscheidungen.",
+            "decidedAt": "Wann entschieden wurde (UTC).",
+            "decidedBy": "Wer entschieden hat.",
+            "decision": "restored: Die Tage wurden Ihrem Urlaub gutgeschrieben; not_restored: Die Personalabteilung hat begründet, warum nicht.",
+            "derivedDays": "Die Tage Zusatzurlaub, die der erfasste Status für dieses Jahr ergibt.",
+            "differenceDays": "Die Tage, über die entschieden wurde.",
+            "earningYear": "Das abgeschlossene Urlaubsjahr, zu dem der Zusatzurlaub gehört.",
+            "reasonCode": "Warum keine Tage nachgewährt wurden: granted_outside_z8 (bereits außerhalb von Z8 gewährt oder ausgeglichen), status_not_confirmed (Status für diesen Zeitraum nicht bestätigt) oder earlier_entry_corrected (Korrektur eines früheren Eintrags); leer bei einer Nachgewährung.",
+            "restoredDays": "Die nachgewährten Tage; 0, wenn keine nachgewährt wurden.",
+            "restoredIntoYear": "Das Urlaubsjahr, in dem die nachgewährten Tage genommen werden können; leer, wenn keine nachgewährt wurden.",
+            "summary": "Entscheidungen der Personalabteilung über Zusatzurlaub (§ 208 SGB IX) eines Urlaubsjahres, das schon abgeschlossen war, als Ihr Status dafür erfasst wurde: ob die zusätzlichen Tage für dieses Urlaubsjahr nachgewährt wurden."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Die Zeiträume, in denen die Personalabteilung Ihre anerkannte Schwerbehinderung (§ 208 SGB IX) erfasst hat, die Anspruch auf Zusatzurlaub gibt. Gespeichert sind nur Daten: kein Grad der Behinderung, keine Diagnose und kein Dokument.",
+            "validFrom": "Der erste Tag, ab dem der Status gilt (JJJJ-MM-TT).",
+            "validUntil": "Der letzte Tag, an dem der Status gilt (JJJJ-MM-TT); leer, solange kein Ende bekannt ist."
           },
           "shared": {
             "year": "Das Urlaubsjahr."
@@ -3813,6 +3864,9 @@
     "alt": "Benutzer-Avatar"
   },
   "vacationBalance": {
+    "additionalLeave": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten",
+    "additionalLeaveAlreadyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten; {granted} Tage davon sind bereits Teil des Urlaubsanspruchs oder der Anpassungen",
+    "additionalLeavePartlyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten. Ein Teil dieses Zusatzurlaubs ist bereits in Ihrem Urlaubsanspruch oder Ihren Anpassungen enthalten.",
     "conflictingPolicies": "Widersprüchliche Urlaubsrichtlinien",
     "missingPolicy": "Fehlende Urlaubsrichtlinie",
     "previouslyTaken": "Enthält {days} bereits vor der Erfassung genommene Tage",
