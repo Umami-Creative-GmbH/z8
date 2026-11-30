@@ -52,7 +52,8 @@ export interface StatutoryFindingAdminDetail {
 
 /**
  * Acknowledgement status attached by `attachAcknowledgementStates`, or by a contributor that judges
- * it beyond the fingerprint (Minijob months); the seam keeps an attached one.
+ * it beyond the fingerprint (Minijob months); the seam keeps an attached one. A maternity finding nothing
+ * acknowledges (`acknowledgementKind` null) has one while an authority's authorization covers it (#2121).
  */
 export interface StatutoryFindingAcknowledgement {
 	readonly status: "none" | "current" | "stale";

@@ -40,6 +40,7 @@ import {
 	employee,
 	employeeDocument,
 	contractReviewAcknowledgement,
+	employeeMaternityAuthorization,
 	employeeMaternityEveningEnding,
 	employeeMaternityProtection,
 	employeeMaternityWillingnessEvent,
@@ -235,10 +236,11 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
 	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
-	// Evening, Sunday and holiday exceptions (#2119, #2120): an id only, and her export holds what it names.
+	// Evening, Sunday and holiday exceptions (#2119, #2120) and authorizations (#2121): an id only, and her export holds what it names.
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_VOIDED,
 	// Severe disability periods (#2138): dates only, of the employee's own record.
 	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
 	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
@@ -632,6 +634,11 @@ function ownedRecordSources(
 			id: employeeMaternityEveningEnding.id,
 			owner: employeeMaternityEveningEnding.employeeId,
 			organizationId: employeeMaternityEveningEnding.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityAuthorization, {
+			id: employeeMaternityAuthorization.id,
+			owner: employeeMaternityAuthorization.employeeId,
+			organizationId: employeeMaternityAuthorization.organizationId,
 		}),
 	];
 }

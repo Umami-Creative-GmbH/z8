@@ -2633,6 +2633,13 @@
       "when": 1817222400000,
       "tag": "0375_maternity_night_work",
       "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1817308800000,
+      "tag": "0376_maternity_authorization",
+      "breakpoints": true
     }
   ]
 }

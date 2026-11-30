@@ -532,7 +532,8 @@ An org admin's acknowledgement that lets a §§ 5–6 or § 4 breach be publishe
   ground, and no unacceptable lone work; it stops applying for a week in which Z8 finds no
   work-free substitute day.
 - § 29 Abs. 3 authorization (overtime past § 4 limits, night work 22:00 to 06:00): the admin records
-  the authority, the decision date and its validity; it covers only shifts inside that validity.
+  the authority, the decision date and its validity; it covers only shifts inside that validity. It is
+  a record for the employee, not acknowledged shift by shift (see Authorization).
 Nothing acknowledges a work-ban period (only willingness lifts a waivable one) or the 11-hour rest.
 
 **Maternity working-time limits** (§ 4):
@@ -600,7 +601,7 @@ which planners read, consider every draft.
 No work from 20:00 to 06:00 on the days of a limits period, as wall times of the organization's calendar
 zone (like the other limits, at clock-out too), in real time across a DST change. It is judged in two
 parts, each a finding of its own: **evening work** from 20:00 to 22:00, which the § 28 exception may
-allow, and **night work** from 22:00 to 06:00, which nothing acknowledges (a § 29 authorization may cover
+allow, and **night work** from 22:00 to 06:00, which nothing acknowledges (an authorization may cover
 it, #2121). Of a night shift into or out of the period only the hours on its days count. The whole time
 between start and end counts, breaks included: where one lies is not known. A finding is about a shift
 with the work recorded for it, or about work without a shift; it blocks publication while time still
@@ -662,6 +663,28 @@ restricted surface, as a conflict of the planned work that takes it (in the find
 the window), never of the acknowledged work, which blocks for them only as it would without an acknowledgement: outside the acknowledged work's own days nothing else would show
 that an acknowledgement exists. Work recorded anyway leaves the shift a finding; a week already without one does not
 lock its other shifts. Clock-out warns also where the closed work, beyond what was planned, takes the day of other acknowledged work.
+
+**Authorization** (§ 29 Abs. 3, #2121):
+Statutory context (voided, never edited) an org admin records for an employee with a limits period: what the
+authority allows (**overtime**, **night work** or both), the authority's name, the day of its decision (not
+after today) and the validity, first and last day in the organization's calendar, starting no earlier than
+the decision and at most 731 days. No reason, certificate or note. Z8 does not check the conditions of
+§ 29, which the authority did, nor any figure its decision sets.
+It covers work that lies whole in its validity: every protected local day the work touches, with the whole shift
+while any of it is still planned. A night shift over the validity's first or last midnight is not
+covered, nor partly. Days without protection need none; successive authorizations of the same scope join
+where no day is missing between them. Each scope covers its own limits:
+- **Night work** covers the time from 22:00 to 06:00 of § 5. Evening work from 20:00 to 22:00 has the § 28 exception
+  alone, so a shift from 19:00 to 23:00 needs both, and either covers nothing of the other.
+- **Overtime** covers the daily and the 14-day limit, under 18 too (JArbSchG still runs), and the monthly
+  average. A breach is covered whole or not at all: by the work of the day judged, all of it; the month by the
+  protected days counted.
+Nothing covers a work ban, the rest, or Sundays and holidays. What is covered conflicts with nothing: not for
+planners, Staffing, clock-out or the review, where it needs nothing either. A breach it allowed is no prior one for the publish
+guards: an edit out of the validity is refused, also with less work, as nothing can be acknowledged for it.
+**Expiry**: work after the last day is not covered. When the authority ends it earlier, the record is voided and one with
+the shorter validity recorded, which keeps the work done in it covered. Published shifts become findings and stay
+published.
 
 **Maternity retention**:
 An employee's protection records, willingness events, acknowledgements and authorizations are kept
@@ -741,6 +764,10 @@ takes part in that week. It names what takes the day (`substituteDayTakenBy`) an
 work (`subjectWithheld`) or, of work done, its block (`blocksForSubstituteDayAlone`); `documentedBy` matches what is acknowledged to recorded work whatever shift it belongs to now; `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
 `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
 whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
+**Authorizations** (#2121) are stored in `employee_maternity_authorization` (migration 0376, void-only) and
+written by `maternity/authorization-records.ts` through `record-write.ts`. `authorization.ts` (pure) says whether
+they cover days; the § 4 and night rules attach it as a `current` acknowledgement state to a finding without
+an acknowledgement kind (`isAuthorizedWorkRestriction`), which the seam lifts like an acknowledged one.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

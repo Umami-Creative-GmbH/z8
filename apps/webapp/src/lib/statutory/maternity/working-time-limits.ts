@@ -20,7 +20,8 @@
  *
  * Every rule is a function in `rules`, with its operative limit in `work-restriction.ts`; night work
  * (§ 5, #2119), judged shift by shift, is in `night-work.ts`. Apart from the month's, a breach is one finding on each
- * piece of work of the day, critical and not acknowledgeable; only planned work blocks publication.
+ * piece of work of the day, critical and not acknowledgeable; only planned work blocks publication. An
+ * authorization for overtime covers a breach of hours (`authorization.ts`, #2121), never of the rest.
  */
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
@@ -34,6 +35,7 @@ import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { isMinorOn } from "../youth/age";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+import { authorizationOn, type MaternityAuthorization } from "./authorization";
 
 export const MATERNITY_DAILY_HOURS_KIND = "muschg_daily_hours";
 export const MATERNITY_14_DAY_HOURS_KIND = "muschg_14_day_hours";
@@ -111,6 +113,8 @@ interface Breach {
 	readonly work: readonly LocatedWork[];
 	/** The time in which work breaks the limit; left out for a month, which blocks nothing. */
 	readonly during?: { readonly start: Instant; readonly end: Instant };
+	/** The days an overtime authorization must be valid on; left out: none covers the breach. */
+	readonly overtimeOn?: readonly string[];
 	/** Days whose work the breach depends on, or would if there were any. */
 	readonly involves: ReadonlySet<string>;
 	/** Exact, in milliseconds. */
@@ -134,6 +138,8 @@ interface Facts {
 	readonly isMinor: (day: string) => boolean;
 	readonly limitsOn: (day: string) => MaternityLimits | null;
 	readonly weeklyMinutesOn: WeeklyMinutesOn;
+	/** The local days of a piece of work, and of the shift whose planned time it still is. */
+	readonly scheduledDaysOf: (piece: LocatedWork) => readonly string[];
 }
 
 const MILLISECONDS_PER_MINUTE = 60_000;
@@ -231,6 +237,7 @@ function dailyHours(facts: Facts): Breach[] {
 				day,
 				work,
 				during: facts.instantsOf(day),
+				overtimeOn: work.flatMap(facts.scheduledDaysOf),
 				involves: touchedDays(work),
 				actual,
 				limit,
@@ -261,6 +268,7 @@ function fourteenDayHours(facts: Facts): Breach[] {
 				day,
 				work,
 				during: facts.instantsOf(day),
+				overtimeOn: work.flatMap(facts.scheduledDaysOf),
 				involves: touchedDays(inWindow),
 				actual,
 				limit,
@@ -329,6 +337,13 @@ export function stillScheduledOf(
 ): { readonly start: Instant; readonly end: Instant } | null {
 	if (piece.recorded) return null;
 	return piece.inProgress ? (piece.stillScheduled ?? null) : piece;
+}
+
+/** The time of a piece of work, and that of its whole shift while some of it is still planned. */
+export function scheduledSpansOf(
+	piece: YouthWorkInterval,
+): readonly { readonly start: Instant; readonly end: Instant }[] {
+	return piece.plannedShift && stillScheduledOf(piece) ? [piece, piece.plannedShift] : [piece];
 }
 
 function isScheduledDuring(piece: YouthWorkInterval, during: Breach["during"]): boolean {
@@ -460,6 +475,7 @@ function monthlyAverage(facts: Facts): Breach[] {
 				day: `${month}-01`,
 				month,
 				work,
+				overtimeOn: days,
 				involves: touchedDays(work),
 				actual,
 				limit: Math.floor(contractual / DAYS_PER_WEEK),
@@ -498,6 +514,8 @@ export function workingTimeFindingsOf(input: {
 	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
 	/** Left out: no month is judged. */
 	readonly weeklyMinutesOn?: WeeklyMinutesOn;
+	/** The active authorizations (#2121); left out: none. */
+	readonly authorizations?: readonly MaternityAuthorization[];
 	/** Organization-local days judged, `[start, endExclusive)`: report what work on them helps cause. */
 	readonly judged: { readonly start: string; readonly endExclusive: string };
 }): StatutoryFinding<MaternityWorkingTimeKind>[] {
@@ -531,6 +549,13 @@ export function workingTimeFindingsOf(input: {
 		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
 		limitsOn: (day) => input.limitsOn(parsePlainDate(day)),
 		weeklyMinutesOn: input.weeklyMinutesOn ?? (() => undefined),
+		scheduledDaysOf: (piece) =>
+			scheduledSpansOf(piece).flatMap(({ start, end }) =>
+				daysBetween(
+					plainDateAt(start, input.timezone),
+					plainDateAt(end.subtract({ nanoseconds: 1 }), input.timezone),
+				),
+			),
 	};
 	const isJudged = (day: string) => day >= input.judged.start && day < input.judged.endExclusive;
 
@@ -544,6 +569,11 @@ export function workingTimeFindingsOf(input: {
 			const recordIds = input.periods
 				.filter((period) => period.startsOn < periodEnd && breach.day <= period.endsOn)
 				.map((period) => period.id);
+			const authorization = authorizationOn(
+				input.authorizations ?? [],
+				"overtime",
+				(breach.overtimeOn ?? []).filter(facts.isLimited),
+			);
 			return subjectsOf(breach).map(
 				({ subjectKey, blocksPublication }): StatutoryFinding<MaternityWorkingTimeKind> => ({
 					// A shift through two days may break a limit on each.
@@ -573,7 +603,9 @@ export function workingTimeFindingsOf(input: {
 						limit: breach.limit,
 						evidence: [...breach.evidence],
 					}),
+					// Nothing acknowledges it; an overtime authorization covers the breach whole (#2121).
 					acknowledgementKind: null,
+					...(authorization ? { acknowledgement: authorization } : {}),
 					blocksPublication,
 				}),
 			);

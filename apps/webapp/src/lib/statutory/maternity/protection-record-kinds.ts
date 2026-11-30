@@ -26,6 +26,11 @@ export type MaternityWillingnessProvenance = (typeof maternityWillingnessProvena
 export const maternityEveningEndingKinds = ["refusal", "provisional_prohibition"] as const;
 export type MaternityEveningEndingKind = (typeof maternityEveningEndingKinds)[number];
 
+/** Longest validity of an authority's authorization (#2121), as long as a limits period may be. */
+export const MATERNITY_AUTHORIZATION_MAX_DAYS = 731;
+/** Longest name of the authority. */
+export const MATERNITY_AUTHORITY_MAX_LENGTH = 200;
+
 /**
  * The grounds of § 10 ArbZG that allow work on Sundays and public holidays (§ 6 Abs. 1 Satz 2 Nr. 2
  * MuSchG, #2120): the numbers of its Abs. 1, and its Abs. 2 to 4. An org admin names one; nothing else

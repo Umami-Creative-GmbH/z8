@@ -18,7 +18,7 @@
  * personal details module (`employment-personal-details.ts`). The emergency
  * contacts and private phone number (#2111), likewise in full, read through
  * the emergency contacts module (`employment-emergency-contacts.ts`). The
- * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself, and the evening, Sunday and holiday exceptions (#2119, #2120)
+ * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself, and the evening, Sunday and holiday exceptions (#2119, #2120) and authorizations (#2121)
  * (`employment-maternity-protection.ts`).
  *
  * Assignments that reach the employee through a team or the organization
@@ -86,6 +86,7 @@ import {
 	workPolicy,
 } from "@/db/schema";
 import { readEmergencyContactsForExport } from "@/lib/organization/emergency-contacts/export-read";
+import { readMaternityAuthorizationsForExport } from "@/lib/statutory/maternity/authorization-records";
 import { readEveningEndingsForExport } from "@/lib/statutory/maternity/evening-exception-endings";
 import { readEveningExceptionsForExport } from "@/lib/statutory/maternity/evening-exception-review";
 import { readSundayHolidayExceptionsForExport } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
@@ -112,6 +113,8 @@ import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-e
 import {
 	eveningExceptionParts,
 	eveningExceptionUserIds,
+	maternityAuthorizationPart,
+	maternityAuthorizationUserIds,
 	maternityProtectionPart,
 	maternityProtectionUserIds,
 	maternityWillingnessPart,
@@ -702,6 +705,7 @@ async function collectEmployment(
 		exceptions: await readEveningExceptionsForExport(database, scope),
 		endings: await readEveningEndingsForExport(database, scope),
 	};
+	const maternityAuthorizations = await readMaternityAuthorizationsForExport(database, scope);
 	const sundayHolidayExceptions = await readSundayHolidayExceptionsForExport(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
@@ -712,6 +716,7 @@ async function collectEmployment(
 			...emergencyContactsUserIds(emergencyContacts),
 			...maternityProtectionUserIds(maternityProtection),
 			...eveningExceptionUserIds(eveningExceptions),
+			...maternityAuthorizationUserIds(maternityAuthorizations),
 			...sundayHolidayExceptions.map((exception) => exception.acknowledgedBy),
 			...departureEvents.map((row) => row.actorUserId),
 			...memberships.map((row) => row.createdBy),
@@ -919,6 +924,7 @@ async function collectEmployment(
 			maternityWillingnessPart(maternityProtection, byUser),
 			...eveningExceptionParts(eveningExceptions, byUser),
 			sundayHolidayExceptionPart(sundayHolidayExceptions, byUser),
+			maternityAuthorizationPart(maternityAuthorizations, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

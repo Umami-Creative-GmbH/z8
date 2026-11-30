@@ -4,7 +4,7 @@
  *
  * Two kinds, so that an exception covers exactly its hours: **evening work** from 20:00 to 22:00, which
  * the exception of § 28 may allow (`evening-exception.ts`), and **night work** from 22:00 to 06:00,
- * which no acknowledgement covers (a § 29 authorization will, #2121). A shift in both is two findings.
+ * which no acknowledgement covers (an authorization for night work does, `authorization.ts`, #2121). A shift in both is two findings.
  *
  * The hours are wall times of the organization's calendar zone, the zone shifts are planned in, as for
  * the other maternity limits; time is real elapsed time, so a DST change counts the hours really
@@ -27,6 +27,7 @@ import {
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+import { authorizationOn, type MaternityAuthorization } from "./authorization";
 import {
 	coveredMinutes,
 	exceptionInputsOf,
@@ -35,7 +36,7 @@ import {
 	type WorkSpan,
 	workBySubject,
 } from "./work-spans";
-import { type LimitsPeriod, stillScheduledOf } from "./working-time-limits";
+import { type LimitsPeriod, scheduledSpansOf, stillScheduledOf } from "./working-time-limits";
 
 export const MATERNITY_EVENING_WORK_KIND = "muschg_evening_work";
 export const MATERNITY_NIGHT_WORK_KIND = "muschg_night_work";
@@ -69,9 +70,14 @@ interface NightWorkInput {
 	readonly intervals: readonly YouthWorkInterval[];
 	/** Null on a day a baseline is missing: it is not judged. */
 	readonly hoursOn: (day: PlainDate) => NightHours | null;
+	/** The active authorizations (#2121); left out: none. */
+	readonly authorizations?: readonly MaternityAuthorization[];
 	/** Organization-local days judged, `[start, endExclusive)`: report work touching them. */
 	readonly judged: { readonly start: string; readonly endExclusive: string };
 }
+
+const isLimited = (input: NightWorkInput, day: string) =>
+	input.periods.some((period) => period.startsOn <= day && day <= period.endsOn);
 
 /** The hours of a kind inside `span`, on the days of a limits period. */
 function forbiddenSpans(
@@ -82,9 +88,7 @@ function forbiddenSpans(
 	const { timezone } = input;
 	return localDaysOf(span, timezone).flatMap((day) => {
 		const date = day.toString();
-		const hours = input.periods.some((period) => period.startsOn <= date && date <= period.endsOn)
-			? input.hoursOn(day)
-			: null;
+		const hours = isLimited(input, date) ? input.hoursOn(day) : null;
 		if (!hours) return [];
 		const bounds = localDayRange(date, timezone);
 		const minute = (value: number) => localMinute(day, value, timezone);
@@ -131,6 +135,14 @@ export function nightWorkFindingsOf(
 			start: ownDays[0].toString(),
 			endExclusive: ownDays[ownDays.length - 1].add({ days: 1 }).toString(),
 		};
+		const authorization = authorizationOn(
+			input.authorizations ?? [],
+			"night_work",
+			pieces
+				.flatMap(scheduledSpansOf)
+				.flatMap((span) => localDaysOf(span, input.timezone).map(String))
+				.filter((day) => isLimited(input, day)),
+		);
 		return ([MATERNITY_EVENING_WORK_KIND, MATERNITY_NIGHT_WORK_KIND] as const).flatMap(
 			(kind): StatutoryFinding<MaternityNightWorkKind>[] => {
 				const spans = pieces.flatMap((piece) => forbiddenSpans(input, kind, piece));
@@ -184,6 +196,7 @@ export function nightWorkFindingsOf(
 									night: spans.map((span) => [span.start, span.end]),
 								}),
 						acknowledgementKind: evening ? "maternity_evening_exception" : null,
+						...(!evening && authorization ? { acknowledgement: authorization } : {}),
 						blocksPublication: pieces.some((piece) => {
 							const ahead = stillScheduledOf(piece);
 							return ahead !== null && forbiddenSpans(input, kind, ahead).length > 0;

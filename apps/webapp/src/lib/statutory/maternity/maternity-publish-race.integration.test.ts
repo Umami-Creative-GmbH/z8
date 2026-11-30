@@ -29,6 +29,7 @@ import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { statutoryBlockingScheduleContributors } from "../scheduling/contributors";
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
+import { recordMaternityAuthorization, voidMaternityAuthorization } from "./authorization-records";
 import { recordEveningEnding } from "./evening-exception-endings";
 import { acknowledgeEveningException, listEveningExceptions } from "./evening-exception-review";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
@@ -377,6 +378,81 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			expect(await shiftRow(id)).toMatchObject({ status: "published" });
 			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
 			expect(items).toMatchObject([{ subjectKey: `shift:${id}`, ended: true }]);
+		});
+	});
+
+	describe("a voided authorization (#2121)", () => {
+		const authorized = async () => {
+			clock.now = NOW.toString();
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const { id: authorizationId } = await recordMaternityAuthorization(db, {
+				...scope,
+				coversOvertime: false,
+				coversNightWork: true,
+				authority: "Bezirksregierung",
+				decidedOn: "2027-01-20",
+				validFrom: "2027-03-01",
+				validUntil: "2027-03-31",
+			});
+			const id = await shift("2027-03-05", "draft");
+			await admin.query("update shift set start_time = '22:00', end_time = '23:00' where id = $1", [
+				id,
+			]);
+			return { id, revoke: () => voidMaternityAuthorization(db, { ...scope, authorizationId }) };
+		};
+		afterEach(() => {
+			clock.now = null;
+		});
+
+		it("holds up a publication, which is then refused", async () => {
+			const { id, revoke } = await authorized();
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const recording = revoke();
+				await waitingFor("audit_log");
+				outcome = publish();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await recording;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			expect(await shiftRow(id)).toMatchObject({ status: "draft" });
+		});
+
+		it("waits for a publication, whose shift stays published", async () => {
+			const { id, revoke } = await authorized();
+			const release = await holdWritesTo("shift");
+			let outcome: Promise<Outcome>;
+			let recording: Promise<unknown>;
+			try {
+				outcome = publish();
+				await waitingFor("shift");
+				recording = revoke();
+				expect(await Promise.race([finished(recording), waitingFor("advisory")])).toBe("waiting");
+				await release();
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Success" });
+			await recording;
+			expect(await shiftRow(id)).toMatchObject({ status: "published" });
 		});
 	});
 

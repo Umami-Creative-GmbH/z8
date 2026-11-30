@@ -483,6 +483,52 @@ export const employeeMaternityEveningEnding = pgTable(
 	],
 );
 
+/**
+ * The authority's time-limited authorizations (#2121, § 29 Abs. 3 MuSchG, migration 0376) for overtime
+ * and night work from 22:00 to 06:00, inclusive days in the organization's calendar. Voided, never
+ * edited; no reason and no note.
+ */
+export const employeeMaternityAuthorization = pgTable(
+	"employee_maternity_authorization",
+	{
+		...contextColumns,
+		coversOvertime: boolean("covers_overtime").notNull(),
+		coversNightWork: boolean("covers_night_work").notNull(),
+		authority: text("authority").notNull(),
+		decidedOn: date("decided_on", { mode: "string" }).notNull(),
+		validFrom: date("valid_from", { mode: "string" }).notNull(),
+		validUntil: date("valid_until", { mode: "string" }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_authorization_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.validFrom,
+		),
+		...contextForeignKeys("employee_maternity_authorization", table),
+		check(
+			"employee_maternity_authorization_scope_check",
+			sql`"covers_overtime" OR "covers_night_work"`,
+		),
+		check(
+			"employee_maternity_authorization_authority_check",
+			sql`length(btrim("authority")) BETWEEN 1 AND 200`,
+		),
+		check(
+			"employee_maternity_authorization_dates_check",
+			sql`"valid_from" >= "decided_on" AND "valid_until" >= "valid_from"`,
+		),
+		check(
+			"employee_maternity_authorization_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
 export type EmployeeMaternityProtection = typeof employeeMaternityProtection.$inferSelect;
 
 export type OrganizationStatutoryPreference = typeof organizationStatutoryPreference.$inferSelect;

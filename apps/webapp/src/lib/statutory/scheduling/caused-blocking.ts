@@ -9,6 +9,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { apprenticeReleaseScopeOf } from "../apprenticeship/release-conflict-contributor";
 import type { StatutoryFinding } from "../finding";
 import { youthBreachScopeOf } from "../youth/youth-findings";
+import { isAuthorizedWorkRestriction } from "../maternity/work-restriction";
 import { MATERNITY_REST_KIND, maternityBreachScopeOf } from "../maternity/working-time-limits";
 import { deepensBreachedLimit } from "./evaluate";
 
@@ -42,19 +43,24 @@ export function breachScopeOf(
  * blocking: the change makes that acknowledgement stale, and the new state cannot be acknowledged
  * before it is saved. Not so where the change leaves it no exception at all (#2120: it takes the week's
  * substitute day): nothing can be acknowledged afterwards either, so that is a breach it causes; a
- * week that had none before loses nothing, also where no planned work blocked yet.
+ * week that had none before loses nothing, also where no planned work blocked yet. Nor does a breach an
+ * authority's authorization allowed (#2121) excuse one outside it: nothing acknowledges that.
  */
 function sameScope(prior: StatutoryFinding, finding: StatutoryFinding, scope: string): boolean {
 	return (
 		((prior.blocksPublication ?? false) ||
 			(finding.exceptionUnavailable
 				? (prior.exceptionUnavailable ?? false)
-				: (prior.publicationBlockLifted ?? false))) &&
+				: wasAcknowledged(prior))) &&
 		prior.severity === finding.severity &&
 		(prior.summary.tier ?? null) === (finding.summary.tier ?? null) &&
 		breachScopeOf(prior) === scope
 	);
 }
+
+/** Whether `prior`'s block was lifted by an acknowledgement, not by an authorization (#2121). */
+const wasAcknowledged = (prior: StatutoryFinding) =>
+	(prior.publicationBlockLifted ?? false) && !isAuthorizedWorkRestriction(prior);
 
 /**
  * Whether work already done had no substitute day before the change either (#2120): its week tells, also

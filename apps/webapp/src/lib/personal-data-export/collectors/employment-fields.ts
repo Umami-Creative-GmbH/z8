@@ -1324,6 +1324,54 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				),
 			},
 		},
+		maternity_authorizations: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityAuthorizations.summary",
+				"The authority's time-limited authorizations for overtime or night work that an organization admin recorded for you.",
+			),
+			fields: {
+				covers_overtime: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.coversOvertime",
+					"Whether it allows overtime.",
+				),
+				covers_night_work: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.coversNightWork",
+					"Whether it allows work between 22:00 and 06:00.",
+				),
+				authority: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.authority",
+					"The authority that decided.",
+				),
+				decided_on: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.decidedOn",
+					"The day of its decision.",
+				),
+				valid_from: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.validFrom",
+					"The first day it is valid.",
+				),
+				valid_until: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.validUntil",
+					"The last day it is valid.",
+				),
+				created_at: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.createdAt",
+					"When it was recorded.",
+				),
+				created_by: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.createdBy",
+					"Who recorded it.",
+				),
+				voided_at: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.voidedAt",
+					"When it was voided, if it was. It no longer applies.",
+				),
+				voided_by: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.voidedBy",
+					"Who voided it.",
+				),
+			},
+		},
 		private_phone_number: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",

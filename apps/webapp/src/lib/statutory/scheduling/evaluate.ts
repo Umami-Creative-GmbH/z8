@@ -237,16 +237,20 @@ export async function addedStatutoryScheduleFindings(
 				{ ...request, comparedProposedShifts: proposedShifts },
 				contributors,
 			)
-		).map((finding) => {
-			const projected = toStatutoryComplianceFinding(finding);
-			return [
-				statutoryFindingChangeKey(projected),
-				isWorkRestrictionFinding(finding) ? finding : projected,
-			] as const;
-		}),
+		)
+			.filter((finding) => !isLiftedWorkRestriction(finding))
+			.map((finding) => {
+				const projected = toStatutoryComplianceFinding(finding);
+				return [
+					statutoryFindingChangeKey(projected),
+					isWorkRestrictionFinding(finding) ? finding : projected,
+				] as const;
+			}),
 	);
 	const proposed = await runContributors(reader, { ...request, proposedShifts }, contributors);
 	for (const finding of proposed) {
+		// An authorization covers the proposed work too (#2121): it conflicts with nothing.
+		if (isLiftedWorkRestriction(finding)) continue;
 		const projected = toStatutoryComplianceFinding(finding);
 		const before = baseline.get(statutoryFindingChangeKey(projected));
 		// A work restriction's projection names its limit only: whether the proposal deepens it is

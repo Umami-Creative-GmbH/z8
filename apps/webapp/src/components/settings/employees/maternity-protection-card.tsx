@@ -24,6 +24,7 @@ import { formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { MaternityWorkBanKind } from "@/lib/statutory/maternity/protection-record-kinds";
 import type { MaternityProtectionRecordView } from "@/lib/statutory/maternity/protection-records";
+import { MaternityAuthorizationsSection } from "./maternity-authorizations-section";
 import { MaternityEveningEndingsSection } from "./maternity-evening-endings-section";
 import { MaternityWillingnessSection } from "./maternity-willingness-section";
 
@@ -32,7 +33,7 @@ type Translate = ReturnType<typeof useTranslate>["t"];
 /**
  * Maternity protection records (#2115). `employee`: an org admin records and voids an employee's
  * work-ban and limits periods (#2117; dates only: no note, no reason, no health detail) and attests
- * willingness in a waivable work ban (#2116), and records what ends the evening exception (#2119). `self`: the employee reads her own records and declares or revokes her
+ * willingness in a waivable work ban (#2116), and records what ends the evening exception (#2119) and the authority's authorizations (#2121). `self`: the employee reads her own records and declares or revokes her
  * willingness; nothing when she has none.
  */
 type MaternityProtectionCardProps =
@@ -149,10 +150,16 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 				)}
 				{props.view === "employee" &&
 				records.some((record) => record.recordKind === "limits_period" && !record.voidedAt) ? (
-					<MaternityEveningEndingsSection
-						organizationId={props.organizationId}
-						employeeId={props.employeeId}
-					/>
+					<>
+						<MaternityEveningEndingsSection
+							organizationId={props.organizationId}
+							employeeId={props.employeeId}
+						/>
+						<MaternityAuthorizationsSection
+							organizationId={props.organizationId}
+							employeeId={props.employeeId}
+						/>
+					</>
 				) : null}
 				{props.view === "employee" ? (
 					<RecordPeriodForm organizationId={props.organizationId} employeeId={props.employeeId} />
@@ -317,7 +324,7 @@ function RecordPeriodForm({
 									: field.state.value === "limits"
 										? t(
 												"settings.maternityProtection.form.limitsGuidance",
-												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), at least 11 hours of uninterrupted rest, no work between 20:00 and 06:00, and none on Sundays and public holidays (exceptions until 22:00 and for Sundays and holidays are acknowledged in Reviews & Conflicts). Public holidays are those assigned to the employee in the holiday settings; without any, only Sundays are judged. Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
+												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), at least 11 hours of uninterrupted rest, no work between 20:00 and 06:00, and none on Sundays and public holidays (exceptions until 22:00 and for Sundays and holidays are acknowledged in Reviews & Conflicts; overtime and night work need an authorization recorded below). Public holidays are those assigned to the employee in the holiday settings; without any, only Sundays are judged. Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
 											)
 										: t(
 												"settings.maternityProtection.form.waivableGuidance",

@@ -9,12 +9,15 @@ import { createTestTolgee } from "@/test/render-with-translations";
 const mocks = vi.hoisted(() => ({
 	attestWillingnessAction: vi.fn(),
 	listEveningEndingsAction: vi.fn(),
+	listMaternityAuthorizationsAction: vi.fn(async () => ({ success: true, data: [] as object[] })),
 	listMaternityProtectionRecordsAction: vi.fn(),
 	listOwnMaternityProtectionRecordsAction: vi.fn(),
 	recordEveningEndingAction: vi.fn(),
+	recordMaternityAuthorizationAction: vi.fn(),
 	recordMaternityLimitsPeriodAction: vi.fn(),
 	recordMaternityWorkBanAction: vi.fn(),
 	recordOwnWillingnessAction: vi.fn(),
+	voidMaternityAuthorizationAction: vi.fn(),
 	voidMaternityProtectionRecordAction: vi.fn(),
 	withdrawEveningEndingAction: vi.fn(),
 }));
@@ -529,5 +532,93 @@ describe("MaternityProtectionCard, what ends the evening exception (#2119)", () 
 		await screen.findByText("Working-time limits");
 		expect(screen.queryByText("Decisions on evening work")).toBeNull();
 		expect(mocks.listEveningEndingsAction).not.toHaveBeenCalled();
+	});
+});
+
+describe("MaternityProtectionCard, authorizations (#2121)", () => {
+	const limits = {
+		success: true,
+		data: [
+			{
+				id: "l1",
+				recordKind: "limits_period",
+				workBanKind: null,
+				startsOn: "2027-03-10",
+				endsOn: "2027-12-31",
+				createdAt: new Date("2027-01-01T00:00:00Z"),
+				voidedAt: null,
+				willingness: null,
+			},
+		],
+	};
+
+	it("records scope, authority, decision and validity, and voids one after a confirmation", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue(limits);
+		mocks.listEveningEndingsAction.mockResolvedValue({
+			success: true,
+			data: { timezone: "Europe/Berlin", endings: [] },
+		});
+		mocks.listMaternityAuthorizationsAction.mockResolvedValue({
+			success: true,
+			data: [
+				{
+					id: "a1",
+					coversOvertime: true,
+					coversNightWork: true,
+					authority: "Bezirksregierung",
+					decidedOn: "2027-03-01",
+					validFrom: "2027-03-15",
+					validUntil: "2027-04-15",
+					createdAt: new Date("2027-03-02T00:00:00Z"),
+					voidedAt: null,
+				},
+			],
+		});
+		mocks.recordMaternityAuthorizationAction.mockResolvedValue({
+			success: true,
+			data: { id: "a2" },
+		});
+		mocks.voidMaternityAuthorizationAction.mockResolvedValue({ success: true, data: undefined });
+		renderCard("employee");
+		const entry = (await screen.findByText("Overtime and night work")).closest("li");
+		if (!entry) throw new Error("no entry");
+		expect(entry.textContent).toContain("Bezirksregierung");
+		fireEvent.click(within(entry).getByRole("button", { name: "Void" }));
+		expect(mocks.voidMaternityAuthorizationAction).not.toHaveBeenCalled();
+		fireEvent.click(within(entry).getByRole("button", { name: "Confirm void" }));
+		await waitFor(() =>
+			expect(mocks.voidMaternityAuthorizationAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				authorizationId: "a1",
+			}),
+		);
+
+		fireEvent.click(screen.getByRole("checkbox", { name: "Night work (22:00 to 06:00)" }));
+		const enter = (label: string, value: string) =>
+			fireEvent.change(screen.getByLabelText(label), { target: { value } });
+		enter("Authority (name only)", "Gewerbeaufsicht");
+		enter("Decision date", "2027-03-05");
+		enter("Valid from", "2027-05-01");
+		enter("Valid until (last day)", "2027-05-31");
+		fireEvent.click(screen.getByRole("button", { name: "Record authorization" }));
+		await waitFor(() =>
+			expect(mocks.recordMaternityAuthorizationAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				coversOvertime: false,
+				coversNightWork: true,
+				authority: "Gewerbeaufsicht",
+				decidedOn: "2027-03-05",
+				validFrom: "2027-05-01",
+				validUntil: "2027-05-31",
+			}),
+		);
+	});
+
+	it("is not for the employee", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(limits);
+		renderCard("self");
+		await screen.findByText("Working-time limits");
+		expect(screen.queryByText("Authorizations for overtime and night work")).toBeNull();
+		expect(mocks.listMaternityAuthorizationsAction).not.toHaveBeenCalled();
 	});
 });

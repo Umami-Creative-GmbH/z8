@@ -115,6 +115,22 @@ describe("deepensBreachedLimit against several priors", () => {
 });
 
 describe("causedBlockingFindings", () => {
+	it("is caused by leaving an authorization's validity, also with no more work (#2121)", () => {
+		const hours = (overrides: Partial<StatutoryFinding> = {}) =>
+			breach("muschg_daily_hours", "x", "2027-03-02", day(600), {
+				domain: "maternity_protection",
+				...overrides,
+			});
+		const authorized = hours({
+			blocksPublication: false,
+			publicationBlockLifted: true,
+			acknowledgement: { status: "current", acknowledgedAt: null },
+		});
+		expect(causedBlockingFindings([authorized], [hours()])).toEqual([hours()]);
+		expect(causedBlockingFindings([authorized], [authorized])).toEqual([]);
+		expect(causedBlockingFindings([hours()], [hours()])).toEqual([]);
+	});
+
 	describe("work whose exception becomes unavailable (#2120)", () => {
 		const sunday = (overrides: Partial<StatutoryFinding>) =>
 			breach("muschg_sunday_holiday_work", "x", "2027-03-07", undefined, {

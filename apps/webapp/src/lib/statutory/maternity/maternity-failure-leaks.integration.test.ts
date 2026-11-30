@@ -86,6 +86,13 @@ const {
 	recordOwnWillingness,
 } = await import("./willingness-events");
 const {
+	listMaternityAuthorizations,
+	loadActiveAuthorizations,
+	readMaternityAuthorizationsForExport,
+	recordMaternityAuthorization,
+	voidMaternityAuthorization,
+} = await import("./authorization-records");
+const {
 	listEveningEndings,
 	readEveningEndingsForExport,
 	recordEveningEnding,
@@ -516,6 +523,57 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			expect(printed(harness.output)).not.toContain(work.id);
 			expect(printed(harness.output)).not.toContain(endingId);
 			expect(printed(harness.output)).not.toMatch(/2027-02-20|2027-02-24|evening_work|refusal|v1:/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable authorization (#2121)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const record = () =>
+				recordMaternityAuthorization(db, {
+					...scope,
+					coversOvertime: true,
+					coversNightWork: true,
+					authority: "Bezirksregierung Teststadt",
+					decidedOn: "2027-02-20",
+					validFrom: "2027-02-21",
+					validUntil: "2027-02-27",
+				});
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(record, "23514"), "employee_maternity_authorization");
+			const { id } = await record();
+			await whileTableMissing("employee_maternity_authorization", async () => {
+				for (const run of [
+					record,
+					() => voidMaternityAuthorization(db, { ...scope, authorizationId: id }),
+					() => listMaternityAuthorizations(db, scope),
+					() => readMaternityAuthorizationsForExport(db, scope),
+					() =>
+						loadActiveAuthorizations(db, {
+							organizationId: org.id,
+							employeeIds: [employee.employeeId],
+						}),
+				]) {
+					await refused(run, "42P01");
+				}
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(id);
+			expect(printed(harness.output)).not.toMatch(/Bezirksregierung|2027-02-2[017]/);
 		} finally {
 			clock.now = null;
 		}

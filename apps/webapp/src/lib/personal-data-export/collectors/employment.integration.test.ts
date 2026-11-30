@@ -1154,6 +1154,36 @@ describe("personal data export: Employment additions (#811 review)", () => {
 		}
 	});
 
+	it("exports the authorizations, voided ones included, in both exports (#2121)", async () => {
+		await admin.query(
+			`insert into employee_maternity_authorization
+			   (organization_id, employee_id, covers_overtime, covers_night_work, authority, decided_on,
+			    valid_from, valid_until, created_by, created_at, voided_at, voided_by)
+			 values ($1, $2, true, false, 'Bezirksregierung', '2027-02-20', '2027-03-01', '2027-03-31',
+			         't811e-olga', '2027-02-21T09:00:00Z', '2027-02-22T09:00:00Z', 't811e-olga'),
+			        ($3, $4, true, true, 'Elsewhere', '2027-02-20', '2027-03-01', '2027-03-31',
+			         't811e-olga', '2027-02-21T09:00:00Z', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_authorizations"), kind).toEqual([
+				{
+					covers_overtime: true,
+					covers_night_work: false,
+					authority: "Bezirksregierung",
+					decided_on: "2027-02-20",
+					valid_from: "2027-03-01",
+					valid_until: "2027-03-31",
+					created_at: "2027-02-21T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: "2027-02-22T09:00:00Z",
+					voided_by: "Olga Owner",
+				},
+			]);
+		}
+	});
+
 	it("exports the Sunday and public-holiday exceptions in both exports (#2120)", async () => {
 		await admin.query(
 			`insert into contract_review_acknowledgement

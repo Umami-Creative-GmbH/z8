@@ -28,6 +28,7 @@ import {
 	workIntervalsOf,
 } from "../youth/youth-intervals";
 import { loadContractualWeeklyMinutes } from "./contractual-hours";
+import { loadActiveAuthorizations } from "./authorization-records";
 import { withEveningExceptions } from "./evening-exception";
 import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
@@ -168,6 +169,12 @@ async function judge(
 	const refs = new Set(workingDay.map((piece) => piece.ref));
 	// Night work is found on the shift it belongs to.
 	const shiftRefs = new Set(workingDay.map(shiftRefOf));
+	const authorizations = (
+		await loadActiveAuthorizations(db, {
+			organizationId: input.organizationId,
+			employeeIds: limits.length > 0 ? [input.employeeId] : [],
+		})
+	).get(input.employeeId);
 	const findings: StatutoryFinding[] = [
 		...workBanFindingsOf({
 			...scope,
@@ -186,6 +193,7 @@ async function judge(
 			limitsOn: baselines.limitsOn,
 			weeklyMinutesOn: weeklyMinutes(input.employeeId),
 			intervals,
+			authorizations,
 		}).filter(
 			// The month is found on no piece of work; it is judged for the working day's days.
 			(finding) => finding.kind === MATERNITY_MONTHLY_AVERAGE_KIND || refs.has(finding.subjectKey),
@@ -195,6 +203,7 @@ async function judge(
 			periods: limits,
 			hoursOn: baselines.nightHoursOn,
 			intervals,
+			authorizations,
 		}).filter((finding) => shiftRefs.has(finding.subjectKey)),
 	];
 	const sundayHoliday = {
@@ -244,7 +253,7 @@ async function judge(
 		)
 		// Only where an exception is lost: what else is wrong with other work was told with it.
 		.map((found) => ({ ...found, onlyThroughItsWeek: true }));
-	// Work an exception covers conflicts with nothing (#2119, #2120).
+	// Work an exception or an authorization covers conflicts with nothing (#2119, #2120, #2121).
 	const restricting = [
 		...(await withEveningExceptions(
 			db,

@@ -39,6 +39,7 @@ import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
 import { isEveningExceptionFinding } from "./maternity/evening-exception";
 import { isSundayHolidayExceptionFinding } from "./maternity/sunday-holiday-exception";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
+import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
 import { loadOrganizationStatutoryPreferences } from "./preferences";
@@ -176,9 +177,13 @@ function monitorItemOf(finding: StatutoryFinding): StatutoryReviewInboxItem {
 /** A finding on an employee's terms: org admins only, so it has no projection for Scheduling. */
 const termsItemOf = (finding: StatutoryFinding) => itemOf(finding, "", "monitor");
 
-/** Findings no review list carries: they cannot be acknowledged. */
+/** Findings no review list carries: they cannot be acknowledged. What an authorization covers is none (#2121). */
 function isMonitorOnlyFinding(finding: StatutoryFinding): boolean {
-	return finding.acknowledgementKind === null && finding.severity !== "info";
+	return (
+		finding.acknowledgementKind === null &&
+		finding.severity !== "info" &&
+		!isAuthorizedWorkRestriction(finding)
+	);
 }
 
 /** Gives items without a name (read here, not by their review list) their employee's name. */

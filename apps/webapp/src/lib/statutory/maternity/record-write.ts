@@ -1,5 +1,5 @@
 /**
- * The one way protection records, willingness events and exceptions (#2119) are written: in a
+ * The one way protection records, willingness events and exceptions (#2119, #2121) are written: in a
  * transaction of their own that waits for shifts of the employee just going live
  * (`protection-lock.ts`) and commits with its audit entry or not at all. A failed query names no
  * value it bound (`value-free-failure.ts`).
@@ -44,7 +44,8 @@ export function auditEntry(
 		| AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED
 		| AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED
 		| AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED
-		| AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
+		| AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN
+		| AuditAction.STATUTORY_PROTECTION_EXCEPTION_VOIDED,
 	write: RecordWrite,
 	id: string,
 ) {

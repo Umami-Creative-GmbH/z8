@@ -1,5 +1,6 @@
 /**
- * #2116, #2119: audit rows on maternity protection records, willingness events and evening exceptions
+ * #2116, #2119, #2121: audit rows on maternity protection records, willingness events, evening exceptions
+ * and authorizations
  * name only the record or event, never the employee. The personal data export still knows whose they are: hers are entries
  * about her in both export kinds, an org admin's are actions on a colleague. The rows are the ones
  * the records module writes; the Audit log collector is called the way the export worker calls it.
@@ -15,6 +16,8 @@ import type { CollectedCategory, PersonalDataExportScope, PersonalDataRow } from
 const { db } = await import("@/db");
 const { recordMaternityLimitsPeriod, recordMaternityWorkBan, voidMaternityProtectionRecord } =
 	await import("@/lib/statutory/maternity/protection-records");
+const { recordMaternityAuthorization, voidMaternityAuthorization } =
+	await import("@/lib/statutory/maternity/authorization-records");
 const { recordEveningEnding, withdrawEveningEnding } =
 	await import("@/lib/statutory/maternity/evening-exception-endings");
 const { acknowledgeEveningException, listEveningExceptions } =
@@ -223,6 +226,16 @@ describe("personal data export: audit rows on maternity protection (#2116)", () 
 		});
 		const ending = await recordEveningEnding(db, { ...scope, endingKind: "refusal" });
 		await withdrawEveningEnding(db, { ...scope, endingId: ending.id });
+		const authorization = await recordMaternityAuthorization(db, {
+			...scope,
+			coversOvertime: true,
+			coversNightWork: false,
+			authority: "Bezirksregierung Teststadt",
+			decidedOn: day(-2),
+			validFrom: day(-2),
+			validUntil: day(2),
+		});
+		await voidMaternityAuthorization(db, { ...scope, authorizationId: authorization.id });
 
 		for (const kind of EXPORTS) {
 			const hers = await collect(employee, kind);
@@ -230,13 +243,15 @@ describe("personal data export: audit rows on maternity protection (#2116)", () 
 				["statutory.protection_exception_recorded", acknowledged.id, "admin", false],
 				["statutory.protection_exception_ended", ending.id, "admin", false],
 				["statutory.protection_exception_ending_withdrawn", ending.id, "admin", false],
+				["statutory.protection_exception_recorded", authorization.id, "admin", false],
+				["statutory.protection_exception_voided", authorization.id, "admin", false],
 			]);
 			const theirs = await collect(orgAdmin, kind);
 			expect(table(theirs, "entries"), kind).toEqual([]);
 			const actions = table(theirs, "actions_on_others");
-			expect(actions, kind).toHaveLength(3);
+			expect(actions, kind).toHaveLength(5);
 			expect(new Set(actions.map((row) => row.other_person)).size, kind).toBe(1);
-			for (const hidden of [acknowledged.id, ending.id, employee.employeeId]) {
+			for (const hidden of [acknowledged.id, ending.id, authorization.id, employee.employeeId]) {
 				expect(JSON.stringify(theirs), kind).not.toContain(hidden);
 			}
 		}

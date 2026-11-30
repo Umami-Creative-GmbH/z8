@@ -11,7 +11,7 @@
  * #2116: `db:push` re-applies migration 0373 for the guard that keeps willingness events append-only;
  * #2117: it re-applies migration 0374 for the maternity working-time baselines;
  * #2119: and 0375 for the night-work baselines.
- * Migration 0372 (protection records) has nothing that Drizzle does not declare.
+ * Migrations 0372 (protection records) and 0376 (authorizations, #2121) have nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
@@ -19,6 +19,7 @@ import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	employeeApprenticeRelease,
+	employeeMaternityAuthorization,
 	employeeMaternityEveningEnding,
 	employeeMaternityProtection,
 	employeeMaternityWillingnessEvent,
@@ -158,6 +159,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeMaternityProtection,
 			employeeMaternityWillingnessEvent,
 			employeeMaternityEveningEnding,
+			employeeMaternityAuthorization,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ relname: string }>(

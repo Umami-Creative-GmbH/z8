@@ -22,7 +22,8 @@
  * Night work (§ 5, #2119, `night-work.ts`) is judged on the same work, shift by shift; a current
  * acknowledgement lifts its evening findings (`evening-exception.ts`). Sunday and public-holiday work
  * (§ 6, #2120, `sunday-holiday-work.ts`) likewise, by the public holidays assigned to her; its
- * acknowledgement lifts it while the week has a substitute day (`sunday-holiday-exception.ts`).
+ * acknowledgement lifts it while the week has a substitute day (`sunday-holiday-exception.ts`). An
+ * authority's authorization (§ 29 Abs. 3, #2121, `authorization.ts`) lifts findings on overtime and night work.
  */
 import { parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
@@ -38,6 +39,7 @@ import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { workIntervalsOf } from "../youth/youth-intervals";
 import { loadContractualWeeklyMinutes } from "./contractual-hours";
+import { loadActiveAuthorizations } from "./authorization-records";
 import { withEveningExceptions } from "./evening-exception";
 import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
@@ -118,6 +120,10 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		employeeIds: limitedEmployees,
 		timezone: context.timezone,
 		...monthlyAverageRange(context.window),
+	});
+	const authorizations = await loadActiveAuthorizations(context.db, {
+		organizationId: context.organizationId,
+		employeeIds: limitedEmployees,
 	});
 	const holidays = await loadPublicHolidayDateKeys(context.db, {
 		organizationId: context.organizationId,
@@ -219,12 +225,14 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 				limitsOn: baselines.limitsOn,
 				weeklyMinutesOn: weeklyMinutes(employeeId),
 				intervals: allWork,
+				authorizations: authorizations.get(employeeId),
 			}),
 			...nightWorkFindingsOf({
 				...scope,
 				periods: limits,
 				hoursOn: baselines.nightHoursOn,
 				intervals: allWork,
+				authorizations: authorizations.get(employeeId),
 			}),
 		);
 		sundayHolidayWork.push(

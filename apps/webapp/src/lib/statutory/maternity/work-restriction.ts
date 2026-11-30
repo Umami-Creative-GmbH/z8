@@ -67,12 +67,19 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 
 /**
  * Whether a finding restricts nothing any more: a current acknowledgement documents a lawful exception
- * (#2119, #2120). Restricted readers are then told nothing, as of a work ban she is willing to work in.
+ * (#2119, #2120), or an authority's authorization allows the work (#2121). Restricted readers are then told nothing, as of a work ban she is willing to work in.
  */
 export function isLiftedWorkRestriction(
 	finding: Pick<StatutoryFinding, "domain" | "acknowledgement">,
 ): boolean {
 	return isWorkRestrictionFinding(finding) && finding.acknowledgement?.status === "current";
+}
+
+/** Whether an authority's authorization lifted a finding: nothing can be acknowledged for it. */
+export function isAuthorizedWorkRestriction(
+	finding: Pick<StatutoryFinding, "domain" | "acknowledgement" | "acknowledgementKind">,
+): boolean {
+	return finding.acknowledgementKind === null && isLiftedWorkRestriction(finding);
 }
 
 const OPAQUE_SUBJECT_INFO = "z8/statutory/work-restriction-subject/v1";

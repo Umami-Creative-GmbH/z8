@@ -2,11 +2,12 @@
  * Maternity protection in the Employment category (#2115, #2116, spec #2058): the effective periods
  * recorded for the employee, voided ones included, her willingness declarations and revocations, and the
  * evening exceptions acknowledged for her with the authority's decisions that end them (#2119), and the
- * Sunday and public-holiday exceptions (#2120). In both export kinds: not withheld
+ * Sunday and public-holiday exceptions (#2120), and the authority's authorizations (#2121). In both export kinds: not withheld
  * data, the employee reads her own records. Only she and org admins can start an export of her
  * data, the same people who may read the records.
  */
 
+import type { MaternityAuthorizationForExport } from "@/lib/statutory/maternity/authorization-records";
 import type { EveningEndingForExport } from "@/lib/statutory/maternity/evening-exception-endings";
 import type { EveningExceptionForExport } from "@/lib/statutory/maternity/evening-exception-review";
 import type { SundayHolidayExceptionForExport } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
@@ -135,6 +136,44 @@ export function eveningExceptionParts(
 			})),
 		),
 	];
+}
+
+export const maternityAuthorizationUserIds = (
+	authorizations: readonly MaternityAuthorizationForExport[],
+): (string | null)[] =>
+	authorizations.flatMap((authorization) => [authorization.createdBy, authorization.voidedBy]);
+
+export function maternityAuthorizationPart(
+	authorizations: readonly MaternityAuthorizationForExport[],
+	byUser: NameLookup,
+): PersonalDataPart {
+	return tablePart(
+		"maternity_authorizations",
+		[
+			"covers_overtime",
+			"covers_night_work",
+			"authority",
+			"decided_on",
+			"valid_from",
+			"valid_until",
+			"created_at",
+			"created_by",
+			"voided_at",
+			"voided_by",
+		],
+		authorizations.map((authorization) => ({
+			covers_overtime: authorization.coversOvertime,
+			covers_night_work: authorization.coversNightWork,
+			authority: authorization.authority,
+			decided_on: authorization.decidedOn,
+			valid_from: authorization.validFrom,
+			valid_until: authorization.validUntil,
+			created_at: instantText(authorization.createdAt),
+			created_by: byUser(authorization.createdBy),
+			voided_at: instantText(authorization.voidedAt),
+			voided_by: byUser(authorization.voidedBy),
+		})),
+	);
 }
 
 export function sundayHolidayExceptionPart(
