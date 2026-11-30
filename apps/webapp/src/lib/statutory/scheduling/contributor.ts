@@ -52,6 +52,12 @@ export interface StatutoryScheduleContext {
 	 * publication-blocking findings they cause (#1993). Only monitors that block publication need it.
 	 */
 	readonly excludedShiftIds?: readonly string[];
+	/**
+	 * The publish block's guards only: the drafts going live (none for an edit of a published shift).
+	 * A monitor that judges shifts together then leaves out every other draft, which may never be
+	 * published (#2117). Unset: all drafts count. Youth monitors count all of them either way.
+	 */
+	readonly draftsGoingLive?: readonly string[];
 	readonly preferences: StatutoryPreferences;
 	/** Evaluation instant, e.g. the notification time for the § 12 TzBfG notice check. */
 	readonly now: Instant;

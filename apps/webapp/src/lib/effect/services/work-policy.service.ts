@@ -9,6 +9,7 @@ import {
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import { type DatabaseError, NotFoundError } from "@/lib/effect/errors";
+import type { WorkRestrictionLimit } from "@/lib/scheduling/compliance/types";
 import { applicableBreakRule } from "@/lib/time-tracking/break-due";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { CollectiveArrangement } from "@/lib/work-policy/collective-arrangement";
@@ -79,7 +80,13 @@ export interface EffectiveWorkPolicy {
 }
 
 export interface ComplianceWarning {
-	type: "max_daily" | "max_weekly" | "max_uninterrupted" | "break_required";
+	/**
+	 * `work_restriction`: work in a period a statutory record restricts (maternity protection,
+	 * #2115), named neutrally; only the clock-out adds it, never the work policy check.
+	 */
+	type: "max_daily" | "max_weekly" | "max_uninterrupted" | "break_required" | "work_restriction";
+	/** The operative limit of a `work_restriction`; its value is `limitValue` (0 where it has none). */
+	restriction?: WorkRestrictionLimit;
 	message: string;
 	actualValue: number;
 	limitValue: number;

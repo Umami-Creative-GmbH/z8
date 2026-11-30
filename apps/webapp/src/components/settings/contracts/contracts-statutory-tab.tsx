@@ -137,6 +137,11 @@ function domainLabel(domain: StatutoryDomain, t: Translate): string {
 			);
 		case "apprenticeship":
 			return t("settings.contracts.statutory.domain.apprenticeship", "Apprentices (BBiG)");
+		case "maternity_protection":
+			return t(
+				"settings.contracts.statutory.domain.maternityProtection",
+				"Maternity protection (MuSchG)",
+			);
 		case "sunday_holiday_rest":
 			return t(
 				"settings.contracts.statutory.domain.sundayHolidayRest",
@@ -251,6 +256,44 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			return t("settings.contracts.statutory.key.youthNightStart", "Night rest starts");
 		case "de_jarbschg_night_end":
 			return t("settings.contracts.statutory.key.youthNightEnd", "Night rest ends");
+		case "de_muschg_max_daily_minutes":
+			return t("settings.contracts.statutory.key.maternityDaily", "Daily working time");
+		case "de_muschg_max_daily_minor_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityDailyMinor",
+				"Daily working time under 18",
+			);
+		case "de_muschg_max_14_day_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternity14Days",
+				"Working time in 14 consecutive days",
+			);
+		case "de_muschg_max_14_day_minor_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternity14DaysMinor",
+				"Working time in 14 consecutive days under 18",
+			);
+		case "de_muschg_min_rest_minutes":
+			return t("settings.contracts.statutory.key.maternityRest", "Minimum uninterrupted rest");
+		case "de_muschg_night_start":
+			return t("settings.contracts.statutory.key.maternityNightStart", "No work from");
+		case "de_muschg_evening_exception_end":
+			return t(
+				"settings.contracts.statutory.key.maternityEveningExceptionEnd",
+				"Latest end of work with the evening exception",
+			);
+		case "de_muschg_night_end":
+			return t("settings.contracts.statutory.key.maternityNightEnd", "No work until");
+		case "de_arbzg_break_after_360_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityBreak360",
+				"Break assumed in planned shifts of more than 6 up to 9 hours of work",
+			);
+		case "de_arbzg_break_after_540_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityBreak540",
+				"Break assumed in planned shifts of more than 9 hours of work",
+			);
 		case "de_arbzg_min_free_sundays_per_year":
 			return t(
 				"settings.contracts.statutory.key.arbzgFreeSundays",

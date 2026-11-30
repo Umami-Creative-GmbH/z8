@@ -47,6 +47,8 @@ import { type EngagementFilter, filterByEngagement } from "@/lib/engagement/enga
 import { Link } from "@/navigation";
 import { ArbzgWorkingTimeReviewsSection } from "./arbzg-working-time-reviews-section";
 import { todayIsoDateInTimezone } from "./contract-formatters";
+import { MaternityEveningExceptionsSection } from "./maternity-evening-exceptions-section";
+import { MaternitySundayHolidayExceptionsSection } from "./maternity-sunday-holiday-exceptions-section";
 import { MinijobExceedanceReviews } from "./minijob-exceedance-reviews";
 import { MinorContractorReviewsSection } from "./minor-contractor-reviews-section";
 import { OnCallReviewsSection } from "./on-call-reviews-section";
@@ -179,6 +181,20 @@ export function ContractsReviewsTab({
 					organizationId={organizationId}
 					includeResolved={includeResolved}
 					showWhenEmpty={false}
+				/>
+			)}
+			{shows("maternity_protection") && (
+				<MaternityEveningExceptionsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "maternity_protection"}
+				/>
+			)}
+			{shows("maternity_protection") && (
+				<MaternitySundayHolidayExceptionsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "maternity_protection"}
 				/>
 			)}
 			{shows("sunday_holiday_rest") && (

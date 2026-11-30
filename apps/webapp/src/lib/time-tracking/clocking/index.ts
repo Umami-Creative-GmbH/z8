@@ -5,6 +5,7 @@ import { markEmployeeWorkBalanceDirty } from "@/lib/work-balance/service";
 import {
 	checkComplianceAfterClockOut,
 	checkProjectBudgetAfterClockOut,
+	checkWorkRestrictionsAfterClockOut,
 	enforceBreaksAfterClockOut,
 	reconcileImmediateSurcharges,
 } from "../clock-out-effects";
@@ -54,6 +55,7 @@ export const clockOutFollowUpEffects: ClockOutFollowUpEffects = {
 	// The adjustment reads the work's own minutes and the zone of its clock-out (#1220).
 	enforceBreaks: ({ employeeId, organizationId, workPeriodId, createdBy }) =>
 		enforceBreaksAfterClockOut({ employeeId, organizationId, workPeriodId, createdBy }),
+	checkWorkRestrictions: checkWorkRestrictionsAfterClockOut,
 	reconcileSurcharges: reconcileImmediateSurcharges,
 	markBalanceDirty: markEmployeeWorkBalanceDirty,
 	checkProjectBudget: checkProjectBudgetAfterClockOut,

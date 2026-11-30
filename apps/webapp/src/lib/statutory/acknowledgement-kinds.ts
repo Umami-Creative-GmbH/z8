@@ -20,6 +20,10 @@ export const statutoryAcknowledgementKindDomains = {
 	jarbschg_sector_exception: "youth_protection",
 	/** #2022: a reviewed minor contractor engagement (§ 1 Abs. 1 Nr. 3 JArbSchG). */
 	jarbschg_minor_contractor_review: "youth_protection",
+	/** #2119: work from 20:00 to 22:00 under § 28 MuSchG; recorded by `maternity/evening-exception-review.ts`. */
+	maternity_evening_exception: "maternity_protection",
+	/** #2120: Sunday and public-holiday work under § 6 Abs. 1 MuSchG; recorded by `maternity/sunday-holiday-exception-review.ts`. */
+	maternity_sunday_holiday_exception: "maternity_protection",
 	/** #2123: an org admin reviewed an adult's ArbZG § 11 Sunday rest finding (never compensation). */
 	arbzg_sunday_rest_review: "sunday_holiday_rest",
 	/** #2128: a reviewed ISO week whose § 3 ArbZG averaging window exceeds 8 hours per Werktag. */
@@ -37,3 +41,8 @@ export function isStatutoryAcknowledgementKind(
 ): value is StatutoryAcknowledgementKind {
 	return Object.hasOwn(statutoryAcknowledgementKindDomains, value);
 }
+
+/** The kinds erased with an employee's maternity protection data (#2122; the guard of migration 0380 names them too). */
+export const maternityAcknowledgementKinds = (
+	Object.keys(statutoryAcknowledgementKindDomains) as StatutoryAcknowledgementKind[]
+).filter((kind) => statutoryAcknowledgementKindDomains[kind] === "maternity_protection");

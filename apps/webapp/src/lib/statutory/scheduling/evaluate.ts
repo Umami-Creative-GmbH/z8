@@ -2,6 +2,13 @@ import type { Instant } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { attachAcknowledgementStates } from "../acknowledgements";
+import {
+	isLiftedWorkRestriction,
+	isWorkRestrictionFinding,
+	onTakingWork,
+	schedulingPeriodOf,
+	workRestrictionProjection,
+} from "../maternity/work-restriction";
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { restrictedSummary } from "../redaction";
@@ -14,6 +21,8 @@ import { statutoryScheduleContributors } from "./contributors";
 import { isPastVisibleLimit, statutoryFindingChangeKey, statutoryPublishKey } from "./finding-key";
 import type { StatutoryFindingPeriod } from "./findings-list";
 import { memoizedReader } from "./read-memo";
+import type { StatutoryDomain } from "../threshold-catalog";
+import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
@@ -27,18 +36,22 @@ export interface StatutoryScheduleRequest {
 	readonly comparedProposedShifts?: readonly StatutoryProposedShift[];
 	readonly replacesShiftId?: string | null;
 	readonly excludedShiftIds?: readonly string[];
+	readonly draftsGoingLive?: readonly string[];
 }
 
 /** The wage-free Scheduling projection of a statutory finding. */
 export function toStatutoryComplianceFinding(
 	finding: StatutoryFinding,
 ): StatutoryComplianceFinding {
+	// Maternity protection reaches Scheduling only as a neutral work restriction (#2115).
+	if (isWorkRestrictionFinding(finding)) return workRestrictionProjection(finding);
+	const domain = finding.domain as Exclude<StatutoryDomain, "maternity_protection">;
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
 		findingId: finding.id,
 		statutoryKind: finding.kind,
-		domain: finding.domain,
+		domain,
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
 		legalReference: finding.legalReference,
@@ -57,6 +70,24 @@ export function toStatutoryComplianceFinding(
 	};
 }
 
+/** Whether a projection is told for the first time: one work restriction may come of several findings. */
+function firstTelling(): (projected: StatutoryComplianceFinding) => boolean {
+	const told = new Set<string>();
+	return (projected) => {
+		if (projected.domain !== "work_restriction") return true;
+		if (told.has(projected.findingId)) return false;
+		told.add(projected.findingId);
+		return true;
+	};
+}
+
+/** Projections of `findings` in order, one work restriction (several may be told on one shift) once. */
+export function toStatutoryComplianceFindings(
+	findings: readonly StatutoryFinding[],
+): StatutoryComplianceFinding[] {
+	return findings.map(toStatutoryComplianceFinding).filter(firstTelling());
+}
+
 async function runContributors(
 	db: Reader,
 	request: StatutoryScheduleRequest,
@@ -73,6 +104,7 @@ async function runContributors(
 		comparedProposedShifts: request.comparedProposedShifts,
 		replacesShiftId: request.replacesShiftId ?? null,
 		excludedShiftIds: request.excludedShiftIds,
+		draftsGoingLive: request.draftsGoingLive,
 		preferences,
 		now: request.now,
 	};
@@ -119,7 +151,8 @@ export async function evaluateStatutoryScheduleFindings(
 /**
  * The judged window for the publish handshake: the findings projected for Scheduling, and the
  * server-side publish key of each (`statutoryPublishKey`), which the publish fingerprint hashes.
- * `periods[i]` is the period `findings[i]` judges, for Scheduling's findings list (#2026).
+ * `periods[i]` is the period `findings[i]` judges, for Scheduling's findings list (#2026); null where
+ * Scheduling is not told one.
  */
 export async function evaluateStatutoryScheduleWindow(
 	db: Reader,
@@ -128,16 +161,43 @@ export async function evaluateStatutoryScheduleWindow(
 ): Promise<{
 	findings: StatutoryComplianceFinding[];
 	publishKeys: string[];
-	periods: StatutoryFindingPeriod[];
+	periods: (StatutoryFindingPeriod | null)[];
 }> {
 	const findings: StatutoryComplianceFinding[] = [];
 	const publishKeys: string[] = [];
-	const periods: StatutoryFindingPeriod[] = [];
-	for (const finding of await evaluateStatutoryFindings(db, request, contributors)) {
+	const periods: (StatutoryFindingPeriod | null)[] = [];
+	const evaluated = (await evaluateStatutoryFindings(db, request, contributors)).filter(
+		(finding) => !isLiftedWorkRestriction(finding),
+	);
+	// Work outside the window, or done, that loses its exception is told on the window's planned work (#2120).
+	const toldElsewhere = evaluated
+		.filter((finding) => finding.subjectWithheld || finding.blocksForSubstituteDayAlone)
+		.flatMap((finding) =>
+			onTakingWork(
+				finding,
+				({ workDays }) =>
+					workDays.start < request.window.endExclusive &&
+					request.window.start < workDays.endExclusive,
+			),
+		)
+		.filter((finding) => !finding.subjectWithheld && !finding.blocksForSubstituteDayAlone);
+	const isFirstTelling = firstTelling();
+	for (const finding of [
+		...evaluated
+			.filter((candidate) => !candidate.subjectWithheld)
+			// As without an acknowledgement, which a block on work already done would tell.
+			.map((candidate) =>
+				candidate.blocksForSubstituteDayAlone
+					? { ...candidate, blocksPublication: false }
+					: candidate,
+			),
+		...toldElsewhere,
+	]) {
 		const projected = toStatutoryComplianceFinding(finding);
+		if (!isFirstTelling(projected)) continue;
 		findings.push(projected);
 		publishKeys.push(statutoryPublishKey(projected, finding));
-		periods.push({ start: finding.periodStart, endExclusive: finding.periodEnd });
+		periods.push(schedulingPeriodOf(finding));
 	}
 	return { findings, publishKeys, periods };
 }
@@ -165,8 +225,8 @@ export async function addedStatutoryScheduleFindings(
 	},
 	contributors: readonly StatutoryScheduleContributor[] = statutoryScheduleContributors,
 ): Promise<Map<string, StatutoryComplianceFinding[]>> {
-	const added = new Map<string, StatutoryComplianceFinding[]>();
-	if (contributors.length === 0 || request.employeeIds.length === 0) return added;
+	if (contributors.length === 0 || request.employeeIds.length === 0) return new Map();
+	const added = new Map<string, StatutoryFinding[]>();
 
 	const proposedShifts = request.employeeIds.map((employeeId) => ({
 		employeeId,
@@ -181,19 +241,40 @@ export async function addedStatutoryScheduleFindings(
 				{ ...request, comparedProposedShifts: proposedShifts },
 				contributors,
 			)
-		).map((finding) => {
-			const projected = toStatutoryComplianceFinding(finding);
-			return [statutoryFindingChangeKey(projected), projected] as const;
-		}),
+		)
+			.filter((finding) => !isLiftedWorkRestriction(finding))
+			.map((finding) => {
+				const projected = toStatutoryComplianceFinding(finding);
+				return [
+					statutoryFindingChangeKey(projected),
+					isWorkRestrictionFinding(finding) ? finding : projected,
+				] as const;
+			}),
 	);
 	const proposed = await runContributors(reader, { ...request, proposedShifts }, contributors);
 	for (const finding of proposed) {
+		// An authorization covers the proposed work too (#2121): it conflicts with nothing.
+		if (isLiftedWorkRestriction(finding)) continue;
 		const projected = toStatutoryComplianceFinding(finding);
 		const before = baseline.get(statutoryFindingChangeKey(projected));
-		if (before && !deepensBreachedLimit(before, projected)) continue;
-		added.set(finding.employeeId, [...(added.get(finding.employeeId) ?? []), projected]);
+		// A work restriction's projection names its limit only: whether the proposal deepens it is
+		// read from the finding itself, and only that it does is told.
+		const after = isWorkRestrictionFinding(finding) ? finding : projected;
+		if (before && !deepensBreachedLimit(before, after)) continue;
+		added.set(finding.employeeId, [...(added.get(finding.employeeId) ?? []), finding]);
 	}
-	return added;
+	// A proposal that takes a substitute day is what conflicts, not the work it was taken from (#2120).
+	const proposal = proposedShiftSubjectKey(request.proposedShift);
+	return new Map(
+		[...added].map(([employeeId, findings]) => [
+			employeeId,
+			toStatutoryComplianceFindings(
+				findings.flatMap((finding) =>
+					onTakingWork(finding, ({ subjectKey }) => subjectKey === proposal),
+				),
+			),
+		]),
+	);
 }
 
 /**

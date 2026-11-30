@@ -2626,6 +2626,48 @@
       "when": 1817136000000,
       "tag": "0374_arbzg_daily_rest_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1817222400000,
+      "tag": "0375_maternity_protection_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1817308800000,
+      "tag": "0376_maternity_willingness_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1817395200000,
+      "tag": "0377_maternity_working_time_baselines",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1817481600000,
+      "tag": "0378_maternity_night_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1817568000000,
+      "tag": "0379_maternity_authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1817654400000,
+      "tag": "0380_maternity_retention",
+      "breakpoints": true
     }
   ]
 }

@@ -53,8 +53,9 @@ function compareItems(a: ScheduleStatutoryFindingItem, b: ScheduleStatutoryFindi
 }
 
 /**
- * The list `viewer` may read of `findings`. A finding without a known period (a publish-block
- * refusal judges afresh) takes the period of the same finding in `dated`, else the day it names.
+ * The list `viewer` may read of `findings` and of what blocks this publication. A finding without a
+ * known period (a publish-block refusal judges afresh) takes the period of the same finding in
+ * `dated`, else the day it names.
  */
 export async function scheduleStatutoryFindingsFor(
 	db: Pick<DatabaseClient, "select">,
@@ -71,9 +72,15 @@ export async function scheduleStatutoryFindingsFor(
 		readonly blockingThisPublication: readonly StatutoryComplianceFinding[];
 	},
 ): Promise<ScheduleStatutoryFindings> {
-	const visible = input.findings.filter(({ finding }) =>
-		inScope(input.viewer.scope, finding.employeeId),
-	);
+	// What a draft takes from other work (#2120) is a finding on the draft, not of the window.
+	const listed = new Set(input.findings.map(({ finding }) => datedFindingKey(finding)));
+	const findings: readonly DatedStatutoryFinding[] = [
+		...input.findings,
+		...input.blockingThisPublication
+			.filter((finding) => !listed.has(datedFindingKey(finding)))
+			.map((finding) => ({ finding, period: null })),
+	];
+	const visible = findings.filter(({ finding }) => inScope(input.viewer.scope, finding.employeeId));
 	const names = await employeeDisplayNames(db, input.organizationId, [
 		...new Set(visible.map(({ finding }) => finding.employeeId)),
 	]);
@@ -98,7 +105,7 @@ export async function scheduleStatutoryFindingsFor(
 
 	return {
 		items,
-		outsideScopeCount: input.findings.length - items.length,
+		outsideScopeCount: findings.length - items.length,
 		canOpenReviews: input.viewer.audience === "full",
 	};
 }

@@ -15,6 +15,52 @@ import { Link } from "@/navigation";
 import { statutoryMonitorFindingsQueryKey } from "./statutory-review-query-keys";
 import { reviewDomainLabel } from "./statutory-review-labels";
 
+/** Org admins read the MuSchG detail (#2115, #2117); the item's warning is the neutral projection. */
+function maternityFindingText(
+	kind: string,
+	t: ReturnType<typeof useTranslate>["t"],
+): string | null {
+	switch (kind) {
+		case "muschg_work_ban":
+			return t(
+				"settings.contracts.reviews.monitor.maternityWorkBan",
+				"Work planned or recorded in a maternity protection work-ban period",
+			);
+		case "muschg_daily_hours":
+			return t(
+				"settings.contracts.reviews.monitor.maternityDailyHours",
+				"Work past the daily hours of maternity protection",
+			);
+		case "muschg_14_day_hours":
+			return t(
+				"settings.contracts.reviews.monitor.maternity14DayHours",
+				"Work past the hours of maternity protection in 14 consecutive days",
+			);
+		case "muschg_rest":
+			return t(
+				"settings.contracts.reviews.monitor.maternityRest",
+				"Less than the uninterrupted rest of maternity protection",
+			);
+		case "muschg_night_work":
+			return t(
+				"settings.contracts.reviews.monitor.maternityNightWork",
+				"Work between 22:00 and 06:00 in a maternity protection limits period",
+			);
+		case "muschg_monthly_average":
+			return t(
+				"settings.contracts.reviews.monitor.maternityMonthlyAverage",
+				"Work in the month past the contractual weekly hours on monthly average",
+			);
+		case "muschg_weekly_hours_missing":
+			return t(
+				"settings.contracts.reviews.monitor.maternityWeeklyHoursMissing",
+				"No contractual weekly hours in the effective terms: the monthly average of maternity protection cannot be checked",
+			);
+		default:
+			return null;
+	}
+}
+
 /**
  * Statutory findings an org admin cannot acknowledge, only act on (#1994): Minijob tiers and the
  * rolling 12-month cap, short-term day and month limits, JArbSchG hard limits and apprentice
@@ -94,7 +140,10 @@ export function StatutoryMonitorFindingsSection({
 										{formatPlainDate(parsePlainDate(item.periodStart), locale, "dateMedium")}
 									</span>
 								</div>
-								<p>{item.warning ? statutoryWarningText(item.warning, t, locale) : item.kind}</p>
+								<p>
+									{maternityFindingText(item.kind, t) ??
+										(item.warning ? statutoryWarningText(item.warning, t, locale) : item.kind)}
+								</p>
 								<p className="text-muted-foreground text-xs">{item.legalReference}</p>
 							</li>
 						))}

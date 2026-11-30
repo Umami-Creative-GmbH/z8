@@ -6,7 +6,8 @@ import {
 	getAssignedHolidayDateKeys,
 	getPresetHolidayExpansionYears,
 	mergeAssignedCustomHolidays,
-	overlapsEffectiveWindow,
+	uniteOccurrence,
+	withinEffectiveWindow,
 } from "./assigned-holidays";
 
 const singleDayHoliday: AssignedHolidayRange = {
@@ -263,39 +264,72 @@ describe("assigned holiday requirement adjustments", () => {
 
 		expect(holidays).toEqual([]);
 	});
+});
 
-	it("keeps an occurrence that overlaps an assignment effective window", () => {
-		expect(
-			overlapsEffectiveWindow(
-				{
-					id: "holiday-4",
-					name: "New Year Shutdown",
-					startDate: new Date("2026-12-31T00:00:00.000Z"),
-					endDate: new Date("2027-01-01T23:59:59.999Z"),
-				},
-				{
-					effectiveFrom: new Date("2027-01-01T00:00:00.000Z"),
-					effectiveUntil: null,
-				},
-			),
-		).toBe(true);
+describe("assignment effective windows", () => {
+	const shutdown: AssignedHolidayRange = {
+		id: "holiday-4",
+		name: "New Year Shutdown",
+		startDate: new Date("2026-12-29T00:00:00.000Z"),
+		endDate: new Date("2027-01-03T23:59:59.999Z"),
+	};
+	const dates = (ranges: AssignedHolidayRange[]) =>
+		ranges.map((range) => [range.startDate.toISOString(), range.endDate.toISOString()]);
+	const until = (date: string) => ({
+		effectiveFrom: null,
+		effectiveUntil: new Date(`${date}T23:59:59.999Z`),
+	});
+	const from = (date: string) => ({
+		effectiveFrom: new Date(`${date}T00:00:00.000Z`),
+		effectiveUntil: null,
 	});
 
-	it("skips an occurrence outside an assignment effective window", () => {
+	it("keeps an occurrence as it is within the window", () => {
+		expect(withinEffectiveWindow(shutdown, { effectiveFrom: null, effectiveUntil: null })).toBe(
+			shutdown,
+		);
+		expect(withinEffectiveWindow(shutdown, from("2026-12-29"))).toBe(shutdown);
+	});
+
+	it("keeps only the days of an occurrence inside the window", () => {
+		const first = withinEffectiveWindow(shutdown, from("2027-01-01"));
+		const last = withinEffectiveWindow(shutdown, until("2026-12-30"));
+		expect(dates([first, last].flatMap((range) => range ?? []))).toEqual([
+			["2027-01-01T00:00:00.000Z", "2027-01-03T23:59:59.999Z"],
+			["2026-12-29T00:00:00.000Z", "2026-12-30T23:59:59.999Z"],
+		]);
+		// An end stored as the day's midnight is inclusive.
 		expect(
-			overlapsEffectiveWindow(
-				{
-					id: "holiday-5",
-					name: "Expired Assignment Holiday",
-					startDate: new Date("2027-01-01T00:00:00.000Z"),
-					endDate: new Date("2027-01-01T23:59:59.999Z"),
-				},
-				{
-					effectiveFrom: null,
-					effectiveUntil: new Date("2026-12-31T23:59:59.999Z"),
-				},
-			),
-		).toBe(false);
+			withinEffectiveWindow(shutdown, {
+				effectiveFrom: null,
+				effectiveUntil: new Date("2026-12-30T00:00:00.000Z"),
+			}),
+		).toEqual(last);
+	});
+
+	it("skips an occurrence outside the window", () => {
+		expect(withinEffectiveWindow(shutdown, until("2026-12-28"))).toBeNull();
+		expect(withinEffectiveWindow(shutdown, from("2027-01-04"))).toBeNull();
+	});
+
+	it("unites the parts several assignments give of one occurrence", () => {
+		const part = (startDate: string, endDate: string) => ({
+			...shutdown,
+			startDate: new Date(`${startDate}T00:00:00.000Z`),
+			endDate: new Date(`${endDate}T23:59:59.999Z`),
+		});
+		const first = part("2026-12-29", "2026-12-30");
+		const last = part("2027-01-01", "2027-01-03");
+		const apart = uniteOccurrence([last, first]);
+		expect(dates(apart)).toEqual(dates([first, last]));
+		expect(new Set(apart.map((range) => range.id)).size).toBe(2);
+		expect(dates(uniteOccurrence([first, part("2026-12-30", "2027-01-01"), last]))).toEqual(
+			dates([shutdown]),
+		);
+		expect(dates(uniteOccurrence([first, part("2026-12-31", "2026-12-31")]))).toEqual(
+			dates([part("2026-12-29", "2026-12-31")]),
+		);
+		expect(uniteOccurrence([first, shutdown, last])).toEqual([shutdown]);
 	});
 });
 

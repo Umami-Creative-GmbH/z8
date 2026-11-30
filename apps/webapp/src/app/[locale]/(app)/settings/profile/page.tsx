@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { OwnCustomFieldsCard } from "@/components/settings/custom-fields/own-custom-fields-card";
 import { EmergencyContactsCard } from "@/components/settings/emergency-contacts/emergency-contacts-card";
 import { ApprenticeReleaseCard } from "@/components/settings/employees/apprentice-release-card";
+import { MaternityProtectionCard } from "@/components/settings/employees/maternity-protection-card";
 import { OwnSkillsCard } from "@/components/settings/own-skills-card";
 import { OwnWorkingStudentCard } from "@/components/settings/own-working-student-card";
 import { OwnPersonalDetailsCard } from "@/components/settings/personal-details/own-personal-details-card";
@@ -139,6 +140,15 @@ export default async function ProfilePage() {
 
 				{ownEmployee ? (
 					<ApprenticeReleaseCard view="self" organizationId={ownEmployee.organizationId} />
+				) : null}
+
+				{/* Her own maternity protection records (#2115); nothing when she has none. */}
+				{ownEmployee ? (
+					<MaternityProtectionCard
+						view="self"
+						organizationId={ownEmployee.organizationId}
+						employeeId={ownEmployee.id}
+					/>
 				) : null}
 
 				<TimezoneSettings currentTimezone={currentTimezone} onUpdate={updateTimezone} />

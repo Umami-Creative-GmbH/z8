@@ -50,4 +50,26 @@ describe("scheduleStatutoryFindingsFor (#2026)", () => {
 			],
 		);
 	});
+
+	it("lists also what this publication is refused for and the window's findings do not name", async () => {
+		const draftBreach = youthFinding("b-employee", "draft");
+		const outside = youthFinding("outside", "other-draft");
+		const list = await scheduleStatutoryFindingsFor(noNames, {
+			organizationId: "org-1",
+			viewer: {
+				scope: {
+					organizationWide: false,
+					employeeIds: new Set(["b-employee"]),
+					teamIds: new Set(),
+				},
+				audience: "restricted",
+			},
+			findings: [],
+			blockingThisPublication: [draftBreach, outside],
+		});
+		expect(list.items).toMatchObject([
+			{ finding: draftBreach, blocksThisPublication: true, period: { start: "2027-03-02" } },
+		]);
+		expect(list.outsideScopeCount).toBe(1);
+	});
 });

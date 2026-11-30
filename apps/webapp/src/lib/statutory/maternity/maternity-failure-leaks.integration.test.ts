@@ -1,0 +1,673 @@
+/**
+ * #2115: a failed query on protection records (real PostgreSQL) names none of the values it bound.
+ * drizzle-orm's error repeats them in its message, `params` and cause, and PostgreSQL's may echo the
+ * row; neither may reach the console, the logger or a trace span, nor the caller's error.
+ */
+import { inspect } from "node:util";
+import { trace } from "@opentelemetry/api";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { parseInstant } from "@/lib/datetime/temporal-core";
+import { integrationAdminPool } from "@/test/integration-database";
+import type { StubCaller } from "@/test/organization-action";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { loadOrganizationStatutoryPreferences } from "../preferences";
+import { youthSeed } from "../youth/testing/youth-seed";
+
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
+
+const harness = vi.hoisted(() => ({ caller: null as StubCaller | null, output: [] as unknown[] }));
+
+vi.mock("@/lib/effect/runtime", async () => {
+	const { Layer } = await import("effect");
+	const { db } = await import("@/db");
+	const { makeDatabaseService } = await import("@/lib/effect/services/database.service");
+	const { ShiftServiceLive } = await import("@/lib/effect/services/shift.service");
+	const { CoverageServiceLive } = await import("@/lib/effect/services/coverage.service");
+	const { WorkPolicyServiceLive } = await import("@/lib/effect/services/work-policy.service");
+	const { organizationActionStubLayer } = await import("@/test/organization-action");
+	const boundary = organizationActionStubLayer(() => harness.caller, makeDatabaseService(db));
+	return (await import("@/test/effect-runtime")).runtimeModuleOver(
+		Layer.mergeAll(ShiftServiceLive, CoverageServiceLive, WorkPolicyServiceLive).pipe(
+			Layer.provideMerge(boundary),
+		),
+	);
+});
+vi.mock("@/lib/logger", () => {
+	const write = (...args: unknown[]) => harness.output.push(...args);
+	const logger = { error: write, warn: write, info: write, debug: write, child: () => logger };
+	return { logger, createLogger: () => logger };
+});
+
+const {
+	attestWillingnessAction,
+	listMaternityProtectionRecordsAction,
+	listOwnMaternityProtectionRecordsAction,
+	recordMaternityWorkBanAction,
+	recordOwnWillingnessAction,
+	voidMaternityProtectionRecordAction,
+} = await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
+const { getScheduleComplianceSummary, publishShifts, upsertShift } =
+	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
+const { checkWorkRestrictionsAfterClockOut } =
+	await import("@/lib/time-tracking/clock-out-effects");
+const { runtime } = await import("@/lib/effect/runtime");
+const { maternityScheduleContributor } = await import("./maternity-contributor");
+const { holdProtectionRecords } = await import("./protection-lock");
+const {
+	listMaternityProtectionRecords,
+	loadActiveProtection,
+	readMaternityProtectionRecordsForExport,
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+	voidMaternityProtectionRecord,
+} = await import("./protection-records");
+const {
+	attestWillingness,
+	loadWillingnessEvents,
+	readWillingnessEventsForExport,
+	recordOwnWillingness,
+} = await import("./willingness-events");
+const {
+	listMaternityAuthorizations,
+	loadActiveAuthorizations,
+	readMaternityAuthorizationsForExport,
+	recordMaternityAuthorization,
+	voidMaternityAuthorization,
+} = await import("./authorization-records");
+const {
+	listEveningEndings,
+	readEveningEndingsForExport,
+	recordEveningEnding,
+	withdrawEveningEnding,
+} = await import("./evening-exception-endings");
+const { acknowledgeEveningException, listEveningExceptions, readEveningExceptionsForExport } =
+	await import("./evening-exception-review");
+const {
+	acknowledgeSundayHolidayException,
+	listSundayHolidayExceptions,
+	readSundayHolidayExceptionsForExport,
+} = await import("./sunday-holiday-exception-review");
+const { withoutBoundValues } = await import("./value-free-failure");
+
+const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
+const STARTS_ON = "2027-03-03";
+const ENDS_ON = "2027-04-20";
+
+/** What a value printed anywhere in `values` looks like: errors with message, stack and causes. */
+const printed = (values: readonly unknown[]) =>
+	values
+		.map((value) => inspect(value, { depth: null, showHidden: true, maxStringLength: null }))
+		.join("\n");
+
+describe("failed queries on maternity protection records (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2115lk");
+	const seed = youthSeed(admin);
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+	let employee: FixtureEmployee;
+	let subareaId: string;
+	let recordId: string;
+
+	const asOwner = () => {
+		harness.caller = {
+			userId: owner.userId,
+			activeOrganizationId: org.id,
+			membershipRole: "owner",
+			employee: null,
+		};
+	};
+	const period = () => ({
+		employeeId: employee.employeeId,
+		banKind: "mandatory" as const,
+		startsOn: "2027-05-01",
+		endsOn: "2027-05-31",
+	});
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+		employee = await fx.employee(org, "protected");
+		await fx.membership(org, employee, "member");
+		subareaId = await seed.subarea(org, owner);
+		asOwner();
+		const record = await recordMaternityWorkBan(db, {
+			...period(),
+			organizationId: org.id,
+			actorUserId: owner.userId,
+			startsOn: STARTS_ON,
+			endsOn: ENDS_ON,
+		});
+		recordId = record.id;
+
+		harness.output.length = 0;
+		const write = (...args: unknown[]) => void harness.output.push(...args);
+		for (const method of ["error", "warn", "log", "info", "debug"] as const) {
+			vi.spyOn(console, method).mockImplementation(write);
+		}
+		const span = {
+			recordException: write,
+			setStatus: write,
+			setAttribute: write,
+			setAttributes: write,
+			addEvent: write,
+			end: () => {},
+			spanContext: () => ({ traceId: "", spanId: "", traceFlags: 0 }),
+			isRecording: () => true,
+		};
+		vi.spyOn(trace, "getTracer").mockReturnValue({
+			startSpan: () => span,
+			startActiveSpan: (...args: unknown[]) => {
+				write(...args.slice(0, -1));
+				return (args.at(-1) as (active: unknown) => unknown)(span);
+			},
+		} as never);
+	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
+	afterAll(async () => {
+		try {
+			await fx.cleanup();
+		} finally {
+			await runtime.dispose();
+		}
+	});
+
+	/** PostgreSQL refuses the write, repeating the whole row as a constraint violation may. */
+	async function whileWritesFail<T>(
+		run: () => Promise<T>,
+		table = "employee_maternity_protection",
+	): Promise<T> {
+		await admin.query(`
+			create function t2115lk_refuse() returns trigger language plpgsql as $$
+			begin raise exception 'refused %', new using detail = new::text, errcode = '23514'; end $$;
+			create trigger t2115lk_refuse before insert or update on ${table}
+			for each row execute function t2115lk_refuse();
+		`);
+		try {
+			return await run();
+		} finally {
+			await admin.query(`drop trigger t2115lk_refuse on ${table}; drop function t2115lk_refuse()`);
+		}
+	}
+
+	async function whileTableMissing<T>(table: string, run: () => Promise<T>): Promise<T> {
+		await admin.query(`alter table ${table} rename to t2115lk_away`);
+		try {
+			return await run();
+		} finally {
+			await admin.query(`alter table t2115lk_away rename to ${table}`);
+		}
+	}
+
+	function expectNoBoundValues(values: readonly unknown[]) {
+		const text = printed(values);
+		for (const bound of [
+			employee.employeeId,
+			owner.userId,
+			org.id,
+			recordId,
+			STARTS_ON,
+			ENDS_ON,
+			"2027-05-01",
+			"2027-05-31",
+			"mandatory",
+		]) {
+			expect(text).not.toContain(bound);
+		}
+		expect(text).not.toMatch(/params|Failed query/i);
+	}
+
+	/** The failure was reported, in the summary's words only. */
+	function expectSanitizedOutput(code: string) {
+		expectNoBoundValues(harness.output);
+		expect(printed(harness.output)).toContain(`code: '${code}'`);
+	}
+
+	/** What `run` rejects with; it carries a SQLSTATE at most. */
+	async function rejectionOf(run: () => Promise<unknown>) {
+		const rejected = await run().then(
+			() => null,
+			(error: unknown) => error,
+		);
+		expect(rejected).toBeInstanceOf(Error);
+		expectNoBoundValues([rejected]);
+		const error = rejected as Error & { detail?: unknown; params?: unknown };
+		expect(error.cause).toBeUndefined();
+		expect(error.detail).toBeUndefined();
+		expect(error.params).toBeUndefined();
+		return error;
+	}
+
+	it("names nothing of a refused record or void", async () => {
+		const results = await whileWritesFail(async () => [
+			await recordMaternityWorkBanAction(period()),
+			await voidMaternityProtectionRecordAction({ employeeId: employee.employeeId, recordId }),
+		]);
+		for (const result of results) {
+			expect(result).toMatchObject({ success: false, code: "DatabaseError" });
+		}
+		expectNoBoundValues(results);
+		expectSanitizedOutput("23514");
+		// The span and the action's console line did report a failure.
+		expect(printed(harness.output)).toContain("[ServerAction Error]");
+		expect(printed(harness.output)).toContain("MaternityProtectionFailure");
+	});
+
+	it("names nothing of a failed admin or self-service read", async () => {
+		const results = await whileTableMissing("employee_maternity_protection", async () => {
+			const listed = await listMaternityProtectionRecordsAction({
+				employeeId: employee.employeeId,
+			});
+			harness.caller = {
+				userId: employee.userId,
+				activeOrganizationId: org.id,
+				membershipRole: "member",
+				employee: { id: employee.employeeId, role: "employee" },
+			};
+			return [listed, await listOwnMaternityProtectionRecordsAction()];
+		});
+		for (const result of results) {
+			expect(result).toMatchObject({ success: false, code: "DatabaseError" });
+		}
+		expectSanitizedOutput("42P01");
+	});
+
+	it("names nothing when publishing, judging or editing shifts cannot read the records", async () => {
+		const shift = (date: string, status: "draft" | "published") =>
+			seed.shift(org, employee, {
+				subareaId,
+				creatorUserId: owner.userId,
+				date,
+				startTime: "08:00",
+				endTime: "14:00",
+				status,
+			});
+		await shift("2027-03-04", "draft");
+		const published = await shift("2027-03-02", "published");
+		const results = await whileTableMissing("employee_maternity_protection", async () => [
+			await publishShifts(WEEK),
+			await getScheduleComplianceSummary(WEEK),
+			await upsertShift({
+				id: published,
+				employeeId: employee.employeeId,
+				subareaId,
+				date: "2027-03-01",
+				startTime: "08:00",
+				endTime: "14:00",
+			}),
+		]);
+		for (const result of results) expect(result).toMatchObject({ success: false });
+		expectSanitizedOutput("42P01");
+		const reported = harness.output.filter(
+			(value) => value === "Maternity protection query failed",
+		);
+		expect(reported.length).toBeGreaterThanOrEqual(results.length);
+	});
+
+	it("names nothing when clock-out cannot read the records, and still answers", async () => {
+		const work = await seed.work(org, employee, "2027-03-04", "09:00", 150);
+		const warnings = await whileTableMissing("employee_maternity_protection", () =>
+			checkWorkRestrictionsAfterClockOut({
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				workPeriodIds: [work.id],
+				work,
+			}),
+		);
+		expect(warnings).toEqual([]);
+		expectSanitizedOutput("42P01");
+	});
+
+	it("rejects every module read and write with a value-free failure", async () => {
+		const scope = { organizationId: org.id, employeeId: employee.employeeId };
+		await whileTableMissing("employee_maternity_protection", async () => {
+			const failures = [
+				() => listMaternityProtectionRecords(db, scope),
+				() => readMaternityProtectionRecordsForExport(db, scope),
+				() =>
+					loadActiveProtection(db, {
+						organizationId: org.id,
+						employeeIds: [employee.employeeId],
+						range: { from: STARTS_ON, until: ENDS_ON },
+					}),
+				() =>
+					recordMaternityLimitsPeriod(db, {
+						organizationId: org.id,
+						employeeId: employee.employeeId,
+						actorUserId: owner.userId,
+						startsOn: STARTS_ON,
+						endsOn: ENDS_ON,
+					}),
+				() =>
+					recordMaternityWorkBan(db, {
+						...period(),
+						organizationId: org.id,
+						actorUserId: owner.userId,
+					}),
+				() => voidMaternityProtectionRecord(db, { ...scope, recordId, actorUserId: owner.userId }),
+			];
+			for (const failure of failures) {
+				expect(await rejectionOf(failure)).toMatchObject({ code: "42P01" });
+			}
+		});
+		// The lock takes no table: any refused statement stands in.
+		const refusing = {
+			execute: () =>
+				db.transaction(async (tx) => {
+					await tx.execute("select missing_column");
+				}),
+		};
+		await rejectionOf(() =>
+			holdProtectionRecords(refusing as never, org.id, [employee.employeeId]),
+		);
+		expectNoBoundValues(harness.output);
+	});
+
+	it("names nothing of a refused or unreadable willingness event (#2116)", async () => {
+		const waivable = await recordMaternityWorkBan(db, {
+			...period(),
+			organizationId: org.id,
+			actorUserId: owner.userId,
+			banKind: "waivable",
+		});
+		clock.now = "2027-02-01T09:00:00Z";
+		try {
+			const table = "employee_maternity_willingness_event";
+			const asEmployee = () => {
+				harness.caller = {
+					userId: employee.userId,
+					activeOrganizationId: org.id,
+					membershipRole: "member",
+					employee: { id: employee.employeeId, role: "employee" },
+				};
+			};
+			const attempts = async () => {
+				asOwner();
+				const attested = await attestWillingnessAction({
+					employeeId: employee.employeeId,
+					recordId: waivable.id,
+					eventKind: "declaration",
+					effectiveAt: { date: "2027-05-10", time: "08:00" },
+				});
+				const listed = await listMaternityProtectionRecordsAction({
+					employeeId: employee.employeeId,
+				});
+				asEmployee();
+				return [
+					attested,
+					await recordOwnWillingnessAction({ recordId: waivable.id, eventKind: "declaration" }),
+					listed,
+				];
+			};
+			const refused = await whileWritesFail(attempts, table);
+			expect(refused).toMatchObject([
+				{ success: false, code: "DatabaseError" },
+				{ success: false, code: "DatabaseError" },
+				{ success: true },
+			]);
+			expectNoBoundValues(refused.slice(0, 2));
+			expectSanitizedOutput("23514");
+
+			const scope = { organizationId: org.id, employeeId: employee.employeeId };
+			const event = {
+				...scope,
+				recordId: waivable.id,
+				actorUserId: owner.userId,
+				eventKind: "declaration" as const,
+			};
+			await whileTableMissing(table, async () => {
+				for (const result of await attempts()) {
+					expect(result).toMatchObject({ success: false, code: "DatabaseError" });
+				}
+				for (const failure of [
+					() => loadWillingnessEvents(db, org.id, [waivable.id]),
+					() => readWillingnessEventsForExport(db, scope),
+					() => recordOwnWillingness(db, event),
+					() => attestWillingness(db, { ...event, effectiveAt: null }),
+					() =>
+						loadActiveProtection(db, {
+							organizationId: org.id,
+							employeeIds: [employee.employeeId],
+						}),
+				]) {
+					expect(await rejectionOf(failure)).toMatchObject({ code: "42P01" });
+				}
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(waivable.id);
+			expect(printed(harness.output)).not.toMatch(/2027-05-10|declaration|attestation/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable evening exception (#2119)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const work = await seed.work(org, employee, "2027-02-24", "18:00", 150);
+			const now = parseInstant(clock.now);
+			const { items } = await listEveningExceptions(db, { organizationId: org.id, now });
+			const acknowledge = () =>
+				acknowledgeEveningException(db, {
+					...scope,
+					subjectKey: items[0].subjectKey,
+					periodStart: items[0].periodStart,
+					expectedFingerprint: items[0].inputFingerprint,
+					willingness: true,
+					medicalClearance: true,
+					loneWorkRiskRuledOut: true,
+					applicationReceivedOn: "2027-02-20",
+				});
+			const end = () => recordEveningEnding(db, { ...scope, endingKind: "refusal" });
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(acknowledge, "23514"), "contract_review_acknowledgement");
+			await whileWritesFail(() => refused(end, "23514"), "employee_maternity_evening_ending");
+			const { id: endingId } = await end();
+			const withdraw = () => withdrawEveningEnding(db, { ...scope, endingId });
+			for (const table of [
+				"contract_review_acknowledgement",
+				"employee_maternity_evening_ending",
+			]) {
+				await whileTableMissing(table, async () => {
+					const reads = [
+						acknowledge,
+						() => listEveningExceptions(db, { organizationId: org.id, now }),
+						...(table === "contract_review_acknowledgement"
+							? [() => readEveningExceptionsForExport(db, scope)]
+							: [
+									end,
+									withdraw,
+									() => listEveningEndings(db, scope),
+									() => readEveningEndingsForExport(db, scope),
+								]),
+					];
+					for (const read of reads) await refused(read, "42P01");
+				});
+			}
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(work.id);
+			expect(printed(harness.output)).not.toContain(endingId);
+			expect(printed(harness.output)).not.toMatch(/2027-02-20|2027-02-24|evening_work|refusal|v1:/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable authorization (#2121)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const record = () =>
+				recordMaternityAuthorization(db, {
+					...scope,
+					coversOvertime: true,
+					coversNightWork: true,
+					authority: "Bezirksregierung Teststadt",
+					decidedOn: "2027-02-20",
+					validFrom: "2027-02-21",
+					validUntil: "2027-02-27",
+				});
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(record, "23514"), "employee_maternity_authorization");
+			const { id } = await record();
+			await whileTableMissing("employee_maternity_authorization", async () => {
+				for (const run of [
+					record,
+					() => voidMaternityAuthorization(db, { ...scope, authorizationId: id }),
+					() => listMaternityAuthorizations(db, scope),
+					() => readMaternityAuthorizationsForExport(db, scope),
+					() =>
+						loadActiveAuthorizations(db, {
+							organizationId: org.id,
+							employeeIds: [employee.employeeId],
+						}),
+				]) {
+					await refused(run, "42P01");
+				}
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(id);
+			expect(printed(harness.output)).not.toMatch(/Bezirksregierung|2027-02-2[017]/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable Sunday exception (#2120)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const work = await seed.work(org, employee, "2027-02-21", "09:00", 150);
+			const now = parseInstant(clock.now);
+			const { items } = await listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			const acknowledge = () =>
+				acknowledgeSundayHolidayException(db, {
+					...scope,
+					subjectKey: items[0].subjectKey,
+					periodStart: items[0].periodStart,
+					expectedFingerprint: items[0].inputFingerprint,
+					willingness: true,
+					loneWorkRiskRuledOut: true,
+					arbzgGround: "abs_1_nr_3",
+				});
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(acknowledge, "23514"), "contract_review_acknowledgement");
+			const list = () => listSundayHolidayExceptions(db, { organizationId: org.id, now });
+			await whileTableMissing("contract_review_acknowledgement", async () => {
+				for (const read of [
+					acknowledge,
+					list,
+					() => readSundayHolidayExceptionsForExport(db, scope),
+				]) {
+					await refused(read, "42P01");
+				}
+			});
+			// Holidays are read for protected employees only.
+			await whileTableMissing("holiday_assignment", async () => {
+				for (const read of [acknowledge, list]) await refused(read, "42P01");
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(work.id);
+			expect(printed(harness.output)).not.toContain(employee.employeeId);
+			expect(printed(harness.output)).not.toMatch(/2027-02-21|sunday_holiday_work|abs_1|v1:/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names no protected employee when the contributor's other reads fail", async () => {
+		const preferences = await loadOrganizationStatutoryPreferences(db, org.id);
+		await whileTableMissing("shift", () =>
+			rejectionOf(() =>
+				maternityScheduleContributor.evaluate({
+					db,
+					organizationId: org.id,
+					timezone: org.timezone,
+					window: { start: WEEK.startDate, endExclusive: WEEK.endDateExclusive },
+					employeeIds: [employee.employeeId],
+					proposedShifts: [],
+					replacesShiftId: null,
+					preferences,
+					now: parseInstant("2027-03-01T09:00:00Z"),
+				}),
+			),
+		);
+		expectSanitizedOutput("42P01");
+	});
+
+	it("keeps expected refusals as they are", async () => {
+		const missing = crypto.randomUUID();
+		expect(
+			await voidMaternityProtectionRecordAction({
+				employeeId: employee.employeeId,
+				recordId: missing,
+			}),
+		).toMatchObject({ success: false, code: "NotFoundError", error: "Record not found" });
+		expect(await recordMaternityWorkBanAction({ ...period(), endsOn: "2027-04-30" })).toMatchObject(
+			{ success: false, refusal: "statutory_invalid_range" },
+		);
+		for (const error of [
+			new NotFoundError({ message: "gone", entityType: "statutory_context" }),
+			new ValidationError({ message: "no", refusal: "statutory_invalid_range" }),
+		]) {
+			await expect(withoutBoundValues("test", () => Promise.reject(error))).rejects.toBe(error);
+		}
+	});
+});

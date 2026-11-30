@@ -11,7 +11,8 @@
  *
  * Rows are immutable (a database trigger refuses updates and direct deletes) and belong to the
  * employee, never to an employment history row or agreement, so cancelling terms cannot cascade
- * into the audit trail; only deleting the employee or organization removes them. Recording the same
+ * into the audit trail; only deleting the employee or organization removes them, and for maternity
+ * kinds the end of their retention (`maternity/retention.ts`, #2122). Recording the same
  * fingerprint twice is idempotent; a changed fingerprint is recorded as a new row, so the history
  * stays complete. An acknowledgement is `current` when any row of the subject matches the
  * fingerprint of the latest evaluation, `stale` when the subject has rows but none matches, and
@@ -119,6 +120,8 @@ export async function recordStatutoryAcknowledgement(
 		 * of deduplicating onto the old one.
 		 */
 		readonly revision?: string;
+		/** When it was acknowledged, when a caller compares it with other records; default now. */
+		readonly acknowledgedAt?: Date;
 	},
 ): Promise<StatutoryAcknowledgementRecord> {
 	const reason = input.reason.trim();
@@ -168,6 +171,7 @@ export async function recordStatutoryAcknowledgement(
 			subjectKey: input.subjectKey,
 			inputFingerprint: input.inputFingerprint,
 			metadata: input.metadata ?? {},
+			...(input.acknowledgedAt ? { acknowledgedAt: input.acknowledgedAt } : {}),
 		})
 		.onConflictDoNothing({
 			target: [
@@ -198,6 +202,7 @@ export async function listStatutoryAcknowledgements(
 	input: {
 		readonly organizationId: string;
 		readonly employeeId?: string;
+		readonly employeeIds?: readonly string[];
 		readonly kind?: StatutoryAcknowledgementKind;
 		readonly kinds?: readonly StatutoryAcknowledgementKind[];
 		readonly findingKind?: string;
@@ -210,6 +215,8 @@ export async function listStatutoryAcknowledgements(
 	];
 	if (input.employeeId)
 		conditions.push(eq(contractReviewAcknowledgement.employeeId, input.employeeId));
+	if (input.employeeIds)
+		conditions.push(inArray(contractReviewAcknowledgement.employeeId, [...input.employeeIds]));
 	if (input.kind) conditions.push(eq(contractReviewAcknowledgement.reviewKind, input.kind));
 	if (input.kinds)
 		conditions.push(inArray(contractReviewAcknowledgement.reviewKind, [...input.kinds]));

@@ -46,6 +46,7 @@ import { EmployeeKioskCard } from "@/components/settings/kiosk/employee-kiosk-ca
 import { ManagerAssignment } from "@/components/settings/manager-assignment";
 import { EmployeePersonalDataExportCard } from "@/components/settings/personal-data-export/employee-personal-data-export-card";
 import { ApprenticeReleaseCard } from "@/components/settings/employees/apprentice-release-card";
+import { MaternityProtectionCard } from "@/components/settings/employees/maternity-protection-card";
 import { EmployeeWorkBalanceSection } from "@/components/settings/work-balance/employee-work-balance-section";
 import { EMPLOYEE_WORK_BALANCE_QUERY_KEY } from "@/components/settings/work-balance/use-employee-work-balance";
 import { WorkBalanceRecalculationCard } from "@/components/settings/work-balance-recalculation-card";
@@ -537,6 +538,14 @@ export function EmployeeDetailPageClient({
 								employeeId={employeeId}
 								canManage={isOrgAdmin}
 							/>
+							{/* Maternity protection (#2115): org admins only; others see neutral restrictions. */}
+							{isOrgAdmin && (
+								<MaternityProtectionCard
+									view="employee"
+									organizationId={employee.organizationId}
+									employeeId={employeeId}
+								/>
+							)}
 						</TabsContent>
 
 						{/* Tab 3: Time & Balance */}

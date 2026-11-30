@@ -116,6 +116,8 @@ export const SHELL_CATALOG_KEYS: readonly ShellCatalogKey[] = [
 		"timeTracking.clockOutSavedHeld",
 		"timeTracking.clockOutSuccess",
 		"timeTracking.clockedOutSuccess",
+		// What a clock-out warns about (#2117).
+		"timeTracking.compliance",
 		"timeTracking.clockingIn",
 		"timeTracking.clockingOut",
 		"timeTracking.currentlyClockedIn",

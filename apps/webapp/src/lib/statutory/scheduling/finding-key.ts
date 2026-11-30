@@ -1,5 +1,6 @@
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryFinding, StatutoryFindingSummary } from "../finding";
+import { isWorkRestrictionFinding } from "../maternity/work-restriction";
 import { isEarningsDerivedFinding, restrictedSummary } from "../redaction";
 
 /**
@@ -43,7 +44,9 @@ export interface StatutoryBreachDepth {
  * minutes. Only what a restricted reader sees: an earnings-derived finding counts by its tier
  * alone, so a hash of it never confirms a guessed wage. A running clock-in counts without the
  * minutes it grows by (`stableDepth`), so the depth holds while the clock runs; the clock-out that
- * fixes them may change it. Null when nothing counts.
+ * fixes them may change it. A work restriction has no depth: its minutes inside a protection period
+ * tell where the period starts or ends, and a hash of them confirms a guess (#2115). Null when
+ * nothing counts.
  */
 export function statutoryBreachDepth(
 	finding: Pick<
@@ -51,7 +54,7 @@ export function statutoryBreachDepth(
 		"domain" | "earningsDerived" | "summary" | "coveredMinutes" | "stableDepth"
 	>,
 ): StatutoryBreachDepth | null {
-	if (isEarningsDerivedFinding(finding)) return null;
+	if (isEarningsDerivedFinding(finding) || isWorkRestrictionFinding(finding)) return null;
 	const summary = restrictedSummary(finding);
 	const breached = isPastVisibleLimit(summary);
 	const stable = finding.stableDepth;

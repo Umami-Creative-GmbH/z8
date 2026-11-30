@@ -52,7 +52,8 @@ export interface StatutoryFindingAdminDetail {
 
 /**
  * Acknowledgement status attached by `attachAcknowledgementStates`, or by a contributor that judges
- * it beyond the fingerprint (Minijob months); the seam keeps an attached one.
+ * it beyond the fingerprint (Minijob months); the seam keeps an attached one. A maternity finding nothing
+ * acknowledges (`acknowledgementKind` null) has one while an authority's authorization covers it (#2121).
  */
 export interface StatutoryFindingAcknowledgement {
 	readonly status: "none" | "current" | "stale";
@@ -61,6 +62,8 @@ export interface StatutoryFindingAcknowledgement {
 	readonly acknowledgedBy?: string | null;
 	/** Admin-only (dropped by redaction). */
 	readonly reason?: string | null;
+	/** Admin-only (dropped by redaction): what documents the finding, where its subject does not tell (#2120). */
+	readonly recordIds?: readonly string[];
 }
 
 export interface StatutoryFinding<Kind extends string = string> {
@@ -77,6 +80,11 @@ export interface StatutoryFinding<Kind extends string = string> {
 	/** Evaluated plain-date period, `periodEnd` exclusive. */
 	readonly periodStart: string;
 	readonly periodEnd: string;
+	/**
+	 * Maternity night, Sunday and holiday work (#2119, #2120): the local days of the work itself, which a planner is shown for it.
+	 * Its `periodStart` and `periodEnd` are admin-only: they end where a limits period does.
+	 */
+	readonly workDays?: { readonly start: string; readonly endExclusive: string };
 	readonly legalReference: string;
 	readonly summary: StatutoryFindingSummary;
 	/**
@@ -92,6 +100,30 @@ export interface StatutoryFinding<Kind extends string = string> {
 	/** The acknowledgement kind that documents this finding, or null when it cannot be acknowledged. */
 	readonly acknowledgementKind: StatutoryAcknowledgementKind | null;
 	readonly acknowledgement?: StatutoryFindingAcknowledgement;
+	/**
+	 * True while an exception's condition beside the finding itself fails, so that no acknowledgement
+	 * covers it (#2120: the week has no work-free substitute day). What brings that about causes the
+	 * breach, though it leaves the work as it is.
+	 */
+	readonly exceptionUnavailable?: boolean;
+	/**
+	 * Where an acknowledged exception is lost with its substitute day (#2120): the work still planned in
+	 * the week. What a change takes the day with is told restricted readers on it.
+	 */
+	readonly substituteDayTakenBy?: readonly {
+		readonly subjectKey: string;
+		readonly workDays: { readonly start: string; readonly endExclusive: string };
+	}[];
+	/**
+	 * True where only that loss makes it block: the work itself would not (#2120, it is done). Restricted
+	 * readers are told the work as without an acknowledgement, and the block on what takes the day.
+	 */
+	readonly blocksForSubstituteDayAlone?: boolean;
+	/**
+	 * True where a finding is reported for that loss alone, outside its own days (#2120): it would not be
+	 * without an acknowledgement, so its subject and days are for org admins only.
+	 */
+	readonly subjectWithheld?: boolean;
 	/**
 	 * True when this finding must stop shift publication (JArbSchG hard limits while the
 	 * organization's `blockJarbschgShiftPublish` is on). Contributors report the raw hard-limit

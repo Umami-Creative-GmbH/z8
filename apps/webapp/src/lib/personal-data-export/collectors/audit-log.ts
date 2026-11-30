@@ -5,7 +5,8 @@
  * - **`entries`**: rows about the employee (`employee_id` is them, the
  *   audited entity is their employee record, or it is one of their own
  *   records: time entries, work periods, absences, requests, period
- *   submissions, expense reports and claims), with who acted, the change and
+ *   submissions, expense reports and claims, maternity protection records and
+ *   willingness events, exceptions and what ends them), with who acted, the change and
  *   its context. Another actor's IP address, user agent and email never go in;
  *   stored-object references inside the JSON are removed.
  * - **`actions_on_others`**: everything the employee did that is not about
@@ -14,7 +15,11 @@
  *   time entries created for them, work-policy violations acknowledged,
  *   vacation adjustments made). Like approval decisions on others
  *   (`redaction.ts`): kind, action, time and an opaque id for the colleague,
- *   never their name, record ids, reasons or the change itself.
+ *   never their name, record ids, reasons or the change itself. Audit rows on
+ *   maternity protection name no employee, so once the records are erased
+ *   (#2122) nothing says whose they were: what the employee did, on her own
+ *   records too, is an action here with no person, and what others did about
+ *   her is in no export of hers.
  *
  * The employee export holds an entry only when its action is on an explicit
  * allowlist and passes its per-row check, so audit rows never leak withheld
@@ -38,6 +43,11 @@ import {
 	customFieldDefinition,
 	employee,
 	employeeDocument,
+	contractReviewAcknowledgement,
+	employeeMaternityAuthorization,
+	employeeMaternityEveningEnding,
+	employeeMaternityProtection,
+	employeeMaternityWillingnessEvent,
 	periodSubmission,
 	timeEntry,
 	travelExpenseClaim,
@@ -49,6 +59,7 @@ import {
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
 import { AuditAction } from "@/lib/audit-logger";
 import { PERSONNEL_FILE_AUDIT_ENTITY_TYPE } from "@/lib/personnel-file/audit";
+import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
 import { isUuid } from "@/lib/validations/uuid";
 import {
 	type CollectedCategory,
@@ -224,6 +235,16 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	// Emergency contacts (#2110, #2111): counts or an outcome only, never a name or number.
 	AuditAction.EMERGENCY_CONTACTS_CHANGED,
 	AuditAction.PRIVATE_PHONE_NUMBER_CHANGED,
+	// Maternity protection (#2115, #2116): a record or event id only, and the employee reads both anyway.
+	AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
+	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
+	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
+	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
+	// Evening, Sunday and holiday exceptions (#2119, #2120) and authorizations (#2121): an id only, and her export holds what it names.
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_VOIDED,
 	// Severe disability periods (#2138): dates only, of the employee's own record.
 	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
 	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
@@ -536,6 +557,15 @@ function ownedRecordSources(
 				owner: string | null;
 			}>,
 	});
+	// Read only for rows on protected employees, so a failure must not repeat the ids (#2115). `ownedBy`
+	// binds the exported employee alone, in every export.
+	const maternityProtection = (...source: Parameters<typeof inOrganization>): OwnedRecordSource => {
+		const records = inOrganization(...source);
+		return {
+			...records,
+			owners: (ids) => withoutBoundValues("auditedRecordOwners", () => records.owners(ids)),
+		};
+	};
 	const absenceInOrganization = and(
 		eq(employee.id, absenceEntry.employeeId),
 		eq(employee.organizationId, organizationId),
@@ -586,6 +616,33 @@ function ownedRecordSources(
 			id: travelExpenseClaim.id,
 			owner: travelExpenseClaim.employeeId,
 			organizationId: travelExpenseClaim.organizationId,
+		}),
+		// Their audit rows name no employee (#2115, #2116, #2119): only the record or event says whose it is.
+		maternityProtection(["statutory_context"], employeeMaternityProtection, {
+			id: employeeMaternityProtection.id,
+			owner: employeeMaternityProtection.employeeId,
+			organizationId: employeeMaternityProtection.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityWillingnessEvent, {
+			id: employeeMaternityWillingnessEvent.id,
+			owner: employeeMaternityWillingnessEvent.employeeId,
+			organizationId: employeeMaternityWillingnessEvent.organizationId,
+		}),
+		// #2119, #2120: the only acknowledgements audited as statutory context.
+		maternityProtection(["statutory_context"], contractReviewAcknowledgement, {
+			id: contractReviewAcknowledgement.id,
+			owner: contractReviewAcknowledgement.employeeId,
+			organizationId: contractReviewAcknowledgement.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityEveningEnding, {
+			id: employeeMaternityEveningEnding.id,
+			owner: employeeMaternityEveningEnding.employeeId,
+			organizationId: employeeMaternityEveningEnding.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityAuthorization, {
+			id: employeeMaternityAuthorization.id,
+			owner: employeeMaternityAuthorization.employeeId,
+			organizationId: employeeMaternityAuthorization.organizationId,
 		}),
 	];
 }

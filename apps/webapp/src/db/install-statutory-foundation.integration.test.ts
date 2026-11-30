@@ -8,6 +8,11 @@
  * #2130: migration 0368 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
  * declares.
  * #2138: migration 0369 re-applies the severe disability periods' overlap exclusion.
+ * #2116: `db:push` re-applies migration 0376 for the guard that keeps willingness events append-only;
+ * #2117: it re-applies migration 0377 for the maternity working-time baselines;
+ * #2119: and 0378 for the night-work baselines;
+ * #2122: and 0380 for the acknowledgement guard's one path, after the 0333 it replaces.
+ * Migrations 0375 (protection records) and 0379 (authorizations, #2121) have nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
@@ -15,6 +20,10 @@ import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	employeeApprenticeRelease,
+	employeeMaternityAuthorization,
+	employeeMaternityEveningEnding,
+	employeeMaternityProtection,
+	employeeMaternityWillingnessEvent,
 	employeeStatutoryOffset,
 	employeeStudyPeriod,
 	organizationStatutoryPreference,
@@ -85,6 +94,107 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		const upgraded = await snapshot();
 		expect(upgraded.constraints).toHaveLength(6);
 		expect(upgraded.releaseOverlap).toContain("pre_exam_day");
+	});
+
+	it("restores the guard that keeps willingness events append-only (#2116)", async () => {
+		async function guard() {
+			const { rows } = await pool.query<{ trigger: string; body: string; tgenabled: string }>(
+				`SELECT pg_get_triggerdef(t.oid) AS trigger, p.prosrc AS body, t.tgenabled
+				 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+				 WHERE NOT t.tgisinternal
+					AND t.tgrelid = 'public.employee_maternity_willingness_event'::regclass`,
+			);
+			return rows;
+		}
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.trigger).toContain("BEFORE DELETE OR UPDATE");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_maternity_willingness_event"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the acknowledgement guard with the maternity retention's path (#2122)", async () => {
+		const guard = async () =>
+			(
+				await pool.query<{ body: string; tgenabled: string }>(
+					`SELECT p.prosrc AS body, t.tgenabled
+					 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+					 WHERE t.tgname = 'contract_review_ack_statutory_immutable'`,
+				)
+			).rows;
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.body).toContain("z8.maternity_retention_erasure");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_statutory_acknowledgement"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the maternity working-time and night-work baselines (#2117, #2119)", async () => {
+		const maternity = async () =>
+			(
+				await pool.query(
+					`SELECT country_code, threshold_key, effective_from_date, effective_until_date,
+						integer_value, unit, legal_reference
+					 FROM statutory_threshold
+					 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg_break)_'
+					 ORDER BY threshold_key`,
+				)
+			).rows;
+		const migrated = await maternity();
+		expect(migrated).toHaveLength(10);
+
+		// As schema push leaves the table: no baselines.
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			await client.query(`SELECT set_config('z8.statutory_baseline_maintenance', 'on', true)`);
+			await client.query(
+				`DELETE FROM statutory_threshold
+				 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg_break)_'`,
+			);
+			await client.query("COMMIT");
+		} finally {
+			client.release();
+		}
+		expect(await maternity()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await maternity()).toEqual(migrated);
+	});
+
+	it("declares in Drizzle every index the migrations create on maternity protection tables (#2116)", async () => {
+		for (const table of [
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
+			employeeMaternityAuthorization,
+		]) {
+			const config = getTableConfig(table);
+			const { rows } = await pool.query<{ relname: string }>(
+				`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+				 WHERE i.indrelid = to_regclass($1) AND NOT i.indisprimary ORDER BY c.relname`,
+				[`public.${config.name}`],
+			);
+			expect(config.indexes.map((index) => index.config.name).sort(), config.name).toEqual(
+				rows.map((row) => row.relname),
+			);
+		}
 	});
 
 	it("adds the severe disability exclusion even when another table has a constraint of that name (#2138)", async () => {
@@ -597,6 +707,9 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ conname: string }>(
@@ -622,6 +735,9 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ column_name: string }>(

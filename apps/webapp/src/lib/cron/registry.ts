@@ -26,6 +26,7 @@ import type { EmployeeDepartureMaintenanceResult } from "@/lib/jobs/employee-dep
 import type { PersonalDataExportSweepResult } from "@/lib/jobs/personal-data-export-sweep";
 import type { PersonalDetailsChangedEmailsJobResult } from "@/lib/jobs/personal-details-changed-emails";
 import type { PersonnelFileDocumentRequestRemindersJobResult } from "@/lib/jobs/personnel-file-document-request-reminders";
+import type { MaternityRetentionJobResult } from "@/lib/jobs/maternity-retention";
 import type { PersonnelFileDocumentRequestRetentionJobResult } from "@/lib/jobs/personnel-file-document-request-retention";
 import type { PersonnelFileExpiryRemindersJobResult } from "@/lib/jobs/personnel-file-expiry-reminders";
 import type { PersonnelFileRetentionRemindersJobResult } from "@/lib/jobs/personnel-file-retention-reminders";
@@ -291,6 +292,16 @@ export const CRON_JOBS = {
 			return runDrivingLicenceRetentionJob();
 		},
 		defaultJobOptions: { attempts: 3, priority: 5 },
+	},
+	"cron:maternity-retention": {
+		schedule: "45 * * * *", // Hourly, so each organization's day starts soon after its midnight
+		description:
+			"Erase maternity protection data two years after its last record ended or last changed (deletes data)",
+		processor: async (): Promise<MaternityRetentionJobResult> => {
+			const { runMaternityRetentionJob } = await import("@/lib/jobs/maternity-retention");
+			return runMaternityRetentionJob();
+		},
+		defaultJobOptions: { attempts: 3, priority: 9 },
 	},
 	"cron:equipment-reminders": {
 		schedule: "*/15 * * * *",

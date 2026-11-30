@@ -2,10 +2,11 @@
  * What the JArbSchG publish block refuses a publication for (#1993). Publishing turns the range's
  * drafts into published shifts and changes nothing else, so, as for an edit of a published shift,
  * it is refused only for blocking findings on those drafts, or blocking findings on published
- * shifts that the drafts newly cause (absent without them) or deepen past their limit. A blocked
+ * shifts or recorded work that the drafts newly cause (absent without them) or deepen past their
+ * limit. A blocked
  * shift that is already published and that the drafts leave as it is, e.g. another employee's, does
  * not stop the publication: publishing cannot change it. A breach on a draft outside the range is
- * judged when that draft is published.
+ * judged when that draft is published; maternity limits (#2117) do not count such a draft at all.
  */
 import { and, eq, gte, lt } from "drizzle-orm";
 import { shift } from "@/db/schema";
@@ -16,9 +17,12 @@ import type {
 	StatutoryComplianceFinding,
 } from "@/lib/scheduling/compliance/types";
 import { shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
-import { causedBlockingFindings, publishedShiftSubjects } from "./caused-blocking";
+import type { StatutoryFinding } from "../finding";
+import { holdProtectionRecords } from "../maternity/protection-lock";
+import { onTakingWork } from "../maternity/work-restriction";
+import { causedBlockingFindings, findingsInForce } from "./caused-blocking";
 import { statutoryBlockingScheduleContributors } from "./contributors";
-import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./evaluate";
+import { evaluateStatutoryFindings, toStatutoryComplianceFindings } from "./evaluate";
 import { publicationBlockingFindings } from "./publication-block";
 import { memoizedReader } from "./read-memo";
 
@@ -55,19 +59,27 @@ function publicationDraftsWhere(
 /**
  * The range's drafts, locked until `tx` ends: the publication publishes exactly these, after
  * judging them with `findingsBlockingDraftPublication` in the same transaction. A draft saved
- * meanwhile stays a draft; an edit of a locked one waits for the publication.
+ * meanwhile stays a draft; an edit of a locked one waits for the publication. Their employees'
+ * maternity protection records are held too, so none is entered between the check and the
+ * publication (#2115).
  */
 export async function lockPublicationDrafts(
-	tx: Pick<DatabaseClient, "select">,
+	tx: Pick<DatabaseClient, "select" | "execute">,
 	organizationId: string,
 	bounds: { readonly start: Date; readonly endExclusive: Date },
 ): Promise<PublicationDraft[]> {
-	return tx
+	const drafts = await tx
 		.select({ id: shift.id, employeeId: shift.employeeId })
 		.from(shift)
 		.where(publicationDraftsWhere(organizationId, bounds))
 		.orderBy(shift.id)
 		.for("update");
+	await holdProtectionRecords(
+		tx,
+		organizationId,
+		drafts.flatMap((draft) => draft.employeeId ?? []),
+	);
+	return drafts;
 }
 
 /**
@@ -91,6 +103,7 @@ export async function findingsBlockingDraftPublication(
 		window: scope.window,
 		employeeIds,
 		now: scope.now,
+		draftsGoingLive: drafts.map((draft) => draft.id),
 	};
 	// Only monitors that can block publication: the publication runs in its transaction.
 	const findings = await evaluateStatutoryFindings(
@@ -102,22 +115,21 @@ export async function findingsBlockingDraftPublication(
 	if (blocking.length === 0) return [];
 
 	const draftSubjects = new Set(drafts.map((draft) => `shift:${draft.id}`));
-	const onDrafts = blocking.filter((finding) => draftSubjects.has(finding.subjectKey));
+	// A draft may be worked already: where its exception is lost (#2120) the publication must cause that.
+	const isOnDraft = (finding: StatutoryFinding) =>
+		draftSubjects.has(finding.subjectKey) && !finding.substituteDayTakenBy;
+	const onDrafts = blocking.filter(isOnDraft);
 	// Youth findings depend on the employee's own shifts only: other employees' drafts cannot
 	// cause them.
 	const draftEmployees = new Set(drafts.flatMap((draft) => draft.employeeId ?? []));
 	const candidates = blocking.filter(
-		(finding) => !draftSubjects.has(finding.subjectKey) && draftEmployees.has(finding.employeeId),
+		(finding) => !isOnDraft(finding) && draftEmployees.has(finding.employeeId),
 	);
-	// Only published shifts go live with the publication. A breach on a draft outside the range
-	// (counted as planned work) is judged when that draft is published.
-	const published = await publishedShiftSubjects(
-		db,
-		scope.organizationId,
-		candidates.map((finding) => finding.subjectKey),
-	);
-	const elsewhere = candidates.filter((finding) => published.has(finding.subjectKey));
-	if (elsewhere.length === 0) return onDrafts.map(toStatutoryComplianceFinding);
+	// Besides the drafts, only published shifts and recorded work are in force. A breach on a draft
+	// outside the range (counted as planned work, except by maternity limits) is judged when that
+	// draft is published.
+	const elsewhere = await findingsInForce(db, scope.organizationId, candidates);
+	if (elsewhere.length === 0) return toStatutoryComplianceFindings(onDrafts);
 
 	const withoutDrafts = await evaluateStatutoryFindings(
 		db,
@@ -131,9 +143,13 @@ export async function findingsBlockingDraftPublication(
 	// As for an edit of a published shift: the drafts cause a breach they bring about, or one
 	// they deepen past its limit (a longer week, a shorter rest). One they leave as it is, also
 	// when it moves to another shift of the day, does not block.
-	return [...onDrafts, ...causedBlockingFindings(withoutDrafts, elsewhere)].map(
-		toStatutoryComplianceFinding,
-	);
+	return toStatutoryComplianceFindings([
+		...onDrafts,
+		// A draft that takes a substitute day is what conflicts, not the work it is taken from (#2120).
+		...causedBlockingFindings(withoutDrafts, elsewhere).flatMap((finding) =>
+			onTakingWork(finding, ({ subjectKey }) => draftSubjects.has(subjectKey)),
+		),
+	]);
 }
 
 /**

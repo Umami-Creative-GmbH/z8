@@ -6,12 +6,12 @@
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
  * decides what needs an org admin's review (Minijob exceedance months, Berufsmäßigkeit prompts,
- * working-student weeks, on-call findings, JArbSchG sector exceptions, ArbZG working-time
- * averages), plus the monitor findings no review list carries because they cannot be acknowledged
- * (Minijob tiers and the rolling 12-month cap, short-term day and month limits, JArbSchG hard
- * limits, apprentice release conflicts) within the planning horizon (`review-window.ts`). Every
- * review list covers that horizon except the working-time average's, which judges completed work
- * only: the current week and the seven before it.
+ * working-student weeks, on-call findings, JArbSchG sector exceptions, maternity exceptions, ArbZG
+ * working-time averages), plus the monitor findings no review list carries because they cannot be
+ * acknowledged (Minijob tiers and the rolling 12-month cap, short-term day and month limits,
+ * JArbSchG hard limits, apprentice release conflicts) within the planning horizon
+ * (`review-window.ts`). Every review list covers that horizon except the working-time average's,
+ * which judges completed work only: the current week and the seven before it.
  *
  * One load evaluates each monitor once: the Minijob review months and the JArbSchG and apprentice
  * horizon each give both their review items and their other findings, and every read goes through
@@ -35,6 +35,11 @@ import {
 	isMinijobExceedanceReviewFinding,
 	minijobAcknowledgementReviewStatus,
 } from "./minijob/minijob-reviews";
+import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
+import { isEveningExceptionFinding } from "./maternity/evening-exception";
+import { isSundayHolidayExceptionFinding } from "./maternity/sunday-holiday-exception";
+import { maternityScheduleContributor } from "./maternity/maternity-contributor";
+import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
 import { loadOrganizationStatutoryPreferences } from "./preferences";
@@ -97,7 +102,10 @@ export interface StatutoryReviewInboxItem {
 	readonly acknowledgeable: boolean;
 	/** `review`: from the domain's review list (with its acknowledgement form); `monitor`: a finding only the monitor reports. */
 	readonly source: "review" | "monitor";
-	/** Monitor findings only: the wage-free projection Scheduling shows, for its warning text. */
+	/**
+	 * Monitor findings only: the wage-free projection Scheduling shows, for its warning text. Not on a
+	 * finding Scheduling never shows (missing contractual hours, #2118).
+	 */
 	readonly warning?: StatutoryComplianceFinding;
 	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
 	readonly provisional?: boolean;
@@ -173,9 +181,16 @@ function monitorItemOf(finding: StatutoryFinding): StatutoryReviewInboxItem {
 	return { ...itemOf(finding, "", "monitor"), warning: toStatutoryComplianceFinding(finding) };
 }
 
-/** Findings no review list carries: they cannot be acknowledged. */
+/** A finding on an employee's terms: org admins only, so it has no projection for Scheduling. */
+const termsItemOf = (finding: StatutoryFinding) => itemOf(finding, "", "monitor");
+
+/** Findings no review list carries: they cannot be acknowledged. What an authorization covers is none (#2121). */
 function isMonitorOnlyFinding(finding: StatutoryFinding): boolean {
-	return finding.acknowledgementKind === null && finding.severity !== "info";
+	return (
+		finding.acknowledgementKind === null &&
+		finding.severity !== "info" &&
+		!isAuthorizedWorkRestriction(finding)
+	);
 }
 
 /** Gives items without a name (read here, not by their review list) their employee's name. */
@@ -244,6 +259,20 @@ async function horizonFindings(
 		},
 		contributors,
 	);
+}
+
+/** #2118: protected employees of the roster without contractual weekly hours in the horizon. */
+async function missingWeeklyHoursItems(
+	db: Reader,
+	context: InboxContext,
+): Promise<StatutoryReviewInboxItem[]> {
+	const findings = await missingWeeklyHoursReviews(db, {
+		organizationId: context.organizationId,
+		employeeIds: await context.roster(),
+		timezone: context.timezone,
+		window: context.window,
+	});
+	return findings.map(termsItemOf);
 }
 
 /** Whether a Minijob finding judges a month the horizon touches, for an employee on the roster. */
@@ -339,6 +368,24 @@ const domainLoaders: Record<
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
 	},
+	async maternity_protection(db, context) {
+		// #2115, #2117: shifts and recorded work in work-ban and limits periods, and #2118: missing
+		// contractual hours. #2119, #2120: of these only evening, Sunday and holiday work can be acknowledged.
+		const [findings, missingHours] = await Promise.all([
+			horizonFindings(db, context, [maternityScheduleContributor]),
+			missingWeeklyHoursItems(db, context),
+		]);
+		return [
+			...findings
+				.filter(
+					(finding) =>
+						isEveningExceptionFinding(finding) || isSundayHolidayExceptionFinding(finding),
+				)
+				.map((finding) => itemOf(finding, "", "review")),
+			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
+			...missingHours,
+		];
+	},
 	async sunday_holiday_rest(db, context) {
 		// Recorded work and published shifts of the whole roster: unscheduled Sunday work counts,
 		// drafts never do. The annual count reads the whole calendar year, not just the horizon.
@@ -389,11 +436,13 @@ export async function loadStatutoryMonitorFindings(
 		minijobScheduleContributor,
 		shortTermScheduleContributor,
 		...youthContributors,
+		maternityScheduleContributor,
 	]);
+	const missingHours = await missingWeeklyHoursItems(reader, context);
 	return withEmployeeNames(
 		reader,
 		input.organizationId,
-		uniqueItems(findings.filter(isMonitorOnlyFinding).map(monitorItemOf)),
+		uniqueItems([...findings.filter(isMonitorOnlyFinding).map(monitorItemOf), ...missingHours]),
 	);
 }
 

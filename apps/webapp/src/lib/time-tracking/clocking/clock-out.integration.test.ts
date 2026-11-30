@@ -404,6 +404,7 @@ describe("Clocking clock-out through run on PostgreSQL", () => {
 							wasAdjusted: false,
 							affectedWorkPeriodIds: [workPeriodId],
 						}),
+						checkWorkRestrictions: async () => [],
 						reconcileSurcharges: async () => {},
 						markBalanceDirty: (input) => markEmployeeWorkBalanceDirty(input),
 						checkProjectBudget: async () => {},

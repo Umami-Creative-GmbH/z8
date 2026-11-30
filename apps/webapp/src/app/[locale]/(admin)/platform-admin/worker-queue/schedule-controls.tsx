@@ -43,6 +43,7 @@ const HIGH_RISK_CRON_JOB_NAMES = new Set<string>([
 	"cron:travel-expense-receipt-cleanup",
 	"cron:personnel-file-upload-cleanup",
 	"cron:personnel-file-document-request-retention",
+	"cron:maternity-retention",
 	"cron:break-enforcement",
 	"cron:teams-daily-digest",
 	"cron:teams-escalation",

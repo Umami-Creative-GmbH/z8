@@ -1,27 +1,33 @@
 /**
  * The publish block on edits of published shifts (#1993). Saving a published shift keeps it
  * published, so a new date, time or assignee would go live without the publish gate. While the
- * organization blocks JArbSchG shift publication, the save runs the same statutory check for the
+ * organization blocks JArbSchG shift publication (maternity protection, #2058: always), the save runs the same statutory check for the
  * shift's day before and after the edit, and is refused when it newly blocks publication of the
- * edited shift or of another published shift of the same employee, or deepens such a block past
+ * edited shift, of another published shift or of recorded work of the same employee, or deepens such a block past
  * its limit. A blocking breach the edit leaves no worse in its scope (its judged day or week, its
  * release day, or its own shift on its day) does not refuse the save, also when a reordered day
  * moves it to another shift; carried to a day or week that had none, it is a new breach there
  * (`causedBlockingFindings`). A current sector exception lifts the block as at
  * publication; the edit that makes it stale is judged as if the breach had blocked before (eased
  * saves, deepened or carried elsewhere is refused), since the new state cannot be acknowledged
- * before it is saved. Drafts are judged when they are published.
+ * before it is saved. Drafts are judged when they are published; maternity limits (#2117) do not
+ * count them here.
  */
 import type { Instant, PlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryFinding } from "../finding";
+import { holdProtectionRecords } from "../maternity/protection-lock";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
-import { causedBlockingFindings, publishedShiftSubjects } from "./caused-blocking";
-import { statutoryBlockingScheduleContributors } from "./contributors";
-import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./evaluate";
+import { onTakingWork } from "../maternity/work-restriction";
+import { causedBlockingFindings, findingsInForce } from "./caused-blocking";
+import {
+	alwaysBlockingScheduleContributors,
+	statutoryBlockingScheduleContributors,
+} from "./contributors";
+import { evaluateStatutoryFindings, toStatutoryComplianceFindings } from "./evaluate";
 
-type Reader = Pick<DatabaseClient, "select" | "query">;
+type Reader = Pick<DatabaseClient, "select" | "query" | "execute">;
 
 export interface PublishedShiftEdit {
 	readonly organizationId: string;
@@ -48,7 +54,8 @@ export class PublishedShiftEditBlocked extends Error {
 
 /**
  * Runs `write` (which saves the shift) and refuses the save by throwing `PublishedShiftEditBlocked`
- * when it breaks the publish block. Call it inside the save's transaction with that transaction.
+ * when it breaks the publish block. Call it inside the save's transaction with that transaction,
+ * after locking the shift row (the lock order of `protection-lock.ts`).
  */
 export async function guardPublishedShiftEdit<T>(
 	db: Reader,
@@ -56,8 +63,14 @@ export async function guardPublishedShiftEdit<T>(
 	write: () => Promise<T>,
 ): Promise<T> {
 	if (!edit.published || !edit.employeeId) return write();
+	// No maternity protection record is entered between the check and the save's commit (#2115).
+	await holdProtectionRecords(db, edit.organizationId, [edit.employeeId]);
 	const preferences = await loadOrganizationStatutoryPreferences(db, edit.organizationId);
-	if (!preferences.blockJarbschgShiftPublish) return write();
+	// Maternity protection always blocks (#2058); JArbSchG and BBiG only while the organization
+	// blocks JArbSchG shift publication.
+	const contributors = preferences.blockJarbschgShiftPublish
+		? statutoryBlockingScheduleContributors
+		: alwaysBlockingScheduleContributors;
 
 	const employeeId = edit.employeeId;
 	// Before and after are judged on the same days: the shift's day before the save and after it.
@@ -79,8 +92,9 @@ export async function guardPublishedShiftEdit<T>(
 						window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
 						employeeIds: [employeeId],
 						now: edit.now,
+						draftsGoingLive: [],
 					},
-					statutoryBlockingScheduleContributors,
+					contributors,
 				)),
 			);
 		}
@@ -96,16 +110,25 @@ export async function guardPublishedShiftEdit<T>(
 	if (caused.length === 0) return saved;
 
 	const edited = `shift:${edit.shiftId}`;
-	const published = await publishedShiftSubjects(
-		db,
-		edit.organizationId,
-		caused.flatMap((finding) => (finding.subjectKey === edited ? [] : [finding.subjectKey])),
+	const inForce = new Set(
+		await findingsInForce(
+			db,
+			edit.organizationId,
+			caused.filter((finding) => finding.subjectKey !== edited),
+		),
 	);
 	const blocking = caused.filter(
-		(finding) => finding.subjectKey === edited || published.has(finding.subjectKey),
+		(finding) => finding.subjectKey === edited || inForce.has(finding),
 	);
 	if (blocking.length > 0) {
-		throw new PublishedShiftEditBlocked(blocking.map(toStatutoryComplianceFinding));
+		// An edit that takes a substitute day is what conflicts, not the work it is taken from (#2120).
+		throw new PublishedShiftEditBlocked(
+			toStatutoryComplianceFindings(
+				blocking.flatMap((finding) =>
+					onTakingWork(finding, ({ subjectKey }) => subjectKey === edited),
+				),
+			),
+		);
 	}
 	return saved;
 }

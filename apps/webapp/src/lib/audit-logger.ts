@@ -117,6 +117,17 @@ export enum AuditAction {
 	// German statutory compliance (#2017): an org admin changed the organization's statutory
 	// preferences (warning tiers, JArbSchG publish block, working-student daytime band).
 	STATUTORY_PREFERENCES_UPDATED = "statutory.preferences_updated",
+	// Maternity protection records (#2115): logged with event type, actor, time and record id only.
+	STATUTORY_PROTECTION_RECORD_CREATED = "statutory.protection_record_created",
+	STATUTORY_PROTECTION_RECORD_VOIDED = "statutory.protection_record_voided",
+	// A declaration or revocation for a protection record (#2116): logged as sparsely.
+	STATUTORY_PROTECTION_DECLARATION_RECORDED = "statutory.protection_declaration_recorded",
+	STATUTORY_PROTECTION_REVOCATION_RECORDED = "statutory.protection_revocation_recorded",
+	// An exception for a protection record recorded, ended or an ending withdrawn (#2119), or voided (#2121).
+	STATUTORY_PROTECTION_EXCEPTION_RECORDED = "statutory.protection_exception_recorded",
+	STATUTORY_PROTECTION_EXCEPTION_ENDED = "statutory.protection_exception_ended",
+	STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN = "statutory.protection_exception_ending_withdrawn",
+	STATUTORY_PROTECTION_EXCEPTION_VOIDED = "statutory.protection_exception_voided",
 
 	// Approval Escalation Management
 	APPROVAL_ESCALATION_POLICY_UPDATED = "approval_escalation.policy_updated",
@@ -561,6 +572,8 @@ export interface AuditLogEntry {
 		/** A manual confirmation of an implementation checklist item (#1516). */
 		| "implementation_checklist_item"
 		| "chat_installation"
+		/** A per-employee statutory context record whose kind the log must not reveal (#2115). */
+		| "statutory_context"
 		/** A severe disability period (#2138); its entries are filtered like the record itself. */
 		| "severe_disability_period";
 	organizationId: string;

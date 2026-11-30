@@ -10,6 +10,7 @@ import { db } from "@/db";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { integrationAdminPool } from "@/test/integration-database";
 import { recordApprenticeRelease } from "../employee-context";
+import { recordMaternityWorkBan } from "../maternity/protection-records";
 import { minijobFixture } from "../minijob/__tests__/minijob-database-fixture";
 import { onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { shortTermFixture } from "../short-term/__tests__/short-term-fixture";
@@ -106,7 +107,24 @@ describe("memoized statutory runs find what unmemoized runs find (PostgreSQL)", 
 			startsOn: "2027-03-03",
 			endsOn: "2027-03-03",
 		});
-		const candidates = [minijobber, seasonal, student, onCallWorker, minor, apprentice];
+		const protectedWorker = await fx.employee(org, "protected");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: protectedWorker.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-20",
+		});
+		const candidates = [
+			minijobber,
+			seasonal,
+			student,
+			onCallWorker,
+			minor,
+			apprentice,
+			protectedWorker,
+		];
 		// ArbZG § 11 (#2123): an adult employed from 1 January to 14 March 2027 (11 Sundays, 4 to
 		// stay free) who worked 8 of them, so the annual minimum is out of reach.
 		const sundayWorker = await fx.employee(org, "sundays");

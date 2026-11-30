@@ -16,6 +16,14 @@ export const youthReviewQueryKeys = {
 		["contracts", "minor-contractor-reviews", organizationId] as const,
 };
 
+/** The maternity evening exceptions (#2119). */
+export const eveningExceptionsQueryKey = (organizationId: string) =>
+	["contracts", "maternity-evening-exceptions", organizationId] as const;
+
+/** The maternity Sunday and public-holiday exceptions (#2120). */
+export const sundayHolidayExceptionsQueryKey = (organizationId: string) =>
+	["contracts", "maternity-sunday-holiday-exceptions", organizationId] as const;
+
 /** The ArbZG § 11 Sunday and holiday rest review list (#2123). */
 export const sundayRestReviewQueryKey = (organizationId: string) =>
 	["contracts", "sunday-rest-reviews", organizationId] as const;

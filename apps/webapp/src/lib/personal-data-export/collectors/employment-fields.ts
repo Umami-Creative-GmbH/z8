@@ -1159,6 +1159,219 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				),
 			},
 		},
+		maternity_protection_records: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityProtectionRecords.summary",
+				"The maternity protection periods recorded for you, voided ones included. The organization records effective dates only, no reason and no health information.",
+			),
+			fields: {
+				...common("created_at", "created_by"),
+				record_kind: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.recordKind",
+					"work_ban: no work may be planned for you. limits_period: working-time limits apply.",
+				),
+				work_ban_kind: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.workBanKind",
+					"mandatory or waivable, for a work ban.",
+				),
+				starts_on: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.startsOn",
+					"The first day of the period.",
+				),
+				ends_on: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.endsOn",
+					"The last day of the period.",
+				),
+				voided_at: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedAt",
+					"When the record was voided, if it was. A voided record no longer applies.",
+				),
+				voided_by: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedBy",
+					"Who voided the record.",
+				),
+			},
+		},
+		maternity_willingness_events: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityWillingnessEvents.summary",
+				"Your declarations that you are willing to work in a waivable work-ban period, and your revocations.",
+			),
+			fields: {
+				event_kind: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.eventKind",
+					"declaration or revocation.",
+				),
+				period_starts_on: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.periodStartsOn",
+					"The first day of the period it is for.",
+				),
+				period_ends_on: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.periodEndsOn",
+					"The last day of the period it is for.",
+				),
+				effective_at: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.effectiveAt",
+					"From when it applies.",
+				),
+				provenance: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.provenance",
+					"employee_declaration: you entered it in Z8. org_admin_attestation: an organization admin attested it.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.recordedAt",
+					"When it was recorded.",
+				),
+				recorded_by: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.recordedBy",
+					"Who recorded it.",
+				),
+			},
+		},
+		maternity_evening_exceptions: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityEveningExceptions.summary",
+				"The exceptions from the limit on evening work that an organization admin recorded for you, each for one piece of work.",
+			),
+			fields: {
+				work_day: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.workDay",
+					"The day of the work.",
+				),
+				willingness: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.willingness",
+					"Whether the admin confirmed that you expressly declared your willingness.",
+				),
+				medical_clearance: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.medicalClearance",
+					"Whether the admin confirmed that a medical certificate does not speak against the work.",
+				),
+				lone_work_risk_ruled_out: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.loneWork",
+					"Whether the admin confirmed that working alone is no unacceptable risk for you.",
+				),
+				application_received_on: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.applicationReceivedOn",
+					"The day the authority received the complete application.",
+				),
+				acknowledged_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedAt",
+					"When it was recorded.",
+				),
+				acknowledged_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedBy",
+					"Who recorded it.",
+				),
+			},
+		},
+		maternity_sunday_holiday_exceptions: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.summary",
+				"The exceptions from the limit on Sunday and public-holiday work that an organization admin recorded for you, each for one piece of work.",
+			),
+			fields: {
+				work_day: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.workDay",
+					"The day of the work.",
+				),
+				willingness: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.willingness",
+					"Whether the admin confirmed that you expressly declared your willingness.",
+				),
+				lone_work_risk_ruled_out: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.loneWork",
+					"Whether the admin confirmed that working alone is no unacceptable risk for you.",
+				),
+				arbzg_ground: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.arbzgGround",
+					"The paragraph and number of § 10 ArbZG that allows the work.",
+				),
+				acknowledged_at: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.acknowledgedAt",
+					"When it was recorded.",
+				),
+				acknowledged_by: t(
+					"personalDataExport.readme.fields.employment.maternitySundayHolidayExceptions.acknowledgedBy",
+					"Who recorded it.",
+				),
+			},
+		},
+		maternity_evening_exception_endings: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityEveningEndings.summary",
+				"The authority's decisions recorded for you that end such exceptions.",
+			),
+			fields: {
+				ending_kind: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.endingKind",
+					"refusal or provisional_prohibition.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.recordedAt",
+					"When it was recorded. It applies from then on.",
+				),
+				recorded_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.recordedBy",
+					"Who recorded it.",
+				),
+				withdrawn_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnAt",
+					"When it was withdrawn, if it was. It no longer applies from then on.",
+				),
+				withdrawn_by: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnBy",
+					"Who withdrew it.",
+				),
+			},
+		},
+		maternity_authorizations: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityAuthorizations.summary",
+				"The authority's time-limited authorizations for overtime or night work that an organization admin recorded for you.",
+			),
+			fields: {
+				covers_overtime: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.coversOvertime",
+					"Whether it allows overtime.",
+				),
+				covers_night_work: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.coversNightWork",
+					"Whether it allows work between 22:00 and 06:00.",
+				),
+				authority: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.authority",
+					"The authority that decided.",
+				),
+				decided_on: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.decidedOn",
+					"The day of its decision.",
+				),
+				valid_from: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.validFrom",
+					"The first day it is valid.",
+				),
+				valid_until: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.validUntil",
+					"The last day it is valid.",
+				),
+				created_at: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.createdAt",
+					"When it was recorded.",
+				),
+				created_by: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.createdBy",
+					"Who recorded it.",
+				),
+				voided_at: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.voidedAt",
+					"When it was voided, if it was. It no longer applies.",
+				),
+				voided_by: t(
+					"personalDataExport.readme.fields.employment.maternityAuthorizations.voidedBy",
+					"Who voided it.",
+				),
+			},
+		},
 		private_phone_number: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",

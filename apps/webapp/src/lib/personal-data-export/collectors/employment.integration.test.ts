@@ -1010,4 +1010,207 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			}
 		});
 	});
+
+	it("exports the maternity protection records, voided ones included, in both exports (#2115)", async () => {
+		await admin.query(
+			`insert into employee_maternity_protection
+			   (organization_id, employee_id, record_kind, work_ban_kind, starts_on, ends_on,
+			    created_at, created_by, voided_at, voided_by)
+			 values
+			   ($1, $2, 'work_ban', 'mandatory', '2027-03-10', '2027-05-05',
+			    '2027-01-02T09:00:00Z', 't811e-olga', '2027-01-03T09:00:00Z', 't811e-olga'),
+			   ($1, $2, 'work_ban', 'mandatory', '2027-03-12', '2027-05-07',
+			    '2027-01-03T09:00:00Z', 't811e-olga', null, null),
+			   ($1, $2, 'limits_period', null, '2027-05-06', '2027-12-31',
+			    '2027-01-04T09:00:00Z', 't811e-olga', null, null),
+			   ($3, $4, 'work_ban', 'mandatory', '2029-03-12', '2029-05-07',
+			    '2027-01-03T09:00:00Z', 't811e-olga', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_protection_records"), kind).toEqual([
+				{
+					record_kind: "work_ban",
+					work_ban_kind: "mandatory",
+					starts_on: "2027-03-10",
+					ends_on: "2027-05-05",
+					created_at: "2027-01-02T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: "2027-01-03T09:00:00Z",
+					voided_by: "Olga Owner",
+				},
+				{
+					record_kind: "work_ban",
+					work_ban_kind: "mandatory",
+					starts_on: "2027-03-12",
+					ends_on: "2027-05-07",
+					created_at: "2027-01-03T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: null,
+					voided_by: null,
+				},
+				{
+					record_kind: "limits_period",
+					work_ban_kind: null,
+					starts_on: "2027-05-06",
+					ends_on: "2027-12-31",
+					created_at: "2027-01-04T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: null,
+					voided_by: null,
+				},
+			]);
+		}
+	});
+
+	it("exports the willingness declarations and revocations in both exports (#2116)", async () => {
+		await admin.query(
+			`with record as (
+			   insert into employee_maternity_protection
+			     (organization_id, employee_id, record_kind, work_ban_kind, starts_on, ends_on,
+			      created_at, created_by)
+			   values ($1, $2, 'work_ban', 'waivable', '2027-06-01', '2027-07-12',
+			           '2027-05-01T09:00:00Z', 't811e-olga')
+			   returning id)
+			 insert into employee_maternity_willingness_event
+			   (organization_id, employee_id, protection_record_id, event_kind, provenance,
+			    effective_at, recorded_at, recorded_by)
+			 select $1, $2::uuid, id, event.kind, 'org_admin_attestation', event.effective_at::timestamptz,
+			        '2027-05-03T09:00:00Z', 't811e-olga'
+			 from record, (values (1, 'declaration', '2027-05-02T09:00:00Z'),
+			                      (2, 'revocation', '2027-06-10T09:00:00Z'))
+			   as event (position, kind, effective_at)
+			 order by event.position`,
+			[ORG, ids.ada],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			const common = {
+				period_starts_on: "2027-06-01",
+				period_ends_on: "2027-07-12",
+				provenance: "org_admin_attestation",
+				recorded_at: "2027-05-03T09:00:00Z",
+				recorded_by: "Olga Owner",
+			};
+			expect(table(collected, "maternity_willingness_events"), kind).toEqual([
+				{ ...common, event_kind: "declaration", effective_at: "2027-05-02T09:00:00Z" },
+				{ ...common, event_kind: "revocation", effective_at: "2027-06-10T09:00:00Z" },
+			]);
+		}
+	});
+
+	it("exports the evening exceptions and what ended them in both exports (#2119)", async () => {
+		await admin.query(
+			`insert into contract_review_acknowledgement
+			   (organization_id, employee_id, review_kind, dedupe_key, acknowledged_by, acknowledged_at,
+			    note, finding_kind, subject_key, input_fingerprint, metadata)
+			 select org, employee_id::uuid, kind, 't2119-' || org || kind, 't811e-olga',
+			        '2027-02-21T09:00:00Z', 'conditions_confirmed', 'muschg_evening_work', 'shift:a', 'v1:f',
+			        '{"willingness":true,"medicalClearance":true,"loneWorkRiskRuledOut":true,
+			          "applicationReceivedOn":"2027-02-20","workDay":"2027-03-04"}'::jsonb
+			 from (values ($1, $2, 'maternity_evening_exception'), ($1, $2, 'jarbschg_sector_exception'),
+			              ($3, $4, 'maternity_evening_exception')) as row (org, employee_id, kind)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		await admin.query(
+			`insert into employee_maternity_evening_ending
+			   (organization_id, employee_id, ending_kind, created_by, created_at, voided_at, voided_by)
+			 values ($1, $2, 'refusal', 't811e-olga', '2027-02-22T09:00:00Z', null, null),
+			        ($1, $2, 'provisional_prohibition', 't811e-olga', '2027-02-23T09:00:00Z',
+			         '2027-02-24T09:00:00Z', 't811e-olga'),
+			        ($3, $4, 'refusal', 't811e-olga', '2027-02-25T09:00:00Z', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_evening_exceptions"), kind).toEqual([
+				{
+					work_day: "2027-03-04",
+					willingness: true,
+					medical_clearance: true,
+					lone_work_risk_ruled_out: true,
+					application_received_on: "2027-02-20",
+					acknowledged_at: "2027-02-21T09:00:00Z",
+					acknowledged_by: "Olga Owner",
+				},
+			]);
+			expect(table(collected, "maternity_evening_exception_endings"), kind).toEqual([
+				{
+					ending_kind: "refusal",
+					recorded_at: "2027-02-22T09:00:00Z",
+					recorded_by: "Olga Owner",
+					withdrawn_at: null,
+					withdrawn_by: null,
+				},
+				{
+					ending_kind: "provisional_prohibition",
+					recorded_at: "2027-02-23T09:00:00Z",
+					recorded_by: "Olga Owner",
+					withdrawn_at: "2027-02-24T09:00:00Z",
+					withdrawn_by: "Olga Owner",
+				},
+			]);
+		}
+	});
+
+	it("exports the authorizations, voided ones included, in both exports (#2121)", async () => {
+		await admin.query(
+			`insert into employee_maternity_authorization
+			   (organization_id, employee_id, covers_overtime, covers_night_work, authority, decided_on,
+			    valid_from, valid_until, created_by, created_at, voided_at, voided_by)
+			 values ($1, $2, true, false, 'Bezirksregierung', '2027-02-20', '2027-03-01', '2027-03-31',
+			         't811e-olga', '2027-02-21T09:00:00Z', '2027-02-22T09:00:00Z', 't811e-olga'),
+			        ($3, $4, true, true, 'Elsewhere', '2027-02-20', '2027-03-01', '2027-03-31',
+			         't811e-olga', '2027-02-21T09:00:00Z', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_authorizations"), kind).toEqual([
+				{
+					covers_overtime: true,
+					covers_night_work: false,
+					authority: "Bezirksregierung",
+					decided_on: "2027-02-20",
+					valid_from: "2027-03-01",
+					valid_until: "2027-03-31",
+					created_at: "2027-02-21T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: "2027-02-22T09:00:00Z",
+					voided_by: "Olga Owner",
+				},
+			]);
+		}
+	});
+
+	it("exports the Sunday and public-holiday exceptions in both exports (#2120)", async () => {
+		await admin.query(
+			`insert into contract_review_acknowledgement
+			   (organization_id, employee_id, review_kind, dedupe_key, acknowledged_by, acknowledged_at,
+			    note, finding_kind, subject_key, input_fingerprint, metadata)
+			 select org, employee_id::uuid, kind, 't2120-' || org || kind, 't811e-olga',
+			        '2027-02-21T09:00:00Z', 'conditions_confirmed', 'muschg_sunday_holiday_work', 'shift:a',
+			        'v1:f',
+			        '{"willingness":true,"loneWorkRiskRuledOut":true,"arbzgGround":"abs_1_nr_3",
+			          "workDay":"2027-03-07"}'::jsonb
+			 from (values ($1, $2, 'maternity_sunday_holiday_exception'),
+			              ($1, $2, 'jarbschg_sector_exception'),
+			              ($3, $4, 'maternity_sunday_holiday_exception')) as row (org, employee_id, kind)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_sunday_holiday_exceptions"), kind).toEqual([
+				{
+					work_day: "2027-03-07",
+					willingness: true,
+					lone_work_risk_ruled_out: true,
+					arbzg_ground: "abs_1_nr_3",
+					acknowledged_at: "2027-02-21T09:00:00Z",
+					acknowledged_by: "Olga Owner",
+				},
+			]);
+		}
+	});
 });

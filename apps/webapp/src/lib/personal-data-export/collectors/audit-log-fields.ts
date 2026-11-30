@@ -82,7 +82,7 @@ export const auditLogFieldGuide: PersonalDataFieldGuide = (t) => ({
 			),
 			other_person: t(
 				"personalDataExport.readme.fields.auditLog.actionsOnOthers.otherPerson",
-				"An anonymous ID for the colleague, the same for one colleague throughout this export; empty when the action concerned no person.",
+				"An anonymous ID for the colleague, the same for one colleague throughout this export; empty when the action concerned no person, or a record on a person (yourself included) that has since been erased.",
 			),
 		},
 	},

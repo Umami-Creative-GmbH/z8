@@ -18,8 +18,8 @@ import {
 
 const PUBLISH_REFUSALS = {
 	[STATUTORY_PUBLICATION_BLOCKED]: [
-		"scheduling.scheduler.publish.statutoryBlocked",
-		"Some shifts break youth protection limits (JArbSchG). Change the shifts or acknowledge a statutory sector exception before publishing.",
+		"scheduling.scheduler.publish.limitsBlocked",
+		"Some shifts break a statutory limit or conflict with a work restriction. Change or reassign the shifts before publishing; some statutory limits allow an acknowledged sector exception.",
 	],
 } satisfies RefusalMessages<typeof STATUTORY_PUBLICATION_BLOCKED>;
 

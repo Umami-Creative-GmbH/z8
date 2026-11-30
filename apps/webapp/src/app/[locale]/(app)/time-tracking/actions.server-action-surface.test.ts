@@ -12,6 +12,7 @@ describe("time-tracking server action surface", () => {
 	it("exposes no unauthenticated post-clock-out writer from the actions module", async () => {
 		for (const name of [
 			"checkComplianceAfterClockOut",
+			"checkWorkRestrictionsAfterClockOut",
 			"calculateAndPersistSurcharges",
 			"enforceBreaksAfterClockOut",
 			"resolveTimeApprovalManagerId",
