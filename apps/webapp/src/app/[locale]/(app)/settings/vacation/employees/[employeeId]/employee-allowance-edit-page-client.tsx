@@ -44,6 +44,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/user-avatar";
 import { useDisplayContext } from "@/hooks/use-display-context";
+import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -474,12 +475,16 @@ export function EmployeeAllowanceEditPageClient({
 						)}
 					</CardHeader>
 					<CardContent>
-						{balance ? (
+						{balance && isTotalsOnly(balance) ? (
+							// Totals only for a viewer who neither is the employee nor holds the
+							// severe disability permission (#2139).
+							<TotalsOnlyBalanceSummary totalDays={balance.totalDays} />
+						) : balance ? (
 							<>
 								<AllowanceBalanceSummary
 									balance={balance}
 									accrualPolicy={balanceView?.accrualPolicy ?? false}
-									accrued={adjustmentSummary.accrual}
+									accrued={adjustmentSummary.accrual ?? 0}
 									adjustments={adjustmentSummary.manual}
 								/>
 								<CarryoverExpiryNotice
@@ -884,6 +889,20 @@ function AllowanceBalanceSummary({
 					)}
 				</div>
 			)}
+			{/* Only permission holders receive the component (#2139); managers see the totals. */}
+			{balance.additionalLeave && (
+				<div className="space-y-1">
+					<div className="text-sm text-muted-foreground">
+						{t(
+							"settings.vacation.employees.detail.additionalLeave",
+							"Additional leave (§ 208 SGB IX)",
+						)}
+					</div>
+					<div className={`text-2xl font-bold tabular-nums ${POSITIVE_DAYS_CLASS}`}>
+						+{balance.additionalLeave.days}
+					</div>
+				</div>
+			)}
 			<div className="space-y-1">
 				<div className="text-sm text-muted-foreground">
 					{t("settings.vacation.employees.detail.carryover", "Carryover")}
@@ -917,6 +936,21 @@ function AllowanceBalanceSummary({
 					)}
 				</div>
 				<div className="text-2xl font-bold tabular-nums">{balance.totalDays}</div>
+			</div>
+		</div>
+	);
+}
+
+/** A balance shown as totals only (#2139): the total available, beside the remaining days above. */
+function TotalsOnlyBalanceSummary({ totalDays }: { totalDays: number }) {
+	const { t } = useTranslate();
+	return (
+		<div className="mb-6 rounded-lg border p-4">
+			<div className="space-y-1">
+				<div className="text-sm text-muted-foreground">
+					{t("settings.vacation.employees.detail.totalAvailable", "Total Available")}
+				</div>
+				<div className="text-2xl font-bold tabular-nums">{totalDays}</div>
 			</div>
 		</div>
 	);

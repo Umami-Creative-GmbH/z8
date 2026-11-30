@@ -216,10 +216,17 @@ describe("prorated allowance explanation and overdrawn vacation (#1111)", () => 
 		if (!managerList.success) throw new Error(managerList.error);
 		expect(managerList.data.rows.map((row) => row.id)).toEqual([joinerId]);
 
+		// A manager without the severe disability permission sees totals only (#2139).
 		const managed = await getEmployeeVacationBalance(joinerId);
-		expect(managed.success && managed.data.balance?.allowance).toEqual(
-			(await getVacationBalance(joinerId, currentYear, "UTC"))?.allowance,
-		);
+		if (!managed.success) throw new Error(managed.error);
+		const own = await getVacationBalance(joinerId, currentYear, "UTC");
+		expect(managed.data.balance).toMatchObject({
+			totalsOnly: true,
+			totalDays: own?.totalDays,
+			remainingDays: own?.remainingDays,
+		});
+		expect(managed.data.balance).not.toHaveProperty("allowance");
+		expect(managerList.data.rows[0]).not.toHaveProperty("proratedAllowance");
 		expect((await getEmployeeVacationBalance(unmanagedJoinerId)).success).toBe(false);
 	});
 

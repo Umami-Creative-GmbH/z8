@@ -536,7 +536,9 @@ export async function getVacationSummary(
 			configuration: result.configurations.get(emp.id) ?? null,
 			totalAllowance: balance?.totalDays ?? null,
 			carryover: balance ? (balance.carryoverDays ?? 0) : null,
-			adjustments: balance ? vacationAdjustmentTotal(result.adjustments.get(emp.id)) : null,
+			// A report has no viewer to tell apart: totals and one carryover figure only, so no part
+			// of the total can be subtracted to the additional leave for severe disability (#2139).
+			adjustments: null,
 			used: balance?.usedDays ?? null,
 			pending: balance?.pendingDays ?? null,
 			remaining: balance?.remainingDays ?? null,

@@ -969,7 +969,7 @@ function fullMonthsBetween(from: PlainDate, to: PlainDate): number {
  * day of the month `count` months later, or that month's last day when it has no such day
  * (BGB §§187(2), 188(2)-(3)). 15 Oct → 14 Nov; 31 Jan → 28 Feb.
  */
-function employmentMonthEnd(start: PlainDate, count: number): PlainDate {
+export function employmentMonthEnd(start: PlainDate, count: number): PlainDate {
 	const sameDay = start.add({ months: count });
 	return sameDay.day < start.day ? sameDay : sameDay.subtract({ days: 1 });
 }
@@ -979,7 +979,7 @@ function employmentMonthEnd(start: PlainDate, count: number): PlainDate {
  * two decimals: to nearest, or upwards with `roundUp` (a youth minimum share, #2135, whose single
  * final rounding goes upwards). The half-day rule always wins, since it never gives less.
  */
-function roundHalfDayUp(days: number, roundUp = false): number {
+export function roundHalfDayUp(days: number, roundUp = false): number {
 	const whole = Math.floor(days);
 	if (days - whole >= HALF_DAY - 1e-9) return whole + 1;
 	return roundUp ? roundDaysUp(days) : roundDays(days);

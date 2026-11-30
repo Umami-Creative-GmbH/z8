@@ -17,6 +17,8 @@ import {
 	loadEmployeeVacationOverrides,
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
+import type { AdditionalLeaveEntitlement } from "./severe-disability/additional-leave";
+import { loadAdditionalLeave } from "./severe-disability/additional-leave-store";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -104,6 +106,13 @@ export interface VacationBalances {
 			charges: LeaveCharge[];
 		}
 	>;
+	/**
+	 * Each employee's additional leave for severe disability (#2139), already in the totals and the
+	 * own-year leave; only employees with any are keys. Never on a balance: whoever hands a balance
+	 * to someone else passes it through `balanceView`, which shows the employee and holders of the
+	 * severe disability permission the whole balance with this line and anyone else only totals.
+	 */
+	additionalLeave: Map<string, AdditionalLeaveEntitlement>;
 }
 
 /**
@@ -271,13 +280,15 @@ export async function loadVacationBalances(
 		: [];
 	// An External Contractor has no vacation in a year without an employee day (#1996).
 	const externalContractors = new Set<string>();
-	if (organizationEmployeeIds.length > 0) {
-		for (const [employeeId, employments] of await loadEmployeeEmployments(database, {
-			organizationId,
-			employeeIds: organizationEmployeeIds,
-		})) {
-			if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
-		}
+	const employmentsByEmployee: Awaited<ReturnType<typeof loadEmployeeEmployments>> =
+		organizationEmployeeIds.length > 0
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds: organizationEmployeeIds,
+				})
+			: new Map();
+	for (const [employeeId, employments] of employmentsByEmployee) {
+		if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
 	}
 	const employeeIds = organizationEmployeeIds.filter((id) => !externalContractors.has(id));
 	if (employeeIds.length === 0) {
@@ -291,6 +302,7 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
 		};
 	}
 
@@ -364,6 +376,7 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
 		};
 	const overrides = await loadEmployeeVacationOverrides(database, {
 		organizationId,
@@ -388,6 +401,22 @@ export async function loadVacationBalances(
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
 		// An accrual policy's statutory floor as entitled at the evaluation time (#2136).
 		asOf: plainDateAt(instantFromDate(currentDate), input.timezone),
+	});
+	// Additional leave for severe disability (#2139): a statutory component derived when read.
+	const entitlements = await loadAdditionalLeave(database, {
+		organizationId,
+		year,
+		germanStatutoryPolicyIds,
+		periods,
+		policies,
+		// An employment-date correction preview proposes its start dates here as well.
+		employments: input.employeeEmploymentStartDateOverrides?.size
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds,
+					employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+				})
+			: employmentsByEmployee,
 	});
 	const absences = await database.query.absenceEntry.findMany({
 		where: and(
@@ -475,6 +504,7 @@ export async function loadVacationBalances(
 	const balances = new Map<string, VacationBalance>();
 	const adjustments = new Map<string, VacationAdjustmentSums>();
 	const yearLeave: VacationBalances["yearLeave"] = new Map();
+	const additionalLeave: VacationBalances["additionalLeave"] = new Map();
 	for (const [employeeId, allowance] of allowances) {
 		const employeePolicy = policies.get(employeeId);
 		if (!employeePolicy) continue;
@@ -482,6 +512,7 @@ export async function loadVacationBalances(
 		if (input.accrualDaysOverrides?.has(employeeId))
 			sums.accrual = input.accrualDaysOverrides.get(employeeId) ?? sums.accrual;
 		adjustments.set(employeeId, sums);
+		const entitlement = entitlements.get(employeeId);
 		const frozenCarryover =
 			frozenCarryovers.get(employeeId)?.allowanceId === overrides.get(employeeId)?.allowanceId &&
 			frozenCarryovers.has(employeeId)
@@ -503,6 +534,7 @@ export async function loadVacationBalances(
 		});
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
+			additionalLeave: entitlement,
 			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
 			// The effective statutory minimum's share, so a youth minimum is never extra days (#2135).
 			statutoryDays: ownYearStatutoryDays({
@@ -555,9 +587,7 @@ export async function loadVacationBalances(
 			settledUsed: allocateLeaveCharges(leave, chargesFor(true), input.timezone).used,
 			charges,
 		});
-		balances.set(
-			employeeId,
-			calculateVacationBalance({
+		const balance = calculateVacationBalance({
 				frozenCarryover,
 				earningYearLeave:
 					carried.length || restored.length ? { carried, restored, ownYear } : undefined,
@@ -577,8 +607,10 @@ export async function loadVacationBalances(
 				accrualDays: sums.accrual ?? 0,
 				previouslyTakenDays,
 				timezone: input.timezone,
-			}),
-		);
+				additionalLeave: entitlement,
+			});
+		balances.set(employeeId, balance);
+		if (entitlement) additionalLeave.set(employeeId, entitlement);
 	}
 	return {
 		policy,
@@ -590,6 +622,7 @@ export async function loadVacationBalances(
 		adjustments,
 		externalContractors,
 		yearLeave,
+		additionalLeave,
 	};
 }
 
