@@ -29,6 +29,9 @@ import type { actionErrorMessage } from "@/lib/organization-action/action-error-
 
 type ActionFailure = Parameters<typeof actionErrorMessage>[1];
 
+/** 0 to 999.99 days, at most two decimals, as typed. */
+const DAYS_PATTERN = /^\d{1,3}(?:\.\d{1,2})?$/;
+
 /**
  * The days of additional leave HR states a leave year's custom allowance or manual adjustments
  * already include (#2140), on the severe disability card. Only the days stated here count; the
@@ -270,19 +273,15 @@ function AlreadyGrantedPanel({
 						<form.Field
 							name="days"
 							validators={{
-								onSubmit: ({ value }) => {
-									const days = Number(value);
-									return value !== "" &&
-										Number.isFinite(days) &&
-										days >= 0 &&
-										days <= 999.99 &&
-										Math.abs(Math.round(days * 100) - days * 100) < 1e-6
+								// On the text, before converting: 0.000000001 would otherwise pass, round to 0
+								// on the server and clear the statement (#2140 review).
+								onSubmit: ({ value }) =>
+									DAYS_PATTERN.test(value.trim())
 										? undefined
 										: t(
 												"settings.vacation.severeDisability.alreadyGranted.daysInvalid",
 												"Enter a number of days from 0 to 999.99, with at most two decimals.",
-											);
-								},
+											),
 							}}
 						>
 							{(field) => (

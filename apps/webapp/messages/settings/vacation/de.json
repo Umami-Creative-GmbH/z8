@@ -48,6 +48,8 @@
           "accruedToDate": "Bis heute erworben",
           "addManualAdjustment": "Manuelle Anpassung hinzufügen",
           "additionalLeave": "Zusatzurlaub (§ 208 SGB IX)",
+          "additionalLeaveAlreadyGranted": "{days} Tage bereits im Urlaubsanspruch oder in den Anpassungen enthalten",
+          "additionalLeavePartlyGranted": "Ein Teil davon ist bereits im Urlaubsanspruch oder in den Anpassungen enthalten",
           "addManualAdjustmentDescription": "Erstellen Sie einen neuen Anpassungseintrag für besondere Umstände (z. B. Bonustage, Korrekturen). Jede Anpassung wird im Audit-Log protokolliert.",
           "adjustmentDays": "Anpassungstage",
           "adjustmentDaysDescription": "Verwenden Sie positive Zahlen zum Hinzufügen von Tagen, negative zum Abziehen",

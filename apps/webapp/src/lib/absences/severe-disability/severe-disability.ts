@@ -199,11 +199,11 @@ export async function setSevereDisabilityAlreadyGrantedDays(
 ): Promise<void> {
 	const { leaveYear, days } = alreadyGrantedOrRefuse(input);
 	await inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
+		// 0 always clears a statement; a positive one needs the year's basis, even unchanged.
+		if (days > 0) await refuseWithoutBasis(tx, { ...scope, leaveYear });
 		const stored = await loadAlreadyGranted(tx, { ...scope, leaveYear });
 		const previousDays = stored?.days ?? 0;
 		if (previousDays === days) return;
-		// 0 always clears a statement; a positive one needs the year's basis.
-		if (days > 0) await refuseWithoutBasis(tx, { ...scope, leaveYear });
 		let rowId = stored?.id;
 		if (days === 0) {
 			await deleteAlreadyGranted(tx, { ...scope, leaveYear });
@@ -316,7 +316,8 @@ function alreadyGrantedOrRefuse(input: { leaveYear: number; days: number }) {
 		!Number.isFinite(days) ||
 		days < 0 ||
 		days > 999.99 ||
-		Math.abs(hundredths - days * 100) > 1e-6
+		// Exactly a number of hundredths: 0.000000001 must not round to 0 and clear a statement.
+		hundredths / 100 !== days
 	) {
 		throw new SevereDisabilityRefusal(
 			"invalid_days",

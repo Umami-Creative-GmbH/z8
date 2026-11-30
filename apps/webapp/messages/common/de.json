@@ -3826,7 +3826,8 @@
   },
   "vacationBalance": {
     "additionalLeave": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten",
-    "additionalLeaveAlreadyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten; {granted} Tage davon sind bereits Teil Ihres Urlaubsanspruchs oder Ihrer Anpassungen",
+    "additionalLeaveAlreadyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten; {granted} Tage davon sind bereits Teil des Urlaubsanspruchs oder der Anpassungen",
+    "additionalLeavePartlyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten. Ein Teil dieses Zusatzurlaubs ist bereits in Ihrem Urlaubsanspruch oder Ihren Anpassungen enthalten.",
     "conflictingPolicies": "Widersprüchliche Urlaubsrichtlinien",
     "missingPolicy": "Fehlende Urlaubsrichtlinie",
     "previouslyTaken": "Enthält {days} bereits vor der Erfassung genommene Tage",

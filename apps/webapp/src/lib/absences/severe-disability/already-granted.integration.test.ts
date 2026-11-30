@@ -17,7 +17,41 @@ import type {
 
 vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
+const harness = vi.hoisted(() => ({
+	userId: null as string | null,
+	organizationId: null as string | null,
+}));
+
+vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
+vi.mock("next/server", async (original) =>
+	(await import("@/test/integration-harness")).nextServer(original),
+);
+vi.mock("next/cache", async (original) =>
+	(await import("@/test/integration-harness")).nextCache(original),
+);
+vi.mock("@/lib/auth", () => ({
+	auth: {
+		api: {
+			getSession: async () =>
+				harness.userId
+					? {
+							user: { id: harness.userId, role: "user", email: `${harness.userId}@example.test` },
+							session: {
+								id: `session-${harness.userId}`,
+								userId: harness.userId,
+								activeOrganizationId: harness.organizationId,
+							},
+						}
+					: null,
+		},
+	},
+}));
+
+const { getVacationBalance } = await import("@/app/[locale]/(app)/absences/queries");
+const { getEmployeeVacationBalance } =
+	await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { db } = await import("@/db");
+const { generateAccrualProjectionResult } = await import("@/lib/reporting/vacation-reports");
 const { employeeVacationAllowance, vacationAllowance, vacationPolicyExpiryClassification } =
 	await import("@/db/schema");
 const { createLifecycleDatabaseFixture } =
@@ -45,6 +79,8 @@ describe("days of additional leave already granted (#2140)", () => {
 		await fixture.close();
 	});
 	afterEach(async () => {
+		harness.userId = null;
+		harness.organizationId = null;
 		// `adjusted_by` does not cascade, so the organization cleanup needs the rows gone first.
 		await fixture.pool.query(`delete from vacation_adjustment where employee_id = $1`, [
 			worker.employeeId,
@@ -211,7 +247,86 @@ describe("days of additional leave already granted (#2140)", () => {
 		});
 	});
 
+	describe("visibility of the stated days in balance responses", () => {
+		it("gives the employee the net line and that part is included, never the amount", async () => {
+			await setDays(admin, 2026, 3);
+
+			const own = await getVacationBalance(worker.employeeId, 2026);
+
+			expect(own?.additionalLeave).toEqual({
+				days: 2,
+				rule: "status_all_year",
+				partlyAlreadyGranted: true,
+			});
+			expect(JSON.stringify(own)).not.toContain("alreadyGrantedDays");
+		});
+
+		it("keeps the employee's fully offset line at 0 days", async () => {
+			await setDays(admin, 2026, 5);
+
+			expect((await getVacationBalance(worker.employeeId, 2026))?.additionalLeave).toEqual({
+				days: 0,
+				rule: "status_all_year",
+				partlyAlreadyGranted: true,
+			});
+		});
+
+		it("forwards the amount in the accrual projection to a permission holder only", async () => {
+			await setDays(admin, 2026, 5);
+			const project = (seesAlreadyGrantedAmount: boolean) =>
+				generateAccrualProjectionResult(worker.employeeId, 2026, organizationId, {
+					seesComponents: true,
+					seesAlreadyGrantedAmount,
+				});
+
+			expect((await project(true)).additionalLeave).toEqual({
+				days: 0,
+				rule: "status_all_year",
+				alreadyGrantedDays: 5,
+			});
+			const own = await project(false);
+			expect(own.additionalLeave).toEqual({
+				days: 0,
+				rule: "status_all_year",
+				partlyAlreadyGranted: true,
+			});
+			expect(JSON.stringify(own)).not.toContain("alreadyGrantedDays");
+		});
+
+		it("gives a permission holder the amount", async () => {
+			await setDays(admin, 2026, 3);
+			harness.userId = admin.userId;
+			harness.organizationId = organizationId;
+
+			const held = await getEmployeeVacationBalance(worker.employeeId);
+			if (!held.success) throw new Error(held.error);
+
+			expect(held.data.balance).toMatchObject({
+				additionalLeave: { days: 2, rule: "status_all_year", alreadyGrantedDays: 3 },
+			});
+		});
+	});
+
 	describe("basis", () => {
+		it("checks the basis before treating an unchanged amount as saved", async () => {
+			await setDays(admin, 2026, 3);
+			await fixture.pool.query(`delete from employee_vacation_allowance where employee_id = $1`, [
+				worker.employeeId,
+			]);
+
+			await expect(setDays(admin, 2026, 3)).rejects.toMatchObject({ code: "no_basis" });
+		});
+
+		it("refuses a sub-hundredth amount instead of rounding it to 0 and clearing the statement", async () => {
+			await setDays(admin, 2026, 3);
+
+			await expect(setDays(admin, 2026, 0.000000001)).rejects.toMatchObject({
+				code: "invalid_days",
+			});
+
+			expect((await read(admin))?.alreadyGranted.map((entry) => entry.days)).toEqual([3]);
+		});
+
 		it("refuses a positive amount for a year without a status period", async () => {
 			await customAllowance(2023, "30");
 

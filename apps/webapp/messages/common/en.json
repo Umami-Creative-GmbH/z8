@@ -3826,7 +3826,8 @@
   },
   "vacationBalance": {
     "additionalLeave": "Additional leave (§ 208 SGB IX): {days} days included",
-    "additionalLeaveAlreadyGranted": "Additional leave (§ 208 SGB IX): {days} days included; {granted} days of it are already part of your allowance or adjustments",
+    "additionalLeaveAlreadyGranted": "Additional leave (§ 208 SGB IX): {days} days included; {granted} days of it are already part of the allowance or adjustments",
+    "additionalLeavePartlyGranted": "Additional leave (§ 208 SGB IX): {days} days included. Part of this additional leave is already included in your allowance or adjustments.",
     "conflictingPolicies": "Conflicting vacation policies",
     "missingPolicy": "Missing vacation policy",
     "previouslyTaken": "Includes {days} days previously taken before tracking",

@@ -51,8 +51,13 @@ export interface AdditionalLeave {
 	 */
 	days: number;
 	rule: AdditionalLeaveRule;
-	/** The days HR stated the year's custom allowance or adjustments already include; absent for 0. */
+	/**
+	 * The days HR stated the year's custom allowance or adjustments already include; absent for 0.
+	 * Shown only to holders of the severe disability permission (`additionalLeaveView`).
+	 */
 	alreadyGrantedDays?: number;
+	/** For a viewer without the permission: some days were already granted, amount withheld. */
+	partlyAlreadyGranted?: true;
 }
 
 /**

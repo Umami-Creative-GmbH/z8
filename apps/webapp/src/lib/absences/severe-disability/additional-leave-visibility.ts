@@ -21,22 +21,41 @@ export async function mayViewAdditionalLeave(
 }
 
 /**
+ * Whether the viewer sees an employee's whole balance, and whether also the days HR stated were
+ * already granted (#2140): only a holder of the severe disability permission reads that amount;
+ * the employee sees the net line alone (`balanceView`'s `seesAlreadyGrantedAmount`).
+ */
+export async function additionalLeaveVisibility(
+	db: Reader,
+	input: { organizationId: string; viewerUserId: string; employeeId: string },
+): Promise<{ seesComponents: boolean; seesAlreadyGrantedAmount: boolean }> {
+	const sees = await loadBalanceViewer(db, { ...input, employeeIds: [input.employeeId] });
+	return { seesComponents: sees(input.employeeId), seesAlreadyGrantedAmount: sees.holdsPermission };
+}
+
+/** Whether the viewer sees each employee's whole balance; `holdsPermission` for the stated days. */
+export type BalanceViewer = ((employeeId: string) => boolean) & { holdsPermission: boolean };
+
+/**
  * For one request, whether the viewer sees each employee's whole balance (`balanceView`): every
  * employee for a holder of the severe disability permission, otherwise only their own record.
- * Employees of other organizations are never theirs.
+ * Employees of other organizations are never theirs. `holdsPermission` also lets the viewer read
+ * the already granted days (#2140).
  */
 export async function loadBalanceViewer(
 	db: Reader,
 	input: { organizationId: string; viewerUserId: string; employeeIds: readonly string[] },
-): Promise<(employeeId: string) => boolean> {
+): Promise<BalanceViewer> {
+	const viewer = (sees: (employeeId: string) => boolean, holdsPermission: boolean) =>
+		Object.assign(sees, { holdsPermission });
 	if (
 		await holdsSevereDisabilityPermission(db, {
 			organizationId: input.organizationId,
 			userId: input.viewerUserId,
 		})
 	)
-		return () => true;
-	if (input.employeeIds.length === 0) return () => false;
+		return viewer(() => true, true);
+	if (input.employeeIds.length === 0) return viewer(() => false, false);
 	const own = await db
 		.select({ id: employee.id })
 		.from(employee)
@@ -48,5 +67,5 @@ export async function loadBalanceViewer(
 			),
 		);
 	const ownIds = new Set(own.map((row) => row.id));
-	return (employeeId) => ownIds.has(employeeId);
+	return viewer((employeeId) => ownIds.has(employeeId), false);
 }

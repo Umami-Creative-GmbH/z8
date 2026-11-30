@@ -5,6 +5,7 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { AdditionalLeaveStat } from "@/components/absences/additional-leave-stat";
 import { HistoricalVacationUsageCard } from "@/components/absences/historical-vacation-usage-card";
 import { PreviouslyTakenVacationExplanation } from "@/components/absences/previously-taken-vacation-explanation";
 import {
@@ -890,19 +891,7 @@ function AllowanceBalanceSummary({
 				</div>
 			)}
 			{/* Only permission holders receive the component (#2139); managers see the totals. */}
-			{balance.additionalLeave && (
-				<div className="space-y-1">
-					<div className="text-sm text-muted-foreground">
-						{t(
-							"settings.vacation.employees.detail.additionalLeave",
-							"Additional leave (§ 208 SGB IX)",
-						)}
-					</div>
-					<div className={`text-2xl font-bold tabular-nums ${POSITIVE_DAYS_CLASS}`}>
-						+{balance.additionalLeave.days}
-					</div>
-				</div>
-			)}
+			{balance.additionalLeave && <AdditionalLeaveStat additionalLeave={balance.additionalLeave} />}
 			<div className="space-y-1">
 				<div className="text-sm text-muted-foreground">
 					{t("settings.vacation.employees.detail.carryover", "Carryover")}
