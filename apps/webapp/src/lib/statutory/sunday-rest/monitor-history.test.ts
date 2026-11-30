@@ -26,7 +26,13 @@ interface Roster {
 const state = vi.hoisted(() => ({
 	roster: null as unknown,
 	/** The days each read of work covers. */
-	reads: [] as { from: string; until: string }[],
+	reads: [] as {
+		from: string;
+		until: string;
+		contractDates: readonly string[];
+		holidaysFrom: string;
+		holidaysUntil: string;
+	}[],
 	/** How often the rest of a worked day was worked out. */
 	judged: 0,
 	turns: 0,
@@ -113,9 +119,15 @@ vi.mock("./facts", async (original) => ({
 	// As the real one: work two days wider each side than `[from, until)`, shifts from the day before.
 	loadSundayRestFacts: async (
 		_db: unknown,
-		{ from, until, contractDates }: Parameters<typeof loadSundayRestFacts>[1],
+		{
+			from,
+			until,
+			contractDates,
+			holidaysFrom,
+			holidaysUntil,
+		}: Parameters<typeof loadSundayRestFacts>[1],
 	) => {
-		state.reads.push({ from, until });
+		state.reads.push({ from, until, contractDates, holidaysFrom, holidaysUntil });
 		const within = <T extends { on: number }>(all: readonly T[], early: number, late: number) =>
 			all.filter(({ on }) => on >= day(from) - early && on < day(until) + late);
 		const contract = {
@@ -216,6 +228,32 @@ describe("Sunday rest over a long history (#2126)", () => {
 			expect(state.reads.filter((read) => read.from <= "2026-01-01")).toHaveLength(reads);
 			// 19 Sundays of which a window reaches the days judged, not once more per read.
 			expect(state.judged).toBeLessThanOrEqual(22);
+		},
+	);
+
+	// The days judged end on each weekday once: a gap of two days only hides some of the Sundays.
+	it.each([0, 1, 2, 3, 4, 5, 6])(
+		"reads every Sunday's contract and every public holiday between its reads, %i days on",
+		async (on) => {
+			state.roster = tight("2025-01-06", "2027-12-27", "2026-11-30");
+			const today = roster().today;
+			await judge([today - 14, today + 14 + on], today + 14);
+			const inOrder = [...state.reads].sort((a, b) => (a.from < b.from ? -1 : 1));
+			// Some of it is read ahead, after the days read first.
+			expect(state.reads.slice(1).some((read) => read.from > (state.reads[0]?.from ?? ""))).toBe(
+				true,
+			);
+			for (const [index, read] of inOrder.entries()) {
+				const next = inOrder[index + 1];
+				if (!next) continue;
+				expect(read.until).toBe(next.from);
+				expect(read.holidaysUntil).toBe(next.holidaysFrom);
+			}
+			const sundays = inOrder.flatMap((read) => read.contractDates).sort();
+			for (const [index, sunday] of sundays.entries()) {
+				const next = sundays[index + 1];
+				if (next) expect(day(next) - day(sunday)).toBe(7);
+			}
 		},
 	);
 

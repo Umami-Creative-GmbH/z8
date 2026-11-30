@@ -763,22 +763,22 @@ async function readFacts(
 	const judgedUntil = known ? later(over.endExclusive, known.over.endExclusive) : over.endExclusive;
 	/** Those of `over` before or after the known ones, by how far what is read of each reaches. */
 	const read = (
-		start: (reach: number) => PlainDate,
+		start: (reach: number, rest: number) => PlainDate,
 		endExclusive: (reach: number, rest: number) => PlainDate,
 	) =>
 		loadSundayRestFacts(db, {
 			organizationId: request.organizationId,
 			timezone: request.timezone,
 			employeeIds,
-			from: start(0).toString(),
+			from: start(0, REST_REACHES_DAYS).toString(),
 			// The rest after the last day matched is read with the days it reaches.
 			until: endExclusive(0, REST_REACHES_DAYS).toString(),
 			judgedUntil: ahead(judgedUntil, REST_REACHES_DAYS).toString(),
 			contractDates: weekdaysOf(
-				{ start: start(reaches.sunday), endExclusive: endExclusive(reaches.sunday, 0) },
+				{ start: start(reaches.sunday, 0), endExclusive: endExclusive(reaches.sunday, 0) },
 				7,
 			).map(String),
-			holidaysFrom: start(reaches.longest).toString(),
+			holidaysFrom: start(reaches.longest, 0).toString(),
 			holidaysUntil: endExclusive(reaches.longest, 0).toString(),
 			shiftStatuses: request.shiftStatuses,
 			replacesShiftId: request.replacesShiftId ?? null,
@@ -793,7 +793,8 @@ async function readFacts(
 	}
 	if (comparePlainDates(over.endExclusive, known.over.endExclusive) > 0) {
 		parts.push(
-			await read((reach) => ahead(known.over.endExclusive, reach + REST_REACHES_DAYS), last),
+			// Only work was read with the rest after it, so only work starts that much later.
+			await read((reach, rest) => ahead(known.over.endExclusive, reach + rest), last),
 		);
 	}
 	return {
