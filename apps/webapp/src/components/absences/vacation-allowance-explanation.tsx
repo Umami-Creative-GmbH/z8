@@ -7,6 +7,7 @@ import type { ProratedAllowance } from "@/lib/absences/prorated-allowance";
 import {
 	explainOverdrawnVacation,
 	explainVacationAllowance,
+	explainYouthMinimumAssessment,
 } from "@/lib/absences/prorated-allowance-explanation";
 import { cn } from "@/lib/utils";
 
@@ -18,10 +19,16 @@ export function VacationAllowanceExplanation({
 	allowance,
 	year,
 	className,
+	hrNotes = false,
 }: {
 	allowance: ProratedAllowance | undefined;
 	year: number;
 	className?: string;
+	/**
+	 * Adds notes meant for HR only, such as a youth minimum that could not be assessed (#2137).
+	 * Never set where the employee sees their own balance.
+	 */
+	hrNotes?: boolean;
 }) {
 	const { t } = useTranslate();
 	const tolgee = useTolgee(["language"]);
@@ -32,8 +39,16 @@ export function VacationAllowanceExplanation({
 		locale: tolgee.getLanguage() || "en",
 		t,
 	});
-	if (!text) return null;
-	return <p className={cn("text-sm text-muted-foreground", className)}>{text}</p>;
+	const note = hrNotes ? explainYouthMinimumAssessment({ allowance, t }) : null;
+	if (!text && !note) return null;
+	return (
+		<>
+			{text ? <p className={cn("text-sm text-muted-foreground", className)}>{text}</p> : null}
+			{note ? (
+				<p className={cn("text-sm text-amber-700 dark:text-amber-400", className)}>{note}</p>
+			) : null}
+		</>
+	);
 }
 
 /**

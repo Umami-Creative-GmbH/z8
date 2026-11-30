@@ -371,6 +371,7 @@ function EmployeeAllowanceRow({
 						<VacationAllowanceExplanation
 							allowance={balance.allowance}
 							year={currentYear}
+							hrNotes
 							className="ml-auto mt-1 max-w-56 whitespace-normal text-xs"
 						/>
 					</>

@@ -22,7 +22,7 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
-import { type ProratedAllowance, type ProratedEmployment, roundDaysUp } from "./prorated-allowance";
+import { type ProratedAllowance, roundDaysUp } from "./prorated-allowance";
 import type { AdditionalLeave } from "./severe-disability/additional-leave";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
@@ -98,11 +98,12 @@ export interface OwnYearLeaveTerms {
  * The statutory days of the year's own leave (`OwnYearLeaveTerms.statutoryDays`): the share of
  * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
  * is that minimum's share of the full allowance, applied to the earned days; in a prorated year
- * the sum of each employment's statutory part (the whole minimum once it is floor-eligible:
- * waiting period complete, not leaving by 30 June), capped at one statutory minimum for the year
- * and rounded once; never more than the earned days; a youth minimum is statutory, never
- * extra contractual leave. Without one, the policy's ratio of statutory to annual days applies.
- * A custom allowance is final, so its statutory days stay the statutory minimum.
+ * the effective statutory minimum prorated by itself (`EffectiveStatutoryMinimum.proratedDays`,
+ * #2137: the whole minimum once an employment is floor-eligible, one minimum per year, rounded
+ * once), never derived from the policy's allowance; never more than the earned days; a youth
+ * minimum is statutory, never extra contractual leave. Without one, the policy's ratio of
+ * statutory to annual days applies. A custom allowance's statutory days are its statutory floor
+ * (#2137), so the floored part is statutory; without one they stay the statutory minimum.
  */
 export function ownYearStatutoryDays(input: {
 	policy: { defaultAnnualDays: string; statutoryMinimumDays: string };
@@ -114,13 +115,12 @@ export function ownYearStatutoryDays(input: {
 	const custom = allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance";
 	const effective = allowance.statutoryMinimum;
 	if (effective?.youth) {
-		if (custom) return effective.days;
-		// Each employment's own statutory part, so a later one never reclassifies an earlier floor.
+		if (custom) return allowance.statutoryFloor?.days ?? effective.days;
 		const share =
 			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
 		const statutory =
 			allowance.reason.kind === "prorated"
-				? statutoryDaysOfEmployments(allowance.reason.employments, effective.days)
+				? (effective.proratedDays ?? share * earnedDays)
 				: share * earnedDays;
 		const clamped = Math.max(0, Math.min(earnedDays, statutory));
 		// Rounded like the allowance: upwards once where the youth minimum raised it, so an
@@ -129,28 +129,8 @@ export function ownYearStatutoryDays(input: {
 	}
 	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
 	const annual = Number(input.policy.defaultAnnualDays);
-	if (custom) return statutoryMinimum;
+	if (custom) return allowance.statutoryFloor?.days ?? statutoryMinimum;
 	return annual > 0 ? (statutoryMinimum / annual) * earnedDays : statutoryMinimum;
-}
-
-/**
- * The statutory days of a prorated year's employments: their statutory parts summed, but never
- * more than one statutory minimum for the year (§ 6 Abs. 1 BUrlG rules out a second statutory
- * entitlement in the same calendar year). That minimum is the year's effective statutory minimum,
- * or a floor-eligible employment's own full minimum when it is larger.
- */
-function statutoryDaysOfEmployments(
-	employments: readonly ProratedEmployment[],
-	yearMinimum: number,
-): number {
-	const sum = employments.reduce((total, employment) => total + employment.statutoryDays, 0);
-	const flooredMinimum = Math.max(
-		0,
-		...employments
-			.filter((employment) => employment.floorEligible)
-			.map((employment) => employment.statutoryDays),
-	);
-	return Math.min(sum, Math.max(yearMinimum, flooredMinimum));
 }
 
 /**
