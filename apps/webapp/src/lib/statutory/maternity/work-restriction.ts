@@ -22,6 +22,7 @@ import { MATERNITY_WORK_BAN_KIND } from "./work-ban";
 import {
 	MATERNITY_14_DAY_HOURS_KIND,
 	MATERNITY_DAILY_HOURS_KIND,
+	MATERNITY_MONTHLY_AVERAGE_KIND,
 	MATERNITY_REST_KIND,
 } from "./working-time-limits";
 
@@ -43,6 +44,8 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 			return "max_14_day_hours";
 		case MATERNITY_REST_KIND:
 			return "min_rest";
+		case MATERNITY_MONTHLY_AVERAGE_KIND:
+			return "monthly_average";
 		default:
 			// A new maternity rule must name its operative limit here before it can reach Scheduling.
 			throw new Error("A maternity protection finding has no operative limit");
@@ -51,7 +54,9 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 
 export function workRestrictionProjection(finding: StatutoryFinding): StatutoryComplianceFinding {
 	const restriction = operativeLimitOf(finding);
-	const { limit } = restrictedSummary(finding);
+	// The monthly average is judged for a month by contractual hours no planner is told.
+	const monthly = restriction === "monthly_average";
+	const limit = monthly ? undefined : restrictedSummary(finding).limit;
 	// Unique per operative limit, so two limits broken by one shift stay two findings; a limit of a
 	// day may be broken on each day a shift touches.
 	const findingId = statutoryFindingId(
@@ -71,7 +76,7 @@ export function workRestrictionProjection(finding: StatutoryFinding): StatutoryC
 		// The limit only: how far the work breaks it, or lies inside a ban period, is admin detail.
 		summary: limit ? { limit } : {},
 		restriction,
-		day: finding.periodStart,
+		...(monthly ? {} : { day: finding.periodStart }),
 		// Nothing a planner can do documents a work restriction.
 		acknowledgementStatus: null,
 		blocksPublication: finding.blocksPublication ?? false,

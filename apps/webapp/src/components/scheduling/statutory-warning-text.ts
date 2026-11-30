@@ -75,6 +75,11 @@ function workRestrictionWarningText(
 				"Conflicts with a work restriction: at least {hours} hours of uninterrupted rest",
 				{ hours },
 			);
+		case "monthly_average":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.monthlyAverage",
+				"Conflicts with a work restriction: no more than the contractual weekly hours on monthly average",
+			);
 		default:
 			return t(
 				"scheduling:scheduling.statutory.workRestriction.generic",

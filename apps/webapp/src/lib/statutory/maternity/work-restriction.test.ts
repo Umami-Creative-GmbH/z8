@@ -81,6 +81,46 @@ describe("the neutral work-restriction projection", () => {
 		expect(JSON.stringify(projected)).not.toContain("1234");
 	});
 
+	it("projects the monthly average without the contractual hours or a day (#2118)", () => {
+		const projected = toStatutoryComplianceFinding({
+			...banFinding,
+			id: "muschg_monthly_average:employee-1:2027-03:2027-03-01",
+			kind: "muschg_monthly_average",
+			severity: "warning",
+			subjectKey: "2027-03",
+			periodStart: "2027-03-01",
+			periodEnd: "2027-04-01",
+			legalReference: "§ 4 Abs. 1 Satz 4 MuSchG",
+			summary: {
+				tier: "exceeded",
+				used: { unit: "minutes", value: 5999 },
+				limit: { unit: "minutes", value: 5314 },
+			},
+			blocksPublication: false,
+		});
+		expect(projected).toEqual({
+			type: "statutory",
+			employeeId: "employee-1",
+			findingId: "work_restriction:monthly_average:employee-1:2027-03:2027-03-01",
+			statutoryKind: "work_restriction",
+			domain: "work_restriction",
+			severity: "warning",
+			subjectKey: "2027-03",
+			legalReference: "",
+			// The contractual hours are no planner's business: the limit has a name and no figure.
+			summary: {},
+			restriction: "monthly_average",
+			acknowledgementStatus: null,
+			blocksPublication: false,
+		});
+	});
+
+	it("has no projection for a missing-hours review item (#2118)", () => {
+		expect(() =>
+			toStatutoryComplianceFinding({ ...banFinding, kind: "muschg_weekly_hours_missing" }),
+		).toThrow();
+	});
+
 	it("refuses publication without naming the law", () => {
 		const refusal = statutoryPublicationRefusal([toStatutoryComplianceFinding(banFinding)]);
 		expect(refusal).toMatch(/work restriction/);

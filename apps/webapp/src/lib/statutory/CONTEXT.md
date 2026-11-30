@@ -521,7 +521,26 @@ one **working day**, however many pieces it comes in: no rest lies between them,
 pieces of one shift, or work starting on the same local day as the working day whose last end lies
 within 13 hours of its first start (24 hours less the rest). Any other one cuts the rest short, on the
 work that follows it.
-A breach is a finding on each piece of work of the day judged; it blocks publication on planned work,
+The **monthly average** (#2118) is judged per calendar month of the organization's zone: the hours
+worked and planned in the month against its **contractual hours**, a seventh of the contractual weekly
+hours for each calendar day she is employed in the month, compared exactly. That is the average week of
+the month (hours divided by its days over seven), with no regard to which weekdays are worked: a month
+of 23 weekdays worked 8 hours each is past 40 hours a week. Absences and holidays are neither hours
+worked nor taken out of the month. The weekly hours are those of the effective terms on each day (own
+terms, else inherited from the Primary Team's or organization's default), so a change within the month
+counts from its day; on-call terms give their agreed weekly hours (a minimum without § 12 TzBfG's extra
+calls). A work policy's schedule is not a contract, and none is assumed: 0 hours, or an on-call
+agreement without weekly hours, are no contractual hours. A day outside employment and an External
+Contractor's day count neither hours nor allowance.
+A month is judged once she works on a protected day of it: its work up to the last protected day worked
+counts, work before the period too and work after it not, against the whole month's contractual hours,
+so a period's edge never makes a shorter average. A month in which any employed day has no contractual
+hours is not judged; org admins get one review item per employee (a limits period in the review horizon
+touches such a month), planners nothing. The breach is one warning for the month, not on its work. It
+never blocks publication, an edit or an approval and has nothing to acknowledge. Restricted readers get
+the limit by name only, "the contractual weekly hours on monthly average": a figure would tell a
+contract term. What a warning cannot hide is that planned hours are past it.
+A breach of the other limits is a finding on each piece of work of the day judged; it blocks publication on planned work,
 never on recorded or running work, and refuses also a shift that takes an already published day past
 its limit, or deepens it. What goes live is judged with published shifts, recorded work and the drafts
 published with it: a draft outside the publication does not count until it is published itself, and
@@ -585,6 +604,12 @@ work alone, up to the closed work and after the automatic break is enforced, and
 warning per limit broken by any recorded part of the working day: the parts a break closed told nobody.
 Both web clocks show it (`components/time-tracking/clock-out-warnings.tsx`). Staffing is told
 that a proposal deepens a broken limit, never by how much.
+**Monthly average** (#2118): a rule in `working-time-limits.ts` (finding on the month, severity warning),
+fed by `maternity/contractual-hours.ts`, which resolves the effective terms of every day of the months
+the judged days touch; the work read covers those months whole. The projection drops its limit and day
+(`work-restriction.ts`), the clock-out warning its value. Missing hours are
+`missingWeeklyHoursReviews`, read by the review inbox alone: their kind has no operative limit, so the
+projection refuses them.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

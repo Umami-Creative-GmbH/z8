@@ -82,7 +82,7 @@ export interface ComplianceWarning {
 	 * #2115), named neutrally; only the clock-out adds it, never the work policy check.
 	 */
 	type: "max_daily" | "max_weekly" | "max_uninterrupted" | "break_required" | "work_restriction";
-	/** The operative limit of a `work_restriction`; its value is `limitValue`. */
+	/** The operative limit of a `work_restriction`; its value is `limitValue` (0 where it has none). */
 	restriction?: WorkRestrictionLimit;
 	message: string;
 	actualValue: number;

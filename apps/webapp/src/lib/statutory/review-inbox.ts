@@ -32,6 +32,7 @@ import {
 	isMinijobExceedanceReviewFinding,
 	minijobAcknowledgementReviewStatus,
 } from "./minijob/minijob-reviews";
+import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
@@ -94,7 +95,10 @@ export interface StatutoryReviewInboxItem {
 	readonly acknowledgeable: boolean;
 	/** `review`: from the domain's review list (with its acknowledgement form); `monitor`: a finding only the monitor reports. */
 	readonly source: "review" | "monitor";
-	/** Monitor findings only: the wage-free projection Scheduling shows, for its warning text. */
+	/**
+	 * Monitor findings only: the wage-free projection Scheduling shows, for its warning text. Not on a
+	 * finding Scheduling never shows (missing contractual hours, #2118).
+	 */
 	readonly warning?: StatutoryComplianceFinding;
 }
 
@@ -163,6 +167,9 @@ function minijobReviewItemOf(finding: StatutoryFinding): StatutoryReviewInboxIte
 function monitorItemOf(finding: StatutoryFinding): StatutoryReviewInboxItem {
 	return { ...itemOf(finding, "", "monitor"), warning: toStatutoryComplianceFinding(finding) };
 }
+
+/** A finding on an employee's terms: org admins only, so it has no projection for Scheduling. */
+const termsItemOf = (finding: StatutoryFinding) => itemOf(finding, "", "monitor");
 
 /** Findings no review list carries: they cannot be acknowledged. */
 function isMonitorOnlyFinding(finding: StatutoryFinding): boolean {
@@ -239,6 +246,20 @@ async function horizonFindings(
 		},
 		contributors,
 	);
+}
+
+/** #2118: protected employees of the roster without contractual weekly hours in the horizon. */
+async function missingWeeklyHoursItems(
+	db: Reader,
+	context: InboxContext,
+): Promise<StatutoryReviewInboxItem[]> {
+	const findings = await missingWeeklyHoursReviews(db, {
+		organizationId: context.organizationId,
+		employeeIds: await context.roster(),
+		timezone: context.timezone,
+		window: context.window,
+	});
+	return findings.map(termsItemOf);
 }
 
 /** Whether a Minijob finding judges a month the horizon touches, for an employee on the roster. */
@@ -335,9 +356,13 @@ const domainLoaders: Record<
 		];
 	},
 	async maternity_protection(db, context) {
-		// #2115: shifts and recorded work in work-ban periods. None can be acknowledged.
-		const findings = await horizonFindings(db, context, [maternityScheduleContributor]);
-		return findings.filter(isMonitorOnlyFinding).map(monitorItemOf);
+		// #2115, #2117: shifts and recorded work in work-ban and limits periods, and #2118: missing
+		// contractual hours. None can be acknowledged.
+		const [findings, missingHours] = await Promise.all([
+			horizonFindings(db, context, [maternityScheduleContributor]),
+			missingWeeklyHoursItems(db, context),
+		]);
+		return [...findings.filter(isMonitorOnlyFinding).map(monitorItemOf), ...missingHours];
 	},
 };
 
@@ -370,10 +395,11 @@ export async function loadStatutoryMonitorFindings(
 		...youthContributors,
 		maternityScheduleContributor,
 	]);
+	const missingHours = await missingWeeklyHoursItems(reader, context);
 	return withEmployeeNames(
 		reader,
 		input.organizationId,
-		uniqueItems(findings.filter(isMonitorOnlyFinding).map(monitorItemOf)),
+		uniqueItems([...findings.filter(isMonitorOnlyFinding).map(monitorItemOf), ...missingHours]),
 	);
 }
 

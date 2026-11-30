@@ -1,5 +1,5 @@
 /**
- * Maternity working-time limits (§ 4 MuSchG, #2117, spec #2058): 8.5 hours on a local day, 90 hours
+ * Maternity working-time limits (§ 4 MuSchG, #2117, #2118, spec #2058): 8.5 hours on a local day, 90 hours
  * in any 14 consecutive days (under 18: 8 and 80) and 11 hours of uninterrupted rest, on the days of
  * a limits period. Pure: judges one employee's planned and recorded work.
  *
@@ -14,9 +14,13 @@
  * days up to and including each of its days, so work before the period counts and work after it does
  * not. Rest is owed when the work before or after it lies on one of its days.
  *
- * Every rule is a function in `rules`; a later one (#2118 to #2120) is added there and gets its
- * operative limit in `work-restriction.ts`. A breach is one finding on each piece of work of the
- * day, critical and not acknowledgeable; only planned work blocks publication.
+ * The calendar month's average (#2118) is judged from the contractual weekly hours in force on each
+ * day: the month's work up to its last protected day worked against a seventh of the weekly hours for
+ * each employed day of the month. It only warns: one finding for the month, which blocks nothing.
+ *
+ * Every rule is a function in `rules`; a later one (#2119, #2120) is added there and gets its
+ * operative limit in `work-restriction.ts`. Apart from the month's, a breach is one finding on each
+ * piece of work of the day, critical and not acknowledgeable; only planned work blocks publication.
  */
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
@@ -34,12 +38,16 @@ import type { YouthWorkInterval } from "../youth/jarbschg-rules";
 export const MATERNITY_DAILY_HOURS_KIND = "muschg_daily_hours";
 export const MATERNITY_14_DAY_HOURS_KIND = "muschg_14_day_hours";
 export const MATERNITY_REST_KIND = "muschg_rest";
+export const MATERNITY_MONTHLY_AVERAGE_KIND = "muschg_monthly_average";
 export const maternityWorkingTimeKinds = [
 	MATERNITY_DAILY_HOURS_KIND,
 	MATERNITY_14_DAY_HOURS_KIND,
 	MATERNITY_REST_KIND,
+	MATERNITY_MONTHLY_AVERAGE_KIND,
 ] as const;
 export type MaternityWorkingTimeKind = (typeof maternityWorkingTimeKinds)[number];
+
+export const MATERNITY_MONTHLY_AVERAGE_REFERENCE = "§ 4 Abs. 1 Satz 4 MuSchG";
 
 /** Days in the window of the 14-day limit. */
 export const MATERNITY_WINDOW_DAYS = 14;
@@ -75,6 +83,12 @@ export function plannedWorkMinutes(grossMinutes: number, breaks: PlannedBreaks |
 	return afterFirst <= 540 ? afterFirst : Math.max(540, grossMinutes - breaks.after540Minutes);
 }
 
+/**
+ * The contractual weekly minutes on a local day, by the effective terms; null when they have none,
+ * undefined on a day she is not employed (or whose terms were not read).
+ */
+export type WeeklyMinutesOn = (day: string) => number | null | undefined;
+
 interface Span {
 	readonly start: number;
 	readonly end: number;
@@ -89,9 +103,11 @@ interface LocatedWork extends YouthWorkInterval {
 
 interface Breach {
 	readonly kind: MaternityWorkingTimeKind;
-	/** The local day judged. */
+	/** The local day judged; the first one of a month. */
 	readonly day: string;
-	/** The work that carries the finding. */
+	/** The calendar month judged as one, `YYYY-MM`: a warning on the month, not on its work. */
+	readonly month?: string;
+	/** The work that carries the finding; for a month, the work counted. */
 	readonly work: readonly LocatedWork[];
 	/** Days whose work the breach depends on, or would if there were any. */
 	readonly involves: ReadonlySet<string>;
@@ -113,6 +129,7 @@ interface Facts {
 	readonly isLimited: (day: string) => boolean;
 	readonly isMinor: (day: string) => boolean;
 	readonly limitsOn: (day: string) => MaternityLimits | null;
+	readonly weeklyMinutesOn: WeeklyMinutesOn;
 }
 
 const MILLISECONDS_PER_MINUTE = 60_000;
@@ -360,16 +377,73 @@ function uninterruptedRest(facts: Facts): Breach[] {
 	});
 }
 
+const DAYS_PER_WEEK = 7;
+
+/** The first day of a calendar month (`YYYY-MM`) and of the one after it. */
+function monthBounds(month: string): { readonly first: PlainDate; readonly next: PlainDate } {
+	const first = parsePlainDate(`${month}-01`);
+	return { first, next: first.add({ months: 1 }) };
+}
+
+/**
+ * The contractual weekly minutes summed over the employed days of a calendar month (`YYYY-MM`): its
+ * allowance in minutes, times seven. Null when an employed day has none, or no day is employed.
+ */
+function contractualMinutesOfMonth(month: string, weeklyMinutesOn: WeeklyMinutesOn): number | null {
+	const { first, next } = monthBounds(month);
+	const employed = daysBetween(first, next.subtract({ days: 1 }))
+		.map((day) => weeklyMinutesOn(day))
+		.filter((minutes) => minutes !== undefined);
+	if (employed.length === 0) return null;
+	return employed.reduce<number | null>(
+		(total, minutes) => (total === null || minutes === null ? null : total + minutes),
+		0,
+	);
+}
+
+/**
+ * § 4 Abs. 1 Satz 4: the contractual weekly hours on the average of the calendar month. The month's
+ * work up to the last limited day worked counts, so as in the 14 days work before the period does
+ * and work after it does not; it is held against the whole month's contractual hours.
+ */
+function monthlyAverage(facts: Facts): Breach[] {
+	const worked = [...facts.byDay.keys()];
+	const lastLimited = new Map<string, string>();
+	for (const day of worked.filter(facts.isLimited).sort()) lastLimited.set(day.slice(0, 7), day);
+	return [...lastLimited].flatMap(([month, last]) => {
+		const contractual = contractualMinutesOfMonth(month, facts.weeklyMinutesOn);
+		if (contractual === null) return [];
+		const days = worked.filter((day) => day.startsWith(month) && day <= last);
+		const actual = days.reduce((total, day) => total + facts.timeOn(day), 0);
+		if (actual * DAYS_PER_WEEK <= contractual * MILLISECONDS_PER_MINUTE) return [];
+		const work = facts.work.filter((piece) => days.some((day) => piece.days.has(day)));
+		return [
+			{
+				kind: MATERNITY_MONTHLY_AVERAGE_KIND,
+				day: `${month}-01`,
+				month,
+				work,
+				involves: touchedDays(work),
+				actual,
+				limit: Math.floor(contractual / DAYS_PER_WEEK),
+				evidence: [contractual, ...evidenceOf(work)],
+			},
+		];
+	});
+}
+
 const rules: readonly ((facts: Facts) => Breach[])[] = [
 	dailyHours,
 	fourteenDayHours,
 	uninterruptedRest,
+	monthlyAverage,
 ];
 
 const LEGAL_REFERENCE: Record<MaternityWorkingTimeKind, string> = {
 	muschg_daily_hours: "§ 4 Abs. 1 MuSchG",
 	muschg_14_day_hours: "§ 4 Abs. 1 MuSchG",
 	muschg_rest: "§ 4 Abs. 2 MuSchG",
+	muschg_monthly_average: MATERNITY_MONTHLY_AVERAGE_REFERENCE,
 };
 
 /** The minutes a breach reports, never rounded back to the limit: hours up, a shortened rest down. */
@@ -385,6 +459,8 @@ export function workingTimeFindingsOf(input: {
 	readonly periods: readonly LimitsPeriod[];
 	readonly intervals: readonly YouthWorkInterval[];
 	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
+	/** Left out: no month is judged. */
+	readonly weeklyMinutesOn?: WeeklyMinutesOn;
 	/** Organization-local days judged, `[start, endExclusive)`: report what work on them helps cause. */
 	readonly judged: { readonly start: string; readonly endExclusive: string };
 }): StatutoryFinding<MaternityWorkingTimeKind>[] {
@@ -405,62 +481,74 @@ export function workingTimeFindingsOf(input: {
 			covered(pieces.flatMap((piece) => piece.days.get(day) ?? [])),
 		]),
 	);
-	const coveringPeriods = (day: string) =>
-		input.periods.filter((period) => period.startsOn <= day && day <= period.endsOn);
 	const facts: Facts = {
 		work,
 		byDay,
 		timeOn: (day) => time.get(day) ?? 0,
-		isLimited: (day) => coveringPeriods(day).length > 0,
+		isLimited: (day) =>
+			input.periods.some((period) => period.startsOn <= day && day <= period.endsOn),
 		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
 		limitsOn: (day) => input.limitsOn(parsePlainDate(day)),
+		weeklyMinutesOn: input.weeklyMinutesOn ?? (() => undefined),
 	};
 	const isJudged = (day: string) => day >= input.judged.start && day < input.judged.endExclusive;
 
 	return rules
 		.flatMap((rule) => rule(facts))
 		.filter((breach) => [...breach.involves].some(isJudged))
-		.flatMap((breach) =>
-			breach.work.map((piece): StatutoryFinding<MaternityWorkingTimeKind> => ({
-				// A shift through two days may break a limit on each.
-				id: `${statutoryFindingId(breach.kind, input.employeeId, piece.ref)}:${breach.day}`,
-				organizationId: input.organizationId,
-				employeeId: input.employeeId,
-				domain: "maternity_protection",
-				kind: breach.kind,
-				severity: "critical",
-				subjectKey: piece.ref,
-				// The day judged, never the period's dates.
-				periodStart: breach.day,
-				periodEnd: addDays(breach.day, 1),
-				legalReference: LEGAL_REFERENCE[breach.kind],
-				summary: {
-					tier: "exceeded",
-					used: { unit: "minutes", value: reportedMinutes(breach) },
-					limit: { unit: "minutes", value: breach.limit },
-					...(breach.kind === MATERNITY_REST_KIND ? { limitDirection: "floor" as const } : {}),
-				},
-				adminDetail: {
-					facts: {
-						protectionRecordIds: coveringPeriods(breach.day)
-							.map((period) => period.id)
-							.sort()
-							.join(","),
-					},
-				},
-				inputFingerprint: statutoryInputFingerprint({
+		.flatMap((breach) => {
+			const periodEnd = breach.month
+				? monthBounds(breach.month).next.toString()
+				: addDays(breach.day, 1);
+			const recordIds = input.periods
+				.filter((period) => period.startsOn < periodEnd && breach.day <= period.endsOn)
+				.map((period) => period.id);
+			return subjectsOf(breach).map(
+				({ subjectKey, blocksPublication }): StatutoryFinding<MaternityWorkingTimeKind> => ({
+					// A shift through two days may break a limit on each.
+					id: `${statutoryFindingId(breach.kind, input.employeeId, subjectKey)}:${breach.day}`,
+					organizationId: input.organizationId,
+					employeeId: input.employeeId,
+					domain: "maternity_protection",
 					kind: breach.kind,
-					subjectKey: piece.ref,
-					day: breach.day,
-					actual: reportedMinutes(breach),
-					limit: breach.limit,
-					evidence: [...breach.evidence],
+					severity: breach.month ? "warning" : "critical",
+					subjectKey,
+					// The day or calendar month judged, never the period's dates.
+					periodStart: breach.day,
+					periodEnd,
+					legalReference: LEGAL_REFERENCE[breach.kind],
+					summary: {
+						tier: "exceeded",
+						used: { unit: "minutes", value: reportedMinutes(breach) },
+						limit: { unit: "minutes", value: breach.limit },
+						...(breach.kind === MATERNITY_REST_KIND ? { limitDirection: "floor" as const } : {}),
+					},
+					adminDetail: { facts: { protectionRecordIds: recordIds.sort().join(",") } },
+					inputFingerprint: statutoryInputFingerprint({
+						kind: breach.kind,
+						subjectKey,
+						day: breach.day,
+						actual: reportedMinutes(breach),
+						limit: breach.limit,
+						evidence: [...breach.evidence],
+					}),
+					acknowledgementKind: null,
+					blocksPublication,
 				}),
-				acknowledgementKind: null,
-				// Recorded or running work cannot be unpublished; only planned work blocks publication.
-				blocksPublication: !piece.recorded && !piece.inProgress,
-			})),
-		);
+			);
+		});
+}
+
+/** What a breach is found on: each piece of its work, or its month, which blocks nothing. */
+function subjectsOf(
+	breach: Breach,
+): readonly { readonly subjectKey: string; readonly blocksPublication: boolean }[] {
+	if (breach.month) return [{ subjectKey: breach.month, blocksPublication: false }];
+	return breach.work.map((piece) => ({
+		subjectKey: piece.ref,
+		// Recorded or running work cannot be unpublished; only planned work blocks publication.
+		blocksPublication: !piece.recorded && !piece.inProgress,
+	}));
 }
 
 /**

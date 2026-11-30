@@ -41,6 +41,16 @@ function maternityFindingText(
 				"settings.contracts.reviews.monitor.maternityRest",
 				"Less than the uninterrupted rest of maternity protection",
 			);
+		case "muschg_monthly_average":
+			return t(
+				"settings.contracts.reviews.monitor.maternityMonthlyAverage",
+				"Work in the month past the contractual weekly hours on monthly average",
+			);
+		case "muschg_weekly_hours_missing":
+			return t(
+				"settings.contracts.reviews.monitor.maternityWeeklyHoursMissing",
+				"No contractual weekly hours in the effective terms: the monthly average of maternity protection cannot be checked",
+			);
 		default:
 			return null;
 	}

@@ -7,9 +7,10 @@
  *
  * Judged is the whole working day the closed work belongs to, not only its last part: a break closes
  * the parts before it without telling anyone, and break enforcement divides the closed work. The § 4
- * limits judge recorded work alone: the days of the working day, the 14 days up to each of them, and
- * the rest before it. Nothing is written: the org admin finds the recorded work in the
- * Maternity protection review domain (`maternity-contributor.ts` judges it as non-blocking findings).
+ * limits judge recorded work alone: the days of the working day, the 14 days up to each of them, the
+ * calendar month up to them (#2118), and the rest before it. Nothing is written: the org admin finds
+ * the recorded work in the Maternity protection review domain (`maternity-contributor.ts` judges it as
+ * non-blocking findings).
  */
 import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
@@ -20,12 +21,21 @@ import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timez
 import type { StatutoryFinding } from "../finding";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { completedYouthInterval, withPlannedShifts } from "../youth/youth-intervals";
+import { loadContractualWeeklyMinutes } from "./contractual-hours";
 import { loadActiveProtection } from "./protection-records";
 import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
 import { operativeLimitOf } from "./work-restriction";
-import { loadWorkingTimeBaselines, workingTimeRange } from "./working-time-facts";
-import { workingTimeFindingsOf, workOfWorkingDays } from "./working-time-limits";
+import {
+	loadWorkingTimeBaselines,
+	monthlyAverageRange,
+	workingTimeRange,
+} from "./working-time-facts";
+import {
+	MATERNITY_MONTHLY_AVERAGE_KIND,
+	workingTimeFindingsOf,
+	workOfWorkingDays,
+} from "./working-time-limits";
 
 /** The neutral clock-out message of an operative limit. */
 export function workRestrictionMessage(
@@ -38,6 +48,7 @@ export function workRestrictionMessage(
 		max_daily_hours: `at most ${hours} hours on a day`,
 		max_14_day_hours: `at most ${hours} hours in 14 consecutive days`,
 		min_rest: `at least ${hours} hours of uninterrupted rest`,
+		monthly_average: "no more than the contractual weekly hours on monthly average",
 	};
 	return `This work conflicts with a work restriction: ${limit[restriction]}.`;
 }
@@ -121,6 +132,12 @@ async function judge(
 		timezone,
 		judged: { start: firstDay, endExclusive: closedOn.endExclusive },
 	};
+	const weeklyMinutes = await loadContractualWeeklyMinutes(db, {
+		organizationId: input.organizationId,
+		employeeIds: protection.limits.length > 0 ? [input.employeeId] : [],
+		timezone,
+		...monthlyAverageRange(scope.judged),
+	});
 	const refs = new Set(workingDay.map((piece) => piece.ref));
 	const findings: StatutoryFinding[] = [
 		...workBanFindingsOf({
@@ -138,8 +155,12 @@ async function judge(
 			periods: protection.limits,
 			birthday: baselines.birthdayOf(input.employeeId),
 			limitsOn: baselines.limitsOn,
+			weeklyMinutesOn: weeklyMinutes(input.employeeId),
 			intervals,
-		}).filter((finding) => refs.has(finding.subjectKey)),
+		}).filter(
+			// The month is found on no piece of work; it is judged for the working day's days.
+			(finding) => finding.kind === MATERNITY_MONTHLY_AVERAGE_KIND || refs.has(finding.subjectKey),
+		),
 	];
 
 	// The work itself, which she knows; the minutes inside a period would tell its edge.
@@ -150,7 +171,8 @@ async function judge(
 	const warnings = new Map<WorkRestrictionLimit, ComplianceWarning>();
 	for (const finding of findings) {
 		const restriction = operativeLimitOf(finding);
-		const limitValue = finding.summary.limit?.value ?? 0;
+		// The month's limit is a name alone, never the contractual hours.
+		const limitValue = restriction === "monthly_average" ? 0 : (finding.summary.limit?.value ?? 0);
 		if (warnings.has(restriction)) continue;
 		warnings.set(restriction, {
 			type: "work_restriction",
@@ -158,7 +180,7 @@ async function judge(
 			message: workRestrictionMessage(restriction, limitValue),
 			actualValue,
 			limitValue,
-			severity: "violation",
+			severity: restriction === "monthly_average" ? "warning" : "violation",
 		});
 	}
 	return [...warnings.values()];

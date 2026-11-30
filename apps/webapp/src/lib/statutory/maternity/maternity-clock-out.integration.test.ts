@@ -410,6 +410,45 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 			]);
 		});
 
+		it("names the monthly average from one recorded minute more, without the hours (#2118)", async () => {
+			const employee = await limited("month");
+			await admin.query(
+				`insert into employee_employment_history
+				 (employee_id, organization_id, valid_from, valid_from_date, contract_type,
+				  weekly_contract_minutes, employment_profile, review_state, created_by, updated_at)
+				 values ($1, $2, '2026-01-01', '2026-01-01', 'fixed', 1200, 'regular', 'confirmed', $3, now())`,
+				[employee.employeeId, org.id, owner.userId],
+			);
+			// March has 31 days: 20 hours a week are 88 hours 34 minutes and some seconds in it.
+			for (const date of [1, 2, 3, 8, 9, 10, 15, 16, 22, 23]) {
+				await seed.work(org, employee, day(date), "08:00", 480);
+			}
+			expect(await warned(employee, day(25), "08:00", 514)).toEqual(
+				// 8 hours 34 minutes are past the day's limit alone.
+				[DAILY],
+			);
+			const warnings = await restrictionsOf(
+				employee,
+				...(await seed
+					.work(org, employee, day(30), "08:00", 1)
+					.then((work) => [work, [work.id]] as const)),
+			);
+			expect(warnings).toEqual([
+				{
+					type: "work_restriction",
+					restriction: "monthly_average",
+					message:
+						"This work conflicts with a work restriction: no more than the contractual weekly hours on monthly average.",
+					actualValue: 1,
+					limitValue: 0,
+					severity: "warning",
+				},
+			]);
+			expect(JSON.stringify(warnings)).not.toMatch(REVEALING);
+			// The next month starts anew.
+			expect(await warned(employee, "2027-04-01", "08:00", 60)).toEqual([]);
+		});
+
 		it("warns nobody outside the period or after the record is voided", async () => {
 			const employee = await limited("outside");
 			expect(await warned(employee, "2027-04-22", "08:00", 600)).toEqual([]);

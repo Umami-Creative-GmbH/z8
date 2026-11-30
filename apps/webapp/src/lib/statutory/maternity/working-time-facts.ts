@@ -2,7 +2,7 @@
  * Database reads of the maternity working-time limits (#2117), shared by Scheduling / Staffing and
  * the clock-out warning. Values come from the statutory baselines in force on each judged day.
  */
-import { type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadStatutoryThresholds } from "../thresholds";
 import { isMinorOn } from "../youth/age";
@@ -17,21 +17,42 @@ import {
 type Reader = Pick<DatabaseClient, "select">;
 
 /**
+ * The days whose terms decide the monthly average of work on `[start, endExclusive)`: a night shift
+ * into or out of them may lie in another month. Judged is every calendar month they touch, whole.
+ */
+export function monthlyAverageRange(judged: {
+	readonly start: string;
+	readonly endExclusive: string;
+}): { from: string; until: string } {
+	return {
+		from: parsePlainDate(judged.start).subtract({ days: 1 }).toString(),
+		until: parsePlainDate(judged.endExclusive).add({ days: 1 }).toString(),
+	};
+}
+
+/**
  * The days whose work decides the limits work on `[start, endExclusive)` takes part in: every
- * 14-day window with one of them, and a night shift into or out of them.
+ * 14-day window with one of them, every calendar month of `monthlyAverageRange` (#2118), and a night
+ * shift into or out of them.
  */
 export function workingTimeRange(judged: {
 	readonly start: string;
 	readonly endExclusive: string;
 }): { from: string; until: string } {
-	return {
-		from: parsePlainDate(judged.start)
-			.subtract({ days: MATERNITY_WINDOW_DAYS + 1 })
-			.toString(),
-		until: parsePlainDate(judged.endExclusive)
-			.add({ days: MATERNITY_WINDOW_DAYS + 1 })
-			.toString(),
-	};
+	const months = monthlyAverageRange(judged);
+	const firstOfMonth = (day: PlainDate) => day.with({ day: 1 });
+	const starts = [
+		parsePlainDate(judged.start).subtract({ days: MATERNITY_WINDOW_DAYS + 1 }),
+		// The day before: a night shift into the month.
+		firstOfMonth(parsePlainDate(months.from)).subtract({ days: 1 }),
+	];
+	const ends = [
+		parsePlainDate(judged.endExclusive).add({ days: MATERNITY_WINDOW_DAYS + 1 }),
+		firstOfMonth(parsePlainDate(months.until).subtract({ days: 1 })).add({ months: 1 }),
+	];
+	const [from] = starts.toSorted(comparePlainDates);
+	const until = ends.toSorted(comparePlainDates)[1];
+	return { from: from.toString(), until: until.toString() };
 }
 
 export interface WorkingTimeBaselines {

@@ -34,6 +34,11 @@ export function workRestrictionWarningMessage(
 				"This work conflicts with a work restriction: at least {hours} hours of uninterrupted rest.",
 				{ hours },
 			);
+		case "monthly_average":
+			return t(
+				"timeTracking.compliance.workRestrictionMonthlyAverage",
+				"This work conflicts with a work restriction: no more than the contractual weekly hours on monthly average.",
+			);
 		case "no_work":
 		case undefined:
 			return t(

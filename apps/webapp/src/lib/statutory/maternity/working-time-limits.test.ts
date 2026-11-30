@@ -679,3 +679,127 @@ describe("planned working minutes", () => {
 		expect(plannedWorkMinutes(540, null)).toBe(540);
 	});
 });
+
+describe("the contractual weekly hours on monthly average (#2118)", () => {
+	/** 20 contractual hours a week: exactly 80 hours in the 28 days of February 2027. */
+	const PART_TIME = () => 1200;
+
+	const judgeMonths = (
+		intervals: readonly YouthWorkInterval[],
+		options: Partial<Parameters<typeof workingTimeFindingsOf>[0]> = {},
+	) =>
+		judge(intervals, { weeklyMinutesOn: PART_TIME, ...options }).filter(
+			(finding) => finding.kind === "muschg_monthly_average",
+		);
+
+	/** Days of 8 hours on the dates of February 2027, the last one of `lastMinutes`. */
+	const february = (days: readonly number[], lastMinutes = 480) =>
+		days.map((date, index) =>
+			day(
+				`shift:${date}`,
+				`2027-02-${String(date).padStart(2, "0")}`,
+				index === days.length - 1 ? lastMinutes : 480,
+			),
+		);
+	const TEN_DAYS = [1, 2, 3, 8, 9, 10, 15, 16, 22, 23];
+
+	it("allows the contractual hours and warns from one minute more, once for the month", () => {
+		expect(judgeMonths(february(TEN_DAYS))).toEqual([]);
+		const [finding, ...others] = judgeMonths(february(TEN_DAYS, 481));
+		expect(others).toEqual([]);
+		expect(finding).toMatchObject({
+			id: "muschg_monthly_average:employee-1:2027-02:2027-02-01",
+			severity: "warning",
+			subjectKey: "2027-02",
+			periodStart: "2027-02-01",
+			periodEnd: "2027-03-01",
+			legalReference: "§ 4 Abs. 1 Satz 4 MuSchG",
+			summary: {
+				tier: "exceeded",
+				used: { unit: "minutes", value: 4801 },
+				limit: { unit: "minutes", value: 4800 },
+			},
+			acknowledgementKind: null,
+			blocksPublication: false,
+		});
+	});
+
+	it("compares exactly in a month that is no whole number of weeks", () => {
+		// March: 31 days of 20/7 hours, 5314 2/7 minutes.
+		const march = (lastMinutes: number) => [
+			...[1, 2, 3, 4, 5, 8, 9, 10, 11, 12].map((date) =>
+				day(`shift:${date}`, `2027-03-${String(date).padStart(2, "0")}`, 480),
+			),
+			day("shift:last", "2027-03-22", lastMinutes),
+		];
+		expect(judgeMonths(march(514))).toEqual([]);
+		expect(brief(judgeMonths(march(515)))).toEqual([
+			["muschg_monthly_average", "2027-03", "2027-03-01", 5315, 5314],
+		]);
+	});
+
+	it("splits a night shift at the local end of the month", () => {
+		// 31 January 22:00 to 06:00: six hours in February, whose other days hold 74.
+		const night = work("shift:night", "2027-01-31T22:00", "2027-02-01T06:00");
+		const rest = [2, 3, 8, 9, 10, 15, 16, 22, 23];
+		expect(judgeMonths([night, ...february(rest, 600)])).toEqual([]);
+		expect(brief(judgeMonths([night, ...february(rest, 601)]))).toEqual([
+			["muschg_monthly_average", "2027-02", "2027-02-01", 4801, 4800],
+		]);
+		// The same instants in UTC, where five hours of the shift are February's.
+		expect(judgeMonths([night, ...february(rest, 601)], { timezone: "UTC" })).toEqual([]);
+	});
+
+	it("takes each day's hours from the terms in force on it, for the days she is employed", () => {
+		// 14 days of 20 hours and 14 of 40: 120 hours.
+		const raised = (date: string) => (date < "2027-02-15" ? 1200 : 2400);
+		const days = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12, 15, 16, 17, 18, 19];
+		expect(judgeMonths(february(days), { weeklyMinutesOn: raised })).toEqual([]);
+		expect(judgeMonths(february(days, 481), { weeklyMinutesOn: raised })).toHaveLength(1);
+		// Employed from the 15th: 14 days of 20 hours, 40 hours.
+		const joined = (date: string) => (date < "2027-02-15" ? undefined : 1200);
+		const five = [15, 16, 17, 22, 23];
+		expect(judgeMonths(february(five), { weeklyMinutesOn: joined })).toEqual([]);
+		expect(judgeMonths(february(five, 481), { weeklyMinutesOn: joined })).toHaveLength(1);
+	});
+
+	it("judges no month without known contractual hours on every employed day", () => {
+		const days = [...TEN_DAYS, 24, 25];
+		expect(judgeMonths(february(days))).toHaveLength(1);
+		expect(
+			judgeMonths(february(days), {
+				weeklyMinutesOn: (date) => (date === "2027-02-28" ? null : 1200),
+			}),
+		).toEqual([]);
+		expect(judgeMonths(february(days), { weeklyMinutesOn: () => undefined })).toEqual([]);
+		expect(judgeMonths(february(days), { weeklyMinutesOn: undefined })).toEqual([]);
+	});
+
+	it("counts the month's work up to the last protected day worked, before the period too", () => {
+		const days = february(TEN_DAYS, 481);
+		const from = (startsOn: string, endsOn: string) => [{ id: "limits-1", startsOn, endsOn }];
+		expect(judgeMonths(days, { periods: from("2027-02-23", "2027-06-30") })).toHaveLength(1);
+		// The 23rd, past the limit, is no longer protected, or not worked under protection.
+		expect(judgeMonths(days, { periods: from("2026-12-01", "2027-02-22") })).toEqual([]);
+		expect(judgeMonths(days, { periods: from("2027-02-24", "2027-06-30") })).toEqual([]);
+	});
+
+	it("reports the month when work on a judged day counts in it", () => {
+		const days = february(TEN_DAYS, 481);
+		const on = (start: string, endExclusive: string) => ({ judged: { start, endExclusive } });
+		expect(judgeMonths(days, on("2027-02-01", "2027-02-02"))).toHaveLength(1);
+		expect(judgeMonths(days, on("2027-02-04", "2027-02-05"))).toEqual([]);
+		expect(judgeMonths(days, on("2027-03-01", "2027-04-01"))).toEqual([]);
+	});
+
+	it("names the protection records of the month to org admins", () => {
+		const [finding] = judgeMonths(february(TEN_DAYS, 481), {
+			periods: [
+				{ id: "b", startsOn: "2027-02-10", endsOn: "2027-06-30" },
+				{ id: "a", startsOn: "2027-01-01", endsOn: "2027-02-09" },
+				{ id: "c", startsOn: "2027-07-01", endsOn: "2027-08-01" },
+			],
+		});
+		expect(finding.adminDetail?.facts).toEqual({ protectionRecordIds: "a,b" });
+	});
+});

@@ -14,7 +14,11 @@
  * Findings carry the MuSchG detail; the scheduling seam projects them as neutral work restrictions
  * for every reader (`work-restriction.ts`).
  *
- * Later rules of #2058 (monthly average, § 5 night work, § 6 Sundays and holidays) are added to the
+ * The monthly average (#2118) is judged with them from the contractual hours of the effective terms
+ * (`contractual-hours.ts`) and only warns. Missing contractual hours are no finding here: the planner
+ * would read a gap in the contract; the review domain asks for them.
+ *
+ * Later rules of #2058 (§ 5 night work, § 6 Sundays and holidays) are added to the
  * rules of `working-time-limits.ts`, each with its operative limit in `work-restriction.ts`.
  */
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
@@ -29,10 +33,15 @@ import type {
 import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { workIntervalsOf } from "../youth/youth-intervals";
+import { loadContractualWeeklyMinutes } from "./contractual-hours";
 import { loadActiveProtection } from "./protection-records";
 import { withoutBoundValues } from "./value-free-failure";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
-import { loadWorkingTimeBaselines, workingTimeRange } from "./working-time-facts";
+import {
+	loadWorkingTimeBaselines,
+	monthlyAverageRange,
+	workingTimeRange,
+} from "./working-time-facts";
 import { workingTimeFindingsOf } from "./working-time-limits";
 
 async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFinding[]> {
@@ -89,6 +98,12 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		organizationId: context.organizationId,
 		employeeIds: limitedEmployees,
 		...range,
+	});
+	const weeklyMinutes = await loadContractualWeeklyMinutes(context.db, {
+		organizationId: context.organizationId,
+		employeeIds: limitedEmployees,
+		timezone: context.timezone,
+		...monthlyAverageRange(context.window),
 	});
 	const proposals = employeeProposedShifts(
 		employeeTime,
@@ -157,6 +172,7 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 				birthday: baselines.birthdayOf(employeeId),
 				periods: limits,
 				limitsOn: baselines.limitsOn,
+				weeklyMinutesOn: weeklyMinutes(employeeId),
 				intervals: [
 					...workIntervalsOf({
 						work: ownWork,
