@@ -68,6 +68,26 @@ const random = (seed: number) => () => {
 	return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 };
 
+/** Every Sunday of the 13 days and, given a holiday window, every Werktag of it before `from`. */
+const everyDayBefore = (
+	from: string,
+	holidayWindowDays = 0,
+): { day: PlainDate; obligations: ReplacementObligation[] } => {
+	const obligations: ReplacementObligation[] = [];
+	for (let back = 1; back < Math.max(14, holidayWindowDays); back += 1) {
+		const worked = day(from).subtract({ days: back });
+		if (worked.dayOfWeek === 7) {
+			if (back < 14) obligations.push(sunday(worked.toString()));
+		} else if (back < holidayWindowDays) {
+			obligations.push({ worked, rule: "holiday", windowDays: holidayWindowDays });
+		}
+	}
+	return { day: day(from), obligations };
+};
+
+/** Rosters compared with the whole history. */
+const SEEDS = Number(process.env.SUNDAY_REST_FUZZ_SEEDS ?? 120);
+
 const WIDE = { from: "2025-01-01", until: "2028-01-01" };
 
 describe("judgeReplacementDays", () => {
@@ -301,7 +321,7 @@ describe("judgeReplacementDays", () => {
 		const judged = judgeReplacementDays({
 			obligations: [sunday("2026-03-08"), sunday("2026-03-15")],
 			dayOn: calendar({ from: "2026-03-02", until: "2026-06-01", unknown: ["2026-03-20"] }),
-			unreadBefore: { day: day("2026-03-02"), windowDays: 14 },
+			unreadBefore: everyDayBefore("2026-03-02"),
 		});
 		expect(judged[1]).toMatchObject({
 			outcome: "provisional",
@@ -381,7 +401,7 @@ describe("judgeReplacementDays", () => {
 		return judgeReplacementDays({
 			obligations,
 			dayOn: calendar({ from, until: "2028-01-01", free }),
-			unreadBefore: { day: day(from), windowDays: 56 },
+			unreadBefore: everyDayBefore(from, 56),
 		}).at(-1);
 	};
 
@@ -400,7 +420,7 @@ describe("judgeReplacementDays", () => {
 				.filter((worked) => worked >= from)
 				.map(sunday),
 			dayOn: calendar({ from, until: "2026-06-01", free, unknown: ["2026-03-20", "2026-03-24"] }),
-			unreadBefore: { day: day(from), windowDays: 14 },
+			unreadBefore: everyDayBefore(from),
 		}).at(-1);
 
 	it("settles no date it rests on that worked days before the days read could still change", () => {
@@ -421,7 +441,7 @@ describe("judgeReplacementDays", () => {
 			judgeReplacementDays({
 				obligations: worked.map(sunday),
 				dayOn: calendar({ from, until: "2026-06-01", unknown }),
-				unreadBefore: { day: day(from), windowDays: 14 },
+				unreadBefore: everyDayBefore(from),
 			}).at(-1);
 		const both = ["2026-03-06", "2026-03-24"];
 		// The unread 22nd of February reaches Saturday the 7th and takes the 6th whenever that is free.
@@ -455,7 +475,7 @@ describe("judgeReplacementDays", () => {
 					free,
 					unknown: ["2026-03-20", "2026-03-24"],
 				}),
-				unreadBefore: { day: day("2026-02-23"), windowDays: 14 },
+				unreadBefore: everyDayBefore("2026-02-23"),
 			})[1];
 		expect(judge(["2026-03-03", "2026-03-09", "2026-03-10"])).toMatchObject({
 			outcome: "provisional",
@@ -477,7 +497,7 @@ describe("judgeReplacementDays", () => {
 		const judged = judgeReplacementDays({
 			obligations,
 			dayOn: calendar({ from: "2026-01-01", until: "2027-03-01", free }),
-			unreadBefore: { day: day("2026-01-01"), windowDays: 56 },
+			unreadBefore: everyDayBefore("2026-01-01", 56),
 		});
 		expect(judged.at(0)?.settled).toBe(false);
 		expect(judged.at(-1)).toMatchObject({ outcome: "replaced", settled: true });
@@ -487,57 +507,202 @@ describe("judgeReplacementDays", () => {
 			judgeReplacementDays({
 				obligations: [sunday("2026-02-01")],
 				dayOn: calendar({ from: "2026-01-01", until: "2027-03-01" }),
-				unreadBefore: { day: day("2026-01-01"), windowDays: 56 },
+				unreadBefore: everyDayBefore("2026-01-01", 56),
 			})[0],
 		).toMatchObject({ outcome: "missing", settled: true });
 	});
 
+	// Every Sunday worked from 2026-06-14, every Monday free: as many days as worked days, none to
+	// spare. Judged from Monday 2026-06-01, where the first window starts.
+	const weekly = (free = (worked: PlainDate) => [worked.add({ days: 1 })]) => {
+		const from = "2026-06-01";
+		const obligations: ReplacementObligation[] = [];
+		const days: string[] = [];
+		for (let worked = day("2026-01-04"); worked.year === 2026; worked = worked.add({ days: 7 })) {
+			if (worked.toString() >= "2026-06-14") obligations.push(sunday(worked.toString()));
+			days.push(...free(worked).map(String));
+		}
+		return { obligations, dayOn: calendar({ from, until: "2027-03-01", free: days }) };
+	};
+
+	it("settles that a worked day is replaced, not by which day, when a later day does either way", () => {
+		const judged = judgeReplacementDays({
+			...weekly(),
+			unreadBefore: everyDayBefore("2026-06-01"),
+		}).find(({ worked }) => worked.toString() === "2026-11-01");
+		// The worked Sundays not read move every later one two Mondays on.
+		expect(judged).toMatchObject({ outcome: "replaced", settled: false, outcomeSettled: true });
+	});
+
+	it("settles the day too once nothing was worked before the days read", () => {
+		const judged = judgeReplacementDays({
+			...weekly(),
+			unreadBefore: { day: day("2026-06-01"), obligations: [] },
+		});
+		for (const judgement of judged) {
+			expect(judgement).toMatchObject({ settled: true, outcomeSettled: true });
+		}
+	});
+
+	it("leaves every day to the days read but the one a worked day not read can take", () => {
+		// Monday and Wednesday free. Easter Monday, before the days read, has a window of a year: it can
+		// reach every day, but it takes one, after every worked day whose window ends before.
+		const twice = (worked: PlainDate) => [worked.add({ days: 1 }), worked.add({ days: 3 })];
+		const judged = judgeReplacementDays({
+			...weekly(twice),
+			unreadBefore: {
+				day: day("2026-06-01"),
+				obligations: [{ worked: day("2026-04-06"), rule: "holiday", windowDays: 366 }],
+			},
+		});
+		expect(judged).toHaveLength(29);
+		for (const judgement of judged) {
+			expect(judgement).toMatchObject({ outcome: "replaced", settled: true });
+		}
+	});
+
+	it("settles what a provisional worked day rests on where a missing one before it took every day", () => {
+		// One free Werktag a week, Monday, every Sunday and the holidays worked until no roster from
+		// Wednesday 2026-11-18 on: more worked days than days, so the chain behind the last of them never
+		// ends. Nothing before the Sunday of 2026-06-28, which finds no day at all, reaches past it.
+		const holidays = [
+			"2026-01-01",
+			"2026-04-06",
+			"2026-05-01",
+			"2026-05-14",
+			"2026-05-25",
+			"2026-10-03",
+		];
+		const judge = (from: string) => {
+			const obligations: ReplacementObligation[] = [];
+			const unread: ReplacementObligation[] = [];
+			const free: string[] = [];
+			const unknown: string[] = [];
+			for (let on = day("2024-01-01"); on.year < 2027; on = on.add({ days: 1 })) {
+				const key = on.toString();
+				if (on.dayOfWeek === 1 && key < "2026-11-18") free.push(key);
+				if (key >= "2026-11-18") unknown.push(key);
+				const worked =
+					on.dayOfWeek === 7 ? sunday(key) : holidays.includes(key) ? holiday(key) : null;
+				if (worked && key < "2026-11-18") (key < from ? unread : obligations).push(worked);
+			}
+			const dayOn = calendar({
+				from,
+				until: "2027-03-01",
+				free,
+				unknown,
+				publicHolidays: holidays,
+			});
+			return judgeReplacementDays({
+				obligations,
+				dayOn,
+				unreadBefore: { day: day(from), obligations: unread },
+			});
+		};
+		const provisional = judge("2026-01-01").filter(({ outcome }) => outcome === "provisional");
+		expect(provisional.length).toBeGreaterThan(0);
+		for (const judgement of provisional) expect(judgement).toMatchObject({ settled: true });
+		expect(provisional.map(({ worked, evidence }) => [worked.toString(), evidence])).toEqual(
+			judge("2024-01-01")
+				.filter(({ outcome }) => outcome === "provisional")
+				.map(({ worked, evidence }) => [worked.toString(), evidence]),
+		);
+	});
+
+	it("settles that a worked day is replaced when its window only starts before the days read", () => {
+		// A holiday on Wednesday 2026-06-03, the days from Monday the 1st read.
+		const judge = (free: readonly string[]) =>
+			judgeReplacementDays({
+				obligations: [holiday("2026-06-03")],
+				dayOn: calendar({ from: "2026-06-01", until: "2027-01-01", free }),
+				unreadBefore: everyDayBefore("2026-06-01"),
+			})[0];
+		// Sunday the 31st of May, not read, may take one of them.
+		expect(judge(["2026-06-08", "2026-06-09"])).toMatchObject({
+			outcome: "replaced",
+			settled: false,
+			outcomeSettled: true,
+		});
+		expect(judge(["2026-06-08"])).toMatchObject({ outcomeSettled: false });
+		expect(judge([])).toMatchObject({ outcomeSettled: false });
+	});
+
 	it("judges every worked day as the whole history does wherever it is settled", () => {
-		const comparable = ({ outcome, replacement, evidence }: ReplacementJudgement) => [
-			outcome,
-			replacement?.toString() ?? null,
-			evidence,
+		const outcomeOf = ({ outcome, evidence }: ReplacementJudgement) => [outcome, evidence];
+		const comparable = (judgement: ReplacementJudgement) => [
+			...outcomeOf(judgement),
+			judgement.replacement?.toString() ?? null,
 		];
 		let settled = 0;
 		let settledProvisional = 0;
+		let onlyOutcome = 0;
 		let unsettled = 0;
-		for (let seed = 1; seed <= 120; seed += 1) {
+		for (let seed = 1; seed <= SEEDS; seed += 1) {
 			const next = random(seed);
 			// Half of them scarce: about one free Werktag a week, nearly every Sunday worked.
 			const scarce = seed % 2 === 0;
 			const freeShare = scarce ? 0.15 + next() * 0.07 : 0.05 + next() * 0.3;
 			const sundayShare = scarce ? 0.85 + next() * 0.15 : 0.4 + next() * 0.6;
+			// Some without a roster on days all along, so worked days compete for unknown days far back.
+			const gapShare = seed % 5 === 3 ? next() : 0;
+			// A third of them with the statute's holiday window, the others with their own, changing
+			// once, or with holidays of any window.
+			const longest = seed % 7 === 5 ? 40 : 366;
+			const ownDays = () => 2 + Math.floor(next() * (longest - 1));
+			const own = [56, 56, ownDays(), ownDays()];
+			const windowDaysOn = (on: string) =>
+				seed % 3 === 0
+					? 56
+					: seed % 3 === 1
+						? (own[on < "2026-04-01" ? 2 : 3] as number)
+						: (own[Math.floor(next() * 4)] as number);
 			const obligations: ReplacementObligation[] = [];
+			// Days that could have been worked but were not.
+			const others: ReplacementObligation[] = [];
 			const free: string[] = [];
 			const unknown: string[] = [];
-			for (let on = day("2025-09-01"); on.year < 2027; on = on.add({ days: 1 })) {
-				if (on.dayOfWeek === 7) {
-					if (next() < sundayShare) obligations.push(sunday(on.toString()));
-				} else if (next() < 0.03) {
-					obligations.push(holiday(on.toString()));
+			for (let on = day("2025-03-01"); on.year < 2027; on = on.add({ days: 1 })) {
+				const key = on.toString();
+				const isHoliday = on.dayOfWeek !== 7 && next() < 0.03;
+				if (on.dayOfWeek === 7) (next() < sundayShare ? obligations : others).push(sunday(key));
+				else if (isHoliday) {
+					(next() < 0.7 ? obligations : others).push({
+						worked: on,
+						rule: "holiday",
+						windowDays: windowDaysOn(key),
+					});
 				} else if (next() < freeShare) {
-					(on.toString() < "2026-11-01" ? free : unknown).push(on.toString());
+					(key >= "2026-11-01" || next() < gapShare ? unknown : free).push(key);
 				}
 			}
-			const days = { free, unknown, until: "2027-03-01" };
+			const days = { free, unknown, until: "2028-03-01" };
 			const whole = new Map(
-				judgeReplacementDays({ obligations, dayOn: calendar({ ...days, from: "2025-01-01" }) }).map(
-					(judgement) => [judgement.worked.toString(), comparable(judgement)],
+				judgeReplacementDays({ obligations, dayOn: calendar({ ...days, from: "2024-01-01" }) }).map(
+					(judgement) => [judgement.worked.toString(), judgement],
 				),
 			);
+			const wholeOf = ({ worked }: ReplacementJudgement) =>
+				whole.get(worked.toString()) as ReplacementJudgement;
 			for (const from of ["2025-12-01", "2026-03-11", "2026-06-07", "2026-08-16"]) {
+				const before = ({ worked }: ReplacementObligation) => worked.toString() < from;
 				for (const judgement of judgeReplacementDays({
-					obligations: obligations.filter(({ worked }) => worked.toString() >= from),
+					obligations: obligations.filter((obligation) => !before(obligation)),
 					dayOn: calendar({ ...days, from }),
-					unreadBefore: { day: day(from), windowDays: 56 },
+					unreadBefore: {
+						day: day(from),
+						obligations: [...obligations, ...others].filter(before),
+					},
 				})) {
-					if (!judgement.settled) {
-						unsettled += 1;
-						continue;
+					if (judgement.settled) {
+						settled += 1;
+						if (judgement.outcome === "provisional") settledProvisional += 1;
+						expect(judgement.outcomeSettled).toBe(true);
+						expect(comparable(judgement)).toEqual(comparable(wholeOf(judgement)));
+					} else if (judgement.outcomeSettled) onlyOutcome += 1;
+					else unsettled += 1;
+					if (judgement.outcomeSettled) {
+						expect(outcomeOf(judgement)).toEqual(outcomeOf(wholeOf(judgement)));
 					}
-					settled += 1;
-					if (judgement.outcome === "provisional") settledProvisional += 1;
-					expect(comparable(judgement)).toEqual(whole.get(judgement.worked.toString()));
 				}
 			}
 			// Worked days whose window ends later never take a day from an earlier one's.
@@ -546,14 +711,15 @@ describe("judgeReplacementDays", () => {
 				obligations: obligations.filter(
 					({ worked, windowDays }) => worked.add({ days: windowDays }).toString() <= until,
 				),
-				dayOn: calendar({ ...days, from: "2025-01-01", until }),
+				dayOn: calendar({ ...days, from: "2024-01-01", until }),
 			})) {
-				expect(comparable(judgement)).toEqual(whole.get(judgement.worked.toString()));
+				expect(comparable(judgement)).toEqual(comparable(wholeOf(judgement)));
 			}
 		}
 		// All happen often enough for the comparison to mean something.
 		expect(settled).toBeGreaterThan(1000);
 		expect(settledProvisional).toBeGreaterThan(200);
+		expect(onlyOutcome).toBeGreaterThan(1000);
 		expect(unsettled).toBeGreaterThan(1000);
 	});
 
@@ -573,7 +739,7 @@ describe("judgeReplacementDays", () => {
 				asked.set(on.toString(), (asked.get(on.toString()) ?? 0) + 1);
 				return dayOn(on);
 			},
-			unreadBefore: { day: day("2025-11-01"), windowDays: 56 },
+			unreadBefore: everyDayBefore("2025-11-01", 56),
 		});
 		// 2025-12-22 (13 days before the first Sunday) … 2027-01-09 (13 after the last).
 		expect(asked.size).toBe(384);

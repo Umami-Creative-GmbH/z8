@@ -63,7 +63,10 @@ export interface SundayRestFacts {
 	readonly contracts: ReadonlyMap<string, ReadonlyMap<string, EffectiveContractOnDay>>;
 	readonly workByEmployee: ReadonlyMap<string, readonly SundayRestWork[]>;
 	readonly shiftsByEmployee: ReadonlyMap<string, readonly SundayRestPlannedShift[]>;
-	/** The employee's assigned statutory public holidays (`YYYY-MM-DD`), never company holidays. */
+	/**
+	 * The employee's assigned statutory public holidays (`YYYY-MM-DD`), never company holidays, from
+	 * `holidaysFrom` on.
+	 */
 	readonly publicHolidaysByEmployee: ReadonlyMap<string, ReadonlySet<string>>;
 	/** Days (`YYYY-MM-DD`) of any approved absence, full or partial: never replacement days. */
 	readonly absenceDaysByEmployee: ReadonlyMap<string, ReadonlySet<string>>;
@@ -106,6 +109,8 @@ export async function loadSundayRestFacts(
 		 * the employee's public holidays.
 		 */
 		readonly contractDates: readonly string[];
+		/** The first day whose public holidays are read; `from` when left out. */
+		readonly holidaysFrom?: string;
 		readonly shiftStatuses: readonly SundayRestShiftStatus[];
 		readonly replacesShiftId?: string | null;
 		readonly excludedShiftIds?: readonly string[];
@@ -135,7 +140,7 @@ export async function loadSundayRestFacts(
 	const publicHolidaysByEmployee = await loadHolidayDateKeys(db, {
 		organizationId: input.organizationId,
 		employeeIds,
-		from: input.from,
+		from: input.holidaysFrom ?? input.from,
 		until: input.until,
 		publicOnly: true,
 	});
@@ -161,6 +166,32 @@ export async function loadSundayRestFacts(
 		publicHolidaysByEmployee,
 		absenceDaysByEmployee,
 	};
+}
+
+/** The effective contract of each employee on each of their public holidays in `[from, until)`. */
+export async function loadHolidayContracts(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+		readonly from: string;
+		readonly until: string;
+	},
+): Promise<ReadonlyMap<string, ReadonlyMap<string, EffectiveContractOnDay>>> {
+	const employeeIds = canonicalIds(input.employeeIds);
+	const holidays = await loadHolidayDateKeys(db, { ...input, employeeIds, publicOnly: true });
+	const datesByEmployee = new Map(
+		[...holidays].map(([employeeId, dates]) => [employeeId, [...dates].sort()] as const),
+	);
+	return loadEffectiveContractsBatch(db, {
+		organizationId: input.organizationId,
+		employeeIds,
+		dates: [...new Set([...datesByEmployee.values()].flat())].sort(),
+		datesByEmployee,
+		organizationTimezone: input.timezone,
+		timezoneOverride: input.timezone,
+	});
 }
 
 /**

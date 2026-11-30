@@ -482,17 +482,23 @@ that holds the unknown day). An unknown day another worked day takes whenever it
 Days after `endExclusive` may be known again, so Scheduling names it as the first day without a roster
 the finding rests on, not as the end of the roster. Its fingerprint covers the worked day, the window length and the
 outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
-window reaches the judged days is judged, and for the same facts its outcome, replacement day and
-`evidence` are the same whatever days are judged: a worked day competes with the ones before it whose days it
-shares, and those with the ones before them, so a look-back of fixed length is never enough. The days
-read (the judged days widened by four statutory windows back, at least two of the longest window that
-can apply, and two of those ahead) **settle** a worked day when it is
-matched to the same day whether the worked days not read take none of the days they could reach or
-all of them; that is what happens once a few free days to spare, an absence or another gap lies
-between. A provisional one is settled only when the same holds for every worked day linked to it by
-shared days, none of which the worked days not read could reach; links end at a worked day with a free
-day to spare, which never needs an unknown day. Employees with a worked day that is not settled are read again together, twice as far back
-each time, until it is, or until their first recorded work. A worked day whose window ends later never
+window reaches the judged days is judged, and for the same facts its outcome and `evidence` (so its
+finding) are the same whatever days are judged: a worked day competes with the ones before it whose
+days it shares, and those with the ones before them, so a look-back of fixed length is never enough.
+The days read (the judged days widened by four statutory windows back, or one of the employee's
+longest and two statutory ones, and two of the longest ahead, with the annual years) **settle** a
+worked day when it is matched to the same day whether nothing was worked on the days not read or
+every Sunday and public holiday there whose window reaches the days read; that is what happens once a
+free day to spare for each of those, a worked day without any, an absence or another gap lies between.
+Its outcome is settled where it is replaced either way, not always by the same day: only that is read
+back for, so a reader of the replacement day itself (#2126) must check `settled` and read on. A
+provisional one is settled only when the same holds for every worked day an unknown day could reach it
+through, by one passing the day it holds on to the next. Employees with a worked day whose outcome is
+not settled are read again together, twice as far back each time, until it is, or until their first
+recorded work. The longest window is each employee's own: an arrangement's counts for whom it covers on
+a holiday whose window reaches the judged days, and employees are read in groups within a doubling of
+it, so nobody is read further back for someone else's arrangement or for one that ended. A worked day
+whose window ends later never
 takes a day from one whose window ends earlier, so two windows ahead are enough. The review inbox judges replacement days over its horizon only: the 31 March grace is for
 the annual finding, and a replacement finding leaves the inbox a week after its window closed.
 A § 12 collective arrangement may set its own holiday window, or owe no holiday replacement day.
@@ -522,8 +528,9 @@ finding cites § 12 Satz 1 Nr. 1 or Nr. 2; its reference is admin detail, kept i
 metadata. Reviews and fingerprints follow the figures it leads to (requirement, window, outcome): an
 arrangement change that moves them makes a review stale, one that changes only its reference does
 not. The change key has no arrangement of its own: what a planner must react to shows in severity, tier
-and acknowledgement status. Reads reach as far as the longest own window of any version in the
-organization (`loadLongestHolidayArrangementWindow`, an upper bound that says nothing about coverage).
+and acknowledgement status. The longest own window of any version in the organization
+(`loadLongestHolidayArrangementWindow`) only bounds the holidays looked at; how far work is read is
+each employee's own (see **Replacement day**).
 _Avoid_: an organization-wide minimum, tariff flag
 
 **Projections**:

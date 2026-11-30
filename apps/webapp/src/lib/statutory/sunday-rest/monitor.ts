@@ -58,6 +58,7 @@ import {
 } from "./documented-review";
 import {
 	loadFirstRecordedWorkDays,
+	loadHolidayContracts,
 	loadSundayRestFacts,
 	SUNDAY_REST_THRESHOLD_KEYS,
 	type SundayRestFacts,
@@ -193,13 +194,16 @@ function replacementWindowOn(
 	return windowDays === null || windowDays < 1 ? null : { windowDays, arrangement: null };
 }
 
-/** The longest replacement window any loaded baseline sets, in days (0 when none is loaded). */
-function longestStatutoryWindow(thresholds: StatutoryThresholdTable): number {
-	return Math.max(
-		0,
-		...thresholds.rows("de_arbzg_sunday_replacement_window_days").map((row) => row.value),
-		...thresholds.rows("de_arbzg_holiday_replacement_window_days").map((row) => row.value),
-	);
+/** The longest replacement window any loaded baseline of `rule` sets, in days (0 when none). */
+function longestStatutoryWindow(
+	thresholds: StatutoryThresholdTable,
+	rule: ReplacementRule,
+): number {
+	const key =
+		rule === "sunday"
+			? "de_arbzg_sunday_replacement_window_days"
+			: "de_arbzg_holiday_replacement_window_days";
+	return Math.max(0, ...thresholds.rows(key).map((row) => row.value));
 }
 
 /**
@@ -397,15 +401,22 @@ const ARBZG_IN_FORCE = "1994-07-01";
 /**
  * How many times the longest statutory window (55 days) the days matched reach back before the
  * judged days: two that the reported windows span themselves, two for days to spare to absorb what
- * came before.
+ * came before. Where a window of an arrangement reaches further than two of them, the last two lie
+ * before the first worked day it can reach the judged days from; it needs no more, for a free day
+ * after that worked day replaces it as well.
  */
 const MATCHED_REACHES_BACK = 4;
-/**
- * The same for the longest window of any arrangement: just the two the reported windows span, so a
- * year-long one does not make everyone's reads four years long. Employees it does decide are read
- * again further back.
- */
-const ARRANGEMENT_REACHES_BACK = 2;
+const ABSORBING_REACHES = 2;
+
+/** Days a replacement window reaches either side of the worked day. */
+interface WindowReaches {
+	/** The longest window of a Sunday (`windowDays - 1`). */
+	readonly sunday: number;
+	/** The longest window the statute sets for a Sunday or a holiday. */
+	readonly statutory: number;
+	/** The longest window that can apply to anyone in the organization, on any day. */
+	readonly longest: number;
+}
 
 /** Days `[start, endExclusive)` as plain dates. */
 interface DayRange {
@@ -457,57 +468,82 @@ export async function judgeSundayRestFindings(
 			judged.endExclusive.add({ days: 2 * MAX_HOLIDAY_WINDOW_DAYS }),
 		).toString(),
 	});
-	// Days matched. Ahead: room for every worked day whose window reaches the judged days; those
-	// whose window ends later never take a day from them. Back: the worked days competing with those,
-	// as far as usually decides them; `judgeReplacementsOf` reads further back for employees whose
-	// competing worked days form a longer chain. Days read: those and the annual years.
-	// An arrangement's holiday window may be longer than the statute's, so every distance is the
-	// longest window that can apply to anyone in the organization.
-	const statutoryReach = Math.max(0, longestStatutoryWindow(thresholds) - 1);
-	const reach = Math.max(
-		statutoryReach,
-		(await loadLongestHolidayArrangementWindow(db, request.organizationId)) - 1,
-	);
-	const matched: DayRange = {
-		start: judged.start.subtract({
-			days: Math.max(MATCHED_REACHES_BACK * statutoryReach, ARRANGEMENT_REACHES_BACK * reach),
-		}),
-		endExclusive: judged.endExclusive.add({ days: 2 * reach }),
+	const sundayReach = Math.max(0, longestStatutoryWindow(thresholds, "sunday") - 1);
+	const statutoryReach = Math.max(sundayReach, longestStatutoryWindow(thresholds, "holiday") - 1);
+	const reaches: WindowReaches = {
+		sunday: sundayReach,
+		statutory: statutoryReach,
+		longest: Math.max(
+			statutoryReach,
+			(await loadLongestHolidayArrangementWindow(db, request.organizationId)) - 1,
+		),
 	};
-	const range: DayRange = {
-		start: earlier(annual.start, matched.start),
-		endExclusive: later(annual.endExclusive, matched.endExclusive),
-	};
-	const readFacts = (over: DayRange, employeeIds: readonly string[]) =>
-		loadSundayRestFacts(db, {
-			organizationId: request.organizationId,
-			timezone: request.timezone,
-			employeeIds,
-			from: over.start.toString(),
-			until: over.endExclusive.toString(),
-			contractDates: weekdaysOf(over, 7).map(String),
-			shiftStatuses: request.shiftStatuses,
-			replacesShiftId: request.replacesShiftId ?? null,
-			excludedShiftIds: request.excludedShiftIds,
-		});
-	const facts = await readFacts(range, request.employeeIds);
-	const daysByEmployee = new Map(
-		facts.employeeIds.map((employeeId) => [employeeId, employeeDays(request, facts, employeeId)]),
-	);
-	const replacements = await judgeReplacementsOf(db, request, {
-		facts,
-		daysByEmployee,
+	const factsOf = new Map<
+		string,
+		{ readonly facts: SundayRestFacts; readonly days: SundayRestDays }
+	>();
+	const replacements = new Map<string, readonly ReplacementJudgement[]>();
+	for (const { reach, employeeIds } of await employeesByReach(db, request, {
 		thresholds,
-		matched,
 		judged,
-		reach,
-		readFacts,
-	});
+		reaches,
+	})) {
+		// Days matched. Ahead: room for every worked day whose window reaches the judged days; those
+		// whose window ends later never take a day from them. Back: the worked days competing with
+		// those, as far as usually decides them; `judgeReplacementsOf` reads further back for employees
+		// whose competing worked days form a longer chain. The annual years are read anyway.
+		const matched: DayRange = {
+			start: earlier(
+				annual.start,
+				judged.start.subtract({
+					days: Math.max(
+						MATCHED_REACHES_BACK * reaches.statutory,
+						reach + ABSORBING_REACHES * reaches.statutory,
+					),
+				}),
+			),
+			endExclusive: judged.endExclusive.add({ days: 2 * reach }),
+		};
+		// What can be worked on the days before those read and still reach them is known without its
+		// work: Sundays and public holidays, with the window each would have.
+		const readFacts = (over: DayRange, of: readonly string[]) =>
+			loadSundayRestFacts(db, {
+				organizationId: request.organizationId,
+				timezone: request.timezone,
+				employeeIds: of,
+				from: over.start.toString(),
+				until: over.endExclusive.toString(),
+				contractDates: weekdaysOf(
+					{ ...over, start: over.start.subtract({ days: reaches.sunday }) },
+					7,
+				).map(String),
+				holidaysFrom: over.start.subtract({ days: reaches.longest }).toString(),
+				shiftStatuses: request.shiftStatuses,
+				replacesShiftId: request.replacesShiftId ?? null,
+				excludedShiftIds: request.excludedShiftIds,
+			});
+		const facts = await readFacts(
+			{ ...matched, endExclusive: later(annual.endExclusive, matched.endExclusive) },
+			employeeIds,
+		);
+		for (const employeeId of facts.employeeIds) {
+			factsOf.set(employeeId, { facts, days: employeeDays(request, facts, employeeId) });
+		}
+		const ofGroup = await judgeReplacementsOf(db, request, {
+			facts,
+			daysOf: (employeeId) => factsOf.get(employeeId)?.days as SundayRestDays,
+			thresholds,
+			matched,
+			judged,
+			reaches,
+			readFacts,
+		});
+		for (const [employeeId, judgement] of ofGroup) replacements.set(employeeId, judgement);
+	}
 	const tiers = request.preferences ?? DEFAULT_STATUTORY_PREFERENCES;
 
 	const findings: JudgedSundayRestFinding[] = [];
-	for (const employeeId of facts.employeeIds) {
-		const days = daysByEmployee.get(employeeId) as SundayRestDays;
+	for (const [employeeId, { facts, days }] of [...factsOf].sort(([a], [b]) => (a < b ? -1 : 1))) {
 		const contractOn = coveredContracts(facts, employeeId);
 		const base = { organizationId: request.organizationId, employeeId };
 		for (const year of years) {
@@ -541,6 +577,68 @@ export async function judgeSundayRestFindings(
 		}
 	}
 	return findings;
+}
+
+/**
+ * The employees with the longest window that can reach the judged days from a holiday of theirs, in
+ * days either side of it, at least the statute's: an arrangement's own window counts for those it
+ * covers on such a holiday only, whoever else it covers or once covered. Those whose reach is within
+ * the same doubling of the statute's are judged together, so few reads serve everyone and a year-long
+ * window never widens those of others.
+ */
+async function employeesByReach(
+	db: SundayRestReader,
+	request: SundayRestEvaluationRequest,
+	input: {
+		readonly thresholds: StatutoryThresholdTable;
+		readonly judged: DayRange;
+		readonly reaches: WindowReaches;
+	},
+): Promise<{ readonly reach: number; readonly employeeIds: readonly string[] }[]> {
+	const { thresholds, judged, reaches } = input;
+	if (reaches.longest === reaches.statutory) {
+		return [{ reach: reaches.statutory, employeeIds: request.employeeIds }];
+	}
+	const contracts = await loadHolidayContracts(db, {
+		organizationId: request.organizationId,
+		timezone: request.timezone,
+		employeeIds: request.employeeIds,
+		from: judged.start.subtract({ days: reaches.longest }).toString(),
+		until: judged.endExclusive.add({ days: reaches.longest }).toString(),
+	});
+	const reachOf = (employeeId: string) => {
+		let longest = reaches.statutory;
+		for (const [date, contract] of contracts.get(employeeId) ?? []) {
+			const day = parsePlainDate(date);
+			const window =
+				day.dayOfWeek === 7
+					? null
+					: replacementWindowOn(thresholds, "holiday", day, arrangementOn(contract));
+			if (window && reachesDays(day, window.windowDays, judged)) {
+				longest = Math.max(longest, window.windowDays - 1);
+			}
+		}
+		return longest;
+	};
+	const groups = new Map<number, { reach: number; employeeIds: string[] }>();
+	for (const employeeId of request.employeeIds) {
+		const reach = reachOf(employeeId);
+		let doubled = Math.max(1, reaches.statutory);
+		while (doubled < reach) doubled *= 2;
+		const group = groups.get(doubled) ?? { reach, employeeIds: [] };
+		group.reach = Math.max(group.reach, reach);
+		group.employeeIds.push(employeeId);
+		groups.set(doubled, group);
+	}
+	return [...groups].sort(([a], [b]) => a - b).map(([, group]) => group);
+}
+
+/** Whether a day that could replace a worked day lies within `days`. */
+function reachesDays(worked: PlainDate, windowDays: number, days: DayRange): boolean {
+	return (
+		comparePlainDates(worked.subtract({ days: windowDays - 1 }), days.endExclusive) < 0 &&
+		comparePlainDates(worked.add({ days: windowDays }), days.start) > 0
+	);
 }
 
 /** What the employee did on each day read: recorded work, plans and Staffing's proposals. */
@@ -584,33 +682,32 @@ function coveredContracts(
 
 /**
  * The replacement judgements of each employee's worked days whose window reaches the judged days,
- * the same whatever days are judged: an employee with one that worked days before the days read
- * could still change (`settled`) is judged again over twice as many days back, as often as it
- * takes, together with the others like it. It ends where nothing before can compete: usually at
- * some free days to spare, an absence or another gap, at the latest at the first recorded work.
+ * their outcomes and evidence the same whatever days are judged: an employee with one that worked
+ * days before the days read could still change (`outcomeSettled`) is judged again over twice as many
+ * days back, as often as it takes, together with the others like it. It ends where nothing before can
+ * change them: usually at some free days to spare, an absence or another gap, at the latest at the
+ * first recorded work. The replacement day of a worked day replaced either way is not followed back:
+ * only where a judgement is `settled` is it the final one.
  */
 async function judgeReplacementsOf(
 	db: SundayRestReader,
 	request: SundayRestEvaluationRequest,
 	input: {
 		readonly facts: SundayRestFacts;
-		readonly daysByEmployee: ReadonlyMap<string, SundayRestDays>;
+		readonly daysOf: (employeeId: string) => SundayRestDays;
 		readonly thresholds: StatutoryThresholdTable;
 		readonly matched: DayRange;
 		readonly judged: DayRange;
-		/** Days the longest window that can apply reaches either side of a worked day. */
-		readonly reach: number;
+		readonly reaches: WindowReaches;
 		readonly readFacts: (
 			over: DayRange,
 			employeeIds: readonly string[],
 		) => Promise<SundayRestFacts>;
 	},
 ): Promise<Map<string, readonly ReplacementJudgement[]>> {
-	const { thresholds, judged, reach } = input;
+	const { thresholds, judged, reaches } = input;
 	const judgements = new Map<string, readonly ReplacementJudgement[]>();
-	let { facts, matched } = input;
-	let daysOf = (employeeId: string) =>
-		input.daysByEmployee.get(employeeId) ?? employeeDays(request, facts, employeeId);
+	let { facts, matched, daysOf } = input;
 	let open: readonly string[] = facts.employeeIds;
 	// The first day each open employee's worked days can reach.
 	let firstDays: ReadonlyMap<string, PlainDate> | null = null;
@@ -624,15 +721,15 @@ async function judgeReplacementsOf(
 				days: daysOf(employeeId),
 				contractOn: coveredContracts(facts, employeeId),
 				range: matched,
-				reach,
+				reaches,
 				judged,
 				timezone: request.timezone,
 			});
 			judgements.set(employeeId, judgedDays);
-			if (judgedDays.some((judgement) => !judgement.settled)) unsettled.push(employeeId);
+			if (judgedDays.some((judgement) => !judgement.outcomeSettled)) unsettled.push(employeeId);
 		}
 		if (unsettled.length === 0) return judgements;
-		firstDays ??= await firstReachedDays(db, request, unsettled, reach);
+		firstDays ??= await firstReachedDays(db, request, unsettled, reaches.longest);
 		const { start } = matched;
 		const reached = (employeeId: string) => firstDays?.get(employeeId) ?? start;
 		open = unsettled.filter((employeeId) => comparePlainDates(reached(employeeId), start) < 0);
@@ -682,7 +779,7 @@ async function firstReachedDays(
  * window reaches the judged days (§ 11 Abs. 3 ArbZG): every covered worked day in `range` competes
  * for free days, and the judgements of those reaching the judged days are returned, each with the
  * replacement day it was matched to (#2126 judges the rest around it) and whether worked days
- * before `range` could still change it.
+ * before `range` could still change the day or the outcome.
  */
 function judgeEmployeeReplacementDays(input: {
 	readonly employeeId: string;
@@ -691,7 +788,7 @@ function judgeEmployeeReplacementDays(input: {
 	readonly days: SundayRestDays;
 	readonly contractOn: (day: PlainDate) => EffectiveContractOnDay | null;
 	readonly range: DayRange;
-	readonly reach: number;
+	readonly reaches: WindowReaches;
 	readonly judged: DayRange;
 	readonly timezone: string;
 }): ReplacementJudgement[] {
@@ -703,38 +800,49 @@ function judgeEmployeeReplacementDays(input: {
 		comparePlainDates(day, range.start) >= 0 && comparePlainDates(day, range.endExclusive) < 0;
 
 	// A Sunday holiday is a Sunday: only the Sunday rule applies to it.
-	const workedDays = [
-		...weekdaysOf(range, 7),
-		...[...holidays].map(parsePlainDate).filter((day) => day.dayOfWeek !== 7 && inRange(day)),
-	].flatMap((day) => {
+	const holidayDays = [...holidays].map(parsePlainDate).filter((day) => day.dayOfWeek !== 7);
+	/** The window of `day`, were it worked; null when the employee owes no replacement day for it. */
+	const obligationOn = (day: PlainDate): ReplacementObligation | null => {
 		const contract = input.contractOn(day);
-		return contract && input.days.statusOn(day) === "worked" ? [{ worked: day, contract }] : [];
-	});
+		if (!contract) return null;
+		const rule: ReplacementRule = day.dayOfWeek === 7 ? "sunday" : "holiday";
+		const window = replacementWindowOn(input.thresholds, rule, day, arrangementOn(contract));
+		return window && { worked: day, rule, ...window };
+	};
 	const obligations: ReplacementObligation[] = [];
 	const reported = new Set<ReplacementObligation>();
-	for (const { worked, contract } of workedDays) {
-		const rule: ReplacementRule = worked.dayOfWeek === 7 ? "sunday" : "holiday";
-		const window = replacementWindowOn(input.thresholds, rule, worked, arrangementOn(contract));
-		if (!window) continue;
-		const { windowDays } = window;
-		const start = worked.subtract({ days: windowDays - 1 });
-		const endExclusive = worked.add({ days: windowDays });
+	for (const day of [...weekdaysOf(range, 7), ...holidayDays.filter(inRange)]) {
+		if (input.days.statusOn(day) !== "worked") continue;
+		const obligation = obligationOn(day);
 		// A window ending after the days read ends after every reported one: it takes no day of theirs.
-		if (comparePlainDates(endExclusive, range.endExclusive) > 0) continue;
-		const obligation = { worked, rule, ...window };
-		obligations.push(obligation);
 		if (
-			comparePlainDates(start, judged.endExclusive) < 0 &&
-			comparePlainDates(endExclusive, judged.start) > 0
+			!obligation ||
+			comparePlainDates(day.add({ days: obligation.windowDays }), range.endExclusive) > 0
 		) {
-			reported.add(obligation);
+			continue;
 		}
+		obligations.push(obligation);
+		if (reachesDays(day, obligation.windowDays, judged)) reported.add(obligation);
 	}
 	if (reported.size === 0) return [];
 
+	const before = (reach: number): DayRange => ({
+		start: range.start.subtract({ days: reach }),
+		endExclusive: range.start,
+	});
+	const longest = before(input.reaches.longest);
+	const unread = [
+		...weekdaysOf(before(input.reaches.sunday), 7),
+		...holidayDays.filter(
+			(day) =>
+				comparePlainDates(day, longest.start) >= 0 &&
+				comparePlainDates(day, longest.endExclusive) < 0,
+		),
+	].flatMap((day) => obligationOn(day) ?? []);
+
 	const judgements = judgeReplacementDays({
 		obligations,
-		unreadBefore: { day: range.start, windowDays: input.reach + 1 },
+		unreadBefore: { day: range.start, obligations: unread },
 		dayOn: (day) =>
 			inRange(day)
 				? {

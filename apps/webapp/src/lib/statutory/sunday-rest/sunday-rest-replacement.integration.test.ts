@@ -115,6 +115,21 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		return sundays;
 	}
 
+	/** A reader that counts the reads of recorded work. */
+	function countingReader() {
+		let reads = 0;
+		const reader = drizzle({
+			client: db.$client,
+			schema: db._.fullSchema,
+			logger: {
+				logQuery: (query) => {
+					if (query.includes("sunday_rest_clock_in")) reads += 1;
+				},
+			},
+		}) as typeof db;
+		return { reader, reads: () => reads };
+	}
+
 	async function reviewItems(org: FixtureOrganization, now: Instant = NOW) {
 		const items = await listSundayRestReviewItems(db, {
 			organizationId: org.id,
@@ -580,16 +595,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 
 		/** The Sunday rest work reads of judging 2026-11-29 for `who`, with the findings expected. */
 		const workReads = async (who: FixtureEmployee[], missing: FixtureEmployee[]) => {
-			let reads = 0;
-			const reader = drizzle({
-				client: db.$client,
-				schema: db._.fullSchema,
-				logger: {
-					logQuery: (query) => {
-						if (query.includes("sunday_rest_clock_in")) reads += 1;
-					},
-				},
-			}) as typeof db;
+			const { reader, reads } = countingReader();
 			const findings = await schedule(
 				org,
 				who.map(({ employeeId }) => employeeId),
@@ -602,16 +608,60 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			expect(findings.map((finding) => finding.employeeId).toSorted()).toEqual(
 				missing.map(({ employeeId }) => employeeId).toSorted(),
 			);
-			return reads;
+			return reads();
 		};
-		// Batched over the employees, and the days read double each time.
-		const reads = await workReads([one], [one]);
-		expect(reads).toBe(3);
-		expect(await workReads(chained, chained)).toBe(reads);
+		// Batched over the employees: the year 2026, then twice as far back, where the chain starts.
+		expect(await workReads([one], [one])).toBe(2);
+		expect(await workReads(chained, chained)).toBe(2);
 
 		// Someone whose days nobody else competes for is settled by the first read.
 		const other = await fx.employee(org, "other");
 		await seed.work(org, other, "2026-11-29", "10:00", 240);
 		expect(await workReads([other], [])).toBe(1);
+	});
+
+	it("reads work once in the inbox though more days are worked than free, all along", async () => {
+		const org = await fx.organization("a");
+		const owner = await fx.user("owner");
+		const worker = await fx.employee(org, "worker");
+		// Every Sunday from 2025-03-02 to 2026-11-15 worked, the Mondays the only days that could replace
+		// one, and five worked holidays of 2026 for whom there is none.
+		for (const date of ["2026-03-03", "2026-04-07", "2026-05-05", "2026-06-02", "2026-07-07"]) {
+			await rest.holiday(org, owner, date);
+			await seed.work(org, worker, date, "10:00", 240);
+		}
+		const absent = (startDate: string, endDate: string) =>
+			rest.absence(org, worker, { type: "unpaid", startDate, endDate });
+		await absent("2025-01-01", "2025-03-01");
+		const last = parsePlainDate("2026-11-15");
+		for (
+			let sunday = parsePlainDate("2025-03-02");
+			sunday.until(last).sign >= 0;
+			sunday = sunday.add({ days: 7 })
+		) {
+			await seed.work(org, worker, sunday.toString(), "10:00", 240);
+			if (sunday.equals(last)) break;
+			await absent(sunday.add({ days: 2 }).toString(), sunday.add({ days: 6 }).toString());
+		}
+		await absent("2026-11-16", "2026-11-17");
+
+		const { reader, reads } = countingReader();
+		const items = await listSundayRestReviewItems(reader, {
+			organizationId: org.id,
+			timezone: org.timezone,
+			now: NOW,
+		});
+		// No roster from today, Wednesday 2026-11-18: what the last Sundays rest on is the same however
+		// many Sundays came before 2026.
+		expect(
+			items
+				.map(({ finding }) => finding)
+				.filter(({ kind }) => kind === "arbzg_sunday_replacement_missing")
+				.map(({ subjectKey, provisional, evidence }) => [subjectKey, provisional, evidence]),
+		).toEqual([
+			["2026-11-08", true, { start: "2026-10-26", endExclusive: "2026-11-18" }],
+			["2026-11-15", true, { start: "2026-10-26", endExclusive: "2026-11-18" }],
+		]);
+		expect(reads()).toBe(1);
 	});
 });

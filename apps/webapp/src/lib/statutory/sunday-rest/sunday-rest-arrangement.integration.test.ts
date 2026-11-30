@@ -3,6 +3,7 @@
  * monitor: coverage through the effective contract of each judged day, the pro-rated minimum of free
  * Sundays, and the holiday rule (own window or no replacement day) of the worked holiday.
  */
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import type { Instant } from "@/lib/datetime/temporal-core";
@@ -381,6 +382,72 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 			expect([day, findings.map((finding) => finding.subjectKey)]).toEqual([day, expected]);
 			for (const finding of findings) expect(finding).toMatchObject({ severity: "critical" });
 		}
+	});
+
+	/**
+	 * The reads of recorded work that judging `WINDOW` for `who` takes, in order: whose work, and the
+	 * first day asked for (the day two days later is the first one judged).
+	 */
+	async function workReads(org: FixtureOrganization, who: readonly FixtureEmployee[]) {
+		const reads: { readonly who: readonly FixtureEmployee[]; readonly from: string }[] = [];
+		const reader = drizzle({
+			client: db.$client,
+			schema: db._.fullSchema,
+			logger: {
+				logQuery: (query, params) => {
+					if (!query.includes("sunday_rest_clock_in")) return;
+					const texts = params.map((param) =>
+						param instanceof Date ? param.toISOString() : String(param),
+					);
+					reads.push({
+						who: who.filter(({ employeeId }) => texts.includes(employeeId)),
+						from: texts.filter((text) => /^\d{4}-\d{2}-\d{2}[T ]/.test(text)).sort()[0] ?? "",
+					});
+				},
+			},
+		}) as typeof db;
+		const { findings } = await evaluateStatutoryScheduleWindow(
+			reader,
+			{
+				organizationId: org.id,
+				timezone: org.timezone,
+				window: WINDOW,
+				employeeIds: who.map(({ employeeId }) => employeeId),
+				now: NOW,
+			},
+			[sundayRestScheduleContributor],
+		);
+		return { reads, findings };
+	}
+
+	it("reads the work of long holiday windows once where free days are left either way", async () => {
+		const org = await fx.organization("a");
+		const owner = await fx.user("owner");
+		const plain = await fx.employee(org, "plain");
+		const covered = await fx.employee(org, "covered");
+		const former = await fx.employee(org, "former");
+		const everyone = [plain, covered, former];
+		for (const year of [2023, 2024, 2025, 2026]) {
+			for (const monthDay of ["01-01", "05-01", "10-03"]) {
+				await rest.holiday(org, owner, `${year}-${monthDay}`);
+				for (const who of everyone) await seed.work(org, who, `${year}-${monthDay}`, "10:00", 240);
+			}
+		}
+		const before = await workReads(org, everyone);
+		expect(before.reads.map(({ who }) => who)).toEqual([everyone]);
+
+		const yearLong = hospitalArrangement({ holidayRule: "own_window", holidayWindowDays: 366 });
+		await rest.policy(org, owner, covered, [{ from: "1970-01-01", arrangement: yearLong }]);
+		// Covered until the end of 2023: no window of it reaches the judged days.
+		await rest.policy(org, owner, former, [
+			{ from: "1970-01-01", arrangement: yearLong },
+			{ from: "2024-01-01", arrangement: null },
+		]);
+		const after = await workReads(org, everyone);
+		// Nobody else's work is read further back for the one employee, and nobody's twice.
+		expect(after.reads.map(({ who }) => who)).toEqual([[plain, former], [covered]]);
+		expect(after.reads[0]?.from).toBe(before.reads[0]?.from);
+		expect(after.findings).toEqual(before.findings);
 	});
 
 	it("makes a review stale when the arrangement changes its figures, not when only its reference does", async () => {
