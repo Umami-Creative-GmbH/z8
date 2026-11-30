@@ -121,8 +121,10 @@ export interface CarryoverHistoryEntry {
 export interface AccrualProjection {
 	month: number;
 	monthName: string;
-	accrued: number;
-	cumulativeAccrued: number;
+	/** The policy's accrual; null for a viewer who sees only totals (#2139). */
+	accrued: number | null;
+	/** Null for a viewer who sees only totals (#2139). */
+	cumulativeAccrued: number | null;
 	projectedUsed: number;
 	projectedBalance: number;
 }
@@ -228,17 +230,17 @@ export async function generateAccrualProjectionResult(
 	organizationId: string,
 	options: {
 		/**
-		 * The viewer may see the employee's additional leave for severe disability (#2139,
-		 * `mayViewAdditionalLeave`): the accrued figures stay the policy's, and the additional
-		 * leave is reported on its own and counted once in the projected balance. Otherwise it is
-		 * folded into the first credited entitlement, so no figure shows it separately.
+		 * The viewer is the employee or holds the severe disability permission
+		 * (`mayViewAdditionalLeave`, #2139): the rows show the policy's accrued figures, and the
+		 * additional leave for severe disability is reported on its own. Anyone else gets totals
+		 * only, for every employee alike: projected used days and balance, no accrued figures.
 		 */
-		revealAdditionalLeave?: boolean;
+		seesComponents?: boolean;
 	} = {},
 ): Promise<{
 	configuration: VacationBalanceConfiguration | null;
 	projections: AccrualProjection[];
-	/** Present only when revealed and the employee has additional leave for severe disability. */
+	/** Only with `seesComponents`, when the employee has additional leave for severe disability. */
 	additionalLeave?: AdditionalLeave;
 }> {
 	const org = await db.query.organization.findFirst({
@@ -253,15 +255,17 @@ export async function generateAccrualProjectionResult(
 	});
 	const configuration = result.configurations.get(employeeId) ?? null;
 	const policy = result.policies.get(employeeId);
-	const revealable = result.additionalLeave.get(employeeId);
-	const revealed = Boolean(options.revealAdditionalLeave && revealable);
-	// Folded (`foldAdditionalLeave`) unless revealed: an annual allowance then already holds it.
-	const balance = revealed ? revealable?.balance : result.balances.get(employeeId);
+	const additionalLeave = result.additionalLeave.get(employeeId);
+	const sees = options.seesComponents === true;
+	const balance = result.balances.get(employeeId);
 	if (!policy || !balance) return { configuration, projections: [] };
 
 	const accrual = isAccrualPolicy(policy);
-	// The read-time additional leave (#2139): never in the policy's accrual, counted once here.
-	const additionalDays = revealable?.leave.days ?? 0;
+	// The read-time additional leave (#2139): never in the policy's accrual, counted once in the
+	// projected balance from the month of its first qualifying date (an October hire: October).
+	const additionalDays = additionalLeave?.days ?? 0;
+	const firstQualifying = additionalLeave?.qualifyingDates[0]?.startDate;
+	const additionalMonth = firstQualifying ? Temporal.PlainDate.from(firstQualifying).month : 13;
 	const [employments, overrides] = accrual
 		? await Promise.all([
 				configuration?.status === "resolved"
@@ -312,21 +316,20 @@ export async function generateAccrualProjectionResult(
 							month,
 							employments: stints,
 						}) ?? 0);
-			// Folded, the additional leave is part of January's credit like an allowance on 1 January.
-			if (month === 1 && !revealed) accrued += additionalDays;
 			cumulativeAccrued += accrued;
 		} else if (month === policy.accrualStartMonth) {
 			cumulativeAccrued = annualDays;
 		}
-		// Revealed, it is available from the first credit on, beside the policy's figures.
+		// An annual allowance's additional leave comes with the allowance, never before it.
 		const credited =
-			accrual || (policy.accrualStartMonth !== null && month >= policy.accrualStartMonth);
-		const additional = revealed && credited ? additionalDays : 0;
+			month >= additionalMonth &&
+			(accrual || (policy.accrualStartMonth !== null && month >= policy.accrualStartMonth));
+		const additional = credited ? additionalDays : 0;
 		projections.push({
 			month,
 			monthName: monthStart.toLocaleString("en-US", { month: "long" }),
-			accrued,
-			cumulativeAccrued: Math.round(cumulativeAccrued * 10) / 10,
+			accrued: sees ? accrued : null,
+			cumulativeAccrued: sees ? Math.round(cumulativeAccrued * 10) / 10 : null,
 			projectedUsed: Math.round(projectedUsed * 10) / 10,
 			projectedBalance: Math.round((cumulativeAccrued + additional - projectedUsed) * 10) / 10,
 		});
@@ -334,7 +337,9 @@ export async function generateAccrualProjectionResult(
 	return {
 		configuration,
 		projections,
-		...(revealed && revealable ? { additionalLeave: revealable.leave } : {}),
+		...(sees && additionalLeave
+			? { additionalLeave: { days: additionalLeave.days, rule: additionalLeave.rule } }
+			: {}),
 	};
 }
 

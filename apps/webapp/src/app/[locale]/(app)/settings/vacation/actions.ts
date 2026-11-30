@@ -27,7 +27,7 @@ import {
 } from "@/lib/absences/category-rules";
 import { canRequireDeputy } from "@/lib/absences/deputy";
 import { loadLeaveExpiryClassifications } from "@/lib/absences/earning-year-leave-store";
-import type { VacationBalance, VacationBalanceConfiguration } from "@/lib/absences/types";
+import type { VacationBalanceConfiguration, VacationBalanceView } from "@/lib/absences/types";
 import {
 	loadManualVacationAdjustments,
 	loadVacationAdjustmentSums,
@@ -35,9 +35,10 @@ import {
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
 import {
-	revealAdditionalLeave,
-	shownAdjustmentSums,
+	loadBalanceViewer,
+	mayViewAdditionalLeave,
 } from "@/lib/absences/severe-disability/additional-leave-visibility";
+import { balanceView } from "@/lib/absences/severe-disability/balance-view";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -525,27 +526,57 @@ export const getEmployeesWithAllowances = organizationAction(
 					? records
 					: records.filter((employeeRecord) => scope.employeeIds.has(employeeRecord.id));
 				// The same server-side balance as the employee's Absences page (#1111).
-				const { balances, adjustments, configurations, policies, externalContractors } =
-					await loadVacationBalances(dbService.db, {
-						organizationId,
-						employeeIds: visible.map((employeeRecord) => employeeRecord.id),
-						year,
-						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
-					});
+				const employeeIds = visible.map((employeeRecord) => employeeRecord.id);
+				const {
+					balances,
+					adjustments,
+					configurations,
+					policies,
+					externalContractors,
+					additionalLeave,
+				} = await loadVacationBalances(dbService.db, {
+					organizationId,
+					employeeIds,
+					year,
+					timezone: await loadOrganizationTimezone(dbService.db, organizationId),
+				});
+				// Totals only, unless the viewer is the employee or holds the permission (#2139).
+				const seesComponents = await loadBalanceViewer(dbService.db, {
+					organizationId,
+					viewerUserId: actor.userId,
+					employeeIds,
+				});
 				// Someone who was only an External Contractor that year has no vacation (#1996).
 				return visible.flatMap((employeeRecord) => {
 					if (externalContractors.has(employeeRecord.id)) return [];
 					const policy = policies.get(employeeRecord.id);
+					const balance = balances.get(employeeRecord.id);
+					const sees = seesComponents(employeeRecord.id);
 					return [
 						{
 							...employeeRecord,
-							vacationBalance: balances.get(employeeRecord.id) ?? null,
+							// The inputs a total could be checked against stay with the whole balance.
+							vacationAllowances: sees
+								? employeeRecord.vacationAllowances
+								: employeeRecord.vacationAllowances.map((allowance) => ({
+										...allowance,
+										customAnnualDays: null,
+									})),
+							vacationBalance: balance
+								? balanceView(balance, {
+										seesComponents: sees,
+										additionalLeave: additionalLeave.get(employeeRecord.id),
+									})
+								: null,
 							vacationConfiguration: configurations.get(employeeRecord.id) ?? null,
 							vacationPolicy: policy
-								? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }
+								? {
+										name: policy.name,
+										defaultAnnualDays: sees ? policy.defaultAnnualDays : null,
+									}
 								: null,
 							// The balance's manual and accrual adjustments for the year (#1105, #1106).
-							vacationAdjustments: adjustments.get(employeeRecord.id) ?? null,
+							vacationAdjustments: sees ? (adjustments.get(employeeRecord.id) ?? null) : null,
 						},
 					];
 				});
@@ -1135,7 +1166,9 @@ export const deleteVacationPolicy = organizationAction(
 		}),
 );
 
-export type EmployeeAdjustmentSummary = VacationAdjustmentSums & {
+export type EmployeeAdjustmentSummary = Omit<VacationAdjustmentSums, "accrual"> & {
+	/** The accrual to date; null for a viewer who sees only the balance's totals (#2139). */
+	accrual: number | null;
 	/** Manual adjustments only, newest first; accrual rows are summed in `accrual` (#1106). */
 	manualAdjustments: Array<Omit<ManualVacationAdjustment, "createdAt"> & { createdAt: string }>;
 };
@@ -1163,17 +1196,18 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 						loadVacationAdjustmentSums(dbService.db, { ...scope, employeeIds: [employeeId] }),
 						loadManualVacationAdjustments(dbService.db, scope),
 					]);
-					// On an accrual policy the accrual to date shown beside the balance takes the
-					// additional leave for severe disability, unless the viewer may see it (#2139).
-					const shown = await shownAdjustmentSums(dbService.db, {
+					const employeeSums = sums.get(employeeId) ?? { manual: 0, accrual: 0 };
+					// The accrual to date is part of the balance: totals only, unless the viewer is the
+					// employee or holds the severe disability permission (#2139). Manual adjustments
+					// are the records the viewer manages.
+					const sees = await mayViewAdditionalLeave(dbService.db, {
 						organizationId,
 						viewerUserId: actor.userId,
 						employeeId,
-						year,
-						sums: sums.get(employeeId) ?? { manual: 0, accrual: 0 },
 					});
 					return {
-						...shown,
+						...employeeSums,
+						accrual: sees ? employeeSums.accrual : null,
 						manualAdjustments: manualAdjustments.map((adjustment) => ({
 							...adjustment,
 							createdAt: adjustment.createdAt.toISOString(),
@@ -1189,10 +1223,14 @@ export type EmployeeVacationBalanceView = {
 	timezone: string;
 	/** The organization's current calendar year, the year the admin page edits. */
 	year: number;
-	/** Null when policy periods cannot produce a reliable balance. */
-	balance: VacationBalance | null;
+	/**
+	 * Null when policy periods cannot produce a reliable balance. Totals only for a viewer who is
+	 * neither the employee nor a holder of the severe disability permission (#2139).
+	 */
+	balance: VacationBalanceView | null;
 	configuration: VacationBalanceConfiguration | null;
-	policy: { name: string; defaultAnnualDays: string } | null;
+	/** The policy's annual days only beside a whole balance (#2139). */
+	policy: { name: string; defaultAnnualDays: string | null } | null;
 	/** The policy grants its allowance monthly or biweekly through accrual (#1106). */
 	accrualPolicy: boolean;
 };
@@ -1223,22 +1261,25 @@ export const getEmployeeVacationBalance = organizationAction(
 							timezone,
 						});
 					const policy = policies.get(employeeId);
+					const balance = balances.get(employeeId);
+					const sees = await mayViewAdditionalLeave(dbService.db, {
+						organizationId,
+						viewerUserId: actor.userId,
+						employeeId,
+					});
 					return {
 						timezone,
 						year,
-						// The § 208 line only for permission holders (#2139); managers see totals.
-						balance: (
-							await revealAdditionalLeave(dbService.db, {
-								organizationId,
-								viewerUserId: actor.userId,
-								employeeId,
-								balance: balances.get(employeeId) ?? null,
-								additionalLeave: additionalLeave.get(employeeId),
-							})
-						).balance,
+						// Totals only, unless the viewer is the employee or holds the permission (#2139).
+						balance: balance
+							? balanceView(balance, {
+									seesComponents: sees,
+									additionalLeave: additionalLeave.get(employeeId),
+								})
+							: null,
 						configuration: configurations.get(employeeId) ?? null,
 						policy: policy
-							? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }
+							? { name: policy.name, defaultAnnualDays: sees ? policy.defaultAnnualDays : null }
 							: null,
 						accrualPolicy: policy ? isAccrualPolicy(policy) : false,
 					};

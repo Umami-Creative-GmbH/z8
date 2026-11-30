@@ -50,12 +50,21 @@ export interface AdditionalLeave {
 	rule: AdditionalLeaveRule;
 }
 
+/** The additional leave of a year with the dates it was earned on. */
+export interface DerivedAdditionalLeave extends AdditionalLeave {
+	/**
+	 * The dates that earned it, oldest first: with the status all year, the German-designated
+	 * employed dates; otherwise the full months counted. Empty when no full month was counted.
+	 */
+	qualifyingDates: DateSpan[];
+}
+
 /**
  * The additional leave as the balance store keeps it: with the German-designated vacation policy
- * it was earned under (the last one in the year), which keeps its German protection after a
- * policy change (ADR 0006). Never shown; viewers get `AdditionalLeave`.
+ * it was earned under (the one in effect on its last qualifying date), which keeps its German
+ * protection after a policy change (ADR 0006). Never shown; viewers get `AdditionalLeave`.
  */
-export interface AdditionalLeaveEntitlement extends AdditionalLeave {
+export interface AdditionalLeaveEntitlement extends DerivedAdditionalLeave {
 	earningPolicyId: string | null;
 }
 
@@ -81,7 +90,7 @@ export function additionalLeaveForYear(input: {
 	germanDates: readonly DateSpan[];
 	/** The employee's working days per week over the year; five days where absent. */
 	workingWeeks?: readonly WorkingWeekSpan[];
-}): AdditionalLeave | null {
+}): DerivedAdditionalLeave | null {
 	if (input.year < FIRST_WORKING_WEEK_YEAR) return null;
 	const yearStart = Temporal.PlainDate.from({ year: input.year, month: 1, day: 1 });
 	const yearEnd = Temporal.PlainDate.from({ year: input.year, month: 12, day: 31 });
@@ -117,20 +126,36 @@ export function additionalLeaveForYear(input: {
 			employments: input.employments,
 			year: input.year,
 		});
-		return { days: allowance.days, rule: "status_all_year" };
+		return {
+			days: allowance.days,
+			rule: "status_all_year",
+			qualifyingDates: eligible.map(toSpan),
+		};
 	}
 
 	let days = 0;
+	const qualifying: Range[] = [];
 	for (const [from, through] of eligible) {
+		let counted: PlainDate | null = null;
 		for (let months = 1; ; months++) {
 			const monthEnd = employmentMonthEnd(from, months);
 			if (comparePlainDates(monthEnd, through) > 0) break;
 			const monthStart =
 				months === 1 ? from : employmentMonthEnd(from, months - 1).add({ days: 1 });
 			days += workingWeekOver(weeks, [monthStart, monthEnd]) / MONTHS_PER_YEAR;
+			counted = monthEnd;
 		}
+		if (counted) qualifying.push([from, counted]);
 	}
-	return { days: roundHalfDayUp(days), rule: "status_part_year" };
+	return {
+		days: roundHalfDayUp(days),
+		rule: "status_part_year",
+		qualifyingDates: qualifying.map(toSpan),
+	};
+}
+
+function toSpan([from, through]: Range): DateSpan {
+	return { startDate: from.toString(), endDate: through.toString() };
 }
 
 type Range = readonly [from: PlainDate, through: PlainDate];

@@ -41,10 +41,31 @@ export interface VacationBalance {
 	/**
 	 * The additional leave for severe disability (§ 208 SGB IX, #2139) already in `totalDays`.
 	 * Present only for the employee and holders of the severe disability permission
-	 * (`revealAdditionalLeave`); everyone else sees only the totals.
+	 * (`balanceView`); everyone else sees only the totals.
 	 */
 	additionalLeave?: AdditionalLeave;
 }
+
+/**
+ * A vacation balance as anyone but the employee and holders of the severe disability permission
+ * sees it (#2139, `balanceView`): totals only, the same for every employee.
+ */
+export type VacationBalanceTotals = Pick<
+	VacationBalance,
+	| "year"
+	| "totalDays"
+	| "usedDays"
+	| "previouslyTakenDays"
+	| "pendingDays"
+	| "remainingDays"
+	| "overdrawnDays"
+	| "carryoverDays"
+	| "carryoverExpiryDate"
+	| "carryoverExpiryTimezone"
+> & { totalsOnly: true };
+
+/** A balance a response carries: the whole balance, or totals only (`balanceView`). */
+export type VacationBalanceView = VacationBalance | VacationBalanceTotals;
 
 /** Carried leave of one earning year (and portion) in a vacation year (#2080). */
 export interface EarningYearBalance {

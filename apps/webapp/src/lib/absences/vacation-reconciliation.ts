@@ -44,6 +44,8 @@ import {
 import { HistoricalVacationError } from "./historical-vacation";
 import { getBlockingOverlapMessage } from "./sick-vacation-override";
 import type { AbsenceWithCategory, VacationBalance } from "./types";
+import { loadBalanceViewer } from "./severe-disability/additional-leave-visibility";
+import { balanceView } from "./severe-disability/balance-view";
 import { loadVacationBalances } from "./vacation-balance-store";
 import {
 	reconciledAbsenceKey,
@@ -831,12 +833,24 @@ export async function previewVacationReconciliation(
 		fingerprint: review.fingerprint,
 		reviewedBy: actorUserId,
 	});
+	// Totals only, unless the reviewer is the employee or holds the permission (#2139).
+	const seesComponents = await loadBalanceViewer(database, {
+		organizationId,
+		viewerUserId: actorUserId,
+		employeeIds: review.balances.map((row) => row.employeeId),
+	});
+	const view = (balance: VacationBalance | null, employeeId: string) =>
+		balance ? balanceView(balance, { seesComponents: seesComponents(employeeId) }) : null;
 	return {
 		operationId,
 		fingerprint: review.fingerprint,
 		kind: input.kind,
 		totals: review.totals,
-		balances: review.balances,
+		balances: review.balances.map((row) => ({
+			...row,
+			before: view(row.before, row.employeeId),
+			after: view(row.after, row.employeeId),
+		})),
 		blockers: review.blockers,
 		absences: review.candidates.map(({ absence }) => ({
 			id: absence.id,

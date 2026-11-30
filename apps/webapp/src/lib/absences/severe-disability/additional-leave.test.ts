@@ -27,7 +27,7 @@ describe("additionalLeaveForYear (§ 208 SGB IX)", () => {
 				employments: employedAllYear,
 				germanDates: wholeYear(2026),
 			}),
-		).toEqual({ days: 3, rule: "status_part_year" });
+		).toMatchObject({ days: 3, rule: "status_part_year" });
 	});
 
 	it("keeps a fraction below ½ day: five months are 25/12 = 2.08 days", () => {
@@ -49,7 +49,7 @@ describe("additionalLeaveForYear (§ 208 SGB IX)", () => {
 				employments: [{ startDate: date("2026-10-01"), lastWorkingDay: null }],
 				germanDates: wholeYear(2026),
 			}),
-		).toEqual({ days: 1.25, rule: "status_all_year" });
+		).toMatchObject({ days: 1.25, rule: "status_all_year" });
 	});
 
 	it("grants the whole working week after the waiting period to a leaver in the second half", () => {
@@ -124,7 +124,37 @@ describe("additionalLeaveForYear (§ 208 SGB IX)", () => {
 				employments: employedAllYear,
 				germanDates: [{ startDate: "2026-07-01", endDate: "2026-12-31" }],
 			}),
-		).toEqual({ days: 3, rule: "status_part_year" });
+		).toMatchObject({ days: 3, rule: "status_part_year" });
+	});
+
+	it("names the dates whose months qualify, for the credit month and the earning policy", () => {
+		// Status 1 January to 30 June, then nothing: January to June qualify.
+		expect(
+			additionalLeaveForYear({
+				year: 2026,
+				statusPeriods: [{ validFrom: date("2025-01-01"), validUntil: date("2026-06-30") }],
+				employments: employedAllYear,
+				germanDates: wholeYear(2026),
+			})?.qualifyingDates,
+		).toEqual([{ startDate: "2026-01-01", endDate: "2026-06-30" }]);
+		// Full-year status, hired 1 October: the employed dates from 1 October qualify.
+		expect(
+			additionalLeaveForYear({
+				year: 2026,
+				statusPeriods: statusSince2020,
+				employments: [{ startDate: date("2026-10-01"), lastWorkingDay: null }],
+				germanDates: wholeYear(2026),
+			})?.qualifyingDates,
+		).toEqual([{ startDate: "2026-10-01", endDate: "2026-12-31" }]);
+		// Status from 10 March: only the full months from then qualify, not the days after 9 December.
+		expect(
+			additionalLeaveForYear({
+				year: 2026,
+				statusPeriods: [{ validFrom: date("2026-03-10"), validUntil: null }],
+				employments: employedAllYear,
+				germanDates: wholeYear(2026),
+			})?.qualifyingDates,
+		).toEqual([{ startDate: "2026-03-10", endDate: "2026-12-09" }]);
 	});
 
 	it("does not apply to leave years before 2026", () => {
@@ -146,6 +176,6 @@ describe("additionalLeaveForYear (§ 208 SGB IX)", () => {
 				employments: employedAllYear,
 				germanDates: wholeYear(2026),
 			}),
-		).toEqual({ days: 0, rule: "status_part_year" });
+		).toMatchObject({ days: 0, rule: "status_part_year" });
 	});
 });

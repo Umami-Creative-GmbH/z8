@@ -17,6 +17,7 @@ import type {
 	VacationBalance,
 	VacationBalanceConfiguration,
 } from "@/lib/absences/types";
+import { balanceView } from "@/lib/absences/severe-disability/balance-view";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { getVacationHolidays } from "@/lib/absences/vacation-holidays";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
@@ -64,9 +65,15 @@ export async function getVacationBalanceResult(
 			year,
 			timezone,
 		});
+	const balance = balances.get(employeeId);
 	return {
-		// The viewer is the employee, who sees their split balance with its § 208 line (#2139).
-		balance: additionalLeave.get(employeeId)?.balance ?? balances.get(employeeId) ?? null,
+		// The viewer is the employee, who sees their whole balance with its § 208 line (#2139).
+		balance: balance
+			? balanceView(balance, {
+					seesComponents: true,
+					additionalLeave: additionalLeave.get(employeeId),
+				})
+			: null,
 		configuration: configurations.get(employeeId) ?? null,
 		externalContractor: externalContractors.has(employeeId),
 	};

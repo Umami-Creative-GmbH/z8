@@ -55,6 +55,7 @@ const { getEmployeeAdjustmentSummary, getEmployeeVacationBalance, getEmployeesWi
 const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 const {
 	employeeManagers,
+	employeeVacationAllowance,
 	vacationAdjustment,
 	vacationAllowance,
 	vacationEarningYearLeave,
@@ -66,6 +67,7 @@ const { createLifecycleDatabaseFixture } =
 const { generateAccrualProjectionResult } = await import("@/lib/reporting/vacation-reports");
 const { mondayToFriday } = await import("../absence-days");
 const { accrueVacationPeriods } = await import("../vacation-accrual");
+const { loadProrationNotice } = await import("../proration-notice-store");
 const { loadVacationBalances } = await import("../vacation-balance-store");
 const { commitAnnualVacationCarryover, expireCommittedVacationCarryover } =
 	await import("../vacation-carryover");
@@ -147,22 +149,28 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 	}
 
 	/** Assigns the worker `policyId` from `from` on. */
-	async function assign(policyId: string, from: string) {
+	/** Assigns the worker `policyId` from `from` on, until the exclusive `until` when given. */
+	async function assign(policyId: string, from: string, until?: string) {
 		await fixture.db.insert(vacationPolicyAssignment).values({
 			organizationId: fixture.organizationId,
 			policyId,
 			assignmentType: "employee",
 			employeeId: worker.employeeId,
 			effectiveStartDate: from,
+			...(until ? { effectiveEndDate: until } : {}),
 			createdBy: fixture.ownerUserId,
 		});
 	}
 
-	async function recordStatus(validFrom: string, validUntil: string | null = null) {
+	async function recordStatus(
+		validFrom: string,
+		validUntil: string | null = null,
+		employeeId = worker.employeeId,
+	) {
 		await recordSevereDisabilityPeriod({
 			organizationId: fixture.organizationId,
 			actorUserId: fixture.ownerUserId,
-			employeeId: worker.employeeId,
+			employeeId,
 			validFrom,
 			validUntil,
 		});
@@ -178,19 +186,38 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		});
 	}
 
-	async function seedManager() {
+	/** A line manager of `reports` (the worker by default), without the permission. */
+	async function seedManager(reports: readonly SeededEmployee[] = [worker]) {
 		const manager = await fixture.seedEmployee();
 		await fixture.pool.query(`update employee set role = 'manager' where id = $1`, [
 			manager.employeeId,
 		]);
-		await fixture.db.insert(employeeManagers).values({
-			employeeId: worker.employeeId,
-			managerId: manager.employeeId,
-			isPrimary: true,
-			assignedBy: fixture.ownerUserId,
-		});
+		for (const report of reports)
+			await fixture.db.insert(employeeManagers).values({
+				employeeId: report.employeeId,
+				managerId: manager.employeeId,
+				isPrimary: true,
+				assignedBy: fixture.ownerUserId,
+			});
 		return manager;
 	}
+
+	/** Keys of a serialized response that a totals-only viewer must never receive. */
+	const COMPONENT_KEYS = [
+		"additionalLeave",
+		"allowanceDays",
+		'"allowance"',
+		"fullAllowance",
+		"workingWeek",
+		"statutoryMinimum",
+		"employments",
+		"earningYears",
+		"proratedAllowance",
+	];
+	const expectTotalsOnly = (response: unknown) => {
+		const serialized = JSON.stringify(response);
+		for (const key of COMPONENT_KEYS) expect(serialized).not.toContain(key);
+	};
 
 	/** The worker's committed earning-year rows received in `year`. */
 	async function carriedRows(year: number) {
@@ -215,18 +242,15 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		await recordStatus("2024-05-01");
 
 		const result = await balancesOf();
-		const revealable = result.additionalLeave.get(worker.employeeId);
-		expect(revealable?.leave).toEqual({ days: 5, rule: "status_all_year" });
-		// Everyone else gets the days folded into the allowance, without a line of their own.
-		const folded = result.balances.get(worker.employeeId);
-		expect(folded).toMatchObject({ allowanceDays: 35, totalDays: 35, remainingDays: 35 });
-		expect(folded).not.toHaveProperty("additionalLeave");
-		// The split balance, for the employee and permission holders.
-		expect(revealable?.balance).toMatchObject({
-			allowanceDays: 30,
-			totalDays: 35,
-			additionalLeave: { days: 5, rule: "status_all_year" },
+		expect(result.additionalLeave.get(worker.employeeId)).toMatchObject({
+			days: 5,
+			rule: "status_all_year",
 		});
+		// The store's balance: the allowance stays the policy's; the line goes on only for viewers
+		// allowed to see it (`balanceView`).
+		const balance = result.balances.get(worker.employeeId);
+		expect(balance).toMatchObject({ allowanceDays: 30, totalDays: 35, remainingDays: 35 });
+		expect(balance).not.toHaveProperty("additionalLeave");
 		// The year-end transfer plans from this own-year leave: 35 days, German-protected.
 		const own = result.yearLeave.get(worker.employeeId)?.leave ?? [];
 		expect(own.reduce((sum, item) => sum + item.capacity, 0)).toBe(35);
@@ -253,11 +277,7 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 			allowanceDays: 0,
 			totalDays: 11,
 		});
-		// The accrual to date others see takes the days; the stored accrual is the policy's alone.
-		expect(result.adjustments.get(worker.employeeId)).toMatchObject({ manual: 0, accrual: 11 });
-		expect(result.additionalLeave.get(worker.employeeId)?.adjustments).toMatchObject({
-			accrual: 6,
-		});
+		expect(result.adjustments.get(worker.employeeId)).toMatchObject({ manual: 0, accrual: 6 });
 	});
 
 	it("follows the status of part of the year: 1/12 per full month, rounded up from ½ day", async () => {
@@ -292,16 +312,17 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 
 	it("keeps German protection after a mid-year switch to a policy following its own terms", async () => {
 		// German-designated January to June earns 3 days; from 1 July a policy with a zero cap holds.
-		await vacationPolicy("german");
+		const german = await vacationPolicy("german");
 		const ownTerms = await vacationPolicy("policy_terms", {
 			isCompanyDefault: false,
 			maxCarryoverDays: "0",
 		});
 		await assign(ownTerms, "2026-07-01");
 		await recordStatus("2024-05-01");
+		const manager = await seedManager();
 
 		const source = await balancesOf();
-		expect(source.additionalLeave.get(worker.employeeId)?.leave.days).toBe(3);
+		expect(source.additionalLeave.get(worker.employeeId)?.days).toBe(3);
 		const own = source.yearLeave.get(worker.employeeId)?.leave ?? [];
 		expect(
 			own.map(({ portion, protection, capacity }) => ({ portion, protection, capacity })),
@@ -321,7 +342,7 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		const rows = await carriedRows(2027);
 		expect(
 			rows.filter((row) => Number(row.days) > 0).map((row) => ({ ...row, days: Number(row.days) })),
-		).toMatchObject([{ portion: "statutory", days: 3, expiredAt: null }]);
+		).toMatchObject([{ portion: "statutory", days: 3, earningPolicyId: german, expiredAt: null }]);
 
 		// No leave notice: the expiry job leaves them, and they stay requestable after the deadline.
 		const afterDeadline = new Date("2027-06-01T00:00:00.000Z");
@@ -344,6 +365,51 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 				expiryDate: null,
 			},
 		]);
+
+		// 2027 has no additional leave of its own, yet the carried row names German statutory days:
+		// a manager gets carryover as one figure only; an admin keeps the earning-year rows.
+		harness.userId = manager.userId;
+		const table = await getEmployeesWithAllowances(2027);
+		if (!table.success) throw new Error(table.error);
+		const managedRow = table.data.find((candidate) => candidate.id === worker.employeeId);
+		expect(managedRow?.vacationBalance).toMatchObject({ totalsOnly: true, carryoverDays: 3 });
+		expectTotalsOnly(managedRow?.vacationBalance);
+		harness.userId = fixture.ownerUserId;
+		const adminTable = await getEmployeesWithAllowances(2027);
+		if (!adminTable.success) throw new Error(adminTable.error);
+		expect(
+			adminTable.data.find((candidate) => candidate.id === worker.employeeId)?.vacationBalance,
+		).toMatchObject({ earningYears: [{ portion: "statutory", protection: "german_protection" }] });
+	});
+
+	it("records the German policy whose dates earned the days, not a later designated one", async () => {
+		// Status ends in June under German policy A; German policy B holds from July; December follows
+		// a non-German policy with a zero cap. The 3 days were earned under A.
+		const policyA = await vacationPolicy("german");
+		const policyB = await vacationPolicy("german", { isCompanyDefault: false });
+		const ownTerms = await vacationPolicy("policy_terms", {
+			isCompanyDefault: false,
+			maxCarryoverDays: "0",
+		});
+		await assign(policyB, "2026-07-01", "2026-12-01");
+		await assign(ownTerms, "2026-12-01");
+		await recordStatus("2024-05-01", "2026-06-30");
+
+		const entitlement = (await balancesOf()).additionalLeave.get(worker.employeeId);
+		expect(entitlement).toMatchObject({ days: 3, earningPolicyId: policyA });
+		expect(entitlement?.earningPolicyId).not.toBe(policyB);
+
+		const committed = await commitAnnualVacationCarryover(
+			fixture.organizationId,
+			2026,
+			fixture.ownerUserId,
+			"UTC",
+		);
+		expect(committed.errors).toEqual([]);
+		expect((await carriedRows(2027)).find((row) => row.portion === "statutory")).toMatchObject({
+			earningPolicyId: policyA,
+			expiredAt: null,
+		});
 	});
 
 	it("carries the days in the German statutory portion under separate terms for extra days", async () => {
@@ -396,7 +462,7 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		await recordStatus("2024-05-01");
 
 		const result = await balancesOf();
-		expect(result.additionalLeave.get(worker.employeeId)?.balance).toMatchObject({
+		expect(result.balances.get(worker.employeeId)).toMatchObject({
 			allowanceDays: 30,
 			totalDays: 35,
 		});
@@ -435,27 +501,54 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 	it("shows the § 208 line to the employee and an admin; a manager sees only totals", async () => {
 		await vacationPolicy("german");
 		await recordStatus("2024-05-01");
-		const manager = await seedManager();
+		// A colleague without additional leave: the manager gets the same totals-only shape.
+		const colleague = await fixture.seedEmployee({
+			startDate: new Date("2020-01-01T00:00:00.000Z"),
+		});
+		const manager = await seedManager([worker, colleague]);
 
 		harness.userId = manager.userId;
-		const managed = await getEmployeeVacationBalance(worker.employeeId);
-		if (!managed.success) throw new Error(managed.error);
-		expect(managed.data.balance).toMatchObject({ allowanceDays: 35, totalDays: 35 });
-		expect(JSON.stringify(managed.data)).not.toContain("additionalLeave");
+		for (const [employee, totalDays] of [
+			[worker, 35],
+			[colleague, 30],
+		] as const) {
+			const managed = await getEmployeeVacationBalance(employee.employeeId);
+			if (!managed.success) throw new Error(managed.error);
+			expect(managed.data.balance).toEqual({
+				totalsOnly: true,
+				year: 2026,
+				totalDays,
+				usedDays: 0,
+				pendingDays: 0,
+				remainingDays: totalDays,
+				overdrawnDays: 0,
+			});
+			expect(managed.data.policy).toMatchObject({ defaultAnnualDays: null });
+			expectTotalsOnly(managed.data);
+		}
 
 		harness.userId = fixture.ownerUserId;
+		const colleagueForAdmin = await getEmployeeVacationBalance(colleague.employeeId);
+		if (!colleagueForAdmin.success) throw new Error(colleagueForAdmin.error);
+		expect(colleagueForAdmin.data.balance).toMatchObject({
+			allowanceDays: 30,
+			allowance: { fullAllowance: 30 },
+		});
 		const admin = await getEmployeeVacationBalance(worker.employeeId);
 		if (!admin.success) throw new Error(admin.error);
 		expect(admin.data.balance).toMatchObject({
 			allowanceDays: 30,
 			totalDays: 35,
+			allowance: { fullAllowance: 30, reason: { kind: "none" } },
 			additionalLeave: { days: 5, rule: "status_all_year" },
 		});
+		expect(admin.data.policy).toMatchObject({ defaultAnnualDays: "30.00" });
 
 		// The employee's own Absences page balance.
 		expect(await getVacationBalance(worker.employeeId, 2026)).toMatchObject({
 			allowanceDays: 30,
 			totalDays: 35,
+			allowance: { fullAllowance: 30 },
 			additionalLeave: { days: 5 },
 		});
 		const scope = { organizationId: fixture.organizationId, employeeId: worker.employeeId };
@@ -467,33 +560,64 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		).toBe(false);
 	});
 
-	it("gives a manager's allowance table and team view figures that add up without the days", async () => {
+	it("gives a manager's allowance table and team view only totals, for every employee", async () => {
 		await vacationPolicy("german");
 		await recordStatus("2024-05-01");
-		const manager = await seedManager();
-		harness.userId = manager.userId;
+		const colleague = await fixture.seedEmployee({
+			startDate: new Date("2020-01-01T00:00:00.000Z"),
+		});
+		await fixture.db.insert(employeeVacationAllowance).values({
+			employeeId: colleague.employeeId,
+			year: 2026,
+			customAnnualDays: "26",
+		});
+		const manager = await seedManager([worker, colleague]);
 
+		harness.userId = manager.userId;
 		const table = await getEmployeesWithAllowances(2026);
 		if (!table.success) throw new Error(table.error);
-		const row = table.data.find((candidate) => candidate.id === worker.employeeId);
-		const serialized = JSON.parse(JSON.stringify(row));
-		expect(JSON.stringify(row)).not.toContain("additionalLeave");
-		const { vacationBalance: balance, vacationAdjustments: sums } = serialized;
-		expect(balance.allowanceDays + (balance.carryoverDays ?? 0) + sums.manual + sums.accrual).toBe(
-			balance.totalDays,
-		);
-		expect(balance.allowance).toMatchObject({ days: 35, fullAllowance: 35 });
+		for (const employee of [worker, colleague]) {
+			const row = table.data.find((candidate) => candidate.id === employee.employeeId);
+			expect(row).toMatchObject({
+				vacationBalance: { totalsOnly: true },
+				vacationAdjustments: null,
+				vacationPolicy: { defaultAnnualDays: null },
+			});
+			// No configured amount beside a total that could include the additional leave.
+			expect(
+				row?.vacationAllowances.every((allowance) => allowance.customAnnualDays === null),
+			).toBe(true);
+			expectTotalsOnly(row?.vacationBalance);
+		}
 
 		const team = await getManagerAbsenceEmployees({ year: 2026 });
 		if (!team.success) throw new Error(team.error);
-		const teamRow = JSON.parse(
-			JSON.stringify(team.data.rows.find((candidate) => candidate.id === worker.employeeId)),
-		);
-		expect(JSON.stringify(teamRow)).not.toContain("additionalLeave");
-		expect(teamRow).toMatchObject({ vacationAllowance: 35, proratedAllowance: { days: 35 } });
+		for (const employee of [worker, colleague]) {
+			const teamRow = team.data.rows.find((candidate) => candidate.id === employee.employeeId);
+			expect(teamRow).toMatchObject({ vacationAllowance: employee === worker ? 35 : 26 });
+			expectTotalsOnly(teamRow);
+		}
+
+		harness.userId = fixture.ownerUserId;
+		const adminTable = await getEmployeesWithAllowances(2026);
+		if (!adminTable.success) throw new Error(adminTable.error);
+		expect(adminTable.data.find((candidate) => candidate.id === worker.employeeId)).toMatchObject({
+			vacationBalance: {
+				allowanceDays: 30,
+				allowance: { fullAllowance: 30 },
+				additionalLeave: { days: 5 },
+			},
+			vacationAdjustments: { manual: 0, accrual: 0 },
+			vacationPolicy: { defaultAnnualDays: "30.00" },
+		});
+		const adminTeam = await getManagerAbsenceEmployees({ year: 2026 });
+		if (!adminTeam.success) throw new Error(adminTeam.error);
+		expect(
+			adminTeam.data.rows.find((candidate) => candidate.id === worker.employeeId),
+		).toMatchObject({ proratedAllowance: { fullAllowance: 30 } });
 	});
 
-	it("folds the days into a manager's accrual to date on an accrual policy", async () => {
+	it("gives a manager no accrual to date beside the totals on an accrual policy", async () => {
 		await vacationPolicy("german", { annualDays: "24", accrualType: "monthly" });
 		await recordStatus("2024-05-01");
 		await accrueVacationPeriods(fixture.organizationId, { year: 2026, months: [1, 2, 3] });
@@ -507,9 +631,9 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		});
 		if (!managed.success) throw new Error(managed.error);
 		if (!summary.success) throw new Error(summary.error);
-		expect(managed.data.balance?.totalDays).toBe(11);
-		expect(summary.data).toMatchObject({ manual: 0, accrual: 11 });
-		expect(JSON.stringify({ managed, summary })).not.toContain("additionalLeave");
+		expect(managed.data.balance).toMatchObject({ totalsOnly: true, totalDays: 11 });
+		expect(summary.data).toMatchObject({ manual: 0, accrual: null });
+		expectTotalsOnly({ managed, summary });
 
 		harness.userId = fixture.ownerUserId;
 		const admin = await getEmployeeAdjustmentSummary({ employeeId: worker.employeeId, year: 2026 });
@@ -517,31 +641,56 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		expect(admin.data).toMatchObject({ manual: 0, accrual: 6 });
 	});
 
-	it("projects the days once: folded into the first credit, or on their own when revealed", async () => {
+	it("leaves the admin proration notice on the policy's prorated allowance", async () => {
+		await vacationPolicy("german");
+		const joiner = await fixture.seedEmployee({
+			startDate: new Date("2026-10-01T00:00:00.000Z"),
+			withPeriod: false,
+		});
+		await recordStatus("2024-05-01", null, joiner.employeeId);
+
+		const rows = await loadProrationNotice(fixture.db, { organizationId: fixture.organizationId });
+		// 30 × 3/12 = 7.5, rounded up to 8; the 1.25 § 208 days are not part of the allowance.
+		expect(rows?.find((row) => row.employeeId === joiner.employeeId)).toMatchObject({
+			fullAllowance: 30,
+			proratedAllowance: 8,
+		});
+	});
+
+	it("projects an October hire's additional leave from October, as a total for anyone else", async () => {
 		await vacationPolicy("german", { annualDays: "24", accrualType: "monthly" });
-		await recordStatus("2024-05-01");
+		const joiner = await fixture.seedEmployee({
+			startDate: new Date("2026-10-01T00:00:00.000Z"),
+			withPeriod: false,
+		});
+		// Status all year; employed from 1 October: 3/12 × 5 = 1.25 days.
+		await recordStatus("2024-05-01", null, joiner.employeeId);
 
-		const folded = await generateAccrualProjectionResult(
-			worker.employeeId,
+		const totals = await generateAccrualProjectionResult(
+			joiner.employeeId,
 			2026,
 			fixture.organizationId,
 		);
-		expect(folded.additionalLeave).toBeUndefined();
-		expect(folded.projections[0]).toMatchObject({ accrued: 7, cumulativeAccrued: 7 });
-		expect(folded.projections[11]).toMatchObject({ cumulativeAccrued: 29, projectedBalance: 29 });
+		expect(totals.additionalLeave).toBeUndefined();
+		expect(totals.projections.map((row) => row.projectedBalance)).toEqual([
+			0, 0, 0, 0, 0, 0, 0, 0, 0, 3.3, 5.3, 7.3,
+		]);
+		expect(totals.projections.every((row) => row.accrued === null)).toBe(true);
+		expect(totals.projections.every((row) => row.cumulativeAccrued === null)).toBe(true);
 
-		const revealed = await generateAccrualProjectionResult(
-			worker.employeeId,
+		const full = await generateAccrualProjectionResult(
+			joiner.employeeId,
 			2026,
 			fixture.organizationId,
-			{ revealAdditionalLeave: true },
+			{ seesComponents: true },
 		);
-		expect(revealed.additionalLeave).toEqual({ days: 5, rule: "status_all_year" });
-		expect(revealed.projections[0]).toMatchObject({
+		expect(full.additionalLeave).toEqual({ days: 1.25, rule: "status_all_year" });
+		expect(full.projections[8]).toMatchObject({ accrued: 0, projectedBalance: 0 });
+		expect(full.projections[9]).toMatchObject({
 			accrued: 2,
 			cumulativeAccrued: 2,
-			projectedBalance: 7,
+			projectedBalance: 3.3,
 		});
-		expect(revealed.projections[11]).toMatchObject({ cumulativeAccrued: 24, projectedBalance: 29 });
+		expect(full.projections[11]).toMatchObject({ cumulativeAccrued: 6, projectedBalance: 7.3 });
 	});
 });

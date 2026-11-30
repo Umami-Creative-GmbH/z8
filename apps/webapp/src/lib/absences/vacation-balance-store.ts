@@ -16,13 +16,8 @@ import {
 	loadEmployeeVacationOverrides,
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
-import {
-	foldAdditionalLeave,
-	foldAdditionalLeaveIntoAdjustments,
-	type RevealableAdditionalLeave,
-} from "./severe-disability/additional-leave-masking";
+import type { AdditionalLeaveEntitlement } from "./severe-disability/additional-leave";
 import { loadAdditionalLeave } from "./severe-disability/additional-leave-store";
-import { isAccrualPolicy } from "./vacation-policy-settings";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -112,12 +107,11 @@ export interface VacationBalances {
 	>;
 	/**
 	 * Each employee's additional leave for severe disability (#2139), already in the totals and the
-	 * own-year leave; only employees with any are keys. `balances` and `adjustments` fold it into
-	 * the entitlement figure (`foldAdditionalLeave`), so whoever receives them sees only totals.
-	 * The split balance with its line, and the unfolded sums, are here for the employee and holders
-	 * of the severe disability permission (`revealAdditionalLeave`).
+	 * own-year leave; only employees with any are keys. Never on a balance: whoever hands a balance
+	 * to someone else passes it through `balanceView`, which shows the employee and holders of the
+	 * severe disability permission the whole balance with this line and anyone else only totals.
 	 */
-	additionalLeave: Map<string, RevealableAdditionalLeave>;
+	additionalLeave: Map<string, AdditionalLeaveEntitlement>;
 }
 
 /**
@@ -609,20 +603,8 @@ export async function loadVacationBalances(
 				timezone: input.timezone,
 				additionalLeave: entitlement,
 			});
-		if (entitlement) {
-			// Everyone else sees only totals: the days fold into the entitlement figure (#2139).
-			const leaveLine = { days: entitlement.days, rule: entitlement.rule };
-			const fold = { days: entitlement.days, accrual: isAccrualPolicy(employeePolicy) };
-			additionalLeave.set(employeeId, {
-				leave: leaveLine,
-				balance: { ...balance, additionalLeave: leaveLine },
-				adjustments: sums,
-			});
-			balances.set(employeeId, foldAdditionalLeave(balance, fold));
-			adjustments.set(employeeId, foldAdditionalLeaveIntoAdjustments(sums, fold));
-		} else {
-			balances.set(employeeId, balance);
-		}
+		balances.set(employeeId, balance);
+		if (entitlement) additionalLeave.set(employeeId, entitlement);
 	}
 	return {
 		policy,

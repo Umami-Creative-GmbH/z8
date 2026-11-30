@@ -5,7 +5,11 @@ import type { AbsenceDaysDatabase } from "../absence-days-resolver";
 import { type EmploymentStint, FIRST_WORKING_WEEK_YEAR } from "../prorated-allowance";
 import type { EmployeeVacationPolicyPeriod } from "../vacation-policy-history";
 import type { WeightedVacationPolicy } from "../weighted-vacation-policy";
-import { type AdditionalLeaveEntitlement, additionalLeaveForYear } from "./additional-leave";
+import {
+	type AdditionalLeaveEntitlement,
+	additionalLeaveForYear,
+	type DateSpan,
+} from "./additional-leave";
 import { loadEmployeesPeriodsBetween } from "./store";
 
 /**
@@ -61,14 +65,40 @@ export async function loadAdditionalLeave(
 			workingWeeks: rates,
 		});
 		if (!leave || leave.days <= 0) continue;
-		const earningPolicyId =
-			(input.periods.get(employeeId) ?? [])
-				.toSorted((a, b) => a.endDate.localeCompare(b.endDate))
-				.map((period) => policyIdOf(period))
-				.findLast((policyId) => policyId !== undefined && german.has(policyId)) ?? null;
-		result.set(employeeId, { ...leave, earningPolicyId });
+		result.set(employeeId, {
+			...leave,
+			earningPolicyId: earningPolicyOf(
+				input.periods.get(employeeId) ?? [],
+				leave.qualifyingDates,
+				german,
+			),
+		});
 	}
 	return result;
+}
+
+/**
+ * The German-designated policy the days were earned under: the one of the latest designated
+ * period that overlaps a qualifying date, so a designated policy that only applied after the
+ * status ended, or a later non-German one, never takes them.
+ */
+function earningPolicyOf(
+	periods: readonly EmployeeVacationPolicyPeriod[],
+	qualifyingDates: readonly DateSpan[],
+	german: ReadonlySet<string>,
+): string | null {
+	const overlapping = periods.filter((period) => {
+		const policyId = policyIdOf(period);
+		return (
+			policyId !== undefined &&
+			german.has(policyId) &&
+			qualifyingDates.some(
+				(span) => period.startDate <= span.endDate && period.endDate >= span.startDate,
+			)
+		);
+	});
+	const latest = overlapping.toSorted((a, b) => a.startDate.localeCompare(b.startDate)).at(-1);
+	return latest ? (policyIdOf(latest) ?? null) : null;
 }
 
 /** The resolved policy of a period; none while the period is missing or conflicting. */
