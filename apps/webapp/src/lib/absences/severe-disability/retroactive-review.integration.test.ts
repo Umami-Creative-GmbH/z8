@@ -909,6 +909,91 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		});
 	});
 
+	it("stacks on the accrual floor: floor tops up accrual, § 208 on top, restored days apart", async () => {
+		// A minor (14 on 1 January 2027: youth minimum 25 days) on a German 20-day monthly policy,
+		// leaving on 31 July 2027 after the waiting period: seven accrued shares, floored at 25.
+		const [policy] = await fixture.db
+			.insert(vacationAllowance)
+			.values({
+				organizationId: fixture.organizationId,
+				name: `Monthly ${randomUUID()}`,
+				startDate: "2027-01-01",
+				defaultAnnualDays: "20",
+				statutoryMinimumDays: "20",
+				accrualType: "monthly",
+				createdBy: fixture.ownerUserId,
+			})
+			.returning();
+		await fixture.db.insert(vacationPolicyExpiryClassification).values({
+			organizationId: fixture.organizationId,
+			policyId: policy.id,
+			expiryRules: "german",
+			classifiedBy: fixture.ownerUserId,
+		});
+		const minor = await fixture.seedEmployee({
+			withPeriod: false,
+			isActive: false,
+			startDate: new Date("2020-01-01T00:00:00.000Z"),
+			endDate: new Date("2027-07-31T00:00:00.000Z"),
+		});
+		await fixture.pool.query("update employee set birthday=$1 where id=$2", [
+			new Date("2012-06-01T00:00:00.000Z"),
+			minor.employeeId,
+		]);
+		await fixture.db.insert(vacationPolicyAssignment).values({
+			organizationId: fixture.organizationId,
+			policyId: policy.id,
+			assignmentType: "employee",
+			employeeId: minor.employeeId,
+			effectiveStartDate: "2027-01-01",
+			createdBy: fixture.ownerUserId,
+		});
+		await accrueVacationPeriods(fixture.organizationId, {
+			year: 2027,
+			months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+		});
+		const read = async () =>
+			(
+				await loadVacationBalances(fixture.db, {
+					organizationId: fixture.organizationId,
+					employeeIds: [minor.employeeId],
+					year: 2027,
+					timezone: "UTC",
+					currentDate: new Date("2027-08-15T00:00:00.000Z"),
+				})
+			).balances.get(minor.employeeId);
+		expect(await read()).toMatchObject({ totalDays: 25 });
+
+		// Status all year: one working week, in full after the waiting period (left after 30 June).
+		await recordSevereDisabilityPeriod({
+			organizationId: fixture.organizationId,
+			actorUserId: fixture.ownerUserId,
+			employeeId: minor.employeeId,
+			validFrom: "2024-05-01",
+			validUntil: null,
+		});
+		// And 3 days of a 2026 difference HR restored into 2027.
+		await fixture.pool.query(
+			`insert into severe_disability_leave_review (organization_id,employee_id,earning_year,earning_policy_id,committed_days,derived_days,difference_days,reviewed_through_days,decision,restored_days,restored_into_year,decided_by)
+			 values ($1,$2,2026,$3,0,3,3,3,'restored',3,2027,$4)`,
+			[fixture.organizationId, minor.employeeId, policy.id, fixture.ownerUserId],
+		);
+
+		const balance = await read();
+		// 25 floored accrual + 5 § 208 + 3 restored: the floor never absorbs either.
+		expect(balance).toMatchObject({ totalDays: 33, remainingDays: 33 });
+		expect(balance?.allowance?.accrualFloorDays).toBe(25);
+		expect(balance?.earningYears).toEqual([
+			expect.objectContaining({
+				earningYear: 2026,
+				portion: "statutory",
+				protection: "german_protection",
+				days: 3,
+				expiryDate: null,
+			}),
+		]);
+	});
+
 	it("lets only holders of the severe disability permission see and review differences", async () => {
 		await germanPolicy();
 		await commitYear(2026);
