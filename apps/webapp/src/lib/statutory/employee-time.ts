@@ -42,7 +42,15 @@ interface WorkRow {
  * belongs to the stint it started in.
  */
 export function employeeWorkRows<T extends WorkRow>(time: EmployeeTime, rows: readonly T[]): T[] {
+	const ownsOf = new Map<string, (row: WorkRow) => boolean | null>();
 	return rows.flatMap((row) => {
+		let owns = ownsOf.get(row.employeeId);
+		if (!owns) {
+			owns = wholeRowsOf(time, row.employeeId);
+			ownsOf.set(row.employeeId, owns);
+		}
+		const whole = owns(row);
+		if (whole !== null) return whole ? [row] : [];
 		const startAt = instantFromDate(row.startTime);
 		const endAt = endOf(row, startAt);
 		const clipped = clipRecordToEmployeeTime(time, row.employeeId, {
@@ -61,6 +69,46 @@ export function employeeWorkRows<T extends WorkRow>(time: EmployeeTime, rows: re
 			},
 		];
 	});
+}
+
+/**
+ * Whether a row that no start or end of the employee's stints falls into is employee time, whole: a
+ * plain comparison of milliseconds, and the same answer for every row between the same two. Null for
+ * any other row, which has to be clipped.
+ */
+function wholeRowsOf(time: EmployeeTime, employeeId: string): (row: WorkRow) => boolean | null {
+	const changes = time
+		.stintsOf(employeeId)
+		.periods.flatMap(({ startedAt, endedAt }) => [startedAt, endedAt])
+		.flatMap((at) => (at ? [at.epochMilliseconds] : []));
+	const answers = new Map<number, boolean>();
+	return (row) => {
+		const start = row.startTime.getTime();
+		const end = Math.max(start, endMillisecondsOf(row, start) ?? start);
+		let passed = 0;
+		for (const change of changes) {
+			// A stint may start or end within its millisecond.
+			if (change + 1 < start) passed += 1;
+			else if (change <= end) return null;
+		}
+		let answer = answers.get(passed);
+		if (answer === undefined) {
+			const at = instantFromDate(row.startTime);
+			answer = time.within(employeeId, { start: at, endExclusive: at }).length > 0;
+			answers.set(passed, answer);
+		}
+		return answer;
+	};
+}
+
+/** The milliseconds of `endOf`. */
+function endMillisecondsOf(row: WorkRow, start: number): number | null {
+	if (row.isActive) return null;
+	if (row.endTime) return row.endTime.getTime();
+	if (row.isActive === false && row.durationMinutes !== null) {
+		return start + row.durationMinutes * 60_000;
+	}
+	return null;
 }
 
 /** A stored shift as the monitors read it, stored at its organization-local midnight. */

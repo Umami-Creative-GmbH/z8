@@ -68,7 +68,6 @@ const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_DAY = 1440 * MILLISECONDS_PER_MINUTE;
 const NANOSECONDS_PER_MINUTE = BigInt(60_000_000_000);
 const NANOSECONDS_PER_DAY = BigInt(1440) * NANOSECONDS_PER_MINUTE;
-const EPOCH_DATE = parsePlainDate("1970-01-01");
 
 /** Days since 1970-01-01 of the local date of `instant` at `offsetMinutes`. */
 function localEpochDay(instant: Instant, offsetMinutes: number): number {
@@ -83,8 +82,17 @@ function localMidnight(day: number, offsetMinutes: number): bigint {
 	return BigInt(day) * NANOSECONDS_PER_DAY - BigInt(offsetMinutes) * NANOSECONDS_PER_MINUTE;
 }
 
-function epochDayOf(day: PlainDate): number {
-	return EPOCH_DATE.until(day, { largestUnit: "days" }).days;
+/**
+ * Days since 1970-01-01 of a calendar date: what `until` counts, in plain arithmetic on the
+ * proleptic Gregorian calendar (years counted from March, so the leap day is their last).
+ */
+export function epochDayOf(day: PlainDate): number {
+	const { month } = day;
+	const year = month > 2 ? day.year : day.year - 1;
+	const dayOfYear = Math.floor((153 * (month > 2 ? month - 3 : month + 9) + 2) / 5) + day.day - 1;
+	const leapDays = Math.floor(year / 4) - Math.floor(year / 100) + Math.floor(year / 400);
+	// 0000-03-01 lies 719468 days before 1970-01-01.
+	return 365 * year + leapDays + dayOfYear - 719_468;
 }
 
 /**
@@ -196,9 +204,9 @@ export function sundayRestDays(input: {
 	readonly coveredFuture: { readonly start: string; readonly endExclusive: string };
 }): SundayRestDays {
 	const { now, timezone } = input;
-	const today = plainDateAt(now, timezone);
-	const coveredStart = parsePlainDate(input.coveredFuture.start);
-	const coveredEnd = parsePlainDate(input.coveredFuture.endExclusive);
+	const today = epochDayOf(plainDateAt(now, timezone));
+	const coveredStart = epochDayOf(parsePlainDate(input.coveredFuture.start));
+	const coveredEnd = epochDayOf(parsePlainDate(input.coveredFuture.endExclusive));
 
 	// Each interval's days are worked out once; judging a day is then a lookup.
 	const recordedDays = new Set<number>();
@@ -234,12 +242,11 @@ export function sundayRestDays(input: {
 
 	return {
 		statusOn(day) {
-			if (recordedDays.has(epochDayOf(day))) return "worked";
-			if (comparePlainDates(day, today) < 0) return "free";
+			const epochDay = epochDayOf(day);
+			if (recordedDays.has(epochDay)) return "worked";
+			if (epochDay < today) return "free";
 			if (plannedDays.has(day.toString())) return "worked";
-			const covered =
-				comparePlainDates(day, coveredStart) >= 0 && comparePlainDates(day, coveredEnd) < 0;
-			return covered ? "free" : "unknown";
+			return epochDay >= coveredStart && epochDay < coveredEnd ? "free" : "unknown";
 		},
 	};
 }

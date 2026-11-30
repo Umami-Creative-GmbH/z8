@@ -18,6 +18,7 @@
  * an org admin can acknowledge them with a reason (`arbzg_sunday_rest_review`), which documents a
  * review and never counts as a free Sunday.
  */
+import { setImmediate as nextTurn } from "node:timers/promises";
 import { adultArbzgRegulationOn } from "@/lib/contracts/adult-arbzg-regulation";
 import { resolveEmploymentPeriodForDay } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
@@ -51,7 +52,12 @@ import type { StatutoryProposedShift } from "../scheduling/contributor";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { type AnnualSundayJudgement, type CoveredSunday, judgeAnnualFreeSundays } from "./annual";
-import { type SundayRestDays, type SundayRestPlannedShift, sundayRestDays } from "./days";
+import {
+	epochDayOf,
+	type SundayRestDays,
+	type SundayRestPlannedShift,
+	sundayRestDays,
+} from "./days";
 import {
 	type SundayRestDocumentedReview,
 	sundayRestAcknowledgementStatus,
@@ -207,13 +213,49 @@ function longestStatutoryWindow(
 }
 
 /**
- * Employed as an employee on `day` (organization calendar), as the contract resolver decides it: no
+ * Employed as an employee on a day (organization calendar), as the contract resolver decides it: no
  * day before the hire or after the departure, and no External Contractor day, replaces anything.
+ * Only the days around a stint's start or end are resolved one by one: between two of those every day
+ * compares with each stint the same.
  */
-function employedOn(stints: EngagementStints, day: PlainDate, timezone: string): boolean {
-	if (stints.periods.length === 0) return stints.employeeEngagementKind === "employee";
-	const { isEmployed, period } = resolveEmploymentPeriodForDay(stints.periods, day, timezone);
-	return isEmployed && period?.engagementKind === "employee";
+function employedDays(stints: EngagementStints, timezone: string): (day: PlainDate) => boolean {
+	const { periods } = stints;
+	if (periods.length === 0) return () => stints.employeeEngagementKind === "employee";
+	const resolve = (day: PlainDate) => {
+		const { isEmployed, period } = resolveEmploymentPeriodForDay(periods, day, timezone);
+		return isEmployed && period?.engagementKind === "employee";
+	};
+	const changes = periods
+		.flatMap(({ startedAt, endedAt }) => [startedAt, endedAt])
+		.flatMap((at) => (at ? [epochDayOf(plainDateAt(at, timezone))] : []));
+	const between = new Map<number, boolean>();
+	return (day) => {
+		const epochDay = epochDayOf(day);
+		if (changes.some((change) => Math.abs(change - epochDay) <= 1)) return resolve(day);
+		const passed = changes.filter((change) => change < epochDay).length;
+		const known = between.get(passed);
+		if (known !== undefined) return known;
+		const employed = resolve(day);
+		between.set(passed, employed);
+		return employed;
+	};
+}
+
+/** The table, looking each date up once: every employee asks for the same ones. */
+function memoizedThresholds(table: StatutoryThresholdTable): StatutoryThresholdTable {
+	const values = new Map<string, number | null>();
+	return {
+		...table,
+		valueOn(key, date) {
+			const asked = `${key} ${date}`;
+			let value = values.get(asked);
+			if (value === undefined) {
+				value = table.valueOn(key, date);
+				values.set(asked, value);
+			}
+			return value;
+		},
+	};
 }
 
 function yearsOf(window: SundayRestEvaluationRequest["window"]): number[] {
@@ -418,6 +460,18 @@ interface WindowReaches {
 	readonly longest: number;
 }
 
+/** Employees judged before other work of the process gets its turn: judging them waits on nothing. */
+const EMPLOYEES_PER_TURN = 25;
+
+async function* inTurns<T>(items: Iterable<T>): AsyncGenerator<T> {
+	let taken = 0;
+	for (const item of items) {
+		if (taken > 0 && taken % EMPLOYEES_PER_TURN === 0) await nextTurn();
+		taken += 1;
+		yield item;
+	}
+}
+
 /** Days `[start, endExclusive)` as plain dates. */
 interface DayRange {
 	readonly start: PlainDate;
@@ -460,14 +514,16 @@ export async function judgeSundayRestFindings(
 	};
 	// The baselines over every day a window can reach from the days read below, however far back
 	// competing worked days lead.
-	const thresholds = await loadStatutoryThresholds(db, {
-		keys: SUNDAY_REST_THRESHOLD_KEYS,
-		from: ARBZG_IN_FORCE,
-		until: later(
-			annual.endExclusive,
-			judged.endExclusive.add({ days: 2 * MAX_HOLIDAY_WINDOW_DAYS }),
-		).toString(),
-	});
+	const thresholds = memoizedThresholds(
+		await loadStatutoryThresholds(db, {
+			keys: SUNDAY_REST_THRESHOLD_KEYS,
+			from: ARBZG_IN_FORCE,
+			until: later(
+				annual.endExclusive,
+				judged.endExclusive.add({ days: 2 * MAX_HOLIDAY_WINDOW_DAYS }),
+			).toString(),
+		}),
+	);
 	const sundayReach = Math.max(0, longestStatutoryWindow(thresholds, "sunday") - 1);
 	const statutoryReach = Math.max(sundayReach, longestStatutoryWindow(thresholds, "holiday") - 1);
 	const reaches: WindowReaches = {
@@ -526,7 +582,7 @@ export async function judgeSundayRestFindings(
 			{ ...matched, endExclusive: later(annual.endExclusive, matched.endExclusive) },
 			employeeIds,
 		);
-		for (const employeeId of facts.employeeIds) {
+		for await (const employeeId of inTurns(facts.employeeIds)) {
 			factsOf.set(employeeId, { facts, days: employeeDays(request, facts, employeeId) });
 		}
 		const ofGroup = await judgeReplacementsOf(db, request, {
@@ -543,7 +599,8 @@ export async function judgeSundayRestFindings(
 	const tiers = request.preferences ?? DEFAULT_STATUTORY_PREFERENCES;
 
 	const findings: JudgedSundayRestFinding[] = [];
-	for (const [employeeId, { facts, days }] of [...factsOf].sort(([a], [b]) => (a < b ? -1 : 1))) {
+	const inOrder = [...factsOf].sort(([a], [b]) => (a < b ? -1 : 1));
+	for await (const [employeeId, { facts, days }] of inTurns(inOrder)) {
 		const contractOn = coveredContracts(facts, employeeId);
 		const base = { organizationId: request.organizationId, employeeId };
 		for (const year of years) {
@@ -713,7 +770,7 @@ async function judgeReplacementsOf(
 	let firstDays: ReadonlyMap<string, PlainDate> | null = null;
 	for (;;) {
 		const unsettled: string[] = [];
-		for (const employeeId of open) {
+		for await (const employeeId of inTurns(open)) {
 			const judgedDays = judgeEmployeeReplacementDays({
 				employeeId,
 				facts,
@@ -795,11 +852,14 @@ function judgeEmployeeReplacementDays(input: {
 	const { range, judged } = input;
 	const holidays = input.facts.publicHolidaysByEmployee.get(input.employeeId) ?? new Set<string>();
 	const absences = input.facts.absenceDaysByEmployee.get(input.employeeId) ?? new Set<string>();
-	const stints = input.facts.employeeTime.stintsOf(input.employeeId);
+	const employedOn = employedDays(
+		input.facts.employeeTime.stintsOf(input.employeeId),
+		input.timezone,
+	);
 	const inRange = (day: PlainDate) =>
 		comparePlainDates(day, range.start) >= 0 && comparePlainDates(day, range.endExclusive) < 0;
 
-	// A Sunday holiday is a Sunday: only the Sunday rule applies to it.
+	// A Sunday holiday is a Sunday: only the Sunday rule applies to it, and no Sunday replaces anything.
 	const holidayDays = [...holidays].map(parsePlainDate).filter((day) => day.dayOfWeek !== 7);
 	/** The window of `day`, were it worked; null when the employee owes no replacement day for it. */
 	const obligationOn = (day: PlainDate): ReplacementObligation | null => {
@@ -840,18 +900,23 @@ function judgeEmployeeReplacementDays(input: {
 		),
 	].flatMap((day) => obligationOn(day) ?? []);
 
+	const firstDay = epochDayOf(range.start);
+	const endDay = epochDayOf(range.endExclusive);
+	const holidaySet = new Set(holidayDays.map(epochDayOf));
+	const absenceSet = new Set([...absences].map((date) => epochDayOf(parsePlainDate(date))));
 	const judgements = judgeReplacementDays({
 		obligations,
 		unreadBefore: { day: range.start, obligations: unread },
-		dayOn: (day) =>
-			inRange(day)
-				? {
-						status: input.days.statusOn(day),
-						publicHoliday: holidays.has(day.toString()),
-						absent: absences.has(day.toString()),
-						employed: employedOn(stints, day, input.timezone),
-					}
-				: null,
+		dayOn: (day) => {
+			const epochDay = epochDayOf(day);
+			if (epochDay < firstDay || epochDay >= endDay) return null;
+			return {
+				status: input.days.statusOn(day),
+				publicHoliday: holidaySet.has(epochDay),
+				absent: absenceSet.has(epochDay),
+				employed: employedOn(day),
+			};
+		},
 	});
 	return judgements.filter((_, index) => reported.has(obligations[index] as ReplacementObligation));
 }

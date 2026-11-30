@@ -42,12 +42,24 @@ export async function loadHolidayDateKeys(
 		database: db as DatabaseClient,
 	});
 	const counts = input.publicOnly
-		? await publicHolidayFilter(db, input.organizationId, [...holidays.values()].flat())
+		? await publicHolidayFilter(db, input.organizationId, [
+				...new Set([...holidays.values()].flat()),
+			])
 		: () => true;
+	// The employees share the holidays assigned to them together: each one's dates are told once.
+	const datesOf = new Map<AssignedHolidayRange, ReadonlySet<string>>();
+	const countedDatesOf = (holiday: AssignedHolidayRange) => {
+		let dates = datesOf.get(holiday);
+		if (!dates) {
+			dates = counts(holiday) ? getAssignedHolidayDateKeys([holiday]) : new Set();
+			datesOf.set(holiday, dates);
+		}
+		return dates;
+	};
 	return new Map(
 		input.employeeIds.map((employeeId) => [
 			employeeId,
-			getAssignedHolidayDateKeys((holidays.get(employeeId) ?? []).filter(counts)),
+			new Set((holidays.get(employeeId) ?? []).flatMap((holiday) => [...countedDatesOf(holiday)])),
 		]),
 	);
 }

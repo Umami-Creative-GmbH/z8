@@ -2,7 +2,12 @@ import { Temporal } from "temporal-polyfill";
 import { describe, expect, it } from "vitest";
 import { type Instant, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { sundaysOfYear } from "./annual";
-import { type SundayRestPlannedShift, type SundayRestWork, sundayRestDays } from "./days";
+import {
+	epochDayOf,
+	type SundayRestPlannedShift,
+	type SundayRestWork,
+	sundayRestDays,
+} from "./days";
 
 const ZONE = "Europe/Berlin";
 
@@ -58,6 +63,20 @@ function counted<T extends { readonly start: Instant; readonly end: Instant | nu
 const day = parsePlainDate;
 const NOW = at("2026-02-11", "12:00"); // a Wednesday
 const NO_COVER = { start: "2026-02-11", endExclusive: "2026-02-11" };
+
+describe("epochDayOf", () => {
+	it("counts the days since 1970-01-01, leap days and centuries included", () => {
+		expect(epochDayOf(day("1970-01-01"))).toBe(0);
+		expect(epochDayOf(day("2000-02-29"))).toBe(11_016);
+		for (const start of ["0000-01-01", "1899-12-01", "1969-12-01", "1999-12-01", "2099-12-01"]) {
+			let on = day(start);
+			const first = day("1970-01-01").until(on, { largestUnit: "days" }).days;
+			for (let offset = 0; offset < 1500; offset += 1, on = on.add({ days: 1 })) {
+				expect(epochDayOf(on)).toBe(first + offset);
+			}
+		}
+	});
+});
 
 describe("sundayRestDays", () => {
 	it("judges a past day without recorded work free, and one with recorded work worked", () => {
