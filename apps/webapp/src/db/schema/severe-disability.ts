@@ -24,7 +24,7 @@ import { vacationAllowance, vacationCarryoverTransfer } from "./vacation";
  * severe disability module (`lib/absences/severe-disability`) reads or writes it;
  * the vacation balance also reads restored differences (`restored-leave-store.ts`, #2141).
  *
- * Migration: 0365_employee_severe_disability_period.sql. The overlap exclusion
+ * Migration: 0366_employee_severe_disability_period.sql. The overlap exclusion
  * lives only there; `db:install-statutory-foundation` (run by `db:push`)
  * re-applies it to a pushed table.
  */
