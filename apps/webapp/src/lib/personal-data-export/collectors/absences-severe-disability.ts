@@ -32,7 +32,8 @@ export async function collectSevereDisabilityParts(
 	const byUser = await actorNameLookup(database, scope.organizationId, [
 		...[...rows, ...granted].flatMap((row) => [row.createdBy, row.updatedBy]),
 		...reviews.map((review) => review.decidedBy),
-	]);	return [
+	]);
+	return [
 		tablePart(
 			"severe_disability_periods",
 			["id", "valid_from", "valid_until", "created_at", "created_by", "updated_at", "updated_by"],

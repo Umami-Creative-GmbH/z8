@@ -28,6 +28,7 @@ vi.mock("next/cache", async (original) =>
 
 const {
 	auditLog,
+	employeeVacationAllowance,
 	vacationAllowance,
 	vacationEarningYearLeave,
 	vacationPolicyAssignment,
@@ -40,7 +41,8 @@ const { loadVacationBalances } = await import("../vacation-balance-store");
 const { commitAnnualVacationCarryover, expireCommittedVacationCarryover } =
 	await import("../vacation-carryover");
 const { findYearsExceedingBalance } = await import("../vacation-year-balance-store");
-const { recordSevereDisabilityPeriod } = await import("./severe-disability");
+const { recordSevereDisabilityPeriod, setSevereDisabilityAlreadyGrantedDays } =
+	await import("./severe-disability");
 const { listSevereDisabilityLeaveDifferences, reviewSevereDisabilityLeaveDifference } =
 	await import("./retroactive-review");
 const { SevereDisabilityLeaveReviewRefusal } = await import("./types");
@@ -681,6 +683,92 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		expect(
 			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: manager.userId }),
 		).toBe(false);
+	});
+
+	describe("with days HR states were already granted (#2140)", () => {
+		function alreadyGranted(days: number) {
+			return setSevereDisabilityAlreadyGrantedDays(
+				{
+					organizationId: fixture.organizationId,
+					actorUserId: fixture.ownerUserId,
+					employeeId: worker.employeeId,
+					leaveYear: 2026,
+					days,
+				},
+				{ database: fixture.db },
+			);
+		}
+
+		/** 2026 committed with 1 § 208 day; the status then known to hold all year: 5 derived. */
+		async function committedWithOneDay() {
+			await germanPolicy();
+			// The basis for stating already granted days: a custom allowance of 2026.
+			await fixture.db
+				.insert(employeeVacationAllowance)
+				.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "30" });
+			// November and December: 10/12 day, rounded up to 1.
+			await recordStatus("2026-11-01");
+			await commitYear(2026);
+			await fixture.pool.query(
+				"update employee_severe_disability_period set valid_from = DATE '2024-05-01' where employee_id = $1",
+				[worker.employeeId],
+			);
+		}
+
+		it("nets them before comparing: 5 derived, 2 already granted, 1 committed → 2 pending", async () => {
+			await committedWithOneDay();
+			await alreadyGranted(2);
+
+			expect(await differences()).toEqual([
+				expect.objectContaining({
+					earningYear: 2026,
+					committedDays: 1,
+					derivedDays: 3,
+					differenceDays: 2,
+					review: null,
+				}),
+			]);
+			// The committed year still counts its 1 day.
+			expect((await balanceOf(2026))?.totalDays).toBe(31);
+		});
+
+		it("changes the pending difference at once when the stated days change", async () => {
+			await committedWithOneDay();
+			expect(await differences()).toEqual([expect.objectContaining({ differenceDays: 4 })]);
+			await alreadyGranted(3);
+			expect(await differences()).toEqual([
+				expect.objectContaining({ committedDays: 1, derivedDays: 2, differenceDays: 1 }),
+			]);
+			// A form opened before the change no longer decides.
+			await expect(
+				review({ earningYear: 2026, baselineDays: 1, derivedDays: 5, decision: "restored" }),
+			).rejects.toMatchObject({ code: "difference_changed" });
+			// Fully offset beyond the committed day: nothing is pending.
+			await alreadyGranted(4);
+			expect(await differences()).toEqual([]);
+		});
+
+		it("waits for the record's lock before stating them, like status writes and decisions", async () => {
+			await committedWithOneDay();
+			const holder = await fixture.pool.connect();
+			try {
+				await holder.query("begin");
+				await holder.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
+					`severe-disability:${fixture.organizationId}:${worker.employeeId}`,
+				]);
+				let settled = false;
+				const write = alreadyGranted(2).finally(() => {
+					settled = true;
+				});
+				await new Promise((resolve) => setTimeout(resolve, 500));
+				expect(settled).toBe(false);
+				await holder.query("commit");
+				await write;
+			} finally {
+				holder.release();
+			}
+			expect(await differences()).toEqual([expect.objectContaining({ differenceDays: 2 })]);
+		});
 	});
 
 	it("lets only holders of the severe disability permission see and review differences", async () => {
