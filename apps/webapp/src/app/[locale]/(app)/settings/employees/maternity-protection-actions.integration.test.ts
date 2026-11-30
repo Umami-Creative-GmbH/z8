@@ -245,4 +245,56 @@ describe("maternity protection record actions (PostgreSQL)", () => {
 		expect(exported).toContain(id);
 		expect(exported).not.toMatch(/2027-0|mandatory|waivable|work_ban|muschg|maternity|§/i);
 	});
+
+	it("stores and voids nothing when the audit entry cannot be written", async () => {
+		const { org, employee, asAdmin } = await setup();
+		asAdmin();
+		const period = {
+			employeeId: employee.employeeId,
+			banKind: "mandatory" as const,
+			startsOn: "2027-03-10",
+			endsOn: "2027-05-05",
+		};
+		const recorded = await recordMaternityWorkBanAction(period);
+		const id = recorded.success ? recorded.data.id : "";
+		await admin.query(`
+			create function t2115_refuse_audit() returns trigger language plpgsql as $$
+			begin raise exception 'audit refused'; end $$;
+			create trigger t2115_refuse_audit before insert on audit_log for each row
+			when (new.action like 'statutory.protection_record_%') execute function t2115_refuse_audit();
+		`);
+		try {
+			expect(await recordMaternityWorkBanAction(period)).toMatchObject({ success: false });
+			expect(
+				await voidMaternityProtectionRecordAction({
+					employeeId: employee.employeeId,
+					recordId: id,
+				}),
+			).toMatchObject({ success: false });
+		} finally {
+			await admin.query(
+				"drop trigger t2115_refuse_audit on audit_log; drop function t2115_refuse_audit()",
+			);
+		}
+		const { rows } = await admin.query(
+			`select id, voided_at from employee_maternity_protection where organization_id = $1`,
+			[org.id],
+		);
+		expect(rows).toEqual([{ id, voided_at: null }]);
+	});
+
+	it("stores a work ban only with its kind", async () => {
+		const { org, orgAdmin, employee } = await setup();
+		const insert = (recordKind: string, workBanKind: string | null) =>
+			admin.query(
+				`insert into employee_maternity_protection
+				 (organization_id, employee_id, record_kind, work_ban_kind, starts_on, ends_on, created_by)
+				 values ($1, $2, $3, $4, '2027-03-10', '2027-05-05', $5)`,
+				[org.id, employee.employeeId, recordKind, workBanKind, orgAdmin.userId],
+			);
+		await expect(insert("work_ban", null)).rejects.toThrow(/work_ban_kind_check/);
+		await expect(insert("limits_period", "mandatory")).rejects.toThrow(/work_ban_kind_check/);
+		await insert("work_ban", "mandatory");
+		await insert("limits_period", null);
+	});
 });

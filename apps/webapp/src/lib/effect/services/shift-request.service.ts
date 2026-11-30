@@ -203,17 +203,31 @@ async function requireApprover(
 }
 
 /**
- * Approves a pending request whose shift is locked, published and scoped to the organization:
- * assigns the shift and records the approval. Shared by a decider's approval and by approval on
+ * Approves a pending request whose shift is published and scoped to the organization, under the
+ * shift's request lock: assigns the shift and records the approval. Shared by a decider's approval and by approval on
  * submission when the requester is the only decider (ADR-0004).
  */
 async function approvePendingRequest(
 	tx: ShiftRequestTransaction,
 	organizationId: string,
-	current: ShiftRequest & { shift: Shift },
+	pending: ShiftRequest & { shift: Shift },
 	approver: { id: string; userId: string },
 	options?: ApproveRequestOptions,
 ) {
+	// A planner saving the shift holds its row: wait for it before anything is judged, and judge
+	// the shift as it was saved. Every path locks the shift row before the employee's protection
+	// records (`protection-lock.ts`). NO KEY UPDATE: a request just submitted already holds the
+	// row's key share.
+	await tx.execute(
+		sql`select id from ${shift} where id = ${pending.shiftId} and organization_id = ${organizationId} for no key update`,
+	);
+	const lockedShift = await tx.query.shift.findFirst({
+		where: and(eq(shift.id, pending.shiftId), eq(shift.organizationId, organizationId)),
+	});
+	if (!lockedShift) abort(notFound("shift", pending.shiftId, "Shift not found"));
+	requirePublishedShift(lockedShift);
+	const current = { ...pending, shift: lockedShift };
+
 	await requireActiveRequestParticipants(tx, organizationId, current);
 
 	if (current.type === "swap" && !current.targetEmployeeId) {

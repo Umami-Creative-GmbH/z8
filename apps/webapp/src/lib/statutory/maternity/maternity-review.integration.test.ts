@@ -12,8 +12,10 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
+import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { maternityScheduleContributor } from "./maternity-contributor";
 import { recordMaternityWorkBan } from "./protection-records";
 
 const NOW = parseInstant("2027-03-01T09:00:00Z");
@@ -87,5 +89,43 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 			now: NOW,
 		});
 		expect(monitor.filter((item) => item.reviewDomain === "maternity_protection")).toHaveLength(2);
+	});
+
+	it("finds recorded work that ends inside a period, however long before it started", async () => {
+		const employee = await fx.employee(org, "long");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-02-25",
+			endsOn: "2027-04-20",
+		});
+		// 22 Feb 09:00 to 25 Feb 10:00, three days before the judged day.
+		const work = await seed.work(org, employee, "2027-02-22", "09:00", 73 * 60);
+		const preferences = await loadOrganizationStatutoryPreferences(db, org.id);
+		const judge = (start: string, endExclusive: string) =>
+			maternityScheduleContributor.evaluate({
+				db,
+				organizationId: org.id,
+				timezone: org.timezone,
+				window: { start, endExclusive },
+				employeeIds: [employee.employeeId],
+				proposedShifts: [],
+				replacesShiftId: null,
+				preferences,
+				now: NOW,
+			});
+		const expected = [
+			expect.objectContaining({
+				subjectKey: `work:${work.id}`,
+				blocksPublication: false,
+				summary: expect.objectContaining({ used: { unit: "minutes", value: 600 } }),
+			}),
+		];
+		expect(await judge("2027-02-25", "2027-02-26")).toEqual(expected);
+		// Any judged day the work touches reports the same minutes, also far from the period.
+		expect(await judge("2027-02-22", "2027-02-23")).toEqual(expected);
+		expect(await judge("2027-02-26", "2027-02-27")).toEqual([]);
 	});
 });

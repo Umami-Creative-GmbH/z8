@@ -33,12 +33,10 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		from: parsePlainDate(context.window.start).subtract({ days: 1 }).toString(),
 		until: context.window.endExclusive,
 	};
+	// Whatever their dates: recorded work touching the window may reach a period far from it.
 	const bans = await loadActiveWorkBans(context.db, {
 		organizationId: context.organizationId,
 		employeeIds: context.employeeIds,
-		from: range.from,
-		// The day after too: a night shift on the window's last day runs into it.
-		until: parsePlainDate(range.until).add({ days: 1 }).toString(),
 	});
 	const protectedEmployees = [...bans.keys()];
 	if (protectedEmployees.length === 0) return [];
@@ -62,6 +60,8 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		employeeIds: protectedEmployees,
 		timezone: context.timezone,
 		...range,
+		// However long ago it started: clock-out warns about its part inside a period too.
+		select: "overlapping",
 		employeeTime,
 	});
 	const proposals = employeeProposedShifts(

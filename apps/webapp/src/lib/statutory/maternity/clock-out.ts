@@ -38,8 +38,7 @@ export async function workRestrictionWarningsAfterClockOut(
 		await loadActiveWorkBans(db, {
 			organizationId: input.organizationId,
 			employeeIds: [input.employeeId],
-			from: from.toString(),
-			until: until.toString(),
+			range: { from: from.toString(), until: until.toString() },
 		})
 	).get(input.employeeId);
 	if (!bans?.length) return [];

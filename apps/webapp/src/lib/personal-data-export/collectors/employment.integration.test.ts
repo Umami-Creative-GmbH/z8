@@ -1010,4 +1010,45 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			}
 		});
 	});
+
+	it("exports the maternity protection records, voided ones included, in both exports (#2115)", async () => {
+		await admin.query(
+			`insert into employee_maternity_protection
+			   (organization_id, employee_id, record_kind, work_ban_kind, starts_on, ends_on,
+			    created_at, created_by, voided_at, voided_by)
+			 values
+			   ($1, $2, 'work_ban', 'mandatory', '2027-03-10', '2027-05-05',
+			    '2027-01-02T09:00:00Z', 't811e-olga', '2027-01-03T09:00:00Z', 't811e-olga'),
+			   ($1, $2, 'work_ban', 'mandatory', '2027-03-12', '2027-05-07',
+			    '2027-01-03T09:00:00Z', 't811e-olga', null, null),
+			   ($3, $4, 'work_ban', 'mandatory', '2029-03-12', '2029-05-07',
+			    '2027-01-03T09:00:00Z', 't811e-olga', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_protection_records"), kind).toEqual([
+				{
+					record_kind: "work_ban",
+					work_ban_kind: "mandatory",
+					starts_on: "2027-03-10",
+					ends_on: "2027-05-05",
+					created_at: "2027-01-02T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: "2027-01-03T09:00:00Z",
+					voided_by: "Olga Owner",
+				},
+				{
+					record_kind: "work_ban",
+					work_ban_kind: "mandatory",
+					starts_on: "2027-03-12",
+					ends_on: "2027-05-07",
+					created_at: "2027-01-03T09:00:00Z",
+					created_by: "Olga Owner",
+					voided_at: null,
+					voided_by: null,
+				},
+			]);
+		}
+	});
 });

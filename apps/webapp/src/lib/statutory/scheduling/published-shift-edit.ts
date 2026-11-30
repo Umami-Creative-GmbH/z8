@@ -16,6 +16,7 @@ import type { Instant, PlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryFinding } from "../finding";
+import { holdProtectionRecords } from "../maternity/protection-lock";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { causedBlockingFindings, publishedShiftSubjects } from "./caused-blocking";
 import {
@@ -24,7 +25,7 @@ import {
 } from "./contributors";
 import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./evaluate";
 
-type Reader = Pick<DatabaseClient, "select" | "query">;
+type Reader = Pick<DatabaseClient, "select" | "query" | "execute">;
 
 export interface PublishedShiftEdit {
 	readonly organizationId: string;
@@ -51,7 +52,8 @@ export class PublishedShiftEditBlocked extends Error {
 
 /**
  * Runs `write` (which saves the shift) and refuses the save by throwing `PublishedShiftEditBlocked`
- * when it breaks the publish block. Call it inside the save's transaction with that transaction.
+ * when it breaks the publish block. Call it inside the save's transaction with that transaction,
+ * after locking the shift row (the lock order of `protection-lock.ts`).
  */
 export async function guardPublishedShiftEdit<T>(
 	db: Reader,
@@ -59,6 +61,8 @@ export async function guardPublishedShiftEdit<T>(
 	write: () => Promise<T>,
 ): Promise<T> {
 	if (!edit.published || !edit.employeeId) return write();
+	// No maternity protection record is entered between the check and the save's commit (#2115).
+	await holdProtectionRecords(db, edit.organizationId, [edit.employeeId]);
 	const preferences = await loadOrganizationStatutoryPreferences(db, edit.organizationId);
 	// Maternity protection always blocks (#2058); JArbSchG and BBiG only while the organization
 	// blocks JArbSchG shift publication.

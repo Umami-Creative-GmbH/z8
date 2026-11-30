@@ -144,7 +144,11 @@ export default async function ProfilePage() {
 
 				{/* Her own maternity protection records (#2115); nothing when she has none. */}
 				{ownEmployee ? (
-					<MaternityProtectionCard view="self" organizationId={ownEmployee.organizationId} />
+					<MaternityProtectionCard
+						view="self"
+						organizationId={ownEmployee.organizationId}
+						employeeId={ownEmployee.id}
+					/>
 				) : null}
 
 				<TimezoneSettings currentTimezone={currentTimezone} onUpdate={updateTimezone} />

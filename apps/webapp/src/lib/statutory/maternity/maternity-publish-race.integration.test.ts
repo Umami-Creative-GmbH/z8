@@ -1,0 +1,330 @@
+/**
+ * #2115: entering a work-ban period against publishing, approving and editing shifts (real
+ * PostgreSQL, two connections). Whichever of the two reaches the employee's protection records
+ * first finishes before the other looks: a record being entered refuses the publication, and a
+ * publication being made leaves a finding for the record entered after it.
+ *
+ * A step is held mid-way with a table lock only it needs: a record being entered stops at its
+ * audit row, a publication, edit or approval stops at the write of its shift, after its check.
+ */
+import { Effect, Layer } from "effect";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { parseInstant } from "@/lib/datetime/temporal-core";
+import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
+import { ShiftRequestService, ShiftRequestServiceLive } from "@/lib/effect/services/shift-request.service";
+import { ShiftService, ShiftServiceLive } from "@/lib/effect/services/shift.service";
+import { shiftDateBounds } from "@/lib/scheduling/shift-date";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
+import { youthSeed } from "../youth/testing/youth-seed";
+import { recordMaternityWorkBan } from "./protection-records";
+
+const WINDOW = { start: "2027-03-01", endExclusive: "2027-03-08" };
+const NOW = parseInstant("2027-02-01T09:00:00Z");
+
+describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2115race");
+	const seed = youthSeed(admin);
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+	let employee: FixtureEmployee;
+	let subareaId: string;
+
+	const cleanup = async () => {
+		// The fixture cleanup does not know shift requests.
+		await admin.query(
+			`delete from shift_request where shift_id in
+			 (select id from shift where organization_id like 't2115race-org-%')`,
+		);
+		await fx.cleanup();
+	};
+
+	beforeEach(async () => {
+		await cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+		employee = await fx.employee(org, "protected");
+		await fx.membership(org, employee, "member");
+		subareaId = await seed.subarea(org, owner);
+	});
+	afterAll(cleanup);
+
+	const shift = (date: string, status: "draft" | "published") =>
+		seed.shift(org, employee, {
+			subareaId,
+			creatorUserId: owner.userId,
+			date,
+			startTime: "08:00",
+			endTime: "14:00",
+			status,
+		});
+
+	const shiftRow = async (id: string) =>
+		(
+			await admin.query<{ status: string; employee_id: string | null; date: Date }>(
+				"select status, employee_id, date from shift where id = $1",
+				[id],
+			)
+		).rows[0];
+
+	const ban = () =>
+		recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-03-04",
+			endsOn: "2027-04-20",
+		});
+
+	const activeBans = async () =>
+		(
+			await admin.query("select id from employee_maternity_protection where employee_id = $1", [
+				employee.employeeId,
+			])
+		).rowCount;
+
+	const layer = Layer.mergeAll(ShiftServiceLive, ShiftRequestServiceLive).pipe(
+		Layer.provide(DatabaseServiceLive),
+	);
+	type Outcome = { _tag: string; failure?: { message: string; refusal?: string } };
+	const run = (effect: Effect.Effect<unknown, unknown, ShiftService | ShiftRequestService>) =>
+		Effect.runPromise(effect.pipe(Effect.provide(layer), Effect.result)) as Promise<Outcome>;
+
+	const publish = () =>
+		run(
+			Effect.gen(function* () {
+				const service = yield* ShiftService;
+				return yield* service.publishShifts(
+					org.id,
+					{
+						start: shiftDateBounds(WINDOW.start, org.timezone).start,
+						endExclusive: shiftDateBounds(WINDOW.endExclusive, org.timezone).start,
+					},
+					owner.userId,
+					{ timezone: org.timezone, window: WINDOW, now: NOW },
+				);
+			}),
+		);
+
+	const moveIntoBan = (id: string) =>
+		run(
+			Effect.gen(function* () {
+				const service = yield* ShiftService;
+				return yield* service.upsertShift({
+					id,
+					organizationId: org.id,
+					timezone: org.timezone,
+					employeeId: employee.employeeId,
+					subareaId,
+					date: shiftDateBounds("2027-03-05", org.timezone).start,
+					startTime: "08:00",
+					endTime: "14:00",
+					createdBy: owner.userId,
+				});
+			}),
+		);
+
+	/** An open published shift inside the period, which the employee asked to take. */
+	async function pickupRequest() {
+		const id = await shift("2027-03-05", "published");
+		await admin.query("update shift set employee_id = null where id = $1", [id]);
+		const requested = await run(
+			Effect.gen(function* () {
+				const service = yield* ShiftRequestService;
+				return yield* service.requestPickup(org.id, {
+					shiftId: id,
+					requesterId: employee.employeeId,
+				});
+			}),
+		);
+		if (requested._tag !== "Success") throw new Error(JSON.stringify(requested));
+		const { rows } = await admin.query<{ id: string }>(
+			"select id from shift_request where shift_id = $1",
+			[id],
+		);
+		return { shiftId: id, requestId: rows[0]?.id ?? "" };
+	}
+
+	const approve = (requestId: string) =>
+		run(
+			Effect.gen(function* () {
+				const service = yield* ShiftRequestService;
+				return yield* service.approveRequest(org.id, requestId, owner.employeeId);
+			}),
+		);
+
+	/** Holds whoever next writes `table` until `release`. */
+	async function holdWritesTo(table: "audit_log" | "shift") {
+		const client = await admin.connect();
+		await client.query("begin");
+		await client.query(`lock table ${table} in share mode`);
+		return async () => {
+			await client.query("rollback");
+			client.release();
+		};
+	}
+
+	/** Resolves once `count` sessions wait for a lock of the kind. */
+	async function waitingFor(what: "audit_log" | "shift" | "advisory", count = 1): Promise<"waiting"> {
+		const query =
+			what === "advisory"
+				? "select 1 from pg_locks where not granted and locktype = 'advisory'"
+				: `select 1 from pg_locks where not granted and locktype = 'relation' and relation = '${what}'::regclass`;
+		await vi.waitFor(
+			async () => {
+				if (((await admin.query(query)).rowCount ?? 0) < count) throw new Error("nobody waits");
+			},
+			{ timeout: 10_000, interval: 25 },
+		);
+		return "waiting";
+	}
+
+	const finished = <T>(step: Promise<T>) => step.then(() => "finished" as const);
+
+	const stepsIntoThePeriod = [
+		{
+			name: "a publication",
+			prepare: async () => {
+				const id = await shift("2027-03-05", "draft");
+				return { step: publish, unchanged: { status: "draft" }, id, live: { status: "published" } };
+			},
+		},
+		{
+			name: "an edit of a published shift",
+			prepare: async () => {
+				const id = await shift("2027-03-02", "published");
+				return {
+					step: () => moveIntoBan(id),
+					id,
+					unchanged: { date: shiftDateBounds("2027-03-02", org.timezone).start },
+					live: { date: shiftDateBounds("2027-03-05", org.timezone).start },
+				};
+			},
+		},
+		{
+			name: "an approved shift request",
+			prepare: async () => {
+				const { shiftId, requestId } = await pickupRequest();
+				return {
+					step: () => approve(requestId),
+					id: shiftId,
+					unchanged: { employee_id: null },
+					live: { employee_id: employee.employeeId },
+				};
+			},
+		},
+	];
+
+	describe.each(stepsIntoThePeriod)("$name", ({ prepare }) => {
+		it("waits for a record being entered, and is refused once it is", async () => {
+			const { step, id, unchanged } = await prepare();
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const recording = ban();
+				await waitingFor("audit_log");
+				outcome = step();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await recording;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Failure" });
+			expect(JSON.stringify(await outcome)).toMatch(/work restriction/);
+			expect(await shiftRow(id)).toMatchObject(unchanged);
+		});
+
+		it("goes live before a record entered after its check is stored", async () => {
+			const { step, id, live } = await prepare();
+			const release = await holdWritesTo("shift");
+			let outcome: Promise<Outcome>;
+			let recording: Promise<unknown>;
+			try {
+				outcome = step();
+				await waitingFor("shift");
+				recording = ban();
+				expect(await Promise.race([finished(recording), waitingFor("advisory")])).toBe("waiting");
+				expect(await activeBans()).toBe(0);
+				await release();
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Success" });
+			await recording;
+			expect(await shiftRow(id)).toMatchObject(live);
+			expect(await activeBans()).toBe(1);
+		});
+	});
+
+	it("does not hold up a record while an approval waits for its shift", async () => {
+		const { shiftId, requestId } = await pickupRequest();
+		// Another planner is saving the shift: it holds the row and asks for the employee's records next.
+		const planner = await admin.connect();
+		try {
+			await planner.query("begin");
+			await planner.query("select 1 from shift where id = $1 for update", [shiftId]);
+			const approval = approve(requestId);
+			await vi.waitFor(async () => {
+				const { rowCount } = await admin.query(
+					"select 1 from pg_locks where not granted and locktype in ('transactionid', 'tuple')",
+				);
+				if (!rowCount) throw new Error("the approval does not wait yet");
+			});
+			await ban();
+			await planner.query("commit");
+			expect(await approval).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+		} finally {
+			await planner.query("rollback");
+			planner.release();
+		}
+	});
+
+	it("judges an approval on the day another planner just moved the shift to", async () => {
+		const { shiftId, requestId } = await pickupRequest();
+		await admin.query("update shift set date = $2 where id = $1", [
+			shiftId,
+			shiftDateBounds("2027-03-02", org.timezone).start,
+		]);
+		await ban();
+		const planner = await admin.connect();
+		try {
+			await planner.query("begin");
+			await planner.query("update shift set date = $2 where id = $1", [
+				shiftId,
+				shiftDateBounds("2027-03-05", org.timezone).start,
+			]);
+			const approval = approve(requestId);
+			await vi.waitFor(async () => {
+				const { rowCount } = await admin.query(
+					"select 1 from pg_locks where not granted and locktype in ('transactionid', 'tuple')",
+				);
+				if (!rowCount) throw new Error("the approval does not wait yet");
+			});
+			await planner.query("commit");
+			expect(await approval).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			expect((await shiftRow(shiftId))?.employee_id).toBeNull();
+		} finally {
+			await planner.query("rollback");
+			planner.release();
+		}
+	});
+});

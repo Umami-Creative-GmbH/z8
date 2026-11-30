@@ -479,6 +479,11 @@ publish and edit refusals then name no law, and the generic restricted redaction
 findings outright. Clock-out answers with a neutral `work_restriction` warning and writes nothing
 (`maternity/clock-out.ts`). A work-ban period's days are the organization's calendar days; recorded
 work in one is a non-blocking finding the review domain lists.
+A record write commits with its audit entry or not at all, and waits for the employee's shifts just
+going live: publication, shift request approval and edits of published shifts lock the shift rows,
+then hold the employee's records until they commit (`maternity/protection-lock.ts`). The personal
+data export holds the employee's records, voided ones included, in the employee and the admin
+export; only she and org admins can start one.
 
 **Out of scope** (#2058): a maternity-protection absence category and its payroll mapping
 (follow-up), § 3 Abs. 4 early return after a child's death, partial § 16 bans, § 7 nursing breaks,

@@ -31,13 +31,14 @@ type Translate = ReturnType<typeof useTranslate>["t"];
  */
 type MaternityProtectionCardProps =
 	| { readonly view: "employee"; readonly organizationId: string; readonly employeeId: string }
-	| { readonly view: "self"; readonly organizationId: string };
+	// `employeeId`: the viewer's own, so a cached read is never shown to another account.
+	| { readonly view: "self"; readonly organizationId: string; readonly employeeId: string };
 
-const queryKey = (organizationId: string, employeeId: string | null) => [
-	"maternity-protection",
-	organizationId,
-	employeeId ?? "self",
-];
+const queryKey = (
+	view: MaternityProtectionCardProps["view"],
+	organizationId: string,
+	employeeId: string,
+) => ["maternity-protection", view, organizationId, employeeId];
 
 function recordLabel(record: MaternityProtectionRecordView, t: Translate): string {
 	if (record.recordKind === "work_ban") {
@@ -51,14 +52,13 @@ function recordLabel(record: MaternityProtectionRecordView, t: Translate): strin
 export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
-	const employeeId = props.view === "employee" ? props.employeeId : null;
 	const query = useQuery({
-		queryKey: queryKey(props.organizationId, employeeId),
+		queryKey: queryKey(props.view, props.organizationId, props.employeeId),
 		queryFn: async () => {
 			const result =
-				employeeId === null
+				props.view === "self"
 					? await listOwnMaternityProtectionRecordsAction()
-					: await listMaternityProtectionRecordsAction({ employeeId });
+					: await listMaternityProtectionRecordsAction({ employeeId: props.employeeId });
 			if (!result.success) throw new Error(actionErrorMessage(t, result));
 			return result.data;
 		},
@@ -158,7 +158,7 @@ function VoidRecordButton({
 		},
 		onSuccess: () => {
 			toast.success(t("settings.maternityProtection.voidedToast", "Protection period voided"));
-			void queryClient.invalidateQueries({ queryKey: queryKey(organizationId, employeeId) });
+			void queryClient.invalidateQueries({ queryKey: queryKey("employee", organizationId, employeeId) });
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -212,7 +212,7 @@ function RecordWorkBanForm({
 		onSuccess: () => {
 			toast.success(t("settings.maternityProtection.recorded", "Work-ban period recorded"));
 			form.reset();
-			void queryClient.invalidateQueries({ queryKey: queryKey(organizationId, employeeId) });
+			void queryClient.invalidateQueries({ queryKey: queryKey("employee", organizationId, employeeId) });
 		},
 		onError: (error) => toast.error(error.message),
 	});

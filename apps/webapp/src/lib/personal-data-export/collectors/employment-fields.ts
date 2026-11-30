@@ -1159,6 +1159,30 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				),
 			},
 		},
+		maternity_protection_records: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityProtectionRecords.summary",
+				"The maternity protection periods recorded for you, voided ones included. The organization records effective dates only, no reason and no health information.",
+			),
+			fields: {
+				...common("created_at", "created_by"),
+				record_kind: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.recordKind",
+					"work_ban: no work may be planned for you. limits_period: working-time limits apply.",
+				),
+				work_ban_kind: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.workBanKind",
+					"mandatory or waivable, for a work ban.",
+				),
+				starts_on: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.startsOn", "The first day of the period."),
+				ends_on: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.endsOn", "The last day of the period."),
+				voided_at: t(
+					"personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedAt",
+					"When the record was voided, if it was. A voided record no longer applies.",
+				),
+				voided_by: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedBy", "Who voided the record."),
+			},
+		},
 		private_phone_number: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",

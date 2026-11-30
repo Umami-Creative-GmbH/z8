@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS "employee_maternity_protection" (
 		CHECK ("record_kind" IN ('work_ban', 'limits_period')),
 	CONSTRAINT "employee_maternity_protection_work_ban_kind_check"
 		CHECK (
-			("record_kind" = 'work_ban' AND "work_ban_kind" IN ('mandatory', 'waivable'))
+			("record_kind" = 'work_ban' AND "work_ban_kind" IS NOT NULL AND "work_ban_kind" IN ('mandatory', 'waivable'))
 			OR ("record_kind" <> 'work_ban' AND "work_ban_kind" IS NULL)
 		),
 	CONSTRAINT "employee_maternity_protection_date_range_check" CHECK ("ends_on" >= "starts_on"),

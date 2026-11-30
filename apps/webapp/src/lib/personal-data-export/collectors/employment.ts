@@ -17,7 +17,9 @@
  * details change requests, in full and never withheld, read through the
  * personal details module (`employment-personal-details.ts`). The emergency
  * contacts and private phone number (#2111), likewise in full, read through
- * the emergency contacts module (`employment-emergency-contacts.ts`).
+ * the emergency contacts module (`employment-emergency-contacts.ts`). The
+ * maternity protection records (#2115), which the employee reads herself
+ * (`employment-maternity-protection.ts`).
  *
  * Assignments that reach the employee through a team or the organization
  * default are exported for the employee's own teams (current and past) and
@@ -84,6 +86,7 @@ import {
 	workPolicy,
 } from "@/db/schema";
 import { readEmergencyContactsForExport } from "@/lib/organization/emergency-contacts/export-read";
+import { readMaternityProtectionRecordsForExport } from "@/lib/statutory/maternity/protection-records";
 import { listEmployeeWorkPolicyAssignmentsForPersonalDataExport } from "@/lib/work-policy/policy-queries";
 import {
 	type CollectedCategory,
@@ -103,6 +106,7 @@ import {
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-emergency-contacts";
+import { maternityProtectionPart, maternityProtectionUserIds } from "./employment-maternity-protection";
 import { employmentFieldGuide } from "./employment-fields";
 import {
 	loadPersonalDetails,
@@ -683,6 +687,7 @@ async function collectEmployment(
 	const contractor = await loadContractorEngagement(database, scope);
 	const personalDetails = await loadPersonalDetails(database, scope);
 	const emergencyContacts = await readEmergencyContactsForExport(database, scope);
+	const maternityProtection = await readMaternityProtectionRecordsForExport(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
 		actorNameLookup(database, organizationId, [
@@ -690,6 +695,7 @@ async function collectEmployment(
 			...contractor.terms.flatMap((row) => [row.createdBy, row.updatedBy]),
 			...personalDetailsUserIds(personalDetails),
 			...emergencyContactsUserIds(emergencyContacts),
+			...maternityProtectionUserIds(maternityProtection),
 			...departureEvents.map((row) => row.actorUserId),
 			...memberships.map((row) => row.createdBy),
 			...periods.map((row) => row.createdBy),
@@ -892,6 +898,7 @@ async function collectEmployment(
 			),
 			...personalDetailsParts(personalDetails, byUser),
 			...emergencyContactsParts(emergencyContacts, byUser),
+			maternityProtectionPart(maternityProtection, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

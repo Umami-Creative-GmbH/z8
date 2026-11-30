@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
@@ -16,34 +15,10 @@ import {
 
 // Maternity protection records (#2115, spec #2058). Org admins create, void and read an employee's
 // records; the employee reads her own. Inputs are effective dates only: strict schemas refuse a
-// note, a reason or any health detail. Writes are audited with event type, actor, time and the
-// record id alone.
+// note, a reason or any health detail. The records module audits each write in its transaction.
 
 const uuidSchema = z.uuid("Invalid identifier");
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date");
-
-function auditRecord(
-	action:
-		| AuditAction.STATUTORY_PROTECTION_RECORD_CREATED
-		| AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly recordId: string;
-	},
-) {
-	// `logAudit` never throws. No employee, dates, kind or reason: only who did what to which record.
-	return Effect.promise(() =>
-		logAudit({
-			action,
-			actorId: input.actorUserId,
-			targetId: input.recordId,
-			targetType: "statutory_context",
-			organizationId: input.organizationId,
-			timestamp: new Date(),
-		}),
-	);
-}
 
 export const listMaternityProtectionRecordsAction = organizationAction(
 	{
@@ -72,17 +47,9 @@ export const recordMaternityWorkBanAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		Effect.gen(function* () {
-			const recorded = yield* storeStep("maternityProtection.recordWorkBan", (db) =>
-				recordMaternityWorkBan(db, { organizationId, actorUserId: actor.userId, ...input }),
-			);
-			yield* auditRecord(AuditAction.STATUTORY_PROTECTION_RECORD_CREATED, {
-				organizationId,
-				actorUserId: actor.userId,
-				recordId: recorded.id,
-			});
-			return recorded;
-		}),
+		storeStep("maternityProtection.recordWorkBan", (db) =>
+			recordMaternityWorkBan(db, { organizationId, actorUserId: actor.userId, ...input }),
+		),
 );
 
 export const voidMaternityProtectionRecordAction = organizationAction(
@@ -92,20 +59,13 @@ export const voidMaternityProtectionRecordAction = organizationAction(
 		schema: z.strictObject({ employeeId: uuidSchema, recordId: uuidSchema }),
 	},
 	({ actor, organizationId, input }) =>
-		Effect.gen(function* () {
-			yield* storeStep("maternityProtection.void", (db) =>
-				voidMaternityProtectionRecord(db, {
-					organizationId,
-					actorUserId: actor.userId,
-					...input,
-				}),
-			);
-			yield* auditRecord(AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED, {
+		storeStep("maternityProtection.void", (db) =>
+			voidMaternityProtectionRecord(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				recordId: input.recordId,
-			});
-		}),
+				...input,
+			}),
+		),
 );
 
 /** The signed-in employee's own records in the active organization; none without an employee. */

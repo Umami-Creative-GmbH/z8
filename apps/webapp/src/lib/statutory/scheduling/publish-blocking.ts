@@ -16,6 +16,7 @@ import type {
 	StatutoryComplianceFinding,
 } from "@/lib/scheduling/compliance/types";
 import { shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
+import { holdProtectionRecords } from "../maternity/protection-lock";
 import { causedBlockingFindings, publishedShiftSubjects } from "./caused-blocking";
 import { statutoryBlockingScheduleContributors } from "./contributors";
 import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./evaluate";
@@ -55,19 +56,27 @@ function publicationDraftsWhere(
 /**
  * The range's drafts, locked until `tx` ends: the publication publishes exactly these, after
  * judging them with `findingsBlockingDraftPublication` in the same transaction. A draft saved
- * meanwhile stays a draft; an edit of a locked one waits for the publication.
+ * meanwhile stays a draft; an edit of a locked one waits for the publication. Their employees'
+ * maternity protection records are held too, so none is entered between the check and the
+ * publication (#2115).
  */
 export async function lockPublicationDrafts(
-	tx: Pick<DatabaseClient, "select">,
+	tx: Pick<DatabaseClient, "select" | "execute">,
 	organizationId: string,
 	bounds: { readonly start: Date; readonly endExclusive: Date },
 ): Promise<PublicationDraft[]> {
-	return tx
+	const drafts = await tx
 		.select({ id: shift.id, employeeId: shift.employeeId })
 		.from(shift)
 		.where(publicationDraftsWhere(organizationId, bounds))
 		.orderBy(shift.id)
 		.for("update");
+	await holdProtectionRecords(
+		tx,
+		organizationId,
+		drafts.flatMap((draft) => draft.employeeId ?? []),
+	);
+	return drafts;
 }
 
 /**

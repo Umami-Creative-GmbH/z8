@@ -355,7 +355,7 @@ export const employeeMaternityProtection = pgTable(
 		),
 		check(
 			"employee_maternity_protection_work_ban_kind_check",
-			sql`("record_kind" = 'work_ban' AND "work_ban_kind" IN ('mandatory', 'waivable')) OR ("record_kind" <> 'work_ban' AND "work_ban_kind" IS NULL)`,
+			sql`("record_kind" = 'work_ban' AND "work_ban_kind" IS NOT NULL AND "work_ban_kind" IN ('mandatory', 'waivable')) OR ("record_kind" <> 'work_ban' AND "work_ban_kind" IS NULL)`,
 		),
 		check("employee_maternity_protection_date_range_check", sql`"ends_on" >= "starts_on"`),
 		check(
