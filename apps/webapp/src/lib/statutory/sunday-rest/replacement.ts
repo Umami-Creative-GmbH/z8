@@ -4,8 +4,8 @@
  *
  * A **replacement day** is a Werktag (Monday–Saturday) that lies, together with the worked day,
  * inside one window of the applicable length (14 calendar days after a Sunday, 56 after a
- * holiday, the worked day included): at most 13 or 55 days before or after it, across year
- * boundaries. It must be free of work, no public holiday, no approved absence and inside the
+ * holiday, the worked day included, or a holiday window a § 12 collective arrangement sets): at most
+ * 13 or 55 days before or after it, across year boundaries. It must be free of work, no public holiday, no approved absence and inside the
  * employment. Each worked day needs its own: one free day never replaces two.
  *
  * Matching is a maximum matching of worked days to free days: worked days in order of their
@@ -32,8 +32,13 @@ export type ReplacementRule = "sunday" | "holiday";
 export interface ReplacementObligation {
 	readonly worked: PlainDate;
 	readonly rule: ReplacementRule;
-	/** Calendar days of the window, the worked day included (14 for a Sunday, 56 for a holiday). */
+	/**
+	 * Calendar days of the window, the worked day included: 14 for a Sunday, 56 for a holiday or what
+	 * its § 12 collective arrangement sets (#2125).
+	 */
 	readonly windowDays: number;
+	/** The reference of the arrangement that sets the window; null or left out for the statute's. */
+	readonly arrangement?: string | null;
 }
 
 /** What is known about a day that could replace a worked day. */

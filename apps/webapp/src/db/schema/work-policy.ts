@@ -15,6 +15,15 @@ import {
 	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
+import {
+	type CollectiveArrangementHolidayRule,
+	type CollectiveArrangementSector,
+	collectiveArrangementSectorFloors,
+	MAX_AGREED_FREE_SUNDAYS,
+	MAX_ARRANGEMENT_REFERENCE_LENGTH,
+	MAX_HOLIDAY_WINDOW_DAYS,
+	MIN_HOLIDAY_WINDOW_DAYS,
+} from "@/lib/work-policy/collective-arrangement";
 import { currentTimestamp } from "./timestamp";
 
 // Import auth tables for FK references
@@ -305,6 +314,36 @@ export const workPolicyPresence = pgTable(
 // REGULATION CONFIGURATION (1:1 with workPolicyVersion)
 // ============================================
 
+/** `collectiveArrangementRefusal` as SQL (#2125); the rules and floors live in that module. */
+const collectiveArrangementCheckSql = sql.raw(`
+	num_nonnulls(
+		"collective_arrangement_reference", "collective_arrangement_sector",
+		"collective_arrangement_min_free_sundays", "collective_arrangement_holiday_rule",
+		"collective_arrangement_holiday_window_days"
+	) = 0
+	OR (
+		num_nulls(
+			"collective_arrangement_reference", "collective_arrangement_sector",
+			"collective_arrangement_min_free_sundays", "collective_arrangement_holiday_rule"
+		) = 0
+		AND length(btrim("collective_arrangement_reference")) BETWEEN 1 AND ${MAX_ARRANGEMENT_REFERENCE_LENGTH}
+		AND "collective_arrangement_min_free_sundays" <= ${MAX_AGREED_FREE_SUNDAYS}
+		AND "collective_arrangement_min_free_sundays" >= CASE "collective_arrangement_sector"
+			${Object.entries(collectiveArrangementSectorFloors)
+				.map(([sector, floor]) => `WHEN '${sector}' THEN ${floor}`)
+				.join("\n\t\t\t")}
+			ELSE ${MAX_AGREED_FREE_SUNDAYS + 1}
+		END
+		AND CASE "collective_arrangement_holiday_rule"
+			WHEN 'own_window' THEN
+				"collective_arrangement_holiday_window_days" IS NOT NULL
+				AND "collective_arrangement_holiday_window_days" BETWEEN ${MIN_HOLIDAY_WINDOW_DAYS} AND ${MAX_HOLIDAY_WINDOW_DAYS}
+			WHEN 'statutory' THEN "collective_arrangement_holiday_window_days" IS NULL
+			WHEN 'none' THEN "collective_arrangement_holiday_window_days" IS NULL
+			ELSE false
+		END
+	)`);
+
 /**
  * Regulation configuration - defines working time limits.
  * Only used when policy.regulationEnabled = true.
@@ -340,12 +379,25 @@ export const workPolicyRegulation = pgTable(
 		alertBeforeLimitMinutes: integer("alert_before_limit_minutes").default(30), // Warn 30 min before limit
 		alertThresholdPercent: integer("alert_threshold_percent").default(80), // Warn at 80% of limit
 
+		// § 12 ArbZG collective arrangement (#2125), all NULL without one. Read and written through
+		// `lib/work-policy/collective-arrangement.ts`, which the check mirrors.
+		collectiveArrangementReference: text("collective_arrangement_reference"),
+		collectiveArrangementSector: text(
+			"collective_arrangement_sector",
+		).$type<CollectiveArrangementSector>(),
+		collectiveArrangementMinFreeSundays: integer("collective_arrangement_min_free_sundays"),
+		collectiveArrangementHolidayRule: text(
+			"collective_arrangement_holiday_rule",
+		).$type<CollectiveArrangementHolidayRule>(),
+		collectiveArrangementHolidayWindowDays: integer("collective_arrangement_holiday_window_days"),
+
 		createdAt: timestamp("created_at").defaultNow().notNull(),
 		updatedAt: timestamp("updated_at")
 			.$onUpdate(() => currentTimestamp())
 			.notNull(),
 	},
 	(table) => [
+		check("work_policy_regulation_collective_arrangement_check", collectiveArrangementCheckSql),
 		index("workPolicyRegulation_policyId_idx").on(table.policyId),
 		unique("work_policy_regulation_version_uidx").on(table.policyVersionId),
 		unique("work_policy_regulation_id_version_uidx").on(table.id, table.policyVersionId),

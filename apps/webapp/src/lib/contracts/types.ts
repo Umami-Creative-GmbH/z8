@@ -9,6 +9,7 @@ import type {
 } from "@/db/schema/contract-types";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import type { ContractType } from "@/lib/validations/employee";
+import type { CollectiveArrangement } from "@/lib/work-policy/collective-arrangement";
 
 export type DayOfWeek =
 	| "monday"
@@ -95,6 +96,8 @@ export interface ResolvedWorkPolicyRegulation {
 	readonly overtimeMonthlyThresholdMinutes: number | null;
 	readonly alertBeforeLimitMinutes: number;
 	readonly alertThresholdPercent: number;
+	/** The § 12 ArbZG collective arrangement of the version (#2125); null without one. */
+	readonly collectiveArrangement: CollectiveArrangement | null;
 	readonly breakRules: readonly ResolvedWorkPolicyBreakRule[];
 }
 

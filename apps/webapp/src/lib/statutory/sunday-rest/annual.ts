@@ -7,7 +7,7 @@
  * carries the minimum that applies on it, and the year requires
  * `ceil(Σ minimum(covered Sunday) ÷ Sundays in the year)` free Sundays, rounded once: a full year at
  * the statutory 15 requires 15, half a year 8 (7.5 rounded up), and a minimum that changes mid-year
- * never reaches back to Sundays before it took effect.
+ * (a § 12 collective arrangement, #2125) never reaches back to Sundays before it took effect.
  *
  * Severity: **critical** once the minimum is unreachable even if every Sunday not known to be
  * worked stays free; **warning** at the organization's warning tiers of the Sundays that may be
@@ -28,6 +28,8 @@ import type { SundayRestDayStatus } from "./days";
 export interface CoveredSunday {
 	/** Free Sundays per calendar year that apply on this Sunday; null when no baseline exists. */
 	readonly minimum: number | null;
+	/** The § 12 ArbZG collective arrangement that lowers the minimum on it (#2125), by reference. */
+	readonly arrangement?: string | null;
 	readonly status: SundayRestDayStatus;
 }
 
@@ -43,6 +45,8 @@ export interface AnnualSundayJudgement {
 	readonly freeSundays: number;
 	readonly worked: readonly PlainDate[];
 	readonly unknown: readonly PlainDate[];
+	/** The references of the arrangements that lower a covered Sunday's minimum, in order. */
+	readonly arrangements: readonly string[];
 	readonly tier: StatutoryUsageTier;
 	readonly usedPercent: number;
 	/** Null below the warning tier: no finding. */
@@ -78,11 +82,13 @@ export function judgeAnnualFreeSundays(input: {
 	let minimumSum = 0;
 	const worked: PlainDate[] = [];
 	const unknown: PlainDate[] = [];
+	const arrangements = new Set<string>();
 	for (const sunday of sundays) {
 		const judged = input.sundayOn(sunday);
 		if (!judged) continue;
 		covered += 1;
 		minimumSum += judged.minimum ?? 0;
+		if (judged.arrangement) arrangements.add(judged.arrangement);
 		if (judged.status === "worked") worked.push(sunday);
 		if (judged.status === "unknown") unknown.push(sunday);
 	}
@@ -109,6 +115,7 @@ export function judgeAnnualFreeSundays(input: {
 		freeSundays: covered - worked.length - unknown.length,
 		worked,
 		unknown,
+		arrangements: [...arrangements],
 		tier,
 		usedPercent,
 		severity,

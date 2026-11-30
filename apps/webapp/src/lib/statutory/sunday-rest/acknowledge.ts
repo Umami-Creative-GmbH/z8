@@ -75,6 +75,9 @@ export async function acknowledgeSundayRestFinding(
 			provisional: finding.provisional ?? false,
 			workedSundays: finding.summary.used?.value ?? null,
 			workableSundays: finding.summary.limit?.value ?? null,
+			// The legal basis it was reviewed under. For the record: a review follows the figures.
+			legalReference: finding.legalReference,
+			arrangements: finding.adminDetail?.facts?.arrangements ?? null,
 			// What an annual review documents: a worked Sunday beyond these makes it stale.
 			...review,
 		},

@@ -21,6 +21,7 @@ import {
 	judgeSundayRestFindings,
 	type SundayRestEvaluationRequest,
 	type SundayRestFinding,
+	sundayRestArrangementsOf,
 } from "./monitor";
 
 export interface SundayRestReviewItem {
@@ -144,6 +145,8 @@ export interface SundayRestReview {
 	readonly evidence: { readonly start: string; readonly endExclusive: string } | null;
 	/** A missing replacement day (#2124): the days `[start, endExclusive)` that could replace it. */
 	readonly window: { readonly start: string; readonly endExclusive: string } | null;
+	/** References of the § 12 collective arrangements it rests on (#2125). */
+	readonly arrangements: readonly string[];
 	readonly acknowledgementStatus: "none" | "current" | "stale";
 	readonly inputFingerprint: string;
 }
@@ -193,6 +196,7 @@ export async function listSundayRestReviews(
 			provisional: finding.provisional ?? false,
 			evidence: finding.evidence ?? null,
 			window: replacementWindowOf(finding),
+			arrangements: sundayRestArrangementsOf(finding),
 			acknowledgementStatus: finding.acknowledgement?.status ?? "none",
 			inputFingerprint: finding.inputFingerprint,
 		}));

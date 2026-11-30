@@ -36,6 +36,7 @@ import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { termsCalendarDate } from "@/lib/employment-history/terms-in-force";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { collectiveArrangementOf } from "./collective-arrangement";
 
 export type WorkPolicyWithDetails = typeof workPolicy.$inferSelect & {
 	schedule:
@@ -89,6 +90,7 @@ export function resolvedPolicyVersionToEffectiveWorkPolicy(
 						overtimeMonthlyThresholdMinutes: resolved.regulation.overtimeMonthlyThresholdMinutes,
 						alertBeforeLimitMinutes: resolved.regulation.alertBeforeLimitMinutes,
 						alertThresholdPercent: resolved.regulation.alertThresholdPercent,
+						collectiveArrangement: resolved.regulation.collectiveArrangement,
 						breakRules: resolved.regulation.breakRules.map((rule) => ({
 							workingMinutesThreshold: rule.workingMinutesThreshold,
 							requiredBreakMinutes: rule.requiredBreakMinutes,
@@ -145,6 +147,7 @@ export function toEffectiveWorkPolicy(
 						overtimeMonthlyThresholdMinutes: policy.regulation.overtimeMonthlyThresholdMinutes,
 						alertBeforeLimitMinutes: policy.regulation.alertBeforeLimitMinutes ?? 30,
 						alertThresholdPercent: policy.regulation.alertThresholdPercent ?? 80,
+						collectiveArrangement: collectiveArrangementOf(policy.regulation),
 						breakRules: policy.regulation.breakRules
 							.sort((a, b) => a.sortOrder - b.sortOrder)
 							.map((rule) => ({
@@ -340,6 +343,7 @@ async function loadPolicySnapshotsByIds(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: (rulesByRegulationId.get(row.id) ?? []).map((rule) => ({
 				id: rule.id,
 				workingMinutesThreshold: rule.workingMinutesThreshold,

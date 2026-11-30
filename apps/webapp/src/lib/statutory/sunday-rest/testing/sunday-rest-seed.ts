@@ -1,10 +1,26 @@
 /**
- * Raw-SQL seeding for the #2124 PostgreSQL suites: holidays of each kind and approved absences.
+ * Raw-SQL seeding for the #2124 and #2125 PostgreSQL suites: holidays of each kind, approved
+ * absences and work policies with a § 12 collective arrangement.
  * Pair with `statutoryFixture` and `youthSeed`. Seeding must not depend on the code under test.
  */
 import { randomUUID } from "node:crypto";
 import type { Pool } from "pg";
+import type { CollectiveArrangement } from "@/lib/work-policy/collective-arrangement";
 import type { FixtureEmployee, FixtureOrganization } from "@/test/statutory-fixtures";
+
+/** A hospital's arrangement: 10 free Sundays, holidays by the statute, unless said otherwise. */
+export function hospitalArrangement(
+	overrides: Partial<CollectiveArrangement> = {},
+): CollectiveArrangement {
+	return {
+		reference: "TV Hospital 2025",
+		sector: "hospital_care",
+		minFreeSundays: 10,
+		holidayRule: "statutory",
+		holidayWindowDays: null,
+		...overrides,
+	};
+}
 
 export function sundayRestSeed(admin: Pool) {
 	return {
@@ -82,6 +98,85 @@ export function sundayRestSeed(admin: Pool) {
 				`insert into holiday_preset_assignment (preset_id, organization_id, assignment_type, created_by, updated_at)
 				 values ($1, $2, 'organization', $3, now())`,
 				[presetId, org.id, creator.userId],
+			);
+		},
+
+		/**
+		 * A work policy with the given versions, assigned to one employee or (null) the whole
+		 * organization. Regulations are enabled unless a version says otherwise.
+		 */
+		async policy(
+			org: FixtureOrganization,
+			creator: { userId: string },
+			who: FixtureEmployee | null,
+			versions: readonly {
+				from: string;
+				arrangement: CollectiveArrangement | null;
+				regulationEnabled?: boolean;
+			}[],
+		): Promise<string> {
+			const policyId = randomUUID();
+			await admin.query(
+				`insert into work_policy (id, organization_id, name, schedule_enabled, created_by, updated_at)
+				 values ($1, $2, $3, false, $4, now())`,
+				[policyId, org.id, `Policy ${policyId}`, creator.userId],
+			);
+			for (const version of versions) {
+				await this.policyVersion(org, creator, policyId, version);
+			}
+			await admin.query(
+				`insert into work_policy_assignment
+				 (policy_id, organization_id, assignment_type, employee_id, priority, created_by, updated_at)
+				 values ($1, $2, $3, $4, $5, $6, now())`,
+				[
+					policyId,
+					org.id,
+					who ? "employee" : "organization",
+					who?.employeeId ?? null,
+					who ? 2 : 0,
+					creator.userId,
+				],
+			);
+			return policyId;
+		},
+
+		/** Another version of a work policy, also one effective in the past. */
+		async policyVersion(
+			org: FixtureOrganization,
+			creator: { userId: string },
+			policyId: string,
+			version: {
+				from: string;
+				arrangement: CollectiveArrangement | null;
+				regulationEnabled?: boolean;
+			},
+		): Promise<void> {
+			const {
+				rows: [row],
+			} = await admin.query<{ id: string }>(
+				`insert into work_policy_version
+				 (policy_id, organization_id, version_number, effective_from_date, schedule_enabled,
+				  regulation_enabled, presence_enabled, created_by)
+				 values ($1, $2, (select count(*) + 1 from work_policy_version where policy_id = $1),
+				  $3, false, $4, false, $5) returning id`,
+				[policyId, org.id, version.from, version.regulationEnabled ?? true, creator.userId],
+			);
+			const { arrangement } = version;
+			await admin.query(
+				`insert into work_policy_regulation
+				 (policy_id, policy_version_id, updated_at, collective_arrangement_reference,
+				  collective_arrangement_sector, collective_arrangement_min_free_sundays,
+				  collective_arrangement_holiday_rule, collective_arrangement_holiday_window_days)
+				 values ($1, $2, now(), $3, $4, $5, $6, $7)`,
+				[
+					policyId,
+					row.id,
+					arrangement?.reference ?? null,
+					arrangement?.sector ?? null,
+					arrangement?.minFreeSundays ?? null,
+					arrangement?.holidayRule ?? null,
+					arrangement?.holidayWindowDays ?? null,
+				],
 			);
 		},
 

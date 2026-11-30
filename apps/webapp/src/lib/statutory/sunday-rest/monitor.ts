@@ -10,13 +10,15 @@
  * It judges the annual free-Sunday minimum (§ 11 Abs. 1 ArbZG, #2123) for every calendar year the
  * judged window touches, over the whole year, not just the window, and the replacement rest day of
  * every worked Sunday and Werktag public holiday whose window reaches the judged days (§ 11 Abs. 3
- * ArbZG, #2124). § 12 collective arrangements (#2125) and § 11 Abs. 4 adjacency (#2126) extend it
- * here.
+ * ArbZG, #2124). A § 12 collective arrangement (#2125) on the work policy version that covers the
+ * employee on the judged day replaces the minimum on that Sunday, or the window after that holiday.
+ * § 11 Abs. 4 adjacency (#2126) extends it here.
  *
  * Findings are advisory: they never set `blocksPublication`. They carry days only, never wages, and
  * an org admin can acknowledge them with a reason (`arbzg_sunday_rest_review`), which documents a
  * review and never counts as a free Sunday.
  */
+import { adultArbzgRegulationOn } from "@/lib/contracts/adult-arbzg-regulation";
 import { resolveEmploymentPeriodForDay } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import {
@@ -28,6 +30,11 @@ import {
 } from "@/lib/datetime/temporal-core";
 import type { EngagementStints } from "@/lib/engagement/employee-time";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
+import {
+	type CollectiveArrangement,
+	MAX_HOLIDAY_WINDOW_DAYS,
+} from "@/lib/work-policy/collective-arrangement";
+import { loadLongestHolidayArrangementWindow } from "@/lib/work-policy/longest-holiday-window";
 import {
 	loadStatutoryAcknowledgementStates,
 	statutoryAcknowledgementSubjectOf,
@@ -43,7 +50,7 @@ import { DEFAULT_STATUTORY_PREFERENCES, type StatutoryPreferences } from "../pre
 import type { StatutoryProposedShift } from "../scheduling/contributor";
 import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresholds";
 import { isMinorOn } from "../youth/age";
-import { type AnnualSundayJudgement, judgeAnnualFreeSundays } from "./annual";
+import { type AnnualSundayJudgement, type CoveredSunday, judgeAnnualFreeSundays } from "./annual";
 import { type SundayRestDays, type SundayRestPlannedShift, sundayRestDays } from "./days";
 import {
 	type SundayRestDocumentedReview,
@@ -77,6 +84,9 @@ export function isSundayRestFindingKind(kind: string): kind is SundayRestFinding
 }
 
 const ANNUAL_REFERENCE = "§ 11 Abs. 1 ArbZG";
+/** Appended where a § 12 collective arrangement sets the free Sundays or the holiday window. */
+const ANNUAL_ARRANGEMENT_REFERENCE = " i. V. m. § 12 Satz 1 Nr. 1 ArbZG";
+const HOLIDAY_ARRANGEMENT_REFERENCE = " i. V. m. § 12 Satz 1 Nr. 2 ArbZG";
 const REPLACEMENT: Record<
 	ReplacementRule,
 	{ readonly kind: SundayRestFindingKind; readonly reference: string }
@@ -131,32 +141,60 @@ export function isSundayRestCovered(
 	);
 }
 
-/** The free Sundays per calendar year that apply on `sunday`: the statutory baseline. */
-function annualMinimumOn(thresholds: StatutoryThresholdTable, sunday: PlainDate): number | null {
-	return thresholds.valueOn("de_arbzg_min_free_sundays_per_year", sunday.toString());
+/**
+ * The § 12 collective arrangement covering the employee on a day, through the effective contract of
+ * that day: null without a policy, with regulations disabled or for `executive_exempt` terms.
+ */
+function arrangementOn(contract: EffectiveContractOnDay | undefined): CollectiveArrangement | null {
+	return adultArbzgRegulationOn(contract)?.collectiveArrangement ?? null;
+}
+
+/**
+ * The free Sundays per calendar year that apply on `sunday`: the agreed minimum of the arrangement
+ * covering it, else the statutory baseline.
+ */
+function annualMinimumOn(
+	thresholds: StatutoryThresholdTable,
+	sunday: PlainDate,
+	arrangement: CollectiveArrangement | null,
+): Pick<CoveredSunday, "minimum" | "arrangement"> {
+	const baseline = thresholds.valueOn("de_arbzg_min_free_sundays_per_year", sunday.toString());
+	if (!arrangement || arrangement.minFreeSundays === baseline) {
+		return { minimum: baseline, arrangement: null };
+	}
+	return { minimum: arrangement.minFreeSundays, arrangement: arrangement.reference };
 }
 
 /**
  * The calendar days of the replacement window after a worked day under `rule`, the worked day
- * included: the statutory baseline in force on the worked day. Null when no replacement day is owed
- * (#2125: a § 12 arrangement may set its own holiday window or none; the Sunday window never
- * changes).
+ * included, and the arrangement that sets it. The statutory baseline in force on the worked day,
+ * unless the arrangement covering a worked holiday has a window of its own or owes no replacement
+ * day. Null when none is owed. The Sunday window never changes.
  */
-function replacementWindowDaysOn(
+function replacementWindowOn(
 	thresholds: StatutoryThresholdTable,
 	rule: ReplacementRule,
 	worked: PlainDate,
-): number | null {
-	return thresholds.valueOn(
+	arrangement: CollectiveArrangement | null,
+): { readonly windowDays: number; readonly arrangement: string | null } | null {
+	if (rule === "holiday" && arrangement) {
+		const { holidayRule, holidayWindowDays, reference } = arrangement;
+		if (holidayRule === "none") return null;
+		if (holidayRule === "own_window" && holidayWindowDays !== null) {
+			return { windowDays: holidayWindowDays, arrangement: reference };
+		}
+	}
+	const windowDays = thresholds.valueOn(
 		rule === "sunday"
 			? "de_arbzg_sunday_replacement_window_days"
 			: "de_arbzg_holiday_replacement_window_days",
 		worked.toString(),
 	);
+	return windowDays === null || windowDays < 1 ? null : { windowDays, arrangement: null };
 }
 
 /** The longest replacement window any loaded baseline sets, in days (0 when none is loaded). */
-function longestReplacementWindow(thresholds: StatutoryThresholdTable): number {
+function longestStatutoryWindow(thresholds: StatutoryThresholdTable): number {
 	return Math.max(
 		0,
 		...thresholds.rows("de_arbzg_sunday_replacement_window_days").map((row) => row.value),
@@ -182,9 +220,23 @@ function yearsOf(window: SundayRestEvaluationRequest["window"]): number[] {
 	return years;
 }
 
+/** Never part of a reference, which the policy form takes as one line. */
+const ARRANGEMENT_SEPARATOR = "\n";
+
 interface Base {
 	readonly organizationId: string;
 	readonly employeeId: string;
+}
+
+/** Arrangement references as one admin fact; the org-admin views split them again. */
+function joinedArrangements(references: readonly string[]): string | null {
+	return references.length > 0 ? references.join(ARRANGEMENT_SEPARATOR) : null;
+}
+
+/** The references `joinedArrangements` joined, from a finding's admin detail. */
+export function sundayRestArrangementsOf(finding: StatutoryFinding): string[] {
+	const joined = finding.adminDetail?.facts?.arrangements;
+	return typeof joined === "string" ? joined.split(ARRANGEMENT_SEPARATOR) : [];
 }
 
 function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRestFinding | null {
@@ -201,7 +253,10 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 		subjectKey,
 		periodStart: `${judgement.year}-01-01`,
 		periodEnd: `${judgement.year + 1}-01-01`,
-		legalReference: ANNUAL_REFERENCE,
+		legalReference:
+			judgement.arrangements.length > 0
+				? ANNUAL_REFERENCE + ANNUAL_ARRANGEMENT_REFERENCE
+				: ANNUAL_REFERENCE,
 		// `used` worked Sundays against `limit`, the Sundays that may be worked so that the
 		// required free Sundays stay reachable.
 		summary: {
@@ -221,10 +276,12 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 				sundaysInYear: judgement.sundaysInYear,
 				freeSundays: judgement.freeSundays,
 				unknownSundays: judgement.unknownSundays,
+				arrangements: joinedArrangements(judgement.arrangements),
 			},
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
-		// minimum. Not `now`, and not which Sundays are still unknown: a roster covering them with
+		// minimum. An arrangement counts by the requirement it leads to, not by its reference: a new
+		// agreement with the same figures changes nothing documented. Not `now`, and not which Sundays are still unknown: a roster covering them with
 		// free days changes nothing documented. Fewer worked Sundays change it too, but leave the
 		// acknowledgement current (`sundayRestAcknowledgementStatus`). Scheduling also counts draft
 		// shifts and proposals as worked, so a Sunday planned there is new evidence: an
@@ -261,16 +318,18 @@ function replacementFinding(base: Base, judgement: ReplacementJudgement): Sunday
 		subjectKey,
 		periodStart: subjectKey,
 		periodEnd: judgement.worked.add({ days: 1 }).toString(),
-		legalReference: reference,
+		legalReference: judgement.arrangement ? reference + HOLIDAY_ARRANGEMENT_REFERENCE : reference,
 		summary: { tier: missing ? "exceeded" : "warning" },
 		adminDetail: {
 			facts: {
 				windowDays: judgement.windowDays,
 				windowStart: judgement.window.start,
 				windowEndExclusive: judgement.window.endExclusive,
+				arrangements: joinedArrangements(judgement.arrangement ? [judgement.arrangement] : []),
 			},
 		},
-		// What the decision rests on: the worked day, its window, and whether a day no roster covers
+		// What the decision rests on: the worked day, its window (an arrangement counts by the days it
+		// sets), and whether a day no roster covers
 		// could still replace it. Which free days other worked days took is not documented: a
 		// review documents the missing day itself.
 		inputFingerprint: statutoryInputFingerprint({
@@ -344,10 +403,17 @@ export async function evaluateSundayRestFindings(
 const ARBZG_IN_FORCE = "1994-07-01";
 
 /**
- * How many times the longest window (55 days) the days matched reach back before the judged days:
- * two that the reported windows span themselves, two for days to spare to absorb what came before.
+ * How many times the longest statutory window (55 days) the days matched reach back before the
+ * judged days: two that the reported windows span themselves, two for days to spare to absorb what
+ * came before.
  */
 const MATCHED_REACHES_BACK = 4;
+/**
+ * The same for the longest window of any arrangement: just the two the reported windows span, so a
+ * year-long one does not make everyone's reads four years long. Employees it does decide are read
+ * again further back.
+ */
+const ARRANGEMENT_REACHES_BACK = 2;
 
 /** Days `[start, endExclusive)` as plain dates. */
 interface DayRange {
@@ -394,15 +460,26 @@ export async function judgeSundayRestFindings(
 	const thresholds = await loadStatutoryThresholds(db, {
 		keys: SUNDAY_REST_THRESHOLD_KEYS,
 		from: ARBZG_IN_FORCE,
-		until: later(annual.endExclusive, judged.endExclusive.add({ years: 1 })).toString(),
+		until: later(
+			annual.endExclusive,
+			judged.endExclusive.add({ days: 2 * MAX_HOLIDAY_WINDOW_DAYS }),
+		).toString(),
 	});
 	// Days matched. Ahead: room for every worked day whose window reaches the judged days; those
 	// whose window ends later never take a day from them. Back: the worked days competing with those,
 	// as far as usually decides them; `judgeReplacementsOf` reads further back for employees whose
 	// competing worked days form a longer chain. Days read: those and the annual years.
-	const reach = Math.max(0, longestReplacementWindow(thresholds) - 1);
+	// An arrangement's holiday window may be longer than the statute's, so every distance is the
+	// longest window that can apply to anyone in the organization.
+	const statutoryReach = Math.max(0, longestStatutoryWindow(thresholds) - 1);
+	const reach = Math.max(
+		statutoryReach,
+		(await loadLongestHolidayArrangementWindow(db, request.organizationId)) - 1,
+	);
 	const matched: DayRange = {
-		start: judged.start.subtract({ days: MATCHED_REACHES_BACK * reach }),
+		start: judged.start.subtract({
+			days: Math.max(MATCHED_REACHES_BACK * statutoryReach, ARRANGEMENT_REACHES_BACK * reach),
+		}),
 		endExclusive: judged.endExclusive.add({ days: 2 * reach }),
 	};
 	const range: DayRange = {
@@ -439,19 +516,20 @@ export async function judgeSundayRestFindings(
 	const findings: JudgedSundayRestFinding[] = [];
 	for (const employeeId of facts.employeeIds) {
 		const days = daysByEmployee.get(employeeId) as SundayRestDays;
-		const covered = coveredDays(facts, employeeId);
+		const contractOn = coveredContracts(facts, employeeId);
 		const base = { organizationId: request.organizationId, employeeId };
 		for (const year of years) {
 			const judgement = judgeAnnualFreeSundays({
 				year,
 				tiers,
-				sundayOn: (sunday) =>
-					covered(sunday)
-						? {
-								minimum: annualMinimumOn(thresholds, sunday),
-								status: days.statusOn(sunday),
-							}
-						: null,
+				sundayOn: (sunday) => {
+					const contract = contractOn(sunday);
+					if (!contract) return null;
+					return {
+						...annualMinimumOn(thresholds, sunday, arrangementOn(contract)),
+						status: days.statusOn(sunday),
+					};
+				},
 			});
 			const finding = judgement ? annualFinding(base, judgement) : null;
 			if (judgement && finding) {
@@ -496,11 +574,20 @@ function employeeDays(
 	});
 }
 
-/** Whether the employee is judged on a day whose contract was read (`isSundayRestCovered`). */
-function coveredDays(facts: SundayRestFacts, employeeId: string): (day: PlainDate) => boolean {
+/**
+ * The effective contract on a day the employee is judged on (`isSundayRestCovered`) and whose
+ * contract was read; null on any other day.
+ */
+function coveredContracts(
+	facts: SundayRestFacts,
+	employeeId: string,
+): (day: PlainDate) => EffectiveContractOnDay | null {
 	const contracts = facts.contracts.get(employeeId);
 	const birthday = facts.birthdays.get(employeeId) ?? null;
-	return (day) => isSundayRestCovered(contracts?.get(day.toString()), birthday, day);
+	return (day) => {
+		const contract = contracts?.get(day.toString());
+		return contract && isSundayRestCovered(contract, birthday, day) ? contract : null;
+	};
 }
 
 /**
@@ -519,7 +606,7 @@ async function judgeReplacementsOf(
 		readonly thresholds: StatutoryThresholdTable;
 		readonly matched: DayRange;
 		readonly judged: DayRange;
-		/** Days the longest window reaches either side of a worked day. */
+		/** Days the longest window that can apply reaches either side of a worked day. */
 		readonly reach: number;
 		readonly readFacts: (
 			over: DayRange,
@@ -543,7 +630,7 @@ async function judgeReplacementsOf(
 				facts,
 				thresholds,
 				days: daysOf(employeeId),
-				covered: coveredDays(facts, employeeId),
+				contractOn: coveredContracts(facts, employeeId),
 				range: matched,
 				reach,
 				judged,
@@ -610,7 +697,7 @@ function judgeEmployeeReplacementDays(input: {
 	readonly facts: SundayRestFacts;
 	readonly thresholds: StatutoryThresholdTable;
 	readonly days: SundayRestDays;
-	readonly covered: (day: PlainDate) => boolean;
+	readonly contractOn: (day: PlainDate) => EffectiveContractOnDay | null;
 	readonly range: DayRange;
 	readonly reach: number;
 	readonly judged: DayRange;
@@ -627,18 +714,22 @@ function judgeEmployeeReplacementDays(input: {
 	const workedDays = [
 		...weekdaysOf(range, 7),
 		...[...holidays].map(parsePlainDate).filter((day) => day.dayOfWeek !== 7 && inRange(day)),
-	].filter((day) => input.covered(day) && input.days.statusOn(day) === "worked");
+	].flatMap((day) => {
+		const contract = input.contractOn(day);
+		return contract && input.days.statusOn(day) === "worked" ? [{ worked: day, contract }] : [];
+	});
 	const obligations: ReplacementObligation[] = [];
 	const reported = new Set<ReplacementObligation>();
-	for (const worked of workedDays) {
+	for (const { worked, contract } of workedDays) {
 		const rule: ReplacementRule = worked.dayOfWeek === 7 ? "sunday" : "holiday";
-		const windowDays = replacementWindowDaysOn(input.thresholds, rule, worked);
-		if (windowDays === null || windowDays < 1) continue;
+		const window = replacementWindowOn(input.thresholds, rule, worked, arrangementOn(contract));
+		if (!window) continue;
+		const { windowDays } = window;
 		const start = worked.subtract({ days: windowDays - 1 });
 		const endExclusive = worked.add({ days: windowDays });
 		// A window ending after the days read ends after every reported one: it takes no day of theirs.
 		if (comparePlainDates(endExclusive, range.endExclusive) > 0) continue;
-		const obligation = { worked, rule, windowDays };
+		const obligation = { worked, rule, ...window };
 		obligations.push(obligation);
 		if (
 			comparePlainDates(start, judged.endExclusive) < 0 &&

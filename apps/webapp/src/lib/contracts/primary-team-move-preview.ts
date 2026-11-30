@@ -32,6 +32,7 @@ import { NotFoundError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import type { ContractType } from "@/lib/validations/employee";
+import { collectiveArrangementOf } from "@/lib/work-policy/collective-arrangement";
 import { parseIsoCalendarDate } from "./contract-validation";
 import { normalizeHoursToMinutes } from "./custom-days";
 import {
@@ -482,6 +483,7 @@ export async function previewPrimaryTeamMove(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: (breakRulesByRegulationId.get(row.id) ?? [])
 				.sort((a, b) => a.sortOrder - b.sortOrder)
 				.map((rule) => ({

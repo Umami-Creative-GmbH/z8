@@ -11,6 +11,7 @@ import {
 import { type DatabaseError, NotFoundError } from "@/lib/effect/errors";
 import { applicableBreakRule } from "@/lib/time-tracking/break-due";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import type { CollectiveArrangement } from "@/lib/work-policy/collective-arrangement";
 import { resolvedPolicyVersionToEffectiveWorkPolicy } from "@/lib/work-policy/effective-work-policies";
 import { loadActiveOrganizationDefaultPolicyId } from "@/lib/work-policy/policy-queries";
 import { DatabaseService } from "./database.service";
@@ -69,6 +70,8 @@ export interface EffectiveWorkPolicy {
 		overtimeMonthlyThresholdMinutes: number | null; // Monthly overtime threshold
 		alertBeforeLimitMinutes: number; // Minutes before limit to show warning
 		alertThresholdPercent: number; // Percentage of limit to show warning
+		/** § 12 ArbZG collective arrangement (#2125); null without one. */
+		collectiveArrangement: CollectiveArrangement | null;
 	} | null;
 
 	assignmentType: "organization" | "team" | "employee";

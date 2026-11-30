@@ -116,6 +116,28 @@ describe("judgeAnnualFreeSundays", () => {
 		expect(split(51)?.requiredFreeSundays).toBe(15);
 	});
 
+	it("lists the § 12 arrangements that lower a covered Sunday's minimum, in order", () => {
+		const sundays = sundaysOfYear(2026);
+		const judgement = judgeAnnualFreeSundays({
+			year: 2026,
+			tiers: TIERS,
+			sundayOn: (sunday) => {
+				const index = sundays.findIndex((s) => s.equals(sunday));
+				// 20 Sundays at the baseline, 20 under the first arrangement, 12 under the second.
+				if (index < 20) return { minimum: 15, status: "free" };
+				return index < 40
+					? { minimum: 10, arrangement: "TV 1", status: "free" }
+					: { minimum: 8, arrangement: "TV 2", status: "free" };
+			},
+		});
+		// (300 + 200 + 96) / 52 = 11.46.
+		expect(judgement).toMatchObject({
+			requiredFreeSundays: 12,
+			arrangements: ["TV 1", "TV 2"],
+		});
+		expect(judgeWorked(2026, 30)?.arrangements).toEqual([]);
+	});
+
 	it("leaves out a year without covered Sundays", () => {
 		expect(judgeAnnualFreeSundays({ year: 2026, tiers: TIERS, sundayOn: () => null })).toBeNull();
 	});
