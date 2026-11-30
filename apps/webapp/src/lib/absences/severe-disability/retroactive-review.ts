@@ -1,7 +1,7 @@
 import "server-only";
 
 import { and, asc, eq } from "drizzle-orm";
-import { db as applicationDatabase } from "@/db";
+import type { db as applicationDatabase } from "@/db";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import {
@@ -26,9 +26,11 @@ import { loadCandidateCommittedYears, loadCommittedYears } from "./additional-le
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
 import { lockSevereDisabilityRecord, nextRecordSequence } from "./store";
 import {
+	type SevereDisabilityActorScope as Scope,
 	type SevereDisabilityLeaveDifferenceView,
 	SevereDisabilityLeaveReviewRefusal,
 	type SevereDisabilityLeaveReviewView,
+	type SevereDisabilityScope,
 } from "./types";
 
 /**
@@ -52,12 +54,11 @@ import {
  * restrictions: never forwarded, exported or reported.
  */
 
+/** The caller's database client (`docs/refs/effect.md`, Database Access); never the global one. */
 export type RetroactiveReviewDependencies = {
-	database?: typeof applicationDatabase;
+	database: typeof applicationDatabase;
 	clock?: Clock;
 };
-
-type Scope = { organizationId: string; actorUserId: string; employeeId: string };
 
 /** A difference the records derive now for one committed year, before any decision on it. */
 type PendingDifference = {
@@ -75,9 +76,9 @@ type PendingDifference = {
  */
 export async function listSevereDisabilityLeaveDifferences(
 	input: Scope,
-	dependencies: RetroactiveReviewDependencies = {},
+	dependencies: RetroactiveReviewDependencies,
 ): Promise<SevereDisabilityLeaveDifferenceView[] | null> {
-	const database = dependencies.database ?? applicationDatabase;
+	const { database } = dependencies;
 	const clock = dependencies.clock ?? systemClock;
 	if (!isUuid(input.employeeId)) return null;
 	if (
@@ -140,9 +141,9 @@ export async function reviewSevereDisabilityLeaveDifference(
 		/** Required for `not_restored`; a restoration carries none. */
 		reasonCode: SevereDisabilityNotRestoredReason | null;
 	},
-	dependencies: RetroactiveReviewDependencies = {},
+	dependencies: RetroactiveReviewDependencies,
 ): Promise<{ id: string; restoredDays: number; restoredIntoYear: number | null }> {
-	const database = dependencies.database ?? applicationDatabase;
+	const { database } = dependencies;
 	const clock = dependencies.clock ?? systemClock;
 	const restored = input.decision === "restored";
 	const reasonCode = restored ? null : input.reasonCode;
@@ -306,7 +307,7 @@ async function earliestUncommittedYear(
 
 async function employeeOfOrganization(
 	database: AbsenceDaysDatabase,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Promise<boolean> {
 	const [row] = await database
 		.select({ id: employee.id })
@@ -328,7 +329,7 @@ type Decision = {
 
 async function loadDecisions(
 	database: AbsenceDaysDatabase,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Promise<Decision[]> {
 	const rows = await database
 		.select({ review: severeDisabilityLeaveReview, decidedByName: user.name })

@@ -14,6 +14,7 @@ import type {
 	SevereDisabilityDates,
 	SevereDisabilityHistoryEntry,
 	SevereDisabilityPeriodView,
+	SevereDisabilityScope as Scope,
 } from "./types";
 
 /*
@@ -27,8 +28,6 @@ export type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Reader = Pick<DatabaseClient, "select">;
 
 export { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE };
-
-type Scope = { organizationId: string; employeeId: string };
 
 export type StoredSevereDisabilityPeriod = SevereDisabilityDates & { id: string };
 

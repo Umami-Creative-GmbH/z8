@@ -129,13 +129,16 @@ describe("restored § 208 differences across a following carryover (#2141)", () 
 			status: "approved",
 		});
 		await commit(2026);
-		await recordSevereDisabilityPeriod({
-			organizationId: fixture.organizationId,
-			actorUserId: fixture.ownerUserId,
-			employeeId: worker.employeeId,
-			validFrom: "2026-07-01",
-			validUntil: "2026-12-31",
-		});
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: worker.employeeId,
+				validFrom: "2026-07-01",
+				validUntil: "2026-12-31",
+			},
+			{ database: fixture.db },
+		);
 		await reviewSevereDisabilityLeaveDifference(
 			{
 				organizationId: fixture.organizationId,

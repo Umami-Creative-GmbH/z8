@@ -68,26 +68,32 @@ describe("severe disability audit entries outside the audit log", () => {
 		organizationId = await fixture.createOrganization();
 		admin = await fixture.seedEmployee({ organizationId, role: "admin" });
 		worker = await fixture.seedEmployee({ organizationId });
-		({ id: periodId } = await recordSevereDisabilityPeriod({
-			organizationId,
-			actorUserId: admin.userId,
-			employeeId: worker.employeeId,
-			validFrom: "2026-01-01",
-			validUntil: null,
-		}));
+		({ id: periodId } = await recordSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: admin.userId,
+				employeeId: worker.employeeId,
+				validFrom: "2026-01-01",
+				validUntil: null,
+			},
+			{ database: db },
+		));
 		// #2140: HR states the year's custom allowance already includes § 208 days.
 		await fixture.pool.query(
 			`insert into employee_vacation_allowance (employee_id, year, custom_annual_days, updated_at)
 			 values ($1, 2026, 35, now())`,
 			[worker.employeeId],
 		);
-		await setSevereDisabilityAlreadyGrantedDays({
-			organizationId,
-			actorUserId: admin.userId,
-			employeeId: worker.employeeId,
-			leaveYear: 2026,
-			days: 5,
-		});
+		await setSevereDisabilityAlreadyGrantedDays(
+			{
+				organizationId,
+				actorUserId: admin.userId,
+				employeeId: worker.employeeId,
+				leaveYear: 2026,
+				days: 5,
+			},
+			{ database: db },
+		);
 		// An ordinary entry, so every reader has something to return.
 		const ordinary = await fixture.pool.query<{ id: string }>(
 			`insert into audit_log (organization_id, entity_type, entity_id, action, performed_by, employee_id, timestamp)

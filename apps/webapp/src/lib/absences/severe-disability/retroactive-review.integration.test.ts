@@ -54,7 +54,7 @@ const { SevereDisabilityLeaveReviewRefusal } = await import("./types");
 const { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } = await import("./audit-entity");
 const { accrueVacationPeriods } = await import("../vacation-accrual");
 const { loadLeaveExpiryHistory } = await import("../leave-notice-correction-store");
-const { mayViewAdditionalLeave } = await import("./additional-leave-visibility");
+const { additionalLeaveVisibility } = await import("./additional-leave-visibility");
 const { absencesCollector } = await import("@/lib/personal-data-export/collectors/absences");
 
 describe("retroactive severe disability status in committed years (#2141)", () => {
@@ -101,13 +101,16 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 	}
 
 	async function recordStatus(validFrom: string, validUntil: string | null = null) {
-		await recordSevereDisabilityPeriod({
-			organizationId: fixture.organizationId,
-			actorUserId: fixture.ownerUserId,
-			employeeId: worker.employeeId,
-			validFrom,
-			validUntil,
-		});
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: worker.employeeId,
+				validFrom,
+				validUntil,
+			},
+			{ database: fixture.db },
+		);
 	}
 
 	async function commitYear(year: number) {
@@ -778,21 +781,27 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 				.insert(employeeVacationAllowance)
 				.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "24" });
 			const { id } = await atTime("2026-12-15T09:00:00.000Z", () =>
-				recordSevereDisabilityPeriod({
-					...recordScope(),
-					validFrom: "2024-05-01",
-					validUntil: null,
-				}),
+				recordSevereDisabilityPeriod(
+					{
+						...recordScope(),
+						validFrom: "2024-05-01",
+						validUntil: null,
+					},
+					{ database: fixture.db },
+				),
 			);
 			const atClose = await balanceOf(2026, new Date("2027-01-20T00:00:00.000Z"));
 			await atTime("2027-01-11T09:00:00.000Z", async () => {
 				for (const validFrom of ["2026-07-01", "2026-03-01", "2026-07-01"])
-					await changeSevereDisabilityPeriod({
-						...recordScope(),
-						periodId: id,
-						validFrom,
-						validUntil: null,
-					});
+					await changeSevereDisabilityPeriod(
+						{
+							...recordScope(),
+							periodId: id,
+							validFrom,
+							validUntil: null,
+						},
+						{ database: fixture.db },
+					);
 				for (const days of [2, 1, 2])
 					await setSevereDisabilityAlreadyGrantedDays(
 						{ ...recordScope(), leaveYear: 2026, days },
@@ -869,21 +878,30 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		it("gives concurrent writers distinct, increasing numbers", async () => {
 			await germanPolicy();
 			await Promise.all([
-				recordSevereDisabilityPeriod({
-					...recordScope(),
-					validFrom: "2025-01-01",
-					validUntil: "2025-06-30",
-				}),
-				recordSevereDisabilityPeriod({
-					...recordScope(),
-					validFrom: "2026-01-01",
-					validUntil: "2026-06-30",
-				}),
-				recordSevereDisabilityPeriod({
-					...recordScope(),
-					validFrom: "2027-01-01",
-					validUntil: null,
-				}),
+				recordSevereDisabilityPeriod(
+					{
+						...recordScope(),
+						validFrom: "2025-01-01",
+						validUntil: "2025-06-30",
+					},
+					{ database: fixture.db },
+				),
+				recordSevereDisabilityPeriod(
+					{
+						...recordScope(),
+						validFrom: "2026-01-01",
+						validUntil: "2026-06-30",
+					},
+					{ database: fixture.db },
+				),
+				recordSevereDisabilityPeriod(
+					{
+						...recordScope(),
+						validFrom: "2027-01-01",
+						validUntil: null,
+					},
+					{ database: fixture.db },
+				),
 			]);
 			expect((await sequences()).toSorted((a, b) => a - b)).toEqual([1, 2, 3]);
 		});
@@ -917,10 +935,12 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		]);
 		const scope = { organizationId: fixture.organizationId, employeeId: worker.employeeId };
 		expect(
-			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: worker.userId }),
+			(await additionalLeaveVisibility(fixture.db, { ...scope, viewerUserId: worker.userId }))
+				.seesComponents,
 		).toBe(true);
 		expect(
-			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: manager.userId }),
+			(await additionalLeaveVisibility(fixture.db, { ...scope, viewerUserId: manager.userId }))
+				.seesComponents,
 		).toBe(false);
 	});
 
@@ -1081,13 +1101,16 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		expect(await read()).toMatchObject({ totalDays: 25 });
 
 		// Status all year: one working week, in full after the waiting period (left after 30 June).
-		await recordSevereDisabilityPeriod({
-			organizationId: fixture.organizationId,
-			actorUserId: fixture.ownerUserId,
-			employeeId: minor.employeeId,
-			validFrom: "2024-05-01",
-			validUntil: null,
-		});
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: minor.employeeId,
+				validFrom: "2024-05-01",
+				validUntil: null,
+			},
+			{ database: fixture.db },
+		);
 		// And 3 days of a 2026 difference HR restored into 2027.
 		await fixture.pool.query(
 			`insert into severe_disability_leave_review (organization_id,employee_id,earning_year,earning_policy_id,committed_days,derived_days,difference_days,reviewed_through_days,decision,restored_days,restored_into_year,decided_by)

@@ -75,7 +75,7 @@ const { commitAnnualVacationCarryover, expireCommittedVacationCarryover } =
 	await import("../vacation-carryover");
 const { findYearsExceedingBalance } = await import("../vacation-year-balance-store");
 const { recordSevereDisabilityPeriod } = await import("./severe-disability");
-const { mayViewAdditionalLeave } = await import("./additional-leave-visibility");
+const { additionalLeaveVisibility } = await import("./additional-leave-visibility");
 
 type PolicyOptions = {
 	annualDays?: string;
@@ -169,13 +169,16 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		validUntil: string | null = null,
 		employeeId = worker.employeeId,
 	) {
-		await recordSevereDisabilityPeriod({
-			organizationId: fixture.organizationId,
-			actorUserId: fixture.ownerUserId,
-			employeeId,
-			validFrom,
-			validUntil,
-		});
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId,
+				validFrom,
+				validUntil,
+			},
+			{ database: fixture.db },
+		);
 	}
 
 	async function balancesOf(year = 2026, currentDate?: Date) {
@@ -557,10 +560,12 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		});
 		const scope = { organizationId: fixture.organizationId, employeeId: worker.employeeId };
 		expect(
-			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: worker.userId }),
+			(await additionalLeaveVisibility(fixture.db, { ...scope, viewerUserId: worker.userId }))
+				.seesComponents,
 		).toBe(true);
 		expect(
-			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: manager.userId }),
+			(await additionalLeaveVisibility(fixture.db, { ...scope, viewerUserId: manager.userId }))
+				.seesComponents,
 		).toBe(false);
 	});
 

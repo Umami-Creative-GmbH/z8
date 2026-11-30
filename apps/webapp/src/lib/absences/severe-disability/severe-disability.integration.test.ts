@@ -14,10 +14,10 @@ import {
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import { holdsSevereDisabilityPermission } from "./access";
 import {
 	changeSevereDisabilityPeriod,
 	hiddenAuditEntityTypesFor,
-	maySeeSevereDisabilityStatus,
 	readSevereDisabilityStatus,
 	recordSevereDisabilityPeriod,
 	removeSevereDisabilityPeriod,
@@ -87,21 +87,27 @@ describe("severe disability status", () => {
 		validUntil: string | null,
 		target: SeededEmployee = worker,
 	) {
-		return recordSevereDisabilityPeriod({
-			organizationId,
-			actorUserId: actor.userId,
-			employeeId: target.employeeId,
-			validFrom,
-			validUntil,
-		});
+		return recordSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: target.employeeId,
+				validFrom,
+				validUntil,
+			},
+			{ database: db },
+		);
 	}
 
 	function read(actor: SeededEmployee, target: SeededEmployee = worker) {
-		return readSevereDisabilityStatus({
-			organizationId,
-			actorUserId: actor.userId,
-			employeeId: target.employeeId,
-		});
+		return readSevereDisabilityStatus(
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: target.employeeId,
+			},
+			{ database: db },
+		);
 	}
 
 	function periodsOf(view: Awaited<ReturnType<typeof read>>) {
@@ -203,24 +209,30 @@ describe("severe disability status", () => {
 
 	it("lets HR change and delete a period", async () => {
 		const { id } = await record(admin, "2026-01-01", null);
-		await changeSevereDisabilityPeriod({
-			organizationId,
-			actorUserId: admin.userId,
-			employeeId: worker.employeeId,
-			periodId: id,
-			validFrom: "2025-10-01",
-			validUntil: "2026-09-30",
-		});
+		await changeSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: admin.userId,
+				employeeId: worker.employeeId,
+				periodId: id,
+				validFrom: "2025-10-01",
+				validUntil: "2026-09-30",
+			},
+			{ database: db },
+		);
 		expect(periodsOf(await read(admin))).toEqual([
 			{ validFrom: "2025-10-01", validUntil: "2026-09-30" },
 		]);
 
-		await removeSevereDisabilityPeriod({
-			organizationId,
-			actorUserId: admin.userId,
-			employeeId: worker.employeeId,
-			periodId: id,
-		});
+		await removeSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: admin.userId,
+				employeeId: worker.employeeId,
+				periodId: id,
+			},
+			{ database: db },
+		);
 		expect(periodsOf(await read(admin))).toEqual([]);
 	});
 
@@ -228,14 +240,17 @@ describe("severe disability status", () => {
 		await record(admin, "2025-01-01", "2025-12-31");
 		const { id } = await record(admin, "2026-01-01", null);
 		await expect(
-			changeSevereDisabilityPeriod({
-				organizationId,
-				actorUserId: admin.userId,
-				employeeId: worker.employeeId,
-				periodId: id,
-				validFrom: "2025-12-01",
-				validUntil: null,
-			}),
+			changeSevereDisabilityPeriod(
+				{
+					organizationId,
+					actorUserId: admin.userId,
+					employeeId: worker.employeeId,
+					periodId: id,
+					validFrom: "2025-12-01",
+					validUntil: null,
+				},
+				{ database: db },
+			),
 		).rejects.toMatchObject({ code: "overlap" });
 		expect(periodsOf(await read(admin))).toEqual([
 			{ validFrom: "2025-01-01", validUntil: "2025-12-31" },
@@ -250,7 +265,7 @@ describe("severe disability status", () => {
 
 			await expect(read(manager)).resolves.toBeNull();
 			await expect(
-				maySeeSevereDisabilityStatus({ organizationId, userId: manager.userId }),
+				holdsSevereDisabilityPermission(db, { organizationId, userId: manager.userId }),
 			).resolves.toBe(false);
 		});
 
@@ -263,22 +278,28 @@ describe("severe disability status", () => {
 				code: "not_allowed",
 			});
 			await expect(
-				changeSevereDisabilityPeriod({
-					organizationId,
-					actorUserId: manager.userId,
-					employeeId: worker.employeeId,
-					periodId: id,
-					validFrom: "2026-01-01",
-					validUntil: null,
-				}),
+				changeSevereDisabilityPeriod(
+					{
+						organizationId,
+						actorUserId: manager.userId,
+						employeeId: worker.employeeId,
+						periodId: id,
+						validFrom: "2026-01-01",
+						validUntil: null,
+					},
+					{ database: db },
+				),
 			).rejects.toMatchObject({ code: "not_allowed" });
 			await expect(
-				removeSevereDisabilityPeriod({
-					organizationId,
-					actorUserId: manager.userId,
-					employeeId: worker.employeeId,
-					periodId: id,
-				}),
+				removeSevereDisabilityPeriod(
+					{
+						organizationId,
+						actorUserId: manager.userId,
+						employeeId: worker.employeeId,
+						periodId: id,
+					},
+					{ database: db },
+				),
 			).rejects.toMatchObject({ code: "not_allowed" });
 
 			expect(periodsOf(await read(admin))).toEqual([
@@ -308,36 +329,48 @@ describe("severe disability status", () => {
 			// The other organization's admin, naming this organization's employee in their own.
 			const asOther = { organizationId: otherOrganizationId, actorUserId: otherAdmin.userId };
 			await expect(
-				readSevereDisabilityStatus({ ...asOther, employeeId: worker.employeeId }),
+				readSevereDisabilityStatus({ ...asOther, employeeId: worker.employeeId }, { database: db }),
 			).resolves.toBeNull();
 			await expect(
-				recordSevereDisabilityPeriod({
-					...asOther,
-					employeeId: worker.employeeId,
-					validFrom: "2027-01-01",
-					validUntil: null,
-				}),
+				recordSevereDisabilityPeriod(
+					{
+						...asOther,
+						employeeId: worker.employeeId,
+						validFrom: "2027-01-01",
+						validUntil: null,
+					},
+					{ database: db },
+				),
 			).rejects.toMatchObject({ code: "not_found" });
 			await expect(
-				removeSevereDisabilityPeriod({ ...asOther, employeeId: worker.employeeId, periodId: id }),
+				removeSevereDisabilityPeriod(
+					{ ...asOther, employeeId: worker.employeeId, periodId: id },
+					{ database: db },
+				),
 			).rejects.toMatchObject({ code: "not_found" });
 			// The other admin is no member here.
 			await expect(
-				readSevereDisabilityStatus({
-					organizationId,
-					actorUserId: otherAdmin.userId,
-					employeeId: worker.employeeId,
-				}),
+				readSevereDisabilityStatus(
+					{
+						organizationId,
+						actorUserId: otherAdmin.userId,
+						employeeId: worker.employeeId,
+					},
+					{ database: db },
+				),
 			).resolves.toBeNull();
 			// A period id of another employee is unknown on this one.
 			const other = await fixture.seedEmployee({ organizationId });
 			await expect(
-				removeSevereDisabilityPeriod({
-					organizationId,
-					actorUserId: admin.userId,
-					employeeId: other.employeeId,
-					periodId: id,
-				}),
+				removeSevereDisabilityPeriod(
+					{
+						organizationId,
+						actorUserId: admin.userId,
+						employeeId: other.employeeId,
+						periodId: id,
+					},
+					{ database: db },
+				),
 			).rejects.toMatchObject({ code: "not_found" });
 			expect(periodsOf(await read(admin))).toEqual([{ validFrom: "2026-01-01", validUntil: null }]);
 		});
@@ -346,20 +379,26 @@ describe("severe disability status", () => {
 	describe("audit", () => {
 		it("records each create, update and delete with dates only", async () => {
 			const { id } = await record(admin, "2026-01-01", null);
-			await changeSevereDisabilityPeriod({
-				organizationId,
-				actorUserId: admin.userId,
-				employeeId: worker.employeeId,
-				periodId: id,
-				validFrom: "2026-02-01",
-				validUntil: "2026-12-31",
-			});
-			await removeSevereDisabilityPeriod({
-				organizationId,
-				actorUserId: admin.userId,
-				employeeId: worker.employeeId,
-				periodId: id,
-			});
+			await changeSevereDisabilityPeriod(
+				{
+					organizationId,
+					actorUserId: admin.userId,
+					employeeId: worker.employeeId,
+					periodId: id,
+					validFrom: "2026-02-01",
+					validUntil: "2026-12-31",
+				},
+				{ database: db },
+			);
+			await removeSevereDisabilityPeriod(
+				{
+					organizationId,
+					actorUserId: admin.userId,
+					employeeId: worker.employeeId,
+					periodId: id,
+				},
+				{ database: db },
+			);
 
 			const entries = await auditOf();
 			expect(
@@ -411,10 +450,13 @@ describe("severe disability status", () => {
 			const manager = await seedManager();
 			await record(admin, "2026-01-01", null);
 			const actionsFor = async (viewer: SeededEmployee) => {
-				const hiddenEntityTypes = await hiddenAuditEntityTypesFor({
-					organizationId,
-					userId: viewer.userId,
-				});
+				const hiddenEntityTypes = await hiddenAuditEntityTypesFor(
+					{
+						organizationId,
+						userId: viewer.userId,
+					},
+					{ database: db },
+				);
 				const page = await getAuditLogs({ organizationId, hiddenEntityTypes });
 				return page.logs.map((log) => log.action);
 			};
@@ -426,12 +468,15 @@ describe("severe disability status", () => {
 		it("shows the record's history to a permission holder only", async () => {
 			const manager = await seedManager();
 			const { id } = await record(admin, "2026-01-01", null);
-			await removeSevereDisabilityPeriod({
-				organizationId,
-				actorUserId: admin.userId,
-				employeeId: worker.employeeId,
-				periodId: id,
-			});
+			await removeSevereDisabilityPeriod(
+				{
+					organizationId,
+					actorUserId: admin.userId,
+					employeeId: worker.employeeId,
+					periodId: id,
+				},
+				{ database: db },
+			);
 
 			const view = await read(admin);
 			expect(
@@ -461,11 +506,14 @@ describe("severe disability status", () => {
 			await record(admin, "2026-10-01", null);
 			const otherOrganizationId = await fixture.createOrganization();
 
-			const periods = await severeDisabilityPeriodsInLeaveYear({
-				organizationId,
-				employeeId: worker.employeeId,
-				year: 2026,
-			});
+			const periods = await severeDisabilityPeriodsInLeaveYear(
+				{
+					organizationId,
+					employeeId: worker.employeeId,
+					year: 2026,
+				},
+				{ database: db },
+			);
 			expect(
 				periods.map(({ validFrom, validUntil }) => ({
 					validFrom: validFrom.toString(),
@@ -477,11 +525,14 @@ describe("severe disability status", () => {
 			]);
 			expect(periods[0]?.validFrom.equals(parsePlainDate("2025-07-01"))).toBe(true);
 			await expect(
-				severeDisabilityPeriodsInLeaveYear({
-					organizationId: otherOrganizationId,
-					employeeId: worker.employeeId,
-					year: 2026,
-				}),
+				severeDisabilityPeriodsInLeaveYear(
+					{
+						organizationId: otherOrganizationId,
+						employeeId: worker.employeeId,
+						year: 2026,
+					},
+					{ database: db },
+				),
 			).resolves.toEqual([]);
 		});
 	});

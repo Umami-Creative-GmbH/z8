@@ -113,13 +113,16 @@ describe("days of additional leave already granted (#2140)", () => {
 			startDate: new Date("2020-01-01T00:00:00.000Z"),
 		});
 		await germanPolicy();
-		await recordSevereDisabilityPeriod({
-			organizationId,
-			actorUserId: admin.userId,
-			employeeId: worker.employeeId,
-			validFrom: "2024-05-01",
-			validUntil: null,
-		});
+		await recordSevereDisabilityPeriod(
+			{
+				organizationId,
+				actorUserId: admin.userId,
+				employeeId: worker.employeeId,
+				validFrom: "2024-05-01",
+				validUntil: null,
+			},
+			{ database: db },
+		);
 		// The basis for a statement in 2026: a custom allowance, here equal to the policy's.
 		await customAllowance(2026, "30");
 	});
@@ -173,13 +176,16 @@ describe("days of additional leave already granted (#2140)", () => {
 		days: number,
 		target: SeededEmployee = worker,
 	) {
-		return setSevereDisabilityAlreadyGrantedDays({
-			organizationId,
-			actorUserId: actor.userId,
-			employeeId: target.employeeId,
-			leaveYear,
-			days,
-		});
+		return setSevereDisabilityAlreadyGrantedDays(
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: target.employeeId,
+				leaveYear,
+				days,
+			},
+			{ database: db },
+		);
 	}
 
 	async function balanceOf(year = 2026) {
@@ -243,21 +249,27 @@ describe("days of additional leave already granted (#2140)", () => {
 			await setDays(admin, 2026, 2.5);
 
 			const read = (year: number) =>
-				severeDisabilityAlreadyGrantedDaysInLeaveYear({
-					organizationId,
-					employeeId: worker.employeeId,
-					year,
-				});
+				severeDisabilityAlreadyGrantedDaysInLeaveYear(
+					{
+						organizationId,
+						employeeId: worker.employeeId,
+						year,
+					},
+					{ database: db },
+				);
 			expect(await read(2026)).toBe(2.5);
 			expect(await read(2025)).toBe(0);
 			// Organization-scoped.
 			const otherOrganizationId = await fixture.createOrganization();
 			expect(
-				await severeDisabilityAlreadyGrantedDaysInLeaveYear({
-					organizationId: otherOrganizationId,
-					employeeId: worker.employeeId,
-					year: 2026,
-				}),
+				await severeDisabilityAlreadyGrantedDaysInLeaveYear(
+					{
+						organizationId: otherOrganizationId,
+						employeeId: worker.employeeId,
+						year: 2026,
+					},
+					{ database: db },
+				),
 			).toBe(0);
 		});
 	});
@@ -410,11 +422,14 @@ describe("days of additional leave already granted (#2140)", () => {
 	}
 
 	function read(actor: SeededEmployee) {
-		return readSevereDisabilityStatus({
-			organizationId,
-			actorUserId: actor.userId,
-			employeeId: worker.employeeId,
-		});
+		return readSevereDisabilityStatus(
+			{
+				organizationId,
+				actorUserId: actor.userId,
+				employeeId: worker.employeeId,
+			},
+			{ database: db },
+		);
 	}
 
 	async function grantedAudit() {

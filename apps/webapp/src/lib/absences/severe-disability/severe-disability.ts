@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db as applicationDatabase } from "@/db";
+import type { db as applicationDatabase } from "@/db";
 import { AuditAction } from "@/lib/audit-logger";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { type Clock, parsePlainDate, plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
@@ -34,8 +34,10 @@ import {
 	updatePeriod,
 } from "./store";
 import {
+	type SevereDisabilityActorScope as Scope,
 	type SevereDisabilityDates,
 	SevereDisabilityRefusal,
+	type SevereDisabilityScope,
 	type SevereDisabilityStatusView,
 } from "./types";
 
@@ -64,27 +66,13 @@ import {
 
 export type SevereDisabilityDatabase = typeof applicationDatabase;
 
+/** The caller's database client (`docs/refs/effect.md`, Database Access); never the global one. */
 export type SevereDisabilityDependencies = {
-	database?: SevereDisabilityDatabase;
+	database: SevereDisabilityDatabase;
 	clock?: Clock;
 };
 
-type Scope = {
-	organizationId: string;
-	/** The acting user; the module resolves their permission itself. */
-	actorUserId: string;
-	employeeId: string;
-};
-
 type DatesInput = { validFrom: string; validUntil: string | null };
-
-/** Whether the user holds the severe disability permission in the organization. */
-export function maySeeSevereDisabilityStatus(
-	input: { organizationId: string; userId: string },
-	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
-): Promise<boolean> {
-	return holdsSevereDisabilityPermission(dependencies.database ?? applicationDatabase, input);
-}
 
 /**
  * The audit entity types a reader of the organization's audit log may not see:
@@ -93,12 +81,9 @@ export function maySeeSevereDisabilityStatus(
  */
 export async function hiddenAuditEntityTypesFor(
 	input: { organizationId: string; userId: string },
-	dependencies: { database?: Pick<DatabaseClient, "select"> } = {},
+	dependencies: { database: Pick<DatabaseClient, "select"> },
 ): Promise<string[]> {
-	const holds = await holdsSevereDisabilityPermission(
-		dependencies.database ?? applicationDatabase,
-		input,
-	);
+	const holds = await holdsSevereDisabilityPermission(dependencies.database, input);
 	return holds ? [] : [SEVERE_DISABILITY_AUDIT_ENTITY_TYPE];
 }
 
@@ -109,9 +94,9 @@ export async function hiddenAuditEntityTypesFor(
  */
 export async function readSevereDisabilityStatus(
 	input: Scope,
-	dependencies: SevereDisabilityDependencies = {},
+	dependencies: SevereDisabilityDependencies,
 ): Promise<SevereDisabilityStatusView | null> {
-	const database = dependencies.database ?? applicationDatabase;
+	const { database } = dependencies;
 	const clock = dependencies.clock ?? systemClock;
 	if (!isUuid(input.employeeId)) return null;
 	if (!(await holdsSevereDisabilityPermission(database, permissionScope(input)))) return null;
@@ -133,7 +118,7 @@ export async function readSevereDisabilityStatus(
 /** Records a new period; valid-from may lie in the past. */
 export async function recordSevereDisabilityPeriod(
 	input: Scope & DatesInput,
-	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
+	dependencies: Pick<SevereDisabilityDependencies, "database">,
 ): Promise<{ id: string }> {
 	const dates = datesOrRefuse(input);
 	return inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
@@ -151,7 +136,7 @@ export async function recordSevereDisabilityPeriod(
 /** Changes a period's dates. */
 export async function changeSevereDisabilityPeriod(
 	input: Scope & DatesInput & { periodId: string },
-	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
+	dependencies: Pick<SevereDisabilityDependencies, "database">,
 ): Promise<void> {
 	const dates = datesOrRefuse(input);
 	await inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
@@ -177,7 +162,7 @@ export async function changeSevereDisabilityPeriod(
 /** Deletes a period. */
 export async function removeSevereDisabilityPeriod(
 	input: Scope & { periodId: string },
-	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
+	dependencies: Pick<SevereDisabilityDependencies, "database">,
 ): Promise<void> {
 	await inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
 		const stored = await periodOrRefuse(tx, { ...scope, periodId: input.periodId });
@@ -198,7 +183,7 @@ export async function removeSevereDisabilityPeriod(
  */
 export async function setSevereDisabilityAlreadyGrantedDays(
 	input: Scope & { leaveYear: number; days: number },
-	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
+	dependencies: Pick<SevereDisabilityDependencies, "database">,
 ): Promise<void> {
 	const { leaveYear, days } = alreadyGrantedOrRefuse(input);
 	await inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
@@ -235,10 +220,10 @@ export async function setSevereDisabilityAlreadyGrantedDays(
  */
 export async function severeDisabilityAlreadyGrantedDaysInLeaveYear(
 	input: { organizationId: string; employeeId: string; year: number },
-	dependencies: { database?: Pick<DatabaseClient, "select"> } = {},
+	dependencies: { database: Pick<DatabaseClient, "select"> },
 ): Promise<number> {
 	if (!isUuid(input.employeeId)) return 0;
-	const stored = await loadAlreadyGranted(dependencies.database ?? applicationDatabase, {
+	const stored = await loadAlreadyGranted(dependencies.database, {
 		organizationId: input.organizationId,
 		employeeId: input.employeeId,
 		leaveYear: input.year,
@@ -254,10 +239,10 @@ export async function severeDisabilityAlreadyGrantedDaysInLeaveYear(
  */
 export async function severeDisabilityPeriodsInLeaveYear(
 	input: { organizationId: string; employeeId: string; year: number },
-	dependencies: { database?: Pick<DatabaseClient, "select"> } = {},
+	dependencies: { database: Pick<DatabaseClient, "select"> },
 ): Promise<Array<SevereDisabilityPeriodDates & { id: string }>> {
 	if (!isUuid(input.employeeId)) return [];
-	const rows = await loadPeriodsBetween(dependencies.database ?? applicationDatabase, {
+	const rows = await loadPeriodsBetween(dependencies.database, {
 		organizationId: input.organizationId,
 		employeeId: input.employeeId,
 		from: `${String(input.year).padStart(4, "0")}-01-01`,
@@ -381,10 +366,10 @@ async function inWriteTransaction<T>(
 	work: (
 		tx: Transaction,
 		audit: Pick<AuditTrail, "record">,
-		scope: { organizationId: string; employeeId: string },
+		scope: SevereDisabilityScope,
 	) => Promise<T>,
 ): Promise<T> {
-	const database = dependencies.database ?? applicationDatabase;
+	const { database } = dependencies;
 	const scope = { organizationId: input.organizationId, employeeId: input.employeeId };
 	try {
 		return await withAuditTrail((audit) =>
@@ -434,7 +419,7 @@ function sqlStateOf(error: unknown): string | undefined {
 export function sequencedAudit(
 	tx: Transaction,
 	audit: Pick<AuditTrail, "record">,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Pick<AuditTrail, "record"> {
 	return {
 		record: async (client, entry) => {

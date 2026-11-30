@@ -10,7 +10,11 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
 import { undoBySequence } from "./audit-replay";
 import { loadUnorderableRecords, recordSequenceOf, type Transaction } from "./store";
-import type { AlreadyGrantedDaysView, AlreadyGrantedHistoryEntry } from "./types";
+import type {
+	AlreadyGrantedDaysView,
+	AlreadyGrantedHistoryEntry,
+	SevereDisabilityScope as Scope,
+} from "./types";
 
 /*
  * The only reads and writes of `employee_severe_disability_already_granted` (#2140). Every query
@@ -19,7 +23,6 @@ import type { AlreadyGrantedDaysView, AlreadyGrantedHistoryEntry } from "./types
  */
 
 type Reader = Pick<DatabaseClient, "select">;
-type Scope = { organizationId: string; employeeId: string };
 
 export type StoredAlreadyGrantedDays = { id: string; leaveYear: number; days: number };
 

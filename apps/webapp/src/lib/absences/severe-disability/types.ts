@@ -5,6 +5,12 @@ import type { SevereDisabilityNotRestoredReason } from "@/db/schema/severe-disab
  * the vacation settings UI renders these views and words these refusals.
  */
 
+/** One employee's record in one organization: what every read and write is scoped by. */
+export type SevereDisabilityScope = { organizationId: string; employeeId: string };
+
+/** The scope of an operation for an acting user; the module resolves their permission itself. */
+export type SevereDisabilityActorScope = SevereDisabilityScope & { actorUserId: string };
+
 /** Dates as `YYYY-MM-DD`; `validUntil` is the last eligible day, null while open-ended. */
 export type SevereDisabilityDates = { validFrom: string; validUntil: string | null };
 

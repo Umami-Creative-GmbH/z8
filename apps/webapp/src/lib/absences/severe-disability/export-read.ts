@@ -6,6 +6,7 @@ import { severeDisabilityLeaveReview } from "@/db/schema/severe-disability";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadAlreadyGrantedForExport } from "./already-granted-store";
 import { loadPeriodsForExport } from "./store";
+import type { SevereDisabilityScope } from "./types";
 
 /*
  * The severe disability module's read for the personal data export (#2138).
@@ -27,7 +28,7 @@ export type SevereDisabilityExportRow = {
 /** Every period of the employee, oldest first; scoped to the organization and the employee. */
 export async function readSevereDisabilityForExport(
 	database: Pick<DatabaseClient, "select">,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Promise<SevereDisabilityExportRow[]> {
 	const rows = await loadPeriodsForExport(database, scope);
 	return rows.map((row) => ({
@@ -61,7 +62,7 @@ export type SevereDisabilityLeaveReviewExportRow = {
  */
 export async function readSevereDisabilityLeaveReviewsForExport(
 	database: Pick<DatabaseClient, "select">,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Promise<SevereDisabilityLeaveReviewExportRow[]> {
 	const rows = await database
 		.select()
@@ -107,7 +108,7 @@ export type SevereDisabilityAlreadyGrantedExportRow = {
  */
 export async function readSevereDisabilityAlreadyGrantedForExport(
 	database: Pick<DatabaseClient, "select">,
-	scope: { organizationId: string; employeeId: string },
+	scope: SevereDisabilityScope,
 ): Promise<SevereDisabilityAlreadyGrantedExportRow[]> {
 	const rows = await loadAlreadyGrantedForExport(database, scope);
 	return rows.map((row) => ({
