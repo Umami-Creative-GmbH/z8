@@ -510,7 +510,8 @@ Sundays. The holiday rule is the statutory window, an own window of 2 to 366 cal
 holiday included; the statute names no longest one, a year keeps the days read bounded), or no
 replacement day, which drops the holiday obligation only: a worked Sunday, also one that is a
 holiday, still needs its own, and the Sunday window never changes. The rules live in
-`lib/work-policy/collective-arrangement.ts` and in a database check. Presets carry no arrangement; a
+`lib/work-policy/collective-arrangement.ts` and in a database check, also the reference's form: one line,
+at most 500 code points, single spaces and no control character. Presets carry no arrangement; a
 duplicated policy and a version that does not touch it keep it.
 It **covers** an employee on a day when the effective contract of that day (the batch loader, never a
 read of the policy tables) resolves to that version with regulations enabled and not

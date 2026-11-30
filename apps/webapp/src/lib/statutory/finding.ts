@@ -47,7 +47,7 @@ export interface StatutoryFindingAdminDetail {
 	readonly amountsCents?: Readonly<Record<string, number>>;
 	readonly hourlyWageCents?: number;
 	readonly externalEarningsCents?: number;
-	readonly facts?: Readonly<Record<string, string | number | boolean | null>>;
+	readonly facts?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
 }
 
 /**

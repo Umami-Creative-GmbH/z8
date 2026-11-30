@@ -15,6 +15,7 @@ import {
 	collectiveArrangementOf,
 	collectiveArrangementSectorFloors,
 } from "@/lib/work-policy/collective-arrangement";
+import { loadWorkPoliciesForExport } from "@/lib/work-policy/policy-queries";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
 
@@ -94,8 +95,11 @@ describe("§ 12 collective arrangements of a work policy (PostgreSQL)", () => {
 		});
 	}
 
-	async function created(collectiveArrangement: CollectiveArrangement | null = ARRANGEMENT) {
-		const result = await create(collectiveArrangement);
+	async function created(
+		collectiveArrangement: CollectiveArrangement | null = ARRANGEMENT,
+		name?: string,
+	) {
+		const result = await create(collectiveArrangement, name);
 		if (!result.success) throw new Error(result.error);
 		return result.data;
 	}
@@ -105,6 +109,18 @@ describe("§ 12 collective arrangements of a work policy (PostgreSQL)", () => {
 		if (!result.success || !result.data?.regulation) throw new Error("no regulation");
 		return collectiveArrangementOf(result.data.regulation);
 	}
+
+	it("saves every reference it accepts as one line the database takes", async () => {
+		for (const [name, entered, stored] of [
+			["tabs and lines", "\tTV 1\r\n\tTV\u00a02\u2028", "TV 1 TV 2"],
+			["control characters", "TV\u0000 1\u0085", "TV 1"],
+			["astral", "\u{1F3E5}".repeat(500), "\u{1F3E5}".repeat(500)],
+			["spaced out", `TV${" ".repeat(600)}1`, "TV 1"],
+		] as const) {
+			const policy = await created({ ...ARRANGEMENT, reference: entered }, name);
+			expect((await arrangementOf(policy.id))?.reference).toBe(stored);
+		}
+	});
 
 	it("saves the arrangement with a trimmed reference, and none by default", async () => {
 		const policy = await created({ ...ARRANGEMENT, reference: "  TVöD-K\n§ 6.1 " });
@@ -182,6 +198,32 @@ describe("§ 12 collective arrangements of a work policy (PostgreSQL)", () => {
 		expect(cleared.success).toBe(true);
 		expect(await arrangementOf(policy.id)).toBeNull();
 		expect(await arrangementOf(copy.data.id)).toEqual(ARRANGEMENT);
+	});
+
+	it("is exported with the version in force on the export's date, and null without one", async () => {
+		const policy = await created();
+		const plain = await created(null, "Plain");
+		const later: CollectiveArrangement = {
+			reference: "TV Kino 2035",
+			sector: "cinema",
+			minFreeSundays: 6,
+			holidayRule: "none",
+			holidayWindowDays: null,
+		};
+		const published = await publishWorkPolicyVersion({
+			policyId: policy.id,
+			effectiveFromDate: "2035-07-01",
+			data: { regulation: { breakRules: [], collectiveArrangement: later } },
+		});
+		if (!published.success) throw new Error(published.error);
+		const exported = async (asOfDate: string) =>
+			Object.fromEntries(
+				(
+					await loadWorkPoliciesForExport(db, harness.organizationId as string, asOfDate)
+				).regulations.map((regulation) => [regulation.policyId, regulation.collectiveArrangement]),
+			);
+		expect(await exported("2035-06-30")).toEqual({ [policy.id]: ARRANGEMENT, [plain.id]: null });
+		expect(await exported("2035-07-01")).toEqual({ [policy.id]: later, [plain.id]: null });
 	});
 
 	it("is judged by Scheduling and the review inbox once saved and assigned, and by a later version only from its date", async () => {
@@ -307,6 +349,42 @@ describe("§ 12 collective arrangements of a work policy (PostgreSQL)", () => {
 		}
 		expect(await accepts("TV", "transport", 10, "none", null)).toBe(true);
 		expect(await accepts("TV", "transport", 10, "own_window", 366)).toBe(true);
+		// The reference: one line of at most 500 code points, as the writer stores it.
+		const reference = (value: string) => accepts(value, "transport", 10, "statutory", null);
+		expect(await reference("TV")).toBe(true);
+		expect(await reference("TVöD-K § 6.1")).toBe(true);
+		expect(await reference("\u{1F3E5}".repeat(500))).toBe(true);
+		for (const value of [
+			"",
+			"\t",
+			"TV\t1",
+			"TV 1\nTV 2",
+			"TV 1\r\nTV 2",
+			"\nTV",
+			"TV\n",
+			" TV",
+			"TV ",
+			"TV  1",
+			// Unicode white space and line breaks, also those PostgreSQL's locale does not know.
+			"\u000b",
+			"\u0085",
+			"\u00a0",
+			"\u1680",
+			"\u2003",
+			"\u2028",
+			"\u2029",
+			"\u202f",
+			"\u205f",
+			"\u3000",
+			"\ufeff",
+			"TV\u00a01",
+			"TV\u20281",
+			"TV\u0085",
+			"a".repeat(501),
+			"\u{1F3E5}".repeat(501),
+		]) {
+			expect([value, await reference(value)]).toEqual([value, false]);
+		}
 		for (const columns of [
 			[null, "transport", 10, "statutory", null],
 			["  ", "transport", 10, "statutory", null],

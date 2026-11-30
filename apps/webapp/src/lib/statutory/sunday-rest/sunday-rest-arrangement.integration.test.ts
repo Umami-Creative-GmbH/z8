@@ -413,7 +413,7 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 			const record = await acknowledge(org, hr, finding);
 			expect(record.metadata).toMatchObject({
 				legalReference: expect.stringContaining("§ 12 Satz 1 Nr."),
-				arrangements: "TV Hospital 2025",
+				arrangements: ["TV Hospital 2025"],
 			});
 		}
 		expect(await status()).toEqual(["current", "current"]);
@@ -441,7 +441,7 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 		await workSundays(org, worker, 43);
 		const [finding] = await review(org, ANNUAL);
 		if (!finding) throw new Error("no finding");
-		expect(finding.adminDetail?.facts?.arrangements).toBe("TV Hospital 2025");
+		expect(finding.adminDetail?.facts?.arrangements).toEqual(["TV Hospital 2025"]);
 		const restricted = JSON.stringify([
 			redactStatutoryFinding(finding, "restricted"),
 			await schedule(org, ANNUAL, [worker]),

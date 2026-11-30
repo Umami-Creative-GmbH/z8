@@ -220,23 +220,15 @@ function yearsOf(window: SundayRestEvaluationRequest["window"]): number[] {
 	return years;
 }
 
-/** Never part of a reference: `collectiveArrangementColumns` stores it as one line. */
-const ARRANGEMENT_SEPARATOR = "\n";
-
 interface Base {
 	readonly organizationId: string;
 	readonly employeeId: string;
 }
 
-/** Arrangement references as one admin fact; the org-admin views split them again. */
-function joinedArrangements(references: readonly string[]): string | null {
-	return references.length > 0 ? references.join(ARRANGEMENT_SEPARATOR) : null;
-}
-
-/** The references `joinedArrangements` joined, from a finding's admin detail. */
-export function sundayRestArrangementsOf(finding: StatutoryFinding): string[] {
-	const joined = finding.adminDetail?.facts?.arrangements;
-	return typeof joined === "string" ? joined.split(ARRANGEMENT_SEPARATOR) : [];
+/** The references of the § 12 arrangements a finding rests on, from its admin detail. */
+export function sundayRestArrangementsOf(finding: StatutoryFinding): readonly string[] {
+	const references = finding.adminDetail?.facts?.arrangements;
+	return Array.isArray(references) ? references : [];
 }
 
 function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRestFinding | null {
@@ -276,7 +268,7 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 				sundaysInYear: judgement.sundaysInYear,
 				freeSundays: judgement.freeSundays,
 				unknownSundays: judgement.unknownSundays,
-				arrangements: joinedArrangements(judgement.arrangements),
+				arrangements: judgement.arrangements,
 			},
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
@@ -326,7 +318,7 @@ function replacementFinding(base: Base, judgement: ReplacementJudgement): Sunday
 				windowDays: judgement.windowDays,
 				windowStart: judgement.window.start,
 				windowEndExclusive: judgement.window.endExclusive,
-				arrangements: joinedArrangements(judgement.arrangement ? [judgement.arrangement] : []),
+				arrangements: judgement.arrangement ? [judgement.arrangement] : [],
 			},
 		},
 		// What the decision rests on: the worked day, its window (an arrangement counts by the days it

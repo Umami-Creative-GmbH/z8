@@ -14,6 +14,7 @@ import {
 	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
+import { sundayRestArrangementsOf } from "./monitor";
 import { judgeSundayRestReviewFindings } from "./views";
 
 export type SundayRestAcknowledgementRefusal =
@@ -77,7 +78,7 @@ export async function acknowledgeSundayRestFinding(
 			workableSundays: finding.summary.limit?.value ?? null,
 			// The legal basis it was reviewed under. For the record: a review follows the figures.
 			legalReference: finding.legalReference,
-			arrangements: finding.adminDetail?.facts?.arrangements ?? null,
+			arrangements: sundayRestArrangementsOf(finding),
 			// What an annual review documents: a worked Sunday beyond these makes it stale.
 			...review,
 		},

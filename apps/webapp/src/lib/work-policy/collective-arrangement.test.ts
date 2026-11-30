@@ -17,13 +17,24 @@ const refusal = (overrides: Partial<CollectiveArrangement>) =>
 	collectiveArrangementRefusals(arrangement(overrides))[0]?.refusal ?? null;
 
 describe("collectiveArrangementRefusals (§ 12 ArbZG)", () => {
-	it.each(["", "   "])("requires a reference (%j)", (reference) => {
-		expect(collectiveArrangementRefusals(arrangement({ reference }))).toEqual([
-			expect.objectContaining({
-				field: "reference",
-				refusal: "collective_arrangement_reference_required",
-			}),
-		]);
+	it.each(["", "   ", "\t", "\n", "\u00a0\u2028", "\u0000\u0085"])(
+		"requires a reference (%j)",
+		(reference) => {
+			expect(collectiveArrangementRefusals(arrangement({ reference }))).toEqual([
+				expect.objectContaining({
+					field: "reference",
+					refusal: "collective_arrangement_reference_required",
+				}),
+			]);
+		},
+	);
+
+	it("counts the stored reference's code points, at most 500", () => {
+		expect(refusal({ reference: "\u{1F3E5}".repeat(500) })).toBeNull();
+		expect(refusal({ reference: `TV${"\n".repeat(600)}1` })).toBeNull();
+		for (const reference of ["a".repeat(501), "\u{1F3E5}".repeat(501)]) {
+			expect(refusal({ reference })).toBe("collective_arrangement_reference_required");
+		}
 	});
 
 	it("requires a known sector", () => {

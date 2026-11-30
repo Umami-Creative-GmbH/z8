@@ -2,6 +2,7 @@
 -- All five columns are NULL without one. With one, the reference, sector, agreed minimum of free
 -- Sundays and holiday rule are required: the minimum between the sector's floor (§ 12 Satz 1 Nr. 1;
 -- any other sector keeps 15) and 15, and a number of days only for a holiday window of its own.
+-- The reference is one line: no control character and no white space but single spaces between words.
 ALTER TABLE "work_policy_regulation" ADD COLUMN IF NOT EXISTS "collective_arrangement_reference" text;
 --> statement-breakpoint
 ALTER TABLE "work_policy_regulation" ADD COLUMN IF NOT EXISTS "collective_arrangement_sector" text;
@@ -25,7 +26,9 @@ ALTER TABLE "work_policy_regulation" ADD CONSTRAINT "work_policy_regulation_coll
 			"collective_arrangement_reference", "collective_arrangement_sector",
 			"collective_arrangement_min_free_sundays", "collective_arrangement_holiday_rule"
 		) = 0
-		AND length(btrim("collective_arrangement_reference")) BETWEEN 1 AND 500
+		AND char_length("collective_arrangement_reference") BETWEEN 1 AND 500
+		AND "collective_arrangement_reference" !~ '[\u0000-\u001F\u007F-\u00A0\u1680\u2000-\u200A\u2028\u2029\u202F\u205F\u3000\uFEFF]'
+		AND "collective_arrangement_reference" !~ '^ | $|  '
 		AND "collective_arrangement_min_free_sundays" <= 15
 		AND "collective_arrangement_min_free_sundays" >= CASE "collective_arrangement_sector"
 			WHEN 'public_order' THEN 10

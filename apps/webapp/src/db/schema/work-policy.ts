@@ -16,6 +16,7 @@ import {
 	uuid,
 } from "drizzle-orm/pg-core";
 import {
+	ARRANGEMENT_REFERENCE_BREAKS,
 	type CollectiveArrangementHolidayRule,
 	type CollectiveArrangementSector,
 	collectiveArrangementSectorFloors,
@@ -326,7 +327,9 @@ const collectiveArrangementCheckSql = sql.raw(`
 			"collective_arrangement_reference", "collective_arrangement_sector",
 			"collective_arrangement_min_free_sundays", "collective_arrangement_holiday_rule"
 		) = 0
-		AND length(btrim("collective_arrangement_reference")) BETWEEN 1 AND ${MAX_ARRANGEMENT_REFERENCE_LENGTH}
+		AND char_length("collective_arrangement_reference") BETWEEN 1 AND ${MAX_ARRANGEMENT_REFERENCE_LENGTH}
+		AND "collective_arrangement_reference" !~ '[${ARRANGEMENT_REFERENCE_BREAKS}]'
+		AND "collective_arrangement_reference" !~ '^ | $|  '
 		AND "collective_arrangement_min_free_sundays" <= ${MAX_AGREED_FREE_SUNDAYS}
 		AND "collective_arrangement_min_free_sundays" >= CASE "collective_arrangement_sector"
 			${Object.entries(collectiveArrangementSectorFloors)

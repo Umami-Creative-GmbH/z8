@@ -62,7 +62,23 @@ export const MAX_AGREED_FREE_SUNDAYS = 15;
 export const MIN_HOLIDAY_WINDOW_DAYS = 2;
 /** § 12 sets no longest compensation period; a year keeps the days a judgement reads bounded. */
 export const MAX_HOLIDAY_WINDOW_DAYS = 366;
+/** In code points of the stored reference, as PostgreSQL counts them. */
 export const MAX_ARRANGEMENT_REFERENCE_LENGTH = 500;
+
+/**
+ * What a stored reference never holds, as the inside of a regex bracket that JavaScript and
+ * PostgreSQL read alike: control characters and all white space but the plain space, line breaks
+ * included. Spelled out because `\s` is another set in each, and in PostgreSQL the locale's.
+ */
+export const ARRANGEMENT_REFERENCE_BREAKS =
+	"\\u0000-\\u001F\\u007F-\\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF";
+
+const referenceBreaks = new RegExp(`[ ${ARRANGEMENT_REFERENCE_BREAKS}]+`, "g");
+
+/** The reference as stored: one line of words separated by single spaces. */
+function canonicalReference(reference: string): string {
+	return reference.replace(referenceBreaks, " ").trim();
+}
 
 export interface CollectiveArrangement {
 	/** The collective agreement (or works agreement based on one) it rests on. */
@@ -110,7 +126,7 @@ export function collectiveArrangementRefusals(
 	) => refusals.push({ field, refusal, message });
 	const { reference, sector, minFreeSundays, holidayRule, holidayWindowDays } = arrangement;
 
-	const length = reference.trim().length;
+	const { length } = [...canonicalReference(reference)];
 	if (length === 0 || length > MAX_ARRANGEMENT_REFERENCE_LENGTH) {
 		refuse(
 			"reference",
@@ -197,12 +213,12 @@ export function collectiveArrangementOf(
 	};
 }
 
-/** The columns that store an arrangement, or its absence. The reference is kept as one line. */
+/** The columns that store an arrangement, or its absence. */
 export function collectiveArrangementColumns(
 	arrangement: CollectiveArrangement | null,
 ): CollectiveArrangementColumns {
 	return {
-		collectiveArrangementReference: arrangement?.reference.trim().replace(/\s+/g, " ") ?? null,
+		collectiveArrangementReference: arrangement ? canonicalReference(arrangement.reference) : null,
 		collectiveArrangementSector: arrangement?.sector ?? null,
 		collectiveArrangementMinFreeSundays: arrangement?.minFreeSundays ?? null,
 		collectiveArrangementHolidayRule: arrangement?.holidayRule ?? null,
