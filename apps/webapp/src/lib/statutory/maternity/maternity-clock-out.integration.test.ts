@@ -3,7 +3,7 @@
  * the clock-out answers with a neutral warning: that the work conflicts with a work restriction,
  * and the operative limit, never the law, a rule, the record kind or its reason.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { runtime } from "@/lib/effect/runtime";
 import { checkComplianceAfterClockOut } from "@/lib/time-tracking/clock-out-effects";
@@ -15,6 +15,21 @@ import {
 } from "@/test/statutory-fixtures";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { recordMaternityWorkBan } from "./protection-records";
+import { recordOwnWillingness } from "./willingness-events";
+
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 vi.mock("@/lib/effect/runtime", async () => {
 	const { Layer } = await import("effect");
@@ -41,6 +56,9 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		org = await fx.organization("a");
 		owner = await fx.employee(org, "owner", { role: "admin" });
 		await fx.membership(org, owner, "owner");
+	});
+	afterEach(() => {
+		clock.now = null;
 	});
 	afterAll(async () => {
 		try {
@@ -104,5 +122,53 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		const employee = await fx.employee(org, "unprotected");
 		const { warnings } = await clockOut(employee, "2027-03-04", "09:00", 150);
 		expect(warnings.filter((warning) => warning.type === "work_restriction")).toEqual([]);
+	});
+
+	it("warns in a waivable period as in a mandatory one, unless she was willing (#2116)", async () => {
+		const employee = await fx.employee(org, "declaring");
+		const record = await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "waivable",
+			startsOn: "2027-03-03",
+			endsOn: "2027-04-20",
+		});
+		const write = (at: string, eventKind: "declaration" | "revocation") => {
+			clock.now = at;
+			return recordOwnWillingness(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: employee.userId,
+				recordId: record.id,
+				eventKind,
+			});
+		};
+		const restrictions = async (date: string) => {
+			const { work, warnings } = await clockOut(employee, date, "09:00", 120);
+			const { rows } = await admin.query("select id from work_period where id = $1", [work.id]);
+			expect(rows).toHaveLength(1);
+			expect(JSON.stringify(warnings)).not.toMatch(REVEALING);
+			expect(JSON.stringify(warnings)).not.toMatch(/willing|revo/i);
+			return warnings.filter((warning) => warning.type === "work_restriction");
+		};
+		const warned = [
+			{
+				type: "work_restriction",
+				message:
+					"This work conflicts with a work restriction: no work may be planned in this period.",
+				actualValue: 120,
+				limitValue: 0,
+				severity: "violation",
+			},
+		];
+		expect(await restrictions("2027-03-04")).toEqual(warned);
+		await write("2027-03-05T07:00:00Z", "declaration");
+		expect(await restrictions("2027-03-05")).toEqual([]);
+		// Revoked at 10:00, in the middle of 09:00–11:00: the whole work is given, not the part after.
+		await write("2027-03-06T09:00:00Z", "revocation");
+		expect(await restrictions("2027-03-06")).toEqual(warned);
+		expect(await restrictions("2027-03-05")).toEqual([]);
+		expect(await restrictions("2027-03-07")).toEqual(warned);
 	});
 });

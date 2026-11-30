@@ -1051,4 +1051,40 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			]);
 		}
 	});
+
+	it("exports the willingness declarations and revocations in both exports (#2116)", async () => {
+		await admin.query(
+			`with record as (
+			   insert into employee_maternity_protection
+			     (organization_id, employee_id, record_kind, work_ban_kind, starts_on, ends_on,
+			      created_at, created_by)
+			   values ($1, $2, 'work_ban', 'waivable', '2027-06-01', '2027-07-12',
+			           '2027-05-01T09:00:00Z', 't811e-olga')
+			   returning id)
+			 insert into employee_maternity_willingness_event
+			   (organization_id, employee_id, protection_record_id, event_kind, provenance,
+			    effective_at, recorded_at, recorded_by)
+			 select $1, $2::uuid, id, event.kind, 'org_admin_attestation', event.effective_at::timestamptz,
+			        '2027-05-03T09:00:00Z', 't811e-olga'
+			 from record, (values (1, 'declaration', '2027-05-02T09:00:00Z'),
+			                      (2, 'revocation', '2027-06-10T09:00:00Z'))
+			   as event (position, kind, effective_at)
+			 order by event.position`,
+			[ORG, ids.ada],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			const common = {
+				period_starts_on: "2027-06-01",
+				period_ends_on: "2027-07-12",
+				provenance: "org_admin_attestation",
+				recorded_at: "2027-05-03T09:00:00Z",
+				recorded_by: "Olga Owner",
+			};
+			expect(table(collected, "maternity_willingness_events"), kind).toEqual([
+				{ ...common, event_kind: "declaration", effective_at: "2027-05-02T09:00:00Z" },
+				{ ...common, event_kind: "revocation", effective_at: "2027-06-10T09:00:00Z" },
+			]);
+		}
+	});
 });

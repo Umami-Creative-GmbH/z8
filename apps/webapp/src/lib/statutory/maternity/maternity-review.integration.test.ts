@@ -3,7 +3,7 @@
  * shift in a work-ban period breaks (rule, legal reference, recorded work too) in Reviews &
  * Conflicts and the Compliance Command Center counts; it cannot be acknowledged.
  */
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -17,6 +17,21 @@ import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../revie
 import { youthSeed } from "../youth/testing/youth-seed";
 import { maternityScheduleContributor } from "./maternity-contributor";
 import { recordMaternityWorkBan } from "./protection-records";
+import { recordOwnWillingness } from "./willingness-events";
+
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 const NOW = parseInstant("2027-03-01T09:00:00Z");
 
@@ -33,6 +48,9 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 		org = await fx.organization("a");
 		owner = await fx.employee(org, "owner", { role: "admin" });
 		await fx.membership(org, owner, "owner");
+	});
+	afterEach(() => {
+		clock.now = null;
 	});
 	afterAll(fx.cleanup);
 
@@ -127,5 +145,58 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 		// Any judged day the work touches reports the same minutes, also far from the period.
 		expect(await judge("2027-02-22", "2027-02-23")).toEqual(expected);
 		expect(await judge("2027-02-26", "2027-02-27")).toEqual([]);
+	});
+
+	it("lists a published future shift once willingness is revoked, work before it never (#2116)", async () => {
+		const employee = await fx.employee(org, "willing");
+		const subareaId = await seed.subarea(org, owner);
+		const published = await seed.shift(org, employee, {
+			subareaId,
+			creatorUserId: owner.userId,
+			date: "2027-03-03",
+			startTime: "08:00",
+			endTime: "12:00",
+			status: "published",
+		});
+		const record = await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "waivable",
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-02",
+		});
+		const items = async () =>
+			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW })).items
+				.filter((item) => item.reviewDomain === "maternity_protection")
+				.map((item) => [item.subjectKey, item.legalReference, item.acknowledgeable]);
+		const write = (at: string, eventKind: "declaration" | "revocation") => {
+			clock.now = at;
+			return recordOwnWillingness(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: employee.userId,
+				recordId: record.id,
+				eventKind,
+			});
+		};
+		const finding = [`shift:${published}`, "§ 3 Abs. 1, 5 MuSchG", false];
+		expect(await items()).toEqual([finding]);
+
+		await write("2027-02-24T09:00:00Z", "declaration");
+		// Worked while willing, the day before she revokes.
+		await seed.work(org, employee, "2027-02-27", "09:00", 60);
+		expect(await items()).toEqual([]);
+
+		await write("2027-02-28T09:00:00Z", "revocation");
+		expect(await items()).toEqual([finding]);
+		const { rows } = await admin.query("select status from shift where id = $1", [published]);
+		expect(rows).toEqual([{ status: "published" }]);
+
+		// Work after the revocation is found beside it, the earlier work still is not.
+		const after = await seed.work(org, employee, "2027-02-28", "11:00", 60);
+		expect((await items()).map(([subject]) => subject).sort()).toEqual(
+			[`shift:${published}`, `work:${after.id}`].sort(),
+		);
 	});
 });

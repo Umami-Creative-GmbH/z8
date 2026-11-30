@@ -17,17 +17,21 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import type { MaternityWorkBanKind } from "@/lib/statutory/maternity/protection-record-kinds";
 import type { MaternityProtectionRecordView } from "@/lib/statutory/maternity/protection-records";
+import { MaternityWillingnessSection } from "./maternity-willingness-section";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
 
 /**
  * Maternity protection records (#2115). `employee`: an org admin records and voids an employee's
- * mandatory work-ban periods (dates only: no note, no reason, no health detail). `self`: the
- * employee reads her own records; nothing when she has none.
+ * work-ban periods (dates only: no note, no reason, no health detail) and attests willingness in a
+ * waivable one (#2116). `self`: the employee reads her own records and declares or revokes her
+ * willingness; nothing when she has none.
  */
 type MaternityProtectionCardProps =
 	| { readonly view: "employee"; readonly organizationId: string; readonly employeeId: string }
@@ -77,8 +81,8 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 				<CardDescription>
 					{props.view === "self"
 						? t(
-								"settings.maternityProtection.selfDescription",
-								"Your recorded protection periods. No work can be planned for you in a work-ban period.",
+								"settings.maternityProtection.selfDescriptionWaivable",
+								"Your recorded protection periods. No work can be planned for you in a work-ban period, unless it is waivable and you declare that you are willing to work.",
 							)
 						: t(
 								"settings.maternityProtection.description",
@@ -125,6 +129,15 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 										organizationId={props.organizationId}
 										employeeId={props.employeeId}
 										recordId={record.id}
+									/>
+								) : null}
+								{record.willingness && !record.voidedAt ? (
+									<MaternityWillingnessSection
+										view={props.view}
+										employeeId={props.employeeId}
+										recordId={record.id}
+										willingness={record.willingness}
+										queryKey={queryKey(props.view, props.organizationId, props.employeeId)}
 									/>
 								) : null}
 							</li>
@@ -203,12 +216,12 @@ function RecordWorkBanForm({
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const mutation = useMutation({
-		mutationFn: async (value: { startsOn: string; endsOn: string }) => {
-			const result = await recordMaternityWorkBanAction({
-				employeeId,
-				banKind: "mandatory",
-				...value,
-			});
+		mutationFn: async (value: {
+			banKind: MaternityWorkBanKind;
+			startsOn: string;
+			endsOn: string;
+		}) => {
+			const result = await recordMaternityWorkBanAction({ employeeId, ...value });
 			if (!result.success) throw new Error(actionErrorMessage(t, result));
 		},
 		onSuccess: () => {
@@ -221,7 +234,7 @@ function RecordWorkBanForm({
 		onError: (error) => toast.error(error.message),
 	});
 	const form = useForm({
-		defaultValues: { startsOn: "", endsOn: "" },
+		defaultValues: { banKind: "mandatory" as MaternityWorkBanKind, startsOn: "", endsOn: "" },
 		onSubmit: async ({ value }) => {
 			// A refusal is shown by onError; the form keeps what was entered.
 			await mutation.mutateAsync(value).catch(() => undefined);
@@ -238,17 +251,50 @@ function RecordWorkBanForm({
 			}}
 		>
 			<p className="font-medium text-sm">
-				{t("settings.maternityProtection.form.title", "Record a mandatory work-ban period")}
+				{t("settings.maternityProtection.form.workBanTitle", "Record a work-ban period")}
 			</p>
-			<div className="flex gap-2 rounded-md bg-muted/50 p-2 text-muted-foreground text-xs">
-				<IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-				<p>
-					{t(
-						"settings.maternityProtection.form.guidance",
-						"Enter the effective dates only; Z8 computes no period. Statutory guidance: after the birth 8 weeks, or 12 weeks after a premature or multiple birth, plus the days of the protection period before the birth that an early delivery cut short. A total ban by a medical certificate covers the dates it names. To correct a date, void the period and record a new one.",
-					)}
-				</p>
-			</div>
+			<form.Field name="banKind">
+				{(field) => (
+					<>
+						<RadioGroup
+							aria-label={t("settings.maternityProtection.form.banKind", "Kind of work ban")}
+							value={field.state.value}
+							onValueChange={(value) =>
+								field.handleChange(value === "waivable" ? "waivable" : "mandatory")
+							}
+						>
+							<Label className="flex items-center gap-2 font-normal">
+								<RadioGroupItem value="mandatory" />
+								{t(
+									"settings.maternityProtection.form.mandatory",
+									"Mandatory: no work may be planned",
+								)}
+							</Label>
+							<Label className="flex items-center gap-2 font-normal">
+								<RadioGroupItem value="waivable" />
+								{t(
+									"settings.maternityProtection.form.waivable",
+									"Waivable: work may be planned while the employee is willing",
+								)}
+							</Label>
+						</RadioGroup>
+						<div className="flex gap-2 rounded-md bg-muted/50 p-2 text-muted-foreground text-xs">
+							<IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+							<p>
+								{field.state.value === "mandatory"
+									? t(
+											"settings.maternityProtection.form.guidance",
+											"Enter the effective dates only; Z8 computes no period. Statutory guidance: after the birth 8 weeks, or 12 weeks after a premature or multiple birth, plus the days of the protection period before the birth that an early delivery cut short. A total ban by a medical certificate covers the dates it names. To correct a date, void the period and record a new one.",
+										)
+									: t(
+											"settings.maternityProtection.form.waivableGuidance",
+											"Enter the effective dates only; Z8 computes no period and does not record which case applies. Statutory guidance: 6 weeks before the expected birth, up to the day of birth; after a pregnancy loss 2, 6 or 8 weeks from the 13th, 17th or 20th week. No work may be planned until the employee declares that she is willing; she can revoke at any time. To correct a date, void the period and record a new one, which needs a new declaration.",
+										)}
+							</p>
+						</div>
+					</>
+				)}
+			</form.Field>
 			<div className="grid gap-3 sm:grid-cols-2">
 				<form.Field name="startsOn">
 					{(field) => (

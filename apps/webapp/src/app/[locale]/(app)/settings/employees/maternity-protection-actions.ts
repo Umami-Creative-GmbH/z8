@@ -2,10 +2,14 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
+import { NotFoundError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
-import { recordableMaternityWorkBanKinds } from "@/lib/statutory/maternity/protection-record-kinds";
+import {
+	maternityWillingnessEventKinds,
+	maternityWorkBanKinds,
+} from "@/lib/statutory/maternity/protection-record-kinds";
 import {
 	listMaternityProtectionRecords,
 	type MaternityProtectionRecordView,
@@ -13,10 +17,16 @@ import {
 	voidMaternityProtectionRecord,
 } from "@/lib/statutory/maternity/protection-records";
 import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
+import {
+	attestWillingness,
+	recordOwnWillingness,
+} from "@/lib/statutory/maternity/willingness-events";
 
 // Maternity protection records (#2115, spec #2058). Org admins create, void and read an employee's
-// records; the employee reads her own. Inputs are effective dates only: strict schemas refuse a
-// note, a reason or any health detail. The records module audits each write in its transaction.
+// records; the employee reads her own. She declares and revokes her willingness to work in a waivable
+// period herself, org admins attest it (#2116). Inputs are effective dates and times only: strict
+// schemas refuse a note, a reason or any health detail. The modules audit each write in its
+// transaction.
 
 const uuidSchema = z.uuid("Invalid identifier");
 const isoDateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Expected YYYY-MM-DD date");
@@ -44,7 +54,7 @@ export const recordMaternityWorkBanAction = organizationAction(
 		requires: "orgAdmin",
 		schema: z.strictObject({
 			employeeId: uuidSchema,
-			banKind: z.enum(recordableMaternityWorkBanKinds),
+			banKind: z.enum(maternityWorkBanKinds),
 			startsOn: isoDateSchema,
 			endsOn: isoDateSchema,
 		}),
@@ -81,4 +91,61 @@ export const listOwnMaternityProtectionRecordsAction = organizationAction(
 			listMaternityProtectionRecords(db, { organizationId, employeeId: employee.id }),
 		);
 	},
+);
+
+/** The signed-in employee declares or revokes for her own waivable period, effective now. */
+export const recordOwnWillingnessAction = organizationAction(
+	{
+		name: "maternityProtection.recordOwnWillingness",
+		requires: "member",
+		schema: z.strictObject({
+			recordId: uuidSchema,
+			eventKind: z.enum(maternityWillingnessEventKinds),
+		}),
+	},
+	({ actor, organizationId, input }) => {
+		const employee = actor.employee;
+		if (!employee) {
+			return Effect.fail(
+				new NotFoundError({ message: "Record not found", entityType: "statutory_context" }),
+			);
+		}
+		return storeStep("maternityProtection.recordOwnWillingness", (db) =>
+			recordOwnWillingness(db, {
+				organizationId,
+				employeeId: employee.id,
+				actorUserId: actor.userId,
+				...input,
+			}),
+		);
+	},
+);
+
+/** An org admin attests the employee's declaration or revocation; without a time, effective now. */
+export const attestWillingnessAction = organizationAction(
+	{
+		name: "maternityProtection.attestWillingness",
+		requires: "orgAdmin",
+		schema: z.strictObject({
+			employeeId: uuidSchema,
+			recordId: uuidSchema,
+			eventKind: z.enum(maternityWillingnessEventKinds),
+			/** In the organization's timezone. */
+			effectiveAt: z
+				.strictObject({
+					date: isoDateSchema,
+					time: z.string().regex(/^\d{2}:\d{2}$/, "Expected HH:mm time"),
+				})
+				.optional(),
+		}),
+	},
+	({ actor, organizationId, input: { effectiveAt, ...input } }) =>
+		storeStep("maternityProtection.attestWillingness", (db) =>
+			attestWillingness(db, {
+				organizationId,
+				actorUserId: actor.userId,
+				...input,
+				effectiveAt: effectiveAt ?? null,
+			}),
+		),
 );

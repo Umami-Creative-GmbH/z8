@@ -8,15 +8,13 @@
  * never edited: a changed date is a void and a new record. Z8 computes no period; the form only
  * shows the statutory durations as guidance.
  *
- * Every write runs in its own transaction, waits for shifts of the employee that are just going
- * live (`protection-lock.ts`) and commits with its audit entry or not at all. The entry holds event
- * type, actor, time and the record id alone. A failed query names no value it bound
- * (`value-free-failure.ts`).
+ * Every write goes through `record-write.ts`: locked against shifts going live, and committed with
+ * its audit entry or not at all. A failed query names no value it bound (`value-free-failure.ts`).
+ * Willingness to work in a waivable period is declared and revoked in `willingness-events.ts`.
  */
 import { and, asc, eq, gte, inArray, isNull, lte } from "drizzle-orm";
 import { employeeMaternityProtection } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
-import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import { comparePlainDates, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { NotFoundError, ValidationError } from "@/lib/effect/errors";
@@ -26,12 +24,19 @@ import type {
 	MaternityProtectionRecordKind,
 	MaternityWorkBanKind,
 } from "./protection-record-kinds";
-import { lockProtectionRecordsForWrite } from "./protection-lock";
+import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
+import { willingSpans } from "./willingness";
+import {
+	loadWillingnessEvents,
+	loadWillingnessViews,
+	readWillingnessEventsForExport,
+	type WillingnessEventForExport,
+	type WillingnessView,
+} from "./willingness-events";
 import type { WorkBanPeriod } from "./work-ban";
 
 type Reader = Pick<DatabaseClient, "select">;
-type Transaction = Parameters<Parameters<DatabaseClient["transaction"]>[0]>[0];
 
 export type MaternityProtectionRefusal = "statutory_invalid_range";
 
@@ -47,6 +52,8 @@ export interface MaternityProtectionRecordView {
 	readonly endsOn: string;
 	readonly createdAt: Date;
 	readonly voidedAt: Date | null;
+	/** The employee's willingness in a waivable work-ban period; null for any other record. */
+	readonly willingness: WillingnessView | null;
 }
 
 function refuse(message: string, field?: string): never {
@@ -68,46 +75,6 @@ function checkPeriod(startsOn: string, endsOn: string): void {
 	if (start.until(end).days + 1 > MATERNITY_RECORD_MAX_DAYS) {
 		refuse(`A period covers at most ${MATERNITY_RECORD_MAX_DAYS} days`, "endsOn");
 	}
-}
-
-interface RecordWrite {
-	readonly organizationId: string;
-	readonly employeeId: string;
-	readonly actorUserId: string;
-}
-
-/** The one way records are written: locked, audited, all or nothing, with a value-free failure. */
-async function inRecordWriteTransaction<T>(
-	operation: string,
-	db: Pick<DatabaseClient, "transaction">,
-	scope: RecordWrite,
-	write: (tx: Transaction, audit: AuditTrail) => Promise<T>,
-): Promise<T> {
-	return withoutBoundValues(operation, () =>
-		withAuditTrail((audit) =>
-			db.transaction(async (tx) => {
-				await lockProtectionRecordsForWrite(tx, scope);
-				return write(tx, audit);
-			}),
-		),
-	);
-}
-
-/** No employee, dates, kind or reason: only who did what to which record. */
-function auditEntry(
-	action:
-		| AuditAction.STATUTORY_PROTECTION_RECORD_CREATED
-		| AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
-	write: RecordWrite,
-	recordId: string,
-) {
-	return {
-		organizationId: write.organizationId,
-		action,
-		actorUserId: write.actorUserId,
-		targetType: "statutory_context" as const,
-		targetId: recordId,
-	};
 }
 
 /** Records a work-ban period (both dates inclusive) for an employee of the organization. */
@@ -187,8 +154,8 @@ export async function listMaternityProtectionRecords(
 	db: Reader,
 	input: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<MaternityProtectionRecordView[]> {
-	return withoutBoundValues("listMaternityProtectionRecords", async () =>
-		db
+	return withoutBoundValues("listMaternityProtectionRecords", async () => {
+		const records = await db
 			.select({
 				id: employeeMaternityProtection.id,
 				recordKind: employeeMaternityProtection.recordKind,
@@ -208,14 +175,28 @@ export async function listMaternityProtectionRecords(
 			.orderBy(
 				asc(employeeMaternityProtection.startsOn),
 				asc(employeeMaternityProtection.createdAt),
-			),
-	);
+			);
+		const willingness = await loadWillingnessViews(
+			db,
+			input.organizationId,
+			records.filter((record) => record.workBanKind === "waivable"),
+		);
+		return records.map((record) => ({
+			...record,
+			willingness: willingness.get(record.id) ?? null,
+		}));
+	});
 }
 
 /** A record with who entered and voided it, as the personal data export shows it. */
-export interface MaternityProtectionRecordForExport extends MaternityProtectionRecordView {
+export interface MaternityProtectionRecordForExport extends Omit<
+	MaternityProtectionRecordView,
+	"willingness"
+> {
 	readonly createdBy: string;
 	readonly voidedBy: string | null;
+	/** Her declarations and revocations for it, in recording order. */
+	readonly willingnessEvents: readonly WillingnessEventForExport[];
 }
 
 /**
@@ -226,8 +207,8 @@ export async function readMaternityProtectionRecordsForExport(
 	db: Reader,
 	scope: { readonly organizationId: string; readonly employeeId: string },
 ): Promise<MaternityProtectionRecordForExport[]> {
-	return withoutBoundValues("readMaternityProtectionRecordsForExport", async () =>
-		db
+	return withoutBoundValues("readMaternityProtectionRecordsForExport", async () => {
+		const records = await db
 			.select({
 				id: employeeMaternityProtection.id,
 				recordKind: employeeMaternityProtection.recordKind,
@@ -249,13 +230,19 @@ export async function readMaternityProtectionRecordsForExport(
 			.orderBy(
 				asc(employeeMaternityProtection.startsOn),
 				asc(employeeMaternityProtection.createdAt),
-			),
-	);
+			);
+		const events = await readWillingnessEventsForExport(db, scope);
+		return records.map((record) => ({
+			...record,
+			willingnessEvents: events.filter((event) => event.protectionRecordId === record.id),
+		}));
+	});
 }
 
 /**
  * The active work-ban periods of the employees, by employee; with `range`, only those touching its
- * organization-local days `[from, until)`. The monitors' only read of protection records.
+ * organization-local days `[from, until)`, with when she is willing to work in a waivable one. The
+ * monitors' only read of protection records.
  */
 export async function loadActiveWorkBans(
 	db: Reader,
@@ -298,6 +285,11 @@ export async function loadActiveWorkBans(
 			)
 			.orderBy(asc(employeeMaternityProtection.startsOn), asc(employeeMaternityProtection.id)),
 	);
+	const willingness = await loadWillingnessEvents(
+		db,
+		input.organizationId,
+		rows.flatMap((row) => (row.workBanKind === "waivable" ? row.id : [])),
+	);
 	for (const row of rows) {
 		if (!row.workBanKind) continue;
 		const bans = result.get(row.employeeId) ?? [];
@@ -306,6 +298,7 @@ export async function loadActiveWorkBans(
 			banKind: row.workBanKind,
 			startsOn: row.startsOn,
 			endsOn: row.endsOn,
+			willing: willingSpans(willingness.get(row.id) ?? []),
 		});
 		result.set(row.employeeId, bans);
 	}

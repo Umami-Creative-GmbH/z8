@@ -136,7 +136,7 @@ describe("maternity protection record actions (PostgreSQL)", () => {
 		const refusals = await Promise.all([
 			recordMaternityWorkBanAction({ ...base, note: "after birth" } as never),
 			recordMaternityWorkBanAction({ ...base, dueDate: "2027-03-12" } as never),
-			recordMaternityWorkBanAction({ ...base, banKind: "waivable" } as never),
+			recordMaternityWorkBanAction({ ...base, banKind: "voluntary" } as never),
 			recordMaternityWorkBanAction({ ...base, endsOn: "2027-03-09" }),
 			recordMaternityWorkBanAction({ ...base, endsOn: "2029-03-09" }),
 			recordMaternityWorkBanAction({ ...base, startsOn: "2027-02-30" }),

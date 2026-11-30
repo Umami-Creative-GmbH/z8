@@ -1,5 +1,6 @@
 /**
- * Mandatory maternity work-ban periods (#2115, spec #2058): no work may be planned in them.
+ * Maternity work-ban periods (#2115, #2116, spec #2058): no work may be planned in them, unless the
+ * period is waivable and the employee is willing while the work is done (`willingness.ts`).
  * Pure: judges planned and recorded work against the active work-ban periods of one employee.
  *
  * A period covers its first to its last day (both inclusive) in the organization's calendar zone,
@@ -8,7 +9,7 @@
  * the hour that was actually worked.
  *
  * Every planned shift with work inside a period is a critical finding that blocks publication and
- * cannot be acknowledged: no exception lifts a mandatory ban. Recorded work in a period is a
+ * cannot be acknowledged: no exception lifts a ban, and only willingness a waivable one. Recorded work in a period is a
  * finding too (the clock-out warning and the review domain show it) but never blocks anything.
  * Findings carry MuSchG detail for org admins; every other reader gets the neutral work-restriction
  * projection (`work-restriction.ts`).
@@ -18,6 +19,7 @@ import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import type { MaternityWorkBanKind } from "./protection-record-kinds";
+import { type WillingSpan, willingSpansWithin } from "./willingness";
 
 export const MATERNITY_WORK_BAN_KIND = "muschg_work_ban";
 export type MaternityFindingKind = typeof MATERNITY_WORK_BAN_KIND;
@@ -29,6 +31,8 @@ export interface WorkBanPeriod {
 	/** First and last day, `YYYY-MM-DD`, both inclusive. */
 	readonly startsOn: string;
 	readonly endsOn: string;
+	/** When the employee is willing to work in it; a mandatory period ignores it. */
+	readonly willing?: readonly WillingSpan[];
 }
 
 /** A stretch of planned (a shift, a Staffing proposal) or recorded work. */
@@ -49,11 +53,28 @@ const LEGAL_REFERENCE: Record<MaternityWorkBanKind, string> = {
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 /** The instants a period covers: from its first day's to the day after its last day's midnight. */
-function periodSpan(period: WorkBanPeriod, timezone: string) {
+export function periodSpan(
+	period: Pick<WorkBanPeriod, "startsOn" | "endsOn">,
+	timezone: string,
+): { readonly start: Instant; readonly end: Instant } {
 	return {
 		start: localDayRange(period.startsOn, timezone).start,
 		end: localDayRange(period.endsOn, timezone).endExclusive,
 	};
+}
+
+/** When a period bans work: all of it, less the time she is willing when it is waivable. */
+function bannedSpans(period: WorkBanPeriod, timezone: string) {
+	const span = periodSpan(period, timezone);
+	if (period.banKind === "mandatory") return [span];
+	const banned: { start: Instant; end: Instant }[] = [];
+	let from = span.start;
+	for (const willing of willingSpansWithin(period.willing ?? [], span)) {
+		banned.push({ start: from, end: willing.start });
+		from = willing.end;
+	}
+	banned.push({ start: from, end: span.end });
+	return banned;
 }
 
 /** Milliseconds of `interval` inside any of `spans`, overlapping spans counted once. */
@@ -106,13 +127,13 @@ export function workBanFindingsOf(input: {
 			continue;
 		}
 		const touched = input.bans.filter(
-			(ban) => overlapMilliseconds(interval, [periodSpan(ban, input.timezone)]) > 0,
+			(ban) => overlapMilliseconds(interval, bannedSpans(ban, input.timezone)) > 0,
 		);
 		if (touched.length === 0) continue;
 		const minutes = Math.ceil(
 			overlapMilliseconds(
 				interval,
-				touched.map((ban) => periodSpan(ban, input.timezone)),
+				touched.flatMap((ban) => bannedSpans(ban, input.timezone)),
 			) / MILLISECONDS_PER_MINUTE,
 		);
 		// A mandatory ban decides the reference when the work lies in both kinds.
@@ -148,6 +169,10 @@ export function workBanFindingsOf(input: {
 						banKind: ban.banKind,
 						startsOn: ban.startsOn,
 						endsOn: ban.endsOn,
+						willing: (ban.banKind === "waivable" ? (ban.willing ?? []) : []).map((span) => [
+							span.start.toString(),
+							span.end?.toString() ?? null,
+						]),
 					}))
 					.sort((a, b) => (a.id < b.id ? -1 : 1)),
 			}),

@@ -1183,6 +1183,42 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				voided_by: t("personalDataExport.readme.fields.employment.maternityProtectionRecords.voidedBy", "Who voided the record."),
 			},
 		},
+		maternity_willingness_events: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityWillingnessEvents.summary",
+				"Your declarations that you are willing to work in a waivable work-ban period, and your revocations.",
+			),
+			fields: {
+				event_kind: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.eventKind",
+					"declaration or revocation.",
+				),
+				period_starts_on: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.periodStartsOn",
+					"The first day of the period it is for.",
+				),
+				period_ends_on: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.periodEndsOn",
+					"The last day of the period it is for.",
+				),
+				effective_at: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.effectiveAt",
+					"From when it applies.",
+				),
+				provenance: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.provenance",
+					"employee_declaration: you entered it in Z8. org_admin_attestation: an organization admin attested it.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.recordedAt",
+					"When it was recorded.",
+				),
+				recorded_by: t(
+					"personalDataExport.readme.fields.employment.maternityWillingnessEvents.recordedBy",
+					"Who recorded it.",
+				),
+			},
+		},
 		private_phone_number: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",

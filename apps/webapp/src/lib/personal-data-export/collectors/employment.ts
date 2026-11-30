@@ -18,7 +18,7 @@
  * personal details module (`employment-personal-details.ts`). The emergency
  * contacts and private phone number (#2111), likewise in full, read through
  * the emergency contacts module (`employment-emergency-contacts.ts`). The
- * maternity protection records (#2115), which the employee reads herself
+ * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself
  * (`employment-maternity-protection.ts`).
  *
  * Assignments that reach the employee through a team or the organization
@@ -106,7 +106,11 @@ import {
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-emergency-contacts";
-import { maternityProtectionPart, maternityProtectionUserIds } from "./employment-maternity-protection";
+import {
+	maternityProtectionPart,
+	maternityProtectionUserIds,
+	maternityWillingnessPart,
+} from "./employment-maternity-protection";
 import { employmentFieldGuide } from "./employment-fields";
 import {
 	loadPersonalDetails,
@@ -899,6 +903,7 @@ async function collectEmployment(
 			...personalDetailsParts(personalDetails, byUser),
 			...emergencyContactsParts(emergencyContacts, byUser),
 			maternityProtectionPart(maternityProtection, byUser),
+			maternityWillingnessPart(maternityProtection, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

@@ -484,6 +484,16 @@ going live: publication, shift request approval and edits of published shifts lo
 then hold the employee's records until they commit (`maternity/protection-lock.ts`). The personal
 data export holds the employee's records, voided ones included, in the employee and the admin
 export; only she and org admins can start one.
+**Willingness** (#2116) is stored in `employee_maternity_willingness_event` (migration 0366): append-only
+rows (a trigger refuses updates and direct deletes) that belong to one waivable record and go with it,
+written by `maternity/willingness-events.ts` through the records' own write path
+(`maternity/record-write.ts`: lock, audit, value-free failure). What the employee enters takes effect
+at once; an org admin may attest an effective time in the organization's timezone, for a revocation
+not before it is recorded. `maternity/willingness.ts` derives when she is willing: a revocation ends
+every declaration effective before it and every one recorded before it, so only a declaration recorded
+afterwards, for a later time, starts it again. A waivable period bans the work outside these spans, to
+the minute, so a revocation leaves earlier work alone and makes published future shifts findings. A
+corrected period (void and new record) needs a new declaration.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

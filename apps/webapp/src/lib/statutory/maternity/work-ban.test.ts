@@ -134,4 +134,57 @@ describe("work-ban findings", () => {
 		});
 		expect(findings.map((finding) => finding.coveredMinutes)).toEqual([360]);
 	});
+
+	describe("with willingness in a waivable period", () => {
+		const WAIVABLE = { ...BAN, id: "ban-w", banKind: "waivable" as const };
+		const minutesOf = (
+			bans: Parameters<typeof workBanFindingsOf>[0]["bans"],
+			...intervals: WorkBanInterval[]
+		) =>
+			workBanFindingsOf({
+				organizationId: ORG,
+				employeeId: EMPLOYEE,
+				timezone: ZONE,
+				bans,
+				intervals,
+				judged: { start: "2027-03-01", endExclusive: "2027-04-01" },
+			}).map((finding) => [finding.subjectKey, finding.coveredMinutes, finding.blocksPublication]);
+		const shift = planned("shift:a", at("2027-03-15", "08:00"), at("2027-03-15", "14:00"));
+
+		it("blocks a shift without willingness", () => {
+			expect(minutesOf([WAIVABLE], shift)).toEqual([["shift:a", 360, true]]);
+			expect(minutesOf([{ ...WAIVABLE, willing: [] }], shift)).toEqual([["shift:a", 360, true]]);
+		});
+
+		it("allows a shift she is willing to work throughout", () => {
+			const willing = [{ start: at("2027-03-01", "10:00"), end: null }];
+			expect(minutesOf([{ ...WAIVABLE, willing }], shift)).toEqual([]);
+		});
+
+		it("judges the part of a shift before the declaration and after the revocation", () => {
+			const willing = [{ start: at("2027-03-15", "09:00"), end: at("2027-03-15", "13:30") }];
+			expect(minutesOf([{ ...WAIVABLE, willing }], shift)).toEqual([["shift:a", 90, true]]);
+		});
+
+		it("leaves work before a revocation allowed", () => {
+			const willing = [{ start: at("2027-03-01", "10:00"), end: at("2027-03-15", "14:00") }];
+			const next = planned("shift:b", at("2027-03-16", "08:00"), at("2027-03-16", "09:00"));
+			expect(minutesOf([{ ...WAIVABLE, willing }], shift, next)).toEqual([["shift:b", 60, true]]);
+		});
+
+		it("never lifts a mandatory period, nor another waivable one", () => {
+			const willing = [{ start: at("2027-03-01", "10:00"), end: null }];
+			expect(minutesOf([{ ...BAN, willing }], shift)).toEqual([["shift:a", 360, true]]);
+			expect(minutesOf([{ ...WAIVABLE, willing }, BAN], shift)).toEqual([["shift:a", 360, true]]);
+			expect(
+				minutesOf(
+					[
+						{ ...WAIVABLE, willing },
+						{ ...WAIVABLE, id: "ban-x" },
+					],
+					shift,
+				),
+			).toEqual([["shift:a", 360, true]]);
+		});
+	});
 });

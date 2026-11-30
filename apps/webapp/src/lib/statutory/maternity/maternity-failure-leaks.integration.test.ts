@@ -19,6 +19,20 @@ import {
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { youthSeed } from "../youth/testing/youth-seed";
 
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
+
 const harness = vi.hoisted(() => ({ caller: null as StubCaller | null, output: [] as unknown[] }));
 
 vi.mock("@/lib/effect/runtime", async () => {
@@ -43,9 +57,11 @@ vi.mock("@/lib/logger", () => {
 });
 
 const {
+	attestWillingnessAction,
 	listMaternityProtectionRecordsAction,
 	listOwnMaternityProtectionRecordsAction,
 	recordMaternityWorkBanAction,
+	recordOwnWillingnessAction,
 	voidMaternityProtectionRecordAction,
 } = await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
@@ -61,6 +77,12 @@ const {
 	recordMaternityWorkBan,
 	voidMaternityProtectionRecord,
 } = await import("./protection-records");
+const {
+	attestWillingness,
+	loadWillingnessEvents,
+	readWillingnessEventsForExport,
+	recordOwnWillingness,
+} = await import("./willingness-events");
 const { withoutBoundValues } = await import("./value-free-failure");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -152,19 +174,20 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 	});
 
 	/** PostgreSQL refuses the write, repeating the whole row as a constraint violation may. */
-	async function whileWritesFail<T>(run: () => Promise<T>): Promise<T> {
+	async function whileWritesFail<T>(
+		run: () => Promise<T>,
+		table = "employee_maternity_protection",
+	): Promise<T> {
 		await admin.query(`
 			create function t2115lk_refuse() returns trigger language plpgsql as $$
 			begin raise exception 'refused %', new using detail = new::text, errcode = '23514'; end $$;
-			create trigger t2115lk_refuse before insert or update on employee_maternity_protection
+			create trigger t2115lk_refuse before insert or update on ${table}
 			for each row execute function t2115lk_refuse();
 		`);
 		try {
 			return await run();
 		} finally {
-			await admin.query(
-				"drop trigger t2115lk_refuse on employee_maternity_protection; drop function t2115lk_refuse()",
-			);
+			await admin.query(`drop trigger t2115lk_refuse on ${table}; drop function t2115lk_refuse()`);
 		}
 	}
 
@@ -335,6 +358,84 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			holdProtectionRecords(refusing as never, org.id, [employee.employeeId]),
 		);
 		expectNoBoundValues(harness.output);
+	});
+
+	it("names nothing of a refused or unreadable willingness event (#2116)", async () => {
+		const waivable = await recordMaternityWorkBan(db, {
+			...period(),
+			organizationId: org.id,
+			actorUserId: owner.userId,
+			banKind: "waivable",
+		});
+		clock.now = "2027-02-01T09:00:00Z";
+		try {
+			const table = "employee_maternity_willingness_event";
+			const asEmployee = () => {
+				harness.caller = {
+					userId: employee.userId,
+					activeOrganizationId: org.id,
+					membershipRole: "member",
+					employee: { id: employee.employeeId, role: "employee" },
+				};
+			};
+			const attempts = async () => {
+				asOwner();
+				const attested = await attestWillingnessAction({
+					employeeId: employee.employeeId,
+					recordId: waivable.id,
+					eventKind: "declaration",
+					effectiveAt: { date: "2027-05-10", time: "08:00" },
+				});
+				const listed = await listMaternityProtectionRecordsAction({
+					employeeId: employee.employeeId,
+				});
+				asEmployee();
+				return [
+					attested,
+					await recordOwnWillingnessAction({ recordId: waivable.id, eventKind: "declaration" }),
+					listed,
+				];
+			};
+			const refused = await whileWritesFail(attempts, table);
+			expect(refused).toMatchObject([
+				{ success: false, code: "DatabaseError" },
+				{ success: false, code: "DatabaseError" },
+				{ success: true },
+			]);
+			expectNoBoundValues(refused.slice(0, 2));
+			expectSanitizedOutput("23514");
+
+			const scope = { organizationId: org.id, employeeId: employee.employeeId };
+			const event = {
+				...scope,
+				recordId: waivable.id,
+				actorUserId: owner.userId,
+				eventKind: "declaration" as const,
+			};
+			await whileTableMissing(table, async () => {
+				for (const result of await attempts()) {
+					expect(result).toMatchObject({ success: false, code: "DatabaseError" });
+				}
+				for (const failure of [
+					() => loadWillingnessEvents(db, org.id, [waivable.id]),
+					() => readWillingnessEventsForExport(db, scope),
+					() => recordOwnWillingness(db, event),
+					() => attestWillingness(db, { ...event, effectiveAt: null }),
+					() =>
+						loadActiveWorkBans(db, {
+							organizationId: org.id,
+							employeeIds: [employee.employeeId],
+						}),
+				]) {
+					expect(await rejectionOf(failure)).toMatchObject({ code: "42P01" });
+				}
+			});
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(waivable.id);
+			expect(printed(harness.output)).not.toMatch(/2027-05-10|declaration|attestation/);
+		} finally {
+			clock.now = null;
+		}
 	});
 
 	it("names no protected employee when the contributor's other reads fail", async () => {

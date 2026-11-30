@@ -6,7 +6,7 @@
  * them findings without unpublishing them either.
  */
 import { Effect, Layer } from "effect";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
 import {
@@ -27,6 +27,21 @@ import {
 } from "@/test/statutory-fixtures";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { recordMaternityWorkBan, voidMaternityProtectionRecord } from "./protection-records";
+import { recordOwnWillingness } from "./willingness-events";
+
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 const caller = vi.hoisted(() => ({
 	userId: "",
@@ -95,6 +110,9 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 		caller.organizationId = org.id;
 		caller.membershipRole = "owner";
 		caller.employee = null;
+	});
+	afterEach(() => {
+		clock.now = null;
 	});
 	afterAll(fx.cleanup);
 
@@ -356,5 +374,143 @@ describe("maternity work-ban periods in Scheduling (PostgreSQL)", () => {
 			}),
 		).rejects.toThrow();
 		expect(await restrictions()).toEqual([]);
+	});
+
+	describe("a waivable period (#2116)", () => {
+		const waivable = async (who: FixtureEmployee) => {
+			const { id } = await recordMaternityWorkBan(db, {
+				organizationId: org.id,
+				employeeId: who.employeeId,
+				actorUserId: owner.userId,
+				banKind: "waivable",
+				startsOn: "2027-03-03",
+				endsOn: "2027-04-20",
+			});
+			return (eventKind: "declaration" | "revocation") => {
+				clock.now = "2027-02-01T09:00:00Z";
+				return recordOwnWillingness(db, {
+					organizationId: org.id,
+					employeeId: who.employeeId,
+					actorUserId: who.userId,
+					recordId: id,
+					eventKind,
+				});
+			};
+		};
+		const publish = async () => {
+			const handshake = await publishShifts(WEEK);
+			return handshake.success && !handshake.data.published
+				? publishShifts(WEEK, { evaluationFingerprint: handshake.data.evaluationFingerprint })
+				: handshake;
+		};
+
+		it("refuses a shift without willingness, publishes it with, and finds it again once revoked", async () => {
+			const employee = await fx.employee(org, "declaring");
+			const write = await waivable(employee);
+			const id = await shift(employee, "2027-03-04", "08:00", "14:00");
+
+			const refused = await publish();
+			expect(refused).toMatchObject({ success: false, code: "ValidationError" });
+			expect(JSON.stringify(refused)).toMatch(/work restriction/);
+			expect(JSON.stringify(refused)).not.toMatch(REVEALING);
+			expect(JSON.stringify(refused)).not.toMatch(/willing/i);
+
+			await write("declaration");
+			expect(await restrictions()).toEqual([]);
+			expect(await publish()).toMatchObject({ success: true, data: { published: true } });
+			expect(await shiftStatus(id)).toBe("published");
+
+			await write("revocation");
+			expect(await restrictions()).toEqual([
+				expect.objectContaining({ subjectKey: `shift:${id}`, blocksPublication: true }),
+			]);
+			expect(await shiftStatus(id)).toBe("published");
+			expect(JSON.stringify(await evaluateWeek())).not.toMatch(REVEALING);
+
+			// A new draft of hers is refused again.
+			const next = await shift(employee, "2027-03-05", "08:00", "14:00");
+			expect(await publish()).toMatchObject({ success: false, code: "ValidationError" });
+			expect(await shiftStatus(next)).toBe("draft");
+			expect(await shiftStatus(id)).toBe("published");
+		});
+
+		it("looks to restricted readers exactly like a mandatory one", async () => {
+			const findingsIn = async (banKind: "mandatory" | "waivable") => {
+				const employee = await fx.employee(org, banKind === "mandatory" ? "one" : "two");
+				if (banKind === "mandatory") await ban(employee, "2027-03-03", "2027-04-20");
+				else {
+					const write = await waivable(employee);
+					await write("declaration");
+					await write("revocation");
+				}
+				const id = await shift(employee, "2027-03-04", "08:00", "14:00");
+				const found = (await restrictions()).filter(
+					(finding) => "employeeId" in finding && finding.employeeId === employee.employeeId,
+				);
+				return JSON.stringify(found).replaceAll(id, "id").replaceAll(employee.employeeId, "who");
+			};
+			const mandatory = await findingsIn("mandatory");
+			expect(mandatory).toContain("no_work");
+			expect(await findingsIn("waivable")).toBe(mandatory);
+		});
+
+		it("stays banned under a mandatory period that overlaps it", async () => {
+			const employee = await fx.employee(org, "both");
+			const write = await waivable(employee);
+			await write("declaration");
+			await ban(employee, "2027-03-04", "2027-03-04");
+			const inside = await shift(employee, "2027-03-04", "08:00", "14:00");
+			await shift(employee, "2027-03-05", "08:00", "14:00");
+			expect(await restrictions()).toEqual([
+				expect.objectContaining({ subjectKey: `shift:${inside}` }),
+			]);
+		});
+
+		it("needs a new declaration for a corrected period", async () => {
+			const employee = await fx.employee(org, "corrected");
+			const write = await waivable(employee);
+			await write("declaration");
+			await shift(employee, "2027-03-04", "08:00", "14:00");
+			expect(await restrictions()).toEqual([]);
+			const { rows } = await admin.query<{ id: string }>(
+				"select id from employee_maternity_protection where employee_id = $1",
+				[employee.employeeId],
+			);
+			await voidMaternityProtectionRecord(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				recordId: rows[0].id,
+				actorUserId: owner.userId,
+			});
+			await waivable(employee);
+			expect(await restrictions()).toHaveLength(1);
+		});
+
+		it("warns Staffing about a candidate only while she is not willing", async () => {
+			const employee = await fx.employee(org, "candidate");
+			const write = await waivable(employee);
+			const warnings = async () => {
+				const suggestions = await Effect.runPromise(
+					Effect.gen(function* () {
+						const service = yield* StaffingSuggestionService;
+						return yield* service.suggestForShift({
+							organizationId: org.id,
+							timezone: org.timezone,
+							candidates: [
+								{ employeeId: employee.employeeId, displayName: "Candidate", isActive: true },
+							],
+							shift: { subareaId, date: "2027-03-04", startTime: "08:00", endTime: "16:00" },
+						});
+					}).pipe(Effect.provide(staffingLayer)),
+				);
+				expect(JSON.stringify(suggestions)).not.toMatch(REVEALING);
+				return suggestions[0]?.warnings ?? [];
+			};
+			expect(JSON.stringify(await warnings())).toMatch(/work_restriction/);
+			await write("declaration");
+			expect(await warnings()).toEqual([]);
+			await write("revocation");
+			expect(JSON.stringify(await warnings())).toMatch(/work_restriction/);
+		});
 	});
 });

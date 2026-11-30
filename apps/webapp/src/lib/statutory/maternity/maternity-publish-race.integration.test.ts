@@ -2,13 +2,14 @@
  * #2115: entering a work-ban period against publishing, approving and editing shifts (real
  * PostgreSQL, two connections). Whichever of the two reaches the employee's protection records
  * first finishes before the other looks: a record being entered refuses the publication, and a
- * publication being made leaves a finding for the record entered after it.
+ * publication being made leaves a finding for the record entered after it. The same holds for a
+ * revoked willingness in a waivable period (#2116).
  *
  * A step is held mid-way with a table lock only it needs: a record being entered stops at its
  * audit row, a publication, edit or approval stops at the write of its shift, after its check.
  */
 import { Effect, Layer } from "effect";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
@@ -26,7 +27,24 @@ import {
 } from "@/test/statutory-fixtures";
 import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { statutoryBlockingScheduleContributors } from "../scheduling/contributors";
+import { evaluateStatutoryFindings } from "../scheduling/evaluate";
 import { recordMaternityWorkBan } from "./protection-records";
+import { attestWillingness, recordOwnWillingness } from "./willingness-events";
+
+const clock = vi.hoisted(() => ({ now: null as string | null }));
+
+/** The instant willingness events take effect by; null: the real time. */
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				clock.now ? original.parseInstant(clock.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 const WINDOW = { start: "2027-03-01", endExclusive: "2027-03-08" };
 const NOW = parseInstant("2027-02-01T09:00:00Z");
@@ -332,5 +350,173 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			await planner.query("rollback");
 			planner.release();
 		}
+	});
+
+	describe("revoking willingness in a waivable period (#2116)", () => {
+		// The clock events take effect by: before the period, whenever this suite runs.
+		beforeEach(() => {
+			clock.now = "2027-02-01T09:00:00Z";
+		});
+		afterEach(() => {
+			clock.now = null;
+		});
+
+		const waivable = async () =>
+			(
+				await recordMaternityWorkBan(db, {
+					organizationId: org.id,
+					employeeId: employee.employeeId,
+					actorUserId: owner.userId,
+					banKind: "waivable",
+					startsOn: "2027-03-04",
+					endsOn: "2027-04-20",
+				})
+			).id;
+		const write = (recordId: string, eventKind: "declaration" | "revocation") =>
+			recordOwnWillingness(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: employee.userId,
+				recordId,
+				eventKind,
+			});
+		const attestRevocation = (recordId: string) =>
+			attestWillingness(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				recordId,
+				eventKind: "revocation",
+				effectiveAt: { date: "2027-03-05", time: "10:00" },
+			});
+		const willing = async () => {
+			const recordId = await waivable();
+			await write(recordId, "declaration");
+			return recordId;
+		};
+		const eventCount = async () =>
+			(
+				await admin.query(
+					"select id from employee_maternity_willingness_event where employee_id = $1",
+					[employee.employeeId],
+				)
+			).rowCount;
+		const findings = () =>
+			evaluateStatutoryFindings(
+				db,
+				{
+					organizationId: org.id,
+					timezone: org.timezone,
+					window: WINDOW,
+					employeeIds: [employee.employeeId],
+					now: NOW,
+				},
+				statutoryBlockingScheduleContributors,
+			);
+
+		describe.each(stepsIntoThePeriod)("$name", ({ prepare }) => {
+			it("goes live while she is willing", async () => {
+				await willing();
+				const { step, id, live } = await prepare();
+				expect(await step()).toMatchObject({ _tag: "Success" });
+				expect(await shiftRow(id)).toMatchObject(live);
+				expect(await findings()).toEqual([]);
+			});
+
+			it("waits for a revocation being recorded, and is refused once it is", async () => {
+				const recordId = await willing();
+				const { step, id, unchanged } = await prepare();
+				const release = await holdWritesTo("audit_log");
+				let outcome: Promise<Outcome>;
+				try {
+					const revoking = write(recordId, "revocation");
+					await waitingFor("audit_log");
+					outcome = step();
+					expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+					await release();
+					await revoking;
+				} catch (error) {
+					await release().catch(() => undefined);
+					throw error;
+				}
+				expect(await outcome).toMatchObject({ _tag: "Failure" });
+				expect(JSON.stringify(await outcome)).toMatch(/work restriction/);
+				expect(await shiftRow(id)).toMatchObject(unchanged);
+			});
+
+			it("goes live before a revocation made after its check, which then finds the shift", async () => {
+				const recordId = await willing();
+				const { step, id, live } = await prepare();
+				const release = await holdWritesTo("shift");
+				let outcome: Promise<Outcome>;
+				let revoking: Promise<unknown>;
+				try {
+					outcome = step();
+					await waitingFor("shift");
+					revoking = write(recordId, "revocation");
+					expect(await Promise.race([finished(revoking), waitingFor("advisory")])).toBe("waiting");
+					expect(await eventCount()).toBe(1);
+					await release();
+				} catch (error) {
+					await release().catch(() => undefined);
+					throw error;
+				}
+				expect(await outcome).toMatchObject({ _tag: "Success" });
+				await revoking;
+				expect(await eventCount()).toBe(2);
+				// Published still, and a finding now.
+				expect(await shiftRow(id)).toMatchObject({ ...live, status: "published" });
+				expect(await findings()).toEqual([
+					expect.objectContaining({
+						kind: "muschg_work_ban",
+						subjectKey: `shift:${id}`,
+						severity: "critical",
+						blocksPublication: true,
+					}),
+				]);
+			});
+		});
+
+		it("holds a publication for an attested revocation too, and judges its effective time", async () => {
+			const recordId = await willing();
+			// 08:00–14:00 on the day she stops being willing at 10:00.
+			const id = await shift("2027-03-05", "draft");
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const revoking = attestRevocation(recordId);
+				await waitingFor("audit_log");
+				outcome = publish();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await revoking;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Failure" });
+			expect(await shiftRow(id)).toMatchObject({ status: "draft" });
+			expect(await findings()).toEqual([expect.objectContaining({ coveredMinutes: 240 })]);
+		});
+
+		it("holds a publication for a declaration being recorded, and lets it through once it is", async () => {
+			const recordId = await waivable();
+			const id = await shift("2027-03-05", "draft");
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const declaring = write(recordId, "declaration");
+				await waitingFor("audit_log");
+				outcome = publish();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await declaring;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Success" });
+			expect(await shiftRow(id)).toMatchObject({ status: "published" });
+		});
 	});
 });

@@ -120,6 +120,9 @@ export enum AuditAction {
 	// Maternity protection records (#2115): logged with event type, actor, time and record id only.
 	STATUTORY_PROTECTION_RECORD_CREATED = "statutory.protection_record_created",
 	STATUTORY_PROTECTION_RECORD_VOIDED = "statutory.protection_record_voided",
+	// A declaration or revocation for a protection record (#2116): logged as sparsely.
+	STATUTORY_PROTECTION_DECLARATION_RECORDED = "statutory.protection_declaration_recorded",
+	STATUTORY_PROTECTION_REVOCATION_RECORDED = "statutory.protection_revocation_recorded",
 
 	// Approval Escalation Management
 	APPROVAL_ESCALATION_POLICY_UPDATED = "approval_escalation.policy_updated",

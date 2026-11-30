@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
+	bigint,
 	boolean,
 	check,
 	date,
@@ -12,14 +13,19 @@ import {
 	text,
 	time,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
 import { employeeEmploymentPeriod } from "./employee-lifecycle";
 import {
 	type MaternityProtectionRecordKind,
+	type MaternityWillingnessEventKind,
+	type MaternityWillingnessProvenance,
 	type MaternityWorkBanKind,
 	maternityProtectionRecordKinds,
+	maternityWillingnessEventKinds,
+	maternityWillingnessProvenances,
 } from "@/lib/statutory/maternity/protection-record-kinds";
 import { employee } from "./organization";
 
@@ -348,6 +354,12 @@ export const employeeMaternityProtection = pgTable(
 			table.employeeId,
 			table.startsOn,
 		),
+		// What a willingness event references: the record with its organization and employee.
+		uniqueIndex("employee_maternity_protection_owner_key").on(
+			table.id,
+			table.organizationId,
+			table.employeeId,
+		),
 		...contextForeignKeys("employee_maternity_protection", table),
 		check(
 			"employee_maternity_protection_kind_check",
@@ -361,6 +373,63 @@ export const employeeMaternityProtection = pgTable(
 		check(
 			"employee_maternity_protection_void_check",
 			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
+/**
+ * Willingness events (#2116, migration 0366): the employee's declarations and revocations for a
+ * waivable work-ban period, append-only (a trigger refuses an update, and a delete that is not a
+ * cascade). `sequence` is the recording order.
+ */
+export const employeeMaternityWillingnessEvent = pgTable(
+	"employee_maternity_willingness_event",
+	{
+		...contextColumns,
+		sequence: bigint("sequence", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
+		protectionRecordId: uuid("protection_record_id").notNull(),
+		eventKind: text("event_kind").$type<MaternityWillingnessEventKind>().notNull(),
+		provenance: text("provenance").$type<MaternityWillingnessProvenance>().notNull(),
+		effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
+		recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+		recordedBy: text("recorded_by").notNull(),
+	},
+	(table) => [
+		index("employee_maternity_willingness_event_record_idx").on(
+			table.organizationId,
+			table.protectionRecordId,
+			table.sequence,
+		),
+		foreignKey({
+			name: "employee_maternity_willingness_event_organization_fk",
+			columns: [table.organizationId],
+			foreignColumns: [organization.id],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "employee_maternity_willingness_event_record_fk",
+			columns: [table.protectionRecordId, table.organizationId, table.employeeId],
+			foreignColumns: [
+				employeeMaternityProtection.id,
+				employeeMaternityProtection.organizationId,
+				employeeMaternityProtection.employeeId,
+			],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "employee_maternity_willingness_event_recorded_by_fk",
+			columns: [table.recordedBy],
+			foreignColumns: [user.id],
+		}),
+		check(
+			"employee_maternity_willingness_event_kind_check",
+			textIn("event_kind", maternityWillingnessEventKinds),
+		),
+		check(
+			"employee_maternity_willingness_event_provenance_check",
+			textIn("provenance", maternityWillingnessProvenances),
+		),
+		check(
+			"employee_maternity_willingness_event_effective_check",
+			sql`("provenance" <> 'employee_declaration' OR "effective_at" = "recorded_at") AND ("event_kind" <> 'revocation' OR "effective_at" >= "recorded_at")`,
 		),
 	],
 );
