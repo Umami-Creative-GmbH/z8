@@ -594,6 +594,37 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			);
 		});
 
+		it("rounds the year's sum once, not each employment's share", () => {
+			// Three two-month employments: 2 × 20/12 = 3.3333 each, 10 for the year, not 3 × 3.33.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [
+					stint("2026-01-01", "2026-02-28"),
+					stint("2026-04-01", "2026-05-31"),
+					stint("2026-08-01", "2026-09-30"),
+				],
+				rates: [slice("2026-01-01", "2026-12-31")],
+			});
+			expect(allowance.accrualFloorDays).toBe(10);
+		});
+
+		it("explains each period's binding minimum when it changes during the year", () => {
+			// A 15-year-old (25 days) under a policy minimum of 20 to June and 30 from July: the youth
+			// minimum binds to June, the policy's from July, 25 × ½ + 30 × ½ = 27.5.
+			const allowance = allowanceWith({
+				birthday: "2010-06-01",
+				employments: [stint("2020-01-01")],
+				rates: [
+					slice("2026-01-01", "2026-06-30"),
+					{ ...slice("2026-07-01", "2026-12-31"), referenceStatutoryMinimumDays: 30 },
+				],
+			});
+			expect(allowance.accrualFloorDays).toBe(27.5);
+			expect(explain(balanceOf(allowance, 15))).toBe(
+				"27.5 days instead of the 15 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG) from 1 Jan 2026 to 30 Jun 2026: 30 Werktage on 5 working days per week = 25 days a year; the policy's statutory minimum (§ 3 BUrlG) from 1 Jul 2026 to 31 Dec 2026: 30 days a year; weighted over the year = 27.5 days",
+			);
+		});
+
 		it("does not call a floor that reaches the full minimum a share of the months", () => {
 			// Leaves 31 March (3 months, 5 days), rehired 1 June and floor-eligible (20): capped at 20.
 			const allowance = allowanceWith({

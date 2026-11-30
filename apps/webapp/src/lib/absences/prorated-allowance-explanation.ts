@@ -9,6 +9,7 @@
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import type {
+	AccrualFloorPeriod,
 	ProratedAllowance,
 	ProratedEmployment,
 	WorkingWeekConversion,
@@ -79,8 +80,11 @@ export function explainVacationAllowance(input: {
 			floor: allowance.accrualFloorDays,
 			accrued: allowance.accrualFloorRaisedFrom,
 			prorated: floorBasis?.prorated ?? false,
-			basis:
-				floorYouth && youthBinds ? explainYouthMinimum(floorYouth, input.locale, t) : policyMinimum,
+			basis: floorBasis?.bindingPeriods
+				? explainBindingPeriods(floorBasis.bindingPeriods, floorBasis.germanDays, input.locale, t)
+				: floorYouth && youthBinds
+					? explainYouthMinimum(floorYouth, input.locale, t)
+					: policyMinimum,
 			t,
 		});
 	}
@@ -184,6 +188,46 @@ function explainAccrualFloor(input: {
 				"{days} days instead of the {accrued} days accrued: {minimum}",
 				params,
 			);
+}
+
+/**
+ * "youth minimum (§ 19 Abs. 2 JArbSchG) from 1 Jan 2026 to 30 Jun 2026: …; the policy's statutory
+ * minimum (§ 3 BUrlG) from 1 Jul 2026 to 31 Dec 2026: 30 days a year; weighted over the year =
+ * 27.5 days" (#2136): each period's binding minimum when it changes during the year.
+ */
+function explainBindingPeriods(
+	periods: readonly AccrualFloorPeriod[],
+	weightedDays: number,
+	locale: string,
+	t: Translate,
+): string {
+	const parts = periods.map((period) => {
+		const dates = {
+			start: formatPlainDate(parsePlainDate(period.startDate), locale, "dateMedium"),
+			end: formatPlainDate(parsePlainDate(period.endDate), locale, "dateMedium"),
+		};
+		return period.binding === "youth"
+			? t(
+					"common.vacationAllowance.youthMinimumPeriod",
+					"youth minimum (§ 19 Abs. 2 JArbSchG) from {start} to {end}: {werktage} Werktage on {week} = {days} days a year",
+					{
+						...dates,
+						werktage: period.werktage ?? 0,
+						week: workingDaysPerWeek(period.workingDaysPerWeek, t),
+						days: period.days,
+					},
+				)
+			: t(
+					"common.vacationAllowance.policyMinimumPeriod",
+					"the policy's statutory minimum (§ 3 BUrlG) from {start} to {end}: {days} days a year",
+					{ ...dates, days: period.days },
+				);
+	});
+	return t(
+		"common.vacationAllowance.weightedMinimum",
+		"{periods}; weighted over the year = {days} days",
+		{ periods: parts.join("; "), days: weightedDays },
+	);
 }
 
 /**

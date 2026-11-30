@@ -246,6 +246,23 @@ export interface AccrualFloorBasis {
 	germanDays: number;
 	/** The youth minimum over those dates when it is the binding minimum; otherwise null. */
 	youth: YouthMinimum | null;
+	/**
+	 * Each German-designated period's binding minimum, oldest first, when the youth minimum binds
+	 * in some periods and the policy's in others; null when one kind binds throughout.
+	 */
+	bindingPeriods: AccrualFloorPeriod[] | null;
+}
+
+/** One period of an accrual floor (#2136) with the minimum that binds in it. */
+export interface AccrualFloorPeriod {
+	startDate: string;
+	endDate: string;
+	binding: "youth" | "policy";
+	/** The binding minimum for a full year on this period's working week. */
+	days: number;
+	/** The youth minimum's Werktage when it binds; otherwise null. */
+	werktage: number | null;
+	workingDaysPerWeek: number;
 }
 
 /** An `employee_employment_period` row. */
@@ -571,6 +588,7 @@ function accrualFloor(context: {
 			begunYear.youthRaisesMinimum && begunYear.statutoryMinimum?.youth
 				? begunYear.statutoryMinimum.youth
 				: null,
+		bindingPeriods: bindingPeriodsOf(begun, employedDates, youthWerktage),
 	});
 	if (inYear.some((employment) => employment.startDate === null))
 		return { days: yearMinimum, basis: basis(false) };
@@ -627,8 +645,9 @@ function accrualFloor(context: {
 		if (share === 0) return { combinedDays: 0, roundUp: false, fullMinimum: null, prorated: true };
 		const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
 		return {
-			// Unrounded until the year's sum where the youth minimum raises it, as in proration.
-			combinedDays: roundUp && !halfDayRounded ? share : roundHalfDayUp(share, roundUp),
+			// The half-day rule per employment; a smaller fraction stays at full precision until the
+			// year's sum, which is rounded once (#2135's round-once rule).
+			combinedDays: halfDayRounded ? Math.floor(share) + 1 : share,
 			roundUp,
 			fullMinimum: null,
 			prorated: true,
@@ -665,6 +684,56 @@ function begunGermanRates(rates: readonly AllowanceRate[], asOf: PlainDate): All
 			? { ...rate, germanStatutoryEntitlement: false }
 			: rate;
 	});
+}
+
+/**
+ * The German-designated employed dates with the minimum that binds in each (#2136): the youth
+ * minimum where it exceeds the policy's, otherwise the policy's. Null unless both kinds bind
+ * somewhere in the year.
+ */
+function bindingPeriodsOf(
+	rates: readonly AllowanceRate[],
+	ranges: readonly DateRange[],
+	youthWerktage: number | null,
+): AccrualFloorPeriod[] | null {
+	const periods: AccrualFloorPeriod[] = [];
+	const sortedRanges = ranges.toSorted((left, right) => comparePlainDates(left[0], right[0]));
+	const sortedRates = rates.toSorted((left, right) => left.startDate.localeCompare(right.startDate));
+	for (const rate of sortedRates) {
+		if (!rate.germanStatutoryEntitlement) continue;
+		const policyDays =
+			(rate.referenceStatutoryMinimumDays * rate.workingDaysPerWeek) /
+			REFERENCE_WORKING_DAYS_PER_WEEK;
+		const youthDays =
+			youthWerktage === null
+				? null
+				: (youthWerktage * rate.workingDaysPerWeek) / YOUTH_MINIMUM_WORKING_DAYS_PER_WEEK;
+		const youthBinds = youthDays !== null && youthDays > policyDays + 1e-9;
+		for (const [rangeFrom, rangeThrough] of sortedRanges) {
+			const from = latestDate(parsePlainDate(rate.startDate), rangeFrom);
+			const through = earliestDate(parsePlainDate(rate.endDate), rangeThrough);
+			if (comparePlainDates(from, through) > 0) continue;
+			const period: AccrualFloorPeriod = {
+				startDate: from.toString(),
+				endDate: through.toString(),
+				binding: youthBinds ? "youth" : "policy",
+				days: youthBinds ? roundDaysUp(youthDays as number) : roundDays(policyDays),
+				werktage: youthBinds ? youthWerktage : null,
+				workingDaysPerWeek: rate.workingDaysPerWeek,
+			};
+			const last = periods.at(-1);
+			if (
+				last &&
+				last.binding === period.binding &&
+				last.days === period.days &&
+				last.workingDaysPerWeek === period.workingDaysPerWeek &&
+				parsePlainDate(last.endDate).add({ days: 1 }).toString() === period.startDate
+			)
+				last.endDate = period.endDate;
+			else periods.push(period);
+		}
+	}
+	return new Set(periods.map((period) => period.binding)).size > 1 ? periods : null;
 }
 
 /**

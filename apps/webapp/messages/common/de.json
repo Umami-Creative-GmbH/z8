@@ -590,6 +590,7 @@
       "accrualFloorShare": "{days} Tage statt der {accrued} angesammelten Tage: anteilig für die vollen Beschäftigungsmonate, {minimum}",
       "cappedAtFullAllowance": "auf den vollen Anspruch begrenzt",
       "datePeriod": "{start} bis {end}",
+      "policyMinimumPeriod": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG) vom {start} bis {end}: {days} Tage im Jahr",
       "policyStatutoryMinimum": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG): {days} Tage",
       "policyStatutoryMinimumDated": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG) an den für deutsche Urlaubsregeln bestimmten Tagen {periods}: {days} Tage",
       "convertedSummary": "{allowance} Tage: {conversion}",
@@ -601,10 +602,12 @@
       "proratedSummary": "{allowance} von {fullAllowance} Tagen, anteilig: {details}",
       "started": "begonnen am {date}",
       "statutoryMinimumApplies": "es gilt der gesetzliche Mindestanspruch",
+      "weightedMinimum": "{periods}; über das Jahr gewichtet = {days} Tage",
       "workingDaysPerWeek": "{days, plural, one {# Arbeitstag pro Woche} other {# Arbeitstage pro Woche}}",
       "workingWeekConversion": "{reference} Referenztage umgerechnet in {weeks}",
       "workingWeekPeriod": "{week} von {start} bis {end}",
-      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage"
+      "youthMinimum": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage",
+      "youthMinimumPeriod": "Mindesturlaub für Jugendliche (§ 19 Abs. 2 JArbSchG) vom {start} bis {end}: {werktage} Werktage bei {week} = {days} Tage im Jahr"
     },
     "validate": "Validieren",
     "validationError": "Validierungsfehler",

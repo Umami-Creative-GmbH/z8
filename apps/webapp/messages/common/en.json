@@ -590,6 +590,7 @@
       "accrualFloorShare": "{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",
       "cappedAtFullAllowance": "capped at the full allowance",
       "datePeriod": "{start} to {end}",
+      "policyMinimumPeriod": "the policy's statutory minimum (§ 3 BUrlG) from {start} to {end}: {days} days a year",
       "policyStatutoryMinimum": "the policy's statutory minimum (§ 3 BUrlG): {days} days",
       "policyStatutoryMinimumDated": "the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates {periods}: {days} days",
       "convertedSummary": "{allowance} days: {conversion}",
@@ -601,10 +602,12 @@
       "proratedSummary": "{allowance} of {fullAllowance} days, prorated: {details}",
       "started": "started {date}",
       "statutoryMinimumApplies": "statutory minimum applies",
+      "weightedMinimum": "{periods}; weighted over the year = {days} days",
       "workingDaysPerWeek": "{days, plural, one {# working day per week} other {# working days per week}}",
       "workingWeekConversion": "{reference} reference days converted to {weeks}",
       "workingWeekPeriod": "{week} from {start} to {end}",
-      "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days"
+      "youthMinimum": "youth minimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage on {weeks} = {days} days",
+      "youthMinimumPeriod": "youth minimum (§ 19 Abs. 2 JArbSchG) from {start} to {end}: {werktage} Werktage on {week} = {days} days a year"
     },
     "validate": "Validate",
     "validationError": "Validation error",
