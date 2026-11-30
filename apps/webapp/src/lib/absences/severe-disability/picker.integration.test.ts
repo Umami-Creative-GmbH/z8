@@ -6,7 +6,7 @@
  * Local contract: pnpm --filter webapp test:integration src/lib/absences/severe-disability
  */
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
@@ -136,8 +136,13 @@ describe("severe disability employee picker", () => {
 	it("shows the whole ID of namesakes whose IDs start alike", async () => {
 		const prefix = "abcdef01";
 		const ids = [`${prefix}${randomUUID().slice(8)}`, `${prefix}${randomUUID().slice(8)}`];
-		for (const id of ids) {
-			const userId = randomUUID();
+		// Seeded by hand for their IDs, so removed by hand: the fixture deletes only its own users.
+		const userIds = ids.map(() => randomUUID());
+		onTestFinished(async () => {
+			await fixture.pool.query(`delete from "user" where id = any($1)`, [userIds]);
+		});
+		for (const [index, id] of ids.entries()) {
+			const userId = userIds[index];
 			await fixture.pool.query(
 				`insert into "user" (id, name, email, created_at, updated_at)
 				 values ($1, 'Sam Same', $2, now(), now())`,
@@ -176,15 +181,12 @@ describe("severe disability employee picker", () => {
 			employeeNumber: "P-3",
 			shortId: null,
 		});
-		expect(namesakes?.find((entry) => entry.employeeId === withRecord.employeeId)).toMatchObject({
-			shortId: withRecord.employeeId.slice(0, 8),
-		});
-		expect(namesakes?.find((entry) => entry.employeeId === withoutRecord.employeeId)).toMatchObject(
-			{
-				employeeNumber: null,
-				shortId: withoutRecord.employeeId.slice(0, 8),
-			},
-		);
+		// Eight characters unless the two random IDs happen to start alike; either way their own.
+		for (const seeded of [withRecord, withoutRecord]) {
+			const entry = namesakes?.find((candidate) => candidate.employeeId === seeded.employeeId);
+			expect(entry?.employeeNumber).toBeNull();
+			expect(entry?.shortId && seeded.employeeId.startsWith(entry.shortId)).toBe(true);
+		}
 	});
 
 	it("offers only the current roster, like every picker", async () => {
