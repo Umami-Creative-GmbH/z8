@@ -18,7 +18,8 @@
  * Lock order: the shift rows first, then this lock (the second one after the first), several
  * employees' locks in key order. A record write takes no shift row, and takes the organization's and
  * the employee's row (`FOR KEY SHARE`, the order an Employment ending holding them `FOR UPDATE`
- * relies on) before this lock, so it waits for nobody while it holds it. Letting a shift go live
+ * relies on) before this lock, so it waits for nobody while it holds it. The retention erasure first
+ * takes the organization's row `FOR SHARE` and then waits only briefly (`retention.ts`). Letting a shift go live
  * waits for nothing but the second lock's holder, which has its shift rows already.
  */
 import { sql } from "drizzle-orm";

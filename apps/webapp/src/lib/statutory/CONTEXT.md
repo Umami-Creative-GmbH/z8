@@ -780,8 +780,11 @@ an acknowledgement kind (`isAuthorizedWorkRestriction`), which the seam lifts li
 erases what has expired, organization by organization. `maternity/retention-deadline.ts` (pure) says when,
 `maternity/retention.ts` judges each employee again and erases her data in one transaction under the
 records' lock. The acknowledgements' guard admits it alone (migration 0377, which `db:push` re-applies):
-the transaction names the employee, and only her maternity kinds older than two years may go; willingness
-events go with their record. The erasure writes no audit entry, having no actor. The retained entries name
+the transaction names the employee, and only her maternity kinds may go, while nothing of her maternity data
+ended or changed within two years (less two days' slack; it names every table retention counts); willingness
+events go with their record. It holds the organization's row `FOR SHARE`, as the timezone decides, and gives
+way after a short wait. A date it cannot read (`infinity`) fails that employee alone, kept and reported each
+run; the tables do not refuse one, the stores do. The erasure writes no audit entry, having no actor. The retained entries name
 no employee, so nothing attributes them any more: in the personal data export what she did herself becomes
 an action with no person, what others did about her leaves hers, and an org admin's remain actions
 with no person.

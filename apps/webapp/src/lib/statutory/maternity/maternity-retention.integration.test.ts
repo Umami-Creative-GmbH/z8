@@ -442,29 +442,99 @@ describe("maternity retention (#2122)", () => {
 		expect(await held(employee)).toEqual(NONE);
 	});
 
-	it("judges again under the lock, so a change being written meanwhile keeps the data", async () => {
+	it.each([
+		["end date", { ends_on: "infinity" }],
+		["time", { created_at: "infinity" }],
+	])("goes on past an employee with an unreadable %s and keeps her data", async (_, values) => {
+		const peer = await fx.employee(org, "peer");
 		await seedAll(employee);
-		let running: ReturnType<typeof runMaternityRetentionJob> | null = null;
-		await db.transaction(async (tx) => {
-			await lockProtectionRecordsForWrite(tx, own(employee));
-			running = runAt(EXPIRED);
+		await seedAll(peer);
+		await seed.limits(employee, values);
+
+		expect(await runAt(EXPIRED)).toEqual({
+			organizationsChecked: 1,
+			erasedCount: 1,
+			errors: [{ organizationId: org.id, error: "Maternity retention failed", failedCount: 1 }],
+		});
+		expect(await held(peer)).toEqual(NONE);
+		expect(await held(employee)).toEqual([3, ...ALL.slice(1)]);
+	});
+
+	/** Runs the job while `gate` holds the organization's row, until the erasure waits for it. */
+	async function whileOrganizationIsChanged(
+		change: (gate: PoolClient) => Promise<unknown>,
+		meanwhile: () => Promise<unknown> = async () => {},
+	) {
+		const gate = await admin.connect();
+		try {
+			await gate.query("begin");
+			await gate.query(`select 1 from organization where id = $1 for no key update`, [org.id]);
+			await change(gate);
+			const running = runAt(EXPIRED);
 			await vi.waitFor(
 				async () => {
 					const { rows } = await admin.query(
-						`select 1 from pg_locks where locktype = 'advisory' and not granted`,
+						`select 1 from pg_locks where not granted and locktype in ('transactionid', 'tuple')`,
 					);
 					expect(rows.length).toBeGreaterThan(0);
 				},
 				{ timeout: 15_000 },
 			);
-			await tx.execute(
-				`insert into employee_maternity_evening_ending
-					(organization_id, employee_id, ending_kind, created_by, created_at)
-				 values ('${org.id}', '${employee.employeeId}', 'refusal', '${orgAdmin.userId}', '2023-05-10T21:00:00Z')`,
-			);
-		});
-		expect(await running).toMatchObject({ erasedCount: 0, errors: [] });
+			await meanwhile();
+			await gate.query("commit");
+			return await running;
+		} finally {
+			gate.release(true);
+		}
+	}
+
+	it("judges again under the lock, so a change being written meanwhile keeps the data", async () => {
+		await seedAll(employee);
+		const result = await whileOrganizationIsChanged(
+			async () => {},
+			// A record write does not wait for who changes the organization.
+			() =>
+				db.transaction(async (tx) => {
+					await lockProtectionRecordsForWrite(tx, own(employee));
+					await tx.execute(
+						`insert into employee_maternity_evening_ending
+							(organization_id, employee_id, ending_kind, created_by, created_at)
+						 values ('${org.id}', '${employee.employeeId}', 'refusal', '${orgAdmin.userId}', '2023-05-10T21:00:00Z')`,
+					);
+				}),
+		);
+		expect(result).toMatchObject({ erasedCount: 0, errors: [] });
 		expect(await held(employee)).toEqual([2, 1, MATERNITY_KINDS.length, 2, 1]);
+	});
+
+	it("judges by the timezone an organization is being given meanwhile", async () => {
+		await seedAll(employee);
+		const result = await whileOrganizationIsChanged((gate) =>
+			gate.query(`update organization set timezone = 'America/New_York' where id = $1`, [org.id]),
+		);
+		expect(result).toMatchObject({ erasedCount: 0, errors: [] });
+		expect(await held(employee)).toEqual(ALL);
+	});
+
+	it("gives way to who holds the employee, rather than keep the organization's row from them", async () => {
+		await seedAll(employee);
+		const gate = await admin.connect();
+		try {
+			await gate.query("begin");
+			await gate.query(`select 1 from employee where id = $1 for update`, [employee.employeeId]);
+			expect(await runAt(EXPIRED)).toMatchObject({
+				erasedCount: 0,
+				errors: [{ organizationId: org.id, failedCount: 1 }],
+			});
+			await gate.query(`select 1 from organization where id = $1 for no key update nowait`, [
+				org.id,
+			]);
+			await gate.query("commit");
+		} finally {
+			gate.release(true);
+		}
+		expect(await held(employee)).toEqual(ALL);
+		expect(await runAt(EXPIRED)).toMatchObject({ erasedCount: 1, errors: [] });
 	});
 
 	it("lets a write wait for the erasure, which then finds nothing to change", async () => {
@@ -499,7 +569,7 @@ describe("maternity retention (#2122)", () => {
 			expect(await erasing).toEqual({ erasedCount: 1, failedCount: 0 });
 			expect(await voiding).toBe("Record not found");
 		} finally {
-			gate.release();
+			gate.release(true);
 		}
 		expect(await held(employee)).toEqual(NONE);
 	});
@@ -613,6 +683,65 @@ describe("maternity retention (#2122)", () => {
 			await expect(remove([other], named(employee))).rejects.toEqual(refused);
 			await expect(remove([fresh], named(employee))).rejects.toEqual(refused);
 			expect(await count()).toBe(2);
+		});
+
+		const NOW = new Date().toISOString();
+		it.each<[string, (ids: Awaited<ReturnType<typeof seedAll>>) => Promise<unknown>]>([
+			["a record that ends later", () => seed.limits(employee, { ends_on: "2031-12-31" })],
+			["a record that never ends", () => seed.limits(employee, { ends_on: "infinity" })],
+			["a new record", () => seed.limits(employee, { created_at: NOW })],
+			[
+				"a new void",
+				({ record }) =>
+					admin.query(
+						`update employee_maternity_protection set voided_at = $2, voided_by = $3 where id = $1`,
+						[record, NOW, orgAdmin.userId],
+					),
+			],
+			["a new declaration", ({ record }) => seed.event(employee, record, NOW)],
+			...MATERNITY_KINDS.map(
+				(kind) =>
+					[`a new ${kind}`, () => seed.acknowledgement(employee, kind, NOW)] as [
+						string,
+						() => Promise<unknown>,
+					],
+			),
+			["a new ending", () => seed.ending(employee, { created_at: NOW })],
+			[
+				"a new withdrawal of an ending",
+				() => seed.ending(employee, { voided_at: NOW, voided_by: orgAdmin.userId }),
+			],
+			["a new authorization", () => seed.authorization(employee, { created_at: NOW })],
+			[
+				"a new void of an authorization",
+				() => seed.authorization(employee, { voided_at: NOW, voided_by: orgAdmin.userId }),
+			],
+		])("refuses an old one while the employee has %s", async (_, change) => {
+			const ids = await seedAll(employee);
+			const old = await seed.acknowledgement(employee, MATERNITY_KINDS[0]);
+			await change(ids);
+			await expect(remove([old], named(employee))).rejects.toEqual(refused);
+		});
+
+		it("asks for nothing but what the deadline counts, of no one else", async () => {
+			await seedAll(employee);
+			const old = await seed.acknowledgement(employee, MATERNITY_KINDS[0]);
+			await seed.limits(employee, {
+				ends_on: "2031-12-31",
+				voided_at: RECORDED_AT,
+				voided_by: orgAdmin.userId,
+			});
+			await seed.authorization(employee, { valid_until: "2031-12-31" });
+			await seed.acknowledgement(employee, "jarbschg_sector_exception", NOW);
+			const peer = await fx.employee(org, "peer");
+			const { record } = await seedAll(peer);
+			await seed.limits(peer, { created_at: NOW, ends_on: "2031-12-31" });
+			await seed.event(peer, record, NOW);
+			await seed.acknowledgement(peer, MATERNITY_KINDS[0], NOW);
+			await seed.ending(peer, { created_at: NOW });
+			await seed.authorization(peer, { created_at: NOW });
+			await remove([old], named(employee));
+			expect(await count()).toBe(MATERNITY_KINDS.length + 1);
 		});
 
 		it("refuses updates with the setting too", async () => {
