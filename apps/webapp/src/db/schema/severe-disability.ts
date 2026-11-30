@@ -22,7 +22,7 @@ import { currentTimestamp } from "./timestamp";
  * instantiation depth. drizzle.config.ts lists it for `db:push`. Only the
  * severe disability module (`lib/absences/severe-disability`) reads or writes it.
  *
- * Migration: 0365_employee_severe_disability_period.sql. The overlap exclusion
+ * Migration: 0366_employee_severe_disability_period.sql. The overlap exclusion
  * lives only there; `db:install-statutory-foundation` (run by `db:push`)
  * re-applies it to a pushed table.
  */

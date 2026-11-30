@@ -26,6 +26,7 @@ import {
 	EngagementFilterToggle,
 	ExternalContractorBadge,
 } from "@/components/engagement/engagement-kind-ui";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -285,6 +286,7 @@ function MigrationAndDepartureReviews({
 			void Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["contracts", "review-queue", organizationId] }),
 				queryClient.invalidateQueries({ queryKey: ["contracts", "batches", organizationId] }),
+				invalidateOnCallViews(queryClient, organizationId),
 			]);
 		},
 		onError: (err) => {

@@ -24,7 +24,13 @@ import type {
 } from "@/lib/statutory/on-call/reference-period";
 import { onCallStatusQueryKey } from "./on-call-query-keys";
 import { OnCallReferenceBreakdownView } from "./on-call-reference-breakdown";
-import { formatOnCallMinutes, onCallFindingText, onCallHoursKindText } from "./on-call-text";
+import {
+	formatOnCallFrame,
+	formatOnCallMinutes,
+	onCallFindingText,
+	onCallFindingsNote,
+	onCallHoursKindText,
+} from "./on-call-text";
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -91,9 +97,18 @@ export function OnCallStatusCard({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-6">
+				{data.terms ? (
+					<OnCallFrameSection
+						employeeId={employeeId}
+						frame={data.terms.frame}
+						timezone={data.timezone}
+						locale={locale}
+					/>
+				) : null}
 				<OnCallFindingsSection
 					employeeId={employeeId}
 					findings={data.findings.filter((finding) => finding.severity !== "info")}
+					note={onCallFindingsNote(data.findings, t)}
 					day={day}
 				/>
 
@@ -198,13 +213,48 @@ function OnCallTermsSummary({ terms }: { readonly terms: OnCallStatus["terms"] }
 		.join(" · ");
 }
 
+/** The employer-defined frame (§ 12 Abs. 3 TzBfG) in the organization's wall-clock time. */
+function OnCallFrameSection({
+	employeeId,
+	frame,
+	timezone,
+	locale,
+}: {
+	readonly employeeId: string;
+	readonly frame: NonNullable<OnCallStatus["terms"]>["frame"];
+	readonly timezone: string;
+	readonly locale: string;
+}) {
+	const { t } = useTranslate();
+	const text = formatOnCallFrame(frame, locale);
+	return (
+		<section className="space-y-1" aria-labelledby={`on-call-frame-${employeeId}`}>
+			<h3 id={`on-call-frame-${employeeId}`} className="font-medium text-sm">
+				{t("common.onCall.frame.title", "Time frame for calls (reference days and hours)")}
+			</h3>
+			<p className="text-sm">
+				{text ?? (
+					<span className="text-muted-foreground">
+						{t("common.onCall.frame.notRecorded", "Not recorded in Z8")}
+					</span>
+				)}
+			</p>
+			<p className="text-muted-foreground text-xs">
+				{t("common.onCall.frame.timezone", "Times in {timezone}", { timezone })}
+			</p>
+		</section>
+	);
+}
+
 function OnCallFindingsSection({
 	employeeId,
 	findings,
+	note,
 	day,
 }: {
 	readonly employeeId: string;
 	readonly findings: OnCallStatus["findings"];
+	readonly note: string | null;
 	readonly day: FormatDay;
 }) {
 	const { t } = useTranslate();
@@ -213,11 +263,8 @@ function OnCallFindingsSection({
 			<h3 id={`on-call-findings-${employeeId}`} className="font-medium text-sm">
 				{t("common.onCall.findingsTitle", "Checks of the last and next four weeks")}
 			</h3>
-			{findings.length === 0 ? (
-				<p className="text-muted-foreground text-sm">
-					{t("common.onCall.noFindings", "No on-call rule is at risk.")}
-				</p>
-			) : (
+			{note ? <p className="text-muted-foreground text-sm">{note}</p> : null}
+			{findings.length === 0 ? null : (
 				<ul className="space-y-1.5 text-sm">
 					{findings.map((finding) => (
 						<li key={finding.id} className="flex flex-wrap items-center gap-2">
@@ -225,7 +272,10 @@ function OnCallFindingsSection({
 								{day(finding.periodStart)}
 							</Badge>
 							<span>{onCallFindingText(finding, t)}</span>
-							<OnCallAcknowledgementBadge status={finding.acknowledgement?.status} />
+							<OnCallAcknowledgementBadge
+								kind={finding.kind}
+								status={finding.acknowledgement?.status}
+							/>
 						</li>
 					))}
 				</ul>
@@ -235,9 +285,13 @@ function OnCallFindingsSection({
 }
 
 function OnCallAcknowledgementBadge({
+	kind,
 	status,
 }: {
-	readonly status: NonNullable<OnCallStatus["findings"][number]["acknowledgement"]>["status"] | undefined;
+	readonly kind: OnCallStatus["findings"][number]["kind"];
+	readonly status:
+		| NonNullable<OnCallStatus["findings"][number]["acknowledgement"]>["status"]
+		| undefined;
 }) {
 	const { t } = useTranslate();
 	if (status === "current") {
@@ -250,7 +304,12 @@ function OnCallAcknowledgementBadge({
 	if (status === "stale") {
 		return (
 			<Badge variant="outline">
-				{t("common.onCall.agreementStale", "Shift changed since the agreement")}
+				{kind === "on_call_outside_frame"
+					? t(
+							"common.onCall.agreementStaleFrame",
+							"Shift or time frame changed since the agreement",
+						)
+					: t("common.onCall.agreementStale", "Shift changed since the agreement")}
 			</Badge>
 		);
 	}

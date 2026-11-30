@@ -3,9 +3,12 @@
  * their invalidation when a planner edits the shift.
  */
 import { Effect, Layer } from "effect";
+import type { PoolClient } from "pg";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { deleteOldAuditLogs } from "@/lib/audit/cleanup";
+import { commitContractChange } from "@/lib/contracts/commit-contract-change";
 import { ValidationError } from "@/lib/effect/errors";
 import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
 import {
@@ -14,7 +17,12 @@ import {
 } from "@/lib/effect/services/schedule-compliance.service";
 import { ShiftService, ShiftServiceLive } from "@/lib/effect/services/shift.service";
 import { WorkPolicyService } from "@/lib/effect/services/work-policy.service";
-import { shiftStoredDate } from "@/lib/scheduling/shift-date";
+import {
+	cancelEmploymentTerms,
+	changeHourlyWage,
+	confirmEmploymentTerms,
+} from "@/lib/employment-history/write-terms";
+import { shiftDateRangeBounds, shiftStoredDate } from "@/lib/scheduling/shift-date";
 import { withCanonicalRecords } from "@/lib/time-tracking/work-records/__tests__/historical-work";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
@@ -25,7 +33,7 @@ import {
 	evaluateStatutoryScheduleWindow,
 } from "../scheduling/evaluate";
 import { statutoryScheduleContributors } from "../scheduling/contributors";
-import { acknowledgeOnCallShortNotice } from "./acknowledge";
+import { acknowledgeOnCallOutsideFrame, acknowledgeOnCallShortNotice } from "./acknowledge";
 import { onCallScheduleContributor } from "./contributor";
 import { evaluateOnCallFindings } from "./monitor";
 import { localInstant, onCallFixture } from "./__tests__/on-call-fixture";
@@ -75,6 +83,37 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		expect(statutoryScheduleContributors).toContain(onCallScheduleContributor);
 	});
 
+	it("keeps the notice of terms with no frame recorded out of Scheduling: it judges no shift", async () => {
+		const org = await onCall.organization("a");
+		const worker = await fx.employee(org, "worker", { contractType: "hourly" });
+		await onCall.onCallTerms(org, worker, { kind: "unspecified" });
+		await onCall.shift(org, {
+			employeeId: worker.employeeId,
+			date: "2026-03-07",
+			startTime: "09:00",
+			endTime: "13:00",
+			publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
+		});
+		const request = {
+			organizationId: org.id,
+			timezone: org.timezone,
+			window: { start: "2026-03-02", endExclusive: "2026-03-09" },
+			employeeIds: [worker.employeeId],
+			now: Temporal.Instant.from("2026-03-04T10:00:00Z"),
+		};
+
+		expect(
+			(await evaluateOnCallFindings(db, request)).some(
+				(f) => f.kind === "on_call_frame_unrecorded",
+			),
+		).toBe(true);
+		expect(
+			(await evaluateStatutoryScheduleFindings(db, request, [onCallScheduleContributor])).some(
+				(f) => f.statutoryKind === "on_call_frame_unrecorded",
+			),
+		).toBe(false);
+	});
+
 	it("records a voluntary short-notice agreement that goes stale when the shift is moved", async () => {
 		const org = await onCall.organization("a");
 		const hr = await fx.user("hr");
@@ -118,7 +157,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const shown = await shownNoticeFingerprint(org, worker.employeeId, shiftDate, now);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
 			shiftId,
 			expectedFingerprint: shown,
@@ -195,7 +233,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await expect(
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: shown,
@@ -244,7 +281,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const acknowledge = async (now: Temporal.Instant) =>
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: await shownNoticeFingerprint(
@@ -470,7 +506,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const noon = localInstant("2026-03-10", "12:00", org.timezone);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
 			shiftId,
 			expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, "2026-03-10", noon),
@@ -522,7 +557,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await expect(
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: "v1:anything",
@@ -1224,6 +1258,691 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			const after = await publishKeyOf(org, worker.employeeId, "on_call_short_work_call", now);
 			expect(after.finding?.summary.used?.value).toBe(30);
 			expect(after.key).not.toBe(before.key);
+		});
+	});
+
+	describe("calls outside the on-call frame (#2134)", () => {
+		const slot = (weekday: number, start: number, end: number) => ({
+			weekday,
+			startMinute: start * 60,
+			endMinute: end * 60,
+		});
+		const dayWindow = (date: string) => ({
+			start: date,
+			endExclusive: Temporal.PlainDate.from(date).add({ days: 1 }).toString(),
+		});
+
+		/** An employee whose frame is 08:00–14:00 every day, and a published 12:00–18:00 call. */
+		async function scenario(
+			input: { date?: string; status?: "draft" | "published"; now?: Temporal.Instant } = {},
+		) {
+			const now = input.now ?? Temporal.Instant.from("2026-03-04T12:00:00Z");
+			const date = input.date ?? "2026-03-14";
+			const org = await onCall.organization("a");
+			const hr = await fx.user("hr");
+			const worker = await fx.employee(org, "worker");
+			const termsId = await onCall.onCallTerms(org, worker, {
+				kind: "unspecified",
+				frame: [1, 2, 3, 4, 5, 6, 7].map((weekday) => slot(weekday, 8, 14)),
+			});
+			const announced = now.subtract({ hours: 24 });
+			const shiftId = await onCall.shift(org, {
+				employeeId: worker.employeeId,
+				date,
+				startTime: "12:00",
+				endTime: "18:00",
+				status: input.status ?? "published",
+				publishedAt: input.status === "draft" ? null : announced,
+				assignmentChangedAt: announced,
+			});
+			const request = (day = date, employeeId = worker.employeeId) => ({
+				organizationId: org.id,
+				timezone: org.timezone,
+				window: dayWindow(day),
+				employeeIds: [employeeId],
+				now,
+			});
+			const shown = async (day = date, employeeId = worker.employeeId) => {
+				const found = (await evaluateOnCallFindings(db, request(day, employeeId))).find(
+					(f) => f.kind === "on_call_outside_frame",
+				);
+				if (!found) throw new Error("no outside-frame finding shown");
+				return found;
+			};
+			const acknowledge = async (more: { expectedFingerprint?: string; reason?: string } = {}) =>
+				acknowledgeOnCallOutsideFrame(db, {
+					organizationId: org.id,
+					actorUserId: hr.userId,
+					shiftId,
+					expectedFingerprint: more.expectedFingerprint ?? (await shown()).inputFingerprint,
+					reason: more.reason ?? "Employee agreed by phone to stay until 18:00",
+					now,
+				});
+			const statusOn = async (day = date, employeeId = worker.employeeId) =>
+				(
+					await evaluateStatutoryScheduleFindings(db, request(day, employeeId), [
+						onCallScheduleContributor,
+					])
+				)
+					.filter((f) => f.statutoryKind === "on_call_outside_frame")
+					.map((f) => f.acknowledgementStatus);
+			const acknowledgements = async () =>
+				(
+					await admin.query(
+						`SELECT review_kind, finding_kind, subject_key, note
+						 FROM contract_review_acknowledgement WHERE organization_id = $1`,
+						[org.id],
+					)
+				).rows;
+			return {
+				org,
+				hr,
+				worker,
+				termsId,
+				shiftId,
+				date,
+				now,
+				request,
+				shown,
+				acknowledge,
+				statusOn,
+				acknowledgements,
+			};
+		}
+
+		it("records the employee's agreement to a published call, with its reason", async () => {
+			const { shiftId, acknowledge, statusOn, acknowledgements } = await scenario();
+			expect(await statusOn()).toEqual(["none"]);
+
+			await acknowledge();
+
+			expect(await statusOn()).toEqual(["current"]);
+			expect(await acknowledgements()).toEqual([
+				{
+					review_kind: "on_call_outside_frame_agreement",
+					finding_kind: "on_call_outside_frame",
+					subject_key: `shift:${shiftId}`,
+					note: "Employee agreed by phone to stay until 18:00",
+				},
+			]);
+		});
+
+		it("keeps the agreement apart from the short-notice agreement of the same shift", async () => {
+			// Thursday's call, announced on Tuesday: one full day's notice, and outside the frame.
+			const { org, worker, hr, shiftId, date, now, acknowledge, request } = await scenario({
+				date: "2026-03-05",
+			});
+			const statuses = async () =>
+				(await evaluateStatutoryScheduleFindings(db, request(), [onCallScheduleContributor]))
+					.filter((f) => f.subjectKey === `shift:${shiftId}`)
+					.map((f) => [f.statutoryKind, f.acknowledgementStatus])
+					.toSorted();
+
+			await acknowledge();
+			expect(await statuses()).toEqual([
+				["on_call_outside_frame", "current"],
+				["on_call_short_notice", "none"],
+			]);
+
+			await acknowledgeOnCallShortNotice(db, {
+				organizationId: org.id,
+				actorUserId: hr.userId,
+				shiftId,
+				expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, date, now),
+				reason: "Agreed to the short notice too",
+				now,
+			});
+			expect(await statuses()).toEqual([
+				["on_call_outside_frame", "current"],
+				["on_call_short_notice", "current"],
+			]);
+		});
+
+		it("records the agreement to a published shift that has ended, but none to an ended draft", async () => {
+			const ended = await scenario({ date: "2026-03-03" });
+			// Entered after the shift ended.
+			await admin.query(
+				`UPDATE shift SET assignment_changed_at = '2026-03-04T09:00:00Z' WHERE id = $1`,
+				[ended.shiftId],
+			);
+			await ended.acknowledge();
+			expect(await ended.statusOn()).toEqual(["current"]);
+
+			await admin.query(`UPDATE shift SET status = 'draft', published_at = NULL WHERE id = $1`, [
+				ended.shiftId,
+			]);
+			expect((await ended.shown()).acknowledgementKind).toBeNull();
+			await expect(ended.acknowledge()).rejects.toMatchObject({
+				refusal: "on_call_frame_shift_not_published",
+			});
+		});
+
+		it("takes no agreement to a draft, which announces nothing yet", async () => {
+			const { acknowledge, statusOn, acknowledgements } = await scenario({ status: "draft" });
+			expect(await statusOn()).toEqual([null]);
+
+			await expect(acknowledge()).rejects.toMatchObject({
+				_tag: "ValidationError",
+				refusal: "on_call_frame_shift_not_published",
+			} satisfies Partial<ValidationError>);
+			expect(await acknowledgements()).toEqual([]);
+		});
+
+		it("recomputes the finding: refuses figures not shown, a call inside the frame and another organization", async () => {
+			const { hr, shiftId, now, shown, acknowledge, acknowledgements } = await scenario();
+			await expect(acknowledge({ expectedFingerprint: "v1:not-shown" })).rejects.toMatchObject({
+				refusal: "on_call_frame_finding_changed",
+			});
+
+			const otherOrg = await onCall.organization("b");
+			await expect(
+				acknowledgeOnCallOutsideFrame(db, {
+					organizationId: otherOrg.id,
+					actorUserId: hr.userId,
+					shiftId,
+					expectedFingerprint: (await shown()).inputFingerprint,
+					reason: "Agreed",
+					now,
+				}),
+			).rejects.toMatchObject({ _tag: "NotFoundError" });
+
+			const { inputFingerprint } = await shown();
+			await admin.query(`UPDATE shift SET end_time = '14:00' WHERE id = $1`, [shiftId]);
+			await expect(acknowledge({ expectedFingerprint: inputFingerprint })).rejects.toMatchObject({
+				refusal: "on_call_frame_finding_not_open",
+			});
+			expect(await acknowledgements()).toEqual([]);
+		});
+
+		it.each([
+			["its start", `UPDATE shift SET start_time = '11:00' WHERE id = $1`],
+			["its end", `UPDATE shift SET end_time = '19:00' WHERE id = $1`],
+			[
+				"its announcement alone",
+				`UPDATE shift SET assignment_changed_at = assignment_changed_at + interval '1 hour' WHERE id = $1`,
+			],
+		])("makes the agreement stale when the shift changes %s", async (_what, sql) => {
+			const { shiftId, acknowledge, statusOn } = await scenario();
+			await acknowledge();
+			await admin.query(sql, [shiftId]);
+			expect(await statusOn()).toEqual(["stale"]);
+		});
+
+		it("makes the agreement stale when the shift moves to another day, and leaves it with the old assignee", async () => {
+			const { org, shiftId, acknowledge, statusOn } = await scenario();
+			await acknowledge();
+			await admin.query(`UPDATE shift SET date = $2 WHERE id = $1`, [
+				shiftId,
+				shiftStoredDate("2026-03-15", org.timezone),
+			]);
+			expect(await statusOn("2026-03-15")).toEqual(["stale"]);
+
+			const other = await fx.employee(org, "other");
+			await onCall.onCallTerms(org, other, {
+				kind: "unspecified",
+				frame: [slot(7, 8, 14)],
+			});
+			await admin.query(`UPDATE shift SET employee_id = $2 WHERE id = $1`, [
+				shiftId,
+				other.employeeId,
+			]);
+			expect(await statusOn("2026-03-15", other.employeeId)).toEqual(["none"]);
+		});
+
+		it("makes the agreement stale when the frame changes, but not when its slots are only reordered", async () => {
+			const { termsId, acknowledge, shown, statusOn } = await scenario();
+			await acknowledge();
+			const setFrame = (slots: ReturnType<typeof slot>[]) =>
+				admin.query(`UPDATE employee_employment_history SET on_call_frame = $2 WHERE id = $1`, [
+					termsId,
+					JSON.stringify(slots),
+				]);
+			const days = [1, 2, 3, 4, 5, 6, 7].map((weekday) => slot(weekday, 8, 14));
+
+			await setFrame(days.toReversed());
+			expect(await statusOn()).toEqual(["current"]);
+
+			// Another weekday's slot: the same uncovered minutes, but a different frame.
+			await setFrame(days.slice(1));
+			expect((await shown()).summary.used?.value).toBe(240);
+			expect(await statusOn()).toEqual(["stale"]);
+		});
+
+		describe("when the frame is changed and the change undone", () => {
+			const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
+			const agreed = ALL_DAYS.map((weekday) => slot(weekday, 8, 14));
+			const changed = ALL_DAYS.map((weekday) => slot(weekday, 8, 13));
+			type Scenario = Awaited<ReturnType<typeof scenario>>;
+
+			/** Terms through the versioned writer, with a recorded employment period. */
+			async function versioned() {
+				const s = await scenario();
+				await admin.query(`DELETE FROM employee_employment_history WHERE id = $1`, [s.termsId]);
+				await onCall.employmentPeriod(s.org, s.worker, "2025-01-01T00:00:00Z");
+				await writeTerms(s, "2026-01-01", { onCallFrame: agreed });
+				return s;
+			}
+			const writeTerms = (
+				s: Scenario,
+				validFromDate: string,
+				more: Partial<Parameters<typeof commitContractChange>[1]> = {},
+			) =>
+				commitContractChange(db, {
+					organizationId: s.org.id,
+					employeeId: s.worker.employeeId,
+					actorUserId: s.hr.userId,
+					validFromDate,
+					contractType: "hourly",
+					hourlyRate: 15,
+					scheduleSource: "on_call",
+					onCallHoursKind: "unspecified",
+					...more,
+				});
+			const scope = (s: Scenario) => ({
+				organizationId: s.org.id,
+				employeeId: s.worker.employeeId,
+				actorUserId: s.hr.userId,
+			});
+			const changeWage = (s: Scenario, effectiveOn: string, reviewState: "confirmed" | "draft") =>
+				db.transaction((tx) =>
+					changeHourlyWage(tx, {
+						...scope(s),
+						effectiveOn: Temporal.PlainDate.from(effectiveOn),
+						hourlyRate: 17,
+						changeReason: "Raise",
+						reviewState,
+					}),
+				);
+
+			it.each([
+				["from the same day", "2026-03-10", "2026-03-10"],
+				["from a later day before the call", "2026-03-05", "2026-03-12"],
+				["from the terms' own first day", "2026-01-01", "2026-01-01"],
+			])("does not revive the agreement when it is undone %s", async (_when, from, undoneFrom) => {
+				const s = await versioned();
+				await s.acknowledge();
+				expect(await s.statusOn()).toEqual(["current"]);
+
+				await writeTerms(s, from, { onCallFrame: changed });
+				expect(await s.statusOn()).toEqual(["stale"]);
+				await writeTerms(s, undoneFrom, { onCallFrame: agreed });
+				expect(await s.statusOn()).toEqual(["stale"]);
+
+				// The employee can agree anew, which later unrelated edits keep current.
+				await s.acknowledge();
+				expect(await s.statusOn()).toEqual(["current"]);
+				await writeTerms(s, "2026-03-13", { hourlyRate: 16 });
+				expect(await s.statusOn()).toEqual(["current"]);
+			});
+
+			it("does not revive it when the changed terms are canceled", async () => {
+				const s = await versioned();
+				await s.acknowledge();
+				const { employmentHistory } = await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					cancelEmploymentTerms(tx, {
+						...scope(s),
+						termsId: employmentHistory.id,
+						now: new Date("2026-03-04T12:00:00Z"),
+					}),
+				);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("does not revive it when canceling terms brings back earlier terms with the agreed frame", async () => {
+				const s = await versioned();
+				await writeTerms(s, "2026-03-06", { onCallFrame: changed });
+				const back = await writeTerms(s, "2026-03-10", { onCallFrame: agreed });
+				await s.acknowledge();
+				const cancel = (termsId: string) =>
+					db.transaction((tx) =>
+						cancelEmploymentTerms(tx, {
+							...scope(s),
+							termsId,
+							now: new Date("2026-03-04T12:00:00Z"),
+						}),
+					);
+				const between = (
+					await admin.query<{ id: string }>(
+						`SELECT id FROM employee_employment_history
+						 WHERE employee_id = $1 AND valid_from_date = '2026-03-06'`,
+						[s.worker.employeeId],
+					)
+				).rows[0].id;
+
+				await cancel(back.employmentHistory.id);
+				expect(await s.statusOn()).toEqual(["stale"]);
+				await cancel(between);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("does not revive it when a draft with the agreed frame is confirmed over the change", async () => {
+				const s = await versioned();
+				const draft = await changeWage(s, "2026-03-10", "draft");
+				await s.acknowledge();
+				await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					confirmEmploymentTerms(tx, { ...scope(s), termsId: draft.id }),
+				);
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+
+			it("keeps it through terms edits that leave the frame of the shift day unchanged", async () => {
+				const s = await versioned();
+				const draft = await changeWage(s, "2026-03-08", "draft");
+				const future = await writeTerms(s, "2026-04-01", { onCallFrame: changed });
+				await s.acknowledge();
+
+				// Splitting the period, other on-call terms, pay, a confirmed draft, reordered slots.
+				await writeTerms(s, "2026-03-05");
+				await writeTerms(s, "2026-03-05", { onCallHoursKind: "exact", onCallWeeklyMinutes: 900 });
+				await changeWage(s, "2026-03-07", "confirmed");
+				await db.transaction((tx) =>
+					confirmEmploymentTerms(tx, { ...scope(s), termsId: draft.id }),
+				);
+				await writeTerms(s, "2026-03-09", { onCallFrame: agreed.toReversed() });
+				expect(await s.statusOn()).toEqual(["current"]);
+
+				// A frame of other days only: past days, and later ones, set and canceled again.
+				await writeTerms(s, "2026-02-01", { onCallFrame: changed });
+				await db.transaction((tx) =>
+					cancelEmploymentTerms(tx, {
+						...scope(s),
+						termsId: future.employmentHistory.id,
+						now: new Date("2026-03-04T12:00:00Z"),
+					}),
+				);
+				expect(await s.statusOn()).toEqual(["current"]);
+			});
+
+			it("survives the audit log's retention", async () => {
+				const s = await versioned();
+				await s.acknowledge();
+				await writeTerms(s, "2026-03-10", { onCallFrame: changed });
+				await writeTerms(s, "2026-03-10", { onCallFrame: agreed });
+				await admin.query(
+					`UPDATE audit_log SET timestamp = '2020-01-01' WHERE organization_id = $1`,
+					[s.org.id],
+				);
+				await deleteOldAuditLogs();
+				expect(await s.statusOn()).toEqual(["stale"]);
+			});
+		});
+
+		it("makes the agreement stale when the organization's timezone changes", async () => {
+			const { worker, request, date, acknowledge } = await scenario();
+			await acknowledge();
+			// Same offset and wall times that day, another zone.
+			const findings = await evaluateStatutoryScheduleFindings(
+				db,
+				{ ...request(date, worker.employeeId), timezone: "Europe/Vienna" },
+				[onCallScheduleContributor],
+			);
+			expect(
+				findings
+					.filter((f) => f.statutoryKind === "on_call_outside_frame")
+					.map((f) => [f.summary.used?.value, f.acknowledgementStatus]),
+			).toEqual([[240, "stale"]]);
+		});
+
+		it("does not revive the agreement when the call is moved away and back", async () => {
+			// Real dates: the planner's edits stamp each re-announcement with the real clock.
+			const now = Temporal.Now.instant();
+			const date = now
+				.toZonedDateTimeISO("Europe/Berlin")
+				.toPlainDate()
+				.add({ days: 10 })
+				.toString();
+			const { org, worker, shiftId, acknowledge, shown, statusOn } = await scenario({ date, now });
+			const before = await shown();
+			await acknowledge();
+			const edit = (startTime: string, notes: string) =>
+				Effect.runPromise(
+					Effect.gen(function* () {
+						const service = yield* ShiftService;
+						return yield* service.upsertShift({
+							id: shiftId,
+							organizationId: org.id,
+							employeeId: worker.employeeId,
+							subareaId: org.subareaId,
+							date: shiftStoredDate(date, org.timezone),
+							timezone: org.timezone,
+							startTime,
+							endTime: "18:00",
+							notes,
+							createdBy: org.plannerUserId,
+						});
+					}).pipe(Effect.provide(shiftLayer)),
+				);
+
+			await edit("12:00", "Bring the keys");
+			expect(await statusOn()).toEqual(["current"]);
+
+			await edit("13:00", "Bring the keys");
+			expect(await statusOn()).toEqual(["stale"]);
+
+			await edit("12:00", "Bring the keys");
+			expect((await shown()).summary).toEqual(before.summary);
+			expect(await statusOn()).toEqual(["stale"]);
+		});
+
+		describe("while the call changes concurrently", () => {
+			/** Runs `work` in an open transaction of its own connection; `pid` is its backend. */
+			async function inTransaction<T>(
+				work: (tx: { client: PoolClient; pid: number }) => Promise<T>,
+			): Promise<T> {
+				const client = await admin.connect();
+				try {
+					await client.query("BEGIN");
+					const { rows } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+					return await work({ client, pid: rows[0].pid });
+				} finally {
+					await client.query("ROLLBACK");
+					client.release();
+				}
+			}
+			/** The backend waiting for a lock `pid` holds, once there is one. */
+			async function backendBlockedBy(pid: number): Promise<number> {
+				return vi.waitFor(
+					async () => {
+						const { rows } = await admin.query<{ pid: number }>(
+							"SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+							[pid],
+						);
+						expect(rows).toHaveLength(1);
+						return rows[0].pid;
+					},
+					{ timeout: 10_000, interval: 50 },
+				);
+			}
+			const settled = (work: Promise<unknown>) =>
+				work.then(
+					() => "recorded",
+					(error: { refusal?: string; _tag?: string }) => error.refusal ?? error._tag ?? error,
+				);
+
+			type Scenario = Awaited<ReturnType<typeof scenario>>;
+			const moved = async (client: PoolClient, s: Scenario) => {
+				await client.query(
+					`UPDATE shift SET start_time = '13:00', assignment_changed_at = '2026-03-04T11:30:00Z' WHERE id = $1`,
+					[s.shiftId],
+				);
+			};
+			const reassigned = async (client: PoolClient, s: Scenario) => {
+				const other = await fx.employee(s.org, "other");
+				await client.query(
+					`UPDATE shift SET employee_id = $2, assignment_changed_at = '2026-03-04T11:30:00Z' WHERE id = $1`,
+					[s.shiftId, other.employeeId],
+				);
+			};
+			const deleted = async (client: PoolClient, s: Scenario) => {
+				await client.query(`DELETE FROM shift WHERE id = $1`, [s.shiftId]);
+			};
+			/** As the terms writers do: the employee row first. */
+			const reframed = async (client: PoolClient, s: Scenario) => {
+				await client.query(`SELECT id FROM employee WHERE id = $1 FOR UPDATE`, [
+					s.worker.employeeId,
+				]);
+				await client.query(
+					`UPDATE employee_employment_history SET on_call_frame = $2 WHERE id = $1`,
+					[s.termsId, JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((weekday) => slot(weekday, 8, 13)))],
+				);
+			};
+			const rezoned = async (client: PoolClient, s: Scenario) => {
+				await client.query(`UPDATE organization SET timezone = 'Europe/Vienna' WHERE id = $1`, [
+					s.org.id,
+				]);
+			};
+
+			it.each([
+				["moves the call", moved, "on_call_frame_finding_changed"],
+				["reassigns the call", reassigned, "on_call_frame_finding_changed"],
+				["deletes the call", deleted, "NotFoundError"],
+				["changes the frame", reframed, "on_call_frame_finding_changed"],
+				["changes the organization's timezone", rezoned, "on_call_frame_finding_changed"],
+			] as const)(
+				"refuses the agreement when a concurrent writer %s",
+				async (_name, change, refusal) => {
+					const s = await scenario();
+					const shown = (await s.shown()).inputFingerprint;
+					await inTransaction(async ({ client, pid }) => {
+						await change(client, s);
+						const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+						await backendBlockedBy(pid);
+						await client.query("COMMIT");
+						expect(await outcome).toBe(refusal);
+					});
+					expect(await s.acknowledgements()).toEqual([]);
+				},
+			);
+
+			it.each([
+				["a planner's edit of the call", moved],
+				["a change of the frame", reframed],
+				["a change of the organization's timezone", rezoned],
+			] as const)("holds back %s until the agreement is recorded", async (_name, change) => {
+				const s = await scenario();
+				const shown = (await s.shown()).inputFingerprint;
+				// The insert waits for the admin's user row: the finding is judged, nothing recorded yet.
+				await inTransaction(async ({ client: holder, pid }) => {
+					await holder.query(`SELECT id FROM "user" WHERE id = $1 FOR UPDATE`, [s.hr.userId]);
+					const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+					const acknowledging = await backendBlockedBy(pid);
+					await inTransaction(async ({ client: writer }) => {
+						const write = change(writer, s);
+						await backendBlockedBy(acknowledging);
+						await holder.query("COMMIT");
+						expect(await outcome).toBe("recorded");
+						await write;
+						await writer.query("COMMIT");
+					});
+				});
+				expect(await s.acknowledgements()).toHaveLength(1);
+			});
+		});
+
+		it("makes the planner's publish acknowledgement stale when the uncovered minutes change", async () => {
+			const { shiftId, request } = await scenario({ status: "draft" });
+			const key = async () => {
+				const { findings, publishKeys } = await evaluateStatutoryScheduleWindow(db, request(), [
+					onCallScheduleContributor,
+				]);
+				return publishKeys[findings.findIndex((f) => f.statutoryKind === "on_call_outside_frame")];
+			};
+			const before = await key();
+			expect(before).toBeTruthy();
+			expect(await key()).toBe(before);
+
+			// Still one warning of the same severity, 30 minutes deeper.
+			await admin.query(`UPDATE shift SET end_time = '18:30' WHERE id = $1`, [shiftId]);
+			expect(await key()).not.toBe(before);
+			// Eased counts as well.
+			await admin.query(`UPDATE shift SET end_time = '17:00' WHERE id = $1`, [shiftId]);
+			expect(await key()).not.toBe(before);
+		});
+
+		it("never blocks publishing: the planner confirms the warning and the draft goes live", async () => {
+			const { org, shiftId, date, now, worker, request } = await scenario({ status: "draft" });
+			const findings = await evaluateStatutoryScheduleFindings(db, request(), [
+				onCallScheduleContributor,
+			]);
+			expect(findings.find((f) => f.statutoryKind === "on_call_outside_frame")).toMatchObject({
+				severity: "warning",
+				blocksPublication: false,
+				employeeId: worker.employeeId,
+			});
+
+			const published = await Effect.runPromise(
+				Effect.gen(function* () {
+					const service = yield* ShiftService;
+					return yield* service.publishShifts(
+						org.id,
+						shiftDateRangeBounds(
+							Temporal.PlainDate.from(date),
+							Temporal.PlainDate.from(date).add({ days: 1 }),
+							org.timezone,
+						),
+						org.plannerUserId,
+						{ timezone: org.timezone, window: dayWindow(date), now },
+					);
+				}).pipe(Effect.provide(shiftLayer)),
+			);
+			expect(published).toEqual({ count: 1, affectedEmployeeIds: [worker.employeeId] });
+			const {
+				rows: [row],
+			} = await admin.query(`SELECT status FROM shift WHERE id = $1`, [shiftId]);
+			expect(row.status).toBe("published");
+		});
+
+		it("warns Staffing of a proposal outside the frame, that has no shift of its own yet", async () => {
+			const { org, worker, now } = await scenario();
+			const unrecorded = await fx.employee(org, "unrecorded");
+			await onCall.onCallTerms(org, unrecorded, { kind: "unspecified" });
+			const added = await addedStatutoryScheduleFindings(
+				db,
+				{
+					organizationId: org.id,
+					timezone: org.timezone,
+					window: dayWindow("2026-03-20"),
+					employeeIds: [worker.employeeId, unrecorded.employeeId],
+					now,
+					proposedShift: { date: "2026-03-20", startTime: "10:00", endTime: "16:00" },
+					replacesShiftId: null,
+				},
+				[onCallScheduleContributor],
+			);
+			const outside = (employeeId: string) =>
+				(added.get(employeeId) ?? [])
+					.filter((f) => f.statutoryKind === "on_call_outside_frame")
+					.map((f) => [f.subjectKey, f.summary.used?.value, f.acknowledgementStatus]);
+
+			expect(outside(worker.employeeId)).toEqual([["proposed:2026-03-20T10:00", 120, null]]);
+			expect(outside(unrecorded.employeeId)).toEqual([]);
+		});
+
+		it("warns Staffing when a proposal moves the assignee's own call outside the frame", async () => {
+			const { org, worker, shiftId, now } = await scenario();
+			await admin.query(`UPDATE shift SET start_time = '08:00', end_time = '14:00' WHERE id = $1`, [
+				shiftId,
+			]);
+			const added = await addedStatutoryScheduleFindings(
+				db,
+				{
+					organizationId: org.id,
+					timezone: org.timezone,
+					window: dayWindow("2026-03-14"),
+					employeeIds: [worker.employeeId],
+					now,
+					proposedShift: { date: "2026-03-14", startTime: "10:00", endTime: "16:00" },
+					replacesShiftId: shiftId,
+				},
+				[onCallScheduleContributor],
+			);
+			expect(
+				(added.get(worker.employeeId) ?? [])
+					.filter((f) => f.statutoryKind === "on_call_outside_frame")
+					.map((f) => [f.subjectKey, f.summary.used?.value]),
+			).toEqual([[`shift:${shiftId}`, 120]]);
 		});
 	});
 

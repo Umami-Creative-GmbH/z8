@@ -4,6 +4,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -11,6 +12,7 @@ import type {
 } from "@/db/schema/contract-types";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
+import { isOnCallFrameRecorded, normalizeOnCallFrame } from "@/lib/statutory/on-call/frame";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { parseCustomWorkDays } from "./custom-days";
 import type { CustomWorkDay, WeeklyHoursMismatchWarning, WorkModel } from "./types";
@@ -180,27 +182,42 @@ export function validateOnCallTerms(input: {
 	onCallHoursKind: OnCallHoursKind | null | undefined;
 	onCallWeeklyMinutes: number | null | undefined;
 	onCallDailyMinutes: number | null | undefined;
+	/** Employer-defined on-call frame (§ 12 Abs. 3 TzBfG); missing or empty means "not recorded". */
+	onCallFrame?: OnCallFrame | null;
 	/** Employee confirmed terms require an explicit hours kind; templates may leave it null. */
 	requireKindWhenOnCall: boolean;
 }): {
 	onCallHoursKind: OnCallHoursKind | null;
 	onCallWeeklyMinutes: number | null;
 	onCallDailyMinutes: number | null;
+	onCallFrame: OnCallFrame;
 } {
 	const kind = input.onCallHoursKind ?? null;
 	const weekly = input.onCallWeeklyMinutes ?? null;
 	const daily = input.onCallDailyMinutes ?? null;
 
 	if (input.scheduleSource !== "on_call") {
-		if (kind !== null || weekly !== null || daily !== null) {
+		if (
+			kind !== null ||
+			weekly !== null ||
+			daily !== null ||
+			isOnCallFrameRecorded(input.onCallFrame)
+		) {
 			throw new ValidationError({
-				message: "On-call hours fields may only be set when schedule source is on_call.",
+				message: "On-call fields may only be set when schedule source is on_call.",
 				field: "onCallHoursKind",
 				refusal: "on_call_fields_require_on_call_source",
 			});
 		}
-		return { onCallHoursKind: null, onCallWeeklyMinutes: null, onCallDailyMinutes: null };
+		return {
+			onCallHoursKind: null,
+			onCallWeeklyMinutes: null,
+			onCallDailyMinutes: null,
+			onCallFrame: [],
+		};
 	}
+
+	const frame = normalizeOnCallFrame(input.onCallFrame);
 
 	if (kind === null) {
 		if (input.requireKindWhenOnCall) {
@@ -250,6 +267,7 @@ export function validateOnCallTerms(input: {
 		onCallHoursKind: kind,
 		onCallWeeklyMinutes: weekly,
 		onCallDailyMinutes: daily,
+		onCallFrame: frame,
 	};
 }
 
