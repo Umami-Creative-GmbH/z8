@@ -143,6 +143,9 @@ export function additionalLeaveForYear(input: {
 				defaultAnnualDays: String(ADDITIONAL_LEAVE_REFERENCE_DAYS),
 				statutoryMinimumDays: String(ADDITIONAL_LEAVE_REFERENCE_DAYS),
 				accrualType: "annual",
+				// Always prorated, whatever the employee's policy says: statutory proration for
+				// part-year employment (§ 5 BUrlG) applies to § 208 leave regardless of the policy's
+				// own proration switch. Deliberate, not an oversight.
 				prorateInStartAndExitYear: true,
 				allowanceRates: ratesOver(weeks, year).map((week) => ({
 					...week,
