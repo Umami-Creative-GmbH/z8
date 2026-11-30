@@ -14,6 +14,10 @@ import {
 	ScheduleComplianceServiceLive,
 } from "@/lib/effect/services/schedule-compliance.service";
 import {
+	ShiftRequestService,
+	ShiftRequestServiceLive,
+} from "@/lib/effect/services/shift-request.service";
+import {
 	StaffingSuggestionService,
 	StaffingSuggestionServiceLive,
 } from "@/lib/effect/services/staffing-suggestion.service";
@@ -26,6 +30,7 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
+import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
@@ -126,9 +131,17 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		caller.membershipRole = "owner";
 		caller.employee = null;
 	};
+	const cleanup = async () => {
+		// The fixture cleanup does not know shift requests.
+		await admin.query(
+			`delete from shift_request where shift_id in
+			 (select id from shift where organization_id like 't2121-org-%')`,
+		);
+		await fx.cleanup();
+	};
 	beforeEach(async () => {
 		clock.now = NOW;
-		await fx.cleanup();
+		await cleanup();
 		org = await fx.organization("a");
 		owner = await fx.employee(org, "owner", { role: "admin" });
 		await fx.membership(org, owner, "owner");
@@ -138,7 +151,7 @@ describe("maternity authorizations (PostgreSQL)", () => {
 	afterEach(() => {
 		clock.now = null;
 	});
-	afterAll(fx.cleanup);
+	afterAll(cleanup);
 
 	const period = (who: FixtureEmployee, startsOn = "2027-02-01", endsOn = "2027-06-30") => ({
 		organizationId: org.id,
@@ -404,6 +417,99 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		});
 	});
 
+	describe("past 90 hours in 14 days", () => {
+		const day = (offset: number) => `2027-03-${String(offset).padStart(2, "0")}`;
+		/** Published, 85 hours in the 14 days up to 13 March, with room for a shift on 3 March. */
+		const fortnight = async (label: string) => {
+			const employee = await limited(label);
+			const ids: string[] = [];
+			for (const offset of [1, 2, 4, 5, 8, 9, 10, 11, 12, 13]) {
+				ids.push(
+					await shift(employee, "08:00", "17:00", { date: day(offset), status: "published" }),
+				);
+			}
+			return { employee, first: ids[0], last: ids[9] };
+		};
+		const LATE = { coversNightWork: false, validFrom: day(12) };
+		const WHOLE = { coversNightWork: false, validFrom: day(1), validUntil: day(13) };
+
+		it("refuses an earlier draft outside the validity that takes a later, authorized day past them", async () => {
+			const { employee, last } = await fortnight("draft");
+			const draft = await shift(employee, "08:00", "17:00", { date: day(3) });
+			const late = await grant(employee, LATE);
+			expect(await restrictions()).toEqual([["max_14_day_hours", `shift:${last}`, day(13), true]]);
+			const refused = await publish();
+			expect(refused).toMatchObject(REFUSED);
+			expect(JSON.stringify(refused)).not.toMatch(REVEALING);
+			expect(await shiftStatus(draft)).toBe("draft");
+
+			// With all 14 days of it authorized, it is published.
+			await revoke(employee, late);
+			await grant(employee, WHOLE);
+			expect(await restrictions()).toEqual([]);
+			expect(await publish()).toMatchObject(PUBLISHED);
+		});
+
+		it("refuses an edit that does, or that takes work of authorized ones out of the validity", async () => {
+			const { employee, first } = await fortnight("window-edit");
+			const id = await shift(employee, "08:00", "12:00", { date: day(3), status: "published" });
+			const late = await grant(employee, LATE);
+			const longer = () => edit(employee, id, "08:00", "17:00", day(3));
+			expect(await longer()).toMatchObject(REFUSED);
+			await revoke(employee, late);
+			await grant(employee, WHOLE);
+			expect(await longer()).toMatchObject({ success: true });
+			// No hour more: a day of the window the authority's decision does not reach.
+			expect(await edit(employee, first, "08:00", "17:00", "2027-02-28")).toMatchObject(REFUSED);
+			expect(await edit(employee, first, "08:00", "17:00", day(6))).toMatchObject({
+				success: true,
+			});
+		});
+
+		it("refuses the approval of a pickup that does", async () => {
+			const { employee } = await fortnight("window-pickup");
+			const open = await shift(employee, "08:00", "17:00", { date: day(3), status: "published" });
+			await admin.query("update shift set employee_id = null where id = $1", [open]);
+			const late = await grant(employee, LATE);
+			const run = <A, E>(effect: Effect.Effect<A, E, ShiftRequestService>) =>
+				Effect.runPromise(
+					effect.pipe(
+						Effect.provide(ShiftRequestServiceLive.pipe(Layer.provide(DatabaseServiceLive))),
+						Effect.result,
+					),
+				);
+			const requested = await run(
+				Effect.gen(function* () {
+					const service = yield* ShiftRequestService;
+					return yield* service.requestPickup(org.id, {
+						shiftId: open,
+						requesterId: employee.employeeId,
+					});
+				}),
+			);
+			expect(requested).toMatchObject({ _tag: "Success" });
+			const {
+				rows: [request],
+			} = await admin.query<{ id: string }>("select id from shift_request where shift_id = $1", [
+				open,
+			]);
+			const approve = () =>
+				run(
+					Effect.gen(function* () {
+						const service = yield* ShiftRequestService;
+						return yield* service.approveRequest(org.id, request.id, owner.employeeId);
+					}),
+				);
+			expect(await approve()).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			await revoke(employee, late);
+			await grant(employee, WHOLE);
+			expect(await approve()).toMatchObject({ _tag: "Success" });
+		});
+	});
+
 	it("leaves a minor's own limits to the youth rules", async () => {
 		const employee = await limited("minor");
 		await admin.query("update employee set birthday = '2010-06-01' where id = $1", [
@@ -581,8 +687,8 @@ describe("maternity authorizations (PostgreSQL)", () => {
 	});
 
 	describe("at clock-out", () => {
-		async function clockOut(who: FixtureEmployee, date: string, time: string, minutes: number) {
-			const work = await seed.work(org, who, date, time, minutes);
+		type Work = Awaited<ReturnType<typeof seed.work>>;
+		async function warningsOf(who: FixtureEmployee, work: Work) {
 			const warnings = await checkWorkRestrictionsAfterClockOut({
 				organizationId: org.id,
 				employeeId: who.employeeId,
@@ -596,6 +702,68 @@ describe("maternity authorizations (PostgreSQL)", () => {
 			).toBe(1);
 			return warnings.map((warning) => warning.restriction);
 		}
+		const clockOut = async (who: FixtureEmployee, date: string, time: string, minutes: number) =>
+			warningsOf(who, await seed.work(org, who, date, time, minutes));
+
+		/** What the review finds of `work`, or of a month. */
+		const reviewed = async (work: Work) =>
+			(
+				await loadStatutoryMonitorFindings(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: parseInstant(clock.now ?? NOW),
+				})
+			).flatMap((item) =>
+				item.subjectKey === `work:${work.id}` || item.kind === "muschg_monthly_average"
+					? [item.kind]
+					: [],
+			);
+
+		describe("with work under an earlier limits period", () => {
+			const day = (offset: number) => `2027-03-${String(offset).padStart(2, "0")}`;
+			const twice = async (label: string, secondFrom: string) => {
+				const employee = await limited(label, day(1), day(5));
+				await recordMaternityLimitsPeriod(db, period(employee, secondFrom, day(31)));
+				return employee;
+			};
+
+			it("agrees with the review on the monthly average", async () => {
+				const employee = await twice("month", day(20));
+				// 8 hours a week are 35 hours 25 minutes and some seconds in March.
+				await seed.terms(employee, {
+					from: "2026-01-01",
+					createdBy: owner.userId,
+					weeklyContractMinutes: 480,
+				});
+				for (const offset of [3, 22, 23, 24]) {
+					await seed.work(org, employee, day(offset), "08:00", 480);
+				}
+				clock.now = "2027-03-25T18:00:00Z";
+				const work = await seed.work(org, employee, day(25), "08:00", 480);
+				await grant(employee, { validFrom: day(20) });
+				expect(await reviewed(work)).toEqual(["muschg_monthly_average"]);
+				expect(await warningsOf(employee, work)).toEqual(["monthly_average"]);
+				// Protected work of both periods authorized.
+				await grant(employee, { validFrom: day(1), validUntil: day(5) });
+				expect(await reviewed(work)).toEqual([]);
+				expect(await warningsOf(employee, work)).toEqual([]);
+			});
+
+			it("agrees with the review on the hours of 14 days", async () => {
+				const employee = await twice("fortnight", day(10));
+				for (const offset of [1, 2, 3, 4, 5, 8, 9, 10, 11, 12]) {
+					await seed.work(org, employee, day(offset), "08:00", 510);
+				}
+				clock.now = "2027-03-13T18:00:00Z";
+				const work = await seed.work(org, employee, day(13), "08:00", 330);
+				await grant(employee, { validFrom: day(10) });
+				expect(await reviewed(work)).toEqual(["muschg_14_day_hours"]);
+				expect(await warningsOf(employee, work)).toEqual(["max_14_day_hours"]);
+				await grant(employee, { validFrom: day(1), validUntil: day(5) });
+				expect(await reviewed(work)).toEqual([]);
+				expect(await warningsOf(employee, work)).toEqual([]);
+			});
+		});
 
 		it("records the work and warns neutrally of what no authorization covers", async () => {
 			const employee = await limited("clock");

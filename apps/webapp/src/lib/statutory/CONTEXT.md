@@ -677,8 +677,9 @@ where no day is missing between them. Each scope covers its own limits:
 - **Night work** covers the time from 22:00 to 06:00 of § 5. Evening work from 20:00 to 22:00 has the § 28 exception
   alone, so a shift from 19:00 to 23:00 needs both, and either covers nothing of the other.
 - **Overtime** covers the daily and the 14-day limit, under 18 too (JArbSchG still runs), and the monthly
-  average. A breach is covered whole or not at all: by the work of the day judged, all of it; the month by the
-  protected days counted.
+  average. A breach is covered whole or not at all: by all the work that adds up to it (of the day, of the 14
+  days, of the month), each shift with all its protected days, also those outside the day, the 14 days or the month.
+  So one valid for the last of the 14 days alone covers nothing of them.
 Nothing covers a work ban, the rest, or Sundays and holidays. What is covered conflicts with nothing: not for
 planners, Staffing, clock-out or the review, where it needs nothing either. A breach it allowed is no prior one for the publish
 guards: an edit out of the validity is refused, also with less work, as nothing can be acknowledged for it.

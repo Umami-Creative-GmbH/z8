@@ -94,24 +94,22 @@ async function judge(
 	const from = plainDateAt(input.work.start, timezone);
 	const until = plainDateAt(input.work.end, timezone).add({ days: 1 });
 	const closedOn = { start: from.toString(), endExclusive: until.toString() };
+	const evaluated = workingTimeRange(closedOn);
+	// Whatever their dates, as the review: an authorization must cover all protected work of the 14 days or
+	// the month, also under another limits period (#2121).
 	const protection = (
 		await loadActiveProtection(db, {
 			organizationId: input.organizationId,
 			employeeIds: [input.employeeId],
-			// The days before too: rest after work on a period's last day is owed into them. And the weeks whose
-			// substitute day the work may take.
-			range: {
-				from: weekAround(closedOn.start).from,
-				until: weekAround(closedOn.endExclusive).until,
-			},
 		})
 	).get(input.employeeId);
 	if (!protection) return [];
-	const nearFrom = from.subtract({ days: 2 }).toString();
+	const { bans, limits } = protection;
+	// The days before too: rest after work on a period's last day is owed into them. And the weeks whose
+	// substitute day the work may take, which are among them.
 	const isNear = (period: { readonly startsOn: string; readonly endsOn: string }) =>
-		period.startsOn < closedOn.endExclusive && period.endsOn >= nearFrom;
-	const bans = protection.bans.filter(isNear);
-	const limits = protection.limits.filter(isNear);
+		period.startsOn < evaluated.until && period.endsOn >= evaluated.from;
+	if (![...bans, ...limits].some(isNear)) return [];
 
 	// External Contractor time is no employee's (#2010): only the employee part of work is judged.
 	const employeeTime = await loadEmployeeTime(db, input.organizationId, [input.employeeId]);
@@ -119,7 +117,7 @@ async function judge(
 		organizationId: input.organizationId,
 		employeeIds: [input.employeeId],
 		// What was recorded after the work's days does not bear on it.
-		from: workingTimeRange(closedOn).from,
+		from: evaluated.from,
 		until: closedOn.endExclusive,
 	};
 	const work = await loadYouthWork(db, {
@@ -208,12 +206,12 @@ async function judge(
 	];
 	const sundayHoliday = {
 		...scope,
-		periods: protection.limits,
+		periods: limits,
 		holidays:
 			(
 				await loadPublicHolidayDateKeys(db, {
 					organizationId: input.organizationId,
-					employeeIds: protection.limits.length > 0 ? [input.employeeId] : [],
+					employeeIds: limits.length > 0 ? [input.employeeId] : [],
 					from: weekAround(firstDay).from,
 					until: weekAround(closedOn.endExclusive).until,
 				})
@@ -222,7 +220,7 @@ async function judge(
 		intervals,
 	};
 	const week =
-		protection.limits.length > 0
+		limits.length > 0
 			? await loadWeekWork(db, {
 					...input,
 					timezone,

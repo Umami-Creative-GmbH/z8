@@ -230,16 +230,57 @@ describe("overtime under an authorization", () => {
 		]);
 	});
 
-	it("is covered past 90 hours in 14 days until it expires, and not after", () => {
+	describe("past 90 hours in 14 days", () => {
 		// 8 hours a day from 1 March: the twelfth day is past 90 hours.
 		const shifts = Array.from({ length: 13 }, (_, index) => {
 			const day = `2027-03-${String(index + 1).padStart(2, "0")}`;
 			return work(`shift:${index + 1}`, `${day}T08:00`, `${day}T16:00`);
 		});
-		expect(judge(shifts, [overtime("2027-03-12", "2027-03-12")])).toEqual([
-			["14_day_hours", "shift:12", "2027-03-12", "current"],
-			["14_day_hours", "shift:13", "2027-03-13", null],
-		]);
+
+		it("is covered until it expires, and not after", () => {
+			expect(judge(shifts, [overtime("2027-03-01", "2027-03-12")])).toEqual([
+				["14_day_hours", "shift:12", "2027-03-12", "current"],
+				["14_day_hours", "shift:13", "2027-03-13", null],
+			]);
+		});
+
+		it("is not covered while protected work of the 14 days lies outside the validity", () => {
+			for (const granted of [
+				overtime("2027-03-12", "2027-03-31"),
+				overtime("2027-03-02", "2027-03-31"),
+			]) {
+				expect(judge(shifts.slice(0, 12), [granted])).toEqual([
+					["14_day_hours", "shift:12", "2027-03-12", null],
+				]);
+			}
+		});
+
+		it("needs none for the work of the 14 days before the protection", () => {
+			expect(
+				judge(shifts.slice(0, 12), [overtime("2027-03-12", "2027-03-31")], {
+					periods: [{ id: "limits-1", startsOn: "2027-03-12", endsOn: "2027-06-30" }],
+				}),
+			).toEqual([["14_day_hours", "shift:12", "2027-03-12", "current"]]);
+		});
+
+		it("is not covered by a validity that starts at the midnight a shift crosses into the 14 days", () => {
+			const into = work("shift:0", "2027-02-26T23:00", "2027-02-27T06:00");
+			const fortnight = [
+				into,
+				...Array.from({ length: 11 }, (_, index) => {
+					const day = `2027-03-${String(index + 2).padStart(2, "0")}`;
+					return work(`shift:${index + 2}`, `${day}T08:00`, `${day}T16:00`);
+				}),
+			];
+			const window = (granted: MaternityAuthorization) =>
+				judge(fortnight, [granted]).filter(([kind]) => kind === "14_day_hours");
+			expect(window(overtime("2027-02-27", "2027-03-31"))).toEqual([
+				["14_day_hours", "shift:12", "2027-03-12", null],
+			]);
+			expect(window(overtime("2027-02-26", "2027-03-31"))).toEqual([
+				["14_day_hours", "shift:12", "2027-03-12", "current"],
+			]);
+		});
 	});
 
 	it("covers the limits of an employee under 18 alike", () => {
@@ -264,6 +305,84 @@ describe("overtime under an authorization", () => {
 		expect(average(overtime("2027-03-02", "2027-03-31"))).toEqual([
 			["monthly_average", "2027-03", "2027-03-01", null],
 		]);
+	});
+
+	describe("of a month whose last shift runs into the next", () => {
+		const planned = { ref: "shift:a", start: at("2027-03-31T20:00"), end: at("2027-04-01T04:00") };
+		const average = (intervals: readonly YouthWorkInterval[], granted: MaternityAuthorization) =>
+			judge(intervals, [granted], { weeklyMinutesOn: () => 6 }).filter(
+				([kind, month]) => kind === "monthly_average" && month === "2027-03",
+			);
+		const MARCH = (covered: string | null) => [
+			["monthly_average", "2027-03", "2027-03-01", covered],
+		];
+		const piece = (from: string, to: string, options: Partial<YouthWorkInterval> = {}) =>
+			work("work:1", from, to, { recorded: true, plannedShift: planned, ...options });
+
+		it.each([
+			["planned", [work("shift:a", "2027-03-31T20:00", "2027-04-01T04:00")]],
+			["recorded", [piece("2027-03-31T20:00", "2027-04-01T04:00")]],
+			[
+				"recorded in pieces around midnight",
+				[
+					piece("2027-03-31T20:00", "2027-03-31T23:50"),
+					{ ...piece("2027-04-01T00:10", "2027-04-01T04:00"), ref: "work:2" },
+				],
+			],
+			[
+				"worked until midnight, the rest still planned",
+				[
+					piece("2027-03-31T20:00", "2027-04-01T00:00"),
+					{ ...piece("2027-04-01T00:00", "2027-04-01T04:00", { recorded: false }), ref: "shift:a" },
+				],
+			],
+			[
+				"running, its planned end after midnight",
+				[
+					piece("2027-03-31T20:00", "2027-03-31T23:00", {
+						recorded: false,
+						inProgress: true,
+						stillScheduled: { start: at("2027-03-31T23:00"), end: planned.end },
+					}),
+				],
+			],
+		])("covers it by every protected day of the shift: %s", (_, intervals) => {
+			expect(average(intervals, overtime("2027-03-01", "2027-03-31"))).toEqual(MARCH(null));
+			expect(average(intervals, overtime("2027-03-01", "2027-04-01"))).toEqual(MARCH("current"));
+		});
+
+		it("needs none for the part after the protection", () => {
+			expect(
+				judge(
+					[work("shift:a", "2027-03-31T20:00", "2027-04-01T04:00")],
+					[overtime("2027-03-01", "2027-03-31")],
+					{
+						weeklyMinutesOn: () => 6,
+						periods: [{ id: "limits-1", startsOn: "2027-01-01", endsOn: "2027-03-31" }],
+					},
+				).filter(([kind]) => kind === "monthly_average"),
+			).toEqual(MARCH("current"));
+		});
+
+		it("is found judging any day its coverage depends on", () => {
+			// Clocked in after midnight, on a shift planned from the day before.
+			const late = piece("2027-04-01T00:05", "2027-04-01T04:00", {
+				recorded: false,
+				inProgress: true,
+				stillScheduled: { start: at("2027-04-01T01:00"), end: planned.end },
+			});
+			const judged = (granted: MaternityAuthorization) =>
+				judge([late], [granted], {
+					weeklyMinutesOn: () => 6,
+					judged: { start: "2027-03-31", endExclusive: "2027-04-01" },
+				}).filter(([kind]) => kind === "monthly_average");
+			expect(judged(overtime("2027-04-01", "2027-04-30"))).toEqual([
+				["monthly_average", "2027-04", "2027-04-01", null],
+			]);
+			expect(judged(overtime("2027-03-31", "2027-04-30"))).toEqual([
+				["monthly_average", "2027-04", "2027-04-01", "current"],
+			]);
+		});
 	});
 
 	it("never covers the rest", () => {
