@@ -29,6 +29,31 @@ export type SevereDisabilityHistoryEntry = SevereDisabilityDates & {
 	at: string;
 };
 
+/**
+ * The days of additional leave HR states the employee's custom allowance or manual adjustments
+ * of a leave year already include (#2140). A year without one states 0.
+ */
+export type AlreadyGrantedDaysView = {
+	leaveYear: number;
+	days: number;
+	/** ISO instant of the last change. */
+	updatedAt: string;
+	updatedByName: string | null;
+};
+
+/** One audited statement of already granted days, newest first; the year and days only. */
+export type AlreadyGrantedHistoryEntry = {
+	id: string;
+	leaveYear: number;
+	days: number;
+	/** The days stated before; 0 when there were none. */
+	previousDays: number;
+	performedBy: string;
+	performedByName: string | null;
+	/** ISO instant. */
+	at: string;
+};
+
 export type SevereDisabilityStatusView = {
 	employeeId: string;
 	/** Whose record it is, so a holder arriving by link knows. */
@@ -38,6 +63,9 @@ export type SevereDisabilityStatusView = {
 	/** Oldest first. */
 	periods: SevereDisabilityPeriodView[];
 	history: SevereDisabilityHistoryEntry[];
+	/** Only the years with days stated, oldest first (#2140). */
+	alreadyGranted: AlreadyGrantedDaysView[];
+	alreadyGrantedHistory: AlreadyGrantedHistoryEntry[];
 };
 
 export type SevereDisabilityRefusalCode =
@@ -48,7 +76,9 @@ export type SevereDisabilityRefusalCode =
 	/** A date is no calendar date, or the period ends before it starts. */
 	| "invalid_dates"
 	/** The period overlaps another of the employee's periods. */
-	| "overlap";
+	| "overlap"
+	/** Already granted days are no amount from 0 to 999.99 in hundredths, or the year is invalid (#2140). */
+	| "invalid_days";
 
 export class SevereDisabilityRefusal extends Error {
 	constructor(

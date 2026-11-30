@@ -2473,6 +2473,11 @@
             "summary": "The periods in which HR recorded your recognised severe disability (§ 208 SGB IX), which entitles you to additional leave. Only dates are kept: no degree of disability, diagnosis or document.",
             "validFrom": "The first day the status applies (YYYY-MM-DD).",
             "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
+          },
+          "severeDisabilityAlreadyGranted": {
+            "summary": "The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice.",
+            "leaveYear": "The leave year (calendar year) the statement is for.",
+            "days": "The days already granted that year."
           }
         },
         "account": {

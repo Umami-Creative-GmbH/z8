@@ -10,6 +10,7 @@ import {
 	additionalLeaveForYear,
 	type DateSpan,
 } from "./additional-leave";
+import { loadEmployeesAlreadyGranted } from "./already-granted-store";
 import { loadEmployeesPeriodsBetween } from "./store";
 
 /**
@@ -23,8 +24,9 @@ import { loadEmployeesPeriodsBetween } from "./store";
  * give the designated dates, and the designated policies name the one the days were earned
  * under (the last in the year).
  *
- * Seams for later tickets: days HR states were already granted (#2140) are subtracted from
- * `days` per year; committed years (#2141) never recompute from here, they are reviewed.
+ * Days HR states were already granted (#2140) are subtracted from `days` per year, never below 0;
+ * an employee left with none is no key. Seam for later tickets: committed years (#2141) never
+ * recompute from here, they are reviewed.
  */
 export async function loadAdditionalLeave(
 	database: AbsenceDaysDatabase,
@@ -50,9 +52,16 @@ export async function loadAdditionalLeave(
 		from: `${input.year}-01-01`,
 		until: `${input.year}-12-31`,
 	});
-	for (const [employeeId, status] of Map.groupBy(rows, (row) => row.employeeId)) {
+	const grouped = Map.groupBy(rows, (row) => row.employeeId);
+	// Days HR states the custom allowance or adjustments already include (#2140); nothing else counts.
+	const alreadyGranted = await loadEmployeesAlreadyGranted(database, {
+		organizationId: input.organizationId,
+		employeeIds: [...grouped.keys()],
+		leaveYear: input.year,
+	});
+	for (const [employeeId, status] of grouped) {
 		const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
-		const leave = additionalLeaveForYear({
+		const derived = additionalLeaveForYear({
 			year: input.year,
 			statusPeriods: status.map((row) => ({
 				validFrom: parsePlainDate(row.validFrom),
@@ -64,6 +73,7 @@ export async function loadAdditionalLeave(
 				.map(({ startDate, endDate }) => ({ startDate, endDate })),
 			workingWeeks: rates,
 		});
+		const leave = derived && withoutAlreadyGranted(derived, alreadyGranted.get(employeeId) ?? 0);
 		if (!leave || leave.days <= 0) continue;
 		result.set(employeeId, {
 			...leave,
@@ -75,6 +85,15 @@ export async function loadAdditionalLeave(
 		});
 	}
 	return result;
+}
+
+/**
+ * The derived additional leave less the days HR states were already granted, never below 0; in
+ * hundredths, like the stated days.
+ */
+function withoutAlreadyGranted<T extends { days: number }>(leave: T, alreadyGranted: number): T {
+	if (alreadyGranted <= 0) return leave;
+	return { ...leave, days: Math.max(0, Math.round((leave.days - alreadyGranted) * 100) / 100) };
 }
 
 /**

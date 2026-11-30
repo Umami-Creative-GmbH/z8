@@ -8,6 +8,7 @@
  */
 
 import {
+	readSevereDisabilityAlreadyGrantedForExport,
 	readSevereDisabilityForExport,
 	type SevereDisabilityExportRow,
 } from "@/lib/absences/severe-disability/export-read";
@@ -24,10 +25,11 @@ export async function collectSevereDisabilityParts(
 	scope: PersonalDataExportScope,
 ): Promise<PersonalDataPart[]> {
 	const rows: SevereDisabilityExportRow[] = await readSevereDisabilityForExport(database, scope);
+	const granted = await readSevereDisabilityAlreadyGrantedForExport(database, scope);
 	const byUser = await actorNameLookup(
 		database,
 		scope.organizationId,
-		rows.flatMap((row) => [row.createdBy, row.updatedBy]),
+		[...rows, ...granted].flatMap((row) => [row.createdBy, row.updatedBy]),
 	);
 	return [
 		tablePart(
@@ -37,6 +39,19 @@ export async function collectSevereDisabilityParts(
 				id: row.id,
 				valid_from: row.validFrom,
 				valid_until: row.validUntil,
+				created_at: instantText(row.createdAt),
+				created_by: byUser(row.createdBy),
+				updated_at: instantText(row.updatedAt),
+				updated_by: byUser(row.updatedBy),
+			})),
+		),
+		// #2140: the days HR stated the allowance or adjustments of a year already include.
+		tablePart(
+			"severe_disability_already_granted",
+			["leave_year", "days", "created_at", "created_by", "updated_at", "updated_by"],
+			granted.map((row) => ({
+				leave_year: row.leaveYear,
+				days: row.days,
 				created_at: instantText(row.createdAt),
 				created_by: byUser(row.createdBy),
 				updated_at: instantText(row.updatedAt),

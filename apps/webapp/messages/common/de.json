@@ -2473,6 +2473,11 @@
             "summary": "Die Zeiträume, in denen die Personalabteilung Ihre anerkannte Schwerbehinderung (§ 208 SGB IX) erfasst hat, die Anspruch auf Zusatzurlaub gibt. Gespeichert sind nur Daten: kein Grad der Behinderung, keine Diagnose und kein Dokument.",
             "validFrom": "Der erste Tag, ab dem der Status gilt (JJJJ-MM-TT).",
             "validUntil": "Der letzte Tag, an dem der Status gilt (JJJJ-MM-TT); leer, solange kein Ende bekannt ist."
+          },
+          "severeDisabilityAlreadyGranted": {
+            "summary": "Die Tage Zusatzurlaub wegen Schwerbehinderung, die laut Personalabteilung in Ihrem individuellen Urlaubsanspruch oder in manuellen Anpassungen eines Urlaubsjahres bereits enthalten sind. Sie werden vom Zusatzurlaub dieses Jahres abgezogen, damit er nicht doppelt gewährt wird.",
+            "leaveYear": "Das Urlaubsjahr (Kalenderjahr), für das die Angabe gilt.",
+            "days": "Die in diesem Jahr bereits gewährten Tage."
           }
         },
         "account": {
