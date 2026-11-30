@@ -1,12 +1,14 @@
 /**
- * Personal details in the Employment category (#2074, spec #2068): the
- * employee's bank accounts and health insurance with their full history (ended
- * and future values included), and their personal details change requests with
- * the value in force when asked, the requested value, their note and the
- * decision. In full in both export kinds: not withheld data, the employee sees
- * their own in full in the app. Read through the personal details module's
- * export read, never its tables. Health insurance an External Contractor keeps
- * hidden is still exported: the organization keeps it about them.
+ * Personal details in the Employment category (#2074, spec #2068; #2111, spec
+ * #2107): the employee's bank accounts, health insurance and home addresses
+ * with their full history (ended and future values included), their current
+ * children, and their personal details change requests of every part with the
+ * value in force (or the child as recorded) when asked, the requested value,
+ * their note and the decision. In full in both export kinds: not withheld data,
+ * the employee sees their own in full in the app. Read through the personal
+ * details module's export read, never its tables. Health insurance and children
+ * an External Contractor keeps hidden are still exported: the organization
+ * keeps them about them.
  */
 
 import {
@@ -34,10 +36,12 @@ export function loadPersonalDetails(
 /** Every user named on the personal details, for the name lookup. */
 export function personalDetailsUserIds(details: PersonalDetailsExport): (string | null)[] {
 	return [
-		...[...details.bankAccounts, ...details.healthInsurance].flatMap((entry) => [
-			entry.createdBy,
-			entry.updatedBy,
-		]),
+		...[
+			...details.bankAccounts,
+			...details.healthInsurance,
+			...details.homeAddresses,
+			...details.children,
+		].flatMap((entry) => [entry.createdBy, entry.updatedBy]),
 		...details.requests.map((request) => request.decidedBy),
 	];
 }
@@ -45,7 +49,10 @@ export function personalDetailsUserIds(details: PersonalDetailsExport): (string 
 const ENTRY_RECORD_COLUMNS = ["created_at", "created_by", "updated_at", "updated_by"] as const;
 
 function entryRecord(
-	entry: Omit<PersonalDetailsExportEntry<unknown>, "value">,
+	entry: Pick<
+		PersonalDetailsExportEntry<unknown>,
+		"createdAt" | "createdBy" | "updatedAt" | "updatedBy"
+	>,
 	byUser: NameLookup,
 ): PersonalDataRow {
 	return {
@@ -75,9 +82,20 @@ function requestRow(
 	byUser: NameLookup,
 ): PersonalDataRow {
 	return {
+		valid_from: request.validFrom,
+		...undatedRequestRow(request, values, byUser),
+	};
+}
+
+/** A child request's row (#2111): it has no valid-from. */
+function undatedRequestRow(
+	request: Request,
+	values: PersonalDataRow,
+	byUser: NameLookup,
+): PersonalDataRow {
+	return {
 		id: request.id,
 		status: request.status,
-		valid_from: request.validFrom,
 		...values,
 		reason: request.reason,
 		created_at: instantText(request.createdAt),
@@ -129,6 +147,55 @@ function healthInsuranceRequestRows(requests: Request[], byUser: NameLookup): Pe
 				]
 			: [],
 	);
+}
+
+function homeAddressRequestRows(requests: Request[], byUser: NameLookup): PersonalDataRow[] {
+	return requests.flatMap((request) =>
+		request.part === "home_address"
+			? [
+					requestRow(
+						request,
+						{
+							original_street: request.original?.street ?? null,
+							original_additional_line: request.original?.additionalLine ?? null,
+							original_postal_code: request.original?.postalCode ?? null,
+							original_city: request.original?.city ?? null,
+							original_country: request.original?.country ?? null,
+							requested_street: request.proposed.street,
+							requested_additional_line: request.proposed.additionalLine,
+							requested_postal_code: request.proposed.postalCode,
+							requested_city: request.proposed.city,
+							requested_country: request.proposed.country,
+						},
+						byUser,
+					),
+				]
+			: [],
+	);
+}
+
+/** A child request has no valid-from: one action on one child. */
+function childRequestRows(requests: Request[], byUser: NameLookup): PersonalDataRow[] {
+	return requests.flatMap((request) => {
+		if (request.part !== "child") return [];
+		const row = undatedRequestRow(
+			request,
+			{
+				action: request.childAction,
+				child_id: request.childId,
+				original_first_name: request.original?.firstName ?? null,
+				original_last_name: request.original?.lastName ?? null,
+				original_date_of_birth: request.original?.dateOfBirth ?? null,
+				original_gender: request.original?.gender ?? null,
+				requested_first_name: request.proposed?.firstName ?? null,
+				requested_last_name: request.proposed?.lastName ?? null,
+				requested_date_of_birth: request.proposed?.dateOfBirth ?? null,
+				requested_gender: request.proposed?.gender ?? null,
+			},
+			byUser,
+		);
+		return [row];
+	});
 }
 
 export function personalDetailsParts(
@@ -197,6 +264,80 @@ export function personalDetailsParts(
 				...REQUEST_COLUMNS_AFTER_VALUES,
 			],
 			healthInsuranceRequestRows(details.requests, byUser),
+		),
+		tablePart(
+			"home_addresses",
+			[
+				"valid_from",
+				"in_force",
+				"ended",
+				"street",
+				"additional_line",
+				"postal_code",
+				"city",
+				"country",
+				...ENTRY_RECORD_COLUMNS,
+			],
+			details.homeAddresses.map((entry) => ({
+				valid_from: entry.validFrom,
+				in_force: entry.inForce,
+				ended: entry.value === null,
+				street: entry.value?.street ?? null,
+				additional_line: entry.value?.additionalLine ?? null,
+				postal_code: entry.value?.postalCode ?? null,
+				city: entry.value?.city ?? null,
+				country: entry.value?.country ?? null,
+				...entryRecord(entry, byUser),
+			})),
+		),
+		tablePart(
+			"home_address_change_requests",
+			[
+				...REQUEST_COLUMNS_BEFORE_VALUES,
+				"original_street",
+				"original_additional_line",
+				"original_postal_code",
+				"original_city",
+				"original_country",
+				"requested_street",
+				"requested_additional_line",
+				"requested_postal_code",
+				"requested_city",
+				"requested_country",
+				...REQUEST_COLUMNS_AFTER_VALUES,
+			],
+			homeAddressRequestRows(details.requests, byUser),
+		),
+		tablePart(
+			"children",
+			["id", "first_name", "last_name", "date_of_birth", "gender", ...ENTRY_RECORD_COLUMNS],
+			details.children.map((child) => ({
+				id: child.id,
+				first_name: child.firstName,
+				last_name: child.lastName,
+				date_of_birth: child.dateOfBirth,
+				gender: child.gender,
+				...entryRecord(child, byUser),
+			})),
+		),
+		tablePart(
+			"child_change_requests",
+			[
+				"id",
+				"status",
+				"action",
+				"child_id",
+				"original_first_name",
+				"original_last_name",
+				"original_date_of_birth",
+				"original_gender",
+				"requested_first_name",
+				"requested_last_name",
+				"requested_date_of_birth",
+				"requested_gender",
+				...REQUEST_COLUMNS_AFTER_VALUES,
+			],
+			childRequestRows(details.requests, byUser),
 		),
 	];
 }

@@ -508,6 +508,22 @@ describe("DeactivationPreviewDialog", () => {
 		expect(section.getByText("3 report share links are revoked")).toBeTruthy();
 	});
 
+	it("says the emergency contacts and private phone number are deleted (#2111)", () => {
+		renderDialog({
+			plan: emptyPlan({
+				retentionStarts: false,
+				seatReleased: false,
+				employmentEnding: emptyEmploymentEndingPlan({
+					emergencyContacts: { emergencyContacts: 2, privatePhoneNumber: true },
+				}),
+			}),
+		});
+
+		const section = within(screen.getByRole("region", { name: "Access that ends" }));
+		expect(section.getByText("2 emergency contacts are deleted")).toBeTruthy();
+		expect(section.getByText("The private phone number is deleted")).toBeTruthy();
+	});
+
 	it("says that retention starts and the paid seat is released", () => {
 		renderDialog({ plan: emptyPlan() });
 

@@ -467,7 +467,7 @@ any of them (§ 27 Abs. 5 MuSchG is the minimum), then deleted by a scheduled jo
 recomputing do not extend the period. Audit log entries keep only the event type, actor, time and
 an opaque record id: no dates, kinds, rule names or fingerprints. Legal holds follow #2064.
 
-**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0361, void-only,
+**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0365, void-only,
 no void reason) through `maternity/protection-records.ts`; org-admin actions and the employee's own
 read in `settings/employees/maternity-protection-actions.ts`. The `maternity_protection` contributor
 (`maternity/maternity-contributor.ts`) judges planned shifts, Staffing proposals and completed work

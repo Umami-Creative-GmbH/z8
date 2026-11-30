@@ -433,9 +433,9 @@ Locally: `pnpm --dir apps/webapp employees:backfill-joining [--apply] [--organiz
 - Each member is joined in its own transaction. An interrupted run keeps its progress, and a second
   run joins nobody. A member that cannot be joined is listed with the reason and the run exits
   non-zero.
-- Afterwards the organization switch route still joins a member without an employee for one
-  release and logs *Organization switch joined an approved member without an employee*. That log
-  should stay silent; #1688 removes the route's join once it has.
+- Since #1688 the organization switch route no longer joins a member without an employee: such a
+  member switches with `hasEmployeeRecord: false`. Run the backfill before deploying #1688 if any
+  approved member still has no employee row.
 
 ### After Deploying #1674: Repair Surcharges the Approval Inbox Skipped (once)
 

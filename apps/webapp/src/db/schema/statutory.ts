@@ -324,7 +324,7 @@ export const employeeApprenticeRelease = pgTable(
 );
 
 /**
- * Maternity protection records (#2115, spec #2058, migration 0361): an org admin's effective
+ * Maternity protection records (#2115, spec #2058, migration 0365): an org admin's effective
  * restriction for an employee, inclusive dates in the organization's calendar. A `work_ban`
  * (`mandatory` or `waivable`) or a `limits_period` (§§ 4–6 MuSchG). No health facts, no note, and a
  * void records who and when only. Voided, never edited: a changed date is a void and a new record.

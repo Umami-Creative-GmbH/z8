@@ -1087,6 +1087,14 @@ async function loadComplianceExceptions(
 const PERSONAL_DETAILS_REQUEST_TITLES = {
 	bank_account: "Bank account change request",
 	health_insurance: "Health insurance change request",
+	home_address: "Home address change request",
+} as const;
+
+/** A child request's title by its action (#2109); the list never names the child. */
+const CHILD_REQUEST_TITLES = {
+	add: "Request to add a child",
+	correct: "Request to correct a child",
+	remove: "Request to remove a child",
 } as const;
 
 /**
@@ -1108,8 +1116,31 @@ async function loadPersonalDetailsRequests(
 		if (error instanceof PersonalDetailsRefusal) return [];
 		throw error;
 	});
-	return requests.map((request) => {
+	return requests.map((request): SelfServiceRequestItem => {
 		const status: SelfServiceRequestStatus = request.status === "open" ? "pending" : request.status;
+		const shown =
+			request.part === "child"
+				? {
+						title: CHILD_REQUEST_TITLES[request.action],
+						// No day: a child does not change from a date (ADR 0015).
+						subtitle: "",
+						details: {
+							kind: "personal_details_change" as const,
+							part: request.part,
+							validFrom: null,
+							action: request.action,
+						},
+					}
+				: {
+						title: PERSONAL_DETAILS_REQUEST_TITLES[request.part],
+						// The stored day, as other requests carry theirs; My requests words it per locale.
+						subtitle: `From ${request.validFrom}`,
+						details: {
+							kind: "personal_details_change" as const,
+							part: request.part,
+							validFrom: request.validFrom,
+						},
+					};
 		return {
 			id: `personal_details_change:${request.id}`,
 			sourceType: "personal_details_change",
@@ -1119,17 +1150,12 @@ async function loadPersonalDetailsRequests(
 			status,
 			submittedAt: new Date(request.submittedAt),
 			resolvedAt: request.decidedAt ? new Date(request.decidedAt) : null,
-			title: PERSONAL_DETAILS_REQUEST_TITLES[request.part],
-			// The stored day, as other requests carry theirs; My requests words it per locale.
-			subtitle: `From ${request.validFrom}`,
+			title: shown.title,
+			subtitle: shown.subtitle,
 			decisionReason: request.status === "rejected" ? request.decisionReason : null,
 			availableActions: ["view"],
 			sourceHref: "/settings/profile",
-			details: {
-				kind: "personal_details_change",
-				part: request.part,
-				validFrom: request.validFrom,
-			},
+			details: shown.details,
 		};
 	});
 }

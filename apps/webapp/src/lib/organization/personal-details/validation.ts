@@ -4,8 +4,7 @@
  * enforces before anything is stored.
  */
 import { Temporal } from "temporal-polyfill";
-
-export type Parsed<T, Code extends string> = { ok: true; value: T } | { ok: false; code: Code };
+import type { Parsed } from "@/lib/validations/parsed";
 
 /**
  * The IBAN length of every country in the SEPA payment schemes' geographical

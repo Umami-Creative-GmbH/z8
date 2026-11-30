@@ -313,4 +313,40 @@ describe("personal data export: whom an audit row is about (#811 review)", () =>
 		]);
 		expect(JSON.stringify(decider)).not.toContain("Bob");
 	});
+
+	it("shows the employee every change audited on their emergency contacts and private phone number (#2111)", async () => {
+		const rows = [
+			["emergency_contacts.changed", "t811a-bob", { added: 2, changed: 0, removed: 0 }],
+			["private_phone_number.changed", "t811a-bob", { outcome: "added" }],
+			["emergency_contacts.changed", "t811a-olga", { added: 0, changed: 1, removed: 0 }],
+			[
+				"private_phone_number.changed",
+				"t811a-olga",
+				{ outcome: "removed", reason: "employee_deactivated" },
+			],
+		] as const;
+		for (const [index, [action, performedBy, metadata]] of rows.entries()) {
+			await audit({
+				entityType: "employee",
+				entityId: ids.bob,
+				action,
+				performedBy,
+				employeeId: ids.bob,
+				metadata,
+				timestamp: `2026-05-0${index + 1}T08:00:00Z`,
+			});
+		}
+
+		const own = await auditLogCollector.collect(db, scopeOf("bob", ids.bob, "employee"));
+		expect(
+			table(own, "entries")
+				.filter((row) => /^(emergency_contacts|private_phone_number)\./.test(String(row.action)))
+				.map((row) => [row.action, row.performed_by]),
+		).toEqual(
+			rows.map(([action, performedBy]) => [
+				action,
+				performedBy === "t811a-olga" ? "Olga Owner" : "Bob Builder",
+			]),
+		);
+	});
 });

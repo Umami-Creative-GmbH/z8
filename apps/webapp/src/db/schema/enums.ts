@@ -339,6 +339,9 @@ export const notificationTypeEnum = pgEnum("notification_type", [
 	"kiosk_fob_registered",
 	// The employee's personal details changed; mandatory in-app and email (#2069)
 	"personal_details_changed",
+	// Someone else changed the employee's emergency contacts or private phone number;
+	// mandatory in-app and email, no values (#2110)
+	"emergency_contacts_changed",
 ]);
 
 export const notificationChannelEnum = pgEnum("notification_channel", [
