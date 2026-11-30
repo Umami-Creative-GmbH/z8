@@ -295,6 +295,39 @@ describe("custom allowance statutory floor (#2137)", () => {
 			expect(await storedCustomDays(employeeId)).toBe(18);
 		});
 
+		it("rolls the save back and reports failure, without a floor signal, when its audit entry fails", async () => {
+			const { employeeId, managerUserId } = await minorWithManager();
+			harness.userId = managerUserId;
+			const first = await save(employeeId, "18");
+			expect(first.success).toBe(true);
+
+			// The audit insert of this organization's allowance saves fails.
+			const trigger = `z8_fail_allowance_audit_${crypto.randomUUID().replaceAll("-", "")}`;
+			await fixture.pool.query(`
+				create function ${trigger}() returns trigger language plpgsql as $$
+				begin raise exception 'audit insert failed'; end $$;
+				create trigger ${trigger} before insert on audit_log for each row
+				when (new.action = 'vacation.allowance_updated' and new.organization_id = '${fixture.organizationId}')
+				execute function ${trigger}();
+			`);
+			try {
+				const result = await save(employeeId, "15");
+				expect(result.success).toBe(false);
+				expect("data" in result).toBe(false);
+			} finally {
+				await fixture.pool.query(
+					`drop trigger ${trigger} on audit_log; drop function ${trigger}();`,
+				);
+			}
+			// The allowance is unchanged, and the one audit entry is the first save's.
+			expect(await storedCustomDays(employeeId)).toBe(18);
+			const entries = await fixture.pool.query(
+				"select count(*)::int as count from audit_log where action=$1 and entity_id=$2",
+				["vacation.allowance_updated", employeeId],
+			);
+			expect(entries.rows[0].count).toBe(1);
+		});
+
 		async function storedCustomDays(employeeId: string) {
 			const stored = await fixture.pool.query(
 				"select custom_annual_days from employee_vacation_allowance where employee_id=$1 and year=$2",

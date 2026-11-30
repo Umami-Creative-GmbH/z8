@@ -47,6 +47,7 @@ import {
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
 import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { createLogger } from "@/lib/logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
@@ -646,32 +647,58 @@ export const updateEmployeeAllowance = organizationAction(
 					),
 				}),
 			);
+			// Resolved before the write, so a failed lookup never leaves a write without its audit.
+			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
+				dbService.db
+					.select({ email: user.email })
+					.from(user)
+					.where(eq(user.id, actor.userId))
+					.limit(1),
+			);
 
+			// Every save is audited with what was written, never the floor (#2137): the one-bit
+			// "below the minimum" answer is accepted only because each attempt leaves a trace. The
+			// audit row commits or rolls back with the allowance; a failure of either fails the save.
 			const saved = yield* dbService
-				.query("upsertEmployeeAllowance", async () => {
-					if (existing) {
-						const [updated] = await dbService.db
-							.update(employeeVacationAllowance)
-							.set({
-								customAnnualDays: data.customAnnualDays,
-								customCarryoverDays: data.customCarryoverDays,
-							})
-							.where(eq(employeeVacationAllowance.id, existing.id))
-							.returning();
-						return updated;
-					}
-
-					const [created] = await dbService.db
-						.insert(employeeVacationAllowance)
-						.values({
-							employeeId,
-							year,
-							customAnnualDays: data.customAnnualDays,
-							customCarryoverDays: data.customCarryoverDays,
-						})
-						.returning();
-					return created;
-				})
+				.query("upsertEmployeeAllowance", () =>
+					withAuditTrail((audit) =>
+						dbService.db.transaction(async (tx) => {
+							const [row] = existing
+								? await tx
+										.update(employeeVacationAllowance)
+										.set({
+											customAnnualDays: data.customAnnualDays,
+											customCarryoverDays: data.customCarryoverDays,
+										})
+										.where(eq(employeeVacationAllowance.id, existing.id))
+										.returning()
+								: await tx
+										.insert(employeeVacationAllowance)
+										.values({
+											employeeId,
+											year,
+											customAnnualDays: data.customAnnualDays,
+											customCarryoverDays: data.customCarryoverDays,
+										})
+										.returning();
+							await audit.record(tx, {
+								organizationId,
+								action: AuditAction.VACATION_ALLOWANCE_UPDATED,
+								actorUserId: actor.userId,
+								actorEmail: actorUser?.email,
+								targetType: "vacation",
+								targetId: employeeId,
+								employeeId,
+								changes: {
+									customAnnualDays: row?.customAnnualDays ?? null,
+									customCarryoverDays: row?.customCarryoverDays ?? null,
+								},
+								metadata: { year, employeeId },
+							});
+							return row;
+						}),
+					),
+				)
 				.pipe(
 					Effect.mapError(
 						dbError(
@@ -681,32 +708,6 @@ export const updateEmployeeAllowance = organizationAction(
 						),
 					),
 				);
-			// Every save is audited with what was written, never the floor (#2137): the one-bit
-			// "below the minimum" answer is accepted only because each attempt leaves a trace.
-			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
-				dbService.db
-					.select({ email: user.email })
-					.from(user)
-					.where(eq(user.id, actor.userId))
-					.limit(1),
-			);
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-					actorId: actor.userId,
-					actorEmail: actorUser?.email,
-					targetId: employeeId,
-					targetType: "vacation",
-					organizationId,
-					employeeId,
-					timestamp: new Date(),
-					changes: {
-						customAnnualDays: saved?.customAnnualDays ?? null,
-						customCarryoverDays: saved?.customCarryoverDays ?? null,
-					},
-					metadata: { year, employeeId },
-				}),
-			);
 			// Whether the saved custom allowance is below the statutory floor as it stands after the
 			// write (#2137). Only this answer leaves the server: the floor itself would reveal the age
 			// band or, against the totals, additional leave to an editor with a totals-only view. The
