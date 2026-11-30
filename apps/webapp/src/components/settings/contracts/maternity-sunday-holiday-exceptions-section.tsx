@@ -21,7 +21,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
 	Select,
 	SelectContent,
@@ -29,6 +28,8 @@ import {
 	SelectTrigger,
 	SelectValue,
 } from "@/components/ui/select";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
@@ -410,7 +411,6 @@ function SundayHolidayExceptionForm({
 			await mutation.mutateAsync({ ...value, arbzgGround }).catch(() => undefined);
 		},
 	});
-	const groundId = `sunday-holiday-ground-${item.findingId}`;
 	return (
 		<form
 			className="space-y-3"
@@ -435,21 +435,22 @@ function SundayHolidayExceptionForm({
 					}}
 				>
 					{(field) => (
-						<div className="space-y-1">
-							<Label className="flex items-start gap-2 font-normal">
-								<Checkbox
-									checked={field.state.value}
-									onCheckedChange={(checked) => field.handleChange(checked === true)}
-									aria-invalid={field.state.meta.errors.length > 0}
-								/>
-								{conditionLabel(condition, t)}
-							</Label>
-							{field.state.meta.errors.length > 0 ? (
-								<p className="text-destructive text-xs" role="alert">
-									{field.state.meta.errors.join(" ")}
-								</p>
-							) : null}
-						</div>
+						<TFormItem>
+							<div className="flex items-start gap-2">
+								<TFormControl hasError={fieldHasError(field)}>
+									<Checkbox
+										name={field.name}
+										checked={field.state.value}
+										onBlur={field.handleBlur}
+										onCheckedChange={(checked) => field.handleChange(checked === true)}
+									/>
+								</TFormControl>
+								<TFormLabel className="font-normal" hasError={fieldHasError(field)}>
+									{conditionLabel(condition, t)}
+								</TFormLabel>
+							</div>
+							<TFormMessage field={field} />
+						</TFormItem>
 					)}
 				</form.Field>
 			))}
@@ -466,29 +467,28 @@ function SundayHolidayExceptionForm({
 				}}
 			>
 				{(field) => (
-					<div className="space-y-1.5">
-						<Label htmlFor={groundId}>
+					<TFormItem>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t(
 								"settings.contracts.reviews.maternitySundayHoliday.groundLabel",
 								"Sunday and holiday work is allowed by",
 							)}
-						</Label>
+						</TFormLabel>
 						<Select
+							name={field.name}
 							value={field.state.value || null}
 							onValueChange={(value) => field.handleChange((value ?? "") as ArbzgSundayGround | "")}
 						>
-							<SelectTrigger
-								id={groundId}
-								className="w-full max-w-xl"
-								aria-invalid={field.state.meta.errors.length > 0}
-							>
-								<SelectValue
-									placeholder={t(
-										"settings.contracts.reviews.maternitySundayHoliday.groundPlaceholder",
-										"Choose a ground of § 10 ArbZG",
-									)}
-								/>
-							</SelectTrigger>
+							<TFormControl hasError={fieldHasError(field)}>
+								<SelectTrigger className="w-full max-w-xl" onBlur={field.handleBlur}>
+									<SelectValue
+										placeholder={t(
+											"settings.contracts.reviews.maternitySundayHoliday.groundPlaceholder",
+											"Choose a ground of § 10 ArbZG",
+										)}
+									/>
+								</SelectTrigger>
+							</TFormControl>
 							<SelectContent>
 								{arbzgSundayGrounds.map((ground) => (
 									<SelectItem key={ground} value={ground}>
@@ -497,12 +497,8 @@ function SundayHolidayExceptionForm({
 								))}
 							</SelectContent>
 						</Select>
-						{field.state.meta.errors.length > 0 ? (
-							<p className="text-destructive text-xs" role="alert">
-								{field.state.meta.errors.join(" ")}
-							</p>
-						) : null}
-					</div>
+						<TFormMessage field={field} />
+					</TFormItem>
 				)}
 			</form.Field>
 			<div className="flex gap-2">

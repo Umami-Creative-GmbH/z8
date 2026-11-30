@@ -12,13 +12,18 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { employeeMaternityEveningEnding } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, systemClock } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { loadEmployeeInOrganization } from "../employee-scope";
 import type { MaternityEveningEndingKind } from "./protection-record-kinds";
 import { loadActiveProtection } from "./protection-records";
-import { auditEntry, inRecordWriteTransaction, type RecordWrite } from "./record-write";
+import {
+	auditEntry,
+	inRecordWriteTransaction,
+	recordNotFound,
+	type RecordWrite,
+} from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -90,13 +95,7 @@ export async function withdrawEveningEnding(
 				),
 			)
 			.returning({ id: employeeMaternityEveningEnding.id });
-		if (rows.length === 0) {
-			throw new NotFoundError({
-				message: "Record not found",
-				entityType: "statutory_context",
-				entityId: input.endingId,
-			});
-		}
+		if (rows.length === 0) throw recordNotFound(input.endingId);
 		await audit.record(
 			tx,
 			auditEntry(

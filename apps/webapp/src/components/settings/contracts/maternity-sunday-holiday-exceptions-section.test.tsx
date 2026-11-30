@@ -78,6 +78,15 @@ describe("MaternitySundayHolidayExceptionsSection (#2120)", () => {
 		await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(3));
 		const boxes = screen.getAllByRole("checkbox");
 		expect(boxes).toHaveLength(2);
+		const alerts = screen.getAllByRole("alert");
+		const fields = [
+			...boxes,
+			screen.getByRole("combobox", { name: "Sunday and holiday work is allowed by" }),
+		];
+		for (const [index, field] of fields.entries()) {
+			expect(field.getAttribute("aria-invalid")).toBe("true");
+			expect(field.getAttribute("aria-describedby")).toContain(alerts[index].id);
+		}
 		for (const box of boxes) fireEvent.click(box);
 		await chooseGround();
 		expect(mocks.acknowledgeSundayHolidayExceptionAction).not.toHaveBeenCalled();

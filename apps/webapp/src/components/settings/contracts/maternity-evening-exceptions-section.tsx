@@ -22,7 +22,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
@@ -291,7 +292,6 @@ function EveningExceptionForm({
 			await mutation.mutateAsync(value).catch(() => undefined);
 		},
 	});
-	const dateId = `evening-application-${item.findingId}`;
 	return (
 		<form
 			className="space-y-3"
@@ -316,21 +316,22 @@ function EveningExceptionForm({
 					}}
 				>
 					{(field) => (
-						<div className="space-y-1">
-							<Label className="flex items-start gap-2 font-normal">
-								<Checkbox
-									checked={field.state.value}
-									onCheckedChange={(checked) => field.handleChange(checked === true)}
-									aria-invalid={field.state.meta.errors.length > 0}
-								/>
-								{conditionLabel(condition, t)}
-							</Label>
-							{field.state.meta.errors.length > 0 ? (
-								<p className="text-destructive text-xs" role="alert">
-									{field.state.meta.errors.join(" ")}
-								</p>
-							) : null}
-						</div>
+						<TFormItem>
+							<div className="flex items-start gap-2">
+								<TFormControl hasError={fieldHasError(field)}>
+									<Checkbox
+										name={field.name}
+										checked={field.state.value}
+										onBlur={field.handleBlur}
+										onCheckedChange={(checked) => field.handleChange(checked === true)}
+									/>
+								</TFormControl>
+								<TFormLabel className="font-normal" hasError={fieldHasError(field)}>
+									{conditionLabel(condition, t)}
+								</TFormLabel>
+							</div>
+							<TFormMessage field={field} />
+						</TFormItem>
 					)}
 				</form.Field>
 			))}
@@ -347,28 +348,26 @@ function EveningExceptionForm({
 				}}
 			>
 				{(field) => (
-					<div className="space-y-1.5">
-						<Label htmlFor={dateId}>
+					<TFormItem>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t(
 								"settings.contracts.reviews.maternityEvening.applicationReceivedOn",
 								"Complete application received by the authority on",
 							)}
-						</Label>
-						<Input
-							id={dateId}
-							type="date"
-							className="w-48"
-							max={latestDay}
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-							aria-invalid={field.state.meta.errors.length > 0}
-						/>
-						{field.state.meta.errors.length > 0 ? (
-							<p className="text-destructive text-xs" role="alert">
-								{field.state.meta.errors.join(" ")}
-							</p>
-						) : null}
-					</div>
+						</TFormLabel>
+						<TFormControl hasError={fieldHasError(field)}>
+							<Input
+								type="date"
+								className="w-48"
+								max={latestDay}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(event) => field.handleChange(event.target.value)}
+							/>
+						</TFormControl>
+						<TFormMessage field={field} />
+					</TFormItem>
 				)}
 			</form.Field>
 			<div className="flex gap-2">

@@ -54,14 +54,18 @@ function recordLabel(kind: MaternityEveningEndingKind, t: Translate): string {
 
 /**
  * The authority's decisions that end an employee's exception for evening work (#2119), for org admins.
- * One is withdrawn, never edited.
+ * One is withdrawn, never edited. Without a limits period existing ones stay listed and can be withdrawn;
+ * with none of them either, nothing is shown.
  */
 export function MaternityEveningEndingsSection({
 	organizationId,
 	employeeId,
+	canRecord,
 }: {
 	readonly organizationId: string;
 	readonly employeeId: string;
+	/** Whether she has a limits period, which recording one requires. */
+	readonly canRecord: boolean;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
@@ -76,6 +80,7 @@ export function MaternityEveningEndingsSection({
 		},
 		staleTime: 30 * 1000,
 	});
+	if (!canRecord && !query.isError && !query.data?.endings.length) return null;
 	return (
 		<div className="space-y-2 rounded-md border p-3 text-sm">
 			<p className="font-medium">
@@ -114,6 +119,10 @@ export function MaternityEveningEndingsSection({
 									) : (
 										<ConfirmedWrite
 											label={t("settings.maternityProtection.eveningEndings.withdraw", "Withdraw")}
+											done={t(
+												"settings.maternityProtection.eveningEndings.withdrawnToast",
+												"Decision withdrawn",
+											)}
 											queryKey={queryKey}
 											write={() => withdrawEveningEndingAction(endingOf(employeeId, ending))}
 										/>
@@ -122,16 +131,22 @@ export function MaternityEveningEndingsSection({
 							))}
 						</ul>
 					) : null}
-					<div className="flex flex-wrap gap-2">
-						{maternityEveningEndingKinds.map((endingKind) => (
-							<ConfirmedWrite
-								key={endingKind}
-								label={recordLabel(endingKind, t)}
-								queryKey={queryKey}
-								write={() => recordEveningEndingAction({ employeeId, endingKind })}
-							/>
-						))}
-					</div>
+					{canRecord ? (
+						<div className="flex flex-wrap gap-2">
+							{maternityEveningEndingKinds.map((endingKind) => (
+								<ConfirmedWrite
+									key={endingKind}
+									label={recordLabel(endingKind, t)}
+									done={t(
+										"settings.maternityProtection.eveningEndings.recordedToast",
+										"Decision recorded",
+									)}
+									queryKey={queryKey}
+									write={() => recordEveningEndingAction({ employeeId, endingKind })}
+								/>
+							))}
+						</div>
+					) : null}
 				</>
 			)}
 		</div>
@@ -146,10 +161,13 @@ const endingOf = (employeeId: string, ending: EveningEndingView) => ({
 /** A button that asks once before it writes. */
 function ConfirmedWrite({
 	label,
+	done,
 	queryKey,
 	write,
 }: {
 	readonly label: string;
+	/** Said once it is written. */
+	readonly done: string;
 	readonly queryKey: readonly string[];
 	readonly write: () => ReturnType<
 		typeof recordEveningEndingAction | typeof withdrawEveningEndingAction
@@ -163,7 +181,10 @@ function ConfirmedWrite({
 			const result = await write();
 			if (!result.success) throw new Error(actionErrorMessage(t, result, refusals));
 		},
-		onSuccess: () => setConfirming(false),
+		onSuccess: () => {
+			setConfirming(false);
+			toast.success(done);
+		},
 		onError: (error) => toast.error(error.message),
 		// Also after a refusal: another admin may have recorded something meanwhile.
 		onSettled: () => queryClient.invalidateQueries({ queryKey }),

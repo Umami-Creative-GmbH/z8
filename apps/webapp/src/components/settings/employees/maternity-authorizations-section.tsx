@@ -15,7 +15,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate, formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import {
@@ -74,14 +75,18 @@ const emptyForm: MaternityAuthorizationInput = {
 
 /**
  * The authority's time-limited authorizations for an employee's overtime or night work (#2121), for org
- * admins. One is voided, never edited.
+ * admins. One is voided, never edited. Without a limits period existing ones stay listed and can be voided
+ * (they apply to any later one); with none of them either, nothing is shown.
  */
 export function MaternityAuthorizationsSection({
 	organizationId,
 	employeeId,
+	canRecord,
 }: {
 	readonly organizationId: string;
 	readonly employeeId: string;
+	/** Whether she has a limits period, which recording one requires. */
+	readonly canRecord: boolean;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
@@ -95,6 +100,7 @@ export function MaternityAuthorizationsSection({
 		},
 		staleTime: 30 * 1000,
 	});
+	if (!canRecord && !query.isError && !query.data?.length) return null;
 	return (
 		<div className="space-y-2 rounded-md border p-3 text-sm">
 			<p className="font-medium">
@@ -150,7 +156,9 @@ export function MaternityAuthorizationsSection({
 							))}
 						</ul>
 					) : null}
-					<RecordAuthorizationForm employeeId={employeeId} queryKey={queryKey} />
+					{canRecord ? (
+						<RecordAuthorizationForm employeeId={employeeId} queryKey={queryKey} />
+					) : null}
 				</>
 			)}
 		</div>
@@ -174,6 +182,10 @@ function VoidAuthorizationButton({
 			const result = await voidMaternityAuthorizationAction({ employeeId, authorizationId });
 			if (!result.success) throw new Error(actionErrorMessage(t, result));
 		},
+		onSuccess: () =>
+			toast.success(
+				t("settings.maternityProtection.authorizations.voided", "Authorization voided"),
+			),
 		onError: (error) => toast.error(error.message),
 		// Also after a refusal: another admin may have voided it meanwhile.
 		onSettled: () => queryClient.invalidateQueries({ queryKey }),
@@ -273,47 +285,64 @@ function RecordAuthorizationForm({
 				{scopes.map(({ name, label }) => (
 					<form.Field key={name} name={name}>
 						{(field) => (
-							<Label className="flex items-center gap-2 font-normal">
-								<Checkbox
-									checked={field.state.value}
-									onCheckedChange={(checked) => field.handleChange(checked === true)}
-								/>
-								{label}
-							</Label>
+							<TFormItem>
+								<div className="flex items-center gap-2">
+									<TFormControl hasError={fieldHasError(field)}>
+										<Checkbox
+											name={field.name}
+											checked={field.state.value}
+											onBlur={field.handleBlur}
+											onCheckedChange={(checked) => field.handleChange(checked === true)}
+										/>
+									</TFormControl>
+									<TFormLabel className="font-normal" hasError={fieldHasError(field)}>
+										{label}
+									</TFormLabel>
+								</div>
+								<TFormMessage field={field} />
+							</TFormItem>
 						)}
 					</form.Field>
 				))}
 			</div>
 			<form.Field name="authority">
 				{(field) => (
-					<div className="space-y-1.5">
-						<Label htmlFor="maternity-authorization-authority">
+					<TFormItem>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.maternityProtection.authorizations.authority", "Authority (name only)")}
-						</Label>
-						<Input
-							id="maternity-authorization-authority"
-							required
-							maxLength={MATERNITY_AUTHORITY_MAX_LENGTH}
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</div>
+						</TFormLabel>
+						<TFormControl hasError={fieldHasError(field)}>
+							<Input
+								required
+								maxLength={MATERNITY_AUTHORITY_MAX_LENGTH}
+								name={field.name}
+								value={field.state.value}
+								onBlur={field.handleBlur}
+								onChange={(event) => field.handleChange(event.target.value)}
+							/>
+						</TFormControl>
+						<TFormMessage field={field} />
+					</TFormItem>
 				)}
 			</form.Field>
 			<div className="grid gap-3 sm:grid-cols-3">
 				{dates.map(({ name, label }) => (
 					<form.Field key={name} name={name}>
 						{(field) => (
-							<div className="space-y-1.5">
-								<Label htmlFor={`maternity-authorization-${name}`}>{label}</Label>
-								<Input
-									id={`maternity-authorization-${name}`}
-									type="date"
-									required
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.value)}
-								/>
-							</div>
+							<TFormItem>
+								<TFormLabel hasError={fieldHasError(field)}>{label}</TFormLabel>
+								<TFormControl hasError={fieldHasError(field)}>
+									<Input
+										type="date"
+										required
+										name={field.name}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(event) => field.handleChange(event.target.value)}
+									/>
+								</TFormControl>
+								<TFormMessage field={field} />
+							</TFormItem>
 						)}
 					</form.Field>
 				))}

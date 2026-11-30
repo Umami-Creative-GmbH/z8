@@ -67,6 +67,12 @@ describe("MaternityEveningExceptionsSection (#2119)", () => {
 		await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(4));
 		const boxes = screen.getAllByRole("checkbox");
 		expect(boxes).toHaveLength(3);
+		const alerts = screen.getAllByRole("alert");
+		for (const [index, box] of boxes.entries()) {
+			expect(box.getAttribute("aria-invalid")).toBe("true");
+			expect(box.getAttribute("aria-describedby")).toContain(alerts[index].id);
+		}
+		expect(screen.getByRole("checkbox", { name: /medical certificate/ })).toBe(boxes[1]);
 		for (const box of boxes) fireEvent.click(box);
 		const received = screen.getByLabelText("Complete application received by the authority on");
 		// Neither after today nor after the day of the work.

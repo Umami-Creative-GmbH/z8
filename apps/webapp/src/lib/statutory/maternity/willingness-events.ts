@@ -24,14 +24,14 @@ import {
 	laterInstant,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type {
 	MaternityWillingnessEventKind,
 	MaternityWillingnessProvenance,
 } from "./protection-record-kinds";
-import { auditEntry, inRecordWriteTransaction } from "./record-write";
+import { auditEntry, inRecordWriteTransaction, recordNotFound } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 import {
 	type WillingnessEvent,
@@ -177,13 +177,7 @@ async function recordEvent(
 				),
 			)
 			.limit(1);
-		if (!record || record.voidedAt) {
-			throw new NotFoundError({
-				message: "Record not found",
-				entityType: "statutory_context",
-				entityId: input.recordId,
-			});
-		}
+		if (!record || record.voidedAt) throw recordNotFound(input.recordId);
 		if (record.workBanKind !== "waivable") {
 			refuse("maternity_willingness_not_accepted", "This period accepts no declaration");
 		}

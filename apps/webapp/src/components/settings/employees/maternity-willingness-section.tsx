@@ -4,7 +4,7 @@ import { IconLoader2 } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import {
 	attestWillingnessAction,
@@ -13,7 +13,14 @@ import {
 import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { formatInstant } from "@/lib/datetime/temporal-format";
 import {
@@ -183,6 +190,12 @@ function OwnWillingnessButton({
 			const result = await recordOwnWillingnessAction({ recordId, eventKind });
 			if (!result.success) throw new Error(actionErrorMessage(t, result, refusals));
 		},
+		onSuccess: () =>
+			toast.success(
+				eventKind === "declaration"
+					? t("settings.maternityProtection.willingness.declaredToast", "Willingness declared")
+					: t("settings.maternityProtection.willingness.revokedToast", "Willingness revoked"),
+			),
 		onError: (error) => toast.error(error.message),
 		// Also after a refusal: an org admin may have recorded something meanwhile.
 		onSettled: () => queryClient.invalidateQueries({ queryKey }),
@@ -246,7 +259,6 @@ function AttestWillingnessForm({
 }: MaternityWillingnessSectionProps & { eventKind: MaternityWillingnessEventKind }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
-	const inputId = useId();
 	const [open, setOpen] = useState(false);
 	const mutation = useMutation({
 		mutationFn: async ({ effectiveFrom }: { effectiveFrom: string }) => {
@@ -295,46 +307,48 @@ function AttestWillingnessForm({
 			}}
 		>
 			<form.Field name="effectiveFrom">
-				{(field) => (
-					<div className="space-y-1.5">
-						<Label htmlFor={inputId}>
-							{t(
-								"settings.maternityProtection.willingness.effectiveFrom",
-								"Effective from ({timezone})",
-								{ timezone: willingness.timezone },
-							)}
-						</Label>
-						<Input
-							id={inputId}
-							type="datetime-local"
-							required={!acceptedNow}
-							value={field.state.value}
-							onChange={(event) => field.handleChange(event.target.value)}
-						/>
-					</div>
-				)}
+				{(field) => {
+					const hasError = fieldHasError(field) || mutation.isError;
+					return (
+						<TFormItem>
+							<TFormLabel hasError={hasError}>
+								{t(
+									"settings.maternityProtection.willingness.effectiveFrom",
+									"Effective from ({timezone})",
+									{ timezone: willingness.timezone },
+								)}
+							</TFormLabel>
+							<TFormControl hasError={hasError}>
+								<Input
+									type="datetime-local"
+									required={!acceptedNow}
+									name={field.name}
+									value={field.state.value}
+									onBlur={field.handleBlur}
+									onChange={(event) => field.handleChange(event.target.value)}
+								/>
+							</TFormControl>
+							<TFormDescription className="text-xs">
+								{eventKind === "revocation"
+									? t(
+											"settings.maternityProtection.willingness.attestRevocationHint",
+											"Leave empty for now. A revocation has effect for the future only; published shifts stay published and are listed as conflicts.",
+										)
+									: acceptedNow
+										? t(
+												"settings.maternityProtection.willingness.attestDeclarationHint",
+												"Leave empty for now. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it at any time.",
+											)
+										: t(
+												"settings.maternityProtection.willingness.attestDeclarationTimeHint",
+												"Enter a time from which she declared her willingness and is not willing yet; a revocation ends every declaration effective before it. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it for the future at any time.",
+											)}
+							</TFormDescription>
+							<TFormMessage field={field}>{mutation.error?.message}</TFormMessage>
+						</TFormItem>
+					);
+				}}
 			</form.Field>
-			<p className="text-muted-foreground">
-				{eventKind === "revocation"
-					? t(
-							"settings.maternityProtection.willingness.attestRevocationHint",
-							"Leave empty for now. A revocation has effect for the future only; published shifts stay published and are listed as conflicts.",
-						)
-					: acceptedNow
-						? t(
-								"settings.maternityProtection.willingness.attestDeclarationHint",
-								"Leave empty for now. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it at any time.",
-							)
-						: t(
-								"settings.maternityProtection.willingness.attestDeclarationTimeHint",
-								"Enter a time from which she declared her willingness and is not willing yet; a revocation ends every declaration effective before it. You attest that the employee expressly declared her willingness; she sees this entry and can revoke it for the future at any time.",
-							)}
-			</p>
-			{mutation.isError ? (
-				<p className="text-destructive" role="alert">
-					{mutation.error.message}
-				</p>
-			) : null}
 			<div className="flex gap-2">
 				<Button type="submit" size="sm" disabled={mutation.isPending}>
 					{mutation.isPending ? (

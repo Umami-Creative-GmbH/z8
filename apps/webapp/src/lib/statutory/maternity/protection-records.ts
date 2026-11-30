@@ -17,14 +17,16 @@ import { employeeMaternityProtection } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import { comparePlainDates, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadEmployeeInOrganization } from "../employee-scope";
-import type {
-	MaternityProtectionRecordKind,
-	MaternityWorkBanKind,
+import {
+	MATERNITY_LIMITS_MAX_DAYS,
+	MATERNITY_RECORD_MAX_DAYS,
+	type MaternityProtectionRecordKind,
+	type MaternityWorkBanKind,
 } from "./protection-record-kinds";
-import { auditEntry, inRecordWriteTransaction } from "./record-write";
+import { auditEntry, inRecordWriteTransaction, recordNotFound } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 import { willingSpans } from "./willingness";
 import {
@@ -40,11 +42,6 @@ import type { LimitsPeriod } from "./working-time-limits";
 type Reader = Pick<DatabaseClient, "select">;
 
 export type MaternityProtectionRefusal = "statutory_invalid_range";
-
-/** Longest work-ban period a record may cover: a typo must not ban work for decades. */
-export const MATERNITY_RECORD_MAX_DAYS = 366;
-/** Longest limits period: pregnancy and breastfeeding together outlast a year. */
-export const MATERNITY_LIMITS_MAX_DAYS = 731;
 
 /** A record as org admins and the employee herself read it. */
 export interface MaternityProtectionRecordView {
@@ -165,13 +162,7 @@ export async function voidMaternityProtectionRecord(
 				),
 			)
 			.returning({ id: employeeMaternityProtection.id });
-		if (rows.length === 0) {
-			throw new NotFoundError({
-				message: "Record not found",
-				entityType: "statutory_context",
-				entityId: input.recordId,
-			});
-		}
+		if (rows.length === 0) throw recordNotFound(input.recordId);
 		await audit.record(
 			tx,
 			auditEntry(AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED, input, input.recordId),

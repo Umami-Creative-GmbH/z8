@@ -19,11 +19,26 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { MaternityWorkBanKind } from "@/lib/statutory/maternity/protection-record-kinds";
-import type { MaternityProtectionRecordView } from "@/lib/statutory/maternity/protection-records";
+import {
+	MATERNITY_LIMITS_MAX_DAYS,
+	MATERNITY_RECORD_MAX_DAYS,
+	type MaternityWorkBanKind,
+} from "@/lib/statutory/maternity/protection-record-kinds";
+import type {
+	MaternityProtectionRecordView,
+	MaternityProtectionRefusal,
+} from "@/lib/statutory/maternity/protection-records";
 import { MaternityAuthorizationsSection } from "./maternity-authorizations-section";
 import { MaternityEveningEndingsSection } from "./maternity-evening-endings-section";
 import { MaternityWillingnessSection } from "./maternity-willingness-section";
@@ -72,7 +87,10 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 		staleTime: 30 * 1000,
 	});
 	const records = query.data ?? [];
-	if (props.view === "self" && records.length === 0) return null;
+	if (props.view === "self" && records.length === 0 && !query.isError) return null;
+	const hasLimitsPeriod = records.some(
+		(record) => record.recordKind === "limits_period" && !record.voidedAt,
+	);
 
 	return (
 		<Card>
@@ -94,16 +112,19 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				{query.isPending ? (
-					<IconLoader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
-				) : query.isError ? (
+				{query.isError ? (
 					<p className="text-destructive text-sm" role="alert">
 						{query.error.message}
 					</p>
+				) : null}
+				{query.isPending ? (
+					<IconLoader2 className="size-4 animate-spin text-muted-foreground" aria-hidden="true" />
 				) : records.length === 0 ? (
-					<p className="text-muted-foreground text-sm">
-						{t("settings.maternityProtection.empty", "No protection periods recorded.")}
-					</p>
+					query.isError ? null : (
+						<p className="text-muted-foreground text-sm">
+							{t("settings.maternityProtection.empty", "No protection periods recorded.")}
+						</p>
+					)
 				) : (
 					<ul className="divide-y rounded-md border">
 						{records.map((record) => (
@@ -148,21 +169,20 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 						))}
 					</ul>
 				)}
-				{props.view === "employee" &&
-				records.some((record) => record.recordKind === "limits_period" && !record.voidedAt) ? (
+				{props.view === "employee" ? (
 					<>
 						<MaternityEveningEndingsSection
 							organizationId={props.organizationId}
 							employeeId={props.employeeId}
+							canRecord={hasLimitsPeriod}
 						/>
 						<MaternityAuthorizationsSection
 							organizationId={props.organizationId}
 							employeeId={props.employeeId}
+							canRecord={hasLimitsPeriod}
 						/>
+						<RecordPeriodForm organizationId={props.organizationId} employeeId={props.employeeId} />
 					</>
-				) : null}
-				{props.view === "employee" ? (
-					<RecordPeriodForm organizationId={props.organizationId} employeeId={props.employeeId} />
 				) : null}
 			</CardContent>
 		</Card>
@@ -178,6 +198,9 @@ interface PeriodFormValues {
 	readonly startsOn: string;
 	readonly endsOn: string;
 }
+
+/** A refused range, shown at the last day: it alone, or with the first one, is wrong. */
+class PeriodRangeError extends Error {}
 
 function VoidRecordButton({
 	organizationId,
@@ -248,7 +271,17 @@ function RecordPeriodForm({
 				kind === "limits"
 					? await recordMaternityLimitsPeriodAction({ employeeId, ...dates })
 					: await recordMaternityWorkBanAction({ employeeId, banKind: kind, ...dates });
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
+			if (result.success) return;
+			if (result.refusal === ("statutory_invalid_range" satisfies MaternityProtectionRefusal)) {
+				throw new PeriodRangeError(
+					t(
+						"settings.maternityProtection.refusal.invalidRange",
+						"The last day must not be before the first day, and the period may cover at most {days} days.",
+						{ days: kind === "limits" ? MATERNITY_LIMITS_MAX_DAYS : MATERNITY_RECORD_MAX_DAYS },
+					),
+				);
+			}
+			throw new Error(actionErrorMessage(t, result));
 		},
 		onSuccess: () => {
 			toast.success(t("settings.maternityProtection.periodRecorded", "Protection period recorded"));
@@ -257,12 +290,21 @@ function RecordPeriodForm({
 				queryKey: queryKey("employee", organizationId, employeeId),
 			});
 		},
-		onError: (error) => toast.error(error.message),
+		onError: (error) => {
+			if (!(error instanceof PeriodRangeError)) toast.error(error.message);
+		},
 	});
+	const rangeError = mutation.error instanceof PeriodRangeError ? mutation.error.message : null;
 	const form = useForm({
+		// What is entered next is not what was refused.
+		listeners: {
+			onChange: () => {
+				if (mutation.isError) mutation.reset();
+			},
+		},
 		defaultValues: { kind: "mandatory", startsOn: "", endsOn: "" } as PeriodFormValues,
 		onSubmit: async ({ value }) => {
-			// A refusal is shown by onError; the form keeps what was entered.
+			// A refusal is shown at the last day or by onError; the form keeps what was entered.
 			await mutation.mutateAsync(value).catch(() => undefined);
 		},
 	});
@@ -281,45 +323,47 @@ function RecordPeriodForm({
 			</p>
 			<form.Field name="kind">
 				{(field) => (
-					<>
-						<RadioGroup
-							aria-label={t("settings.maternityProtection.form.kind", "Kind of period")}
-							value={field.state.value}
-							onValueChange={(value) =>
-								field.handleChange(
-									periodKinds.find((candidate) => candidate === value) ?? "mandatory",
-								)
-							}
-						>
-							<Label className="flex items-center gap-2 font-normal">
-								<RadioGroupItem value="mandatory" />
-								{t(
-									"settings.maternityProtection.form.mandatory",
-									"Mandatory: no work may be planned",
-								)}
-							</Label>
-							<Label className="flex items-center gap-2 font-normal">
-								<RadioGroupItem value="waivable" />
-								{t(
-									"settings.maternityProtection.form.waivable",
-									"Waivable: work may be planned while the employee is willing",
-								)}
-							</Label>
-							<Label className="flex items-center gap-2 font-normal">
-								<RadioGroupItem value="limits" />
-								{t(
-									"settings.maternityProtection.form.limits",
-									"Working-time limits: work may be planned within the statutory limits",
-								)}
-							</Label>
-						</RadioGroup>
+					<TFormItem className="gap-3">
+						<TFormControl hasError={fieldHasError(field)}>
+							<RadioGroup
+								aria-label={t("settings.maternityProtection.form.kind", "Kind of period")}
+								value={field.state.value}
+								onValueChange={(value) =>
+									field.handleChange(
+										periodKinds.find((candidate) => candidate === value) ?? "mandatory",
+									)
+								}
+							>
+								<Label className="flex items-center gap-2 font-normal">
+									<RadioGroupItem value="mandatory" />
+									{t(
+										"settings.maternityProtection.form.mandatory",
+										"Mandatory: no work may be planned",
+									)}
+								</Label>
+								<Label className="flex items-center gap-2 font-normal">
+									<RadioGroupItem value="waivable" />
+									{t(
+										"settings.maternityProtection.form.waivable",
+										"Waivable: work may be planned while the employee is willing",
+									)}
+								</Label>
+								<Label className="flex items-center gap-2 font-normal">
+									<RadioGroupItem value="limits" />
+									{t(
+										"settings.maternityProtection.form.limits",
+										"Working-time limits: work may be planned within the statutory limits",
+									)}
+								</Label>
+							</RadioGroup>
+						</TFormControl>
 						<div className="flex gap-2 rounded-md bg-muted/50 p-2 text-muted-foreground text-xs">
 							<IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-							<p>
+							<TFormDescription className="text-xs">
 								{field.state.value === "mandatory"
 									? t(
 											"settings.maternityProtection.form.guidance",
-											"Enter the effective dates only; Z8 computes no period. Statutory guidance: after the birth 8 weeks, or 12 weeks after a premature or multiple birth, plus the days of the protection period before the birth that an early delivery cut short. A total ban by a medical certificate covers the dates it names. To correct a date, void the period and record a new one.",
+											"Enter the effective dates only; Z8 computes no period and does not record which case applies. Statutory guidance: after the birth 8 weeks, or 12 weeks after a premature or multiple birth or, on the employee's request, when a disability of the child is medically established within the 8 weeks, plus the days of the protection period before the birth that an early delivery cut short. A total ban by a medical certificate covers the dates it names. To correct a date, void the period and record a new one.",
 										)
 									: field.state.value === "limits"
 										? t(
@@ -330,42 +374,50 @@ function RecordPeriodForm({
 												"settings.maternityProtection.form.waivableGuidance",
 												"Enter the effective dates only; Z8 computes no period and does not record which case applies. Statutory guidance: 6 weeks before the expected birth, up to the day of birth; after a pregnancy loss 2, 6 or 8 weeks from the 13th, 17th or 20th week. No work may be planned until the employee declares that she is willing; she can revoke at any time. To correct a date, void the period and record a new one, which needs a new declaration.",
 											)}
-							</p>
+							</TFormDescription>
 						</div>
-					</>
+					</TFormItem>
 				)}
 			</form.Field>
 			<div className="grid gap-3 sm:grid-cols-2">
 				<form.Field name="startsOn">
 					{(field) => (
-						<div className="space-y-1.5">
-							<Label htmlFor="maternity-period-starts">
+						<TFormItem>
+							<TFormLabel hasError={fieldHasError(field)}>
 								{t("settings.maternityProtection.form.startsOn", "First day")}
-							</Label>
-							<Input
-								id="maternity-period-starts"
-								type="date"
-								required
-								value={field.state.value}
-								onChange={(event) => field.handleChange(event.target.value)}
-							/>
-						</div>
+							</TFormLabel>
+							<TFormControl hasError={fieldHasError(field)}>
+								<Input
+									type="date"
+									required
+									name={field.name}
+									value={field.state.value}
+									onBlur={field.handleBlur}
+									onChange={(event) => field.handleChange(event.target.value)}
+								/>
+							</TFormControl>
+							<TFormMessage field={field} />
+						</TFormItem>
 					)}
 				</form.Field>
 				<form.Field name="endsOn">
 					{(field) => (
-						<div className="space-y-1.5">
-							<Label htmlFor="maternity-period-ends">
+						<TFormItem>
+							<TFormLabel hasError={fieldHasError(field) || rangeError !== null}>
 								{t("settings.maternityProtection.form.endsOn", "Last day")}
-							</Label>
-							<Input
-								id="maternity-period-ends"
-								type="date"
-								required
-								value={field.state.value}
-								onChange={(event) => field.handleChange(event.target.value)}
-							/>
-						</div>
+							</TFormLabel>
+							<TFormControl hasError={fieldHasError(field) || rangeError !== null}>
+								<Input
+									type="date"
+									required
+									name={field.name}
+									value={field.state.value}
+									onBlur={field.handleBlur}
+									onChange={(event) => field.handleChange(event.target.value)}
+								/>
+							</TFormControl>
+							<TFormMessage field={field}>{rangeError}</TFormMessage>
+						</TFormItem>
 					)}
 				</form.Field>
 			</div>

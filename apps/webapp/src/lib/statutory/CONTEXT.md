@@ -488,8 +488,9 @@ the employee is pregnant or breastfeeding, since the same limits apply to both. 
 total § 16 ban) or **waivable** (§ 3 Abs. 1 before birth, § 3 Abs. 5 after a pregnancy loss from the
 13th week), and nothing else says which § 3 case it is. Z8 stores no due date, birth date, pregnancy
 week, child count, disability, diagnosis, certificate or note, and computes no period: the admin
-enters the dates, guided by the statutory durations in the form (6 weeks before; 8 or 12 weeks
-after, plus days lost through an early delivery; 2, 6 or 8 weeks after a loss from the 13th, 17th or
+enters the dates, guided by the statutory durations in the form (6 weeks before; 8 weeks
+after, or 12 after a premature or multiple birth or, on her request, when a disability of the child is
+medically established within the 8 weeks (§ 3 Abs. 2), plus days lost through an early delivery; 2, 6 or 8 weeks after a loss from the 13th, 17th or
 20th week). A changed date is a void and a new record.
 _Avoid_: pregnancy flag, miscarriage flag, storing the due date
 

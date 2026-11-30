@@ -8,7 +8,10 @@ import { createTestTolgee } from "@/test/render-with-translations";
 
 const mocks = vi.hoisted(() => ({
 	attestWillingnessAction: vi.fn(),
-	listEveningEndingsAction: vi.fn(),
+	listEveningEndingsAction: vi.fn(async () => ({
+		success: true,
+		data: { timezone: "Europe/Berlin", endings: [] as object[] },
+	})),
 	listMaternityAuthorizationsAction: vi.fn(async () => ({ success: true, data: [] as object[] })),
 	listMaternityProtectionRecordsAction: vi.fn(),
 	listOwnMaternityProtectionRecordsAction: vi.fn(),
@@ -23,6 +26,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/[locale]/(app)/settings/employees/maternity-protection-actions", () => mocks);
+
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 
 const { MaternityProtectionCard } = await import("./maternity-protection-card");
 
@@ -67,6 +73,12 @@ function renderCard(view: "self" | "employee") {
 afterEach(() => {
 	cleanup();
 	vi.clearAllMocks();
+	// What earlier tests answered: a test that gives none has no endings and no authorizations.
+	mocks.listEveningEndingsAction.mockResolvedValue({
+		success: true,
+		data: { timezone: "Europe/Berlin", endings: [] },
+	});
+	mocks.listMaternityAuthorizationsAction.mockResolvedValue({ success: true, data: [] });
 });
 
 describe("MaternityProtectionCard, self view", () => {
@@ -108,6 +120,30 @@ describe("MaternityProtectionCard, self view", () => {
 	});
 });
 
+describe("MaternityProtectionCard, a failed load", () => {
+	const failed = { success: false, code: "DatabaseError", error: "down" };
+
+	it("shows the employee that her records did not load, never that she has none", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(failed);
+		renderCard("self");
+		expect((await screen.findByRole("alert")).textContent).toBe("Something went wrong. Try again.");
+	});
+
+	it("keeps her willingness controls when only a later load failed", async () => {
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValueOnce({
+			success: true,
+			data: [waivable({})],
+		});
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(failed);
+		mocks.recordOwnWillingnessAction.mockResolvedValue(failed);
+		renderCard("self");
+		fireEvent.click(await screen.findByRole("button", { name: "Declare willingness" }));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm declaration" }));
+		expect(await screen.findByRole("alert")).toBeTruthy();
+		expect(screen.getByRole("button", { name: "Confirm declaration" })).toBeTruthy();
+	});
+});
+
 describe("MaternityProtectionCard, willingness (#2116)", () => {
 	it("lets the employee declare after confirming, and revoke", async () => {
 		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValueOnce({
@@ -143,6 +179,7 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 				eventKind: "declaration",
 			}),
 		);
+		await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Willingness declared"));
 		// In the organization's timezone, with who it came from.
 		expect(await screen.findByText(/Declared in Z8/)).toBeTruthy();
 		expect(screen.getByText(/9:00/)).toBeTruthy();
@@ -155,6 +192,7 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 				eventKind: "revocation",
 			}),
 		);
+		await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Willingness revoked"));
 		expect(mocks.attestWillingnessAction).not.toHaveBeenCalled();
 	});
 
@@ -422,7 +460,10 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 		mocks.recordMaternityWorkBanAction.mockResolvedValue({ success: true, data: { id: "r" } });
 		renderCard("employee");
 		await screen.findByText("No protection periods recorded.");
-		expect(screen.getByText(/after the birth 8 weeks/)).toBeTruthy();
+		const mandatory = screen.getByText(/after the birth 8 weeks/).textContent;
+		expect(mandatory).toMatch(/12 weeks after a premature or multiple birth/);
+		expect(mandatory).toMatch(/on the employee's request.*disability of the child/);
+		expect(mandatory).toMatch(/does not record which case applies/);
 		fireEvent.click(screen.getByRole("radio", { name: /Waivable/ }));
 		const guidance = screen.getByText(/6 weeks before/);
 		expect(guidance.textContent).toMatch(/13th.*17th.*20th/);
@@ -463,6 +504,61 @@ describe("MaternityProtectionCard, limits period (#2117)", () => {
 			}),
 		);
 		expect(mocks.recordMaternityWorkBanAction).not.toHaveBeenCalled();
+	});
+
+	it.each([
+		["Mandatory", "366"],
+		["Working-time limits", "731"],
+	])("shows a refused range at the last day until it is changed (%s)", async (kind, days) => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({ success: true, data: [] });
+		const refused = {
+			success: false,
+			code: "ValidationError",
+			refusal: "statutory_invalid_range",
+		};
+		mocks.recordMaternityLimitsPeriodAction.mockResolvedValue(refused);
+		mocks.recordMaternityWorkBanAction.mockResolvedValue(refused);
+		renderCard("employee");
+		fireEvent.click(await screen.findByRole("radio", { name: new RegExp(kind) }));
+		const first = screen.getByLabelText("First day");
+		const last = screen.getByLabelText("Last day");
+		fireEvent.change(first, { target: { value: "2027-03-10" } });
+		fireEvent.change(last, { target: { value: "2027-03-01" } });
+		fireEvent.click(screen.getByRole("button", { name: "Record period" }));
+
+		const message = await screen.findByRole("alert");
+		expect(message.textContent).toContain(`at most ${days} days`);
+		expect(last.getAttribute("aria-invalid")).toBe("true");
+		expect(last.getAttribute("aria-describedby")).toContain(message.id);
+		expect(toast.error).not.toHaveBeenCalled();
+
+		// Correcting the other date clears it too, and the period can be recorded again.
+		fireEvent.change(first, { target: { value: "2027-02-10" } });
+		await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+		const record =
+			kind === "Mandatory"
+				? mocks.recordMaternityWorkBanAction
+				: mocks.recordMaternityLimitsPeriodAction;
+		record.mockResolvedValue({ success: true, data: { id: "r" } });
+		fireEvent.click(screen.getByRole("button", { name: "Record period" }));
+		await waitFor(() => expect(record).toHaveBeenCalledTimes(2));
+		expect(toast.success).toHaveBeenCalledWith("Protection period recorded");
+	});
+
+	it("shows any other refusal as a toast", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({ success: true, data: [] });
+		mocks.recordMaternityWorkBanAction.mockResolvedValue({
+			success: false,
+			code: "AuthorizationError",
+		});
+		renderCard("employee");
+		fireEvent.change(await screen.findByLabelText("First day"), {
+			target: { value: "2027-03-10" },
+		});
+		fireEvent.change(screen.getByLabelText("Last day"), { target: { value: "2027-03-11" } });
+		fireEvent.click(screen.getByRole("button", { name: "Record period" }));
+		await waitFor(() => expect(toast.error).toHaveBeenCalledTimes(1));
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 });
 
@@ -511,6 +607,7 @@ describe("MaternityProtectionCard, what ends the evening exception (#2119)", () 
 				endingKind: "refusal",
 			}),
 		);
+		await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Decision recorded"));
 		fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
 		fireEvent.click(screen.getByRole("button", { name: "Confirm: Withdraw" }));
 		await waitFor(() =>
@@ -519,14 +616,37 @@ describe("MaternityProtectionCard, what ends the evening exception (#2119)", () 
 				endingId: "e1",
 			}),
 		);
+		await waitFor(() => expect(toast.success).toHaveBeenLastCalledWith("Decision withdrawn"));
 	});
 
-	it("shows none without a limits period, nor to the employee", async () => {
+	it("lists and withdraws one without a limits period, but records none", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue(limits(new Date()));
+		mocks.listEveningEndingsAction.mockResolvedValue(
+			endings([
+				{
+					id: "e1",
+					endingKind: "refusal",
+					recordedAt: new Date("2027-03-12T09:00:00Z"),
+					withdrawnAt: null,
+				},
+			]),
+		);
+		mocks.withdrawEveningEndingAction.mockResolvedValue({ success: true, data: undefined });
+		renderCard("employee");
+		fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm: Withdraw" }));
+		await waitFor(() => expect(mocks.withdrawEveningEndingAction).toHaveBeenCalled());
+		expect(screen.queryByRole("button", { name: "Record refusal" })).toBeNull();
+	});
+
+	it("shows none without a limits period when there are none, nor to the employee", async () => {
 		mocks.listMaternityProtectionRecordsAction.mockResolvedValue(limits(new Date()));
 		renderCard("employee");
 		await screen.findByText("Voided");
+		await waitFor(() => expect(mocks.listEveningEndingsAction).toHaveBeenCalled());
 		expect(screen.queryByText("Decisions on evening work")).toBeNull();
 		cleanup();
+		mocks.listEveningEndingsAction.mockClear();
 		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(limits());
 		renderCard("self");
 		await screen.findByText("Working-time limits");
@@ -592,6 +712,7 @@ describe("MaternityProtectionCard, authorizations (#2121)", () => {
 				authorizationId: "a1",
 			}),
 		);
+		await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Authorization voided"));
 
 		fireEvent.click(screen.getByRole("checkbox", { name: "Night work (22:00 to 06:00)" }));
 		const enter = (label: string, value: string) =>
@@ -612,6 +733,50 @@ describe("MaternityProtectionCard, authorizations (#2121)", () => {
 				validUntil: "2027-05-31",
 			}),
 		);
+	});
+
+	it("lists and voids one without a limits period, but records none", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({
+			success: true,
+			data: [{ ...limits.data[0], voidedAt: new Date("2027-03-20T00:00:00Z") }],
+		});
+		mocks.listMaternityAuthorizationsAction.mockResolvedValue({
+			success: true,
+			data: [
+				{
+					id: "a1",
+					coversOvertime: true,
+					coversNightWork: false,
+					authority: "Bezirksregierung",
+					decidedOn: "2027-03-01",
+					validFrom: "2027-03-15",
+					validUntil: "2027-04-15",
+					createdAt: new Date("2027-03-02T00:00:00Z"),
+					voidedAt: null,
+				},
+			],
+		});
+		mocks.voidMaternityAuthorizationAction.mockResolvedValue({ success: true, data: undefined });
+		renderCard("employee");
+		const entry = (await screen.findByText("Overtime")).closest("li");
+		if (!entry) throw new Error("no entry");
+		fireEvent.click(within(entry).getByRole("button", { name: "Void" }));
+		fireEvent.click(within(entry).getByRole("button", { name: "Confirm void" }));
+		await waitFor(() =>
+			expect(mocks.voidMaternityAuthorizationAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				authorizationId: "a1",
+			}),
+		);
+		expect(screen.queryByRole("button", { name: "Record authorization" })).toBeNull();
+	});
+
+	it("shows none without a limits period when there are none", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({ success: true, data: [] });
+		renderCard("employee");
+		await screen.findByText("No protection periods recorded.");
+		await waitFor(() => expect(mocks.listMaternityAuthorizationsAction).toHaveBeenCalled());
+		expect(screen.queryByText("Authorizations for overtime and night work")).toBeNull();
 	});
 
 	it("is not for the employee", async () => {

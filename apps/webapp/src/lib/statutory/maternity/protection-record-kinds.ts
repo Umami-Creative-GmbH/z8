@@ -26,8 +26,13 @@ export type MaternityWillingnessProvenance = (typeof maternityWillingnessProvena
 export const maternityEveningEndingKinds = ["refusal", "provisional_prohibition"] as const;
 export type MaternityEveningEndingKind = (typeof maternityEveningEndingKinds)[number];
 
-/** Longest validity of an authority's authorization (#2121), as long as a limits period may be. */
-export const MATERNITY_AUTHORIZATION_MAX_DAYS = 731;
+/** Longest work-ban period a record may cover: a typo must not ban work for decades. */
+export const MATERNITY_RECORD_MAX_DAYS = 366;
+/**
+ * Longest limits period, as pregnancy and breastfeeding together outlast a year, and longest validity
+ * of an authority's authorization (#2121).
+ */
+export const MATERNITY_LIMITS_MAX_DAYS = 731;
 /** Longest name of the authority. */
 export const MATERNITY_AUTHORITY_MAX_LENGTH = 200;
 

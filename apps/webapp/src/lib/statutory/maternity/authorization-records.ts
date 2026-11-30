@@ -22,17 +22,22 @@ import {
 	plainDateAt,
 	systemClock,
 } from "@/lib/datetime/temporal-core";
-import { NotFoundError, ValidationError } from "@/lib/effect/errors";
+import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { loadEmployeeInOrganization } from "../employee-scope";
 import type { MaternityAuthorization } from "./authorization";
 import {
 	MATERNITY_AUTHORITY_MAX_LENGTH,
-	MATERNITY_AUTHORIZATION_MAX_DAYS,
+	MATERNITY_LIMITS_MAX_DAYS,
 } from "./protection-record-kinds";
 import { loadActiveProtection } from "./protection-records";
-import { auditEntry, inRecordWriteTransaction, type RecordWrite } from "./record-write";
+import {
+	auditEntry,
+	inRecordWriteTransaction,
+	recordNotFound,
+	type RecordWrite,
+} from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -101,7 +106,7 @@ export async function recordMaternityAuthorization(
 		!until ||
 		comparePlainDates(from, until) > 0 ||
 		comparePlainDates(decided, from) > 0 ||
-		from.until(until).days + 1 > MATERNITY_AUTHORIZATION_MAX_DAYS
+		from.until(until).days + 1 > MATERNITY_LIMITS_MAX_DAYS
 	) {
 		refuse(
 			"maternity_authorization_validity",
@@ -170,13 +175,7 @@ export async function voidMaternityAuthorization(
 				),
 			)
 			.returning({ id: employeeMaternityAuthorization.id });
-		if (rows.length === 0) {
-			throw new NotFoundError({
-				message: "Record not found",
-				entityType: "statutory_context",
-				entityId: input.authorizationId,
-			});
-		}
+		if (rows.length === 0) throw recordNotFound(input.authorizationId);
 		await audit.record(
 			tx,
 			auditEntry(AuditAction.STATUTORY_PROTECTION_EXCEPTION_VOIDED, input, input.authorizationId),

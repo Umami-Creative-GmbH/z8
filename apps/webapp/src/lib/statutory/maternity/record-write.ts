@@ -6,6 +6,7 @@
  */
 import type { AuditAction } from "@/lib/audit-logger";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
+import { NotFoundError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { lockProtectionRecordsForWrite } from "./protection-lock";
 import { withoutBoundValues } from "./value-free-failure";
@@ -33,6 +34,15 @@ export async function inRecordWriteTransaction<T>(
 			}),
 		),
 	);
+}
+
+/** What a write answers whose record is not the employee's, or not active any more. */
+export function recordNotFound(recordId: string): NotFoundError {
+	return new NotFoundError({
+		message: "Record not found",
+		entityType: "statutory_context",
+		entityId: recordId,
+	});
 }
 
 /** No employee, dates, kind or reason: only who did what to which record or event. */
