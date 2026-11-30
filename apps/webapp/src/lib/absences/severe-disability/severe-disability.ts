@@ -1,6 +1,5 @@
 import "server-only";
 
-import { sql } from "drizzle-orm";
 import { db as applicationDatabase } from "@/db";
 import { AuditAction } from "@/lib/audit-logger";
 import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
@@ -19,6 +18,7 @@ import {
 	loadPeriod,
 	loadPeriodViews,
 	loadPeriodsBetween,
+	lockSevereDisabilityRecord,
 	overlapsAnotherPeriod,
 	SEVERE_DISABILITY_AUDIT_ENTITY_TYPE,
 	type Transaction,
@@ -285,8 +285,7 @@ async function inWriteTransaction<T>(
 				if (!isUuid(input.employeeId) || !(await employeeExists(tx, scope))) {
 					throw new SevereDisabilityRefusal("not_found", "Employee not found");
 				}
-				const lockKey = `severe-disability:${scope.organizationId}:${scope.employeeId}`;
-				await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+				await lockSevereDisabilityRecord(tx, scope);
 				return work(tx, audit, scope);
 			}),
 		);

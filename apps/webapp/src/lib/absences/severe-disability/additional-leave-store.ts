@@ -1,11 +1,12 @@
 import "server-only";
 
-import { and, eq, inArray } from "drizzle-orm";
-import { vacationCarryoverTransfer } from "@/db/schema";
+import { and, eq, gte, inArray } from "drizzle-orm";
+import { vacationAdjustment, vacationCarryoverTransfer } from "@/db/schema";
 import { severeDisabilityCommittedLeave } from "@/db/schema/severe-disability";
-import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { calendarYearAt, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { roundLeaveDays } from "../leave-item-key";
 import type { AbsenceDaysDatabase } from "../absence-days-resolver";
+import { leaveYearEnd } from "../earning-year-leave";
 import { type EmploymentStint, FIRST_WORKING_WEEK_YEAR } from "../prorated-allowance";
 import type { EmployeeVacationPolicyPeriod } from "../vacation-policy-history";
 import type { WeightedVacationPolicy } from "../weighted-vacation-policy";
@@ -14,8 +15,7 @@ import {
 	additionalLeaveForYear,
 	type DateSpan,
 } from "./additional-leave";
-import { loadEmployeesPeriodsBetween } from "./store";
-
+import { loadEmployeesPeriodsAsOf, loadEmployeesPeriodsBetween } from "./store";
 /**
  * Each employee's additional leave for severe disability of the year (#2139), derived at read
  * time from the severe disability records, the employments and the vacation policy periods. Only
@@ -28,10 +28,11 @@ import { loadEmployeesPeriodsBetween } from "./store";
  * under (the last in the year).
  *
  * Seams: days HR states were already granted (#2140) are subtracted from `days` per year, before
- * committed years are applied. A committed year (#2141: a year-end carryover transfer exists for
- * it) never recomputes: its entitlement is the one it was committed with
- * (`severe_disability_committed_leave`), and where the records now derive more, the surplus is a
- * historical difference for HR review (`differences`), neither outstanding nor spendable.
+ * committed years are applied. A committed year (#2141, `loadCommittedYears`) never recomputes:
+ * its entitlement is its baseline, and where the records now derive more, the surplus is a
+ * historical difference for HR review (`differences`), neither outstanding nor spendable. The
+ * baseline applies even when fresh derivation is skipped (gate off, no German policy in the
+ * query), so a committed year never depends on who else is read with the employee.
  */
 export async function loadAdditionalLeave(
 	database: AbsenceDaysDatabase,
@@ -46,51 +47,98 @@ export async function loadAdditionalLeave(
 		periods: ReadonlyMap<string, readonly EmployeeVacationPolicyPeriod[]>;
 		policies: ReadonlyMap<string, WeightedVacationPolicy>;
 		employments: ReadonlyMap<string, { employments: readonly EmploymentStint[] }>;
+		/** The organization's timezone and the balance's current date: whether the year is closed. */
+		timezone: string;
+		currentDate: Date;
 	},
 ): Promise<{
 	entitlements: Map<string, AdditionalLeaveEntitlement>;
 	differences: Map<string, AdditionalLeaveDifference>;
 }> {
-	const result = new Map<string, AdditionalLeaveEntitlement>();
+	if (input.year < FIRST_WORKING_WEEK_YEAR)
+		return { entitlements: new Map(), differences: new Map() };
+	const employeeIds = [...input.policies.keys()];
 	const german = input.germanStatutoryPolicyIds;
-	if (!german?.size || input.year < FIRST_WORKING_WEEK_YEAR)
-		return { entitlements: result, differences: new Map() };
-	const rows = await loadEmployeesPeriodsBetween(database, {
+	/** Each employee's derivation from the given status periods; no key without any days. */
+	const derive = (
+		rows: readonly { employeeId: string; validFrom: string; validUntil: string | null }[],
+	) => {
+		const result = new Map<string, AdditionalLeaveEntitlement>();
+		if (!german?.size) return result;
+		for (const [employeeId, status] of Map.groupBy(rows, (row) => row.employeeId)) {
+			const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
+			const leave = additionalLeaveForYear({
+				year: input.year,
+				statusPeriods: status.map((row) => ({
+					validFrom: parsePlainDate(row.validFrom),
+					validUntil: row.validUntil === null ? null : parsePlainDate(row.validUntil),
+				})),
+				employments: input.employments.get(employeeId)?.employments ?? [],
+				germanDates: rates
+					.filter((rate) => rate.germanStatutoryEntitlement)
+					.map(({ startDate, endDate }) => ({ startDate, endDate })),
+				workingWeeks: rates,
+			});
+			if (!leave || leave.days <= 0) continue;
+			result.set(employeeId, {
+				...leave,
+				earningPolicyId: earningPolicyOf(
+					input.periods.get(employeeId) ?? [],
+					leave.qualifyingDates,
+					german,
+				),
+			});
+		}
+		return result;
+	};
+	const span = { from: `${input.year}-01-01`, until: `${input.year}-12-31` };
+	const derived = german?.size
+		? derive(
+				await loadEmployeesPeriodsBetween(database, {
+					organizationId: input.organizationId,
+					employeeIds,
+					...span,
+				}),
+			)
+		: new Map<string, AdditionalLeaveEntitlement>();
+	const committed = await loadCommittedYears(database, {
 		organizationId: input.organizationId,
-		employeeIds: [...input.policies.keys()],
-		from: `${input.year}-01-01`,
-		until: `${input.year}-12-31`,
-	});
-	for (const [employeeId, status] of Map.groupBy(rows, (row) => row.employeeId)) {
-		const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
-		const leave = additionalLeaveForYear({
-			year: input.year,
-			statusPeriods: status.map((row) => ({
-				validFrom: parsePlainDate(row.validFrom),
-				validUntil: row.validUntil === null ? null : parsePlainDate(row.validUntil),
-			})),
-			employments: input.employments.get(employeeId)?.employments ?? [],
-			germanDates: rates
-				.filter((rate) => rate.germanStatutoryEntitlement)
-				.map(({ startDate, endDate }) => ({ startDate, endDate })),
-			workingWeeks: rates,
-		});
-		if (!leave || leave.days <= 0) continue;
-		result.set(employeeId, {
-			...leave,
-			earningPolicyId: earningPolicyOf(
-				input.periods.get(employeeId) ?? [],
-				leave.qualifyingDates,
-				german,
-			),
-		});
-	}
-	return applyCommittedYears(database, {
-		organizationId: input.organizationId,
+		employeeIds,
 		year: input.year,
-		employeeIds: [...input.policies.keys()],
-		derived: result,
+		timezone: input.timezone,
+		currentDate: input.currentDate,
 	});
+	// A posted year without a transfer: the status as recorded when the year closed.
+	const postedOnly = [...committed].filter(([, year]) => !year.transfer).map(([id]) => id);
+	const atClose =
+		postedOnly.length && german?.size
+			? derive(
+					await loadEmployeesPeriodsAsOf(database, {
+						organizationId: input.organizationId,
+						employeeIds: postedOnly,
+						at: new Date(leaveYearEnd(input.year, input.timezone).epochMilliseconds),
+						...span,
+					}),
+				)
+			: new Map<string, AdditionalLeaveEntitlement>();
+	const entitlements = new Map(derived);
+	const differences = new Map<string, AdditionalLeaveDifference>();
+	for (const [employeeId, year] of committed) {
+		const fresh = derived.get(employeeId);
+		const baseline = year.transfer ? year.snapshot : (atClose.get(employeeId) ?? null);
+		if (baseline)
+			entitlements.set(employeeId, {
+				...baseline,
+				qualifyingDates: baseline.qualifyingDates.length
+					? baseline.qualifyingDates
+					: (fresh?.qualifyingDates ?? []),
+			});
+		else entitlements.delete(employeeId);
+		const committedDays = baseline ? roundLeaveDays(baseline.days) : 0;
+		if (fresh && roundLeaveDays(fresh.days) > committedDays)
+			differences.set(employeeId, { year: input.year, committedDays, derived: fresh });
+	}
+	return { entitlements, differences };
 }
 
 /**
@@ -106,26 +154,47 @@ export interface AdditionalLeaveDifference {
 	derived: AdditionalLeaveEntitlement;
 }
 
+/** Why a leave year is committed for an employee, and its § 208 baseline when known. */
+export type CommittedYear =
+	| {
+			/** The year-end carryover transfer exists (whatever its outcome). */
+			transfer: true;
+			/** What the year counted when committed; null for none. */
+			snapshot: AdditionalLeaveEntitlement | null;
+	  }
+	| {
+			/** Closed with accrual postings, but no transfer (the year-end skipped the employee). */
+			transfer: false;
+	  };
+
 /**
- * Replaces each committed year's derived entitlement with the one it was committed with. A year is
- * committed for an employee once its year-end carryover transfer exists, whatever its outcome.
+ * The one committed-year predicate (#2141) the balance, request validation and the review share.
+ * A leave year is committed for an employee once
+ *
+ * - its year-end carryover transfer exists, whatever its outcome: its baseline is the additional
+ *   leave the transfer recorded (`severe_disability_committed_leave`). No row means it counted
+ *   none. That is accurate, not a gap: the status record (#2138), the additional leave (#2139) and
+ *   this review ship together, so no year committed before them had a status to count;
+ * - or, without a transfer, it has closed in the organization's timezone (as of `currentDate`)
+ *   and holds accrual postings: its baseline is what the status as recorded at the year's last
+ *   instant derives (reconstructed from the record's audit trail), so a status entered or moved
+ *   back later is reviewed, while one already known at the close keeps counting.
+ *
+ * Only employees with a committed `year` are keys.
  */
-async function applyCommittedYears(
+export async function loadCommittedYears(
 	database: AbsenceDaysDatabase,
 	input: {
 		organizationId: string;
-		year: number;
 		employeeIds: readonly string[];
-		derived: ReadonlyMap<string, AdditionalLeaveEntitlement>;
+		year: number;
+		timezone: string;
+		currentDate: Date;
 	},
-): Promise<{
-	entitlements: Map<string, AdditionalLeaveEntitlement>;
-	differences: Map<string, AdditionalLeaveDifference>;
-}> {
-	const entitlements = new Map(input.derived);
-	const differences = new Map<string, AdditionalLeaveDifference>();
-	if (!input.employeeIds.length) return { entitlements, differences };
-	const committed = await database
+): Promise<Map<string, CommittedYear>> {
+	const result = new Map<string, CommittedYear>();
+	if (!input.employeeIds.length || input.year < FIRST_WORKING_WEEK_YEAR) return result;
+	const transfers = await database
 		.select({
 			employeeId: vacationCarryoverTransfer.employeeId,
 			days: severeDisabilityCommittedLeave.days,
@@ -148,23 +217,66 @@ async function applyCommittedYears(
 				eq(vacationCarryoverTransfer.sourceYear, input.year),
 			),
 		);
-	for (const row of committed) {
-		const derived = input.derived.get(row.employeeId);
-		const committedDays = row.days === null ? 0 : roundLeaveDays(Number(row.days));
-		if (row.days === null || row.rule === null) entitlements.delete(row.employeeId);
-		else
-			entitlements.set(row.employeeId, {
-				days: committedDays,
-				rule: row.rule,
-				earningPolicyId: row.earningPolicyId,
-				qualifyingDates: derived?.qualifyingDates ?? [],
-			});
-		if (derived && roundLeaveDays(derived.days) > committedDays)
-			differences.set(row.employeeId, { year: input.year, committedDays, derived });
-	}
-	return { entitlements, differences };
+	for (const row of transfers)
+		result.set(row.employeeId, {
+			transfer: true,
+			snapshot:
+				row.days === null || row.rule === null
+					? null
+					: {
+							days: roundLeaveDays(Number(row.days)),
+							rule: row.rule,
+							earningPolicyId: row.earningPolicyId,
+							qualifyingDates: [],
+						},
+		});
+	const closed = calendarYearAt(instantFromDate(input.currentDate), input.timezone) > input.year;
+	const rest = input.employeeIds.filter((id) => !result.has(id));
+	if (!closed || !rest.length) return result;
+	const posted = await database
+		.selectDistinct({ employeeId: vacationAdjustment.employeeId })
+		.from(vacationAdjustment)
+		.where(
+			and(
+				inArray(vacationAdjustment.employeeId, rest),
+				eq(vacationAdjustment.year, input.year),
+				eq(vacationAdjustment.kind, "accrual"),
+			),
+		);
+	for (const row of posted) result.set(row.employeeId, { transfer: false });
+	return result;
 }
 
+/**
+ * The leave years from 2026 in which the employee has committed evidence, a transfer or accrual
+ * postings, oldest first; `loadCommittedYears` decides which of them are committed.
+ */
+export async function loadCandidateCommittedYears(
+	database: AbsenceDaysDatabase,
+	input: { organizationId: string; employeeId: string },
+): Promise<number[]> {
+	const transfers = await database
+		.selectDistinct({ year: vacationCarryoverTransfer.sourceYear })
+		.from(vacationCarryoverTransfer)
+		.where(
+			and(
+				eq(vacationCarryoverTransfer.organizationId, input.organizationId),
+				eq(vacationCarryoverTransfer.employeeId, input.employeeId),
+				gte(vacationCarryoverTransfer.sourceYear, FIRST_WORKING_WEEK_YEAR),
+			),
+		);
+	const postings = await database
+		.selectDistinct({ year: vacationAdjustment.year })
+		.from(vacationAdjustment)
+		.where(
+			and(
+				eq(vacationAdjustment.employeeId, input.employeeId),
+				eq(vacationAdjustment.kind, "accrual"),
+				gte(vacationAdjustment.year, FIRST_WORKING_WEEK_YEAR),
+			),
+		);
+	return [...new Set([...transfers, ...postings].map((row) => row.year))].toSorted((a, b) => a - b);
+}
 /**
  * The German-designated policy the days were earned under: the one of the latest designated
  * period that overlaps a qualifying date, so a designated policy that only applied after the

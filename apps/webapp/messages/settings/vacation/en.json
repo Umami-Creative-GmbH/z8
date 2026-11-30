@@ -375,9 +375,9 @@
       "severeDisabilityReview": {
         "notAllowed": "You do not have the permission to review this difference.",
         "notFound": "This difference is no longer pending.",
-        "differenceChanged": "The difference changed since you opened it. Review it again.",
+        "differenceChanged": "The difference changed since you opened it. Reload and review it again.",
         "alreadyReviewed": "This difference has already been decided.",
-        "reasonRequired": "Document why no restoration is made.",
+        "reasonRequired": "Choose why no restoration is made.",
         "loadFailed": "The differences in closed leave years could not be loaded.",
         "days": "{days, plural, one {# day} other {# days}}",
         "title": "Additional leave in closed leave years",
@@ -395,11 +395,19 @@
         "restoreOption": "Restore the days to their leave year",
         "restoreHelp": "The employee can request them at once. They keep their leave year and statutory protection and never expire automatically.",
         "notRestoredOption": "Do not restore",
-        "notRestoredHelp": "Document why, for example when the days were already granted another way.",
+        "notRestoredHelp": "Choose the reason. Do not enter any health details anywhere.",
         "whyNot": "Why no restoration is made",
-        "note": "Note (optional)",
-        "noHealthDetails": "Do not enter any health details.",
-        "submit": "Record decision"
+        "submit": "Record decision",
+        "reasons": {
+          "grantedOutsideZ8": "Already granted or compensated outside Z8",
+          "statusNotConfirmed": "Status not confirmed for this period",
+          "earlierEntryCorrected": "Correction of an earlier entry"
+        }
+      },
+      "leaveNotices": {
+        "history": {
+          "severeDisabilityRestoration": "{days, plural, one {# day} other {# days}} of additional leave (§ 208 SGB IX) of {year} restored after review; available in {intoYear}"
+        }
       }
     }
   },

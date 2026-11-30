@@ -101,6 +101,8 @@ export async function loadRestoredEarningYearLeave(
 			capacity: Number(row.restoredDays),
 			configuredExpiry: null,
 			undated: true,
+			// Restored § 208 days never expire automatically, also once carried on (#2141).
+			...("germanProtected" in row ? { neverExpires: true } : {}),
 			debited: false,
 		};
 		result.set(row.employeeId, [...(result.get(row.employeeId) ?? []), restored]);

@@ -124,6 +124,18 @@ export const severeDisabilityCommittedLeave = pgTable(
 export type SevereDisabilityLeaveDecision = "restored" | "not_restored";
 
 /**
+ * Why HR makes no restoration: one of a fixed list of non-medical reasons, never free text.
+ * Labels live with the review UI.
+ */
+export const SEVERE_DISABILITY_NOT_RESTORED_REASONS = [
+	"granted_outside_z8",
+	"status_not_confirmed",
+	"earlier_entry_corrected",
+] as const;
+export type SevereDisabilityNotRestoredReason =
+	(typeof SEVERE_DISABILITY_NOT_RESTORED_REASONS)[number];
+
+/**
  * HR's final decision on one historical difference of a committed leave year (#2141): the
  * additional leave the records now derive for the year beyond what it was committed with and what
  * earlier decisions covered. `restored`: the difference counts as leave of `earningYear`, under
@@ -154,8 +166,8 @@ export const severeDisabilityLeaveReview = pgTable(
 		decision: text("decision").$type<SevereDisabilityLeaveDecision>().notNull(),
 		restoredDays: decimal("restored_days").default("0").notNull(),
 		restoredIntoYear: integer("restored_into_year"),
-		/** Why no restoration is made (required then); never in the audit log. */
-		decisionReason: text("decision_reason"),
+		/** Why no restoration is made: required then, null on a restoration; never audited. */
+		reasonCode: text("reason_code").$type<SevereDisabilityNotRestoredReason>(),
 		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
 		decidedAt: timestamp("decided_at", { withTimezone: true }).defaultNow().notNull(),
 	},
@@ -182,8 +194,12 @@ export const severeDisabilityLeaveReview = pgTable(
 			sql`${table.decision} IN ('restored','not_restored')`,
 		),
 		check(
+			"severe_disability_leave_review_reason_code_check",
+			sql`${table.reasonCode} IS NULL OR ${table.reasonCode} IN ('granted_outside_z8','status_not_confirmed','earlier_entry_corrected')`,
+		),
+		check(
 			"severe_disability_leave_review_outcome_check",
-			sql`(${table.decision} = 'restored' AND ${table.restoredDays} = ${table.differenceDays} AND ${table.restoredIntoYear} > ${table.earningYear}) OR (${table.decision} = 'not_restored' AND ${table.restoredDays} = 0 AND ${table.restoredIntoYear} IS NULL AND length(btrim(coalesce(${table.decisionReason}, ''))) > 0)`,
+			sql`(${table.decision} = 'restored' AND ${table.restoredDays} = ${table.differenceDays} AND ${table.restoredIntoYear} > ${table.earningYear} AND ${table.reasonCode} IS NULL) OR (${table.decision} = 'not_restored' AND ${table.restoredDays} = 0 AND ${table.restoredIntoYear} IS NULL AND ${table.reasonCode} IS NOT NULL)`,
 		),
 	],
 );

@@ -25,8 +25,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Textarea } from "@/components/ui/textarea";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import type { SevereDisabilityNotRestoredReason } from "@/db/schema/severe-disability";
 import type {
 	SevereDisabilityLeaveDifferenceView,
 	SevereDisabilityLeaveReviewRefusalCode,
@@ -49,7 +49,7 @@ const REVIEW_REFUSALS = {
 	],
 	difference_changed: [
 		"settings.vacation.severeDisabilityReview.differenceChanged",
-		"The difference changed since you opened it. Review it again.",
+		"The difference changed since you opened it. Reload and review it again.",
 	],
 	already_reviewed: [
 		"settings.vacation.severeDisabilityReview.alreadyReviewed",
@@ -57,11 +57,27 @@ const REVIEW_REFUSALS = {
 	],
 	reason_required: [
 		"settings.vacation.severeDisabilityReview.reasonRequired",
-		"Document why no restoration is made.",
+		"Choose why no restoration is made.",
 	],
 } satisfies RefusalMessages<SevereDisabilityLeaveReviewRefusalCode>;
 
 type Decision = "restored" | "not_restored";
+
+/** The fixed, non-medical reasons for not restoring a difference; never free text. */
+const NOT_RESTORED_REASONS = {
+	granted_outside_z8: [
+		"settings.vacation.severeDisabilityReview.reasons.grantedOutsideZ8",
+		"Already granted or compensated outside Z8",
+	],
+	status_not_confirmed: [
+		"settings.vacation.severeDisabilityReview.reasons.statusNotConfirmed",
+		"Status not confirmed for this period",
+	],
+	earlier_entry_corrected: [
+		"settings.vacation.severeDisabilityReview.reasons.earlierEntryCorrected",
+		"Correction of an earlier entry",
+	],
+} as const satisfies Record<SevereDisabilityNotRestoredReason, readonly [string, string]>;
 
 /**
  * Historical differences of the additional leave for severe disability in committed leave years
@@ -161,8 +177,13 @@ export function SevereDisabilityLeaveDifferences({
 													"Not restored",
 												)}
 									</Badge>
-									{difference.review.reason ? (
-										<p className="text-xs text-muted-foreground">{difference.review.reason}</p>
+									{difference.review.reasonCode ? (
+										<p className="text-xs text-muted-foreground">
+											{t(
+												NOT_RESTORED_REASONS[difference.review.reasonCode][0],
+												NOT_RESTORED_REASONS[difference.review.reasonCode][1],
+											)}
+										</p>
 									) : null}
 								</div>
 							) : (
@@ -218,15 +239,19 @@ function DecisionPanel({
 	const { t } = useTranslate();
 	const [loading, setLoading] = useState(false);
 	const form = useForm({
-		defaultValues: { decision: "restored" as Decision, reason: "" },
+		defaultValues: {
+			decision: "restored" as Decision,
+			reasonCode: "" as SevereDisabilityNotRestoredReason | "",
+		},
 		onSubmit: async ({ value }) => {
 			await runWithBusyState(setLoading, async () => {
 				const result = await reviewSevereDisabilityLeaveDifference({
 					employeeId: difference.employeeId,
 					earningYear: difference.earningYear,
-					differenceDays: difference.differenceDays,
+					baselineDays: difference.committedDays,
+					derivedDays: difference.derivedDays,
 					decision: value.decision,
-					reason: value.reason.trim() || null,
+					reasonCode: value.decision === "not_restored" ? value.reasonCode || null : null,
 				});
 				if (result.success) {
 					toast.success(
@@ -320,7 +345,7 @@ function DecisionPanel({
 											<p className="text-sm text-muted-foreground">
 												{t(
 													"settings.vacation.severeDisabilityReview.notRestoredHelp",
-													"Document why, for example when the days were already granted another way.",
+													"Choose the reason. Do not enter any health details anywhere.",
 												)}
 											</p>
 										</div>
@@ -328,45 +353,52 @@ function DecisionPanel({
 								</RadioGroup>
 							)}
 						</form.Field>
-						<form.Field
-							name="reason"
-							validators={{
-								onSubmit: ({ value, fieldApi }) =>
-									fieldApi.form.getFieldValue("decision") === "not_restored" && !value.trim()
-										? t(
-												"settings.vacation.severeDisabilityReview.reasonRequired",
-												"Document why no restoration is made.",
-											)
-										: undefined,
-							}}
-						>
-							{(field) => (
-								<TFormItem>
-									<TFormLabel hasError={field.state.meta.errors.length > 0}>
-										{decision === "not_restored"
+						{decision === "not_restored" ? (
+							<form.Field
+								name="reasonCode"
+								validators={{
+									onSubmit: ({ value, fieldApi }) =>
+										fieldApi.form.getFieldValue("decision") === "not_restored" && !value
 											? t(
-													"settings.vacation.severeDisabilityReview.whyNot",
-													"Why no restoration is made",
+													"settings.vacation.severeDisabilityReview.reasonRequired",
+													"Choose why no restoration is made.",
 												)
-											: t("settings.vacation.severeDisabilityReview.note", "Note (optional)")}
-									</TFormLabel>
-									<TFormControl hasError={field.state.meta.errors.length > 0}>
-										<Textarea
-											value={field.state.value}
-											onChange={(event) => field.handleChange(event.target.value)}
-											onBlur={field.handleBlur}
-										/>
-									</TFormControl>
-									<p className="text-xs text-muted-foreground">
-										{t(
-											"settings.vacation.severeDisabilityReview.noHealthDetails",
-											"Do not enter any health details.",
-										)}
-									</p>
-									<TFormMessage field={field} />
-								</TFormItem>
-							)}
-						</form.Field>
+											: undefined,
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
+											{t(
+												"settings.vacation.severeDisabilityReview.whyNot",
+												"Why no restoration is made",
+											)}
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<RadioGroup
+												value={field.state.value}
+												onValueChange={(value) =>
+													field.handleChange(value as SevereDisabilityNotRestoredReason)
+												}
+												className="space-y-2"
+											>
+												{(
+													Object.keys(NOT_RESTORED_REASONS) as SevereDisabilityNotRestoredReason[]
+												).map((code) => (
+													<div key={code} className="flex items-center gap-3">
+														<RadioGroupItem value={code} id={`severeDisabilityReason-${code}`} />
+														<Label htmlFor={`severeDisabilityReason-${code}`}>
+															{t(NOT_RESTORED_REASONS[code][0], NOT_RESTORED_REASONS[code][1])}
+														</Label>
+													</div>
+												))}
+											</RadioGroup>
+										</TFormControl>
+										<TFormMessage field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+						) : null}
 					</ActionPanelBody>
 					<ActionPanelFooter>
 						<Button

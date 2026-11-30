@@ -2506,9 +2506,9 @@
             "decision": "restored: the days were added to your vacation; not_restored: HR documented why not.",
             "restoredDays": "The days restored; 0 when none were.",
             "restoredIntoYear": "The vacation year in which the restored days can be taken; empty when none were restored.",
-            "reason": "Why no days were restored, or HR's note on a restoration.",
             "decidedAt": "When HR decided (UTC).",
-            "decidedBy": "Who decided."
+            "decidedBy": "Who decided.",
+            "reasonCode": "Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration."
           }
         },
         "account": {

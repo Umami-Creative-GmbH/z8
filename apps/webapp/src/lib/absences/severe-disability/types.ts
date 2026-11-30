@@ -1,3 +1,5 @@
+import type { SevereDisabilityNotRestoredReason } from "@/db/schema/severe-disability";
+
 /**
  * The severe disability module's public types (#2138, spec #2062). Client-safe:
  * the vacation settings UI renders these views and words these refusals.
@@ -67,8 +69,8 @@ export type SevereDisabilityLeaveReviewView = {
 	restoredDays: number;
 	/** The leave year the restored days count in; null unless restored. */
 	restoredIntoYear: number | null;
-	/** Why no restoration is made; HR's optional note on a restoration. */
-	reason: string | null;
+	/** Why no restoration is made, from a fixed list; null on a restoration. */
+	reasonCode: SevereDisabilityNotRestoredReason | null;
 	/** ISO instant. */
 	decidedAt: string;
 	decidedBy: string | null;
@@ -97,11 +99,11 @@ export type SevereDisabilityLeaveReviewRefusalCode =
 	| "not_allowed"
 	/** No such employee, or no pending difference for the year. */
 	| "not_found"
-	/** The difference changed since HR opened it. */
+	/** The difference changed since HR opened it (another baseline or derived total). */
 	| "difference_changed"
 	/** HR already decided this difference. */
 	| "already_reviewed"
-	/** No restoration needs a documented reason. */
+	/** No restoration needs one of the fixed reasons. */
 	| "reason_required";
 
 export class SevereDisabilityLeaveReviewRefusal extends Error {

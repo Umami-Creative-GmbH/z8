@@ -2506,9 +2506,9 @@
             "decision": "restored: Die Tage wurden Ihrem Urlaub gutgeschrieben; not_restored: Die Personalabteilung hat begründet, warum nicht.",
             "restoredDays": "Die nachgewährten Tage; 0, wenn keine nachgewährt wurden.",
             "restoredIntoYear": "Das Urlaubsjahr, in dem die nachgewährten Tage genommen werden können; leer, wenn keine nachgewährt wurden.",
-            "reason": "Warum keine Tage nachgewährt wurden, oder die Notiz zu einer Nachgewährung.",
             "decidedAt": "Wann entschieden wurde (UTC).",
-            "decidedBy": "Wer entschieden hat."
+            "decidedBy": "Wer entschieden hat.",
+            "reasonCode": "Warum keine Tage nachgewährt wurden: granted_outside_z8 (bereits außerhalb von Z8 gewährt oder ausgeglichen), status_not_confirmed (Status für diesen Zeitraum nicht bestätigt) oder earlier_entry_corrected (Korrektur eines früheren Eintrags); leer bei einer Nachgewährung."
           }
         },
         "account": {

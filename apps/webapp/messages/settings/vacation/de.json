@@ -375,9 +375,9 @@
       "severeDisabilityReview": {
         "notAllowed": "Sie haben nicht die Berechtigung, diese Differenz zu prüfen.",
         "notFound": "Diese Differenz ist nicht mehr offen.",
-        "differenceChanged": "Die Differenz hat sich geändert, seit Sie sie geöffnet haben. Prüfen Sie sie erneut.",
+        "differenceChanged": "Die Differenz hat sich geändert, seit Sie sie geöffnet haben. Laden Sie neu und prüfen Sie sie erneut.",
         "alreadyReviewed": "Über diese Differenz wurde bereits entschieden.",
-        "reasonRequired": "Begründen Sie, warum keine Nachgewährung erfolgt.",
+        "reasonRequired": "Wählen Sie, warum keine Nachgewährung erfolgt.",
         "loadFailed": "Die Differenzen in abgeschlossenen Urlaubsjahren konnten nicht geladen werden.",
         "days": "{days, plural, one {# Tag} other {# Tage}}",
         "title": "Zusatzurlaub in abgeschlossenen Urlaubsjahren",
@@ -395,11 +395,19 @@
         "restoreOption": "Tage für ihr Urlaubsjahr nachgewähren",
         "restoreHelp": "Die Person kann sie sofort beantragen. Sie behalten ihr Urlaubsjahr und ihren gesetzlichen Schutz und verfallen nie automatisch.",
         "notRestoredOption": "Nicht nachgewähren",
-        "notRestoredHelp": "Begründen Sie die Entscheidung, zum Beispiel wenn die Tage bereits anders gewährt wurden.",
+        "notRestoredHelp": "Wählen Sie den Grund. Geben Sie nirgends Gesundheitsangaben ein.",
         "whyNot": "Warum keine Nachgewährung erfolgt",
-        "note": "Notiz (optional)",
-        "noHealthDetails": "Geben Sie keine Gesundheitsangaben ein.",
-        "submit": "Entscheidung speichern"
+        "submit": "Entscheidung speichern",
+        "reasons": {
+          "grantedOutsideZ8": "Bereits außerhalb von Z8 gewährt oder ausgeglichen",
+          "statusNotConfirmed": "Status für diesen Zeitraum nicht bestätigt",
+          "earlierEntryCorrected": "Korrektur eines früheren Eintrags"
+        }
+      },
+      "leaveNotices": {
+        "history": {
+          "severeDisabilityRestoration": "{days, plural, one {# Tag} other {# Tage}} Zusatzurlaub (§ 208 SGB IX) aus {year} nach Prüfung nachgewährt; verfügbar in {intoYear}"
+        }
       }
     }
   },

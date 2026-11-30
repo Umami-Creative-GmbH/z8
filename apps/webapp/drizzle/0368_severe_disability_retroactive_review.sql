@@ -50,14 +50,16 @@ CREATE TABLE IF NOT EXISTS "severe_disability_leave_review" (
 	"decision" text NOT NULL,
 	"restored_days" numeric DEFAULT '0' NOT NULL,
 	"restored_into_year" integer,
-	"decision_reason" text,
+	"reason_code" text,
 	"decided_by" text,
 	"decided_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "severe_disability_leave_review_difference_check" CHECK ("difference_days" > 0),
 	CONSTRAINT "severe_disability_leave_review_decision_check" CHECK ("decision" IN ('restored','not_restored')),
+	-- No free text: a refusal names one of a fixed list of non-medical reasons; a restoration none.
+	CONSTRAINT "severe_disability_leave_review_reason_code_check" CHECK ("reason_code" IS NULL OR "reason_code" IN ('granted_outside_z8','status_not_confirmed','earlier_entry_corrected')),
 	CONSTRAINT "severe_disability_leave_review_outcome_check" CHECK (
-		("decision" = 'restored' AND "restored_days" = "difference_days" AND "restored_into_year" > "earning_year")
-		OR ("decision" = 'not_restored' AND "restored_days" = 0 AND "restored_into_year" IS NULL AND length(btrim(coalesce("decision_reason", ''))) > 0)
+		("decision" = 'restored' AND "restored_days" = "difference_days" AND "restored_into_year" > "earning_year" AND "reason_code" IS NULL)
+		OR ("decision" = 'not_restored' AND "restored_days" = 0 AND "restored_into_year" IS NULL AND "reason_code" IS NOT NULL)
 	)
 );
 --> statement-breakpoint
@@ -104,7 +106,7 @@ BEGIN
 		OR NEW.decision IS DISTINCT FROM OLD.decision
 		OR NEW.restored_days IS DISTINCT FROM OLD.restored_days
 		OR NEW.restored_into_year IS DISTINCT FROM OLD.restored_into_year
-		OR NEW.decision_reason IS DISTINCT FROM OLD.decision_reason
+		OR NEW.reason_code IS DISTINCT FROM OLD.reason_code
 		OR NEW.decided_at IS DISTINCT FROM OLD.decided_at
 		OR (NEW.decided_by IS DISTINCT FROM OLD.decided_by AND NEW.decided_by IS NOT NULL)
 	THEN
@@ -121,3 +123,20 @@ DROP TRIGGER IF EXISTS "severe_disability_leave_review_guard" ON "severe_disabil
 CREATE TRIGGER "severe_disability_leave_review_guard"
 BEFORE UPDATE ON "severe_disability_leave_review"
 FOR EACH ROW EXECUTE FUNCTION "severe_disability_leave_review_guard"();
+--> statement-breakpoint
+-- Restored § 208 days a later year-end carried into a stored row (#2141): part of its undated days
+-- that never expire automatically, neither by a leave notice nor by the 15-month rule.
+ALTER TABLE "vacation_earning_year_leave" ADD COLUMN IF NOT EXISTS "never_expiring_days" numeric DEFAULT '0' NOT NULL;
+--> statement-breakpoint
+DO $$
+BEGIN
+	IF NOT EXISTS (
+		SELECT 1 FROM pg_constraint
+		WHERE conname = 'vacation_earning_year_leave_never_expiring_check'
+			AND conrelid = 'public.vacation_earning_year_leave'::regclass
+	) THEN
+		ALTER TABLE "vacation_earning_year_leave"
+			ADD CONSTRAINT "vacation_earning_year_leave_never_expiring_check"
+			CHECK ("never_expiring_days" >= 0 AND "never_expiring_days" <= "undated_days");
+	END IF;
+END $$;

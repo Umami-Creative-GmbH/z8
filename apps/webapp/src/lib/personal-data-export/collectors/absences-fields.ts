@@ -247,9 +247,9 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.restoredIntoYear",
 					"The vacation year in which the restored days can be taken; empty when none were restored.",
 				),
-				reason: t(
-					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.reason",
-					"Why no days were restored, or HR's note on a restoration.",
+				reason_code: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.reasonCode",
+					"Why no days were restored: granted_outside_z8 (already granted or compensated outside Z8), status_not_confirmed (status not confirmed for this period) or earlier_entry_corrected (correction of an earlier entry); empty on a restoration.",
 				),
 				decided_at: t(
 					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decidedAt",

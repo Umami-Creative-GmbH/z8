@@ -18,6 +18,7 @@ import {
 } from "@/lib/absences/severe-disability/types";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
+import { SEVERE_DISABILITY_NOT_RESTORED_REASONS } from "@/db/schema/severe-disability";
 import { revalidateLeaveRecordViews } from "./leave-record-views";
 
 /*
@@ -110,7 +111,7 @@ export const getSevereDisabilityLeaveDifferences = organizationAction(
 		),
 );
 
-/** HR restores a pending difference once, or documents why no restoration is made. */
+/** HR restores a pending difference once, or names why no restoration is made. */
 export const reviewSevereDisabilityLeaveDifference = organizationAction(
 	{
 		name: "vacation.reviewSevereDisabilityLeaveDifference",
@@ -118,9 +119,12 @@ export const reviewSevereDisabilityLeaveDifference = organizationAction(
 		schema: z.strictObject({
 			employeeId: z.string().uuid(),
 			earningYear: z.number().int().min(2000).max(9999),
-			differenceDays: z.number().positive(),
+			/** The baseline and derived total HR was shown; a difference that changed is refused. */
+			baselineDays: z.number().nonnegative(),
+			derivedDays: z.number().positive(),
 			decision: z.enum(["restored", "not_restored"]),
-			reason: z.string().max(2000).nullable(),
+			/** No free text: one of the fixed non-medical reasons, and only for `not_restored`. */
+			reasonCode: z.enum(SEVERE_DISABILITY_NOT_RESTORED_REASONS).nullable(),
 		}),
 	},
 	({ actor, organizationId, input }) =>

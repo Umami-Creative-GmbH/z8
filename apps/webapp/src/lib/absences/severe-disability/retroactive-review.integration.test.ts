@@ -30,6 +30,7 @@ const {
 	auditLog,
 	vacationAllowance,
 	vacationEarningYearLeave,
+	vacationPolicyAssignment,
 	vacationPolicyExpiryClassification,
 } = await import("@/db/schema");
 const { createLifecycleDatabaseFixture } =
@@ -44,6 +45,9 @@ const { listSevereDisabilityLeaveDifferences, reviewSevereDisabilityLeaveDiffere
 	await import("./retroactive-review");
 const { SevereDisabilityLeaveReviewRefusal } = await import("./types");
 const { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } = await import("./audit-entity");
+const { accrueVacationPeriods } = await import("../vacation-accrual");
+const { loadLeaveExpiryHistory } = await import("../leave-notice-correction-store");
+const { mayViewAdditionalLeave } = await import("./additional-leave-visibility");
 const { absencesCollector } = await import("@/lib/personal-data-export/collectors/absences");
 
 describe("retroactive severe disability status in committed years (#2141)", () => {
@@ -140,19 +144,20 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 
 	const clockAt = (iso: string) => ({ nowInstant: () => Temporal.Instant.from(iso) });
 
-	function differences(actorUserId = fixture.ownerUserId) {
+	function differences(actorUserId = fixture.ownerUserId, at = "2027-02-15T09:00:00Z") {
 		return listSevereDisabilityLeaveDifferences(
 			{ organizationId: fixture.organizationId, actorUserId, employeeId: worker.employeeId },
-			{ database: fixture.db },
+			{ database: fixture.db, clock: clockAt(at) },
 		);
 	}
 
 	function review(
 		input: {
 			earningYear: number;
-			differenceDays: number;
+			baselineDays: number;
+			derivedDays: number;
 			decision: "restored" | "not_restored";
-			reason?: string | null;
+			reasonCode?: "granted_outside_z8" | "status_not_confirmed" | "earlier_entry_corrected" | null;
 		},
 		actorUserId = fixture.ownerUserId,
 		at = "2027-02-15T09:00:00Z",
@@ -162,13 +167,15 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 				organizationId: fixture.organizationId,
 				actorUserId,
 				employeeId: worker.employeeId,
-				reason: null,
+				reasonCode: null,
 				...input,
 			},
 			{ database: fixture.db, clock: clockAt(at) },
 		);
 	}
 
+	// The year is committed without a snapshot row: § 208 ships with this review, so it counted 0,
+	// and a status recorded later makes the whole amount a pending difference (#2141 review).
 	it("leaves committed carryover unchanged and shows the difference pending HR review", async () => {
 		await germanPolicy();
 		await commitYear(2026);
@@ -229,7 +236,12 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		await recordStatus("2026-07-01");
 		const receivingWithOwn = await balanceOf(2027);
 
-		const restored = await review({ earningYear: 2026, differenceDays: 3, decision: "restored" });
+		const restored = await review({
+			earningYear: 2026,
+			baselineDays: 0,
+			derivedDays: 3,
+			decision: "restored",
+		});
 		expect(restored).toMatchObject({ restoredDays: 3, restoredIntoYear: 2027 });
 
 		// The committed year and its carryover stay as committed; 2027 gains the 3 days once.
@@ -264,7 +276,7 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 
 		// Decided once: a second review of the same difference is refused.
 		await expect(
-			review({ earningYear: 2026, differenceDays: 3, decision: "restored" }),
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" }),
 		).rejects.toMatchObject({ code: "already_reviewed" });
 		expect((await balanceOf(2027))?.totalDays).toBe(receiving?.totalDays);
 
@@ -295,8 +307,8 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		await recordStatus("2026-07-01");
 
 		const outcomes = await Promise.allSettled([
-			review({ earningYear: 2026, differenceDays: 3, decision: "restored" }),
-			review({ earningYear: 2026, differenceDays: 3, decision: "restored" }),
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" }),
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" }),
 		]);
 		expect(outcomes.filter((outcome) => outcome.status === "fulfilled")).toHaveLength(1);
 		const refused = outcomes.find((outcome) => outcome.status === "rejected");
@@ -305,28 +317,52 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		);
 	});
 
-	it("documents why no restoration is made and audits years and day counts only", async () => {
+	it("names why no restoration is made from fixed reasons and audits years and day counts only", async () => {
 		await germanPolicy();
 		await commitYear(2026);
 		const before = await balanceOf(2027);
 		await recordStatus("2026-07-01");
 
 		await expect(
-			review({ earningYear: 2026, differenceDays: 3, decision: "not_restored", reason: " " }),
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "not_restored" }),
 		).rejects.toMatchObject({ code: "reason_required" });
 		await expect(
-			review({ earningYear: 2026, differenceDays: 2, decision: "restored" }),
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 2, decision: "restored" }),
 		).rejects.toMatchObject({ code: "difference_changed" });
-		const reason = "Already settled by the 2026 contract amendment";
-		await review({ earningYear: 2026, differenceDays: 3, decision: "not_restored", reason });
+		await review({
+			earningYear: 2026,
+			baselineDays: 0,
+			derivedDays: 3,
+			decision: "not_restored",
+			reasonCode: "granted_outside_z8",
+		});
 
 		expect((await balanceOf(2027))?.totalDays).toBe((before?.totalDays ?? 0) + 5);
 		expect(await differences()).toEqual([
 			expect.objectContaining({
 				earningYear: 2026,
-				review: expect.objectContaining({ decision: "not_restored", restoredDays: 0, reason }),
+				review: expect.objectContaining({
+					decision: "not_restored",
+					restoredDays: 0,
+					reasonCode: "granted_outside_z8",
+				}),
 			}),
 		]);
+		// The database refuses a note on a restoration and free text on a refusal.
+		await expect(
+			fixture.pool.query(
+				`insert into severe_disability_leave_review (organization_id, employee_id, earning_year, committed_days, derived_days, difference_days, reviewed_through_days, decision, restored_days, restored_into_year, reason_code)
+				 values ($1, $2, 2026, 3, 4, 1, 4, 'restored', 1, 2027, 'granted_outside_z8')`,
+				[fixture.organizationId, worker.employeeId],
+			),
+		).rejects.toThrow(/outcome_check/);
+		await expect(
+			fixture.pool.query(
+				`insert into severe_disability_leave_review (organization_id, employee_id, earning_year, committed_days, derived_days, difference_days, reviewed_through_days, decision, reason_code)
+				 values ($1, $2, 2026, 3, 4, 1, 4, 'not_restored', 'Diagnosis changed')`,
+				[fixture.organizationId, worker.employeeId],
+			),
+		).rejects.toThrow(/reason_code_check/);
 		const entries = await fixture.db
 			.select()
 			.from(auditLog)
@@ -346,7 +382,6 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 			committedDays: 0,
 			derivedDays: 3,
 			differenceDays: 3,
-			decision: "not_restored",
 			restoredDays: 0,
 			restoredIntoYear: null,
 		});
@@ -367,7 +402,7 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 				difference_days: 3,
 				decision: "not_restored",
 				restored_days: 0,
-				reason,
+				reason_code: "granted_outside_z8",
 			}),
 		]);
 	});
@@ -376,7 +411,7 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		await germanPolicy();
 		await commitYear(2026);
 		await recordStatus("2026-07-01");
-		await review({ earningYear: 2026, differenceDays: 3, decision: "restored" });
+		await review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" });
 
 		// Now known to hold all of 2026: 5 days, of which 3 are decided.
 		await fixture.pool.query(
@@ -392,13 +427,260 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 				review: null,
 			}),
 		]);
-		await review({ earningYear: 2026, differenceDays: 2, decision: "restored" });
+		await review({ earningYear: 2026, baselineDays: 3, derivedDays: 5, decision: "restored" });
 		expect((await balanceOf(2026))?.totalDays).toBe(30);
 		expect(
 			(await balanceOf(2027))?.earningYears
 				?.filter((row) => row.earningYear === 2026 && row.portion === "statutory")
 				.reduce((sum, row) => sum + row.days, 0),
 		).toBe(5);
+	});
+
+	/** Runs `work` with the app's Date at `instant` (audit timestamps follow it). */
+	async function atTime<T>(instant: string, work: () => Promise<T>): Promise<T> {
+		vi.useFakeTimers({ toFake: ["Date"] });
+		vi.setSystemTime(new Date(instant));
+		try {
+			return await work();
+		} finally {
+			vi.useRealTimers();
+		}
+	}
+
+	describe("a closed year with accrual postings but no transfer", () => {
+		async function postedYear() {
+			const [created] = await fixture.db
+				.insert(vacationAllowance)
+				.values({
+					organizationId: fixture.organizationId,
+					name: `Accrual ${randomUUID()}`,
+					startDate: "2025-01-01",
+					isCompanyDefault: true,
+					defaultAnnualDays: "24",
+					statutoryMinimumDays: "20",
+					accrualType: "monthly",
+					createdBy: fixture.ownerUserId,
+				})
+				.returning();
+			await fixture.db.insert(vacationPolicyExpiryClassification).values({
+				organizationId: fixture.organizationId,
+				policyId: created.id,
+				expiryRules: "german",
+				classifiedBy: fixture.ownerUserId,
+			});
+			await accrueVacationPeriods(fixture.organizationId, {
+				year: 2026,
+				months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+			});
+		}
+		const inJanuary = new Date("2027-01-20T00:00:00.000Z");
+
+		it("is committed: a status recorded after the close is reviewed, not spendable", async () => {
+			await postedYear();
+			await atTime("2027-01-15T09:00:00Z", () => recordStatus("2026-07-01"));
+
+			expect((await balanceOf(2026, inJanuary))?.totalDays).toBe(24);
+			const check = (endDate: string) =>
+				findYearsExceedingBalance(fixture.db, {
+					organizationId: fixture.organizationId,
+					employeeId: worker.employeeId,
+					absence: {
+						startDate: "2026-03-02",
+						startPeriod: "full_day",
+						endDate,
+						endPeriod: "full_day",
+					},
+					isWorkingDay: mondayToFriday,
+					currentDate: inJanuary,
+				});
+			// 2 March to 2 April 2026: 24 working days; through 7 April: 27 would need the 3 pending.
+			expect(await check("2026-04-02")).toEqual([]);
+			expect((await check("2026-04-07")).map((impact) => impact.year)).toEqual([2026]);
+			expect(await differences()).toEqual([
+				expect.objectContaining({
+					earningYear: 2026,
+					committedDays: 0,
+					derivedDays: 3,
+					differenceDays: 3,
+					review: null,
+				}),
+			]);
+		});
+
+		it("keeps counting a status recorded before the close", async () => {
+			await postedYear();
+			await atTime("2026-12-15T09:00:00Z", () => recordStatus("2026-07-01"));
+
+			expect((await balanceOf(2026, inJanuary))?.totalDays).toBe(27);
+			expect(await differences()).toEqual([]);
+		});
+	});
+
+	describe("the year a restoration counts in", () => {
+		it("is the next year when the earning year was committed early, in December", async () => {
+			await germanPolicy();
+			await commitYear(2026);
+			await recordStatus("2026-07-01");
+
+			const restored = await review(
+				{ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" },
+				fixture.ownerUserId,
+				"2026-12-28T09:00:00Z",
+			);
+			expect(restored.restoredIntoYear).toBe(2027);
+		});
+
+		it("skips the decision's own year once its carryover is committed", async () => {
+			await germanPolicy();
+			await commitYear(2026);
+			await recordStatus("2026-07-01");
+			await commitYear(2027);
+
+			const restored = await review(
+				{ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" },
+				fixture.ownerUserId,
+				"2027-12-20T09:00:00Z",
+			);
+			expect(restored.restoredIntoYear).toBe(2028);
+			expect(
+				(await balanceOf(2028))?.earningYears?.find(
+					(row) => row.earningYear === 2026 && row.portion === "statutory",
+				),
+			).toMatchObject({ days: 3 });
+		});
+	});
+
+	it("keeps a committed year's days when fresh derivation is skipped, alone or with colleagues", async () => {
+		await germanPolicy();
+		await recordStatus("2024-05-01");
+		await commitYear(2026);
+		// The employee alone moves to a policy following its own terms for 2026, after the commit.
+		const [ownTerms] = await fixture.db
+			.insert(vacationAllowance)
+			.values({
+				organizationId: fixture.organizationId,
+				name: `Own terms ${randomUUID()}`,
+				startDate: "2025-01-01",
+				defaultAnnualDays: "30",
+				statutoryMinimumDays: "20",
+				accrualType: "annual",
+				createdBy: fixture.ownerUserId,
+			})
+			.returning();
+		await fixture.db.insert(vacationPolicyExpiryClassification).values({
+			organizationId: fixture.organizationId,
+			policyId: ownTerms.id,
+			expiryRules: "policy_terms",
+			classifiedBy: fixture.ownerUserId,
+		});
+		await fixture.db.insert(vacationPolicyAssignment).values({
+			organizationId: fixture.organizationId,
+			policyId: ownTerms.id,
+			assignmentType: "employee",
+			employeeId: worker.employeeId,
+			effectiveStartDate: "2026-01-01",
+			createdBy: fixture.ownerUserId,
+		});
+		const colleague = await fixture.seedEmployee({
+			startDate: new Date("2020-01-01T00:00:00.000Z"),
+		});
+
+		for (const employeeIds of [[worker.employeeId], [worker.employeeId, colleague.employeeId]]) {
+			const result = await loadVacationBalances(fixture.db, {
+				organizationId: fixture.organizationId,
+				employeeIds,
+				year: 2026,
+				timezone: "UTC",
+			});
+			expect(result.additionalLeave.get(worker.employeeId)?.days, String(employeeIds.length)).toBe(
+				5,
+			);
+			expect(result.balances.get(worker.employeeId)?.totalDays).toBe(35);
+		}
+	});
+
+	it("refuses a stale form and waits for the record's lock", async () => {
+		await germanPolicy();
+		await commitYear(2026);
+		// November and December: 10/12 day, rounded up to 1.
+		await recordStatus("2026-11-01");
+		await review({ earningYear: 2026, baselineDays: 0, derivedDays: 1, decision: "restored" });
+		// From September: 4 months, 1.67 → 2; a newer surplus of the same size, 1 day.
+		await fixture.pool.query(
+			"update employee_severe_disability_period set valid_from = DATE '2026-09-01' where employee_id = $1",
+			[worker.employeeId],
+		);
+		// A form still showing the decided difference never decides the newer one.
+		await expect(
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 1, decision: "restored" }),
+		).rejects.toBeInstanceOf(SevereDisabilityLeaveReviewRefusal);
+		await expect(
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 2, decision: "restored" }),
+		).rejects.toMatchObject({ code: "difference_changed" });
+		expect(await differences()).toEqual([
+			expect.objectContaining({ committedDays: 0, review: expect.anything() }),
+			expect.objectContaining({ committedDays: 1, derivedDays: 2, review: null }),
+		]);
+
+		// A status write in flight holds the record's lock: the decision waits for it.
+		const holder = await fixture.pool.connect();
+		try {
+			await holder.query("begin");
+			await holder.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [
+				`severe-disability:${fixture.organizationId}:${worker.employeeId}`,
+			]);
+			let settled = false;
+			const decision = review({
+				earningYear: 2026,
+				baselineDays: 1,
+				derivedDays: 2,
+				decision: "restored",
+			}).finally(() => {
+				settled = true;
+			});
+			await new Promise((resolve) => setTimeout(resolve, 500));
+			expect(settled).toBe(false);
+			await holder.query("commit");
+			await expect(decision).resolves.toMatchObject({ restoredDays: 1 });
+		} finally {
+			holder.release();
+		}
+	});
+
+	it("shows a restoration in the balance history only when asked for a permitted viewer", async () => {
+		await germanPolicy();
+		await commitYear(2026);
+		await recordStatus("2026-07-01");
+		await review({ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" });
+		const history = (include: boolean) =>
+			loadLeaveExpiryHistory(fixture.db, {
+				organizationId: fixture.organizationId,
+				employeeId: worker.employeeId,
+				includeSevereDisabilityRestorations: include,
+			});
+
+		expect(await history(true)).toEqual([
+			expect.objectContaining({
+				kind: "severe_disability_restoration",
+				at: new Date("2027-02-15T09:00:00Z"),
+				earningYear: 2026,
+				days: 3,
+				restoredIntoYear: 2027,
+			}),
+		]);
+		expect(await history(false)).toEqual([]);
+		// Only the employee and permission holders get it: a manager is a totals-only viewer.
+		const manager = await fixture.seedEmployee();
+		await fixture.pool.query(`update employee set role = 'manager' where id = $1`, [
+			manager.employeeId,
+		]);
+		const scope = { organizationId: fixture.organizationId, employeeId: worker.employeeId };
+		expect(
+			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: worker.userId }),
+		).toBe(true);
+		expect(
+			await mayViewAdditionalLeave(fixture.db, { ...scope, viewerUserId: manager.userId }),
+		).toBe(false);
 	});
 
 	it("lets only holders of the severe disability permission see and review differences", async () => {
@@ -413,7 +695,10 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		expect(await differences(manager.userId)).toBeNull();
 		expect(await differences(worker.userId)).toBeNull();
 		await expect(
-			review({ earningYear: 2026, differenceDays: 3, decision: "restored" }, manager.userId),
+			review(
+				{ earningYear: 2026, baselineDays: 0, derivedDays: 3, decision: "restored" },
+				manager.userId,
+			),
 		).rejects.toMatchObject({ code: "not_allowed" });
 		expect(await differences()).toEqual([expect.objectContaining({ review: null })]);
 	});

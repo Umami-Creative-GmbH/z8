@@ -382,6 +382,12 @@ export function LeaveExpiryHistoryList({ entries }: { entries: LeaveExpiryHistor
 						intoYear: entry.restoredIntoYear,
 					},
 				);
+			case "severe_disability_restoration":
+				return t(
+					"settings.vacation.leaveNotices.history.severeDisabilityRestoration",
+					"{days, plural, one {# day} other {# days}} of additional leave (§ 208 SGB IX) of {year} restored after review; available in {intoYear}",
+					{ days: entry.days, year: entry.earningYear, intoYear: entry.restoredIntoYear },
+				);
 		}
 	};
 	return (

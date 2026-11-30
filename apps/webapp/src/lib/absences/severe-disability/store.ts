@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { db as applicationDatabase } from "@/db";
 import { user } from "@/db/auth-schema";
@@ -223,6 +223,92 @@ export async function deletePeriod(tx: Transaction, scope: Scope & { periodId: s
 	await tx
 		.delete(employeeSevereDisabilityPeriod)
 		.where(and(scopeOf(scope), eq(employeeSevereDisabilityPeriod.id, scope.periodId)));
+}
+
+/**
+ * The one per-employee lock of the severe disability record (#2141): its period writes, HR's
+ * days already granted (#2140) and the decisions on historical differences all take it, so a
+ * decision never races a change of what it decides on. Transaction-scoped.
+ */
+export async function lockSevereDisabilityRecord(
+	tx: Pick<Transaction, "execute">,
+	scope: Scope,
+): Promise<void> {
+	const lockKey = `severe-disability:${scope.organizationId}:${scope.employeeId}`;
+	await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+}
+
+/**
+ * The employees' periods as the record stood at `at`, reconstructed from today's periods by
+ * undoing every audited write after it (#2141): a recording is removed, a change restored to its
+ * dates before, a removal brought back. Every write of the record is audited in its own
+ * transaction, so this is exact. Only periods holding on a day from `from` through `until`.
+ */
+export async function loadEmployeesPeriodsAsOf(
+	db: Reader,
+	scope: {
+		organizationId: string;
+		employeeIds: readonly string[];
+		at: Date;
+		from: string;
+		until: string;
+	},
+): Promise<Array<StoredSevereDisabilityPeriod & { employeeId: string }>> {
+	if (scope.employeeIds.length === 0) return [];
+	const current = await db
+		.select({
+			id: employeeSevereDisabilityPeriod.id,
+			employeeId: employeeSevereDisabilityPeriod.employeeId,
+			validFrom: employeeSevereDisabilityPeriod.validFrom,
+			validUntil: employeeSevereDisabilityPeriod.validUntil,
+		})
+		.from(employeeSevereDisabilityPeriod)
+		.where(
+			and(
+				eq(employeeSevereDisabilityPeriod.organizationId, scope.organizationId),
+				inArray(employeeSevereDisabilityPeriod.employeeId, [...scope.employeeIds]),
+			),
+		);
+	const later = await db
+		.select({
+			entityId: auditLog.entityId,
+			employeeId: auditLog.employeeId,
+			action: auditLog.action,
+			metadata: auditLog.metadata,
+			changes: auditLog.changes,
+		})
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.organizationId, scope.organizationId),
+				eq(auditLog.entityType, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE),
+				inArray(auditLog.employeeId, [...scope.employeeIds]),
+				inArray(auditLog.action, Object.keys(HISTORY_ACTIONS)),
+				gt(auditLog.timestamp, scope.at),
+			),
+		)
+		.orderBy(desc(auditLog.timestamp), desc(auditLog.id));
+	const periods = new Map(current.map((row) => [row.id, row]));
+	for (const event of later) {
+		const action = HISTORY_ACTIONS[event.action as keyof typeof HISTORY_ACTIONS];
+		if (action === "recorded") periods.delete(event.entityId);
+		else if (action === "changed") {
+			const before = datesOf(parseJson(event.changes)?.before);
+			const period = periods.get(event.entityId);
+			if (before && period) periods.set(event.entityId, { ...period, ...before });
+		} else if (action === "removed") {
+			const dates = datesOf(event.metadata);
+			if (dates && event.employeeId)
+				periods.set(event.entityId, { id: event.entityId, employeeId: event.employeeId, ...dates });
+		}
+	}
+	return [...periods.values()]
+		.filter(
+			(period) =>
+				period.validFrom <= scope.until &&
+				(period.validUntil === null || period.validUntil >= scope.from),
+		)
+		.toSorted((a, b) => a.validFrom.localeCompare(b.validFrom));
 }
 
 /** Every period of the employee, for the personal data export. */

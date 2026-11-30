@@ -130,6 +130,8 @@ export interface StoredEarningYearLeave extends EarningYearLeave {
 	reviewDays: number;
 	/** Days that never take the configured deadline (restored, carried review days). */
 	undatedDays: number;
+	/** Of `undatedDays`, restored § 208 days that never expire automatically (#2141). */
+	neverExpiringDays: number;
 }
 
 /**
@@ -232,6 +234,7 @@ export async function loadCarriedEarningYearLeave(
 			carriedForward: carriedForward.has(row.id),
 			reviewDays: round2(review?.open ?? 0),
 			undatedDays: Number(row.undatedDays),
+			neverExpiringDays: Number(row.neverExpiringDays),
 		};
 		result.set(row.employeeId, [...(result.get(row.employeeId) ?? []), leave]);
 	}

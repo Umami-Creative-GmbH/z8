@@ -78,7 +78,7 @@ describe("SevereDisabilityLeaveDifferences", () => {
 		expect(container.innerHTML).toBe("");
 	});
 
-	it("requires a reason before recording that no restoration is made", async () => {
+	it("requires one of the fixed reasons before recording that no restoration is made", async () => {
 		vi.mocked(getSevereDisabilityLeaveDifferences).mockResolvedValue({
 			success: true,
 			data: [pending],
@@ -93,18 +93,47 @@ describe("SevereDisabilityLeaveDifferences", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Review" }));
 		fireEvent.click(screen.getByLabelText("Do not restore"));
 		fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
-		expect(await screen.findByText("Document why no restoration is made.")).toBeTruthy();
+		expect(await screen.findByText("Choose why no restoration is made.")).toBeTruthy();
 		expect(reviewSevereDisabilityLeaveDifference).not.toHaveBeenCalled();
+		// No free text anywhere: only the fixed reasons.
+		expect(screen.queryByRole("textbox")).toBeNull();
 
-		fireEvent.change(screen.getByRole("textbox"), { target: { value: "Granted by contract" } });
+		fireEvent.click(screen.getByLabelText("Already granted or compensated outside Z8"));
 		fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
 		await waitFor(() =>
 			expect(reviewSevereDisabilityLeaveDifference).toHaveBeenCalledWith({
 				employeeId: EMPLOYEE_ID,
 				earningYear: 2026,
-				differenceDays: 3,
+				baselineDays: 0,
+				derivedDays: 3,
 				decision: "not_restored",
-				reason: "Granted by contract",
+				reasonCode: "granted_outside_z8",
+			}),
+		);
+	});
+
+	it("sends a restoration with the shown baseline and no note", async () => {
+		vi.mocked(getSevereDisabilityLeaveDifferences).mockResolvedValue({
+			success: true,
+			data: [pending],
+		} as never);
+		vi.mocked(reviewSevereDisabilityLeaveDifference).mockResolvedValue({
+			success: true,
+			data: { id: "r1", restoredDays: 3, restoredIntoYear: 2027 },
+		} as never);
+		renderDifferences();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+		expect(screen.queryByRole("textbox")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
+		await waitFor(() =>
+			expect(reviewSevereDisabilityLeaveDifference).toHaveBeenCalledWith({
+				employeeId: EMPLOYEE_ID,
+				earningYear: 2026,
+				baselineDays: 0,
+				derivedDays: 3,
+				decision: "restored",
+				reasonCode: null,
 			}),
 		);
 	});

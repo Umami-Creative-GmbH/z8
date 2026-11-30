@@ -49,7 +49,7 @@ export type SevereDisabilityLeaveReviewExportRow = {
 	decision: "restored" | "not_restored";
 	restoredDays: number;
 	restoredIntoYear: number | null;
-	reason: string | null;
+	reasonCode: string | null;
 	decidedAt: Date;
 	decidedBy: string | null;
 };
@@ -84,7 +84,7 @@ export async function readSevereDisabilityLeaveReviewsForExport(
 		decision: row.decision,
 		restoredDays: Number(row.restoredDays),
 		restoredIntoYear: row.restoredIntoYear,
-		reason: row.decisionReason,
+		reasonCode: row.reasonCode,
 		decidedAt: row.decidedAt,
 		decidedBy: row.decidedBy,
 	}));

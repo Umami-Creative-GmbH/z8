@@ -142,11 +142,20 @@ function carriedLeaveForBalance(
 	if (storedDays === round2(liveDays)) {
 		// Undated days (restored, carried review days) never take a configured deadline. German
 		// rows have none, so their undated days stay in the row, open to notices (#2084).
+		// Restored § 208 days (#2141) always read as an item of their own that nothing dates.
+		const neverExpiring = (row: StoredEarningYearLeave) => row.neverExpiringDays ?? 0;
 		const splitsUndated = (row: StoredEarningYearLeave) =>
-			row.undatedDays > 0 && establishesExpiry(row.protection);
+			row.undatedDays - neverExpiring(row) > 0 && establishesExpiry(row.protection);
+		const splitsOff = (row: StoredEarningYearLeave) =>
+			splitsUndated(row) || neverExpiring(row) > 0;
 		const plain = stored.map((row) => ({
 			...row,
-			capacity: round2(row.capacity - row.reviewDays - (splitsUndated(row) ? row.undatedDays : 0)),
+			capacity: round2(
+				row.capacity -
+					row.reviewDays -
+					neverExpiring(row) -
+					(splitsUndated(row) ? row.undatedDays - neverExpiring(row) : 0),
+			),
 			debited: row.expiredAt !== null,
 		}));
 		const usedBefore = new Map<string, ReadonlyMap<string, number>>();
@@ -178,17 +187,29 @@ function carriedLeaveForBalance(
 			// A row whose days are all undated reads as its undated item alone.
 			.filter(
 				(item) =>
-					item.capacity > 0 || !stored.some((row) => row.key === item.key && splitsUndated(row)),
+					item.capacity > 0 || !stored.some((row) => row.key === item.key && splitsOff(row)),
 			);
 		const undated = stored.filter(splitsUndated).map((row): CarriedEarningYearLeave => ({
 			...row,
 			key: leaveItemKey({ kind: "undated", rowId: row.key }),
-			capacity: row.undatedDays,
+			capacity: round2(row.undatedDays - neverExpiring(row)),
 			configuredExpiry: null,
 			incapacityExpiry: null,
 			undated: true,
 			debited: false,
 		}));
+		const neverExpiringItems = stored
+			.filter((row) => neverExpiring(row) > 0)
+			.map((row): CarriedEarningYearLeave => ({
+				...row,
+				key: leaveItemKey({ kind: "never_expiring", rowId: row.key }),
+				capacity: neverExpiring(row),
+				configuredExpiry: null,
+				incapacityExpiry: null,
+				undated: true,
+				neverExpires: true,
+				debited: false,
+			}));
 		// Days under HR review (#2081) keep their earning year but lose the row's deadline.
 		const reviews = stored
 			.filter((row) => row.reviewDays > 0)
@@ -202,7 +223,7 @@ function carriedLeaveForBalance(
 				debited: false,
 				underReview: true,
 			}));
-		return [...rows, ...undated, ...reviews];
+		return [...rows, ...undated, ...neverExpiringItems, ...reviews];
 	}
 	const protectedRow = stored.find((row) => !establishesExpiry(row.protection));
 	const datedExpiry = stored
@@ -245,6 +266,11 @@ export async function loadVacationBalances(
 		year: number;
 		timezone: string;
 		currentDate?: Date;
+		/**
+		 * When the committed-year predicate of the additional leave is read (#2141); defaults to
+		 * `currentDate`. The year-end reads the source year at its last instant but as committed now.
+		 */
+		committedYearsAsOf?: Date;
 		employeeEmploymentStartDateOverrides?: ReadonlyMap<string, string>;
 		accrualDaysOverrides?: ReadonlyMap<string, number>;
 		carryoverDaysOverrides?: ReadonlyMap<string, string>;
@@ -412,6 +438,9 @@ export async function loadVacationBalances(
 	const additionalLeaveResult = await loadAdditionalLeave(database, {
 		organizationId,
 		year,
+		// Whether the year is closed, for the committed-year predicate (#2141).
+		timezone: input.timezone,
+		currentDate: input.committedYearsAsOf ?? input.currentDate ?? currentTimestamp(),
 		germanStatutoryPolicyIds,
 		periods,
 		policies,
