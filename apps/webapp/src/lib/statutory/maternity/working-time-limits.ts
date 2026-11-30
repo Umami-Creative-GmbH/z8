@@ -18,8 +18,8 @@
  * day: the month's work up to its last protected day worked against a seventh of the weekly hours for
  * each employed day of the month. It only warns: one finding for the month, which blocks nothing.
  *
- * Every rule is a function in `rules`; a later one (#2119, #2120) is added there and gets its
- * operative limit in `work-restriction.ts`. Apart from the month's, a breach is one finding on each
+ * Every rule is a function in `rules`, with its operative limit in `work-restriction.ts`; night work
+ * (§ 5, #2119), judged shift by shift, is in `night-work.ts`. Apart from the month's, a breach is one finding on each
  * piece of work of the day, critical and not acknowledgeable; only planned work blocks publication.
  */
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
@@ -311,7 +311,8 @@ function workingDaysOf(
 
 const timeBetween = (from: Instant, to: Instant) => to.epochMilliseconds - from.epochMilliseconds;
 
-const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
+/** The shift a piece of work belongs to, else the work itself. */
+export const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
 
 /** Whether `piece`, after a gap shorter than the rest, belongs to the working day so far. */
 function continuesWorkingDay(

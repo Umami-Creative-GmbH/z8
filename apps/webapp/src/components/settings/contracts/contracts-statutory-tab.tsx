@@ -249,6 +249,15 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			);
 		case "de_muschg_min_rest_minutes":
 			return t("settings.contracts.statutory.key.maternityRest", "Minimum uninterrupted rest");
+		case "de_muschg_night_start":
+			return t("settings.contracts.statutory.key.maternityNightStart", "No work from");
+		case "de_muschg_evening_exception_end":
+			return t(
+				"settings.contracts.statutory.key.maternityEveningExceptionEnd",
+				"Latest end of work with the evening exception",
+			);
+		case "de_muschg_night_end":
+			return t("settings.contracts.statutory.key.maternityNightEnd", "No work until");
 		case "de_arbzg_break_after_360_minutes":
 			return t(
 				"settings.contracts.statutory.key.maternityBreak360",

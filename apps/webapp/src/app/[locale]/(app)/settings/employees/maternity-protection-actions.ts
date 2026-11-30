@@ -7,6 +7,12 @@ import { noInput, organizationAction } from "@/lib/organization-action/organizat
 import { storeStep } from "@/lib/organization-action/store-step";
 import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
 import {
+	listEveningEndings,
+	recordEveningEnding,
+	withdrawEveningEnding,
+} from "@/lib/statutory/maternity/evening-exception-endings";
+import {
+	maternityEveningEndingKinds,
 	maternityWillingnessEventKinds,
 	maternityWorkBanKinds,
 } from "@/lib/statutory/maternity/protection-record-kinds";
@@ -25,7 +31,8 @@ import {
 
 // Maternity protection records (#2115, spec #2058). Org admins create, void and read an employee's
 // records; the employee reads her own. She declares and revokes her willingness to work in a waivable
-// period herself, org admins attest it (#2116). Inputs are effective dates and times only: strict
+// period herself, org admins attest it (#2116). Org admins record and withdraw the authority's decisions
+// that end the evening exception (#2119). Inputs are effective dates and times only: strict
 // schemas refuse a note, a reason or any health detail. The modules audit each write in its
 // transaction.
 
@@ -165,5 +172,45 @@ export const attestWillingnessAction = organizationAction(
 				...input,
 				effectiveAt: effectiveAt ?? null,
 			}),
+		),
+);
+
+/** The refusals and provisional prohibitions that end the employee's evening exception. */
+export const listEveningEndingsAction = organizationAction(
+	{
+		name: "maternityProtection.listEveningEndings",
+		requires: "orgAdmin",
+		schema: z.strictObject({ employeeId: uuidSchema }),
+	},
+	({ organizationId, input }) =>
+		storeStep("maternityProtection.listEveningEndings", (db) =>
+			listEveningEndings(db, { organizationId, employeeId: input.employeeId }),
+		),
+);
+
+export const recordEveningEndingAction = organizationAction(
+	{
+		name: "maternityProtection.recordEveningEnding",
+		requires: "orgAdmin",
+		schema: z.strictObject({
+			employeeId: uuidSchema,
+			endingKind: z.enum(maternityEveningEndingKinds),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep("maternityProtection.recordEveningEnding", (db) =>
+			recordEveningEnding(db, { organizationId, actorUserId: actor.userId, ...input }),
+		),
+);
+
+export const withdrawEveningEndingAction = organizationAction(
+	{
+		name: "maternityProtection.withdrawEveningEnding",
+		requires: "orgAdmin",
+		schema: z.strictObject({ employeeId: uuidSchema, endingId: uuidSchema }),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep("maternityProtection.withdrawEveningEnding", (db) =>
+			withdrawEveningEnding(db, { organizationId, actorUserId: actor.userId, ...input }),
 		),
 );

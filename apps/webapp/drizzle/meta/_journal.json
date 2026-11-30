@@ -2584,6 +2584,13 @@
       "when": 1816617600000,
       "tag": "0368_maternity_working_time_baselines",
       "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1816704000000,
+      "tag": "0369_maternity_night_work",
+      "breakpoints": true
     }
   ]
 }

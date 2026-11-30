@@ -548,6 +548,27 @@ published with it: a draft outside the publication does not count until it is pu
 an edit of a published shift or an approved shift request counts no draft. Scheduling's findings,
 which planners read, consider every draft.
 
+**Maternity night work** (§ 5):
+No work from 20:00 to 06:00 on the days of a limits period, as wall times of the organization's calendar
+zone (like the other limits, at clock-out too), in real time across a DST change. It is judged in two
+parts, each a finding of its own: **evening work** from 20:00 to 22:00, which the § 28 exception may
+allow, and **night work** from 22:00 to 06:00, which nothing acknowledges (a § 29 authorization may cover
+it, #2121). Of a night shift into or out of the period only the hours on its days count. The whole time
+between start and end counts, breaks included: where one lies is not known. A finding is about a shift
+with the work recorded for it, or about work without a shift; it blocks publication while any of it is
+planned. Restricted readers get "no work after 20:00" or "no work between 22:00 and 06:00", and nothing
+for evening work an acknowledgement covers.
+The **evening exception** is acknowledged per finding, by an org admin, with the conditions above, confirmed
+one by one, and the day the authority received the complete application, which is not after today or
+the day of the work. No reason or note is taken: it could hold a health fact. Its fingerprint is the
+shift's exact times, its evening hours and the evening work outside it in started quarters of an hour,
+so the shift worked as planned stays covered and one moved or overrun does not. A **refusal** or
+**provisional prohibition** (an *ending*, per employee) ends, from its recording on, the exceptions
+acknowledged up to then and those for an application received before its day; a later application is
+acknowledged anew. Evening work done before stays documented; published shifts become findings and stay
+published. An ending the authority lifted, or recorded in error, is withdrawn, never edited, and what it
+ended applies again from then on.
+
 **Maternity retention**:
 An employee's protection records, willingness events, acknowledgements and authorizations are kept
 until two years after the later of the last record's end date and the last substantive change to
@@ -611,6 +632,14 @@ the judged days touch; the work read covers those months whole. The projection d
 and gives its month an opaque subject (`work-restriction.ts`), the clock-out warning its value. Missing hours are
 `missingWeeklyHoursReviews`, read by the review inbox alone: their kind has no operative limit, so the
 projection refuses them.
+**Night work** (#2119): the pure rule is `maternity/night-work.ts`, its hours are baselines seeded by migration
+0369. The acknowledgement kind `maternity_evening_exception` is stored like every statutory one (its
+conditions in `metadata`), the endings in `employee_maternity_evening_ending` (migration 0369). The
+contributor attaches the state itself (`maternity/evening-exception.ts`), because endings count beyond
+the fingerprint; `evening-exception-review.ts` lists and acknowledges for Reviews & Conflicts,
+`evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
+`record-write.ts` (lock, audit with an opaque id, value-free failure), so a publication sees an ending
+whole or comes before it.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and
 rejects with a failure that carries no bound value, cause or detail.

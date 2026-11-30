@@ -8,12 +8,15 @@ import { createTestTolgee } from "@/test/render-with-translations";
 
 const mocks = vi.hoisted(() => ({
 	attestWillingnessAction: vi.fn(),
+	listEveningEndingsAction: vi.fn(),
 	listMaternityProtectionRecordsAction: vi.fn(),
 	listOwnMaternityProtectionRecordsAction: vi.fn(),
+	recordEveningEndingAction: vi.fn(),
 	recordMaternityLimitsPeriodAction: vi.fn(),
 	recordMaternityWorkBanAction: vi.fn(),
 	recordOwnWillingnessAction: vi.fn(),
 	voidMaternityProtectionRecordAction: vi.fn(),
+	withdrawEveningEndingAction: vi.fn(),
 }));
 
 vi.mock("@/app/[locale]/(app)/settings/employees/maternity-protection-actions", () => mocks);
@@ -457,5 +460,74 @@ describe("MaternityProtectionCard, limits period (#2117)", () => {
 			}),
 		);
 		expect(mocks.recordMaternityWorkBanAction).not.toHaveBeenCalled();
+	});
+});
+
+describe("MaternityProtectionCard, what ends the evening exception (#2119)", () => {
+	const limits = (voidedAt: Date | null = null) => ({
+		success: true,
+		data: [
+			{
+				id: "l1",
+				recordKind: "limits_period",
+				workBanKind: null,
+				startsOn: "2027-03-10",
+				endsOn: "2027-12-31",
+				createdAt: new Date("2027-01-01T00:00:00Z"),
+				voidedAt,
+				willingness: null,
+			},
+		],
+	});
+	const endings = (data: readonly object[]) => ({
+		success: true,
+		data: { timezone: "Europe/Berlin", endings: data },
+	});
+
+	it("records a refusal after a confirmation, and withdraws one", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue(limits());
+		mocks.listEveningEndingsAction.mockResolvedValue(
+			endings([
+				{
+					id: "e1",
+					endingKind: "provisional_prohibition",
+					recordedAt: new Date("2027-03-12T09:00:00Z"),
+					withdrawnAt: null,
+				},
+			]),
+		);
+		mocks.recordEveningEndingAction.mockResolvedValue({ success: true, data: { id: "e2" } });
+		mocks.withdrawEveningEndingAction.mockResolvedValue({ success: true, data: undefined });
+		renderCard("employee");
+		fireEvent.click(await screen.findByRole("button", { name: "Record refusal" }));
+		expect(mocks.recordEveningEndingAction).not.toHaveBeenCalled();
+		fireEvent.click(screen.getByRole("button", { name: "Confirm: Record refusal" }));
+		await waitFor(() =>
+			expect(mocks.recordEveningEndingAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				endingKind: "refusal",
+			}),
+		);
+		fireEvent.click(screen.getByRole("button", { name: "Withdraw" }));
+		fireEvent.click(screen.getByRole("button", { name: "Confirm: Withdraw" }));
+		await waitFor(() =>
+			expect(mocks.withdrawEveningEndingAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				endingId: "e1",
+			}),
+		);
+	});
+
+	it("shows none without a limits period, nor to the employee", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue(limits(new Date()));
+		renderCard("employee");
+		await screen.findByText("Voided");
+		expect(screen.queryByText("Decisions on evening work")).toBeNull();
+		cleanup();
+		mocks.listOwnMaternityProtectionRecordsAction.mockResolvedValue(limits());
+		renderCard("self");
+		await screen.findByText("Working-time limits");
+		expect(screen.queryByText("Decisions on evening work")).toBeNull();
+		expect(mocks.listEveningEndingsAction).not.toHaveBeenCalled();
 	});
 });

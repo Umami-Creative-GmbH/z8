@@ -29,6 +29,8 @@ import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { statutoryBlockingScheduleContributors } from "../scheduling/contributors";
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
+import { recordEveningEnding } from "./evening-exception-endings";
+import { acknowledgeEveningException, listEveningExceptions } from "./evening-exception-review";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
 import { attestWillingness, recordOwnWillingness } from "./willingness-events";
 
@@ -295,6 +297,86 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			await recording;
 			expect(await shiftRow(id)).toMatchObject(live);
 			expect(await activeBans()).toBe(1);
+		});
+	});
+
+	describe("what ends an evening exception (#2119)", () => {
+		const evening = async () => {
+			clock.now = NOW.toString();
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const id = await shift("2027-03-05", "draft");
+			await admin.query("update shift set start_time = '16:00', end_time = '21:00' where id = $1", [
+				id,
+			]);
+			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
+			await acknowledgeEveningException(db, {
+				...scope,
+				subjectKey: `shift:${id}`,
+				periodStart: "2027-03-05",
+				expectedFingerprint: items[0].inputFingerprint,
+				willingness: true,
+				medicalClearance: true,
+				loneWorkRiskRuledOut: true,
+				applicationReceivedOn: "2027-01-20",
+			});
+			const end = () => recordEveningEnding(db, { ...scope, endingKind: "refusal" });
+			return { id, end };
+		};
+		afterEach(() => {
+			clock.now = null;
+		});
+
+		it("holds up a publication, which is then refused", async () => {
+			const { id, end } = await evening();
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const recording = end();
+				await waitingFor("audit_log");
+				outcome = publish();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await recording;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			expect(await shiftRow(id)).toMatchObject({ status: "draft" });
+		});
+
+		it("waits for a publication, and finds its shift afterwards", async () => {
+			const { id, end } = await evening();
+			const release = await holdWritesTo("shift");
+			let outcome: Promise<Outcome>;
+			let recording: Promise<unknown>;
+			try {
+				outcome = publish();
+				await waitingFor("shift");
+				recording = end();
+				expect(await Promise.race([finished(recording), waitingFor("advisory")])).toBe("waiting");
+				await release();
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({ _tag: "Success" });
+			await recording;
+			expect(await shiftRow(id)).toMatchObject({ status: "published" });
+			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
+			expect(items).toMatchObject([{ subjectKey: `shift:${id}`, ended: true }]);
 		});
 	});
 

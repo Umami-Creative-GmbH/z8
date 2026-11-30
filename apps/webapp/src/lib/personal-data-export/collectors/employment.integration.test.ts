@@ -1099,4 +1099,58 @@ describe("personal data export: Employment additions (#811 review)", () => {
 			]);
 		}
 	});
+
+	it("exports the evening exceptions and what ended them in both exports (#2119)", async () => {
+		await admin.query(
+			`insert into contract_review_acknowledgement
+			   (organization_id, employee_id, review_kind, dedupe_key, acknowledged_by, acknowledged_at,
+			    note, finding_kind, subject_key, input_fingerprint, metadata)
+			 select org, employee_id::uuid, kind, 't2119-' || org || kind, 't811e-olga',
+			        '2027-02-21T09:00:00Z', 'conditions_confirmed', 'muschg_evening_work', 'shift:a', 'v1:f',
+			        '{"willingness":true,"medicalClearance":true,"loneWorkRiskRuledOut":true,
+			          "applicationReceivedOn":"2027-02-20","workDay":"2027-03-04"}'::jsonb
+			 from (values ($1, $2, 'maternity_evening_exception'), ($1, $2, 'jarbschg_sector_exception'),
+			              ($3, $4, 'maternity_evening_exception')) as row (org, employee_id, kind)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		await admin.query(
+			`insert into employee_maternity_evening_ending
+			   (organization_id, employee_id, ending_kind, created_by, created_at, voided_at, voided_by)
+			 values ($1, $2, 'refusal', 't811e-olga', '2027-02-22T09:00:00Z', null, null),
+			        ($1, $2, 'provisional_prohibition', 't811e-olga', '2027-02-23T09:00:00Z',
+			         '2027-02-24T09:00:00Z', 't811e-olga'),
+			        ($3, $4, 'refusal', 't811e-olga', '2027-02-25T09:00:00Z', null, null)`,
+			[ORG, ids.ada, OTHER_ORG, ids.adaElsewhere],
+		);
+		for (const kind of ["employee", "admin"] as const) {
+			const collected = await employmentCollector.collect(db, scopeOf(kind));
+			expect(table(collected, "maternity_evening_exceptions"), kind).toEqual([
+				{
+					work_day: "2027-03-04",
+					willingness: true,
+					medical_clearance: true,
+					lone_work_risk_ruled_out: true,
+					application_received_on: "2027-02-20",
+					acknowledged_at: "2027-02-21T09:00:00Z",
+					acknowledged_by: "Olga Owner",
+				},
+			]);
+			expect(table(collected, "maternity_evening_exception_endings"), kind).toEqual([
+				{
+					ending_kind: "refusal",
+					recorded_at: "2027-02-22T09:00:00Z",
+					recorded_by: "Olga Owner",
+					withdrawn_at: null,
+					withdrawn_by: null,
+				},
+				{
+					ending_kind: "provisional_prohibition",
+					recorded_at: "2027-02-23T09:00:00Z",
+					recorded_by: "Olga Owner",
+					withdrawn_at: "2027-02-24T09:00:00Z",
+					withdrawn_by: "Olga Owner",
+				},
+			]);
+		}
+	});
 });

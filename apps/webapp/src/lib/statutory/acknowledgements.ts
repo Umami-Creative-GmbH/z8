@@ -119,6 +119,8 @@ export async function recordStatutoryAcknowledgement(
 		 * of deduplicating onto the old one.
 		 */
 		readonly revision?: string;
+		/** When it was acknowledged, when a caller compares it with other records; default now. */
+		readonly acknowledgedAt?: Date;
 	},
 ): Promise<StatutoryAcknowledgementRecord> {
 	const reason = input.reason.trim();
@@ -168,6 +170,7 @@ export async function recordStatutoryAcknowledgement(
 			subjectKey: input.subjectKey,
 			inputFingerprint: input.inputFingerprint,
 			metadata: input.metadata ?? {},
+			...(input.acknowledgedAt ? { acknowledgedAt: input.acknowledgedAt } : {}),
 		})
 		.onConflictDoNothing({
 			target: [
@@ -198,6 +201,7 @@ export async function listStatutoryAcknowledgements(
 	input: {
 		readonly organizationId: string;
 		readonly employeeId?: string;
+		readonly employeeIds?: readonly string[];
 		readonly kind?: StatutoryAcknowledgementKind;
 		readonly kinds?: readonly StatutoryAcknowledgementKind[];
 		readonly findingKind?: string;
@@ -210,6 +214,8 @@ export async function listStatutoryAcknowledgements(
 	];
 	if (input.employeeId)
 		conditions.push(eq(contractReviewAcknowledgement.employeeId, input.employeeId));
+	if (input.employeeIds)
+		conditions.push(inArray(contractReviewAcknowledgement.employeeId, [...input.employeeIds]));
 	if (input.kind) conditions.push(eq(contractReviewAcknowledgement.reviewKind, input.kind));
 	if (input.kinds)
 		conditions.push(inArray(contractReviewAcknowledgement.reviewKind, [...input.kinds]));

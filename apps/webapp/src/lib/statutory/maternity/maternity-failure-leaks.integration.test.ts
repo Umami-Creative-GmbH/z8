@@ -85,6 +85,14 @@ const {
 	readWillingnessEventsForExport,
 	recordOwnWillingness,
 } = await import("./willingness-events");
+const {
+	listEveningEndings,
+	readEveningEndingsForExport,
+	recordEveningEnding,
+	withdrawEveningEnding,
+} = await import("./evening-exception-endings");
+const { acknowledgeEveningException, listEveningExceptions, readEveningExceptionsForExport } =
+	await import("./evening-exception-review");
 const { withoutBoundValues } = await import("./value-free-failure");
 
 const WEEK = { startDate: "2027-03-01", endDateExclusive: "2027-03-08" };
@@ -439,6 +447,70 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			expectNoBoundValues(harness.output);
 			expect(printed(harness.output)).not.toContain(waivable.id);
 			expect(printed(harness.output)).not.toMatch(/2027-05-10|declaration|attestation/);
+		} finally {
+			clock.now = null;
+		}
+	});
+
+	it("names nothing of a refused or unreadable evening exception (#2119)", async () => {
+		clock.now = "2027-02-25T09:00:00Z";
+		try {
+			const scope = {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+			};
+			await recordMaternityLimitsPeriod(db, {
+				...scope,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			const work = await seed.work(org, employee, "2027-02-24", "18:00", 150);
+			const now = parseInstant(clock.now);
+			const { items } = await listEveningExceptions(db, { organizationId: org.id, now });
+			const acknowledge = () =>
+				acknowledgeEveningException(db, {
+					...scope,
+					subjectKey: items[0].subjectKey,
+					periodStart: items[0].periodStart,
+					expectedFingerprint: items[0].inputFingerprint,
+					willingness: true,
+					medicalClearance: true,
+					loneWorkRiskRuledOut: true,
+					applicationReceivedOn: "2027-02-20",
+				});
+			const end = () => recordEveningEnding(db, { ...scope, endingKind: "refusal" });
+			const refused = async (run: () => Promise<unknown>, code: string) => {
+				expect(await rejectionOf(run)).toMatchObject({ code });
+			};
+			await whileWritesFail(() => refused(acknowledge, "23514"), "contract_review_acknowledgement");
+			await whileWritesFail(() => refused(end, "23514"), "employee_maternity_evening_ending");
+			const { id: endingId } = await end();
+			const withdraw = () => withdrawEveningEnding(db, { ...scope, endingId });
+			for (const table of [
+				"contract_review_acknowledgement",
+				"employee_maternity_evening_ending",
+			]) {
+				await whileTableMissing(table, async () => {
+					const reads = [
+						acknowledge,
+						() => listEveningExceptions(db, { organizationId: org.id, now }),
+						...(table === "contract_review_acknowledgement"
+							? [() => readEveningExceptionsForExport(db, scope)]
+							: [
+									end,
+									withdraw,
+									() => listEveningEndings(db, scope),
+									() => readEveningEndingsForExport(db, scope),
+								]),
+					];
+					for (const read of reads) await refused(read, "42P01");
+				});
+			}
+			expectNoBoundValues(harness.output);
+			expect(printed(harness.output)).not.toContain(work.id);
+			expect(printed(harness.output)).not.toContain(endingId);
+			expect(printed(harness.output)).not.toMatch(/2027-02-20|2027-02-24|evening_work|refusal|v1:/);
 		} finally {
 			clock.now = null;
 		}

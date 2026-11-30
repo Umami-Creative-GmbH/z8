@@ -19,10 +19,12 @@ import {
 import { organization, user } from "../auth-schema";
 import { employeeEmploymentPeriod } from "./employee-lifecycle";
 import {
+	type MaternityEveningEndingKind,
 	type MaternityProtectionRecordKind,
 	type MaternityWillingnessEventKind,
 	type MaternityWillingnessProvenance,
 	type MaternityWorkBanKind,
+	maternityEveningEndingKinds,
 	maternityProtectionRecordKinds,
 	maternityWillingnessEventKinds,
 	maternityWillingnessProvenances,
@@ -430,6 +432,40 @@ export const employeeMaternityWillingnessEvent = pgTable(
 		check(
 			"employee_maternity_willingness_event_effective_check",
 			sql`("provenance" <> 'employee_declaration' OR "effective_at" = "recorded_at") AND ("event_kind" <> 'revocation' OR "effective_at" >= "recorded_at")`,
+		),
+	],
+);
+
+/**
+ * The authority's decisions that end an employee's evening exception (#2119, § 28 MuSchG, migration
+ * 0369): a refusal or a provisional prohibition, in force from its recording until it is withdrawn
+ * (the void columns). Withdrawn, never edited; no reason and no note. The acknowledgements it ends
+ * are in `contract_review_acknowledgement`.
+ */
+export const employeeMaternityEveningEnding = pgTable(
+	"employee_maternity_evening_ending",
+	{
+		...contextColumns,
+		endingKind: text("ending_kind").$type<MaternityEveningEndingKind>().notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_evening_ending_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.createdAt,
+		),
+		...contextForeignKeys("employee_maternity_evening_ending", table),
+		check(
+			"employee_maternity_evening_ending_kind_check",
+			textIn("ending_kind", maternityEveningEndingKinds),
+		),
+		check(
+			"employee_maternity_evening_ending_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
 		),
 	],
 );

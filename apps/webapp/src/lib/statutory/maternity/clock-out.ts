@@ -1,6 +1,6 @@
 /**
  * Maternity protection at clock-out (#2115, #2117). Runs after the closure has committed and never
- * blocks recording: work in a work-ban period, or past a § 4 limit in a limits period, is recorded
+ * blocks recording: work in a work-ban period, or past a § 4 or § 5 limit in a limits period, is recorded
  * like any other, and the clock-out answers with a neutral warning per limit. The employee at
  * clock-out is a restricted reader (spec #2058): a warning says only that the work conflicts with a
  * work restriction, and the operative limit.
@@ -22,10 +22,12 @@ import type { StatutoryFinding } from "../finding";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { completedYouthInterval, withPlannedShifts } from "../youth/youth-intervals";
 import { loadContractualWeeklyMinutes } from "./contractual-hours";
+import { withEveningExceptions } from "./evening-exception";
+import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
 import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
-import { operativeLimitOf } from "./work-restriction";
+import { isLiftedWorkRestriction, operativeLimitOf } from "./work-restriction";
 import {
 	loadWorkingTimeBaselines,
 	monthlyAverageRange,
@@ -33,6 +35,7 @@ import {
 } from "./working-time-facts";
 import {
 	MATERNITY_MONTHLY_AVERAGE_KIND,
+	shiftRefOf,
 	workingTimeFindingsOf,
 	workOfWorkingDays,
 } from "./working-time-limits";
@@ -48,6 +51,8 @@ export function workRestrictionMessage(
 		max_daily_hours: `at most ${hours} hours on a day`,
 		max_14_day_hours: `at most ${hours} hours in 14 consecutive days`,
 		min_rest: `at least ${hours} hours of uninterrupted rest`,
+		no_evening_work: "no work after 20:00",
+		no_night_work: "no work between 22:00 and 06:00",
 		monthly_average: "no more than the contractual weekly hours on monthly average",
 	};
 	return `This work conflicts with a work restriction: ${limit[restriction]}.`;
@@ -139,6 +144,8 @@ async function judge(
 		...monthlyAverageRange(scope.judged),
 	});
 	const refs = new Set(workingDay.map((piece) => piece.ref));
+	// Night work is found on the shift it belongs to.
+	const shiftRefs = new Set(workingDay.map(shiftRefOf));
 	const findings: StatutoryFinding[] = [
 		...workBanFindingsOf({
 			...scope,
@@ -161,7 +168,17 @@ async function judge(
 			// The month is found on no piece of work; it is judged for the working day's days.
 			(finding) => finding.kind === MATERNITY_MONTHLY_AVERAGE_KIND || refs.has(finding.subjectKey),
 		),
+		...nightWorkFindingsOf({
+			...scope,
+			periods: protection.limits,
+			hoursOn: baselines.nightHoursOn,
+			intervals,
+		}).filter((finding) => shiftRefs.has(finding.subjectKey)),
 	];
+	// Evening work an exception covers conflicts with nothing (#2119).
+	const restricting = (
+		await withEveningExceptions(db, { organizationId: input.organizationId, timezone }, findings)
+	).filter((finding) => !isLiftedWorkRestriction(finding));
 
 	// The work itself, which she knows; the minutes inside a period would tell its edge.
 	const actualValue = workingDay.reduce(
@@ -169,7 +186,7 @@ async function judge(
 		0,
 	);
 	const warnings = new Map<WorkRestrictionLimit, ComplianceWarning>();
-	for (const finding of findings) {
+	for (const finding of restricting) {
 		const restriction = operativeLimitOf(finding);
 		// The month's limit is a name alone, never the contractual hours.
 		const limitValue = restriction === "monthly_average" ? 0 : (finding.summary.limit?.value ?? 0);

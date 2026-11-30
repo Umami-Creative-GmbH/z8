@@ -123,6 +123,10 @@ export enum AuditAction {
 	// A declaration or revocation for a protection record (#2116): logged as sparsely.
 	STATUTORY_PROTECTION_DECLARATION_RECORDED = "statutory.protection_declaration_recorded",
 	STATUTORY_PROTECTION_REVOCATION_RECORDED = "statutory.protection_revocation_recorded",
+	// An exception for a protection record acknowledged, ended or an ending withdrawn (#2119).
+	STATUTORY_PROTECTION_EXCEPTION_RECORDED = "statutory.protection_exception_recorded",
+	STATUTORY_PROTECTION_EXCEPTION_ENDED = "statutory.protection_exception_ended",
+	STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN = "statutory.protection_exception_ending_withdrawn",
 
 	// Approval Escalation Management
 	APPROVAL_ESCALATION_POLICY_UPDATED = "approval_escalation.policy_updated",

@@ -7,7 +7,8 @@
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
  * #2116: `db:push` re-applies migration 0367 for the guard that keeps willingness events append-only;
  * #2117: it re-applies migration 0368 for the maternity working-time baselines;
- * migration 0366 (protection records) has nothing that Drizzle does not declare.
+ * #2119: and 0369 for the night-work baselines.
+ * Migration 0366 (protection records) has nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig } from "drizzle-orm/pg-core";
@@ -15,6 +16,7 @@ import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	employeeApprenticeRelease,
+	employeeMaternityEveningEnding,
 	employeeMaternityProtection,
 	employeeMaternityWillingnessEvent,
 	employeeStatutoryOffset,
@@ -112,7 +114,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		expect(await guard()).toEqual(migrated);
 	});
 
-	it("restores the maternity working-time baselines (#2117)", async () => {
+	it("restores the maternity working-time and night-work baselines (#2117, #2119)", async () => {
 		const maternity = async () =>
 			(
 				await pool.query(
@@ -124,7 +126,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 				)
 			).rows;
 		const migrated = await maternity();
-		expect(migrated).toHaveLength(7);
+		expect(migrated).toHaveLength(10);
 
 		// As schema push leaves the table: no baselines.
 		const client = await pool.connect();
@@ -148,7 +150,11 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 	});
 
 	it("declares in Drizzle every index the migrations create on maternity protection tables (#2116)", async () => {
-		for (const table of [employeeMaternityProtection, employeeMaternityWillingnessEvent]) {
+		for (const table of [
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
+		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ relname: string }>(
 				`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
@@ -405,6 +411,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeApprenticeRelease,
 			employeeMaternityProtection,
 			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ conname: string }>(
@@ -432,6 +439,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeApprenticeRelease,
 			employeeMaternityProtection,
 			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ column_name: string }>(

@@ -1219,6 +1219,49 @@ function personalDetailsFieldGuide(t: ReadmeTranslate): Record<string, PersonalD
 				),
 			},
 		},
+		maternity_evening_exceptions: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityEveningExceptions.summary",
+				"The exceptions from the limit on evening work that an organization admin recorded for you, each for one piece of work.",
+			),
+			fields: {
+				work_day: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.workDay", "The day of the work."),
+				willingness: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.willingness",
+					"Whether the admin confirmed that you expressly declared your willingness.",
+				),
+				medical_clearance: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.medicalClearance",
+					"Whether the admin confirmed that a medical certificate does not speak against the work.",
+				),
+				lone_work_risk_ruled_out: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.loneWork",
+					"Whether the admin confirmed that working alone is no unacceptable risk for you.",
+				),
+				application_received_on: t(
+					"personalDataExport.readme.fields.employment.maternityEveningExceptions.applicationReceivedOn",
+					"The day the authority received the complete application.",
+				),
+				acknowledged_at: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedAt", "When it was recorded."),
+				acknowledged_by: t("personalDataExport.readme.fields.employment.maternityEveningExceptions.acknowledgedBy", "Who recorded it."),
+			},
+		},
+		maternity_evening_exception_endings: {
+			summary: t(
+				"personalDataExport.readme.fields.employment.maternityEveningEndings.summary",
+				"The authority's decisions recorded for you that end such exceptions.",
+			),
+			fields: {
+				ending_kind: t("personalDataExport.readme.fields.employment.maternityEveningEndings.endingKind", "refusal or provisional_prohibition."),
+				recorded_at: t("personalDataExport.readme.fields.employment.maternityEveningEndings.recordedAt", "When it was recorded. It applies from then on."),
+				recorded_by: t("personalDataExport.readme.fields.employment.maternityEveningEndings.recordedBy", "Who recorded it."),
+				withdrawn_at: t(
+					"personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnAt",
+					"When it was withdrawn, if it was. It no longer applies from then on.",
+				),
+				withdrawn_by: t("personalDataExport.readme.fields.employment.maternityEveningEndings.withdrawnBy", "Who withdrew it."),
+			},
+		},
 		private_phone_number: {
 			summary: t(
 				"personalDataExport.readme.fields.employment.privatePhoneNumber.summary",

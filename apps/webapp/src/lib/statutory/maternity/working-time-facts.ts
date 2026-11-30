@@ -1,5 +1,5 @@
 /**
- * Database reads of the maternity working-time limits (#2117), shared by Scheduling / Staffing and
+ * Database reads of the maternity working-time limits (#2117) and night work (#2119), shared by Scheduling / Staffing and
  * the clock-out warning. Values come from the statutory baselines in force on each judged day.
  */
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
@@ -8,6 +8,7 @@ import { loadStatutoryThresholds } from "../thresholds";
 import { isMinorOn } from "../youth/age";
 import { loadEmployeeBirthdays, loadJarbschgLimits } from "../youth/youth-facts";
 import { type PlannedWorkMinutes, plannedYouthMinutes } from "../youth/youth-intervals";
+import type { NightHours } from "./night-work";
 import {
 	MATERNITY_WINDOW_DAYS,
 	type MaternityLimits,
@@ -58,6 +59,8 @@ export function workingTimeRange(judged: {
 export interface WorkingTimeBaselines {
 	/** Null on a day a baseline is missing: it is not judged. */
 	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
+	/** Likewise, for night work. */
+	readonly nightHoursOn: (day: PlainDate) => NightHours | null;
 	readonly birthdayOf: (employeeId: string) => PlainDate | null;
 	/** The working minutes of planned time: less the minimum break for the employee's age. */
 	readonly plannedMinutesOf: (employeeId: string) => PlannedWorkMinutes;
@@ -65,6 +68,7 @@ export interface WorkingTimeBaselines {
 
 const NO_BASELINES: WorkingTimeBaselines = {
 	limitsOn: () => null,
+	nightHoursOn: () => null,
 	birthdayOf: () => null,
 	plannedMinutesOf: () => (gross) => gross,
 };
@@ -88,6 +92,9 @@ export async function loadWorkingTimeBaselines(
 			"de_muschg_max_14_day_minutes",
 			"de_muschg_max_14_day_minor_minutes",
 			"de_muschg_min_rest_minutes",
+			"de_muschg_night_start",
+			"de_muschg_evening_exception_end",
+			"de_muschg_night_end",
 			"de_arbzg_break_after_360_minutes",
 			"de_arbzg_break_after_540_minutes",
 		],
@@ -120,6 +127,15 @@ export async function loadWorkingTimeBaselines(
 						max14DayMinorMinutes,
 						minRestMinutes,
 					};
+		},
+		nightHoursOn(day) {
+			const date = day.toString();
+			const startMinute = table.valueOn("de_muschg_night_start", date);
+			const eveningEndMinute = table.valueOn("de_muschg_evening_exception_end", date);
+			const endMinute = table.valueOn("de_muschg_night_end", date);
+			return startMinute === null || eveningEndMinute === null || endMinute === null
+				? null
+				: { startMinute, eveningEndMinute, endMinute };
 		},
 		plannedMinutesOf: (employeeId) => (gross, day) => {
 			if (isMinorOn(birthdayOf(employeeId), day)) {

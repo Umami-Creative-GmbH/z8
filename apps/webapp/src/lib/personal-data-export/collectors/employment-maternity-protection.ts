@@ -1,10 +1,13 @@
 /**
  * Maternity protection in the Employment category (#2115, #2116, spec #2058): the effective periods
- * recorded for the employee, voided ones included, and her willingness declarations and revocations. In both export kinds: not withheld
+ * recorded for the employee, voided ones included, her willingness declarations and revocations, and the
+ * evening exceptions acknowledged for her with the authority's decisions that end them (#2119). In both export kinds: not withheld
  * data, the employee reads her own records. Only she and org admins can start an export of her
  * data, the same people who may read the records.
  */
 
+import type { EveningEndingForExport } from "@/lib/statutory/maternity/evening-exception-endings";
+import type { EveningExceptionForExport } from "@/lib/statutory/maternity/evening-exception-review";
 import type { MaternityProtectionRecordForExport } from "@/lib/statutory/maternity/protection-records";
 import { type PersonalDataPart, tablePart } from "../collector";
 import { instantText, type NameLookup } from "../values";
@@ -75,4 +78,59 @@ export function maternityWillingnessPart(
 			})),
 		),
 	);
+}
+
+export interface EveningExceptionsForExport {
+	readonly exceptions: readonly EveningExceptionForExport[];
+	readonly endings: readonly EveningEndingForExport[];
+}
+
+export function eveningExceptionUserIds({
+	exceptions,
+	endings,
+}: EveningExceptionsForExport): (string | null)[] {
+	return [
+		...exceptions.map((exception) => exception.acknowledgedBy),
+		...endings.flatMap((ending) => [ending.recordedBy, ending.withdrawnBy]),
+	];
+}
+
+export function eveningExceptionParts(
+	{ exceptions, endings }: EveningExceptionsForExport,
+	byUser: NameLookup,
+): PersonalDataPart[] {
+	return [
+		tablePart(
+			"maternity_evening_exceptions",
+			[
+				"work_day",
+				"willingness",
+				"medical_clearance",
+				"lone_work_risk_ruled_out",
+				"application_received_on",
+				"acknowledged_at",
+				"acknowledged_by",
+			],
+			exceptions.map((exception) => ({
+				work_day: exception.workDay,
+				willingness: exception.willingness,
+				medical_clearance: exception.medicalClearance,
+				lone_work_risk_ruled_out: exception.loneWorkRiskRuledOut,
+				application_received_on: exception.applicationReceivedOn,
+				acknowledged_at: instantText(exception.acknowledgedAt),
+				acknowledged_by: byUser(exception.acknowledgedBy),
+			})),
+		),
+		tablePart(
+			"maternity_evening_exception_endings",
+			["ending_kind", "recorded_at", "recorded_by", "withdrawn_at", "withdrawn_by"],
+			endings.map((ending) => ({
+				ending_kind: ending.endingKind,
+				recorded_at: instantText(ending.recordedAt),
+				recorded_by: byUser(ending.recordedBy),
+				withdrawn_at: instantText(ending.withdrawnAt),
+				withdrawn_by: byUser(ending.withdrawnBy),
+			})),
+		),
+	];
 }

@@ -16,14 +16,17 @@ export type StatutoryComplianceDomain =
  * learn about why it conflicts. `no_work`: no work may be planned in this period (#2115).
  * `max_daily_hours`, `max_14_day_hours`, `min_rest` (#2117): the value is the finding's `limit`.
  * `monthly_average` (#2118): the contractual weekly hours on monthly average, a name without a value
- * (it would tell the contract's hours). Later limits (no work after 20:00…) add their own value here.
+ * (it would tell the contract's hours). `no_evening_work` and `no_night_work` (#2119): no work
+ * after 20:00, or from 22:00 to 06:00. Later limits add their own value here.
  */
 export type WorkRestrictionLimit =
 	| "no_work"
 	| "max_daily_hours"
 	| "max_14_day_hours"
 	| "min_rest"
-	| "monthly_average";
+	| "monthly_average"
+	| "no_evening_work"
+	| "no_night_work";
 
 export type ScheduleComplianceFindingType = "restTime" | "maxHours" | "overtime" | "statutory";
 

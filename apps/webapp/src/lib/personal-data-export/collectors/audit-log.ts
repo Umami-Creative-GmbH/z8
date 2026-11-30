@@ -6,7 +6,7 @@
  *   audited entity is their employee record, or it is one of their own
  *   records: time entries, work periods, absences, requests, period
  *   submissions, expense reports and claims, maternity protection records and
- *   willingness events), with who acted, the change and
+ *   willingness events, evening exceptions and their endings), with who acted, the change and
  *   its context. Another actor's IP address, user agent and email never go in;
  *   stored-object references inside the JSON are removed.
  * - **`actions_on_others`**: everything the employee did that is not about
@@ -39,6 +39,8 @@ import {
 	customFieldDefinition,
 	employee,
 	employeeDocument,
+	contractReviewAcknowledgement,
+	employeeMaternityEveningEnding,
 	employeeMaternityProtection,
 	employeeMaternityWillingnessEvent,
 	periodSubmission,
@@ -232,6 +234,10 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.STATUTORY_PROTECTION_RECORD_VOIDED,
 	AuditAction.STATUTORY_PROTECTION_DECLARATION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_REVOCATION_RECORDED,
+	// Evening exceptions (#2119): an id only, and her export holds what it names.
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
+	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
@@ -592,7 +598,7 @@ function ownedRecordSources(
 			owner: travelExpenseClaim.employeeId,
 			organizationId: travelExpenseClaim.organizationId,
 		}),
-		// Their audit rows name no employee (#2115, #2116): only the record or event says whose it is.
+		// Their audit rows name no employee (#2115, #2116, #2119): only the record or event says whose it is.
 		maternityProtection(["statutory_context"], employeeMaternityProtection, {
 			id: employeeMaternityProtection.id,
 			owner: employeeMaternityProtection.employeeId,
@@ -602,6 +608,17 @@ function ownedRecordSources(
 			id: employeeMaternityWillingnessEvent.id,
 			owner: employeeMaternityWillingnessEvent.employeeId,
 			organizationId: employeeMaternityWillingnessEvent.organizationId,
+		}),
+		// #2119: the only acknowledgements audited as statutory context.
+		maternityProtection(["statutory_context"], contractReviewAcknowledgement, {
+			id: contractReviewAcknowledgement.id,
+			owner: contractReviewAcknowledgement.employeeId,
+			organizationId: contractReviewAcknowledgement.organizationId,
+		}),
+		maternityProtection(["statutory_context"], employeeMaternityEveningEnding, {
+			id: employeeMaternityEveningEnding.id,
+			owner: employeeMaternityEveningEnding.employeeId,
+			organizationId: employeeMaternityEveningEnding.organizationId,
 		}),
 	];
 }

@@ -6,7 +6,7 @@
  *
  * Work-ban periods (`work-ban.ts`) judge the employee time of her planned shifts (draft and
  * published), Staffing's proposals and her completed recorded work, each by itself. Limits periods
- * (`working-time-limits.ts`) judge them together: recorded work, open clock-ins and the planned shifts
+ * (`working-time-limits.ts`, `night-work.ts`) judge them together: recorded work, open clock-ins and the planned shifts
  * not yet worked, each counted once (`workIntervalsOf`, as for youth limits, which a minor's work is
  * held to independently). External Contractor time is no employee's and is not judged (#2010).
  * For the publish block's guards, drafts other than those going live are left out: they may never be
@@ -18,8 +18,9 @@
  * (`contractual-hours.ts`) and only warns. Missing contractual hours are no finding here: the planner
  * would read a gap in the contract; the review domain asks for them.
  *
- * Later rules of #2058 (§ 5 night work, § 6 Sundays and holidays) are added to the
- * rules of `working-time-limits.ts`, each with its operative limit in `work-restriction.ts`.
+ * Night work (§ 5, #2119, `night-work.ts`) is judged on the same work, shift by shift; a current
+ * acknowledgement lifts its evening findings (`evening-exception.ts`). Later rules of #2058 (§ 6 Sundays
+ * and holidays) need their operative limit in `work-restriction.ts` too.
  */
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
@@ -34,6 +35,8 @@ import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
 import { workIntervalsOf } from "../youth/youth-intervals";
 import { loadContractualWeeklyMinutes } from "./contractual-hours";
+import { withEveningExceptions } from "./evening-exception";
+import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
 import { withoutBoundValues } from "./value-free-failure";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
@@ -166,6 +169,23 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 
 		if (!limitedEmployees.includes(employeeId)) continue;
 		const plannedMinutes = baselines.plannedMinutesOf(employeeId);
+		const allWork = [
+			...workIntervalsOf({
+				work: ownWork,
+				shifts: ownShifts,
+				now: context.now,
+				timezone: context.timezone,
+				plannedMinutes,
+				exact: true,
+			}),
+			...ownProposals.map(({ subjectKey, date, start, end }) => ({
+				ref: subjectKey,
+				start,
+				end,
+				workMinutes: plannedMinutes(start.until(end).total({ unit: "minutes" }), date),
+				recorded: false,
+			})),
+		];
 		findings.push(
 			...workingTimeFindingsOf({
 				...scope,
@@ -173,27 +193,17 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 				periods: limits,
 				limitsOn: baselines.limitsOn,
 				weeklyMinutesOn: weeklyMinutes(employeeId),
-				intervals: [
-					...workIntervalsOf({
-						work: ownWork,
-						shifts: ownShifts,
-						now: context.now,
-						timezone: context.timezone,
-						plannedMinutes,
-						exact: true,
-					}),
-					...ownProposals.map(({ subjectKey, date, start, end }) => ({
-						ref: subjectKey,
-						start,
-						end,
-						workMinutes: plannedMinutes(start.until(end).total({ unit: "minutes" }), date),
-						recorded: false,
-					})),
-				],
+				intervals: allWork,
+			}),
+			...nightWorkFindingsOf({
+				...scope,
+				periods: limits,
+				hoursOn: baselines.nightHoursOn,
+				intervals: allWork,
 			}),
 		);
 	}
-	return findings;
+	return withEveningExceptions(context.db, context, findings);
 }
 
 export const maternityScheduleContributor: StatutoryScheduleContributor = {

@@ -1,19 +1,25 @@
 /**
- * #2116: audit rows on maternity protection records and willingness events name only the record or
- * event, never the employee. The personal data export still knows whose they are: hers are entries
+ * #2116, #2119: audit rows on maternity protection records, willingness events and evening exceptions
+ * name only the record or event, never the employee. The personal data export still knows whose they are: hers are entries
  * about her in both export kinds, an org admin's are actions on a colleague. The rows are the ones
  * the records module writes; the Audit log collector is called the way the export worker calls it.
  */
 
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { systemClock } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
 import { type FixtureEmployee, statutoryFixture } from "@/test/statutory-fixtures";
 import type { CollectedCategory, PersonalDataExportScope, PersonalDataRow } from "./collector";
 
 const { db } = await import("@/db");
-const { recordMaternityWorkBan, voidMaternityProtectionRecord } =
+const { recordMaternityLimitsPeriod, recordMaternityWorkBan, voidMaternityProtectionRecord } =
 	await import("@/lib/statutory/maternity/protection-records");
+const { recordEveningEnding, withdrawEveningEnding } =
+	await import("@/lib/statutory/maternity/evening-exception-endings");
+const { acknowledgeEveningException, listEveningExceptions } =
+	await import("@/lib/statutory/maternity/evening-exception-review");
+const { youthSeed } = await import("@/lib/statutory/youth/testing/youth-seed");
 const { attestWillingness, recordOwnWillingness } =
 	await import("@/lib/statutory/maternity/willingness-events");
 const { auditLogCollector } = await import("./collectors/audit-log");
@@ -179,6 +185,60 @@ describe("personal data export: audit rows on maternity protection (#2116)", () 
 				),
 				kind,
 			).toEqual([true, false, false]);
+		}
+	});
+
+	it("exports evening exceptions and what ended them to her as entries about her (#2119)", async () => {
+		const { employee, orgAdmin } = await setup();
+		const scope = {
+			organizationId: employee.organizationId,
+			employeeId: employee.employeeId,
+			actorUserId: orgAdmin.userId,
+		};
+		await recordMaternityLimitsPeriod(db, { ...scope, startsOn: day(-5), endsOn: day(30) });
+		// Yesterday's work in the evening.
+		await youthSeed(admin).work(
+			{ id: employee.organizationId, timezone: ZONE },
+			employee,
+			day(-1),
+			"18:00",
+			180,
+		);
+		const { items } = await listEveningExceptions(db, {
+			organizationId: employee.organizationId,
+			now: systemClock.nowInstant(),
+		});
+		await admin.query("delete from audit_log where organization_id = $1", [
+			employee.organizationId,
+		]);
+		const acknowledged = await acknowledgeEveningException(db, {
+			...scope,
+			subjectKey: items[0].subjectKey,
+			periodStart: items[0].periodStart,
+			expectedFingerprint: items[0].inputFingerprint,
+			willingness: true,
+			medicalClearance: true,
+			loneWorkRiskRuledOut: true,
+			applicationReceivedOn: day(-2),
+		});
+		const ending = await recordEveningEnding(db, { ...scope, endingKind: "refusal" });
+		await withdrawEveningEnding(db, { ...scope, endingId: ending.id });
+
+		for (const kind of EXPORTS) {
+			const hers = await collect(employee, kind);
+			expect(entries(hers), kind).toEqual([
+				["statutory.protection_exception_recorded", acknowledged.id, "admin", false],
+				["statutory.protection_exception_ended", ending.id, "admin", false],
+				["statutory.protection_exception_ending_withdrawn", ending.id, "admin", false],
+			]);
+			const theirs = await collect(orgAdmin, kind);
+			expect(table(theirs, "entries"), kind).toEqual([]);
+			const actions = table(theirs, "actions_on_others");
+			expect(actions, kind).toHaveLength(3);
+			expect(new Set(actions.map((row) => row.other_person)).size, kind).toBe(1);
+			for (const hidden of [acknowledged.id, ending.id, employee.employeeId]) {
+				expect(JSON.stringify(theirs), kind).not.toContain(hidden);
+			}
 		}
 	});
 });

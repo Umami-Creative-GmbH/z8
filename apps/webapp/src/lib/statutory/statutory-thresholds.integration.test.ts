@@ -117,13 +117,16 @@ describe("statutory threshold lookup (PostgreSQL)", () => {
 		);
 	});
 
-	it("seeds the maternity working-time baselines from the day the MuSchG took effect (#2117)", async () => {
+	it("seeds the maternity working-time baselines from the day the MuSchG took effect (#2117, #2119)", async () => {
 		const keys = [
 			"de_muschg_max_daily_minutes",
 			"de_muschg_max_daily_minor_minutes",
 			"de_muschg_max_14_day_minutes",
 			"de_muschg_max_14_day_minor_minutes",
 			"de_muschg_min_rest_minutes",
+			"de_muschg_night_start",
+			"de_muschg_evening_exception_end",
+			"de_muschg_night_end",
 			"de_arbzg_break_after_360_minutes",
 			"de_arbzg_break_after_540_minutes",
 		] as const;
@@ -142,6 +145,10 @@ describe("statutory threshold lookup (PostgreSQL)", () => {
 			de_muschg_max_14_day_minutes: 5400,
 			de_muschg_max_14_day_minor_minutes: 4800,
 			de_muschg_min_rest_minutes: 660,
+			// 20:00, 22:00 and 06:00 (#2119).
+			de_muschg_night_start: 1200,
+			de_muschg_evening_exception_end: 1320,
+			de_muschg_night_end: 360,
 			de_arbzg_break_after_360_minutes: 30,
 			de_arbzg_break_after_540_minutes: 45,
 		};

@@ -34,6 +34,16 @@ export function workRestrictionWarningMessage(
 				"This work conflicts with a work restriction: at least {hours} hours of uninterrupted rest.",
 				{ hours },
 			);
+		case "no_evening_work":
+			return t(
+				"timeTracking.compliance.workRestrictionNoEveningWork",
+				"This work conflicts with a work restriction: no work after 20:00.",
+			);
+		case "no_night_work":
+			return t(
+				"timeTracking.compliance.workRestrictionNoNightWork",
+				"This work conflicts with a work restriction: no work between 22:00 and 06:00.",
+			);
 		case "monthly_average":
 			return t(
 				"timeTracking.compliance.workRestrictionMonthlyAverage",

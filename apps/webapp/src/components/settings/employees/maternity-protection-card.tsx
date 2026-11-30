@@ -24,6 +24,7 @@ import { formatPlainDateRange } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import type { MaternityWorkBanKind } from "@/lib/statutory/maternity/protection-record-kinds";
 import type { MaternityProtectionRecordView } from "@/lib/statutory/maternity/protection-records";
+import { MaternityEveningEndingsSection } from "./maternity-evening-endings-section";
 import { MaternityWillingnessSection } from "./maternity-willingness-section";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
@@ -31,7 +32,7 @@ type Translate = ReturnType<typeof useTranslate>["t"];
 /**
  * Maternity protection records (#2115). `employee`: an org admin records and voids an employee's
  * work-ban and limits periods (#2117; dates only: no note, no reason, no health detail) and attests
- * willingness in a waivable work ban (#2116). `self`: the employee reads her own records and declares or revokes her
+ * willingness in a waivable work ban (#2116), and records what ends the evening exception (#2119). `self`: the employee reads her own records and declares or revokes her
  * willingness; nothing when she has none.
  */
 type MaternityProtectionCardProps =
@@ -146,6 +147,13 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 						))}
 					</ul>
 				)}
+				{props.view === "employee" &&
+				records.some((record) => record.recordKind === "limits_period" && !record.voidedAt) ? (
+					<MaternityEveningEndingsSection
+						organizationId={props.organizationId}
+						employeeId={props.employeeId}
+					/>
+				) : null}
 				{props.view === "employee" ? (
 					<RecordPeriodForm organizationId={props.organizationId} employeeId={props.employeeId} />
 				) : null}
@@ -309,7 +317,7 @@ function RecordPeriodForm({
 									: field.state.value === "limits"
 										? t(
 												"settings.maternityProtection.form.limitsGuidance",
-												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), and at least 11 hours of uninterrupted rest. Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
+												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), at least 11 hours of uninterrupted rest, and no work between 20:00 and 06:00 (until 22:00 with an exception acknowledged in Reviews & Conflicts). Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
 											)
 										: t(
 												"settings.maternityProtection.form.waivableGuidance",

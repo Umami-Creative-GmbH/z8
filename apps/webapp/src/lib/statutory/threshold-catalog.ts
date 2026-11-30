@@ -65,6 +65,10 @@ export const statutoryThresholdCatalog = {
 	de_muschg_max_14_day_minutes: { domain: "maternity_protection", unit: "minutes" },
 	de_muschg_max_14_day_minor_minutes: { domain: "maternity_protection", unit: "minutes" },
 	de_muschg_min_rest_minutes: { domain: "maternity_protection", unit: "minutes" },
+	// #2119: no work from 20:00 to 06:00, of which an exception may allow the time until 22:00.
+	de_muschg_night_start: { domain: "maternity_protection", unit: "minute_of_day" },
+	de_muschg_evening_exception_end: { domain: "maternity_protection", unit: "minute_of_day" },
+	de_muschg_night_end: { domain: "maternity_protection", unit: "minute_of_day" },
 	// The minimum breaks assumed to be taken in a protected adult's planned shifts.
 	de_arbzg_break_after_360_minutes: { domain: "maternity_protection", unit: "minutes" },
 	de_arbzg_break_after_540_minutes: { domain: "maternity_protection", unit: "minutes" },

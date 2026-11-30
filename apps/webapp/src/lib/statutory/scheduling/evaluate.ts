@@ -3,6 +3,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { attachAcknowledgementStates } from "../acknowledgements";
 import {
+	isLiftedWorkRestriction,
 	isWorkRestrictionFinding,
 	schedulingPeriodOf,
 	workRestrictionProjection,
@@ -144,6 +145,7 @@ export async function evaluateStatutoryScheduleWindow(
 	const publishKeys: string[] = [];
 	const periods: (StatutoryFindingPeriod | null)[] = [];
 	for (const finding of await evaluateStatutoryFindings(db, request, contributors)) {
+		if (isLiftedWorkRestriction(finding)) continue;
 		const projected = toStatutoryComplianceFinding(finding);
 		findings.push(projected);
 		publishKeys.push(statutoryPublishKey(projected, finding));

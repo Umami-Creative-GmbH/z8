@@ -47,6 +47,12 @@ vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
 	};
 });
 
+/** Night work (§ 5) has its own suite; here work lies at any hour. */
+vi.mock("./night-work", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./night-work")>()),
+	nightWorkFindingsOf: () => [],
+}));
+
 const caller = vi.hoisted(() => ({
 	userId: "",
 	organizationId: "",

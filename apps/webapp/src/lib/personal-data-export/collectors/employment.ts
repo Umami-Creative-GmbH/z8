@@ -18,7 +18,7 @@
  * personal details module (`employment-personal-details.ts`). The emergency
  * contacts and private phone number (#2111), likewise in full, read through
  * the emergency contacts module (`employment-emergency-contacts.ts`). The
- * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself
+ * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself, and the evening exceptions (#2119)
  * (`employment-maternity-protection.ts`).
  *
  * Assignments that reach the employee through a team or the organization
@@ -86,6 +86,8 @@ import {
 	workPolicy,
 } from "@/db/schema";
 import { readEmergencyContactsForExport } from "@/lib/organization/emergency-contacts/export-read";
+import { readEveningEndingsForExport } from "@/lib/statutory/maternity/evening-exception-endings";
+import { readEveningExceptionsForExport } from "@/lib/statutory/maternity/evening-exception-review";
 import { readMaternityProtectionRecordsForExport } from "@/lib/statutory/maternity/protection-records";
 import { listEmployeeWorkPolicyAssignmentsForPersonalDataExport } from "@/lib/work-policy/policy-queries";
 import {
@@ -107,6 +109,8 @@ import {
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
 import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-emergency-contacts";
 import {
+	eveningExceptionParts,
+	eveningExceptionUserIds,
 	maternityProtectionPart,
 	maternityProtectionUserIds,
 	maternityWillingnessPart,
@@ -692,6 +696,10 @@ async function collectEmployment(
 	const personalDetails = await loadPersonalDetails(database, scope);
 	const emergencyContacts = await readEmergencyContactsForExport(database, scope);
 	const maternityProtection = await readMaternityProtectionRecordsForExport(database, scope);
+	const eveningExceptions = {
+		exceptions: await readEveningExceptionsForExport(database, scope),
+		endings: await readEveningEndingsForExport(database, scope),
+	};
 
 	const [byUser, byEmployee] = await Promise.all([
 		actorNameLookup(database, organizationId, [
@@ -700,6 +708,7 @@ async function collectEmployment(
 			...personalDetailsUserIds(personalDetails),
 			...emergencyContactsUserIds(emergencyContacts),
 			...maternityProtectionUserIds(maternityProtection),
+			...eveningExceptionUserIds(eveningExceptions),
 			...departureEvents.map((row) => row.actorUserId),
 			...memberships.map((row) => row.createdBy),
 			...periods.map((row) => row.createdBy),
@@ -904,6 +913,7 @@ async function collectEmployment(
 			...emergencyContactsParts(emergencyContacts, byUser),
 			maternityProtectionPart(maternityProtection, byUser),
 			maternityWillingnessPart(maternityProtection, byUser),
+			...eveningExceptionParts(eveningExceptions, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

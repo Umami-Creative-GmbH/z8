@@ -73,6 +73,8 @@ describe("the neutral work-restriction projection", () => {
 		["muschg_daily_hours", "max_daily_hours", 510],
 		["muschg_14_day_hours", "max_14_day_hours", 5400],
 		["muschg_rest", "min_rest", 660],
+		["muschg_evening_work", "no_evening_work", 0],
+		["muschg_night_work", "no_night_work", 0],
 	])("projects %s as the limit alone (#2117)", (kind, restriction, value) => {
 		const projected = toStatutoryComplianceFinding({
 			...banFinding,

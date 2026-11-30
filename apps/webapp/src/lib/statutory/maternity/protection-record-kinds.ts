@@ -21,3 +21,7 @@ export const maternityWillingnessProvenances = [
 	"org_admin_attestation",
 ] as const;
 export type MaternityWillingnessProvenance = (typeof maternityWillingnessProvenances)[number];
+
+/** The authority's decisions that end the evening exception (§ 28, #2119). */
+export const maternityEveningEndingKinds = ["refusal", "provisional_prohibition"] as const;
+export type MaternityEveningEndingKind = (typeof maternityEveningEndingKinds)[number];

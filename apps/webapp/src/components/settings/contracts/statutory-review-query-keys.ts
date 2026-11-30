@@ -16,6 +16,10 @@ export const youthReviewQueryKeys = {
 		["contracts", "minor-contractor-reviews", organizationId] as const,
 };
 
+/** The maternity evening exceptions (#2119). */
+export const eveningExceptionsQueryKey = (organizationId: string) =>
+	["contracts", "maternity-evening-exceptions", organizationId] as const;
+
 /** Working-student data (#1991): the monitor cards on Employee Detail and the review list. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */

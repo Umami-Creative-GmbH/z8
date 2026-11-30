@@ -61,8 +61,8 @@ custom SQL migrations; production deployments must still use the migration runne
 platform-managed German baselines in `statutory_threshold`, the triggers that keep
 those baselines read-only and statutory acknowledgements immutable, `btree_gist`,
 and the overlap exclusion constraints. Push alone leaves the statutory monitors with
-no baselines. It also re-applies `0345` and `0367`, whose trigger keeps maternity
-willingness events append-only. To repair a database already pushed:
+no baselines. It also re-applies `0345`, `0367`, whose trigger keeps maternity
+willingness events append-only, and `0368` and `0369` with the maternity baselines. To repair a database already pushed:
 
 ```bash
 phase run -- pnpm --dir apps/webapp run db:install-statutory-foundation

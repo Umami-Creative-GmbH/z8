@@ -22,6 +22,7 @@ import type {
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { restrictedSummary } from "../redaction";
 import type { StatutoryFindingPeriod } from "../scheduling/findings-list";
+import { MATERNITY_EVENING_WORK_KIND, MATERNITY_NIGHT_WORK_KIND } from "./night-work";
 import { MATERNITY_WORK_BAN_KIND } from "./work-ban";
 import {
 	MATERNITY_14_DAY_HOURS_KIND,
@@ -50,10 +51,24 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 			return "min_rest";
 		case MATERNITY_MONTHLY_AVERAGE_KIND:
 			return "monthly_average";
+		case MATERNITY_EVENING_WORK_KIND:
+			return "no_evening_work";
+		case MATERNITY_NIGHT_WORK_KIND:
+			return "no_night_work";
 		default:
 			// A new maternity rule must name its operative limit here before it can reach Scheduling.
 			throw new Error("A maternity protection finding has no operative limit");
 	}
+}
+
+/**
+ * Whether a finding restricts nothing any more: a current acknowledgement documents a lawful exception
+ * (#2119). Restricted readers are then told nothing, as of a work ban she is willing to work in.
+ */
+export function isLiftedWorkRestriction(
+	finding: Pick<StatutoryFinding, "domain" | "acknowledgement">,
+): boolean {
+	return isWorkRestrictionFinding(finding) && finding.acknowledgement?.status === "current";
 }
 
 const OPAQUE_SUBJECT_INFO = "z8/statutory/work-restriction-subject/v1";

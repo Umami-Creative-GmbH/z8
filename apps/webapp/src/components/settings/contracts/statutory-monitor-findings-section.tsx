@@ -41,6 +41,11 @@ function maternityFindingText(
 				"settings.contracts.reviews.monitor.maternityRest",
 				"Less than the uninterrupted rest of maternity protection",
 			);
+		case "muschg_night_work":
+			return t(
+				"settings.contracts.reviews.monitor.maternityNightWork",
+				"Work between 22:00 and 06:00 in a maternity protection limits period",
+			);
 		case "muschg_monthly_average":
 			return t(
 				"settings.contracts.reviews.monitor.maternityMonthlyAverage",
