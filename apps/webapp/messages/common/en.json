@@ -2511,6 +2511,11 @@
             "validFrom": "The first day the status applies (YYYY-MM-DD).",
             "validUntil": "The last day the status applies (YYYY-MM-DD); empty while it has no known end."
           },
+          "severeDisabilityAlreadyGranted": {
+            "summary": "The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice.",
+            "leaveYear": "The leave year (calendar year) the statement is for.",
+            "days": "The days already granted that year."
+          },
           "severeDisabilityLeaveReviews": {
             "summary": "HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year.",
             "earningYear": "The closed leave year the additional leave belongs to.",
@@ -3848,6 +3853,8 @@
   },
   "vacationBalance": {
     "additionalLeave": "Additional leave (§ 208 SGB IX): {days} days included",
+    "additionalLeaveAlreadyGranted": "Additional leave (§ 208 SGB IX): {days} days included; {granted} days of it are already part of the allowance or adjustments",
+    "additionalLeavePartlyGranted": "Additional leave (§ 208 SGB IX): {days} days included. Part of this additional leave is already included in your allowance or adjustments.",
     "conflictingPolicies": "Conflicting vacation policies",
     "missingPolicy": "Missing vacation policy",
     "previouslyTaken": "Includes {days} days previously taken before tracking",

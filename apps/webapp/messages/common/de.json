@@ -2511,6 +2511,11 @@
             "validFrom": "Der erste Tag, ab dem der Status gilt (JJJJ-MM-TT).",
             "validUntil": "Der letzte Tag, an dem der Status gilt (JJJJ-MM-TT); leer, solange kein Ende bekannt ist."
           },
+          "severeDisabilityAlreadyGranted": {
+            "summary": "Die Tage Zusatzurlaub wegen Schwerbehinderung, die laut Personalabteilung in Ihrem individuellen Urlaubsanspruch oder in manuellen Anpassungen eines Urlaubsjahres bereits enthalten sind. Sie werden vom Zusatzurlaub dieses Jahres abgezogen, damit er nicht doppelt gewährt wird.",
+            "leaveYear": "Das Urlaubsjahr (Kalenderjahr), für das die Angabe gilt.",
+            "days": "Die in diesem Jahr bereits gewährten Tage."
+          },
           "severeDisabilityLeaveReviews": {
             "summary": "Entscheidungen der Personalabteilung über Zusatzurlaub (§ 208 SGB IX) eines Urlaubsjahres, das schon abgeschlossen war, als Ihr Status dafür erfasst wurde: ob die zusätzlichen Tage für dieses Urlaubsjahr nachgewährt wurden.",
             "earningYear": "Das abgeschlossene Urlaubsjahr, zu dem der Zusatzurlaub gehört.",
@@ -3848,6 +3853,8 @@
   },
   "vacationBalance": {
     "additionalLeave": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten",
+    "additionalLeaveAlreadyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten; {granted} Tage davon sind bereits Teil des Urlaubsanspruchs oder der Anpassungen",
+    "additionalLeavePartlyGranted": "Zusatzurlaub (§ 208 SGB IX): {days} Tage enthalten. Ein Teil dieses Zusatzurlaubs ist bereits in Ihrem Urlaubsanspruch oder Ihren Anpassungen enthalten.",
     "conflictingPolicies": "Widersprüchliche Urlaubsrichtlinien",
     "missingPolicy": "Fehlende Urlaubsrichtlinie",
     "previouslyTaken": "Enthält {days} bereits vor der Erfassung genommene Tage",

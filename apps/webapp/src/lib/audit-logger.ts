@@ -281,6 +281,9 @@ export enum AuditAction {
 	// HR's decision on a historical § 208 difference of a committed leave year (#2141): years and day
 	// counts only, under the same entity type and restrictions as the periods.
 	SEVERE_DISABILITY_LEAVE_REVIEWED = "severe_disability_period.leave_reviewed",
+	// Already granted § 208 days (#2140): the leave year and the days stated, under the same entity
+	// type, so every reader hides and never exports them like the periods' entries.
+	SEVERE_DISABILITY_ALREADY_GRANTED_SET = "severe_disability_already_granted.set",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",

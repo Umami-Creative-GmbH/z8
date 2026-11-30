@@ -14,7 +14,9 @@ import {
 	type AdditionalLeaveEntitlement,
 	additionalLeaveForYear,
 	type DateSpan,
+	withoutAlreadyGranted,
 } from "./additional-leave";
+import { loadEmployeesAlreadyGranted } from "./already-granted-store";
 import { loadEmployeesPeriodsAsOf, loadEmployeesPeriodsBetween } from "./store";
 /**
  * Each employee's additional leave for severe disability of the year (#2139), derived at read
@@ -27,8 +29,13 @@ import { loadEmployeesPeriodsAsOf, loadEmployeesPeriodsBetween } from "./store";
  * give the designated dates, and the designated policies name the one the days were earned
  * under (the last in the year).
  *
- * Seams: days HR states were already granted (#2140) are subtracted from `days` per year, before
- * committed years are applied. A committed year (#2141, `loadCommittedYears`) never recomputes:
+ * Days HR states were already granted (#2140) are subtracted from `days` per year, never below 0,
+ * by `withoutAlreadyGranted` (`additional-leave.ts`); a positive entitlement fully offset stays a
+ * key at 0 days with its `alreadyGrantedDays`. That one net-entitlement step is `derive`: the open
+ * year, a committed year's difference and a posted year's baseline all go through it, and the
+ * stated days are always read live, so changing them changes a pending difference at once.
+ *
+ * A committed year (#2141, `loadCommittedYears`) never recomputes:
  * its entitlement is its baseline, and where the records now derive more, the surplus is a
  * historical difference for HR review (`differences`), neither outstanding nor spendable. The
  * baseline applies even when fresh derivation is skipped (gate off, no German policy in the
@@ -59,15 +66,25 @@ export async function loadAdditionalLeave(
 		return { entitlements: new Map(), differences: new Map() };
 	const employeeIds = [...input.policies.keys()];
 	const german = input.germanStatutoryPolicyIds;
-	/** Each employee's derivation from the given status periods; no key without any days. */
-	const derive = (
+	/**
+	 * Each employee's net entitlement from the given status periods, less the days HR states were
+	 * already granted (#2140); no key without a positive derived entitlement.
+	 */
+	const derive = async (
 		rows: readonly { employeeId: string; validFrom: string; validUntil: string | null }[],
 	) => {
 		const result = new Map<string, AdditionalLeaveEntitlement>();
 		if (!german?.size) return result;
-		for (const [employeeId, status] of Map.groupBy(rows, (row) => row.employeeId)) {
+		const grouped = Map.groupBy(rows, (row) => row.employeeId);
+		// Days HR states the custom allowance or adjustments already include; nothing else counts.
+		const alreadyGranted = await loadEmployeesAlreadyGranted(database, {
+			organizationId: input.organizationId,
+			employeeIds: [...grouped.keys()],
+			leaveYear: input.year,
+		});
+		for (const [employeeId, status] of grouped) {
 			const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
-			const leave = additionalLeaveForYear({
+			const derived = additionalLeaveForYear({
 				year: input.year,
 				statusPeriods: status.map((row) => ({
 					validFrom: parsePlainDate(row.validFrom),
@@ -79,7 +96,9 @@ export async function loadAdditionalLeave(
 					.map(({ startDate, endDate }) => ({ startDate, endDate })),
 				workingWeeks: rates,
 			});
-			if (!leave || leave.days <= 0) continue;
+			// Only a positive derived entitlement is a component; fully offset, it stays at 0 days.
+			if (!derived || derived.days <= 0) continue;
+			const leave = withoutAlreadyGranted(derived, alreadyGranted.get(employeeId) ?? 0);
 			result.set(employeeId, {
 				...leave,
 				earningPolicyId: earningPolicyOf(
@@ -93,7 +112,7 @@ export async function loadAdditionalLeave(
 	};
 	const span = { from: `${input.year}-01-01`, until: `${input.year}-12-31` };
 	const derived = german?.size
-		? derive(
+		? await derive(
 				await loadEmployeesPeriodsBetween(database, {
 					organizationId: input.organizationId,
 					employeeIds,
@@ -112,7 +131,7 @@ export async function loadAdditionalLeave(
 	const postedOnly = [...committed].filter(([, year]) => !year.transfer).map(([id]) => id);
 	const atClose =
 		postedOnly.length && german?.size
-			? derive(
+			? await derive(
 					await loadEmployeesPeriodsAsOf(database, {
 						organizationId: input.organizationId,
 						employeeIds: postedOnly,

@@ -8,6 +8,14 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { isUuid } from "@/lib/validations/uuid";
 import { holdsSevereDisabilityPermission } from "./access";
+import {
+	deleteAlreadyGranted,
+	hasAllowanceOrManualAdjustment,
+	loadAlreadyGranted,
+	loadAlreadyGrantedHistory,
+	loadAlreadyGrantedViews,
+	upsertAlreadyGranted,
+} from "./already-granted-store";
 import { parseSevereDisabilityDates, type SevereDisabilityPeriodDates } from "./dates";
 import {
 	deletePeriod,
@@ -47,9 +55,10 @@ import {
  * `loadAdditionalLeave` (`additional-leave-store.ts`), and one employee's through
  * `severeDisabilityPeriodsInLeaveYear`, server-side and without an actor: what
  * it derives from them is the employee's own entitlement, not the record.
- * Per-year "already granted days" (#2140) belong under the same permission, and
- * so do the historical differences of committed leave years (#2141,
- * `retroactive-review.ts`).
+ * Per-year "already granted days" (#2140) are part of the record: the same
+ * permission, audit entity type and personal data export. So are the historical
+ * differences of committed leave years and HR's decisions on them (#2141,
+ * retroactive-review.ts).
  */
 
 export type SevereDisabilityDatabase = typeof applicationDatabase;
@@ -115,6 +124,8 @@ export async function readSevereDisabilityStatus(
 		today: plainDateAt(clock.nowInstant(), timezone).toString(),
 		periods: await loadPeriodViews(database, scope),
 		history: await loadHistory(database, scope),
+		alreadyGranted: await loadAlreadyGrantedViews(database, scope),
+		alreadyGrantedHistory: await loadAlreadyGrantedHistory(database, scope),
 	};
 }
 
@@ -179,6 +190,62 @@ export async function removeSevereDisabilityPeriod(
 }
 
 /**
+ * States how many days of additional leave the employee's custom allowance or manual adjustments
+ * of the leave year already include (#2140). The balance subtracts them from the derived
+ * additional leave, never below 0. Stating 0 removes the statement; an unchanged amount records
+ * nothing. Audited with the leave year and days only.
+ */
+export async function setSevereDisabilityAlreadyGrantedDays(
+	input: Scope & { leaveYear: number; days: number },
+	dependencies: Pick<SevereDisabilityDependencies, "database"> = {},
+): Promise<void> {
+	const { leaveYear, days } = alreadyGrantedOrRefuse(input);
+	await inWriteTransaction(dependencies, input, async (tx, audit, scope) => {
+		// 0 always clears a statement; a positive one needs the year's basis, even unchanged.
+		if (days > 0) await refuseWithoutBasis(tx, { ...scope, leaveYear });
+		const stored = await loadAlreadyGranted(tx, { ...scope, leaveYear });
+		const previousDays = stored?.days ?? 0;
+		if (previousDays === days) return;
+		let rowId = stored?.id;
+		if (days === 0) {
+			await deleteAlreadyGranted(tx, { ...scope, leaveYear });
+		} else {
+			rowId = await upsertAlreadyGranted(tx, {
+				...scope,
+				leaveYear,
+				days,
+				actorUserId: input.actorUserId,
+			});
+		}
+		await audit.record(tx, {
+			...auditEntry(input, rowId ?? input.employeeId),
+			action: AuditAction.SEVERE_DISABILITY_ALREADY_GRANTED_SET,
+			metadata: { leaveYear, days, previousDays },
+			changes: { before: { days: previousDays }, after: { days } },
+		});
+	});
+}
+
+/**
+ * The days HR stated the employee's custom allowance or adjustments of the calendar leave year
+ * already include, 0 without a statement (#2140). Organization-scoped; no actor, like
+ * `severeDisabilityPeriodsInLeaveYear`: a caller nets them with `withoutAlreadyGranted`
+ * (`additional-leave.ts`), so committed years (#2141) and open years share one path.
+ */
+export async function severeDisabilityAlreadyGrantedDaysInLeaveYear(
+	input: { organizationId: string; employeeId: string; year: number },
+	dependencies: { database?: Pick<DatabaseClient, "select"> } = {},
+): Promise<number> {
+	if (!isUuid(input.employeeId)) return 0;
+	const stored = await loadAlreadyGranted(dependencies.database ?? applicationDatabase, {
+		organizationId: input.organizationId,
+		employeeId: input.employeeId,
+		leaveYear: input.year,
+	});
+	return stored?.days ?? 0;
+}
+
+/**
  * The employee's periods that hold on at least one day of the calendar leave
  * year, oldest first and not clipped to the year (#2139). Organization-scoped;
  * no actor: the caller derives the employee's own additional leave from them
@@ -215,6 +282,51 @@ function datesOrRefuse(input: DatesInput): SevereDisabilityDates {
 		);
 	}
 	return parsed.value;
+}
+
+/**
+ * A statement needs what the ticket presumes: a status period that holds in the leave year, and a
+ * custom allowance or a manual adjustment of that year that could already include the days.
+ */
+async function refuseWithoutBasis(
+	tx: Transaction,
+	scope: { organizationId: string; employeeId: string; leaveYear: number },
+) {
+	const year = String(scope.leaveYear).padStart(4, "0");
+	const status = await loadPeriodsBetween(tx, {
+		organizationId: scope.organizationId,
+		employeeId: scope.employeeId,
+		from: `${year}-01-01`,
+		until: `${year}-12-31`,
+	});
+	if (status.length === 0 || !(await hasAllowanceOrManualAdjustment(tx, scope))) {
+		throw new SevereDisabilityRefusal(
+			"no_basis",
+			"State already granted days only for a year with a severe disability period and a custom allowance or manual adjustment",
+		);
+	}
+}
+
+/** At most 999.99 days, in hundredths; a calendar leave year. */
+function alreadyGrantedOrRefuse(input: { leaveYear: number; days: number }) {
+	const { leaveYear, days } = input;
+	const hundredths = Math.round(days * 100);
+	if (
+		!Number.isInteger(leaveYear) ||
+		leaveYear < 1900 ||
+		leaveYear > 9999 ||
+		!Number.isFinite(days) ||
+		days < 0 ||
+		days > 999.99 ||
+		// Exactly a number of hundredths: 0.000000001 must not round to 0 and clear a statement.
+		hundredths / 100 !== days
+	) {
+		throw new SevereDisabilityRefusal(
+			"invalid_days",
+			"Enter the already granted days as a number from 0 to 999.99 for a valid leave year",
+		);
+	}
+	return { leaveYear, days: hundredths / 100 };
 }
 
 function auditEntry(input: Scope, periodId: string) {

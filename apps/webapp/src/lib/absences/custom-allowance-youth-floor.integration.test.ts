@@ -13,12 +13,30 @@ import type { LifecycleDatabaseFixture } from "@/lib/employee-lifecycle/testing/
 
 vi.setConfig({ testTimeout: 60_000 });
 
+const PINNED_NOW = "2026-07-01T10:00:00Z";
+
 const harness = vi.hoisted(() => ({
 	userId: null as string | null,
 	organizationId: null as string | null,
 	/** Makes the next balance read fail, as a floor lookup after the write might. */
 	failNextBalanceRead: false,
+	/**
+	 * The app clock, pinned to mid-2026 (after the 2026 rollout): already at collection, where
+	 * `year` is read, and again before each test; `afterEach` restores the real clock.
+	 */
+	now: "2026-07-01T10:00:00Z" as string | null,
 }));
+
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				harness.now ? original.parseInstant(harness.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 vi.mock("@/lib/absences/vacation-balance-store", async (original) => {
 	const actual = await original<typeof import("@/lib/absences/vacation-balance-store")>();
@@ -86,6 +104,7 @@ describe("custom allowance statutory floor (#2137)", () => {
 		t = (key, fallback, params) => tolgee.t(key, fallback, params);
 	});
 	beforeEach(async () => {
+		harness.now = PINNED_NOW;
 		fixture = await createLifecycleDatabaseFixture();
 		await fixture.pool.query(
 			"update vacation_policy_rollout set baseline_date=DATE '2026-01-01', calculations_enabled=true where organization_id=$1",
@@ -95,6 +114,8 @@ describe("custom allowance statutory floor (#2137)", () => {
 		harness.organizationId = fixture.organizationId;
 	});
 	afterEach(async () => {
+		// Restore the clock first: a failing cleanup must not leave it pinned.
+		harness.now = null;
 		await fixture?.close();
 	});
 

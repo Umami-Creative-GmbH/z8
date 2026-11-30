@@ -4,6 +4,7 @@ import { and, asc, eq } from "drizzle-orm";
 import { severeDisabilityLeaveReview } from "@/db/schema/severe-disability";
 
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { loadAlreadyGrantedForExport } from "./already-granted-store";
 import { loadPeriodsForExport } from "./store";
 
 /*
@@ -87,5 +88,34 @@ export async function readSevereDisabilityLeaveReviewsForExport(
 		reasonCode: row.reasonCode,
 		decidedAt: row.decidedAt,
 		decidedBy: row.decidedBy,
+	}));
+}
+
+export type SevereDisabilityAlreadyGrantedExportRow = {
+	leaveYear: number;
+	/** As stored, two decimals. */
+	days: string;
+	createdAt: Date;
+	createdBy: string | null;
+	updatedAt: Date;
+	updatedBy: string | null;
+};
+
+/**
+ * The days of additional leave HR stated were already granted, per leave year, oldest first
+ * (#2140). Part of the same record, so in full in both export kinds.
+ */
+export async function readSevereDisabilityAlreadyGrantedForExport(
+	database: Pick<DatabaseClient, "select">,
+	scope: { organizationId: string; employeeId: string },
+): Promise<SevereDisabilityAlreadyGrantedExportRow[]> {
+	const rows = await loadAlreadyGrantedForExport(database, scope);
+	return rows.map((row) => ({
+		leaveYear: row.leaveYear,
+		days: row.days,
+		createdAt: row.createdAt,
+		createdBy: row.createdBy,
+		updatedAt: row.updatedAt,
+		updatedBy: row.updatedBy,
 	}));
 }

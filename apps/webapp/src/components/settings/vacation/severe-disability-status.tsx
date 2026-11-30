@@ -13,6 +13,7 @@ import {
 	removeSevereDisabilityPeriod,
 } from "@/app/[locale]/(app)/settings/vacation/severe-disability-actions";
 import { SettingsLoadError } from "@/components/settings/settings-load-error";
+import { AlreadyGrantedDaysSection } from "@/components/settings/vacation/severe-disability-already-granted";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -58,6 +59,14 @@ const SEVERE_DISABILITY_REFUSALS = {
 	overlap: [
 		"settings.vacation.severeDisability.overlap",
 		"The period overlaps another period of this employee.",
+	],
+	invalid_days: [
+		"settings.vacation.severeDisability.alreadyGranted.daysInvalid",
+		"Enter a number of days from 0 to 999.99, with at most two decimals.",
+	],
+	no_basis: [
+		"settings.vacation.severeDisability.alreadyGranted.noBasis",
+		"Already granted days need a severe disability period in that year and a custom allowance or manual adjustment of that year that could include them.",
 	],
 } satisfies RefusalMessages<SevereDisabilityRefusalCode>;
 
@@ -169,6 +178,21 @@ export function SevereDisabilityStatusCard({
 				</Button>
 				<SevereDisabilityLeaveDifferences employeeId={employeeId} onDecided={onChanged} />
 				<History entries={data.history} />
+				<AlreadyGrantedDaysSection
+					employeeId={employeeId}
+					today={data.today}
+					entries={data.alreadyGranted}
+					history={data.alreadyGrantedHistory}
+					onSaved={changed}
+					onFailed={(result) =>
+						toast.error(
+							actionErrorMessage(t, result, SEVERE_DISABILITY_REFUSALS, [
+								"settings.vacation.severeDisability.saveFailed",
+								"The severe disability status could not be saved.",
+							]),
+						)
+					}
+				/>
 			</CardContent>
 			{editing ? (
 				<SevereDisabilityPeriodPanel

@@ -15,9 +15,30 @@ import type { AdditionalLeave } from "./additional-leave";
 type ViewInput<Sees extends boolean> = {
 	/** The viewer is the employee or holds the severe disability permission. */
 	seesComponents: Sees;
+	/**
+	 * The viewer holds the severe disability permission, the only right to read the days HR stated
+	 * were already granted (#2140). The employee without it learns only that part is included.
+	 */
+	seesAlreadyGrantedAmount?: boolean;
 	/** The employee's additional leave of the year, when they have any. */
-	additionalLeave?: Pick<AdditionalLeave, "days" | "rule">;
+	additionalLeave?: Pick<AdditionalLeave, "days" | "rule" | "alreadyGrantedDays">;
 };
+
+/**
+ * The § 208 line for a viewer who sees components: a line fully offset by already granted days
+ * (#2140) stays at 0 days; the stated amount only for a permission holder, otherwise just
+ * `partlyAlreadyGranted`.
+ */
+export function additionalLeaveView(
+	leave: Pick<AdditionalLeave, "days" | "rule" | "alreadyGrantedDays">,
+	input: { seesAlreadyGrantedAmount?: boolean },
+): AdditionalLeave {
+	const { days, rule, alreadyGrantedDays } = leave;
+	if (!alreadyGrantedDays) return { days, rule };
+	return input.seesAlreadyGrantedAmount
+		? { days, rule, alreadyGrantedDays }
+		: { days, rule, partlyAlreadyGranted: true };
+}
 
 export function balanceView(balance: VacationBalance, input: ViewInput<true>): VacationBalance;
 export function balanceView(
@@ -30,9 +51,8 @@ export function balanceView(
 ): VacationBalanceView {
 	if (!input.seesComponents) return totalsOnly(balance);
 	const { additionalLeave } = input;
-	return additionalLeave
-		? { ...balance, additionalLeave: { days: additionalLeave.days, rule: additionalLeave.rule } }
-		: balance;
+	if (!additionalLeave) return balance;
+	return { ...balance, additionalLeave: additionalLeaveView(additionalLeave, input) };
 }
 
 export function isTotalsOnly(balance: VacationBalanceView): balance is VacationBalanceTotals {

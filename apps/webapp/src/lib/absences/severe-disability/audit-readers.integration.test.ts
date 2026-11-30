@@ -37,7 +37,8 @@ vi.mock("@/lib/audit-logger", async (importOriginal) => {
 });
 
 const { db } = await import("@/db");
-const { recordSevereDisabilityPeriod } = await import("./severe-disability");
+const { recordSevereDisabilityPeriod, setSevereDisabilityAlreadyGrantedDays } =
+	await import("./severe-disability");
 const { AuditReportExecutor } =
 	await import("@/lib/scheduled-exports/application/executors/audit-report-executor");
 const { fetchAuditLogs } = await import("@/lib/export/data-fetchers");
@@ -74,6 +75,19 @@ describe("severe disability audit entries outside the audit log", () => {
 			validFrom: "2026-01-01",
 			validUntil: null,
 		}));
+		// #2140: HR states the year's custom allowance already includes § 208 days.
+		await fixture.pool.query(
+			`insert into employee_vacation_allowance (employee_id, year, custom_annual_days, updated_at)
+			 values ($1, 2026, 35, now())`,
+			[worker.employeeId],
+		);
+		await setSevereDisabilityAlreadyGrantedDays({
+			organizationId,
+			actorUserId: admin.userId,
+			employeeId: worker.employeeId,
+			leaveYear: 2026,
+			days: 5,
+		});
 		// An ordinary entry, so every reader has something to return.
 		const ordinary = await fixture.pool.query<{ id: string }>(
 			`insert into audit_log (organization_id, entity_type, entity_id, action, performed_by, employee_id, timestamp)
@@ -95,8 +109,17 @@ describe("severe disability audit entries outside the audit log", () => {
 			[organizationId, periodId],
 		);
 		expect(rows).toHaveLength(1);
+		const granted = await fixture.pool.query(
+			`select 1 from audit_log where organization_id = $1
+			 and action = 'severe_disability_already_granted.set'`,
+			[organizationId],
+		);
+		expect(granted.rows).toHaveLength(1);
 		expect(mocks.forwarded.map((entry) => entry.targetType)).not.toContain(
 			"severe_disability_period",
+		);
+		expect(mocks.forwarded.map((entry) => entry.action)).not.toContain(
+			"severe_disability_already_granted.set",
 		);
 	});
 
@@ -156,5 +179,6 @@ describe("severe disability audit entries outside the audit log", () => {
 			kind: "employee",
 		});
 		expect(JSON.stringify(collected)).toContain("severe_disability_period.recorded");
+		expect(JSON.stringify(collected)).toContain("severe_disability_already_granted.set");
 	});
 });

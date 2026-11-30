@@ -2572,6 +2572,13 @@
       "breakpoints": true
     },
     {
+      "idx": 367,
+      "version": "7",
+      "when": 1816531200000,
+      "tag": "0367_employee_severe_disability_already_granted",
+      "breakpoints": true
+    },
+    {
       "idx": 368,
       "version": "7",
       "when": 1816617600000,
