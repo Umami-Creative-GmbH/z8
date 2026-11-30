@@ -19,7 +19,6 @@
  * an org admin can acknowledge them with a reason (`arbzg_sunday_rest_review`), which documents a
  * review and never counts as a free Sunday.
  */
-import { setImmediate as nextTurn } from "node:timers/promises";
 import { adultArbzgRegulationOn } from "@/lib/contracts/adult-arbzg-regulation";
 import { resolveEmploymentPeriodForDay } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
@@ -63,6 +62,7 @@ import {
 } from "./adjacency";
 import { type AnnualSundayJudgement, type CoveredSunday, judgeAnnualFreeSundays } from "./annual";
 import {
+	dateOf,
 	epochDayOf,
 	type OrganizationDayStarts,
 	organizationDayStarts,
@@ -81,11 +81,13 @@ import {
 	loadLastPlannedDays,
 	loadHolidayContracts,
 	loadSundayRestFacts,
+	mergeSundayRestFacts,
 	SUNDAY_REST_THRESHOLD_KEYS,
 	type SundayRestFacts,
 	type SundayRestReader,
 	type SundayRestShiftStatus,
 } from "./facts";
+import { once } from "./once";
 import {
 	judgeReplacementDays,
 	type ReplacementDayFacts,
@@ -93,6 +95,7 @@ import {
 	type ReplacementObligation,
 	type ReplacementRule,
 } from "./replacement";
+import { inTurns } from "./turns";
 
 export const sundayRestFindingKinds = [
 	"arbzg_free_sundays_annual",
@@ -558,6 +561,9 @@ const ARBZG_IN_FORCE = "1994-07-01";
 const MATCHED_REACHES_BACK = 4;
 const ABSORBING_REACHES = 2;
 
+/** Days up to this many times as far as those read are read at once instead of twice as far. */
+const ALL_THE_WAY_WITHIN = 3;
+
 /** Days a replacement window reaches either side of the worked day. */
 interface WindowReaches {
 	/** The longest window of a Sunday (`windowDays - 1`). */
@@ -566,18 +572,6 @@ interface WindowReaches {
 	readonly statutory: number;
 	/** The longest window that can apply to anyone in the organization, on any day. */
 	readonly longest: number;
-}
-
-/** Employees judged before other work of the process gets its turn: judging them waits on nothing. */
-const EMPLOYEES_PER_TURN = 25;
-
-async function* inTurns<T>(items: Iterable<T>): AsyncGenerator<T> {
-	let taken = 0;
-	for (const item of items) {
-		if (taken > 0 && taken % EMPLOYEES_PER_TURN === 0) await nextTurn();
-		taken += 1;
-		yield item;
-	}
 }
 
 /** Days `[start, endExclusive)` as plain dates. */
@@ -671,33 +665,16 @@ export async function judgeSundayRestFindings(
 			),
 			endExclusive: judged.endExclusive.add({ days: 2 * reach }),
 		};
-		// What can be worked on the days before and after those read and still reach them is known without
-		// its work: Sundays and public holidays, with the window each would have.
-		const readFacts = (over: DayRange, of: readonly string[]) =>
-			loadSundayRestFacts(db, {
-				organizationId: request.organizationId,
-				timezone: request.timezone,
-				employeeIds: of,
-				from: over.start.toString(),
-				// The rest after the last day matched is read with the days it reaches.
-				until: over.endExclusive.add({ days: REST_REACHES_DAYS }).toString(),
-				contractDates: weekdaysOf(
-					{
-						start: over.start.subtract({ days: reaches.sunday }),
-						endExclusive: over.endExclusive.add({ days: reaches.sunday }),
-					},
-					7,
-				).map(String),
-				holidaysFrom: over.start.subtract({ days: reaches.longest }).toString(),
-				holidaysUntil: over.endExclusive.add({ days: reaches.longest }).toString(),
-				shiftStatuses: request.shiftStatuses,
-				replacesShiftId: request.replacesShiftId ?? null,
-				excludedShiftIds: request.excludedShiftIds,
-			});
-		const facts = await readFacts(
-			{ ...matched, endExclusive: later(annual.endExclusive, matched.endExclusive) },
-			employeeIds,
+		const read = await readFacts(
+			db,
+			request,
+			{
+				...matched,
+				endExclusive: later(annual.endExclusive, matched.endExclusive),
+			},
+			{ reaches, employeeIds },
 		);
+		const { facts } = read;
 		for await (const employeeId of inTurns(facts.employeeIds)) {
 			factsOf.set(employeeId, {
 				facts,
@@ -705,7 +682,7 @@ export async function judgeSundayRestFindings(
 			});
 		}
 		const ofGroup = await judgeReplacementsOf(db, request, {
-			facts,
+			read,
 			daysOf: (employeeId) => factsOf.get(employeeId)?.days as SundayRestDays,
 			thresholds,
 			matched,
@@ -713,7 +690,6 @@ export async function judgeSundayRestFindings(
 			reaches,
 			dayStarts,
 			restLengths,
-			readFacts,
 		});
 		for (const [employeeId, judgement] of ofGroup) replacements.set(employeeId, judgement);
 	}
@@ -749,7 +725,8 @@ export async function judgeSundayRestFindings(
 				});
 			}
 		}
-		for (const { judgement, rest } of replacements.get(employeeId) ?? []) {
+		// Each is worked out here, once it is final.
+		for await (const { judgement, rest } of inTurns(replacements.get(employeeId) ?? [])) {
 			const missing = replacementFinding(base, judgement);
 			if (missing) findings.push({ finding: missing, review: null });
 			const restless = rest && replacementRestFinding(base, judgement, rest);
@@ -757,6 +734,72 @@ export async function judgeSundayRestFindings(
 		}
 	}
 	return findings;
+}
+
+/** The facts of some employees and the days they were read over. */
+interface ReadFacts {
+	readonly facts: SundayRestFacts;
+	readonly over: DayRange;
+}
+
+/**
+ * The facts of `employeeIds` over the days `over`: each day is read once, also where they reach beyond
+ * those `known`. What can be worked on the days before and after those read and still reach them is known
+ * without its work: Sundays and public holidays, with the window each would have.
+ */
+async function readFacts(
+	db: SundayRestReader,
+	request: SundayRestEvaluationRequest,
+	over: DayRange,
+	input: {
+		readonly reaches: WindowReaches;
+		readonly employeeIds: readonly string[];
+		readonly known?: ReadFacts;
+	},
+): Promise<ReadFacts> {
+	const { reaches, employeeIds, known } = input;
+	const back = (day: PlainDate, days: number) => day.subtract({ days });
+	const ahead = (day: PlainDate, days: number) => day.add({ days });
+	const judgedUntil = known ? later(over.endExclusive, known.over.endExclusive) : over.endExclusive;
+	/** Those of `over` before or after the known ones, by how far what is read of each reaches. */
+	const read = (
+		start: (reach: number) => PlainDate,
+		endExclusive: (reach: number, rest: number) => PlainDate,
+	) =>
+		loadSundayRestFacts(db, {
+			organizationId: request.organizationId,
+			timezone: request.timezone,
+			employeeIds,
+			from: start(0).toString(),
+			// The rest after the last day matched is read with the days it reaches.
+			until: endExclusive(0, REST_REACHES_DAYS).toString(),
+			judgedUntil: ahead(judgedUntil, REST_REACHES_DAYS).toString(),
+			contractDates: weekdaysOf(
+				{ start: start(reaches.sunday), endExclusive: endExclusive(reaches.sunday, 0) },
+				7,
+			).map(String),
+			holidaysFrom: start(reaches.longest).toString(),
+			holidaysUntil: endExclusive(reaches.longest, 0).toString(),
+			shiftStatuses: request.shiftStatuses,
+			replacesShiftId: request.replacesShiftId ?? null,
+			excludedShiftIds: request.excludedShiftIds,
+		});
+	const first = (reach: number) => back(over.start, reach);
+	const last = (reach: number, rest: number) => ahead(over.endExclusive, reach + rest);
+	if (!known) return { facts: await read(first, last), over };
+	const parts = [known.facts];
+	if (comparePlainDates(over.start, known.over.start) < 0) {
+		parts.unshift(await read(first, (reach) => back(known.over.start, reach)));
+	}
+	if (comparePlainDates(over.endExclusive, known.over.endExclusive) > 0) {
+		parts.push(
+			await read((reach) => ahead(known.over.endExclusive, reach + REST_REACHES_DAYS), last),
+		);
+	}
+	return {
+		facts: await mergeSundayRestFacts(employeeIds, parts),
+		over: { start: earlier(over.start, known.over.start), endExclusive: judgedUntil },
+	};
 }
 
 /**
@@ -815,9 +858,10 @@ async function employeesByReach(
 
 /** Whether a day that could replace a worked day lies within `days`. */
 function reachesDays(worked: PlainDate, windowDays: number, days: DayRange): boolean {
+	const day = epochDayOf(worked);
 	return (
-		comparePlainDates(worked.subtract({ days: windowDays - 1 }), days.endExclusive) < 0 &&
-		comparePlainDates(worked.add({ days: windowDays }), days.start) > 0
+		day - (windowDays - 1) < epochDayOf(days.endExclusive) &&
+		day + windowDays > epochDayOf(days.start)
 	);
 }
 
@@ -862,19 +906,16 @@ function coveredContracts(
 	};
 }
 
-/** The result of `load`, asked for at most once. */
-function once<T>(load: () => Promise<T>): () => Promise<T> {
-	let loaded: Promise<T> | undefined;
-	return () => {
-		loaded ??= load();
-		return loaded;
-	};
-}
-
 /** A worked day's replacement judgement, and that of the rest beside it once it is replaced. */
 interface EmployeeReplacement {
 	readonly judgement: ReplacementJudgement;
 	readonly rest: ReplacementRestJudgement | null;
+}
+
+/** What is settled of a worked day, and stays the same over more days: its rest only where it is here. */
+interface SettledReplacement {
+	readonly judgement: ReplacementJudgement;
+	readonly rest?: ReplacementRestJudgement | null;
 }
 
 /** Whether another rest length could lead to another judgement of the rest. */
@@ -884,8 +925,8 @@ const dependsOnLength = ({ rest }: EmployeeReplacement) => rest !== null && !res
  * The replacement judgements of each employee's worked days whose window reaches the judged days,
  * their outcomes and evidence the same whatever days are judged: an employee with one that worked
  * days before the days read could still change (`outcomeSettled`, of the replacement or of the rest
- * beside it) is judged again over twice as many days back, as often as it takes, together with the
- * others like it. It ends where nothing before can change them: usually at some free days to spare, an
+ * beside it) is judged again over twice as many days back, and where that is not enough over all of them,
+ * together with the others like it: what is settled stays, only the others are judged again. It ends where nothing before can change them: usually at some free days to spare, an
  * absence or another gap, at the latest at the first recorded work. Which day replaces a worked day
  * replaced either way is not followed back, also not for the rest beside it: that asks for whom an
  * allocation leaves a replacement day with rest, never which day it is matched to. The rest alone can also
@@ -896,7 +937,7 @@ async function judgeReplacementsOf(
 	db: SundayRestReader,
 	request: SundayRestEvaluationRequest,
 	input: {
-		readonly facts: SundayRestFacts;
+		readonly read: ReadFacts;
 		readonly daysOf: (employeeId: string) => SundayRestDays;
 		readonly thresholds: StatutoryThresholdTable;
 		readonly matched: DayRange;
@@ -904,19 +945,30 @@ async function judgeReplacementsOf(
 		readonly reaches: WindowReaches;
 		readonly dayStarts: OrganizationDayStarts;
 		readonly restLengths: () => ReturnType<typeof loadRestPeriodLengths>;
-		readonly readFacts: (
-			over: DayRange,
-			employeeIds: readonly string[],
-		) => Promise<SundayRestFacts>;
 	},
 ): Promise<Map<string, readonly EmployeeReplacement[]>> {
 	const { thresholds, judged, reaches } = input;
 	const judgements = new Map<string, readonly EmployeeReplacement[]>();
-	let { facts, matched, daysOf } = input;
-	let open: readonly string[] = facts.employeeIds;
+	// What is settled of each employee, by worked date.
+	const settledOf = new Map<string, Map<string, SettledReplacement>>();
+	const keepSettled = (employeeId: string, kept: readonly SettledReplacement[]) => {
+		const ofEmployee = settledOf.get(employeeId) ?? new Map<string, SettledReplacement>();
+		for (const each of kept) {
+			if (!each.judgement.outcomeSettled) continue;
+			const { judgement, rest } = each;
+			ofEmployee.set(
+				judgement.worked.toString(),
+				rest === null || rest?.outcomeSettled ? { judgement, rest } : { judgement },
+			);
+		}
+		settledOf.set(employeeId, ofEmployee);
+	};
+	let { read, matched, daysOf } = input;
+	let open: readonly string[] = read.facts.employeeIds;
 	// The days each open employee's worked days can reach.
 	let reachedDays: ReadonlyMap<string, DayRange> | null = null;
-	for (;;) {
+	for (let reads = 1; ; reads += 1) {
+		const { facts } = read;
 		// The rest is judged once the replacement it is beside is settled, or nothing is left to read back.
 		const settled = new Map<string, JudgedMatching>();
 		const deferred = new Map<string, JudgedMatching>();
@@ -933,11 +985,18 @@ async function judgeReplacementsOf(
 				timezone: request.timezone,
 			});
 			if (!matching) continue;
-			const replaced = judgeReplacementDays(matching);
-			const outcomesSettled = reportedOf({ matching, replaced }).every(
-				({ judgement }) => judgement.outcomeSettled,
-			);
-			(outcomesSettled ? settled : deferred).set(employeeId, { matching, replaced });
+			const known = settledOf.get(employeeId);
+			const judgedDays: JudgedMatching = {
+				matching,
+				replaced: judgeReplacementDays(matching).map(
+					(judgement) => known?.get(judgement.worked.toString())?.judgement ?? judgement,
+				),
+				settledRest: (worked) => known?.get(worked.toString())?.rest,
+			};
+			const reported = reportedOf(judgedDays).map(({ judgement, rest }) => ({ judgement, rest }));
+			keepSettled(employeeId, reported);
+			const outcomesSettled = reported.every(({ judgement }) => judgement.outcomeSettled);
+			(outcomesSettled ? settled : deferred).set(employeeId, judgedDays);
 		}
 		const judgeRest = async (of: ReadonlyMap<string, JudgedMatching>) => {
 			for (const [employeeId, judgedDays] of await judgeRestOf(db, request, {
@@ -946,6 +1005,7 @@ async function judgeReplacementsOf(
 				of,
 			})) {
 				judgements.set(employeeId, judgedDays);
+				keepSettled(employeeId, judgedDays);
 			}
 		};
 		await judgeRest(settled);
@@ -977,20 +1037,28 @@ async function judgeReplacementsOf(
 		);
 		open = [...new Set([...leftBefore, ...leftAfter])].sort();
 		if (open.length === 0) return judgements;
-		const back = start.until(judged.start, { largestUnit: "days" }).days;
-		const ahead = judged.endExclusive.until(endExclusive, { largestUnit: "days" }).days;
-		matched = {
-			start: later(
-				judged.start.subtract({ days: 2 * back }),
-				leftBefore.map((employeeId) => reached(employeeId).start).reduce(earlier, start),
-			),
-			endExclusive: earlier(
-				judged.endExclusive.add({ days: 2 * ahead }),
-				leftAfter.map((employeeId) => reached(employeeId).endExclusive).reduce(later, endExclusive),
-			),
+		// Twice as far; all the way where that was not enough, or not much is left.
+		const reach = {
+			start: leftBefore.map((employeeId) => reached(employeeId).start).reduce(earlier, start),
+			endExclusive: leftAfter
+				.map((employeeId) => reached(employeeId).endExclusive)
+				.reduce(later, endExclusive),
 		};
-		facts = await input.readFacts(matched, open);
-		const reread = facts;
+		const daysBack = (from: PlainDate) => epochDayOf(judged.start) - epochDayOf(from);
+		const daysAhead = (to: PlainDate) => epochDayOf(to) - epochDayOf(judged.endExclusive);
+		const allTheWay = (toReach: number, done: number) =>
+			reads > 1 || toReach <= ALL_THE_WAY_WITHIN * done;
+		const [back, ahead] = [daysBack(start), daysAhead(endExclusive)];
+		matched = {
+			start: allTheWay(daysBack(reach.start), back)
+				? reach.start
+				: judged.start.subtract({ days: 2 * back }),
+			endExclusive: allTheWay(daysAhead(reach.endExclusive), ahead)
+				? reach.endExclusive
+				: judged.endExclusive.add({ days: 2 * ahead }),
+		};
+		read = await readFacts(db, request, matched, { reaches, employeeIds: open, known: read });
+		const reread = read.facts;
 		daysOf = (employeeId) => employeeDays(request, reread, employeeId, input.dayStarts);
 	}
 }
@@ -1008,10 +1076,10 @@ function restBaselineOn(thresholds: StatutoryThresholdTable, day: PlainDate): nu
 function restLengthVaries(
 	thresholds: StatutoryThresholdTable,
 	lengths: Awaited<ReturnType<typeof loadRestPeriodLengths>>,
-	days: readonly string[],
+	days: () => readonly string[],
 ): boolean {
 	if (!lengths) return false;
-	return days.some((day) => {
+	return days().some((day) => {
 		const baseline = restBaselineOn(thresholds, parsePlainDate(day));
 		return baseline !== lengths.shortest || baseline !== lengths.longest;
 	});
@@ -1021,13 +1089,15 @@ function restLengthVaries(
 interface JudgedMatching {
 	readonly matching: ReplacementMatching;
 	readonly replaced: readonly ReplacementJudgement[];
+	/** The rest of a worked day where it is settled, null where there is none to judge. */
+	readonly settledRest: (worked: PlainDate) => ReplacementRestJudgement | null | undefined;
 }
 
-/** The replacement judgements reported, with the index of their obligation. */
-function reportedOf({ matching, replaced }: JudgedMatching) {
+/** The replacement judgements reported, with the index of their obligation and their rest if settled. */
+function reportedOf({ matching, replaced, settledRest }: JudgedMatching) {
 	return replaced.flatMap((judgement, index) =>
 		matching.reported.has(matching.obligations[index] as ReplacementObligation)
-			? [{ judgement, index }]
+			? [{ judgement, index, rest: settledRest(judgement.worked) }]
 			: [],
 	);
 }
@@ -1070,7 +1140,7 @@ async function judgeRestOf(
 		judgements.set(employeeId, byLongest);
 		if (
 			byLongest.some(dependsOnLength) &&
-			restLengthVaries(thresholds, lengths, judged.matching.possibleDays())
+			restLengthVaries(thresholds, lengths, judged.matching.possibleDays)
 		) {
 			byPolicy.set(employeeId, judged);
 		}
@@ -1103,19 +1173,21 @@ function withRest(
 	judged: JudgedMatching,
 	requiredOn: (day: PlainDate) => number | null,
 ): EmployeeReplacement[] {
+	const reported = reportedOf(judged);
+	const asked = new Map(
+		reported.flatMap(({ judgement, index, rest }) =>
+			rest === undefined ? [[index, judgement] as const] : [],
+		),
+	);
 	const rests = judgeReplacementRest({
 		...judged.matching,
-		replaced: judged.replaced.map((judgement, index) =>
-			judged.matching.reported.has(judged.matching.obligations[index] as ReplacementObligation)
-				? judgement
-				: null,
-		),
+		replaced: judged.replaced.map((_, index) => asked.get(index) ?? null),
 		requiredOn,
 	});
-	return reportedOf(judged).map(({ judgement, index }) => ({
-		judgement,
-		rest: judgement.outcome === "replaced" ? (rests[index] ?? null) : null,
-	}));
+	return reported.map(({ judgement, index, rest }) => {
+		if (rest !== undefined) return { judgement, rest };
+		return { judgement, rest: judgement.outcome === "replaced" ? (rests[index] ?? null) : null };
+	});
 }
 
 /**
@@ -1292,11 +1364,10 @@ function employeeReplacementMatching(input: {
 					reached.add(each);
 				}
 			}
-			const epoch = parsePlainDate("1970-01-01");
 			return [...reached]
 				.sort((a, b) => a - b)
 				.flatMap((epochDay) => {
-					const day = epoch.add({ days: epochDay });
+					const day = dateOf(epochDay);
 					return couldReplace(day, dayOn(day)) ? [day.toString()] : [];
 				});
 		},

@@ -25,8 +25,9 @@
  * a provisional worked day rests on (`evidence`) also needs the worked days competing with it for
  * unknown days to be matched the same in both (`restsOnSettled`).
  */
-import { comparePlainDates, type PlainDate } from "@/lib/datetime/temporal-core";
-import type { SundayRestDayStatus } from "./days";
+import type { PlainDate } from "@/lib/datetime/temporal-core";
+import { dateOf, epochDayOf, type SundayRestDayStatus } from "./days";
+import { once } from "./once";
 
 export type ReplacementRule = "sunday" | "holiday";
 
@@ -113,11 +114,12 @@ export function judgeReplacementDays(input: {
 }): ReplacementJudgement[] {
 	if (input.obligations.length === 0) return [];
 	// Day offsets from the earliest window start.
-	const first = input.obligations
-		.map((obligation) => obligation.worked.subtract({ days: obligation.windowDays - 1 }))
-		.reduce((earliest, start) => (comparePlainDates(start, earliest) < 0 ? start : earliest));
+	const firstDay = Math.min(
+		...input.obligations.map(({ worked, windowDays }) => epochDayOf(worked) - (windowDays - 1)),
+	);
+	const dateAt = (offset: number) => dateOf(firstDay + offset);
 	const judged = input.obligations.map((obligation, index) => {
-		const offset = first.until(obligation.worked, { largestUnit: "days" }).days;
+		const offset = epochDayOf(obligation.worked) - firstDay;
 		return {
 			index,
 			start: offset - (obligation.windowDays - 1),
@@ -126,14 +128,15 @@ export function judgeReplacementDays(input: {
 	});
 	const span = Math.max(...judged.map((window) => window.last)) + 1;
 	const candidates: Candidate[] = [];
-	for (let offset = 0, day = first; offset < span; offset += 1, day = day.add({ days: 1 })) {
+	for (let offset = 0; offset < span; offset += 1) {
+		const day = dateAt(offset);
 		candidates.push(candidateOf(day, input.dayOn(day)));
 	}
 	// The first offset read, and the windows of the days not read that reach it.
 	const { unreadBefore } = input;
-	const readFrom = unreadBefore ? first.until(unreadBefore.day, { largestUnit: "days" }).days : 0;
+	const readFrom = unreadBefore ? epochDayOf(unreadBefore.day) - firstDay : 0;
 	const unread = (unreadBefore?.obligations ?? []).flatMap(({ worked, windowDays }, position) => {
-		const offset = first.until(worked, { largestUnit: "days" }).days;
+		const offset = epochDayOf(worked) - firstDay;
 		const last = offset + (windowDays - 1);
 		if (last < Math.max(readFrom, 0)) return [];
 		return [{ index: judged.length + position, start: offset - (windowDays - 1), last }];
@@ -199,13 +202,7 @@ export function judgeReplacementDays(input: {
 				}));
 		return { settled, outcomeSettled: settled };
 	};
-	const rosters = missingRosters({
-		order: least,
-		candidates,
-		known,
-		hoped,
-	});
-	const dateAt = (offset: number) => first.add({ days: offset });
+	const rosters = once(() => missingRosters({ order: least, candidates, known, hoped }));
 	return judged.map((window) => {
 		const { index, start, last } = window;
 		const obligation = input.obligations[index] as ReplacementObligation;
@@ -213,16 +210,29 @@ export function judgeReplacementDays(input: {
 		const replacement = (startsRead(window) ? known[index] : pressed.known[index]) ?? null;
 		const outcome: ReplacementOutcome =
 			replacement !== null ? "replaced" : hoped[index] !== null ? "provisional" : "missing";
-		const missingRoster = outcome === "provisional" ? rosters.get(index) : undefined;
+		// Worked out when asked for: most are not reported, or judged again over more days.
+		const settlement = once(() => settledOf(window));
 		return {
 			...obligation,
-			window: { start: dateAt(start).toString(), endExclusive: dateAt(last + 1).toString() },
+			get window() {
+				return { start: dateAt(start).toString(), endExclusive: dateAt(last + 1).toString() };
+			},
 			outcome,
-			replacement: replacement === null ? null : dateAt(replacement),
-			...settledOf(window),
-			evidence: {
-				start: dateAt(missingRoster?.knownFrom ?? start).toString(),
-				endExclusive: dateAt(missingRoster?.firstUnknown ?? last + 1).toString(),
+			get replacement() {
+				return replacement === null ? null : dateAt(replacement);
+			},
+			get settled() {
+				return settlement().settled;
+			},
+			get outcomeSettled() {
+				return settlement().outcomeSettled;
+			},
+			get evidence() {
+				const missingRoster = outcome === "provisional" ? rosters().get(index) : undefined;
+				return {
+					start: dateAt(missingRoster?.knownFrom ?? start).toString(),
+					endExclusive: dateAt(missingRoster?.firstUnknown ?? last + 1).toString(),
+				};
 			},
 		};
 	});

@@ -43,6 +43,7 @@ import { loadHolidayDateKeys } from "../holiday-days";
 import { isMinorOn } from "../youth/age";
 import { loadEmployeeBirthdays } from "../youth/youth-facts";
 import type { SundayRestPlannedShift, SundayRestWork } from "./days";
+import { inTurns } from "./turns";
 
 export type SundayRestReader = Pick<DatabaseClient, "select" | "query">;
 
@@ -111,6 +112,8 @@ export async function loadSundayRestFacts(
 		 * the employee's public holidays.
 		 */
 		readonly contractDates: readonly string[];
+		/** The end of all the days judged together with these, which says who is a minor all through. */
+		readonly judgedUntil?: string;
 		/** The days whose public holidays are read, `[holidaysFrom, holidaysUntil)`. */
 		readonly holidaysFrom?: string;
 		readonly holidaysUntil?: string;
@@ -126,7 +129,7 @@ export async function loadSundayRestFacts(
 		organizationId: input.organizationId,
 		employeeIds: everyone,
 	});
-	const lastDay = parsePlainDate(input.until).subtract({ days: 1 });
+	const lastDay = parsePlainDate(input.judgedUntil ?? input.until).subtract({ days: 1 });
 	const adults = everyone.filter(
 		(employeeId) => !isMinorOn(birthdays.get(employeeId) ?? null, lastDay),
 	);
@@ -169,6 +172,52 @@ export async function loadSundayRestFacts(
 		publicHolidaysByEmployee,
 		absenceDaysByEmployee,
 	};
+}
+
+/**
+ * The facts of `employeeIds` over the days of all `parts`, given in the order of their days: two that
+ * follow each other may both hold the work and shifts around the day they meet.
+ */
+export async function mergeSundayRestFacts(
+	employeeIds: readonly string[],
+	parts: readonly SundayRestFacts[],
+): Promise<SundayRestFacts> {
+	const { employeeTime, birthdays } = parts.at(-1) as SundayRestFacts;
+	const contracts = new Map<string, ReadonlyMap<string, EffectiveContractOnDay>>();
+	const workByEmployee = new Map<string, readonly SundayRestWork[]>();
+	const shiftsByEmployee = new Map<string, readonly SundayRestPlannedShift[]>();
+	const publicHolidaysByEmployee = new Map<string, ReadonlySet<string>>();
+	const absenceDaysByEmployee = new Map<string, ReadonlySet<string>>();
+	for await (const employeeId of inTurns(employeeIds)) {
+		const all = <T>(of: (facts: SundayRestFacts) => ReadonlyMap<string, Iterable<T>>): T[] =>
+			parts.flatMap((part) => [...(of(part).get(employeeId) ?? [])]);
+		contracts.set(employeeId, new Map(all((part) => part.contracts)));
+		workByEmployee.set(employeeId, onceEach(all((part) => part.workByEmployee)));
+		shiftsByEmployee.set(employeeId, onceEach(all((part) => part.shiftsByEmployee)));
+		publicHolidaysByEmployee.set(employeeId, new Set(all((part) => part.publicHolidaysByEmployee)));
+		absenceDaysByEmployee.set(employeeId, new Set(all((part) => part.absenceDaysByEmployee)));
+	}
+	return {
+		employeeIds,
+		employeeTime,
+		birthdays,
+		contracts,
+		workByEmployee,
+		shiftsByEmployee,
+		publicHolidaysByEmployee,
+		absenceDaysByEmployee,
+	};
+}
+
+/** The records without those whose id was there before. */
+function onceEach<T extends { readonly id?: string | null }>(records: readonly T[]): T[] {
+	const seen = new Set<string>();
+	return records.filter(({ id }) => {
+		if (!id) return true;
+		if (seen.has(id)) return false;
+		seen.add(id);
+		return true;
+	});
 }
 
 /** The effective contract of each employee on each of their public holidays in `[from, until)`. */
@@ -347,6 +396,7 @@ async function loadSundayRestWork(
 	for (const row of rows) {
 		const records = result.get(row.employeeId) ?? [];
 		records.push({
+			id: row.id,
 			start: instantFromDate(row.startTime),
 			end: row.endTime ? instantFromDate(row.endTime) : null,
 			clockInOffsetMinutes: row.clockInOffsetMinutes,

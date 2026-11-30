@@ -532,8 +532,9 @@ back for, so whoever needs the matched day itself must check `settled` and read 
 #2126, does not need it). A
 provisional one is settled only when the same holds for every worked day an unknown day could reach it
 through, by one passing the day it holds on to the next. Employees with a worked day whose outcome is
-not settled are read again together, twice as far back each time, until it is, or until their first
-recorded work. The longest window is each employee's own: an arrangement's counts for whom it covers on
+not settled are followed back together, twice as far and then, where that is not enough or little is left,
+to their first recorded work: only the days not read yet are read, and only what is not settled is judged
+again. The longest window is each employee's own: an arrangement's counts for whom it covers on
 a holiday whose window reaches the judged days, and employees are read in groups within a doubling of
 it, so nobody is read further back for someone else's arrangement or for one that ended. A worked day
 whose window ends later never
@@ -573,8 +574,8 @@ employee with any allocation that leaves everyone rest has none.
 Unlike a replacement day, the rest can therefore depend on worked days whose window ends later, and theirs
 on later ones. An outcome is settled when it is certain from the days read: the worked day keeps a day with
 rest however the others are allocated, has none at all, or every worked day it depends on is read.
-Employees with one that is not are read again twice as far back, ahead, or both, at the latest from their
-first recorded work to their last planned work. A day with rest to spare, or days without rest to spare
+Employees with one that is not are followed back, ahead, or both in the same way, at the latest from their
+first recorded work to their last planned work; the rest itself is worked out once, when it is final. A day with rest to spare, or days without rest to spare
 for whoever goes without, end the dependence; a roster where no day has rest settles at once.
 **Definite** when days without a roster can change nothing (tier `exceeded`), else **provisional**
 (`warning`): an open side, or a day without a roster that could be free with rest, or free without and so

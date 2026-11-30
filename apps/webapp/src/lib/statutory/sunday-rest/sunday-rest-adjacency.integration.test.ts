@@ -256,7 +256,8 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		const all = { start: "2026-03-01", endExclusive: "2026-08-03" };
 		// The last Sunday has the Thursday before it alone, so every one gives up the one after it.
 		const findings = [[ADJACENCY, "2026-03-01", false]];
-		expect(await adjacency(week)).toEqual({ reads: 2, subjects: findings });
+		// Followed over days of the year, which were read for its Sundays: work is read once.
+		expect(await adjacency(week)).toEqual({ reads: 1, subjects: findings });
 		expect((await adjacency(all)).subjects).toEqual(findings);
 		// Not worked: the first Sunday keeps the Thursday after it.
 		await admin.query(

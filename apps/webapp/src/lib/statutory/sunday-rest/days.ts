@@ -19,7 +19,6 @@
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
 	compareInstants,
-	comparePlainDates,
 	type Instant,
 	laterInstant,
 	type PlainDate,
@@ -33,6 +32,8 @@ import {
 
 /** A not deleted work period with the offsets captured on its clock-in and clock-out. */
 export interface SundayRestWork {
+	/** Says which records are the same one where they were read twice. */
+	readonly id?: string;
 	readonly start: Instant;
 	/** Null while the clock-in is open. */
 	readonly end: Instant | null;
@@ -87,13 +88,11 @@ export type OrganizationDayStarts = (epochDay: number) => number;
 
 /** `OrganizationDayStarts` that works every day out once; share it between employees. */
 export function organizationDayStarts(timezone: string): OrganizationDayStarts {
-	const epoch = parsePlainDate("1970-01-01");
 	const starts = new Map<number, number>();
 	return (epochDay) => {
 		let start = starts.get(epochDay);
 		if (start === undefined) {
-			start = localDayRange(epoch.add({ days: epochDay }).toString(), timezone).start
-				.epochMilliseconds;
+			start = localDayRange(dateOf(epochDay).toString(), timezone).start.epochMilliseconds;
 			starts.set(epochDay, start);
 		}
 		return start;
@@ -186,6 +185,7 @@ interface OffsetInterval {
 // no time zone rules, and the monitor judges a whole year of work per employee.
 const MILLISECONDS_PER_MINUTE = 60_000;
 const MILLISECONDS_PER_DAY = 1440 * MILLISECONDS_PER_MINUTE;
+const NANOSECONDS_PER_MILLISECOND = BigInt(1_000_000);
 const NANOSECONDS_PER_MINUTE = BigInt(60_000_000_000);
 const NANOSECONDS_PER_DAY = BigInt(1440) * NANOSECONDS_PER_MINUTE;
 
@@ -215,6 +215,19 @@ export function epochDayOf(day: PlainDate): number {
 	return 365 * year + leapDays + dayOfYear - 719_468;
 }
 
+const EPOCH = parsePlainDate("1970-01-01");
+const dates = new Map<number, PlainDate>();
+
+/** The calendar date of `epochDayOf`, worked out once: every employee asks for the same ones. */
+export function dateOf(epochDay: number): PlainDate {
+	let date = dates.get(epochDay);
+	if (!date) {
+		date = EPOCH.add({ days: epochDay });
+		dates.set(epochDay, date);
+	}
+	return date;
+}
+
 /**
  * The event-local days a recorded interval overlaps by a positive amount: day D opens at local
  * midnight of the clock-in's offset and closes at local midnight of D + 1 by the clock-out's.
@@ -242,45 +255,29 @@ function addRecordedDays(
 	return firstDay === null ? null : { firstDay, lastDay };
 }
 
-/** An organization-local day's `[start, endExclusive)` in epoch nanoseconds. */
-interface DayRange {
-	readonly start: bigint;
-	readonly endExclusive: bigint;
-}
-
 /** The organization-local days (the shift's calendar) a planned interval overlaps. */
 function addPlannedDays(
 	interval: { readonly start: Instant; readonly end: Instant },
 	timezone: string,
-	dayRanges: Map<string, DayRange>,
-	into: Set<string>,
+	dayStart: OrganizationDayStarts,
+	into: Set<number>,
 ): { readonly firstDay: number; readonly lastDay: number } | null {
 	const start = interval.start.epochNanoseconds;
 	const end = interval.end.epochNanoseconds;
-	const last = plainDateAt(interval.end, timezone).add({ days: 1 });
-	let firstDay: PlainDate | null = null;
-	let lastDay = last;
+	const opens = (day: number) => BigInt(dayStart(day)) * NANOSECONDS_PER_MILLISECOND;
+	let firstDay: number | null = null;
+	let lastDay = 0;
 	for (
-		let day = plainDateAt(interval.start, timezone).subtract({ days: 1 });
-		comparePlainDates(day, last) <= 0;
-		day = day.add({ days: 1 })
+		let day = epochDayOf(plainDateAt(interval.start, timezone)) - 1;
+		opens(day) < end;
+		day += 1
 	) {
-		const iso = day.toString();
-		let range = dayRanges.get(iso);
-		if (!range) {
-			const local = localDayRange(iso, timezone);
-			range = {
-				start: local.start.epochNanoseconds,
-				endExclusive: local.endExclusive.epochNanoseconds,
-			};
-			dayRanges.set(iso, range);
-		}
-		if (start >= range.endExclusive || end <= range.start) continue;
-		into.add(iso);
+		if (start >= opens(day + 1)) continue;
+		into.add(day);
 		firstDay ??= day;
 		lastDay = day;
 	}
-	return firstDay && { firstDay: epochDayOf(firstDay), lastDay: epochDayOf(lastDay) };
+	return firstDay === null ? null : { firstDay, lastDay };
 }
 
 /**
@@ -371,15 +368,15 @@ export function sundayRestDays(input: {
 		});
 	}
 
-	const plannedDays = new Set<string>();
-	const dayRanges = new Map<string, DayRange>();
+	const dayStart = input.dayStarts ?? organizationDayStarts(timezone);
+	const plannedDays = new Set<number>();
 	for (const shift of input.shifts) {
 		if (compareInstants(shift.end, now) <= 0) continue;
 		// Work already belongs to it: only what is still ahead remains planned.
 		const interval = workedShifts.has(shift)
 			? { start: laterInstant(shift.start, now), end: shift.end }
 			: shift;
-		const overlapped = addPlannedDays(interval, timezone, dayRanges, plannedDays);
+		const overlapped = addPlannedDays(interval, timezone, dayStart, plannedDays);
 		if (!overlapped) continue;
 		intervals.push({
 			...overlapped,
@@ -391,7 +388,6 @@ export function sundayRestDays(input: {
 		});
 	}
 
-	const dayStart = input.dayStarts ?? organizationDayStarts(timezone);
 	const withoutRoster = (epochDay: number) =>
 		epochDay >= today && (epochDay < coveredStart || epochDay >= coveredEnd);
 	const nowMilliseconds = now.epochMilliseconds;
@@ -458,7 +454,7 @@ export function sundayRestDays(input: {
 			const epochDay = epochDayOf(day);
 			if (recordedDays.has(epochDay)) return "worked";
 			if (epochDay < today) return "free";
-			if (plannedDays.has(day.toString())) return "worked";
+			if (plannedDays.has(epochDay)) return "worked";
 			return epochDay >= coveredStart && epochDay < coveredEnd ? "free" : "unknown";
 		},
 	};

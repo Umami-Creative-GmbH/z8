@@ -23,6 +23,8 @@
  * all of them are read, every way their undecided days can turn out is tried.
  */
 
+import { once } from "./once";
+
 /** What a day may turn out to be, as a set: not a replacement day, one without rest, one with rest. */
 export const NO_REPLACEMENT = 1;
 export const WITHOUT_REST = 2;
@@ -55,17 +57,20 @@ export interface RestWindow {
 export type RestOutcome = "adjacent" | "provisional" | "insufficient";
 
 export interface RestAllocation {
-	readonly outcome: RestOutcome;
 	/** Where the outcome needs days read before or after those read; neither: it is settled. */
 	readonly unread: { readonly before: boolean; readonly after: boolean };
 	/** Whether it has rest however many more of the days had it: any shorter rest leaves it too. */
 	readonly certain: boolean;
-	/**
-	 * Of a provisional one: the first undecided day that can change it, and the start of the earliest
-	 * window, of those it depends on, that holds that day. Null where the outcome is the simple matching's,
-	 * which knows what it rests on.
-	 */
-	readonly undecided: { readonly first: number; readonly knownFrom: number } | null;
+	/** What is judged, worked out on first use: it can take every way the undecided days turn out. */
+	readonly judged: () => {
+		readonly outcome: RestOutcome;
+		/**
+		 * Of a provisional one: the first undecided day that can change it, and the start of the earliest
+		 * window, of those it depends on, that holds that day. Null where the outcome is the simple
+		 * matching's, which knows what it rests on.
+		 */
+		readonly undecided: { readonly first: number; readonly knownFrom: number } | null;
+	};
 }
 
 /** By window end, the order of `judgeReplacementDays`. */
@@ -100,58 +105,210 @@ function competing(order: readonly RestWindow[], isDay: (offset: number) => bool
 	return without;
 }
 
+/** Windows as ranges of positions in a list of days: those that depend on each other are tried often. */
+interface PositionedWindows {
+	readonly count: number;
+	readonly first: Int32Array;
+	readonly last: Int32Array;
+}
+
+const NOBODY = -1;
+
 /**
- * The worked days with a replacement day with rest, in the allocation described above. Each step moves
- * the others along to make room (augmenting paths), so nobody once replaced or given rest loses it.
+ * Whether each worked day has a replacement day with rest, in the allocation described above, over `days`
+ * that are each one of the possibilities; the result holds until asked again. Every step moves the others
+ * along to make room (augmenting paths), so nobody once replaced or given rest loses it.
  */
-function allocate(
-	order: readonly RestWindow[],
-	dayAt: ReadonlyMap<number, number>,
-): ReadonlySet<RestWindow> {
-	const holders = new Map<number, RestWindow>();
-	const days = new Map<RestWindow, number>();
-	const withRest = new Set<RestWindow>();
-	const place = (from: RestWindow): boolean => {
-		const through = new Map<number, RestWindow>();
-		const queue = [from];
-		for (const window of queue) {
-			for (let offset = window.start; offset <= window.last; offset += 1) {
-				const day = dayAt.get(offset) ?? NO_REPLACEMENT;
-				if (day === NO_REPLACEMENT || through.has(offset)) continue;
-				if (day === WITHOUT_REST && withRest.has(window)) continue;
-				through.set(offset, window);
-				const holder = holders.get(offset);
-				if (holder) {
-					queue.push(holder);
+function allocator({ count, first, last }: PositionedWindows, days: Uint8Array): () => Uint8Array {
+	const holders = new Int32Array(days.length);
+	const dayOf = new Int32Array(count);
+	const withRest = new Uint8Array(count);
+	// Through whom each day was reached, in which search.
+	const through = new Int32Array(days.length);
+	const reachedIn = new Int32Array(days.length);
+	const queue = new Int32Array(count);
+	let search = 0;
+	const place = (from: number): boolean => {
+		search += 1;
+		queue[0] = from;
+		let queued = 1;
+		for (let next = 0; next < queued; next += 1) {
+			const window = queue[next] as number;
+			const end = last[window] as number;
+			for (let day = first[window] as number; day <= end; day += 1) {
+				const kind = days[day];
+				if (kind === NO_REPLACEMENT || reachedIn[day] === search) continue;
+				if (kind === WITHOUT_REST && withRest[window]) continue;
+				reachedIn[day] = search;
+				through[day] = window;
+				const holder = holders[day] as number;
+				if (holder !== NOBODY) {
+					queue[queued] = holder;
+					queued += 1;
 					continue;
 				}
 				// Every window along the way takes the day the next one gives up.
-				let taken = offset;
-				for (;;) {
-					const taker = through.get(taken) as RestWindow;
-					const left = days.get(taker);
-					holders.set(taken, taker);
-					days.set(taker, taken);
+				for (let taken = day; ;) {
+					const taker = through[taken] as number;
+					const left = dayOf[taker] as number;
+					holders[taken] = taker;
+					dayOf[taker] = taken;
 					if (taker === from) return true;
-					taken = left as number;
+					taken = left;
 				}
 			}
 		}
 		return false;
 	};
-	const replaced = order.filter(place);
-	for (const window of replaced) {
-		const day = days.get(window) as number;
-		withRest.add(window);
-		if (dayAt.get(day) === WITH_REST) continue;
-		days.delete(window);
-		holders.delete(day);
-		if (place(window)) continue;
-		withRest.delete(window);
-		days.set(window, day);
-		holders.set(day, window);
-	}
-	return withRest;
+	return () => {
+		holders.fill(NOBODY);
+		dayOf.fill(NOBODY);
+		withRest.fill(0);
+		for (let window = 0; window < count; window += 1) place(window);
+		for (let window = 0; window < count; window += 1) {
+			const day = dayOf[window] as number;
+			if (day === NOBODY) continue;
+			withRest[window] = 1;
+			if (days[day] === WITH_REST) continue;
+			dayOf[window] = NOBODY;
+			holders[day] = NOBODY;
+			if (place(window)) continue;
+			withRest[window] = 0;
+			dayOf[window] = day;
+			holders[day] = window;
+		}
+		return withRest;
+	};
+}
+
+/** Worked days that depend on each other, in order, with the days between them. */
+interface Dependencies {
+	readonly windows: readonly RestWindow[];
+	/** The days that can turn out several ways, in order. */
+	readonly undecided: () => readonly UndecidedDay[];
+	/** Whether a worked day has rest, for each way they turn out; null where those are too many. */
+	readonly withRest: () => ((window: RestWindow) => boolean[]) | null;
+	/** Whether a worked day has rest however they turn out; null where that is not certain. */
+	readonly certainly: (window: RestWindow) => boolean | null;
+}
+
+interface UndecidedDay {
+	readonly offset: number;
+	readonly each: readonly number[];
+}
+
+function dependenciesOf(
+	windows: readonly RestWindow[],
+	possibilitiesOn: (offset: number) => number,
+): Dependencies {
+	const found = once(() => {
+		const offsets = new Set<number>();
+		for (const { start, last } of windows) {
+			for (let offset = start; offset <= last; offset += 1) offsets.add(offset);
+		}
+		const inOrder = [...offsets].sort((a, b) => a - b);
+		const positions = new Map(inOrder.map((offset, position) => [offset, position]));
+		const positionsOf = (offsetOf: (window: RestWindow) => number) =>
+			Int32Array.from(windows, (window) => positions.get(offsetOf(window)) as number);
+		const masks = inOrder.map(possibilitiesOn);
+		const days = Uint8Array.from(masks);
+		const positioned = {
+			count: windows.length,
+			first: positionsOf(({ start }) => start),
+			last: positionsOf(({ last }) => last),
+		};
+		return {
+			days,
+			allocate: allocator(positioned, days),
+			undecided: inOrder.flatMap((offset, position) => {
+				const each = POSSIBILITIES.filter((day) => day & (masks[position] as number));
+				return each.length > 1 ? [{ offset, position, each }] : [];
+			}),
+			indexes: new Map(windows.map((window, index) => [window, index])),
+		};
+	});
+	/**
+	 * Asks `then` for every way `some` of them turn out, the two ends first, until it says no. False where
+	 * it does, null where those are too many.
+	 */
+	const everyWay = (
+		some: ReturnType<typeof found>["undecided"],
+		then: (way: number) => boolean,
+	): boolean | null => {
+		const { days } = found();
+		const ways = some.reduce((product, { each }) => product * each.length, 1);
+		if (ways > MAX_TRIED || ways * windows.length > MAX_PLACED) return null;
+		for (let tried = 0; tried < ways; tried += 1) {
+			const way = tried === 0 ? 0 : tried === 1 ? ways - 1 : tried - 1;
+			let rest = way;
+			for (const { position, each } of some) {
+				days[position] = each[rest % each.length] as number;
+				rest = Math.floor(rest / each.length);
+			}
+			if (!then(way)) return false;
+		}
+		return true;
+	};
+	const withRest = once(() => {
+		const { allocate, undecided, indexes } = found();
+		const rested: Uint8Array[] = [];
+		const all = everyWay(undecided, (way) => {
+			rested[way] = allocate().slice();
+			return true;
+		});
+		if (!all) return null;
+		return (window: RestWindow) => {
+			const index = indexes.get(window) as number;
+			return rested.map((each) => each[index] === 1);
+		};
+	});
+	/** For the worked days of `asked`, with `upTo` of the undecided days up to their window's end. */
+	const certainOf = (upTo: number, asked: readonly number[]): ReadonlyMap<number, boolean> => {
+		const { allocate, days, undecided } = found();
+		const after = undecided.slice(upTo);
+		/** Who has rest, and how many of those before each have, with an end of the days after. */
+		const at = (end: 0 | -1) => {
+			for (const { position, each } of after) days[position] = each.at(end) as number;
+			const rest = allocate().slice();
+			let count = 0;
+			const before = Array.from(rest, (each) => {
+				count += each;
+				return count - each;
+			});
+			return { rest, before };
+		};
+		let certain = new Map<number, boolean>();
+		const all = everyWay(undecided.slice(0, upTo), (way) => {
+			const least = at(0);
+			const most = at(-1);
+			if (way === 0) certain = new Map(asked.map((index) => [index, least.rest[index] === 1]));
+			for (const [index, rest] of certain) {
+				const agreed =
+					(least.rest[index] === 1) === rest &&
+					(most.rest[index] === 1) === rest &&
+					least.before[index] === most.before[index];
+				if (!agreed) certain.delete(index);
+			}
+			return certain.size > 0;
+		});
+		return all ? certain : new Map();
+	};
+	// Those with as many undecided days up to their window's end are tried together.
+	const shared = new Map<number, ReadonlyMap<number, boolean>>();
+	const certainly = (window: RestWindow): boolean | null => {
+		const { undecided, indexes } = found();
+		const daysUpTo = ({ last }: RestWindow) =>
+			undecided.filter(({ offset }) => offset <= last).length;
+		const upTo = daysUpTo(window);
+		let certain = shared.get(upTo);
+		if (!certain) {
+			const asked = windows.flatMap((each, index) => (daysUpTo(each) === upTo ? [index] : []));
+			certain = certainOf(upTo, asked);
+			shared.set(upTo, certain);
+		}
+		return certain.get(indexes.get(window) as number) ?? null;
+	};
+	return { windows, undecided: () => found().undecided, withRest, certainly };
 }
 
 /**
@@ -196,58 +353,6 @@ export function restAllocations(input: {
 		return { bound, holding };
 	});
 
-	/** The undecided days of `windows`, in order, and who has rest for each way they turn out. */
-	const daysOf = (windows: readonly RestWindow[]) => {
-		const offsets = new Set<number>();
-		for (const { start, last } of windows) {
-			for (let offset = start; offset <= last; offset += 1) offsets.add(offset);
-		}
-		const days = new Map([...offsets].map((offset) => [offset, possibilitiesOn(offset)]));
-		const undecided = [...days]
-			.map(([offset, mask]) => ({ offset, each: POSSIBILITIES.filter((day) => day & mask) }))
-			.filter(({ each }) => each.length > 1)
-			.sort((a, b) => a.offset - b.offset);
-		/** What `then` finds for every way `some` of them turn out; null where those are too many. */
-		const everyWay = <T>(some: typeof undecided, then: () => T): T[] | null => {
-			const ways = some.reduce((product, { each }) => product * each.length, 1);
-			if (ways > MAX_TRIED || ways * windows.length > MAX_PLACED) return null;
-			return Array.from({ length: ways }, (_, way) => {
-				let rest = way;
-				for (const { offset, each } of some) {
-					days.set(offset, each[rest % each.length] as number);
-					rest = Math.floor(rest / each.length);
-				}
-				return then();
-			});
-		};
-		const withRest = once(() => everyWay(undecided, () => allocate(windows, days)));
-		/** Whether `window` has rest however they turn out; null where that is not certain. */
-		const certainly = (window: RestWindow): boolean | null => {
-			const before = windows.slice(0, windows.indexOf(window));
-			const after = undecided.filter(({ offset }) => offset > window.last);
-			const at = (end: 0 | -1) => {
-				for (const { offset, each } of after) days.set(offset, each.at(end) as number);
-				const rested = allocate(windows, days);
-				return {
-					rest: rested.has(window),
-					count: before.filter((each) => rested.has(each)).length,
-				};
-			};
-			const ways = everyWay(
-				undecided.filter(({ offset }) => offset <= window.last),
-				() => ({ least: at(0), most: at(-1) }),
-			);
-			const rest = ways?.[0]?.least.rest;
-			const agreed = ways?.every(
-				({ least, most }) =>
-					least.rest === rest && most.rest === rest && least.count === most.count,
-			);
-			return agreed && rest !== undefined ? rest : null;
-		};
-		return { windows, undecided, withRest, certainly };
-	};
-
-	type Dependencies = ReturnType<typeof daysOf>;
 	// By the day nobody costs rest from, then by worked day: those that depend on each other share theirs.
 	const dependencies = new Map<number, Map<RestWindow, Dependencies>>();
 	/** What `window` depends on: whoever shares a day with it that could matter, and so on. */
@@ -278,7 +383,7 @@ export function restAllocations(input: {
 				}
 			}
 		}
-		const depends = daysOf([...found].sort(byEnd));
+		const depends = dependenciesOf([...found].sort(byEnd), possibilitiesOn);
 		for (const each of found) upTo.set(each, depends);
 		return depends;
 	};
@@ -287,13 +392,12 @@ export function restAllocations(input: {
 		const window = byIndex.get(index) as RestWindow;
 		const of = (
 			outcome: RestOutcome,
-			more: Partial<Omit<RestAllocation, "outcome">> = {},
+			more: Partial<Omit<RestAllocation, "judged">> = {},
 		): RestAllocation => ({
-			outcome,
 			unread: settled,
 			certain: false,
-			undecided: null,
 			...more,
+			judged: () => ({ outcome, undecided: null }),
 		});
 		if (!mayGoWithout.has(window)) return of("adjacent", { certain: true });
 		let held = 0;
@@ -305,7 +409,8 @@ export function restAllocations(input: {
 
 		const { bound } = links();
 		const matched = simple(index);
-		const { windows: depends, ...days } = dependsOn(window);
+		const dependencies = dependsOn(window);
+		const { windows: depends } = dependencies;
 		if (!bound.has(window)) {
 			const lostTo = (each: RestWindow) => bound.has(each) && positionOf(each) > positionOf(window);
 			if (!depends.some(lostTo)) {
@@ -319,42 +424,43 @@ export function restAllocations(input: {
 			after: depends.some(({ last }) => last >= read.endExclusive),
 		};
 		if (unread.before || unread.after) return of(matched.outcome, { unread });
-
-		const { undecided } = days;
-		let first = undecided[0]?.offset ?? window.start;
-		const has = days.withRest()?.map((rested) => rested.has(window));
-		if (has) {
-			if (has.every((each) => each === has[0])) {
-				return of(has[0] ? "adjacent" : "insufficient");
-			}
-			// The first undecided day that changes it while the others stay as they are.
-			let step = 1;
-			for (const { offset, each } of undecided) {
-				const size = step;
-				const decides = has.some(
-					(rest, way) => Math.floor(way / size) % each.length > 0 && rest !== has[way - size],
-				);
-				if (decides) {
-					first = offset;
-					break;
-				}
-				step *= each.length;
-			}
-		} else {
-			const rest = days.certainly(window);
-			if (rest !== null) return of(rest ? "adjacent" : "insufficient");
-		}
-		const knownFrom = depends
-			.filter(({ start, last }) => start <= first && first <= last)
-			.reduce((earliest, { start }) => Math.min(earliest, start), first);
-		return of("provisional", { undecided: { first, knownFrom } });
+		return { unread, certain: false, judged: once(() => judgeOf(window, dependencies)) };
 	};
 }
 
-function once<T>(make: () => T): () => T {
-	let made: { readonly value: T } | undefined;
-	return () => {
-		made ??= { value: make() };
-		return made.value;
-	};
+/** The rest of `window` over every way the undecided days of those it depends on can turn out. */
+function judgeOf(
+	window: RestWindow,
+	dependencies: Dependencies,
+): ReturnType<RestAllocation["judged"]> {
+	const { windows, undecided, withRest, certainly } = dependencies;
+	const definite = (rest: boolean) => ({
+		outcome: rest ? ("adjacent" as const) : ("insufficient" as const),
+		undecided: null,
+	});
+	let first = undecided()[0]?.offset ?? window.start;
+	const has = withRest()?.(window);
+	if (has) {
+		if (has.every((each) => each === has[0])) return definite(has[0] as boolean);
+		// The first undecided day that changes it while the others stay as they are.
+		let step = 1;
+		for (const { offset, each } of undecided()) {
+			const size = step;
+			const decides = has.some(
+				(rest, way) => Math.floor(way / size) % each.length > 0 && rest !== has[way - size],
+			);
+			if (decides) {
+				first = offset;
+				break;
+			}
+			step *= each.length;
+		}
+	} else {
+		const rest = certainly(window);
+		if (rest !== null) return definite(rest);
+	}
+	const knownFrom = windows
+		.filter(({ start, last }) => start <= first && first <= last)
+		.reduce((earliest, { start }) => Math.min(earliest, start), first);
+	return { outcome: "provisional", undecided: { first, knownFrom } };
 }

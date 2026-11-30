@@ -15,7 +15,8 @@
  * unknown, counts as an unknown day, and a worked day matched only with those is provisional.
  */
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import { epochDayOf, type RestSide, type SundayRestDays } from "./days";
+import { dateOf, epochDayOf, type RestSide, type SundayRestDays } from "./days";
+import { once } from "./once";
 import {
 	judgeReplacementDays,
 	type ReplacementDayFacts,
@@ -49,7 +50,10 @@ export interface ReplacementRestDay {
 export type ReplacementRestMinutes = number | "running" | null;
 
 export interface ReplacementRestJudgement extends ReplacementObligation {
-	/** Whether it has a replacement day with adjacent rest: yes, no, or only if undecided days allow. */
+	/**
+	 * Whether it has a replacement day with adjacent rest: yes, no, or only if undecided days allow. Like
+	 * `evidence` worked out when asked for: whether it is settled and certain is known without.
+	 */
 	readonly outcome: RestOutcome;
 	/** Whether the outcome and the evidence hold whatever was worked on days not read. */
 	readonly outcomeSettled: boolean;
@@ -230,14 +234,14 @@ export function judgeReplacementRest(
 		);
 	};
 	const evidenceOf = (
-		allocation: RestAllocation,
-		{ evidence, window }: ReplacementJudgement,
+		allocation: ReturnType<RestAllocation["judged"]>,
+		matched: ReplacementJudgement,
 	): ReplacementJudgement["evidence"] => {
-		if (allocation.outcome !== "provisional") return window;
+		if (allocation.outcome !== "provisional") return matched.window;
 		const { undecided } = allocation;
-		const from = undecided ? dateOf(undecided.knownFrom).toString() : evidence.start;
+		const from = undecided ? dateOf(undecided.knownFrom).toString() : matched.evidence.start;
 		const endExclusive = firstWithoutRoster(
-			undecided ? dateOf(undecided.first) : parsePlainDate(evidence.endExclusive),
+			undecided ? dateOf(undecided.first) : parsePlainDate(matched.evidence.endExclusive),
 		).toString();
 		return { start: from < endExclusive ? from : endExclusive, endExclusive };
 	};
@@ -277,28 +281,36 @@ export function judgeReplacementRest(
 			return {
 				...common,
 				outcome: REST_OUTCOME[matched.outcome],
-				outcomeSettled: matched.outcomeSettled,
-				unread: { before: !matched.outcomeSettled, after: false },
+				get outcomeSettled() {
+					return matched.outcomeSettled;
+				},
+				get unread() {
+					return { before: !matched.outcomeSettled, after: false };
+				},
 				certain: false,
-				evidence: matched.evidence,
+				get evidence() {
+					return matched.evidence;
+				},
 			};
 		}
-		const { unread: needed, certain } = allocated(index);
+		const allocation = allocated(index);
+		const { unread: needed, certain } = allocation;
 		const outcomeSettled = !needed.before && !needed.after;
-		const allocation = outcomeSettled ? allocated(index) : allocatedOfRead(index);
+		const judged = once(() => (outcomeSettled ? allocation : allocatedOfRead(index)).judged());
 		return {
 			...common,
-			outcome: allocation.outcome,
+			get outcome() {
+				return judged().outcome;
+			},
 			outcomeSettled,
 			unread: needed,
 			certain,
-			evidence: evidenceOf(allocation, matched),
+			get evidence() {
+				return evidenceOf(judged(), matched);
+			},
 		};
 	});
 }
-
-const EPOCH = parsePlainDate("1970-01-01");
-const dateOf = (epochDay: number) => EPOCH.add({ days: epochDay });
 
 /** A worked day's match among the days with rest, as its rest. */
 const REST_OUTCOME = {

@@ -610,7 +610,7 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			);
 			return reads();
 		};
-		// Batched over the employees: the year 2026, then twice as far back, where the chain starts.
+		// Batched over the employees: the year 2026, then the days before, to where the chain starts.
 		expect(await workReads([one], [one])).toBe(2);
 		expect(await workReads(chained, chained)).toBe(2);
 

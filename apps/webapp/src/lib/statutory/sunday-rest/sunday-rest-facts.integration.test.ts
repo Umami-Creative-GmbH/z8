@@ -13,7 +13,7 @@ import {
 } from "@/test/statutory-fixtures";
 import { loadHolidayDateKeys } from "../holiday-days";
 import { localInstant, youthSeed } from "../youth/testing/youth-seed";
-import { loadSundayRestFacts } from "./facts";
+import { loadSundayRestFacts, mergeSundayRestFacts, type SundayRestFacts } from "./facts";
 import { sundayRestSeed } from "./testing/sunday-rest-seed";
 
 describe("Sunday rest work reads (PostgreSQL)", () => {
@@ -172,5 +172,77 @@ describe("Sunday rest work reads (PostgreSQL)", () => {
 			"2026-03-12",
 			"2026-03-13",
 		]);
+	});
+
+	it("reads the same in parts as at once, each record once, for who turns 18 in between too", async () => {
+		const org = await fx.organization("a");
+		const owner = await fx.user("owner");
+		const worker = await fx.employee(org, "worker");
+		const young = await fx.employee(org, "young", { birthday: "2008-06-01" });
+		const subareaId = await seed.subarea(org, owner);
+		for (const date of ["2025-05-01", "2026-05-01"]) await rest.holiday(org, owner, date);
+		for (const who of [worker, young]) {
+			for (const date of ["2025-03-02", "2025-12-30", "2026-01-02", "2026-03-01"]) {
+				await seed.work(org, who, date, "10:00", 240);
+			}
+			// Over the turn of the year, and one still running from before it.
+			await seed.work(org, who, "2025-12-31", "20:00", 480);
+			await seed.openWork(org, who, "2025-11-10", "08:00");
+			for (const date of ["2025-12-31", "2026-01-01", "2026-02-01"]) {
+				await seed.shift(org, who, {
+					subareaId,
+					creatorUserId: owner.userId,
+					date,
+					startTime: "09:00",
+					endTime: "12:00",
+					status: "published",
+				});
+			}
+			await rest.absence(org, who, {
+				type: "unpaid",
+				startDate: "2025-12-27",
+				endDate: "2026-01-05",
+			});
+		}
+		const employeeIds = [worker.employeeId, young.employeeId].sort();
+		const read = (from: string, until: string, contractDates: readonly string[]) =>
+			loadSundayRestFacts(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				employeeIds,
+				from,
+				until,
+				judgedUntil: "2027-01-01",
+				contractDates,
+				shiftStatuses: ["published"],
+			});
+		const comparable = (facts: SundayRestFacts) => ({
+			employeeIds: facts.employeeIds,
+			...Object.fromEntries(
+				employeeIds.map((employeeId) => [
+					employeeId,
+					{
+						work: facts.workByEmployee
+							.get(employeeId)
+							?.map(({ id }) => id)
+							.toSorted(),
+						shifts: facts.shiftsByEmployee.get(employeeId)?.map(({ id }) => id),
+						holidays: [...(facts.publicHolidaysByEmployee.get(employeeId) ?? [])].sort(),
+						absences: [...(facts.absenceDaysByEmployee.get(employeeId) ?? [])].sort(),
+						contracts: [...(facts.contracts.get(employeeId)?.keys() ?? [])].sort(),
+					},
+				]),
+			),
+		});
+		const whole = comparable(await read("2025-01-01", "2027-01-01", ["2025-03-02", "2026-03-01"]));
+		expect(whole).toMatchObject({
+			employeeIds,
+			[young.employeeId]: { work: { length: 6 }, shifts: { length: 3 }, absences: { length: 10 } },
+		});
+		const parts = await mergeSundayRestFacts(employeeIds, [
+			await read("2025-01-01", "2026-01-01", ["2025-03-02"]),
+			await read("2026-01-01", "2027-01-01", ["2026-03-01"]),
+		]);
+		expect(comparable(parts)).toEqual(whole);
 	});
 });
