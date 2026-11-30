@@ -54,7 +54,8 @@ export interface ReplacementRestJudgement extends ReplacementObligation {
 	readonly evidence: ReplacementJudgement["evidence"];
 	/**
 	 * Every free day of its window that could replace it, in order, whether or not another worked day
-	 * takes it. Outside the days read nothing is listed.
+	 * takes it, and the days without a roster that have no rest even when free. Outside the days read
+	 * nothing is listed.
 	 */
 	readonly days: () => readonly ReplacementRestDay[];
 }
@@ -77,6 +78,11 @@ function sideMinutes(side: RestSide, requiredMinutes: number): ReplacementRestMi
 		case "short":
 			return side.open ? "running" : Math.floor((side.milliseconds ?? 0) / MILLISECONDS_PER_MINUTE);
 	}
+}
+
+/** Whether a listed day has the rest on either side: another worked day takes it. */
+export function hasAdjacentRest(day: ReplacementRestDay): boolean {
+	return day.before === day.requiredMinutes || day.after === day.requiredMinutes;
 }
 
 /** Whether a day may replace a worked day at all, as far as it is known. */
@@ -155,10 +161,17 @@ export function judgeReplacementRest(
 			day = day.add({ days: 1 })
 		) {
 			const facts = dayOn(day);
-			if (facts?.status !== "free" || !couldReplace(day, facts)) continue;
+			if (!facts || !couldReplace(day, facts)) continue;
 			const requiredMinutes = requiredOn(day);
 			if (requiredMinutes === null) continue;
 			const rest = restBeside(day);
+			if (
+				facts.status === "unknown" &&
+				(sideHolds(rest.before, requiredMinutes) !== "short" ||
+					sideHolds(rest.after, requiredMinutes) !== "short")
+			) {
+				continue;
+			}
 			days.push({
 				date: day.toString(),
 				requiredMinutes,

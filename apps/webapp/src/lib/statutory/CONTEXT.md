@@ -575,11 +575,13 @@ organizational reasons may allow it, and Z8 knows them only once documented. A w
 replacement is itself missing or provisional has that finding only.
 The acknowledgement (`arbzg_sunday_rest_review` on this finding kind) records the employer's technical or
 organizational reason for this finding alone: it supplies no replacement day and leaves a missing one
-open. Its fingerprint covers the worked day, the outcome and every free day that could replace it with
-the rest needed and the whole minutes on either side (at most those needed; `running` while a running
-clock-in keeps it short), so another replacement day, another rest or another policy length makes it
-stale, and so does any other free day of the window that appears or changes: the matched day alone would
-need the whole history, and could leave a reason current for a day nobody reviewed.
+open. Its fingerprint covers the worked day, the outcome and every day without adjacent rest that could replace
+it, with the rest needed and the whole minutes on either side (at most those needed; `running` while a
+running clock-in keeps it short), so another replacement day, another rest or another policy length makes
+it stale, and so does any other such day of the window that appears or changes: the matched day alone
+would need the whole history, and could leave a reason current for a day nobody reviewed. A day without a
+roster that has no rest either way counts like a free one, so a definite finding and its review are the
+same whatever days are judged.
 _Avoid_: daily totals, adding both sides up, the matched day as the designated one
 
 **§ 12 collective arrangement** (#2125):

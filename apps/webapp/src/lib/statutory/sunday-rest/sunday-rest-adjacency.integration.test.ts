@@ -452,6 +452,54 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		}
 	});
 
+	it("keeps a review current in Scheduling whichever days it judges", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const subareaId = await seed.subarea(org, planner);
+		const now = localInstant("2026-11-12", "09:00", org.timezone);
+		// Tuesday the 10th was free, and Friday the 20th will be: neither has rest beside it.
+		await workWindow(org, worker, ["2026-11-10"], "2026-11-12");
+		for (let day = parsePlainDate("2026-11-12"); day.toString() < "2026-11-29";) {
+			const date = day.toString();
+			if (date !== "2026-11-20" && date !== "2026-11-22") {
+				await seed.shift(org, worker, {
+					subareaId,
+					creatorUserId: planner.userId,
+					date,
+					startTime: "10:00",
+					endTime: "20:00",
+					status: "published",
+				});
+			}
+			day = day.add({ days: 1 });
+		}
+		const [finding] = await review(org, now);
+		if (!finding) throw new Error("no finding");
+		expect(
+			sundayRestReplacementRestDaysOf(finding).map(({ date, before, after }) => [
+				date,
+				before,
+				after,
+			]),
+		).toEqual([
+			["2026-11-10", 240, 600],
+			["2026-11-20", 240, 600],
+		]);
+		await acknowledge(org, hr, finding, { now });
+		// A schedule of one week leaves the 20th without a roster: planned around, it has no rest either way.
+		for (const window of [WINDOW, { start: "2026-11-09", endExclusive: "2026-11-16" }]) {
+			expect(
+				(await scheduled(org, [worker], { now, window })).map((each) => [
+					each.statutoryKind,
+					each.provisional,
+					each.acknowledgementStatus,
+				]),
+			).toEqual([[ADJACENCY, false, "current"]]);
+		}
+	});
+
 	it("leaves minors, External Contractors and company holidays alone, and judges a worked public holiday", async () => {
 		const org = await fx.organization("a");
 		const owner = await fx.user("owner");

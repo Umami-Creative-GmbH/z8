@@ -55,6 +55,7 @@ import { loadStatutoryThresholds, type StatutoryThresholdTable } from "../thresh
 import { isMinorOn } from "../youth/age";
 import {
 	couldReplace,
+	hasAdjacentRest,
 	judgeReplacementRest,
 	type ReplacementRestDay,
 	type ReplacementRestJudgement,
@@ -466,15 +467,16 @@ function replacementRestFinding(
 				replacementDays,
 			},
 		},
-		// What the decision rests on: the worked day and every free day that could replace it, with the
-		// rest on either side and the rest needed. Another replacement day or another rest is another
-		// decision; rest beyond what is needed and days that cannot replace it change nothing.
+		// What the decision rests on: the worked day and every day without rest that could replace it, with
+		// the rest on either side and the rest needed. Another replacement day or another rest is another
+		// decision. Days with rest are taken by other worked days, and days without a roster that have none
+		// count like free ones: a definite finding is the same whatever days a schedule judges.
 		inputFingerprint: statutoryInputFingerprint({
 			kind,
 			employeeId: base.employeeId,
 			worked: subjectKey,
 			outcome: rest.outcome,
-			replacementDays,
+			replacementDays: days.filter((day) => !hasAdjacentRest(day)).map(restDayFact),
 		}),
 		acknowledgementKind: "arbzg_sunday_rest_review",
 		provisional,
