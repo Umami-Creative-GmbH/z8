@@ -243,6 +243,8 @@ export async function loadProratedVacationAllowances(
 		policies?: ReadonlyMap<string, ProrationPolicy>;
 		overrides?: Map<string, EmployeeVacationOverride>;
 		employeeEmploymentStartDateOverrides?: ReadonlyMap<string, string>;
+		/** The date an accrual policy's statutory floor is entitled on (#2136); the year's end when absent. */
+		asOf?: PlainDate;
 	},
 ): Promise<Map<string, ProratedAllowance>> {
 	const employeeIds = [...new Set(input.employeeIds)];
@@ -309,6 +311,7 @@ export async function loadProratedVacationAllowances(
 				wasContractor: employee.wasContractor,
 				birthday: employee.birthday,
 				year,
+				...(input.asOf ? { asOf: input.asOf } : {}),
 			}),
 		);
 	}
