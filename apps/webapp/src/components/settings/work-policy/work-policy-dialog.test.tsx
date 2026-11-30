@@ -222,7 +222,7 @@ describe("WorkPolicyDialog", () => {
 		expect(latest).toMatchObject({ monday: null, tuesday: "09:30", saturday: null });
 	});
 
-	it("loads all 7 ArbZG regulation fields and preserves them when saving an unrelated name change", async () => {
+	it("loads all 7 ArbZG regulation fields and leaves them out when saving an unrelated name change", async () => {
 		vi.mocked(updateWorkPolicy).mockClear();
 		vi.mocked(updateWorkPolicy).mockResolvedValue({ success: true, data: undefined } as never);
 		const arbzgPolicy = {
@@ -270,15 +270,9 @@ describe("WorkPolicyDialog", () => {
 
 		await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
 		const [{ data: submitted }] = vi.mocked(updateWorkPolicy).mock.calls[0];
-		expect(submitted.name).toBe("Retail 38h Renamed");
-		expect(submitted.regulation).toMatchObject({
-			minRestPeriodMinutes: 690,
-			restPeriodEnforcement: "block",
-			overtimeDailyThresholdMinutes: 510,
-			overtimeWeeklyThresholdMinutes: 2310,
-			overtimeMonthlyThresholdMinutes: 10200,
-			alertBeforeLimitMinutes: 45,
-			alertThresholdPercent: 90,
+		expect(submitted).toEqual({
+			name: "Retail 38h Renamed",
+			description: "Retail operations policy",
 		});
 	});
 
@@ -410,15 +404,39 @@ describe("WorkPolicyDialog", () => {
 			expect(updateWorkPolicy).not.toHaveBeenCalled();
 		});
 
-		it("keeps the arrangement when only the name changes, without a new version", async () => {
-			renderDialog(arrangedPolicy);
-			fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ward" } });
+		it.each([
+			["on", true],
+			["off", false],
+		])(
+			"sends only name and description when no rule changes, with versioning %s",
+			async (_label, versioning) => {
+				// Every section enabled: any of them, or a flag, would publish a version today.
+				renderDialog({ ...arrangedPolicy, presenceEnabled: true }, versioning);
+				fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ward" } });
+				fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Renamed" } });
+				save();
+				await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
+				expect(vi.mocked(updateWorkPolicy).mock.calls[0]?.[0]).toEqual({
+					policyId: "policy-1",
+					data: { name: "Ward", description: "Renamed" },
+				});
+				expect(publishWorkPolicyVersion).not.toHaveBeenCalled();
+			},
+		);
+
+		it("saves a rule change in full with versioning off", async () => {
+			renderDialog(arrangedPolicy, false);
+			fireEvent.change(await screen.findByLabelText("Agreed free Sundays"), {
+				target: { value: "12" },
+			});
 			save();
 			await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
-			expect(
-				vi.mocked(updateWorkPolicy).mock.calls[0]?.[0].data.regulation?.collectiveArrangement,
-			).toEqual(arrangement);
-			expect(publishWorkPolicyVersion).not.toHaveBeenCalled();
+			expect(vi.mocked(updateWorkPolicy).mock.calls[0]?.[0].data).toMatchObject({
+				scheduleEnabled: true,
+				regulationEnabled: true,
+				schedule: { hoursPerCycle: "38" },
+				regulation: { collectiveArrangement: { ...arrangement, minFreeSundays: 12 } },
+			});
 		});
 
 		it("drops the window with another holiday rule, and the arrangement when switched off", async () => {

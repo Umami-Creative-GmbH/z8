@@ -373,7 +373,11 @@ function useWorkPolicyForm({
 					data: input,
 				});
 			} else if (isEditing) {
-				updateMutation.mutate(input);
+				// The form holds the version with the latest effective date, which may be a future one, so
+				// a metadata-only edit sends no rules: any of them would publish that version today.
+				updateMutation.mutate(
+					metadataOnly ? { name: input.name, description: input.description } : input,
+				);
 			} else {
 				createMutation.mutate(input);
 			}
