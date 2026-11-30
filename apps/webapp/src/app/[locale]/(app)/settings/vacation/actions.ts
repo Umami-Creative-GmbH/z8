@@ -34,6 +34,10 @@ import {
 	type ManualVacationAdjustment,
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
+import {
+	loadStatutoryFloorPreview,
+	type StatutoryFloorPreview,
+} from "@/lib/absences/statutory-floor-preview";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -527,6 +531,8 @@ export const getEmployeesWithAllowances = organizationAction(
 						employeeIds: visible.map((employeeRecord) => employeeRecord.id),
 						year,
 						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
+						// HR's page: keeps the "youth minimum not assessed" note (#2137).
+						hrNotes: true,
 					});
 				// Someone who was only an External Contractor that year has no vacation (#1996).
 				return visible.flatMap((employeeRecord) => {
@@ -1171,6 +1177,29 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 		}),
 );
 
+/**
+ * The statutory floor an employee's custom allowance would have for a year under the selected
+ * vacation policy (#2137), so the edit page warns before an assignment and a custom allowance are
+ * saved together. Null policy previews the company default. Null when the policy is unknown.
+ */
+export const getStatutoryFloorPreview = organizationAction(
+	{
+		name: "vacation.statutoryFloorPreview",
+		requires: "scopedManager",
+		schema: employeeYearSchema.extend({ policyId: z.string().min(1).nullable() }),
+	},
+	({ actor, organizationId, input: { employeeId, year, policyId } }) =>
+		Effect.gen(function* () {
+			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "read");
+			const dbService = yield* DatabaseService;
+			return yield* dbService.query(
+				"getStatutoryFloorPreview",
+				(): Promise<StatutoryFloorPreview | null> =>
+					loadStatutoryFloorPreview(dbService.db, { organizationId, employeeId, year, policyId }),
+			);
+		}),
+);
+
 export type EmployeeVacationBalanceView = {
 	/** Organization calendar zone for reviewing the stored carryover expiry. */
 	timezone: string;
@@ -1207,6 +1236,8 @@ export const getEmployeeVacationBalance = organizationAction(
 						employeeIds: [employeeId],
 						year,
 						timezone,
+						// HR's page: keeps the "youth minimum not assessed" note (#2137).
+						hrNotes: true,
 					});
 					const policy = policies.get(employeeId);
 					return {

@@ -1,13 +1,22 @@
 /**
- * #2137: the shared balance store reads a minor's custom allowance floored at the youth minimum
- * (§ 19 Abs. 2 JArbSchG) without rewriting it, and marks a missing birthday as "not assessed" for
- * HR, against PostgreSQL, under a German-designated policy behind the rollout gate.
+ * #2137: the shared balance store reads a custom allowance floored at the statutory floor (the
+ * youth minimum, or the policy's statutory minimum) without rewriting it, and marks a missing
+ * birthday as "not assessed" only for HR: the settings/vacation pages and an admin's Team
+ * Absences. The employee's own balance and a manager's rows never carry it. Against PostgreSQL
+ * under a German-designated policy behind the rollout gate; only the session is replaced.
  *
  * Local contract: pnpm --filter webapp test:integration
  */
 
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LifecycleDatabaseFixture } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+
+vi.setConfig({ testTimeout: 60_000 });
+
+const harness = vi.hoisted(() => ({
+	userId: null as string | null,
+	organizationId: null as string | null,
+}));
 
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
@@ -16,8 +25,26 @@ vi.mock("next/server", async (original) =>
 vi.mock("next/cache", async (original) =>
 	(await import("@/test/integration-harness")).nextCache(original),
 );
+vi.mock("@/lib/auth", () => ({
+	auth: {
+		api: {
+			getSession: async () =>
+				harness.userId
+					? {
+							user: { id: harness.userId, role: "user", email: `${harness.userId}@example.test` },
+							session: {
+								id: `session-${harness.userId}`,
+								userId: harness.userId,
+								activeOrganizationId: harness.organizationId,
+							},
+						}
+					: null,
+		},
+	},
+}));
 
 const {
+	employeeManagers,
 	employeeVacationAllowance,
 	vacationAllowance,
 	vacationPolicyAssignment,
@@ -25,14 +52,19 @@ const {
 } = await import("@/db/schema");
 const { createLifecycleDatabaseFixture } =
 	await import("@/lib/employee-lifecycle/testing/database.test.fixture");
+const { calendarYearAt, systemClock } = await import("@/lib/datetime/temporal-core");
 const { loadVacationBalances } = await import("./vacation-balance-store");
-const { explainVacationAllowance, explainYouthMinimumAssessment } =
-	await import("./prorated-allowance-explanation");
+const { explainVacationAllowance } = await import("./prorated-allowance-explanation");
 const { createTestTolgee } = await import("@/test/render-with-translations");
+const { getVacationBalance } = await import("@/app/[locale]/(app)/absences/queries");
+const { getEmployeesWithAllowances, getEmployeeVacationBalance } =
+	await import("@/app/[locale]/(app)/settings/vacation/actions");
+const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 
-describe("custom allowance youth floor (#2137)", () => {
+describe("custom allowance statutory floor (#2137)", () => {
 	let fixture: LifecycleDatabaseFixture;
 	let t: (key: string, fallback: string, params?: Record<string, string | number>) => string;
+	const year = calendarYearAt(systemClock.nowInstant(), "UTC");
 
 	beforeAll(async () => {
 		const tolgee = createTestTolgee("en");
@@ -45,18 +77,20 @@ describe("custom allowance youth floor (#2137)", () => {
 			"update vacation_policy_rollout set baseline_date=DATE '2026-01-01', calculations_enabled=true where organization_id=$1",
 			[fixture.organizationId],
 		);
+		harness.userId = fixture.ownerUserId;
+		harness.organizationId = fixture.organizationId;
 	});
 	afterEach(async () => {
 		await fixture?.close();
 	});
 
-	async function germanPolicy() {
+	async function germanPolicy(startDate: string) {
 		const [created] = await fixture.db
 			.insert(vacationAllowance)
 			.values({
 				organizationId: fixture.organizationId,
 				name: `Vacation ${crypto.randomUUID()}`,
-				startDate: "2027-01-01",
+				startDate,
 				isCompanyDefault: false,
 				defaultAnnualDays: "20",
 				statutoryMinimumDays: "20",
@@ -73,47 +107,56 @@ describe("custom allowance youth floor (#2137)", () => {
 		return created.id;
 	}
 
-	async function employeeUnder(policyId: string, birthday: Date | null) {
-		const { employeeId } = await fixture.seedEmployee();
-		await fixture.pool.query("update employee set birthday=$1 where id=$2", [birthday, employeeId]);
+	async function employeeUnder(
+		policyId: string,
+		birthday: Date | null,
+		effectiveStartDate: string,
+	) {
+		const seeded = await fixture.seedEmployee();
+		await fixture.pool.query("update employee set birthday=$1 where id=$2", [
+			birthday,
+			seeded.employeeId,
+		]);
 		await fixture.db.insert(vacationPolicyAssignment).values({
 			organizationId: fixture.organizationId,
 			policyId,
 			assignmentType: "employee",
-			employeeId,
-			effectiveStartDate: "2027-01-01",
+			employeeId: seeded.employeeId,
+			effectiveStartDate,
 			createdBy: fixture.ownerUserId,
 		});
-		return employeeId;
+		return seeded;
 	}
 
-	async function balanceOf(employeeId: string) {
+	async function balanceOf(employeeId: string, balanceYear: number, hrNotes?: boolean) {
 		const { balances } = await loadVacationBalances(fixture.db, {
 			organizationId: fixture.organizationId,
 			employeeIds: [employeeId],
-			year: 2027,
+			year: balanceYear,
 			timezone: "UTC",
+			hrNotes,
 		});
 		return balances.get(employeeId);
 	}
 
 	it("reads a minor's custom allowance at the youth minimum and leaves the stored value", async () => {
 		// 15 on 1 January 2027: 30 Werktage on a five-day week = 25 days.
-		const employeeId = await employeeUnder(
-			await germanPolicy(),
+		const { employeeId } = await employeeUnder(
+			await germanPolicy("2027-01-01"),
 			new Date("2011-06-01T00:00:00.000Z"),
+			"2027-01-01",
 		);
 		await fixture.db
 			.insert(employeeVacationAllowance)
 			.values({ employeeId, year: 2027, customAnnualDays: "18" });
 
-		const balance = await balanceOf(employeeId);
+		const balance = await balanceOf(employeeId, 2027);
 		expect(balance).toMatchObject({
 			allowanceDays: 25,
 			allowance: {
 				days: 25,
 				customAllowanceDays: 18,
-				youthFloorDays: 25,
+				statutoryFloor: { days: 25, basis: "youth_minimum" },
 				reason: { kind: "none", cause: "custom_allowance" },
 			},
 		});
@@ -132,22 +175,86 @@ describe("custom allowance youth floor (#2137)", () => {
 		expect(Number(stored.rows[0].custom_annual_days)).toBe(18);
 	});
 
-	it("gives an employee without a birthday the policy allowance and HR a 'not assessed' note", async () => {
-		const employeeId = await employeeUnder(await germanPolicy(), null);
+	it("reads an adult's custom allowance at the policy's statutory minimum", async () => {
+		const { employeeId } = await employeeUnder(
+			await germanPolicy("2027-01-01"),
+			new Date("1990-06-01T00:00:00.000Z"),
+			"2027-01-01",
+		);
+		await fixture.db
+			.insert(employeeVacationAllowance)
+			.values({ employeeId, year: 2027, customAnnualDays: "15" });
 
-		const balance = await balanceOf(employeeId);
-		expect(balance?.allowanceDays).toBe(20);
-		expect(balance?.allowance?.statutoryMinimum).toEqual({
-			policyDays: 20,
-			youth: null,
-			days: 20,
-			youthNotAssessed: true,
+		expect(await balanceOf(employeeId, 2027)).toMatchObject({
+			allowanceDays: 20,
+			allowance: { customAllowanceDays: 15, statutoryFloor: { basis: "policy_minimum" } },
 		});
-		const allowance = balance?.allowance as NonNullable<typeof balance>["allowance"] & object;
-		// HR's note; the employee's explanation of the allowance never carries it.
-		expect(explainYouthMinimumAssessment({ allowance, t })).toMatch(/not assessed/);
-		expect(
-			explainVacationAllowance({ allowance, year: 2027, locale: "en-GB", t }) ?? "",
-		).not.toMatch(/not assessed/);
+	});
+
+	describe("a missing birthday", () => {
+		it("gives the policy allowance; only an HR read carries the 'not assessed' note", async () => {
+			const { employeeId } = await employeeUnder(
+				await germanPolicy("2027-01-01"),
+				null,
+				"2027-01-01",
+			);
+
+			const hr = await balanceOf(employeeId, 2027, true);
+			expect(hr?.allowanceDays).toBe(20);
+			expect(hr?.allowance?.statutoryMinimum).toEqual({
+				policyDays: 20,
+				youth: null,
+				days: 20,
+				youthNotAssessed: true,
+			});
+			const other = await balanceOf(employeeId, 2027);
+			expect(other?.allowanceDays).toBe(20);
+			expect(other?.allowance?.statutoryMinimum).toEqual({ policyDays: 20, youth: null, days: 20 });
+		});
+
+		it("serializes the note to HR, never to the employee or a manager", async () => {
+			const employee = await employeeUnder(
+				await germanPolicy(`${year}-01-01`),
+				null,
+				`${year}-01-01`,
+			);
+			const manager = await fixture.seedEmployee();
+			await fixture.pool.query(`update employee set role = 'manager' where id = $1`, [
+				manager.employeeId,
+			]);
+			await fixture.db.insert(employeeManagers).values({
+				employeeId: employee.employeeId,
+				managerId: manager.employeeId,
+				isPrimary: true,
+				assignedBy: fixture.ownerUserId,
+			});
+			const noted = (value: unknown) => JSON.stringify(value ?? null).includes("youthNotAssessed");
+
+			// HR: the settings/vacation pages and an admin's Team Absences.
+			const detail = await getEmployeeVacationBalance(employee.employeeId);
+			if (!detail.success) throw new Error(detail.error);
+			expect(noted(detail.data.balance)).toBe(true);
+			const list = await getEmployeesWithAllowances(year);
+			if (!list.success) throw new Error(list.error);
+			expect(noted(list.data.find((row) => row.id === employee.employeeId)?.vacationBalance)).toBe(
+				true,
+			);
+			const adminTeam = await getManagerAbsenceEmployees({ year });
+			if (!adminTeam.success) throw new Error(adminTeam.error);
+			expect(noted(adminTeam.data.rows.find((row) => row.id === employee.employeeId))).toBe(true);
+
+			// The employee's own balance.
+			const own = await getVacationBalance(employee.employeeId, year, "UTC");
+			expect(own?.allowanceDays).toBe(20);
+			expect(noted(own)).toBe(false);
+
+			// A manager's Team Absences row.
+			harness.userId = manager.userId;
+			const managerTeam = await getManagerAbsenceEmployees({ year });
+			if (!managerTeam.success) throw new Error(managerTeam.error);
+			const row = managerTeam.data.rows.find((candidate) => candidate.id === employee.employeeId);
+			expect(row).toBeDefined();
+			expect(noted(row)).toBe(false);
+		});
 	});
 });

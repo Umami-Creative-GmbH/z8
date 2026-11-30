@@ -418,10 +418,11 @@ describe("youth minimum (§ 19 Abs. 2 JArbSchG)", () => {
 		});
 
 		it("prorates the statutory share for a hire still in the waiting period at year-end", () => {
-			// Hired 1 August: 5/12 × 30 = 12.5 → 13 earned, 25/30 of them statutory.
-			expect(shareOf(30, [stint("2026-08-01")])).toBe(10.83);
-			// Hired 1 September: 4/12 × 30 = 10 earned, 25/30 of them statutory.
-			expect(shareOf(30, [stint("2026-09-01")])).toBe(8.33);
+			// The minimum itself prorated, never the policy's days (#2137). Hired 1 August: 13 earned,
+			// 25 × 5/12 = 10.42 of them statutory.
+			expect(shareOf(30, [stint("2026-08-01")])).toBe(10.42);
+			// Hired 1 September: 10 earned, 25 × 4/12 = 8.33… → 8.34 statutory, rounded up once.
+			expect(shareOf(30, [stint("2026-09-01")])).toBe(8.34);
 		});
 
 		it("keeps an adult's statutory share at the policy's ratio", () => {

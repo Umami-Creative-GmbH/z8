@@ -664,6 +664,58 @@ describe("TeamAbsencesTable", () => {
 		).toBeTruthy();
 		expect(screen.getByText("2 days overdrawn")).toBeTruthy();
 	});
+
+	it("shows an admin the 'youth minimum not assessed' note the server kept (#2137)", () => {
+		render(
+			<TeamAbsencesTable
+				data={{
+					rows: [
+						{
+							id: "employee-1",
+							userId: "user-1",
+							name: "Ada Lovelace",
+							email: "ada@example.com",
+							image: null,
+							employeeNumber: "E-001",
+							position: "Engineer",
+							role: "employee",
+							teamName: "Operations",
+							vacationAllowance: 20,
+							usedVacationDays: 0,
+							pendingVacationDays: 0,
+							remainingVacationDays: 20,
+							overdrawnVacationDays: 0,
+							sickDays: 0,
+							proratedAllowance: {
+								fullAllowance: 20,
+								days: 20,
+								reason: { kind: "none", cause: "full_year" },
+								statutoryMinimum: {
+									policyDays: 20,
+									youth: null,
+									days: 20,
+									youthNotAssessed: true,
+								},
+							},
+						},
+					],
+					teams: [],
+					total: 1,
+					page: 1,
+					pageSize: 10,
+					year: 2026,
+					teamId: null,
+					sort: "employee",
+					direction: "asc",
+					pageCount: 1,
+				}}
+				categories={[]}
+				search=""
+			/>,
+		);
+
+		expect(screen.getByText(/Youth minimum .* not assessed: no birthday is recorded/)).toBeTruthy();
+	});
 });
 
 describe("validateRecordAbsenceFormDateRange", () => {

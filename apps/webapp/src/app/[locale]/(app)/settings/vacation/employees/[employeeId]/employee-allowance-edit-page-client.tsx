@@ -6,7 +6,7 @@ import {
 	IconDeviceFloppy,
 	IconLoader2,
 } from "@tabler/icons-react";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { use, useCallback, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -49,8 +49,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { UserAvatar } from "@/components/user-avatar";
 import { useDisplayContext } from "@/hooks/use-display-context";
-import type { ProratedAllowance } from "@/lib/absences/prorated-allowance";
-import { explainCustomAllowanceBelowYouthFloor } from "@/lib/absences/prorated-allowance-explanation";
+import type { StatutoryFloor } from "@/lib/absences/prorated-allowance";
+import { explainCustomAllowanceBelowStatutoryFloor } from "@/lib/absences/prorated-allowance-explanation";
+import type { StatutoryFloorPreview } from "@/lib/absences/statutory-floor-preview";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import { formatInstant, formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -63,6 +64,7 @@ import {
 	getEmployeeAdjustmentSummary,
 	getEmployeeAllowance,
 	getEmployeeVacationBalance,
+	getStatutoryFloorPreview,
 	updateEmployeeAllowance,
 } from "../../actions";
 import {
@@ -152,11 +154,6 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 	const [balanceView, setBalanceView] =
 		useState<EmployeeVacationBalanceView | null>(null);
 	const currentYear = balanceView?.year ?? null;
-	// The loaded allowance, read when a save completes (#2137).
-	const allowanceRef = useRef<ProratedAllowance | undefined>(undefined);
-	useEffect(() => {
-		allowanceRef.current = balanceView?.balance?.allowance;
-	}, [balanceView]);
 	const [adjustmentSummary, setAdjustmentSummary] =
 		useState<EmployeeAdjustmentSummary>(EMPTY_ADJUSTMENT_SUMMARY);
 	// What each save step wrote since the last complete save, so a retry skips it.
@@ -257,13 +254,19 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 							"Employee allowance updated successfully",
 						),
 					);
-					// Saved, but below the youth minimum the balance applies instead (#2137).
-					const floorWarning = explainCustomAllowanceBelowYouthFloor({
-						customAnnualDays: value.customAnnualDays,
-						allowance: allowanceRef.current,
-						t,
-					});
-					if (floorWarning) toast.warning(floorWarning);
+					// Saved, but below the statutory floor as it stands after the write (#2137).
+					if (value.customAnnualDays) {
+						const saved = await getEmployeeVacationBalance(employeeId);
+						const floorWarning = saved.success
+							? explainCustomAllowanceBelowStatutoryFloor({
+									customAnnualDays: value.customAnnualDays,
+									floor: saved.data.balance?.allowance?.statutoryFloor,
+									accrualPolicy: saved.data.accrualPolicy,
+									t,
+								})
+							: null;
+						if (floorWarning) toast.warning(floorWarning);
+					}
 					router.push("/settings/vacation/employees");
 				},
 				() => setLoading(false),
@@ -542,7 +545,9 @@ export function EmployeeAllowanceEditPageClient({
 								policies={policies}
 								currentAssignment={currentAssignment}
 								defaultDays={defaultDays}
-								allowance={balance?.allowance}
+								employeeId={employeeId}
+								year={currentYear}
+								balanceView={balanceView}
 							/>
 
 							<Separator />
@@ -619,16 +624,28 @@ function AllowanceSettingsFields({
 	policies,
 	currentAssignment,
 	defaultDays,
-	allowance,
+	employeeId,
+	year,
+	balanceView,
 }: {
 	form: EmployeeAllowanceFormApi;
 	policies: EmployeeAllowanceEditorState["policies"];
 	currentAssignment: EmployeeAllowanceEditorState["currentAssignment"];
 	defaultDays: string;
-	/** The year's allowance, whose youth floor a custom allowance is read as never below (#2137). */
-	allowance?: ProratedAllowance;
+	employeeId: string;
+	year: number;
+	/** The loaded balance, whose statutory floor applies while the assignment is unchanged. */
+	balanceView: EmployeeVacationBalanceView | null;
 }) {
 	const { t } = useTranslate();
+	const selectedPolicyId = useStore(form.store, (state) => state.values.policyId);
+	const statutoryFloor = useSelectedStatutoryFloor({
+		employeeId,
+		year,
+		selectedPolicyId,
+		currentPolicyId: currentAssignment?.policyId || DEFAULT_POLICY_VALUE,
+		balanceView,
+	});
 	const assignedPolicyId = useId();
 	const customAnnualDaysId = useId();
 	const carryoverDaysId = useId();
@@ -727,7 +744,8 @@ function AllowanceSettingsFields({
 						</p>
 						<CustomAllowanceFloorWarning
 							customAnnualDays={field.state.value}
-							allowance={allowance}
+							floor={statutoryFloor.floor}
+							accrualPolicy={statutoryFloor.accrualPolicy}
 						/>
 						{field.state.meta.errors.length > 0 && (
 							<p className="text-sm text-destructive">
@@ -775,18 +793,66 @@ function AllowanceSettingsFields({
 }
 
 /**
- * A warning, not a block (#2137): the entered custom allowance is below the year's youth minimum,
+ * The statutory floor of the selected assignment (#2137): the loaded balance's while the
+ * assignment is unchanged, otherwise a server preview under the selected policy.
+ */
+function useSelectedStatutoryFloor(input: {
+	employeeId: string;
+	year: number;
+	selectedPolicyId: string;
+	currentPolicyId: string;
+	balanceView: EmployeeVacationBalanceView | null;
+}): { floor: StatutoryFloor | undefined; accrualPolicy: boolean } {
+	const { employeeId, year, selectedPolicyId } = input;
+	const unchanged = selectedPolicyId === input.currentPolicyId;
+	const key = `${year}:${selectedPolicyId}`;
+	const [preview, setPreview] = useState<{
+		key: string;
+		value: StatutoryFloorPreview | null;
+	} | null>(null);
+	useEffect(() => {
+		if (unchanged) return;
+		let active = true;
+		void getStatutoryFloorPreview({
+			employeeId,
+			year,
+			policyId: selectedPolicyId === DEFAULT_POLICY_VALUE ? null : selectedPolicyId,
+		}).then((result) => {
+			if (active) setPreview({ key, value: result.success ? result.data : null });
+		});
+		return () => {
+			active = false;
+		};
+	}, [employeeId, year, selectedPolicyId, unchanged, key]);
+	if (unchanged)
+		return {
+			floor: input.balanceView?.balance?.allowance?.statutoryFloor,
+			accrualPolicy: input.balanceView?.accrualPolicy ?? false,
+		};
+	const value = preview?.key === key ? preview.value : null;
+	return { floor: value?.floor ?? undefined, accrualPolicy: value?.accrualPolicy ?? false };
+}
+
+/**
+ * A warning, not a block (#2137): the entered custom allowance is below the statutory floor,
  * which the balance applies instead.
  */
 export function CustomAllowanceFloorWarning({
 	customAnnualDays,
-	allowance,
+	floor,
+	accrualPolicy = false,
 }: {
 	customAnnualDays: string;
-	allowance: ProratedAllowance | undefined;
+	floor: StatutoryFloor | undefined;
+	accrualPolicy?: boolean;
 }) {
 	const { t } = useTranslate();
-	const warning = explainCustomAllowanceBelowYouthFloor({ customAnnualDays, allowance, t });
+	const warning = explainCustomAllowanceBelowStatutoryFloor({
+		customAnnualDays,
+		floor,
+		accrualPolicy,
+		t,
+	});
 	if (!warning) return null;
 	return (
 		<p
