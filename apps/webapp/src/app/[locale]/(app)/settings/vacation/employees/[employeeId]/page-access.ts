@@ -18,7 +18,7 @@ export type EmployeeVacationPageView =
  * settings hub. The severe disability pages (the card and its picker, #2138, #2160) start here
  * and decide the permission themselves. A failed database read still throws.
  */
-export async function requireSettingsCallerOfActiveOrganization(): Promise<{
+export async function resolveSettingsCallerOfActiveOrganization(): Promise<{
 	organizationId: string;
 	userId: string;
 	settingsAccess: SettingsAccess;
@@ -45,7 +45,7 @@ export async function requireSettingsCallerOfActiveOrganization(): Promise<{
  * the settings hub, like `requireOrgAdminSettingsAccess`.
  */
 export async function resolveEmployeeVacationPageView(): Promise<EmployeeVacationPageView> {
-	const caller = await requireSettingsCallerOfActiveOrganization();
+	const caller = await resolveSettingsCallerOfActiveOrganization();
 	const organizationId = caller.organizationId;
 	if (meetsSettingsAccess(caller.settingsAccess, "orgAdmin")) {
 		return { view: "allowance", organizationId };

@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { listSevereDisabilityPickerEmployees } from "@/lib/absences/severe-disability/picker";
 import { redirectWithLocale } from "@/lib/navigation/locale-redirect";
 import { getTranslate } from "@/tolgee/server";
-import { requireSettingsCallerOfActiveOrganization } from "../employees/[employeeId]/page-access";
+import { resolveSettingsCallerOfActiveOrganization } from "../employees/[employeeId]/page-access";
 import { SevereDisabilityPicker } from "./severe-disability-picker";
 
 /**
@@ -14,7 +14,7 @@ import { SevereDisabilityPicker } from "./severe-disability-picker";
  * settings hub, like the card's page.
  */
 async function SevereDisabilityPickerContent() {
-	const caller = await requireSettingsCallerOfActiveOrganization();
+	const caller = await resolveSettingsCallerOfActiveOrganization();
 	const [employees, t] = await Promise.all([
 		listSevereDisabilityPickerEmployees(
 			{ organizationId: caller.organizationId, actorUserId: caller.userId },
