@@ -27,7 +27,7 @@ export function SevereDisabilityPicker({
 				(entry) =>
 					entry.name.toLocaleLowerCase().includes(needle) ||
 					(entry.employeeNumber?.toLocaleLowerCase().includes(needle) ?? false) ||
-					(entry.shortId?.includes(needle) ?? false),
+					(entry.shortId?.toLocaleLowerCase().includes(needle) ?? false),
 			)
 		: employees;
 	const searchLabel = t("settings.vacation.severeDisability.picker.search", "Search employees");
