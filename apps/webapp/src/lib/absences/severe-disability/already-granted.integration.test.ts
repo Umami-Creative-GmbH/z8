@@ -464,13 +464,13 @@ describe("days of additional leave already granted (#2140)", () => {
 					entity_type: "severe_disability_period",
 					employee_id: worker.employeeId,
 					performed_by: admin.userId,
-					metadata: { leaveYear: 2026, days: 3, previousDays: 0 },
+					metadata: { leaveYear: 2026, days: 3, previousDays: 0, sequence: expect.any(Number) },
 				},
 				{
 					entity_type: "severe_disability_period",
 					employee_id: worker.employeeId,
 					performed_by: admin.userId,
-					metadata: { leaveYear: 2026, days: 0, previousDays: 3 },
+					metadata: { leaveYear: 2026, days: 0, previousDays: 3, sequence: expect.any(Number) },
 				},
 			]);
 			expect((await read(admin))?.alreadyGranted).toEqual([]);

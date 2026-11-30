@@ -2,30 +2,35 @@
  * Undoes audited writes of the severe disability record newest first (#2141), to reconstruct the
  * record as it stood at an earlier instant. Pure.
  *
- * Writes of one key (a period, or one leave year's already granted days) are serialized by the
- * record's per-employee lock, but two of them can still share an audit timestamp to the
- * millisecond, and their ids are random. So among writes with the newest timestamp, `pick` chooses
- * the one whose result is the key's current reconstructed state: the write that happened last.
- * Writes of different keys commute and are undone independently.
+ * Every write of an employee's record carries a durable, strictly increasing sequence, assigned
+ * under the record's per-employee lock (`nextRecordSequence`). Writes are undone in descending
+ * sequence, never inferred from timestamps (which can tie) or values (which can repeat). The
+ * replay fails closed: an employee with a write lacking a sequence, or two writes sharing one, is
+ * returned as `ambiguous` and left unreplayed, so the caller treats the state as unknown instead
+ * of guessing.
  */
-export function undoNewestFirst<E>(
+export function undoBySequence<E>(
 	events: readonly E[],
 	input: {
-		key: (event: E) => string;
-		at: (event: E) => number;
-		/** Of writes sharing the newest timestamp, the one that produced the current state. */
-		pick: (ties: readonly E[]) => E;
+		employee: (event: E) => string;
+		sequence: (event: E) => number | null;
 		undo: (event: E) => void;
 	},
-): void {
-	for (const group of Map.groupBy(events, input.key).values()) {
-		let remaining = [...group];
-		while (remaining.length) {
-			const newest = Math.max(...remaining.map(input.at));
-			const ties = remaining.filter((event) => input.at(event) === newest);
-			const next = ties.length === 1 ? ties[0] : input.pick(ties);
-			input.undo(next);
-			remaining = remaining.filter((event) => event !== next);
+): { ambiguous: Set<string> } {
+	const ambiguous = new Set<string>();
+	for (const [employeeId, group] of Map.groupBy(events, input.employee)) {
+		const sequences = group.map(input.sequence);
+		if (
+			sequences.some((sequence) => sequence === null) ||
+			new Set(sequences).size !== sequences.length
+		) {
+			ambiguous.add(employeeId);
+			continue;
 		}
+		for (const event of group.toSorted(
+			(a, b) => (input.sequence(b) ?? 0) - (input.sequence(a) ?? 0),
+		))
+			input.undo(event);
 	}
+	return { ambiguous };
 }

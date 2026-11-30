@@ -27,6 +27,7 @@ import {
 	loadPeriodViews,
 	loadPeriodsBetween,
 	lockSevereDisabilityRecord,
+	nextRecordSequence,
 	overlapsAnotherPeriod,
 	SEVERE_DISABILITY_AUDIT_ENTITY_TYPE,
 	type Transaction,
@@ -379,7 +380,7 @@ async function inWriteTransaction<T>(
 	input: Scope,
 	work: (
 		tx: Transaction,
-		audit: AuditTrail,
+		audit: Pick<AuditTrail, "record">,
 		scope: { organizationId: string; employeeId: string },
 	) => Promise<T>,
 ): Promise<T> {
@@ -398,7 +399,7 @@ async function inWriteTransaction<T>(
 					throw new SevereDisabilityRefusal("not_found", "Employee not found");
 				}
 				await lockSevereDisabilityRecord(tx, scope);
-				return work(tx, audit, scope);
+				return work(tx, sequencedAudit(tx, audit, scope), scope);
 			}),
 		);
 	} catch (error) {
@@ -424,4 +425,21 @@ function sqlStateOf(error: unknown): string | undefined {
 		current = (current as { cause?: unknown }).cause;
 	}
 	return undefined;
+}
+
+/**
+ * The audit trail of one write under the record's lock, numbering each entry with the record's
+ * next write sequence (`nextRecordSequence`, #2141) in its metadata: replay orders by it.
+ */
+export function sequencedAudit(
+	tx: Transaction,
+	audit: Pick<AuditTrail, "record">,
+	scope: { organizationId: string; employeeId: string },
+): Pick<AuditTrail, "record"> {
+	return {
+		record: async (client, entry) => {
+			const sequence = await nextRecordSequence(tx, scope);
+			await audit.record(client, { ...entry, metadata: { ...entry.metadata, sequence } });
+		},
+	};
 }

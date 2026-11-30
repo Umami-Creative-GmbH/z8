@@ -379,7 +379,7 @@ describe("severe disability status", () => {
 					entityId: id,
 					employeeId: worker.employeeId,
 					performedBy: admin.userId,
-					metadata: { validFrom: "2026-01-01", validUntil: null },
+					metadata: { validFrom: "2026-01-01", validUntil: null, sequence: 1 },
 					changes: null,
 				},
 				{
@@ -388,7 +388,7 @@ describe("severe disability status", () => {
 					entityId: id,
 					employeeId: worker.employeeId,
 					performedBy: admin.userId,
-					metadata: { validFrom: "2026-02-01", validUntil: "2026-12-31" },
+					metadata: { validFrom: "2026-02-01", validUntil: "2026-12-31", sequence: 2 },
 					changes: {
 						before: { validFrom: "2026-01-01", validUntil: null },
 						after: { validFrom: "2026-02-01", validUntil: "2026-12-31" },
@@ -400,7 +400,7 @@ describe("severe disability status", () => {
 					entityId: id,
 					employeeId: worker.employeeId,
 					performedBy: admin.userId,
-					metadata: { validFrom: "2026-02-01", validUntil: "2026-12-31" },
+					metadata: { validFrom: "2026-02-01", validUntil: "2026-12-31", sequence: 3 },
 					changes: null,
 				},
 			]);

@@ -90,7 +90,7 @@ export async function loadAdditionalLeave(
 			leaveYear: input.year,
 		};
 		const alreadyGranted = alreadyGrantedAt
-			? await loadEmployeesAlreadyGrantedAsOf(database, { ...scope, at: alreadyGrantedAt })
+			? (await loadEmployeesAlreadyGrantedAsOf(database, { ...scope, at: alreadyGrantedAt })).days
 			: await loadEmployeesAlreadyGranted(database, scope);
 		for (const [employeeId, status] of grouped) {
 			const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
@@ -140,18 +140,20 @@ export async function loadAdditionalLeave(
 	// A posted year without a transfer: the status as recorded when the year closed.
 	const postedOnly = [...committed].filter(([, year]) => !year.transfer).map(([id]) => id);
 	const close = new Date(leaveYearEnd(input.year, input.timezone).epochMilliseconds);
-	const atClose =
-		postedOnly.length && german?.size
-			? await derive(
-					await loadEmployeesPeriodsAsOf(database, {
-						organizationId: input.organizationId,
-						employeeIds: postedOnly,
-						at: close,
-						...span,
-					}),
-					close,
-				)
-			: new Map<string, AdditionalLeaveEntitlement>();
+	let atClose = new Map<string, AdditionalLeaveEntitlement>();
+	if (postedOnly.length && german?.size) {
+		const asOf = { organizationId: input.organizationId, employeeIds: postedOnly, at: close };
+		const status = await loadEmployeesPeriodsAsOf(database, { ...asOf, ...span });
+		const granted = await loadEmployeesAlreadyGrantedAsOf(database, {
+			...asOf,
+			leaveYear: input.year,
+		});
+		atClose = await derive(status.periods, close);
+		// Fail closed: a record whose writes after the close cannot be ordered has an unknown
+		// baseline. It counts none, so the whole derived amount waits for HR review; never a guess.
+		for (const employeeId of [...status.ambiguous, ...granted.ambiguous])
+			atClose.delete(employeeId);
+	}
 	const entitlements = new Map(derived);
 	const differences = new Map<string, AdditionalLeaveDifference>();
 	for (const [employeeId, year] of committed) {

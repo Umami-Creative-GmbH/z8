@@ -24,7 +24,7 @@ import { loadVacationBalances } from "../vacation-balance-store";
 import { holdsSevereDisabilityPermission } from "./access";
 import { loadCandidateCommittedYears, loadCommittedYears } from "./additional-leave-store";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
-import { lockSevereDisabilityRecord } from "./store";
+import { lockSevereDisabilityRecord, nextRecordSequence } from "./store";
 import {
 	type SevereDisabilityLeaveDifferenceView,
 	SevereDisabilityLeaveReviewRefusal,
@@ -262,6 +262,8 @@ export async function reviewSevereDisabilityLeaveDifference(
 					differenceDays: pending.differenceDays,
 					restoredDays: restored ? pending.differenceDays : 0,
 					restoredIntoYear,
+					// The record's write sequence, under its lock: the one non-count field.
+					sequence: await nextRecordSequence(tx, scope),
 				},
 				// Kept in `audit_log` for permission holders; never handed to the external audit service.
 				forward: false,

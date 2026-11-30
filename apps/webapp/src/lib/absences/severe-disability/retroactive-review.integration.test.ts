@@ -391,6 +391,7 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 			differenceDays: 3,
 			restoredDays: 0,
 			restoredIntoYear: null,
+			sequence: expect.any(Number),
 		});
 
 		// The employee's personal data export holds the decision.
@@ -721,57 +722,156 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		).rejects.toMatchObject({ code: "difference_changed" });
 	});
 
-	it("replays writes sharing a millisecond in the order they happened", async () => {
-		await germanPolicy();
-		await fixture.db
-			.insert(employeeVacationAllowance)
-			.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "30" });
-		const scope = {
+	describe("the record's write sequence", () => {
+		const recordScope = () => ({
 			organizationId: fixture.organizationId,
 			actorUserId: fixture.ownerUserId,
 			employeeId: worker.employeeId,
-		};
-		const { id } = await atTime("2027-01-10T09:00:00.000Z", async () => {
-			const recorded = await recordSevereDisabilityPeriod({
-				...scope,
-				validFrom: "2026-01-01",
-				validUntil: "2026-06-30",
-			});
-			await setSevereDisabilityAlreadyGrantedDays(
-				{ ...scope, leaveYear: 2026, days: 1 },
-				{ database: fixture.db },
+		});
+		async function sequences() {
+			const { rows } = await fixture.pool.query<{ sequence: number }>(
+				`select ((metadata)::jsonb ->> 'sequence')::integer as sequence from audit_log
+				 where employee_id = $1 and entity_type = $2 order by timestamp, id`,
+				[worker.employeeId, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE],
 			);
-			return recorded;
-		});
-		// Four changes of each, all in one millisecond.
-		await atTime("2027-01-11T09:00:00.000Z", async () => {
-			for (const validUntil of ["2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31"])
-				await changeSevereDisabilityPeriod({
-					...scope,
-					periodId: id,
-					validFrom: "2026-01-01",
-					validUntil,
-				});
-			for (const days of [2, 3, 4, 5])
-				await setSevereDisabilityAlreadyGrantedDays(
-					{ ...scope, leaveYear: 2026, days },
-					{ database: fixture.db },
-				);
-		});
-		const at = new Date("2027-01-10T12:00:00.000Z");
-		const asOf = { organizationId: fixture.organizationId, employeeIds: [worker.employeeId], at };
-		expect(
-			await loadEmployeesPeriodsAsOf(fixture.db, {
-				...asOf,
-				from: "2026-01-01",
-				until: "2026-12-31",
-			}),
-		).toEqual([expect.objectContaining({ id, validFrom: "2026-01-01", validUntil: "2026-06-30" })]);
-		expect(await loadEmployeesAlreadyGrantedAsOf(fixture.db, { ...asOf, leaveYear: 2026 })).toEqual(
-			new Map([[worker.employeeId, 1]]),
-		);
-	});
+			return rows.map((row) => row.sequence);
+		}
+		/** Rewrites the audit rows after `after` in reverse sequence, so they come back reversed. */
+		async function reverseRowsAfter(after: string) {
+			await fixture.pool.query(
+				`with moved as (delete from audit_log where employee_id = $1 and timestamp > $2 returning *)
+				 insert into audit_log select * from moved
+				 order by ((metadata)::jsonb ->> 'sequence')::integer desc`,
+				[worker.employeeId, after],
+			);
+		}
 
+		/**
+		 * A closed, posted 2026: the status from 2024 (5 days) and nothing stated at the close; in
+		 * one millisecond of January 2027, A → B → C → B for the period and 0 → 2 → 1 → 2 days.
+		 */
+		async function repeatedValuesAfterTheClose() {
+			const [created] = await fixture.db
+				.insert(vacationAllowance)
+				.values({
+					organizationId: fixture.organizationId,
+					name: `Accrual ${randomUUID()}`,
+					startDate: "2025-01-01",
+					isCompanyDefault: true,
+					defaultAnnualDays: "24",
+					statutoryMinimumDays: "20",
+					accrualType: "monthly",
+					createdBy: fixture.ownerUserId,
+				})
+				.returning();
+			await fixture.db.insert(vacationPolicyExpiryClassification).values({
+				organizationId: fixture.organizationId,
+				policyId: created.id,
+				expiryRules: "german",
+				classifiedBy: fixture.ownerUserId,
+			});
+			await accrueVacationPeriods(fixture.organizationId, {
+				year: 2026,
+				months: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12],
+			});
+			await fixture.db
+				.insert(employeeVacationAllowance)
+				.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "24" });
+			const { id } = await atTime("2026-12-15T09:00:00.000Z", () =>
+				recordSevereDisabilityPeriod({
+					...recordScope(),
+					validFrom: "2024-05-01",
+					validUntil: null,
+				}),
+			);
+			const atClose = await balanceOf(2026, new Date("2027-01-20T00:00:00.000Z"));
+			await atTime("2027-01-11T09:00:00.000Z", async () => {
+				for (const validFrom of ["2026-07-01", "2026-03-01", "2026-07-01"])
+					await changeSevereDisabilityPeriod({
+						...recordScope(),
+						periodId: id,
+						validFrom,
+						validUntil: null,
+					});
+				for (const days of [2, 1, 2])
+					await setSevereDisabilityAlreadyGrantedDays(
+						{ ...recordScope(), leaveYear: 2026, days },
+						{ database: fixture.db },
+					);
+			});
+			return { id, atClose };
+		}
+
+		it("rebuilds the year-end baseline from writes sharing a millisecond, whatever the row order", async () => {
+			const { id, atClose } = await repeatedValuesAfterTheClose();
+			const close = { organizationId: fixture.organizationId, employeeIds: [worker.employeeId] };
+			const at = new Date("2026-12-31T23:59:59.999Z");
+			for (const order of ["as written", "reversed"]) {
+				if (order === "reversed") await reverseRowsAfter("2027-01-01T00:00:00Z");
+				expect(
+					await loadEmployeesPeriodsAsOf(fixture.db, {
+						...close,
+						at,
+						from: "2026-01-01",
+						until: "2026-12-31",
+					}),
+					order,
+				).toEqual({
+					periods: [expect.objectContaining({ id, validFrom: "2024-05-01", validUntil: null })],
+					ambiguous: new Set(),
+				});
+				expect(
+					await loadEmployeesAlreadyGrantedAsOf(fixture.db, { ...close, at, leaveYear: 2026 }),
+					order,
+				).toEqual({ days: new Map(), ambiguous: new Set() });
+				// The committed year keeps its 5 days; the record now derives 3 − 2 = 1 below them.
+				expect(
+					(await balanceOf(2026, new Date("2027-01-20T00:00:00.000Z")))?.totalDays,
+					order,
+				).toBe(atClose?.totalDays);
+				expect(await differences(), order).toEqual([]);
+			}
+		});
+
+		it("fails closed: writes that cannot be ordered leave the baseline unknown, for review", async () => {
+			const { atClose } = await repeatedValuesAfterTheClose();
+			// Two writes after the close share a sequence.
+			await fixture.pool.query(
+				`update audit_log set metadata = jsonb_set((metadata)::jsonb, '{sequence}', '2')::text
+				 where employee_id = $1 and ((metadata)::jsonb ->> 'sequence')::integer = 3`,
+				[worker.employeeId],
+			);
+			// No guess: the year counts none of the 5 days, and the whole derivation awaits HR.
+			expect((await balanceOf(2026, new Date("2027-01-20T00:00:00.000Z")))?.totalDays).toBe(
+				(atClose?.totalDays ?? 0) - 5,
+			);
+			expect(await differences()).toEqual([
+				expect.objectContaining({ earningYear: 2026, committedDays: 0, review: null }),
+			]);
+		});
+
+		it("gives concurrent writers distinct, increasing numbers", async () => {
+			await germanPolicy();
+			await Promise.all([
+				recordSevereDisabilityPeriod({
+					...recordScope(),
+					validFrom: "2025-01-01",
+					validUntil: "2025-06-30",
+				}),
+				recordSevereDisabilityPeriod({
+					...recordScope(),
+					validFrom: "2026-01-01",
+					validUntil: "2026-06-30",
+				}),
+				recordSevereDisabilityPeriod({
+					...recordScope(),
+					validFrom: "2027-01-01",
+					validUntil: null,
+				}),
+			]);
+			expect((await sequences()).toSorted((a, b) => a - b)).toEqual([1, 2, 3]);
+		});
+	});
 	it("shows a restoration in the balance history only when asked for a permitted viewer", async () => {
 		await germanPolicy();
 		await commitYear(2026);

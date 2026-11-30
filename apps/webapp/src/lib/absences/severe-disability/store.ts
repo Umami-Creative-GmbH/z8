@@ -9,7 +9,7 @@ import { auditLog, employee } from "@/db/schema";
 import { employeeSevereDisabilityPeriod } from "@/db/schema/severe-disability";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
-import { undoNewestFirst } from "./audit-replay";
+import { undoBySequence } from "./audit-replay";
 import type {
 	SevereDisabilityDates,
 	SevereDisabilityHistoryEntry,
@@ -240,10 +240,43 @@ export async function lockSevereDisabilityRecord(
 }
 
 /**
+ * The next write sequence of the employee's severe disability record (#2141): one more than any
+ * stored in the record's audit entries (`metadata.sequence`). Call it under
+ * `lockSevereDisabilityRecord`, which serializes every write, so each audited write gets a
+ * strictly increasing, distinct number; replay (`audit-replay.ts`) orders by it, never by value.
+ */
+export async function nextRecordSequence(
+	tx: Pick<Transaction, "select">,
+	scope: Scope,
+): Promise<number> {
+	const [row] = await tx
+		.select({
+			last: sql<number | null>`max(((${auditLog.metadata})::jsonb ->> 'sequence')::integer)`,
+		})
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.organizationId, scope.organizationId),
+				eq(auditLog.entityType, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE),
+				eq(auditLog.employeeId, scope.employeeId),
+			),
+		);
+	return Number(row?.last ?? 0) + 1;
+}
+
+/** An audited write's record sequence (`nextRecordSequence`); null when it has none. */
+export function recordSequenceOf(metadata: unknown): number | null {
+	const parsed = parseJson(metadata);
+	const sequence = parsed?.sequence;
+	return typeof sequence === "number" && Number.isSafeInteger(sequence) ? sequence : null;
+}
+
+/**
  * The employees' periods as the record stood at `at`, reconstructed from today's periods by
- * undoing every audited write after it (#2141): a recording is removed, a change restored to its
- * dates before, a removal brought back. Every write of the record is audited in its own
- * transaction, so this is exact. Only periods holding on a day from `from` through `until`.
+ * undoing every audited write after it (#2141) in descending record sequence: a recording is
+ * removed, a change restored to its dates before, a removal brought back. Only periods holding on
+ * a day from `from` through `until`. An employee whose later writes lack a sequence or share one
+ * is `ambiguous`: their periods at `at` are unknown, and callers must not guess them.
  */
 export async function loadEmployeesPeriodsAsOf(
 	db: Reader,
@@ -254,8 +287,11 @@ export async function loadEmployeesPeriodsAsOf(
 		from: string;
 		until: string;
 	},
-): Promise<Array<StoredSevereDisabilityPeriod & { employeeId: string }>> {
-	if (scope.employeeIds.length === 0) return [];
+): Promise<{
+	periods: Array<StoredSevereDisabilityPeriod & { employeeId: string }>;
+	ambiguous: Set<string>;
+}> {
+	if (scope.employeeIds.length === 0) return { periods: [], ambiguous: new Set() };
 	const current = await db
 		.select({
 			id: employeeSevereDisabilityPeriod.id,
@@ -277,7 +313,6 @@ export async function loadEmployeesPeriodsAsOf(
 			action: auditLog.action,
 			metadata: auditLog.metadata,
 			changes: auditLog.changes,
-			timestamp: auditLog.timestamp,
 		})
 		.from(auditLog)
 		.where(
@@ -290,35 +325,11 @@ export async function loadEmployeesPeriodsAsOf(
 			),
 		);
 	const periods = new Map(current.map((row) => [row.id, row]));
-	const actionOf = (event: (typeof later)[number]) =>
-		HISTORY_ACTIONS[event.action as keyof typeof HISTORY_ACTIONS];
-	const sameDates = (
-		left: SevereDisabilityDates | null,
-		right: SevereDisabilityDates | undefined,
-	) =>
-		left !== null &&
-		right !== undefined &&
-		left.validFrom === right.validFrom &&
-		left.validUntil === right.validUntil;
-	// A period's lifecycle, newest first: its removal, its changes in the order they chain into its
-	// current dates, its recording; never the random id order of writes sharing a timestamp.
-	undoNewestFirst(later, {
-		key: (event) => event.entityId,
-		at: (event) => event.timestamp.getTime(),
-		pick: (ties) => {
-			const period = periods.get(ties[0].entityId);
-			return (
-				(period ? undefined : ties.find((event) => actionOf(event) === "removed")) ??
-				ties.find(
-					(event) => actionOf(event) === "changed" && sameDates(datesOf(event.metadata), period),
-				) ??
-				ties.find((event) => actionOf(event) === "changed") ??
-				ties.find((event) => actionOf(event) === "recorded") ??
-				ties[0]
-			);
-		},
+	const { ambiguous } = undoBySequence(later, {
+		employee: (event) => event.employeeId ?? "",
+		sequence: (event) => recordSequenceOf(event.metadata),
 		undo: (event) => {
-			const action = actionOf(event);
+			const action = HISTORY_ACTIONS[event.action as keyof typeof HISTORY_ACTIONS];
 			if (action === "recorded") periods.delete(event.entityId);
 			else if (action === "changed") {
 				const before = datesOf(parseJson(event.changes)?.before);
@@ -335,15 +346,18 @@ export async function loadEmployeesPeriodsAsOf(
 			}
 		},
 	});
-	return [...periods.values()]
-		.filter(
-			(period) =>
-				period.validFrom <= scope.until &&
-				(period.validUntil === null || period.validUntil >= scope.from),
-		)
-		.toSorted((a, b) => a.validFrom.localeCompare(b.validFrom));
+	return {
+		periods: [...periods.values()]
+			.filter(
+				(period) =>
+					!ambiguous.has(period.employeeId) &&
+					period.validFrom <= scope.until &&
+					(period.validUntil === null || period.validUntil >= scope.from),
+			)
+			.toSorted((a, b) => a.validFrom.localeCompare(b.validFrom)),
+		ambiguous,
+	};
 }
-
 /** Every period of the employee, for the personal data export. */
 export async function loadPeriodsForExport(db: Reader, scope: Scope) {
 	return db

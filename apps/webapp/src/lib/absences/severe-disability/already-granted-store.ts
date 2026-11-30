@@ -8,8 +8,8 @@ import { employeeSevereDisabilityAlreadyGranted } from "@/db/schema/severe-disab
 import { AuditAction } from "@/lib/audit-logger";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
-import { undoNewestFirst } from "./audit-replay";
-import type { Transaction } from "./store";
+import { undoBySequence } from "./audit-replay";
+import { recordSequenceOf, type Transaction } from "./store";
 import type { AlreadyGrantedDaysView, AlreadyGrantedHistoryEntry } from "./types";
 
 /*
@@ -120,22 +120,19 @@ export async function loadEmployeesAlreadyGranted(
 
 /**
  * `loadEmployeesAlreadyGranted` as the statements stood at `at` (#2141): today's days with every
- * audited statement after `at` undone back to its `previousDays`, newest first; among statements
- * sharing a timestamp, the one whose `days` is the current reconstructed value is the latest. For
- * the baseline of a leave year committed by its postings, which a later statement never changes.
+ * audited statement after `at` undone back to its `previousDays`, in descending record sequence
+ * (`undoBySequence`). For the baseline of a leave year committed by its postings, which a later
+ * statement never changes. An employee whose later statements lack a sequence or share one is
+ * `ambiguous`: their days at `at` are unknown, and callers must not guess them.
  */
 export async function loadEmployeesAlreadyGrantedAsOf(
 	db: Reader,
 	scope: { organizationId: string; employeeIds: readonly string[]; leaveYear: number; at: Date },
-): Promise<Map<string, number>> {
+): Promise<{ days: Map<string, number>; ambiguous: Set<string> }> {
 	const days = await loadEmployeesAlreadyGranted(db, scope);
-	if (scope.employeeIds.length === 0) return days;
+	if (scope.employeeIds.length === 0) return { days, ambiguous: new Set() };
 	const rows = await db
-		.select({
-			employeeId: auditLog.employeeId,
-			metadata: auditLog.metadata,
-			timestamp: auditLog.timestamp,
-		})
+		.select({ employeeId: auditLog.employeeId, metadata: auditLog.metadata })
 		.from(auditLog)
 		.where(
 			and(
@@ -150,32 +147,27 @@ export async function loadEmployeesAlreadyGrantedAsOf(
 		const metadata = parseMetadata(row.metadata);
 		return row.employeeId &&
 			metadata?.leaveYear === scope.leaveYear &&
-			typeof metadata.days === "number" &&
 			typeof metadata.previousDays === "number"
 			? [
 					{
 						employeeId: row.employeeId,
-						at: row.timestamp.getTime(),
-						days: metadata.days,
+						sequence: recordSequenceOf(row.metadata),
 						previousDays: metadata.previousDays,
 					},
 				]
 			: [];
 	});
-	const current = (employeeId: string) => days.get(employeeId) ?? 0;
-	undoNewestFirst(statements, {
-		key: (statement) => statement.employeeId,
-		at: (statement) => statement.at,
-		pick: (ties) =>
-			ties.find((statement) => statement.days === current(statement.employeeId)) ?? ties[0],
+	const { ambiguous } = undoBySequence(statements, {
+		employee: (statement) => statement.employeeId,
+		sequence: (statement) => statement.sequence,
 		undo: (statement) => {
 			if (statement.previousDays > 0) days.set(statement.employeeId, statement.previousDays);
 			else days.delete(statement.employeeId);
 		},
 	});
-	return days;
+	for (const employeeId of ambiguous) days.delete(employeeId);
+	return { days, ambiguous };
 }
-
 function parseMetadata(
 	value: string | null,
 ): { leaveYear?: unknown; days?: unknown; previousDays?: unknown } | null {
