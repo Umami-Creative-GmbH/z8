@@ -607,6 +607,69 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		}
 	});
 
+	it("keeps a review current while a free day's open side is still without a roster", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const planner = await fx.user("planner");
+		const worker = await fx.employee(org, "worker");
+		const other = await fx.employee(org, "other");
+		const subareaId = await seed.subarea(org, planner);
+		const publish = (who: FixtureEmployee, date: string) =>
+			seed.shift(org, who, {
+				subareaId,
+				creatorUserId: planner.userId,
+				date,
+				startTime: "10:00",
+				endTime: "20:00",
+				status: "published",
+			});
+		const now = localInstant("2026-11-12", "09:00", org.timezone);
+		// Wednesday the 4th was free without rest. Thursday the 26th will be, before an absence: whatever it
+		// turns out to have after it, Sunday the 22nd needs it, so Sunday the 15th has none.
+		await workWindow(org, worker, ["2026-11-04"], "2026-11-12");
+		for (let day = parsePlainDate("2026-11-12"); day.toString() < "2026-11-26";) {
+			await publish(worker, day.toString());
+			day = day.add({ days: 1 });
+		}
+		await rest.absence(org, worker, {
+			type: "unpaid",
+			startDate: "2026-11-27",
+			endDate: "2026-12-31",
+		});
+		await publish(other, "2026-11-26");
+		const judged = async (window: typeof WINDOW) =>
+			(await scheduled(org, [worker], { now, window }))
+				.filter(({ subjectKey }) => subjectKey === SUNDAY)
+				.map((each) => [each.statutoryKind, each.provisional, each.acknowledgementStatus]);
+		const reviewed = async () =>
+			(await review(org, now)).filter(({ subjectKey }) => subjectKey === SUNDAY);
+		const daysOf = (finding: Awaited<ReturnType<typeof review>>[number]) =>
+			sundayRestReplacementRestDaysOf(finding).map((day) => [day.date, day.before, day.after]);
+		const narrow = { start: "2026-11-16", endExclusive: "2026-11-27" };
+		const wide = { start: "2026-11-16", endExclusive: "2026-12-07" };
+
+		const [finding] = await reviewed();
+		if (!finding) throw new Error("no finding");
+		expect(daysOf(finding)).toEqual([
+			["2026-11-04", 240, 600],
+			["2026-11-26", 240, null],
+		]);
+		await acknowledge(org, hr, finding, { now });
+		for (const window of [narrow, wide]) {
+			expect(await judged(window)).toEqual([[ADJACENCY, false, "current"]]);
+		}
+
+		// Further weeks are published: the 26th is covered, and has its rest.
+		await publish(other, "2026-12-04");
+		const [covered] = await reviewed();
+		if (!covered) throw new Error("no finding");
+		expect(daysOf(covered)).toEqual([
+			["2026-11-04", 240, 600],
+			["2026-11-26", 240, 660],
+		]);
+		expect(covered.acknowledgement?.status).toBe("current");
+	});
+
 	it("leaves minors, External Contractors and company holidays alone, and judges a worked public holiday", async () => {
 		const org = await fx.organization("a");
 		const owner = await fx.user("owner");

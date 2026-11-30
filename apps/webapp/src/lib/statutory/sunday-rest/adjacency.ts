@@ -92,6 +92,11 @@ export function hasAdjacentRest(day: ReplacementRestDay): boolean {
 	return day.before === day.requiredMinutes || day.after === day.requiredMinutes;
 }
 
+/** Whether a listed day has the rest on either side, or could have it on one no roster covers yet. */
+export function couldHaveAdjacentRest(day: ReplacementRestDay): boolean {
+	return hasAdjacentRest(day) || day.before === null || day.after === null;
+}
+
 /** Whether a day may replace a worked day at all, as far as it is known. */
 export function couldReplace(day: PlainDate, facts: ReplacementDayFacts | null): boolean {
 	return (
