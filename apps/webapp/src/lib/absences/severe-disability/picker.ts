@@ -5,6 +5,7 @@ import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { buildAuthUserName } from "@/lib/auth/derived-user-name";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
+import { normalizePersonnelNumber } from "@/lib/organization/personnel-number";
 import { holdsSevereDisabilityPermission } from "./access";
 import type { SevereDisabilityDependencies } from "./severe-disability";
 
@@ -15,7 +16,8 @@ export type SevereDisabilityPickerEmployee = {
 	employeeNumber: string | null;
 	/**
 	 * The start of the employee ID, only when nothing else tells the row apart: no personnel
-	 * number, and a blank name or one another employee shares.
+	 * number, and a blank name or one another employee shares. The whole ID when another
+	 * employee's starts the same.
 	 */
 	shortId: string | null;
 };
@@ -50,24 +52,39 @@ export async function listSevereDisabilityPickerEmployees(
 		.innerJoin(user, eq(user.id, employee.userId))
 		.where(onCurrentRoster(input.organizationId));
 	// The name only, never the email address the display name falls back to.
-	const named = rows.map((row) => ({ ...row, name: buildAuthUserName(row) }));
-	const nameCounts = new Map<string, number>();
-	for (const row of named) {
-		const key = row.name.toLocaleLowerCase();
-		nameCounts.set(key, (nameCounts.get(key) ?? 0) + 1);
-	}
-	return named
-		.map((row) => {
-			const ambiguous = row.name === "" || (nameCounts.get(row.name.toLocaleLowerCase()) ?? 0) > 1;
-			return {
-				employeeId: row.employeeId,
-				name: row.name,
-				employeeNumber: row.employeeNumber,
-				shortId: ambiguous && !row.employeeNumber ? row.employeeId.slice(0, SHORT_ID_LENGTH) : null,
-			};
-		})
+	const named = rows.map((row) => ({
+		employeeId: row.employeeId,
+		name: buildAuthUserName(row),
+		employeeNumber: normalizePersonnelNumber(row.employeeNumber),
+	}));
+	const nameCounts = countBy(named, (row) => row.name.toLocaleLowerCase());
+	const withShortIds = named.map((row) => {
+		const ambiguous = row.name === "" || (nameCounts.get(row.name.toLocaleLowerCase()) ?? 0) > 1;
+		return {
+			...row,
+			shortId:
+				ambiguous && row.employeeNumber === null ? row.employeeId.slice(0, SHORT_ID_LENGTH) : null,
+		};
+	});
+	// Two IDs that start alike: show them whole, so the rows still differ.
+	const shortIdCounts = countBy(withShortIds, (row) => row.shortId);
+	return withShortIds
+		.map((row) =>
+			row.shortId !== null && (shortIdCounts.get(row.shortId) ?? 0) > 1
+				? { ...row, shortId: row.employeeId }
+				: row,
+		)
 		.sort(
 			(left, right) =>
 				left.name.localeCompare(right.name) || left.employeeId.localeCompare(right.employeeId),
 		);
+}
+
+function countBy<T>(items: readonly T[], key: (item: T) => string | null): Map<string, number> {
+	const counts = new Map<string, number>();
+	for (const item of items) {
+		const value = key(item);
+		if (value !== null) counts.set(value, (counts.get(value) ?? 0) + 1);
+	}
+	return counts;
 }

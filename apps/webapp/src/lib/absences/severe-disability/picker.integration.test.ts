@@ -133,8 +133,33 @@ describe("severe disability employee picker", () => {
 		});
 	});
 
+	it("shows the whole ID of namesakes whose IDs start alike", async () => {
+		const prefix = "abcdef01";
+		const ids = [`${prefix}${randomUUID().slice(8)}`, `${prefix}${randomUUID().slice(8)}`];
+		for (const id of ids) {
+			const userId = randomUUID();
+			await fixture.pool.query(
+				`insert into "user" (id, name, email, created_at, updated_at)
+				 values ($1, 'Sam Same', $2, now(), now())`,
+				[userId, `${userId}@picker.test`],
+			);
+			await fixture.pool.query(
+				`insert into employee (id, user_id, organization_id, updated_at) values ($1, $2, $3, now())`,
+				[id, userId, organizationId],
+			);
+		}
+
+		const namesakes = (await pick(hr))?.filter((entry) => entry.name === "Sam Same");
+
+		expect(namesakes?.map((entry) => entry.shortId).sort()).toEqual([...ids].sort());
+	});
+
 	it("tells namesakes apart by personnel number, else by the start of their ID", async () => {
 		await rename(withoutRecord, "Rita Record");
+		// A blank personnel number is no number.
+		await fixture.pool.query(`update employee set employee_number = '   ' where id = $1`, [
+			withoutRecord.employeeId,
+		]);
 		const third = await fixture.seedEmployee({ organizationId });
 		await rename(third, "rita record");
 		await fixture.pool.query(`update employee set employee_number = 'P-3' where id = $1`, [
@@ -154,6 +179,12 @@ describe("severe disability employee picker", () => {
 		expect(namesakes?.find((entry) => entry.employeeId === withRecord.employeeId)).toMatchObject({
 			shortId: withRecord.employeeId.slice(0, 8),
 		});
+		expect(namesakes?.find((entry) => entry.employeeId === withoutRecord.employeeId)).toMatchObject(
+			{
+				employeeNumber: null,
+				shortId: withoutRecord.employeeId.slice(0, 8),
+			},
+		);
 	});
 
 	it("offers only the current roster, like every picker", async () => {
