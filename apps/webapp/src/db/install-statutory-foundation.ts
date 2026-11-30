@@ -30,6 +30,13 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 				"utf8",
 			),
 		);
+		// The severe disability leave review's final-decision guard (#2141); push creates no trigger.
+		await client.query(
+			await readFile(
+				new URL("../../drizzle/0368_severe_disability_retroactive_review.sql", import.meta.url),
+				"utf8",
+			),
+		);
 		await client.query("COMMIT");
 	} catch (error) {
 		await client.query("ROLLBACK");

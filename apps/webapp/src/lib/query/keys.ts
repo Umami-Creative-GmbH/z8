@@ -594,6 +594,9 @@ export const queryKeys = {
 		/** An employee's severe disability periods and their history (#2138). */
 		severeDisability: (employeeId: string) =>
 			["vacation-leave", "severe-disability", employeeId] as const,
+		/** An employee's historical § 208 differences in committed leave years (#2141). */
+		severeDisabilityDifferences: (employeeId: string) =>
+			["vacation-leave", "severe-disability-differences", employeeId] as const,
 	},
 
 	// Vacation policy assignments (policies to org/team/employee)

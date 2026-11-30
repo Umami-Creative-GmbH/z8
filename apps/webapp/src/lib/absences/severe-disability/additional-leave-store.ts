@@ -1,6 +1,10 @@
 import "server-only";
 
+import { and, eq, inArray } from "drizzle-orm";
+import { vacationCarryoverTransfer } from "@/db/schema";
+import { severeDisabilityCommittedLeave } from "@/db/schema/severe-disability";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { roundLeaveDays } from "../leave-item-key";
 import type { AbsenceDaysDatabase } from "../absence-days-resolver";
 import { type EmploymentStint, FIRST_WORKING_WEEK_YEAR } from "../prorated-allowance";
 import type { EmployeeVacationPolicyPeriod } from "../vacation-policy-history";
@@ -23,8 +27,11 @@ import { loadEmployeesPeriodsBetween } from "./store";
  * give the designated dates, and the designated policies name the one the days were earned
  * under (the last in the year).
  *
- * Seams for later tickets: days HR states were already granted (#2140) are subtracted from
- * `days` per year; committed years (#2141) never recompute from here, they are reviewed.
+ * Seams: days HR states were already granted (#2140) are subtracted from `days` per year, before
+ * committed years are applied. A committed year (#2141: a year-end carryover transfer exists for
+ * it) never recomputes: its entitlement is the one it was committed with
+ * (`severe_disability_committed_leave`), and where the records now derive more, the surplus is a
+ * historical difference for HR review (`differences`), neither outstanding nor spendable.
  */
 export async function loadAdditionalLeave(
 	database: AbsenceDaysDatabase,
@@ -40,10 +47,14 @@ export async function loadAdditionalLeave(
 		policies: ReadonlyMap<string, WeightedVacationPolicy>;
 		employments: ReadonlyMap<string, { employments: readonly EmploymentStint[] }>;
 	},
-): Promise<Map<string, AdditionalLeaveEntitlement>> {
+): Promise<{
+	entitlements: Map<string, AdditionalLeaveEntitlement>;
+	differences: Map<string, AdditionalLeaveDifference>;
+}> {
 	const result = new Map<string, AdditionalLeaveEntitlement>();
 	const german = input.germanStatutoryPolicyIds;
-	if (!german?.size || input.year < FIRST_WORKING_WEEK_YEAR) return result;
+	if (!german?.size || input.year < FIRST_WORKING_WEEK_YEAR)
+		return { entitlements: result, differences: new Map() };
 	const rows = await loadEmployeesPeriodsBetween(database, {
 		organizationId: input.organizationId,
 		employeeIds: [...input.policies.keys()],
@@ -74,7 +85,84 @@ export async function loadAdditionalLeave(
 			),
 		});
 	}
-	return result;
+	return applyCommittedYears(database, {
+		organizationId: input.organizationId,
+		year: input.year,
+		employeeIds: [...input.policies.keys()],
+		derived: result,
+	});
+}
+
+/**
+ * The additional leave of a committed year the records now derive beyond what the year was
+ * committed with (#2141). Server-side only: never on a balance, and shown only to holders of the
+ * severe disability permission through the review (`retroactive-review.ts`).
+ */
+export interface AdditionalLeaveDifference {
+	year: number;
+	/** The days the year was committed with; 0 when it counted none. */
+	committedDays: number;
+	/** What the records derive now, after any days already granted (#2140). */
+	derived: AdditionalLeaveEntitlement;
+}
+
+/**
+ * Replaces each committed year's derived entitlement with the one it was committed with. A year is
+ * committed for an employee once its year-end carryover transfer exists, whatever its outcome.
+ */
+async function applyCommittedYears(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		year: number;
+		employeeIds: readonly string[];
+		derived: ReadonlyMap<string, AdditionalLeaveEntitlement>;
+	},
+): Promise<{
+	entitlements: Map<string, AdditionalLeaveEntitlement>;
+	differences: Map<string, AdditionalLeaveDifference>;
+}> {
+	const entitlements = new Map(input.derived);
+	const differences = new Map<string, AdditionalLeaveDifference>();
+	if (!input.employeeIds.length) return { entitlements, differences };
+	const committed = await database
+		.select({
+			employeeId: vacationCarryoverTransfer.employeeId,
+			days: severeDisabilityCommittedLeave.days,
+			rule: severeDisabilityCommittedLeave.rule,
+			earningPolicyId: severeDisabilityCommittedLeave.earningPolicyId,
+		})
+		.from(vacationCarryoverTransfer)
+		.leftJoin(
+			severeDisabilityCommittedLeave,
+			and(
+				eq(severeDisabilityCommittedLeave.organizationId, input.organizationId),
+				eq(severeDisabilityCommittedLeave.employeeId, vacationCarryoverTransfer.employeeId),
+				eq(severeDisabilityCommittedLeave.year, input.year),
+			),
+		)
+		.where(
+			and(
+				eq(vacationCarryoverTransfer.organizationId, input.organizationId),
+				inArray(vacationCarryoverTransfer.employeeId, [...input.employeeIds]),
+				eq(vacationCarryoverTransfer.sourceYear, input.year),
+			),
+		);
+	for (const row of committed) {
+		const derived = input.derived.get(row.employeeId);
+		const committedDays = row.days === null ? 0 : roundLeaveDays(Number(row.days));
+		if (row.days === null || row.rule === null) entitlements.delete(row.employeeId);
+		else
+			entitlements.set(row.employeeId, {
+				days: committedDays,
+				rule: row.rule,
+				earningPolicyId: row.earningPolicyId,
+				qualifyingDates: derived?.qualifyingDates ?? [],
+			});
+		if (derived && roundLeaveDays(derived.days) > committedDays)
+			differences.set(row.employeeId, { year: input.year, committedDays, derived });
+	}
+	return { entitlements, differences };
 }
 
 /**

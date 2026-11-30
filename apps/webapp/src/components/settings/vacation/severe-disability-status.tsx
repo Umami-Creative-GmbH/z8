@@ -27,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useDisplayContext } from "@/hooks/use-display-context";
+import { SevereDisabilityLeaveDifferences } from "./severe-disability-leave-differences";
 import type {
 	SevereDisabilityDates,
 	SevereDisabilityHistoryEntry,
@@ -100,6 +101,10 @@ export function SevereDisabilityStatusCard({
 
 	const changed = () => {
 		void queryClient.invalidateQueries({ queryKey });
+		// A backdated period can raise a difference in a committed leave year (#2141).
+		void queryClient.invalidateQueries({
+			queryKey: queryKeys.vacationLeave.severeDisabilityDifferences(employeeId),
+		});
 		onChanged?.();
 	};
 
@@ -162,6 +167,7 @@ export function SevereDisabilityStatusCard({
 					<IconPlus aria-hidden="true" className="mr-2 size-4" />
 					{t("settings.vacation.severeDisability.add", "Add period")}
 				</Button>
+				<SevereDisabilityLeaveDifferences employeeId={employeeId} onDecided={onChanged} />
 				<History entries={data.history} />
 			</CardContent>
 			{editing ? (

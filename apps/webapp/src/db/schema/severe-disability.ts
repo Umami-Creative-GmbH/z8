@@ -2,22 +2,27 @@ import { sql } from "drizzle-orm";
 import {
 	check,
 	date,
+	decimal,
 	foreignKey,
 	index,
+	integer,
 	pgTable,
 	text,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
 import { employee } from "./organization";
 import { currentTimestamp } from "./timestamp";
+import { vacationAllowance, vacationCarryoverTransfer } from "./vacation";
 
 /*
  * Not re-exported from the schema barrel (`./index.ts`), like the emergency
  * contacts tables, so the relational `db.query` type stays below TypeScript's
  * instantiation depth. drizzle.config.ts lists it for `db:push`. Only the
- * severe disability module (`lib/absences/severe-disability`) reads or writes it.
+ * severe disability module (`lib/absences/severe-disability`) reads or writes it;
+ * the vacation balance also reads restored differences (`restored-leave-store.ts`, #2141).
  *
  * Migration: 0365_employee_severe_disability_period.sql. The overlap exclusion
  * lives only there; `db:install-statutory-foundation` (run by `db:push`)
@@ -64,6 +69,121 @@ export const employeeSevereDisabilityPeriod = pgTable(
 		check(
 			"employeeSevereDisabilityPeriod_dates_check",
 			sql`${table.validUntil} IS NULL OR ${table.validUntil} >= ${table.validFrom}`,
+		),
+	],
+);
+
+/**
+ * The additional leave a committed leave year counted (#2141): written with the year-end carryover
+ * transfer that commits the year, in the same transaction, only when the year counted any. A
+ * committed year keeps this amount however its records change later (Absences ADR 0005); a record
+ * entered or changed afterwards only raises a historical difference for HR review
+ * (`severeDisabilityLeaveReview`). No row for a committed year means it counted none.
+ *
+ * Migration: 0368_severe_disability_retroactive_review.sql.
+ */
+export const severeDisabilityCommittedLeave = pgTable(
+	"severe_disability_committed_leave",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		year: integer("year").notNull(),
+		transferId: uuid("transfer_id")
+			.notNull()
+			.references(() => vacationCarryoverTransfer.id, { onDelete: "cascade" }),
+		days: decimal("days").notNull(),
+		rule: text("rule").$type<"status_all_year" | "status_part_year">().notNull(),
+		/** The German-designated policy the days were earned under. */
+		earningPolicyId: uuid("earning_policy_id").references(() => vacationAllowance.id, {
+			onDelete: "set null",
+		}),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("severe_disability_committed_leave_year_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.year,
+		),
+		foreignKey({
+			name: "severe_disability_committed_leave_employee_fk",
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check("severe_disability_committed_leave_days_check", sql`${table.days} > 0`),
+		check(
+			"severe_disability_committed_leave_rule_check",
+			sql`${table.rule} IN ('status_all_year','status_part_year')`,
+		),
+	],
+);
+
+export type SevereDisabilityLeaveDecision = "restored" | "not_restored";
+
+/**
+ * HR's final decision on one historical difference of a committed leave year (#2141): the
+ * additional leave the records now derive for the year beyond what it was committed with and what
+ * earlier decisions covered. `restored`: the difference counts as leave of `earningYear`, under
+ * `earningPolicyId`, in `restoredIntoYear`, without a deadline. `not_restored`: HR documented why.
+ *
+ * `reviewedThroughDays` is the year's committed days plus every decided difference through this
+ * one, so one difference is decided once: a second decision of the same difference has the same
+ * value and the unique index refuses it. An update trigger refuses changes.
+ *
+ * Migration: 0368_severe_disability_retroactive_review.sql.
+ */
+export const severeDisabilityLeaveReview = pgTable(
+	"severe_disability_leave_review",
+	{
+		id: uuid("id").defaultRandom().primaryKey(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id").notNull(),
+		earningYear: integer("earning_year").notNull(),
+		earningPolicyId: uuid("earning_policy_id").references(() => vacationAllowance.id, {
+			onDelete: "set null",
+		}),
+		committedDays: decimal("committed_days").notNull(),
+		derivedDays: decimal("derived_days").notNull(),
+		differenceDays: decimal("difference_days").notNull(),
+		reviewedThroughDays: decimal("reviewed_through_days").notNull(),
+		decision: text("decision").$type<SevereDisabilityLeaveDecision>().notNull(),
+		restoredDays: decimal("restored_days").default("0").notNull(),
+		restoredIntoYear: integer("restored_into_year"),
+		/** Why no restoration is made (required then); never in the audit log. */
+		decisionReason: text("decision_reason"),
+		decidedBy: text("decided_by").references(() => user.id, { onDelete: "set null" }),
+		decidedAt: timestamp("decided_at", { withTimezone: true }).defaultNow().notNull(),
+	},
+	(table) => [
+		uniqueIndex("severe_disability_leave_review_difference_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.earningYear,
+			table.reviewedThroughDays,
+		),
+		index("severe_disability_leave_review_restored_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.restoredIntoYear,
+		),
+		foreignKey({
+			name: "severe_disability_leave_review_employee_fk",
+			columns: [table.employeeId, table.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		check("severe_disability_leave_review_difference_check", sql`${table.differenceDays} > 0`),
+		check(
+			"severe_disability_leave_review_decision_check",
+			sql`${table.decision} IN ('restored','not_restored')`,
+		),
+		check(
+			"severe_disability_leave_review_outcome_check",
+			sql`(${table.decision} = 'restored' AND ${table.restoredDays} = ${table.differenceDays} AND ${table.restoredIntoYear} > ${table.earningYear}) OR (${table.decision} = 'not_restored' AND ${table.restoredDays} = 0 AND ${table.restoredIntoYear} IS NULL AND length(btrim(coalesce(${table.decisionReason}, ''))) > 0)`,
 		),
 	],
 );

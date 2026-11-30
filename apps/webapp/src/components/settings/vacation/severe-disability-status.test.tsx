@@ -43,6 +43,8 @@ vi.mock("@/app/[locale]/(app)/settings/vacation/severe-disability-actions", () =
 	recordSevereDisabilityPeriod: vi.fn(),
 	changeSevereDisabilityPeriod: vi.fn(),
 	removeSevereDisabilityPeriod: vi.fn(),
+	getSevereDisabilityLeaveDifferences: vi.fn(async () => ({ success: true, data: [] })),
+	reviewSevereDisabilityLeaveDifference: vi.fn(),
 }));
 
 const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";

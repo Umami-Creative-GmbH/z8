@@ -212,5 +212,54 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		severe_disability_leave_reviews: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.summary",
+				"HR's decisions on additional leave (§ 208 SGB IX) of a leave year that was already closed when your status was recorded for it: whether the extra days were restored to that leave year.",
+			),
+			fields: {
+				...common("id"),
+				earning_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.earningYear",
+					"The closed leave year the additional leave belongs to.",
+				),
+				committed_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.committedDays",
+					"The additional leave days that year already counted, including earlier decisions.",
+				),
+				derived_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.derivedDays",
+					"The additional leave days the recorded status gives for that year.",
+				),
+				difference_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.differenceDays",
+					"The days HR decided on.",
+				),
+				decision: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decision",
+					"restored: the days were added to your vacation; not_restored: HR documented why not.",
+				),
+				restored_days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.restoredDays",
+					"The days restored; 0 when none were.",
+				),
+				restored_into_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.restoredIntoYear",
+					"The vacation year in which the restored days can be taken; empty when none were restored.",
+				),
+				reason: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.reason",
+					"Why no days were restored, or HR's note on a restoration.",
+				),
+				decided_at: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decidedAt",
+					"When HR decided (UTC).",
+				),
+				decided_by: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityLeaveReviews.decidedBy",
+					"Who decided.",
+				),
+			},
+		},
 	};
 };

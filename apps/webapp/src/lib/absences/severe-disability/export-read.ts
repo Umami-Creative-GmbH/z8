@@ -1,5 +1,8 @@
 import "server-only";
 
+import { and, asc, eq } from "drizzle-orm";
+import { severeDisabilityLeaveReview } from "@/db/schema/severe-disability";
+
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadPeriodsForExport } from "./store";
 
@@ -34,5 +37,55 @@ export async function readSevereDisabilityForExport(
 		createdBy: row.createdBy,
 		updatedAt: row.updatedAt,
 		updatedBy: row.updatedBy,
+	}));
+}
+
+export type SevereDisabilityLeaveReviewExportRow = {
+	id: string;
+	earningYear: number;
+	committedDays: number;
+	derivedDays: number;
+	differenceDays: number;
+	decision: "restored" | "not_restored";
+	restoredDays: number;
+	restoredIntoYear: number | null;
+	reason: string | null;
+	decidedAt: Date;
+	decidedBy: string | null;
+};
+
+/**
+ * HR's decisions on historical differences of the employee's additional leave in committed years
+ * (#2141), oldest first; scoped to the organization and the employee.
+ */
+export async function readSevereDisabilityLeaveReviewsForExport(
+	database: Pick<DatabaseClient, "select">,
+	scope: { organizationId: string; employeeId: string },
+): Promise<SevereDisabilityLeaveReviewExportRow[]> {
+	const rows = await database
+		.select()
+		.from(severeDisabilityLeaveReview)
+		.where(
+			and(
+				eq(severeDisabilityLeaveReview.organizationId, scope.organizationId),
+				eq(severeDisabilityLeaveReview.employeeId, scope.employeeId),
+			),
+		)
+		.orderBy(
+			asc(severeDisabilityLeaveReview.earningYear),
+			asc(severeDisabilityLeaveReview.decidedAt),
+		);
+	return rows.map((row) => ({
+		id: row.id,
+		earningYear: row.earningYear,
+		committedDays: Number(row.committedDays),
+		derivedDays: Number(row.derivedDays),
+		differenceDays: Number(row.differenceDays),
+		decision: row.decision,
+		restoredDays: Number(row.restoredDays),
+		restoredIntoYear: row.restoredIntoYear,
+		reason: row.decisionReason,
+		decidedAt: row.decidedAt,
+		decidedBy: row.decidedBy,
 	}));
 }

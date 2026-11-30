@@ -2473,6 +2473,19 @@
             "summary": "Die Zeiträume, in denen die Personalabteilung Ihre anerkannte Schwerbehinderung (§ 208 SGB IX) erfasst hat, die Anspruch auf Zusatzurlaub gibt. Gespeichert sind nur Daten: kein Grad der Behinderung, keine Diagnose und kein Dokument.",
             "validFrom": "Der erste Tag, ab dem der Status gilt (JJJJ-MM-TT).",
             "validUntil": "Der letzte Tag, an dem der Status gilt (JJJJ-MM-TT); leer, solange kein Ende bekannt ist."
+          },
+          "severeDisabilityLeaveReviews": {
+            "summary": "Entscheidungen der Personalabteilung über Zusatzurlaub (§ 208 SGB IX) eines Urlaubsjahres, das schon abgeschlossen war, als Ihr Status dafür erfasst wurde: ob die zusätzlichen Tage für dieses Urlaubsjahr nachgewährt wurden.",
+            "earningYear": "Das abgeschlossene Urlaubsjahr, zu dem der Zusatzurlaub gehört.",
+            "committedDays": "Die Tage Zusatzurlaub, die das Jahr bereits enthielt, einschließlich früherer Entscheidungen.",
+            "derivedDays": "Die Tage Zusatzurlaub, die der erfasste Status für dieses Jahr ergibt.",
+            "differenceDays": "Die Tage, über die entschieden wurde.",
+            "decision": "restored: Die Tage wurden Ihrem Urlaub gutgeschrieben; not_restored: Die Personalabteilung hat begründet, warum nicht.",
+            "restoredDays": "Die nachgewährten Tage; 0, wenn keine nachgewährt wurden.",
+            "restoredIntoYear": "Das Urlaubsjahr, in dem die nachgewährten Tage genommen werden können; leer, wenn keine nachgewährt wurden.",
+            "reason": "Warum keine Tage nachgewährt wurden, oder die Notiz zu einer Nachgewährung.",
+            "decidedAt": "Wann entschieden wurde (UTC).",
+            "decidedBy": "Wer entschieden hat."
           }
         },
         "account": {

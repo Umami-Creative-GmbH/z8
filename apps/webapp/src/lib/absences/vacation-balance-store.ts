@@ -17,7 +17,10 @@ import {
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
 import type { AdditionalLeaveEntitlement } from "./severe-disability/additional-leave";
-import { loadAdditionalLeave } from "./severe-disability/additional-leave-store";
+import {
+	type AdditionalLeaveDifference,
+	loadAdditionalLeave,
+} from "./severe-disability/additional-leave-store";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -112,6 +115,11 @@ export interface VacationBalances {
 	 * severe disability permission the whole balance with this line and anyone else only totals.
 	 */
 	additionalLeave: Map<string, AdditionalLeaveEntitlement>;
+	/**
+	 * In a committed year (#2141), the additional leave the records now derive beyond what the year
+	 * was committed with, for HR review; never in the balance. Only employees with one are keys.
+	 */
+	additionalLeaveDifferences: Map<string, AdditionalLeaveDifference>;
 }
 
 /**
@@ -302,6 +310,7 @@ export async function loadVacationBalances(
 			externalContractors,
 			yearLeave: new Map(),
 			additionalLeave: new Map(),
+			additionalLeaveDifferences: new Map(),
 		};
 	}
 
@@ -376,6 +385,7 @@ export async function loadVacationBalances(
 			externalContractors,
 			yearLeave: new Map(),
 			additionalLeave: new Map(),
+			additionalLeaveDifferences: new Map(),
 		};
 	const overrides = await loadEmployeeVacationOverrides(database, {
 		organizationId,
@@ -399,7 +409,7 @@ export async function loadVacationBalances(
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
 	});
 	// Additional leave for severe disability (#2139): a statutory component derived when read.
-	const entitlements = await loadAdditionalLeave(database, {
+	const additionalLeaveResult = await loadAdditionalLeave(database, {
 		organizationId,
 		year,
 		germanStatutoryPolicyIds,
@@ -414,6 +424,7 @@ export async function loadVacationBalances(
 				})
 			: employmentsByEmployee,
 	});
+	const entitlements = additionalLeaveResult.entitlements;
 	const absences = await database.query.absenceEntry.findMany({
 		where: and(
 			or(isNull(absenceEntry.organizationId), eq(absenceEntry.organizationId, organizationId)),
@@ -617,6 +628,7 @@ export async function loadVacationBalances(
 		externalContractors,
 		yearLeave,
 		additionalLeave,
+		additionalLeaveDifferences: additionalLeaveResult.differences,
 	};
 }
 

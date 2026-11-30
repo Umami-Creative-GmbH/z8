@@ -33,6 +33,10 @@ import {
 } from "./earning-year-leave-store";
 import { isManualLeave, roundLeaveDays, storedLeaveRowId } from "./leave-item-key";
 import { loadDueNoticeExpiryTargets } from "./notice-expiry-store";
+import {
+	recordCommittedAdditionalLeave,
+	uncommittedAdditionalLeave,
+} from "./severe-disability/committed-leave";
 import { loadVacationBalances } from "./vacation-balance-store";
 import type { CarriedEarningYearLeave } from "./vacation-calculator";
 import { carryoverExpiryInstant } from "./vacation-carryover-terms";
@@ -132,16 +136,33 @@ export async function commitAnnualVacationCarryover(
 				// Never infer terms or replace even a zero-valued existing legacy carryover.
 				if (receiving.some((row) => row.customCarryoverDays !== null)) {
 					const stored = receiving[0];
-					await tx.insert(vacationCarryoverTransfer).values({
+					const additionalLeave = await uncommittedAdditionalLeave(tx, {
 						organizationId,
 						employeeId: person.id,
-						sourceYear: fromYear,
-						allowanceId: stored.id,
-						outcome: "legacy_preserved",
-						performedBy,
-						days: stored.customCarryoverDays ?? "0",
-						originalDays: stored.customCarryoverDays ?? "0",
+						year: fromYear,
 						timezone,
+					});
+					const [preserved] = await tx
+						.insert(vacationCarryoverTransfer)
+						.values({
+							organizationId,
+							employeeId: person.id,
+							sourceYear: fromYear,
+							allowanceId: stored.id,
+							outcome: "legacy_preserved",
+							performedBy,
+							days: stored.customCarryoverDays ?? "0",
+							originalDays: stored.customCarryoverDays ?? "0",
+							timezone,
+						})
+						.returning({ id: vacationCarryoverTransfer.id });
+					// The committed year keeps its additional leave for severe disability (#2141).
+					await recordCommittedAdditionalLeave(tx, {
+						organizationId,
+						employeeId: person.id,
+						year: fromYear,
+						transferId: preserved.id,
+						entitlement: additionalLeave,
 					});
 					return;
 				}
@@ -299,6 +320,14 @@ export async function commitAnnualVacationCarryover(
 						createdAt: committedAt,
 					})
 					.returning({ id: vacationCarryoverTransfer.id });
+				// The committed year keeps its additional leave for severe disability (#2141).
+				await recordCommittedAdditionalLeave(tx, {
+					organizationId,
+					employeeId: person.id,
+					year: fromYear,
+					transferId: transfer.id,
+					entitlement: source.additionalLeave.get(person.id) ?? null,
+				});
 				const storedKeys = new Set(yearLeave.carried.map((item) => item.key));
 				if (plan.carried.length)
 					await tx.insert(vacationEarningYearLeave).values(

@@ -278,6 +278,9 @@ export enum AuditAction {
 	SEVERE_DISABILITY_PERIOD_RECORDED = "severe_disability_period.recorded",
 	SEVERE_DISABILITY_PERIOD_CHANGED = "severe_disability_period.changed",
 	SEVERE_DISABILITY_PERIOD_REMOVED = "severe_disability_period.removed",
+	// HR's decision on a historical § 208 difference of a committed leave year (#2141): years and day
+	// counts only, under the same entity type and restrictions as the periods.
+	SEVERE_DISABILITY_LEAVE_REVIEWED = "severe_disability_period.leave_reviewed",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",

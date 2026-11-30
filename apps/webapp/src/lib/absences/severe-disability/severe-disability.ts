@@ -47,7 +47,9 @@ import {
  * `loadAdditionalLeave` (`additional-leave-store.ts`), and one employee's through
  * `severeDisabilityPeriodsInLeaveYear`, server-side and without an actor: what
  * it derives from them is the employee's own entitlement, not the record.
- * Per-year "already granted days" (#2140) belong under the same permission.
+ * Per-year "already granted days" (#2140) belong under the same permission, and
+ * so do the historical differences of committed leave years (#2141,
+ * `retroactive-review.ts`).
  */
 
 export type SevereDisabilityDatabase = typeof applicationDatabase;

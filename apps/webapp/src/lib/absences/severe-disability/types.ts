@@ -59,3 +59,57 @@ export class SevereDisabilityRefusal extends Error {
 		this.name = "SevereDisabilityRefusal";
 	}
 }
+
+/** HR's decision on a historical difference of a committed leave year (#2141). */
+export type SevereDisabilityLeaveReviewView = {
+	id: string;
+	decision: "restored" | "not_restored";
+	restoredDays: number;
+	/** The leave year the restored days count in; null unless restored. */
+	restoredIntoYear: number | null;
+	/** Why no restoration is made; HR's optional note on a restoration. */
+	reason: string | null;
+	/** ISO instant. */
+	decidedAt: string;
+	decidedBy: string | null;
+	decidedByName: string | null;
+};
+
+/**
+ * The additional leave for severe disability (§ 208 SGB IX) the records derive for a committed
+ * leave year beyond what it was committed with and what earlier decisions covered (#2141): pending
+ * while `review` is null, neither outstanding nor spendable. Only holders of the severe disability
+ * permission see it.
+ */
+export type SevereDisabilityLeaveDifferenceView = {
+	employeeId: string;
+	earningYear: number;
+	/** The days the year was committed with, plus earlier decided differences. */
+	committedDays: number;
+	/** What the records derived when it was listed or decided. */
+	derivedDays: number;
+	differenceDays: number;
+	review: SevereDisabilityLeaveReviewView | null;
+};
+
+export type SevereDisabilityLeaveReviewRefusalCode =
+	/** The actor lacks the severe disability permission. */
+	| "not_allowed"
+	/** No such employee, or no pending difference for the year. */
+	| "not_found"
+	/** The difference changed since HR opened it. */
+	| "difference_changed"
+	/** HR already decided this difference. */
+	| "already_reviewed"
+	/** No restoration needs a documented reason. */
+	| "reason_required";
+
+export class SevereDisabilityLeaveReviewRefusal extends Error {
+	constructor(
+		readonly code: SevereDisabilityLeaveReviewRefusalCode,
+		message: string,
+	) {
+		super(message);
+		this.name = "SevereDisabilityLeaveReviewRefusal";
+	}
+}

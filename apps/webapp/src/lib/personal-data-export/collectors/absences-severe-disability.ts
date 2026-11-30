@@ -4,11 +4,13 @@
  * recorded them, with who recorded and last changed each. Dates only; the
  * record holds nothing else. In full in both export kinds: it is the
  * employee's own personal data. Read through the module's export read, never
- * its table.
+ * its table. With them, HR's decisions on historical differences of the
+ * additional leave in committed years (#2141).
  */
 
 import {
 	readSevereDisabilityForExport,
+	readSevereDisabilityLeaveReviewsForExport,
 	type SevereDisabilityExportRow,
 } from "@/lib/absences/severe-disability/export-read";
 import type {
@@ -24,11 +26,11 @@ export async function collectSevereDisabilityParts(
 	scope: PersonalDataExportScope,
 ): Promise<PersonalDataPart[]> {
 	const rows: SevereDisabilityExportRow[] = await readSevereDisabilityForExport(database, scope);
-	const byUser = await actorNameLookup(
-		database,
-		scope.organizationId,
-		rows.flatMap((row) => [row.createdBy, row.updatedBy]),
-	);
+	const reviews = await readSevereDisabilityLeaveReviewsForExport(database, scope);
+	const byUser = await actorNameLookup(database, scope.organizationId, [
+		...rows.flatMap((row) => [row.createdBy, row.updatedBy]),
+		...reviews.map((review) => review.decidedBy),
+	]);
 	return [
 		tablePart(
 			"severe_disability_periods",
@@ -41,6 +43,35 @@ export async function collectSevereDisabilityParts(
 				created_by: byUser(row.createdBy),
 				updated_at: instantText(row.updatedAt),
 				updated_by: byUser(row.updatedBy),
+			})),
+		),
+		tablePart(
+			"severe_disability_leave_reviews",
+			[
+				"id",
+				"earning_year",
+				"committed_days",
+				"derived_days",
+				"difference_days",
+				"decision",
+				"restored_days",
+				"restored_into_year",
+				"reason",
+				"decided_at",
+				"decided_by",
+			],
+			reviews.map((review) => ({
+				id: review.id,
+				earning_year: review.earningYear,
+				committed_days: review.committedDays,
+				derived_days: review.derivedDays,
+				difference_days: review.differenceDays,
+				decision: review.decision,
+				restored_days: review.restoredDays,
+				restored_into_year: review.restoredIntoYear,
+				reason: review.reason,
+				decided_at: instantText(review.decidedAt),
+				decided_by: byUser(review.decidedBy),
 			})),
 		),
 	];

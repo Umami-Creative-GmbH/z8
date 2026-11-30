@@ -8,9 +8,17 @@ import {
 	recordSevereDisabilityPeriod as recordPeriod,
 	removeSevereDisabilityPeriod as removePeriod,
 } from "@/lib/absences/severe-disability/severe-disability";
-import { SevereDisabilityRefusal } from "@/lib/absences/severe-disability/types";
+import {
+	listSevereDisabilityLeaveDifferences,
+	reviewSevereDisabilityLeaveDifference as recordLeaveReview,
+} from "@/lib/absences/severe-disability/retroactive-review";
+import {
+	SevereDisabilityLeaveReviewRefusal,
+	SevereDisabilityRefusal,
+} from "@/lib/absences/severe-disability/types";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
+import { revalidateLeaveRecordViews } from "./leave-record-views";
 
 /*
  * The severe disability record (#2138, spec #2062). Every action needs only a
@@ -81,4 +89,49 @@ export const removeSevereDisabilityPeriod = organizationAction(
 				removePeriod({ organizationId, actorUserId: actor.userId, ...input }, { database }),
 			{ refusal: SevereDisabilityRefusal },
 		).pipe(Effect.as({ removed: true })),
+);
+
+/**
+ * The employee's historical § 208 differences in committed leave years (#2141), decided and
+ * pending, or null without the permission.
+ */
+export const getSevereDisabilityLeaveDifferences = organizationAction(
+	{
+		name: "vacation.severeDisabilityLeaveDifferences",
+		requires: "member",
+		schema: z.string().uuid(),
+	},
+	({ actor, organizationId, input: employeeId }) =>
+		storeStep("vacation.severeDisabilityLeaveDifferences", (database) =>
+			listSevereDisabilityLeaveDifferences(
+				{ organizationId, actorUserId: actor.userId, employeeId },
+				{ database },
+			),
+		),
+);
+
+/** HR restores a pending difference once, or documents why no restoration is made. */
+export const reviewSevereDisabilityLeaveDifference = organizationAction(
+	{
+		name: "vacation.reviewSevereDisabilityLeaveDifference",
+		requires: "member",
+		schema: z.strictObject({
+			employeeId: z.string().uuid(),
+			earningYear: z.number().int().min(2000).max(9999),
+			differenceDays: z.number().positive(),
+			decision: z.enum(["restored", "not_restored"]),
+			reason: z.string().max(2000).nullable(),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		Effect.gen(function* () {
+			const reviewed = yield* storeStep(
+				"vacation.reviewSevereDisabilityLeaveDifference",
+				(database) =>
+					recordLeaveReview({ organizationId, actorUserId: actor.userId, ...input }, { database }),
+				{ refusal: SevereDisabilityLeaveReviewRefusal },
+			);
+			revalidateLeaveRecordViews();
+			return reviewed;
+		}),
 );
