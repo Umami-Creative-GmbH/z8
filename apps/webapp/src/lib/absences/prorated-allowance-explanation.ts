@@ -48,7 +48,7 @@ export function explainVacationAllowance(input: {
 				? explainRaisedCustomAllowance(
 						allowance.customAllowanceDays,
 						allowance.statutoryFloor,
-						youth ? explainYouthMinimum(youth, input.locale, t) : null,
+						youth ? { text: explainYouthMinimum(youth, input.locale, t), days: youth.days } : null,
 						t,
 					)
 				: null;
@@ -131,12 +131,20 @@ function explainYouthMinimum(youth: YouthMinimum, locale: string, t: Translate):
 function explainRaisedCustomAllowance(
 	custom: number,
 	floor: StatutoryFloor,
-	youthMinimum: string | null,
+	/** The youth minimum's conversion and its weighted days. */
+	youthMinimum: { text: string; days: number } | null,
 	t: Translate,
 ): string {
 	const minimum =
 		floor.basis === "youth_minimum" && youthMinimum
-			? youthMinimum
+			? // A capped rehire keeps a whole minimum above the weighted youth minimum: say so.
+				!floor.proration && floor.days !== youthMinimum.days
+				? t(
+						"common.vacationAllowance.minimumRetained",
+						"{minimum}, the year keeps the full minimum of {days} days",
+						{ minimum: youthMinimum.text, days: floor.days },
+					)
+				: youthMinimum.text
 			: t(
 					"common.vacationAllowance.policyStatutoryMinimum",
 					"statutory minimum (§ 3 BUrlG, vacation policy) = {days} days",

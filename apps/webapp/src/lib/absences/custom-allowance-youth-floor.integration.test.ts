@@ -57,7 +57,7 @@ const { loadVacationBalances } = await import("./vacation-balance-store");
 const { explainVacationAllowance } = await import("./prorated-allowance-explanation");
 const { createTestTolgee } = await import("@/test/render-with-translations");
 const { getVacationBalance } = await import("@/app/[locale]/(app)/absences/queries");
-const { getEmployeesWithAllowances, getEmployeeVacationBalance } =
+const { getEmployeesWithAllowances, getEmployeeVacationBalance, updateEmployeeAllowance } =
 	await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 
@@ -194,6 +194,59 @@ describe("custom allowance statutory floor (#2137)", () => {
 		expect(await balanceOf(employeeId, 2027)).toMatchObject({
 			allowanceDays: 20,
 			allowance: { customAllowanceDays: 15, statutoryFloor: { basis: "policy_minimum" } },
+		});
+	});
+
+	describe("saving a custom allowance", () => {
+		/** A 15-year-old on 1 January of the current year, under a German policy: floor 25. */
+		async function minorWithManager() {
+			const employee = await employeeUnder(
+				await germanPolicy(`${year}-01-01`),
+				new Date(`${year - 15}-06-01T00:00:00.000Z`),
+				`${year}-01-01`,
+			);
+			const manager = await fixture.seedEmployee();
+			await fixture.pool.query(`update employee set role = 'manager' where id = $1`, [
+				manager.employeeId,
+			]);
+			await fixture.db.insert(employeeManagers).values({
+				employeeId: employee.employeeId,
+				managerId: manager.employeeId,
+				isPrimary: true,
+				assignedBy: fixture.ownerUserId,
+			});
+			return { employeeId: employee.employeeId, managerUserId: manager.userId };
+		}
+		const save = (employeeId: string, customAnnualDays: string) =>
+			updateEmployeeAllowance({ employeeId, year, data: { customAnnualDays } });
+
+		it("tells a line manager only that the saved allowance is below the floor, never the floor", async () => {
+			const { employeeId, managerUserId } = await minorWithManager();
+			harness.userId = managerUserId;
+
+			const result = await save(employeeId, "18");
+			if (!result.success) throw new Error(result.error);
+			expect(result.data.belowStatutoryMinimum).toBe(true);
+			// No floor, basis or raised allowance: nothing to derive the age band or § 208 from.
+			const serialized = JSON.stringify(result.data);
+			expect(serialized).not.toMatch(/floor|basis|youth|"25"|:25\b/i);
+			expect(Number(result.data.customAnnualDays)).toBe(18);
+
+			const above = await save(employeeId, "26");
+			expect(above.success && above.data.belowStatutoryMinimum).toBe(false);
+		});
+
+		it("tells an admin the same, and the save is stored", async () => {
+			const { employeeId } = await minorWithManager();
+
+			const result = await save(employeeId, "18");
+			if (!result.success) throw new Error(result.error);
+			expect(result.data.belowStatutoryMinimum).toBe(true);
+			const stored = await fixture.pool.query(
+				"select custom_annual_days from employee_vacation_allowance where employee_id=$1 and year=$2",
+				[employeeId, year],
+			);
+			expect(Number(stored.rows[0].custom_annual_days)).toBe(18);
 		});
 	});
 

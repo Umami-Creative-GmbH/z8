@@ -343,6 +343,24 @@ describe("custom allowance floored at the statutory minimum (#2137)", () => {
 			);
 		});
 
+		it("names the whole youth minimum a capped rehire on a reduced schedule keeps", () => {
+			// A 15-year-old: Jan–Jul on 5 days owes the full 25; rehired 1 October on 2 days:
+			// 10 × 3/12 = 2.5 → 3. The year keeps 25, though the weighted youth minimum is 20.5.
+			const allowance = allowanceOf({
+				custom: "3",
+				birthday: "2010-06-01",
+				rates: [
+					germanRate("2026-01-01", "2026-07-31"),
+					germanRate("2026-08-01", "2026-12-31", { workingDaysPerWeek: 2 }),
+				],
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-10-01")],
+			});
+			expect(allowance.days).toBe(25);
+			const text = explain(allowance);
+			expect(text).toContain("youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on ");
+			expect(text).toContain("= 20.5 days, the year keeps the full minimum of 25 days");
+		});
+
 		it("rounds the whole year's prorated minimum in the explanation, not one employment", () => {
 			// Jan–Jul owes its full 10-day minimum; rehired 5 November at a 30-day minimum: one full
 			// month, 2.5 → 3. Together 12.5, rounded up to 13.

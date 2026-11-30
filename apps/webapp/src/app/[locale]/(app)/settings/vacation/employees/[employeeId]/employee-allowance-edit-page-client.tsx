@@ -157,6 +157,8 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 		useState<EmployeeAdjustmentSummary>(EMPTY_ADJUSTMENT_SUMMARY);
 	// What each save step wrote since the last complete save, so a retry skips it.
 	const savedSteps = useRef<SavedAllowanceSteps>(new Map());
+	// The saved custom allowance is below the statutory floor, as the save reported (#2137).
+	const savedBelowMinimum = useRef(false);
 	// A save that stopped partway: what was saved, what failed, what is still to do.
 	const [saveFailure, setSaveFailure] = useState<FailedAllowanceSave | null>(
 		null,
@@ -197,18 +199,20 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 								value.customAnnualDays,
 								value.customCarryoverDays,
 							]),
-							run: async () =>
-								stepResult(
-									await updateEmployeeAllowance({
-										employeeId,
-										year: currentYear,
-										data: {
-											customAnnualDays: value.customAnnualDays || undefined,
-											customCarryoverDays:
-												value.customCarryoverDays || undefined,
-										},
-									}),
-								),
+							run: async () => {
+								const result = await updateEmployeeAllowance({
+									employeeId,
+									year: currentYear,
+									data: {
+										customAnnualDays: value.customAnnualDays || undefined,
+										customCarryoverDays:
+											value.customCarryoverDays || undefined,
+									},
+								});
+								// Kept across a retry that skips this saved step (#2137).
+								if (result.success) savedBelowMinimum.current = result.data.belowStatutoryMinimum;
+								return stepResult(result);
+							},
 						});
 					}
 
@@ -245,7 +249,9 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 						return;
 					}
 
+					const belowMinimum = savedBelowMinimum.current;
 					savedSteps.current.clear();
+					savedBelowMinimum.current = false;
 					setSaveFailure(null);
 					toast.success(
 						t(
@@ -253,19 +259,15 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 							"Employee allowance updated successfully",
 						),
 					);
-					// Saved, but below the statutory floor as it stands after the write (#2137).
-					if (value.customAnnualDays) {
-						const saved = await getEmployeeVacationBalance(employeeId);
-						const floorWarning = saved.success
-							? explainCustomAllowanceBelowStatutoryFloor({
-									customAnnualDays: value.customAnnualDays,
-									floor: statutoryFloorOf(saved.data.balance),
-									accrualPolicy: saved.data.accrualPolicy,
-									t,
-								})
-							: null;
-						if (floorWarning) toast.warning(floorWarning);
-					}
+					// Saved, but below the statutory floor after the write: the save says so itself,
+					// without the floor, and nothing further is read (#2137).
+					if (belowMinimum)
+						toast.warning(
+							t(
+								"common.vacationAllowance.savedBelowMinimum",
+								"The saved custom allowance is below the statutory minimum; the balance applies the minimum.",
+							),
+						);
 					router.push("/settings/vacation/employees");
 				},
 				() => setLoading(false),
@@ -637,6 +639,8 @@ function AllowanceSettingsFields({
 	const { t } = useTranslate();
 	const selectedPolicyId = useStore(form.store, (state) => state.values.policyId);
 	const policyChanged = selectedPolicyId !== (currentAssignment?.policyId || DEFAULT_POLICY_VALUE);
+	// A totals-only view (#2139) carries no floor; its editor learns about it from the save.
+	const totalsOnly = balanceView?.balance ? isTotalsOnly(balanceView.balance) : false;
 	const assignedPolicyId = useId();
 	const customAnnualDaysId = useId();
 	const carryoverDaysId = useId();
@@ -737,7 +741,7 @@ function AllowanceSettingsFields({
 							customAnnualDays={field.state.value}
 							floor={statutoryFloorOf(balanceView?.balance)}
 							accrualPolicy={balanceView?.accrualPolicy ?? false}
-							policyChanged={policyChanged}
+							checkedOnSave={policyChanged || totalsOnly}
 						/>
 						{field.state.meta.errors.length > 0 && (
 							<p className="text-sm text-destructive">
@@ -793,23 +797,26 @@ function statutoryFloorOf(
 
 /**
  * A warning, not a block (#2137): the entered custom allowance is below the statutory floor,
- * which the balance applies instead. With `policyChanged` the loaded floor no longer applies, so
- * it only says the floor is checked on saving; the save's toast then warns with the saved floor.
+ * which the balance applies instead. With `checkedOnSave` it only says the floor is checked on
+ * saving, and the save reports whether the saved allowance is below it.
  */
 export function CustomAllowanceFloorWarning({
 	customAnnualDays,
 	floor,
 	accrualPolicy = false,
-	policyChanged = false,
+	checkedOnSave = false,
 }: {
 	customAnnualDays: string;
 	floor: StatutoryFloor | undefined;
 	accrualPolicy?: boolean;
-	/** HR changed the policy in the form, so the loaded balance's floor may not apply. */
-	policyChanged?: boolean;
+	/**
+	 * The loaded floor does not apply or is not shown: HR changed the policy in the form, or the
+	 * editor reads totals only (#2139).
+	 */
+	checkedOnSave?: boolean;
 }) {
 	const { t } = useTranslate();
-	if (policyChanged) {
+	if (checkedOnSave) {
 		if (!customAnnualDays) return null;
 		return (
 			<p role="status" className="text-sm text-muted-foreground">

@@ -644,7 +644,7 @@ export const updateEmployeeAllowance = organizationAction(
 				}),
 			);
 
-			return yield* dbService
+			const saved = yield* dbService
 				.query("upsertEmployeeAllowance", async () => {
 					if (existing) {
 						const [updated] = await dbService.db
@@ -678,6 +678,25 @@ export const updateEmployeeAllowance = organizationAction(
 						),
 					),
 				);
+			// Whether the saved custom allowance is below the statutory floor as it stands after the
+			// write (#2137). Only this boolean leaves the server: the floor itself would reveal the
+			// age band or, against the totals, additional leave to an editor with a totals-only view.
+			const belowStatutoryMinimum = yield* dbService.query(
+				"checkCustomAllowanceFloor",
+				async () => {
+					const customDays = Number.parseFloat(saved?.customAnnualDays ?? "");
+					if (!Number.isFinite(customDays)) return false;
+					const { balances } = await loadVacationBalances(dbService.db, {
+						organizationId,
+						employeeIds: [employeeId],
+						year,
+						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
+					});
+					const floor = balances.get(employeeId)?.allowance?.statutoryFloor;
+					return floor !== undefined && customDays < floor.days;
+				},
+			);
+			return { ...saved, belowStatutoryMinimum };
 		}),
 );
 

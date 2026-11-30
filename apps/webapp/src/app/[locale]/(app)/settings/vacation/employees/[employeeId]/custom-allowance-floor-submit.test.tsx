@@ -2,8 +2,9 @@
 
 /**
  * #2137: the custom allowance field warns against the loaded balance's statutory floor while the
- * policy is unchanged. When HR changes the policy in the form it only says the floor is checked on
- * saving; the save succeeds, and the toast warns with the floor as it stands after the write.
+ * policy is unchanged and the editor sees the whole balance. After a policy change, or for an
+ * editor with a totals-only view (#2139), it only says the floor is checked on saving. The save
+ * always succeeds, and the toast warns from the save's own `belowStatutoryMinimum`, never a floor.
  */
 
 import { render, screen, waitFor } from "@testing-library/react";
@@ -105,21 +106,38 @@ function balanceView(allowance: Record<string, unknown>) {
 	};
 }
 
-const youthRaisedCustom = balanceView({
-	fullAllowance: 25,
-	days: 25,
-	reason: { kind: "none", cause: "custom_allowance" },
-	statutoryFloor: youthFloor,
-	customAllowanceDays: 18,
-});
+/** What a viewer without the severe disability permission reads (#2139): totals only. */
+const totalsOnlyBalance = {
+	success: true,
+	data: {
+		timezone: "UTC",
+		year: 2026,
+		balance: {
+			totalsOnly: true,
+			year: 2026,
+			totalDays: 20,
+			usedDays: 0,
+			pendingDays: 0,
+			remainingDays: 20,
+			overdrawnDays: 0,
+		},
+		configuration: { status: "resolved" },
+		policy: { name: "Own terms", defaultAnnualDays: "20" },
+		accrualPolicy: false,
+	},
+};
+
 const youthWarning =
 	"Below the youth minimum (§ 19 Abs. 2 JArbSchG) of 25 days. You can save it, but the balance uses 25 days.";
+const savedBelowMinimum =
+	"The saved custom allowance is below the statutory minimum; the balance applies the minimum.";
+const checkedOnSave = "The statutory floor will be checked when you save.";
 
-function arrange(initialBalance: ReturnType<typeof balanceView>) {
+function arrange(initialBalance: unknown) {
 	vi.clearAllMocks();
 	mocks.getEmployeeVacationBalance.mockResolvedValueOnce(initialBalance);
-	// After the write: the youth floor raises the saved 18 days to 25.
-	mocks.getEmployeeVacationBalance.mockResolvedValue(youthRaisedCustom);
+	// Any later balance read fails: a successful save must not depend on one.
+	mocks.getEmployeeVacationBalance.mockRejectedValue(new Error("network"));
 	mocks.getEmployeeAllowance.mockResolvedValue({
 		success: true,
 		data: {
@@ -146,7 +164,12 @@ function arrange(initialBalance: ReturnType<typeof balanceView>) {
 		data: { manual: 0, accrual: 0, manualAdjustments: [] },
 	});
 	mocks.setEmployeePolicyAssignment.mockResolvedValue({ success: true });
-	mocks.updateEmployeeAllowance.mockResolvedValue({ success: true });
+	// The server says only whether the saved allowance is below the floor, never the floor.
+	mocks.updateEmployeeAllowance.mockResolvedValue({
+		success: true,
+		data: { belowStatutoryMinimum: true },
+	});
+	mocks.createVacationAdjustmentAction.mockResolvedValue({ success: true });
 
 	const user = userEvent.setup();
 	// A fulfilled thenable: `use(params)` reads it without suspending.
@@ -171,6 +194,7 @@ async function saveAndExpectSuccess(user: ReturnType<typeof userEvent.setup>) {
 		data: { customAnnualDays: "18", customCarryoverDays: undefined },
 	});
 	expect(mocks.toast.success).toHaveBeenCalled();
+	expect(mocks.toast.warning).toHaveBeenCalledWith(savedBelowMinimum);
 }
 
 describe("the custom allowance save warning (#2137)", () => {
@@ -189,11 +213,9 @@ describe("the custom allowance save warning (#2137)", () => {
 
 		await saveAndExpectSuccess(user);
 		expect(mocks.setEmployeePolicyAssignment).not.toHaveBeenCalled();
-		expect(mocks.toast.warning).toHaveBeenCalledWith(youthWarning);
 	});
 
-	it("says the floor is checked on saving after a policy change, then warns with the saved floor", async () => {
-		// Before: a policy without the German designation, so no floor.
+	it("says the floor is checked on saving after a policy change, then warns from the save", async () => {
 		const user = arrange(
 			balanceView({ fullAllowance: 20, days: 20, reason: { kind: "none", cause: "full_year" } }),
 		);
@@ -202,16 +224,33 @@ describe("the custom allowance save warning (#2137)", () => {
 		expect(screen.queryByRole("status")).toBeNull();
 		await user.click(screen.getByRole("combobox", { name: "Assigned Policy" }));
 		await user.click(await screen.findByRole("option", { name: "German (20 days)" }));
-
-		expect(screen.getByRole("status").textContent).toBe(
-			"The statutory floor will be checked when you save.",
-		);
+		expect(screen.getByRole("status").textContent).toBe(checkedOnSave);
 
 		await saveAndExpectSuccess(user);
 		expect(mocks.setEmployeePolicyAssignment).toHaveBeenCalledWith({
 			employeeId: "employee-1",
 			policyId: "german",
 		});
-		expect(mocks.toast.warning).toHaveBeenCalledWith(youthWarning);
+	});
+
+	it("gives an editor with a totals-only view the hint and the save's warning, never a floor", async () => {
+		const user = arrange(totalsOnlyBalance);
+
+		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
+		expect(screen.getByRole("status").textContent).toBe(checkedOnSave);
+
+		await saveAndExpectSuccess(user);
+	});
+
+	it("finishes a successful save with an adjustment once, without a further balance read", async () => {
+		const user = arrange(totalsOnlyBalance);
+
+		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
+		await user.type(screen.getByLabelText("Adjustment Days"), "2");
+		await user.type(screen.getByLabelText("Reason for Adjustment"), "Bonus");
+
+		await saveAndExpectSuccess(user);
+		expect(mocks.createVacationAdjustmentAction).toHaveBeenCalledTimes(1);
+		expect(mocks.getEmployeeVacationBalance).toHaveBeenCalledTimes(1);
 	});
 });
