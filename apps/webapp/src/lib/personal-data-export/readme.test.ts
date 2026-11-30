@@ -40,9 +40,7 @@ describe("renderPersonalDataExportReadme", () => {
 		);
 		expect(readme).toContain("You requested this export yourself.");
 		expect(readme).toContain("employment.json");
-		expect(readme).toContain(
-			"The folder employment/ holds the same tables as CSV files.",
-		);
+		expect(readme).toContain("The folder employment/ holds the same tables as CSV files.");
 		expect(readme).toContain("_manifest.json");
 		expect(readme).not.toContain("time.json");
 	});
@@ -58,9 +56,7 @@ describe("renderPersonalDataExportReadme", () => {
 	it("says an administrator created an admin export", () => {
 		const readme = renderPersonalDataExportReadme({ ...base, kind: "admin" });
 
-		expect(readme).toContain(
-			"An administrator of Acme GmbH created this export on your behalf.",
-		);
+		expect(readme).toContain("An administrator of Acme GmbH created this export on your behalf.");
 		expect(readme).not.toContain("You requested this export yourself.");
 	});
 
@@ -73,13 +69,9 @@ describe("renderPersonalDataExportReadme", () => {
 		});
 
 		expect(readme).toContain("account.json");
-		expect(readme).toContain(
-			"The name and email address of your user account.",
-		);
+		expect(readme).toContain("The name and email address of your user account.");
 		expect(readme).not.toContain("sessions, sign-in methods");
-		expect(readme).toContain(
-			"The folder employment/ holds the same tables as CSV files.",
-		);
+		expect(readme).toContain("The folder employment/ holds the same tables as CSV files.");
 		expect(readme).not.toContain("The folder account/");
 	});
 
@@ -96,9 +88,7 @@ describe("renderPersonalDataExportReadme", () => {
 					{ name: "Max Manager", via: "direct" },
 					{ name: "Tina Teamlead", via: "team" },
 				],
-				personnelFileOfficers: [
-					{ name: "Petra Personnel", categories: ["contract", "payslip"] },
-				],
+				personnelFileOfficers: [{ name: "Petra Personnel", categories: ["contract", "payslip"] }],
 				payrollOfficers: [
 					{ name: "Paul Payroll", covers: ["employee"] },
 					{ name: "Pia Paydesk", covers: ["all"] },
@@ -128,12 +118,8 @@ describe("renderPersonalDataExportReadme", () => {
 		expect(section).toContain("Paul Payroll (you by name)");
 		expect(section).toContain("Pia Paydesk (all employees)");
 		expect(section).toContain("Pete Payteam (you by name, your team)");
-		expect(section).toContain(
-			"Erik Expense: read approved reports, export them",
-		);
-		expect(section).toContain(
-			"Rita Refund: read approved reports, record reimbursements",
-		);
+		expect(section).toContain("Erik Expense: read approved reports, export them");
+		expect(section).toContain("Rita Refund: read approved reports, record reimbursements");
 	});
 
 	it("lists who holds the severe disability permission through a custom role (#2138)", () => {
@@ -183,6 +169,21 @@ describe("renderPersonalDataExportReadme", () => {
 		expect(section).toContain("Sick notes: no retention period set");
 		expect(section).toContain("Other documents: no retention period set");
 		expect(section).toContain("Audit log entries are deleted after 365 days.");
+		expect(section).toContain(
+			"Exception: entries about a change of your on-call frame are kept as long as your employee record exists. After 365 days they no longer hold the days and hours of the frame, only who made the change, when, and for which dates.",
+		);
+	});
+
+	it("states the on-call frame exception to the audit log lifetime in German", async () => {
+		const readme = renderPersonalDataExportReadme({
+			...base,
+			t: await loadReadmeTranslator("de"),
+			kind: "employee",
+		});
+
+		expect(readme).toContain("Audit-Log-Einträge werden nach 365 Tagen gelöscht.");
+		expect(readme).toContain("Ausnahme: Einträge über eine Änderung Ihres Zeitrahmens");
+		expect(readme).toContain("Nach 365 Tagen enthalten sie");
 	});
 
 	it("explains the rights under Art. 15 to 21 and the right to complain", () => {
@@ -201,12 +202,8 @@ describe("renderPersonalDataExportReadme", () => {
 	it("tells only the employee export that a complete copy can be requested from the admins", () => {
 		const note = "You can ask the administrators of Acme GmbH for a complete copy";
 
-		expect(
-			renderPersonalDataExportReadme({ ...base, kind: "employee" }),
-		).toContain(note);
-		expect(
-			renderPersonalDataExportReadme({ ...base, kind: "admin" }),
-		).not.toContain(note);
+		expect(renderPersonalDataExportReadme({ ...base, kind: "employee" })).toContain(note);
+		expect(renderPersonalDataExportReadme({ ...base, kind: "admin" })).not.toContain(note);
 	});
 
 	it("explains every part and field of the archive with the collectors' field guides", () => {
@@ -246,13 +243,9 @@ describe("renderPersonalDataExportReadme", () => {
 		});
 
 		const section = sectionOf(readme, "Fields");
-		expect(section).toContain(
-			"employment.json > employee: Your employee record.",
-		);
+		expect(section).toContain("employment.json > employee: Your employee record.");
 		expect(section).toContain("first_name: Your first name.");
-		expect(section).toContain(
-			"employment.json > skills (employment/skills.csv): Your skills.",
-		);
+		expect(section).toContain("employment.json > skills (employment/skills.csv): Your skills.");
 		expect(section).toContain("expires_on: The day it expires.");
 		// Only parts that are in the archive are explained.
 		expect(readme).not.toContain("billable_rates");
@@ -276,9 +269,7 @@ describe("renderPersonalDataExportReadme", () => {
 					{
 						category: "personnel_file",
 						parts: [],
-						files: [
-							{ path: "contract.pdf", read: async () => new Uint8Array() },
-						],
+						files: [{ path: "contract.pdf", read: async () => new Uint8Array() }],
 					},
 				],
 				[],
@@ -293,16 +284,12 @@ describe("renderPersonalDataExportReadme", () => {
 			expect(contents.planning).toBeUndefined();
 			expect(readme).toContain("employment.json > skills");
 			expect(readme).not.toContain("employment/skills.csv");
-			expect(readme).toContain(
-				"employment.json > teams (employment/teams.csv)",
-			);
+			expect(readme).toContain("employment.json > teams (employment/teams.csv)");
 			expect(readme).not.toContain("planning.json");
 			expect(readme).toContain("\npersonnel_file/\n");
 			expect(readme).not.toContain("personnel_file.json");
 			expect(readme).toContain("Files with no exportable data are omitted.");
-			expect(readme.includes("You can ask the administrators")).toBe(
-				kind === "employee",
-			);
+			expect(readme.includes("You can ask the administrators")).toBe(kind === "employee");
 		},
 	);
 
@@ -316,9 +303,7 @@ describe("renderPersonalDataExportReadme", () => {
 			});
 			// Article numbers survive translation; untranslated keys fall back to English.
 			for (const article of ["15", "16", "17", "18", "19", "20", "21", "77"]) {
-				expect(readme, `${locale} Art. ${article}`).toMatch(
-					new RegExp(`\\b${article}\\b`),
-				);
+				expect(readme, `${locale} Art. ${article}`).toMatch(new RegExp(`\\b${article}\\b`));
 			}
 			expect(readme, locale).not.toMatch(/personalDataExport\.readme\./);
 		}
@@ -331,8 +316,6 @@ function sectionOf(readme: string, heading: string): string {
 	const start = lines.indexOf(heading);
 	expect(start, heading).toBeGreaterThanOrEqual(0);
 	const rest = lines.slice(start + 2);
-	const end = rest.findIndex(
-		(line, index) => /^=+$/.test(rest[index + 1] ?? "") && line !== "",
-	);
+	const end = rest.findIndex((line, index) => /^=+$/.test(rest[index + 1] ?? "") && line !== "");
 	return (end === -1 ? rest : rest.slice(0, end)).join("\n");
 }
