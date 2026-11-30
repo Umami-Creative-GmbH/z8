@@ -64,6 +64,8 @@ import {
 	getBlockingOverlapMessage,
 } from "@/lib/absences/sick-vacation-override";
 import type { AbsenceWithCategory } from "@/lib/absences/types";
+import { loadBalanceViewer } from "@/lib/absences/severe-disability/additional-leave-visibility";
+import { balanceView } from "@/lib/absences/severe-disability/balance-view";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { withVacationReconciliation } from "@/lib/absences/vacation-reconciliation";
 import { AuditTrail } from "@/lib/audit-trail";
@@ -214,6 +216,7 @@ export async function getManagerAbsenceEmployees(
 			? await selectMetricSortedRows({
 					baseConditions,
 					managerId: actor.role === "manager" ? actor.id : undefined,
+					viewerUserId: actor.userId,
 					year: normalized.year,
 					organizationId: actor.organizationId,
 					sort: normalized.sort,
@@ -224,6 +227,7 @@ export async function getManagerAbsenceEmployees(
 			: await selectNonMetricSortedRows({
 					baseConditions,
 					managerId: actor.role === "manager" ? actor.id : undefined,
+					viewerUserId: actor.userId,
 					year: normalized.year,
 					organizationId: actor.organizationId,
 					sort: normalized.sort,
@@ -1038,6 +1042,7 @@ async function selectVisibleEmployees(
 async function selectMetricSortedRows(params: {
 	baseConditions: NonNullable<Parameters<typeof and>[number]>[];
 	managerId?: string;
+	viewerUserId: string;
 	year: number;
 	organizationId: string;
 	sort: ManagerAbsenceSortKey;
@@ -1052,6 +1057,7 @@ async function selectMetricSortedRows(params: {
 		allRows,
 		params.year,
 		params.organizationId,
+		params.viewerUserId,
 		params.managerId === undefined,
 	);
 	const sortedRows = sortManagerAbsenceRows(
@@ -1066,6 +1072,7 @@ async function selectMetricSortedRows(params: {
 async function selectNonMetricSortedRows(params: {
 	baseConditions: NonNullable<Parameters<typeof and>[number]>[];
 	managerId?: string;
+	viewerUserId: string;
 	year: number;
 	organizationId: string;
 	sort: Extract<ManagerAbsenceSortKey, "employee" | "team">;
@@ -1085,6 +1092,7 @@ async function selectNonMetricSortedRows(params: {
 		pageRows,
 		params.year,
 		params.organizationId,
+		params.viewerUserId,
 		params.managerId === undefined,
 	);
 }
@@ -1144,6 +1152,7 @@ async function addMetricsToRows(
 	rows: ListedEmployee[],
 	year: number,
 	organizationId: string,
+	viewerUserId: string,
 	/** An admin's organization-wide view: HR, who sees the HR-only allowance notes (#2137). */
 	hrNotes: boolean,
 ): Promise<ManagerAbsenceEmployeeRow[]> {
@@ -1154,6 +1163,12 @@ async function addMetricsToRows(
 	const employeeIds = rows.map((row) => row.id);
 	const yearStart = `${year}-01-01`;
 	const yearEnd = `${year}-12-31`;
+	// Totals only, unless the viewer is the employee or holds the permission (#2139).
+	const seesComponents = await loadBalanceViewer(db, {
+		organizationId,
+		viewerUserId,
+		employeeIds,
+	});
 	const [{ balances, configurations }, absences, workingDaysByEmployeeId, kindsOfStints] =
 		await Promise.all([
 			// The same vacation balances as every other page (#1111).
@@ -1190,9 +1205,12 @@ async function addMetricsToRows(
 	}
 
 	return rows.map((row) => {
+		const balance = balances.get(row.id);
 		const metrics = calculateManagerAbsenceMetrics({
 			year,
-			balance: balances.get(row.id),
+			balance: balance
+				? balanceView(balance, { seesComponents: seesComponents(row.id) })
+				: undefined,
 			configuration: configurations.get(row.id) ?? null,
 			absences: absencesByEmployeeId.get(row.id) ?? [],
 			isWorkingDay: workingDaysByEmployeeId.get(row.id),

@@ -47,6 +47,7 @@
           "accruedOfAnnualDays": "of {days} days per year",
           "accruedToDate": "Accrued to Date",
           "addManualAdjustment": "Add Manual Adjustment",
+          "additionalLeave": "Additional leave (§ 208 SGB IX)",
           "addManualAdjustmentDescription": "Create a new adjustment entry for special circumstances (e.g., bonus days, corrections). Each adjustment is recorded in the audit log.",
           "adjustmentDays": "Adjustment Days",
           "adjustmentDaysDescription": "Use positive numbers to add days, negative to subtract",

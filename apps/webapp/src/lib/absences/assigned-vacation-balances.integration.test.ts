@@ -498,10 +498,12 @@ describe("assigned vacation balances (#1370)", () => {
 			"update vacation_policy_rollout set calculations_enabled=true where organization_id=$1",
 			[fixture.organizationId],
 		);
+		// The accrued figures are for a viewer who sees the whole balance (#2139).
 		const projection = await generateAccrualProjectionResult(
 			fixture.employeeId,
 			2027,
 			fixture.organizationId,
+			{ seesComponents: true },
 		);
 		expect(projection.configuration).toMatchObject({ status: "resolved" });
 		expect(projection.projections[5]).toMatchObject({
@@ -517,6 +519,7 @@ describe("assigned vacation balances (#1370)", () => {
 			joiner.employeeId,
 			2027,
 			fixture.organizationId,
+			{ seesComponents: true },
 		);
 		expect(partial.projections[5]).toMatchObject({
 			accrued: 0,
@@ -534,6 +537,7 @@ describe("assigned vacation balances (#1370)", () => {
 			fixture.employeeId,
 			2027,
 			fixture.organizationId,
+			{ seesComponents: true },
 		);
 		expect(custom.projections[0]).toMatchObject({ accrued: 1 });
 		expect(custom.projections[11]).toMatchObject({ cumulativeAccrued: 12 });

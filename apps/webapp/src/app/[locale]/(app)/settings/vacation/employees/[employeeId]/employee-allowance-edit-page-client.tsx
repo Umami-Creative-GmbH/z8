@@ -51,6 +51,7 @@ import { UserAvatar } from "@/components/user-avatar";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type { StatutoryFloor } from "@/lib/absences/prorated-allowance";
 import { explainCustomAllowanceBelowStatutoryFloor } from "@/lib/absences/prorated-allowance-explanation";
+import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type { StatutoryFloorPreview } from "@/lib/absences/statutory-floor-preview";
 import type { VacationBalance } from "@/lib/absences/types";
 import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
@@ -260,7 +261,7 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 						const floorWarning = saved.success
 							? explainCustomAllowanceBelowStatutoryFloor({
 									customAnnualDays: value.customAnnualDays,
-									floor: saved.data.balance?.allowance?.statutoryFloor,
+									floor: statutoryFloorOf(saved.data.balance),
 									accrualPolicy: saved.data.accrualPolicy,
 									t,
 								})
@@ -496,12 +497,16 @@ export function EmployeeAllowanceEditPageClient({
 						)}
 					</CardHeader>
 					<CardContent>
-						{balance ? (
+						{balance && isTotalsOnly(balance) ? (
+							// Totals only for a viewer who neither is the employee nor holds the
+							// severe disability permission (#2139).
+							<TotalsOnlyBalanceSummary totalDays={balance.totalDays} />
+						) : balance ? (
 							<>
 								<AllowanceBalanceSummary
 									balance={balance}
 									accrualPolicy={balanceView?.accrualPolicy ?? false}
-									accrued={adjustmentSummary.accrual}
+									accrued={adjustmentSummary.accrual ?? 0}
 									adjustments={adjustmentSummary.manual}
 								/>
 								<CarryoverExpiryNotice
@@ -792,6 +797,13 @@ function AllowanceSettingsFields({
 	);
 }
 
+/** The balance's statutory floor (#2137); none in a totals-only balance (#2139). */
+function statutoryFloorOf(
+	balance: EmployeeVacationBalanceView["balance"] | undefined,
+): StatutoryFloor | undefined {
+	return balance && !isTotalsOnly(balance) ? balance.allowance?.statutoryFloor : undefined;
+}
+
 /**
  * The statutory floor of the selected assignment (#2137): the loaded balance's while the
  * assignment is unchanged, otherwise a server preview under the selected policy.
@@ -826,7 +838,7 @@ function useSelectedStatutoryFloor(input: {
 	}, [employeeId, year, selectedPolicyId, unchanged, key]);
 	if (unchanged)
 		return {
-			floor: input.balanceView?.balance?.allowance?.statutoryFloor,
+			floor: statutoryFloorOf(input.balanceView?.balance),
 			accrualPolicy: input.balanceView?.accrualPolicy ?? false,
 		};
 	const value = preview?.key === key ? preview.value : null;
@@ -1003,6 +1015,20 @@ function AllowanceBalanceSummary({
 					)}
 				</div>
 			)}
+			{/* Only permission holders receive the component (#2139); managers see the totals. */}
+			{balance.additionalLeave && (
+				<div className="space-y-1">
+					<div className="text-sm text-muted-foreground">
+						{t(
+							"settings.vacation.employees.detail.additionalLeave",
+							"Additional leave (§ 208 SGB IX)",
+						)}
+					</div>
+					<div className={`text-2xl font-bold tabular-nums ${POSITIVE_DAYS_CLASS}`}>
+						+{balance.additionalLeave.days}
+					</div>
+				</div>
+			)}
 			<div className="space-y-1">
 				<div className="text-sm text-muted-foreground">
 					{t("settings.vacation.employees.detail.carryover", "Carryover")}
@@ -1036,6 +1062,21 @@ function AllowanceBalanceSummary({
 					)}
 				</div>
 				<div className="text-2xl font-bold tabular-nums">{balance.totalDays}</div>
+			</div>
+		</div>
+	);
+}
+
+/** A balance shown as totals only (#2139): the total available, beside the remaining days above. */
+function TotalsOnlyBalanceSummary({ totalDays }: { totalDays: number }) {
+	const { t } = useTranslate();
+	return (
+		<div className="mb-6 rounded-lg border p-4">
+			<div className="space-y-1">
+				<div className="text-sm text-muted-foreground">
+					{t("settings.vacation.employees.detail.totalAvailable", "Total Available")}
+				</div>
+				<div className="text-2xl font-bold tabular-nums">{totalDays}</div>
 			</div>
 		</div>
 	);

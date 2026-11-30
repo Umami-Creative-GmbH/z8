@@ -44,6 +44,9 @@ import {
 import { HistoricalVacationError } from "./historical-vacation";
 import { getBlockingOverlapMessage } from "./sick-vacation-override";
 import type { AbsenceWithCategory, VacationBalance } from "./types";
+import { loadBalanceViewer } from "./severe-disability/additional-leave-visibility";
+import type { AdditionalLeaveEntitlement } from "./severe-disability/additional-leave";
+import { balanceView } from "./severe-disability/balance-view";
 import { loadVacationBalances } from "./vacation-balance-store";
 import {
 	reconciledAbsenceKey,
@@ -657,6 +660,11 @@ async function reviewPlan(
 		after: VacationBalance | null;
 	}[] = [];
 	const evidence: unknown[] = [];
+	// Each calculation's own additional leave for severe disability, for authorized views (#2139).
+	const additionalLeave = new Map<
+		string,
+		{ before?: AdditionalLeaveEntitlement; after?: AdditionalLeaveEntitlement }
+	>();
 	for (const candidate of source.candidates) {
 		const start = Temporal.PlainDate.from(candidate.absence.startDate),
 			end = Temporal.PlainDate.from(candidate.absence.endDate);
@@ -757,6 +765,10 @@ async function reviewPlan(
 			});
 			const before = beforeResult.balances.get(candidate.absence.employeeId),
 				after = afterResult.balances.get(candidate.absence.employeeId);
+			additionalLeave.set(`${candidate.absence.employeeId}:${year}`, {
+				before: beforeResult.additionalLeave.get(candidate.absence.employeeId),
+				after: afterResult.additionalLeave.get(candidate.absence.employeeId),
+			});
 			if (!before || !after)
 				blockers.push(
 					vacationConfigurationProblem(
@@ -801,6 +813,7 @@ async function reviewPlan(
 		...source,
 		totals: totalReviews,
 		balances,
+		additionalLeave,
 		blockers: [...new Set(blockers)],
 		fingerprint,
 	};
@@ -831,12 +844,33 @@ export async function previewVacationReconciliation(
 		fingerprint: review.fingerprint,
 		reviewedBy: actorUserId,
 	});
+	// Totals only, unless the reviewer is the employee or holds the permission (#2139).
+	const seesComponents = await loadBalanceViewer(database, {
+		organizationId,
+		viewerUserId: actorUserId,
+		employeeIds: review.balances.map((row) => row.employeeId),
+	});
+	const view = (
+		balance: VacationBalance | null,
+		employeeId: string,
+		additionalLeave: AdditionalLeaveEntitlement | undefined,
+	) =>
+		balance
+			? balanceView(balance, { seesComponents: seesComponents(employeeId), additionalLeave })
+			: null;
 	return {
 		operationId,
 		fingerprint: review.fingerprint,
 		kind: input.kind,
 		totals: review.totals,
-		balances: review.balances,
+		balances: review.balances.map((row) => {
+			const leave = review.additionalLeave.get(`${row.employeeId}:${row.year}`);
+			return {
+				...row,
+				before: view(row.before, row.employeeId, leave?.before),
+				after: view(row.after, row.employeeId, leave?.after),
+			};
+		}),
 		blockers: review.blockers,
 		absences: review.candidates.map(({ absence }) => ({
 			id: absence.id,
