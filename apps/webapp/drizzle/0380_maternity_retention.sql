@@ -6,7 +6,7 @@
 -- acknowledgements go first. The slack of two days is for the organization's calendar and the clocks; the
 -- application decides the exact deadline under its lock (`lib/statutory/maternity/retention.ts`).
 -- Asked for each deleted row, by the indexes on the employee's rows. Willingness events need no such path:
--- they go with their protection record (0373). Idempotent: `db:push` re-applies it after 0333.
+-- they go with their protection record (0376). Idempotent: `db:push` re-applies it after 0333.
 CREATE OR REPLACE FUNCTION "z8_guard_statutory_acknowledgement"()
 RETURNS trigger
 LANGUAGE plpgsql

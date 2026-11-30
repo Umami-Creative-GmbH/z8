@@ -100,6 +100,9 @@ vi.mock("@/lib/organization/driving-licence/visibility-rules", () => ({
 	showsMyDrivingLicence: () => false,
 	showsTeamDrivingLicence: () => false,
 }));
+vi.mock("@/lib/absences/severe-disability/access", () => ({
+	employeeHoldsSevereDisabilityGrant: vi.fn(async () => false),
+}));
 vi.mock("@/lib/organization/equipment/access", () => ({
 	readEquipmentNavigation: vi.fn(async () => ({ personal: false, staff: false })),
 }));

@@ -6,7 +6,8 @@
  *
  * Which row documents the finding is the monitor's decision (`StatutoryFinding.acknowledgement`),
  * judged against the finding's current input fingerprint: `current` marks the newest row recorded
- * for that fingerprint, `stale` the newest row once newer work, shifts or figures invalidated it,
+ * for that fingerprint, or else the newest row (a monitor that keeps a review current across a
+ * fingerprint change, as the Sunday rest monitor does when worked Sundays only shrink), `stale` the newest row once newer work, shifts or figures invalidated it,
  * `no_longer_applies` the row recorded for that fingerprint (or else the newest row) when the
  * finding no longer qualifies for an acknowledgement (a Minijob month that became a third
  * exceedance or went above twice the cap), and every other row is `superseded`. Fingerprints never leave the server in the result.
@@ -92,7 +93,7 @@ export async function loadStatutoryAcknowledgementHistory(
 	const matching = rows.find((row) => row.inputFingerprint === input.currentInputFingerprint);
 	const documenting =
 		status === "current"
-			? matching
+			? (matching ?? rows[0])
 			: status === "no_longer_applies"
 				? (matching ?? rows[0])
 				: status === "stale"

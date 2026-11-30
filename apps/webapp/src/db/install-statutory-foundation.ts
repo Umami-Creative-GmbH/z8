@@ -5,9 +5,10 @@ import type { Pool } from "pg";
  * Idempotent migrations with statements schema push cannot create, in migration order: the German
  * baselines, guard triggers and overlap exclusions (0333), agricultural short-term work (0345), the
  * ArbZG working-time average's baselines (0366, 0367), the severe disability periods' overlap
- * exclusion (#2138, 0369) and leave review's final-decision guard (#2141, 0371), the guard that keeps
- * willingness events append-only (0373), the maternity working-time and night-work baselines
- * (0374, 0375), and the acknowledgement guard that lets the maternity retention erase (0377, after the
+ * exclusion (#2138, 0369) and leave review's final-decision guard (#2141, 0371), the adult ArbZG Sunday
+ * rest baselines (#2123, #2126: 0372, 0374; 0373's columns and check are Drizzle's), the guard that keeps
+ * willingness events append-only (0376), the maternity working-time and night-work baselines
+ * (0377, 0378), and the acknowledgement guard that lets the maternity retention erase (0380, after the
  * 0333 it replaces).
  */
 const MIGRATIONS = [
@@ -17,10 +18,12 @@ const MIGRATIONS = [
 	"0367_arbzg_night_worker.sql",
 	"0369_employee_severe_disability_period.sql",
 	"0371_severe_disability_retroactive_review.sql",
-	"0373_maternity_willingness_event.sql",
-	"0374_maternity_working_time_baselines.sql",
-	"0375_maternity_night_work.sql",
-	"0377_maternity_retention.sql",
+	"0372_arbzg_free_sunday_baselines.sql",
+	"0374_arbzg_daily_rest_baseline.sql",
+	"0376_maternity_willingness_event.sql",
+	"0377_maternity_working_time_baselines.sql",
+	"0378_maternity_night_work.sql",
+	"0380_maternity_retention.sql",
 ];
 
 /**

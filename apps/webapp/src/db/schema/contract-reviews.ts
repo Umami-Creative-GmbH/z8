@@ -103,7 +103,7 @@ export const contractReviewAcknowledgement = pgTable(
 		 * Statutory acknowledgements (#1988): what was evaluated (e.g. a month `2026-03`), the monitor
 		 * finding kind it documents, the deterministic fingerprint of the evaluated inputs, and an
 		 * optional legal note. A row with a fingerprint is immutable and cannot be deleted directly,
-		 * but by the maternity retention (#2122, migration 0377); a changed fingerprint makes it stale
+		 * but by the maternity retention (#2122, migration 0380); a changed fingerprint makes it stale
 		 * rather than editing it.
 		 */
 		subjectKey: text("subject_key"),

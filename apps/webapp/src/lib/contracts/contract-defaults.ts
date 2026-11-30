@@ -36,6 +36,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
+import { collectiveArrangementOf } from "@/lib/work-policy/collective-arrangement";
 import {
 	type ContractWriteTx,
 	parseIsoCalendarDate,
@@ -1338,6 +1339,7 @@ export async function previewContractDefaultChange(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: (breakRulesByRegulationId.get(row.id) ?? [])
 				.sort((a, b) => a.sortOrder - b.sortOrder)
 				.map((rule) => ({

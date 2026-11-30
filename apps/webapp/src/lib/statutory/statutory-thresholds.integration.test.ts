@@ -184,6 +184,10 @@ describe("statutory threshold lookup (PostgreSQL)", () => {
 						"de_jarbschg_break_after_360_minutes",
 						"de_jarbschg_night_start",
 						"de_jarbschg_night_end",
+						"de_arbzg_min_free_sundays_per_year",
+						"de_arbzg_sunday_replacement_window_days",
+						"de_arbzg_holiday_replacement_window_days",
+						"de_arbzg_min_daily_rest_minutes",
 					] as const
 				).map(async (key) => [key, (await resolveStatutoryThreshold(db, key, on))?.value]),
 			),
@@ -211,6 +215,10 @@ describe("statutory threshold lookup (PostgreSQL)", () => {
 			de_jarbschg_break_after_360_minutes: 60,
 			de_jarbschg_night_start: 1200,
 			de_jarbschg_night_end: 360,
+			de_arbzg_min_free_sundays_per_year: 15,
+			de_arbzg_sunday_replacement_window_days: 14,
+			de_arbzg_holiday_replacement_window_days: 56,
+			de_arbzg_min_daily_rest_minutes: 660,
 		});
 	});
 });

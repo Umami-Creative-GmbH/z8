@@ -46,6 +46,7 @@ import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { canonicalOnCallFrame } from "@/lib/statutory/on-call/frame";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import type { ContractType } from "@/lib/validations/employee";
+import { collectiveArrangementOf } from "@/lib/work-policy/collective-arrangement";
 import {
 	DAY_OF_WEEK_ORDER,
 	distributeMinutesLargestRemainder,
@@ -2498,6 +2499,7 @@ export async function loadEffectiveContractsBatch(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: rules,
 		};
 		if (row.policyVersionId) {

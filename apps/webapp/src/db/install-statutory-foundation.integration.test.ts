@@ -8,11 +8,11 @@
  * #2130: migration 0368 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
  * declares.
  * #2138: migration 0369 re-applies the severe disability periods' overlap exclusion.
- * #2116: `db:push` re-applies migration 0373 for the guard that keeps willingness events append-only;
- * #2117: it re-applies migration 0374 for the maternity working-time baselines;
- * #2119: and 0375 for the night-work baselines;
- * #2122: and 0377 for the acknowledgement guard's one path, after the 0333 it replaces.
- * Migrations 0372 (protection records) and 0376 (authorizations, #2121) have nothing that Drizzle does not declare.
+ * #2116: `db:push` re-applies migration 0376 for the guard that keeps willingness events append-only;
+ * #2117: it re-applies migration 0377 for the maternity working-time baselines;
+ * #2119: and 0378 for the night-work baselines;
+ * #2122: and 0380 for the acknowledgement guard's one path, after the 0333 it replaces.
+ * Migrations 0375 (protection records) and 0379 (authorizations, #2121) have nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";

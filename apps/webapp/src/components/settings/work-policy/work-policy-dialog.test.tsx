@@ -5,6 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
+	publishWorkPolicyVersion,
 	updateWorkPolicy,
 	type WorkPolicyWithDetails,
 } from "@/app/[locale]/(app)/settings/work-policies/actions";
@@ -221,7 +222,7 @@ describe("WorkPolicyDialog", () => {
 		expect(latest).toMatchObject({ monday: null, tuesday: "09:30", saturday: null });
 	});
 
-	it("loads all 7 ArbZG regulation fields and preserves them when saving an unrelated name change", async () => {
+	it("loads all 7 ArbZG regulation fields and leaves them out when saving an unrelated name change", async () => {
 		vi.mocked(updateWorkPolicy).mockClear();
 		vi.mocked(updateWorkPolicy).mockResolvedValue({ success: true, data: undefined } as never);
 		const arbzgPolicy = {
@@ -269,15 +270,9 @@ describe("WorkPolicyDialog", () => {
 
 		await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
 		const [{ data: submitted }] = vi.mocked(updateWorkPolicy).mock.calls[0];
-		expect(submitted.name).toBe("Retail 38h Renamed");
-		expect(submitted.regulation).toMatchObject({
-			minRestPeriodMinutes: 690,
-			restPeriodEnforcement: "block",
-			overtimeDailyThresholdMinutes: 510,
-			overtimeWeeklyThresholdMinutes: 2310,
-			overtimeMonthlyThresholdMinutes: 10200,
-			alertBeforeLimitMinutes: 45,
-			alertThresholdPercent: 90,
+		expect(submitted).toEqual({
+			name: "Retail 38h Renamed",
+			description: "Retail operations policy",
 		});
 	});
 
@@ -348,6 +343,158 @@ describe("WorkPolicyDialog", () => {
 			overtimeMonthlyThresholdMinutes: 11100,
 			alertBeforeLimitMinutes: 15,
 			alertThresholdPercent: 75,
+		});
+	});
+
+	describe("§ 12 collective arrangement (#2125)", () => {
+		const arrangedPolicy = {
+			...editablePolicy,
+			regulation: {
+				...editablePolicy.regulation,
+				collectiveArrangementReference: "TVöD-K § 6.1",
+				collectiveArrangementSector: "hospital_care",
+				collectiveArrangementMinFreeSundays: 10,
+				collectiveArrangementHolidayRule: "own_window",
+				collectiveArrangementHolidayWindowDays: 90,
+			},
+		} as unknown as WorkPolicyWithDetails;
+		const arrangement = {
+			reference: "TVöD-K § 6.1",
+			sector: "hospital_care",
+			minFreeSundays: 10,
+			holidayRule: "own_window",
+			holidayWindowDays: 90,
+		};
+
+		function renderDialog(editingPolicy: WorkPolicyWithDetails, versioning = true) {
+			for (const action of [updateWorkPolicy, publishWorkPolicyVersion]) {
+				vi.mocked(action).mockReset();
+			}
+			vi.mocked(updateWorkPolicy).mockResolvedValue({ success: true, data: undefined } as never);
+			vi.mocked(publishWorkPolicyVersion).mockResolvedValue({
+				success: true,
+				data: { version: { versionNumber: 2, effectiveFromDate: "2027-01-01" } },
+			} as never);
+			renderWithQueryClient(
+				<WorkPolicyDialog
+					open={true}
+					onOpenChange={vi.fn()}
+					organizationId="org-1"
+					editingPolicy={editingPolicy}
+					workPolicyVersioningEnabled={versioning}
+					onSuccess={vi.fn()}
+				/>,
+			);
+		}
+		const save = () => fireEvent.click(screen.getByRole("button", { name: /Save|Publish/ }));
+		const published = () =>
+			vi.mocked(publishWorkPolicyVersion).mock.calls[0]?.[0].data.regulation?.collectiveArrangement;
+
+		it("loads the arrangement and publishes a version when only the arrangement changed", async () => {
+			renderDialog(arrangedPolicy);
+			const reference = (await screen.findByLabelText("Agreement reference")) as HTMLInputElement;
+			expect(reference.value).toBe("TVöD-K § 6.1");
+			expect((screen.getByLabelText("Agreed free Sundays") as HTMLInputElement).value).toBe("10");
+			expect((screen.getByLabelText("Window in days") as HTMLInputElement).value).toBe("90");
+			expect(screen.getByLabelText("Sector").textContent).toBe(
+				"Hospitals, treatment and care (from 10)",
+			);
+
+			fireEvent.change(screen.getByLabelText("Agreed free Sundays"), { target: { value: "12" } });
+			save();
+			await waitFor(() => expect(publishWorkPolicyVersion).toHaveBeenCalled());
+			expect(published()).toEqual({ ...arrangement, minFreeSundays: 12 });
+			expect(updateWorkPolicy).not.toHaveBeenCalled();
+		});
+
+		it.each([
+			["on", true],
+			["off", false],
+		])(
+			"sends only name and description when no rule changes, with versioning %s",
+			async (_label, versioning) => {
+				// Every section enabled: any of them, or a flag, would publish a version today.
+				renderDialog({ ...arrangedPolicy, presenceEnabled: true }, versioning);
+				fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Ward" } });
+				fireEvent.change(screen.getByLabelText("Description"), { target: { value: "Renamed" } });
+				save();
+				await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
+				expect(vi.mocked(updateWorkPolicy).mock.calls[0]?.[0]).toEqual({
+					policyId: "policy-1",
+					data: { name: "Ward", description: "Renamed" },
+				});
+				expect(publishWorkPolicyVersion).not.toHaveBeenCalled();
+			},
+		);
+
+		it("saves a rule change in full with versioning off", async () => {
+			renderDialog(arrangedPolicy, false);
+			fireEvent.change(await screen.findByLabelText("Agreed free Sundays"), {
+				target: { value: "12" },
+			});
+			save();
+			await waitFor(() => expect(updateWorkPolicy).toHaveBeenCalled());
+			expect(vi.mocked(updateWorkPolicy).mock.calls[0]?.[0].data).toMatchObject({
+				scheduleEnabled: true,
+				regulationEnabled: true,
+				schedule: { hoursPerCycle: "38" },
+				regulation: { collectiveArrangement: { ...arrangement, minFreeSundays: 12 } },
+			});
+		});
+
+		it("drops the window with another holiday rule, and the arrangement when switched off", async () => {
+			renderDialog(arrangedPolicy);
+			await screen.findByLabelText("Agreement reference");
+			fireEvent.click(screen.getByRole("radio", { name: /No replacement day/ }));
+			expect(screen.queryByLabelText("Window in days")).toBeNull();
+			save();
+			await waitFor(() => expect(publishWorkPolicyVersion).toHaveBeenCalled());
+			expect(published()).toEqual({ ...arrangement, holidayRule: "none", holidayWindowDays: null });
+		});
+
+		it("says what is missing or out of range, and saves none once switched off", async () => {
+			renderDialog(arrangedPolicy);
+			fireEvent.change(await screen.findByLabelText("Agreement reference"), {
+				target: { value: " " },
+			});
+			fireEvent.change(screen.getByLabelText("Agreed free Sundays"), { target: { value: "9" } });
+			fireEvent.change(screen.getByLabelText("Window in days"), { target: { value: "1" } });
+			save();
+			expect(await screen.findByText("Enter the agreement the arrangement rests on")).toBeTruthy();
+			expect(screen.getByText("Enter a whole number from 10 to 15")).toBeTruthy();
+			expect(screen.getByText("Enter a whole number of days from 2 to 366")).toBeTruthy();
+			expect(publishWorkPolicyVersion).not.toHaveBeenCalled();
+
+			fireEvent.click(screen.getByRole("switch", { name: "Collective arrangement (§ 12 ArbZG)" }));
+			save();
+			await waitFor(() => expect(publishWorkPolicyVersion).toHaveBeenCalled());
+			expect(published()).toBeNull();
+		});
+
+		it.each([
+			["another holiday rule", () => screen.getByRole("radio", { name: /Statutory window/ })],
+			["no regulation", () => screen.getByRole("switch", { name: "Time Regulation" })],
+		])("saves %s after a refused window", async (_choice, choose) => {
+			renderDialog(arrangedPolicy);
+			fireEvent.change(await screen.findByLabelText("Window in days"), { target: { value: "1" } });
+			save();
+			expect(await screen.findByText("Enter a whole number of days from 2 to 366")).toBeTruthy();
+			fireEvent.click(choose());
+			save();
+			await waitFor(() => expect(publishWorkPolicyVersion).toHaveBeenCalled());
+		});
+
+		it("asks for reference and sector of a new arrangement", async () => {
+			renderDialog(editablePolicy);
+			const toggle = await screen.findByRole("switch", {
+				name: "Collective arrangement (§ 12 ArbZG)",
+			});
+			expect(screen.queryByLabelText("Agreement reference")).toBeNull();
+			fireEvent.click(toggle);
+			save();
+			expect(await screen.findByText("Enter the agreement the arrangement rests on")).toBeTruthy();
+			expect(screen.getByText("Choose the sector")).toBeTruthy();
+			expect(publishWorkPolicyVersion).not.toHaveBeenCalled();
 		});
 	});
 

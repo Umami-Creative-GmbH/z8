@@ -1,9 +1,10 @@
 # Statutory Compliance
 
 Monitors German statutory employment limits (Minijob, short-term employment, working students,
-§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release) and the § 3 ArbZG
-working-time average against recorded work and, except for that average, planned shifts. Advisory:
-it warns and documents decisions; it never blocks clocking, changes contracts or touches payroll.
+§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release, adult ArbZG § 11
+Sunday and holiday rest) and the § 3 ArbZG working-time average against recorded work and, except
+for that average, planned shifts. Advisory: it warns and documents decisions; it never blocks
+clocking, changes contracts or touches payroll.
 
 ## Language
 
@@ -85,7 +86,8 @@ One monitor result for one employee and one subject (a month, week, year or shif
 wage-free summary and admin-only detail.
 
 **Subject**:
-What a finding judges, written as its subject key: `2026-03`, `2026-W10`, `2026`, `shift:<id>`.
+What a finding judges, written as its subject key: `2026-03`, `2026-W10`, `2026`, `shift:<id>`, or a
+worked day `2026-03-08`.
 
 **Input fingerprint**:
 A deterministic hash of everything a finding's decision depends on — not of how far a plan has
@@ -118,8 +120,8 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one, and the § 3 ArbZG working-time average,
-`arbzg_working_time`) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, and the § 3 ArbZG
+working-time average, `arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
@@ -474,6 +476,209 @@ shift whose clock-in is still open past its end is not over yet. Its growth show
 the clock-out that fixes its minutes may make the acknowledgement stale. A shift worked a few
 minutes off its plan (early in, late out, a break) keeps it.
 
+## Sunday and holiday rest (ArbZG § 11)
+
+Spec #2059, decided in triage (2026-11-28) and by the orchestrator's decisions of 2026-11-29.
+Adult employees under § 11 ArbZG: the annual minimum of free Sundays (#2123); replacement rest days
+(#2124), § 12 collective arrangements (#2125) and the rest beside a replacement day (§ 11 Abs. 4,
+#2126) extend the same monitor (`sunday-rest/`). Advisory everywhere: no finding blocks publication, and JArbSchG stays
+the only Sunday and holiday rule for minors.
+
+**Worked day** (Sunday, holiday):
+A local calendar day (00:00–24:00) that any work overlaps by a positive amount of time, the Sunday
+part of an overnight interval included. Recorded work is placed by its event-local offsets: the day
+opens at local midnight of the clock-in's offset and closes at local midnight of the clock-out's
+offset (see the Timekeeping Reference), so work across a DST change or abroad counts on its own
+Sunday. Shifts and Staffing proposals use the shift's calendar (the organization zone). Recorded work
+and plans count nothing twice: a shift counts only while it has not ended, and once work belongs to
+it only its part after now; a running clock-in counts to now, or to its shift's end when later.
+_Avoid_: classifying recorded work by the organization's or the viewer's zone
+
+**Free Sunday**:
+A **covered Sunday** that is not a worked day. A Sunday before today (organization calendar)
+without recorded work is free, whatever was planned: a plan nobody worked was not worked. From
+today on, a Sunday without work is free only where a roster covers it; elsewhere it is **unknown**,
+never free. An acknowledgement never makes a Sunday free.
+_Avoid_: counting a day without a plan as a day off
+
+**Covered Sunday**:
+A Sunday on which the employee is judged: employed (effective contract), on an employee stint (not
+an External Contractor), not `executive_exempt`, and 18 or older (an 18th birthday within the year
+covers only the Sundays from it). Uncovered Sundays are neither free nor worked and require nothing.
+
+**Roster coverage**:
+Which future days a roster covers, per projection. Scheduling: every day of the evaluated schedule
+range; later days hold only what is planned or proposed on them. Review inbox: days up to the
+organization's last published shift ("roster published through"); drafts never cover or count.
+
+**Annual free-Sunday minimum** (§ 11 Abs. 1 ArbZG):
+Per employee and calendar year (subject `2026`), `ceil(Σ minimum of each covered Sunday ÷ Sundays
+in the year)` Sundays must stay free, rounded once at the end: 15 for a whole year at the statutory
+baseline, 8 for the second half (7.5), and a minimum that changes mid-year never reaches back. The
+minimum is the platform baseline `de_arbzg_min_free_sundays_per_year` on that Sunday, or the agreed
+minimum of the **§ 12 collective arrangement** covering the employee on it; a policy with regulations
+disabled keeps the baseline. The count reads
+the whole calendar year to date and ahead, not just the window judged. **Critical** once the minimum
+is unreachable even if every Sunday not known to be worked stays free; **warning** at the
+organization's warning tiers of the Sundays that may be worked (covered − required); nothing below
+them. The summary holds worked Sundays (`used`) against Sundays that may be worked (`limit`).
+**Provisional** while unknown Sundays could still raise the severity (an unreachable minimum is
+definite); `evidence` holds the dates the finding knows, up to the first unknown Sunday. Neither
+lowers a severity. The fingerprint covers the worked Sundays, covered Sundays and the requirement,
+not which Sundays are still unknown, so a roster covering them with free days leaves an
+acknowledgement current. The acknowledgement records the worked Sundays it documents: fewer worked
+Sundays leave it current (a planned Sunday nobody worked, say when the employee was sick, is free
+once it passed), a worked Sunday it never saw makes it stale, and so does a change of the covered
+Sundays or the requirement. Scheduling also counts draft shifts
+and proposals as worked: a Sunday planned there is new evidence, so an acknowledgement given in the
+inbox shows stale in Scheduling until it is reviewed again. An org admin documents a review with a
+reason (`arbzg_sunday_rest_review`, also for replacement findings; it never counts as a free Sunday or
+a replacement day). The review inbox judges the previous calendar year too
+through 31 March, so its final annual finding stays listed and can be documented after year end.
+
+**Replacement day** (§ 11 Abs. 3 ArbZG, _Ersatzruhetag_):
+A work-free Werktag (Monday–Saturday) that lies, together with a worked Sunday or a worked Werktag
+public holiday, inside one window of the applicable length, the worked day included: the platform
+baselines `de_arbzg_sunday_replacement_window_days` (14) and
+`de_arbzg_holiday_replacement_window_days` (56) in force on the worked day, so at most 13 or 55 days
+before or after it, across year boundaries. Only **covered** worked days need one (as for free
+Sundays: adult employee, not `executive_exempt`, not an External Contractor day). Public holidays
+are the employee's assigned statutory ones (`loadHolidayDateKeys` with `publicOnly`): an
+organization's own holiday counts when its category is a public holiday, never a company holiday; a
+preset (country or region) holiday counts by the type it was imported as (public, never a school
+holiday or an observance), whatever category it was given, and without a type unless its category
+says otherwise. A Werktag holiday, Saturday included, triggers
+the holiday rule; a Sunday holiday is a Sunday and triggers only the Sunday rule. A replacement day
+is free of work (a **free** day as for Sundays: past days without recorded work, future days only
+where a roster covers them), no public holiday, no day of any approved absence (vacation, sick and
+every other type, half days too), and inside the employment as an employee. Each worked day needs
+its own: one free day never replaces two. Matching (`replacement.ts`) is a maximum matching: worked
+days in order of their window's end, each taking the earliest free day left in its window, run
+first with unknown days as not free and then as free. A worked day matched the first time is
+replaced; matched only the second time
+it is **provisional** (`warning`: no replacement day planned yet, but days no roster covers could
+still hold one); matched neither time it is **missing** (`critical`). One finding per worked day,
+subject the worked date (`arbzg_sunday_replacement_missing`, § 11 Abs. 3 Satz 1;
+`arbzg_holiday_replacement_missing`, § 11 Abs. 3 Satz 2), `evidence` the dates it knows: the whole window
+of a missing one, which no unknown day can change; up to the first unknown day that can change whether
+it is replaced for a provisional one. That day need not lie in its window: a worked day competing with
+it may move to an unknown day and leave it a known one (then `evidence` starts with the earliest window
+that holds the unknown day). An unknown day another worked day takes whenever it is free is not one.
+Days after `endExclusive` may be known again, so Scheduling names it as the first day without a roster
+the finding rests on, not as the end of the roster. Its fingerprint covers the worked day, the window length and the
+outcome, so a provisional finding turning missing makes a review stale. Every worked day whose
+window reaches the judged days is judged, and for the same facts its outcome and `evidence` (so its
+finding) are the same whatever days are judged: a worked day competes with the ones before it whose
+days it shares, and those with the ones before them, so a look-back of fixed length is never enough.
+The days read (the judged days widened by four statutory windows back, or one of the employee's
+longest and two statutory ones, and two of the longest ahead, with the annual years) **settle** a
+worked day when it is matched to the same day whether nothing was worked on the days not read or
+every Sunday and public holiday there whose window reaches the days read; that is what happens once a
+free day to spare for each of those, a worked day without any, an absence or another gap lies between.
+Its outcome is settled where it is replaced either way, not always by the same day: only that is read
+back for, so whoever needs the matched day itself must check `settled` and read on (the rest beside it,
+#2126, does not need it). A
+provisional one is settled only when the same holds for every worked day an unknown day could reach it
+through, by one passing the day it holds on to the next. Employees with a worked day whose outcome is
+not settled are followed back together, twice as far and then, where that is not enough or little is left,
+to their first recorded work: only the days not read yet are read, and only what is not settled is judged
+again. The longest window is each employee's own: an arrangement's counts for whom it covers on
+a holiday whose window reaches the judged days, and employees are read in groups within a doubling of
+it, so nobody is read further back for someone else's arrangement or for one that ended. A worked day
+whose window ends later never
+takes a day from one whose window ends earlier, so two windows ahead are enough for the replacement day
+(the rest beside it is read further ahead where it needs to be). The review inbox judges replacement days over its horizon only: the 31 March grace is for
+the annual finding, and a replacement finding leaves the inbox a week after its window closed.
+A § 12 collective arrangement may set its own holiday window, or owe no holiday replacement day.
+_Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public
+holiday as a replacement day
+
+**Adjacent rest** (§ 11 Abs. 4 ArbZG, #2126):
+An uninterrupted rest of the applicable § 5 length directly before or directly after a replacement day,
+measured from the actual end of the last work before it and the actual start of the first work after it,
+never from daily totals. Each side counts on its own: enough on either satisfies it, and hours before
+never add up with hours after (7 before and 8 after are no 11). The length is the minimum rest period of
+the adult ArbZG regulation covering the employee on that day (`adultArbzgRegulationOn`, so none with
+regulations disabled or `executive_exempt`), else the platform baseline
+`de_arbzg_min_daily_rest_minutes` (660) in force on it; § 5 Abs. 2 and § 7 deviations are what the policy
+sets. An employee with neither on a day needs no rest beside it, so nothing is reported for it: another
+employee's policy is never their length. The hours beside it may be any time without work: a free Sunday,
+a public holiday, an absence or another replacement day all hold the rest. A day starts and ends at the organization's local midnight,
+so a DST change counts as the hours that passed; beside work recorded with an offset the organization
+does not have then, at midnight of that offset. Recorded work, plans and a running clock-in end the rest
+as they make a day worked (see **Worked day**): nothing counts twice, and a plan nobody worked never
+does. A side on a day no roster covers is **open**, unless work already known there is too near.
+A worked Sunday or holiday that is replaced but can have no replacement day with adjacent rest is the
+finding `arbzg_replacement_rest_adjacency` (subject the worked date, so it stays the same finding when
+days are matched otherwise). _Which_ free day a worked day is matched to is arbitrary (nobody designates
+replacement days in Z8), so the finding never rests on that day. It is judged over every allocation
+(`adjacency.ts`, `rest-allocation.ts`) that gives each replaced worked day a day of its own first: the same
+worked days as the replacement matching, so a missing finding and this one always agree. Among those, the
+ones that give as many of them as possible a day with adjacent rest count, and among those the ones that
+give it to the worked day whose window ends first, then the next. So a worked day goes without where
+another one could not be replaced otherwise (the 8th has a free day without rest and shares the only one
+with rest with the 15th, which has no other: the 8th is named), the number of findings is exact, and an
+employee with any allocation that leaves everyone rest has none.
+Unlike a replacement day, the rest can therefore depend on worked days whose window ends later, and theirs
+on later ones. An outcome is settled when it is certain from the days read: the worked day keeps a day with
+rest however the others are allocated, has none at all, or every worked day it depends on is read.
+Employees with one that is not are followed back, ahead, or both in the same way, at the latest from their
+first recorded work to their last planned work; the rest itself is worked out once, when it is final. A day with rest to spare, or days without rest to spare
+for whoever goes without, end the dependence; a roster where no day has rest settles at once.
+**Definite** when days without a roster can change nothing (tier `exceeded`), else **provisional**
+(`warning`): an open side, or a day without a roster that could be free with rest, or free without and so
+decide whose rest another worked day's replacement costs; `evidence` then ends at the first such day, which
+may be a neighbour of a free one that the rest needed would overlap. Both are a `warning`: technical or
+organizational reasons may allow it, and Z8 knows them only once documented. A worked day whose
+replacement is itself missing or provisional has that finding only.
+The acknowledgement (`arbzg_sunday_rest_review` on this finding kind) records the employer's technical or
+organizational reason for this finding alone: it supplies no replacement day and leaves a missing one
+open. Its fingerprint covers the worked day, the outcome and every day without adjacent rest that could replace
+it (of a definite one, every day too short on both sides: a side still open decides nothing about it), with the rest needed and the whole minutes on either side (at most those needed; `running` while a
+running clock-in keeps it short), so another replacement day, another rest or another policy length makes
+it stale, and so does any other such day of the window that appears or changes: the matched day alone
+would need the whole history, and could leave a reason current for a day nobody reviewed. A day without a
+roster that has no rest either way counts like a free one, so a definite finding and its review are the
+same whatever days are judged.
+_Avoid_: daily totals, adding both sides up, the matched day as the designated one
+
+**§ 12 collective arrangement** (#2125):
+A collective agreement, or a works agreement based on one, that departs from § 11 ArbZG for the
+employees on a work policy. It belongs to the regulation of a **work policy version** and records a
+reference, a sector, the agreed minimum of free Sundays and a holiday rule. The agreed minimum lies
+between the sector's floor (§ 12 Satz 1 Nr. 1: 10 for § 10 Abs. 1 Nr. 2, 3, 4 and 10; 8 for
+broadcasting, theatres, orchestras and Schaustellungen; 6 for cinemas and animal husbandry) and 15.
+§ 12 Satz 1 Nr. 2 names no sector, so any **other sector** may agree on a holiday rule and keeps the 15
+Sundays. The holiday rule is the statutory window, an own window of 2 to 366 calendar days (the worked
+holiday included; the statute names no longest one, a year keeps the days read bounded), or no
+replacement day, which drops the holiday obligation only: a worked Sunday, also one that is a
+holiday, still needs its own, and the Sunday window never changes. The rules live in
+`lib/work-policy/collective-arrangement.ts` and in a database check, also the reference's form: one line,
+at most 500 code points, single spaces and no control character. Presets carry no arrangement; a
+duplicated policy and a version that does not touch it keep it.
+It **covers** an employee on a day when the effective contract of that day (the batch loader, never a
+read of the policy tables) resolves to that version with regulations enabled and not
+`executive_exempt` (`adultArbzgRegulationOn`, the semantics of `getAdultArbzgPolicyAt`): a Sunday by
+its own day, a holiday by the worked day. There is no organization-wide value. Versions never take
+effect in the past, so a reduction is never retroactive. Where it lowers a minimum or sets a window the
+finding cites § 12 Satz 1 Nr. 1 or Nr. 2; its reference is admin detail, kept in the acknowledgement's
+metadata. Reviews and fingerprints follow the figures it leads to (requirement, window, outcome): an
+arrangement change that moves them makes a review stale, one that changes only its reference does
+not. The change key has no arrangement of its own: what a planner must react to shows in severity, tier
+and acknowledgement status. The longest own window of any version in the organization
+(`loadLongestHolidayArrangementWindow`) only bounds the holidays looked at; how far work is read is
+each employee's own (see **Replacement day**).
+_Avoid_: an organization-wide minimum, tariff flag
+
+**Projections**:
+One monitor, two projections. Scheduling and Staffing judge recorded work plus draft and published
+shifts and proposals (`sundayRestScheduleContributor`, never in the publish block's list). The
+review inbox (review domain Sunday & holiday rest) judges recorded work and published shifts of the
+whole current roster, so Sunday work without any shift is caught. Restricted readers see days and
+dates only, and the length of the rest a replacement day needs; the admin detail holds the required,
+covered, free and unknown Sundays, a replacement finding's window, and the free days with the rest beside
+them of one without adjacent rest.
+
 ## Maternity protection (MuSchG)
 
 Decided in triage of #2058 (2026-11-28). §§ 3–6 MuSchG for pregnant and breastfeeding employees,
@@ -635,7 +840,8 @@ to her Primary Team (a site's calendar) or to the organization, all of them toge
 location has no calendar of its own, so a shift at another location changes nothing. Days the
 organization categorizes as its own (company holiday, training day) are no public holidays, nor is what a
 preset imported without a category as another type than `public` (bank day, observance…); a day nothing
-says this of counts. An assignment gives the days of a holiday inside its effective dates, several together.
+says this of counts. ArbZG § 11 reads holidays more narrowly (`publicOnly`, above); the two are judged
+independently, so a worked Sunday may show both a work restriction and a missing replacement day. An assignment gives the days of a holiday inside its effective dates, several together.
 Without an assigned calendar no day is known to be a holiday: Sundays alone are
 judged, and the limits-period form says so.
 The **Sunday and holiday exception** is acknowledged per finding by an org admin, who confirms her
@@ -702,7 +908,7 @@ authorization's validity does not count, as it applies on protected days alone. 
 what writes one of these rows: a record or its void, a declaration or revocation, an acknowledgement,
 an ending or its withdrawal, an authorization or its void.
 
-**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0372, void-only,
+**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0375, void-only,
 no void reason) through `maternity/protection-records.ts`; org-admin actions and the employee's own
 read in `settings/employees/maternity-protection-actions.ts`. The `maternity_protection` contributor
 (`maternity/maternity-contributor.ts`) judges planned shifts, Staffing proposals and completed work
@@ -719,7 +925,7 @@ going live: publication, shift request approval and edits of published shifts lo
 then hold the employee's records until they commit (`maternity/protection-lock.ts`). The personal
 data export holds the employee's records, voided ones included, in the employee and the admin
 export; only she and org admins can start one.
-**Willingness** (#2116) is stored in `employee_maternity_willingness_event` (migration 0373): append-only
+**Willingness** (#2116) is stored in `employee_maternity_willingness_event` (migration 0376): append-only
 rows (a trigger refuses updates and direct deletes) that belong to one waivable record and go with it,
 written by `maternity/willingness-events.ts` through the records' own write path
 (`maternity/record-write.ts`: lock, audit, value-free failure). What the employee enters takes effect
@@ -738,7 +944,7 @@ also after the period.
 **Working-time limits** (#2117): org admins record a limits period beside work bans
 (`recordMaternityLimitsPeriod`, at most 731 days, both dates required). The 731-day cap is an input
 sanity bound: longer protection is recorded as successive periods. The baselines `de_muschg_*` and
-the assumed breaks `de_arbzg_break_*` are seeded by migration 0374, which `db:push` re-applies. The
+the assumed breaks `de_arbzg_break_*` are seeded by migration 0377, which `db:push` re-applies. The
 rules are functions in `maternity/working-time-limits.ts` (pure), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a
 judged day helps cause; the publish and edit guards compare breaches by rule and judged day
@@ -758,8 +964,8 @@ and gives its month an opaque subject (`work-restriction.ts`), the clock-out war
 `missingWeeklyHoursReviews`, read by the review inbox alone: their kind has no operative limit, so the
 projection refuses them.
 **Night work** (#2119): the pure rule is `maternity/night-work.ts`, its hours are baselines seeded by migration
-0375. The acknowledgement kind `maternity_evening_exception` is stored like every statutory one (its
-conditions in `metadata`), the endings in `employee_maternity_evening_ending` (migration 0375). The
+0378. The acknowledgement kind `maternity_evening_exception` is stored like every statutory one (its
+conditions in `metadata`), the endings in `employee_maternity_evening_ending` (migration 0378). The
 contributor attaches the state itself (`maternity/evening-exception.ts`), because endings count beyond
 the fingerprint; `evening-exception-review.ts` lists and acknowledges for Reviews & Conflicts,
 `evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
@@ -773,14 +979,14 @@ takes part in that week. It names what takes the day (`substituteDayTakenBy`) an
 work (`subjectWithheld`) or, of work done, its block (`blocksForSubstituteDayAlone`); `documentedBy` matches what is acknowledged to recorded work whatever shift it belongs to now; `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
 `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
 whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
-**Authorizations** (#2121) are stored in `employee_maternity_authorization` (migration 0376, void-only) and
+**Authorizations** (#2121) are stored in `employee_maternity_authorization` (migration 0379, void-only) and
 written by `maternity/authorization-records.ts` through `record-write.ts`. `authorization.ts` (pure) says whether
 they cover days; the § 4 and night rules attach it as a `current` acknowledgement state to a finding without
 an acknowledgement kind (`isAuthorizedWorkRestriction`), which the seam lifts like an acknowledged one.
 **Retention** (#2122): the hourly cron job `cron:maternity-retention` (`lib/jobs/maternity-retention.ts`)
 erases what has expired, organization by organization. `maternity/retention-deadline.ts` (pure) says when,
 `maternity/retention.ts` judges each employee again and erases her data in one transaction under the
-records' lock. The acknowledgements' guard admits it alone (migration 0377, which `db:push` re-applies):
+records' lock. The acknowledgements' guard admits it alone (migration 0380, which `db:push` re-applies):
 the transaction names the employee, and only her maternity kinds may go, while nothing of her maternity data
 ended or changed within two years (less two days' slack; it names every table retention counts); willingness
 events go with their record. It holds the organization's row `FOR SHARE`, as the timezone decides, and gives

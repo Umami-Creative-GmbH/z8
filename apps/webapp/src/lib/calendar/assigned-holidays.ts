@@ -28,10 +28,13 @@ export interface AssignedHolidayRange {
 	startDate: Date;
 	endDate: Date;
 	categoryId?: string | null;
+	/**
+	 * A preset (country or region) holiday's imported type ("public", "school", …); null when it
+	 * has none. Absent on custom holidays, whose category's type says what they are.
+	 */
+	presetHolidayType?: string | null;
 	color?: string | null;
 	description?: string | null;
-	/** Of a preset's holiday: its type as imported (`public`, `bank`, `observance`…). */
-	holidayType?: string | null;
 	metadata?: Partial<HolidayEvent["metadata"]>;
 }
 
@@ -72,7 +75,7 @@ type HolidayPresetAssignmentWithPreset = {
 				typeof holidayPreset.$inferSelect,
 				"id" | "name" | "organizationId" | "color" | "isActive"
 		  > & {
-				holidays: Pick<
+				holidays: (Pick<
 					typeof holidayPresetHoliday.$inferSelect,
 					| "id"
 					| "name"
@@ -81,9 +84,9 @@ type HolidayPresetAssignmentWithPreset = {
 					| "day"
 					| "durationDays"
 					| "categoryId"
-					| "holidayType"
 					| "isActive"
-				>[];
+				> &
+					Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>)[];
 		  })
 		| null;
 };
@@ -199,8 +202,9 @@ function expandPresetHolidayForYear(params: {
 	presetColor: string | null;
 	presetHoliday: Pick<
 		typeof holidayPresetHoliday.$inferSelect,
-		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId" | "holidayType"
-	>;
+		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId"
+	> &
+		Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>;
 	year: number;
 }): AssignedHolidayRange | null {
 	let startDate: PlainDate;
@@ -227,9 +231,9 @@ function expandPresetHolidayForYear(params: {
 		startDate: range.startDate,
 		endDate: range.endDate,
 		categoryId: params.presetHoliday.categoryId,
+		presetHolidayType: params.presetHoliday.holidayType ?? null,
 		color: params.presetColor,
 		description: params.presetHoliday.description,
-		holidayType: params.presetHoliday.holidayType,
 		metadata: {
 			isRecurring: true,
 			presetId: params.presetId,
@@ -409,7 +413,10 @@ export function mergeAssignedCustomHolidays(params: {
 	organizationId: string;
 	startDate: Date;
 	endDate: Date;
+	/** The dates of a holiday in the range; `expandCustomAssignedHoliday` when left out. */
+	expand?: (holiday: CustomAssignedHoliday) => AssignedHolidayRange[];
 }): AssignedHolidayRange[] {
+	const expand = params.expand ?? ((holiday) => expandCustomAssignedHoliday(holiday, params));
 	const holidaysById = new Map<string, AssignedHolidayRange>();
 
 	for (const assignment of params.directAssignments) {
@@ -418,7 +425,7 @@ export function mergeAssignedCustomHolidays(params: {
 			continue;
 		}
 
-		for (const expandedHoliday of expandCustomAssignedHoliday(assignedHoliday, params)) {
+		for (const expandedHoliday of expand(assignedHoliday)) {
 			holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 		}
 	}
@@ -434,7 +441,7 @@ export function mergeAssignedCustomHolidays(params: {
 				continue;
 			}
 
-			for (const expandedHoliday of expandCustomAssignedHoliday(assignedHoliday, params)) {
+			for (const expandedHoliday of expand(assignedHoliday)) {
 				holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 			}
 		}
@@ -599,6 +606,25 @@ export async function getAssignedHolidaysForEmployees(params: {
 		},
 	})) as unknown as (HolidayPresetAssignmentWithPreset & AssignmentScope)[];
 
+	// Each assigned holiday once, however many employees it is assigned to.
+	const expanded = new Map<CustomAssignedHoliday, AssignedHolidayRange[]>();
+	const expand = (assigned: CustomAssignedHoliday) => {
+		const known = expanded.get(assigned);
+		if (known) return known;
+		const ranges = expandCustomAssignedHoliday(assigned, params);
+		expanded.set(assigned, ranges);
+		return ranges;
+	};
+	const expandedPresets = new Map<object, Map<number, AssignedHolidayRange | null>>();
+	const expandPreset = (input: Parameters<typeof expandPresetHolidayForYear>[0]) => {
+		const years = expandedPresets.get(input.presetHoliday) ?? new Map();
+		expandedPresets.set(input.presetHoliday, years);
+		const known = years.get(input.year);
+		if (known !== undefined) return known;
+		const range = expandPresetHolidayForYear(input);
+		years.set(input.year, range);
+		return range;
+	};
 	const result = new Map<string, AssignedHolidayRange[]>();
 	for (const person of scopedEmployees) {
 		const holidaysById = new Map<string, AssignedHolidayRange>();
@@ -609,6 +635,7 @@ export async function getAssignedHolidaysForEmployees(params: {
 			organizationId: params.organizationId,
 			startDate: params.startDate,
 			endDate: params.endDate,
+			expand,
 		})) {
 			holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 		}
@@ -623,7 +650,7 @@ export async function getAssignedHolidaysForEmployees(params: {
 				for (const presetHoliday of preset.holidays) {
 					if (!presetHoliday.isActive) continue;
 
-					const expandedHoliday = expandPresetHolidayForYear({
+					const expandedHoliday = expandPreset({
 						presetId: preset.id,
 						presetName: preset.name,
 						presetColor: preset.color,

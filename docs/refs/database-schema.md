@@ -59,10 +59,11 @@ custom SQL migrations; production deployments must still use the migration runne
 
 `db:push` then re-applies the idempotent statutory migrations: the foundation `0333`,
 `0345` (agricultural short-term work), the ArbZG working-time average's `0366` and `0367`, the
-severe disability periods' and reviews' `0369` and `0371`, `0373`, whose trigger keeps maternity
-willingness events append-only, `0374` and `0375` with the maternity baselines, and `0377`, which
-lets the maternity retention job alone erase expired maternity acknowledgements
-(`src/db/install-statutory-foundation.ts`). They install the platform-managed German baselines in
+severe disability periods' and reviews' `0369` and `0371`, the ArbZG Sunday rest's `0372` and `0374`,
+`0376`, whose trigger keeps maternity willingness events append-only, `0377` and `0378` with the
+maternity baselines, and `0380`, which lets the maternity retention job alone erase expired maternity
+acknowledgements (`src/db/install-statutory-foundation.ts`). They install the platform-managed German
+baselines in
 `statutory_threshold`, the triggers that keep those baselines read-only and statutory
 acknowledgements immutable, `btree_gist`, and the overlap exclusion constraints. Push alone leaves the statutory monitors with
 no baselines. To repair a database already pushed:

@@ -18,7 +18,7 @@
  * her data is kept and every run reports it. The stores write no such date; the tables do not refuse it,
  * as a check on `infinity` would let the far years pass and what reads them still has to fail closed.
  *
- * Acknowledgements refuse a direct delete (migration 0333) except here (0377): the transaction names the
+ * Acknowledgements refuse a direct delete (migration 0333) except here (0380): the transaction names the
  * employee, whose maternity kinds alone may go. Willingness events go with their record. Audit entries
  * stay; they name no employee, so nothing attributes them any more. No entry is written: there is no
  * actor, and it would outlive what it erased.

@@ -96,6 +96,7 @@ const SETTINGS_PAGE_HEADING_ROUTES: ReadonlySet<string> = new Set([
 	"/settings/travel-expenses",
 	"/settings/vacation",
 	"/settings/vacation/employees",
+	"/settings/vacation/severe-disability",
 	"/settings/vehicles",
 	"/settings/wellness",
 	"/settings/work-diagnostics",

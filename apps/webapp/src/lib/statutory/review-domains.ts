@@ -1,7 +1,8 @@
 /**
  * The statutory domains of the unified Reviews inbox (#1994). Client-safe: no server imports.
  * JArbSchG youth protection and BBiG apprentice release share one domain; maternity protection
- * (MuSchG, #2058) and the § 3 ArbZG working-time average (#2128) have their own.
+ * (MuSchG, #2058), adult ArbZG § 11 Sunday and holiday rest (#2059) and the § 3 ArbZG working-time
+ * average (#2128) each have their own.
  */
 import type { StatutoryDomain } from "./threshold-catalog";
 
@@ -13,6 +14,7 @@ export const statutoryReviewDomains = [
 	"youth_apprentice",
 	// #2058: MuSchG detail for org admins only; everyone else reads a neutral work restriction.
 	"maternity_protection",
+	"sunday_holiday_rest",
 	"arbzg_working_time",
 ] as const;
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
@@ -29,6 +31,7 @@ export function statutoryReviewDomainOf(
 		case "short_term":
 		case "working_student":
 		case "on_call":
+		case "sunday_holiday_rest":
 		case "arbzg_working_time":
 			return domain;
 		case "youth_protection":

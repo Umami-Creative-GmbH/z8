@@ -345,7 +345,7 @@ export const employeeApprenticeRelease = pgTable(
 );
 
 /**
- * Maternity protection records (#2115, spec #2058, migration 0372): an org admin's effective
+ * Maternity protection records (#2115, spec #2058, migration 0375): an org admin's effective
  * restriction for an employee, inclusive dates in the organization's calendar. A `work_ban`
  * (`mandatory` or `waivable`) or a `limits_period` (§§ 4–6 MuSchG). No health facts, no note, and a
  * void records who and when only. Voided, never edited: a changed date is a void and a new record.
@@ -393,7 +393,7 @@ export const employeeMaternityProtection = pgTable(
 );
 
 /**
- * Willingness events (#2116, migration 0373): the employee's declarations and revocations for a
+ * Willingness events (#2116, migration 0376): the employee's declarations and revocations for a
  * waivable work-ban period, append-only (a trigger refuses an update, and a delete that is not a
  * cascade; `db:push` re-applies it like 0333's). `sequence` is the recording order.
  */
@@ -451,7 +451,7 @@ export const employeeMaternityWillingnessEvent = pgTable(
 
 /**
  * The authority's decisions that end an employee's evening exception (#2119, § 28 MuSchG, migration
- * 0375): a refusal or a provisional prohibition, in force from its recording until it is withdrawn
+ * 0378): a refusal or a provisional prohibition, in force from its recording until it is withdrawn
  * (the void columns). Withdrawn, never edited; no reason and no note. The acknowledgements it ends
  * are in `contract_review_acknowledgement`.
  */
@@ -484,7 +484,7 @@ export const employeeMaternityEveningEnding = pgTable(
 );
 
 /**
- * The authority's time-limited authorizations (#2121, § 29 Abs. 3 MuSchG, migration 0376) for overtime
+ * The authority's time-limited authorizations (#2121, § 29 Abs. 3 MuSchG, migration 0379) for overtime
  * and night work from 22:00 to 06:00, inclusive days in the organization's calendar. Voided, never
  * edited; no reason and no note.
  */

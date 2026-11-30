@@ -142,6 +142,11 @@ function domainLabel(domain: StatutoryDomain, t: Translate): string {
 				"settings.contracts.statutory.domain.maternityProtection",
 				"Maternity protection (MuSchG)",
 			);
+		case "sunday_holiday_rest":
+			return t(
+				"settings.contracts.statutory.domain.sundayHolidayRest",
+				"Sunday and holiday rest (§ 11 ArbZG)",
+			);
 		case "arbzg_working_time":
 			return t(
 				"settings.contracts.statutory.domain.arbzgWorkingTime",
@@ -288,6 +293,26 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			return t(
 				"settings.contracts.statutory.key.maternityBreak540",
 				"Break assumed in planned shifts of more than 9 hours of work",
+			);
+		case "de_arbzg_min_free_sundays_per_year":
+			return t(
+				"settings.contracts.statutory.key.arbzgFreeSundays",
+				"Free Sundays per calendar year",
+			);
+		case "de_arbzg_sunday_replacement_window_days":
+			return t(
+				"settings.contracts.statutory.key.arbzgSundayReplacementWindow",
+				"Replacement rest day window after a worked Sunday",
+			);
+		case "de_arbzg_holiday_replacement_window_days":
+			return t(
+				"settings.contracts.statutory.key.arbzgHolidayReplacementWindow",
+				"Replacement rest day window after a worked public holiday",
+			);
+		case "de_arbzg_min_daily_rest_minutes":
+			return t(
+				"settings.contracts.statutory.key.arbzgDailyRest",
+				"Daily rest directly before or after a replacement rest day",
 			);
 		case "de_arbzg_average_daily_minutes":
 			return t(

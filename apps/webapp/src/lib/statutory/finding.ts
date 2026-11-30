@@ -47,7 +47,7 @@ export interface StatutoryFindingAdminDetail {
 	readonly amountsCents?: Readonly<Record<string, number>>;
 	readonly hourlyWageCents?: number;
 	readonly externalEarningsCents?: number;
-	readonly facts?: Readonly<Record<string, string | number | boolean | null>>;
+	readonly facts?: Readonly<Record<string, string | number | boolean | readonly string[] | null>>;
 }
 
 /**
@@ -166,6 +166,23 @@ export interface StatutoryFinding<Kind extends string = string> {
 	 * and goes stale when the breach deepens otherwise, or once the clock-out fixes the minutes.
 	 */
 	readonly stableDepth?: StatutoryStableDepth;
+	/**
+	 * True while the finding rests on days no roster covers yet (ArbZG § 11, #2123): a future day
+	 * without a plan is unknown, not free, so the result may still change. Never lowers a severity.
+	 */
+	readonly provisional?: boolean;
+	/**
+	 * The plain dates `[start, endExclusive)` the finding's decision knows. While it is provisional,
+	 * `endExclusive` is the first day without a roster that the decision rests on; days after it may
+	 * be known again.
+	 */
+	readonly evidence?: StatutoryEvidenceDates;
+}
+
+/** See `StatutoryFinding.evidence`. Dates, never money: every audience may see them. */
+export interface StatutoryEvidenceDates {
+	readonly start: string;
+	readonly endExclusive: string;
 }
 
 /** See `StatutoryFinding.stableDepth`. */

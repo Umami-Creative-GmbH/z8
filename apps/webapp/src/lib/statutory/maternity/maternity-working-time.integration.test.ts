@@ -104,6 +104,15 @@ type DateRange = typeof RANGE;
 const REVEALING =
 	/muschg|maternity|mutterschutz|pregnan|§|work_ban|limits_period|mandatory|waivable|v1:[0-9a-f]{16}/i;
 
+/** Staffing's suggestions without the adult ArbZG § 11 warnings (#2123), which every adult gets alike. */
+const withoutSundayRest = <T extends { warnings: readonly object[] }>(suggestions: readonly T[]) =>
+	suggestions.map((suggestion) => ({
+		...suggestion,
+		warnings: suggestion.warnings.filter(
+			(warning) => !JSON.stringify(warning).includes('"domain":"sunday_holiday_rest"'),
+		),
+	}));
+
 const complianceLayer = ScheduleComplianceServiceLive.pipe(
 	Layer.provide(WorkPolicyServiceLive),
 	Layer.provide(DatabaseServiceLive),
@@ -390,7 +399,15 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 			const summary = await getScheduleComplianceSummary(MONDAY);
 			expect(summary).toMatchObject({
 				success: true,
-				data: { statutoryFindings: { items: [{ blocksThisPublication: false }] } },
+				data: {
+					statutoryFindings: {
+						// The worked Sunday's missing ArbZG § 11 replacement day is told of any adult (#2123).
+						items: [
+							{ blocksThisPublication: false, finding: { domain: "work_restriction" } },
+							{ blocksThisPublication: false, finding: { domain: "sunday_holiday_rest" } },
+						],
+					},
+				},
 			});
 			expect(await publish(MONDAY)).toMatchObject(PUBLISHED);
 			expect(await shiftStatus(sunday)).toBe("draft");
@@ -748,7 +765,7 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 		const colleague = await fx.employee(org, "free");
 		await fullDays(employee, [8, 9, 10, 11, 12, 15, 16, 17, 18, 19], "published");
 		const warningsFor = async (date: string, startTime: string, endTime: string) => {
-			const suggestions = await Effect.runPromise(
+			const suggested = await Effect.runPromise(
 				Effect.gen(function* () {
 					const service = yield* StaffingSuggestionService;
 					return yield* service.suggestForShift({
@@ -763,6 +780,7 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 					});
 				}).pipe(Effect.provide(staffingLayer)),
 			);
+			const suggestions = withoutSundayRest(suggested);
 			expect(JSON.stringify(suggestions)).not.toMatch(REVEALING);
 			const of = (who: FixtureEmployee) =>
 				suggestions.find((suggestion) => suggestion.employeeId === who.employeeId)?.warnings ?? [];

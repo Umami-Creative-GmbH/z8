@@ -8,6 +8,7 @@ import type { TimeFormat } from "@/lib/user-preferences/time-format";
 import { minijobWarningText } from "./minijob-warning-text";
 import { onCallWarningText } from "./on-call-warning-text";
 import { shortTermWarningText } from "./short-term-warning-text";
+import { sundayRestWarningText } from "./sunday-rest-warning-text";
 import { workingStudentWarningText } from "./working-student-warning-text";
 import { youthProtectionWarningText } from "./youth-protection-warning-text";
 
@@ -33,6 +34,11 @@ export function statutoryDomainLabel(domain: StatutoryComplianceDomain, t: Trans
 			return t(
 				"scheduling:scheduling.statutory.domain.apprenticeship",
 				"Apprentice release (BBiG)",
+			);
+		case "sunday_holiday_rest":
+			return t(
+				"scheduling:scheduling.statutory.domain.sundayHolidayRest",
+				"Sunday and holiday rest (§ 11 ArbZG)",
 			);
 		case "arbzg_working_time":
 			return t(
@@ -94,7 +100,8 @@ export function statutoryWarningText(
 		shortTermWarningText(finding, t) ?? // #1990
 		workingStudentWarningText(finding, t) ?? // #1991
 		onCallWarningText(finding, t) ?? // #1992
-		youthProtectionWarningText(finding, t, locale, timeFormat, options); // #1993
+		youthProtectionWarningText(finding, t, locale, timeFormat, options) ?? // #1993
+		sundayRestWarningText(finding, t, locale); // #2123
 	if (specific) return specific;
 	const area = statutoryDomainLabel(finding.domain, t);
 	if (finding.summary.usedPercent !== undefined) {

@@ -8,7 +8,8 @@
  * - working student: 27.5 h of weekday daytime work in the lecture week of 9 November (2026-W46);
  * - on-call: a shift on Friday 20 November published on the 18th (1 full day of notice);
  * - youth: a 16-year-old's published Saturday shift on 21 November;
- * - apprentice: an adult apprentice's shift on a vocational-school day (24 November).
+ * - apprentice: an adult apprentice's shift on a vocational-school day (24 November);
+ * - Sunday rest: an adult who worked the first 38 Sundays of 2026 (15 free Sundays unreachable).
  *
  * Raw SQL through the monitors' own fixtures: seeding must not depend on the code under test.
  */
@@ -17,6 +18,7 @@ import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
 import type { FixtureEmployee, StatutoryFixture } from "@/test/statutory-fixtures";
 import { recordApprenticeRelease } from "../employee-context";
+import { sundaysOfYear } from "../sunday-rest/annual";
 import { minijobFixture } from "../minijob/__tests__/minijob-database-fixture";
 import { type OnCallOrganization, onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { shortTermFixture } from "../short-term/__tests__/short-term-fixture";
@@ -34,6 +36,7 @@ export interface StatutoryDomainsSeed {
 	readonly caller: FixtureEmployee;
 	readonly minor: FixtureEmployee;
 	readonly learner: FixtureEmployee;
+	readonly sundayWorker: FixtureEmployee;
 	readonly onCallShiftId: string;
 	readonly saturdayShiftId: string;
 	readonly schoolDayShiftId: string;
@@ -153,6 +156,11 @@ export function statutoryDomainsFixture(admin: Pool, fx: StatutoryFixture) {
 				endTime: "16:00",
 			});
 
+			const sundayWorker = await fx.employee(org, `${key}-sundays`);
+			for (const sunday of sundaysOfYear(2026).slice(0, 38)) {
+				await youth.work(org, sundayWorker, sunday.toString(), "10:00", 240);
+			}
+
 			return {
 				org,
 				owner,
@@ -162,6 +170,7 @@ export function statutoryDomainsFixture(admin: Pool, fx: StatutoryFixture) {
 				caller,
 				minor,
 				learner,
+				sundayWorker,
 				onCallShiftId,
 				saturdayShiftId,
 				schoolDayShiftId,

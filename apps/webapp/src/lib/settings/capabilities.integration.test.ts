@@ -289,6 +289,7 @@ describe("settingsCapabilities on PostgreSQL", () => {
 			canManageProjects: false,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: true,
+			canPickSevereDisabilityEmployees: false,
 		});
 
 		const ownerCaps = await resolveSettingsCapabilitiesForIdentity(
@@ -309,7 +310,57 @@ describe("settingsCapabilities on PostgreSQL", () => {
 			canManageProjects: false,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: true,
+			canPickSevereDisabilityEmployees: false,
 		});
+	});
+
+	it("offers the severe disability picker to a custom-role holder who is no org admin, never to an org admin", async () => {
+		const holder = await fixture.seedEmployee({ role: "member" });
+		await grantCustomRole(
+			holder.employeeId,
+			"Severe disability HR",
+			"manage",
+			"SevereDisabilityStatus",
+		);
+		// An org admin holding the same custom role keeps their navigation unchanged.
+		await grantCustomRole(
+			orgAdmin.employeeId,
+			"Severe disability HR (admin)",
+			"manage",
+			"SevereDisabilityStatus",
+		);
+		const identityOf = (actor: { userId: string; employeeId: string }, admin: boolean) => ({
+			userId: actor.userId,
+			organizationId: fixture.organizationId,
+			membershipRole: admin ? ("admin" as const) : ("member" as const),
+			employee: {
+				id: actor.employeeId,
+				organizationId: fixture.organizationId,
+				role: "employee" as const,
+				teamId: null,
+			},
+		});
+
+		const holderCaps = await resolveSettingsCapabilitiesForIdentity(
+			{ settingsAccess: "member", identity: identityOf(holder, false) },
+			db,
+		);
+		expect(holderCaps).toEqual({
+			...DEFAULT_SETTINGS_CAPABILITIES,
+			canPickSevereDisabilityEmployees: true,
+		});
+
+		const adminCaps = await resolveSettingsCapabilitiesForIdentity(
+			{ settingsAccess: "orgAdmin", identity: identityOf(orgAdmin, true) },
+			db,
+		);
+		expect(adminCaps.canPickSevereDisabilityEmployees).toBe(false);
+
+		const plainCaps = await resolveSettingsCapabilitiesForIdentity(
+			{ settingsAccess: "member", identity: identityOf(plainMember, false) },
+			db,
+		);
+		expect(plainCaps.canPickSevereDisabilityEmployees).toBe(false);
 	});
 
 	it("returns all-false capabilities when settingsAccess is null (former employee)", async () => {

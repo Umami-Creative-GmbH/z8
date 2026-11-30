@@ -40,7 +40,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 	});
 	afterAll(fx.cleanup);
 
-	it("aggregates open findings and pending acknowledgements of all five statutory domains", async () => {
+	it("aggregates open findings and pending acknowledgements of every statutory domain", async () => {
 		const seed = await domains.seed("a");
 
 		const inbox = await loadStatutoryReviewInbox(db, { organizationId: seed.org.id, now });
@@ -102,10 +102,28 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					acknowledgeable: false,
 					source: "monitor",
 				}),
+				expect.objectContaining({
+					reviewDomain: "sunday_holiday_rest",
+					domain: "sunday_holiday_rest",
+					employeeId: seed.sundayWorker.employeeId,
+					kind: "arbzg_free_sundays_annual",
+					subjectKey: "2026",
+					severity: "critical",
+					acknowledgementStatus: "none",
+					acknowledgeable: true,
+					source: "review",
+					provisional: false,
+				}),
 			]),
 		);
 		const summary = Object.fromEntries(inbox.domains.map((domain) => [domain.domain, domain]));
-		for (const domain of ["minijob", "short_term", "working_student", "on_call"] as const) {
+		for (const domain of [
+			"minijob",
+			"short_term",
+			"working_student",
+			"on_call",
+			"sunday_holiday_rest",
+		] as const) {
 			expect(summary[domain]).toMatchObject({
 				status: "loaded",
 				pendingAcknowledgements: 1,
@@ -113,6 +131,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			});
 		}
 		expect(summary.minijob).toMatchObject({ critical: 1 });
+		expect(summary.sunday_holiday_rest).toMatchObject({ critical: 1, warning: 0 });
 		expect(summary.youth_apprentice).toMatchObject({
 			status: "loaded",
 			critical: 1,
@@ -577,9 +596,15 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const inboxB = await loadStatutoryReviewInbox(db, { organizationId: b.org.id, now });
 		const employeesOf = (seed: typeof a) =>
 			new Set(
-				[seed.mini, seed.seasonal, seed.student, seed.caller, seed.minor, seed.learner].map(
-					(who) => who.employeeId,
-				),
+				[
+					seed.mini,
+					seed.seasonal,
+					seed.student,
+					seed.caller,
+					seed.minor,
+					seed.learner,
+					seed.sundayWorker,
+				].map((who) => who.employeeId),
 			);
 		const aEmployees = employeesOf(a);
 		const bEmployees = employeesOf(b);

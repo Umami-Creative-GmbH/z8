@@ -97,6 +97,15 @@ const REFUSED = { success: false, code: "ValidationError" };
 const REVEALING =
 	/muschg|maternity|mutterschutz|pregnan|§|work_ban|limits_period|holiday_exception|substitute|arbzg|lone|willing|v1:[0-9a-f]{16}/i;
 
+/** Staffing's suggestions without the adult ArbZG § 11 warnings (#2123), which every adult gets alike. */
+const withoutSundayRest = <T extends { warnings: readonly object[] }>(suggestions: readonly T[]) =>
+	suggestions.map((suggestion) => ({
+		...suggestion,
+		warnings: suggestion.warnings.filter(
+			(warning) => !JSON.stringify(warning).includes('"domain":"sunday_holiday_rest"'),
+		),
+	}));
+
 const complianceLayer = ScheduleComplianceServiceLive.pipe(
 	Layer.provide(WorkPolicyServiceLive),
 	Layer.provide(DatabaseServiceLive),
@@ -1021,7 +1030,10 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				startDate: SUNDAY,
 				endDateExclusive: "2027-03-08",
 			});
-			expect(summary).toMatchObject({ success: true, data: { statutoryFindings: { items: [] } } });
+			// The worked Sundays' missing ArbZG § 11 replacement days are told of any adult (#2123).
+			expect(summary).toMatchObject({ success: true });
+			const told = summary.success ? summary.data.statutoryFindings.items : [];
+			expect(told.filter(({ finding }) => finding.domain !== "sunday_holiday_rest")).toEqual([]);
 			const refused = await publish(taken);
 			expect(refused).toMatchObject({
 				...REFUSED,
@@ -1045,7 +1057,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				return warnings;
 			};
 			const allWarningsOn = async (date: string) => {
-				const suggestions = await Effect.runPromise(
+				const suggested = await Effect.runPromise(
 					Effect.gen(function* () {
 						const service = yield* StaffingSuggestionService;
 						return yield* service.suggestForShift({
@@ -1058,6 +1070,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 						});
 					}).pipe(Effect.provide(staffingLayer)),
 				);
+				const suggestions = withoutSundayRest(suggested);
 				expect(JSON.stringify(suggestions)).not.toMatch(REVEALING);
 				return JSON.stringify(suggestions[0]?.warnings ?? []);
 			};

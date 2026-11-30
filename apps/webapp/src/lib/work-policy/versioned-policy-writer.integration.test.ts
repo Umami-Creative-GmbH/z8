@@ -28,6 +28,7 @@ import {
 	updateLocationInTx,
 } from "@/lib/locations/location-lifecycle";
 import { integrationAdminPool, openIntegrationPool } from "@/test/integration-database";
+import { addWorkPolicyWriterColumns } from "@/test/work-policy-writer-columns";
 import {
 	createVersionedWorkPolicy,
 	duplicateVersionedWorkPolicy,
@@ -140,6 +141,8 @@ describe("versioned work policy writers & serialized location archival (PostgreS
 			lockRetries: 5,
 			logger: { log: () => {}, warn: () => {}, error: () => {} },
 		});
+		await addWorkPolicyWriterColumns(pre0326Pool);
+		await addWorkPolicyWriterColumns(siblingPool);
 		// The writers under test read and copy whole `employee_employment_history` rows, so the
 		// parked sibling also needs the terms columns later migrations add to that table (#2132, #2129).
 		for (const migration of ["0365_on_call_frame.sql", "0367_arbzg_night_worker.sql"]) {
