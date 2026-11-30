@@ -555,13 +555,9 @@ export const getEmployeesWithAllowances = organizationAction(
 					return [
 						{
 							...employeeRecord,
-							// The inputs a total could be checked against stay with the whole balance.
-							vacationAllowances: sees
-								? employeeRecord.vacationAllowances
-								: employeeRecord.vacationAllowances.map((allowance) => ({
-										...allowance,
-										customAnnualDays: null,
-									})),
+							// The allowance record (custom days, stored carryover) stays with the whole
+							// balance: beside totals it could be checked against them (#2139).
+							vacationAllowances: sees ? employeeRecord.vacationAllowances : [],
 							vacationBalance: balance
 								? balanceView(balance, {
 										seesComponents: sees,

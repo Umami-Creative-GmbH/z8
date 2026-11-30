@@ -121,10 +121,8 @@ export interface CarryoverHistoryEntry {
 export interface AccrualProjection {
 	month: number;
 	monthName: string;
-	/** The policy's accrual; null for a viewer who sees only totals (#2139). */
-	accrued: number | null;
-	/** Null for a viewer who sees only totals (#2139). */
-	cumulativeAccrued: number | null;
+	accrued: number;
+	cumulativeAccrued: number;
 	projectedUsed: number;
 	projectedBalance: number;
 }
@@ -231,15 +229,19 @@ export async function generateAccrualProjectionResult(
 	options: {
 		/**
 		 * The viewer is the employee or holds the severe disability permission
-		 * (`mayViewAdditionalLeave`, #2139): the rows show the policy's accrued figures, and the
-		 * additional leave for severe disability is reported on its own. Anyone else gets totals
-		 * only, for every employee alike: projected used days and balance, no accrued figures.
+		 * (`mayViewAdditionalLeave`, #2139): they get the monthly rows with the policy's accrued
+		 * figures, and the additional leave for severe disability on its own. Anyone else gets the
+		 * year-end totals only, for every employee alike: a monthly series would show the month
+		 * the additional leave starts to count as a step of its own.
 		 */
 		seesComponents?: boolean;
 	} = {},
 ): Promise<{
 	configuration: VacationBalanceConfiguration | null;
+	/** The monthly rows; only with `seesComponents`, otherwise empty. */
 	projections: AccrualProjection[];
+	/** The projected used days and balance at the end of the year, for every viewer. */
+	yearEnd?: Pick<AccrualProjection, "projectedUsed" | "projectedBalance">;
 	/** Only with `seesComponents`, when the employee has additional leave for severe disability. */
 	additionalLeave?: AdditionalLeave;
 }> {
@@ -328,16 +330,22 @@ export async function generateAccrualProjectionResult(
 		projections.push({
 			month,
 			monthName: monthStart.toLocaleString("en-US", { month: "long" }),
-			accrued: sees ? accrued : null,
-			cumulativeAccrued: sees ? Math.round(cumulativeAccrued * 10) / 10 : null,
+			accrued,
+			cumulativeAccrued: Math.round(cumulativeAccrued * 10) / 10,
 			projectedUsed: Math.round(projectedUsed * 10) / 10,
 			projectedBalance: Math.round((cumulativeAccrued + additional - projectedUsed) * 10) / 10,
 		});
 	}
+	const december = projections.at(-1);
+	const yearEnd = december
+		? { projectedUsed: december.projectedUsed, projectedBalance: december.projectedBalance }
+		: undefined;
+	if (!sees) return { configuration, projections: [], ...(yearEnd ? { yearEnd } : {}) };
 	return {
 		configuration,
 		projections,
-		...(sees && additionalLeave
+		...(yearEnd ? { yearEnd } : {}),
+		...(additionalLeave
 			? { additionalLeave: { days: additionalLeave.days, rule: additionalLeave.rule } }
 			: {}),
 	};

@@ -54,6 +54,7 @@ const { getEmployeeAdjustmentSummary, getEmployeeVacationBalance, getEmployeesWi
 	await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { getManagerAbsenceEmployees } = await import("@/app/[locale]/(app)/team/absences/actions");
 const {
+	absenceCategory,
 	employeeManagers,
 	employeeVacationAllowance,
 	vacationAdjustment,
@@ -68,6 +69,7 @@ const { generateAccrualProjectionResult } = await import("@/lib/reporting/vacati
 const { mondayToFriday } = await import("../absence-days");
 const { accrueVacationPeriods } = await import("../vacation-accrual");
 const { loadProrationNotice } = await import("../proration-notice-store");
+const { previewVacationReconciliation } = await import("../vacation-reconciliation");
 const { loadVacationBalances } = await import("../vacation-balance-store");
 const { commitAnnualVacationCarryover, expireCommittedVacationCarryover } =
 	await import("../vacation-carryover");
@@ -583,10 +585,8 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 				vacationAdjustments: null,
 				vacationPolicy: { defaultAnnualDays: null },
 			});
-			// No configured amount beside a total that could include the additional leave.
-			expect(
-				row?.vacationAllowances.every((allowance) => allowance.customAnnualDays === null),
-			).toBe(true);
+			// No allowance record (custom days, stored carryover) beside the totals.
+			expect(row?.vacationAllowances).toEqual([]);
 			expectTotalsOnly(row?.vacationBalance);
 		}
 
@@ -666,17 +666,17 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		// Status all year; employed from 1 October: 3/12 × 5 = 1.25 days.
 		await recordStatus("2024-05-01", null, joiner.employeeId);
 
+		// Anyone else: no monthly series whose October step would isolate the days, only year-end.
 		const totals = await generateAccrualProjectionResult(
 			joiner.employeeId,
 			2026,
 			fixture.organizationId,
 		);
-		expect(totals.additionalLeave).toBeUndefined();
-		expect(totals.projections.map((row) => row.projectedBalance)).toEqual([
-			0, 0, 0, 0, 0, 0, 0, 0, 0, 3.3, 5.3, 7.3,
-		]);
-		expect(totals.projections.every((row) => row.accrued === null)).toBe(true);
-		expect(totals.projections.every((row) => row.cumulativeAccrued === null)).toBe(true);
+		expect(totals).toEqual({
+			configuration: { status: "resolved" },
+			projections: [],
+			yearEnd: { projectedUsed: 0, projectedBalance: 7.3 },
+		});
 
 		const full = await generateAccrualProjectionResult(
 			joiner.employeeId,
@@ -692,5 +692,92 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 			projectedBalance: 3.3,
 		});
 		expect(full.projections[11]).toMatchObject({ cumulativeAccrued: 6, projectedBalance: 7.3 });
+		expect(full.yearEnd).toEqual({ projectedUsed: 0, projectedBalance: 7.3 });
+	});
+
+	it("gives anyone else only the year-end projection on an annual policy too", async () => {
+		// The allowance counts from January; the status first qualifies in July (6 months: 3 days).
+		await vacationPolicy("german");
+		await recordStatus("2026-07-01");
+
+		const totals = await generateAccrualProjectionResult(
+			worker.employeeId,
+			2026,
+			fixture.organizationId,
+		);
+		expect(totals.projections).toEqual([]);
+		expect(totals.yearEnd).toEqual({ projectedUsed: 0, projectedBalance: 33 });
+		expectTotalsOnly(totals);
+
+		// Every employee alike: one without additional leave gets the same shape.
+		const colleague = await fixture.seedEmployee({
+			startDate: new Date("2020-01-01T00:00:00.000Z"),
+		});
+		const colleagueTotals = await generateAccrualProjectionResult(
+			colleague.employeeId,
+			2026,
+			fixture.organizationId,
+		);
+		expect(colleagueTotals.projections).toEqual([]);
+		expect(colleagueTotals.yearEnd).toEqual({ projectedUsed: 0, projectedBalance: 30 });
+
+		// The employee and permission holders get the series, the July step and its line.
+		const full = await generateAccrualProjectionResult(
+			worker.employeeId,
+			2026,
+			fixture.organizationId,
+			{ seesComponents: true },
+		);
+		expect(full.additionalLeave).toEqual({ days: 3, rule: "status_part_year" });
+		expect(full.projections.map((row) => row.projectedBalance)).toEqual([
+			30, 30, 30, 30, 30, 30, 33, 33, 33, 33, 33, 33,
+		]);
+	});
+
+	it("shows an admin's reconciliation preview the § 208 line of each calculation", async () => {
+		await vacationPolicy("german");
+		await recordStatus("2024-05-01");
+		const [category] = await fixture.db
+			.insert(absenceCategory)
+			.values({ organizationId: fixture.organizationId, name: "Vacation", type: "vacation" })
+			.returning();
+		await fixture.pool.query(
+			`insert into organization_tracking_settings (organization_id,tracking_start_date,activated_at) values ($1,'2026-05-21',now())`,
+			[fixture.organizationId],
+		);
+
+		const preview = await previewVacationReconciliation(
+			fixture.db,
+			fixture.organizationId,
+			fixture.ownerUserId,
+			{
+				kind: "manual",
+				absence: {
+					employeeId: worker.employeeId,
+					categoryId: category.id,
+					startDate: "2026-05-18",
+					endDate: "2026-05-20",
+					startPeriod: "full_day",
+					endPeriod: "full_day",
+				},
+				decisions: [],
+				reason: "Three days located in payroll history",
+			},
+		);
+		expect(preview.balances).toEqual([
+			expect.objectContaining({
+				employeeId: worker.employeeId,
+				year: 2026,
+				before: expect.objectContaining({
+					totalDays: 35,
+					additionalLeave: { days: 5, rule: "status_all_year" },
+				}),
+				after: expect.objectContaining({
+					totalDays: 35,
+					usedDays: 3,
+					additionalLeave: { days: 5, rule: "status_all_year" },
+				}),
+			}),
+		]);
 	});
 });
