@@ -66,6 +66,13 @@ export type ClockOutFollowUpEffects = {
 		timezone: string;
 		createdBy: string;
 	}): Promise<BreakEnforcementResult>;
+	/** Judges the work as break enforcement left it: every period it made of the closure. */
+	checkWorkRestrictions(input: {
+		employeeId: string;
+		organizationId: string;
+		workPeriodIds: readonly string[];
+		work: ClosedWork;
+	}): Promise<ComplianceWarning[]>;
 	reconcileSurcharges(input: {
 		organizationId: string;
 		employeeId: string;
@@ -95,26 +102,28 @@ async function bestEffort<T>(
 }
 
 /**
- * Compliance, break enforcement, surcharges, the balance-dirty mark and budget
- * warnings, in that order and each best-effort: none of them can turn the
- * committed closure into a failure.
+ * Compliance, break enforcement, work restrictions, surcharges, the balance-dirty
+ * mark and budget warnings, in that order and each best-effort: none of them can
+ * turn the committed closure into a failure. Work restrictions are judged on the
+ * work less the break just enforced (#2117).
  */
 export function afterCommitFollowUps(effects: ClockOutFollowUpEffects): ClockFollowUps {
 	return {
 		async afterClockOut(closure) {
 			const { employeeId, organizationId, workPeriodId } = closure;
 			const context = { organizationId, workPeriodId };
-			const complianceWarnings = await bestEffort(
+			const work = {
+				start: closure.start,
+				end: closure.end,
+				durationMinutes: closure.durationMinutes,
+			};
+			const policyWarnings = await bestEffort(
 				() =>
 					effects.checkCompliance({
 						employeeId,
 						organizationId,
 						workPeriodId,
-						work: {
-							start: closure.start,
-							end: closure.end,
-							durationMinutes: closure.durationMinutes,
-						},
+						work,
 						timezone: closure.timezone,
 					}),
 				[],
@@ -135,6 +144,19 @@ export function afterCommitFollowUps(effects: ClockOutFollowUpEffects): ClockFol
 				"Failed to enforce breaks after clock-out",
 				context,
 			);
+			const restrictionWarnings = await bestEffort(
+				() =>
+					effects.checkWorkRestrictions({
+						employeeId,
+						organizationId,
+						workPeriodIds: breakEnforcement.affectedWorkPeriodIds,
+						work,
+					}),
+				[],
+				"Failed to check work restrictions after clock-out",
+				context,
+			);
+			const complianceWarnings = [...policyWarnings, ...restrictionWarnings];
 			const { surchargeSnapshot } = closure;
 			if (surchargeSnapshot) {
 				await bestEffort(

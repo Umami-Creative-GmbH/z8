@@ -13,6 +13,10 @@ import {
 	ScheduleComplianceServiceLive,
 } from "@/lib/effect/services/schedule-compliance.service";
 import {
+	ShiftRequestService,
+	ShiftRequestServiceLive,
+} from "@/lib/effect/services/shift-request.service";
+import {
 	StaffingSuggestionService,
 	StaffingSuggestionServiceLive,
 } from "@/lib/effect/services/staffing-suggestion.service";
@@ -27,6 +31,7 @@ import {
 } from "@/test/statutory-fixtures";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { loadStatutoryReviewInbox } from "../review-inbox";
+import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { recordMaternityLimitsPeriod, voidMaternityProtectionRecord } from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -105,9 +110,18 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 	let owner: FixtureEmployee;
 	let subareaId: string;
 
+	const cleanup = async () => {
+		// The fixture cleanup does not know shift requests.
+		await admin.query(
+			`delete from shift_request where shift_id in
+			 (select id from shift where organization_id like 't2117sc-org-%')`,
+		);
+		await fx.cleanup();
+	};
+
 	beforeEach(async () => {
 		clock.now = NOW;
-		await fx.cleanup();
+		await cleanup();
 		org = await fx.organization("a");
 		owner = await fx.employee(org, "owner", { role: "admin" });
 		await fx.membership(org, owner, "owner");
@@ -120,7 +134,7 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 	afterEach(() => {
 		clock.now = null;
 	});
-	afterAll(fx.cleanup);
+	afterAll(cleanup);
 
 	const shift = (
 		who: FixtureEmployee,
@@ -566,6 +580,96 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 		expect(await edit(last, "2027-03-13", "08:00", "12:59")).toMatchObject({ success: true });
 		expect(await edit(first, "2027-02-27", "08:00", "17:00")).toMatchObject({ success: true });
 		expect(await edit(last, "2027-03-13", "08:00", "16:30")).toMatchObject({ success: true });
+	});
+
+	describe("a second, smaller cut of a day's rest", () => {
+		/** A night until 02:00 leaves six hours before Friday's first shift. */
+		const withCutRest = async (label: string) => {
+			const employee = await limited(label);
+			await shift(employee, "2027-03-04", "20:00", "02:00", "published");
+			const morning = await shift(employee, "2027-03-05", "08:00", "09:00", "published");
+			return { employee, morning };
+		};
+
+		it("is refused in an edit", async () => {
+			const { employee, morning } = await withCutRest("second-rest");
+			const late = await shift(employee, "2027-03-09", "12:00", "14:00", "published");
+			const edit = (id: string, startTime: string, endTime: string) =>
+				upsertShift({
+					id,
+					employeeId: employee.employeeId,
+					subareaId,
+					date: "2027-03-05",
+					startTime,
+					endTime,
+				});
+			// Ten hours after 09:00, and no part of the day that started at 08:00.
+			expect(await edit(late, "19:00", "21:30")).toMatchObject(REFUSED);
+			// Until 21:00 it is; the six hours before 08:00 stay as they were, or are eased.
+			expect(await edit(late, "19:00", "21:00")).toMatchObject({ success: true });
+			expect(await edit(morning, "08:30", "09:00")).toMatchObject({ success: true });
+			expect(await edit(morning, "08:00", "09:00")).toMatchObject(REFUSED);
+		});
+
+		it("is refused in an approved shift request", async () => {
+			const { employee } = await withCutRest("second-rest-request");
+			await fx.membership(org, employee, "member");
+			const open = await shift(employee, "2027-03-05", "19:00", "21:30", "published");
+			await admin.query("update shift set employee_id = null where id = $1", [open]);
+			const run = <A, E>(effect: Effect.Effect<A, E, ShiftRequestService>) =>
+				Effect.runPromise(
+					effect.pipe(
+						Effect.provide(ShiftRequestServiceLive.pipe(Layer.provide(DatabaseServiceLive))),
+						Effect.result,
+					),
+				);
+			const requested = await run(
+				Effect.gen(function* () {
+					const service = yield* ShiftRequestService;
+					return yield* service.requestPickup(org.id, {
+						shiftId: open,
+						requesterId: employee.employeeId,
+					});
+				}),
+			);
+			expect(requested).toMatchObject({ _tag: "Success" });
+			const {
+				rows: [request],
+			} = await admin.query<{ id: string }>("select id from shift_request where shift_id = $1", [
+				open,
+			]);
+			const approve = () =>
+				run(
+					Effect.gen(function* () {
+						const service = yield* ShiftRequestService;
+						return yield* service.approveRequest(org.id, request.id, owner.employeeId);
+					}),
+				);
+			expect(await approve()).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			await setTimes(open, "19:00", "21:00");
+			expect(await approve()).toMatchObject({ _tag: "Success" });
+		});
+	});
+
+	it("takes shifts that meet at midnight for one working day, within the day's and window's hours", async () => {
+		const employee = await limited("adjoining");
+		const evening = await shift(employee, "2027-03-04", "18:00", "00:00");
+		const night = await shift(employee, "2027-03-05", "00:00", "02:00");
+		expect(await restrictions()).toEqual([]);
+		expect(await publish()).toMatchObject(PUBLISHED);
+		// Rest is owed from 02:00, and each day keeps its own hours.
+		const next = await shift(employee, "2027-03-05", "12:59", "14:00");
+		expect(await restrictions()).toEqual([["min_rest", `shift:${next}`, "2027-03-05", 660]]);
+		await setTimes(next, "13:00", "14:00");
+		expect(await restrictions()).toEqual([]);
+		await setTimes(evening, "14:59", "00:00");
+		expect(await restrictions()).toEqual([
+			["max_daily_hours", `shift:${evening}`, "2027-03-04", 510],
+		]);
+		expect(await shiftStatus(night)).toBe("published");
 	});
 
 	it("warns Staffing about a proposal that breaks or deepens a limit, neutrally", async () => {

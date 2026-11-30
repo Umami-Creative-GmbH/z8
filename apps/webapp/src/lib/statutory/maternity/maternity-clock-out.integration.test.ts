@@ -6,7 +6,11 @@
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { runtime } from "@/lib/effect/runtime";
-import { checkComplianceAfterClockOut } from "@/lib/time-tracking/clock-out-effects";
+import {
+	checkComplianceAfterClockOut,
+	checkWorkRestrictionsAfterClockOut,
+} from "@/lib/time-tracking/clock-out-effects";
+import { afterCommitFollowUps, clockOutFollowUpEffects } from "@/lib/time-tracking/clocking";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	type FixtureEmployee,
@@ -31,12 +35,16 @@ vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
 	};
 });
 
+vi.mock("@/lib/billing/guard", async () =>
+	(await import("@/test/integration-harness")).billingGuard(),
+);
+
 vi.mock("@/lib/effect/runtime", async () => {
 	const { Layer } = await import("effect");
 	const { DatabaseServiceLive } = await import("@/lib/effect/services/database.service");
 	const { WorkPolicyServiceLive } = await import("@/lib/effect/services/work-policy.service");
 	return (await import("@/test/effect-runtime")).runtimeModuleOver(
-		WorkPolicyServiceLive.pipe(Layer.provide(DatabaseServiceLive)),
+		WorkPolicyServiceLive.pipe(Layer.provideMerge(DatabaseServiceLive)),
 	);
 });
 
@@ -70,18 +78,45 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 
 	async function clockOut(who: FixtureEmployee, date: string, time: string, minutes: number) {
 		const work = await seed.work(org, who, date, time, minutes);
-		const warnings = await checkComplianceAfterClockOut(
-			{
-				organizationId: org.id,
-				employeeId: who.employeeId,
-				workPeriodId: work.id,
-				work,
-				timezone: org.timezone,
-			},
-			{ throwOnError: true },
-		);
-		return { work, warnings };
+		return { work, warnings: await restrictionsOf(who, work, [work.id]) };
 	}
+
+	const restrictionsOf = (
+		who: FixtureEmployee,
+		work: Awaited<ReturnType<typeof seed.work>>,
+		workPeriodIds: readonly string[],
+	) =>
+		checkWorkRestrictionsAfterClockOut({
+			organizationId: org.id,
+			employeeId: who.employeeId,
+			workPeriodIds,
+			work,
+		});
+
+	it("leaves the work-policy check without work restrictions", async () => {
+		const employee = await fx.employee(org, "policy");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: employee.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-03-03",
+			endsOn: "2027-04-20",
+		});
+		const work = await seed.work(org, employee, "2027-03-04", "09:00", 150);
+		expect(
+			await checkComplianceAfterClockOut(
+				{
+					organizationId: org.id,
+					employeeId: employee.employeeId,
+					workPeriodId: work.id,
+					work,
+					timezone: org.timezone,
+				},
+				{ throwOnError: true },
+			),
+		).toEqual([]);
+	});
 
 	it("records the work and warns neutrally when it falls in a work-ban period", async () => {
 		const employee = await fx.employee(org, "protected");
@@ -265,6 +300,97 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 			const employee = await limited("break");
 			await seed.work(org, employee, day(1), "08:00", 240);
 			expect(await warned(employee, day(1), "12:30", 240)).toEqual([]);
+		});
+
+		describe("after a quick break, whose closure tells nobody", () => {
+			it("warns about the rest the first part of the day cut short", async () => {
+				const employee = await limited("break-rest");
+				await seed.work(org, employee, day(1), "14:00", 360);
+				await seed.work(org, employee, day(2), "06:00", 120);
+				await seed.work(org, employee, day(2), "08:15", 60);
+				expect(await warned(employee, day(2), "09:30", 60)).toEqual([REST]);
+				// The next working day is told nothing of it.
+				expect(await warned(employee, day(3), "08:00", 60)).toEqual([]);
+			});
+
+			it("warns about a day's hours worked before midnight, closed after it", async () => {
+				const employee = await limited("break-night");
+				const subareaId = await seed.subarea(org, owner);
+				const nightShift = (date: string) =>
+					seed.shift(org, employee, {
+						subareaId,
+						creatorUserId: owner.userId,
+						date,
+						startTime: "15:00",
+						endTime: "02:00",
+						status: "published",
+					});
+				await nightShift(day(1));
+				// 14:30 to 00:30: nine and a half hours of the first day.
+				await seed.work(org, employee, day(1), "14:30", 600);
+				expect(await warned(employee, day(2), "01:00", 60)).toEqual([DAILY]);
+				// The first part ends at midnight: none of it is on the day clocked out on.
+				await nightShift(day(8));
+				await seed.work(org, employee, day(8), "14:30", 570);
+				expect(await warned(employee, day(9), "00:30", 60)).toEqual([DAILY]);
+			});
+
+			it("warns about a work ban the first part of the day lies in", async () => {
+				const employee = await fx.employee(org, "break-ban");
+				await recordMaternityWorkBan(db, {
+					organizationId: org.id,
+					employeeId: employee.employeeId,
+					actorUserId: owner.userId,
+					banKind: "mandatory",
+					startsOn: "2027-02-01",
+					endsOn: day(1),
+				});
+				await seed.work(org, employee, day(1), "21:00", 180);
+				const restrictions = await warned(employee, day(2), "00:00", 60);
+				expect(restrictions.map(([restriction]) => restriction)).toEqual(["no_work"]);
+			});
+		});
+
+		it("judges every period break enforcement made of the closed work", async () => {
+			const employee = await limited("divided");
+			const work = await seed.work(org, employee, day(1), "08:00", 240);
+			const rest = await seed.work(org, employee, day(1), "12:30", 271);
+			const closed = { ...work, end: rest.end };
+			const [warning] = await restrictionsOf(employee, closed, [work.id, rest.id]);
+			// What was worked: not the break between.
+			expect(warning).toMatchObject({ restriction: "max_daily_hours", actualValue: 511 });
+		});
+
+		it("warns by what is left of the work once the automatic break is enforced", async () => {
+			await seed.regulatedPolicy(org, {
+				createdBy: owner.userId,
+				maxDailyMinutes: 600,
+				breakRule: { after: 360, minutes: 30 },
+			});
+			const employee = await limited("auto-break");
+			const clockedOut = async (date: string, minutes: number) => {
+				const work = await seed.work(org, employee, date, "08:00", minutes);
+				const advice = await afterCommitFollowUps(clockOutFollowUpEffects).afterClockOut({
+					organizationId: org.id,
+					employeeId: employee.employeeId,
+					actorUserId: employee.userId,
+					workPeriodId: work.id,
+					start: work.start,
+					end: work.end,
+					durationMinutes: work.durationMinutes,
+					projectId: null,
+					surchargeSnapshot: null,
+					balanceRefreshCommitted: true,
+					timezone: org.timezone,
+				});
+				expect(advice.breakAdjustment).toMatchObject({ breakMinutes: 30 });
+				return (advice.complianceWarnings ?? [])
+					.filter((warning) => warning.type === "work_restriction")
+					.map((warning) => [warning.restriction, warning.limitValue, warning.message]);
+			};
+			// 08:00 to 17:00 with its half hour of break is exactly 8.5 hours.
+			expect(await clockedOut(day(1), 540)).toEqual([]);
+			expect(await clockedOut(day(2), 541)).toEqual([DAILY]);
 		});
 
 		it("holds a minor to 8 hours and 80, and gives each broken limit its own warning", async () => {

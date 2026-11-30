@@ -5,11 +5,12 @@ export type AutoClockOutTaskContext = {
 };
 
 /**
- * The follow-up effects of an automatic clock-out. `checkCompliance` checks the work policy only;
+ * The follow-up effects of an automatic clock-out. It advises nobody, so work restrictions, which
+ * only warn, are not checked. `checkCompliance` checks the work policy only;
  * the JArbSchG youth check (#1993) is its own step, so a retry of a failed youth check never
  * logs the policy violations again.
  */
-export type AutoClockOutFollowUpEffects = ClockOutFollowUpEffects & {
+export type AutoClockOutFollowUpEffects = Omit<ClockOutFollowUpEffects, "checkWorkRestrictions"> & {
 	recordYouthProtection(
 		input: Parameters<ClockOutFollowUpEffects["checkCompliance"]>[0],
 	): Promise<void>;

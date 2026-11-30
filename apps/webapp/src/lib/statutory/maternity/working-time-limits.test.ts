@@ -481,15 +481,76 @@ describe("11 hours of uninterrupted rest", () => {
 				work("work:b", "2027-03-05T00:00", "2027-03-05T04:00", { recorded: true }),
 			]),
 		).toEqual([]);
-		// Two planned shifts that meet at midnight have no rest between them.
+	});
+
+	it("is not cut by work that goes on without a gap, across midnight too", () => {
+		// Planned, running and recorded work, in any mix; overlapping pieces as well.
+		const kinds = { planned: {}, running: { inProgress: true }, recorded: { recorded: true } };
+		for (const before of Object.values(kinds)) {
+			for (const after of Object.values(kinds)) {
+				expect(
+					judge([
+						work("a", "2027-03-04T18:00", "2027-03-05T00:00", before),
+						work("b", "2027-03-05T00:00", "2027-03-05T02:30", after),
+					]),
+				).toEqual([]);
+			}
+		}
+		expect(
+			judge([
+				work("shift:a", "2027-03-04T18:00", "2027-03-05T00:30"),
+				work("shift:b", "2027-03-05T00:00", "2027-03-05T02:30"),
+			]),
+		).toEqual([]);
+		// A minute apart on two local days, they are two days' work.
 		expect(
 			brief(
 				judge([
-					work("shift:a", "2027-03-04T18:00", "2027-03-05T00:00"),
-					work("shift:b", "2027-03-05T00:00", "2027-03-05T06:00"),
+					work("shift:a", "2027-03-04T18:00", "2027-03-04T23:59"),
+					work("shift:b", "2027-03-05T00:00", "2027-03-05T02:30"),
 				]),
 			),
-		).toEqual([["muschg_rest", "shift:b", "2027-03-05", 0, 660]]);
+		).toEqual([["muschg_rest", "shift:b", "2027-03-05", 1, 660]]);
+	});
+
+	it("is owed after adjoining work as after one piece of it", () => {
+		const adjoining = [
+			work("shift:a", "2027-03-04T18:00", "2027-03-05T00:00"),
+			work("shift:b", "2027-03-05T00:00", "2027-03-05T02:00"),
+		];
+		const next = (start: string) => work("shift:c", `2027-03-05T${start}`, "2027-03-05T14:00");
+		expect(judge([...adjoining, next("13:00")])).toEqual([]);
+		for (const before of [adjoining, [work("shift:a", "2027-03-04T18:00", "2027-03-05T02:00")]]) {
+			expect(brief(judge([...before, next("12:59")]))).toEqual([
+				["muschg_rest", "shift:c", "2027-03-05", 659, 660],
+			]);
+		}
+	});
+
+	it("does not lift the hours of a day or of 14 days from adjoining work", () => {
+		expect(
+			brief(
+				judge([
+					work("shift:a", "2027-03-04T15:29", "2027-03-05T00:00"),
+					work("shift:b", "2027-03-05T00:00", "2027-03-05T08:31"),
+				]),
+			),
+		).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-04", 511, 510],
+			["muschg_daily_hours", "shift:b", "2027-03-05", 511, 510],
+		]);
+		const fortnight = Array.from({ length: 10 }, (_, offset) =>
+			day(`shift:${offset}`, `2027-03-${String(offset + 1).padStart(2, "0")}`, 510),
+		);
+		expect(
+			brief(
+				judge([
+					...fortnight,
+					work("shift:x", "2027-03-12T21:00", "2027-03-13T00:00"),
+					work("shift:y", "2027-03-13T00:00", "2027-03-13T02:01"),
+				]),
+			),
+		).toEqual([["muschg_14_day_hours", "shift:y", "2027-03-13", 5401, 5400]]);
 	});
 
 	it("is measured in real hours when the clock changes", () => {

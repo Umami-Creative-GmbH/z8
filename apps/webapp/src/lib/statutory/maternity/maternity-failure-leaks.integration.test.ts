@@ -66,7 +66,8 @@ const {
 } = await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { checkComplianceAfterClockOut } = await import("@/lib/time-tracking/clock-out-effects");
+const { checkWorkRestrictionsAfterClockOut } =
+	await import("@/lib/time-tracking/clock-out-effects");
 const { runtime } = await import("@/lib/effect/runtime");
 const { maternityScheduleContributor } = await import("./maternity-contributor");
 const { holdProtectionRecords } = await import("./protection-lock");
@@ -309,16 +310,12 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 	it("names nothing when clock-out cannot read the records, and still answers", async () => {
 		const work = await seed.work(org, employee, "2027-03-04", "09:00", 150);
 		const warnings = await whileTableMissing("employee_maternity_protection", () =>
-			checkComplianceAfterClockOut(
-				{
-					organizationId: org.id,
-					employeeId: employee.employeeId,
-					workPeriodId: work.id,
-					work,
-					timezone: org.timezone,
-				},
-				{ throwOnError: true, youthProtection: false },
-			),
+			checkWorkRestrictionsAfterClockOut({
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				workPeriodIds: [work.id],
+				work,
+			}),
 		);
 		expect(warnings).toEqual([]);
 		expectSanitizedOutput("42P01");

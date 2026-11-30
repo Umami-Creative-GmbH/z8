@@ -94,7 +94,7 @@ export async function checkComplianceAfterClockOut(
 			const { policyId, policyVersionId } = result;
 			if (policyId) {
 				for (const warning of result.warnings) {
-					// The policy check never reports a work restriction; the clock-out adds it below.
+					// The policy check never reports a work restriction (`checkWorkRestrictionsAfterClockOut`).
 					if (warning.severity === "violation" && warning.type !== "work_restriction") {
 						yield* workPolicyService.logViolation({
 							employeeId,
@@ -124,23 +124,26 @@ export async function checkComplianceAfterClockOut(
 		logger.error({ error }, "Failed to check compliance after clock-out");
 	}
 	if (options.youthProtection !== false) await recordYouthProtectionAfterClockOut(input, options);
-	return [...warnings, ...(await workRestrictionWarnings(input))];
+	return warnings;
 }
 
 /**
- * Maternity protection (#2115): work in a work-ban period is recorded, and the clock-out warns
- * neutrally. Applies whatever the work policy. Always best effort, also for durable callers: it runs
- * after the policy check logged its violations (without dedupe), so its failure must not make an
- * outbox retry log them again. It writes nothing; org admins find the work in the review domain.
+ * Maternity protection (#2115, #2117): work in a work-ban period or past a limit is recorded, and the
+ * clock-out warns neutrally. Applies whatever the work policy. Always best effort, and only for a
+ * clock-out someone is there to read the advice of: it writes nothing; org admins find the work in the
+ * review domain. Runs after break enforcement, on every period that made of the closed work.
  */
-async function workRestrictionWarnings(
-	input: ClockOutComplianceInput,
-): Promise<ComplianceWarning[]> {
+export async function checkWorkRestrictionsAfterClockOut(input: {
+	employeeId: string;
+	organizationId: string;
+	workPeriodIds: readonly string[];
+	work: Pick<ClosedWork, "start" | "end">;
+}): Promise<ComplianceWarning[]> {
 	try {
 		return await workRestrictionWarningsAfterClockOut(db, {
 			organizationId: input.organizationId,
 			employeeId: input.employeeId,
-			workPeriodId: input.workPeriodId,
+			workPeriodIds: input.workPeriodIds,
 			work: input.work,
 		});
 	} catch (error) {

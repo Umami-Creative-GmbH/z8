@@ -9,7 +9,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { apprenticeReleaseScopeOf } from "../apprenticeship/release-conflict-contributor";
 import type { StatutoryFinding } from "../finding";
 import { youthBreachScopeOf } from "../youth/youth-findings";
-import { maternityBreachScopeOf } from "../maternity/working-time-limits";
+import { MATERNITY_REST_KIND, maternityBreachScopeOf } from "../maternity/working-time-limits";
 import { deepensBreachedLimit } from "./evaluate";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -87,13 +87,47 @@ const sameCoverage = (prior: StatutoryFinding, after: StatutoryFinding) =>
 	prior.coveredSpan?.end === after.coveredSpan?.end;
 
 /**
+ * The maternity rest breaches of `after` the change causes. Unlike the hours of a day, a day may hold
+ * several, each a rest of its own, so they are matched one by one within their scope: a breach is not
+ * caused while some breach of `before`, matched to no other, cut the rest at least as short. The
+ * shortest rests are matched first, so as many as possible are.
+ */
+function causedRestBreaches(
+	before: readonly StatutoryFinding[],
+	after: readonly StatutoryFinding[],
+): Set<string> {
+	const blockingRests = (findings: readonly StatutoryFinding[]) =>
+		// By id: an edit judges two days, and a rest between them is found on both.
+		new Map(
+			findings
+				.filter((finding) => finding.kind === MATERNITY_REST_KIND && finding.blocksPublication)
+				.map((finding) => [finding.id, finding]),
+		);
+	const unmatched = blockingRests(before);
+	const caused = new Set<string>();
+	const rests = [...blockingRests(after).values()];
+	for (const finding of rests.toSorted(
+		(a, b) => (a.summary.used?.value ?? 0) - (b.summary.used?.value ?? 0),
+	)) {
+		const scope = breachScopeOf(finding);
+		const priors = [...unmatched.values()].filter(
+			(prior) => sameScope(prior, finding, scope) && !deepensBreachedLimit(prior, finding),
+		);
+		const match = priors.find((prior) => prior.id === finding.id) ?? priors[0];
+		if (match) unmatched.delete(match.id);
+		else caused.add(finding.id);
+	}
+	return caused;
+}
+
+/**
  * The blocking findings of `after` that a change causes, against `before` (the same judgement
  * without the change): a breach in a scope (`breachScopeOf`) that had none, or one the change
  * takes deeper than every breach the scope had (a longer day or week, a shorter rest). Where
  * breaches count the work they cover (`coveredMinutes`: sector exceptions, apprentice release
  * conflicts), the scope is judged by its total covered work: more of it (more Saturday work, more
  * work during the exam or the lessons, also on another shift) is caused, on each finding whose
- * coverage the change made. A breach the change leaves as it is, or eases, in its scope does not
+ * coverage the change made. Maternity rest breaches are matched one by one. A breach the change leaves as it is, or eases, in its scope does not
  * block it, also when it moves to another shift of the same day or its sector exception goes
  * stale; carried to another day or week, it is a new breach there.
  */
@@ -101,8 +135,10 @@ export function causedBlockingFindings<F extends StatutoryFinding>(
 	before: readonly StatutoryFinding[],
 	after: readonly F[],
 ): F[] {
+	const causedRests = causedRestBreaches(before, after);
 	return after.filter((finding) => {
 		if (!finding.blocksPublication) return false;
+		if (finding.kind === MATERNITY_REST_KIND) return causedRests.has(finding.id);
 		const scope = breachScopeOf(finding);
 		const priors = before.filter((prior) => sameScope(prior, finding, scope));
 		if (priors.every((prior) => deepensBreachedLimit(prior, finding))) return true;

@@ -478,9 +478,12 @@ unworked protected day adds nothing, because every window that contains protecte
 its last worked protected day, and work wholly before the period is not judged. **Rest** is owed when
 the work before or after it lies, in part, on one of its days. The age on the day judged decides
 between 8.5/90 and 8/80; an unknown birthday is judged as an adult's.
-A gap shorter than 11 hours is a break only within one **working day**: pieces of one shift, recorded
-work without a gap, or work starting on the same local day whose last end lies within 13 hours of its
-first start (24 hours less the rest). Any other one cuts the rest short, on the work that follows it.
+Work without a gap (planned, running or recorded pieces that adjoin or overlap, across midnight too) is
+one **working day**, however many pieces it comes in: no rest lies between them, and the daily and
+14-day limits still apply to it. A gap shorter than 11 hours is a break only within one working day:
+pieces of one shift, or work starting on the same local day as the working day whose last end lies
+within 13 hours of its first start (24 hours less the rest). Any other one cuts the rest short, on the
+work that follows it.
 A breach is a finding on each piece of work of the day judged; it blocks publication on planned work,
 never on recorded or running work, and refuses also a shift that takes an already published day past
 its limit, or deepens it. What goes live is judged with published shifts, recorded work and the drafts
@@ -536,10 +539,13 @@ rules are functions in `maternity/working-time-limits.ts` (pure; later ยง 4 to ย
 `rules`), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a
 judged day helps cause; the publish and edit guards compare breaches by rule and judged day
-(`maternityBreachScopeOf`), and tell the contributor which drafts go live (`draftsGoingLive`); the
+(`maternityBreachScopeOf`), rests cut short on one day one by one (a second one is caused, also with a
+smaller shortfall; a reordered day that worsens none is not), and tell the contributor which drafts go live (`draftsGoingLive`); the
 youth monitors count all drafts there. Letting shifts of an employee with a limits period go live is
 serialized (`protection-lock.ts`), since two shifts may break a limit only together. Clock-out judges recorded
-work alone, up to the closed work, and gives one neutral warning per broken limit. Staffing is told
+work alone, up to the closed work and after the automatic break is enforced, and gives one neutral
+warning per limit broken by any recorded part of the working day: the parts a break closed told nobody.
+Both web clocks show it (`components/time-tracking/clock-out-warnings.tsx`). Staffing is told
 that a proposal deepens a broken limit, never by how much.
 Queries on protection records, or on what only protected employees are read for, run in
 `withoutBoundValues` (`maternity/value-free-failure.ts`): a failed one logs its `errorLogSummary` and

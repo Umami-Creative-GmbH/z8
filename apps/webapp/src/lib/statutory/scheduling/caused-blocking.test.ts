@@ -450,3 +450,50 @@ describe("work past a block week's training allowance (§ 9 Abs. 1 Nr. 3 JArbSch
 		expect(kinds(causedBlockingFindings(before, after))).toEqual(["bbig_release_day_shift"]);
 	});
 });
+
+describe("several maternity rest breaches on one day (#2117)", () => {
+	const cut = (shiftId: string, restMinutes: number, date = "2027-03-05") =>
+		breach(
+			"muschg_rest",
+			shiftId,
+			date,
+			{
+				tier: "exceeded",
+				used: minutes(restMinutes),
+				limit: minutes(660),
+				limitDirection: "floor",
+			},
+			{ id: `muschg_rest:e1:shift:${shiftId}:${date}`, domain: "maternity_protection" },
+		);
+	const caused = (before: readonly StatutoryFinding[], after: readonly StatutoryFinding[]) =>
+		causedBlockingFindings(before, after).map((finding) => finding.subjectKey);
+
+	it("counts a second one as caused, also with a smaller shortfall", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360), cut("b", 600)])).toEqual(["shift:b"]);
+		expect(caused([cut("a", 600)], [cut("a", 600), cut("b", 600)])).toEqual(["shift:b"]);
+	});
+
+	it("counts one taken deeper as caused, though the day has a deeper one already", () => {
+		expect(caused([cut("a", 360), cut("b", 600)], [cut("a", 360), cut("b", 540)])).toEqual([
+			"shift:b",
+		]);
+	});
+
+	it("allows a reordered day that worsens none", () => {
+		const before = [cut("a", 360), cut("b", 600)];
+		expect(caused(before, [cut("b", 360), cut("a", 600)])).toEqual([]);
+		expect(caused(before, [cut("c", 640), cut("b", 360)])).toEqual([]);
+		expect(caused(before, [cut("b", 400)])).toEqual([]);
+		expect(caused(before, before)).toEqual([]);
+	});
+
+	it("does not match one on another day", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360, "2027-03-06")])).toEqual(["shift:a"]);
+	});
+
+	it("counts one judged on two days of the edit once", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360), cut("a", 360)])).toEqual([]);
+		const twice = [cut("a", 360), cut("a", 360)];
+		expect(caused(twice, [cut("a", 360), cut("b", 600)])).toEqual(["shift:b"]);
+	});
+});

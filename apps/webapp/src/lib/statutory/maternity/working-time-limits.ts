@@ -178,6 +178,13 @@ function locate(interval: YouthWorkInterval, timezone: string): LocatedWork {
 	return { ...interval, startDay: first.toString(), days };
 }
 
+/** The work in start order, located in its local days. */
+const locateAll = (intervals: readonly YouthWorkInterval[], timezone: string) =>
+	intervals
+		.filter((interval) => compareInstants(interval.end, interval.start) > 0)
+		.toSorted((a, b) => compareInstants(a.start, b.start) || compareInstants(a.end, b.end))
+		.map((interval) => locate(interval, timezone));
+
 const touchedDays = (work: readonly LocatedWork[]) =>
 	new Set(work.flatMap((piece) => [...piece.days.keys()]));
 
@@ -240,71 +247,99 @@ function fourteenDayHours(facts: Facts): Breach[] {
 	});
 }
 
+interface WorkingDay {
+	/** In start order. */
+	readonly work: LocatedWork[];
+	/** The rest before it, when it is cut short. */
+	readonly cutRest: {
+		readonly before: LocatedWork;
+		/** In milliseconds. */
+		readonly rest: number;
+		readonly limits: MaternityLimits;
+	} | null;
+}
+
 /**
- * § 4 Abs. 2: uninterrupted rest after the end of the day's work. A shorter gap is a break while
- * both sides belong to one working day: pieces of one shift, recorded work without a gap, or work
- * starting on the same local day within 24 hours less the rest (13 hours) of its first start, which
- * leaves room for the rest within 24 hours. Any other shorter gap is a rest cut short, on the work
- * that cuts it.
+ * The working days of work in start order. A gap shorter than the rest is a break while both sides
+ * belong to one working day: work without a gap (planned, running or recorded, across midnight too),
+ * pieces of one shift, or work starting on the local day the working day started on and ending within
+ * 24 hours less the rest (13 hours) of its first start, which leaves room for the rest within 24
+ * hours. Any other shorter gap is a rest cut short.
  */
-function uninterruptedRest(facts: Facts): Breach[] {
-	const breaches: Breach[] = [];
+function workingDaysOf(
+	work: readonly LocatedWork[],
+	limitsOn: Facts["limitsOn"],
+): readonly WorkingDay[] {
+	const days: WorkingDay[] = [];
 	/** The work so far that ends last. */
-	let reach = facts.work[0];
-	let workingDay: LocatedWork[] = [];
-	for (const [index, piece] of facts.work.entries()) {
-		const limits = facts.limitsOn(piece.startDay);
+	let reach: LocatedWork | undefined;
+	for (const piece of work) {
+		const limits = limitsOn(piece.startDay);
 		const before = reach;
-		reach = compareInstants(piece.end, before.end) > 0 ? piece : before;
-		if (index === 0 || !limits) {
-			workingDay = [piece];
-			continue;
+		if (!before || compareInstants(piece.end, before.end) > 0) reach = piece;
+		const rest = before ? timeBetween(before.end, piece.start) : Number.POSITIVE_INFINITY;
+		const current = days.at(-1);
+		if (!before || !current || !limits || rest >= limits.minRestMinutes * MILLISECONDS_PER_MINUTE) {
+			days.push({ work: [piece], cutRest: null });
+		} else if (rest <= 0 || continuesWorkingDay(current.work, piece, limits)) {
+			current.work.push(piece);
+		} else {
+			days.push({ work: [piece], cutRest: { before, rest, limits } });
 		}
-		const rest = timeBetween(before.end, piece.start);
-		if (rest >= limits.minRestMinutes * MILLISECONDS_PER_MINUTE) {
-			workingDay = [piece];
-			continue;
-		}
-		if (continuesWorkingDay(workingDay, piece, before, limits)) {
-			workingDay.push(piece);
-			continue;
-		}
-		workingDay = [piece];
-		const involves = touchedDays([before, piece]);
-		if (![...involves].some(facts.isLimited)) continue;
-		breaches.push({
-			kind: MATERNITY_REST_KIND,
-			day: piece.startDay,
-			work: [piece],
-			involves,
-			actual: Math.max(0, rest),
-			limit: limits.minRestMinutes,
-			evidence: [before.ref, before.end.toString(), piece.start.toString()],
-		});
 	}
-	return breaches;
+	return days;
 }
 
 const timeBetween = (from: Instant, to: Instant) => to.epochMilliseconds - from.epochMilliseconds;
 
 const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
 
+/** Whether `piece`, after a gap shorter than the rest, belongs to the working day so far. */
 function continuesWorkingDay(
 	workingDay: readonly LocatedWork[],
 	piece: LocatedWork,
-	before: LocatedWork,
 	limits: MaternityLimits,
 ): boolean {
-	const first = workingDay[0];
-	if (!first) return true;
 	if (workingDay.some((other) => shiftRefOf(other) === shiftRefOf(piece))) return true;
-	if (before.recorded && piece.recorded && compareInstants(piece.start, before.end) <= 0)
-		return true;
+	const first = workingDay[0];
 	return (
 		first.startDay === piece.startDay &&
 		timeBetween(first.start, piece.end) <=
 			(MINUTES_PER_DAY - limits.minRestMinutes) * MILLISECONDS_PER_MINUTE
 	);
+}
+
+/** The work, in start order, of the working days that hold any of `refs`, each with its local start day. */
+export function workOfWorkingDays(input: {
+	readonly refs: ReadonlySet<string>;
+	readonly intervals: readonly YouthWorkInterval[];
+	readonly timezone: string;
+	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
+}): readonly (YouthWorkInterval & { readonly startDay: string })[] {
+	return workingDaysOf(locateAll(input.intervals, input.timezone), (day) =>
+		input.limitsOn(parsePlainDate(day)),
+	).flatMap(({ work }) => (work.some((piece) => input.refs.has(piece.ref)) ? work : []));
+}
+
+/** § 4 Abs. 2: uninterrupted rest after the end of the day's work. A breach is on the work that cuts it. */
+function uninterruptedRest(facts: Facts): Breach[] {
+	return workingDaysOf(facts.work, facts.limitsOn).flatMap(({ work: [piece], cutRest }) => {
+		if (!cutRest) return [];
+		const { before, rest, limits } = cutRest;
+		const involves = touchedDays([before, piece]);
+		if (![...involves].some(facts.isLimited)) return [];
+		return [
+			{
+				kind: MATERNITY_REST_KIND,
+				day: piece.startDay,
+				work: [piece],
+				involves,
+				actual: rest,
+				limit: limits.minRestMinutes,
+				evidence: [before.ref, before.end.toString(), piece.start.toString()],
+			},
+		];
+	});
 }
 
 const rules: readonly ((facts: Facts) => Breach[])[] = [
@@ -336,10 +371,7 @@ export function workingTimeFindingsOf(input: {
 	readonly judged: { readonly start: string; readonly endExclusive: string };
 }): StatutoryFinding<MaternityWorkingTimeKind>[] {
 	if (input.periods.length === 0) return [];
-	const work = input.intervals
-		.filter((interval) => compareInstants(interval.end, interval.start) > 0)
-		.toSorted((a, b) => compareInstants(a.start, b.start) || compareInstants(a.end, b.end))
-		.map((interval) => locate(interval, input.timezone));
+	const work = locateAll(input.intervals, input.timezone);
 	const byDay = new Map<string, LocatedWork[]>();
 	for (const piece of work) {
 		for (const [day, spans] of piece.days) {
