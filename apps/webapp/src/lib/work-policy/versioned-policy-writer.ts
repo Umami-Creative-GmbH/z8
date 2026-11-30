@@ -33,7 +33,7 @@ import {
 	type CollectiveArrangementInput,
 	collectiveArrangementColumns,
 	collectiveArrangementOf,
-	collectiveArrangementRefusal,
+	collectiveArrangementRefusals,
 } from "./collective-arrangement";
 
 export type PolicyTransaction = Parameters<Parameters<DatabaseClient["transaction"]>[0]>[0];
@@ -219,8 +219,13 @@ function resolveCollectiveArrangement(
 ): CollectiveArrangement | null {
 	if (incoming === undefined) return existing ? collectiveArrangementOf(existing) : null;
 	if (incoming === null) return null;
-	const refused = collectiveArrangementRefusal(incoming);
-	if (refused) throw new ValidationError(refused);
+	const [refused] = collectiveArrangementRefusals(incoming);
+	if (refused) {
+		throw new ValidationError({
+			...refused,
+			field: `regulation.collectiveArrangement.${refused.field}`,
+		});
+	}
 	return incoming as CollectiveArrangement;
 }
 

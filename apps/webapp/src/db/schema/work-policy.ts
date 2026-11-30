@@ -314,7 +314,7 @@ export const workPolicyPresence = pgTable(
 // REGULATION CONFIGURATION (1:1 with workPolicyVersion)
 // ============================================
 
-/** `collectiveArrangementRefusal` as SQL (#2125); the rules and floors live in that module. */
+/** `collectiveArrangementRefusals` as SQL (#2125); the rules and floors live in that module. */
 const collectiveArrangementCheckSql = sql.raw(`
 	num_nonnulls(
 		"collective_arrangement_reference", "collective_arrangement_sector",

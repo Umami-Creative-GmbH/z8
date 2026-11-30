@@ -42,6 +42,13 @@ export function isCollectiveArrangementSector(
 	return Object.hasOwn(collectiveArrangementSectorFloors, sector);
 }
 
+/** The fewest free Sundays a year the sector may agree on; without a known sector the lowest of any. */
+export function agreedFreeSundaysFloor(sector: string): number {
+	return isCollectiveArrangementSector(sector)
+		? collectiveArrangementSectorFloors[sector]
+		: Math.min(...Object.values(collectiveArrangementSectorFloors));
+}
+
 /**
  * What replaces a worked public holiday on a Werktag: the statutory window, a compensation window
  * of its own, or no replacement day at all.
@@ -85,80 +92,80 @@ export type CollectiveArrangementRefusal =
 	| "collective_arrangement_holiday_rule_invalid"
 	| "collective_arrangement_holiday_window_invalid";
 
-interface RefusedCollectiveArrangement {
-	readonly field: string;
+export interface RefusedCollectiveArrangement {
+	readonly field: keyof CollectiveArrangement;
 	readonly refusal: CollectiveArrangementRefusal;
 	readonly message: string;
 }
 
-/** Why the arrangement cannot be saved; null when it is a `CollectiveArrangement`. */
-export function collectiveArrangementRefusal(
+/** Why the arrangement cannot be saved: at most one refusal per field, none when it can. */
+export function collectiveArrangementRefusals(
 	arrangement: CollectiveArrangementInput,
-): RefusedCollectiveArrangement | null {
-	const refused = (
+): RefusedCollectiveArrangement[] {
+	const refusals: RefusedCollectiveArrangement[] = [];
+	const refuse = (
 		field: keyof CollectiveArrangement,
 		refusal: CollectiveArrangementRefusal,
 		message: string,
-	): RefusedCollectiveArrangement => ({
-		field: `regulation.collectiveArrangement.${field}`,
-		refusal,
-		message,
-	});
+	) => refusals.push({ field, refusal, message });
 	const { reference, sector, minFreeSundays, holidayRule, holidayWindowDays } = arrangement;
+
 	const length = reference.trim().length;
 	if (length === 0 || length > MAX_ARRANGEMENT_REFERENCE_LENGTH) {
-		return refused(
+		refuse(
 			"reference",
 			"collective_arrangement_reference_required",
 			`A collective arrangement needs a reference of at most ${MAX_ARRANGEMENT_REFERENCE_LENGTH} characters`,
 		);
 	}
 	if (!isCollectiveArrangementSector(sector)) {
-		return refused(
+		refuse(
 			"sector",
 			"collective_arrangement_sector_required",
 			"A collective arrangement needs its sector",
 		);
 	}
-	const floor = collectiveArrangementSectorFloors[sector];
+	const floor = agreedFreeSundaysFloor(sector);
 	if (minFreeSundays > MAX_AGREED_FREE_SUNDAYS) {
-		return refused(
+		refuse(
 			"minFreeSundays",
 			"collective_arrangement_minimum_above_statutory",
 			`The agreed minimum must be at most ${MAX_AGREED_FREE_SUNDAYS} free Sundays`,
 		);
-	}
-	if (!Number.isInteger(minFreeSundays) || minFreeSundays < floor) {
-		return refused(
+	} else if (!Number.isInteger(minFreeSundays) || minFreeSundays < floor) {
+		refuse(
 			"minFreeSundays",
 			"collective_arrangement_minimum_below_floor",
-			`The agreed minimum must be at least ${floor} free Sundays in this sector`,
+			`The agreed minimum must be a whole number of at least ${floor} free Sundays`,
 		);
 	}
 	if (!collectiveArrangementHolidayRules.some((rule) => rule === holidayRule)) {
-		return refused(
+		refuse(
 			"holidayRule",
 			"collective_arrangement_holiday_rule_invalid",
 			"A collective arrangement needs its holiday rule",
 		);
-	}
-	const validWindow =
-		holidayRule === "own_window"
-			? holidayWindowDays !== null &&
-				Number.isInteger(holidayWindowDays) &&
-				holidayWindowDays >= MIN_HOLIDAY_WINDOW_DAYS &&
-				holidayWindowDays <= MAX_HOLIDAY_WINDOW_DAYS
-			: holidayWindowDays === null;
-	if (!validWindow) {
-		return refused(
+	} else if (holidayRule !== "own_window") {
+		if (holidayWindowDays !== null) {
+			refuse(
+				"holidayWindowDays",
+				"collective_arrangement_holiday_window_invalid",
+				"Only an own holiday window takes a number of days",
+			);
+		}
+	} else if (
+		holidayWindowDays === null ||
+		!Number.isInteger(holidayWindowDays) ||
+		holidayWindowDays < MIN_HOLIDAY_WINDOW_DAYS ||
+		holidayWindowDays > MAX_HOLIDAY_WINDOW_DAYS
+	) {
+		refuse(
 			"holidayWindowDays",
 			"collective_arrangement_holiday_window_invalid",
-			holidayRule === "own_window"
-				? `The holiday window must be ${MIN_HOLIDAY_WINDOW_DAYS} to ${MAX_HOLIDAY_WINDOW_DAYS} days`
-				: "Only an own holiday window takes a number of days",
+			`The holiday window must be ${MIN_HOLIDAY_WINDOW_DAYS} to ${MAX_HOLIDAY_WINDOW_DAYS} days`,
 		);
 	}
-	return null;
+	return refusals;
 }
 
 /** The columns of `work_policy_regulation` that hold the arrangement; all null without one. */
@@ -180,9 +187,7 @@ export function collectiveArrangementOf(
 		collectiveArrangementMinFreeSundays: minFreeSundays,
 		collectiveArrangementHolidayRule: holidayRule,
 	} = row;
-	if (reference === null || sector === null || minFreeSundays === null || holidayRule === null) {
-		return null;
-	}
+	if (!reference || !sector || !minFreeSundays || !holidayRule) return null;
 	return {
 		reference,
 		sector,

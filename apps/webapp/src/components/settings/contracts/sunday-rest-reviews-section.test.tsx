@@ -48,6 +48,7 @@ const review: SundayRestReview = {
 	provisional: true,
 	evidence: { start: "2026-01-01", endExclusive: "2026-12-06" },
 	window: null,
+	arrangements: [],
 	acknowledgementStatus: "none",
 	inputFingerprint: "v1:shown",
 };
@@ -104,6 +105,14 @@ describe("SundayRestReviewsSection (#2123)", () => {
 			screen.getByText(
 				"Provisional: no published roster from Dec 6, 2026. Sundays from then on are unknown, not free.",
 			),
+		).toBeTruthy();
+	});
+
+	it("names the collective arrangements a finding rests on (#2125)", async () => {
+		show([{ ...review, arrangements: ["TV Hospital 2025", "TV Kino"] }]);
+
+		expect(
+			await screen.findByText("Collective arrangement (§ 12 ArbZG): TV Hospital 2025; TV Kino"),
 		).toBeTruthy();
 	});
 

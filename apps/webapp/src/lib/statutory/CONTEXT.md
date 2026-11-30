@@ -431,8 +431,9 @@ organization's last published shift ("roster published through"); drafts never c
 Per employee and calendar year (subject `2026`), `ceil(Σ minimum of each covered Sunday ÷ Sundays
 in the year)` Sundays must stay free, rounded once at the end: 15 for a whole year at the statutory
 baseline, 8 for the second half (7.5), and a minimum that changes mid-year never reaches back. The
-minimum is the platform baseline `de_arbzg_min_free_sundays_per_year` on that Sunday (#2125 lets a
-§ 12 arrangement replace it); a policy with regulations disabled keeps the baseline. The count reads
+minimum is the platform baseline `de_arbzg_min_free_sundays_per_year` on that Sunday, or the agreed
+minimum of the **§ 12 collective arrangement** covering the employee on it; a policy with regulations
+disabled keeps the baseline. The count reads
 the whole calendar year to date and ahead, not just the window judged. **Critical** once the minimum
 is unreachable even if every Sunday not known to be worked stays free; **warning** at the
 organization's warning tiers of the Sundays that may be worked (covered − required); nothing below
@@ -484,7 +485,8 @@ outcome, so a provisional finding turning missing makes a review stale. Every wo
 window reaches the judged days is judged, and for the same facts its outcome, replacement day and
 `evidence` are the same whatever days are judged: a worked day competes with the ones before it whose days it
 shares, and those with the ones before them, so a look-back of fixed length is never enough. The days
-read (the judged days widened by four windows back and two ahead) **settle** a worked day when it is
+read (the judged days widened by four statutory windows back, at least two of the longest window that
+can apply, and two of those ahead) **settle** a worked day when it is
 matched to the same day whether the worked days not read take none of the days they could reach or
 all of them; that is what happens once a few free days to spare, an absence or another gap lies
 between. A provisional one is settled only when the same holds for every worked day linked to it by
@@ -493,9 +495,35 @@ day to spare, which never needs an unknown day. Employees with a worked day that
 each time, until it is, or until their first recorded work. A worked day whose window ends later never
 takes a day from one whose window ends earlier, so two windows ahead are enough. The review inbox judges replacement days over its horizon only: the 31 March grace is for
 the annual finding, and a replacement finding leaves the inbox a week after its window closed.
-#2125 lets a § 12 arrangement set its own holiday window or none (`replacementWindowDaysOn`).
+A § 12 collective arrangement may set its own holiday window, or owe no holiday replacement day.
 _Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public
 holiday as a replacement day
+
+**§ 12 collective arrangement** (#2125):
+A collective agreement, or a works agreement based on one, that departs from § 11 ArbZG for the
+employees on a work policy. It belongs to the regulation of a **work policy version** and records a
+reference, a sector, the agreed minimum of free Sundays and a holiday rule. The agreed minimum lies
+between the sector's floor (§ 12 Satz 1 Nr. 1: 10 for § 10 Abs. 1 Nr. 2, 3, 4 and 10; 8 for
+broadcasting, theatres, orchestras and Schaustellungen; 6 for cinemas and animal husbandry) and 15.
+§ 12 Satz 1 Nr. 2 names no sector, so any **other sector** may agree on a holiday rule and keeps the 15
+Sundays. The holiday rule is the statutory window, an own window of 2 to 366 calendar days (the worked
+holiday included; the statute names no longest one, a year keeps the days read bounded), or no
+replacement day, which drops the holiday obligation only: a worked Sunday, also one that is a
+holiday, still needs its own, and the Sunday window never changes. The rules live in
+`lib/work-policy/collective-arrangement.ts` and in a database check. Presets carry no arrangement; a
+duplicated policy and a version that does not touch it keep it.
+It **covers** an employee on a day when the effective contract of that day (the batch loader, never a
+read of the policy tables) resolves to that version with regulations enabled and not
+`executive_exempt` (`adultArbzgRegulationOn`, the semantics of `getAdultArbzgPolicyAt`): a Sunday by
+its own day, a holiday by the worked day. There is no organization-wide value. Versions never take
+effect in the past, so a reduction is never retroactive. Where it lowers a minimum or sets a window the
+finding cites § 12 Satz 1 Nr. 1 or Nr. 2; its reference is admin detail, kept in the acknowledgement's
+metadata. Reviews and fingerprints follow the figures it leads to (requirement, window, outcome): an
+arrangement change that moves them makes a review stale, one that changes only its reference does
+not. The change key has no arrangement of its own: what a planner must react to shows in severity, tier
+and acknowledgement status. Reads reach as far as the longest own window of any version in the
+organization (`loadLongestHolidayArrangementWindow`, an upper bound that says nothing about coverage).
+_Avoid_: an organization-wide minimum, tariff flag
 
 **Projections**:
 One monitor, two projections. Scheduling and Staffing judge recorded work plus draft and published

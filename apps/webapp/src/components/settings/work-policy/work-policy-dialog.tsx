@@ -50,6 +50,12 @@ import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query";
 import { BreakRuleEditor } from "../break-rule-editor";
+import {
+	collectiveArrangementFormValues,
+	collectiveArrangementInput,
+	emptyCollectiveArrangement,
+	WorkPolicyCollectiveArrangementFields,
+} from "./work-policy-collective-arrangement-fields";
 import { WORK_POLICY_REFUSALS } from "./work-policy-refusals";
 
 interface WorkPolicyDialogProps {
@@ -151,6 +157,7 @@ const formDefaultValues = {
 	overtimeMonthlyThresholdMinutes: null as number | null,
 	alertBeforeLimitMinutes: 30 as number | null,
 	alertThresholdPercent: 80 as number | null,
+	collectiveArrangement: emptyCollectiveArrangement,
 	breakRules: [] as BreakRuleInput[],
 	presence: {
 		presenceMode: "minimum_count" as PresenceModeType,
@@ -218,6 +225,7 @@ function buildWorkPolicyFormValues(
 		alertThresholdPercent: editingPolicy.regulation
 			? (editingPolicy.regulation.alertThresholdPercent ?? null)
 			: 80,
+		collectiveArrangement: collectiveArrangementFormValues(editingPolicy.regulation),
 		breakRules: (editingPolicy.regulation?.breakRules || []).map((rule) => ({
 			workingMinutesThreshold: rule.workingMinutesThreshold,
 			requiredBreakMinutes: rule.requiredBreakMinutes,
@@ -280,6 +288,9 @@ function useWorkPolicyForm({
 			value.overtimeMonthlyThresholdMinutes === init.overtimeMonthlyThresholdMinutes &&
 			value.alertBeforeLimitMinutes === init.alertBeforeLimitMinutes &&
 			value.alertThresholdPercent === init.alertThresholdPercent &&
+			// An arrangement-only change is a rule change: it publishes a version.
+			JSON.stringify(collectiveArrangementInput(value.collectiveArrangement)) ===
+				JSON.stringify(collectiveArrangementInput(init.collectiveArrangement)) &&
 			JSON.stringify(value.breakRules) === JSON.stringify(init.breakRules) &&
 			JSON.stringify(value.presence) === JSON.stringify(init.presence)
 		);
@@ -325,6 +336,7 @@ function useWorkPolicyForm({
 							overtimeMonthlyThresholdMinutes: value.overtimeMonthlyThresholdMinutes ?? null,
 							alertBeforeLimitMinutes: value.alertBeforeLimitMinutes ?? null,
 							alertThresholdPercent: value.alertThresholdPercent ?? null,
+							collectiveArrangement: collectiveArrangementInput(value.collectiveArrangement),
 							breakRules: value.breakRules,
 						}
 					: undefined,
@@ -1565,7 +1577,9 @@ export function WorkPolicyDialog({
 	);
 }
 
-function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyForm>["form"] }) {
+export type WorkPolicyForm = ReturnType<typeof useWorkPolicyForm>["form"];
+
+function WorkRegulationFields({ form }: { form: WorkPolicyForm }) {
 	const { t } = useTranslate();
 	return (
 		<div className="space-y-4">
@@ -1805,6 +1819,8 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 					</div>
 				</div>
 			</div>
+
+			<WorkPolicyCollectiveArrangementFields form={form} />
 
 			{/* Overtime Thresholds */}
 			<div className="space-y-4">

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	type CollectiveArrangement,
-	collectiveArrangementRefusal,
+	collectiveArrangementRefusals,
 	MAX_HOLIDAY_WINDOW_DAYS,
 } from "./collective-arrangement";
 
@@ -14,14 +14,16 @@ const arrangement = (overrides: Partial<CollectiveArrangement> = {}): Collective
 	...overrides,
 });
 const refusal = (overrides: Partial<CollectiveArrangement>) =>
-	collectiveArrangementRefusal(arrangement(overrides))?.refusal ?? null;
+	collectiveArrangementRefusals(arrangement(overrides))[0]?.refusal ?? null;
 
-describe("collectiveArrangementRefusal (§ 12 ArbZG)", () => {
+describe("collectiveArrangementRefusals (§ 12 ArbZG)", () => {
 	it.each(["", "   "])("requires a reference (%j)", (reference) => {
-		expect(collectiveArrangementRefusal(arrangement({ reference }))).toMatchObject({
-			field: "regulation.collectiveArrangement.reference",
-			refusal: "collective_arrangement_reference_required",
-		});
+		expect(collectiveArrangementRefusals(arrangement({ reference }))).toEqual([
+			expect.objectContaining({
+				field: "reference",
+				refusal: "collective_arrangement_reference_required",
+			}),
+		]);
 	});
 
 	it("requires a known sector", () => {

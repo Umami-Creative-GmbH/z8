@@ -29,8 +29,8 @@ export function sundayRestWarningText(
 		finding.summary.tier === "exceeded"
 			? t(
 					"scheduling:scheduling.statutory.sundayRest.annualUnreachable",
-					"Free Sundays {year}: {worked} Sundays worked or planned, at most {workable} allow the annual minimum of free Sundays (§ 11 Abs. 1 ArbZG)",
-					{ year: finding.subjectKey, worked, workable },
+					"Free Sundays {year}: {worked} Sundays worked or planned, at most {workable} allow the annual minimum of free Sundays ({reference})",
+					{ year: finding.subjectKey, worked, workable, reference: finding.legalReference },
 				)
 			: t(
 					"scheduling:scheduling.statutory.sundayRest.annualAtRisk",

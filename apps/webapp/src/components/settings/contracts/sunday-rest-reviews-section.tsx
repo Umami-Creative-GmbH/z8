@@ -71,7 +71,7 @@ export function SundayRestReviewsSection({
 				<CardDescription>
 					{t(
 						"settings.contracts.reviews.sundayRest.description",
-						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year, and get a free Monday–Saturday as a replacement rest day for each worked Sunday or public holiday (§ 11 Abs. 3 ArbZG). Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
+						"Adult employees must keep at least 15 Sundays a year free of work (§ 11 Abs. 1 ArbZG), fewer for part of a year or under a collective arrangement of their work policy (§ 12 ArbZG), and get a free Monday–Saturday as a replacement rest day for each worked Sunday or public holiday (§ 11 Abs. 3 ArbZG). Counted from recorded work and published shifts; drafts do not count. Executive-exempt employees, minors and External Contractors are not judged.",
 					)}
 				</CardDescription>
 			</CardHeader>
@@ -161,6 +161,15 @@ function SundayRestReviewItem({
 									),
 								},
 							)}
+				</p>
+			) : null}
+			{review.arrangements.length > 0 ? (
+				<p className="text-muted-foreground text-sm">
+					{t(
+						"settings.contracts.reviews.sundayRest.arrangements",
+						"Collective arrangement (§ 12 ArbZG): {references}",
+						{ references: review.arrangements.join("; ") },
+					)}
 				</p>
 			) : null}
 			{review.acknowledgementStatus === "stale" ? <InvalidatedAcknowledgementNotice /> : null}

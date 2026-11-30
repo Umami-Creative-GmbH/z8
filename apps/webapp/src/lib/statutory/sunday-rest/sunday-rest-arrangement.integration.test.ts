@@ -352,20 +352,22 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 				arrangement: hospitalArrangement({ holidayRule: "own_window", holidayWindowDays: 300 }),
 			},
 		]);
-		// Two worked holidays, 2026-01-06 and 2026-10-03, share the single free Werktag between them
-		// (2026-06-15): the first by its window's end takes it, the second misses its own.
-		await rest.holiday(org, owner, "2026-01-06");
-		await rest.holiday(org, owner, "2026-10-03");
-		await seed.work(org, worker, "2026-01-06", "10:00", 240);
-		await seed.work(org, worker, "2026-10-03", "10:00", 240);
+		// Three worked holidays 2025-06-09, 2026-01-06 and 2026-10-03, and two free Werktage 2026-03-02
+		// and 2026-06-15: the first two take them by their windows' ends, the last misses its own.
+		for (const date of ["2025-06-09", "2026-01-06", "2026-10-03"]) {
+			await rest.holiday(org, owner, date);
+			await seed.work(org, worker, date, "10:00", 240);
+		}
 		for (const [startDate, endDate] of [
-			["2024-01-01", "2026-06-14"],
+			["2023-01-01", "2026-03-01"],
+			["2026-03-03", "2026-06-14"],
 			["2026-06-16", "2028-12-31"],
 		] as const) {
 			await rest.absence(org, worker, { type: "unpaid", startDate, endDate });
 		}
 		const now = localInstant("2026-11-18", "11:00", org.timezone);
-		// 299 days before and after 2026-10-03: 2025-12-08 … 2027-07-29.
+		// 299 days before and after 2026-10-03: 2025-12-08 … 2027-07-29. The days read for the last of
+		// them start after the first holiday, so only reading further back finds both days taken.
 		for (const [day, expected] of [
 			["2025-12-07", []],
 			["2025-12-08", ["2026-10-03"]],

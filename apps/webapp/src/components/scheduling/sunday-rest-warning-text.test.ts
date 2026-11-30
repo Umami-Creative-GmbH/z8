@@ -44,6 +44,25 @@ describe("ArbZG § 11 free-Sunday warning text (#2123)", () => {
 		);
 	});
 
+	it("cites § 12 where a collective arrangement sets the minimum (#2125)", () => {
+		expect(
+			statutoryWarningText(
+				finding({
+					severity: "critical",
+					legalReference: "§ 11 Abs. 1 ArbZG i. V. m. § 12 Satz 1 Nr. 1 ArbZG",
+					summary: {
+						tier: "exceeded",
+						used: { unit: "days", value: 43 },
+						limit: { unit: "days", value: 42 },
+					},
+				}),
+				t as never,
+			),
+		).toBe(
+			"Free Sundays 2026: 43 Sundays worked or planned, at most 42 allow the annual minimum of free Sundays (§ 11 Abs. 1 ArbZG i. V. m. § 12 Satz 1 Nr. 1 ArbZG)",
+		);
+	});
+
 	it("says when the annual minimum can no longer be reached", () => {
 		expect(
 			statutoryWarningText(

@@ -159,7 +159,7 @@ _Avoid_: hourly rate, rate, salary, pay rate
 A date-effective operational baseline for the whole organization or for a single primary team, backed by a default-eligible contract template version (`schedule_source` in `policy` or `published_shifts`; `on_call` is forbidden in defaults). Employees inherit these operational rules automatically on each calendar day and store only personal divergences.
 
 **Work policy version**:
-An immutable, effective-dated snapshot (`work_policy_version`) of a work policy's schedule, working-time regulation, on-site presence rules, and their enablement flags (`schedule_enabled`, `regulation_enabled`, `presence_enabled`). Every contract reader resolves through the unified read-only contract resolver (`src/lib/contracts/`) so historical absence counts, work balance, presence compliance, payroll, staffing, and exports never drift when policies change.
+An immutable, effective-dated snapshot (`work_policy_version`) of a work policy's schedule, working-time regulation (with any § 12 ArbZG collective arrangement, see Statutory Compliance), on-site presence rules, and their enablement flags (`schedule_enabled`, `regulation_enabled`, `presence_enabled`). Every contract reader resolves through the unified read-only contract resolver (`src/lib/contracts/`) so historical absence counts, work balance, presence compliance, payroll, staffing, and exports never drift when policies change.
 
 **Trust-based balance**:
 A contract balance mode (`trust_based`) under which working days contribute exact `0` delta to work balance (preserving prior accrued balance across mode switches) while retaining full BAG/ArbZG compliance checks and schedule-based absence day counting.
