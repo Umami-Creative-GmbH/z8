@@ -49,3 +49,58 @@ describe("validateStatutoryPreferences: working-student daytime band (#2017)", (
 		expect(error).toMatchObject({ refusal });
 	});
 });
+
+describe("validateStatutoryPreferences: § 7 ArbZG averaging deviation (#2130)", () => {
+	const deviation = {
+		agreementReference: "Manteltarifvertrag Metall NRW, § 3 Nr. 2",
+		standardWindowWeeks: 52,
+		nightWorkerWindowWeeks: 1,
+	};
+	const withDeviation = (arbzgDeviation: unknown) =>
+		({ ...DEFAULT_STATUTORY_PREFERENCES, arbzgDeviation }) as typeof DEFAULT_STATUTORY_PREFERENCES;
+
+	function refusalOf(input: typeof DEFAULT_STATUTORY_PREFERENCES): unknown {
+		try {
+			validateStatutoryPreferences(input);
+		} catch (error) {
+			expect(error).toBeInstanceOf(ValidationError);
+			return (error as ValidationError & { refusal?: string }).refusal;
+		}
+		return undefined;
+	}
+
+	it("has no deviation by default: the statutory windows apply", () => {
+		expect(DEFAULT_STATUTORY_PREFERENCES.arbzgDeviation).toBeNull();
+	});
+
+	it("accepts whole weeks from 1 through 52 for each period with an agreement reference", () => {
+		expect(refusalOf(withDeviation(deviation))).toBeUndefined();
+		expect(
+			refusalOf(
+				withDeviation({ ...deviation, standardWindowWeeks: 1, nightWorkerWindowWeeks: 52 }),
+			),
+		).toBeUndefined();
+	});
+
+	it.each([
+		["a standard period of 0 weeks", { standardWindowWeeks: 0 }],
+		["a standard period of 53 weeks", { standardWindowWeeks: 53 }],
+		["a fractional standard period", { standardWindowWeeks: 24.5 }],
+		["a night-worker period of 0 weeks", { nightWorkerWindowWeeks: 0 }],
+		["a night-worker period of 53 weeks", { nightWorkerWindowWeeks: 53 }],
+	])("refuses %s", (_, change) => {
+		expect(refusalOf(withDeviation({ ...deviation, ...change }))).toBe(
+			"statutory_arbzg_deviation_weeks_out_of_range",
+		);
+	});
+
+	it.each([
+		["an empty agreement reference", ""],
+		["a blank agreement reference", "   "],
+		["an agreement reference above 500 characters", "x".repeat(501)],
+	])("refuses %s", (_, agreementReference) => {
+		expect(refusalOf(withDeviation({ ...deviation, agreementReference }))).toBe(
+			"statutory_arbzg_deviation_reference_invalid",
+		);
+	});
+});

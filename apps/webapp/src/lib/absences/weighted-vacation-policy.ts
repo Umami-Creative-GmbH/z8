@@ -21,6 +21,8 @@ import type { NotEmployedPeriod, ScheduledWorkingWeek, WorkingWeekPeriod } from 
  */
 export type WeightedVacationPolicy = VacationPolicy & {
 	allowanceRates: AllowanceRate[];
+	/** Set behind the rollout gate: the allowance reports its effective statutory minimum (#2135). */
+	statutoryMinimumAssessed?: boolean;
 };
 
 export function resolveWeightedVacationPolicy(
@@ -32,6 +34,12 @@ export function resolveWeightedVacationPolicy(
 		 * before the working-week rollout, count five days; `notEmployed` days have no rate.
 		 */
 		workingWeeks?: readonly WorkingWeekPeriod[];
+		/**
+		 * The policies designated for German leave rules (#2057, #2080), whose periods get German
+		 * statutory entitlement such as the youth minimum (#2135). Passed only behind the rollout
+		 * gate, which also makes the allowance report its effective statutory minimum.
+		 */
+		germanStatutoryPolicyIds?: ReadonlySet<string>;
 	},
 ): {
 	policy?: WeightedVacationPolicy;
@@ -118,6 +126,9 @@ export function resolveWeightedVacationPolicy(
 				referenceAnnualDays: Number(policy.defaultAnnualDays),
 				referenceStatutoryMinimumDays: Number(policy.statutoryMinimumDays),
 				workingDaysPerWeek: rate.workingDaysPerWeek,
+				...(input.germanStatutoryPolicyIds?.has(policy.id)
+					? { germanStatutoryEntitlement: true }
+					: {}),
 			});
 		}
 	}
@@ -136,6 +147,7 @@ export function resolveWeightedVacationPolicy(
 			defaultAnnualDays: annual.toFixed(2),
 			statutoryMinimumDays: minimum.toFixed(2),
 			allowanceRates,
+			...(input.germanStatutoryPolicyIds ? { statutoryMinimumAssessed: true } : {}),
 		},
 		configuration: { status: resolved ? "resolved" : "legacy" },
 	};

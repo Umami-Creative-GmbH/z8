@@ -273,6 +273,18 @@ export enum AuditAction {
 	EMERGENCY_CONTACTS_CHANGED = "emergency_contacts.changed",
 	PRIVATE_PHONE_NUMBER_CHANGED = "private_phone_number.changed",
 
+	// Severe disability periods (#2138, spec #2062): who recorded, changed or removed which period of
+	// whose status, with its dates only. Seen only by holders of the severe disability permission.
+	SEVERE_DISABILITY_PERIOD_RECORDED = "severe_disability_period.recorded",
+	SEVERE_DISABILITY_PERIOD_CHANGED = "severe_disability_period.changed",
+	SEVERE_DISABILITY_PERIOD_REMOVED = "severe_disability_period.removed",
+	// HR's decision on a historical § 208 difference of a committed leave year (#2141): years and day
+	// counts only, under the same entity type and restrictions as the periods.
+	SEVERE_DISABILITY_LEAVE_REVIEWED = "severe_disability_period.leave_reviewed",
+	// Already granted § 208 days (#2140): the leave year and the days stated, under the same entity
+	// type, so every reader hides and never exports them like the periods' entries.
+	SEVERE_DISABILITY_ALREADY_GRANTED_SET = "severe_disability_already_granted.set",
+
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",
 	GO_LIVE_EXCLUSION_CREATED = "go_live.exclusion_created",
@@ -548,7 +560,9 @@ export interface AuditLogEntry {
 		| "deactivation_follow_up"
 		/** A manual confirmation of an implementation checklist item (#1516). */
 		| "implementation_checklist_item"
-		| "chat_installation";
+		| "chat_installation"
+		/** A severe disability period (#2138); its entries are filtered like the record itself. */
+		| "severe_disability_period";
 	organizationId: string;
 	metadata?: Record<string, unknown>;
 	changes?: Record<string, unknown>; // Before/after changes for updates

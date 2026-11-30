@@ -1546,6 +1546,7 @@ export async function previewContractDefaultChange(
 			scheduleSource: row.scheduleSource,
 			employmentProfile: row.employmentProfile,
 			arbzgScope: row.arbzgScope,
+			arbzgNightWorker: row.arbzgNightWorker,
 			onCallHoursKind: row.onCallHoursKind,
 			onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 			onCallDailyMinutes: row.onCallDailyMinutes,

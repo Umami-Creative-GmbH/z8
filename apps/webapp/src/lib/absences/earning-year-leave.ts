@@ -77,6 +77,11 @@ export interface EarningYearLeave {
 	 */
 	undated?: boolean;
 	/**
+	 * Restored § 208 days (#2141): undated leave that never expires automatically, neither by a
+	 * leave notice nor by the 15-month rule, also after later year-ends carry it on.
+	 */
+	neverExpires?: boolean;
+	/**
 	 * Organization-local date (`YYYY-MM-DD`) from which charges may use this leave: a notice covers
 	 * only days outstanding when it was delivered (#2084).
 	 */
@@ -224,6 +229,8 @@ export interface CarriedLeave {
 	forfeitedDays: number;
 	/** Of `days`, those that never take `configuredExpiry` (undated leave). */
 	undatedDays: number;
+	/** Of `undatedDays`, those that never expire automatically (restored § 208 days, #2141). */
+	neverExpiringDays?: number;
 	configuredExpiry: Temporal.Instant | null;
 }
 
@@ -281,6 +288,7 @@ export function planYearEndCarryover(input: {
 					days: round2(days - forfeitedDays),
 					forfeitedDays,
 					undatedDays: item.undated ? round2(days - forfeitedDays) : 0,
+					neverExpiringDays: item.neverExpires ? round2(days - forfeitedDays) : 0,
 					configuredExpiry: item.undated
 						? null
 						: item.earningYear === input.sourceYear
@@ -305,7 +313,11 @@ export function planYearEndCarryover(input: {
 /** Which carried item names a merged row: a stored row first, so the successor chain holds. */
 function keyRank(key: string): number {
 	const kind = parseLeaveItemKey(key).kind;
-	return kind === "row" ? 0 : kind === "notice" || kind === "review" || kind === "undated" ? 1 : 2;
+	return kind === "row"
+		? 0
+		: kind === "notice" || kind === "review" || kind === "undated" || kind === "never_expiring"
+			? 1
+			: 2;
 }
 
 /**
@@ -331,6 +343,7 @@ function mergeEarningYearRows(carried: CarriedLeave[]): CarriedLeave[] {
 			days: round2(other.days + row.days),
 			forfeitedDays: round2(other.forfeitedDays + row.forfeitedDays),
 			undatedDays: round2(other.undatedDays + row.undatedDays),
+			neverExpiringDays: round2((other.neverExpiringDays ?? 0) + (row.neverExpiringDays ?? 0)),
 			configuredExpiry: dated?.configuredExpiry ?? null,
 		};
 	}

@@ -19,6 +19,7 @@ export const reviewDomainFilters: readonly ReviewDomainFilter[] = [
 	"on_call",
 	"youth_apprentice",
 	"sunday_holiday_rest",
+	"arbzg_working_time",
 	"migration_departure",
 ];
 
@@ -44,6 +45,8 @@ export function reviewDomainLabel(filter: ReviewDomainFilter, t: Translate): str
 			return t("settings.contracts.reviews.domain.youthApprentice", "Youth & Apprentice");
 		case "sunday_holiday_rest":
 			return t("settings.contracts.reviews.domain.sundayHolidayRest", "Sunday & Holiday Rest");
+		case "arbzg_working_time":
+			return t("settings.contracts.reviews.domain.arbzgWorkingTime", "Working-Time Average");
 		case "migration_departure":
 			return t("settings.contracts.reviews.domain.migrationDeparture", "Migration & Departure");
 	}

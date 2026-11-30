@@ -30,6 +30,10 @@ export const workingStudentQueryKeys = {
 		["contracts", "working-student-reviews", organizationId] as const,
 };
 
+/** The § 3 ArbZG working-time average review list (#2128). */
+export const arbzgWorkingTimeReviewsQueryKey = (organizationId: string) =>
+	["contracts", "arbzg-working-time-reviews", organizationId] as const;
+
 export interface StatutoryAcknowledgementHistorySubject {
 	readonly employeeId: string;
 	readonly acknowledgementKind: StatutoryAcknowledgementKind;
@@ -61,7 +65,7 @@ export function invalidateStatutoryReviewViews(
 
 /**
  * After a change to the organization's statutory preferences (warning tiers, the JArbSchG publish
- * block, the working-student daytime band, #2017): every view of its statutory warnings judges
+ * block, the working-student daytime band, #2017, the § 7 ArbZG deviation, #2130): every view of its statutory warnings judges
  * anew, the working-student monitor cards, the review lists, Scheduling's compliance warnings and
  * Staffing's suggestions.
  */
@@ -90,6 +94,8 @@ export function invalidateOrganizationStatutoryFindings(
 		}),
 		// #2123: the warning tiers decide which annual free-Sunday findings warn.
 		queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
+		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.
+		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
 	]);
 }
 

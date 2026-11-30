@@ -86,6 +86,7 @@ describe("ContractsStatutoryTab (#1988)", () => {
 					applyJarbschgToMinorContractors: false,
 					workingStudentDaytimeStartMinute: 360,
 					workingStudentDaytimeEndMinute: 1080,
+					arbzgDeviation: null,
 					isDefault: true,
 				},
 				baselines: [
@@ -125,6 +126,7 @@ describe("ContractsStatutoryTab (#1988)", () => {
 				applyJarbschgToMinorContractors: false,
 				workingStudentDaytimeStartMinute: 360,
 				workingStudentDaytimeEndMinute: 1080,
+				arbzgDeviation: null,
 				isDefault: false,
 			},
 		});
@@ -159,6 +161,7 @@ describe("ContractsStatutoryTab (#1988)", () => {
 				applyJarbschgToMinorContractors: false,
 				workingStudentDaytimeStartMinute: 360,
 				workingStudentDaytimeEndMinute: 1080,
+				arbzgDeviation: null,
 			}),
 		);
 		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalled());
@@ -276,5 +279,118 @@ describe("ContractsStatutoryTab (#1988)", () => {
 			await screen.findByText("The warning percentage must be below the critical percentage."),
 		).toBeTruthy();
 		expect(mocks.updateStatutoryPreferencesAction).not.toHaveBeenCalled();
+	});
+
+	describe("§ 7 ArbZG averaging deviation (#2130)", () => {
+		const metall = {
+			agreementReference: "MTV Metall NRW, § 3 Nr. 2",
+			standardWindowWeeks: 52,
+			nightWorkerWindowWeeks: 8,
+		};
+
+		async function storedDeviation(arbzgDeviation: typeof metall | null) {
+			const overview = await mocks.getStatutorySettingsAction();
+			mocks.getStatutorySettingsAction.mockResolvedValue({
+				...overview,
+				data: {
+					...overview.data,
+					preferences: { ...overview.data.preferences, arbzgDeviation, isDefault: false },
+				},
+			});
+		}
+
+		it("records an agreement with both averaging windows", async () => {
+			renderTab();
+			const deviation = await screen.findByRole("switch", {
+				name: "Apply a collective or works agreement (§ 7 ArbZG)",
+			});
+			expect(deviation.getAttribute("aria-checked")).toBe("false");
+			expect(screen.queryByLabelText("Agreement and enabling clause")).toBeNull();
+
+			fireEvent.click(deviation);
+			fireEvent.change(screen.getByLabelText("Agreement and enabling clause"), {
+				target: { value: metall.agreementReference },
+			});
+			fireEvent.change(screen.getByLabelText("Averaging window"), { target: { value: "52" } });
+			fireEvent.change(screen.getByLabelText("Night workers"), { target: { value: "8" } });
+			fireEvent.click(screen.getByRole("button", { name: "Save warning settings" }));
+
+			await waitFor(() =>
+				expect(mocks.updateStatutoryPreferencesAction).toHaveBeenCalledWith(
+					expect.objectContaining({ arbzgDeviation: metall }),
+				),
+			);
+		});
+
+		it("starts a new deviation from the effective statutory windows", async () => {
+			const overview = await mocks.getStatutorySettingsAction();
+			const weeks = (key: string, value: number, status: "past" | "current" | "upcoming") =>
+				baseline(key, value, "weeks", "2026-01-01", null, status);
+			mocks.getStatutorySettingsAction.mockResolvedValue({
+				...overview,
+				data: {
+					...overview.data,
+					baselines: [
+						weeks("de_arbzg_average_window_weeks", 24, "past"),
+						weeks("de_arbzg_average_window_weeks", 26, "current"),
+						weeks("de_arbzg_average_window_weeks", 16, "upcoming"),
+						weeks("de_arbzg_night_worker_window_weeks", 5, "current"),
+					],
+				},
+			});
+			renderTab();
+			fireEvent.click(
+				await screen.findByRole("switch", {
+					name: "Apply a collective or works agreement (§ 7 ArbZG)",
+				}),
+			);
+
+			expect((screen.getByLabelText("Averaging window") as HTMLInputElement).value).toBe("26");
+			expect((screen.getByLabelText("Night workers") as HTMLInputElement).value).toBe("5");
+		});
+
+		it("keeps a deviation without an agreement reference or outside 1–52 weeks from being saved", async () => {
+			renderTab();
+			fireEvent.click(
+				await screen.findByRole("switch", {
+					name: "Apply a collective or works agreement (§ 7 ArbZG)",
+				}),
+			);
+			fireEvent.change(screen.getByLabelText("Agreement and enabling clause"), {
+				target: { value: "   " },
+			});
+			fireEvent.change(screen.getByLabelText("Averaging window"), { target: { value: "53" } });
+			fireEvent.change(screen.getByLabelText("Night workers"), { target: { value: "0" } });
+			fireEvent.click(screen.getByRole("button", { name: "Save warning settings" }));
+
+			expect(
+				await screen.findByText("Name the collective or works agreement and its enabling clause."),
+			).toBeTruthy();
+			expect(screen.getAllByText("Enter whole weeks from 1 to 52.")).toHaveLength(2);
+			expect(mocks.updateStatutoryPreferencesAction).not.toHaveBeenCalled();
+		});
+
+		it("shows a stored agreement and removes it when switched off", async () => {
+			await storedDeviation(metall);
+			renderTab();
+
+			const reference = (await screen.findByLabelText(
+				"Agreement and enabling clause",
+			)) as HTMLInputElement;
+			expect(reference.value).toBe(metall.agreementReference);
+			expect((screen.getByLabelText("Averaging window") as HTMLInputElement).value).toBe("52");
+			expect((screen.getByLabelText("Night workers") as HTMLInputElement).value).toBe("8");
+
+			fireEvent.click(
+				screen.getByRole("switch", { name: "Apply a collective or works agreement (§ 7 ArbZG)" }),
+			);
+			fireEvent.click(screen.getByRole("button", { name: "Save warning settings" }));
+
+			await waitFor(() =>
+				expect(mocks.updateStatutoryPreferencesAction).toHaveBeenCalledWith(
+					expect.objectContaining({ arbzgDeviation: null }),
+				),
+			);
+		});
 	});
 });

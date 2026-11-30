@@ -22,6 +22,8 @@ export const statutoryAcknowledgementKindDomains = {
 	jarbschg_minor_contractor_review: "youth_protection",
 	/** #2123: an org admin reviewed an adult's ArbZG § 11 Sunday rest finding (never compensation). */
 	arbzg_sunday_rest_review: "sunday_holiday_rest",
+	/** #2128: a reviewed ISO week whose § 3 ArbZG averaging window exceeds 8 hours per Werktag. */
+	arbzg_working_time_average_review: "arbzg_working_time",
 } as const satisfies Record<string, StatutoryDomain>;
 
 export type StatutoryAcknowledgementKind = keyof typeof statutoryAcknowledgementKindDomains;

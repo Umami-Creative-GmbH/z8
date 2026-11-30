@@ -1107,6 +1107,7 @@ describe("contract defaults, templates, employee divergence & fixed-term command
 				contractType: "hourly",
 				employmentProfile: "working_student",
 				arbzgScope: "standard",
+				arbzgNightWorker: false,
 			});
 			expect(movePreview.projectedContract.hourlyRate).toBe(32.5);
 
@@ -1122,6 +1123,82 @@ describe("contract defaults, templates, employee divergence & fixed-term command
 			emp.employeeId,
 		]);
 		expect(empAfter.team_id).toBe(teamOffice);
+	});
+
+	it("stores the employer-confirmed night-worker flag effective-dated, from a template default, and carries it forward (#2129)", async () => {
+		const emp = await seedEmployee({ key: "night-worker", contractType: "hourly" });
+		const template = await createContractTemplate(db, {
+			organizationId: ORG_ID,
+			actorUserId: ADMIN_USER_ID,
+			name: "Night shift",
+			scheduleMode: "hours_only",
+			weeklyContractMinutes: 2400,
+			defaultArbzgNightWorker: true,
+		});
+		const detail = await getContractTemplate(db, ORG_ID, template.templateId);
+		expect(detail?.versions[0]?.defaultArbzgNightWorker).toBe(true);
+
+		const preview = await previewTemplateApplication(db, {
+			organizationId: ORG_ID,
+			employeeId: emp.employeeId,
+			templateVersionId: template.templateVersionId,
+			effectiveFromDate: "2026-03-01",
+		});
+		expect(preview.employeeOwnedPrefill.arbzgNightWorker).toBe(true);
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId: emp.employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-03-01",
+			...preview.operationalOverridesToWrite,
+			...preview.employeeOwnedPrefill,
+			contractType: "hourly",
+			hourlyRate: 20,
+			sourceTemplateVersionId: template.templateVersionId,
+		});
+
+		const flagOn = async (date: string) =>
+			(
+				await resolveEffectiveContractOnDay(db, {
+					organizationId: ORG_ID,
+					employeeId: emp.employeeId,
+					date,
+				})
+			)?.arbzgNightWorker;
+		expect(await flagOn("2026-02-27")).toBe(false);
+		expect(await flagOn("2026-03-02")).toBe(true);
+
+		// A later change that does not mention the flag, and a wage edit, keep it.
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId: emp.employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-04-01",
+			employmentProfile: "regular",
+		});
+		await db.transaction((tx) =>
+			changeHourlyWage(tx as unknown as Parameters<typeof changeHourlyWage>[0], {
+				organizationId: ORG_ID,
+				employeeId: emp.employeeId,
+				actorUserId: ADMIN_USER_ID,
+				effectiveOn: parsePlainDate("2026-05-01"),
+				hourlyRate: 22,
+				changeReason: "Wage review",
+				reviewState: "confirmed",
+			}),
+		);
+		expect(await flagOn("2026-05-04")).toBe(true);
+
+		// Ending the status is effective-dated too: earlier terms keep it.
+		await commitContractChange(db, {
+			organizationId: ORG_ID,
+			employeeId: emp.employeeId,
+			actorUserId: ADMIN_USER_ID,
+			validFromDate: "2026-06-01",
+			arbzgNightWorker: false,
+		});
+		expect(await flagOn("2026-05-31")).toBe(true);
+		expect(await flagOn("2026-06-01")).toBe(false);
 	});
 
 	it("preserves unified contract terms & custom days across wage edits (A1-4), selects prior terms covering the date (A1-5), and detects custom-day swaps in default previews (A1-27)", async () => {

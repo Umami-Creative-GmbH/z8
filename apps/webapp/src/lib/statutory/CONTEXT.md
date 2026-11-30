@@ -2,8 +2,9 @@
 
 Monitors German statutory employment limits (Minijob, short-term employment, working students,
 § 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release, adult ArbZG § 11
-Sunday and holiday rest) against recorded work and planned shifts. Advisory: it warns and documents decisions; it never blocks clocking, changes
-contracts or touches payroll.
+Sunday and holiday rest) and the § 3 ArbZG working-time average against recorded work and, except
+for that average, planned shifts. Advisory: it warns and documents decisions; it never blocks
+clocking, changes contracts or touches payroll.
 
 ## Language
 
@@ -31,6 +32,50 @@ preferences, loaded once per evaluation. It is part of the lecture-week input fi
 changing it makes that week's acknowledgement stale (changing it back makes it current again), and
 it decides the week's core minutes, the finding's breach depth.
 _Avoid_: core hours, hardcoding 06:00–18:00
+
+**Working-time average** (§ 3 Satz 2 ArbZG, #2128):
+Eight hours per Werktag on average over a rolling window of whole weeks (24 by default, a
+statutory baseline) ending on an ISO week's Sunday; one finding per employee and week, subject key
+the week (`2026-W48`), review domain `arbzg_working_time`. Total completed work (breaks excluded,
+allocated to employee-local days by the payroll credit rule at each clock-in's stored offset) is
+compared with `480 × eligible Werktage`, unrounded; only a greater total is a finding, always
+critical, never in warning tiers. A Werktag is Monday to Saturday, free Saturdays included, minus
+assigned public holidays; work on Sundays and holidays still counts. Days outside an employee stint,
+outside the ArbZG (executive exempt, a minor) and approved full-day absences, work on them included,
+are neutral: in neither total; a half day off still counts as a Werktag, its work included. A week
+whose window the employment does not cover is **insufficient history**, not judged: the window starts
+before the employment, or a gap between two employee stints (a rehire) lies inside it. The days after
+a departure are no gap but neutral. Otherwise a week
+whose window counts a day with recorded work the payroll credit rule cannot allocate (stored minutes
+that disagree with the interval) is **unresolvable records**, not judged either; a record on neutral
+days only does not block it, and the employee's other weeks and the rest of the roster are still
+judged. Reviews & Conflicts names the employees and weeks left unjudged by such records beside the
+findings; they are no finding and not in the review inbox's counts. The week's last employee day
+decides whether the ArbZG applies; contractors and minors are never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
+clock-out. A rolling window can be stricter than the period an employer applies.
+_Avoid_: calling the 48-hour week a statutory weekly limit
+
+**Night worker** (§ 2 Abs. 5, § 6 Abs. 2 ArbZG, #2129): an employer-confirmed, effective-dated
+flag on employment history (`arbzg_night_worker`, with a contract template default), never derived
+from time entries; a single night shift does not make one. The status in effect on the week's
+last employee day (its closing Sunday, or the last day before a mid-week departure) picks the rule: a night worker's week is judged over the **night-worker window**
+(4 weeks, a statutory baseline) when that window holds **night work**, a shift with more than two
+hours of completed work between 23:00 and 06:00 of one night at the clock-in's stored offset (only
+night time inside the window counts). A **night-work shift** is recorded work, not a planned shift:
+completed periods whose gap to the work before them is under two hours are one shift, so night
+minutes add up across its breaks; a gap of two hours or more starts a new shift, and two shifts of
+one night never add up. Without night work the standard window applies,
+history requirement included (§ 6 Abs. 2 Satz 3). The finding names its rule.
+_Avoid_: calling every employee with a night shift a night worker
+
+**§ 7 deviation** (§ 7 ArbZG, #2130): an organization statutory preference, org admins only and
+audited with the value it replaced, like the working-student daytime band. It names the collective
+or works agreement and its enabling clause (required) and sets both window lengths in whole weeks
+(1..52): the standard window, which also judges a night worker without night work, and the
+night-worker window. It replaces the baselines for every judged week while it is set (it is not
+effective-dated); the finding names the agreement, cites § 7, and the whole deviation, reference
+included, is part of the input fingerprint.
+_Avoid_: calling the deviation an exemption; the 8-hour average still applies
 
 **Statutory context**:
 Per-employee facts a monitor needs beyond Z8's own records: external or prior-employment offsets,
@@ -75,7 +120,8 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, and the § 3 ArbZG
+working-time average, `arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
@@ -84,7 +130,8 @@ that can no longer be acknowledged never counts as stale). What needs review is 
 review list's decision; findings that cannot be acknowledged (Minijob tiers and rolling cap,
 short-term limits, JArbSchG hard limits, apprentice release conflicts) come from the monitors over
 the planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list
-covers the whole horizon (the Minijob list every month it touches), and one load evaluates each
+covers the whole horizon (the Minijob list every month it touches) except the working-time average's,
+which judges completed work only: the current week and the seven before it. One load evaluates each
 of the Minijob and JArbSchG/BBiG monitors once for both. The Command Center shows counts only and
 reads no names; an acknowledgement's history (who, when, reason, legal note, current /
 invalidated / no longer applies / earlier) is read per subject and never carries fingerprints.

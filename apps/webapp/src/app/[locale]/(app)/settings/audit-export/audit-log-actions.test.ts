@@ -7,6 +7,7 @@ const mocks = vi.hoisted(() => ({
 	getAuditLogs: vi.fn(),
 	getAuditLogStats: vi.fn(),
 	exportAuditLogs: vi.fn(),
+	hiddenAuditEntityTypesFor: vi.fn(),
 }));
 
 vi.mock("@/lib/effect/runtime", async () => {
@@ -25,9 +26,12 @@ vi.mock("@/lib/query/audit.queries", () => ({
 	exportAuditLogs: mocks.exportAuditLogs,
 }));
 
-const { exportAuditLogsAction, getAuditLogsAction, getAuditStatsAction } = await import(
-	"./audit-log-actions"
-);
+vi.mock("@/lib/absences/severe-disability/severe-disability", () => ({
+	hiddenAuditEntityTypesFor: mocks.hiddenAuditEntityTypesFor,
+}));
+
+const { exportAuditLogsAction, getAuditLogsAction, getAuditStatsAction } =
+	await import("./audit-log-actions");
 
 const orgAdmin: StubCaller = {
 	userId: "user-1",
@@ -49,6 +53,7 @@ beforeEach(() => {
 	mocks.getAuditLogs.mockResolvedValue({ logs: [], total: 0, hasMore: false });
 	mocks.getAuditLogStats.mockResolvedValue({ totalEvents: 0 });
 	mocks.exportAuditLogs.mockResolvedValue([]);
+	mocks.hiddenAuditEntityTypesFor.mockResolvedValue([]);
 });
 
 const range = { startDate: "2026-11-01", endDate: "2026-11-30" };
@@ -91,6 +96,39 @@ describe("audit log actions", () => {
 			"org-1",
 			new Date("2026-10-31T23:00:00Z"),
 			new Date("2026-11-30T23:00:00Z"),
+			{ hiddenEntityTypes: [] },
+		);
+	});
+
+	it("leaves out the entries the viewer may not see, such as severe disability periods (#2138)", async () => {
+		mocks.hiddenAuditEntityTypesFor.mockResolvedValue(["severe_disability_period"]);
+
+		await getAuditLogsAction({});
+		await getAuditStatsAction(range);
+		await exportAuditLogsAction(range);
+
+		expect(mocks.hiddenAuditEntityTypesFor).toHaveBeenCalledWith(
+			{ organizationId: "org-1", userId: "user-1" },
+			expect.anything(),
+		);
+		const hiddenEntityTypes = ["severe_disability_period"];
+		expect(mocks.getAuditLogs).toHaveBeenCalledWith(expect.objectContaining({ hiddenEntityTypes }));
+		expect(mocks.getAuditLogStats).toHaveBeenCalledWith(
+			"org-1",
+			expect.any(Date),
+			expect.any(Date),
+			{
+				endExclusive: true,
+				hiddenEntityTypes,
+			},
+		);
+		expect(mocks.exportAuditLogs).toHaveBeenCalledWith(
+			"org-1",
+			expect.any(Date),
+			expect.any(Date),
+			{
+				hiddenEntityTypes,
+			},
 		);
 	});
 

@@ -26,10 +26,44 @@
         "syncUpdate": "Anstehendes Austrittsdatum an das neue Enddatum anpassen",
         "title": "Arbeitsvereinbarungen & Befristungskette"
       },
+      "arbzgNightWorker": {
+        "no": "Nein",
+        "shiftNote": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Schicht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt.",
+        "yes": "Nachtarbeitnehmer (§ 2 Abs. 5 ArbZG)"
+      },
       "arbzgScope": {
         "executiveExempt": "Leitende Angestellte (§ 18 ArbZG)",
         "executiveExemptNote": "Leitende Angestellte (im Sinne von § 5 Abs. 3 BetrVG, § 18 Abs. 1 Nr. 1 ArbZG): Keine Prüfungen nach dem ArbZG für Erwachsene, keine automatischen Pausenabzüge oder Pausenerinnerungen. Verwenden Sie dies nur für Mitarbeitende, die diese Definition erfüllen; Teamleiter und andere Führungskräfte tun dies in der Regel nicht. Der Jugendarbeitsschutz (JArbSchG) gilt weiterhin, solange die Person unter 18 Jahre alt ist.",
         "standard": "Standard (ArbZG gilt)"
+      },
+      "arbzgWorkingTime": {
+        "loadFailed": "Die Prüfungen zum Arbeitszeitdurchschnitt konnten nicht geladen werden.",
+        "reviews": {
+          "acknowledge": "Bestätigen",
+          "acknowledged": "Woche bestätigt",
+          "changed": "Die Zahlen des Zeitraums haben sich seit dem Öffnen der Prüfungen geändert. Prüfen Sie die aktualisierten Zahlen und bestätigen Sie erneut.",
+          "dayAbove": "{worked} (+{excess})",
+          "daysAboveAverage": "{count, plural, one {# Tag über {limit}} other {# Tage über {limit}}}",
+          "descriptionWindows": "Wochen, deren gleitender Zeitraum im Durchschnitt mehr als 8 Stunden je Werktag ergibt: standardmäßig 24 Wochen (§ 3 ArbZG), für Nachtarbeitnehmer 4 Wochen, wenn der Zeitraum Nachtarbeit enthält (§ 6 Abs. 2 ArbZG). Der gleitende Zeitraum kann strenger sein als der Ausgleichszeitraum Ihres Unternehmens; bestätigen Sie eine Woche, sobald Sie sie geprüft haben.",
+          "deviation": "Zeitraum nach § 7 ArbZG festgelegt durch: {agreement}",
+          "empty": "Keine Woche über dem Arbeitszeitdurchschnitt zur Prüfung vorhanden.",
+          "legalNote": "Rechtlicher Hinweis (optional)",
+          "notFound": "Diese Woche weist die Auffälligkeit nicht mehr auf. Laden Sie die Prüfungen neu.",
+          "reason": "Grund",
+          "reasonPlaceholder": "z. B. innerhalb des im Unternehmen angewandten Sechsmonatszeitraums ausgeglichen",
+          "reasonRequired": "Begründen Sie, warum diese Woche bestätigt wird.",
+          "rule": {
+            "nightWorker": "Zeitraum für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)",
+            "standard": "Standardzeitraum (§ 3 ArbZG)"
+          },
+          "title": "Arbeitszeitdurchschnitt über 8 Stunden je Werktag",
+          "unjudged": "Der Ausgleichszeitraum dieser Wochen enthält erfasste Arbeitszeit, die sich keinen Tagen zuordnen lässt, weil die gespeicherten Minuten nicht zu Beginn und Ende passen. Korrigieren Sie die Einträge, damit die Wochen beurteilt werden.",
+          "unjudgedTitle": "Einige Wochen konnten nicht beurteilt werden",
+          "windowRule": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger {rule})."
+        },
+        "severity": {
+          "critical": "Kritisch"
+        }
       },
       "balanceMode": {
         "excluded": "Ausgeschlossen (Externer Auftragnehmer, kein Arbeitszeitkonto)",
@@ -341,6 +375,7 @@
         "workingStudent": "Werkstudent/in"
       },
       "fields": {
+        "arbzgNightWorker": "Nachtarbeitnehmer",
         "arbzgScope": "ArbZG-Geltungsbereich",
         "balanceMode": "Saldierungsmodus",
         "contractType": "Vertragsart",
@@ -504,6 +539,7 @@
         "dismiss": "Verwerfen",
         "domain": {
           "all": "Alle",
+          "arbzgWorkingTime": "Arbeitszeitdurchschnitt",
           "label": "Bereich",
           "migrationDeparture": "Migration & Austritt",
           "minijob": "Minijob",
@@ -735,6 +771,7 @@
         },
         "domain": {
           "apprenticeship": "Auszubildende (BBiG)",
+          "arbzgWorkingTime": "Arbeitszeitdurchschnitt (§ 3 ArbZG)",
           "minijob": "Minijob (§ 8 SGB IV)",
           "onCall": "Arbeit auf Abruf (§ 12 TzBfG)",
           "shortTerm": "Kurzfristige Beschäftigung",
@@ -745,6 +782,9 @@
         "effectiveRange": "{from} – {until}",
         "empty": "Keine gesetzlichen Vorgaben verfügbar.",
         "key": {
+          "arbzgAverageDaily": "Durchschnittliche Arbeitszeit je Werktag",
+          "arbzgAverageWindow": "Ausgleichszeitraum",
+          "arbzgNightWorkerWindow": "Ausgleichszeitraum für Nachtarbeitnehmer",
           "minijobMonthlyLimit": "Monatliche Verdienstgrenze",
           "minijobUnforeseeableMonths": "Unvorhersehbare Überschreitungsmonate pro 12 Monate",
           "minijobUnforeseeableMultiplier": "Maximaler Verdienst in einem Überschreitungsmonat",
@@ -775,6 +815,17 @@
         },
         "loadFailed": "Die gesetzlichen Vorgaben konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
         "preferences": {
+          "arbzgDeviation": "Tarifvertrag oder Betriebsvereinbarung anwenden (§ 7 ArbZG)",
+          "arbzgDeviationHelp": "Gesetzlich darf die Arbeitszeit im Durchschnitt von 24 Wochen, für Nachtarbeitnehmer von 4 Wochen, 8 Stunden je Werktag nicht überschreiten. Ein Tarifvertrag oder eine darauf beruhende Betriebsvereinbarung kann andere Ausgleichszeiträume festlegen. Sie gelten dann für jede Woche in Prüfungen & Konflikte, und jede Auffälligkeit nennt die Vereinbarung.",
+          "arbzgDeviationNightWorker": "Nachtarbeitnehmer",
+          "arbzgDeviationNightWorkerHelp": "Nachtarbeitnehmer, deren Zeitraum Nachtarbeit enthält.",
+          "arbzgDeviationReference": "Vereinbarung und Öffnungsklausel",
+          "arbzgDeviationReferenceHelp": "Zum Beispiel: Manteltarifvertrag Metall NRW, § 3 Nr. 2.",
+          "arbzgDeviationReferenceRequired": "Nennen Sie den Tarifvertrag oder die Betriebsvereinbarung und die Öffnungsklausel.",
+          "arbzgDeviationStandard": "Ausgleichszeitraum",
+          "arbzgDeviationStandardHelp": "Gilt auch für Nachtarbeitnehmer, deren Zeitraum keine Nachtarbeit enthält.",
+          "arbzgDeviationWeeksRange": "Geben Sie ganze Wochen von 1 bis 52 ein.",
+          "arbzgDeviationWeeksUnit": "Wochen",
           "blockJarbschg": "Veröffentlichung von Schichten blockieren, die Jugendarbeitsschutzgrenzen verletzen",
           "blockJarbschgHelp": "Schichten für Mitarbeitende unter 18 Jahren können nicht veröffentlicht werden, solange sie gegen Grenzwerte des JArbSchG verstoßen, es sei denn, eine gesetzliche Ausnahme wird bestätigt. Die Zeiterfassung wird niemals blockiert.",
           "critical": "Kritisch ab",
@@ -1008,11 +1059,12 @@
       "breakRequired": "Pause erforderlich",
       "breakRule": "Pausenregel",
       "breakRules": "Pausenregeln",
+      "companyWeeklyLimit": "Wöchentliche Höchstarbeitszeit des Unternehmens",
+      "companyWeeklyLimitHint": "Optionale Unternehmensregel, keine gesetzliche Grenze. Leer lassen, um keine Wochengrenze festzulegen.",
       "hours": "Stunden",
       "longestMin": "längste Min.",
       "maxDaily": "Max. täglich",
       "maxUninterrupted": "Max. ununterbrochen",
-      "maxWeekly": "Max. wöchentlich",
       "minPerSplit": "Min. jeweils",
       "minRestPeriod": "Mindestruhezeit",
       "minRestPeriodError": "Muss größer als 0 und maximal 24 Stunden sein",
@@ -1213,11 +1265,11 @@
         "afterWorkingHours": "Nach der Arbeitszeit",
         "breakRequiredMinutes": "Erforderliche Pausenzeit (Minuten)",
         "breakRuleNumber": "Pausenregel {number}",
+        "companyWeeklyLimitHours": "Wöchentliche Höchstarbeitszeit des Unternehmens (Stunden)",
         "copyName": "{name} Kopie",
         "longestSplitMinutes": "Maximale Split-Dauer (Minuten)",
         "maxDailyHours": "Maximale tägliche Stunden",
         "maxUninterruptedHours": "Maximale ununterbrochene Stunden",
-        "maxWeeklyHours": "Maximale wöchentliche Stunden",
         "minSplitMinutes": "Minimale Split-Dauer (Minuten)",
         "nameRequired": "Namen eingeben",
         "removeBreakOptionNumber": "Option {option} der Pausenregel {rule} entfernen",
@@ -1228,6 +1280,7 @@
       "presetReviewError": "Voreinstellung konnte nicht gespeichert werden",
       "presets": {
         "breakSummary": "{breakDuration} nach {workDuration}",
+        "companyWeeklySummary": "Wöchentliche Höchstarbeitszeit des Unternehmens {duration}",
         "cycleSummary": "Zyklus {cycle}",
         "dailySummary": "Täglich {duration}",
         "failedToFetchPresets": "Voreinstellungen konnten nicht abgerufen werden",
@@ -1237,8 +1290,7 @@
         "presetCountry": "Land der Voreinstellung",
         "presetSource": "Vorlagenquelle",
         "searchPresets": "Vorlagen durchsuchen...",
-        "uninterruptedSummary": "Ununterbrochen {duration}",
-        "weeklySummary": "Wöchentlich {duration}"
+        "uninterruptedSummary": "Ununterbrochen {duration}"
       },
       "presetsLoadError": "Voreinstellungen konnten nicht geladen werden",
       "publishVersion": "Version veröffentlichen",
@@ -1302,6 +1354,7 @@
       "violationsLoadError": "Verstöße konnten nicht geladen werden",
       "violationType": {
         "breakRequired": "Erforderliche Pause fehlt",
+        "companyWeeklyLimit": "Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
         "jarbschgBreak": "Jugendarbeitsschutz: Vorgeschriebene Ruhepause fehlt",
         "jarbschgDailyMax": "Jugendarbeitsschutz: Tägliche Höchstarbeitszeit überschritten",
         "jarbschgDaysPerWeek": "Jugendarbeitsschutz: Maximale Arbeitstage überschritten",
@@ -1316,7 +1369,6 @@
         "jarbschgWeeklyMax": "Jugendarbeitsschutz: Wöchentliche Höchstarbeitszeit überschritten",
         "maxDaily": "Tagesmaximum überschritten",
         "maxUninterrupted": "Ununterbrochenes Maximum überschritten",
-        "maxWeekly": "Wochenmaximum überschritten",
         "scheduleDeviation": "Planabweichung"
       },
       "weeklyHours": "Wochenstunden",

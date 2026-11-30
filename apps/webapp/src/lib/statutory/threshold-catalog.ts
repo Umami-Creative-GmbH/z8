@@ -13,6 +13,7 @@ export const statutoryDomains = [
 	"youth_protection",
 	"apprenticeship",
 	"sunday_holiday_rest",
+	"arbzg_working_time",
 ] as const;
 export type StatutoryDomain = (typeof statutoryDomains)[number];
 
@@ -63,6 +64,12 @@ export const statutoryThresholdCatalog = {
 	de_arbzg_sunday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
 	de_arbzg_holiday_replacement_window_days: { domain: "sunday_holiday_rest", unit: "days" },
 	de_arbzg_min_daily_rest_minutes: { domain: "sunday_holiday_rest", unit: "minutes" },
+	/** § 3 Satz 2 ArbZG: the average a Werktag may not exceed over the averaging window. */
+	de_arbzg_average_daily_minutes: { domain: "arbzg_working_time", unit: "minutes" },
+	/** § 3 Satz 2 ArbZG: the standard averaging window, in whole weeks (24). */
+	de_arbzg_average_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
+	/** § 6 Abs. 2 ArbZG: the averaging window of night workers, in whole weeks (4). */
+	de_arbzg_night_worker_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

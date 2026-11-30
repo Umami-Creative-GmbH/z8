@@ -84,6 +84,7 @@ import {
 	validateCustomDaysGrid,
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
+import { NightWorkerNote } from "./night-worker-note";
 import {
 	onCallFrameSubmission,
 	type OnCallFrameDraftRow,
@@ -108,6 +109,7 @@ interface ChangePanelFormValues {
 	currency: string;
 	employmentProfile: EmploymentProfile;
 	arbzgScope: ArbzgScope;
+	arbzgNightWorker: boolean;
 	onCallHoursKind: OnCallHoursKind;
 	onCallWeeklyHours: string;
 	onCallDailyMinutes: string;
@@ -157,6 +159,7 @@ function buildChangePayload(
 		currency: values.currency.trim() || "EUR",
 		employmentProfile: values.employmentProfile,
 		arbzgScope: values.arbzgScope,
+		arbzgNightWorker: values.arbzgNightWorker,
 		onCallHoursKind: isOnCall ? values.onCallHoursKind : null,
 		onCallWeeklyMinutes,
 		onCallDailyMinutes,
@@ -214,6 +217,7 @@ function buildPrefilledValues(
 		currency: effective?.currency ?? "EUR",
 		employmentProfile: effective?.employmentProfile ?? "regular",
 		arbzgScope: effective?.arbzgScope ?? "standard",
+		arbzgNightWorker: effective?.arbzgNightWorker ?? false,
 		onCallHoursKind: effective?.onCallTerms?.hoursKind ?? "exact",
 		onCallWeeklyHours: integerMinutesToHoursInput(effective?.onCallTerms?.weeklyMinutes ?? 1200),
 		onCallDailyMinutes:
@@ -415,6 +419,12 @@ export function EmployeeContractTab({
 					key: "arbzgScope",
 					label: t("settings.contracts.fields.arbzgScope", "ArbZG scope"),
 					value: labels.arbzgScope(effective.arbzgScope),
+					source: "employee_term",
+				},
+				{
+					key: "arbzgNightWorker",
+					label: t("settings.contracts.fields.arbzgNightWorker", "Night worker"),
+					value: labels.arbzgNightWorker(effective.arbzgNightWorker),
 					source: "employee_term",
 				},
 			]
@@ -1431,6 +1441,32 @@ function EmployeeContractChangeForm({
 								</SelectContent>
 							</Select>
 							<ExecutiveExemptNote id="emp-contract-arbzg-hint" />
+						</div>
+					)}
+				</form.Field>
+
+				<form.Field name="arbzgNightWorker">
+					{(field) => (
+						<div className="space-y-1.5">
+							<Label htmlFor="emp-contract-night-worker">
+								{t("settings.contracts.fields.arbzgNightWorker", "Night worker")}
+							</Label>
+							<Select
+								value={field.state.value ? "yes" : "no"}
+								onValueChange={(v) => field.handleChange(v === "yes")}
+							>
+								<SelectTrigger
+									id="emp-contract-night-worker"
+									aria-describedby="emp-contract-night-worker-hint"
+								>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="no">{labels.arbzgNightWorker(false)}</SelectItem>
+									<SelectItem value="yes">{labels.arbzgNightWorker(true)}</SelectItem>
+								</SelectContent>
+							</Select>
+							<NightWorkerNote id="emp-contract-night-worker-hint" />
 						</div>
 					)}
 				</form.Field>

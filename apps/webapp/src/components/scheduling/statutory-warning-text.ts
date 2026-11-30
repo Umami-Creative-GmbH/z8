@@ -37,6 +37,11 @@ export function statutoryDomainLabel(domain: StatutoryDomain, t: Translate): str
 				"scheduling:scheduling.statutory.domain.sundayHolidayRest",
 				"Sunday and holiday rest (§ 11 ArbZG)",
 			);
+		case "arbzg_working_time":
+			return t(
+				"scheduling:scheduling.statutory.domain.arbzgWorkingTime",
+				"Working-time average (§ 3 ArbZG)",
+			);
 	}
 }
 

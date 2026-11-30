@@ -71,6 +71,7 @@ export type OrganizationSubject =
 	| "TravelExpenseFinance" // Travel expense finance queue, exports and settlement
 	| "DrivingAuthorization" // Explicit minimal operational driving view
 	| "PositionStamp" // Position stamps (#831): granted explicitly, never by a role; see position-capture/viewer.ts
+	| "SevereDisabilityStatus" // Severe disability periods (#2138): owners, admins and custom roles, never managers
 	| "DemoData"; // Demo data management
 
 /**
@@ -233,6 +234,7 @@ export type SubjectTypeMap = {
 	TravelExpenseFinance: OrgScopedSubject;
 	DrivingAuthorization: OrgScopedSubject;
 	PositionStamp: OrgScopedSubject;
+	SevereDisabilityStatus: OrgScopedSubject;
 	DemoData: OrgScopedSubject;
 
 	// Workforce subjects

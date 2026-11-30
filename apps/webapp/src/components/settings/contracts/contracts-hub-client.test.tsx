@@ -77,6 +77,10 @@ vi.mock("./working-student-reviews-section", () => ({
 	WorkingStudentReviewsSection: () => null,
 }));
 
+vi.mock("./arbzg-working-time-reviews-section", () => ({
+	ArbzgWorkingTimeReviewsSection: () => null,
+}));
+
 vi.mock("./statutory-monitor-findings-section", () => ({
 	StatutoryMonitorFindingsSection: () => null,
 }));

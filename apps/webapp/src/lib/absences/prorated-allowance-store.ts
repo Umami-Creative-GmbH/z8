@@ -7,7 +7,8 @@ import {
 	employeeEmploymentPeriod,
 	employeeVacationAllowance,
 } from "@/db/schema";
-import { dateFromInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { birthdayCalendarDate } from "@/lib/organization/employee-birthday";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	type AbsenceDaysDatabase,
@@ -87,6 +88,8 @@ export interface EmployeeEmployments {
 	 * employee day is outside vacation (`outsideVacationInYear`).
 	 */
 	wasContractor: boolean;
+	/** The recorded birthday, for the youth minimum (#2135); null when not recorded. */
+	birthday: PlainDate | null;
 }
 
 /**
@@ -121,6 +124,7 @@ export async function loadEmployeeEmployments(
 			startDate: employee.startDate,
 			endDate: employee.endDate,
 			engagementKind: employee.engagementKind,
+			birthday: employee.birthday,
 		})
 		.from(employee)
 		.where(
@@ -187,6 +191,8 @@ export async function loadEmployeeEmployments(
 					employments: onlyContractor ? [] : employmentsOf(row, employeePeriods),
 					wasContractor:
 						onlyContractor || employeePeriods.length < allPeriods.length,
+					// Birthdays are stored as UTC midnight of the calendar date.
+					birthday: row.birthday ? birthdayCalendarDate(row.birthday) : null,
 				},
 			];
 		}),
@@ -237,6 +243,8 @@ export async function loadProratedVacationAllowances(
 		policies?: ReadonlyMap<string, ProrationPolicy>;
 		overrides?: Map<string, EmployeeVacationOverride>;
 		employeeEmploymentStartDateOverrides?: ReadonlyMap<string, string>;
+		/** The date an accrual policy's statutory floor is entitled on (#2136); the year's end when absent. */
+		asOf?: PlainDate;
 	},
 ): Promise<Map<string, ProratedAllowance>> {
 	const employeeIds = [...new Set(input.employeeIds)];
@@ -301,7 +309,9 @@ export async function loadProratedVacationAllowances(
 				customAnnualDays: overrides.get(employeeId)?.customAnnualDays ?? null,
 				employments: employee.employments,
 				wasContractor: employee.wasContractor,
+				birthday: employee.birthday,
 				year,
+				...(input.asOf ? { asOf: input.asOf } : {}),
 			}),
 		);
 	}

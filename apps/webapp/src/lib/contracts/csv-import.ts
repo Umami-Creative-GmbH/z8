@@ -829,6 +829,20 @@ export async function previewCsvContractImport(
 		);
 		if (arbzgScope !== undefined) changes.arbzgScope = arbzgScope;
 
+		if (v.arbzg_night_worker) {
+			try {
+				const nightWorker = parseCsvBoolean(v.arbzg_night_worker);
+				if (nightWorker !== null) changes.arbzgNightWorker = nightWorker;
+			} catch {
+				pushDiagnostic(
+					errorDetails,
+					"invalid_boolean",
+					`Invalid arbzg_night_worker "${v.arbzg_night_worker}".`,
+					{ field: "arbzg_night_worker", value: v.arbzg_night_worker },
+				);
+			}
+		}
+
 		const onCallHoursKind = parseEnumCell(
 			v.on_call_hours_kind,
 			VALID_ON_CALL_HOURS_KINDS,
@@ -1085,6 +1099,15 @@ export async function previewCsvContractImport(
 			}
 			if (row.changes.arbzgScope !== undefined && row.changes.arbzgScope !== current.arbzgScope) {
 				previewDiff.arbzgScope = { before: current.arbzgScope, after: row.changes.arbzgScope };
+			}
+			if (
+				row.changes.arbzgNightWorker !== undefined &&
+				row.changes.arbzgNightWorker !== current.arbzgNightWorker
+			) {
+				previewDiff.arbzgNightWorker = {
+					before: current.arbzgNightWorker,
+					after: row.changes.arbzgNightWorker,
+				};
 			}
 		}
 

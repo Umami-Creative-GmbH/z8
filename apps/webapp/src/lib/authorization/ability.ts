@@ -96,6 +96,7 @@ export function defineAbilityFor(principal: PrincipalContext): AppAbility {
 			can(["read", "export", "configure"], "WorksCouncil");
 			can(["read", "export", "settle"], "TravelExpenseFinance");
 			can("manage", "DemoData");
+			can("manage", "SevereDisabilityStatus");
 			// Closed months (#762): only owners reopen by default.
 			can(["close", "reopen"], "PayrollPeriod");
 		}
@@ -122,6 +123,7 @@ export function defineAbilityFor(principal: PrincipalContext): AppAbility {
 			can(["read", "export", "configure"], "WorksCouncil");
 			can(["read", "export", "settle"], "TravelExpenseFinance");
 			can("manage", "DemoData");
+			can("manage", "SevereDisabilityStatus");
 			can("close", "PayrollPeriod");
 		}
 

@@ -144,12 +144,15 @@ describe("versioned work policy writers & serialized location archival (PostgreS
 		await addWorkPolicyWriterColumns(pre0326Pool);
 		await addWorkPolicyWriterColumns(siblingPool);
 		// The writers under test read and copy whole `employee_employment_history` rows, so the
-		// parked sibling also needs the terms columns later migrations add to that table (#2132).
-		for (const statement of readFileSync(
-			path.join(migrationsFolder, "0365_on_call_frame.sql"),
-			"utf8",
-		).split("--> statement-breakpoint")) {
-			await siblingPool.query(statement);
+		// parked sibling also needs the terms columns later migrations add to that table (#2132, #2129).
+		for (const migration of ["0365_on_call_frame.sql", "0367_arbzg_night_worker.sql"]) {
+			for (const statement of readFileSync(path.join(migrationsFolder, migration), "utf8").split(
+				"--> statement-breakpoint",
+			)) {
+				// Not the statutory baseline rows, which need a transaction-local setting.
+				if (/statutory_(threshold|baseline)/.test(statement)) continue;
+				await siblingPool.query(statement);
+			}
 		}
 	});
 

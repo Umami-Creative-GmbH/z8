@@ -14,6 +14,8 @@ import {
 	loadEmployeeEmployments,
 	loadEmployeeVacationOverrides,
 } from "@/lib/absences/prorated-allowance-store";
+import type { AdditionalLeave } from "@/lib/absences/severe-disability/additional-leave";
+import { additionalLeaveView } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalanceConfiguration } from "@/lib/absences/types";
 import { getVacationSummary } from "@/lib/absences/vacation.service";
 import {
@@ -210,24 +212,36 @@ export async function generateExpirationReport(
 }
 
 /**
- * Generate accrual projection report for an employee
+ * The accrual projection report for an employee. A policy gap or conflict remains visible to
+ * callers that display projection availability.
  */
-export async function generateAccrualProjection(
-	employeeId: string,
-	year: number,
-	organizationId: string,
-): Promise<AccrualProjection[]> {
-	return (await generateAccrualProjectionResult(employeeId, year, organizationId)).projections;
-}
-
-/** A policy gap or conflict remains visible to callers that display projection availability. */
 export async function generateAccrualProjectionResult(
 	employeeId: string,
 	year: number,
 	organizationId: string,
+	options: {
+		/**
+		 * The viewer is the employee or holds the severe disability permission
+		 * (`additionalLeaveVisibility`, #2139): they get the monthly rows with the policy's accrued
+		 * figures, and the additional leave for severe disability on its own. Anyone else gets the
+		 * year-end totals only, for every employee alike: a monthly series would show the month
+		 * the additional leave starts to count as a step of its own.
+		 */
+		seesComponents?: boolean;
+		/**
+		 * The viewer holds the severe disability permission (`additionalLeaveVisibility`): beside
+		 * the components they also read the days HR stated were already granted (#2140).
+		 */
+		seesAlreadyGrantedAmount?: boolean;
+	} = {},
 ): Promise<{
 	configuration: VacationBalanceConfiguration | null;
+	/** The monthly rows; only with `seesComponents`, otherwise empty. */
 	projections: AccrualProjection[];
+	/** The projected used days and balance at the end of the year, for every viewer. */
+	yearEnd?: Pick<AccrualProjection, "projectedUsed" | "projectedBalance">;
+	/** Only with `seesComponents`, when the employee has additional leave for severe disability. */
+	additionalLeave?: AdditionalLeave;
 }> {
 	const org = await db.query.organization.findFirst({
 		where: eq(organization.id, organizationId),
@@ -241,10 +255,17 @@ export async function generateAccrualProjectionResult(
 	});
 	const configuration = result.configurations.get(employeeId) ?? null;
 	const policy = result.policies.get(employeeId);
+	const additionalLeave = result.additionalLeave.get(employeeId);
+	const sees = options.seesComponents === true;
 	const balance = result.balances.get(employeeId);
 	if (!policy || !balance) return { configuration, projections: [] };
 
 	const accrual = isAccrualPolicy(policy);
+	// The read-time additional leave (#2139): never in the policy's accrual, counted once in the
+	// projected balance from the month of its first qualifying date (an October hire: October).
+	const additionalDays = additionalLeave?.days ?? 0;
+	const firstQualifying = additionalLeave?.qualifyingDates[0]?.startDate;
+	const additionalMonth = firstQualifying ? Temporal.PlainDate.from(firstQualifying).month : 13;
 	const [employments, overrides] = accrual
 		? await Promise.all([
 				configuration?.status === "resolved"
@@ -299,16 +320,38 @@ export async function generateAccrualProjectionResult(
 		} else if (month === policy.accrualStartMonth) {
 			cumulativeAccrued = annualDays;
 		}
+		// An annual allowance's additional leave comes with the allowance, never before it.
+		const credited =
+			month >= additionalMonth &&
+			(accrual || (policy.accrualStartMonth !== null && month >= policy.accrualStartMonth));
+		const additional = credited ? additionalDays : 0;
 		projections.push({
 			month,
 			monthName: monthStart.toLocaleString("en-US", { month: "long" }),
 			accrued,
 			cumulativeAccrued: Math.round(cumulativeAccrued * 10) / 10,
 			projectedUsed: Math.round(projectedUsed * 10) / 10,
-			projectedBalance: Math.round((cumulativeAccrued - projectedUsed) * 10) / 10,
+			projectedBalance: Math.round((cumulativeAccrued + additional - projectedUsed) * 10) / 10,
 		});
 	}
-	return { configuration, projections };
+	const december = projections.at(-1);
+	const yearEnd = december
+		? { projectedUsed: december.projectedUsed, projectedBalance: december.projectedBalance }
+		: undefined;
+	if (!sees) return { configuration, projections: [], ...(yearEnd ? { yearEnd } : {}) };
+	return {
+		configuration,
+		projections,
+		...(yearEnd ? { yearEnd } : {}),
+		// The days HR stated were already granted only for a permission holder (#2140).
+		...(additionalLeave
+			? {
+					additionalLeave: additionalLeaveView(additionalLeave, {
+						seesAlreadyGrantedAmount: options.seesAlreadyGrantedAmount === true,
+					}),
+				}
+			: {}),
+	};
 }
 
 function formatReportGeneratedTimestamp(instant = systemClock.nowInstant()): string {

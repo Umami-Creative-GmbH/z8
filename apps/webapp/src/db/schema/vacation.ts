@@ -360,6 +360,11 @@ export const vacationEarningYearLeave = pgTable(
 		 * year-end carried into this row (migration 0354). Never debited or forfeited.
 		 */
 		undatedDays: decimal("undated_days").default("0").notNull(),
+		/**
+		 * Of `undatedDays`, restored § 208 days that never expire automatically, neither by a leave
+		 * notice nor by the 15-month rule (#2141, migration 0371).
+		 */
+		neverExpiringDays: decimal("never_expiring_days").default("0").notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 	},
 	(table) => [
@@ -401,6 +406,10 @@ export const vacationEarningYearLeave = pgTable(
 		check(
 			"vacation_earning_year_leave_undated_check",
 			sql`${table.undatedDays} >= 0 AND ${table.undatedDays} <= ${table.days}`,
+		),
+		check(
+			"vacation_earning_year_leave_never_expiring_check",
+			sql`${table.neverExpiringDays} >= 0 AND ${table.neverExpiringDays} <= ${table.undatedDays}`,
 		),
 	],
 );
