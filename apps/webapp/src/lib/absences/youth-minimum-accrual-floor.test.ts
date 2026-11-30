@@ -484,4 +484,127 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 		// Underground mining's 2.5 days are a manual adjustment.
 		expect(balanceOf(allowance, 11.67, { manualDays: 2.5 }).totalDays).toBe(27.5);
 	});
+
+	describe("rate slices of the year", () => {
+		/** A 2026 rate slice on a 20-day policy; German-designated unless `german` is false. */
+		const slice = (
+			startDate: string,
+			endDate: string,
+			options: { workingDaysPerWeek?: number; german?: boolean } = {},
+		): AllowanceRate => ({
+			...germanYear(),
+			startDate,
+			endDate,
+			workingDaysPerWeek: options.workingDaysPerWeek ?? 5,
+			germanStatutoryEntitlement: options.german ?? true,
+		});
+		const allowanceWith = (input: {
+			birthday: string;
+			employments: EmploymentStint[];
+			rates: AllowanceRate[];
+			asOf?: string;
+		}) =>
+			resolveVacationAllowance({
+				policy: { ...policy(), allowanceRates: input.rates },
+				employments: input.employments,
+				birthday: parsePlainDate(input.birthday),
+				year: 2026,
+				...(input.asOf ? { asOf: parsePlainDate(input.asOf) } : {}),
+			});
+		let t: Parameters<typeof explainVacationAllowance>[0]["t"];
+		beforeAll(async () => {
+			const tolgee = createTestTolgee("en");
+			await tolgee.run();
+			t = (key, fallback, params) => tolgee.t(key, fallback, params);
+		});
+		const explain = (balance: ReturnType<typeof balanceOf>) =>
+			balance.allowance
+				? explainVacationAllowance({ allowance: balance.allowance, year: 2026, locale: "en-GB", t })
+				: null;
+
+		it("keeps a continuous designation whole across a working-week change", () => {
+			// 5 days a week to June, 4 from July: 20 × ½ + 16 × ½ = 18, all of it from 1 January.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01")],
+				rates: [
+					slice("2026-01-01", "2026-06-30"),
+					slice("2026-07-01", "2026-12-31", { workingDaysPerWeek: 4 }),
+				],
+				asOf: "2026-01-15",
+			});
+			expect(allowance.accrualFloorDays).toBe(18);
+		});
+
+		it("keeps a continuous designation whole across a switch between German policies", () => {
+			const allowance = allowanceWith({
+				birthday: "2010-06-01",
+				employments: [stint("2020-01-01")],
+				rates: [slice("2026-01-01", "2026-06-30"), slice("2026-07-01", "2026-12-31")],
+				asOf: "2026-01-15",
+			});
+			expect(allowance.accrualFloorDays).toBe(25);
+		});
+
+		it("credits each employment month from its own dates", () => {
+			// Hired 15 January on a 3-day week, German-designated through 14 February only: the
+			// first month earns 12/12 = 1, the second nothing.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2026-01-15")],
+				rates: [
+					slice("2026-01-01", "2026-02-14", { workingDaysPerWeek: 3 }),
+					slice("2026-02-15", "2026-12-31", { workingDaysPerWeek: 3, german: false }),
+				],
+				asOf: "2026-03-14",
+			});
+			expect(allowance.accrualFloorDays).toBe(1);
+		});
+
+		it("explains only the German-designated dates that have begun", () => {
+			// German-designated January to March and October to December, read in April: 20 × 3/12.
+			const adult = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01")],
+				rates: [
+					slice("2026-01-01", "2026-03-31"),
+					slice("2026-04-01", "2026-09-30", { german: false }),
+					slice("2026-10-01", "2026-12-31"),
+				],
+				asOf: "2026-04-15",
+			});
+			expect(adult.accrualFloorDays).toBe(5);
+			expect(explain(balanceOf(adult, 2))).toBe(
+				"5 days instead of the 2 days accrued: the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates 1 Jan 2026 to 31 Mar 2026: 5 days",
+			);
+			// January to March and July to December, read on 1 February: 25 × 3/12 = 6.25.
+			const minor = allowanceWith({
+				birthday: "2010-06-01",
+				employments: [stint("2020-01-01")],
+				rates: [
+					slice("2026-01-01", "2026-03-31"),
+					slice("2026-04-01", "2026-06-30", { german: false }),
+					slice("2026-07-01", "2026-12-31"),
+				],
+				asOf: "2026-02-01",
+			});
+			expect(minor.accrualFloorDays).toBe(6.25);
+			expect(explain(balanceOf(minor, 1.67))).toBe(
+				"6.25 days instead of the 1.67 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week from 1 Jan 2026 to 31 Mar 2026 = 6.25 days",
+			);
+		});
+
+		it("does not call a floor that reaches the full minimum a share of the months", () => {
+			// Leaves 31 March (3 months, 5 days), rehired 1 June and floor-eligible (20): capped at 20.
+			const allowance = allowanceWith({
+				birthday: "1990-01-01",
+				employments: [stint("2020-01-01", "2026-03-31"), stint("2026-06-01")],
+				rates: [slice("2026-01-01", "2026-12-31")],
+			});
+			expect(allowance.accrualFloorDays).toBe(20);
+			expect(explain(balanceOf(allowance, 15))).toBe(
+				"20 days instead of the 15 days accrued: the policy's statutory minimum (§ 3 BUrlG): 20 days",
+			);
+		});
+	});
 });

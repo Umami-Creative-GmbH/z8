@@ -237,10 +237,15 @@ export interface ProratedAllowance {
 export interface AccrualFloorBasis {
 	/** Employment proration reduced it: an employment owed only its full employment months. */
 	prorated: boolean;
-	/** The German-designated employed dates when they are not all of them; null when they are. */
+	/**
+	 * The German-designated employed dates begun by the read date when they are not all of the
+	 * employed dates; null when they are.
+	 */
 	germanPeriods: Array<{ startDate: string; endDate: string }> | null;
-	/** The effective statutory minimum over the German-designated dates, before proration. */
+	/** The effective statutory minimum over those dates, before proration. */
 	germanDays: number;
+	/** The youth minimum over those dates when it is the binding minimum; otherwise null. */
+	youth: YouthMinimum | null;
 }
 
 /** An `employee_employment_period` row. */
@@ -554,18 +559,19 @@ function accrualFloor(context: {
 	// German statutory entitlement only (#2057, behind the rollout gate); adults included.
 	if (yearRate.germanMinimum <= 0) return null;
 	const asOf = input.asOf ?? yearEnd;
-	// A designation that starts after `asOf` has credited nothing yet.
-	const begun = rates.map((rate) =>
-		rate.germanStatutoryEntitlement && comparePlainDates(parsePlainDate(rate.startDate), asOf) > 0
-			? { ...rate, germanStatutoryEntitlement: false }
-			: rate,
-	);
+	const begun = begunGermanRates(rates, asOf);
+	// The explanation names what the floor credits: only the designations begun by `asOf`.
+	const begunYear = averageRate(begun, employedDates, youthWerktage);
+	const yearMinimum = begunYear.germanMinimum;
 	const basis = (prorated: boolean): AccrualFloorBasis => ({
 		prorated,
-		germanPeriods: germanDatesOf(rates, employedDates),
-		germanDays: yearRate.germanMinimum,
+		germanPeriods: germanDatesOf(begun, employedDates),
+		germanDays: yearMinimum,
+		youth:
+			begunYear.youthRaisesMinimum && begunYear.statutoryMinimum?.youth
+				? begunYear.statutoryMinimum.youth
+				: null,
 	});
-	const yearMinimum = averageRate(begun, employedDates, youthWerktage).germanMinimum;
 	if (inYear.some((employment) => employment.startDate === null))
 		return { days: yearMinimum, basis: basis(false) };
 
@@ -603,14 +609,22 @@ function accrualFloor(context: {
 			countFrom,
 			comparePlainDates(asOf, countTo) < 0 ? asOf : countTo,
 		);
-		if (months === 0) return { combinedDays: 0, roundUp: false, fullMinimum: null, prorated: true };
-		const monthsRate = averageRate(
-			begun,
-			[[countFrom, employmentMonthEnd(countFrom, months)]],
-			youthWerktage,
-		);
-		const share = (monthsRate.germanMinimumRaw * months) / MONTHS_PER_YEAR;
-		const roundUp = monthsRate.youthRaisesMinimum;
+		// Each month earns 1/12 of the German-designated minimum of its own dates; the shares are
+		// summed at full precision and rounded once below.
+		let share = 0;
+		let roundUp = false;
+		for (let month = 1; month <= months; month++) {
+			const monthFrom =
+				month === 1 ? countFrom : employmentMonthEnd(countFrom, month - 1).add({ days: 1 });
+			const monthRate = averageRate(
+				begun,
+				[[monthFrom, employmentMonthEnd(countFrom, month)]],
+				youthWerktage,
+			);
+			share += monthRate.germanMinimumRaw / MONTHS_PER_YEAR;
+			roundUp ||= monthRate.youthRaisesMinimum;
+		}
+		if (share === 0) return { combinedDays: 0, roundUp: false, fullMinimum: null, prorated: true };
 		const halfDayRounded = share - Math.floor(share) >= HALF_DAY - 1e-9;
 		return {
 			// Unrounded until the year's sum where the youth minimum raises it, as in proration.
@@ -626,10 +640,31 @@ function accrualFloor(context: {
 		yearMinimum,
 		...shares.flatMap((share) => (share.fullMinimum === null ? [] : [share.fullMinimum])),
 	);
-	return {
-		days: Math.min(sum, cap),
-		basis: basis(shares.some((share) => share.prorated)),
-	};
+	const days = Math.min(sum, cap);
+	// Only a floor below the full minimum is a share of the employment months.
+	return { days, basis: basis(shares.some((share) => share.prorated) && days < cap) };
+}
+
+/**
+ * The rates with a German designation that starts after `asOf` cleared: it credits nothing yet.
+ * Contiguous German-designated rates are one designation, however their working weeks or
+ * policies change, so the read date is checked against the start of each contiguous span.
+ */
+function begunGermanRates(rates: readonly AllowanceRate[], asOf: PlainDate): AllowanceRate[] {
+	const sorted = rates.toSorted((left, right) => left.startDate.localeCompare(right.startDate));
+	let spanStart: string | null = null;
+	let previous: AllowanceRate | null = null;
+	return sorted.map((rate) => {
+		const continues =
+			rate.germanStatutoryEntitlement &&
+			previous?.germanStatutoryEntitlement &&
+			parsePlainDate(previous.endDate).add({ days: 1 }).toString() === rate.startDate;
+		spanStart = rate.germanStatutoryEntitlement ? (continues ? spanStart : rate.startDate) : null;
+		previous = rate;
+		return spanStart !== null && comparePlainDates(parsePlainDate(spanStart), asOf) > 0
+			? { ...rate, germanStatutoryEntitlement: false }
+			: rate;
+	});
 }
 
 /**

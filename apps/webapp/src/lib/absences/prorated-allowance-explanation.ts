@@ -39,11 +39,15 @@ export function explainVacationAllowance(input: {
 		: null;
 	const youth = allowance.statutoryMinimum?.youth;
 	// The statutory minimum raised an accrual policy's monthly accrual (#2136): the youth minimum
-	// where it is the larger, otherwise the policy's statutory minimum.
+	// where it is the larger, otherwise the policy's statutory minimum, both over the German
+	// designations the floor credits by the read date.
 	const effective = allowance.statutoryMinimum;
 	if (allowance.accrualFloorDays !== undefined && allowance.accrualFloorRaisedFrom !== undefined) {
-		const youthBinds = youth != null && effective != null && effective.days > effective.policyDays;
 		const floorBasis = allowance.accrualFloorBasis;
+		const floorYouth = floorBasis ? floorBasis.youth : youth;
+		const youthBinds = floorBasis
+			? floorBasis.youth !== null
+			: youth != null && effective != null && effective.days > effective.policyDays;
 		// A year only partly German-designated names those dates; the youth minimum dates its own.
 		const germanPeriods = floorBasis?.germanPeriods;
 		const policyMinimum = germanPeriods
@@ -75,7 +79,8 @@ export function explainVacationAllowance(input: {
 			floor: allowance.accrualFloorDays,
 			accrued: allowance.accrualFloorRaisedFrom,
 			prorated: floorBasis?.prorated ?? false,
-			basis: youth && youthBinds ? explainYouthMinimum(youth, input.locale, t) : policyMinimum,
+			basis:
+				floorYouth && youthBinds ? explainYouthMinimum(floorYouth, input.locale, t) : policyMinimum,
 			t,
 		});
 	}

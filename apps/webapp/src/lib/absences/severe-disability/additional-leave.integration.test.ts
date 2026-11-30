@@ -275,9 +275,11 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 			);
 		expect(rows.map((row) => row.days)).toEqual(["2.00", "2.00", "2.00"]);
 		const result = await balancesOf();
+		// The German policy's statutory floor (#2136) raises the 6 days posted to 20, derived on
+		// read; the 5 days of additional leave come on top of it, once.
 		expect(result.balances.get(worker.employeeId)).toMatchObject({
-			allowanceDays: 0,
-			totalDays: 11,
+			allowanceDays: 14,
+			totalDays: 25,
 		});
 		expect(result.adjustments.get(worker.employeeId)).toMatchObject({ manual: 0, accrual: 6 });
 	});
@@ -631,7 +633,8 @@ describe("additional leave for severe disability in the vacation balance (#2139)
 		});
 		if (!managed.success) throw new Error(managed.error);
 		if (!summary.success) throw new Error(summary.error);
-		expect(managed.data.balance).toMatchObject({ totalsOnly: true, totalDays: 11 });
+		// The statutory floor (#2136) of 20 plus 5 days of additional leave.
+		expect(managed.data.balance).toMatchObject({ totalsOnly: true, totalDays: 25 });
 		expect(summary.data).toMatchObject({ manual: 0, accrual: null });
 		expectTotalsOnly({ managed, summary });
 
