@@ -1,9 +1,9 @@
 # Statutory Compliance
 
 Monitors German statutory employment limits (Minijob, short-term employment, working students,
-§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release) against recorded work
-and planned shifts. Advisory: it warns and documents decisions; it never blocks clocking, changes
-contracts or touches payroll.
+§ 12 TzBfG on-call work, JArbSchG youth protection, BBiG apprentice release) and the § 3 ArbZG
+working-time average against recorded work and, except for that average, planned shifts. Advisory:
+it warns and documents decisions; it never blocks clocking, changes contracts or touches payroll.
 
 ## Language
 
@@ -40,12 +40,15 @@ allocated to employee-local days by the payroll credit rule at each clock-in's s
 compared with `480 × eligible Werktage`, unrounded; only a greater total is a finding, always
 critical, never in warning tiers. A Werktag is Monday to Saturday, free Saturdays included, minus
 assigned public holidays; work on Sundays and holidays still counts. Days outside an employee stint,
-outside the ArbZG (executive exempt, a minor) and approved full-day absences without work are
-neutral: in neither total; a half day off still counts as a Werktag. A week whose window starts
-before the employment is **insufficient history**, not judged; an employee whose recorded work the
-payroll credit rule cannot allocate (stored minutes that disagree with the interval) gets
-**unresolvable records** for each week, not judged, while the rest of the roster still is. The week's last employee day decides whether the ArbZG applies; contractors and minors are
-never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
+outside the ArbZG (executive exempt, a minor) and approved full-day absences, work on them included,
+are neutral: in neither total; a half day off still counts as a Werktag, its work included. A week
+whose window starts before the employment is **insufficient history**, not judged. Otherwise a week
+whose window counts a day with recorded work the payroll credit rule cannot allocate (stored minutes
+that disagree with the interval) is **unresolvable records**, not judged either; a record on neutral
+days only does not block it, and the employee's other weeks and the rest of the roster are still
+judged. Reviews & Conflicts names the employees and weeks left unjudged by such records beside the
+findings; they are no finding and not in the review inbox's counts. The week's last employee day
+decides whether the ArbZG applies; contractors and minors are never judged. Advisory and acknowledgeable (`arbzg_working_time_average_review`); not part of
 clock-out. A rolling window can be stricter than the period an employer applies.
 _Avoid_: calling the 48-hour week a statutory weekly limit
 
@@ -113,7 +116,8 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, and the § 3 ArbZG working-time average,
+`arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
@@ -122,7 +126,8 @@ that can no longer be acknowledged never counts as stale). What needs review is 
 review list's decision; findings that cannot be acknowledged (Minijob tiers and rolling cap,
 short-term limits, JArbSchG hard limits, apprentice release conflicts) come from the monitors over
 the planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list
-covers the whole horizon (the Minijob list every month it touches), and one load evaluates each
+covers the whole horizon (the Minijob list every month it touches) except the working-time average's,
+which judges completed work only: the current week and the seven before it. One load evaluates each
 of the Minijob and JArbSchG/BBiG monitors once for both. The Command Center shows counts only and
 reads no names; an acknowledgement's history (who, when, reason, legal note, current /
 invalidated / no longer applies / earlier) is read per subject and never carries fingerprints.

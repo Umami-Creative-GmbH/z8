@@ -6,7 +6,7 @@ import { noInput, organizationAction } from "@/lib/organization-action/organizat
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
 	acknowledgeArbzgWorkingTimeFinding,
-	listArbzgWorkingTimeReviewItems,
+	listArbzgWorkingTimeReviews,
 } from "@/lib/statutory/arbzg-working-time/monitor";
 
 // § 3 ArbZG working-time average (#2128): reading the review list and acknowledging an exceeded
@@ -18,7 +18,7 @@ export const listArbzgWorkingTimeReviewsAction = organizationAction(
 	{ name: "contracts.listArbzgWorkingTimeReviews", requires: "orgAdmin", schema: noInput },
 	({ organizationId }) =>
 		storeStep("contracts.listArbzgWorkingTimeReviews", (db) =>
-			listArbzgWorkingTimeReviewItems(db, { organizationId, now: systemClock.nowInstant() }),
+			listArbzgWorkingTimeReviews(db, { organizationId, now: systemClock.nowInstant() }),
 		),
 );
 

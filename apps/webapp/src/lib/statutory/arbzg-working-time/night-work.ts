@@ -12,8 +12,10 @@
  * employment history; this only decides whether the window holds night work. Pure.
  */
 import {
+	earlierInstant,
 	type Instant,
 	instantFromDate,
+	laterInstant,
 	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
@@ -47,12 +49,8 @@ function overlapMinutes(
 	b: readonly [Instant, Instant],
 	c: readonly [Instant, Instant],
 ): number {
-	const start = [a[0], b[0], c[0]].reduce((x, y) =>
-		x.epochNanoseconds > y.epochNanoseconds ? x : y,
-	);
-	const end = [a[1], b[1], c[1]].reduce((x, y) =>
-		x.epochNanoseconds < y.epochNanoseconds ? x : y,
-	);
+	const start = laterInstant(laterInstant(a[0], b[0]), c[0]);
+	const end = earlierInstant(earlierInstant(a[1], b[1]), c[1]);
 	return start.epochNanoseconds < end.epochNanoseconds ? start.until(end).total("minutes") : 0;
 }
 

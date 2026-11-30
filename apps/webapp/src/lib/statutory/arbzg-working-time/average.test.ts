@@ -25,6 +25,7 @@ function window(pattern: DayPattern) {
 			publicHoliday: false,
 			approvedAbsence: "none",
 			workedMinutes: 0,
+			unresolvable: false,
 			...pattern(day),
 		});
 	}
@@ -126,7 +127,7 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 		expect(result).toMatchObject({ workedMinutes: 300, eligibleDays: 144 });
 	});
 
-	it("leaves full-day absences without work out of both totals", () => {
+	it("leaves approved full-day absences out of both totals", () => {
 		// Two weeks of vacation in a 10-hour weekday pattern: 22 working weeks remain.
 		const vacation = (date: Temporal.PlainDate) =>
 			date.toString() >= "2026-08-03" && date.toString() <= "2026-08-16";
@@ -140,15 +141,28 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 		expect(result).toMatchObject({ workedMinutes: 22 * 3_000, eligibleDays: 22 * 6 });
 	});
 
-	it("counts an absence day with completed work like any other day", () => {
-		for (const approvedAbsence of ["partial_day", "full_day"] as const) {
+	it("leaves an approved full-day absence out of both totals even with completed work", () => {
+		for (const workedMinutes of [5, 600]) {
 			const result = judge(
 				window((date) =>
-					date.toString() === "2026-11-23" ? { approvedAbsence, workedMinutes: 240 } : {},
+					date.toString() === "2026-11-23" ? { approvedAbsence: "full_day", workedMinutes } : {},
 				),
 			);
-			expect(result).toMatchObject({ workedMinutes: 240, eligibleDays: 144 });
+			expect(result).toMatchObject({ workedMinutes: 0, eligibleDays: 143, limitMinutes: 68_640 });
+			if (result.status !== "judged") throw new Error("judged");
+			expect(result.daysAboveAverage).toEqual([]);
 		}
+	});
+
+	it("counts a partial absence with completed work like any other day", () => {
+		const result = judge(
+			window((date) =>
+				date.toString() === "2026-11-23"
+					? { approvedAbsence: "partial_day", workedMinutes: 240 }
+					: {},
+			),
+		);
+		expect(result).toMatchObject({ workedMinutes: 240, eligibleDays: 144 });
 	});
 
 	it("counts a half-day absence without work as a Werktag with no worked minutes", () => {
@@ -198,5 +212,42 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 			windowStart: WINDOW_START,
 			windowEnd: WINDOW_END,
 		});
+	});
+
+	const broken =
+		(date: string, facts: Partial<ArbzgWorkingTimeDay> = {}): DayPattern =>
+		(day) =>
+			day.toString() === date ? { unresolvable: true, ...facts } : weekdays(600)(day);
+
+	it("does not judge a window that counts a day whose records cannot be allocated", () => {
+		expect(judge(window(broken("2026-11-26")))).toEqual({
+			status: "unresolvable_records",
+			subjectKey: "2026-W48",
+			rule: "standard",
+			windowWeeks: 24,
+			windowStart: WINDOW_START,
+			windowEnd: WINDOW_END,
+		});
+	});
+
+	it("reports insufficient history before unresolvable records", () => {
+		const days = window((date) => ({
+			...broken("2026-11-26")(date),
+			employed: date.toString() >= "2026-06-16",
+		}));
+		expect(judge(days)).toMatchObject({ status: "insufficient_history" });
+	});
+
+	it("judges a window whose unresolvable records lie on neutral days only", () => {
+		for (const neutral of [
+			{ approvedAbsence: "full_day" },
+			{ arbzgApplies: false },
+			{ employed: false },
+		] as const) {
+			expect(judge(window(broken("2026-11-26", neutral)))).toMatchObject({
+				status: "judged",
+				eligibleDays: 143,
+			});
+		}
 	});
 });

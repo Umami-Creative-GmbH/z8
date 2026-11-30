@@ -112,10 +112,6 @@ const PREFERENCE_REFUSALS = {
 	],
 } satisfies RefusalMessages<StatutoryPreferenceRefusal>;
 
-/** The statutory windows prefill a new deviation: § 3 (24 weeks) and § 6 Abs. 2 (4 weeks). */
-const STATUTORY_STANDARD_WINDOW_WEEKS = 24;
-const STATUTORY_NIGHT_WORKER_WINDOW_WEEKS = 4;
-
 /** Quarter hours from 00:00 to 24:00. */
 const QUARTER_HOURS = Array.from(
 	{ length: MINUTES_PER_DAY / WORKING_STUDENT_DAYTIME_STEP_MINUTES + 1 },
@@ -442,7 +438,22 @@ interface PreferencesFormValues {
 	arbzgDeviationNightWorkerWindowWeeks: number;
 }
 
-function preferencesFormValuesOf(preferences: StatutoryPreferences): PreferencesFormValues {
+/** The statutory baseline in effect today; NaN (an empty field) when none is. */
+function effectiveBaselineValue(
+	baselines: readonly StatutoryBaselineView[],
+	key: StatutoryThresholdKey,
+): number {
+	return (
+		baselines.find((baseline) => baseline.key === key && baseline.status === "current")?.value ??
+		Number.NaN
+	);
+}
+
+/** The effective statutory windows (§ 3, § 6 Abs. 2 ArbZG) prefill a new deviation. */
+function preferencesFormValuesOf(
+	preferences: StatutoryPreferences,
+	baselines: readonly StatutoryBaselineView[],
+): PreferencesFormValues {
 	const deviation = preferences.arbzgDeviation;
 	return {
 		warningThresholdPercent: preferences.warningThresholdPercent,
@@ -454,9 +465,11 @@ function preferencesFormValuesOf(preferences: StatutoryPreferences): Preferences
 		arbzgDeviationEnabled: deviation !== null,
 		arbzgDeviationAgreementReference: deviation?.agreementReference ?? "",
 		arbzgDeviationStandardWindowWeeks:
-			deviation?.standardWindowWeeks ?? STATUTORY_STANDARD_WINDOW_WEEKS,
+			deviation?.standardWindowWeeks ??
+			effectiveBaselineValue(baselines, "de_arbzg_average_window_weeks"),
 		arbzgDeviationNightWorkerWindowWeeks:
-			deviation?.nightWorkerWindowWeeks ?? STATUTORY_NIGHT_WORKER_WINDOW_WEEKS,
+			deviation?.nightWorkerWindowWeeks ??
+			effectiveBaselineValue(baselines, "de_arbzg_night_worker_window_weeks"),
 	};
 }
 
@@ -1080,14 +1093,15 @@ export function ContractsStatutoryTab({ organizationId }: ContractsStatutoryTabP
 	}
 
 	const { baselines, preferences } = overviewQuery.data;
+	const initialPreferences = preferencesFormValuesOf(preferences, baselines);
 
 	return (
 		<div className="space-y-6">
 			<PreferencesCard
 				// Remount after a save so the form starts from the stored values.
-				key={JSON.stringify(preferencesFormValuesOf(preferences))}
+				key={JSON.stringify(initialPreferences)}
 				organizationId={organizationId}
-				initial={preferencesFormValuesOf(preferences)}
+				initial={initialPreferences}
 			/>
 			{baselines.length === 0 ? (
 				<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">

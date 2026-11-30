@@ -13,7 +13,7 @@
  * timezone never moves work between days.
  */
 import { and, eq, gt, inArray, isNotNull, lt } from "drizzle-orm";
-import { employee, timeEntry, workPeriod } from "@/db/schema";
+import { timeEntry, workPeriod } from "@/db/schema";
 import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import {
@@ -27,7 +27,6 @@ import {
 import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import {
 	loadEmployeeTime,
 	loadEmploymentPeriodSnapshots,
@@ -47,7 +46,7 @@ import {
 } from "../acknowledgements";
 import type { ArbzgAveragingDeviation } from "../arbzg-deviation";
 import { employeeDisplayNames } from "../employee-display-names";
-import { loadEmployeeInOrganization } from "../employee-scope";
+import { loadCurrentRosterIds, loadEmployeeInOrganization } from "../employee-scope";
 import { employeeWorkRows } from "../employee-time";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
@@ -339,6 +338,7 @@ export async function evaluateArbzgWorkingTime(
 							? "partial_day"
 							: "full_day",
 				workedMinutes: worked.minutesByDate.get(date) ?? 0,
+				unresolvable: worked.unresolvableDates.has(date),
 			});
 		}
 
@@ -356,17 +356,6 @@ export async function evaluateArbzgWorkingTime(
 				hasNightWorkInWindow(employeePeriods, nightWindow),
 			);
 			if (!weekRule) continue;
-			// An unresolvable record (stored minutes that disagree with its interval) leaves only
-			// the weeks whose window holds it unjudged, never the employee's other weeks.
-			const window = arbzgWorkingTimeWindowOf({ ...weekRule, weekStart: week.monday });
-			if (
-				[...worked.unresolvableDates].some(
-					(date) => date >= window.windowStart && date <= window.windowEnd,
-				)
-			) {
-				results.push({ ...window, status: "unresolvable_records" });
-				continue;
-			}
 			const result = judgeArbzgWorkingTimeWindow({
 				weekStart: week.monday,
 				windowWeeks: weekRule.windowWeeks,
@@ -546,39 +535,48 @@ function findingOf(
 	};
 }
 
-/** The organization's current roster, read once. */
-async function currentRoster(db: Reader, organizationId: string, now: Instant): Promise<string[]> {
-	const rows = await db
-		.select({ id: employee.id })
-		.from(employee)
-		.where(onCurrentRoster(organizationId, employee, now));
-	return rows.map((row) => row.id);
-}
-
 export interface ArbzgWorkingTimeReviewItem {
 	readonly employeeName: string;
 	readonly finding: ArbzgWorkingTimeFinding;
 }
 
+/** An employee with reviewed weeks left unjudged as `unresolvable_records`. */
+export interface ArbzgWorkingTimeUnjudgedEmployee {
+	readonly employeeId: string;
+	readonly employeeName: string;
+	/** ISO weeks in date order, e.g. `2026-W48`. */
+	readonly weeks: readonly string[];
+}
+
+export interface ArbzgWorkingTimeReviews {
+	readonly items: readonly ArbzgWorkingTimeReviewItem[];
+	/** Not findings: what could not be judged until the recorded work is corrected. */
+	readonly unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[];
+}
+
+interface ArbzgWorkingTimeReviewRequest {
+	readonly organizationId: string;
+	readonly now: Instant;
+	/** False: leave names empty (counts only). */
+	readonly withNames?: boolean;
+	/** The organization's current roster, when the caller has read it already. */
+	readonly roster?: readonly string[];
+}
+
 /**
- * ArbZG working-time findings for Settings → Contracts → Reviews & Conflicts (org admins): the
- * current roster's current compliance week and the seven before it, with acknowledgement states,
- * the most recent first.
+ * ArbZG working-time reviews for Settings → Contracts → Reviews & Conflicts (org admins): the
+ * current roster's current compliance week and the seven before it. The findings come with
+ * acknowledgement states, the most recent first; beside them the employees and weeks that could not
+ * be judged because recorded work cannot be allocated to days, so no exceeded week vanishes silently.
  */
-export async function listArbzgWorkingTimeReviewItems(
+export async function listArbzgWorkingTimeReviews(
 	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly now: Instant;
-		/** False: leave names empty (counts only). */
-		readonly withNames?: boolean;
-		/** The organization's current roster, when the caller has read it already. */
-		readonly roster?: readonly string[];
-	},
-): Promise<ArbzgWorkingTimeReviewItem[]> {
+	input: ArbzgWorkingTimeReviewRequest,
+): Promise<ArbzgWorkingTimeReviews> {
 	const timezone = await loadOrganizationTimezone(db, input.organizationId);
 	const monday = mondayOf(plainDateAt(input.now, timezone));
-	const employeeIds = input.roster ?? (await currentRoster(db, input.organizationId, input.now));
+	const employeeIds =
+		input.roster ?? (await loadCurrentRosterIds(db, input.organizationId, input.now));
 	const evaluations = await evaluateArbzgWorkingTime(db, {
 		organizationId: input.organizationId,
 		employeeIds,
@@ -592,20 +590,38 @@ export async function listArbzgWorkingTimeReviewItems(
 		input.organizationId,
 		evaluations.flatMap((evaluation) => evaluation.findings),
 	);
-	if (findings.length === 0) return [];
+	const unjudged = evaluations.flatMap(({ employeeId, results }) => {
+		const weeks = results
+			.filter((result) => result.status === "unresolvable_records")
+			.map((result) => result.subjectKey);
+		return weeks.length > 0 ? [{ employeeId, weeks }] : [];
+	});
 	const names =
 		input.withNames === false
 			? new Map<string, string>()
 			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set(findings.map((finding) => finding.employeeId)),
+					...new Set([...findings, ...unjudged].map(({ employeeId }) => employeeId)),
 				]);
-	return findings
-		.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-		.sort(
-			(a, b) =>
-				b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
-				a.employeeName.localeCompare(b.employeeName),
-		);
+	return {
+		items: findings
+			.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
+			.sort(
+				(a, b) =>
+					b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
+					a.employeeName.localeCompare(b.employeeName),
+			),
+		unjudged: unjudged
+			.map((entry) => ({ ...entry, employeeName: names.get(entry.employeeId) ?? "" }))
+			.sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
+	};
+}
+
+/** The findings alone: the review inbox lists no unjudged weeks. */
+export async function listArbzgWorkingTimeReviewItems(
+	db: Reader,
+	input: ArbzgWorkingTimeReviewRequest,
+): Promise<readonly ArbzgWorkingTimeReviewItem[]> {
+	return (await listArbzgWorkingTimeReviews(db, input)).items;
 }
 
 export type ArbzgWorkingTimeAcknowledgementRefusal =

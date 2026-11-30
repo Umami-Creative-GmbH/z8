@@ -17,6 +17,7 @@ import {
 	acknowledgeArbzgWorkingTimeFinding,
 	evaluateArbzgWorkingTime,
 	listArbzgWorkingTimeReviewItems,
+	listArbzgWorkingTimeReviews,
 } from "./monitor";
 
 /** Monday of ISO week 2026-W49, at noon in Berlin. */
@@ -346,6 +347,94 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		).toBe(true);
 	});
 
+	it("names the employees and weeks whose records cannot be allocated, in their organization only", async () => {
+		const org = await onCall.organization("j");
+		const other = await onCall.organization("k");
+		const broken = await employee(org, "broken");
+		await tenHourWeekdays(org, broken);
+		// W48 and the current W49 hold 28 November.
+		const record = {
+			date: "2026-11-28",
+			startTime: "22:00",
+			endTime: "06:00",
+			durationMinutes: 420,
+		};
+		await onCall.work(org, broken, record);
+		const long = await employee(org, "long");
+		await tenHourWeekdays(org, long);
+		const recent = await employee(org, "recent");
+		await onCall.employmentPeriod(org, recent, "2026-09-01T00:00:00Z");
+		await onCall.work(org, recent, record);
+		const elsewhere = await employee(other, "elsewhere");
+		await onCall.work(other, elsewhere, record);
+
+		const reviews = await listArbzgWorkingTimeReviews(db, { organizationId: org.id, now: NOW });
+
+		// Not the judged employee, nor the one whose history is insufficient anyway.
+		expect(reviews.unjudged).toEqual([
+			{ employeeId: broken.employeeId, employeeName: "broken", weeks: [W48_KEY, "2026-W49"] },
+		]);
+		expect(reviews.items).toEqual(
+			await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
+		);
+		expect(w48Of(reviews.items, long.employeeId)).toBeDefined();
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		expect(
+			inbox.items.some(
+				(item) => item.employeeId === broken.employeeId && item.subjectKey === W48_KEY,
+			),
+		).toBe(false);
+	});
+
+	it("judges a window whose unresolvable record lies on approved full-day absences", async () => {
+		const org = await onCall.organization("l");
+		const absent = await employee(org, "absent");
+		await tenHourWeekdays(org, absent);
+		await onCall.absence(org, absent, {
+			type: "vacation",
+			startDate: "2026-11-28",
+			endDate: "2026-11-29",
+		});
+		await onCall.work(org, absent, {
+			date: "2026-11-28",
+			startTime: "22:00",
+			endTime: "06:00",
+			durationMinutes: 420,
+		});
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [absent.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		// The vacation Saturday is no Werktag; the record on it adds nothing.
+		expect(evaluation?.results).toEqual([
+			expect.objectContaining({ status: "judged", workedMinutes: 72_000, eligibleDays: 143 }),
+		]);
+	});
+
+	it("gives no allowance for a vacation day with a few logged minutes", async () => {
+		const org = await onCall.organization("m");
+		const logged = await employee(org, "logged");
+		await onCall.absence(org, logged, {
+			type: "vacation",
+			startDate: "2026-11-18",
+			endDate: "2026-11-18",
+		});
+		await onCall.work(org, logged, { date: "2026-11-18", startTime: "09:00", endTime: "09:05" });
+
+		const [evaluation] = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [logged.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+
+		expect(evaluation?.results).toEqual([
+			expect.objectContaining({ status: "judged", workedMinutes: 0, eligibleDays: 143 }),
+		]);
+	});
+
 	it("leaves an unresolvable record unjudged only in the weeks whose window holds it", async () => {
 		const org = await onCall.organization("h");
 		const broken = await employee(org, "broken");
@@ -383,11 +472,11 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 	it("reports a window without Werktage but with Sunday work without a percentage of its zero limit", async () => {
 		const org = await onCall.organization("h");
 		const sundays = await employee(org, "sundays");
-		// Parental leave over the whole window; four hours on its last Sunday.
+		// Parental leave to the window's last Saturday; four hours on the Sunday after it.
 		await onCall.absence(org, sundays, {
 			type: "parental",
 			startDate: "2026-06-01",
-			endDate: "2026-11-29",
+			endDate: "2026-11-28",
 		});
 		await onCall.work(org, sundays, { date: "2026-11-29", startTime: "10:00", endTime: "14:00" });
 

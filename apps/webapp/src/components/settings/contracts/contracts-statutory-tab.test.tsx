@@ -322,6 +322,33 @@ describe("ContractsStatutoryTab (#1988)", () => {
 			);
 		});
 
+		it("starts a new deviation from the effective statutory windows", async () => {
+			const overview = await mocks.getStatutorySettingsAction();
+			const weeks = (key: string, value: number, status: "past" | "current" | "upcoming") =>
+				baseline(key, value, "weeks", "2026-01-01", null, status);
+			mocks.getStatutorySettingsAction.mockResolvedValue({
+				...overview,
+				data: {
+					...overview.data,
+					baselines: [
+						weeks("de_arbzg_average_window_weeks", 24, "past"),
+						weeks("de_arbzg_average_window_weeks", 26, "current"),
+						weeks("de_arbzg_average_window_weeks", 16, "upcoming"),
+						weeks("de_arbzg_night_worker_window_weeks", 5, "current"),
+					],
+				},
+			});
+			renderTab();
+			fireEvent.click(
+				await screen.findByRole("switch", {
+					name: "Apply a collective or works agreement (§ 7 ArbZG)",
+				}),
+			);
+
+			expect((screen.getByLabelText("Averaging window") as HTMLInputElement).value).toBe("26");
+			expect((screen.getByLabelText("Night workers") as HTMLInputElement).value).toBe("5");
+		});
+
 		it("keeps a deviation without an agreement reference or outside 1–52 weeks from being saved", async () => {
 			renderTab();
 			fireEvent.click(

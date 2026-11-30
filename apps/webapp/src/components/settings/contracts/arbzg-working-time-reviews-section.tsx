@@ -1,6 +1,7 @@
 "use client";
 
 import {
+	IconAlertTriangle,
 	IconCheck,
 	IconClockHour8,
 	IconExternalLink,
@@ -15,6 +16,7 @@ import {
 	acknowledgeArbzgWorkingTimeFindingAction,
 	listArbzgWorkingTimeReviewsAction,
 } from "@/app/[locale]/(app)/settings/contracts/arbzg-working-time-actions";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -32,6 +34,7 @@ import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledg
 import type {
 	ArbzgWorkingTimeAcknowledgementRefusal,
 	ArbzgWorkingTimeReviewItem,
+	ArbzgWorkingTimeUnjudgedEmployee,
 } from "@/lib/statutory/arbzg-working-time/monitor";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
@@ -204,7 +207,7 @@ function AcknowledgeForm({
 
 /**
  * The window, the applied rule, the § 7 agreement that set its length, the totals and every day
- * above eight hours.
+ * above the daily average.
  */
 function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; locale: string }) {
 	const { t } = useTranslate();
@@ -252,9 +255,12 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 			<details>
 				<summary className="cursor-pointer text-sm">
 					{t(
-						"settings.contracts.arbzgWorkingTime.reviews.daysAbove",
-						"{count, plural, one {# day above 8 hours} other {# days above 8 hours}}",
-						{ count: average.daysAboveAverage.length },
+						"settings.contracts.arbzgWorkingTime.reviews.daysAboveAverage",
+						"{count, plural, one {# day above {limit}} other {# days above {limit}}}",
+						{
+							count: average.daysAboveAverage.length,
+							limit: exactHoursAndMinutes(average.averageDailyMinutes, locale),
+						},
 					)}
 				</summary>
 				<ul className="mt-2 grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
@@ -272,6 +278,47 @@ function WindowFigures({ item, locale }: { item: ArbzgWorkingTimeReviewItem; loc
 				</ul>
 			</details>
 		</div>
+	);
+}
+
+/**
+ * The employees and weeks that could not be judged because recorded work cannot be allocated to
+ * days. No finding: there is nothing to acknowledge, the records need correcting.
+ */
+function UnjudgedNotice({ unjudged }: { unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[] }) {
+	const { t } = useTranslate();
+	return (
+		<Alert role="status">
+			<IconAlertTriangle className="size-4" aria-hidden="true" />
+			<AlertTitle>
+				{t(
+					"settings.contracts.arbzgWorkingTime.reviews.unjudgedTitle",
+					"Some weeks could not be judged",
+				)}
+			</AlertTitle>
+			<AlertDescription>
+				<p>
+					{t(
+						"settings.contracts.arbzgWorkingTime.reviews.unjudged",
+						"The averaging window of these weeks holds recorded work that cannot be allocated to days, because its stored minutes do not match its start and end. Correct the records to have the weeks judged.",
+					)}
+				</p>
+				<ul className="mt-2 space-y-1">
+					{unjudged.map(({ employeeId, employeeName, weeks }) => (
+						<li key={employeeId}>
+							<Link
+								href={`/settings/employees/${employeeId}`}
+								className="font-medium hover:underline"
+							>
+								{employeeName}
+							</Link>
+							{": "}
+							<span className="tabular-nums">{weeks.join(", ")}</span>
+						</li>
+					))}
+				</ul>
+			</AlertDescription>
+		</Alert>
 	);
 }
 
@@ -303,10 +350,12 @@ export function ArbzgWorkingTimeReviewsSection({
 		staleTime: 15 * 1000,
 	});
 
-	const items = (query.data ?? []).filter(
+	const unjudged = query.data?.unjudged ?? [];
+	const items = (query.data?.items ?? []).filter(
 		(item) => includeResolved || item.finding.acknowledgement?.status !== "current",
 	);
-	if (query.isLoading || (query.isSuccess && items.length === 0 && !showWhenEmpty)) return null;
+	const isEmpty = items.length === 0 && unjudged.length === 0;
+	if (query.isLoading || (query.isSuccess && isEmpty && !showWhenEmpty)) return null;
 
 	return (
 		<Card>
@@ -325,7 +374,8 @@ export function ArbzgWorkingTimeReviewsSection({
 					)}
 				</CardDescription>
 			</CardHeader>
-			<CardContent>
+			<CardContent className="space-y-3">
+				{!query.isError && unjudged.length > 0 ? <UnjudgedNotice unjudged={unjudged} /> : null}
 				{query.isError ? (
 					<p className="text-destructive text-sm" role="alert">
 						{t(
@@ -333,7 +383,7 @@ export function ArbzgWorkingTimeReviewsSection({
 							"Could not load the working-time average reviews.",
 						)}
 					</p>
-				) : items.length === 0 ? (
+				) : isEmpty ? (
 					<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
 						<IconInfoCircle className="size-4" aria-hidden="true" />
 						{t(

@@ -3,7 +3,7 @@
  * a rolling window of whole weeks ending on an ISO week's Sunday. Pure: the monitor loads the day
  * facts, this judges one window.
  */
-import type { PlainDate } from "@/lib/datetime/temporal-core";
+import { type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { isoWeekKey } from "../working-student/weeks";
 
 /**
@@ -30,6 +30,11 @@ export interface ArbzgWorkingTimeDay {
 	readonly approvedAbsence: ArbzgAbsence;
 	/** Completed work, breaks excluded, allocated to this day by the payroll rule. */
 	readonly workedMinutes: number;
+	/**
+	 * Recorded work of this day cannot be allocated to days by the payroll credit rule (stored
+	 * minutes that disagree with the interval); `workedMinutes` leaves it out.
+	 */
+	readonly unresolvable: boolean;
 }
 
 export interface ArbzgWorkingTimeDayAbove {
@@ -53,8 +58,8 @@ interface ArbzgWorkingTimeWindow {
 export type ArbzgWorkingTimeResult =
 	| (ArbzgWorkingTimeWindow & { readonly status: "insufficient_history" })
 	/**
-	 * Recorded work the payroll credit rule cannot allocate to days (stored minutes that disagree
-	 * with the interval): the window is not judged until the records are corrected.
+	 * A counted day holds recorded work the payroll credit rule cannot allocate to days: the window
+	 * is not judged until the records are corrected.
 	 */
 	| (ArbzgWorkingTimeWindow & { readonly status: "unresolvable_records" })
 	| (ArbzgWorkingTimeWindow & {
@@ -83,17 +88,13 @@ export interface ArbzgWorkingTimeInput {
 
 /**
  * A neutral day counts in neither total: outside an active employee stint, outside the ArbZG
- * (executive-exempt, a minor), or an approved full-day absence on which no work was done. Only lost
- * work is left out, as in the on-call reference period (`on-call/reference-period.ts`): an absence
- * day with completed work counts like any other day. A half day off is no full-day absence: its
- * Werktag counts even without work.
+ * (executive-exempt, a minor), or an approved full-day absence. A full-day absence stays neutral
+ * with completed work on it (spec #2060, Decision 2), unlike in the on-call reference period
+ * (`on-call/reference-period.ts`): a few logged minutes must not add a whole Werktag's allowance. A
+ * half day off is no full-day absence: its Werktag and its work count.
  */
 function isNeutral(day: ArbzgWorkingTimeDay): boolean {
-	return (
-		!day.employed ||
-		!day.arbzgApplies ||
-		(day.approvedAbsence === "full_day" && day.workedMinutes === 0)
-	);
+	return !day.employed || !day.arbzgApplies || day.approvedAbsence === "full_day";
 }
 
 /** The window of whole weeks ending on the judged week's Sunday. */
@@ -110,9 +111,9 @@ export function arbzgWorkingTimeWindowOf(
 }
 
 export function judgeArbzgWorkingTimeWindow(input: ArbzgWorkingTimeInput): ArbzgWorkingTimeResult {
-	const start = input.weekStart.subtract({ weeks: input.windowWeeks - 1 });
-	const end = input.weekStart.add({ days: 6 });
 	const window = arbzgWorkingTimeWindowOf(input);
+	const start = parsePlainDate(window.windowStart);
+	const end = parsePlainDate(window.windowEnd);
 
 	// A week is judged only once the employment covers the whole window: an employee stint on its
 	// first day. Later gaps between stints are neutral days.
@@ -126,6 +127,7 @@ export function judgeArbzgWorkingTimeWindow(input: ArbzgWorkingTimeInput): Arbzg
 	for (let day = start; day.until(end).sign >= 0; day = day.add({ days: 1 })) {
 		const facts = input.days.get(day.toString());
 		if (!facts || isNeutral(facts)) continue;
+		if (facts.unresolvable) return { ...window, status: "unresolvable_records" };
 		workedMinutes += facts.workedMinutes;
 		// A Werktag is Monday to Saturday, a normally free Saturday included, but no assigned public
 		// holiday. Work on Sundays and holidays still counts above.

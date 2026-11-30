@@ -26,6 +26,11 @@
         "syncUpdate": "Anstehendes Austrittsdatum an das neue Enddatum anpassen",
         "title": "Arbeitsvereinbarungen & Befristungskette"
       },
+      "arbzgNightWorker": {
+        "no": "Nein",
+        "shiftNote": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Schicht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt.",
+        "yes": "Nachtarbeitnehmer (§ 2 Abs. 5 ArbZG)"
+      },
       "arbzgScope": {
         "executiveExempt": "Leitende Angestellte (§ 18 ArbZG)",
         "executiveExemptNote": "Leitende Angestellte (im Sinne von § 5 Abs. 3 BetrVG, § 18 Abs. 1 Nr. 1 ArbZG): Keine Prüfungen nach dem ArbZG für Erwachsene, keine automatischen Pausenabzüge oder Pausenerinnerungen. Verwenden Sie dies nur für Mitarbeitende, die diese Definition erfüllen; Teamleiter und andere Führungskräfte tun dies in der Regel nicht. Der Jugendarbeitsschutz (JArbSchG) gilt weiterhin, solange die Person unter 18 Jahre alt ist.",
@@ -38,21 +43,23 @@
           "acknowledged": "Woche bestätigt",
           "changed": "Die Zahlen des Zeitraums haben sich seit dem Öffnen der Prüfungen geändert. Prüfen Sie die aktualisierten Zahlen und bestätigen Sie erneut.",
           "dayAbove": "{worked} (+{excess})",
-          "daysAbove": "{count, plural, one {# Tag über 8 Stunden} other {# Tage über 8 Stunden}}",
+          "daysAboveAverage": "{count, plural, one {# Tag über {limit}} other {# Tage über {limit}}}",
           "descriptionWindows": "Wochen, deren gleitender Zeitraum im Durchschnitt mehr als 8 Stunden je Werktag ergibt: standardmäßig 24 Wochen (§ 3 ArbZG), für Nachtarbeitnehmer 4 Wochen, wenn der Zeitraum Nachtarbeit enthält (§ 6 Abs. 2 ArbZG). Der gleitende Zeitraum kann strenger sein als der Ausgleichszeitraum Ihres Unternehmens; bestätigen Sie eine Woche, sobald Sie sie geprüft haben.",
+          "deviation": "Zeitraum nach § 7 ArbZG festgelegt durch: {agreement}",
           "empty": "Keine Woche über dem Arbeitszeitdurchschnitt zur Prüfung vorhanden.",
           "legalNote": "Rechtlicher Hinweis (optional)",
           "notFound": "Diese Woche weist die Auffälligkeit nicht mehr auf. Laden Sie die Prüfungen neu.",
           "reason": "Grund",
           "reasonPlaceholder": "z. B. innerhalb des im Unternehmen angewandten Sechsmonatszeitraums ausgeglichen",
           "reasonRequired": "Begründen Sie, warum diese Woche bestätigt wird.",
-          "title": "Arbeitszeitdurchschnitt über 8 Stunden je Werktag",
-          "windowRule": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger {rule}).",
           "rule": {
-            "standard": "Standardzeitraum (§ 3 ArbZG)",
-            "nightWorker": "Zeitraum für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)"
+            "nightWorker": "Zeitraum für Nachtarbeitnehmer (§ 6 Abs. 2 ArbZG)",
+            "standard": "Standardzeitraum (§ 3 ArbZG)"
           },
-          "deviation": "Zeitraum nach § 7 ArbZG festgelegt durch: {agreement}"
+          "title": "Arbeitszeitdurchschnitt über 8 Stunden je Werktag",
+          "unjudged": "Der Ausgleichszeitraum dieser Wochen enthält erfasste Arbeitszeit, die sich keinen Tagen zuordnen lässt, weil die gespeicherten Minuten nicht zu Beginn und Ende passen. Korrigieren Sie die Einträge, damit die Wochen beurteilt werden.",
+          "unjudgedTitle": "Einige Wochen konnten nicht beurteilt werden",
+          "windowRule": "{range}: {worked} gearbeitet bei {limit} zulässig ({days} Werktage × {daily}, {weeks}-wöchiger {rule})."
         },
         "severity": {
           "critical": "Kritisch"
@@ -368,6 +375,7 @@
         "workingStudent": "Werkstudent/in"
       },
       "fields": {
+        "arbzgNightWorker": "Nachtarbeitnehmer",
         "arbzgScope": "ArbZG-Geltungsbereich",
         "balanceMode": "Saldierungsmodus",
         "contractType": "Vertragsart",
@@ -381,8 +389,7 @@
         "weeklyHours": "Wochenstunden",
         "weeklyScheduleDays": "Arbeitstage",
         "workModel": "Arbeitsmodell",
-        "workPolicy": "Arbeitszeitrichtlinie",
-        "arbzgNightWorker": "Nachtarbeitnehmer"
+        "workPolicy": "Arbeitszeitrichtlinie"
       },
       "minijob": {
         "amountOfCap": "{amount} von {cap}",
@@ -757,6 +764,7 @@
         "key": {
           "arbzgAverageDaily": "Durchschnittliche Arbeitszeit je Werktag",
           "arbzgAverageWindow": "Ausgleichszeitraum",
+          "arbzgNightWorkerWindow": "Ausgleichszeitraum für Nachtarbeitnehmer",
           "minijobMonthlyLimit": "Monatliche Verdienstgrenze",
           "minijobUnforeseeableMonths": "Unvorhersehbare Überschreitungsmonate pro 12 Monate",
           "minijobUnforeseeableMultiplier": "Maximaler Verdienst in einem Überschreitungsmonat",
@@ -783,11 +791,21 @@
           "youthWeekly": "Wöchentliche Arbeitszeit",
           "agriculturalWorkDays": "Arbeitstagegrenze in der Landwirtschaft",
           "agriculturalWeeks": "Dauer eines landwirtschaftlichen Einsatzes",
-          "agriculturalCalendarDays": "Gesamtdauer mehrerer landwirtschaftlicher Einsätze",
-          "arbzgNightWorkerWindow": "Ausgleichszeitraum für Nachtarbeitnehmer"
+          "agriculturalCalendarDays": "Gesamtdauer mehrerer landwirtschaftlicher Einsätze"
         },
         "loadFailed": "Die gesetzlichen Vorgaben konnten nicht geladen werden. Bitte versuchen Sie es erneut.",
         "preferences": {
+          "arbzgDeviation": "Tarifvertrag oder Betriebsvereinbarung anwenden (§ 7 ArbZG)",
+          "arbzgDeviationHelp": "Gesetzlich darf die Arbeitszeit im Durchschnitt von 24 Wochen, für Nachtarbeitnehmer von 4 Wochen, 8 Stunden je Werktag nicht überschreiten. Ein Tarifvertrag oder eine darauf beruhende Betriebsvereinbarung kann andere Ausgleichszeiträume festlegen. Sie gelten dann für jede Woche in Prüfungen & Konflikte, und jede Auffälligkeit nennt die Vereinbarung.",
+          "arbzgDeviationNightWorker": "Nachtarbeitnehmer",
+          "arbzgDeviationNightWorkerHelp": "Nachtarbeitnehmer, deren Zeitraum Nachtarbeit enthält.",
+          "arbzgDeviationReference": "Vereinbarung und Öffnungsklausel",
+          "arbzgDeviationReferenceHelp": "Zum Beispiel: Manteltarifvertrag Metall NRW, § 3 Nr. 2.",
+          "arbzgDeviationReferenceRequired": "Nennen Sie den Tarifvertrag oder die Betriebsvereinbarung und die Öffnungsklausel.",
+          "arbzgDeviationStandard": "Ausgleichszeitraum",
+          "arbzgDeviationStandardHelp": "Gilt auch für Nachtarbeitnehmer, deren Zeitraum keine Nachtarbeit enthält.",
+          "arbzgDeviationWeeksRange": "Geben Sie ganze Wochen von 1 bis 52 ein.",
+          "arbzgDeviationWeeksUnit": "Wochen",
           "blockJarbschg": "Veröffentlichung von Schichten blockieren, die Jugendarbeitsschutzgrenzen verletzen",
           "blockJarbschgHelp": "Schichten für Mitarbeitende unter 18 Jahren können nicht veröffentlicht werden, solange sie gegen Grenzwerte des JArbSchG verstoßen, es sei denn, eine gesetzliche Ausnahme wird bestätigt. Die Zeiterfassung wird niemals blockiert.",
           "critical": "Kritisch ab",
@@ -809,18 +827,7 @@
           "title": "Gesetzliche Warnungseinstellungen",
           "warning": "Warnung bei",
           "warningBelowCritical": "Der Warnprozentsatz muss unter dem kritischen Prozentsatz liegen.",
-          "warningHelp": "Anteil einer gesetzlichen Grenze, bei dem eine Warnung ausgelöst wird.",
-          "arbzgDeviation": "Tarifvertrag oder Betriebsvereinbarung anwenden (§ 7 ArbZG)",
-          "arbzgDeviationHelp": "Gesetzlich darf die Arbeitszeit im Durchschnitt von 24 Wochen, für Nachtarbeitnehmer von 4 Wochen, 8 Stunden je Werktag nicht überschreiten. Ein Tarifvertrag oder eine darauf beruhende Betriebsvereinbarung kann andere Ausgleichszeiträume festlegen. Sie gelten dann für jede Woche in Prüfungen & Konflikte, und jede Auffälligkeit nennt die Vereinbarung.",
-          "arbzgDeviationReference": "Vereinbarung und Öffnungsklausel",
-          "arbzgDeviationReferenceHelp": "Zum Beispiel: Manteltarifvertrag Metall NRW, § 3 Nr. 2.",
-          "arbzgDeviationReferenceRequired": "Nennen Sie den Tarifvertrag oder die Betriebsvereinbarung und die Öffnungsklausel.",
-          "arbzgDeviationStandard": "Ausgleichszeitraum",
-          "arbzgDeviationStandardHelp": "Gilt auch für Nachtarbeitnehmer, deren Zeitraum keine Nachtarbeit enthält.",
-          "arbzgDeviationNightWorker": "Nachtarbeitnehmer",
-          "arbzgDeviationNightWorkerHelp": "Nachtarbeitnehmer, deren Zeitraum Nachtarbeit enthält.",
-          "arbzgDeviationWeeksRange": "Geben Sie ganze Wochen von 1 bis 52 ein.",
-          "arbzgDeviationWeeksUnit": "Wochen"
+          "warningHelp": "Anteil einer gesetzlichen Grenze, bei dem eine Warnung ausgelöst wird."
         },
         "showHistory": "Frühere Werte anzeigen",
         "status": {
@@ -1017,11 +1024,6 @@
         "versioningOn": "Zukünftige Planung aktiviert",
         "versioningPendingDescription": "Metadaten und tagesaktuelle Richtlinienänderungen werden nahtlos gespeichert, während alle ArbZG-Vorschriften und Entwürfe deaktivierter Abschnitte erhalten bleiben. Zukünftige Planungen werden aktiviert, sobald die Einführung der Richtlinienversionierung abgeschlossen ist.",
         "versioningPendingTitle": "Bearbeitung von tagesaktuellen Richtlinien und Metadaten"
-      },
-      "arbzgNightWorker": {
-        "no": "Nein",
-        "yes": "Nachtarbeitnehmer (§ 2 Abs. 5 ArbZG)",
-        "shiftNote": "Bestätigen Sie dies nur für Mitarbeitende, die regelmäßig nachts arbeiten (Wechselschicht mit Nachtschichten oder Nachtarbeit an mindestens 48 Tagen im Jahr), nicht für eine einzelne Nachtschicht. Ihr Arbeitszeitdurchschnitt wird über 4 Wochen beurteilt; ein 4-Wochen-Zeitraum ohne eine Schicht mit mehr als zwei Stunden zwischen 23:00 und 06:00 Uhr wird über den Standardzeitraum von 24 Wochen beurteilt."
       }
     },
     "timeRegulations": {
