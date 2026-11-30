@@ -654,6 +654,65 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 		});
 	});
 
+	describe("work that makes a later break a cut rest", () => {
+		const SUNDAY = { startDate: "2027-03-07", endDateExclusive: "2027-03-08" };
+		/** Monday's published shifts, one working day (until 13:00) while no work before it goes on into it. */
+		const monday = async (label: string, from = "09:00", until = "13:00") => {
+			const employee = await limited(label);
+			await shift(employee, "2027-03-08", "00:00", "04:00", "published");
+			const morning = await shift(employee, "2027-03-08", from, until, "published");
+			return { employee, morning };
+		};
+		const edit = (employee: FixtureEmployee, id: string, startTime: string, endTime: string) =>
+			upsertShift({
+				id,
+				employeeId: employee.employeeId,
+				subareaId,
+				date: "2027-03-07",
+				startTime,
+				endTime,
+			});
+
+		it("is refused publication, judging its own day alone", async () => {
+			const { employee, morning } = await monday("preceding");
+			expect(await restrictions(SUNDAY)).toEqual([]);
+			const evening = await shift(employee, "2027-03-07", "20:00", "00:00");
+			expect(await restrictions(SUNDAY)).toEqual([
+				["min_rest", `shift:${morning}`, "2027-03-08", 660],
+			]);
+			expect(await publish(SUNDAY)).toMatchObject(REFUSED);
+			expect(await shiftStatus(evening)).toBe("draft");
+			await setTimes(evening, "08:00", "12:00");
+			expect(await publish(SUNDAY)).toMatchObject(PUBLISHED);
+		});
+
+		it("is refused in an edit of its own day alone", async () => {
+			const { employee } = await monday("preceding-edit");
+			const evening = await shift(employee, "2027-03-07", "08:00", "12:00", "published");
+			expect(await edit(employee, evening, "20:00", "00:00")).toMatchObject(REFUSED);
+			expect(await edit(employee, evening, "08:00", "13:00")).toMatchObject({ success: true });
+		});
+
+		it("is not refused when the rest was cut as short without it", async () => {
+			// 00:00 to 18:00 is no working day: the ten hours from 04:00 are a cut rest already.
+			const { employee } = await monday("preceding-cut", "14:00", "18:00");
+			const evening = await shift(employee, "2027-03-07", "20:00", "00:00");
+			expect(await publish(SUNDAY)).toMatchObject(PUBLISHED);
+			// Also in edits, towards it and away from it.
+			expect(await edit(employee, evening, "08:00", "12:00")).toMatchObject({ success: true });
+			expect(await edit(employee, evening, "20:00", "00:00")).toMatchObject({ success: true });
+		});
+
+		it("is refused its removal when that cuts a later rest shorter", async () => {
+			const { employee } = await monday("preceding-removed", "09:00", "11:00");
+			const evening = await shift(employee, "2027-03-07", "20:00", "00:00", "published");
+			// Three hours after 11:00, a break of the day from 09:00 but not of one from 00:00.
+			await shift(employee, "2027-03-08", "14:00", "16:00", "published");
+			expect(await edit(employee, evening, "08:00", "12:00")).toMatchObject(REFUSED);
+			expect(await edit(employee, evening, "20:30", "00:00")).toMatchObject({ success: true });
+		});
+	});
+
 	it("takes shifts that meet at midnight for one working day, within the day's and window's hours", async () => {
 		const employee = await limited("adjoining");
 		const evening = await shift(employee, "2027-03-04", "18:00", "00:00");

@@ -93,7 +93,7 @@ interface Breach {
 	readonly day: string;
 	/** The work that carries the finding. */
 	readonly work: readonly LocatedWork[];
-	/** Days whose work the breach depends on. */
+	/** Days whose work the breach depends on, or would if there were any. */
 	readonly involves: ReadonlySet<string>;
 	/** Exact, in milliseconds. */
 	readonly actual: number;
@@ -253,6 +253,8 @@ interface WorkingDay {
 	/** The rest before it, when it is cut short. */
 	readonly cutRest: {
 		readonly before: LocatedWork;
+		/** The working day before it, in start order: what makes the gap a cut rest. */
+		readonly preceding: readonly LocatedWork[];
 		/** In milliseconds. */
 		readonly rest: number;
 		readonly limits: MaternityLimits;
@@ -284,7 +286,7 @@ function workingDaysOf(
 		} else if (rest <= 0 || continuesWorkingDay(current.work, piece, limits)) {
 			current.work.push(piece);
 		} else {
-			days.push({ work: [piece], cutRest: { before, rest, limits } });
+			days.push({ work: [piece], cutRest: { before, preceding: current.work, rest, limits } });
 		}
 	}
 	return days;
@@ -321,22 +323,38 @@ export function workOfWorkingDays(input: {
 	).flatMap(({ work }) => (work.some((piece) => input.refs.has(piece.ref)) ? work : []));
 }
 
-/** § 4 Abs. 2: uninterrupted rest after the end of the day's work. A breach is on the work that cuts it. */
+/**
+ * § 4 Abs. 2: uninterrupted rest after the end of the day's work. A breach is on the work that cuts it.
+ * It is owed by the days of the work next to it, but depends on the whole working day before it. Work
+ * of the day before that may go on into it and move its start: it is involved even when there is none,
+ * so a judgement with such work and one without it judge the same rests.
+ */
 function uninterruptedRest(facts: Facts): Breach[] {
 	return workingDaysOf(facts.work, facts.limitsOn).flatMap(({ work: [piece], cutRest }) => {
 		if (!cutRest) return [];
-		const { before, rest, limits } = cutRest;
-		const involves = touchedDays([before, piece]);
-		if (![...involves].some(facts.isLimited)) return [];
+		const { before, preceding, rest, limits } = cutRest;
+		if (![...touchedDays([before, piece])].some(facts.isLimited)) return [];
 		return [
 			{
 				kind: MATERNITY_REST_KIND,
 				day: piece.startDay,
 				work: [piece],
-				involves,
+				involves: new Set([
+					addDays(preceding[0].startDay, -1),
+					...touchedDays([...preceding, before, piece]),
+				]),
 				actual: rest,
 				limit: limits.minRestMinutes,
-				evidence: [before.ref, before.end.toString(), piece.start.toString()],
+				evidence: [
+					...preceding.flatMap((other) => [
+						other.ref,
+						other.start.toString(),
+						other.end.toString(),
+					]),
+					before.ref,
+					before.end.toString(),
+					piece.start.toString(),
+				],
 			},
 		];
 	});

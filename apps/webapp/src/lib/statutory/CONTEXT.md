@@ -539,8 +539,9 @@ rules are functions in `maternity/working-time-limits.ts` (pure; later ยง 4 to ย
 `rules`), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a
 judged day helps cause; the publish and edit guards compare breaches by rule and judged day
-(`maternityBreachScopeOf`), rests cut short on one day one by one (a second one is caused, also with a
-smaller shortfall; a reordered day that worsens none is not), and tell the contributor which drafts go live (`draftsGoingLive`); the
+(`maternityBreachScopeOf`), rests cut short on one day one by one (a rest is judged with every day
+of the working day before it and the day before that, whose work decides whether it is cut; a second
+one is caused, also with a smaller shortfall; a reordered day that worsens none is not), and tell the contributor which drafts go live (`draftsGoingLive`); the
 youth monitors count all drafts there. Letting shifts of an employee with a limits period go live is
 serialized (`protection-lock.ts`), since two shifts may break a limit only together. Clock-out judges recorded
 work alone, up to the closed work and after the automatic break is enforced, and gives one neutral

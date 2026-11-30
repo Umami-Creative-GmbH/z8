@@ -588,6 +588,49 @@ describe("11 hours of uninterrupted rest", () => {
 		expect(found("2027-03-05", "2027-03-06")).toBe(1);
 		expect(found("2027-03-06", "2027-03-07")).toBe(0);
 	});
+
+	describe("depends on the whole working day before it", () => {
+		// The break on Monday 8 March is a cut rest only because the night began on Sunday.
+		const sunday = work("shift:a", "2027-03-07T20:00", "2027-03-08T00:00");
+		const night = work("shift:b", "2027-03-08T00:00", "2027-03-08T04:00");
+		const morning = work("shift:c", "2027-03-08T09:00", "2027-03-08T13:00");
+		const SUNDAY = { judged: { start: "2027-03-07", endExclusive: "2027-03-08" } };
+		const CUT = [["muschg_rest", "shift:c", "2027-03-08", 300, 660]];
+
+		it("so it is reported for a judged day with any of that work", () => {
+			expect(judge([night, morning])).toEqual([]);
+			expect(brief(judge([sunday, night, morning], SUNDAY))).toEqual(CUT);
+		});
+
+		it("so it is reported for the day before that, where work would go on into it", () => {
+			// 00:00 to 14:00 is no working day, whether or not Sunday's work adjoins it.
+			const afternoon = work("shift:c", "2027-03-08T13:00", "2027-03-08T14:00");
+			expect(brief(judge([night, afternoon], SUNDAY))).toEqual([
+				["muschg_rest", "shift:c", "2027-03-08", 540, 660],
+			]);
+			expect(brief(judge([sunday, night, afternoon], SUNDAY))).toEqual([
+				["muschg_rest", "shift:c", "2027-03-08", 540, 660],
+			]);
+			const SATURDAY = { judged: { start: "2027-03-06", endExclusive: "2027-03-07" } };
+			expect(judge([night, afternoon], SATURDAY)).toEqual([]);
+		});
+
+		it("so its fingerprint covers all of that work", () => {
+			const of = (first: YouthWorkInterval) =>
+				judge([first, night, morning]).map((finding) => finding.inputFingerprint);
+			expect(of(sunday)).toHaveLength(1);
+			expect(of(work("shift:a", "2027-03-07T21:00", "2027-03-08T00:00"))).not.toEqual(of(sunday));
+		});
+
+		it("yet is owed only when the work next to it is on a day of the period", () => {
+			const owed = (startsOn: string, endsOn: string) =>
+				judge([sunday, night, morning], {
+					periods: [{ id: "limits-1", startsOn, endsOn }],
+				}).length;
+			expect(owed("2027-02-01", "2027-03-07")).toBe(0);
+			expect(owed("2027-03-08", "2027-03-31")).toBe(1);
+		});
+	});
 });
 
 describe("under 18", () => {
