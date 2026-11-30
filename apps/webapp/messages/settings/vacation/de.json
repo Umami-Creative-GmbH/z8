@@ -337,6 +337,21 @@
       "severeDisability": {
         "add": "Zeitraum hinzufügen",
         "addTitle": "Zeitraum der Schwerbehinderung hinzufügen",
+        "alreadyGranted": {
+          "add": "Bereits gewährte Tage angeben",
+          "days": "Bereits gewährte Tage",
+          "daysDescription": "Geben Sie 0 ein, um die Angabe für dieses Jahr zu entfernen.",
+          "daysInvalid": "Geben Sie eine Anzahl Tage von 0 bis 999,99 mit höchstens zwei Nachkommastellen ein.",
+          "description": "Enthält ein individueller Urlaubsanspruch oder eine manuelle Anpassung eines Urlaubsjahres bereits Zusatzurlaub, geben Sie diese Tage hier an. Sie werden vom Zusatzurlaub dieses Jahres abgezogen, nie unter 0. Es zählen nur die hier angegebenen Tage, nie eine zufällig passende Anzahl Tage an anderer Stelle.",
+          "entry": "{year}: {days} Tage bereits gewährt",
+          "historyEntry": "{year}: {days} Tage (vorher {previous})",
+          "leaveYear": "Urlaubsjahr",
+          "panelTitle": "Bereits gewährter Zusatzurlaub",
+          "save": "Tage speichern",
+          "saved": "Bereits gewährte Tage gespeichert",
+          "title": "Bereits gewährte Tage",
+          "yearInvalid": "Geben Sie ein Urlaubsjahr wie 2026 ein."
+        },
         "closed": "{from} bis {until}",
         "datesOnly": "Erfassen Sie nur die Daten: keinen Grad der Behinderung, keine Diagnose und kein Dokument.",
         "delete": "Zeitraum löschen",
