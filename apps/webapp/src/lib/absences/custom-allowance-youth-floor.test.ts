@@ -159,7 +159,7 @@ describe("custom allowance floored at the statutory minimum (#2137)", () => {
 				days: 8,
 				annualDays: 22.5,
 				basis: "youth_minimum",
-				proration: { employmentMonths: 4, employments: 1 },
+				proration: { employmentMonths: 4, employments: 1, exactDays: 7.5 },
 			});
 			expect(allowance.days).toBe(8);
 		});
@@ -180,6 +180,22 @@ describe("custom allowance floored at the statutory minimum (#2137)", () => {
 			const allowance = partYear("2010-06-01", "2026-10-01", "10");
 			expect(allowance.days).toBe(10);
 			expect(statutoryOf(allowance, 30)).toBe(6.25);
+		});
+
+		it("reports the whole minimum, not a proration, when a rehire year reaches one minimum", () => {
+			// Jan–Jul floor-eligible (25), rehired 1 October (6.25): capped at one minimum, 25.
+			const allowance = allowanceOf({
+				custom: "1",
+				birthday: "2010-06-01",
+				annualDays: 30,
+				employments: [stint("2020-01-01", "2026-07-31"), stint("2026-10-01")],
+			});
+			expect(allowance.statutoryFloor).toEqual({
+				days: 25,
+				annualDays: 25,
+				basis: "youth_minimum",
+				proration: null,
+			});
 		});
 
 		it("floors after the waiting period at the full minimum", () => {
@@ -291,6 +307,21 @@ describe("custom allowance floored at the statutory minimum (#2137)", () => {
 				),
 			).toBe(
 				"6.25 days: custom allowance of 5 days raised to the youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week = 25 days, prorated 25 × 3/12 = 6.25 days",
+			);
+		});
+
+		it("shows the half-day rounding of a prorated minimum", () => {
+			expect(
+				explain(
+					allowanceOf({
+						custom: "1",
+						birthday: "2009-06-01",
+						annualDays: 30,
+						employments: [stint("2026-09-01")],
+					}),
+				),
+			).toBe(
+				"8 days: custom allowance of 1 days raised to the youth minimum (§ 19 Abs. 2 JArbSchG): 27 Werktage on 5 working days per week = 22.5 days, prorated 22.5 × 4/12 = 7.5, rounded up to 8 days (§ 5 Abs. 2 BUrlG)",
 			);
 		});
 

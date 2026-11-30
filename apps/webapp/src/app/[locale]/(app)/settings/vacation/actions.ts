@@ -531,8 +531,8 @@ export const getEmployeesWithAllowances = organizationAction(
 						employeeIds: visible.map((employeeRecord) => employeeRecord.id),
 						year,
 						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
-						// HR's page: keeps the "youth minimum not assessed" note (#2137).
-						hrNotes: true,
+						// HR-only notes (#2137) for an organization-wide reader, never a line manager.
+						hrNotes: scope.organizationWide,
 					});
 				// Someone who was only an External Contractor that year has no vacation (#1996).
 				return visible.flatMap((employeeRecord) => {
@@ -1178,9 +1178,10 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 );
 
 /**
- * The statutory floor an employee's custom allowance would have for a year under the selected
- * vacation policy (#2137), so the edit page warns before an assignment and a custom allowance are
- * saved together. Null policy previews the company default. Null when the policy is unknown.
+ * The statutory floor an employee's custom allowance would have for a year once the selected
+ * employee assignment is saved from today (#2137), so the edit page warns before an assignment
+ * and a custom allowance are saved together. Null policy previews clearing the assignment. Null
+ * when saving would refuse the assignment.
  */
 export const getStatutoryFloorPreview = organizationAction(
 	{
@@ -1195,7 +1196,13 @@ export const getStatutoryFloorPreview = organizationAction(
 			return yield* dbService.query(
 				"getStatutoryFloorPreview",
 				(): Promise<StatutoryFloorPreview | null> =>
-					loadStatutoryFloorPreview(dbService.db, { organizationId, employeeId, year, policyId }),
+					loadStatutoryFloorPreview(dbService.db, {
+						organizationId,
+						employeeId,
+						year,
+						policyId,
+						createdBy: actor.userId,
+					}),
 			);
 		}),
 );
@@ -1224,6 +1231,7 @@ export const getEmployeeVacationBalance = organizationAction(
 	({ actor, organizationId, input: employeeId }) =>
 		Effect.gen(function* () {
 			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "read");
+			const scope = yield* actor.managedScope();
 			const dbService = yield* DatabaseService;
 
 			return yield* dbService.query(
@@ -1236,8 +1244,8 @@ export const getEmployeeVacationBalance = organizationAction(
 						employeeIds: [employeeId],
 						year,
 						timezone,
-						// HR's page: keeps the "youth minimum not assessed" note (#2137).
-						hrNotes: true,
+						// HR-only notes (#2137) for an organization-wide reader, never a line manager.
+						hrNotes: scope.organizationWide,
 					});
 					const policy = policies.get(employeeId);
 					return {

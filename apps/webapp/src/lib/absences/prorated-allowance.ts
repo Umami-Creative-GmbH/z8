@@ -145,6 +145,11 @@ export interface StatutoryFloor {
 		employmentMonths: number;
 		/** The number of employments in the year. */
 		employments: number;
+		/**
+		 * The prorated shares before the half-day rule (§ 5 Abs. 2 BUrlG) rounded a fraction of
+		 * ½ day or more up to a whole day; present only when it did.
+		 */
+		exactDays?: number;
 	} | null;
 }
 
@@ -213,12 +218,6 @@ export interface ProratedEmployment {
 	 * full effective statutory minimum is due, whether or not it raised the days (#2135).
 	 */
 	floorEligible: boolean;
-	/**
-	 * The statutory part of `days`: the employment's effective statutory minimum, capped at the
-	 * days, once it is floor-eligible; otherwise that minimum's share of its full allowance (#2135).
-	 * Unrounded, so the year can sum and cap the employments' shares and round once.
-	 */
-	statutoryDays: number;
 }
 
 export type ProrationReason =
@@ -603,6 +602,8 @@ function proratedMinimum(
 	let cap = year.rate;
 	let employmentMonths = 0;
 	let prorated = false;
+	let exactShares = 0;
+	let halfDayRounded = false;
 	for (const employment of inYear as Array<EmploymentStint & { startDate: PlainDate }>) {
 		const terms = employmentTerms(employment, input.year);
 		const rate = minimumRate(
@@ -623,16 +624,24 @@ function proratedMinimum(
 		prorated = true;
 		employmentMonths += terms.employmentMonths;
 		const share = (rate * terms.employmentMonths) / MONTHS_PER_YEAR;
-		sum += share - Math.floor(share) >= HALF_DAY - 1e-9 ? Math.floor(share) + 1 : share;
+		exactShares += share;
+		const halfDay = share - Math.floor(share) >= HALF_DAY - 1e-9;
+		halfDayRounded ||= halfDay;
+		sum += halfDay ? Math.floor(share) + 1 : share;
 	}
 	const days = roundDaysUp(Math.min(sum, cap));
-	// A floor-eligible employment's own minimum can exceed the year's weighted one.
-	if (!prorated) return { ...whole, days };
+	// Without a proration, or once the year reaches one minimum (a rehire after a floor-eligible
+	// employment), the whole minimum applies; it can exceed the year's weighted one.
+	if (!prorated || sum >= cap - 1e-9) return { ...whole, days };
 	return {
 		days,
 		annualDays,
 		basis,
-		proration: { employmentMonths, employments: inYear.length },
+		proration: {
+			employmentMonths,
+			employments: inYear.length,
+			...(halfDayRounded ? { exactDays: roundDays(exactShares) } : {}),
+		},
 	};
 }
 
@@ -1020,14 +1029,6 @@ function prorateEmployment(input: {
 			days,
 			floorApplied,
 			floorEligible,
-			// Full precision, from the unrounded days: the year sums, caps and rounds once. A
-			// floor-eligible employment owes the whole floor, capped at its days, never less.
-			statutoryDays: floorEligible
-				? Math.min(days, floor)
-				: combinedDays *
-					(input.fullAllowance > 0
-						? Math.min(1, input.statutoryMinimum / input.fullAllowance)
-						: 1),
 		},
 		combinedDays,
 		roundUp: input.roundUp,

@@ -148,17 +148,27 @@ function explainRaisedCustomAllowance(
 		{ custom, minimum },
 	);
 	if (!floor.proration) return raised;
+	const { employmentMonths, exactDays } = floor.proration;
+	// "= 7.5, rounded up to 8 days (§ 5 Abs. 2 BUrlG)" when the half-day rule rounded the share.
+	const result =
+		exactDays === undefined
+			? t("common.vacationAllowance.minimumProratedResult", "{days} days", { days: floor.days })
+			: t(
+					"common.vacationAllowance.minimumProratedHalfDay",
+					"{exact}, rounded up to {days} days (§ 5 Abs. 2 BUrlG)",
+					{ exact: exactDays, days: floor.days },
+				);
 	const proration =
 		floor.proration.employments === 1
 			? t(
 					"common.vacationAllowance.minimumProrated",
-					"prorated {annual} × {months}/12 = {days} days",
-					{ annual: floor.annualDays, months: floor.proration.employmentMonths, days: floor.days },
+					"prorated {annual} × {months}/12 = {result}",
+					{ annual: floor.annualDays, months: employmentMonths, result },
 				)
 			: t(
 					"common.vacationAllowance.minimumProratedEmployments",
-					"prorated over {months, plural, one {# full employment month} other {# full employment months}} = {days} days",
-					{ months: floor.proration.employmentMonths, days: floor.days },
+					"prorated over {months, plural, one {# full employment month} other {# full employment months}} = {result}",
+					{ months: employmentMonths, result },
 				);
 	return `${raised}, ${proration}`;
 }

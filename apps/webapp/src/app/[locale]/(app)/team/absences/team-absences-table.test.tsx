@@ -637,7 +637,6 @@ describe("TeamAbsencesTable", () => {
 											days: 8,
 											floorApplied: false,
 											floorEligible: false,
-											statutoryDays: 8,
 										},
 									],
 								},
