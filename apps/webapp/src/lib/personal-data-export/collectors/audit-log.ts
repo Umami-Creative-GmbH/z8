@@ -228,6 +228,8 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
 	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
 	AuditAction.SEVERE_DISABILITY_PERIOD_REMOVED,
+	// Already granted § 208 days (#2140): the leave year and days only.
+	AuditAction.SEVERE_DISABILITY_ALREADY_GRANTED_SET,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */

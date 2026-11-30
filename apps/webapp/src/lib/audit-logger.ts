@@ -278,6 +278,9 @@ export enum AuditAction {
 	SEVERE_DISABILITY_PERIOD_RECORDED = "severe_disability_period.recorded",
 	SEVERE_DISABILITY_PERIOD_CHANGED = "severe_disability_period.changed",
 	SEVERE_DISABILITY_PERIOD_REMOVED = "severe_disability_period.removed",
+	// Already granted § 208 days (#2140): the leave year and the days stated, under the same entity
+	// type, so every reader hides and never exports them like the periods' entries.
+	SEVERE_DISABILITY_ALREADY_GRANTED_SET = "severe_disability_already_granted.set",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",

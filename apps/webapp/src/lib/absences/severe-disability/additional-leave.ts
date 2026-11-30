@@ -45,9 +45,36 @@ export type AdditionalLeaveRule =
 	| "status_part_year";
 
 export interface AdditionalLeave {
-	/** The days of additional leave the year grants, before any days already granted (#2140). */
+	/**
+	 * The days of additional leave the year grants: as derived, less any days HR states were already
+	 * granted (#2140), never below 0.
+	 */
 	days: number;
 	rule: AdditionalLeaveRule;
+	/**
+	 * The days HR stated the year's custom allowance or adjustments already include; absent for 0.
+	 * Shown only to holders of the severe disability permission (`additionalLeaveView`).
+	 */
+	alreadyGrantedDays?: number;
+	/** For a viewer without the permission: some days were already granted, amount withheld. */
+	partlyAlreadyGranted?: true;
+}
+
+/**
+ * The derived additional leave less the days HR states were already granted (#2140), never below
+ * 0, in hundredths. The one net-entitlement step for open years (the balance) and committed years
+ * (#2141's review). Only HR's stated amount counts; without one the leave is unchanged.
+ */
+export function withoutAlreadyGranted<T extends AdditionalLeave>(
+	leave: T,
+	alreadyGrantedDays: number,
+): T {
+	if (!(alreadyGrantedDays > 0)) return leave;
+	return {
+		...leave,
+		days: Math.max(0, Math.round((leave.days - alreadyGrantedDays) * 100) / 100),
+		alreadyGrantedDays,
+	};
 }
 
 /** The additional leave of a year with the dates it was earned on. */

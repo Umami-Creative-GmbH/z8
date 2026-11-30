@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	getSevereDisabilityStatus,
 	recordSevereDisabilityPeriod,
+	setSevereDisabilityAlreadyGrantedDays,
 } from "@/app/[locale]/(app)/settings/vacation/severe-disability-actions";
 import type { SevereDisabilityStatusView } from "@/lib/absences/severe-disability/types";
 import { SevereDisabilityStatusCard } from "./severe-disability-status";
@@ -43,6 +44,7 @@ vi.mock("@/app/[locale]/(app)/settings/vacation/severe-disability-actions", () =
 	recordSevereDisabilityPeriod: vi.fn(),
 	changeSevereDisabilityPeriod: vi.fn(),
 	removeSevereDisabilityPeriod: vi.fn(),
+	setSevereDisabilityAlreadyGrantedDays: vi.fn(),
 }));
 
 const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";
@@ -65,6 +67,8 @@ const status: SevereDisabilityStatusView = {
 		},
 	],
 	history: [],
+	alreadyGranted: [],
+	alreadyGrantedHistory: [],
 };
 
 function renderCard() {
@@ -130,5 +134,87 @@ describe("SevereDisabilityStatusCard", () => {
 				validUntil: null,
 			}),
 		);
+	});
+
+	describe("already granted days (#2140)", () => {
+		it("lists the days stated per leave year, with who last changed them", async () => {
+			vi.mocked(getSevereDisabilityStatus).mockResolvedValue({
+				success: true,
+				data: {
+					...status,
+					alreadyGranted: [
+						{
+							leaveYear: 2026,
+							days: 2.5,
+							updatedAt: "2026-11-02T10:00:00.000Z",
+							updatedByName: "Hanna HR",
+						},
+					],
+				},
+			});
+			renderCard();
+
+			expect(await screen.findByText("2026: 2.5 days already granted")).toBeTruthy();
+			expect(screen.getAllByText("Last changed by Hanna HR").length).toBeGreaterThan(0);
+		});
+
+		it("states the days HR enters for a leave year, defaulting to the current year", async () => {
+			vi.mocked(getSevereDisabilityStatus).mockResolvedValue({ success: true, data: status });
+			vi.mocked(setSevereDisabilityAlreadyGrantedDays).mockResolvedValue({
+				success: true,
+				data: { saved: true },
+			});
+			renderCard();
+
+			fireEvent.click(await screen.findByRole("button", { name: "State already granted days" }));
+			// Only HR's stated amount counts, never a matching number elsewhere.
+			expect(screen.getAllByText(/Only the days you state here count/).length).toBeGreaterThan(0);
+			expect((screen.getByLabelText("Leave year") as HTMLInputElement).value).toBe("2026");
+			fireEvent.change(screen.getByLabelText("Days already granted"), {
+				target: { value: "2.5" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Save days" }));
+
+			await waitFor(() =>
+				expect(setSevereDisabilityAlreadyGrantedDays).toHaveBeenCalledWith({
+					employeeId: EMPLOYEE_ID,
+					leaveYear: 2026,
+					days: 2.5,
+				}),
+			);
+		});
+
+		it("refuses more than two decimals before converting, so a tiny amount never clears a statement", async () => {
+			vi.mocked(getSevereDisabilityStatus).mockResolvedValue({ success: true, data: status });
+			vi.mocked(setSevereDisabilityAlreadyGrantedDays).mockReset();
+			renderCard();
+
+			fireEvent.click(await screen.findByRole("button", { name: "State already granted days" }));
+			fireEvent.change(screen.getByLabelText("Days already granted"), {
+				target: { value: "0.000000001" },
+			});
+			fireEvent.click(screen.getByRole("button", { name: "Save days" }));
+
+			expect(
+				await screen.findByText(
+					"Enter a number of days from 0 to 999.99, with at most two decimals.",
+				),
+			).toBeTruthy();
+			expect(setSevereDisabilityAlreadyGrantedDays).not.toHaveBeenCalled();
+		});
+
+		it("refuses a leave year before 1900 in the form, like the database", async () => {
+			vi.mocked(getSevereDisabilityStatus).mockResolvedValue({ success: true, data: status });
+			vi.mocked(setSevereDisabilityAlreadyGrantedDays).mockReset();
+			renderCard();
+
+			fireEvent.click(await screen.findByRole("button", { name: "State already granted days" }));
+			fireEvent.change(screen.getByLabelText("Leave year"), { target: { value: "1899" } });
+			fireEvent.change(screen.getByLabelText("Days already granted"), { target: { value: "1" } });
+			fireEvent.click(screen.getByRole("button", { name: "Save days" }));
+
+			expect(await screen.findByText("Enter a leave year such as 2026.")).toBeTruthy();
+			expect(setSevereDisabilityAlreadyGrantedDays).not.toHaveBeenCalled();
+		});
 	});
 });

@@ -7,6 +7,7 @@ import {
 	readSevereDisabilityStatus,
 	recordSevereDisabilityPeriod as recordPeriod,
 	removeSevereDisabilityPeriod as removePeriod,
+	setSevereDisabilityAlreadyGrantedDays as setAlreadyGrantedDays,
 } from "@/lib/absences/severe-disability/severe-disability";
 import { SevereDisabilityRefusal } from "@/lib/absences/severe-disability/types";
 import { organizationAction } from "@/lib/organization-action/organization-action";
@@ -81,4 +82,27 @@ export const removeSevereDisabilityPeriod = organizationAction(
 				removePeriod({ organizationId, actorUserId: actor.userId, ...input }, { database }),
 			{ refusal: SevereDisabilityRefusal },
 		).pipe(Effect.as({ removed: true })),
+);
+
+/** States the § 208 days a leave year's custom allowance or adjustments already include (#2140). */
+export const setSevereDisabilityAlreadyGrantedDays = organizationAction(
+	{
+		name: "vacation.setSevereDisabilityAlreadyGrantedDays",
+		requires: "member",
+		schema: z.strictObject({
+			employeeId: z.string().uuid(),
+			leaveYear: z.number().int(),
+			days: z.number(),
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep(
+			"vacation.setSevereDisabilityAlreadyGrantedDays",
+			(database) =>
+				setAlreadyGrantedDays(
+					{ organizationId, actorUserId: actor.userId, ...input },
+					{ database },
+				),
+			{ refusal: SevereDisabilityRefusal },
+		).pipe(Effect.as({ saved: true })),
 );

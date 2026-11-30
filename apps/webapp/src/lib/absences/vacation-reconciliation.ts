@@ -856,7 +856,12 @@ export async function previewVacationReconciliation(
 		additionalLeave: AdditionalLeaveEntitlement | undefined,
 	) =>
 		balance
-			? balanceView(balance, { seesComponents: seesComponents(employeeId), additionalLeave })
+			? balanceView(balance, {
+					seesComponents: seesComponents(employeeId),
+					// The days HR stated were already granted, for permission holders only (#2140).
+					seesAlreadyGrantedAmount: seesComponents.holdsPermission,
+					additionalLeave,
+				})
 			: null;
 	return {
 		operationId,

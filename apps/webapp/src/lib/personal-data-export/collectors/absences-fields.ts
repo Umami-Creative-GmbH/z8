@@ -212,5 +212,22 @@ export const absencesFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		severe_disability_already_granted: {
+			summary: t(
+				"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.summary",
+				"The days of additional leave for severe disability that HR stated your custom allowance or manual adjustments of a leave year already include. They are subtracted from that year's additional leave, so it is not granted twice.",
+			),
+			fields: {
+				...common("created_at", "created_by", "updated_at", "updated_by"),
+				leave_year: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.leaveYear",
+					"The leave year (calendar year) the statement is for.",
+				),
+				days: t(
+					"personalDataExport.readme.fields.absences.severeDisabilityAlreadyGranted.days",
+					"The days already granted that year.",
+				),
+			},
+		},
 	};
 };

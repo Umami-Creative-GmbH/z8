@@ -35,6 +35,7 @@ import {
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
 import {
+	additionalLeaveVisibility,
 	loadBalanceViewer,
 	mayViewAdditionalLeave,
 } from "@/lib/absences/severe-disability/additional-leave-visibility";
@@ -567,6 +568,7 @@ export const getEmployeesWithAllowances = organizationAction(
 							vacationBalance: balance
 								? balanceView(balance, {
 										seesComponents: sees,
+										seesAlreadyGrantedAmount: seesComponents.holdsPermission,
 										additionalLeave: additionalLeave.get(employeeRecord.id),
 									})
 								: null,
@@ -1322,11 +1324,12 @@ export const getEmployeeVacationBalance = organizationAction(
 						});
 					const policy = policies.get(employeeId);
 					const balance = balances.get(employeeId);
-					const sees = await mayViewAdditionalLeave(dbService.db, {
-						organizationId,
-						viewerUserId: actor.userId,
-						employeeId,
-					});
+					const { seesComponents: sees, seesAlreadyGrantedAmount } =
+						await additionalLeaveVisibility(dbService.db, {
+							organizationId,
+							viewerUserId: actor.userId,
+							employeeId,
+						});
 					return {
 						timezone,
 						year,
@@ -1334,6 +1337,7 @@ export const getEmployeeVacationBalance = organizationAction(
 						balance: balance
 							? balanceView(balance, {
 									seesComponents: sees,
+									seesAlreadyGrantedAmount,
 									additionalLeave: additionalLeave.get(employeeId),
 								})
 							: null,

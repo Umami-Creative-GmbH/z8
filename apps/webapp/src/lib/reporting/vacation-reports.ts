@@ -15,6 +15,7 @@ import {
 	loadEmployeeVacationOverrides,
 } from "@/lib/absences/prorated-allowance-store";
 import type { AdditionalLeave } from "@/lib/absences/severe-disability/additional-leave";
+import { additionalLeaveView } from "@/lib/absences/severe-disability/balance-view";
 import type { VacationBalanceConfiguration } from "@/lib/absences/types";
 import { getVacationSummary } from "@/lib/absences/vacation.service";
 import {
@@ -227,6 +228,11 @@ export async function generateAccrualProjectionResult(
 		 * the additional leave starts to count as a step of its own.
 		 */
 		seesComponents?: boolean;
+		/**
+		 * The viewer holds the severe disability permission (`additionalLeaveVisibility`): beside
+		 * the components they also read the days HR stated were already granted (#2140).
+		 */
+		seesAlreadyGrantedAmount?: boolean;
 	} = {},
 ): Promise<{
 	configuration: VacationBalanceConfiguration | null;
@@ -337,8 +343,13 @@ export async function generateAccrualProjectionResult(
 		configuration,
 		projections,
 		...(yearEnd ? { yearEnd } : {}),
+		// The days HR stated were already granted only for a permission holder (#2140).
 		...(additionalLeave
-			? { additionalLeave: { days: additionalLeave.days, rule: additionalLeave.rule } }
+			? {
+					additionalLeave: additionalLeaveView(additionalLeave, {
+						seesAlreadyGrantedAmount: options.seesAlreadyGrantedAmount === true,
+					}),
+				}
 			: {}),
 	};
 }
