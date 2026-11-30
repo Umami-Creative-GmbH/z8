@@ -763,6 +763,25 @@ describe("the contractual weekly hours on monthly average (#2118)", () => {
 		expect(judgeMonths(february(five, 481), { weeklyMinutesOn: joined })).toHaveLength(1);
 	});
 
+	it("counts no work on days she is not employed, between two stints or after the last", () => {
+		// Employed 1 to 10 and from the 20th: 19 days of 20/7 hours, 3257 1/7 minutes.
+		const stints = (date: string) =>
+			date <= "2027-02-10" || date >= "2027-02-20" ? 1200 : undefined;
+		const judgeStints = (days: readonly number[], lastMinutes?: number) =>
+			judgeMonths(february(days, lastMinutes), { weeklyMinutesOn: stints });
+		// 3257 employed minutes, and 8 hours in the gap, which are no employment's.
+		expect(judgeStints([1, 2, 3, 8, 15, 22, 23], 857)).toEqual([]);
+		expect(brief(judgeStints([1, 2, 3, 8, 15, 22, 23], 858))).toEqual([
+			["muschg_monthly_average", "2027-02", "2027-02-01", 3258, 3257],
+		]);
+
+		// Protected in the gap alone: its shift is no protected day worked, so nothing is judged.
+		const long = [...february([1, 2, 3, 8, 9, 10], 1000), day("shift:gap", "2027-02-15", 480)];
+		const inGap = [{ id: "limits-1", startsOn: "2027-02-11", endsOn: "2027-02-19" }];
+		expect(judgeMonths(long, { weeklyMinutesOn: stints })).toHaveLength(1);
+		expect(judgeMonths(long, { weeklyMinutesOn: stints, periods: inGap })).toEqual([]);
+	});
+
 	it("judges no month without known contractual hours on every employed day", () => {
 		const days = [...TEN_DAYS, 24, 25];
 		expect(judgeMonths(february(days))).toHaveLength(1);

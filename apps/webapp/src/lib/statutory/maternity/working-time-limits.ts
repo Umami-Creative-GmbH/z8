@@ -407,7 +407,8 @@ function contractualMinutesOfMonth(month: string, weeklyMinutesOn: WeeklyMinutes
  * and work after it does not; it is held against the whole month's contractual hours.
  */
 function monthlyAverage(facts: Facts): Breach[] {
-	const worked = [...facts.byDay.keys()];
+	// Work on a day outside her employment is none of it, as the day gives no contractual hours.
+	const worked = [...facts.byDay.keys()].filter((day) => facts.weeklyMinutesOn(day) !== undefined);
 	const lastLimited = new Map<string, string>();
 	for (const day of worked.filter(facts.isLimited).sort()) lastLimited.set(day.slice(0, 7), day);
 	return [...lastLimited].flatMap(([month, last]) => {

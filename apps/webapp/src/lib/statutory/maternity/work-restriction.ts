@@ -5,19 +5,23 @@
  * (planners, scoped managers, workforce admins, the employee at clock-out) learns only that work
  * conflicts with a work restriction, and the operative limit. The projection carries no law name,
  * § reference, rule ID, record kind, reason, record ID, admin detail or fingerprint: its kind is
- * `work_restriction`, its ID names the operative limit and the shift or work it judges.
+ * `work_restriction`, its ID names the operative limit and the shift or work it judges. A finding on a
+ * month (the monthly average) names none: its identifier is opaque and it has no day or period.
  *
  * Every Scheduling surface (banner, publish dialog and refusal, Staffing, the review inbox's warning
  * text) reads statutory findings through `toStatutoryComplianceFinding`, which projects these, and
  * the generic restricted redaction refuses them (`redaction.ts`), so the detail cannot leak by a
  * forgotten branch.
  */
+import { createHmac, hkdfSync } from "node:crypto";
+import { env } from "@/env";
 import type {
 	StatutoryComplianceFinding,
 	WorkRestrictionLimit,
 } from "@/lib/scheduling/compliance/types";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { restrictedSummary } from "../redaction";
+import type { StatutoryFindingPeriod } from "../scheduling/findings-list";
 import { MATERNITY_WORK_BAN_KIND } from "./work-ban";
 import {
 	MATERNITY_14_DAY_HOURS_KIND,
@@ -52,26 +56,59 @@ export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkR
 	}
 }
 
+const OPAQUE_SUBJECT_INFO = "z8/statutory/work-restriction-subject/v1";
+
+/**
+ * Stands for a subject that would tell its month. The same for one employee's month on every
+ * evaluation and server, so findings are matched, acknowledged and listed by it; keyed, as a plain
+ * hash of the few months there are would confirm a guess.
+ */
+function opaqueSubjectOf(finding: StatutoryFinding): string {
+	const secret = env.BETTER_AUTH_SECRET;
+	if (!secret) throw new Error("The server secret that keys work restriction subjects is missing");
+	const key = Buffer.from(hkdfSync("sha256", secret, "", OPAQUE_SUBJECT_INFO, 32));
+	const mac = createHmac("sha256", key)
+		.update(
+			JSON.stringify([
+				finding.organizationId,
+				finding.employeeId,
+				finding.kind,
+				finding.subjectKey,
+			]),
+		)
+		.digest();
+	return `period:${mac.subarray(0, 16).toString("base64url")}`;
+}
+
+/** The period Scheduling may show beside a finding: none for a limit that names no day. */
+export function schedulingPeriodOf(finding: StatutoryFinding): StatutoryFindingPeriod | null {
+	return isWorkRestrictionFinding(finding) && operativeLimitOf(finding) === "monthly_average"
+		? null
+		: { start: finding.periodStart, endExclusive: finding.periodEnd };
+}
+
 export function workRestrictionProjection(finding: StatutoryFinding): StatutoryComplianceFinding {
 	const restriction = operativeLimitOf(finding);
-	// The monthly average is judged for a month by contractual hours no planner is told.
+	// The monthly average is judged for a month by contractual hours; no planner is told either.
 	const monthly = restriction === "monthly_average";
 	const limit = monthly ? undefined : restrictedSummary(finding).limit;
+	const subjectKey = monthly ? opaqueSubjectOf(finding) : finding.subjectKey;
 	// Unique per operative limit, so two limits broken by one shift stay two findings; a limit of a
 	// day may be broken on each day a shift touches.
 	const findingId = statutoryFindingId(
 		`${WORK_RESTRICTION_KIND}:${restriction}`,
 		finding.employeeId,
-		finding.subjectKey,
+		subjectKey,
 	);
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
-		findingId: restriction === "no_work" ? findingId : `${findingId}:${finding.periodStart}`,
+		findingId:
+			restriction === "no_work" || monthly ? findingId : `${findingId}:${finding.periodStart}`,
 		statutoryKind: WORK_RESTRICTION_KIND,
 		domain: "work_restriction",
 		severity: finding.severity,
-		subjectKey: finding.subjectKey,
+		subjectKey,
 		legalReference: "",
 		// The limit only: how far the work breaks it, or lies inside a ban period, is admin detail.
 		summary: limit ? { limit } : {},

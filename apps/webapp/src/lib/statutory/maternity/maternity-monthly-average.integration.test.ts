@@ -205,14 +205,14 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 			}).pipe(Effect.provide(complianceLayer)),
 		);
 
-	/** The work restrictions found: which limit, on what, how severe, and whether it blocks. */
+	/** The work restrictions found: which limit, how severe, and whether it blocks. */
 	const restrictions = async (range: DateRange = RANGE) =>
 		(await evaluateRange(range)).findings.flatMap((finding) =>
 			finding.type === "statutory" && finding.domain === "work_restriction"
-				? [[finding.restriction, finding.subjectKey, finding.severity, finding.blocksPublication]]
+				? [[finding.restriction, finding.severity, finding.blocksPublication]]
 				: [],
 		);
-	const WARNED = [["monthly_average", "2027-02", "warning", false]];
+	const WARNED = [["monthly_average", "warning", false]];
 
 	const publish = async (range: DateRange = RANGE) => {
 		const handshake = await publishShifts(range);
@@ -427,7 +427,7 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 		const warned = await warningsFor("2027-02-23", "08:00", "16:31");
 		expect(warned).toContain("monthly_average");
 		expect(warned).not.toMatch(REVEALING);
-		expect(warned).not.toMatch(/4800|4801|1200/);
+		expect(warned).not.toMatch(/4800|4801|1200|2027-02"|2027-02-01/);
 		await shift(employee, "2027-02-23", "08:00", "16:31", "published");
 		expect(await warningsFor("2027-02-25", "08:00", "08:01")).toContain("monthly_average");
 		expect(await warningsFor("2027-03-02", "08:00", "12:00")).not.toContain("work_restriction");
@@ -463,6 +463,42 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 		expect(JSON.stringify(await fetchShifts(org.id))).not.toMatch(REVEALING);
 	});
 
+	it("tells a scoped manager no month, in any field of any answer", async () => {
+		const employee = await limited("monthless");
+		await fx.membership(org, employee, "member");
+		const manager = await fx.employee(org, "monthless-manager", { role: "manager" });
+		await fx.membership(org, manager, "member");
+		await admin.query(
+			`insert into employee_managers (employee_id, manager_id, is_primary, assigned_by)
+			 values ($1, $2, true, $3)`,
+			[employee.employeeId, manager.employeeId, owner.userId],
+		);
+		await eightHours(employee, [...TEN_DAYS, 24]);
+		// Twelve March days of 8 hours, past its 88:34 hours.
+		for (const day of [1, 2, 3, 8, 9, 10, 15, 16, 17, 22, 23, 24]) {
+			await shift(employee, `2027-03-${String(day).padStart(2, "0")}`, "08:00", "16:30");
+		}
+		caller.userId = manager.userId;
+		caller.membershipRole = "member";
+		caller.employee = { id: manager.employeeId, role: "manager" };
+
+		const range = { startDate: "2027-02-01", endDateExclusive: "2027-04-01" };
+		const summary = await getScheduleComplianceSummary(range);
+		const asked = await publishShifts(range);
+		expect(summary).toMatchObject({ success: true });
+		expect(asked).toMatchObject({ success: true, data: { published: false } });
+		for (const response of [summary, asked]) {
+			const payload = JSON.stringify(response);
+			// Both months are there, and told apart.
+			const ids = payload.match(/work_restriction:monthly_average:[^"]+/g) ?? [];
+			expect(new Set(ids).size).toBe(2);
+			expect(payload).not.toMatch(REVEALING);
+			expect(payload).not.toMatch(/2027-0\d/);
+		}
+		// The same months keep their identifiers when they are judged again.
+		expect(JSON.stringify(await getScheduleComplianceSummary(range))).toBe(JSON.stringify(summary));
+	});
+
 	it("lists the month with its detail for org admins, who need not and cannot acknowledge it", async () => {
 		const employee = await limited("reviewed");
 		const ids = await eightHours(employee, TEN_DAYS, "published");
@@ -471,6 +507,7 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 		expect(await maternityItems()).toEqual([
 			expect.objectContaining({
 				kind: "muschg_monthly_average",
+				subjectKey: "2027-02",
 				severity: "warning",
 				employeeId: employee.employeeId,
 				periodStart: "2027-02-01",

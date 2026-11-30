@@ -1,10 +1,26 @@
 import { Temporal } from "temporal-polyfill";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { redactStatutoryFinding } from "../redaction";
 import { statutoryReviewDomainOf } from "../review-domains";
 import { toStatutoryComplianceFinding } from "../scheduling/evaluate";
 import { statutoryPublicationRefusal } from "../scheduling/publication-block";
 import { workBanFindingsOf } from "./work-ban";
+
+const secret = vi.hoisted(() => ({ overridden: false, value: undefined as string | undefined }));
+vi.mock("@/env", async (importOriginal) => {
+	const { env } = await importOriginal<typeof import("@/env")>();
+	return {
+		env: new Proxy(env, {
+			get: (target, name, receiver) =>
+				name === "BETTER_AUTH_SECRET" && secret.overridden
+					? secret.value
+					: Reflect.get(target, name, receiver),
+		}),
+	};
+});
+afterEach(() => {
+	secret.overridden = false;
+});
 
 const ZONE = "Europe/Berlin";
 const at = (date: string, time: string) =>
@@ -81,31 +97,34 @@ describe("the neutral work-restriction projection", () => {
 		expect(JSON.stringify(projected)).not.toContain("1234");
 	});
 
-	it("projects the monthly average without the contractual hours or a day (#2118)", () => {
-		const projected = toStatutoryComplianceFinding({
-			...banFinding,
-			id: "muschg_monthly_average:employee-1:2027-03:2027-03-01",
-			kind: "muschg_monthly_average",
-			severity: "warning",
-			subjectKey: "2027-03",
-			periodStart: "2027-03-01",
-			periodEnd: "2027-04-01",
-			legalReference: "§ 4 Abs. 1 Satz 4 MuSchG",
-			summary: {
-				tier: "exceeded",
-				used: { unit: "minutes", value: 5999 },
-				limit: { unit: "minutes", value: 5314 },
-			},
-			blocksPublication: false,
-		});
+	const monthFinding = (month: string, overrides: Partial<typeof banFinding> = {}) => ({
+		...banFinding,
+		id: `muschg_monthly_average:employee-1:${month}:${month}-01`,
+		kind: "muschg_monthly_average",
+		severity: "warning" as const,
+		subjectKey: month,
+		periodStart: `${month}-01`,
+		periodEnd: month === "2027-03" ? "2027-04-01" : "2027-05-01",
+		legalReference: "§ 4 Abs. 1 Satz 4 MuSchG",
+		summary: {
+			tier: "exceeded" as const,
+			used: { unit: "minutes" as const, value: 5999 },
+			limit: { unit: "minutes" as const, value: 5314 },
+		},
+		blocksPublication: false,
+		...overrides,
+	});
+
+	it("projects the monthly average without the contractual hours, a day or its month (#2118)", () => {
+		const projected = toStatutoryComplianceFinding(monthFinding("2027-03"));
 		expect(projected).toEqual({
 			type: "statutory",
 			employeeId: "employee-1",
-			findingId: "work_restriction:monthly_average:employee-1:2027-03:2027-03-01",
+			findingId: `work_restriction:monthly_average:employee-1:${projected.subjectKey}`,
 			statutoryKind: "work_restriction",
 			domain: "work_restriction",
 			severity: "warning",
-			subjectKey: "2027-03",
+			subjectKey: expect.stringMatching(/^period:[\w-]{22}$/),
 			legalReference: "",
 			// The contractual hours are no planner's business: the limit has a name and no figure.
 			summary: {},
@@ -113,6 +132,31 @@ describe("the neutral work-restriction projection", () => {
 			acknowledgementStatus: null,
 			blocksPublication: false,
 		});
+		expect(JSON.stringify(projected)).not.toMatch(/2027|5314|5999/);
+	});
+
+	it("tells two months and two employees apart by an identifier that stays the same (#2118)", () => {
+		const idOf = (...args: Parameters<typeof monthFinding>) =>
+			toStatutoryComplianceFinding(monthFinding(...args)).findingId;
+		const march = idOf("2027-03");
+		// The month's work changes, not what the finding is about.
+		expect(idOf("2027-03", { inputFingerprint: "v1:other" })).toBe(march);
+		expect(idOf("2027-04")).not.toBe(march);
+		const subjectOf = (overrides: Partial<typeof banFinding>) =>
+			toStatutoryComplianceFinding(monthFinding("2027-03", overrides)).subjectKey;
+		const own = subjectOf({});
+		expect(subjectOf({ employeeId: "employee-2" })).not.toBe(own);
+		expect(subjectOf({ organizationId: "org-2" })).not.toBe(own);
+	});
+
+	it("keys the month's identifier with the server's secret, so no guess confirms it (#2118)", () => {
+		const subject = () => toStatutoryComplianceFinding(monthFinding("2027-03")).subjectKey;
+		const own = subject();
+		secret.overridden = true;
+		secret.value = "another-secret-value-with-at-least-32-characters";
+		expect(subject()).not.toBe(own);
+		secret.value = undefined;
+		expect(subject).toThrow();
 	});
 
 	it("has no projection for a missing-hours review item (#2118)", () => {

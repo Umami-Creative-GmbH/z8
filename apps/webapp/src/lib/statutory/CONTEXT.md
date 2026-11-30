@@ -532,14 +532,15 @@ counts from its day; on-call terms give their agreed weekly hours (a minimum wit
 calls). A work policy's schedule is not a contract, and none is assumed: 0 hours, or an on-call
 agreement without weekly hours, are no contractual hours. A day outside employment and an External
 Contractor's day count neither hours nor allowance.
-A month is judged once she works on a protected day of it: its work up to the last protected day worked
+A month is judged once she works on a protected day of it she is employed on: its work up to the last protected day worked
 counts, work before the period too and work after it not, against the whole month's contractual hours,
 so a period's edge never makes a shorter average. A month in which any employed day has no contractual
 hours is not judged; org admins get one review item per employee (a limits period in the review horizon
 touches such a month), planners nothing. The breach is one warning for the month, not on its work. It
 never blocks publication, an edit or an approval and has nothing to acknowledge. Restricted readers get
 the limit by name only, "the contractual weekly hours on monthly average": a figure would tell a
-contract term. What a warning cannot hide is that planned hours are past it.
+contract term. They are not told the month either: Scheduling's finding has no day or period, and an
+identifier keyed with the server's secret stands for its month. What a warning cannot hide is that planned hours are past it.
 A breach of the other limits is a finding on each piece of work of the day judged; it blocks publication on planned work,
 never on recorded or running work, and refuses also a shift that takes an already published day past
 its limit, or deepens it. What goes live is judged with published shifts, recorded work and the drafts
@@ -607,7 +608,7 @@ that a proposal deepens a broken limit, never by how much.
 **Monthly average** (#2118): a rule in `working-time-limits.ts` (finding on the month, severity warning),
 fed by `maternity/contractual-hours.ts`, which resolves the effective terms of every day of the months
 the judged days touch; the work read covers those months whole. The projection drops its limit and day
-(`work-restriction.ts`), the clock-out warning its value. Missing hours are
+and gives its month an opaque subject (`work-restriction.ts`), the clock-out warning its value. Missing hours are
 `missingWeeklyHoursReviews`, read by the review inbox alone: their kind has no operative limit, so the
 projection refuses them.
 Queries on protection records, or on what only protected employees are read for, run in

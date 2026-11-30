@@ -2,7 +2,11 @@ import type { Instant } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import { attachAcknowledgementStates } from "../acknowledgements";
-import { isWorkRestrictionFinding, workRestrictionProjection } from "../maternity/work-restriction";
+import {
+	isWorkRestrictionFinding,
+	schedulingPeriodOf,
+	workRestrictionProjection,
+} from "../maternity/work-restriction";
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import { restrictedSummary } from "../redaction";
@@ -124,7 +128,8 @@ export async function evaluateStatutoryScheduleFindings(
 /**
  * The judged window for the publish handshake: the findings projected for Scheduling, and the
  * server-side publish key of each (`statutoryPublishKey`), which the publish fingerprint hashes.
- * `periods[i]` is the period `findings[i]` judges, for Scheduling's findings list (#2026).
+ * `periods[i]` is the period `findings[i]` judges, for Scheduling's findings list (#2026); null where
+ * Scheduling is not told one.
  */
 export async function evaluateStatutoryScheduleWindow(
 	db: Reader,
@@ -133,16 +138,16 @@ export async function evaluateStatutoryScheduleWindow(
 ): Promise<{
 	findings: StatutoryComplianceFinding[];
 	publishKeys: string[];
-	periods: StatutoryFindingPeriod[];
+	periods: (StatutoryFindingPeriod | null)[];
 }> {
 	const findings: StatutoryComplianceFinding[] = [];
 	const publishKeys: string[] = [];
-	const periods: StatutoryFindingPeriod[] = [];
+	const periods: (StatutoryFindingPeriod | null)[] = [];
 	for (const finding of await evaluateStatutoryFindings(db, request, contributors)) {
 		const projected = toStatutoryComplianceFinding(finding);
 		findings.push(projected);
 		publishKeys.push(statutoryPublishKey(projected, finding));
-		periods.push({ start: finding.periodStart, endExclusive: finding.periodEnd });
+		periods.push(schedulingPeriodOf(finding));
 	}
 	return { findings, publishKeys, periods };
 }
