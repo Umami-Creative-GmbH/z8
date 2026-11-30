@@ -16,7 +16,9 @@ import {
 	retryPersonalDetailsChangedEmails as retryChangedEmails,
 } from "./changed-notice";
 import type { StatutoryInsurerList } from "./health-insurance";
+import { holdsChildren, loadChildren } from "./child-store";
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
+import { loadHomeAddressHistory } from "./home-address-store";
 import { organizationToday } from "./organization-today";
 import {
 	changedOutcome,
@@ -41,8 +43,9 @@ import { ibanLastFour, parseValidFrom } from "./validation";
 import { inPersonalDetailsWriteTransaction } from "./write-transaction";
 
 /**
- * The personal details module (spec #2068): an employee's bank account and
- * health insurance (#2070) in one organization, each a date-effective history.
+ * The personal details module (spec #2068): an employee's bank account, health
+ * insurance (#2070) and home address (#2108, spec #2107) in one organization,
+ * each a date-effective history.
  * An External Contractor has no health insurance: theirs is neither read nor
  * written, but kept for when they are an employee again. Its operations are the
  * only way to read or change them; who may see and change is resolved by
@@ -128,6 +131,10 @@ export async function readPersonalDetails(
 	const healthInsurance = (await holdsHealthInsurance(database, input))
 		? historyOf(await loadHealthInsuranceHistory(database, input), on)
 		: null;
+	const homeAddress = historyOf(await loadHomeAddressHistory(database, input), on);
+	const children = (await holdsChildren(database, input))
+		? await loadChildren(database, input)
+		: null;
 	return {
 		employeeId: input.employeeId,
 		on: on.toString(),
@@ -137,6 +144,8 @@ export async function readPersonalDetails(
 			on,
 		),
 		healthInsurance,
+		homeAddress,
+		children,
 	};
 }
 
@@ -333,10 +342,14 @@ async function attemptChangedEmail(
 
 export {
 	type PersonalDetailsExport,
+	type PersonalDetailsExportChild,
 	type PersonalDetailsExportEntry,
 	type PersonalDetailsExportRequest,
 	readPersonalDetailsForExport,
 } from "./export-read";
+
+export { type ChildRequestInput, requestChildChange } from "./child-requests";
+export { addChild, correctChild, removeChild } from "./children";
 
 export {
 	decidePersonalDetailsRequest,

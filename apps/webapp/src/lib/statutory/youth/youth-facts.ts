@@ -3,7 +3,7 @@
  * the clock-out compliance check. Every read is scoped to one organization and batched over the
  * employees judged.
  */
-import { and, asc, eq, gte, inArray, isNull, lt, ne, notInArray } from "drizzle-orm";
+import { and, asc, eq, gt, gte, inArray, isNull, lt, ne, notInArray, or } from "drizzle-orm";
 import { employee, shift, workPeriod } from "@/db/schema";
 import { localDayRange } from "@/lib/datetime/temporal-boundaries";
 import {
@@ -171,6 +171,8 @@ export async function loadYouthShifts(
 		readonly until: string;
 		readonly excludeShiftId?: string | null;
 		readonly excludeShiftIds?: readonly string[];
+		/** The only drafts read, beside published shifts. Unset: every draft. */
+		readonly onlyDrafts?: readonly string[];
 		readonly employeeTime: EmployeeTime;
 	},
 ): Promise<YouthShiftRecord[]> {
@@ -185,6 +187,13 @@ export async function loadYouthShifts(
 	if (input.excludeShiftId) conditions.push(ne(shift.id, input.excludeShiftId));
 	if (input.excludeShiftIds?.length) {
 		conditions.push(notInArray(shift.id, [...input.excludeShiftIds]));
+	}
+	if (input.onlyDrafts) {
+		const published = eq(shift.status, "published");
+		const counted = input.onlyDrafts.length
+			? or(published, inArray(shift.id, [...input.onlyDrafts]))
+			: published;
+		if (counted) conditions.push(counted);
 	}
 	const rows = employeeShiftRows(
 		input.employeeTime,
@@ -215,8 +224,9 @@ export async function loadYouthShifts(
 }
 
 /**
- * Not deleted work of the employees starting within `[from, until)` local to `timezone`: completed
- * work and open clock-ins (`end` null), in their employee time only (`employeeWorkRows`).
+ * Not deleted work of the employees starting within `[from, until)` local to `timezone` (with
+ * `select: "overlapping"`, also work that started before and runs into it): completed work and
+ * open clock-ins (`end` null), in their employee time only (`employeeWorkRows`).
  */
 export async function loadYouthWork(
 	db: Reader,
@@ -226,11 +236,13 @@ export async function loadYouthWork(
 		readonly timezone: string;
 		readonly from: string;
 		readonly until: string;
+		readonly select?: "starting" | "overlapping";
 		readonly employeeTime: EmployeeTime;
 	},
 ): Promise<Map<string, YouthWorkRecord[]>> {
 	const result = new Map<string, YouthWorkRecord[]>();
 	if (input.employeeIds.length === 0) return result;
+	const from = dateFromInstant(localDayRange(input.from, input.timezone).start);
 	const stored = await db
 		.select({
 			id: workPeriod.id,
@@ -246,7 +258,13 @@ export async function loadYouthWork(
 				eq(workPeriod.organizationId, input.organizationId),
 				inArray(workPeriod.employeeId, [...new Set(input.employeeIds)]),
 				isNull(workPeriod.deletedAt),
-				gte(workPeriod.startTime, dateFromInstant(localDayRange(input.from, input.timezone).start)),
+				input.select === "overlapping"
+					? or(
+							gte(workPeriod.startTime, from),
+							gt(workPeriod.endTime, from),
+							eq(workPeriod.isActive, true),
+						)
+					: gte(workPeriod.startTime, from),
 				lt(workPeriod.startTime, dateFromInstant(localDayRange(input.until, input.timezone).start)),
 			),
 		);

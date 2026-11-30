@@ -51,7 +51,7 @@ it("shows the statutory publication block as translated text, not the server's E
 
 	await waitFor(() => expect(toastError).toHaveBeenCalled());
 	expect(toastError).toHaveBeenCalledWith("t:scheduling.scheduler.publish.failed", {
-		description: "t:scheduling.scheduler.publish.statutoryBlocked",
+		description: "t:scheduling.scheduler.publish.limitsBlocked",
 	});
 });
 
@@ -71,7 +71,7 @@ it("shows a toast, not an empty dialog, when the publish block lists nothing for
 
 	await waitFor(() => expect(toastError).toHaveBeenCalled());
 	expect(toastError).toHaveBeenCalledWith("t:scheduling.scheduler.publish.failed", {
-		description: "t:scheduling.scheduler.publish.statutoryBlocked",
+		description: "t:scheduling.scheduler.publish.limitsBlocked",
 	});
 	expect(result.current.isBlockedDialogOpen).toBe(false);
 	expect(result.current.blockedFindings).toBeNull();

@@ -63,6 +63,26 @@ export const ids = {
 	assignment: "15370000-0000-4000-8000-000000000030",
 } as const;
 
+/** A picker employee with every field the equipment read supplies (#2102). */
+export function pickerEmployee(
+	id: string,
+	name: string,
+	former: boolean,
+	extra: Partial<EquipmentView["employees"][number]> = {},
+): EquipmentView["employees"][number] {
+	return {
+		id,
+		userId: `user-${id}`,
+		name,
+		image: null,
+		position: null,
+		role: "employee",
+		team: null,
+		former,
+		...extra,
+	};
+}
+
 export const view: EquipmentView = {
 	readinessItems: [],
 	canManage: true,
@@ -72,8 +92,26 @@ export const view: EquipmentView = {
 	timezone: "Europe/Berlin",
 	today: "2026-11-05",
 	employees: [
-		{ id: ids.alex, name: "Alex Current", image: null, former: false },
-		{ id: ids.robin, name: "Robin Former", image: null, former: true },
+		{
+			id: ids.alex,
+			userId: "user-alex",
+			name: "Alex Current",
+			image: "https://img.example.test/alex.png",
+			position: "Field technician",
+			role: "employee",
+			team: { id: "team-operations", name: "Operations" },
+			former: false,
+		},
+		{
+			id: ids.robin,
+			userId: "user-robin",
+			name: "Robin Former",
+			image: null,
+			position: null,
+			role: "employee",
+			team: null,
+			former: true,
+		},
 	],
 	types: [{ id: ids.laptopType, name: "Laptop" }],
 	availableQuantityTypes: [],

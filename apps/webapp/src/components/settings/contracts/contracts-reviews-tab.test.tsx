@@ -58,6 +58,18 @@ vi.mock("./youth-sector-exceptions-section", () => ({
 vi.mock("./minor-contractor-reviews-section", () => ({
 	MinorContractorReviewsSection: stub("minor_contractors"),
 }));
+vi.mock("./maternity-evening-exceptions-section", () => ({
+	MaternityEveningExceptionsSection: stub("maternity_protection"),
+}));
+vi.mock("./maternity-sunday-holiday-exceptions-section", () => ({
+	MaternitySundayHolidayExceptionsSection: stub("maternity_sunday_holiday"),
+}));
+vi.mock("./sunday-rest-reviews-section", () => ({
+	SundayRestReviewsSection: stub("sunday_holiday_rest"),
+}));
+vi.mock("./arbzg-working-time-reviews-section", () => ({
+	ArbzgWorkingTimeReviewsSection: stub("arbzg_working_time"),
+}));
 vi.mock("./statutory-monitor-findings-section", () => ({
 	StatutoryMonitorFindingsSection: stub("monitor"),
 }));
@@ -70,6 +82,9 @@ const statutorySections = [
 	"working_student",
 	"on_call",
 	"youth_apprentice",
+	"maternity_protection",
+	"sunday_holiday_rest",
+	"arbzg_working_time",
 ] as const;
 
 function renderTab(search = "") {
@@ -120,6 +135,15 @@ describe("ContractsReviewsTab (#1994)", () => {
 		expect(shown()).toEqual([]);
 		await waitFor(() => expect(migrationShown()).toBe(true));
 		expect(screen.getByRole("combobox", { name: "Filter review type" })).toBeTruthy();
+	});
+
+	it("lists Sunday and holiday exceptions with Maternity protection (#2120)", () => {
+		renderTab("domain=maternity_protection");
+		expect(screen.getByTestId("maternity_sunday_holiday").dataset.empty).toBe("true");
+		cleanup();
+
+		renderTab("domain=on_call");
+		expect(screen.queryByTestId("maternity_sunday_holiday")).toBeNull();
 	});
 
 	it("falls back to All for an unknown domain", () => {

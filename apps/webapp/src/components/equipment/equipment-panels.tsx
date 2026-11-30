@@ -74,7 +74,7 @@ export function useEquipmentSubmit() {
 				);
 			setPending(true);
 			// No `finally`: React Compiler cannot lower it.
-			let recorded = false;
+			let recorded: false | { id: string } = false;
 			try {
 				const result = await changeEquipment(change);
 				if (!result.success) {
@@ -90,7 +90,7 @@ export function useEquipmentSubmit() {
 				} else {
 					toast.success(savedMessage(change.kind, t));
 					router.refresh();
-					recorded = true;
+					recorded = { id: result.data.id };
 				}
 			} catch {
 				failed();
@@ -104,7 +104,7 @@ export function useEquipmentSubmit() {
 }
 
 export type EquipmentPanelSelection =
-	| { kind: "issue"; employeeId?: string }
+	| { kind: "issue"; employeeId?: string; itemId?: string }
 	| { kind: "historical"; employeeId?: string }
 	| { kind: "receipt"; assignmentId: string }
 	| { kind: "transfer"; assignmentId: string }
@@ -269,6 +269,7 @@ function IssuancePanelForm({
 				key={issuanceKey}
 				data={data}
 				employeeId={selection.employeeId}
+				itemId={selection.itemId}
 				{...actions}
 			/>
 		) : null;

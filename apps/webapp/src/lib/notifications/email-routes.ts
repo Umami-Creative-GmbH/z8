@@ -128,6 +128,9 @@ const NOTIFICATION_EMAIL_ROUTES: {
 	kiosk_fob_registered: layout("/settings/security", "/settings/employees/"),
 	// The employee's own settings, where they see their personal details (#2069).
 	personal_details_changed: layout("/settings/profile"),
+	// The employee's own settings, where they see their emergency contacts (#2110); a
+	// kiosk-only employee's managers get the employee's page.
+	emergency_contacts_changed: layout("/settings/profile", "/settings/employees/"),
 	// The page the export was started from; never a file link (#811).
 	personal_data_export_ready: layout(MY_DATA_PATH, EMPLOYEE_PAGES_PATH),
 	// Where the employee can request their own copy (#1166).

@@ -25,6 +25,7 @@ vi.mock("@tolgee/react", () => ({
 				fallback,
 			),
 	}),
+	useTolgee: () => ({ getLanguage: () => "en" }),
 }));
 
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -98,6 +99,7 @@ const sampleEffectiveContract: EffectiveContractOnDay = {
 	currency: "EUR",
 	employmentProfile: "working_student",
 	arbzgScope: "standard",
+	arbzgNightWorker: false,
 	onCallTerms: {
 		hoursKind: "minimum",
 		weeklyMinutes: 900,
@@ -253,6 +255,43 @@ describe("EmployeeContractTab & ScopedManagerPolicyCard (#1930)", () => {
 		expect(hint?.textContent).toMatch(exemptNote);
 	});
 
+	it("sends the on-call frame with a change only after it was edited (#2132)", async () => {
+		mocks.getEmployeeEffectiveContractAction.mockResolvedValue({
+			success: true,
+			data: {
+				...sampleEffectiveContract,
+				onCallTerms: {
+					...sampleEffectiveContract.onCallTerms,
+					frame: [{ weekday: 1, startMinute: 480, endMinute: 720 }],
+				},
+			},
+		});
+		renderWithQuery(
+			<EmployeeContractTab
+				organizationId="org-1"
+				organizationTimezone="Europe/Berlin"
+				employeeId="emp-1"
+				workPolicies={[]}
+				employmentHistory={[]}
+			/>,
+		);
+
+		fireEvent.click(await screen.findByRole("button", { name: "Change contract" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Preview change" }));
+		await waitFor(() => expect(mocks.previewEmployeeContractChangeAction).toHaveBeenCalledTimes(1));
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[0][0].onCallFrame).toBeUndefined();
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[0][0].onCallFrameDisplayed).toEqual(
+			[{ weekday: 1, startMinute: 480, endMinute: 720 }],
+		);
+
+		fireEvent.change(screen.getByLabelText("Until"), { target: { value: "13:00" } });
+		fireEvent.click(screen.getByRole("button", { name: "Preview change" }));
+		await waitFor(() => expect(mocks.previewEmployeeContractChangeAction).toHaveBeenCalledTimes(2));
+		expect(mocks.previewEmployeeContractChangeAction.mock.calls[1][0].onCallFrame).toEqual([
+			{ weekday: 1, startMinute: 480, endMinute: 780 },
+		]);
+	});
+
 	it("shows no executive exemption note for standard ArbZG terms (#2023)", async () => {
 		renderWithQuery(
 			<EmployeeContractTab
@@ -266,6 +305,30 @@ describe("EmployeeContractTab & ScopedManagerPolicyCard (#1930)", () => {
 
 		expect(await screen.findByText("Standard (ArbZG applies)")).toBeTruthy();
 		expect(screen.queryByText(/leitende Angestellte/)).toBeNull();
+	});
+
+	it("shows the confirmed night-worker status and lets the change form set it, with what it means (#2129)", async () => {
+		mocks.getEmployeeEffectiveContractAction.mockResolvedValue({
+			success: true,
+			data: { ...sampleEffectiveContract, arbzgNightWorker: true },
+		});
+		renderWithQuery(
+			<EmployeeContractTab
+				organizationId="org-1"
+				organizationTimezone="Europe/Berlin"
+				employeeId="emp-1"
+				workPolicies={[]}
+				employmentHistory={[]}
+			/>,
+		);
+
+		expect(await screen.findByText("Night worker (§ 2 Abs. 5 ArbZG)")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Change contract" }));
+		const field = await screen.findByRole("combobox", { name: "Night worker" });
+		expect(field.textContent).toBe("Night worker (§ 2 Abs. 5 ArbZG)");
+		const hint = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+		expect(hint?.textContent).toMatch(/not for a single night shift/);
 	});
 
 	it("opens Fixed-Term Extension panel with departure-sync choices", async () => {

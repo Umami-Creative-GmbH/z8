@@ -1,14 +1,17 @@
 /**
  * The unified statutory review inbox (#1994): every open statutory finding and every pending or
- * stale acknowledgement of an organization, across the five Milestone 2 monitors, for the
+ * stale acknowledgement of an organization, across the Milestone 2 monitors, the ArbZG § 11 Sunday
+ * rest monitor and the § 3 ArbZG working-time average, for the
  * Compliance Command Center and Settings → Contracts → Reviews & Conflicts. Org admins only.
  *
  * It never judges anything itself. Each review domain reads its monitor's own review list, which
  * decides what needs an org admin's review (Minijob exceedance months, Berufsmäßigkeit prompts,
- * working-student weeks, on-call findings, JArbSchG sector exceptions), plus the monitor findings
- * no review list carries because they cannot be acknowledged (Minijob tiers and the rolling
- * 12-month cap, short-term day and month limits, JArbSchG hard limits, apprentice release
- * conflicts) within the planning horizon (`review-window.ts`), which every review list covers.
+ * working-student weeks, on-call findings, JArbSchG sector exceptions, maternity exceptions, ArbZG
+ * working-time averages), plus the monitor findings no review list carries because they cannot be
+ * acknowledged (Minijob tiers and the rolling 12-month cap, short-term day and month limits,
+ * JArbSchG hard limits, apprentice release conflicts) within the planning horizon
+ * (`review-window.ts`). Every review list covers that horizon except the working-time average's,
+ * which judges completed work only: the current week and the seven before it.
  *
  * One load evaluates each monitor once: the Minijob review months and the JArbSchG and apprentice
  * horizon each give both their review items and their other findings, and every read goes through
@@ -16,22 +19,27 @@
  * monitors share are read once. A domain that fails to load is reported `unavailable` instead of
  * failing the whole inbox.
  */
-import { employee } from "@/db/schema";
 import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
-import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import type { StatutoryAcknowledgementKind } from "./acknowledgement-kinds";
 import { employeeDisplayNames } from "./employee-display-names";
+import { loadCurrentRosterIds } from "./employee-scope";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
-import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import { listArbzgWorkingTimeReviewItems } from "./arbzg-working-time/monitor";
+import type { StatutoryEvidenceDates, StatutoryFinding, StatutorySeverity } from "./finding";
 import {
 	evaluateMinijobReviewFindings,
 	isMinijobExceedanceReviewFinding,
 	minijobAcknowledgementReviewStatus,
 } from "./minijob/minijob-reviews";
+import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
+import { isEveningExceptionFinding } from "./maternity/evening-exception";
+import { isSundayHolidayExceptionFinding } from "./maternity/sunday-holiday-exception";
+import { maternityScheduleContributor } from "./maternity/maternity-contributor";
+import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
 import { listOnCallReviewItems } from "./on-call/views";
 import { loadOrganizationStatutoryPreferences } from "./preferences";
@@ -47,6 +55,7 @@ import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./sched
 import { memoizedReader } from "./scheduling/read-memo";
 import { shortTermScheduleContributor } from "./short-term/contributor";
 import { listShortTermBerufsmaessigkeitReviews } from "./short-term/monitor";
+import { listSundayRestReviewItems } from "./sunday-rest/views";
 import type { StatutoryDomain } from "./threshold-catalog";
 import { listWorkingStudentReviewItems } from "./working-student/views";
 import { jarbschgScheduleContributor } from "./youth/jarbschg-contributor";
@@ -93,8 +102,15 @@ export interface StatutoryReviewInboxItem {
 	readonly acknowledgeable: boolean;
 	/** `review`: from the domain's review list (with its acknowledgement form); `monitor`: a finding only the monitor reports. */
 	readonly source: "review" | "monitor";
-	/** Monitor findings only: the wage-free projection Scheduling shows, for its warning text. */
+	/**
+	 * Monitor findings only: the wage-free projection Scheduling shows, for its warning text. Not on a
+	 * finding Scheduling never shows (missing contractual hours, #2118).
+	 */
 	readonly warning?: StatutoryComplianceFinding;
+	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
+	readonly provisional?: boolean;
+	/** The plain dates `[start, endExclusive)` the finding's decision rests on. */
+	readonly evidence?: StatutoryEvidenceDates;
 }
 
 export interface StatutoryReviewDomainSummary {
@@ -147,6 +163,8 @@ function itemOf(
 		acknowledgementStatus,
 		acknowledgeable: finding.acknowledgementKind !== null,
 		source,
+		...(finding.provisional !== undefined ? { provisional: finding.provisional } : {}),
+		...(finding.evidence ? { evidence: finding.evidence } : {}),
 	};
 }
 
@@ -163,9 +181,16 @@ function monitorItemOf(finding: StatutoryFinding): StatutoryReviewInboxItem {
 	return { ...itemOf(finding, "", "monitor"), warning: toStatutoryComplianceFinding(finding) };
 }
 
-/** Findings no review list carries: they cannot be acknowledged. */
+/** A finding on an employee's terms: org admins only, so it has no projection for Scheduling. */
+const termsItemOf = (finding: StatutoryFinding) => itemOf(finding, "", "monitor");
+
+/** Findings no review list carries: they cannot be acknowledged. What an authorization covers is none (#2121). */
 function isMonitorOnlyFinding(finding: StatutoryFinding): boolean {
-	return finding.acknowledgementKind === null && finding.severity !== "info";
+	return (
+		finding.acknowledgementKind === null &&
+		finding.severity !== "info" &&
+		!isAuthorizedWorkRestriction(finding)
+	);
 }
 
 /** Gives items without a name (read here, not by their review list) their employee's name. */
@@ -209,11 +234,7 @@ function inboxContext(
 		...input,
 		window: statutoryReviewWindow(plainDateAt(input.now, input.timezone)),
 		roster: () => {
-			roster ??= db
-				.select({ id: employee.id })
-				.from(employee)
-				.where(onCurrentRoster(input.organizationId, employee, input.now))
-				.then((rows) => rows.map((row) => row.id));
+			roster ??= loadCurrentRosterIds(db, input.organizationId, input.now);
 			return roster;
 		},
 	};
@@ -238,6 +259,20 @@ async function horizonFindings(
 		},
 		contributors,
 	);
+}
+
+/** #2118: protected employees of the roster without contractual weekly hours in the horizon. */
+async function missingWeeklyHoursItems(
+	db: Reader,
+	context: InboxContext,
+): Promise<StatutoryReviewInboxItem[]> {
+	const findings = await missingWeeklyHoursReviews(db, {
+		organizationId: context.organizationId,
+		employeeIds: await context.roster(),
+		timezone: context.timezone,
+		window: context.window,
+	});
+	return findings.map(termsItemOf);
 }
 
 /** Whether a Minijob finding judges a month the horizon touches, for an employee on the roster. */
@@ -333,6 +368,45 @@ const domainLoaders: Record<
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 		];
 	},
+	async maternity_protection(db, context) {
+		// #2115, #2117: shifts and recorded work in work-ban and limits periods, and #2118: missing
+		// contractual hours. #2119, #2120: of these only evening, Sunday and holiday work can be acknowledged.
+		const [findings, missingHours] = await Promise.all([
+			horizonFindings(db, context, [maternityScheduleContributor]),
+			missingWeeklyHoursItems(db, context),
+		]);
+		return [
+			...findings
+				.filter(
+					(finding) =>
+						isEveningExceptionFinding(finding) || isSundayHolidayExceptionFinding(finding),
+				)
+				.map((finding) => itemOf(finding, "", "review")),
+			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
+			...missingHours,
+		];
+	},
+	async sunday_holiday_rest(db, context) {
+		// Recorded work and published shifts of the whole roster: unscheduled Sunday work counts,
+		// drafts never do. The annual count reads the whole calendar year, not just the horizon.
+		const items = await listSundayRestReviewItems(db, {
+			organizationId: context.organizationId,
+			timezone: context.timezone,
+			now: context.now,
+			employeeIds: await context.roster(),
+			withNames: context.withNames,
+		});
+		return items.map((item) => itemOf(item.finding, item.employeeName, "review"));
+	},
+	async arbzg_working_time(db, context) {
+		const items = await listArbzgWorkingTimeReviewItems(db, {
+			organizationId: context.organizationId,
+			now: context.now,
+			withNames: context.withNames,
+			roster: await context.roster(),
+		});
+		return items.map((item) => itemOf(item.finding, item.employeeName, "review"));
+	},
 };
 
 /** Items listed once each, in the order the domains gave them. */
@@ -362,11 +436,13 @@ export async function loadStatutoryMonitorFindings(
 		minijobScheduleContributor,
 		shortTermScheduleContributor,
 		...youthContributors,
+		maternityScheduleContributor,
 	]);
+	const missingHours = await missingWeeklyHoursItems(reader, context);
 	return withEmployeeNames(
 		reader,
 		input.organizationId,
-		uniqueItems(findings.filter(isMonitorOnlyFinding).map(monitorItemOf)),
+		uniqueItems([...findings.filter(isMonitorOnlyFinding).map(monitorItemOf), ...missingHours]),
 	);
 }
 

@@ -2,6 +2,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -9,6 +10,7 @@ import type {
 } from "@/db/schema/contract-types";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import type { ContractType } from "@/lib/validations/employee";
+import type { CollectiveArrangement } from "@/lib/work-policy/collective-arrangement";
 
 export type DayOfWeek =
 	| "monday"
@@ -95,6 +97,8 @@ export interface ResolvedWorkPolicyRegulation {
 	readonly overtimeMonthlyThresholdMinutes: number | null;
 	readonly alertBeforeLimitMinutes: number;
 	readonly alertThresholdPercent: number;
+	/** The § 12 ArbZG collective arrangement of the version (#2125); null without one. */
+	readonly collectiveArrangement: CollectiveArrangement | null;
 	readonly breakRules: readonly ResolvedWorkPolicyBreakRule[];
 }
 
@@ -134,6 +138,11 @@ export interface ResolvedOnCallTerms {
 	readonly callInMinBandMinutes: number | null;
 	readonly callInMaxBandMinutes: number | null;
 	readonly dailyMinutes: number | null;
+	/**
+	 * Employer-defined § 12 Abs. 3 TzBfG on-call frame in canonical slot order; `[]` = not recorded.
+	 * Slot times are wall-clock minutes in the organization timezone.
+	 */
+	readonly frame: OnCallFrame;
 	readonly statutoryMinDailyMinutes: number;
 }
 
@@ -203,6 +212,8 @@ export interface EffectiveContractOnDay {
 	/** Null on a contractor day: an External Contractor has no employee statutory profile. */
 	readonly employmentProfile: EmploymentProfile | null;
 	readonly arbzgScope: ArbzgScope;
+	/** Employer-confirmed night worker (§ 2 Abs. 5 ArbZG); false on a contractor day. */
+	readonly arbzgNightWorker: boolean;
 	readonly onCallTerms: ResolvedOnCallTerms | null;
 	readonly migratedLegacyTerms: boolean;
 }

@@ -77,6 +77,10 @@ vi.mock("./working-student-reviews-section", () => ({
 	WorkingStudentReviewsSection: () => null,
 }));
 
+vi.mock("./arbzg-working-time-reviews-section", () => ({
+	ArbzgWorkingTimeReviewsSection: () => null,
+}));
+
 vi.mock("./statutory-monitor-findings-section", () => ({
 	StatutoryMonitorFindingsSection: () => null,
 }));
@@ -101,11 +105,12 @@ vi.mock("@/components/settings/work-policy/work-policy-management", () => ({
 	),
 }));
 
+import { onCallStatusQueryKey } from "@/components/statutory/on-call/on-call-query-keys";
 import { ContractsHubClient } from "./contracts-hub-client";
 
 function renderHub(workPolicyVersioningEnabled = true) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(
+	render(
 		<QueryClientProvider client={client}>
 			<ContractsHubClient
 				organizationId="org-1"
@@ -114,6 +119,7 @@ function renderHub(workPolicyVersioningEnabled = true) {
 			/>
 		</QueryClientProvider>,
 	);
+	return client;
 }
 
 describe("ContractsHubClient (#1930)", () => {
@@ -272,7 +278,10 @@ describe("ContractsHubClient (#1930)", () => {
 
 	it("shows migrated legacy terms banner with 1-click bulk adopt and conflict/departure review queues", async () => {
 		mocks.searchParams = new URLSearchParams("tab=reviews");
-		renderHub();
+		const client = renderHub();
+		// An employee's on-call status cached earlier: the adopted terms may replace on-call terms.
+		const onCallStatusKey = onCallStatusQueryKey("org-1", "emp-1", "three_months");
+		client.setQueryData(onCallStatusKey, { findings: [] });
 
 		expect(
 			await screen.findByText(/migrated_legacy_terms|pre-migration legacy terms/i),
@@ -300,5 +309,6 @@ describe("ContractsHubClient (#1930)", () => {
 				}),
 			),
 		);
+		await waitFor(() => expect(client.getQueryState(onCallStatusKey)?.isInvalidated).toBe(true));
 	});
 });

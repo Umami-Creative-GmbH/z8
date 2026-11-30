@@ -15,6 +15,7 @@ import {
 	heldAssignment,
 	ids,
 	partialAssignment,
+	pickerEmployee,
 	quantityType,
 	stubLayoutApis,
 	view,
@@ -632,7 +633,7 @@ describe("Row commands", () => {
 			...view,
 			employees: [
 				...view.employees,
-				{ id: ids.jamie, name: "Jamie New", image: null, former: false },
+				pickerEmployee(ids.jamie, "Jamie New", false),
 			],
 			assignments: [
 				{

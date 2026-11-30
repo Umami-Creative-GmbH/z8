@@ -11,6 +11,7 @@ import {
 	type WorksCouncilAbsenceVisibility,
 	type WorksCouncilIdentityVisibility,
 } from "@/db/schema";
+import { withoutSevereDisabilityAuditEntries } from "@/lib/absences/severe-disability/audit-filter";
 import { dateFromInstant, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { shiftCalendarDate, shiftDateRangeBounds } from "@/lib/scheduling/shift-date";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
@@ -199,6 +200,8 @@ async function queryAuditChanges({
 				eq(auditLog.organizationId, organizationId),
 				gte(auditLog.timestamp, dateRangeStart),
 				lte(auditLog.timestamp, dateRangeEnd),
+				// The severe disability record's entries reach only holders of its permission (#2138).
+				withoutSevereDisabilityAuditEntries(),
 			),
 		);
 }

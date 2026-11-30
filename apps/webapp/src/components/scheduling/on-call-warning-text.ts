@@ -57,6 +57,30 @@ export function onCallWarningText(
 				"On-call: week at {used}, below the call-off band of {limit}",
 				{ used: hours(used), limit: hours(limit) },
 			);
+		case "on_call_outside_frame": {
+			// Voluntary, never unlawful. A draft calls nobody in yet (no agreement can be recorded).
+			const duration = hours(used);
+			switch (finding.acknowledgementStatus) {
+				case null:
+					return t(
+						"scheduling:scheduling.statutory.onCall.outsideFrameDraft",
+						"On-call: If called as planned, the employee may decline this shift: {duration} outside the time frame. Working it would require their voluntary agreement (§ 12 Abs. 3 TzBfG)",
+						{ duration },
+					);
+				case "current":
+					return t(
+						"scheduling:scheduling.statutory.onCall.outsideFrameAgreed",
+						"On-call: {duration} outside the time frame. The employee's voluntary agreement is recorded (§ 12 Abs. 3 TzBfG)",
+						{ duration },
+					);
+				default:
+					return t(
+						"scheduling:scheduling.statutory.onCall.outsideFrame",
+						"On-call: {duration} outside the time frame. The employee may decline this call; working it requires their voluntary agreement (§ 12 Abs. 3 TzBfG)",
+						{ duration },
+					);
+			}
+		}
 		default:
 			return null;
 	}

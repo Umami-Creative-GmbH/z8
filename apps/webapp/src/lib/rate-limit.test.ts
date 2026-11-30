@@ -83,4 +83,40 @@ describe("rate-limit compatibility with Redis/Valkey", () => {
 		expect(createRateLimitResponse(denied).status).toBe(429);
 		expect(fixture.error).not.toHaveBeenCalled();
 	});
+
+	it("gives equipment photos the vehicle photo allowance in a bucket of their own", async () => {
+		fixture.eval.mockImplementation(
+			async (script: string, numKeys: number, ...values: string[]) => {
+				const sha = createHash("sha1").update(script).digest("hex");
+				fixture.scripts.set(sha, script);
+				const currentKey = values[0];
+				const limit = Number(values[numKeys]);
+				const count = fixture.counts.get(currentKey) ?? 0;
+				if (count >= limit) return [-1, limit];
+				fixture.counts.set(currentKey, count + 1);
+				return [limit - count - 1, limit];
+			},
+		);
+		fixture.evalsha.mockImplementation(
+			async (sha: string, numKeys: number, ...values: string[]) => {
+				const script = fixture.scripts.get(sha);
+				if (!script)
+					throw new Error("NOSCRIPT No matching script. Please use EVAL.");
+				return fixture.eval(script, numKeys, ...values);
+			},
+		);
+		const { checkRateLimit } = await import("./rate-limit");
+		const key = JSON.stringify(["fixture-org", "fixture-user"]);
+		for (let i = 0; i < 60; i++)
+			expect(await checkRateLimit(key, "equipmentPhotoUpload")).toMatchObject({
+				allowed: true,
+			});
+		expect(await checkRateLimit(key, "equipmentPhotoUpload")).toMatchObject({
+			allowed: false,
+		});
+		expect(await checkRateLimit(key, "vehiclePhotoUpload")).toMatchObject({
+			allowed: true,
+			remaining: 59,
+		});
+	});
 });

@@ -8,9 +8,10 @@
 import { inflateSync } from "node:zlib";
 import jsQR from "jsqr";
 
-type PdfStream = { dictionary: string; data: Buffer };
+export type PdfStream = { dictionary: string; data: Buffer };
 
-function streamsOf(pdf: Buffer): PdfStream[] {
+/** Every stream of the PDF, inflated, with its dictionary. Equipment labels (#2105) read them too. */
+export function streamsOf(pdf: Buffer): PdfStream[] {
 	const text = pdf.toString("latin1");
 	const pattern = /obj\s*<<((?:(?!endobj)[\s\S])*?)>>\s*stream\r?\n/g;
 	const streams: PdfStream[] = [];
@@ -26,7 +27,7 @@ function streamsOf(pdf: Buffer): PdfStream[] {
 	return streams;
 }
 
-function numberIn(dictionary: string, name: string): number {
+export function numberIn(dictionary: string, name: string): number {
 	const value = Number(new RegExp(`/${name} (\\d+)`).exec(dictionary)?.[1]);
 	if (!Number.isFinite(value)) throw new Error(`PDF image without /${name}`);
 	return value;

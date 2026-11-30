@@ -19,6 +19,7 @@ import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import { collectiveArrangementOf } from "./collective-arrangement";
 import {
 	createVersionedWorkPolicyInTx,
 	type PolicyTransaction,
@@ -674,6 +675,7 @@ export async function loadWorkPoliciesForExport(
 			maxDailyMinutes: r.maxDailyMinutes,
 			maxWeeklyMinutes: r.maxWeeklyMinutes,
 			maxUninterruptedMinutes: r.maxUninterruptedMinutes,
+			collectiveArrangement: collectiveArrangementOf(r),
 		})),
 		breakRules: breakRules.map((br) => ({
 			id: br.id,

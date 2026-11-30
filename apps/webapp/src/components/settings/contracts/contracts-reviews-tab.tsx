@@ -26,6 +26,7 @@ import {
 	EngagementFilterToggle,
 	ExternalContractorBadge,
 } from "@/components/engagement/engagement-kind-ui";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -44,12 +45,16 @@ import { Textarea } from "@/components/ui/textarea";
 import type { PreviewBulkContractActionResult } from "@/lib/contracts/bulk-operations";
 import { type EngagementFilter, filterByEngagement } from "@/lib/engagement/engagement-filter";
 import { Link } from "@/navigation";
+import { ArbzgWorkingTimeReviewsSection } from "./arbzg-working-time-reviews-section";
 import { todayIsoDateInTimezone } from "./contract-formatters";
+import { MaternityEveningExceptionsSection } from "./maternity-evening-exceptions-section";
+import { MaternitySundayHolidayExceptionsSection } from "./maternity-sunday-holiday-exceptions-section";
 import { MinijobExceedanceReviews } from "./minijob-exceedance-reviews";
 import { MinorContractorReviewsSection } from "./minor-contractor-reviews-section";
 import { OnCallReviewsSection } from "./on-call-reviews-section";
 import { ShortTermBerufsmaessigkeitReviews } from "./short-term-berufsmaessigkeit-reviews";
 import { StatutoryMonitorFindingsSection } from "./statutory-monitor-findings-section";
+import { SundayRestReviewsSection } from "./sunday-rest-reviews-section";
 import {
 	parseReviewDomainFilter,
 	type ReviewDomainFilter,
@@ -178,6 +183,34 @@ export function ContractsReviewsTab({
 					showWhenEmpty={false}
 				/>
 			)}
+			{shows("maternity_protection") && (
+				<MaternityEveningExceptionsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "maternity_protection"}
+				/>
+			)}
+			{shows("maternity_protection") && (
+				<MaternitySundayHolidayExceptionsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "maternity_protection"}
+				/>
+			)}
+			{shows("sunday_holiday_rest") && (
+				<SundayRestReviewsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "sunday_holiday_rest"}
+				/>
+			)}
+			{shows("arbzg_working_time") && (
+				<ArbzgWorkingTimeReviewsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "arbzg_working_time"}
+				/>
+			)}
 		</div>
 	);
 }
@@ -285,6 +318,7 @@ function MigrationAndDepartureReviews({
 			void Promise.all([
 				queryClient.invalidateQueries({ queryKey: ["contracts", "review-queue", organizationId] }),
 				queryClient.invalidateQueries({ queryKey: ["contracts", "batches", organizationId] }),
+				invalidateOnCallViews(queryClient, organizationId),
 			]);
 		},
 		onError: (err) => {

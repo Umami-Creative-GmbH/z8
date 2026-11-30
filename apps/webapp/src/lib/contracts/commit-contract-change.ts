@@ -11,6 +11,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -26,6 +27,7 @@ import {
 } from "@/lib/employee-lifecycle/employment-periods";
 import { utcMidnight } from "@/lib/employment-history/terms-in-force";
 import { shouldUpdateCurrentEmployeeFields } from "@/lib/employment-history/write-terms";
+import { recordOnCallFrameChange } from "@/lib/statutory/on-call/frame-changes";
 import type { ContractType } from "@/lib/validations/employee";
 import {
 	type EmploymentReviewState,
@@ -78,9 +80,23 @@ export interface CommitContractChangeInput {
 	readonly currency?: string;
 	readonly employmentProfile?: EmploymentProfile;
 	readonly arbzgScope?: ArbzgScope;
+	/** Employer-confirmed night worker (§ 2 Abs. 5 ArbZG); carried forward when omitted. */
+	readonly arbzgNightWorker?: boolean;
 	readonly onCallHoursKind?: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes?: number | null;
 	readonly onCallDailyMinutes?: number | null;
+	/**
+	 * Employer-defined on-call frame (§ 12 Abs. 3 TzBfG). Omitted (undefined) keeps the frame of the
+	 * confirmed terms in force when both they and the new terms are on-call, so unrelated edits never
+	 * clear it; `[]` or null records "not recorded".
+	 */
+	readonly onCallFrame?: OnCallFrame | null;
+	/**
+	 * The frame the editor displayed, sent when `onCallFrame` is omitted. Used only when the new terms
+	 * are on-call and the confirmed terms in force at valid-from are not, so an untouched frame the
+	 * admin saw is recorded instead of being dropped.
+	 */
+	readonly onCallFrameDisplayed?: OnCallFrame | null;
 	readonly probationStartsOn?: Date | null;
 	readonly probationEndsOn?: Date | null;
 	readonly changeReason?: string | null;
@@ -196,6 +212,18 @@ async function findLatestConfirmedTermsInPeriod(
 			(row.validUntilDate === null || row.validUntilDate > input.validFromDate),
 	);
 	return covering.at(-1) ?? null;
+}
+
+/** The frame the new terms record; see `onCallFrame` and `onCallFrameDisplayed` of the input. */
+function frameToWrite(
+	input: Pick<CommitContractChangeInput, "onCallFrame" | "onCallFrameDisplayed">,
+	scheduleSource: ScheduleSource | null,
+	priorConfirmed: EmployeeEmploymentHistory | null,
+): OnCallFrame | null {
+	if (input.onCallFrame !== undefined) return input.onCallFrame;
+	if (scheduleSource !== "on_call") return null;
+	if (priorConfirmed?.scheduleSource === "on_call") return priorConfirmed.onCallFrame;
+	return input.onCallFrameDisplayed ?? null;
 }
 
 /**
@@ -362,6 +390,7 @@ export async function commitContractChangeInTx(
 	const employmentProfile: EmploymentProfile =
 		input.employmentProfile ?? priorConfirmed?.employmentProfile ?? "regular";
 	const arbzgScope: ArbzgScope = input.arbzgScope ?? priorConfirmed?.arbzgScope ?? "standard";
+	const arbzgNightWorker = input.arbzgNightWorker ?? priorConfirmed?.arbzgNightWorker ?? false;
 	const status: EmploymentStatus = input.status ?? priorConfirmed?.status ?? "active";
 
 	// 6. Validate sparse operational fields & remote presence default
@@ -384,6 +413,7 @@ export async function commitContractChangeInTx(
 		onCallHoursKind: input.onCallHoursKind,
 		onCallWeeklyMinutes: input.onCallWeeklyMinutes,
 		onCallDailyMinutes: input.onCallDailyMinutes,
+		onCallFrame: frameToWrite(input, scheduleSource, priorConfirmed),
 		requireKindWhenOnCall: true,
 	});
 
@@ -482,9 +512,11 @@ export async function commitContractChangeInTx(
 			sourceBatchItemId: input.sourceBatchItemId ?? null,
 			employmentProfile,
 			arbzgScope,
+			arbzgNightWorker,
 			onCallHoursKind: onCall.onCallHoursKind,
 			onCallWeeklyMinutes: onCall.onCallWeeklyMinutes,
 			onCallDailyMinutes: onCall.onCallDailyMinutes,
+			onCallFrame: onCall.onCallFrame,
 			migratedLegacyTerms: input.migratedLegacyTerms ?? false,
 			hourlyRate,
 			currency,
@@ -499,6 +531,17 @@ export async function commitContractChangeInTx(
 
 	if (!inserted) {
 		throw new Error("employee_employment_history insert returned no row");
+	}
+
+	if (reviewState === "confirmed") {
+		await recordOnCallFrameChange(tx, {
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			actorUserId: input.actorUserId,
+			days: { from: validFromDate, until: validUntilDate },
+			before: priorConfirmed?.onCallFrame ?? [],
+			after: inserted.onCallFrame,
+		});
 	}
 
 	// 10. Persist normalized custom working days when scheduleMode === 'custom_days'
@@ -662,6 +705,7 @@ export async function resetEmployeeContractDivergencesInTx(
 		onCallHoursKind: preserveOnCall ? current.onCallTerms.hoursKind : null,
 		onCallWeeklyMinutes: preserveOnCall ? current.onCallTerms.weeklyMinutes : null,
 		onCallDailyMinutes: preserveOnCall ? current.onCallTerms.dailyMinutes : null,
+		onCallFrame: preserveOnCall ? current.onCallTerms.frame : null,
 		migratedLegacyTerms: false,
 		changeReason: input.changeReason ?? "Reset operational terms to organization/team default",
 		sourceBatchItemId: input.sourceBatchItemId ?? null,
@@ -796,6 +840,7 @@ export async function adoptContractDefaultInTx(
 		onCallHoursKind: keepOnCall ? current.onCallTerms.hoursKind : null,
 		onCallWeeklyMinutes: keepOnCall ? current.onCallTerms.weeklyMinutes : null,
 		onCallDailyMinutes: keepOnCall ? current.onCallTerms.dailyMinutes : null,
+		onCallFrame: keepOnCall ? current.onCallTerms.frame : null,
 		migratedLegacyTerms: false,
 		changeReason: input.changeReason ?? "Adopted organization/primary-team default contract",
 		sourceBatchItemId: input.sourceBatchItemId ?? null,
@@ -836,6 +881,7 @@ export async function previewEmployeeContractChange(
 		onCallHoursKind: input.onCallHoursKind,
 		onCallWeeklyMinutes: input.onCallWeeklyMinutes,
 		onCallDailyMinutes: input.onCallDailyMinutes,
+		onCallFrame: input.onCallFrame,
 		requireKindWhenOnCall: true,
 	});
 

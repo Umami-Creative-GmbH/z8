@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
 	getRenderSettingsAccess: vi.fn(),
 	getRenderOrganizationIdentity: vi.fn(),
 	getRenderOrganizationAbility: vi.fn(),
+	employeeHoldsSevereDisabilityGrant: vi.fn(),
 }));
 
 vi.mock("@/db", () => ({ db: {} }));
@@ -29,6 +30,9 @@ vi.mock("@/lib/organization/driving-licence/visibility", () => ({
 }));
 vi.mock("@/lib/projects/report-share/report-share-links", () => ({
 	hasActiveOrganizationShareLinks: mocks.hasActiveOrganizationShareLinks,
+}));
+vi.mock("@/lib/absences/severe-disability/access", () => ({
+	employeeHoldsSevereDisabilityGrant: mocks.employeeHoldsSevereDisabilityGrant,
 }));
 vi.mock("@/lib/auth/render-context", () => ({
 	getRenderSettingsAccess: mocks.getRenderSettingsAccess,
@@ -98,6 +102,7 @@ describe("resolveSettingsCapabilitiesForIdentity", () => {
 			HIDDEN_DRIVING_LICENCE_VISIBILITY,
 		);
 		mocks.hasActiveOrganizationShareLinks.mockResolvedValue(false);
+		mocks.employeeHoldsSevereDisabilityGrant.mockResolvedValue(false);
 	});
 
 	it("returns all-false capabilities without querying when settingsAccess is null", async () => {
@@ -220,6 +225,7 @@ describe("resolveSettingsCapabilitiesForIdentity", () => {
 			canManageProjects: false,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: true,
+			canPickSevereDisabilityEmployees: false,
 		});
 
 		mocks.loadOrganizationPrincipalForIdentity.mockClear();
@@ -233,6 +239,7 @@ describe("resolveSettingsCapabilitiesForIdentity", () => {
 			canManageProjects: false,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: true,
+			canPickSevereDisabilityEmployees: false,
 		});
 		// Owner without an employee record skips principal-loader query.
 		expect(mocks.loadOrganizationPrincipalForIdentity).not.toHaveBeenCalled();
@@ -271,9 +278,43 @@ describe("resolveSettingsCapabilitiesForIdentity", () => {
 			canManageProjects: false,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: false,
+			canPickSevereDisabilityEmployees: false,
 		});
 		expect(mocks.loadOrganizationPrincipalForIdentity).not.toHaveBeenCalled();
 		expect(mocks.readDrivingLicenceVisibilityForIdentity).not.toHaveBeenCalled();
+	});
+
+	it("exposes canPickSevereDisabilityEmployees only to a non-admin holder of the severe disability permission", async () => {
+		mocks.employeeHoldsSevereDisabilityGrant.mockResolvedValue(true);
+
+		const holderCaps = await resolveSettingsCapabilitiesForIdentity({
+			settingsAccess: "member",
+			identity: memberIdentity,
+		});
+		expect(holderCaps).toEqual({
+			...DEFAULT_SETTINGS_CAPABILITIES,
+			canPickSevereDisabilityEmployees: true,
+		});
+		expect(mocks.employeeHoldsSevereDisabilityGrant).toHaveBeenCalledWith(expect.anything(), {
+			organizationId: "org-1",
+			employeeId: "emp-1",
+		});
+
+		// Org admins keep their navigation: they reach the card through Employee Allowances.
+		mocks.employeeHoldsSevereDisabilityGrant.mockClear();
+		const adminCaps = await resolveSettingsCapabilitiesForIdentity({
+			settingsAccess: "orgAdmin",
+			identity: orgAdminIdentity,
+		});
+		expect(adminCaps.canPickSevereDisabilityEmployees).toBe(false);
+		expect(mocks.employeeHoldsSevereDisabilityGrant).not.toHaveBeenCalled();
+
+		mocks.employeeHoldsSevereDisabilityGrant.mockResolvedValue(false);
+		const memberCaps = await resolveSettingsCapabilitiesForIdentity({
+			settingsAccess: "member",
+			identity: memberIdentity,
+		});
+		expect(memberCaps.canPickSevereDisabilityEmployees).toBe(false);
 	});
 
 	it("reads render context access, identity, and org ability in getRenderSettingsCapabilities", async () => {

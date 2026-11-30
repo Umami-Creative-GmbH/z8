@@ -32,6 +32,7 @@ import { NotFoundError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import type { ContractType } from "@/lib/validations/employee";
+import { collectiveArrangementOf } from "@/lib/work-policy/collective-arrangement";
 import { parseIsoCalendarDate } from "./contract-validation";
 import { normalizeHoursToMinutes } from "./custom-days";
 import {
@@ -98,6 +99,8 @@ export interface PreviewPrimaryTeamMoveResult {
 		/** Null for an External Contractor, who has no employee statutory profile (#1996). */
 		readonly employmentProfile: EmploymentProfile | null;
 		readonly arbzgScope: ArbzgScope;
+		/** The employer-confirmed § 2 Abs. 5 ArbZG night-worker status (#2129). */
+		readonly arbzgNightWorker: boolean;
 		readonly onCallTerms: ResolvedOnCallTerms | null;
 	};
 	readonly mismatchWarning: WeeklyHoursMismatchWarning | null;
@@ -482,6 +485,7 @@ export async function previewPrimaryTeamMove(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: (breakRulesByRegulationId.get(row.id) ?? [])
 				.sort((a, b) => a.sortOrder - b.sortOrder)
 				.map((rule) => ({
@@ -614,9 +618,11 @@ export async function previewPrimaryTeamMove(
 		scheduleSource: row.scheduleSource,
 		employmentProfile: row.employmentProfile,
 		arbzgScope: row.arbzgScope,
+		arbzgNightWorker: row.arbzgNightWorker,
 		onCallHoursKind: row.onCallHoursKind,
 		onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 		onCallDailyMinutes: row.onCallDailyMinutes,
+		onCallFrame: row.onCallFrame,
 		migratedLegacyTerms: row.migratedLegacyTerms,
 		hourlyRate: row.hourlyRate,
 		currency: row.currency,
@@ -878,6 +884,7 @@ export async function previewPrimaryTeamMove(
 			contractType: projectedContract.contractType,
 			employmentProfile: projectedContract.employmentProfile,
 			arbzgScope: projectedContract.arbzgScope,
+			arbzgNightWorker: projectedContract.arbzgNightWorker,
 			onCallTerms: projectedContract.onCallTerms,
 		},
 		mismatchWarning: projectedContract.mismatchWarning,

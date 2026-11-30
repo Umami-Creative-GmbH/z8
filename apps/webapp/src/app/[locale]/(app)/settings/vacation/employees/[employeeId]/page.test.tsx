@@ -6,16 +6,20 @@ import { render, screen } from "@testing-library/react";
 import { use } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { requireOrgAdminSettingsAccessMock } = vi.hoisted(() => ({
-	requireOrgAdminSettingsAccessMock: vi.fn(),
+const { resolveViewMock } = vi.hoisted(() => ({
+	resolveViewMock: vi.fn(),
 }));
 
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({ t: (_key: string, fallback: string) => fallback }),
 }));
 
-vi.mock("@/lib/auth-helpers", () => ({
-	requireOrgAdminSettingsAccess: requireOrgAdminSettingsAccessMock,
+vi.mock("./page-access", () => ({
+	resolveEmployeeVacationPageView: resolveViewMock,
+}));
+
+vi.mock("./severe-disability-page-client", () => ({
+	SevereDisabilityPageClient: () => <div>Severe disability card only</div>,
 }));
 
 vi.mock("./employee-allowance-edit-page-client", () => ({
@@ -30,6 +34,7 @@ vi.mock("./employee-allowance-edit-page-client", () => ({
 }));
 
 const { default: EmployeeAllowanceEditPage } = await import("./page");
+const { EmployeeAllowanceEditPageClient } = await import("./employee-allowance-edit-page-client");
 
 describe("EmployeeAllowanceEditPage route boundary", () => {
 	beforeEach(() => {
@@ -37,7 +42,7 @@ describe("EmployeeAllowanceEditPage route boundary", () => {
 	});
 
 	it("renders the settings fallback while params remain unresolved", () => {
-		requireOrgAdminSettingsAccessMock.mockReturnValue(new Promise<never>(() => {}));
+		resolveViewMock.mockReturnValue(new Promise<never>(() => {}));
 		const page = EmployeeAllowanceEditPage({
 			params: new Promise<never>(() => {}),
 		});
@@ -48,19 +53,40 @@ describe("EmployeeAllowanceEditPage route boundary", () => {
 		expect(screen.getByLabelText("Loading settings")).toBeTruthy();
 	});
 
-	it("enforces org-admin settings access on the server before rendering the client editor", async () => {
-		requireOrgAdminSettingsAccessMock.mockRejectedValue(new Error("REDIRECT:/settings"));
-
+	function guarded() {
 		const page = EmployeeAllowanceEditPage({
 			params: Promise.resolve({ employeeId: "emp-1" }),
 		});
-		const guardedElement = page.props.children as {
-			type: (props: { params: Promise<{ employeeId: string }> }) => Promise<unknown>;
+		return page.props.children as {
+			type: (props: { params: Promise<{ employeeId: string }> }) => Promise<React.ReactElement>;
 			props: { params: Promise<{ employeeId: string }> };
 		};
+	}
+
+	it("enforces access on the server before rendering anything", async () => {
+		resolveViewMock.mockRejectedValue(new Error("REDIRECT:/settings"));
+		const guardedElement = guarded();
 
 		await expect(guardedElement.type(guardedElement.props)).rejects.toThrow("REDIRECT:/settings");
-		expect(requireOrgAdminSettingsAccessMock).toHaveBeenCalledOnce();
+		expect(resolveViewMock).toHaveBeenCalledOnce();
+	});
+
+	it("renders the allowance editor for an org admin", async () => {
+		resolveViewMock.mockResolvedValue({ view: "allowance", organizationId: "org-1" });
+		const guardedElement = guarded();
+		const element = await guardedElement.type(guardedElement.props);
+
+		expect(element.type).toBe(EmployeeAllowanceEditPageClient);
+		expect(element.props).toMatchObject({ organizationId: "org-1" });
+	});
+
+	it("renders only the severe disability card for a non-admin holder of its permission (#2138)", async () => {
+		resolveViewMock.mockResolvedValue({ view: "severeDisabilityOnly", organizationId: "org-1" });
+		const guardedElement = guarded();
+		render(await guardedElement.type(guardedElement.props));
+
+		expect(await screen.findByText("Severe disability card only")).toBeTruthy();
+		expect(screen.queryByText("Employee allowance editor")).toBeNull();
 	});
 
 	it("keeps params consumption in the client implementation", () => {

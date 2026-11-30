@@ -485,6 +485,20 @@ export const SETTINGS_ENTRIES: SettingsEntry[] = [
 		group: "policies",
 	},
 	{
+		// For a holder of the severe disability permission who is no org admin (#2160); org admins
+		// reach the card through Employee Allowances, so the capability is never true for them.
+		id: "severe-disability",
+		titleKey: "settings.vacation.severeDisability.pageTitle",
+		titleDefault: "Severe disability status",
+		descriptionKey: "settings.vacation.severeDisability.navDescription",
+		descriptionDefault: "Record employees' recognised severe disability for additional leave",
+		href: "/settings/vacation/severe-disability",
+		icon: "shield",
+		minimumAccess: "member",
+		group: "policies",
+		requiresCapability: "canPickSevereDisabilityEmployees",
+	},
+	{
 		id: "travel-expenses",
 		titleKey: "settings.travelExpenses.title",
 		titleDefault: "Travel Expense Policies",

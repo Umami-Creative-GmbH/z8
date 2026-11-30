@@ -64,6 +64,22 @@ const employmentProfileSchema = z.enum([
 ]);
 const arbzgScopeSchema = z.enum(["standard", "executive_exempt"]);
 const onCallHoursKindSchema = z.enum(["exact", "minimum", "maximum", "unspecified"]);
+/** Bounds the input size only, far above a valid frame: see `onCallFrameSchema`. */
+const MAX_SUBMITTED_FRAME_SLOTS = 500;
+/**
+ * Shape only; `validateOnCallTerms` applies the frame rules (ranges, overlaps, slot count, on-call
+ * source), each with its own refusal.
+ */
+const onCallFrameSchema = z
+	.array(
+		z.strictObject({
+			weekday: z.number(),
+			startMinute: z.number(),
+			endMinute: z.number(),
+		}),
+	)
+	.max(MAX_SUBMITTED_FRAME_SLOTS)
+	.readonly();
 const agreementKindSchema = z.enum(["permanent", "fixed_term"]);
 const departureSyncActionSchema = z.enum([
 	"update_leaving_date",
@@ -97,9 +113,11 @@ const templateVersionFieldsShape = {
 	defaultContractType: contractTypeSchema.nullable().optional(),
 	defaultEmploymentProfile: employmentProfileSchema.nullable().optional(),
 	defaultArbzgScope: arbzgScopeSchema.nullable().optional(),
+	defaultArbzgNightWorker: z.boolean().nullable().optional(),
 	defaultOnCallHoursKind: onCallHoursKindSchema.nullable().optional(),
 	defaultOnCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	defaultOnCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+	defaultOnCallFrame: onCallFrameSchema.nullable().optional(),
 	defaultHourlyRate: z.number().min(0).nullable().optional(),
 	defaultCurrency: z.string().min(1).max(10).nullable().optional(),
 };
@@ -135,9 +153,12 @@ const commitEmployeeContractChangeSchema = z.strictObject({
 	currency: z.string().min(1).max(10).optional(),
 	employmentProfile: employmentProfileSchema.optional(),
 	arbzgScope: arbzgScopeSchema.optional(),
+	arbzgNightWorker: z.boolean().optional(),
 	onCallHoursKind: onCallHoursKindSchema.nullable().optional(),
 	onCallWeeklyMinutes: z.number().int().min(1).max(10080).nullable().optional(),
 	onCallDailyMinutes: z.number().int().min(1).max(1440).nullable().optional(),
+	onCallFrame: onCallFrameSchema.nullable().optional(),
+	onCallFrameDisplayed: onCallFrameSchema.nullable().optional(),
 	probationStartsOn: z.date().nullable().optional(),
 	probationEndsOn: z.date().nullable().optional(),
 	changeReason: z.string().max(500).nullable().optional(),

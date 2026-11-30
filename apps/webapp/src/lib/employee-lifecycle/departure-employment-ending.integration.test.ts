@@ -52,8 +52,15 @@ const { registerKioskFob } = await import(
 const { saveExpenseOfficerGrant } = await import(
 	"@/lib/travel-expenses/expense-officer-grant-store"
 );
-const { changePersonalDetails, readPersonalDetails, requestPersonalDetailsChange } =
-	await import("@/lib/organization/personal-details/personal-details");
+const {
+	changePersonalDetails,
+	readPersonalDetails,
+	requestChildChange,
+	requestPersonalDetailsChange,
+} = await import("@/lib/organization/personal-details/personal-details");
+const { readEmergencyContacts, saveEmergencyContacts } = await import(
+	"@/lib/organization/emergency-contacts/emergency-contacts"
+);
 const { executeReactivation } = await import("./reactivation");
 const { loadReactivationChecklist } = await import("./reactivation-checklist-store");
 const { AuditTrail } = await import("@/lib/audit-trail");
@@ -246,6 +253,46 @@ describe("a departure ends what a deactivation ends", () => {
 			);
 			expect(status).toBe("open");
 		}
+		// A home address and a child request too (#2111), and their emergency contacts.
+		const { status: homeAddress } = await requestPersonalDetailsChange(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: person.userId,
+				part: "home_address",
+				validFrom: "2026-10-01",
+				value: { postalCode: "20457", city: "Hamburg", country: "DE" },
+			},
+			{ clock: seededClock },
+		);
+		expect(homeAddress).toBe("open");
+		const { status: child } = await requestChildChange(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: person.userId,
+				action: "add",
+				value: { firstName: "Mia", dateOfBirth: "2026-08-01" },
+			},
+			{ clock: seededClock },
+		);
+		expect(child).toBe("open");
+		const scope = {
+			organizationId: fixture.organizationId,
+			actorUserId: person.userId,
+			employeeId: person.employeeId,
+		};
+		const opened = await readEmergencyContacts(scope);
+		await saveEmergencyContacts(
+			{
+				...scope,
+				emergencyContacts: [
+					{ name: "Erika Mustermann", relationship: "partner", phoneNumber: "+49 171 2345678" },
+					{ name: "Max Mustermann", relationship: "father", phoneNumber: "030 1234567" },
+				],
+				privatePhoneNumber: "0171 9876543",
+				revision: opened?.revision ?? "",
+			},
+			{ clock: seededClock },
+		);
 	}
 
 	/** The person's personal details as an org admin reads them. */
@@ -287,7 +334,11 @@ describe("a departure ends what a deactivation ends", () => {
 			  (select count(*)::int from personal_details_change_request request
 			    join approval_workflow workflow on workflow.id = request.approval_workflow_id
 			    where request.organization_id = $1 and request.employee_id = $2
-			      and (request.status = 'open' or workflow.status = 'pending')) as "personalDetailsRequests"`,
+			      and (request.status = 'open' or workflow.status = 'pending')) as "personalDetailsRequests",
+			  (select count(*)::int from employee_emergency_contact
+			    where organization_id = $1 and employee_id = $2) as "emergencyContacts",
+			  (select count(*)::int from employee_private_phone_number
+			    where organization_id = $1 and employee_id = $2) as "privatePhoneNumber"`,
 			[fixture.organizationId, person.employeeId],
 		);
 		return rows[0];
@@ -378,7 +429,9 @@ describe("a departure ends what a deactivation ends", () => {
 			kioskFobs: 1,
 			reportShareLinks: 1,
 			deputyAssignments: 1,
-			personalDetailsRequests: 2,
+			personalDetailsRequests: 4,
+			emergencyContacts: 2,
+			privatePhoneNumber: 1,
 		};
 		expect(await holdings(departing)).toEqual(held);
 		expect(await holdings(deactivated)).toEqual(held);
@@ -430,6 +483,10 @@ describe("a departure ends what a deactivation ends", () => {
 				"personnel_file.document_request_cancelled",
 				"personal_details.request_cancelled",
 				"personal_details.request_cancelled",
+				"personal_details.request_cancelled",
+				"personal_details.request_cancelled",
+				"emergency_contacts.changed",
+				"private_phone_number.changed",
 				"kiosk_badge.revoked",
 				"kiosk_fob.ended",
 				"report_share_link.auto_revoked",
@@ -454,7 +511,7 @@ describe("a departure ends what a deactivation ends", () => {
 		expect(await holdings(departing)).toEqual(nothingHeld);
 	});
 
-	it("lists the cancelled personal details requests in the reactivation checklist and reopens none", async () => {
+	it("lists the cancelled personal details requests and deleted emergency contacts in the reactivation checklist and brings none back", async () => {
 		const person = await fixture.seedEmployee();
 		const absent = await fixture.seedEmployee();
 		await seedHoldings(person, absent);
@@ -482,15 +539,38 @@ describe("a departure ends what a deactivation ends", () => {
 			{
 				group: "personalDetailsRequests",
 				kind: "personal_details_requests",
-				count: 2,
+				count: 4,
 				href: `/settings/employees/${person.employeeId}`,
 			},
 		]);
-		expect((await holdings(person)).personalDetailsRequests).toBe(0);
+		// The emergency contacts were deleted: the employee knows to enter them again.
+		expect(checklist?.items.filter((item) => item.group === "emergencyContacts")).toEqual([
+			{
+				group: "emergencyContacts",
+				kind: "emergency_contacts",
+				count: 2,
+				href: `/settings/employees/${person.employeeId}`,
+			},
+			{
+				group: "emergencyContacts",
+				kind: "private_phone_number",
+				href: `/settings/employees/${person.employeeId}`,
+			},
+		]);
+		const after = await holdings(person);
+		expect(after?.personalDetailsRequests).toBe(0);
+		// Reactivation brings nothing back.
+		expect(after?.emergencyContacts).toBe(0);
+		expect(after?.privatePhoneNumber).toBe(0);
 		const { rows } = await fixture.pool.query<{ status: string }>(
 			"select status from personal_details_change_request where employee_id = $1",
 			[person.employeeId],
 		);
-		expect(rows.map((row) => row.status)).toEqual(["cancelled", "cancelled"]);
+		expect(rows.map((row) => row.status)).toEqual([
+			"cancelled",
+			"cancelled",
+			"cancelled",
+			"cancelled",
+		]);
 	});
 });

@@ -21,6 +21,11 @@ import {
 	type EquipmentOutcome,
 	equipmentOfficerChangeSchema,
 } from "./contracts";
+import {
+	equipmentPickerColumns,
+	equipmentPickerPerson,
+	equipmentPickerTeamJoin,
+} from "./picker-person";
 
 export async function readEquipmentOfficers(
 	db: typeof database,
@@ -37,16 +42,20 @@ export async function readEquipmentOfficers(
 			});
 		// One after another: `tx` is one connection, and pg@9 refuses a query while
 		// another is executing.
-		const employees = await tx
-			.select({
-				id: employee.id,
-				name: user.name,
-				current: sql<boolean>`(${employeeHasOrganizationAccess(systemClock.nowInstant())} and exists (select 1 from member m where m.organization_id = ${employee.organizationId} and m.user_id = ${employee.userId} and m.status = 'approved'))`,
-			})
-			.from(employee)
-			.innerJoin(user, eq(user.id, employee.userId))
-			.where(eq(employee.organizationId, actor.organizationId))
-			.orderBy(asc(user.name));
+		const employees = (
+			await tx
+				.select({
+					...equipmentPickerColumns,
+					id: employee.id,
+					name: user.name,
+					current: sql<boolean>`(${employeeHasOrganizationAccess(systemClock.nowInstant())} and exists (select 1 from member m where m.organization_id = ${employee.organizationId} and m.user_id = ${employee.userId} and m.status = 'approved'))`,
+				})
+				.from(employee)
+				.innerJoin(user, eq(user.id, employee.userId))
+				.leftJoin(team, equipmentPickerTeamJoin)
+				.where(eq(employee.organizationId, actor.organizationId))
+				.orderBy(asc(user.name))
+		).map((row) => ({ ...equipmentPickerPerson(row), current: row.current }));
 		const teams = await tx
 			.select({ id: team.id, name: team.name })
 			.from(team)

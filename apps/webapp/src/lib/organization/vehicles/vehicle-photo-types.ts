@@ -1,5 +1,7 @@
+import { MAX_PRIVATE_PHOTO_BYTES } from "@/lib/storage/private-photo-limits";
+
 export const MAX_VEHICLE_PHOTOS = 20;
-export const MAX_VEHICLE_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_VEHICLE_PHOTO_BYTES = MAX_PRIVATE_PHOTO_BYTES;
 export interface VehiclePhotoView {
 	id: string;
 	vehicleId: string;

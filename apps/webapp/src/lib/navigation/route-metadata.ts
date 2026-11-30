@@ -96,6 +96,7 @@ const SETTINGS_PAGE_HEADING_ROUTES: ReadonlySet<string> = new Set([
 	"/settings/travel-expenses",
 	"/settings/vacation",
 	"/settings/vacation/employees",
+	"/settings/vacation/severe-disability",
 	"/settings/vehicles",
 	"/settings/wellness",
 	"/settings/work-diagnostics",
@@ -133,6 +134,7 @@ export function appPageOwnsHeading(pathname: string): boolean {
 		) ||
 		/^\/equipment\/assignments\/[^/]+$/.test(path) ||
 		/^\/equipment\/employees\/[^/]+$/.test(path) ||
+		/^\/equipment\/items\/[^/]+$/.test(path) ||
 		/^\/team\/driving-licence\/[^/]+$/.test(path) ||
 		/^\/approvals\/review\/[^/]+\/[^/]+\/[^/]+$/.test(path) ||
 		/^\/approvals\/deputy-decisions\/[^/]+$/.test(path) ||

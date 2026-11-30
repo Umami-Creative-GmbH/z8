@@ -554,6 +554,49 @@ describe("TimeClockPopover", () => {
 			}),
 		);
 	});
+	it("shows the clock-out's work restriction and compliance warnings (#2117)", async () => {
+		isClockedInMock = true;
+		activeWorkPeriodMock = { startTime: "2026-05-18T08:00:00.000Z" };
+		const warning = (type: string, restriction?: string) => ({
+			type,
+			restriction,
+			message: `${type} message`,
+			actualValue: 511,
+			limitValue: 510,
+			severity: "violation",
+		});
+		clockOutMock.mockResolvedValue({
+			success: true,
+			data: {
+				id: "entry-1",
+				complianceWarnings: [
+					warning("work_restriction", "max_daily_hours"),
+					warning("max_daily"),
+					{ ...warning("max_weekly"), severity: "warning" },
+				],
+			},
+		});
+
+		render(<TimeClockPopover />);
+		fireEvent.click(screen.getByRole("button", { name: /Clock Out/ }));
+		fireEvent.click(getPopoverClockButton("Clock Out"));
+
+		await waitFor(() => expect(toastMocks.warning).toHaveBeenCalledTimes(2));
+		const shown = [toastMocks.warning, toastMocks.info].map((toast) =>
+			toast.mock.calls.map(([title, options]) => [title, options.description]),
+		);
+		expect(shown).toEqual([
+			[
+				[
+					"Compliance Violation",
+					"This work conflicts with a work restriction: at most 8.5 hours on a day.",
+				],
+				["Compliance Violation", "max_daily message"],
+			],
+			[["Compliance Notice", "max_weekly message"]],
+		]);
+	});
+
 	describe("billable toggle (#900)", () => {
 		function clockOutWithStoredProject(project: Record<string, unknown>) {
 			localStorageData = { "z8-last-project-id": "project-1" };

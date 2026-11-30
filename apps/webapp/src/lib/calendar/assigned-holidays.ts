@@ -28,6 +28,11 @@ export interface AssignedHolidayRange {
 	startDate: Date;
 	endDate: Date;
 	categoryId?: string | null;
+	/**
+	 * A preset (country or region) holiday's imported type ("public", "school", …); null when it
+	 * has none. Absent on custom holidays, whose category's type says what they are.
+	 */
+	presetHolidayType?: string | null;
 	color?: string | null;
 	description?: string | null;
 	metadata?: Partial<HolidayEvent["metadata"]>;
@@ -70,7 +75,7 @@ type HolidayPresetAssignmentWithPreset = {
 				typeof holidayPreset.$inferSelect,
 				"id" | "name" | "organizationId" | "color" | "isActive"
 		  > & {
-				holidays: Pick<
+				holidays: (Pick<
 					typeof holidayPresetHoliday.$inferSelect,
 					| "id"
 					| "name"
@@ -80,7 +85,8 @@ type HolidayPresetAssignmentWithPreset = {
 					| "durationDays"
 					| "categoryId"
 					| "isActive"
-				>[];
+				> &
+					Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>)[];
 		  })
 		| null;
 };
@@ -197,7 +203,8 @@ function expandPresetHolidayForYear(params: {
 	presetHoliday: Pick<
 		typeof holidayPresetHoliday.$inferSelect,
 		"id" | "name" | "description" | "month" | "day" | "durationDays" | "categoryId"
-	>;
+	> &
+		Partial<Pick<typeof holidayPresetHoliday.$inferSelect, "holidayType">>;
 	year: number;
 }): AssignedHolidayRange | null {
 	let startDate: PlainDate;
@@ -224,6 +231,7 @@ function expandPresetHolidayForYear(params: {
 		startDate: range.startDate,
 		endDate: range.endDate,
 		categoryId: params.presetHoliday.categoryId,
+		presetHolidayType: params.presetHoliday.holidayType ?? null,
 		color: params.presetColor,
 		description: params.presetHoliday.description,
 		metadata: {
@@ -355,14 +363,48 @@ export function expandCustomAssignedHoliday(
 	return expanded;
 }
 
-export function overlapsEffectiveWindow(
+/** The days of an occurrence inside an assignment's effective window (UTC dates, inclusive), or null. */
+export function withinEffectiveWindow(
 	holiday: AssignedHolidayRange,
 	window: { effectiveFrom: Date | null; effectiveUntil: Date | null },
-): boolean {
-	return (
-		(!window.effectiveFrom || holiday.endDate >= window.effectiveFrom) &&
-		(!window.effectiveUntil || holiday.startDate <= window.effectiveUntil)
-	);
+): AssignedHolidayRange | null {
+	const first = tryToUtcDay(holiday.startDate);
+	const last = tryToUtcDay(holiday.endDate);
+	if (!first || !last) return null;
+	const from = window.effectiveFrom && tryToUtcDay(window.effectiveFrom);
+	const until = window.effectiveUntil && tryToUtcDay(window.effectiveUntil);
+	const start = from && comparePlainDates(from, first) > 0 ? from : first;
+	const end = until && comparePlainDates(until, last) < 0 ? until : last;
+	if (comparePlainDates(end, start) < 0) return null;
+	return start === first && end === last ? holiday : { ...holiday, ...utcDayRange(start, end) };
+}
+
+/**
+ * The parts several assignments give of one occurrence, united: in date order, parts that overlap or
+ * touch as one. Parts that stay apart get ids of their own.
+ */
+export function uniteOccurrence(parts: readonly AssignedHolidayRange[]): AssignedHolidayRange[] {
+	const united: { range: AssignedHolidayRange; lastDay: PlainDate }[] = [];
+	const inDateOrder = parts
+		.map((range) => ({
+			range,
+			firstDay: plainDateAt(instantFromDate(range.startDate), "UTC"),
+			lastDay: plainDateAt(instantFromDate(range.endDate), "UTC"),
+		}))
+		.toSorted((left, right) => comparePlainDates(left.firstDay, right.firstDay));
+	for (const { range, firstDay, lastDay } of inDateOrder) {
+		const last = united.at(-1);
+		if (!last || comparePlainDates(firstDay, last.lastDay.add({ days: 1 })) > 0) {
+			const own = last ? { ...range, id: `${range.id}-${united.length + 1}` } : range;
+			united.push({ range: own, lastDay });
+		} else if (comparePlainDates(lastDay, last.lastDay) > 0) {
+			united[united.length - 1] = {
+				range: { ...last.range, endDate: range.endDate },
+				lastDay,
+			};
+		}
+	}
+	return united.map(({ range }) => range);
 }
 
 export function mergeAssignedCustomHolidays(params: {
@@ -371,7 +413,10 @@ export function mergeAssignedCustomHolidays(params: {
 	organizationId: string;
 	startDate: Date;
 	endDate: Date;
+	/** The dates of a holiday in the range; `expandCustomAssignedHoliday` when left out. */
+	expand?: (holiday: CustomAssignedHoliday) => AssignedHolidayRange[];
 }): AssignedHolidayRange[] {
+	const expand = params.expand ?? ((holiday) => expandCustomAssignedHoliday(holiday, params));
 	const holidaysById = new Map<string, AssignedHolidayRange>();
 
 	for (const assignment of params.directAssignments) {
@@ -380,7 +425,7 @@ export function mergeAssignedCustomHolidays(params: {
 			continue;
 		}
 
-		for (const expandedHoliday of expandCustomAssignedHoliday(assignedHoliday, params)) {
+		for (const expandedHoliday of expand(assignedHoliday)) {
 			holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 		}
 	}
@@ -396,7 +441,7 @@ export function mergeAssignedCustomHolidays(params: {
 				continue;
 			}
 
-			for (const expandedHoliday of expandCustomAssignedHoliday(assignedHoliday, params)) {
+			for (const expandedHoliday of expand(assignedHoliday)) {
 				holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 			}
 		}
@@ -552,6 +597,7 @@ export async function getAssignedHolidaysForEmployees(params: {
 							day: true,
 							durationDays: true,
 							categoryId: true,
+							holidayType: true,
 							isActive: true,
 						},
 					},
@@ -560,6 +606,25 @@ export async function getAssignedHolidaysForEmployees(params: {
 		},
 	})) as unknown as (HolidayPresetAssignmentWithPreset & AssignmentScope)[];
 
+	// Each assigned holiday once, however many employees it is assigned to.
+	const expanded = new Map<CustomAssignedHoliday, AssignedHolidayRange[]>();
+	const expand = (assigned: CustomAssignedHoliday) => {
+		const known = expanded.get(assigned);
+		if (known) return known;
+		const ranges = expandCustomAssignedHoliday(assigned, params);
+		expanded.set(assigned, ranges);
+		return ranges;
+	};
+	const expandedPresets = new Map<object, Map<number, AssignedHolidayRange | null>>();
+	const expandPreset = (input: Parameters<typeof expandPresetHolidayForYear>[0]) => {
+		const years = expandedPresets.get(input.presetHoliday) ?? new Map();
+		expandedPresets.set(input.presetHoliday, years);
+		const known = years.get(input.year);
+		if (known !== undefined) return known;
+		const range = expandPresetHolidayForYear(input);
+		years.set(input.year, range);
+		return range;
+	};
 	const result = new Map<string, AssignedHolidayRange[]>();
 	for (const person of scopedEmployees) {
 		const holidaysById = new Map<string, AssignedHolidayRange>();
@@ -570,10 +635,12 @@ export async function getAssignedHolidaysForEmployees(params: {
 			organizationId: params.organizationId,
 			startDate: params.startDate,
 			endDate: params.endDate,
+			expand,
 		})) {
 			holidaysById.set(`custom-${expandedHoliday.id}`, expandedHoliday);
 		}
 
+		const occurrences = new Map<string, AssignedHolidayRange[]>();
 		const expansionYears = getPresetHolidayExpansionYears(params.startDate, params.endDate);
 		for (const assignment of presetAssignments.filter((row) => assignmentAppliesTo(row, person))) {
 			const preset = assignment.preset;
@@ -583,23 +650,22 @@ export async function getAssignedHolidaysForEmployees(params: {
 				for (const presetHoliday of preset.holidays) {
 					if (!presetHoliday.isActive) continue;
 
-					const expandedHoliday = expandPresetHolidayForYear({
+					const expandedHoliday = expandPreset({
 						presetId: preset.id,
 						presetName: preset.name,
 						presetColor: preset.color,
 						presetHoliday,
 						year,
 					});
-					if (
-						!expandedHoliday ||
-						!overlapsRange(expandedHoliday, params.startDate, params.endDate) ||
-						!overlapsEffectiveWindow(expandedHoliday, assignment)
-					)
-						continue;
+					const assigned = expandedHoliday && withinEffectiveWindow(expandedHoliday, assignment);
+					if (!assigned || !overlapsRange(assigned, params.startDate, params.endDate)) continue;
 
-					holidaysById.set(expandedHoliday.id, expandedHoliday);
+					occurrences.set(assigned.id, [...(occurrences.get(assigned.id) ?? []), assigned]);
 				}
 			}
+		}
+		for (const parts of occurrences.values()) {
+			for (const holiday of uniteOccurrence(parts)) holidaysById.set(holiday.id, holiday);
 		}
 
 		result.set(

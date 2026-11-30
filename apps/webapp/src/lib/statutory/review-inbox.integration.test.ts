@@ -40,7 +40,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 	});
 	afterAll(fx.cleanup);
 
-	it("aggregates open findings and pending acknowledgements of all five statutory domains", async () => {
+	it("aggregates open findings and pending acknowledgements of every statutory domain", async () => {
 		const seed = await domains.seed("a");
 
 		const inbox = await loadStatutoryReviewInbox(db, { organizationId: seed.org.id, now });
@@ -102,10 +102,28 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					acknowledgeable: false,
 					source: "monitor",
 				}),
+				expect.objectContaining({
+					reviewDomain: "sunday_holiday_rest",
+					domain: "sunday_holiday_rest",
+					employeeId: seed.sundayWorker.employeeId,
+					kind: "arbzg_free_sundays_annual",
+					subjectKey: "2026",
+					severity: "critical",
+					acknowledgementStatus: "none",
+					acknowledgeable: true,
+					source: "review",
+					provisional: false,
+				}),
 			]),
 		);
 		const summary = Object.fromEntries(inbox.domains.map((domain) => [domain.domain, domain]));
-		for (const domain of ["minijob", "short_term", "working_student", "on_call"] as const) {
+		for (const domain of [
+			"minijob",
+			"short_term",
+			"working_student",
+			"on_call",
+			"sunday_holiday_rest",
+		] as const) {
 			expect(summary[domain]).toMatchObject({
 				status: "loaded",
 				pendingAcknowledgements: 1,
@@ -113,6 +131,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			});
 		}
 		expect(summary.minijob).toMatchObject({ critical: 1 });
+		expect(summary.sunday_holiday_rest).toMatchObject({ critical: 1, warning: 0 });
 		expect(summary.youth_apprentice).toMatchObject({
 			status: "loaded",
 			critical: 1,
@@ -145,7 +164,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId,
-			timezone,
 			actorUserId: seed.owner.userId,
 			shiftId: seed.onCallShiftId,
 			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
@@ -500,6 +518,49 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		);
 	});
 
+	it("lists terms with no on-call frame for review without counting them as open (#2133)", async () => {
+		const org = await domains.onCall.organization("frames");
+		const worker = await fx.employee(org, "frames-worker", { contractType: "hourly" });
+		// From next week on, so the notice is the only finding.
+		const terms = await domains.onCall.onCallTerms(org, worker, {
+			kind: "unspecified",
+			from: "2026-11-23",
+		});
+		const notice = expect.objectContaining({
+			kind: "on_call_frame_unrecorded",
+			severity: "info",
+			subjectKey: `terms:${terms}`,
+			acknowledgementKind: null,
+			acknowledgementStatus: null,
+			acknowledgeable: false,
+		});
+		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
+		expect(reviews.map((item) => item.finding.subjectKey)).toEqual([`terms:${terms}`]);
+
+		for (const countsOnly of [false, true]) {
+			const inbox = await loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now,
+				countsOnly,
+			});
+			expect(inbox.items).toEqual([]);
+			expect(inbox.domains).toContainEqual({
+				domain: "on_call",
+				status: "loaded",
+				critical: 0,
+				warning: 0,
+				pendingAcknowledgements: 0,
+				staleAcknowledgements: 0,
+			});
+		}
+		const all = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			includeResolved: true,
+		});
+		expect(all.items).toEqual([notice]);
+	});
+
 	it("never shows one organization's findings or acknowledgements in another's inbox", async () => {
 		const a = await domains.seed("a");
 		domains.reset();
@@ -535,9 +596,15 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const inboxB = await loadStatutoryReviewInbox(db, { organizationId: b.org.id, now });
 		const employeesOf = (seed: typeof a) =>
 			new Set(
-				[seed.mini, seed.seasonal, seed.student, seed.caller, seed.minor, seed.learner].map(
-					(who) => who.employeeId,
-				),
+				[
+					seed.mini,
+					seed.seasonal,
+					seed.student,
+					seed.caller,
+					seed.minor,
+					seed.learner,
+					seed.sundayWorker,
+				].map((who) => who.employeeId),
 			);
 		const aEmployees = employeesOf(a);
 		const bEmployees = employeesOf(b);

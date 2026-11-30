@@ -186,8 +186,13 @@ export interface YouthWorkInterval {
 	readonly workMinutes: number;
 	/** Completed recorded work; only it is judged for breaks and uninterrupted stretches. */
 	readonly recorded: boolean;
-	/** An open clock-in, counted until now or the end of its shift; never blocks publication. */
+	/** An open clock-in, counted until now or the end of its shift; never blocks publication for youth limits. */
 	readonly inProgress?: boolean;
+	/**
+	 * Of an open clock-in within its shift: the shift's time still ahead. Maternity limits (#2119) judge
+	 * publication by it; youth limits do not read it.
+	 */
+	readonly stillScheduled?: { readonly start: Instant; readonly end: Instant };
 	/**
 	 * For work and the rest of a partly worked shift: the planned shift it belongs to. A sector
 	 * exception acknowledged for that shift covers the work inside the shift's bounds only.

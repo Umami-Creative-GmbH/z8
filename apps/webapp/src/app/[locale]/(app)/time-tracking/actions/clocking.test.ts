@@ -424,6 +424,7 @@ vi.mock("./auth", () => ({
 vi.mock("@/lib/time-tracking/clock-out-effects", () => ({
 	checkComplianceAfterClockOut: mockState.checkComplianceAfterClockOut,
 	checkProjectBudgetAfterClockOut: mockState.checkProjectBudgetAfterClockOut,
+	checkWorkRestrictionsAfterClockOut: async () => [],
 	enforceBreaksAfterClockOut: mockState.enforceBreaksAfterClockOut,
 	reconcileImmediateSurcharges: mockState.reconcileImmediateSurcharges,
 }));

@@ -5,6 +5,10 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useRef, useState } from "react";
 import {
+	RegistrationPhotoField,
+	useRegistrationPhotos,
+} from "@/components/equipment/equipment-registration-photos";
+import {
 	ActionPanel,
 	ActionPanelBody,
 	ActionPanelContent,
@@ -36,9 +40,10 @@ import type {
 	EquipmentTypeView,
 } from "@/lib/organization/equipment/contracts";
 
+/** Resolves with the saved record's id (truthy), or `false`. */
 export type SubmitEquipment = (
 	change: EquipmentSetupChange,
-) => Promise<boolean>;
+) => Promise<false | { id: string }>;
 
 interface PanelProps {
 	open: boolean;
@@ -433,10 +438,13 @@ function TypeForm({
 	);
 }
 
-export function EquipmentItemPanel({
-	types,
-	...panel
-}: PanelProps & { types: EquipmentTypeView[] }) {
+type ItemPanelProps = PanelProps & {
+	types: EquipmentTypeView[];
+	/** Photos chosen during registration saved after the item was registered. */
+	onPhotosSaved?: () => void;
+};
+
+export function EquipmentItemPanel({ types, ...panel }: ItemPanelProps) {
 	const { t } = useTranslate();
 	return (
 		<EquipmentPanel
@@ -460,13 +468,15 @@ function ItemForm({
 	submit,
 	pending,
 	onOpenChange,
-}: PanelProps & { types: EquipmentTypeView[] }) {
+	onPhotosSaved,
+}: ItemPanelProps) {
 	const { t } = useTranslate();
 	const [requestId] = useState(() => crypto.randomUUID());
 	const element = useRef<HTMLFormElement>(null);
 	const individualTypes = types.filter(
 		(type) => type.trackingMode === "individual",
 	);
+	const photos = useRegistrationPhotos(() => onPhotosSaved?.());
 	const form = useForm({
 		defaultValues: { typeId: "", identifier: "", serialNumber: "" },
 		onSubmitInvalid: ({ formApi }) => {
@@ -479,8 +489,11 @@ function ItemForm({
 					?.focus();
 		},
 		onSubmit: async ({ value }) => {
-			if (await submit({ ...value, kind: "register_item", requestId }))
+			const saved = await submit({ ...value, kind: "register_item", requestId });
+			if (saved) {
 				onOpenChange(false);
+				void photos.upload(saved.id);
+			}
 		},
 	});
 	return (
@@ -611,6 +624,7 @@ function ItemForm({
 						</TFormItem>
 					)}
 				</form.Field>
+				<RegistrationPhotoField photos={photos} disabled={pending} />
 			</ActionPanelBody>
 			<PanelFooter
 				pending={pending}

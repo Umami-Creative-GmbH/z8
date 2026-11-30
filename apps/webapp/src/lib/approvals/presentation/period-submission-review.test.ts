@@ -226,6 +226,41 @@ describe("JArbSchG violations in a period submission (#1993)", () => {
 	});
 });
 
+describe("company weekly limit in a period submission (#2131)", () => {
+	it("names a max_weekly violation as a company rule in English and German", () => {
+		const sections = buildPeriodSubmissionReviewSections({
+			facts: { ...facts, violations: [{ date: "2026-03-02", type: "max_weekly" }] },
+			employeeName: "Ada Lovelace",
+			submittedAt: "2026-03-08T12:00:00.000Z",
+		});
+		const section = sections.find(
+			(candidate) =>
+				candidate.type === "key_value" &&
+				localizedTextFallback(candidate.title) === "Compliance violations",
+		);
+		if (section?.type !== "key_value") throw new Error("expected the violations section");
+		const value = section.rows[0]?.value;
+		if (!value || typeof value === "string" || isApprovalInboxDetailChange(value)) {
+			throw new Error("expected a localized violation list");
+		}
+		const [name] = (value.params?.violations ?? []) as Array<{ key: string; fallback: string }>;
+		expect(name?.fallback).toBe("Company weekly limit exceeded");
+		const path = name?.key.replace(/^approvals:/, "") ?? "";
+		const lookup = (catalog: unknown) =>
+			path
+				.split(".")
+				.reduce<unknown>(
+					(node, part) =>
+						node && typeof node === "object" ? (node as Record<string, unknown>)[part] : undefined,
+					catalog,
+				);
+		expect(lookup(approvalsEn)).toBe("Company weekly limit exceeded");
+		expect(lookup(approvalsDe)).toBe(
+			"Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
+		);
+	});
+});
+
 describe("driving details missing in a period submission (#1127)", () => {
 	it("lists each submitted work period lacking its vehicle or a reading as a warning", () => {
 		expect(

@@ -10,6 +10,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, organization as organizationTable } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { recordApprenticeRelease } from "../employee-context";
+import {
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+} from "../maternity/protection-records";
 import { minijobFixture } from "../minijob/__tests__/minijob-database-fixture";
 import { onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { shortTermFixture } from "../short-term/__tests__/short-term-fixture";
@@ -88,7 +92,33 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			startsOn: "2027-03-03",
 			endsOn: "2027-03-03",
 		});
-		const candidates = [minijobber, seasonal, student, onCallWorker, minor, apprentice];
+		const protectedWorker = await fx.employee(org, "protected");
+		await recordMaternityWorkBan(db, {
+			organizationId: org.id,
+			employeeId: protectedWorker.employeeId,
+			actorUserId: owner.userId,
+			banKind: "mandatory",
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-20",
+		});
+		const limitedWorker = await fx.employee(org, "limited", { birthday: "2010-06-01" });
+		await recordMaternityLimitsPeriod(db, {
+			organizationId: org.id,
+			employeeId: limitedWorker.employeeId,
+			actorUserId: owner.userId,
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-20",
+		});
+		const candidates = [
+			minijobber,
+			seasonal,
+			student,
+			onCallWorker,
+			minor,
+			apprentice,
+			protectedWorker,
+			limitedWorker,
+		];
 		for (const who of candidates) await shift(who, "2027-03-01");
 
 		const logging = loggingDb();
@@ -102,7 +132,7 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			replacesShiftId: null,
 		});
 
-		expect(statutoryScheduleContributors).toHaveLength(6);
+		expect(statutoryScheduleContributors).toHaveLength(8);
 		// Every monitor read its own facts: Minijob offsets, study periods, on-call terms, birthdays,
 		// apprentice releases, and the shifts and work of the lookbacks.
 		const read = logging.statements.join("\n");
@@ -112,6 +142,7 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			"on_call_hours_kind",
 			"birthday",
 			"employee_apprentice_release",
+			"employee_maternity_protection",
 			"work_period",
 			"shift",
 		]) {

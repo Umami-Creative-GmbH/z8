@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	assignmentHref,
 	DEFAULT_EQUIPMENT_LIST_QUERY,
+	equipmentItemHref,
 	equipmentListHref,
 	equipmentListSearch,
 	equipmentReturnPath,
@@ -93,12 +94,16 @@ describe("assignment page links", () => {
 		expect(equipmentReturnPath(`/equipment/employees/${holder}`)).toBe(
 			`/equipment/employees/${holder}`,
 		);
+		// An item's page (#2103) leads to its assignments and back.
+		expect(equipmentReturnPath(`/equipment/items/${holder}`)).toBe(`/equipment/items/${holder}`);
+		expect(equipmentItemHref(holder)).toBe(`/equipment/items/${holder}`);
 		for (const unsafe of [
 			undefined,
 			"https://evil.test/equipment",
 			"//evil.test",
 			"/settings",
 			"/equipment/assignments/x",
+			"/equipment/items/x",
 			"/equipment?x=<script>",
 		])
 			expect(equipmentReturnPath(unsafe)).toBe("/equipment");

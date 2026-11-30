@@ -59,13 +59,13 @@ vi.mock("@/lib/approvals/delivery/kick", async () =>
 );
 vi.setConfig({ testTimeout: 60_000 });
 
-const { activateDrivingLicenceControl, saveConfirmedIntendedDriverAssignment } = await import(
-	"@/lib/organization/driving-licence/testing/control.test.fixture"
-);
+const { activateDrivingLicenceControl, saveConfirmedIntendedDriverAssignment } =
+	await import("@/lib/organization/driving-licence/testing/control.test.fixture");
 const checks = await import("@/lib/organization/driving-licence/check-actions");
 const verifierActions = await import("@/lib/organization/driving-licence/verifier-actions");
 const impediments = await import("@/lib/organization/driving-licence/impediment-actions");
 const personalDetails = await import("@/lib/organization/personal-details/personal-details");
+const emergencyContacts = await import("@/lib/organization/emergency-contacts/emergency-contacts");
 const { CANONICAL_INBOX_READS } = await import("@/lib/approvals/inbox/canonical-inbox-reads");
 const { getApprovalInboxListFromSources } = await import("@/lib/approvals/inbox/read-service");
 
@@ -376,6 +376,78 @@ async function requestPersonalDetails(
 	);
 	expect(status).toBe("open");
 	return requestId;
+}
+
+const HOME_ADDRESS = { street: "Hafenweg 9", postalCode: "20457", city: "Hamburg", country: "DE" };
+const CHILD = { firstName: "Mia", dateOfBirth: "2020-04-01" };
+
+/** The employee asks for a home address change from 1 October. */
+async function requestHomeAddress(employee: SeededEmployee) {
+	const { requestId, status } = await personalDetails.requestPersonalDetailsChange(
+		{
+			organizationId: fixture.organizationId,
+			actorUserId: employee.userId,
+			part: "home_address",
+			validFrom: "2026-10-01",
+			value: HOME_ADDRESS,
+		},
+		{ clock: REQUESTED },
+	);
+	expect(status).toBe("open");
+	return requestId;
+}
+
+/** The employee asks for one change to their children. */
+async function requestChild(
+	employee: SeededEmployee,
+	request: import("@/lib/organization/personal-details/personal-details").ChildRequestInput,
+) {
+	const { requestId, status } = await personalDetails.requestChildChange(
+		{ organizationId: fixture.organizationId, actorUserId: employee.userId, ...request },
+		{ clock: REQUESTED },
+	);
+	expect(status).toBe("open");
+	return requestId;
+}
+
+const PARTNER = {
+	name: "Erika Mustermann",
+	relationship: "partner",
+	phoneNumber: "+49 171 2345678",
+};
+const FATHER = { name: "Max Mustermann", relationship: "father", phoneNumber: "030 1234567" };
+
+/** The employee records their own emergency contacts and private phone number. */
+async function saveEmergencyContactsOf(
+	employee: SeededEmployee,
+	input: {
+		emergencyContacts: { name: string; relationship: string; phoneNumber: string }[];
+		privatePhoneNumber?: string | null;
+	},
+) {
+	const scope = {
+		organizationId: fixture.organizationId,
+		actorUserId: employee.userId,
+		employeeId: employee.employeeId,
+	};
+	const view = await emergencyContacts.readEmergencyContacts(scope);
+	await emergencyContacts.saveEmergencyContacts(
+		{ ...scope, ...input, revision: view?.revision ?? "" },
+		{ clock: REQUESTED },
+	);
+}
+
+/** What is stored for the employee, as an org admin reads it. */
+async function emergencyContactsOf(employee: SeededEmployee) {
+	const view = await emergencyContacts.readEmergencyContacts({
+		organizationId: fixture.organizationId,
+		actorUserId: fixture.ownerUserId,
+		employeeId: employee.employeeId,
+	});
+	return {
+		emergencyContacts: view?.emergencyContacts.map(({ id: _id, ...contact }) => contact),
+		privatePhoneNumber: view?.privatePhoneNumber,
+	};
 }
 
 /** The personal details change requests in an employee's approval inbox. */
@@ -689,6 +761,227 @@ describe("Employment ending participants", () => {
 		}
 	});
 
+	it("personal details requests: cancels the open home address request and every open child request (#2111)", async () => {
+		const target = await fixture.seedEmployee();
+		const colleague = await fixture.seedEmployee();
+		const { childId } = await personalDetails.addChild(
+			{
+				organizationId: fixture.organizationId,
+				actorUserId: fixture.ownerUserId,
+				employeeId: target.employeeId,
+				value: CHILD,
+			},
+			{ clock: REQUESTED },
+		);
+		const homeAddress = await requestHomeAddress(target);
+		// Twins: two additions open at once, and a correction of the recorded child.
+		const twinOne = await requestChild(target, {
+			action: "add",
+			value: { firstName: "Leo", dateOfBirth: "2026-08-20" },
+		});
+		const twinTwo = await requestChild(target, {
+			action: "add",
+			value: { firstName: "Lea", dateOfBirth: "2026-08-20" },
+		});
+		const correction = await requestChild(target, {
+			action: "correct",
+			childId,
+			changes: { lastName: "Mustermann" },
+		});
+		const colleagues = await requestHomeAddress(colleague);
+		const plan = planContext(target, target.employmentPeriodId);
+		const expected = [
+			{ requestId: homeAddress, part: "home_address" },
+			...[twinOne, twinTwo, correction].map((requestId) => ({ requestId, part: "child" })),
+		];
+		const byId = (left: { requestId: string }, right: { requestId: string }) =>
+			left.requestId.localeCompare(right.requestId);
+
+		const preview = (await previewEmploymentEnding(fixture.db, plan)).personalDetailsRequests;
+		expect(preview.requests.toSorted(byId)).toEqual(expected.toSorted(byId));
+		const deactivationId = randomUUID();
+		const { applied } = await end(plan, deactivationId);
+
+		expect(applied.personalDetailsRequests.cancelledRequests.toSorted(byId)).toEqual(
+			expected.toSorted(byId),
+		);
+		const states = await fixture.pool.query<{ id: string; status: string; workflow: string }>(
+			`select request.id, request.status, workflow.status as workflow
+			 from personal_details_change_request request
+			 join approval_workflow workflow on workflow.id = request.approval_workflow_id
+			 where request.id = any($1::uuid[])`,
+			[[homeAddress, twinOne, twinTwo, correction, colleagues]],
+		);
+		expect(
+			Object.fromEntries(states.rows.map((row) => [row.id, [row.status, row.workflow]])),
+		).toEqual({
+			[homeAddress]: ["cancelled", "cancelled"],
+			[twinOne]: ["cancelled", "cancelled"],
+			[twinTwo]: ["cancelled", "cancelled"],
+			[correction]: ["cancelled", "cancelled"],
+			[colleagues]: ["open", "pending"],
+		});
+		expect(await personalDetailsInboxOf(fixture.ownerEmployeeId)).toEqual([colleagues]);
+		// The recorded child stays as it was.
+		const children = await fixture.pool.query(
+			"select first_name, last_name from employee_child where employee_id = $1",
+			[target.employeeId],
+		);
+		expect(children.rows).toEqual([{ first_name: "Mia", last_name: null }]);
+		const audits = await deactivationAudits(deactivationId);
+		expect(audits.map((audit) => [audit.action, audit.metadata.part]).toSorted()).toEqual(
+			[
+				["personal_details.request_cancelled", "child"],
+				["personal_details.request_cancelled", "child"],
+				["personal_details.request_cancelled", "child"],
+				["personal_details.request_cancelled", "home_address"],
+			].toSorted(),
+		);
+		expectAuditedAsDeactivation(audits, deactivationId);
+		// Never a child's name or an address.
+		expect(JSON.stringify(audits)).not.toMatch(/Leo|Lea|Mustermann|Hafenweg|Hamburg/);
+	});
+
+	it("emergency contacts: deletes the employee's emergency contacts and private phone number, recording what it deleted", async () => {
+		const target = await fixture.seedEmployee();
+		const colleague = await fixture.seedEmployee();
+		await saveEmergencyContactsOf(target, {
+			emergencyContacts: [PARTNER, FATHER],
+			privatePhoneNumber: "0171 9876543",
+		});
+		await saveEmergencyContactsOf(colleague, { emergencyContacts: [FATHER] });
+		const plan = planContext(target, target.employmentPeriodId);
+
+		expect((await previewEmploymentEnding(fixture.db, plan)).emergencyContacts).toEqual({
+			emergencyContacts: 2,
+			privatePhoneNumber: true,
+		});
+		createNotification.mockClear();
+		const deactivationId = randomUUID();
+		const { applied, afterCommit } = await end(plan, deactivationId);
+
+		expect(applied.emergencyContacts).toEqual({
+			deletedEmergencyContacts: 2,
+			deletedPrivatePhoneNumber: true,
+		});
+		expect(await emergencyContactsOf(target)).toEqual({
+			emergencyContacts: [],
+			privatePhoneNumber: null,
+		});
+		expect(await emergencyContactsOf(colleague)).toEqual({
+			emergencyContacts: [FATHER],
+			privatePhoneNumber: null,
+		});
+		// Nobody is told: the employee leaves.
+		for (const step of afterCommit) await step();
+		expect(createNotification).not.toHaveBeenCalled();
+		const notices = await fixture.pool.query(
+			"select 1 from personal_details_changed_email where organization_id = $1 and employee_id = $2",
+			[fixture.organizationId, target.employeeId],
+		);
+		expect(notices.rows).toEqual([]);
+		const audits = await deactivationAudits(deactivationId);
+		expect(audits.map((audit) => [audit.action, audit.entityId])).toEqual([
+			["emergency_contacts.changed", target.employeeId],
+			["private_phone_number.changed", target.employeeId],
+		]);
+		expectAuditedAsDeactivation(audits, deactivationId);
+		expect(audits.map((audit) => audit.metadata)).toEqual([
+			expect.objectContaining({ added: 0, changed: 0, removed: 2 }),
+			expect.objectContaining({ outcome: "removed" }),
+		]);
+		// Never a name or a phone number.
+		expect(JSON.stringify(audits)).not.toMatch(/Mustermann|0171|030 /);
+	});
+
+	it("emergency contacts: deletes only what is held, and nothing for an employee without any", async () => {
+		const phoneOnly = await fixture.seedEmployee();
+		const nothing = await fixture.seedEmployee();
+		await saveEmergencyContactsOf(phoneOnly, {
+			emergencyContacts: [],
+			privatePhoneNumber: "0171 9876543",
+		});
+
+		const phoneOnlyEnding = randomUUID();
+		const { applied } = await end(
+			planContext(phoneOnly, phoneOnly.employmentPeriodId),
+			phoneOnlyEnding,
+		);
+		expect(applied.emergencyContacts).toEqual({
+			deletedEmergencyContacts: 0,
+			deletedPrivatePhoneNumber: true,
+		});
+		expect((await deactivationAudits(phoneOnlyEnding)).map((audit) => audit.action)).toEqual([
+			"private_phone_number.changed",
+		]);
+
+		const nothingEnding = randomUUID();
+		const none = await end(planContext(nothing, nothing.employmentPeriodId), nothingEnding);
+		expect(none.applied.emergencyContacts).toEqual({
+			deletedEmergencyContacts: 0,
+			deletedPrivatePhoneNumber: false,
+		});
+		expect(await deactivationAudits(nothingEnding)).toEqual([]);
+	});
+
+	it("emergency contacts: a save that waited for the ending is refused and records nothing", async () => {
+		const target = await fixture.seedEmployee();
+		const scope = {
+			organizationId: fixture.organizationId,
+			actorUserId: fixture.ownerUserId,
+			employeeId: target.employeeId,
+		};
+		const opened = await emergencyContacts.readEmergencyContacts(scope);
+		const ending = await fixture.pool.connect();
+		try {
+			const { rows: endingBackend } = await ending.query<{ pid: number }>(
+				"select pg_backend_pid() as pid",
+			);
+			const endingPid = endingBackend[0]?.pid;
+			await ending.query("begin");
+			await ending.query("select id from organization where id = $1 for update", [
+				fixture.organizationId,
+			]);
+			await ending.query(
+				"update employee set is_active = false where organization_id = $1 and id = $2",
+				[fixture.organizationId, target.employeeId],
+			);
+			const save = emergencyContacts
+				.saveEmergencyContacts(
+					{ ...scope, emergencyContacts: [PARTNER], revision: opened?.revision ?? "" },
+					{ clock: REQUESTED },
+				)
+				.then(
+					() => null,
+					(error: unknown) => error,
+				);
+			// The save waits for the ending's organization row lock: some session is
+			// blocked by the ending's own connection, not by anything else.
+			let waiting = false;
+			for (let attempt = 0; attempt < 200 && !waiting; attempt += 1) {
+				const { rows } = await fixture.pool.query<{ waiting: number }>(
+					`select count(*)::int as waiting from pg_stat_activity
+					 where datname = current_database()
+					   and $1::int = any(pg_blocking_pids(pid))`,
+					[endingPid],
+				);
+				waiting = (rows[0]?.waiting ?? 0) > 0;
+				if (!waiting) await new Promise((resolve) => setTimeout(resolve, 25));
+			}
+			expect(waiting).toBe(true);
+			await ending.query("commit");
+
+			expect(await save).toMatchObject({ code: "former_employee" });
+		} finally {
+			await ending.query("rollback").catch(() => undefined);
+			ending.release();
+		}
+		expect(await emergencyContactsOf(target)).toEqual({
+			emergencyContacts: [],
+			privatePhoneNumber: null,
+		});
+	});
+
 	it("kiosk badges: revokes the badges of the ending period at the instant", async () => {
 		const target = await fixture.seedEmployee();
 		const badge = await issueKioskBadge(
@@ -915,6 +1208,12 @@ describe("Employment ending", () => {
 		await seedDocumentRequest(target, "open");
 		await requestPersonalDetails(target, "bank_account");
 		await requestPersonalDetails(target, "health_insurance");
+		await requestHomeAddress(target);
+		await requestChild(target, { action: "add", value: CHILD });
+		await saveEmergencyContactsOf(target, {
+			emergencyContacts: [PARTNER],
+			privatePhoneNumber: "0171 9876543",
+		});
 		await seedDeputyAbsence(colleague, target, {
 			startDate: "2026-09-02",
 			endDate: "2026-09-04",
@@ -923,7 +1222,7 @@ describe("Employment ending", () => {
 		const deactivationId = randomUUID();
 		await end(plan, deactivationId);
 		const audited = (await deactivationAudits(deactivationId)).length;
-		expect(audited).toBe(9);
+		expect(audited).toBe(13);
 
 		const replay = await end(plan, deactivationId);
 
@@ -936,6 +1235,7 @@ describe("Employment ending", () => {
 			officerGrants: { grants: [] },
 			documentRequests: { cancelledRequestIds: [] },
 			personalDetailsRequests: { cancelledRequests: [] },
+			emergencyContacts: { deletedEmergencyContacts: 0, deletedPrivatePhoneNumber: false },
 			kioskBadges: { revokedBadgeIds: [] },
 			kioskFobs: { endedFobIds: [] },
 			reportShareLinks: { revokedLinkIds: [] },
@@ -967,6 +1267,7 @@ describe("Employment ending", () => {
 		await seedShareLink(target);
 		await seedDocumentRequest(target, "open");
 		await requestPersonalDetails(target, "bank_account");
+		await saveEmergencyContactsOf(target, { emergencyContacts: [PARTNER] });
 		const otherOrganization = await fixture.createOrganization();
 
 		const preview = await previewEmploymentEnding(fixture.db, {
@@ -980,6 +1281,7 @@ describe("Employment ending", () => {
 			officerGrants: { grants: [] },
 			documentRequests: { requestIds: [] },
 			personalDetailsRequests: { requests: [] },
+			emergencyContacts: { emergencyContacts: 0, privatePhoneNumber: false },
 			kioskBadges: { badgeIds: [] },
 			kioskFobs: { fobIds: [] },
 			reportShareLinks: { links: [] },

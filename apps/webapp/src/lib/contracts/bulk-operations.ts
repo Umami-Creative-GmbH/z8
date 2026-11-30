@@ -14,6 +14,7 @@ import type { ContractChangeBatchExecutionMode } from "@/db/schema/contract-type
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
+import { onCallFramesEqual } from "@/lib/statutory/on-call/frame";
 import type { ContractType } from "@/lib/validations/employee";
 import {
 	type AsyncBatchEnqueuer,
@@ -21,7 +22,9 @@ import {
 	type BulkTemplateApplyBatchPayload,
 	type BulkTermsUpdateBatchPayload,
 	type BulkTermsUpdateChanges,
+	buildTemplateChanges,
 	type ContractChangeBatchReceipt,
+	type LoadedTemplateVersionSnapshot,
 	INLINE_BATCH_THRESHOLD,
 	type OperationalDivergenceField,
 	type RunContractChangeBatchOptions,
@@ -35,7 +38,7 @@ import {
 	validateWeeklyContractMinutes,
 } from "./contract-validation";
 import { loadEffectiveContractsBatch } from "./resolve-contract";
-import type { CustomWorkDay, EffectiveContractOnDay } from "./types";
+import type { EffectiveContractOnDay } from "./types";
 
 const PREVIEW_CHUNK_SIZE = 1000;
 const DEFAULT_SAMPLE_LIMIT = 200;
@@ -318,25 +321,7 @@ async function validateBulkActionInputs(
 	spec: BulkContractActionSpec,
 ): Promise<{
 	effectiveFromDate: string;
-	templateVersion: {
-		id: string;
-		workPolicyId: string | null;
-		weeklyContractMinutes: number | null;
-		scheduleMode: "policy" | "hours_only" | "custom_days";
-		workModel: "onsite" | "hybrid" | "remote" | "flexible" | null;
-		presenceOverride: "inherit" | "exempt" | "require_onsite";
-		balanceMode: "tracked" | "trust_based";
-		scheduleSource: "policy" | "published_shifts" | "on_call";
-		defaultContractType: ContractType | null;
-		defaultHourlyRate: number | null;
-		defaultCurrency: string | null;
-		defaultEmploymentProfile: string | null;
-		defaultArbzgScope: string | null;
-		defaultOnCallHoursKind: string | null;
-		defaultOnCallWeeklyMinutes: number | null;
-		defaultOnCallDailyMinutes: number | null;
-		customDays: readonly CustomWorkDay[];
-	} | null;
+	templateVersion: LoadedTemplateVersionSnapshot | null;
 }> {
 	const effectiveFromDate = parseIsoCalendarDate(spec.effectiveFromDate, "effectiveFromDate");
 
@@ -416,9 +401,11 @@ async function validateBulkActionInputs(
 				defaultCurrency: row.version.defaultCurrency,
 				defaultEmploymentProfile: row.version.defaultEmploymentProfile,
 				defaultArbzgScope: row.version.defaultArbzgScope,
+				defaultArbzgNightWorker: row.version.defaultArbzgNightWorker,
 				defaultOnCallHoursKind: row.version.defaultOnCallHoursKind,
 				defaultOnCallWeeklyMinutes: row.version.defaultOnCallWeeklyMinutes,
 				defaultOnCallDailyMinutes: row.version.defaultOnCallDailyMinutes,
+				defaultOnCallFrame: row.version.defaultOnCallFrame,
 				customDays: days.map((d) => ({
 					dayOfWeek: d.dayOfWeek,
 					minutesPerDay: d.minutesPerDay,
@@ -445,7 +432,8 @@ async function validateBulkActionInputs(
 			c.hourlyRate !== undefined ||
 			c.currency !== undefined ||
 			c.employmentProfile !== undefined ||
-			c.arbzgScope !== undefined;
+			c.arbzgScope !== undefined ||
+			c.arbzgNightWorker !== undefined;
 
 		if (!hasAnyField) {
 			throw new ValidationError({
@@ -564,33 +552,7 @@ function evaluateEmployeeAgainstAction(
 
 	const targetChanges: BulkTermsUpdateChanges =
 		spec.actionKind === "apply_template_version" && templateVersion
-			? {
-					...(templateVersion.workPolicyId !== null
-						? { workPolicyId: templateVersion.workPolicyId }
-						: {}),
-					...(templateVersion.weeklyContractMinutes !== null
-						? { weeklyContractMinutes: templateVersion.weeklyContractMinutes }
-						: {}),
-					scheduleMode: templateVersion.scheduleMode,
-					...(templateVersion.scheduleMode === "custom_days"
-						? { customDays: templateVersion.customDays }
-						: {}),
-					...(templateVersion.workModel !== null ? { workModel: templateVersion.workModel } : {}),
-					...(templateVersion.presenceOverride !== "inherit"
-						? { presenceOverride: templateVersion.presenceOverride }
-						: {}),
-					balanceMode: templateVersion.balanceMode,
-					scheduleSource: templateVersion.scheduleSource,
-					...(templateVersion.defaultContractType !== null
-						? { contractType: templateVersion.defaultContractType }
-						: {}),
-					...(templateVersion.defaultHourlyRate !== null
-						? { hourlyRate: templateVersion.defaultHourlyRate }
-						: {}),
-					...(templateVersion.defaultCurrency !== null
-						? { currency: templateVersion.defaultCurrency }
-						: {}),
-				}
+			? buildTemplateChanges(templateVersion, null)
 			: spec.actionKind === "bulk_operational_update"
 				? spec.changes
 				: {};
@@ -678,15 +640,24 @@ function evaluateEmployeeAgainstAction(
 			: (targetChanges.scheduleSource ?? current.scheduleSource);
 	if (
 		nextScheduleSource === "on_call" &&
-		!(
-			targetChanges.onCallHoursKind ??
-			(spec.actionKind === "apply_template_version"
-				? templateVersion?.defaultOnCallHoursKind
-				: null) ??
-			current.onCallTerms?.hoursKind
-		)
+		!(targetChanges.onCallHoursKind ?? current.onCallTerms?.hoursKind)
 	) {
 		validationErrors.push("On-call schedule source requires an on-call hours kind.");
+	}
+	// The engine compares the on-call terms (hours kind, weekly and daily minutes, frame) whenever
+	// the next source is on-call, independently of the preserved schedule source divergence.
+	if (nextScheduleSource === "on_call") {
+		const prior = current.onCallTerms;
+		const { onCallHoursKind, onCallWeeklyMinutes, onCallDailyMinutes, onCallFrame } = targetChanges;
+		if (
+			(onCallHoursKind !== undefined && onCallHoursKind !== (prior?.hoursKind ?? null)) ||
+			(onCallWeeklyMinutes !== undefined &&
+				onCallWeeklyMinutes !== (prior?.weeklyMinutes ?? null)) ||
+			(onCallDailyMinutes !== undefined && onCallDailyMinutes !== (prior?.dailyMinutes ?? null)) ||
+			(onCallFrame !== undefined && !onCallFramesEqual(onCallFrame, prior?.frame ?? []))
+		) {
+			changedFields.push("onCallTerms");
+		}
 	}
 
 	let status: BulkEmployeePreviewEntry["status"];

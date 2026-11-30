@@ -91,6 +91,7 @@ export * from "./enterprise-identity-setup";
 // Enums
 export * from "./enums";
 export * from "./equipment";
+export * from "./equipment-photo";
 export * from "./equipment-reminders";
 export * from "./expense-officer";
 export * from "./export";

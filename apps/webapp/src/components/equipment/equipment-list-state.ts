@@ -81,15 +81,24 @@ export const DEFAULT_EQUIPMENT_LIST_QUERY: EquipmentListQuery = {
 };
 
 const RETURN_PATH =
-	/^\/equipment(?:\/employees\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:\?[\w=&%.-]*)?$/i;
+	/^\/equipment(?:\/(?:employees|items)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})?(?:\?[\w=&%.-]*)?$/i;
 
 /**
  * Where an assignment page leads back to: the list it was opened from, with its
- * filters. Anything but the overview or an employee's equipment falls back to the overview.
+ * filters. Anything but the overview, an employee's equipment or an item's page
+ * (`/equipment/items/{uuid}`) falls back to the overview.
  */
 export function equipmentReturnPath(value: string | string[] | undefined) {
 	const path = Array.isArray(value) ? value[0] : value;
 	return path && RETURN_PATH.test(path) ? path : "/equipment";
+}
+
+/**
+ * One item's page (#2103). Equipment labels print this path, so it is permanent
+ * (Organization ADR 0014): if equipment pages move, it must redirect.
+ */
+export function equipmentItemHref(itemId: string) {
+	return `/equipment/items/${itemId}`;
 }
 
 export function assignmentHref(assignmentId: string, back?: string) {

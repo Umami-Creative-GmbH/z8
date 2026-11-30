@@ -3,19 +3,28 @@
 import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getDefaultAppBaseUrl } from "@/lib/app-url";
 import { requireActiveOrganizationActionActor } from "@/lib/auth/organization-action-authorization";
 import { AuthorizationError, ValidationError } from "@/lib/effect/errors";
 import { runServerActionSafe } from "@/lib/effect/result";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { resolveEmployeeOrganizationAccess } from "@/lib/employee-lifecycle/access";
-import { canAccessOrganization } from "@/lib/organization-mfa/organization-access";
+import { getTranslate } from "@/tolgee/server";
 import { withEquipmentAdministration } from "./access";
 import {
 	equipmentFiltersSchema,
 	equipmentSetupDetailSchema,
 } from "./contracts";
-import { applyEquipmentChange, readEquipment } from "./custody";
+import {
+	applyEquipmentChange,
+	readEquipment,
+	readEquipmentItem,
+} from "./custody";
+import { equipmentActor, surfaceAuthorization } from "./equipment-actor";
+import { equipmentLabelPrintSchema } from "./label-contracts";
+import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
+import { withSetupPhotos } from "./photo-reads";
 import { applyEquipmentOfficerChange, readEquipmentOfficers } from "./officers";
 import {
 	applyEquipmentSetupChange,
@@ -63,8 +72,13 @@ export async function getEquipmentSetup() {
 			const database = yield* DatabaseService;
 			return yield* database
 				.query("equipment.setup.read", () =>
-					withEquipmentAdministration(database.db, actor, (tx) =>
-						readEquipmentSetup(tx, actor.organizationId),
+					withEquipmentAdministration(database.db, actor, async (tx, access) =>
+						withSetupPhotos(
+							tx,
+							actor.organizationId,
+							access,
+							await readEquipmentSetup(tx, actor.organizationId),
+						),
 					),
 				)
 				.pipe(
@@ -122,27 +136,6 @@ export async function getEquipmentSetupDetail(input: unknown) {
 		}),
 	);
 }
-
-const equipmentActor = Effect.gen(function* () {
-	const auth = yield* AuthService;
-	const session = yield* auth.getSession();
-	const organizationId = session.session.activeOrganizationId;
-	const database = yield* DatabaseService;
-	if (
-		!organizationId ||
-		!(yield* database.query("equipment.authentication", () =>
-			canAccessOrganization(session.session, organizationId, database.db),
-		))
-	)
-		return yield* Effect.fail(
-			new AuthorizationError({
-				message: "Equipment access is not available.",
-				resource: "equipment",
-				action: "read",
-			}),
-		);
-	return { userId: session.user.id, organizationId, session: session.session };
-});
 
 /** Execute a handover. Authorization and employment are rechecked inside its transaction. */
 export async function changeEquipment(input: unknown) {
@@ -250,6 +243,61 @@ export async function getEquipmentAssignment(assignmentId: unknown) {
 						error.cause instanceof AuthorizationError ? error.cause : error,
 					),
 				);
+		}),
+	);
+}
+
+/**
+ * One individually identified item's page (#2103), the target of its label.
+ * Another organization's, an out-of-scope or a missing item, and equipment
+ * switched off, come back as `AuthorizationError`; its current holder without
+ * authority over it gets `{ kind: "holder" }` with their own assignment.
+ */
+export async function getEquipmentItem(itemId: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const parsed = z.uuid().safeParse(itemId);
+			if (!parsed.success)
+				return yield* Effect.fail(
+					new ValidationError({ message: "Invalid item reference." }),
+				);
+			const database = yield* DatabaseService;
+			return yield* database
+				.query("equipment.item", () =>
+					readEquipmentItem(database.db, actor, parsed.data),
+				)
+				.pipe(Effect.mapError(surfaceAuthorization));
+		}),
+	);
+}
+
+/**
+ * Equipment labels of the selected items as a printable PDF (#2105). Refused as
+ * `AuthorizationError` unless the reader's authority covers every item, and
+ * while equipment tracking is off.
+ */
+export async function printEquipmentLabels(input: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const parsed = equipmentLabelPrintSchema.safeParse(input);
+			if (!parsed.success) return yield* Effect.fail(labelRequestRefusal(parsed.error));
+			const database = yield* DatabaseService;
+			const labels = yield* database
+				.query("equipment.labels", () =>
+					readEquipmentLabels(database.db, actor, parsed.data.itemIds),
+				)
+				.pipe(Effect.mapError(surfaceAuthorization));
+			const t = yield* Effect.promise(() => getTranslate());
+			const printed = yield* Effect.promise(() =>
+				renderEquipmentLabels(labels, parsed.data, {
+					origin: getDefaultAppBaseUrl(),
+					title: t("settings.equipment.labels.pdfTitle", "Equipment labels"),
+				}),
+			);
+			if (printed instanceof ValidationError) return yield* Effect.fail(printed);
+			return printed;
 		}),
 	);
 }

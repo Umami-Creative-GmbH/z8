@@ -248,6 +248,13 @@ export default {
 					// FOR UPDATE SKIP LOCKED row while deleting its object and recording retry state.
 					"**/src/lib/organization/vehicles/vehicle-photos.ts",
 					"**/src/lib/jobs/vehicle-photo-cleanup.ts",
+					// Equipment photos (#2104) follow the same order: type or item row, then upload;
+					// both photo ledgers share the cleanup loop, one locked row at a time.
+					"**/src/lib/organization/equipment/photo-subject.ts",
+					"**/src/lib/organization/equipment/photo-uploads.ts",
+					"**/src/lib/organization/equipment/photo-commands.ts",
+					"**/src/lib/organization/equipment/photo-reads.ts",
+					"**/src/lib/storage/private-photo-cleanup.ts",
 					// Work-records pair writer: every statement runs on the sealed work transaction under the
 					// coordinator's locks (FOR UPDATE canonical rows, append chain, read-your-writes).
 					"**/src/lib/time-tracking/work-records/amend.ts",

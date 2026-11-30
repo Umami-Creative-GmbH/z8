@@ -5,6 +5,7 @@ import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/te
 import type { LifecycleClient } from "@/lib/employee-lifecycle/types";
 import type { EquipmentDepartureReturn } from "./contracts";
 import { effectiveEquipmentDeadline, equipmentDepartureDeadline } from "./deadlines";
+import { readReaderDisplayPhotos } from "./photo-reads";
 import { outstandingSql } from "./settlement";
 import { lockEquipmentOrganization } from "./setup";
 
@@ -15,14 +16,22 @@ type Subject = {
 	employmentPeriodId: string | null;
 };
 
-/** Internal lifecycle read; the lifecycle caller must authorize its administrator first. */
+/**
+ * Internal lifecycle read; the lifecycle caller must authorize its administrator first.
+ * Given that administrator as `reader`, each return carries the photo it shows
+ * elsewhere (Q32): the item's cover, else its type's photo, by the image route's
+ * read rule. Without a reader, no photo.
+ */
 export async function readEquipmentDepartureReturns(
-	tx: Client,
+	tx: Pick<LifecycleClient, "execute" | "select">,
 	subject: Pick<Subject, "organizationId" | "employeeId">,
 	deadline: string,
+	reader?: { userId: string },
 ): Promise<EquipmentDepartureReturn[]> {
 	const result = await tx.execute<{
 		id: string;
+		item_id: string | null;
+		type_id: string;
 		identifier: string;
 		type_name: string;
 		outstanding: number;
@@ -30,7 +39,7 @@ export async function readEquipmentDepartureReturns(
 		departure_deadline: string | null;
 		current_period: boolean;
 	}>(sql`
-  SELECT a.id, coalesce(i.identifier, t.name) AS identifier, t.name AS type_name,
+  SELECT a.id, a.item_id, a.type_id, coalesce(i.identifier, t.name) AS identifier, t.name AS type_name,
    ${outstandingSql("a")}::integer AS outstanding,
    a.explicit_deadline::text, a.departure_deadline::text,
    (a.deactivation_id IS NULL AND (a.employment_period_id IS NULL OR EXISTS (SELECT 1 FROM employee_employment_period p WHERE p.organization_id=a.organization_id AND p.employee_id=a.employee_id AND p.id=a.employment_period_id AND p.status='open'))) AS current_period
@@ -40,7 +49,17 @@ export async function readEquipmentDepartureReturns(
    AND ${outstandingSql("a")} > 0
   ORDER BY t.name, i.identifier, a.id
  `);
+	const photos =
+		reader && result.rows.length
+			? await readReaderDisplayPhotos(
+					tx,
+					{ organizationId: subject.organizationId, userId: reader.userId },
+					result.rows.map((row) => row.item_id),
+					result.rows.map((row) => row.type_id),
+				)
+			: null;
 	return result.rows.map((row) => ({
+		...(photos ? { photo: photos.item(row.item_id, row.type_id) } : {}),
 		assignmentId: row.id,
 		identifier: row.identifier,
 		typeName: row.type_name,

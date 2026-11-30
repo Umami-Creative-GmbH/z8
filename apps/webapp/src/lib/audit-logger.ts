@@ -117,6 +117,17 @@ export enum AuditAction {
 	// German statutory compliance (#2017): an org admin changed the organization's statutory
 	// preferences (warning tiers, JArbSchG publish block, working-student daytime band).
 	STATUTORY_PREFERENCES_UPDATED = "statutory.preferences_updated",
+	// Maternity protection records (#2115): logged with event type, actor, time and record id only.
+	STATUTORY_PROTECTION_RECORD_CREATED = "statutory.protection_record_created",
+	STATUTORY_PROTECTION_RECORD_VOIDED = "statutory.protection_record_voided",
+	// A declaration or revocation for a protection record (#2116): logged as sparsely.
+	STATUTORY_PROTECTION_DECLARATION_RECORDED = "statutory.protection_declaration_recorded",
+	STATUTORY_PROTECTION_REVOCATION_RECORDED = "statutory.protection_revocation_recorded",
+	// An exception for a protection record recorded, ended or an ending withdrawn (#2119), or voided (#2121).
+	STATUTORY_PROTECTION_EXCEPTION_RECORDED = "statutory.protection_exception_recorded",
+	STATUTORY_PROTECTION_EXCEPTION_ENDED = "statutory.protection_exception_ended",
+	STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN = "statutory.protection_exception_ending_withdrawn",
+	STATUTORY_PROTECTION_EXCEPTION_VOIDED = "statutory.protection_exception_voided",
 
 	// Approval Escalation Management
 	APPROVAL_ESCALATION_POLICY_UPDATED = "approval_escalation.policy_updated",
@@ -257,12 +268,33 @@ export enum AuditAction {
 	// from which day, never the values (no IBAN, BIC, account holder or insurer)
 	PERSONAL_DETAILS_CHANGED = "personal_details.changed",
 	PERSONAL_DETAILS_ENDED = "personal_details.ended",
+	// A decider's direct change of one child (#2109); never a name or date of birth
+	PERSONAL_DETAILS_CHILD_ADDED = "personal_details.child_added",
+	PERSONAL_DETAILS_CHILD_CORRECTED = "personal_details.child_corrected",
+	PERSONAL_DETAILS_CHILD_REMOVED = "personal_details.child_removed",
 	// Personal details change requests (#2072): part, valid-from and outcome, never the values
 	PERSONAL_DETAILS_REQUEST_SUBMITTED = "personal_details.request_submitted",
 	PERSONAL_DETAILS_REQUEST_WITHDRAWN = "personal_details.request_withdrawn",
 	PERSONAL_DETAILS_REQUEST_APPROVED = "personal_details.request_approved",
 	PERSONAL_DETAILS_REQUEST_REJECTED = "personal_details.request_rejected",
 	PERSONAL_DETAILS_REQUEST_CANCELLED = "personal_details.request_cancelled",
+
+	// Emergency contacts and private phone number (#2110, spec #2107): who changed which kind
+	// of entry for whom (counts and an outcome), never names, relationships or phone numbers
+	EMERGENCY_CONTACTS_CHANGED = "emergency_contacts.changed",
+	PRIVATE_PHONE_NUMBER_CHANGED = "private_phone_number.changed",
+
+	// Severe disability periods (#2138, spec #2062): who recorded, changed or removed which period of
+	// whose status, with its dates only. Seen only by holders of the severe disability permission.
+	SEVERE_DISABILITY_PERIOD_RECORDED = "severe_disability_period.recorded",
+	SEVERE_DISABILITY_PERIOD_CHANGED = "severe_disability_period.changed",
+	SEVERE_DISABILITY_PERIOD_REMOVED = "severe_disability_period.removed",
+	// HR's decision on a historical § 208 difference of a committed leave year (#2141): years and day
+	// counts only, under the same entity type and restrictions as the periods.
+	SEVERE_DISABILITY_LEAVE_REVIEWED = "severe_disability_period.leave_reviewed",
+	// Already granted § 208 days (#2140): the leave year and the days stated, under the same entity
+	// type, so every reader hides and never exports them like the periods' entries.
+	SEVERE_DISABILITY_ALREADY_GRANTED_SET = "severe_disability_already_granted.set",
 
 	// Go-live group (#1513): chosen teams, and go-live exclusions with their reason
 	GO_LIVE_GROUP_TEAMS_CHANGED = "go_live.group_teams_changed",
@@ -402,6 +434,12 @@ export enum AuditAction {
 	VEHICLE_PHOTO_ADDED = "vehicle.photo_added",
 	VEHICLE_PHOTO_REMOVED = "vehicle.photo_removed",
 
+	// Equipment photos (#2104): who added or removed which photo, and cover choices.
+	// Entity is the photographed equipment type or item.
+	EQUIPMENT_PHOTO_ADDED = "equipment.photo_added",
+	EQUIPMENT_PHOTO_REMOVED = "equipment.photo_removed",
+	EQUIPMENT_PHOTO_COVER_CHOSEN = "equipment.photo_cover_chosen",
+
 	// Scheduled exports (#988): the schedule lifecycle and one entry per run. Automatic
 	// actions are attributed to the schedule owner.
 	SCHEDULED_EXPORT_CREATED = "scheduled_export.created",
@@ -533,7 +571,11 @@ export interface AuditLogEntry {
 		| "deactivation_follow_up"
 		/** A manual confirmation of an implementation checklist item (#1516). */
 		| "implementation_checklist_item"
-		| "chat_installation";
+		| "chat_installation"
+		/** A per-employee statutory context record whose kind the log must not reveal (#2115). */
+		| "statutory_context"
+		/** A severe disability period (#2138); its entries are filtered like the record itself. */
+		| "severe_disability_period";
 	organizationId: string;
 	metadata?: Record<string, unknown>;
 	changes?: Record<string, unknown>; // Before/after changes for updates

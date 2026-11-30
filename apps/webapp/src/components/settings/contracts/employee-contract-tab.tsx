@@ -14,7 +14,7 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useStore } from "@tanstack/react-store";
-import { useTranslate } from "@tolgee/react";
+import { useTolgee, useTranslate } from "@tolgee/react";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -28,6 +28,7 @@ import {
 	resetEmployeeContractDivergencesAction,
 } from "@/app/[locale]/(app)/settings/contracts/actions";
 import type { EmploymentHistoryEntry } from "@/components/settings/employee-employment-history/types";
+import { formatOnCallFrame } from "@/components/statutory/on-call/on-call-text";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -83,6 +84,13 @@ import {
 	validateCustomDaysGrid,
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
+import { NightWorkerNote } from "./night-worker-note";
+import {
+	onCallFrameSubmission,
+	type OnCallFrameDraftRow,
+	onCallFrameToDraftRows,
+} from "./on-call-frame-draft";
+import { OnCallFrameEditor, validateOnCallFrameRows } from "./on-call-frame-editor";
 
 const INHERIT_VALUE = "__inherit__";
 
@@ -101,13 +109,24 @@ interface ChangePanelFormValues {
 	currency: string;
 	employmentProfile: EmploymentProfile;
 	arbzgScope: ArbzgScope;
+	arbzgNightWorker: boolean;
 	onCallHoursKind: OnCallHoursKind;
 	onCallWeeklyHours: string;
 	onCallDailyMinutes: string;
+	onCallFrameRows: OnCallFrameDraftRow[];
 	changeReason: string;
 }
 
-function buildChangePayload(employeeId: string, values: ChangePanelFormValues) {
+/**
+ * `initialFrameRows` are the frame rows the form was prefilled with (the terms shown for the as-of
+ * date); an unchanged frame is sent only as the displayed fallback, so the writer keeps the frame of
+ * on-call terms in force at `validFromDate` and records the displayed frame otherwise.
+ */
+function buildChangePayload(
+	employeeId: string,
+	values: ChangePanelFormValues,
+	initialFrameRows: readonly OnCallFrameDraftRow[],
+) {
 	const isOnCall = values.scheduleSource === "on_call";
 	const weeklyMinutes = hoursInputToIntegerMinutes(values.weeklyHours);
 	const onCallWeeklyMinutes =
@@ -140,9 +159,13 @@ function buildChangePayload(employeeId: string, values: ChangePanelFormValues) {
 		currency: values.currency.trim() || "EUR",
 		employmentProfile: values.employmentProfile,
 		arbzgScope: values.arbzgScope,
+		arbzgNightWorker: values.arbzgNightWorker,
 		onCallHoursKind: isOnCall ? values.onCallHoursKind : null,
 		onCallWeeklyMinutes,
 		onCallDailyMinutes,
+		...(isOnCall
+			? onCallFrameSubmission(values.onCallFrameRows, initialFrameRows)
+			: { onCallFrame: [] }),
 		changeReason: values.changeReason.trim() || null,
 	};
 }
@@ -194,6 +217,7 @@ function buildPrefilledValues(
 		currency: effective?.currency ?? "EUR",
 		employmentProfile: effective?.employmentProfile ?? "regular",
 		arbzgScope: effective?.arbzgScope ?? "standard",
+		arbzgNightWorker: effective?.arbzgNightWorker ?? false,
 		onCallHoursKind: effective?.onCallTerms?.hoursKind ?? "exact",
 		onCallWeeklyHours: integerMinutesToHoursInput(effective?.onCallTerms?.weeklyMinutes ?? 1200),
 		onCallDailyMinutes:
@@ -201,6 +225,7 @@ function buildPrefilledValues(
 			effective?.onCallTerms?.dailyMinutes !== undefined
 				? String(effective.onCallTerms.dailyMinutes)
 				: "",
+		onCallFrameRows: onCallFrameToDraftRows(effective?.onCallTerms?.frame),
 		changeReason: "",
 	};
 }
@@ -223,6 +248,7 @@ export function EmployeeContractTab({
 	onContractMutated,
 }: EmployeeContractTabProps) {
 	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const labels = useContractLabels();
 	const queryClient = useQueryClient();
 	const [asOfDate, setAsOfDate] = useState(() => todayIsoDateInTimezone(organizationTimezone));
@@ -393,6 +419,12 @@ export function EmployeeContractTab({
 					key: "arbzgScope",
 					label: t("settings.contracts.fields.arbzgScope", "ArbZG scope"),
 					value: labels.arbzgScope(effective.arbzgScope),
+					source: "employee_term",
+				},
+				{
+					key: "arbzgNightWorker",
+					label: t("settings.contracts.fields.arbzgNightWorker", "Night worker"),
+					value: labels.arbzgNightWorker(effective.arbzgNightWorker),
 					source: "employee_term",
 				},
 			]
@@ -590,6 +622,18 @@ export function EmployeeContractTab({
 												)}
 											</p>
 										)}
+										<p>
+											{t(
+												"settings.contracts.onCallFrame.summary",
+												"Time frame for calls: {frame} ({timezone})",
+												{
+													frame:
+														formatOnCallFrame(effective.onCallTerms.frame, locale) ??
+														t("settings.contracts.onCallFrame.notRecorded", "Not recorded"),
+													timezone: organizationTimezone,
+												},
+											)}
+										</p>
 									</AlertDescription>
 								</Alert>
 							)}
@@ -861,7 +905,11 @@ function EmployeeContractChangeForm({
 
 	const previewMutation = useMutation({
 		mutationFn: async (values: ChangePanelFormValues) => {
-			const payload = buildChangePayload(employeeId, values);
+			const payload = buildChangePayload(
+				employeeId,
+				values,
+				onCallFrameToDraftRows(effective?.onCallTerms?.frame),
+			);
 			const result = await previewEmployeeContractChangeAction(payload);
 			if (!result.success) throw new Error(result.error || "Failed to preview contract change");
 			return { data: result.data, snapshot: JSON.stringify(values) };
@@ -881,7 +929,11 @@ function EmployeeContractChangeForm({
 
 	const commitMutation = useMutation({
 		mutationFn: async (values: ChangePanelFormValues) => {
-			const payload = buildChangePayload(employeeId, values);
+			const payload = buildChangePayload(
+				employeeId,
+				values,
+				onCallFrameToDraftRows(effective?.onCallTerms?.frame),
+			);
 			const result = await commitEmployeeContractChangeAction(payload);
 			if (!result.success) throw new Error(result.error || "Failed to save contract change");
 			return result.data;
@@ -902,6 +954,15 @@ function EmployeeContractChangeForm({
 	const form = useForm({
 		defaultValues: buildPrefilledValues(effective, organizationTimezone),
 		onSubmit: async ({ value }) => {
+			if (value.scheduleSource === "on_call" && validateOnCallFrameRows(value.onCallFrameRows, t)) {
+				toast.error(
+					t(
+						"settings.contracts.onCallFrame.fixValidation",
+						"Fix the on-call time frame before saving.",
+					),
+				);
+				return;
+			}
 			if (value.scheduleMode === "custom_days" && validateCustomDaysGrid(value.customDays)) {
 				toast.error(
 					t(
@@ -1261,6 +1322,24 @@ function EmployeeContractChangeForm({
 							)}
 						</p>
 					)}
+
+					<form.Field
+						name="onCallFrameRows"
+						validators={{
+							onChange: ({ value }) => validateOnCallFrameRows(value, t),
+						}}
+					>
+						{(field) => (
+							<OnCallFrameEditor
+								variant="employee"
+								rows={field.state.value}
+								onChange={field.handleChange}
+								onBlur={field.handleBlur}
+								timezone={organizationTimezone}
+								error={field.state.meta.errors[0]}
+							/>
+						)}
+					</form.Field>
 				</div>
 			)}
 
@@ -1362,6 +1441,32 @@ function EmployeeContractChangeForm({
 								</SelectContent>
 							</Select>
 							<ExecutiveExemptNote id="emp-contract-arbzg-hint" />
+						</div>
+					)}
+				</form.Field>
+
+				<form.Field name="arbzgNightWorker">
+					{(field) => (
+						<div className="space-y-1.5">
+							<Label htmlFor="emp-contract-night-worker">
+								{t("settings.contracts.fields.arbzgNightWorker", "Night worker")}
+							</Label>
+							<Select
+								value={field.state.value ? "yes" : "no"}
+								onValueChange={(v) => field.handleChange(v === "yes")}
+							>
+								<SelectTrigger
+									id="emp-contract-night-worker"
+									aria-describedby="emp-contract-night-worker-hint"
+								>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="no">{labels.arbzgNightWorker(false)}</SelectItem>
+									<SelectItem value="yes">{labels.arbzgNightWorker(true)}</SelectItem>
+								</SelectContent>
+							</Select>
+							<NightWorkerNote id="emp-contract-night-worker-hint" />
 						</div>
 					)}
 				</form.Field>

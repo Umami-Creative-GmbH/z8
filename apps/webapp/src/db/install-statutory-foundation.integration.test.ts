@@ -5,13 +5,25 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
+ * #2130: migration 0368 (§ 7 ArbZG averaging deviation) likewise; its check is the one Drizzle
+ * declares.
+ * #2138: migration 0369 re-applies the severe disability periods' overlap exclusion.
+ * #2116: `db:push` re-applies migration 0376 for the guard that keeps willingness events append-only;
+ * #2117: it re-applies migration 0377 for the maternity working-time baselines;
+ * #2119: and 0378 for the night-work baselines;
+ * #2122: and 0380 for the acknowledgement guard's one path, after the 0333 it replaces.
+ * Migrations 0375 (protection records) and 0379 (authorizations, #2121) have nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
-import { getTableConfig } from "drizzle-orm/pg-core";
+import { getTableConfig, PgDialect } from "drizzle-orm/pg-core";
 import { describe, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 import {
 	employeeApprenticeRelease,
+	employeeMaternityAuthorization,
+	employeeMaternityEveningEnding,
+	employeeMaternityProtection,
+	employeeMaternityWillingnessEvent,
 	employeeStatutoryOffset,
 	employeeStudyPeriod,
 	organizationStatutoryPreference,
@@ -33,6 +45,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 				'employee_study_period_no_overlap',
 				'employee_apprentice_release_no_overlap',
 				'employee_apprentice_release_pre_exam_no_overlap',
+				'employee_severe_disability_period_no_overlap',
 				'contract_review_ack_statutory_shape_check'
 			 ) ORDER BY conname`,
 		);
@@ -56,7 +69,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 	it("is safe to repeat on a migrated database", async () => {
 		const before = await snapshot();
 		expect(before.baselines).toBeGreaterThan(30);
-		expect(before.constraints).toHaveLength(5);
+		expect(before.constraints).toHaveLength(6);
 		expect(before.releaseOverlap).toContain("pre_exam_day");
 		expect(before.triggers).toHaveLength(2);
 
@@ -79,8 +92,140 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		await installStatutoryFoundation(pool);
 
 		const upgraded = await snapshot();
-		expect(upgraded.constraints).toHaveLength(5);
+		expect(upgraded.constraints).toHaveLength(6);
 		expect(upgraded.releaseOverlap).toContain("pre_exam_day");
+	});
+
+	it("restores the guard that keeps willingness events append-only (#2116)", async () => {
+		async function guard() {
+			const { rows } = await pool.query<{ trigger: string; body: string; tgenabled: string }>(
+				`SELECT pg_get_triggerdef(t.oid) AS trigger, p.prosrc AS body, t.tgenabled
+				 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+				 WHERE NOT t.tgisinternal
+					AND t.tgrelid = 'public.employee_maternity_willingness_event'::regclass`,
+			);
+			return rows;
+		}
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.trigger).toContain("BEFORE DELETE OR UPDATE");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_maternity_willingness_event"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the acknowledgement guard with the maternity retention's path (#2122)", async () => {
+		const guard = async () =>
+			(
+				await pool.query<{ body: string; tgenabled: string }>(
+					`SELECT p.prosrc AS body, t.tgenabled
+					 FROM pg_trigger t JOIN pg_proc p ON p.oid = t.tgfoid
+					 WHERE t.tgname = 'contract_review_ack_statutory_immutable'`,
+				)
+			).rows;
+		const migrated = await guard();
+		expect(migrated).toHaveLength(1);
+		expect(migrated[0]?.body).toContain("z8.maternity_retention_erasure");
+
+		// As schema push leaves the table: no trigger, no function.
+		await pool.query(`DROP FUNCTION "z8_guard_statutory_acknowledgement"() CASCADE`);
+		expect(await guard()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the maternity working-time and night-work baselines (#2117, #2119)", async () => {
+		const maternity = async () =>
+			(
+				await pool.query(
+					`SELECT country_code, threshold_key, effective_from_date, effective_until_date,
+						integer_value, unit, legal_reference
+					 FROM statutory_threshold
+					 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg_break)_'
+					 ORDER BY threshold_key`,
+				)
+			).rows;
+		const migrated = await maternity();
+		expect(migrated).toHaveLength(10);
+
+		// As schema push leaves the table: no baselines.
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			await client.query(`SELECT set_config('z8.statutory_baseline_maintenance', 'on', true)`);
+			await client.query(
+				`DELETE FROM statutory_threshold
+				 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg_break)_'`,
+			);
+			await client.query("COMMIT");
+		} finally {
+			client.release();
+		}
+		expect(await maternity()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await maternity()).toEqual(migrated);
+	});
+
+	it("declares in Drizzle every index the migrations create on maternity protection tables (#2116)", async () => {
+		for (const table of [
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
+			employeeMaternityAuthorization,
+		]) {
+			const config = getTableConfig(table);
+			const { rows } = await pool.query<{ relname: string }>(
+				`SELECT c.relname FROM pg_index i JOIN pg_class c ON c.oid = i.indexrelid
+				 WHERE i.indrelid = to_regclass($1) AND NOT i.indisprimary ORDER BY c.relname`,
+				[`public.${config.name}`],
+			);
+			expect(config.indexes.map((index) => index.config.name).sort(), config.name).toEqual(
+				rows.map((row) => row.relname),
+			);
+		}
+	});
+
+	it("adds the severe disability exclusion even when another table has a constraint of that name (#2138)", async () => {
+		await pool.query(`ALTER TABLE "employee_severe_disability_period"
+			DROP CONSTRAINT "employee_severe_disability_period_no_overlap"`);
+		await pool.query(`ALTER TABLE "organization_statutory_preference"
+			ADD CONSTRAINT "employee_severe_disability_period_no_overlap" CHECK (true)`);
+		try {
+			await installStatutoryFoundation(pool);
+			const { rows } = await pool.query<{ table: string }>(
+				`SELECT conrelid::regclass::text AS table FROM pg_constraint
+				 WHERE conname = 'employee_severe_disability_period_no_overlap' AND contype = 'x'`,
+			);
+			expect(rows).toEqual([{ table: "employee_severe_disability_period" }]);
+		} finally {
+			await pool.query(`ALTER TABLE "organization_statutory_preference"
+				DROP CONSTRAINT IF EXISTS "employee_severe_disability_period_no_overlap"`);
+		}
+	});
+
+	it("adds the severe disability periods' overlap exclusion to a pushed table (#2138)", async () => {
+		const before = await snapshot();
+		await pool.query(`ALTER TABLE "employee_severe_disability_period"
+			DROP CONSTRAINT "employee_severe_disability_period_no_overlap"`);
+		expect((await snapshot()).constraints).not.toContain(
+			"employee_severe_disability_period_no_overlap",
+		);
+
+		await installStatutoryFoundation(pool);
+
+		expect(await snapshot()).toEqual(before);
 	});
 
 	describe("migration 0335 (#1993)", () => {
@@ -317,6 +462,243 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		});
 	});
 
+	describe("migration 0368 (#2130)", () => {
+		const CHECK = "organization_statutory_preference_arbzg_deviation_check";
+
+		async function apply0367() {
+			const migration = await readFile(
+				new URL("../../drizzle/0368_arbzg_section_7_deviation.sql", import.meta.url),
+				"utf8",
+			);
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query("SET LOCAL search_path TO public");
+				await client.query(migration);
+				await client.query("COMMIT");
+			} catch (error) {
+				await client.query("ROLLBACK");
+				throw error;
+			} finally {
+				client.release();
+			}
+		}
+
+		async function deviation() {
+			const columns = await pool.query<{
+				column_name: string;
+				column_default: string | null;
+				is_nullable: string;
+				data_type: string;
+			}>(
+				`SELECT column_name, column_default, is_nullable, data_type
+				 FROM information_schema.columns
+				 WHERE table_schema = 'public' AND table_name = 'organization_statutory_preference'
+					AND column_name LIKE 'arbzg_deviation_%'
+				 ORDER BY column_name`,
+			);
+			const check = await pool.query<{ definition: string }>(
+				`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = $1`,
+				[CHECK],
+			);
+			return { columns: columns.rows, check: check.rows.map((row) => row.definition) };
+		}
+
+		async function storedPreference(organizationId: string) {
+			const { rows } = await pool.query(
+				`SELECT warning_threshold_percent, arbzg_deviation_agreement_reference,
+					arbzg_deviation_standard_window_weeks, arbzg_deviation_night_worker_window_weeks
+				 FROM organization_statutory_preference WHERE organization_id = $1`,
+				[organizationId],
+			);
+			return rows;
+		}
+
+		async function organization() {
+			const organizationId = `t2130-deviation-${crypto.randomUUID()}`;
+			await pool.query(
+				`INSERT INTO organization (id, name, slug, created_at) VALUES ($1, $1, $1, now())`,
+				[organizationId],
+			);
+			return organizationId;
+		}
+
+		it("re-applies over a database that already has the deviation, twice, keeping a stored one", async () => {
+			const before = await deviation();
+			expect(before.columns).toEqual([
+				{
+					column_name: "arbzg_deviation_agreement_reference",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "text",
+				},
+				{
+					column_name: "arbzg_deviation_night_worker_window_weeks",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "integer",
+				},
+				{
+					column_name: "arbzg_deviation_standard_window_weeks",
+					column_default: null,
+					is_nullable: "YES",
+					data_type: "integer",
+				},
+			]);
+			expect(before.check).toHaveLength(1);
+			const organizationId = await organization();
+			try {
+				await pool.query(
+					`INSERT INTO organization_statutory_preference (
+						organization_id, warning_threshold_percent, arbzg_deviation_agreement_reference,
+						arbzg_deviation_standard_window_weeks, arbzg_deviation_night_worker_window_weeks
+					 ) VALUES ($1, 70, 'MTV Metall NRW, § 3 Nr. 2', 26, 8)`,
+					[organizationId],
+				);
+
+				await apply0367();
+				await apply0367();
+
+				expect(await deviation()).toEqual(before);
+				expect(await storedPreference(organizationId)).toEqual([
+					{
+						warning_threshold_percent: 70,
+						arbzg_deviation_agreement_reference: "MTV Metall NRW, § 3 Nr. 2",
+						arbzg_deviation_standard_window_weeks: 26,
+						arbzg_deviation_night_worker_window_weeks: 8,
+					},
+				]);
+			} finally {
+				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
+			}
+		});
+
+		it("leaves an organization's existing preferences without a deviation", async () => {
+			const before = await deviation();
+			const organizationId = await organization();
+			// Dropping the columns drops the check over them too.
+			await pool.query(
+				`ALTER TABLE "organization_statutory_preference"
+				 DROP COLUMN "arbzg_deviation_agreement_reference",
+				 DROP COLUMN "arbzg_deviation_standard_window_weeks",
+				 DROP COLUMN "arbzg_deviation_night_worker_window_weeks"`,
+			);
+			try {
+				expect(await deviation()).toEqual({ columns: [], check: [] });
+				await pool.query(
+					`INSERT INTO organization_statutory_preference (organization_id, warning_threshold_percent)
+					 VALUES ($1, 70)`,
+					[organizationId],
+				);
+
+				await apply0367();
+
+				expect(await deviation()).toEqual(before);
+				expect(await storedPreference(organizationId)).toEqual([
+					{
+						warning_threshold_percent: 70,
+						arbzg_deviation_agreement_reference: null,
+						arbzg_deviation_standard_window_weeks: null,
+						arbzg_deviation_night_worker_window_weeks: null,
+					},
+				]);
+			} finally {
+				await apply0367();
+				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
+			}
+		});
+
+		it("creates the check Drizzle declares, with the same verdict on every deviation", async () => {
+			const declared = getTableConfig(organizationStatutoryPreference).checks.find(
+				(check) => check.name === CHECK,
+			);
+			if (!declared) throw new Error("expected the deviation check in the Drizzle schema");
+			const schemaExpression = new PgDialect().sqlToQuery(declared.value).sql;
+			const { rows } = await pool.query<{ expression: string }>(
+				`SELECT pg_get_expr(conbin, conrelid) AS expression FROM pg_constraint WHERE conname = $1`,
+				[CHECK],
+			);
+			const migratedExpression = rows[0]?.expression;
+			if (!migratedExpression) throw new Error("expected the deviation check in the database");
+
+			// PostgreSQL normalizes both to the same constraint.
+			const [migratedDefinition] = (await deviation()).check;
+			const client = await pool.connect();
+			try {
+				await client.query("BEGIN");
+				await client.query(
+					`ALTER TABLE public.organization_statutory_preference DROP CONSTRAINT "${CHECK}",
+					 ADD CONSTRAINT "${CHECK}" CHECK (${schemaExpression})`,
+				);
+				const rebuilt = await client.query<{ definition: string }>(
+					`SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint WHERE conname = $1`,
+					[CHECK],
+				);
+				expect(rebuilt.rows).toEqual([{ definition: migratedDefinition }]);
+			} finally {
+				await client.query("ROLLBACK");
+				client.release();
+			}
+
+			const cases: readonly (readonly [
+				reference: string | null,
+				standardWeeks: number | null,
+				nightWorkerWeeks: number | null,
+				valid: boolean,
+			])[] = [
+				[null, null, null, true],
+				["MTV Metall NRW, § 3 Nr. 2", 1, 52, true],
+				["MTV Metall NRW, § 3 Nr. 2", 52, 1, true],
+				["\t\u00a0x\n", 26, 8, true],
+				// Letters and backslashes of the escapes are themselves ordinary characters.
+				["t", 26, 8, true],
+				["u", 26, 8, true],
+				["\\", 26, 8, true],
+				// JavaScript's trim() keeps a zero-width space.
+				["\u200b", 26, 8, true],
+				["x".repeat(500), 26, 8, true],
+				[` ${"x".repeat(500)} `, 26, 8, true],
+				["x".repeat(501), 26, 8, false],
+				["", 26, 8, false],
+				...[
+					..."\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009",
+					..."\u200a\u2028\u2029\u202f\u205f\u3000\ufeff",
+				].map((blank) => [blank, 26, 8, false] as const),
+				[" \t\r\n\u2003\ufeff", 26, 8, false],
+				["MTV", 0, 8, false],
+				["MTV", 53, 8, false],
+				["MTV", 26, 0, false],
+				["MTV", 26, 53, false],
+				[null, 26, 8, false],
+				["MTV", null, 8, false],
+				["MTV", 26, null, false],
+				["MTV", null, null, false],
+			];
+			const expected = cases.map(([reference, standard, night, valid]) => ({
+				deviation: [reference, standard, night],
+				valid,
+			}));
+			for (const expression of [schemaExpression, migratedExpression]) {
+				const verdicts = [];
+				for (const [reference, standard, night] of cases) {
+					// Like a CHECK, an unknown result passes.
+					const verdict = await pool.query<{ valid: boolean }>(
+						`SELECT (${expression}) IS NOT FALSE AS valid
+						 FROM (SELECT $1::text AS arbzg_deviation_agreement_reference,
+							$2::integer AS arbzg_deviation_standard_window_weeks,
+							$3::integer AS arbzg_deviation_night_worker_window_weeks) AS deviation`,
+						[reference, standard, night],
+					);
+					verdicts.push({
+						deviation: [reference, standard, night],
+						valid: verdict.rows[0]?.valid,
+					});
+				}
+				expect(verdicts).toEqual(expected);
+			}
+		});
+	});
+
 	it("declares in Drizzle every CHECK and foreign key the migration creates on statutory tables", async () => {
 		// `drizzle-kit push` builds these tables from Drizzle, and re-applying 0333 then skips its
 		// CREATE TABLE blocks: a constraint only in SQL would silently be missing on pushed databases.
@@ -325,6 +707,9 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ conname: string }>(
@@ -350,6 +735,9 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 			employeeStatutoryOffset,
 			employeeStudyPeriod,
 			employeeApprenticeRelease,
+			employeeMaternityProtection,
+			employeeMaternityWillingnessEvent,
+			employeeMaternityEveningEnding,
 		]) {
 			const config = getTableConfig(table);
 			const { rows } = await pool.query<{ column_name: string }>(

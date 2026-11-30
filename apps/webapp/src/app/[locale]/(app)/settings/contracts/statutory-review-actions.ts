@@ -8,7 +8,11 @@ import {
 	loadStatutoryAcknowledgementHistory,
 	statutoryAcknowledgementReviewStatuses,
 } from "@/lib/statutory/acknowledgement-history";
-import { statutoryAcknowledgementKinds } from "@/lib/statutory/acknowledgement-kinds";
+import {
+	statutoryAcknowledgementKindDomains,
+	statutoryAcknowledgementKinds,
+} from "@/lib/statutory/acknowledgement-kinds";
+import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
 import { loadStatutoryMonitorFindings } from "@/lib/statutory/review-inbox";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 
@@ -45,19 +49,27 @@ export const listStatutoryAcknowledgementHistoryAction = organizationAction(
 		}),
 	},
 	({ organizationId, input }) =>
-		storeStep("contracts.statutoryReviews.acknowledgementHistory", async (db) => ({
-			// Acknowledgement times are shown in the organization's zone, never the viewer's.
-			timezone: await loadOrganizationTimezone(db, organizationId),
-			entries: await loadStatutoryAcknowledgementHistory(db, {
-				organizationId,
-				subject: {
-					employeeId: input.employeeId,
-					kind: input.acknowledgementKind,
-					findingKind: input.findingKind,
-					subjectKey: input.subjectKey,
-				},
-				currentInputFingerprint: input.currentInputFingerprint,
-				currentStatus: input.currentStatus,
-			}),
-		})),
+		storeStep("contracts.statutoryReviews.acknowledgementHistory", async (db) => {
+			const load = () =>
+				loadStatutoryAcknowledgementHistory(db, {
+					organizationId,
+					subject: {
+						employeeId: input.employeeId,
+						kind: input.acknowledgementKind,
+						findingKind: input.findingKind,
+						subjectKey: input.subjectKey,
+					},
+					currentInputFingerprint: input.currentInputFingerprint,
+					currentStatus: input.currentStatus,
+				});
+			const { [input.acknowledgementKind]: domain } = statutoryAcknowledgementKindDomains;
+			return {
+				// Acknowledgement times are shown in the organization's zone, never the viewer's.
+				timezone: await loadOrganizationTimezone(db, organizationId),
+				// #2119: a failed query names no value of a protected employee.
+				entries: await (domain === "maternity_protection"
+					? withoutBoundValues("loadStatutoryAcknowledgementHistory", load)
+					: load()),
+			};
+		}),
 );

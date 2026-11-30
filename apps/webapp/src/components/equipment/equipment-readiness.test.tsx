@@ -16,6 +16,7 @@ import { DEFAULT_EQUIPMENT_LIST_QUERY } from "./equipment-list-state";
 import { EquipmentOverview, PersonalEquipment } from "./equipment-workspace";
 import {
 	view as baseView,
+	pickerEmployee,
 	stubLayoutApis,
 } from "./testing/equipment-view.test-fixture";
 
@@ -179,12 +180,11 @@ it("keeps retired and held items out of issue selection and shows distinct readi
 	const data: EquipmentView = {
 		...view,
 		employees: [
-			{
-				id: "15410000-0000-4000-8000-000000000004",
-				name: "Alex Current",
-				image: null,
-				former: false,
-			},
+			pickerEmployee(
+				"15410000-0000-4000-8000-000000000004",
+				"Alex Current",
+				false,
+			),
 		],
 		availableItems: [
 			{
@@ -486,4 +486,12 @@ it("offers anonymous receipt confirmation only to an independent authorized acto
 	expect(
 		screen.queryByRole("button", { name: "Confirm physical receipt" }),
 	).toBeNull();
+});
+
+it("opens each item's own page from its row (#2103)", async () => {
+	const user = userEvent.setup();
+	await openItems(user, view);
+	expect(
+		within(itemRow("L-DAMAGED")).getByRole("link", { name: "L-DAMAGED" }).getAttribute("href"),
+	).toBe(`/equipment/items/${damaged.id}`);
 });

@@ -125,3 +125,25 @@ export type AnyAppError =
 	| ExternalServiceError
 	| MonthClosedError
 	| AbsenceDaysRefusedError;
+
+const APP_ERRORS = [
+	ValidationError,
+	AuthenticationError,
+	AuthorizationError,
+	DatabaseError,
+	EmailError,
+	NotFoundError,
+	ConflictError,
+	StripeError,
+	BillingError,
+	KioskSeatsNotConfiguredError,
+	QueueError,
+	ExternalServiceError,
+	MonthClosedError,
+	AbsenceDaysRefusedError,
+];
+
+/** Whether `error` is one of the tagged errors an action returns as itself. */
+export function isAppError(error: unknown): error is AnyAppError {
+	return APP_ERRORS.some((errorClass) => error instanceof errorClass);
+}

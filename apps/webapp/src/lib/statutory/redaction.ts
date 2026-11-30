@@ -92,6 +92,11 @@ export function redactStatutoryFinding<F extends StatutoryFinding>(
 	audience: StatutoryAudience,
 ): F | RedactedStatutoryFinding<F["kind"]> {
 	if (audience === "full") return finding;
+	// Fail closed: maternity protection reaches restricted readers only as a neutral work
+	// restriction (`toStatutoryComplianceFinding`), never with its kind, reference or subject (#2115).
+	if (finding.domain === "maternity_protection") {
+		throw new Error("Maternity protection findings are projected, not redacted");
+	}
 	const { acknowledgement, ...rest } = finding;
 	// The covered span pins down exam or lesson times from the employee's statutory context.
 	const withoutSpan: { coveredSpan?: unknown; stableDepth?: unknown } = rest;

@@ -115,6 +115,75 @@ describe("deepensBreachedLimit against several priors", () => {
 });
 
 describe("causedBlockingFindings", () => {
+	it("is caused by leaving an authorization's validity, also with no more work (#2121)", () => {
+		const hours = (overrides: Partial<StatutoryFinding> = {}) =>
+			breach("muschg_daily_hours", "x", "2027-03-02", day(600), {
+				domain: "maternity_protection",
+				...overrides,
+			});
+		const authorized = hours({
+			blocksPublication: false,
+			publicationBlockLifted: true,
+			acknowledgement: { status: "current", acknowledgedAt: null },
+		});
+		expect(causedBlockingFindings([authorized], [hours()])).toEqual([hours()]);
+		expect(causedBlockingFindings([authorized], [authorized])).toEqual([]);
+		expect(causedBlockingFindings([hours()], [hours()])).toEqual([]);
+	});
+
+	describe("work whose exception becomes unavailable (#2120)", () => {
+		const sunday = (overrides: Partial<StatutoryFinding>) =>
+			breach("muschg_sunday_holiday_work", "x", "2027-03-07", undefined, {
+				domain: "maternity_protection",
+				coveredMinutes: 180,
+				...overrides,
+			});
+		const lifted = sunday({ blocksPublication: false, publicationBlockLifted: true });
+		const without = sunday({ exceptionUnavailable: true });
+
+		it("is caused by what makes it so, though the work stays the same or is reduced", () => {
+			expect(causedBlockingFindings([lifted], [without])).toEqual([without]);
+			const shorter = sunday({ exceptionUnavailable: true, coveredMinutes: 60 });
+			expect(causedBlockingFindings([lifted], [shorter])).toEqual([shorter]);
+		});
+
+		it("is not caused where the work was a breach before, or an exception can still be given", () => {
+			expect(causedBlockingFindings([without], [without])).toEqual([]);
+			expect(causedBlockingFindings([sunday({})], [without])).toEqual([]);
+			expect(causedBlockingFindings([lifted], [sunday({ coveredMinutes: 60 })])).toEqual([]);
+			// Worked, so only planned work of its week blocks: there was none.
+			expect(
+				causedBlockingFindings(
+					[sunday({ exceptionUnavailable: true, blocksPublication: false })],
+					[without],
+				),
+			).toEqual([]);
+		});
+
+		it("is not caused by work already done being found on another shift, or none", () => {
+			const done = (subject: string, overrides: Partial<StatutoryFinding> = {}) =>
+				sunday({
+					id: `muschg_sunday_holiday_work:e1:${subject}`,
+					subjectKey: subject,
+					periodEnd: "2027-03-08",
+					exceptionUnavailable: true,
+					blocksForSubstituteDayAlone: true,
+					...overrides,
+				});
+			const rematched = done("work:a");
+			const before = { blocksPublication: false, blocksForSubstituteDayAlone: undefined };
+			expect(causedBlockingFindings([done("shift:x", before)], [rematched])).toEqual([]);
+			for (const other of [
+				{ exceptionUnavailable: false },
+				{ periodStart: "2027-03-14", periodEnd: "2027-03-15" },
+				{ employeeId: "e2" },
+			]) {
+				const prior = done("shift:x", { ...before, ...other });
+				expect(causedBlockingFindings([prior], [rematched])).toEqual([rematched]);
+			}
+		});
+	});
+
 	describe("a breach attributed by position", () => {
 		it("is caused when the shift carries it into another week, at the same figures", () => {
 			// X was the sixth day of week 1 and is moved to the sixth day of week 2.
@@ -448,5 +517,67 @@ describe("work past a block week's training allowance (§ 9 Abs. 1 Nr. 3 JArbSch
 		const before = [training("thu", "2027-03-04", 180, 60)];
 		const after = [training("mon", "2027-03-08", 180, 60)];
 		expect(kinds(causedBlockingFindings(before, after))).toEqual(["bbig_release_day_shift"]);
+	});
+});
+
+describe("several maternity rest breaches on one day (#2117)", () => {
+	const cut = (shiftId: string, restMinutes: number, date = "2027-03-05") =>
+		breach(
+			"muschg_rest",
+			shiftId,
+			date,
+			{
+				tier: "exceeded",
+				used: minutes(restMinutes),
+				limit: minutes(660),
+				limitDirection: "floor",
+			},
+			{ id: `muschg_rest:e1:shift:${shiftId}:${date}`, domain: "maternity_protection" },
+		);
+	const caused = (before: readonly StatutoryFinding[], after: readonly StatutoryFinding[]) =>
+		causedBlockingFindings(before, after).map((finding) => finding.subjectKey);
+
+	it("counts a second one as caused, also with a smaller shortfall", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360), cut("b", 600)])).toEqual(["shift:b"]);
+		expect(caused([cut("a", 600)], [cut("a", 600), cut("b", 600)])).toEqual(["shift:b"]);
+	});
+
+	it("counts one taken deeper as caused, though the day has a deeper one already", () => {
+		expect(caused([cut("a", 360), cut("b", 600)], [cut("a", 360), cut("b", 540)])).toEqual([
+			"shift:b",
+		]);
+	});
+
+	it("allows a reordered day that worsens none", () => {
+		const before = [cut("a", 360), cut("b", 600)];
+		expect(caused(before, [cut("b", 360), cut("a", 600)])).toEqual([]);
+		expect(caused(before, [cut("c", 640), cut("b", 360)])).toEqual([]);
+		expect(caused(before, [cut("b", 400)])).toEqual([]);
+		expect(caused(before, before)).toEqual([]);
+	});
+
+	it("does not match one on another day", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360, "2027-03-06")])).toEqual(["shift:a"]);
+	});
+
+	it("counts one judged on two days of the edit once", () => {
+		expect(caused([cut("a", 360)], [cut("a", 360), cut("a", 360)])).toEqual([]);
+		const twice = [cut("a", 360), cut("a", 360)];
+		expect(caused(twice, [cut("a", 360), cut("b", 600)])).toEqual(["shift:b"]);
+	});
+});
+
+describe("maternity night work of one shift (#2119)", () => {
+	const night = (coveredMinutes: number) =>
+		breach("muschg_night_work", "a", "2027-03-05", undefined, {
+			domain: "maternity_protection",
+			coveredMinutes,
+		});
+
+	it("counts one judged on both days of an edit once", () => {
+		expect(causedBlockingFindings([night(300)], [night(240), night(240)])).toEqual([]);
+		expect(kinds(causedBlockingFindings([night(240), night(240)], [night(300)]))).toEqual([
+			"muschg_night_work",
+		]);
 	});
 });

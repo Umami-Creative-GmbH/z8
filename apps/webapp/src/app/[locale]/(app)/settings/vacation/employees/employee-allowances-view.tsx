@@ -24,9 +24,10 @@ import {
 } from "@/components/ui/table";
 import { PageHeader } from "@/components/ui/page-header";
 import { UserAvatar } from "@/components/user-avatar";
+import { isTotalsOnly } from "@/lib/absences/severe-disability/balance-view";
 import type {
-	VacationBalance,
 	VacationBalanceConfiguration,
+	VacationBalanceView,
 } from "@/lib/absences/types";
 import type { VacationAdjustmentSums } from "@/lib/absences/vacation-adjustments";
 import { Link } from "@/navigation";
@@ -60,10 +61,14 @@ interface EmployeeWithAllowance {
 	vacationAllowances: EmployeeAllowance[];
 	managers?: EmployeeManager[];
 	vacationConfiguration?: VacationBalanceConfiguration | null;
-	vacationPolicy?: { name: string; defaultAnnualDays: string } | null;
-	/** The server-side balance of the year (#1111); null when policy configuration is unavailable. */
-	vacationBalance: VacationBalance | null;
-	/** The balance's manual and accrual adjustments; null without a balance. */
+	/** The policy's annual days only beside a whole balance (#2139). */
+	vacationPolicy?: { name: string; defaultAnnualDays: string | null } | null;
+	/**
+	 * The server-side balance of the year (#1111); null when policy configuration is unavailable.
+	 * Totals only unless the viewer is the employee or holds the severe disability permission (#2139).
+	 */
+	vacationBalance: VacationBalanceView | null;
+	/** The balance's manual and accrual adjustments; null without a whole balance. */
 	vacationAdjustments: VacationAdjustmentSums | null;
 }
 
@@ -360,12 +365,13 @@ function EmployeeAllowanceRow({
 				)}
 			</TableCell>
 			<TableCell className="text-right tabular-nums">
-				{balance ? (
+				{balance && !isTotalsOnly(balance) ? (
 					<>
 						{balance.allowanceDays}
 						<VacationAllowanceExplanation
 							allowance={balance.allowance}
 							year={currentYear}
+							hrNotes
 							className="ml-auto mt-1 max-w-56 whitespace-normal text-xs"
 						/>
 					</>

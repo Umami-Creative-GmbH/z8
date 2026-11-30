@@ -9,6 +9,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleSource,
@@ -17,6 +18,7 @@ import type {
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import { ConflictError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { canonicalOnCallFrame, isOnCallFrameRecorded } from "@/lib/statutory/on-call/frame";
 import type { ContractType } from "@/lib/validations/employee";
 import {
 	buildOnCallStatutoryPreview,
@@ -43,9 +45,13 @@ export interface ContractTemplateVersionFields {
 	readonly defaultContractType?: ContractType | null;
 	readonly defaultEmploymentProfile?: EmploymentProfile | null;
 	readonly defaultArbzgScope?: ArbzgScope | null;
+	/** Null: applying the template keeps the employee's night-worker status. */
+	readonly defaultArbzgNightWorker?: boolean | null;
 	readonly defaultOnCallHoursKind?: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes?: number | null;
 	readonly defaultOnCallDailyMinutes?: number | null;
+	/** Default on-call frame copied into terms created from this version; `[]` = none. */
+	readonly defaultOnCallFrame?: OnCallFrame | null;
 	readonly defaultHourlyRate?: number | null;
 	readonly defaultCurrency?: string | null;
 }
@@ -83,9 +89,11 @@ export interface HydratedContractTemplateVersion {
 	readonly defaultContractType: ContractType | null;
 	readonly defaultEmploymentProfile: EmploymentProfile | null;
 	readonly defaultArbzgScope: ArbzgScope | null;
+	readonly defaultArbzgNightWorker: boolean | null;
 	readonly defaultOnCallHoursKind: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes: number | null;
 	readonly defaultOnCallDailyMinutes: number | null;
+	readonly defaultOnCallFrame: OnCallFrame;
 	readonly defaultHourlyRate: number | null;
 	readonly defaultCurrency: string | null;
 	readonly customDays: readonly CustomWorkDay[];
@@ -133,9 +141,11 @@ export interface PreviewTemplateApplicationResult {
 		readonly currency: string;
 		readonly employmentProfile: EmploymentProfile;
 		readonly arbzgScope: ArbzgScope;
+		readonly arbzgNightWorker: boolean;
 		readonly onCallHoursKind: OnCallHoursKind | null;
 		readonly onCallWeeklyMinutes: number | null;
 		readonly onCallDailyMinutes: number | null;
+		readonly onCallFrame: OnCallFrame;
 	};
 	readonly onCallPreview: ReturnType<typeof buildOnCallStatutoryPreview>;
 	readonly preservedDivergenceFields: readonly string[];
@@ -159,6 +169,7 @@ function validateTemplateVersionInput(input: ContractTemplateVersionFields) {
 		onCallHoursKind: input.defaultOnCallHoursKind,
 		onCallWeeklyMinutes: input.defaultOnCallWeeklyMinutes,
 		onCallDailyMinutes: input.defaultOnCallDailyMinutes,
+		onCallFrame: input.defaultOnCallFrame,
 		requireKindWhenOnCall: false,
 	});
 
@@ -189,9 +200,11 @@ function validateTemplateVersionInput(input: ContractTemplateVersionFields) {
 		defaultContractType,
 		defaultEmploymentProfile: input.defaultEmploymentProfile ?? null,
 		defaultArbzgScope: input.defaultArbzgScope ?? null,
+		defaultArbzgNightWorker: input.defaultArbzgNightWorker ?? null,
 		defaultOnCallHoursKind: onCall.onCallHoursKind,
 		defaultOnCallWeeklyMinutes: onCall.onCallWeeklyMinutes,
 		defaultOnCallDailyMinutes: onCall.onCallDailyMinutes,
+		defaultOnCallFrame: onCall.onCallFrame,
 		defaultHourlyRate,
 		defaultCurrency: input.defaultCurrency?.trim() || null,
 	};
@@ -305,9 +318,11 @@ export async function createContractTemplateInTx(
 			defaultContractType: validated.defaultContractType,
 			defaultEmploymentProfile: validated.defaultEmploymentProfile,
 			defaultArbzgScope: validated.defaultArbzgScope,
+			defaultArbzgNightWorker: validated.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: validated.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: validated.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: validated.defaultOnCallDailyMinutes,
+			defaultOnCallFrame: validated.defaultOnCallFrame,
 			defaultHourlyRate: validated.defaultHourlyRate,
 			defaultCurrency: validated.defaultCurrency,
 			createdBy: input.actorUserId,
@@ -464,9 +479,11 @@ export async function publishContractTemplateVersionInTx(
 			defaultContractType: validated.defaultContractType,
 			defaultEmploymentProfile: validated.defaultEmploymentProfile,
 			defaultArbzgScope: validated.defaultArbzgScope,
+			defaultArbzgNightWorker: validated.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: validated.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: validated.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: validated.defaultOnCallDailyMinutes,
+			defaultOnCallFrame: validated.defaultOnCallFrame,
 			defaultHourlyRate: validated.defaultHourlyRate,
 			defaultCurrency: validated.defaultCurrency,
 			createdBy: input.actorUserId,
@@ -562,9 +579,11 @@ async function hydrateTemplateVersions(
 			defaultContractType: contractTemplateVersion.defaultContractType,
 			defaultEmploymentProfile: contractTemplateVersion.defaultEmploymentProfile,
 			defaultArbzgScope: contractTemplateVersion.defaultArbzgScope,
+			defaultArbzgNightWorker: contractTemplateVersion.defaultArbzgNightWorker,
 			defaultOnCallHoursKind: contractTemplateVersion.defaultOnCallHoursKind,
 			defaultOnCallWeeklyMinutes: contractTemplateVersion.defaultOnCallWeeklyMinutes,
 			defaultOnCallDailyMinutes: contractTemplateVersion.defaultOnCallDailyMinutes,
+			defaultOnCallFrame: contractTemplateVersion.defaultOnCallFrame,
 			defaultHourlyRate: contractTemplateVersion.defaultHourlyRate,
 			defaultCurrency: contractTemplateVersion.defaultCurrency,
 			createdAt: contractTemplateVersion.createdAt,
@@ -605,6 +624,7 @@ async function hydrateTemplateVersions(
 		const list = result.get(version.templateId) ?? [];
 		list.push({
 			...version,
+			defaultOnCallFrame: canonicalOnCallFrame(version.defaultOnCallFrame),
 			customDays: (daysByVersion.get(version.id) ?? []).map((d) => ({
 				dayOfWeek: d.dayOfWeek,
 				minutesPerDay: d.minutesPerDay,
@@ -841,6 +861,7 @@ export async function previewTemplateApplication(
 		currency: v.defaultCurrency ?? currentContract.currency,
 		employmentProfile: v.defaultEmploymentProfile ?? currentContract.employmentProfile ?? "regular",
 		arbzgScope: v.defaultArbzgScope ?? currentContract.arbzgScope,
+		arbzgNightWorker: v.defaultArbzgNightWorker ?? currentContract.arbzgNightWorker,
 		onCallHoursKind:
 			nextScheduleSource === "on_call"
 				? (v.defaultOnCallHoursKind ?? currentContract.onCallTerms?.hoursKind ?? null)
@@ -853,6 +874,13 @@ export async function previewTemplateApplication(
 			nextScheduleSource === "on_call"
 				? (v.defaultOnCallDailyMinutes ?? currentContract.onCallTerms?.dailyMinutes ?? null)
 				: null,
+		// The template's default frame wins; without one the employee's recorded frame stays.
+		onCallFrame:
+			nextScheduleSource === "on_call"
+				? isOnCallFrameRecorded(v.defaultOnCallFrame)
+					? canonicalOnCallFrame(v.defaultOnCallFrame)
+					: (currentContract.onCallTerms?.frame ?? [])
+				: [],
 	};
 
 	return {

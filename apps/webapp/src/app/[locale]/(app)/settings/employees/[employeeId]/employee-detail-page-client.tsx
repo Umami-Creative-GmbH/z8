@@ -9,6 +9,7 @@ import { BillableRateSeries } from "@/components/billable-time/billable-rate-ser
 import { CostRateSeries } from "@/components/billable-time/cost-rate-series";
 import { EmployeeEquipment } from "@/components/equipment/equipment-workspace";
 import { PersonalDetailsCard } from "@/components/settings/personal-details/personal-details-card";
+import { EmergencyContactsCard } from "@/components/settings/emergency-contacts/emergency-contacts-card";
 import { NoEmployeeError } from "@/components/errors/no-employee-error";
 import { EmployeeLifecycleActions } from "@/components/organization/employee-lifecycle-actions";
 import { ReactivationChecklistCard } from "@/components/organization/reactivation-checklist";
@@ -34,6 +35,7 @@ import { EmployeeCustomRolesCard } from "@/components/settings/custom-roles/empl
 import { EmploymentLifecycleEvents } from "@/components/settings/employee-employment-history/lifecycle-events";
 import { WageHistoryMergeNote } from "@/components/settings/employee-employment-history/wage-history-merge-note";
 import { EmployeeEmploymentHistoryCard } from "@/components/settings/employee-employment-history-card";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { OnCallStatusCard } from "@/components/statutory/on-call/on-call-status-card";
 import { EmployeeOffboardingSection } from "@/components/settings/employee-offboarding/employee-offboarding-section";
 import { LeavingDatePanel } from "@/components/settings/employee-offboarding/leaving-date-panel";
@@ -44,6 +46,7 @@ import { EmployeeKioskCard } from "@/components/settings/kiosk/employee-kiosk-ca
 import { ManagerAssignment } from "@/components/settings/manager-assignment";
 import { EmployeePersonalDataExportCard } from "@/components/settings/personal-data-export/employee-personal-data-export-card";
 import { ApprenticeReleaseCard } from "@/components/settings/employees/apprentice-release-card";
+import { MaternityProtectionCard } from "@/components/settings/employees/maternity-protection-card";
 import { EmployeeWorkBalanceSection } from "@/components/settings/work-balance/employee-work-balance-section";
 import { EMPLOYEE_WORK_BALANCE_QUERY_KEY } from "@/components/settings/work-balance/use-employee-work-balance";
 import { WorkBalanceRecalculationCard } from "@/components/settings/work-balance-recalculation-card";
@@ -57,6 +60,7 @@ import {
 } from "@/lib/organization-action/settings-access-level";
 import type { EmployeeReadSnapshot } from "@/lib/organization/employee-read-types";
 import type { EquipmentView } from "@/lib/organization/equipment/contracts";
+import type { EmergencyContactsView } from "@/lib/organization/emergency-contacts/types";
 import type { PersonalDetailsView } from "@/lib/organization/personal-details/types";
 import type { PersonnelFilePanelCapability } from "@/lib/personnel-file/panel";
 import { queryKeys } from "@/lib/query";
@@ -192,6 +196,7 @@ export function EmployeeDetailPageClient({
 	personnelFile = null,
 	equipment = null,
 	personalDetails = null,
+	emergencyContacts = null,
 }: {
 	params: Promise<{ employeeId: string }>;
 	currentUserId: string;
@@ -206,6 +211,8 @@ export function EmployeeDetailPageClient({
 	equipment?: EquipmentView | null;
 	/** The viewer's view of the employee's personal details; null without a right to them. */
 	personalDetails?: PersonalDetailsView | null;
+	/** The viewer's view of the employee's emergency contacts (#2110); null without a right to them. */
+	emergencyContacts?: EmergencyContactsView | null;
 }) {
 	const { employeeId } = use(params);
 	const { t } = useTranslate();
@@ -263,7 +270,8 @@ export function EmployeeDetailPageClient({
 	});
 	const { employee, isLoading, hasEmployee, updateEmployee, isUpdating } = employeeData;
 	// Terms, history, wage and employment-date changes move Minijob (#1989) and short-term (#1990)
-	// coverage, limit choice and earnings: refresh both monitors and the reviews built from them.
+	// coverage, limit choice and earnings, and on-call terms (#1992) with their frame (#2133):
+	// refresh these monitors and the reviews built from them.
 	// A work policy assigned to the employee alone changes the short-term limit choice too.
 	const refreshShortTermMonitor = () => {
 		const shortTermOrganizationId = employee?.organizationId ?? organizationId;
@@ -279,6 +287,8 @@ export function EmployeeDetailPageClient({
 		void queryClient.invalidateQueries({ queryKey: minijobMonitorQueryPrefix(employeeId) });
 		void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
 		refreshShortTermMonitor();
+		const onCallOrganizationId = employee?.organizationId ?? organizationId;
+		if (onCallOrganizationId) void invalidateOnCallViews(queryClient, onCallOrganizationId);
 	};
 	const refreshingMonitors =
 		<A, R>(mutate: (input: A) => Promise<R>) =>
@@ -416,6 +426,12 @@ export function EmployeeDetailPageClient({
 									view={personalDetails}
 								/>
 							) : null}
+							{emergencyContacts ? (
+								<EmergencyContactsCard
+									key={`${organizationId}:${employeeId}:emergency`}
+									view={emergencyContacts}
+								/>
+							) : null}
 							{isOrgAdmin && <ReactivationChecklistCard employeeId={employeeId} />}
 							{equipment ? (
 								<EmployeeEquipment
@@ -522,6 +538,14 @@ export function EmployeeDetailPageClient({
 								employeeId={employeeId}
 								canManage={isOrgAdmin}
 							/>
+							{/* Maternity protection (#2115): org admins only; others see neutral restrictions. */}
+							{isOrgAdmin && (
+								<MaternityProtectionCard
+									view="employee"
+									organizationId={employee.organizationId}
+									employeeId={employeeId}
+								/>
+							)}
 						</TabsContent>
 
 						{/* Tab 3: Time & Balance */}

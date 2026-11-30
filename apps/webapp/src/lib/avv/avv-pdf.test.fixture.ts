@@ -1,29 +1,9 @@
-import { createRequire } from "node:module";
-import { dirname } from "node:path";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { EMPTY_ORGANIZATION_PROFILE } from "@/lib/organization/profile";
+import { pdfPageTextItems } from "@/lib/pdf/pdf-text.test.fixture";
 
 /** Read the public document, including embedded fonts' Unicode mappings. */
 export async function avvPdfText(pdf: Uint8Array): Promise<string> {
-	const task = getDocument({
-		data: new Uint8Array(pdf),
-		useSystemFonts: false,
-		standardFontDataUrl: `${dirname(createRequire(import.meta.url).resolve("pdfjs-dist/package.json"))}/standard_fonts/`,
-	});
-	const document = await task.promise;
-	try {
-		const pages: string[] = [];
-		for (let pageNumber = 1; pageNumber <= document.numPages; pageNumber++) {
-			const page = await document.getPage(pageNumber);
-			const content = await page.getTextContent();
-			pages.push(
-				content.items.map((item) => ("str" in item ? item.str : "")).join(" "),
-			);
-		}
-		return pages.join("\n");
-	} finally {
-		await task.destroy();
-	}
+	return (await pdfPageTextItems(pdf)).map((items) => items.join(" ")).join("\n");
 }
 
 export const minimalAvvProfile = {

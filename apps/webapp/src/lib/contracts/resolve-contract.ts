@@ -26,6 +26,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -42,8 +43,10 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { termsCalendarDate } from "@/lib/employment-history/terms-in-force";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
+import { canonicalOnCallFrame } from "@/lib/statutory/on-call/frame";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import type { ContractType } from "@/lib/validations/employee";
+import { collectiveArrangementOf } from "@/lib/work-policy/collective-arrangement";
 import {
 	DAY_OF_WEEK_ORDER,
 	distributeMinutesLargestRemainder,
@@ -113,9 +116,12 @@ export interface EmploymentHistorySnapshot {
 	readonly scheduleSource: ScheduleSource | null;
 	readonly employmentProfile: EmploymentProfile;
 	readonly arbzgScope: ArbzgScope;
+	readonly arbzgNightWorker: boolean;
 	readonly onCallHoursKind: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes: number | null;
 	readonly onCallDailyMinutes: number | null;
+	/** Employer-defined on-call frame; `[]` = not recorded. Optional for hand-built snapshots. */
+	readonly onCallFrame?: OnCallFrame;
 	readonly migratedLegacyTerms: boolean;
 	readonly hourlyRate: number | null;
 	readonly currency: string;
@@ -761,9 +767,11 @@ export function employmentHistorySnapshotOf(
 		scheduleSource: row.scheduleSource,
 		employmentProfile: row.employmentProfile,
 		arbzgScope: row.arbzgScope,
+		arbzgNightWorker: row.arbzgNightWorker,
 		onCallHoursKind: row.onCallHoursKind,
 		onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 		onCallDailyMinutes: row.onCallDailyMinutes,
+		onCallFrame: canonicalOnCallFrame(row.onCallFrame),
 		migratedLegacyTerms: row.migratedLegacyTerms,
 		hourlyRate: row.hourlyRate,
 		currency: row.currency,
@@ -1146,6 +1154,7 @@ function buildOnCallTerms(terms: EmploymentHistorySnapshot | null): ResolvedOnCa
 		callInMinBandMinutes,
 		callInMaxBandMinutes,
 		dailyMinutes: terms.onCallDailyMinutes,
+		frame: canonicalOnCallFrame(terms.onCallFrame),
 		statutoryMinDailyMinutes: STATUTORY_ON_CALL_MIN_DAILY_MINUTES,
 	};
 }
@@ -1487,6 +1496,7 @@ function contractorEngagementOnDay(args: {
 		currency: "EUR",
 		employmentProfile: null,
 		arbzgScope: "standard",
+		arbzgNightWorker: false,
 		onCallTerms: null,
 		migratedLegacyTerms: false,
 	};
@@ -1957,6 +1967,7 @@ export function resolveEffectiveContractPure(
 		currency: employeeTerms?.currency ?? "EUR",
 		employmentProfile: employeeTerms?.employmentProfile ?? "regular",
 		arbzgScope: employeeTerms?.arbzgScope ?? "standard",
+		arbzgNightWorker: employeeTerms?.arbzgNightWorker ?? false,
 		onCallTerms: scheduleSourceRes.value === "on_call" ? buildOnCallTerms(employeeTerms) : null,
 		migratedLegacyTerms: employeeTerms?.migratedLegacyTerms ?? false,
 	};
@@ -2488,6 +2499,7 @@ export async function loadEffectiveContractsBatch(
 			overtimeMonthlyThresholdMinutes: row.overtimeMonthlyThresholdMinutes,
 			alertBeforeLimitMinutes: row.alertBeforeLimitMinutes ?? 30,
 			alertThresholdPercent: row.alertThresholdPercent ?? 80,
+			collectiveArrangement: collectiveArrangementOf(row),
 			breakRules: rules,
 		};
 		if (row.policyVersionId) {

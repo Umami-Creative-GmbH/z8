@@ -61,6 +61,18 @@ export type ScheduleSource = (typeof scheduleSources)[number];
 export type EmploymentProfile = (typeof employmentProfiles)[number];
 export type ArbzgScope = (typeof arbzgScopes)[number];
 export type OnCallHoursKind = (typeof onCallHoursKinds)[number];
+/**
+ * One slot of the employer-defined § 12 Abs. 3 TzBfG on-call frame: an ISO weekday (1 = Monday …
+ * 7 = Sunday) and a half-open local wall-clock interval [startMinute, endMinute) in minutes after
+ * midnight in the organization timezone, 0 ≤ startMinute < endMinute ≤ 1440 (1440 = 24:00).
+ */
+export interface OnCallFrameSlot {
+	readonly weekday: number;
+	readonly startMinute: number;
+	readonly endMinute: number;
+}
+/** An on-call frame; the empty slot set means "not recorded". */
+export type OnCallFrame = readonly OnCallFrameSlot[];
 export type ContractDefaultScope = (typeof contractDefaultScopes)[number];
 export type ContractMigrationConflictKind = (typeof contractMigrationConflictKinds)[number];
 export type ContractMigrationConflictStatus = (typeof contractMigrationConflictStatuses)[number];

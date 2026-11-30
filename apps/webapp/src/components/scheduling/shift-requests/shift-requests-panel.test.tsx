@@ -242,7 +242,7 @@ describe("ShiftRequestsPanel", () => {
 		await waitFor(() =>
 			expect(toastErrorMock).toHaveBeenCalledWith("Failed to approve the request", {
 				description:
-					"Approving this request would break youth protection limits (JArbSchG) for the employee taking the shift. Reject the request or ask someone else to take the shift.",
+					"Approving this request would break a statutory limit or conflict with a work restriction for the employee taking the shift. Reject the request or ask someone else to take the shift.",
 			}),
 		);
 	});

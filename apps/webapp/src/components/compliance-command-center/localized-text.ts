@@ -68,6 +68,18 @@ export const COMPLIANCE_COMMAND_CENTER_I18N = {
 		key: "compliance.commandCenter.links.statutoryDomain.youth_apprentice",
 		default: "Youth & apprentices: {count} open",
 	},
+	linkStatutoryDomainMaternityProtection: {
+		key: "compliance.commandCenter.links.statutoryDomain.maternity_protection",
+		default: "Maternity protection: {count} open",
+	},
+	linkStatutoryDomainSundayHolidayRest: {
+		key: "compliance.commandCenter.links.statutoryDomain.sunday_holiday_rest",
+		default: "Sunday & holiday rest: {count} open",
+	},
+	linkStatutoryDomainArbzgWorkingTime: {
+		key: "compliance.commandCenter.links.statutoryDomain.arbzg_working_time",
+		default: "Working-time average: {count} open",
+	},
 	statutoryReviewsHeading: {
 		key: "compliance.commandCenter.sections.workforceCompliance.statutoryReviews",
 		default: "Statutory reviews",

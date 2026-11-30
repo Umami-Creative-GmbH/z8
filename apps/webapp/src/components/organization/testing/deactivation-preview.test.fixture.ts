@@ -44,6 +44,7 @@ export function emptyEmploymentEndingPlan(
 		officerGrants: { grants: [] },
 		documentRequests: { requestIds: [] },
 		personalDetailsRequests: { requests: [] },
+		emergencyContacts: { emergencyContacts: 0, privatePhoneNumber: false },
 		kioskBadges: { badgeIds: [] },
 		kioskFobs: { fobIds: [] },
 		reportShareLinks: { links: [] },

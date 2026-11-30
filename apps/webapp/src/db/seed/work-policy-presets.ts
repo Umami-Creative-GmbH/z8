@@ -126,7 +126,7 @@ export const workPolicyPresetsData = [
 			"Based on Arbeitszeitgesetz - German Working Time Act. Statutory limit: 8h per working day (Mon-Sat) on average over 6 calendar months or 24 weeks, up to 10h/day with compensating time. 11h minimum rest between shifts.",
 		countryCode: "DE",
 		maxDailyMinutes: 600, // 10 hours (max with compensating time)
-		maxWeeklyMinutes: 2880, // 48 hours: not a statutory cap; § 3 ArbZG sets an average instead
+		maxWeeklyMinutes: null, // No weekly cap: § 3 ArbZG sets an average, and a weekly limit is an optional company rule
 		maxUninterruptedMinutes: 360, // 6 hours
 		breakRulesJson: germanLaborLaw,
 	},

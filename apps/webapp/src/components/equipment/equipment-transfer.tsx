@@ -3,7 +3,7 @@
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useRef } from "react";
-import { EmployeeSingleSelect, toSelectableEmployee } from "@/components/employee-select";
+import { EmployeeSingleSelect } from "@/components/employee-select";
 import { Input } from "@/components/ui/input";
 import {
 	TFormControl,
@@ -33,6 +33,7 @@ import {
 	type SubmitHandover,
 	useCommandIdentity,
 } from "./equipment-handovers";
+import { toEquipmentPickerEmployee } from "./equipment-picker-employee";
 
 function useTransferEquipmentForm({
 	assignment,
@@ -256,10 +257,7 @@ export function TransferEquipmentForm({
 												employee.id !== assignment.employeeId,
 										)
 										.map((employee) =>
-											toSelectableEmployee({
-												id: employee.id,
-												name: employee.name,
-											}),
+											toEquipmentPickerEmployee(employee, { former: false }),
 										)}
 								/>
 							</TFormControl>

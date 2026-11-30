@@ -166,9 +166,11 @@ function getPresetSummary(
 		t("settings.workPolicies.presets.dailySummary", "Daily {duration}", {
 			duration: summarizeMinutes(preset.maxDailyMinutes),
 		}),
-		t("settings.workPolicies.presets.weeklySummary", "Weekly {duration}", {
-			duration: summarizeMinutes(preset.maxWeeklyMinutes),
-		}),
+		t(
+			"settings.workPolicies.presets.companyWeeklySummary",
+			"Company weekly limit {duration}",
+			{ duration: summarizeMinutes(preset.maxWeeklyMinutes) },
+		),
 		t(
 			"settings.workPolicies.presets.uninterruptedSummary",
 			"Uninterrupted {duration}",

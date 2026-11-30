@@ -66,7 +66,8 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		return true;
 	}
 
-	async function submit(change: EquipmentSetupChange) {
+	/** Resolves with the saved record's id once the refreshed setup loaded, else `false`. */
+	async function submit(change: EquipmentSetupChange): Promise<false | { id: string }> {
 		setPending(true);
 		const result = await changeEquipmentSetup(change).catch(() => null);
 		if (!result?.success) {
@@ -96,7 +97,7 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 			return false;
 		}
 		toast.success(successMessage(change.kind, t));
-		return true;
+		return { id: result.data.id };
 	}
 
 	/** The current active type for editing; `null` once a load failure is reported. */
@@ -134,5 +135,5 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		return submit({ kind, id, expectedRevision, requestId });
 	}
 
-	return { data, pending, submit, loadType, archive };
+	return { data, pending, submit, loadType, archive, reload };
 }

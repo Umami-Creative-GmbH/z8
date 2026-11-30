@@ -130,8 +130,8 @@ const VIOLATION_TYPES: Record<string, ApprovalInboxLocalizedText> = {
 		fallback: "Maximum daily hours exceeded",
 	},
 	max_weekly: {
-		key: "approvals:approvals.periodSubmission.violationType.maxWeekly",
-		fallback: "Maximum weekly hours exceeded",
+		key: "approvals:approvals.periodSubmission.violationType.companyWeeklyLimit",
+		fallback: "Company weekly limit exceeded",
 	},
 	max_uninterrupted: {
 		key: "approvals:approvals.periodSubmission.violationType.maxUninterrupted",

@@ -361,7 +361,14 @@ export function coverableLeaveNotices(
  */
 export async function loadEmployeeLeaveNotices(
 	database: AbsenceDaysDatabase,
-	input: { organizationId: string; employeeId: string; timezone: string; currentDate: Date },
+	input: {
+		organizationId: string;
+		employeeId: string;
+		timezone: string;
+		currentDate: Date;
+		/** The viewer may see the employee's § 208 restorations in the history (#2141). */
+		includeSevereDisabilityRestorations?: boolean;
+	},
 ): Promise<{
 	year: number;
 	timezone: string;
@@ -384,6 +391,7 @@ export async function loadEmployeeLeaveNotices(
 	const expiryHistory = await loadLeaveExpiryHistory(database, {
 		organizationId: input.organizationId,
 		employeeId: input.employeeId,
+		includeSevereDisabilityRestorations: input.includeSevereDisabilityRestorations,
 	});
 	const { balances } = await loadVacationBalances(database, {
 		organizationId: input.organizationId,

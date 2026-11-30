@@ -46,6 +46,7 @@ import { breakInProgressHandlers } from "./break-in-progress-handlers";
 import { BreakInProgressNotice } from "./break-in-progress-notice";
 import { toastClockCommandError } from "./clock-command-error-toast";
 import { ClockConnectionNotice } from "./clock-connection-notice";
+import { showClockOutWarnings } from "./clock-out-warnings";
 import { WorkLocationField } from "./clock-in-out-widget-parts";
 import {
 	BreakVehicleReading,
@@ -517,6 +518,7 @@ function useTimeClockPopoverController({ timeFormat = "24h" }: { timeFormat?: Ti
 			}
 
 			toast.success(t("timeTracking.clockOutSuccess", "Clocked out successfully"));
+			if ("data" in result && result.data) showClockOutWarnings(result.data, t);
 			// Reset selections after successful clock out
 			dispatch({ type: "resetClockOutSelections" });
 			// Show notes input and store the entry ID for patching (only for non-queued)

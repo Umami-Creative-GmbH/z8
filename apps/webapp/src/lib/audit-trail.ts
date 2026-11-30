@@ -25,6 +25,11 @@ export type AuditRecord = {
 	metadata?: Record<string, unknown> | null;
 	ipAddress?: string | null;
 	userAgent?: string | null;
+	/**
+	 * False keeps the row in `audit_log` but never hands the entry to the external audit service:
+	 * for entries only a permission may see, such as the severe disability record's (#2138).
+	 */
+	forward?: boolean;
 };
 
 /**
@@ -55,6 +60,7 @@ export class AuditTrail {
 			userAgent: record.userAgent ?? null,
 			timestamp,
 		});
+		if (record.forward === false) return;
 		this.#committedLater.push({
 			action: record.action,
 			actorId: record.actorUserId,

@@ -35,10 +35,14 @@ type PostprocessPayload = ClockPostprocessPayload & PostprocessProgress;
  *   review (*Needs review: offboarding clock-out*). Checking it would log daily
  *   and weekly violations measured to the cutoff, and a later correction of the
  *   period never retracts them.
- * - Its warnings advise whoever clocked out, and a departure has no one to advise.
+ * - Its warnings advise whoever clocked out, and a departure has no one to advise
+ *   (so work restrictions, which only warn, are left out too).
  * An on-behalf clock-out differs: a manager states the end, so it is checked.
  */
-export type ClockPostprocessEffects = Omit<ClockOutFollowUpEffects, "checkCompliance">;
+export type ClockPostprocessEffects = Omit<
+	ClockOutFollowUpEffects,
+	"checkCompliance" | "checkWorkRestrictions"
+>;
 
 function parsePayload(payload: Record<string, unknown>): PostprocessPayload {
 	if (

@@ -5,7 +5,8 @@
  * restricted audience before they leave the server.
  */
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
-import { employeeEmploymentHistory } from "@/db/schema";
+import { employeeEmploymentHistory, shift } from "@/db/schema";
+import type { OnCallFrame } from "@/db/schema/contract-types";
 import { resolveEffectiveContractOnDay } from "@/lib/contracts/resolve-contract";
 import {
 	comparePlainDates,
@@ -15,6 +16,8 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { shiftCalendarDate } from "@/lib/scheduling/shift-date";
+import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
@@ -24,6 +27,13 @@ import {
 	redactStatutoryFindings,
 	type StatutoryAudience,
 } from "../redaction";
+import {
+	isOnCallAgreementFindingKind,
+	shiftIdOfSubject,
+	shiftSubjectKey,
+	termsIdOfSubject,
+	termsSubjectKey,
+} from "./finding-subject";
 import { evaluateOnCallFindings, type OnCallFinding, type OnCallFindingKind } from "./monitor";
 import { ON_CALL_PAYROLL_MAX_MONTHS, onCallPayrollRangeTooLong } from "./payroll-range";
 import {
@@ -46,6 +56,8 @@ export interface OnCallTermsView {
 	readonly hoursKind: "exact" | "minimum" | "maximum" | "unspecified";
 	readonly weeklyMinutes: number | null;
 	readonly dailyMinutes: number | null;
+	/** Employer-defined frame (§ 12 Abs. 3 TzBfG) in organization wall-clock time; `[]` = not recorded. */
+	readonly frame: OnCallFrame;
 }
 
 export type OnCallFindingView = OnCallFinding | RedactedStatutoryFinding<OnCallFindingKind>;
@@ -54,6 +66,87 @@ export interface OnCallReviewItem {
 	readonly employeeId: string;
 	readonly employeeName: string;
 	readonly finding: OnCallFinding;
+	/**
+	 * The terms period a `terms:<employment history id>` finding is about, `validUntil` exclusive
+	 * (null: open-ended); null for findings on a shift, call or week.
+	 */
+	readonly terms: { readonly validFrom: string; readonly validUntil: string | null } | null;
+	/**
+	 * When the call of a short-notice or outside-frame finding starts and ends (ISO instants, read and
+	 * shown in the organization timezone), to tell calls of one day apart; null for other findings.
+	 */
+	readonly call: OnCallReviewCall | null;
+}
+
+export interface OnCallReviewCall {
+	readonly start: string;
+	readonly end: string;
+	readonly timezone: string;
+}
+
+/** The terms' own dates per finding subject (`terms:<employment history id>`). */
+async function termsPeriodsBySubject(
+	db: Reader,
+	organizationId: string,
+	findings: readonly OnCallFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewItem["terms"]>> {
+	const ids = findings
+		.map((finding) => termsIdOfSubject(finding.subjectKey))
+		.filter((id) => id !== null);
+	if (ids.length === 0) return new Map();
+	const rows = await db
+		.select({
+			id: employeeEmploymentHistory.id,
+			validFrom: employeeEmploymentHistory.validFromDate,
+			validUntil: employeeEmploymentHistory.validUntilDate,
+		})
+		.from(employeeEmploymentHistory)
+		.where(
+			and(
+				eq(employeeEmploymentHistory.organizationId, organizationId),
+				inArray(employeeEmploymentHistory.id, ids),
+			),
+		);
+	return new Map(rows.map(({ id, ...period }) => [termsSubjectKey(id), period] as const));
+}
+
+/** The calls of findings judged per call, by subject (`shift:<id>`), in the organization's zone. */
+async function callsBySubject(
+	db: Reader,
+	input: { readonly organizationId: string; readonly timezone: string },
+	findings: readonly OnCallFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewCall>> {
+	const ids = [
+		...new Set(
+			findings.map((finding) => shiftIdOfSubject(finding.subjectKey)).filter((id) => id !== null),
+		),
+	];
+	if (ids.length === 0) return new Map();
+	const rows = await db
+		.select({
+			id: shift.id,
+			date: shift.date,
+			startTime: shift.startTime,
+			endTime: shift.endTime,
+		})
+		.from(shift)
+		.where(and(eq(shift.organizationId, input.organizationId), inArray(shift.id, ids)));
+	return new Map(
+		rows.map((row) => {
+			const { start, end } = shiftInterval(
+				{
+					date: shiftCalendarDate(row.date, input.timezone),
+					startTime: row.startTime,
+					endTime: row.endTime,
+				},
+				input.timezone,
+			);
+			return [
+				shiftSubjectKey(row.id),
+				{ start: start.toString(), end: end.toString(), timezone: input.timezone },
+			] as const;
+		}),
+	);
 }
 
 function reviewWindow(now: Instant, timezone: string) {
@@ -66,8 +159,9 @@ function reviewWindow(now: Instant, timezone: string) {
 
 /**
  * Open on-call findings of the organization for Settings → Contracts → Reviews & Conflicts (org
- * admins: full detail). Informational under-band weeks still running are left out; short-notice
- * findings carry their acknowledgement state.
+ * admins: full detail). Informational under-band weeks still running are left out, but the notice of
+ * terms with no on-call frame recorded is listed (it cannot be acknowledged); short-notice and
+ * outside-frame findings carry their acknowledgement state.
  */
 export async function listOnCallReviewItems(
 	db: Reader,
@@ -75,7 +169,7 @@ export async function listOnCallReviewItems(
 		readonly organizationId: string;
 		readonly timezone: string;
 		readonly now: Instant;
-		/** False: leave names empty (counts only). */
+		/** False: leave names, terms dates and call times out (counts only). */
 		readonly withNames?: boolean;
 	},
 ): Promise<OnCallReviewItem[]> {
@@ -91,7 +185,9 @@ export async function listOnCallReviewItems(
 				preferences,
 				now: input.now,
 			})
-		).filter((finding) => finding.severity !== "info"),
+		).filter(
+			(finding) => finding.severity !== "info" || finding.kind === "on_call_frame_unrecorded",
+		),
 	);
 	const names =
 		input.withNames === false
@@ -99,11 +195,27 @@ export async function listOnCallReviewItems(
 			: await employeeDisplayNames(db, input.organizationId, [
 					...new Set(findings.map((finding) => finding.employeeId)),
 				]);
+	const terms =
+		input.withNames === false
+			? new Map<string, OnCallReviewItem["terms"]>()
+			: await termsPeriodsBySubject(db, input.organizationId, findings);
+	const calls =
+		input.withNames === false
+			? new Map<string, OnCallReviewCall>()
+			: await callsBySubject(
+					db,
+					input,
+					findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
+				);
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,
 			employeeName: names.get(finding.employeeId) || finding.employeeId,
 			finding,
+			terms: terms.get(finding.subjectKey) ?? null,
+			call: isOnCallAgreementFindingKind(finding.kind)
+				? (calls.get(finding.subjectKey) ?? null)
+				: null,
 		}))
 		.toSorted(
 			(a, b) =>
@@ -122,6 +234,8 @@ export interface OnCallEmployeeStatus {
 	readonly findings: readonly OnCallFindingView[];
 	readonly referenceEvents: readonly OnCallReferenceEvent[];
 	readonly method: OnCallReferenceMethod;
+	/** The organization timezone the frame's wall-clock times are in. */
+	readonly timezone: string;
 }
 
 /** The employee's on-call findings in the review window, with their acknowledgement states. */
@@ -192,6 +306,7 @@ export async function loadOnCallEmployeeStatus(
 		findings: [],
 		referenceEvents: [],
 		method: input.method,
+		timezone: input.timezone,
 	};
 	if (!anyTerms) return empty;
 
@@ -220,6 +335,7 @@ export async function loadOnCallEmployeeStatus(
 					hoursKind: contract.onCallTerms.hoursKind,
 					weeklyMinutes: contract.onCallTerms.weeklyMinutes,
 					dailyMinutes: contract.onCallTerms.dailyMinutes,
+					frame: contract.onCallTerms.frame,
 				}
 			: null;
 	return {
@@ -229,6 +345,7 @@ export async function loadOnCallEmployeeStatus(
 		findings: redactStatutoryFindings(findings, input.audience),
 		referenceEvents,
 		method: input.method,
+		timezone: input.timezone,
 	};
 }
 

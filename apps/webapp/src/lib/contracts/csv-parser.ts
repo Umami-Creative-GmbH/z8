@@ -93,6 +93,7 @@ const HEADER_ALIASES: Readonly<Record<string, string>> = {
 	currency: "currency",
 	employment_profile: "employment_profile",
 	arbzg_scope: "arbzg_scope",
+	arbzg_night_worker: "arbzg_night_worker",
 	on_call_hours_kind: "on_call_hours_kind",
 	on_call_weekly_minutes: "on_call_weekly_minutes",
 	on_call_weekly_hours: "on_call_weekly_hours",

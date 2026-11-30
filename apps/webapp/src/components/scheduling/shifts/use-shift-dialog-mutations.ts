@@ -17,8 +17,8 @@ type Translate = ReturnType<typeof useTranslate>["t"];
 /** How a refused save of a shift is worded, in the shift dialog and the scheduler alike. */
 export const SHIFT_UPDATE_REFUSALS = {
 	[STATUTORY_PUBLICATION_BLOCKED]: [
-		"scheduling:scheduling.scheduler.shiftUpdate.statutoryBlocked",
-		"This change to a published shift breaks youth protection limits (JArbSchG) beyond what was already published. Change the shift so it breaks no limit anew or further. A sector exception can only be acknowledged for a saved shift: to plan this with one, add it as a draft shift, acknowledge the exception, then publish it.",
+		"scheduling:scheduling.scheduler.shiftUpdate.limitsBlocked",
+		"This change to a published shift breaks a statutory limit or conflicts with a work restriction beyond what was already published. Change the shift or assign it to someone else. Where a limit allows a sector exception, plan it as a draft shift, acknowledge the exception, then publish it.",
 	],
 } satisfies RefusalMessages<typeof STATUTORY_PUBLICATION_BLOCKED>;
 

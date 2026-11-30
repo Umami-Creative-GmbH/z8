@@ -5,7 +5,11 @@
  */
 
 import { format } from "@/lib/datetime/luxon-utils";
+import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
 import { type AuditLogResult, getAuditLogStats, getAuditLogs } from "@/lib/query/audit.queries";
+
+/** Reports never hold the severe disability record's entries, whoever generates them (#2138). */
+const REPORT_HIDDEN_ENTITY_TYPES = [SEVERE_DISABILITY_AUDIT_ENTITY_TYPE];
 
 export interface AuditReportOptions {
 	organizationId: string;
@@ -68,6 +72,7 @@ export async function generateDailySummary(
 		startDate: startOfDay,
 		endDate: endOfDay,
 		limit: 10000,
+		hiddenEntityTypes: REPORT_HIDDEN_ENTITY_TYPES,
 	});
 
 	const uniqueUsers = new Set(result.logs.map((l) => l.performedBy));
@@ -98,6 +103,7 @@ export async function generateUserActivityReport(
 		startDate,
 		endDate,
 		limit: 10000,
+		hiddenEntityTypes: REPORT_HIDDEN_ENTITY_TYPES,
 	});
 
 	const userMap = new Map<
@@ -168,9 +174,12 @@ export async function generateComplianceReport(
 			startDate,
 			endDate,
 			limit: 10000,
+			hiddenEntityTypes: REPORT_HIDDEN_ENTITY_TYPES,
 		}),
 		// Get statistics
-		getAuditLogStats(organizationId, startDate, endDate),
+		getAuditLogStats(organizationId, startDate, endDate, {
+			hiddenEntityTypes: REPORT_HIDDEN_ENTITY_TYPES,
+		}),
 	]);
 
 	// Calculate unique entities

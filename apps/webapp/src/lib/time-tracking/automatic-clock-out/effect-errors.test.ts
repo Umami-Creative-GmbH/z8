@@ -11,6 +11,9 @@ vi.mock("@/lib/logger", () => ({ createLogger: () => ({ error: vi.fn() }) }));
 vi.mock("@/lib/statutory/youth/clock-out", () => ({
 	recordJarbschgViolationsAfterClockOut: async () => [],
 }));
+vi.mock("@/lib/statutory/maternity/clock-out", () => ({
+	workRestrictionWarningsAfterClockOut: async () => [],
+}));
 it("propagates compliance failures for durable callers and preserves human best effort", async () => {
 	const input = {
 		organizationId: "org",

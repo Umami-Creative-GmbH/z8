@@ -1,6 +1,5 @@
 "use client";
 
-import { IconAlertTriangle } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useEffect, useReducer, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -18,6 +17,7 @@ import {
 import { showAppendReviewRequiredToast } from "./append-review-toast";
 import { breakInProgressHandlers } from "./break-in-progress-handlers";
 import { toastClockCommandError } from "./clock-command-error-toast";
+import { showClockOutWarnings } from "./clock-out-warnings";
 import { useClockVehicleUse } from "./clock-vehicle-use";
 import { warnVehicleUseLeftOut } from "./clock-vehicle-use-notice";
 import { showSavedClockToast } from "./saved-clock-toast";
@@ -204,20 +204,7 @@ export function useClockInOutWidget(initialWorkPeriod: ActiveWorkPeriodData | nu
 
 			toast.success(t("timeTracking.clockOutSuccess", "Clocked out successfully"));
 			if ("data" in result && result.data) {
-				for (const warning of result.data.complianceWarnings ?? []) {
-					if (warning.severity === "violation") {
-						toast.warning(t("timeTracking.compliance.violation", "Compliance Violation"), {
-							description: warning.message,
-							duration: 8000,
-							icon: <IconAlertTriangle className="size-5 text-orange-500" />,
-						});
-					} else {
-						toast.info(t("timeTracking.compliance.warning", "Compliance Notice"), {
-							description: warning.message,
-							duration: 6000,
-						});
-					}
-				}
+				showClockOutWarnings(result.data, t);
 
 				if (result.data.breakAdjustment) {
 					toast.info(

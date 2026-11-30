@@ -49,13 +49,69 @@ const healthInsuranceEndedCopy = {
 		"Your health insurance was ended from {validFrom}. No health insurance is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
 } as const satisfies NotificationCopy;
 
+const homeAddressChangedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.homeAddressChanged",
+	messageDefault:
+		"Your home address was changed from {validFrom}. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const homeAddressEndedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.homeAddressEnded",
+	messageDefault:
+		"Your home address was ended from {validFrom}. No home address is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const childAddedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childAdded",
+	messageDefault:
+		"A child was added to your personal details. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const childCorrectedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childCorrected",
+	messageDefault:
+		"A child in your personal details was corrected. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+const childRemovedCopy = {
+	titleKey: "common:notifications.content.personalDetailsChanged.title",
+	titleDefault: "Your personal details changed",
+	messageKey: "common:notifications.content.personalDetailsChanged.childRemoved",
+	messageDefault:
+		"A child was removed from your personal details. You can see your children in your profile. If you didn't expect this change, contact your HR team right away.",
+} as const satisfies NotificationCopy;
+
+/** The copy of a part that names no value, by part and outcome. */
+const VALUE_FREE_COPY = {
+	health_insurance: { changed: healthInsuranceChangedCopy, ended: healthInsuranceEndedCopy },
+	home_address: { changed: homeAddressChangedCopy, ended: homeAddressEndedCopy },
+} as const;
+
+/** A child's copy, by what happened to it: never its name or date of birth. */
+const CHILD_COPY = {
+	added: childAddedCopy,
+	corrected: childCorrectedCopy,
+	removed: childRemovedCopy,
+} as const;
+
 /**
  * What happened to the part: a new value or an end. Of a new bank account only
- * the IBAN's last four show; of a health insurance nothing, not even the insurer.
+ * the IBAN's last four show; of a health insurance or a home address nothing.
  */
 export type PersonalDetailsChangeOutcome =
 	| { kind: "changed"; /** The only part of an IBAN a notice ever shows. */ ibanLastFour: string }
 	| { kind: "ended" };
+
+/** What happened to one child (#2109); the notice names neither the child nor a date. */
+export type ChildChangeOutcome = { kind: "added" } | { kind: "corrected" } | { kind: "removed" };
 
 /** One applied change to an employee's personal details, as the notice tells it. */
 export type PersonalDetailsChange = {
@@ -63,39 +119,47 @@ export type PersonalDetailsChange = {
 	employeeId: string;
 	/** The employee's user: the notice always goes to them, whoever made the change. */
 	employeeUserId: string;
-	validFrom: string;
 	/** The change's own UUID: one notice and one email per change. */
 	changeId: string;
 } & (
-	| { part: "bank_account"; outcome: PersonalDetailsChangeOutcome }
-	| { part: "health_insurance"; outcome: { kind: "changed" } | { kind: "ended" } }
+	| { part: "bank_account"; validFrom: string; outcome: PersonalDetailsChangeOutcome }
+	| {
+			part: "health_insurance" | "home_address";
+			validFrom: string;
+			outcome: { kind: "changed" } | { kind: "ended" };
+	  }
+	| { part: "child"; outcome: ChildChangeOutcome }
 );
 
-/**
- * The mandatory "personal details changed" notice (#2069): the safeguard against
- * payroll diversion. Never more of the IBAN than its last four characters, and
- * never the insurer (#2070). An end (#2071) has its own wording and names no value.
- */
-function buildPersonalDetailsChangedNotice(
-	change: PersonalDetailsChange,
-): CreateNotificationParams {
+/** The notice's wording and parameters, by part and outcome. */
+function noticeContent(change: PersonalDetailsChange) {
+	if (change.part === "child") return translatedContent(CHILD_COPY[change.outcome.kind], {});
 	const validFrom = {
 		kind: "plainDate",
 		date: change.validFrom,
 		preset: "dateMedium",
 	} as const;
-	const content =
-		change.part === "health_insurance"
-			? translatedContent(
-					change.outcome.kind === "ended" ? healthInsuranceEndedCopy : healthInsuranceChangedCopy,
-					{ validFrom },
-				)
-			: change.outcome.kind === "ended"
-				? translatedContent(bankAccountEndedCopy, { validFrom })
-				: translatedContent(bankAccountChangedCopy, {
-						validFrom,
-						lastFour: change.outcome.ibanLastFour,
-					});
+	if (change.part !== "bank_account") {
+		return translatedContent(VALUE_FREE_COPY[change.part][change.outcome.kind], { validFrom });
+	}
+	return change.outcome.kind === "ended"
+		? translatedContent(bankAccountEndedCopy, { validFrom })
+		: translatedContent(bankAccountChangedCopy, {
+				validFrom,
+				lastFour: change.outcome.ibanLastFour,
+			});
+}
+
+/**
+ * The mandatory "personal details changed" notice (#2069): the safeguard against
+ * payroll diversion. Never more of the IBAN than its last four characters, and
+ * never the insurer (#2070), the address (#2108) or a child's name or date of
+ * birth (#2109). An end (#2071) has its own wording and names no value.
+ */
+function buildPersonalDetailsChangedNotice(
+	change: PersonalDetailsChange,
+): CreateNotificationParams & { type: "personal_details_changed" } {
+	const content = noticeContent(change);
 	return {
 		userId: change.employeeUserId,
 		organizationId: change.organizationId,
@@ -130,8 +194,32 @@ export async function recordPersonalDetailsChangedNotice(
 ): Promise<PendingChangedEmail> {
 	const notice = buildPersonalDetailsChangedNotice(change);
 	await insertInAppNotification(notice, tx as Parameters<typeof insertInAppNotification>[1]);
+	return recordChangedEmail(
+		tx,
+		{ employeeId: change.employeeId, changeId: change.changeId, notice },
+		now,
+	);
+}
+
+/**
+ * Records an email delivery of a mandatory changed notice inside the change's
+ * own transaction, one per change (`changeId`): sent by
+ * `deliverPersonalDetailsChangedEmail` after commit and retried by
+ * `retryPersonalDetailsChangedEmails` until it is sent. The emergency contacts
+ * module (#2110) records its notice through this too.
+ */
+export async function recordChangedEmail(
+	tx: Writer,
+	input: {
+		employeeId: string;
+		changeId: string;
+		notice: CreateNotificationParams & { type: PersonalDetailsChangedEmailNotice["type"] };
+	},
+	now: Instant,
+): Promise<PendingChangedEmail> {
+	const { notice } = input;
 	const email: PersonalDetailsChangedEmailNotice = {
-		type: "personal_details_changed",
+		type: notice.type,
 		title: notice.title,
 		message: notice.message,
 		actionUrl: notice.actionUrl ?? null,
@@ -140,17 +228,17 @@ export async function recordPersonalDetailsChangedNotice(
 	const [row] = await tx
 		.insert(personalDetailsChangedEmail)
 		.values({
-			organizationId: change.organizationId,
-			employeeId: change.employeeId,
-			recipientUserId: change.employeeUserId,
-			changeId: change.changeId,
+			organizationId: notice.organizationId,
+			employeeId: input.employeeId,
+			recipientUserId: notice.userId,
+			changeId: input.changeId,
 			notice: email,
 			availableAt: dateFromInstant(now),
 			createdAt: dateFromInstant(now),
 		})
 		.returning({ id: personalDetailsChangedEmail.id });
-	if (!row) throw new Error("The personal details changed email was not recorded");
-	return { organizationId: change.organizationId, id: row.id };
+	if (!row) throw new Error("The changed notice email was not recorded");
+	return { organizationId: notice.organizationId, id: row.id };
 }
 
 /** How long an attempt holds its delivery; one that never settled is tried again after it. */

@@ -20,7 +20,9 @@ import {
 	type ComplianceWarning,
 	WorkPolicyService,
 } from "@/lib/effect/services/work-policy.service";
+import { errorLogSummary } from "@/lib/error-log-summary";
 import { createLogger } from "@/lib/logger";
+import { workRestrictionWarningsAfterClockOut } from "@/lib/statutory/maternity/clock-out";
 import { recordJarbschgViolationsAfterClockOut } from "@/lib/statutory/youth/clock-out";
 import {
 	checkProjectBudgetWarnings,
@@ -92,7 +94,8 @@ export async function checkComplianceAfterClockOut(
 			const { policyId, policyVersionId } = result;
 			if (policyId) {
 				for (const warning of result.warnings) {
-					if (warning.severity === "violation") {
+					// The policy check never reports a work restriction (`checkWorkRestrictionsAfterClockOut`).
+					if (warning.severity === "violation" && warning.type !== "work_restriction") {
 						yield* workPolicyService.logViolation({
 							employeeId,
 							organizationId,
@@ -122,6 +125,34 @@ export async function checkComplianceAfterClockOut(
 	}
 	if (options.youthProtection !== false) await recordYouthProtectionAfterClockOut(input, options);
 	return warnings;
+}
+
+/**
+ * Maternity protection (#2115, #2117): work in a work-ban period or past a limit is recorded, and the
+ * clock-out warns neutrally. Applies whatever the work policy. Always best effort, and only for a
+ * clock-out someone is there to read the advice of: it writes nothing; org admins find the work in the
+ * review domain. Runs after break enforcement, on every period that made of the closed work.
+ */
+export async function checkWorkRestrictionsAfterClockOut(input: {
+	employeeId: string;
+	organizationId: string;
+	workPeriodIds: readonly string[];
+	work: Pick<ClosedWork, "start" | "end">;
+}): Promise<ComplianceWarning[]> {
+	try {
+		return await workRestrictionWarningsAfterClockOut(db, {
+			organizationId: input.organizationId,
+			employeeId: input.employeeId,
+			workPeriodIds: input.workPeriodIds,
+			work: input.work,
+		});
+	} catch (error) {
+		logger.error(
+			{ error: errorLogSummary(error) },
+			"Failed to check work restrictions after clock-out",
+		);
+		return [];
+	}
 }
 
 /**

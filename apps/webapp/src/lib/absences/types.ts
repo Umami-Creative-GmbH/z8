@@ -1,6 +1,7 @@
 import type { EarningYearLeavePortion } from "@/db/schema/vacation";
 import type { LeaveProtection } from "./earning-year-leave";
 import type { ProratedAllowance } from "./prorated-allowance";
+import type { AdditionalLeave } from "./severe-disability/additional-leave";
 
 // Legacy half-day compatibility period for absence forms and stored requests.
 export type DayPeriod = "full_day" | "am" | "pm";
@@ -37,7 +38,34 @@ export interface VacationBalance {
 	 * (#2080). Present when committed transfers carry earning-year leave into this year.
 	 */
 	earningYears?: EarningYearBalance[];
+	/**
+	 * The additional leave for severe disability (§ 208 SGB IX, #2139) already in `totalDays`.
+	 * Present only for the employee and holders of the severe disability permission
+	 * (`balanceView`); everyone else sees only the totals.
+	 */
+	additionalLeave?: AdditionalLeave;
 }
+
+/**
+ * A vacation balance as anyone but the employee and holders of the severe disability permission
+ * sees it (#2139, `balanceView`): totals only, the same for every employee.
+ */
+export type VacationBalanceTotals = Pick<
+	VacationBalance,
+	| "year"
+	| "totalDays"
+	| "usedDays"
+	| "previouslyTakenDays"
+	| "pendingDays"
+	| "remainingDays"
+	| "overdrawnDays"
+	| "carryoverDays"
+	| "carryoverExpiryDate"
+	| "carryoverExpiryTimezone"
+> & { totalsOnly: true };
+
+/** A balance a response carries: the whole balance, or totals only (`balanceView`). */
+export type VacationBalanceView = VacationBalance | VacationBalanceTotals;
 
 /** Carried leave of one earning year (and portion) in a vacation year (#2080). */
 export interface EarningYearBalance {

@@ -42,13 +42,13 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		expect(section.card.status).toBe("critical");
 		expect(section.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
-			// Minijob, working student and youth are critical; short-term, on-call (×5: four weeks
-			// below the call-off band and the short notice) and the apprentice conflict warn.
-			params: { critical: 3, warning: 7 },
+			// Minijob, working student, youth and Sunday rest are critical; short-term, on-call (×5:
+			// four weeks below the call-off band and the short notice) and the apprentice conflict warn.
+			params: { critical: 4, warning: 7 },
 		});
 		expect(section.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
-			params: { pending: 5, stale: 0 },
+			params: { pending: 6, stale: 0 },
 		});
 		expect(section.card.links).toEqual([
 			{
@@ -86,13 +86,27 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 				},
 				href: "/settings/contracts?tab=reviews&domain=youth_apprentice",
 			},
+			{
+				label: {
+					key: "compliance.commandCenter.links.statutoryDomain.sunday_holiday_rest",
+					params: { count: 1 },
+				},
+				href: "/settings/contracts?tab=reviews&domain=sunday_holiday_rest",
+			},
 		]);
 		// Open findings are a standing backlog on the card, not recent events.
 		expect(section.recentCriticalEvents).toEqual([]);
 		// Counts only: no amounts, names or employee ids leave the section.
 		const payload = JSON.stringify(section);
 		expect(payload).not.toMatch(/EUR|€|67500|60300/);
-		for (const who of [seed.mini, seed.seasonal, seed.student, seed.caller, seed.minor]) {
+		for (const who of [
+			seed.mini,
+			seed.seasonal,
+			seed.student,
+			seed.caller,
+			seed.minor,
+			seed.sundayWorker,
+		]) {
 			expect(payload).not.toContain(who.employeeId);
 		}
 	});
@@ -109,11 +123,11 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		const flagged = await getWorkforceComplianceSection(seed.org.id, { now });
 		expect(flagged.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
-			params: { critical: 3, warning: 8 },
+			params: { critical: 4, warning: 8 },
 		});
 		expect(flagged.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
-			params: { pending: 6, stale: 0 },
+			params: { pending: 7, stale: 0 },
 		});
 		expect(flagged.card.links).toContainEqual({
 			label: {
@@ -128,7 +142,7 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		const judged = await getWorkforceComplianceSection(seed.org.id, { now });
 		expect(judged.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
-			params: { critical: 3, warning: 7 },
+			params: { critical: 4, warning: 7 },
 		});
 	});
 
@@ -158,11 +172,11 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		// critical, three more than the seed's November alone.
 		expect(section.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
-			params: { critical: 6, warning: 7 },
+			params: { critical: 7, warning: 7 },
 		});
 		expect(section.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
-			params: { pending: 6, stale: 0 },
+			params: { pending: 7, stale: 0 },
 		});
 		expect(section.card.links).toContainEqual({
 			label: {
@@ -180,11 +194,11 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 
 		const section = await getWorkforceComplianceSection(seed.org.id, { now });
 
-		// Minijob, short-term and youth are invalidated by newer work; the working-student week and
-		// the on-call short notice are still pending.
+		// Minijob, short-term and youth are invalidated by newer work; the working-student week, the
+		// on-call short notice and the Sunday rest year are still pending.
 		expect(section.card.facts).toContainEqual({
 			key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
-			params: { pending: 2, stale: 3 },
+			params: { pending: 3, stale: 3 },
 		});
 	});
 
@@ -209,6 +223,28 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 			},
 			href: "/settings/contracts?tab=reviews&domain=minijob",
 		});
+	});
+
+	it("stays healthy when on-call terms only lack a recorded frame (#2133)", async () => {
+		const org = await domains.onCall.organization("frames");
+		const worker = await fx.employee(org, "frames-worker", { contractType: "hourly" });
+		// From next week on, so the informational notice is the only finding.
+		await domains.onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-11-23" });
+
+		const section = await getWorkforceComplianceSection(org.id, { now });
+
+		expect(section.card.status).toBe("healthy");
+		expect(section.card.facts).toContainEqual({
+			key: "compliance.commandCenter.facts.workforce.statutoryFindings",
+			params: { critical: 0, warning: 0 },
+		});
+		expect(section.card.facts).not.toContainEqual(
+			expect.objectContaining({
+				key: "compliance.commandCenter.facts.workforce.statutoryAcknowledgements",
+			}),
+		);
+		expect(section.card.links ?? []).toEqual([]);
+		expect(section.recentCriticalEvents).toEqual([]);
 	});
 
 	it("counts only its own organization's statutory findings", async () => {

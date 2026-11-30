@@ -122,6 +122,7 @@ const NATIVE_PUSH_CATEGORY: Record<NotificationType, NativePushCategory> = {
 	former_employee_needs_rehire: "attention",
 	kiosk_fob_registered: "security",
 	personal_details_changed: "security",
+	emergency_contacts_changed: "security",
 };
 
 /** One static `t()` default per key, so the extractor can read every default. */

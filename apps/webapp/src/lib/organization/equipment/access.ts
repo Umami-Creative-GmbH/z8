@@ -101,7 +101,7 @@ export async function isEquipmentEnabled(
 
 /** Scheduled delivery has no browser session; membership, employment and grant stay live. */
 export async function equipmentWorkerAccess(
-	tx: EquipmentTransaction,
+	tx: Pick<EquipmentTransaction, "select">,
 	actor: Pick<EquipmentActor, "organizationId" | "userId">,
 	now: Instant,
 ) {
@@ -266,6 +266,26 @@ export function equipmentItemScope(
  and (not ${equipmentItem.inCustody} or not ea.received) and (${equipmentAssignmentScope(access, sql`ea`)}))`;
 }
 
+/** Authority over one item: the same decision that governs its availability controls. */
+export async function equipmentCoversItem(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	access: Awaited<ReturnType<typeof equipmentAccess>>,
+	itemId: string,
+) {
+	const [covered] = await tx
+		.select({ id: equipmentItem.id })
+		.from(equipmentItem)
+		.where(
+			and(
+				eq(equipmentItem.organizationId, actor.organizationId),
+				eq(equipmentItem.id, itemId),
+				equipmentItemScope(access),
+			),
+		);
+	return !!covered;
+}
+
 /** Navigation consumes the same live authority without loading any equipment history. */
 export async function readEquipmentNavigation(
 	db: typeof database,
@@ -299,16 +319,20 @@ export async function readEquipmentNavigation(
 export async function withEquipmentAdministration<T>(
 	db: typeof database,
 	actor: EquipmentActor,
-	read: (tx: EquipmentTransaction) => Promise<T>,
+	read: (
+		tx: EquipmentTransaction,
+		access: Awaited<ReturnType<typeof equipmentAccess>>,
+	) => Promise<T>,
 ) {
 	return db.transaction(async (tx) => {
 		await lockEquipmentContext(tx, actor);
-		if (!(await equipmentAccess(tx, actor)).canAdminister)
+		const access = await equipmentAccess(tx, actor);
+		if (!access.canAdminister)
 			throw new AuthorizationError({
 				message: "Equipment setup is not available.",
 				resource: "equipment",
 				action: "manage",
 			});
-		return read(tx);
+		return read(tx, access);
 	});
 }

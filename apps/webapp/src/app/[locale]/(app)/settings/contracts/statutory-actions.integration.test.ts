@@ -46,6 +46,7 @@ const lateBand = {
 	applyJarbschgToMinorContractors: false,
 	workingStudentDaytimeStartMinute: 7 * 60,
 	workingStudentDaytimeEndMinute: 19 * 60,
+	arbzgDeviation: null,
 };
 
 describe("updateStatutoryPreferencesAction: working-student daytime band (PostgreSQL)", () => {
@@ -220,5 +221,71 @@ describe("updateStatutoryPreferencesAction: working-student daytime band (Postgr
 		expect((await loadOrganizationStatutoryPreferences(db, orgB)).isDefault).toBe(true);
 		const { rows } = await pool.query("select 1 from audit_log where organization_id = $1", [orgB]);
 		expect(rows).toEqual([]);
+	});
+
+	describe("§ 7 ArbZG averaging deviation (#2130)", () => {
+		const metall = {
+			agreementReference: "MTV Metall NRW, § 3 Nr. 2",
+			standardWindowWeeks: 52,
+			nightWorkerWindowWeeks: 8,
+		};
+
+		it("lets an org admin record the agreement for their own organization, audited with the value it replaced", async () => {
+			as(adminA, orgA);
+			expect(
+				await updateStatutoryPreferencesAction({ ...lateBand, arbzgDeviation: metall }),
+			).toMatchObject({ success: true, data: { arbzgDeviation: metall } });
+			expect(
+				await updateStatutoryPreferencesAction({
+					...lateBand,
+					arbzgDeviation: { ...metall, nightWorkerWindowWeeks: 6 },
+				}),
+			).toMatchObject({ success: true });
+
+			expect((await loadOrganizationStatutoryPreferences(db, orgA)).arbzgDeviation).toEqual({
+				...metall,
+				nightWorkerWindowWeeks: 6,
+			});
+			expect((await loadOrganizationStatutoryPreferences(db, orgB)).arbzgDeviation).toBeNull();
+			const { rows } = await pool.query<{ performed_by: string; changes: string }>(
+				"select performed_by, changes from audit_log where organization_id = $1 and action = 'statutory.preferences_updated' order by timestamp",
+				[orgA],
+			);
+			expect(rows.map((row) => row.performed_by)).toEqual([adminA, adminA]);
+			expect(rows.map((row) => JSON.parse(row.changes))).toMatchObject([
+				{ before: { arbzgDeviation: null }, after: { arbzgDeviation: metall } },
+				{
+					before: { arbzgDeviation: metall },
+					after: { arbzgDeviation: { ...metall, nightWorkerWindowWeeks: 6 } },
+				},
+			]);
+		});
+
+		it("refuses members and invalid deviations before saving or auditing anything", async () => {
+			as(memberA, orgA);
+			expect(
+				await updateStatutoryPreferencesAction({ ...lateBand, arbzgDeviation: metall }),
+			).toMatchObject({ success: false, code: "AuthorizationError" });
+
+			as(adminB, orgB);
+			for (const arbzgDeviation of [
+				{ ...metall, agreementReference: "" },
+				{ ...metall, standardWindowWeeks: 0 },
+				{ ...metall, nightWorkerWindowWeeks: 53 },
+				{ ...metall, standardWindowWeeks: 12.5 },
+			]) {
+				expect(
+					await updateStatutoryPreferencesAction({ ...lateBand, arbzgDeviation }),
+				).toMatchObject({ success: false, code: "ValidationError" });
+			}
+
+			expect((await loadOrganizationStatutoryPreferences(db, orgA)).isDefault).toBe(true);
+			expect((await loadOrganizationStatutoryPreferences(db, orgB)).isDefault).toBe(true);
+			const { rows } = await pool.query(
+				"select 1 from audit_log where organization_id = any($1::text[])",
+				[[orgA, orgB]],
+			);
+			expect(rows).toEqual([]);
+		});
 	});
 });

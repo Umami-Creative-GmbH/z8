@@ -12,10 +12,14 @@
  * Contractor (#2001): the engagement kind of the person and of each period, the
  * contracting details and the contractor compensation terms, their own pay like
  * the hourly wage, never withheld (`employment-contractor.ts`). The personal
- * details (#2074): bank accounts and health insurance with their full history
- * and the employee's personal details change requests, in full and never
- * withheld, read through the personal details module
- * (`employment-personal-details.ts`).
+ * details (#2074, #2111): bank accounts, health insurance and home addresses
+ * with their full history, the current children and the employee's personal
+ * details change requests, in full and never withheld, read through the
+ * personal details module (`employment-personal-details.ts`). The emergency
+ * contacts and private phone number (#2111), likewise in full, read through
+ * the emergency contacts module (`employment-emergency-contacts.ts`). The
+ * maternity protection records (#2115) and willingness events (#2116), which the employee reads herself, and the evening, Sunday and holiday exceptions (#2119, #2120) and authorizations (#2121)
+ * (`employment-maternity-protection.ts`).
  *
  * Assignments that reach the employee through a team or the organization
  * default are exported for the employee's own teams (current and past) and
@@ -81,6 +85,12 @@ import {
 	workCategorySetAssignment,
 	workPolicy,
 } from "@/db/schema";
+import { readEmergencyContactsForExport } from "@/lib/organization/emergency-contacts/export-read";
+import { readMaternityAuthorizationsForExport } from "@/lib/statutory/maternity/authorization-records";
+import { readEveningEndingsForExport } from "@/lib/statutory/maternity/evening-exception-endings";
+import { readEveningExceptionsForExport } from "@/lib/statutory/maternity/evening-exception-review";
+import { readSundayHolidayExceptionsForExport } from "@/lib/statutory/maternity/sunday-holiday-exception-review";
+import { readMaternityProtectionRecordsForExport } from "@/lib/statutory/maternity/protection-records";
 import { listEmployeeWorkPolicyAssignmentsForPersonalDataExport } from "@/lib/work-policy/policy-queries";
 import {
 	type CollectedCategory,
@@ -99,6 +109,17 @@ import {
 	plainDateText,
 } from "../values";
 import { CONTRACTOR_TERMS_COLUMNS, loadContractorEngagement } from "./employment-contractor";
+import { emergencyContactsParts, emergencyContactsUserIds } from "./employment-emergency-contacts";
+import {
+	eveningExceptionParts,
+	eveningExceptionUserIds,
+	maternityAuthorizationPart,
+	maternityAuthorizationUserIds,
+	maternityProtectionPart,
+	maternityProtectionUserIds,
+	maternityWillingnessPart,
+	sundayHolidayExceptionPart,
+} from "./employment-maternity-protection";
 import { employmentFieldGuide } from "./employment-fields";
 import {
 	loadPersonalDetails,
@@ -678,12 +699,25 @@ async function collectEmployment(
 
 	const contractor = await loadContractorEngagement(database, scope);
 	const personalDetails = await loadPersonalDetails(database, scope);
+	const emergencyContacts = await readEmergencyContactsForExport(database, scope);
+	const maternityProtection = await readMaternityProtectionRecordsForExport(database, scope);
+	const eveningExceptions = {
+		exceptions: await readEveningExceptionsForExport(database, scope),
+		endings: await readEveningEndingsForExport(database, scope),
+	};
+	const maternityAuthorizations = await readMaternityAuthorizationsForExport(database, scope);
+	const sundayHolidayExceptions = await readSundayHolidayExceptionsForExport(database, scope);
 
 	const [byUser, byEmployee] = await Promise.all([
 		actorNameLookup(database, organizationId, [
 			contractor.details?.updatedBy,
 			...contractor.terms.flatMap((row) => [row.createdBy, row.updatedBy]),
 			...personalDetailsUserIds(personalDetails),
+			...emergencyContactsUserIds(emergencyContacts),
+			...maternityProtectionUserIds(maternityProtection),
+			...eveningExceptionUserIds(eveningExceptions),
+			...maternityAuthorizationUserIds(maternityAuthorizations),
+			...sundayHolidayExceptions.map((exception) => exception.acknowledgedBy),
 			...departureEvents.map((row) => row.actorUserId),
 			...memberships.map((row) => row.createdBy),
 			...periods.map((row) => row.createdBy),
@@ -885,6 +919,12 @@ async function collectEmployment(
 				})),
 			),
 			...personalDetailsParts(personalDetails, byUser),
+			...emergencyContactsParts(emergencyContacts, byUser),
+			maternityProtectionPart(maternityProtection, byUser),
+			maternityWillingnessPart(maternityProtection, byUser),
+			...eveningExceptionParts(eveningExceptions, byUser),
+			sundayHolidayExceptionPart(sundayHolidayExceptions, byUser),
+			maternityAuthorizationPart(maternityAuthorizations, byUser),
 			tablePart(
 				"teams",
 				["team", "primary", "member_since", "added_by"],

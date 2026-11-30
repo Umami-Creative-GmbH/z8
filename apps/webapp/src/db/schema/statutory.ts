@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
 	type AnyPgColumn,
+	bigint,
 	boolean,
 	check,
 	date,
@@ -12,10 +13,22 @@ import {
 	text,
 	time,
 	timestamp,
+	uniqueIndex,
 	uuid,
 } from "drizzle-orm/pg-core";
 import { organization, user } from "../auth-schema";
 import { employeeEmploymentPeriod } from "./employee-lifecycle";
+import {
+	type MaternityEveningEndingKind,
+	type MaternityProtectionRecordKind,
+	type MaternityWillingnessEventKind,
+	type MaternityWillingnessProvenance,
+	type MaternityWorkBanKind,
+	maternityEveningEndingKinds,
+	maternityProtectionRecordKinds,
+	maternityWillingnessEventKinds,
+	maternityWillingnessProvenances,
+} from "@/lib/statutory/maternity/protection-record-kinds";
 import { employee } from "./organization";
 
 // German statutory foundation (#1988, spec #1934). Migration: 0333_statutory_foundation.sql.
@@ -75,6 +88,14 @@ export const organizationStatutoryPreference = pgTable(
 		workingStudentDaytimeEndMinute: integer("working_student_daytime_end_minute")
 			.default(1080)
 			.notNull(),
+		/**
+		 * § 7 ArbZG averaging deviation (#2130, migration 0368): the collective or works agreement and
+		 * its enabling clause, and the averaging windows it sets in whole weeks (1..52) for the standard
+		 * rule and for night workers. All three null: no deviation, the statutory baselines apply.
+		 */
+		arbzgDeviationAgreementReference: text("arbzg_deviation_agreement_reference"),
+		arbzgDeviationStandardWindowWeeks: integer("arbzg_deviation_standard_window_weeks"),
+		arbzgDeviationNightWorkerWindowWeeks: integer("arbzg_deviation_night_worker_window_weeks"),
 		updatedBy: text("updated_by"),
 		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 		updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
@@ -97,6 +118,11 @@ export const organizationStatutoryPreference = pgTable(
 		check(
 			"organization_statutory_preference_daytime_band_check",
 			sql`"working_student_daytime_start_minute" >= 0 AND "working_student_daytime_end_minute" <= 1440 AND "working_student_daytime_start_minute" < "working_student_daytime_end_minute" AND "working_student_daytime_start_minute" % 15 = 0 AND "working_student_daytime_end_minute" % 15 = 0`,
+		),
+		// The character class is what JavaScript's trim() strips (PostgreSQL's btrim strips only spaces).
+		check(
+			"organization_statutory_preference_arbzg_deviation_check",
+			sql`("arbzg_deviation_agreement_reference" IS NULL AND "arbzg_deviation_standard_window_weeks" IS NULL AND "arbzg_deviation_night_worker_window_weeks" IS NULL) OR ("arbzg_deviation_agreement_reference" IS NOT NULL AND "arbzg_deviation_standard_window_weeks" IS NOT NULL AND "arbzg_deviation_night_worker_window_weeks" IS NOT NULL AND "arbzg_deviation_agreement_reference" ~ '[^\\t\\n\\v\\f\\r \\u00A0\\u1680\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000\\uFEFF]' AND length(btrim("arbzg_deviation_agreement_reference")) <= 500 AND "arbzg_deviation_standard_window_weeks" BETWEEN 1 AND 52 AND "arbzg_deviation_night_worker_window_weeks" BETWEEN 1 AND 52)`,
 		),
 	],
 );
@@ -317,6 +343,193 @@ export const employeeApprenticeRelease = pgTable(
 		check("employee_apprentice_release_void_check", voidCheckSql),
 	],
 );
+
+/**
+ * Maternity protection records (#2115, spec #2058, migration 0375): an org admin's effective
+ * restriction for an employee, inclusive dates in the organization's calendar. A `work_ban`
+ * (`mandatory` or `waivable`) or a `limits_period` (§§ 4–6 MuSchG). No health facts, no note, and a
+ * void records who and when only. Voided, never edited: a changed date is a void and a new record.
+ */
+export const employeeMaternityProtection = pgTable(
+	"employee_maternity_protection",
+	{
+		...contextColumns,
+		recordKind: text("record_kind").$type<MaternityProtectionRecordKind>().notNull(),
+		workBanKind: text("work_ban_kind").$type<MaternityWorkBanKind>(),
+		startsOn: date("starts_on", { mode: "string" }).notNull(),
+		endsOn: date("ends_on", { mode: "string" }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_protection_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.startsOn,
+		),
+		// What a willingness event references: the record with its organization and employee.
+		uniqueIndex("employee_maternity_protection_owner_key").on(
+			table.id,
+			table.organizationId,
+			table.employeeId,
+		),
+		...contextForeignKeys("employee_maternity_protection", table),
+		check(
+			"employee_maternity_protection_kind_check",
+			textIn("record_kind", maternityProtectionRecordKinds),
+		),
+		check(
+			"employee_maternity_protection_work_ban_kind_check",
+			sql`("record_kind" = 'work_ban' AND "work_ban_kind" IS NOT NULL AND "work_ban_kind" IN ('mandatory', 'waivable')) OR ("record_kind" <> 'work_ban' AND "work_ban_kind" IS NULL)`,
+		),
+		check("employee_maternity_protection_date_range_check", sql`"ends_on" >= "starts_on"`),
+		check(
+			"employee_maternity_protection_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
+/**
+ * Willingness events (#2116, migration 0376): the employee's declarations and revocations for a
+ * waivable work-ban period, append-only (a trigger refuses an update, and a delete that is not a
+ * cascade; `db:push` re-applies it like 0333's). `sequence` is the recording order.
+ */
+export const employeeMaternityWillingnessEvent = pgTable(
+	"employee_maternity_willingness_event",
+	{
+		...contextColumns,
+		sequence: bigint("sequence", { mode: "number" }).generatedAlwaysAsIdentity().notNull(),
+		protectionRecordId: uuid("protection_record_id").notNull(),
+		eventKind: text("event_kind").$type<MaternityWillingnessEventKind>().notNull(),
+		provenance: text("provenance").$type<MaternityWillingnessProvenance>().notNull(),
+		effectiveAt: timestamp("effective_at", { withTimezone: true }).notNull(),
+		recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull(),
+		recordedBy: text("recorded_by").notNull(),
+	},
+	(table) => [
+		index("employee_maternity_willingness_event_record_idx").on(
+			table.organizationId,
+			table.protectionRecordId,
+			table.sequence,
+		),
+		foreignKey({
+			name: "employee_maternity_willingness_event_organization_fk",
+			columns: [table.organizationId],
+			foreignColumns: [organization.id],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "employee_maternity_willingness_event_record_fk",
+			columns: [table.protectionRecordId, table.organizationId, table.employeeId],
+			foreignColumns: [
+				employeeMaternityProtection.id,
+				employeeMaternityProtection.organizationId,
+				employeeMaternityProtection.employeeId,
+			],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "employee_maternity_willingness_event_recorded_by_fk",
+			columns: [table.recordedBy],
+			foreignColumns: [user.id],
+		}),
+		check(
+			"employee_maternity_willingness_event_kind_check",
+			textIn("event_kind", maternityWillingnessEventKinds),
+		),
+		check(
+			"employee_maternity_willingness_event_provenance_check",
+			textIn("provenance", maternityWillingnessProvenances),
+		),
+		check(
+			"employee_maternity_willingness_event_effective_check",
+			sql`("provenance" <> 'employee_declaration' OR "effective_at" = "recorded_at") AND ("event_kind" <> 'revocation' OR "effective_at" >= "recorded_at")`,
+		),
+	],
+);
+
+/**
+ * The authority's decisions that end an employee's evening exception (#2119, § 28 MuSchG, migration
+ * 0378): a refusal or a provisional prohibition, in force from its recording until it is withdrawn
+ * (the void columns). Withdrawn, never edited; no reason and no note. The acknowledgements it ends
+ * are in `contract_review_acknowledgement`.
+ */
+export const employeeMaternityEveningEnding = pgTable(
+	"employee_maternity_evening_ending",
+	{
+		...contextColumns,
+		endingKind: text("ending_kind").$type<MaternityEveningEndingKind>().notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_evening_ending_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.createdAt,
+		),
+		...contextForeignKeys("employee_maternity_evening_ending", table),
+		check(
+			"employee_maternity_evening_ending_kind_check",
+			textIn("ending_kind", maternityEveningEndingKinds),
+		),
+		check(
+			"employee_maternity_evening_ending_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
+/**
+ * The authority's time-limited authorizations (#2121, § 29 Abs. 3 MuSchG, migration 0379) for overtime
+ * and night work from 22:00 to 06:00, inclusive days in the organization's calendar. Voided, never
+ * edited; no reason and no note.
+ */
+export const employeeMaternityAuthorization = pgTable(
+	"employee_maternity_authorization",
+	{
+		...contextColumns,
+		coversOvertime: boolean("covers_overtime").notNull(),
+		coversNightWork: boolean("covers_night_work").notNull(),
+		authority: text("authority").notNull(),
+		decidedOn: date("decided_on", { mode: "string" }).notNull(),
+		validFrom: date("valid_from", { mode: "string" }).notNull(),
+		validUntil: date("valid_until", { mode: "string" }).notNull(),
+		createdBy: text("created_by").notNull(),
+		createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+		voidedAt: timestamp("voided_at", { withTimezone: true }),
+		voidedBy: text("voided_by"),
+	},
+	(table) => [
+		index("employee_maternity_authorization_lookup_idx").on(
+			table.organizationId,
+			table.employeeId,
+			table.validFrom,
+		),
+		...contextForeignKeys("employee_maternity_authorization", table),
+		check(
+			"employee_maternity_authorization_scope_check",
+			sql`"covers_overtime" OR "covers_night_work"`,
+		),
+		check(
+			"employee_maternity_authorization_authority_check",
+			sql`length(btrim("authority")) BETWEEN 1 AND 200`,
+		),
+		check(
+			"employee_maternity_authorization_dates_check",
+			sql`"valid_from" >= "decided_on" AND "valid_until" >= "valid_from"`,
+		),
+		check(
+			"employee_maternity_authorization_void_check",
+			sql`("voided_at" IS NULL) = ("voided_by" IS NULL)`,
+		),
+	],
+);
+
+export type EmployeeMaternityProtection = typeof employeeMaternityProtection.$inferSelect;
 
 export type OrganizationStatutoryPreference = typeof organizationStatutoryPreference.$inferSelect;
 export type EmployeeStatutoryOffset = typeof employeeStatutoryOffset.$inferSelect;

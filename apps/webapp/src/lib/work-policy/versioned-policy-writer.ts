@@ -28,6 +28,13 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { utcMidnight } from "@/lib/employment-history/terms-in-force";
 import { hasValidLatestClockIns, latestClockInForDay } from "@/lib/scheduling/latest-clock-in";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
+import {
+	type CollectiveArrangement,
+	type CollectiveArrangementInput,
+	collectiveArrangementColumns,
+	collectiveArrangementOf,
+	collectiveArrangementRefusals,
+} from "./collective-arrangement";
 
 export type PolicyTransaction = Parameters<Parameters<DatabaseClient["transaction"]>[0]>[0];
 
@@ -71,6 +78,8 @@ export interface PolicyRegulationInput {
 	overtimeMonthlyThresholdMinutes?: number | null;
 	alertBeforeLimitMinutes?: number | null;
 	alertThresholdPercent?: number | null;
+	/** Left out: the arrangement stays as it is; null: none. */
+	collectiveArrangement?: CollectiveArrangementInput | null;
 	breakRules: PolicyBreakRuleInput[];
 }
 
@@ -203,6 +212,23 @@ function normalizeDateInput(
 	return date;
 }
 
+/** The arrangement to store; throws the refusal of one that may not be saved (#2125). */
+function resolveCollectiveArrangement(
+	incoming: PolicyRegulationInput["collectiveArrangement"],
+	existing: typeof workPolicyRegulation.$inferSelect | null,
+): CollectiveArrangement | null {
+	if (incoming === undefined) return existing ? collectiveArrangementOf(existing) : null;
+	if (incoming === null) return null;
+	const [refused] = collectiveArrangementRefusals(incoming);
+	if (refused) {
+		throw new ValidationError({
+			...refused,
+			field: `regulation.collectiveArrangement.${refused.field}`,
+		});
+	}
+	return incoming as CollectiveArrangement;
+}
+
 function resolveRegulationValues(
 	incoming: PolicyRegulationInput,
 	existing: typeof workPolicyRegulation.$inferSelect | null,
@@ -248,6 +274,9 @@ function resolveRegulationValues(
 			incoming.alertThresholdPercent !== undefined
 				? incoming.alertThresholdPercent
 				: (existing?.alertThresholdPercent ?? 80),
+		...collectiveArrangementColumns(
+			resolveCollectiveArrangement(incoming.collectiveArrangement, existing),
+		),
 	};
 }
 
@@ -767,9 +796,11 @@ export async function retirePolicyReferencesInTx(
 				sourceBatchItemId: null,
 				employmentProfile: term.employmentProfile,
 				arbzgScope: term.arbzgScope,
+				arbzgNightWorker: term.arbzgNightWorker,
 				onCallHoursKind: term.onCallHoursKind,
 				onCallWeeklyMinutes: term.onCallWeeklyMinutes,
 				onCallDailyMinutes: term.onCallDailyMinutes,
+				onCallFrame: term.onCallFrame,
 				migratedLegacyTerms: term.migratedLegacyTerms,
 				hourlyRate: term.hourlyRate,
 				currency: term.currency,
@@ -881,9 +912,11 @@ export async function retirePolicyReferencesInTx(
 				defaultCurrency: version.defaultCurrency,
 				defaultEmploymentProfile: version.defaultEmploymentProfile,
 				defaultArbzgScope: version.defaultArbzgScope,
+				defaultArbzgNightWorker: version.defaultArbzgNightWorker,
 				defaultOnCallHoursKind: version.defaultOnCallHoursKind,
 				defaultOnCallWeeklyMinutes: version.defaultOnCallWeeklyMinutes,
 				defaultOnCallDailyMinutes: version.defaultOnCallDailyMinutes,
+				defaultOnCallFrame: version.defaultOnCallFrame,
 				createdBy: actorUserId,
 				createdAt: now,
 			})
@@ -2028,6 +2061,7 @@ export async function updateOrPublishWorkPolicyInTx(
 				overtimeMonthlyThresholdMinutes: src.overtimeMonthlyThresholdMinutes,
 				alertBeforeLimitMinutes: src.alertBeforeLimitMinutes,
 				alertThresholdPercent: src.alertThresholdPercent,
+				collectiveArrangement: collectiveArrangementOf(src),
 				breakRules: src.breakRules.map((rule) => ({
 					workingMinutesThreshold: rule.workingMinutesThreshold,
 					requiredBreakMinutes: rule.requiredBreakMinutes,
@@ -2180,6 +2214,7 @@ export async function duplicateVersionedWorkPolicyInTx(
 						overtimeMonthlyThresholdMinutes: source.regulation.overtimeMonthlyThresholdMinutes,
 						alertBeforeLimitMinutes: source.regulation.alertBeforeLimitMinutes,
 						alertThresholdPercent: source.regulation.alertThresholdPercent,
+						collectiveArrangement: collectiveArrangementOf(source.regulation),
 						breakRules: source.regulation.breakRules.map((rule) => ({
 							workingMinutesThreshold: rule.workingMinutesThreshold,
 							requiredBreakMinutes: rule.requiredBreakMinutes,

@@ -4,7 +4,7 @@ import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
 import { type ReactNode, useId, useState } from "react";
 import { DataTableToolbar } from "@/components/data-table-server/data-table-toolbar";
-import { EmployeeSingleSelect, toSelectableEmployee } from "@/components/employee-select";
+import { EmployeeSingleSelect } from "@/components/employee-select";
 import { ShowFormerEmployeesSwitch } from "@/components/former-employees/former-employee-ui";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -45,6 +45,7 @@ import {
 	statusCounts,
 } from "./equipment-list";
 import { canTransfer } from "./equipment-panels";
+import { toEquipmentPickerEmployee } from "./equipment-picker-employee";
 
 const TOGGLE_VIEWS: readonly AssignmentStatusView[] = [
 	"outstanding",
@@ -115,12 +116,7 @@ function FilterBar({
 	const searchId = useId();
 	const typeId = useId();
 	const holderEmployees = data.employees.map((employee) =>
-		toSelectableEmployee({
-			id: employee.id,
-			name: employee.name,
-			isActive: !employee.former,
-			isFormer: employee.former,
-		}),
+		toEquipmentPickerEmployee(employee, { former: employee.former }),
 	);
 	const allHolders = t("settings.equipment.list.allHolders", "All holders");
 	const typeItems = [

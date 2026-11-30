@@ -36,6 +36,8 @@ describe("approval workflow repository integration runner", () => {
 		expect(runner).toContain("Verified container ownership label");
 		expect(runner).toContain("PostgreSQL 16 is ready");
 		expect(runner).toContain("Removed disposable PostgreSQL container");
+		// Without --volumes every run leaves its anonymous PostgreSQL volume behind.
+		expect(runner).toContain('docker rm --force --volumes "$container_name"');
 		expect(runner).toContain(
 			[
 				'bash "$app_directory/scripts/run-postgres-integration-suites.sh" \\',

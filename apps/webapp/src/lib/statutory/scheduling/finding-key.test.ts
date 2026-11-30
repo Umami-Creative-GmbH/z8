@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { parseInstant } from "@/lib/datetime/temporal-core";
 import type { StatutoryFinding } from "../finding";
-import { statutoryBreachDepth } from "./finding-key";
+import { workBanFindingsOf } from "../maternity/work-ban";
+import { toStatutoryComplianceFinding } from "./evaluate";
+import { statutoryBreachDepth, statutoryPublishKey } from "./finding-key";
 
 type DepthInput = Parameters<typeof statutoryBreachDepth>[0];
 
@@ -91,5 +94,39 @@ describe("statutoryBreachDepth", () => {
 				weekly(1_210, 1_200, { stableDepth: { used: null, coveredMinutes: null } }),
 			),
 		).toEqual({ used: null, limit: 1_200, coveredMinutes: null });
+	});
+});
+
+describe("statutoryPublishKey of a work restriction (#2115)", () => {
+	/** A night shift (22:00 to 06:00) against a ban period starting on `startsOn`. */
+	function nightShift(startsOn: string): StatutoryFinding {
+		const [finding] = workBanFindingsOf({
+			organizationId: "org",
+			employeeId: "employee",
+			timezone: "UTC",
+			bans: [{ id: "record", banKind: "mandatory", startsOn, endsOn: "2027-04-20" }],
+			intervals: [
+				{
+					subjectKey: "shift:1",
+					start: parseInstant("2027-03-02T22:00:00Z"),
+					end: parseInstant("2027-03-03T06:00:00Z"),
+					planned: true,
+				},
+			],
+			judged: { start: "2027-03-01", endExclusive: "2027-03-08" },
+		});
+		if (!finding) throw new Error("expected a finding");
+		return finding;
+	}
+
+	it("holds whatever the overlap with the period, so a planner cannot probe its edge", () => {
+		const partly = nightShift("2027-03-03");
+		const wholly = nightShift("2027-03-02");
+		expect([partly.coveredMinutes, wholly.coveredMinutes]).toEqual([360, 480]);
+		expect(toStatutoryComplianceFinding(partly)).toEqual(toStatutoryComplianceFinding(wholly));
+		expect(statutoryBreachDepth(partly)).toBeNull();
+		expect(statutoryPublishKey(toStatutoryComplianceFinding(partly), partly)).toBe(
+			statutoryPublishKey(toStatutoryComplianceFinding(wholly), wholly),
+		);
 	});
 });

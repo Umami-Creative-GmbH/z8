@@ -57,6 +57,11 @@ describe("settings visibility and minimumAccess (ADR 0003)", () => {
 		}
 		for (const entry of SETTINGS_ENTRIES) {
 			if (accountOnlyIds.includes(entry.id) || orgSelfServiceIds.includes(entry.id)) continue;
+			// A member-level entry beyond self-service must be gated by a server-computed capability.
+			if (entry.minimumAccess === "member") {
+				expect(entry.requiresCapability, entry.id).toBeDefined();
+				continue;
+			}
 			expect(["scopedManager", "orgAdmin"], entry.id).toContain(entry.minimumAccess);
 		}
 	});
@@ -80,6 +85,7 @@ describe("settings visibility and minimumAccess (ADR 0003)", () => {
 			canManageProjects: true,
 			canManageDrivingLicence: true,
 			hasActiveReportShareLinks: true,
+			canPickSevereDisabilityEmployees: true,
 		};
 		const { visibleSettings, visibleGroups } = getResolvedSettingsVisibility({
 			settingsAccess: null,
@@ -860,6 +866,42 @@ describe("settings visibility and minimumAccess (ADR 0003)", () => {
 			expect(visibleIds("scopedManager", true)).not.toContain("driving-licence");
 			expect(visibleIds("member", true)).not.toContain("driving-licence");
 			expect(visibleIds(null, true)).not.toContain("driving-licence");
+		});
+	});
+
+	describe("Severe disability status entry (canPickSevereDisabilityEmployees, #2160)", () => {
+		const visible = (settingsAccess: SettingsAccess | null, canPick?: boolean) =>
+			getResolvedSettingsVisibility({
+				settingsAccess,
+				billingEnabled: true,
+				featureFlags: {},
+				settingsCapabilities:
+					canPick === undefined ? undefined : { canPickSevereDisabilityEmployees: canPick },
+			}).visibleSettings;
+
+		it("leads a non-admin holder of the permission to the employee picker", () => {
+			for (const access of ["member", "scopedManager"] as const) {
+				expect(
+					visible(access, true).find((entry) => entry.id === "severe-disability"),
+				).toMatchObject({
+					group: "policies",
+					href: "/settings/vacation/severe-disability",
+				});
+			}
+		});
+
+		it("is hidden without the capability and without organization access", () => {
+			expect(visible("member", false).map((entry) => entry.id)).not.toContain("severe-disability");
+			expect(visible("scopedManager").map((entry) => entry.id)).not.toContain("severe-disability");
+			expect(visible(null, true).map((entry) => entry.id)).not.toContain("severe-disability");
+		});
+
+		it("leaves org admins' navigation unchanged", () => {
+			for (const access of ["orgAdmin", "owner"] as const) {
+				const ids = visible(access).map((entry) => entry.id);
+				expect(ids).not.toContain("severe-disability");
+				expect(visible(access, false).map((entry) => entry.id)).toEqual(ids);
+			}
 		});
 	});
 

@@ -27,6 +27,7 @@ import {
 } from "@/app/[locale]/(app)/settings/contracts/bulk-actions";
 import { listTeams } from "@/app/[locale]/(app)/settings/teams/actions";
 import { getWorkPolicies } from "@/app/[locale]/(app)/settings/work-policies/actions";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -76,6 +77,13 @@ import {
 	validateCustomDaysGrid,
 } from "./custom-days-grid";
 import { ExecutiveExemptNote } from "./executive-exempt-note";
+import { NightWorkerNote } from "./night-worker-note";
+import {
+	draftRowsToOnCallFrame,
+	type OnCallFrameDraftRow,
+	onCallFrameToDraftRows,
+} from "./on-call-frame-draft";
+import { OnCallFrameEditor, validateOnCallFrameRows } from "./on-call-frame-editor";
 
 const NO_VALUE = "__none__";
 
@@ -298,6 +306,7 @@ export function ContractsTemplatesTab({
 								key={editorTarget.mode === "version" ? editorTarget.template.id : "new"}
 								target={editorTarget}
 								policies={policiesQuery.data ?? []}
+								organizationTimezone={organizationTimezone}
 								onSaved={() => {
 									setEditorTarget(null);
 									void queryClient.invalidateQueries({
@@ -344,6 +353,7 @@ export function ContractsTemplatesTab({
 									void queryClient.invalidateQueries({
 										queryKey: ["contracts", "batches", organizationId],
 									});
+									void invalidateOnCallViews(queryClient, organizationId);
 								}}
 								onCancel={() => setApplyTarget(null)}
 							/>
@@ -358,11 +368,13 @@ export function ContractsTemplatesTab({
 function TemplateEditorForm({
 	target,
 	policies,
+	organizationTimezone,
 	onSaved,
 	onCancel,
 }: {
 	target: { mode: "create" } | { mode: "version"; template: HydratedContractTemplateSummary };
 	policies: readonly { id: string; name: string }[];
+	organizationTimezone: string;
 	onSaved: () => void;
 	onCancel: () => void;
 }) {
@@ -388,9 +400,11 @@ function TemplateEditorForm({
 			defaultCurrency: string;
 			defaultEmploymentProfile: EmploymentProfile | "";
 			defaultArbzgScope: ArbzgScope | "";
+			defaultArbzgNightWorker: "yes" | "no" | "";
 			defaultOnCallHoursKind: OnCallHoursKind | "";
 			defaultOnCallWeeklyHours: string;
 			defaultOnCallDailyMinutes: string;
+			defaultOnCallFrameRows: OnCallFrameDraftRow[];
 		}) => {
 			const shared = {
 				workPolicyId: values.workPolicyId === NO_VALUE ? null : values.workPolicyId,
@@ -410,6 +424,8 @@ function TemplateEditorForm({
 				defaultEmploymentProfile: (values.defaultEmploymentProfile ||
 					null) as EmploymentProfile | null,
 				defaultArbzgScope: (values.defaultArbzgScope || null) as ArbzgScope | null,
+				defaultArbzgNightWorker:
+					values.defaultArbzgNightWorker === "" ? null : values.defaultArbzgNightWorker === "yes",
 				defaultOnCallHoursKind:
 					values.scheduleSource === "on_call"
 						? ((values.defaultOnCallHoursKind || null) as OnCallHoursKind | null)
@@ -422,6 +438,10 @@ function TemplateEditorForm({
 					values.scheduleSource === "on_call" && values.defaultOnCallDailyMinutes.trim() !== ""
 						? Number.parseInt(values.defaultOnCallDailyMinutes, 10)
 						: null,
+				defaultOnCallFrame:
+					values.scheduleSource === "on_call"
+						? draftRowsToOnCallFrame(values.defaultOnCallFrameRows).frame
+						: [],
 			};
 
 			if (target.mode === "version") {
@@ -484,6 +504,11 @@ function TemplateEditorForm({
 				| EmploymentProfile
 				| "",
 			defaultArbzgScope: (latest?.defaultArbzgScope ?? "standard") as ArbzgScope | "",
+			defaultArbzgNightWorker: (latest?.defaultArbzgNightWorker == null
+				? ""
+				: latest.defaultArbzgNightWorker
+					? "yes"
+					: "no") as "yes" | "no" | "",
 			defaultOnCallHoursKind: (latest?.defaultOnCallHoursKind ?? "") as OnCallHoursKind | "",
 			defaultOnCallWeeklyHours: integerMinutesToHoursInput(latest?.defaultOnCallWeeklyMinutes),
 			defaultOnCallDailyMinutes:
@@ -491,10 +516,23 @@ function TemplateEditorForm({
 				latest?.defaultOnCallDailyMinutes !== undefined
 					? String(latest.defaultOnCallDailyMinutes)
 					: "",
+			defaultOnCallFrameRows: onCallFrameToDraftRows(latest?.defaultOnCallFrame),
 		},
 		onSubmit: async ({ value }) => {
 			if (!value.name.trim()) {
 				toast.error(t("settings.contracts.templates.nameRequired", "Template name is required."));
+				return;
+			}
+			if (
+				value.scheduleSource === "on_call" &&
+				validateOnCallFrameRows(value.defaultOnCallFrameRows, t)
+			) {
+				toast.error(
+					t(
+						"settings.contracts.onCallFrame.fixValidation",
+						"Fix the on-call time frame before saving.",
+					),
+				);
 				return;
 			}
 			if (value.scheduleMode === "custom_days" && validateCustomDaysGrid(value.customDays)) {
@@ -849,6 +887,37 @@ function TemplateEditorForm({
 							</div>
 						)}
 					</form.Field>
+
+					<form.Field name="defaultArbzgNightWorker">
+						{(field) => (
+							<div className="space-y-1.5">
+								<Label htmlFor="template-night-worker">
+									{t("settings.contracts.fields.arbzgNightWorker", "Night worker")}
+								</Label>
+								<Select
+									value={field.state.value || NO_VALUE}
+									onValueChange={(v) =>
+										field.handleChange(v === NO_VALUE ? "" : (v as "yes" | "no"))
+									}
+								>
+									<SelectTrigger
+										id="template-night-worker"
+										aria-describedby="template-night-worker-hint"
+									>
+										<SelectValue />
+									</SelectTrigger>
+									<SelectContent>
+										<SelectItem value={NO_VALUE}>
+											{t("settings.contracts.values.notSet", "Not set")}
+										</SelectItem>
+										<SelectItem value="no">{labels.arbzgNightWorker(false)}</SelectItem>
+										<SelectItem value="yes">{labels.arbzgNightWorker(true)}</SelectItem>
+									</SelectContent>
+								</Select>
+								<NightWorkerNote id="template-night-worker-hint" />
+							</div>
+						)}
+					</form.Field>
 				</div>
 
 				{scheduleSource === "on_call" && (
@@ -925,6 +994,26 @@ function TemplateEditorForm({
 								</div>
 							)}
 						</form.Field>
+
+						<div className="sm:col-span-3">
+							<form.Field
+								name="defaultOnCallFrameRows"
+								validators={{
+									onChange: ({ value }) => validateOnCallFrameRows(value, t),
+								}}
+							>
+								{(field) => (
+									<OnCallFrameEditor
+										variant="template_default"
+										rows={field.state.value}
+										onChange={field.handleChange}
+										onBlur={field.handleBlur}
+										timezone={organizationTimezone}
+										error={field.state.meta.errors[0]}
+									/>
+								)}
+							</form.Field>
+						</div>
 					</div>
 				)}
 			</div>

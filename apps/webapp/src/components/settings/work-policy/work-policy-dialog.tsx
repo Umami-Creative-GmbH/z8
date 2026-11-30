@@ -50,6 +50,12 @@ import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query";
 import { BreakRuleEditor } from "../break-rule-editor";
+import {
+	collectiveArrangementFormValues,
+	collectiveArrangementInput,
+	emptyCollectiveArrangement,
+	WorkPolicyCollectiveArrangementFields,
+} from "./work-policy-collective-arrangement-fields";
 import { WORK_POLICY_REFUSALS } from "./work-policy-refusals";
 
 interface WorkPolicyDialogProps {
@@ -151,6 +157,7 @@ const formDefaultValues = {
 	overtimeMonthlyThresholdMinutes: null as number | null,
 	alertBeforeLimitMinutes: 30 as number | null,
 	alertThresholdPercent: 80 as number | null,
+	collectiveArrangement: emptyCollectiveArrangement,
 	breakRules: [] as BreakRuleInput[],
 	presence: {
 		presenceMode: "minimum_count" as PresenceModeType,
@@ -218,6 +225,7 @@ function buildWorkPolicyFormValues(
 		alertThresholdPercent: editingPolicy.regulation
 			? (editingPolicy.regulation.alertThresholdPercent ?? null)
 			: 80,
+		collectiveArrangement: collectiveArrangementFormValues(editingPolicy.regulation),
 		breakRules: (editingPolicy.regulation?.breakRules || []).map((rule) => ({
 			workingMinutesThreshold: rule.workingMinutesThreshold,
 			requiredBreakMinutes: rule.requiredBreakMinutes,
@@ -280,6 +288,9 @@ function useWorkPolicyForm({
 			value.overtimeMonthlyThresholdMinutes === init.overtimeMonthlyThresholdMinutes &&
 			value.alertBeforeLimitMinutes === init.alertBeforeLimitMinutes &&
 			value.alertThresholdPercent === init.alertThresholdPercent &&
+			// An arrangement-only change is a rule change: it publishes a version.
+			JSON.stringify(collectiveArrangementInput(value.collectiveArrangement)) ===
+				JSON.stringify(collectiveArrangementInput(init.collectiveArrangement)) &&
 			JSON.stringify(value.breakRules) === JSON.stringify(init.breakRules) &&
 			JSON.stringify(value.presence) === JSON.stringify(init.presence)
 		);
@@ -325,6 +336,7 @@ function useWorkPolicyForm({
 							overtimeMonthlyThresholdMinutes: value.overtimeMonthlyThresholdMinutes ?? null,
 							alertBeforeLimitMinutes: value.alertBeforeLimitMinutes ?? null,
 							alertThresholdPercent: value.alertThresholdPercent ?? null,
+							collectiveArrangement: collectiveArrangementInput(value.collectiveArrangement),
 							breakRules: value.breakRules,
 						}
 					: undefined,
@@ -361,7 +373,11 @@ function useWorkPolicyForm({
 					data: input,
 				});
 			} else if (isEditing) {
-				updateMutation.mutate(input);
+				// The form holds the version with the latest effective date, which may be a future one, so
+				// a metadata-only edit sends no rules: any of them would publish that version today.
+				updateMutation.mutate(
+					metadataOnly ? { name: input.name, description: input.description } : input,
+				);
 			} else {
 				createMutation.mutate(input);
 			}
@@ -1565,7 +1581,9 @@ export function WorkPolicyDialog({
 	);
 }
 
-function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyForm>["form"] }) {
+export type WorkPolicyForm = ReturnType<typeof useWorkPolicyForm>["form"];
+
+function WorkRegulationFields({ form }: { form: WorkPolicyForm }) {
 	const { t } = useTranslate();
 	return (
 		<div className="space-y-4">
@@ -1614,12 +1632,13 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 						{(field) => (
 							<div className="space-y-2">
 								<Label htmlFor="work-policy-max-weekly">
-									{t("settings.timeRegulations.maxWeekly", "Max Weekly")}
+									{t("settings.timeRegulations.companyWeeklyLimit", "Company weekly limit")}
 								</Label>
 								<div className="flex items-center gap-2">
 									<Input
 										id="work-policy-max-weekly"
 										name="maxWeeklyHours"
+										aria-describedby="work-policy-max-weekly-description"
 										inputMode="numeric"
 										type="number"
 										min="1"
@@ -1637,6 +1656,15 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 										{t("settings.workSchedules.hoursUnit", "hours")}
 									</span>
 								</div>
+								<p
+									id="work-policy-max-weekly-description"
+									className="text-xs text-muted-foreground"
+								>
+									{t(
+										"settings.timeRegulations.companyWeeklyLimitHint",
+										"Optional company rule, not a statutory limit. Leave empty for no weekly limit.",
+									)}
+								</p>
 							</div>
 						)}
 					</form.Field>
@@ -1805,6 +1833,8 @@ function WorkRegulationFields({ form }: { form: ReturnType<typeof useWorkPolicyF
 					</div>
 				</div>
 			</div>
+
+			<WorkPolicyCollectiveArrangementFields form={form} />
 
 			{/* Overtime Thresholds */}
 			<div className="space-y-4">

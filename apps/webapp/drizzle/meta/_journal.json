@@ -2521,6 +2521,153 @@
       "when": 1815840000000,
       "tag": "0359_approval_release_task",
       "breakpoints": true
+    },
+    {
+      "idx": 360,
+      "version": "7",
+      "when": 1815926400000,
+      "tag": "0360_equipment_photos",
+      "breakpoints": true
+    },
+    {
+      "idx": 361,
+      "version": "7",
+      "when": 1816012800000,
+      "tag": "0361_employee_home_address",
+      "breakpoints": true
+    },
+    {
+      "idx": 362,
+      "version": "7",
+      "when": 1816099200000,
+      "tag": "0362_employee_emergency_contacts",
+      "breakpoints": true
+    },
+    {
+      "idx": 363,
+      "version": "7",
+      "when": 1816185600000,
+      "tag": "0363_employee_children",
+      "breakpoints": true
+    },
+    {
+      "idx": 364,
+      "version": "7",
+      "when": 1816272000000,
+      "tag": "0364_child_request_added_child",
+      "breakpoints": true
+    },
+    {
+      "idx": 365,
+      "version": "7",
+      "when": 1816358400000,
+      "tag": "0365_on_call_frame",
+      "breakpoints": true
+    },
+    {
+      "idx": 366,
+      "version": "7",
+      "when": 1816444800000,
+      "tag": "0366_arbzg_working_time_average",
+      "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1816531200000,
+      "tag": "0367_arbzg_night_worker",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1816617600000,
+      "tag": "0368_arbzg_section_7_deviation",
+      "breakpoints": true
+    },
+    {
+      "idx": 369,
+      "version": "7",
+      "when": 1816704000000,
+      "tag": "0369_employee_severe_disability_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 370,
+      "version": "7",
+      "when": 1816790400000,
+      "tag": "0370_employee_severe_disability_already_granted",
+      "breakpoints": true
+    },
+    {
+      "idx": 371,
+      "version": "7",
+      "when": 1816876800000,
+      "tag": "0371_severe_disability_retroactive_review",
+      "breakpoints": true
+    },
+    {
+      "idx": 372,
+      "version": "7",
+      "when": 1816963200000,
+      "tag": "0372_arbzg_free_sunday_baselines",
+      "breakpoints": true
+    },
+    {
+      "idx": 373,
+      "version": "7",
+      "when": 1817049600000,
+      "tag": "0373_collective_arrangements",
+      "breakpoints": true
+    },
+    {
+      "idx": 374,
+      "version": "7",
+      "when": 1817136000000,
+      "tag": "0374_arbzg_daily_rest_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 375,
+      "version": "7",
+      "when": 1817222400000,
+      "tag": "0375_maternity_protection_record",
+      "breakpoints": true
+    },
+    {
+      "idx": 376,
+      "version": "7",
+      "when": 1817308800000,
+      "tag": "0376_maternity_willingness_event",
+      "breakpoints": true
+    },
+    {
+      "idx": 377,
+      "version": "7",
+      "when": 1817395200000,
+      "tag": "0377_maternity_working_time_baselines",
+      "breakpoints": true
+    },
+    {
+      "idx": 378,
+      "version": "7",
+      "when": 1817481600000,
+      "tag": "0378_maternity_night_work",
+      "breakpoints": true
+    },
+    {
+      "idx": 379,
+      "version": "7",
+      "when": 1817568000000,
+      "tag": "0379_maternity_authorization",
+      "breakpoints": true
+    },
+    {
+      "idx": 380,
+      "version": "7",
+      "when": 1817654400000,
+      "tag": "0380_maternity_retention",
+      "breakpoints": true
     }
   ]
 }

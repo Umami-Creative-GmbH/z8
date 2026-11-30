@@ -760,7 +760,7 @@ describe("MyRequestsClient", () => {
 				sourceHref: "/settings/profile",
 				details: {
 					kind: "personal_details_change" as const,
-					part: "bank_account" as "bank_account" | "health_insurance",
+					part: "bank_account" as "bank_account" | "health_insurance" | "home_address",
 					validFrom: "2026-05-01",
 				},
 			};
@@ -802,6 +802,18 @@ describe("MyRequestsClient", () => {
 
 			const decided = screen.getByRole("region", { name: "Recently decided" });
 			expect(within(decided).getByText("Health insurance change request")).toBeTruthy();
+			expect(within(decided).queryByText("Bank account change request")).toBeNull();
+		});
+
+		it("names a home address request by its part (#2108)", async () => {
+			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
+			renderFocused({
+				...request,
+				details: { ...request.details, part: "home_address" },
+			});
+
+			const decided = screen.getByRole("region", { name: "Recently decided" });
+			expect(within(decided).getByText("Home address change request")).toBeTruthy();
 			expect(within(decided).queryByText("Bank account change request")).toBeNull();
 		});
 
