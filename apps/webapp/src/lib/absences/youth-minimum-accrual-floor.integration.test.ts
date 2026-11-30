@@ -222,6 +222,44 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			).toEqual([expect.objectContaining({ year: 2027 })]);
 		});
 
+		it("credits nothing of a German designation before it starts", async () => {
+			// Hired 1 January under a policy without the German designation, German-designated
+			// from 1 July; 12 days a year accrue 1 a month.
+			const plain = await germanMonthlyPolicy("12", null);
+			const german = await germanMonthlyPolicy("12");
+			const employeeId = await minorOn(plain, null, "2027-01-01");
+			await fixture.pool.query(
+				"update vacation_policy_assignment set effective_end_date=DATE '2027-07-01' where employee_id=$1",
+				[employeeId],
+			);
+			await fixture.db.insert(vacationPolicyAssignment).values({
+				organizationId: fixture.organizationId,
+				policyId: german,
+				assignmentType: "employee",
+				employeeId,
+				effectiveStartDate: "2027-07-01",
+				createdBy: fixture.ownerUserId,
+			});
+
+			// 31 January: a full month, but none of it German-designated, and nothing posted yet.
+			expect(
+				await request(employeeId, { from: "2027-02-01", to: "2027-02-01", on: "2027-01-31" }),
+			).toEqual([expect.objectContaining({ year: 2027 })]);
+
+			// 15 July: waiting period complete, the German half of the youth minimum (12.5 days)
+			// floors the 7 days posted.
+			await accrueVacationPeriods(fixture.organizationId, {
+				year: 2027,
+				months: [1, 2, 3, 4, 5, 6, 7],
+			});
+			expect(
+				await request(employeeId, { from: "2027-08-02", to: "2027-08-13", on: "2027-07-15" }),
+			).toEqual([]);
+			expect(
+				await request(employeeId, { from: "2027-08-02", to: "2027-08-18", on: "2027-07-15" }),
+			).toEqual([expect.objectContaining({ year: 2027 })]);
+		});
+
 		it("gives a continuing minor the whole floor in January", async () => {
 			const employeeId = await minorOn(await germanMonthlyPolicy("20"), null);
 			await accrueVacationPeriods(fixture.organizationId, { year: 2027, months: [1] });

@@ -43,18 +43,39 @@ export function explainVacationAllowance(input: {
 	const effective = allowance.statutoryMinimum;
 	if (allowance.accrualFloorDays !== undefined && allowance.accrualFloorRaisedFrom !== undefined) {
 		const youthBinds = youth != null && effective != null && effective.days > effective.policyDays;
+		const floorBasis = allowance.accrualFloorBasis;
+		// A year only partly German-designated names those dates; the youth minimum dates its own.
+		const germanPeriods = floorBasis?.germanPeriods;
+		const policyMinimum = germanPeriods
+			? t(
+					"common.vacationAllowance.policyStatutoryMinimumDated",
+					"the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates {periods}: {days} days",
+					{
+						periods: germanPeriods
+							.map((period) =>
+								t("common.vacationAllowance.datePeriod", "{start} to {end}", {
+									start: formatPlainDate(
+										parsePlainDate(period.startDate),
+										input.locale,
+										"dateMedium",
+									),
+									end: formatPlainDate(parsePlainDate(period.endDate), input.locale, "dateMedium"),
+								}),
+							)
+							.join(", "),
+						days: floorBasis.germanDays,
+					},
+				)
+			: t(
+					"common.vacationAllowance.policyStatutoryMinimum",
+					"the policy's statutory minimum (§ 3 BUrlG): {days} days",
+					{ days: effective?.policyDays ?? allowance.accrualFloorDays },
+				);
 		return explainAccrualFloor({
 			floor: allowance.accrualFloorDays,
 			accrued: allowance.accrualFloorRaisedFrom,
-			minimum: effective?.days ?? allowance.accrualFloorDays,
-			basis:
-				youth && youthBinds
-					? explainYouthMinimum(youth, input.locale, t)
-					: t(
-							"common.vacationAllowance.policyStatutoryMinimum",
-							"the policy's statutory minimum (§ 3 BUrlG): {days} days",
-							{ days: effective?.policyDays ?? allowance.accrualFloorDays },
-						),
+			prorated: floorBasis?.prorated ?? false,
+			basis: youth && youthBinds ? explainYouthMinimum(youth, input.locale, t) : policyMinimum,
 			t,
 		});
 	}
@@ -140,14 +161,14 @@ function explainYouthMinimum(youth: YouthMinimum, locale: string, t: Translate):
 function explainAccrualFloor(input: {
 	floor: number;
 	accrued: number;
-	/** The year's effective statutory minimum. */
-	minimum: number;
+	/** Employment proration reduced it: only the full employment months have arisen. */
+	prorated: boolean;
 	/** The binding minimum's own explanation: the youth minimum's, or the policy's. */
 	basis: string;
 	t: Translate;
 }): string {
 	const params = { days: input.floor, accrued: input.accrued, minimum: input.basis };
-	return input.floor < input.minimum
+	return input.prorated
 		? input.t(
 				"common.vacationAllowance.accrualFloorShare",
 				"{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",

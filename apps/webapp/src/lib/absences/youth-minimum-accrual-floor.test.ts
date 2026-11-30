@@ -177,6 +177,82 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 		}
 	});
 
+	describe("a German designation that starts later in the year", () => {
+		/** Not German-designated until 30 June, then German-designated. */
+		const fromJuly = (input: {
+			birthday: string;
+			employments: EmploymentStint[];
+			asOf: string;
+			germanFrom?: string;
+		}) => {
+			const germanFrom = parsePlainDate(input.germanFrom ?? "2026-07-01");
+			return resolveVacationAllowance({
+				policy: {
+					...policy(),
+					allowanceRates: [
+						{
+							...germanYear(),
+							endDate: germanFrom.subtract({ days: 1 }).toString(),
+							germanStatutoryEntitlement: false,
+						},
+						{ ...germanYear(), startDate: germanFrom.toString() },
+					],
+				},
+				employments: input.employments,
+				birthday: parsePlainDate(input.birthday),
+				year: 2026,
+				asOf: parsePlainDate(input.asOf),
+			}).accrualFloorDays;
+		};
+
+		it("credits nothing before the designation starts", () => {
+			for (const birthday of ["1990-01-01", "2010-06-01"]) {
+				// Hired 1 January: one full month by 31 January, but none of it German-designated.
+				expect(fromJuly({ birthday, employments: [stint("2026-01-01")], asOf: "2026-01-31" })).toBe(
+					0,
+				);
+				// Continuing past the waiting period: the German half has not started either.
+				expect(fromJuly({ birthday, employments: [stint("2020-01-01")], asOf: "2026-06-30" })).toBe(
+					0,
+				);
+			}
+		});
+
+		it("credits the German-designated share once it has started", () => {
+			// Hired 1 January, waiting period complete 30 June: the German half of the minimum.
+			expect(
+				fromJuly({
+					birthday: "1990-01-01",
+					employments: [stint("2026-01-01")],
+					asOf: "2026-07-15",
+				}),
+			).toBe(10);
+			expect(
+				fromJuly({
+					birthday: "2010-06-01",
+					employments: [stint("2026-01-01")],
+					asOf: "2026-07-15",
+				}),
+			).toBe(12.5);
+		});
+
+		it("counts only the German-designated months completed by the read date", () => {
+			// Leaves 31 May (not floor-eligible), German-designated from 1 March. By 15 April three
+			// full months, of which March is German-designated: 20/12 = 1.67, ½ day or more → 2.
+			const leaver = (asOf: string) =>
+				fromJuly({
+					birthday: "1990-01-01",
+					employments: [stint("2020-01-01", "2026-05-31")],
+					asOf,
+					germanFrom: "2026-03-01",
+				});
+			expect(leaver("2026-02-27")).toBe(0);
+			expect(leaver("2026-04-15")).toBe(2);
+			// At the end: March to May, 3 × 20/12 = 5.
+			expect(leaver("2026-06-01")).toBe(5);
+		});
+	});
+
 	it("floors only the German-designated share of a year", () => {
 		// German from 1 July: half the adult's 20-day minimum; half the 15-year-old's 25 days.
 		const halves = (birthday: string) =>
@@ -215,11 +291,12 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 				accrualAllowance({ employments: [stint("2020-01-01")], asOf: "2026-01-02" })
 					.accrualFloorDays,
 			).toBe(25);
-			// Reading next year's balance in December: the waiting period ended long ago.
+			// Reading next year's balance in December: neither the year's entitlement nor its German
+			// designation has started.
 			expect(
 				accrualAllowance({ employments: [stint("2020-01-01")], asOf: "2025-12-15", year: 2026 })
 					.accrualFloorDays,
-			).toBe(25);
+			).toBe(0);
 		});
 
 		it("gives the whole floor only once the waiting period is complete", () => {
@@ -326,6 +403,49 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			expect(explain(balanceOf(allowance, 6.67))).toBe(
 				"8.34 days instead of the 6.67 days accrued: the share for the full employment months of youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week = 25 days",
 			);
+		});
+
+		describe("a year only partly German-designated", () => {
+			const partlyGerman = (birthday: string, employments: EmploymentStint[], germanFrom: string) =>
+				resolveVacationAllowance({
+					policy: {
+						...policy(),
+						allowanceRates: [
+							{
+								...germanYear(),
+								endDate: parsePlainDate(germanFrom).subtract({ days: 1 }).toString(),
+								germanStatutoryEntitlement: false,
+							},
+							{ ...germanYear(), startDate: germanFrom },
+						],
+					},
+					employments,
+					birthday: parsePlainDate(birthday),
+					year: 2026,
+				});
+
+			it("names the German-designated dates, not employment months, for a year-round minor", () => {
+				const allowance = partlyGerman("2010-06-01", [stint("2020-01-01")], "2026-07-01");
+				expect(explain(balanceOf(allowance, 6))).toBe(
+					"12.5 days instead of the 6 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week from 1 Jul 2026 to 31 Dec 2026 = 12.5 days",
+				);
+			});
+
+			it("names the German-designated dates for a year-round adult", () => {
+				const allowance = partlyGerman("1990-01-01", [stint("2020-01-01")], "2026-07-01");
+				expect(explain(balanceOf(allowance, 6))).toBe(
+					"10 days instead of the 6 days accrued: the policy's statutory minimum (§ 3 BUrlG) on the German-designated dates 1 Jul 2026 to 31 Dec 2026: 10 days",
+				);
+			});
+
+			it("names both the employment months and the German-designated dates", () => {
+				// Hired 1 September, German-designated from 1 November: 2 × 25/12 = 4.17.
+				const allowance = partlyGerman("2010-06-01", [stint("2026-09-01")], "2026-11-01");
+				expect(allowance.accrualFloorDays).toBe(4.17);
+				expect(explain(balanceOf(allowance, 2))).toBe(
+					"4.17 days instead of the 2 days accrued: the share for the full employment months of youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week from 1 Nov 2026 to 31 Dec 2026 = 12.5 days",
+				);
+			});
 		});
 
 		it("cites the policy's statutory minimum when it is the binding floor", () => {
