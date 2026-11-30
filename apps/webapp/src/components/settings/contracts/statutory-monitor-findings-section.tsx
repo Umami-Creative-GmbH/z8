@@ -15,6 +15,37 @@ import { Link } from "@/navigation";
 import { statutoryMonitorFindingsQueryKey } from "./statutory-review-query-keys";
 import { reviewDomainLabel } from "./statutory-review-labels";
 
+/** Org admins read the MuSchG detail (#2115, #2117); the item's warning is the neutral projection. */
+function maternityFindingText(
+	kind: string,
+	t: ReturnType<typeof useTranslate>["t"],
+): string | null {
+	switch (kind) {
+		case "muschg_work_ban":
+			return t(
+				"settings.contracts.reviews.monitor.maternityWorkBan",
+				"Work planned or recorded in a maternity protection work-ban period",
+			);
+		case "muschg_daily_hours":
+			return t(
+				"settings.contracts.reviews.monitor.maternityDailyHours",
+				"Work past the daily hours of maternity protection",
+			);
+		case "muschg_14_day_hours":
+			return t(
+				"settings.contracts.reviews.monitor.maternity14DayHours",
+				"Work past the hours of maternity protection in 14 consecutive days",
+			);
+		case "muschg_rest":
+			return t(
+				"settings.contracts.reviews.monitor.maternityRest",
+				"Less than the uninterrupted rest of maternity protection",
+			);
+		default:
+			return null;
+	}
+}
+
 /**
  * Statutory findings an org admin cannot acknowledge, only act on (#1994): Minijob tiers and the
  * rolling 12-month cap, short-term day and month limits, JArbSchG hard limits and apprentice
@@ -95,15 +126,8 @@ export function StatutoryMonitorFindingsSection({
 									</span>
 								</div>
 								<p>
-									{item.kind === "muschg_work_ban"
-										? // Org admins read the MuSchG detail (#2115); the warning is the neutral projection.
-											t(
-												"settings.contracts.reviews.monitor.maternityWorkBan",
-												"Work planned or recorded in a maternity protection work-ban period",
-											)
-										: item.warning
-											? statutoryWarningText(item.warning, t, locale)
-											: item.kind}
+									{maternityFindingText(item.kind, t) ??
+										(item.warning ? statutoryWarningText(item.warning, t, locale) : item.kind)}
 								</p>
 								<p className="text-muted-foreground text-xs">{item.legalReference}</p>
 							</li>

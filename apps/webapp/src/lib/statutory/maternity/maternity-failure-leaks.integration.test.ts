@@ -72,8 +72,9 @@ const { maternityScheduleContributor } = await import("./maternity-contributor")
 const { holdProtectionRecords } = await import("./protection-lock");
 const {
 	listMaternityProtectionRecords,
-	loadActiveWorkBans,
+	loadActiveProtection,
 	readMaternityProtectionRecordsForExport,
+	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
 	voidMaternityProtectionRecord,
 } = await import("./protection-records");
@@ -330,10 +331,18 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 				() => listMaternityProtectionRecords(db, scope),
 				() => readMaternityProtectionRecordsForExport(db, scope),
 				() =>
-					loadActiveWorkBans(db, {
+					loadActiveProtection(db, {
 						organizationId: org.id,
 						employeeIds: [employee.employeeId],
 						range: { from: STARTS_ON, until: ENDS_ON },
+					}),
+				() =>
+					recordMaternityLimitsPeriod(db, {
+						organizationId: org.id,
+						employeeId: employee.employeeId,
+						actorUserId: owner.userId,
+						startsOn: STARTS_ON,
+						endsOn: ENDS_ON,
 					}),
 				() =>
 					recordMaternityWorkBan(db, {
@@ -422,7 +431,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 					() => recordOwnWillingness(db, event),
 					() => attestWillingness(db, { ...event, effectiveAt: null }),
 					() =>
-						loadActiveWorkBans(db, {
+						loadActiveProtection(db, {
 							organizationId: org.id,
 							employeeIds: [employee.employeeId],
 						}),

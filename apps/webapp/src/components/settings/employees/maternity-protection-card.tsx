@@ -9,6 +9,7 @@ import { toast } from "sonner";
 import {
 	listMaternityProtectionRecordsAction,
 	listOwnMaternityProtectionRecordsAction,
+	recordMaternityLimitsPeriodAction,
 	recordMaternityWorkBanAction,
 	voidMaternityProtectionRecordAction,
 } from "@/app/[locale]/(app)/settings/employees/maternity-protection-actions";
@@ -29,8 +30,8 @@ type Translate = ReturnType<typeof useTranslate>["t"];
 
 /**
  * Maternity protection records (#2115). `employee`: an org admin records and voids an employee's
- * work-ban periods (dates only: no note, no reason, no health detail) and attests willingness in a
- * waivable one (#2116). `self`: the employee reads her own records and declares or revokes her
+ * work-ban and limits periods (#2117; dates only: no note, no reason, no health detail) and attests
+ * willingness in a waivable work ban (#2116). `self`: the employee reads her own records and declares or revokes her
  * willingness; nothing when she has none.
  */
 type MaternityProtectionCardProps =
@@ -81,8 +82,8 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 				<CardDescription>
 					{props.view === "self"
 						? t(
-								"settings.maternityProtection.selfDescriptionWaivable",
-								"Your recorded protection periods. No work can be planned for you in a work-ban period, unless it is waivable and you declare that you are willing to work.",
+								"settings.maternityProtection.selfDescriptionLimits",
+								"Your recorded protection periods. No work can be planned for you in a work-ban period, unless it is waivable and you declare that you are willing to work. Working-time limits apply to your shifts in a limits period.",
 							)
 						: t(
 								"settings.maternityProtection.description",
@@ -146,11 +147,21 @@ export function MaternityProtectionCard(props: MaternityProtectionCardProps) {
 					</ul>
 				)}
 				{props.view === "employee" ? (
-					<RecordWorkBanForm organizationId={props.organizationId} employeeId={props.employeeId} />
+					<RecordPeriodForm organizationId={props.organizationId} employeeId={props.employeeId} />
 				) : null}
 			</CardContent>
 		</Card>
 	);
+}
+
+const periodKinds = ["mandatory", "waivable", "limits"] as const satisfies readonly (
+	| MaternityWorkBanKind
+	| "limits"
+)[];
+interface PeriodFormValues {
+	readonly kind: (typeof periodKinds)[number];
+	readonly startsOn: string;
+	readonly endsOn: string;
 }
 
 function VoidRecordButton({
@@ -207,7 +218,7 @@ function VoidRecordButton({
 	);
 }
 
-function RecordWorkBanForm({
+function RecordPeriodForm({
 	organizationId,
 	employeeId,
 }: {
@@ -217,16 +228,15 @@ function RecordWorkBanForm({
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	const mutation = useMutation({
-		mutationFn: async (value: {
-			banKind: MaternityWorkBanKind;
-			startsOn: string;
-			endsOn: string;
-		}) => {
-			const result = await recordMaternityWorkBanAction({ employeeId, ...value });
+		mutationFn: async ({ kind, ...dates }: PeriodFormValues) => {
+			const result =
+				kind === "limits"
+					? await recordMaternityLimitsPeriodAction({ employeeId, ...dates })
+					: await recordMaternityWorkBanAction({ employeeId, banKind: kind, ...dates });
 			if (!result.success) throw new Error(actionErrorMessage(t, result));
 		},
 		onSuccess: () => {
-			toast.success(t("settings.maternityProtection.recorded", "Work-ban period recorded"));
+			toast.success(t("settings.maternityProtection.periodRecorded", "Protection period recorded"));
 			form.reset();
 			void queryClient.invalidateQueries({
 				queryKey: queryKey("employee", organizationId, employeeId),
@@ -235,7 +245,7 @@ function RecordWorkBanForm({
 		onError: (error) => toast.error(error.message),
 	});
 	const form = useForm({
-		defaultValues: { banKind: "mandatory" as MaternityWorkBanKind, startsOn: "", endsOn: "" },
+		defaultValues: { kind: "mandatory", startsOn: "", endsOn: "" } as PeriodFormValues,
 		onSubmit: async ({ value }) => {
 			// A refusal is shown by onError; the form keeps what was entered.
 			await mutation.mutateAsync(value).catch(() => undefined);
@@ -252,16 +262,18 @@ function RecordWorkBanForm({
 			}}
 		>
 			<p className="font-medium text-sm">
-				{t("settings.maternityProtection.form.workBanTitle", "Record a work-ban period")}
+				{t("settings.maternityProtection.form.periodTitle", "Record a protection period")}
 			</p>
-			<form.Field name="banKind">
+			<form.Field name="kind">
 				{(field) => (
 					<>
 						<RadioGroup
-							aria-label={t("settings.maternityProtection.form.banKind", "Kind of work ban")}
+							aria-label={t("settings.maternityProtection.form.kind", "Kind of period")}
 							value={field.state.value}
 							onValueChange={(value) =>
-								field.handleChange(value === "waivable" ? "waivable" : "mandatory")
+								field.handleChange(
+									periodKinds.find((candidate) => candidate === value) ?? "mandatory",
+								)
 							}
 						>
 							<Label className="flex items-center gap-2 font-normal">
@@ -278,6 +290,13 @@ function RecordWorkBanForm({
 									"Waivable: work may be planned while the employee is willing",
 								)}
 							</Label>
+							<Label className="flex items-center gap-2 font-normal">
+								<RadioGroupItem value="limits" />
+								{t(
+									"settings.maternityProtection.form.limits",
+									"Working-time limits: work may be planned within the statutory limits",
+								)}
+							</Label>
 						</RadioGroup>
 						<div className="flex gap-2 rounded-md bg-muted/50 p-2 text-muted-foreground text-xs">
 							<IconInfoCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
@@ -287,10 +306,15 @@ function RecordWorkBanForm({
 											"settings.maternityProtection.form.guidance",
 											"Enter the effective dates only; Z8 computes no period. Statutory guidance: after the birth 8 weeks, or 12 weeks after a premature or multiple birth, plus the days of the protection period before the birth that an early delivery cut short. A total ban by a medical certificate covers the dates it names. To correct a date, void the period and record a new one.",
 										)
-									: t(
-											"settings.maternityProtection.form.waivableGuidance",
-											"Enter the effective dates only; Z8 computes no period and does not record which case applies. Statutory guidance: 6 weeks before the expected birth, up to the day of birth; after a pregnancy loss 2, 6 or 8 weeks from the 13th, 17th or 20th week. No work may be planned until the employee declares that she is willing; she can revoke at any time. To correct a date, void the period and record a new one, which needs a new declaration.",
-										)}
+									: field.state.value === "limits"
+										? t(
+												"settings.maternityProtection.form.limitsGuidance",
+												"Enter the effective dates only, both required; Z8 does not record which case applies. The statutory limits apply on these days: at most 8.5 hours a day and 90 hours in any 14 consecutive days (under 18: 8 and 80), and at least 11 hours of uninterrupted rest. Publishing a shift that breaks one is refused. To correct a date, void the period and record a new one.",
+											)
+										: t(
+												"settings.maternityProtection.form.waivableGuidance",
+												"Enter the effective dates only; Z8 computes no period and does not record which case applies. Statutory guidance: 6 weeks before the expected birth, up to the day of birth; after a pregnancy loss 2, 6 or 8 weeks from the 13th, 17th or 20th week. No work may be planned until the employee declares that she is willing; she can revoke at any time. To correct a date, void the period and record a new one, which needs a new declaration.",
+											)}
 							</p>
 						</div>
 					</>
@@ -300,11 +324,11 @@ function RecordWorkBanForm({
 				<form.Field name="startsOn">
 					{(field) => (
 						<div className="space-y-1.5">
-							<Label htmlFor="maternity-work-ban-starts">
+							<Label htmlFor="maternity-period-starts">
 								{t("settings.maternityProtection.form.startsOn", "First day")}
 							</Label>
 							<Input
-								id="maternity-work-ban-starts"
+								id="maternity-period-starts"
 								type="date"
 								required
 								value={field.state.value}
@@ -316,11 +340,11 @@ function RecordWorkBanForm({
 				<form.Field name="endsOn">
 					{(field) => (
 						<div className="space-y-1.5">
-							<Label htmlFor="maternity-work-ban-ends">
+							<Label htmlFor="maternity-period-ends">
 								{t("settings.maternityProtection.form.endsOn", "Last day")}
 							</Label>
 							<Input
-								id="maternity-work-ban-ends"
+								id="maternity-period-ends"
 								type="date"
 								required
 								value={field.state.value}

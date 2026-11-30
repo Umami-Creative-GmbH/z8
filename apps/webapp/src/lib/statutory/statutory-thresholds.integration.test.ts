@@ -117,6 +117,39 @@ describe("statutory threshold lookup (PostgreSQL)", () => {
 		);
 	});
 
+	it("seeds the maternity working-time baselines from the day the MuSchG took effect (#2117)", async () => {
+		const keys = [
+			"de_muschg_max_daily_minutes",
+			"de_muschg_max_daily_minor_minutes",
+			"de_muschg_max_14_day_minutes",
+			"de_muschg_max_14_day_minor_minutes",
+			"de_muschg_min_rest_minutes",
+			"de_arbzg_break_after_360_minutes",
+			"de_arbzg_break_after_540_minutes",
+		] as const;
+		const on = async (date: string) =>
+			Object.fromEntries(
+				await Promise.all(
+					keys.map(async (key) => [
+						key,
+						(await resolveStatutoryThreshold(db, key, date))?.value ?? null,
+					]),
+				),
+			);
+		const seeded = {
+			de_muschg_max_daily_minutes: 510,
+			de_muschg_max_daily_minor_minutes: 480,
+			de_muschg_max_14_day_minutes: 5400,
+			de_muschg_max_14_day_minor_minutes: 4800,
+			de_muschg_min_rest_minutes: 660,
+			de_arbzg_break_after_360_minutes: 30,
+			de_arbzg_break_after_540_minutes: 45,
+		};
+		expect(await on("2018-01-01")).toEqual(seeded);
+		expect(await on("2027-03-01")).toEqual(seeded);
+		expect(new Set(Object.values(await on("2017-12-31")))).toEqual(new Set([null]));
+	});
+
 	it("seeds every German statutory baseline the Milestone 2 monitors read", async () => {
 		const on = "2026-06-15";
 		const values = Object.fromEntries(

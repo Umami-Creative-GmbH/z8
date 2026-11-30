@@ -9,6 +9,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { apprenticeReleaseScopeOf } from "../apprenticeship/release-conflict-contributor";
 import type { StatutoryFinding } from "../finding";
 import { youthBreachScopeOf } from "../youth/youth-findings";
+import { maternityBreachScopeOf } from "../maternity/working-time-limits";
 import { deepensBreachedLimit } from "./evaluate";
 
 type Reader = Pick<DatabaseClient, "select">;
@@ -19,6 +20,7 @@ type Reader = Pick<DatabaseClient, "select">;
  *   week): its judged day or compliance week, whichever shift carries it;
  * - an apprentice release conflict: its release day, whichever shift conflicts and whichever rule
  *   it cites; work past a block week's training allowance: its compliance week;
+ * - a maternity working-time breach (#2117): its judged day, whichever work of it carries it;
  * - any other breach is about its own work (night, weekend, holiday work, breaks): that finding on
  *   its local day.
  */
@@ -29,6 +31,7 @@ export function breachScopeOf(
 	return (
 		youthBreachScopeOf(finding) ??
 		apprenticeReleaseScopeOf(finding) ??
+		maternityBreachScopeOf(finding) ??
 		JSON.stringify([finding.id, "day", finding.periodStart])
 	);
 }

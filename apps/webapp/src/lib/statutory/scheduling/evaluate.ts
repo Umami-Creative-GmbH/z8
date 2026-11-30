@@ -186,14 +186,20 @@ export async function addedStatutoryScheduleFindings(
 			)
 		).map((finding) => {
 			const projected = toStatutoryComplianceFinding(finding);
-			return [statutoryFindingChangeKey(projected), projected] as const;
+			return [
+				statutoryFindingChangeKey(projected),
+				isWorkRestrictionFinding(finding) ? finding : projected,
+			] as const;
 		}),
 	);
 	const proposed = await runContributors(reader, { ...request, proposedShifts }, contributors);
 	for (const finding of proposed) {
 		const projected = toStatutoryComplianceFinding(finding);
 		const before = baseline.get(statutoryFindingChangeKey(projected));
-		if (before && !deepensBreachedLimit(before, projected)) continue;
+		// A work restriction's projection names its limit only: whether the proposal deepens it is
+		// read from the finding itself, and only that it does is told.
+		const after = isWorkRestrictionFinding(finding) ? finding : projected;
+		if (before && !deepensBreachedLimit(before, after)) continue;
 		added.set(finding.employeeId, [...(added.get(finding.employeeId) ?? []), projected]);
 	}
 	return added;

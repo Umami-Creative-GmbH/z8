@@ -1,0 +1,478 @@
+import { Temporal } from "temporal-polyfill";
+import { describe, expect, it } from "vitest";
+import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+import {
+	type MaternityLimits,
+	plannedWorkMinutes,
+	workingTimeFindingsOf,
+} from "./working-time-limits";
+
+const ZONE = "Europe/Berlin";
+const LIMITS: MaternityLimits = {
+	maxDailyMinutes: 510,
+	maxDailyMinorMinutes: 480,
+	max14DayMinutes: 5400,
+	max14DayMinorMinutes: 4800,
+	minRestMinutes: 660,
+};
+/** A limits period around every date the tests use. */
+const ALWAYS = [{ id: "limits-1", startsOn: "2027-01-01", endsOn: "2027-12-31" }];
+const YEAR = { start: "2027-01-01", endExclusive: "2028-01-01" };
+
+const at = (local: string, zone = ZONE) =>
+	Temporal.PlainDateTime.from(local).toZonedDateTime(zone).toInstant();
+
+/** Work from one local time to another; all of it working time unless `workMinutes` says less. */
+function work(
+	ref: string,
+	from: string,
+	to: string,
+	options: Partial<YouthWorkInterval> = {},
+): YouthWorkInterval {
+	const start = at(from);
+	const end = at(to);
+	return {
+		ref,
+		start,
+		end,
+		workMinutes: start.until(end).total({ unit: "minutes" }),
+		recorded: false,
+		...options,
+	};
+}
+
+/** Work of `minutes` from 08:00 on `date`. */
+function day(ref: string, date: string, minutes: number, options: Partial<YouthWorkInterval> = {}) {
+	const start = at(`${date}T08:00`);
+	return {
+		ref,
+		start,
+		end: start.add({ minutes }),
+		workMinutes: minutes,
+		recorded: false,
+		...options,
+	} satisfies YouthWorkInterval;
+}
+
+function judge(
+	intervals: readonly YouthWorkInterval[],
+	options: Partial<Parameters<typeof workingTimeFindingsOf>[0]> = {},
+) {
+	return workingTimeFindingsOf({
+		organizationId: "org-1",
+		employeeId: "employee-1",
+		timezone: ZONE,
+		birthday: null,
+		periods: ALWAYS,
+		intervals,
+		limitsOn: () => LIMITS,
+		judged: YEAR,
+		...options,
+	});
+}
+
+const brief = (findings: ReturnType<typeof judge>) =>
+	findings.map((finding) => [
+		finding.kind,
+		finding.subjectKey,
+		finding.periodStart,
+		finding.summary.used?.value,
+		finding.summary.limit?.value,
+	]);
+
+describe("8.5 hours on a local day", () => {
+	it("allows 8 hours 30 minutes and refuses one minute more", () => {
+		expect(judge([day("shift:a", "2027-03-04", 510)])).toEqual([]);
+		const [finding, ...others] = judge([day("shift:a", "2027-03-04", 511)]);
+		expect(others).toEqual([]);
+		expect(finding).toMatchObject({
+			id: "muschg_daily_hours:employee-1:shift:a:2027-03-04",
+			organizationId: "org-1",
+			employeeId: "employee-1",
+			domain: "maternity_protection",
+			kind: "muschg_daily_hours",
+			severity: "critical",
+			subjectKey: "shift:a",
+			periodStart: "2027-03-04",
+			periodEnd: "2027-03-05",
+			legalReference: "§ 4 Abs. 1 MuSchG",
+			summary: {
+				tier: "exceeded",
+				used: { unit: "minutes", value: 511 },
+				limit: { unit: "minutes", value: 510 },
+			},
+			acknowledgementKind: null,
+			blocksPublication: true,
+		});
+	});
+
+	it("adds up the day's work and flags all of it, recorded work without blocking", () => {
+		const found = judge([
+			work("work:a", "2027-03-04T08:00", "2027-03-04T13:00", { recorded: true }),
+			work("shift:b", "2027-03-04T14:00", "2027-03-04T17:31"),
+		]);
+		expect(brief(found)).toEqual([
+			["muschg_daily_hours", "work:a", "2027-03-04", 511, 510],
+			["muschg_daily_hours", "shift:b", "2027-03-04", 511, 510],
+		]);
+		expect(found.map((finding) => finding.blocksPublication)).toEqual([false, true]);
+	});
+
+	it("counts work at the same time once", () => {
+		expect(
+			judge([
+				work("shift:a", "2027-03-04T08:00", "2027-03-04T14:00"),
+				work("shift:b", "2027-03-04T10:00", "2027-03-04T16:30"),
+			]),
+		).toEqual([]);
+	});
+
+	it("gives a running clock-in a finding that blocks nothing", () => {
+		const [finding] = judge([day("work:a", "2027-03-04", 511, { inProgress: true })]);
+		expect(finding.blocksPublication).toBe(false);
+	});
+
+	it("splits work across midnight into its local days", () => {
+		// 15:30–24:00 is exactly 8.5 hours, 15:29–24:00 one minute more; the night's rest is the next day's.
+		expect(judge([work("shift:a", "2027-03-04T15:30", "2027-03-05T06:00")])).toEqual([]);
+		expect(brief(judge([work("shift:a", "2027-03-04T15:29", "2027-03-05T06:00")]))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-04", 511, 510],
+		]);
+		expect(brief(judge([work("shift:a", "2027-03-04T18:00", "2027-03-05T08:31")]))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-05", 511, 510],
+		]);
+		// Both days at once are two findings with their own ids.
+		const both = judge([work("shift:a", "2027-03-04T15:00", "2027-03-05T09:00")]);
+		expect(brief(both)).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-04", 540, 510],
+			["muschg_daily_hours", "shift:a", "2027-03-05", 540, 510],
+		]);
+		expect(new Set(both.map((finding) => finding.id)).size).toBe(2);
+	});
+
+	it("takes a break of unknown position in the middle of the work", () => {
+		// 14:30–01:30 with 60 minutes of break, 19:30–20:30: 8.5 hours before midnight.
+		const shift = work("shift:a", "2027-03-04T14:30", "2027-03-05T01:30", { workMinutes: 600 });
+		expect(judge([shift])).toEqual([]);
+		const longer = work("shift:a", "2027-03-04T14:29", "2027-03-05T01:31", { workMinutes: 602 });
+		expect(brief(judge([longer]))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-04", 511, 510],
+		]);
+	});
+
+	it("counts the hours really worked on the days the clock changes", () => {
+		// 28 March 2027 skips an hour: 00:00–09:30 is 8.5 hours. 31 October repeats one: 00:00–07:30 is.
+		expect(judge([work("shift:a", "2027-03-28T00:00", "2027-03-28T09:30")])).toEqual([]);
+		expect(brief(judge([work("shift:a", "2027-03-28T00:00", "2027-03-28T09:31")]))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-28", 511, 510],
+		]);
+		expect(judge([work("shift:a", "2027-10-31T00:00", "2027-10-31T07:30")])).toEqual([]);
+		expect(brief(judge([work("shift:a", "2027-10-31T00:00", "2027-10-31T07:31")]))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-10-31", 511, 510],
+		]);
+	});
+
+	it("takes the days of the given zone", () => {
+		// 18:00–03:00 in Berlin is 12:00–21:00 in New York: one day there.
+		const night = [work("shift:a", "2027-01-14T18:00", "2027-01-15T03:00")];
+		expect(judge(night)).toEqual([]);
+		expect(brief(judge(night, { timezone: "America/New_York" }))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-01-14", 540, 510],
+		]);
+	});
+
+	it("limits the days of the period only, both edges included", () => {
+		const period = (startsOn: string, endsOn: string) => ({
+			periods: [{ id: "limits-1", startsOn, endsOn }],
+		});
+		const long = [day("shift:a", "2027-03-04", 540)];
+		expect(judge(long, period("2027-03-04", "2027-03-04"))).toHaveLength(1);
+		expect(judge(long, period("2027-03-05", "2027-03-31"))).toEqual([]);
+		expect(judge(long, period("2027-02-01", "2027-03-03"))).toEqual([]);
+		// A night shift into the first day: only its hours on that day are limited.
+		const night = [work("shift:a", "2027-03-04T14:00", "2027-03-05T06:00")];
+		expect(judge(night, period("2027-03-05", "2027-03-31"))).toEqual([]);
+		expect(judge(long, { periods: [] })).toEqual([]);
+	});
+
+	it("judges nothing on a day without baselines", () => {
+		expect(judge([day("shift:a", "2027-03-04", 540)], { limitsOn: () => null })).toEqual([]);
+	});
+});
+
+describe("90 hours in any 14 consecutive days", () => {
+	const date = (offset: number) =>
+		Temporal.PlainDate.from("2027-03-01").add({ days: offset }).toString();
+	/** Minutes on consecutive days from Monday 1 March 2027. */
+	const days = (...minutes: number[]) =>
+		minutes.flatMap((worked, offset) =>
+			worked > 0 ? [day(`shift:${offset}`, date(offset), worked)] : [],
+		);
+	const fortnight = [...Array<number>(10).fill(510), 300, 0, 0, 0];
+
+	it("allows 90 hours and refuses one minute more, Sundays included", () => {
+		expect(judge(days(...fortnight))).toEqual([]);
+		// The extra minute is worked on a Sunday, the fourteenth day.
+		const found = judge(days(...fortnight.slice(0, 13), 1));
+		expect(brief(found)).toEqual([["muschg_14_day_hours", "shift:13", "2027-03-14", 5401, 5400]]);
+		expect(found[0]).toMatchObject({
+			legalReference: "§ 4 Abs. 1 MuSchG",
+			blocksPublication: true,
+			periodEnd: "2027-03-15",
+		});
+	});
+
+	it("starts a window on any day: the fifteenth day frees the first", () => {
+		// Day 15 replaces day 1 (510 minutes): 510 more fit, 511 do not (and break the day as well).
+		expect(judge(days(...fortnight, 510))).toEqual([]);
+		expect(brief(judge(days(...fortnight.slice(0, 11), 10, 0, 0, 501)))).toEqual([
+			["muschg_14_day_hours", "shift:11", "2027-03-12", 5410, 5400],
+			["muschg_14_day_hours", "shift:14", "2027-03-15", 5401, 5400],
+		]);
+	});
+
+	it("finds a window that starts in the middle of a week though each pair of weeks is within it", () => {
+		// Weeks 1+2 and 3+4 hold about 45 h each, weeks 2+3 hold 90 h and one minute.
+		const none = [0, 0, 0, 0, 0, 0, 0];
+		const busy = [510, 510, 510, 510, 510, 150, 0];
+		expect(judge(days(...none, ...busy, ...busy, ...none))).toEqual([]);
+		const found = judge(days(...none, ...busy, 510, 510, 510, 510, 510, 151, 0));
+		expect(brief(found)).toEqual([["muschg_14_day_hours", "shift:19", "2027-03-20", 5401, 5400]]);
+	});
+
+	it("splits a night shift at the window's edge", () => {
+		// Two hours before midnight of the day before the window, 300 inside it.
+		const night = work("shift:n", "2027-02-28T22:00", "2027-03-01T05:00");
+		const rest = days(0, ...Array<number>(9).fill(510), 0, 0, 0, 510);
+		expect(judge([night, ...rest])).toEqual([]);
+		expect(
+			brief(judge([{ ...night, end: at("2027-03-01T05:01"), workMinutes: 421 }, ...rest])),
+		).toEqual([["muschg_14_day_hours", "shift:13", "2027-03-14", 5401, 5400]]);
+	});
+
+	it("counts the repeated hour of a clock change", () => {
+		const before = Array.from({ length: 10 }, (_, offset) =>
+			day(`shift:${offset}`, `2027-10-${18 + offset}`, 510),
+		);
+		// 00:00–04:00 on 31 October is five hours.
+		const night = (to: string) => work("shift:n", "2027-10-31T00:00", to);
+		expect(judge([...before, night("2027-10-31T04:00")])).toEqual([]);
+		expect(brief(judge([...before, night("2027-10-31T04:01")]))).toEqual([
+			["muschg_14_day_hours", "shift:n", "2027-10-31", 5401, 5400],
+		]);
+	});
+
+	it("counts work before the period, and judges no day after it", () => {
+		const schedule = days(...fortnight.slice(0, 13), 1);
+		const period = (startsOn: string, endsOn: string) => ({
+			periods: [{ id: "limits-1", startsOn, endsOn }],
+		});
+		// Protected on the fourteenth day alone: the thirteen days before count toward it.
+		expect(brief(judge(schedule, period("2027-03-14", "2027-03-31")))).toEqual([
+			["muschg_14_day_hours", "shift:13", "2027-03-14", 5401, 5400],
+		]);
+		// Protected until the day before: what is worked afterwards is not limited.
+		expect(judge(schedule, period("2027-03-01", "2027-03-13"))).toEqual([]);
+	});
+
+	it("reports a later day for work on a judged day that adds to its window", () => {
+		const schedule = days(...fortnight.slice(0, 13), 1);
+		const judged = (start: string, endExclusive: string) =>
+			judge(schedule, { judged: { start, endExclusive } }).length;
+		expect(judged("2027-03-01", "2027-03-02")).toBe(1);
+		expect(judged("2027-03-14", "2027-03-15")).toBe(1);
+		// No work on the judged days, or not in the window.
+		expect(judged("2027-03-12", "2027-03-14")).toBe(0);
+		expect(judged("2027-02-01", "2027-03-01")).toBe(0);
+		expect(judged("2027-03-15", "2027-04-01")).toBe(0);
+	});
+});
+
+describe("11 hours of uninterrupted rest", () => {
+	const late = work("shift:a", "2027-03-04T13:00", "2027-03-04T20:00");
+
+	it("allows 11 hours and refuses one minute less", () => {
+		expect(judge([late, work("shift:b", "2027-03-05T07:00", "2027-03-05T12:00")])).toEqual([]);
+		const [finding, ...others] = judge([
+			late,
+			work("shift:b", "2027-03-05T06:59", "2027-03-05T12:00"),
+		]);
+		expect(others).toEqual([]);
+		expect(finding).toMatchObject({
+			kind: "muschg_rest",
+			subjectKey: "shift:b",
+			periodStart: "2027-03-05",
+			legalReference: "§ 4 Abs. 2 MuSchG",
+			summary: {
+				used: { unit: "minutes", value: 659 },
+				limit: { unit: "minutes", value: 660 },
+				limitDirection: "floor",
+			},
+			acknowledgementKind: null,
+			blocksPublication: true,
+		});
+	});
+
+	it("is interrupted by work in between, however short", () => {
+		const found = judge([
+			late,
+			work("shift:b", "2027-03-05T07:00", "2027-03-05T07:15"),
+			work("shift:c", "2027-03-05T18:00", "2027-03-05T21:00"),
+			work("shift:d", "2027-03-06T10:00", "2027-03-06T12:00"),
+		]);
+		// 07:00 to 21:00 cannot be one working day: it would leave no 11 hours within 24.
+		expect(brief(found)).toEqual([["muschg_rest", "shift:c", "2027-03-05", 645, 660]]);
+	});
+
+	it("starts after the night shift that ends last", () => {
+		expect(
+			brief(
+				judge([
+					work("shift:a", "2027-03-04T19:00", "2027-03-05T02:00"),
+					work("shift:b", "2027-03-05T12:59", "2027-03-05T18:00"),
+				]),
+			),
+		).toEqual([["muschg_rest", "shift:b", "2027-03-05", 659, 660]]);
+		// A short shift inside a longer one does not end the day earlier.
+		expect(
+			brief(
+				judge([
+					work("shift:a", "2027-03-04T14:00", "2027-03-04T22:00"),
+					work("shift:b", "2027-03-04T15:00", "2027-03-04T16:00"),
+					work("shift:c", "2027-03-05T08:00", "2027-03-05T12:00"),
+				]),
+			),
+		).toEqual([["muschg_rest", "shift:c", "2027-03-05", 600, 660]]);
+	});
+
+	it("is not the break between the parts of a working day", () => {
+		expect(
+			judge([
+				work("shift:a", "2027-03-04T08:00", "2027-03-04T12:00"),
+				work("shift:b", "2027-03-04T17:00", "2027-03-04T21:00"),
+				work("shift:c", "2027-03-05T08:00", "2027-03-05T12:00"),
+			]),
+		).toEqual([]);
+		// A working day of more than 13 hours from first start to last end leaves no 11 within 24.
+		expect(
+			brief(
+				judge([
+					work("shift:a", "2027-03-04T08:00", "2027-03-04T12:00"),
+					work("shift:b", "2027-03-04T17:00", "2027-03-04T21:01"),
+				]),
+			),
+		).toEqual([["muschg_rest", "shift:b", "2027-03-04", 300, 660]]);
+	});
+
+	it("is not the break of one night shift worked in pieces around midnight", () => {
+		const plannedShift = {
+			ref: "shift:n",
+			start: at("2027-03-04T21:00"),
+			end: at("2027-03-05T04:00"),
+		};
+		const pieces = [
+			work("work:a", "2027-03-04T21:00", "2027-03-04T23:30", { recorded: true, plannedShift }),
+			work("work:b", "2027-03-05T00:15", "2027-03-05T04:00", { recorded: true, plannedShift }),
+		];
+		expect(judge(pieces)).toEqual([]);
+		// Recorded across midnight without a gap is one piece of work.
+		expect(
+			judge([
+				work("work:a", "2027-03-04T21:00", "2027-03-05T00:00", { recorded: true }),
+				work("work:b", "2027-03-05T00:00", "2027-03-05T04:00", { recorded: true }),
+			]),
+		).toEqual([]);
+		// Two planned shifts that meet at midnight have no rest between them.
+		expect(
+			brief(
+				judge([
+					work("shift:a", "2027-03-04T18:00", "2027-03-05T00:00"),
+					work("shift:b", "2027-03-05T00:00", "2027-03-05T06:00"),
+				]),
+			),
+		).toEqual([["muschg_rest", "shift:b", "2027-03-05", 0, 660]]);
+	});
+
+	it("is measured in real hours when the clock changes", () => {
+		// The night to 28 March 2027 is an hour short, the one to 31 October an hour long.
+		const overnight = (evening: string, morning: string) =>
+			judge([
+				work("shift:a", `${evening}T14:00`, `${evening}T21:00`),
+				work("shift:b", morning, `${morning.slice(0, 10)}T12:00`),
+			]);
+		expect(overnight("2027-03-27", "2027-03-28T09:00")).toEqual([]);
+		expect(brief(overnight("2027-03-27", "2027-03-28T08:59"))).toEqual([
+			["muschg_rest", "shift:b", "2027-03-28", 659, 660],
+		]);
+		expect(overnight("2027-10-30", "2027-10-31T07:00")).toEqual([]);
+		expect(brief(overnight("2027-10-30", "2027-10-31T06:59"))).toEqual([
+			["muschg_rest", "shift:b", "2027-10-31", 659, 660],
+		]);
+	});
+
+	it("is owed when the work before or after it is on a day of the period", () => {
+		const schedule = [late, work("shift:b", "2027-03-05T06:00", "2027-03-05T12:00")];
+		const found = (startsOn: string, endsOn: string) =>
+			judge(schedule, { periods: [{ id: "limits-1", startsOn, endsOn }] }).length;
+		expect(found("2027-03-05", "2027-03-31")).toBe(1);
+		expect(found("2027-02-01", "2027-03-04")).toBe(1);
+		expect(found("2027-03-06", "2027-03-31")).toBe(0);
+		expect(found("2027-02-01", "2027-03-03")).toBe(0);
+	});
+
+	it("is reported for a judged day on either side of it", () => {
+		const schedule = [late, work("shift:b", "2027-03-05T06:00", "2027-03-05T12:00")];
+		const found = (start: string, endExclusive: string) =>
+			judge(schedule, { judged: { start, endExclusive } }).length;
+		expect(found("2027-03-04", "2027-03-05")).toBe(1);
+		expect(found("2027-03-05", "2027-03-06")).toBe(1);
+		expect(found("2027-03-06", "2027-03-07")).toBe(0);
+	});
+});
+
+describe("under 18", () => {
+	const minor = { birthday: Temporal.PlainDate.from("2010-01-01") };
+
+	it("limits a day to 8 hours", () => {
+		expect(judge([day("shift:a", "2027-03-04", 480)], minor)).toEqual([]);
+		expect(brief(judge([day("shift:a", "2027-03-04", 481)], minor))).toEqual([
+			["muschg_daily_hours", "shift:a", "2027-03-04", 481, 480],
+		]);
+	});
+
+	it("limits 14 consecutive days to 80 hours", () => {
+		const ten = Array.from({ length: 10 }, (_, offset) =>
+			day(`shift:${offset}`, `2027-03-${String(offset + 1).padStart(2, "0")}`, 480),
+		);
+		expect(judge(ten, minor)).toEqual([]);
+		expect(brief(judge([...ten, day("shift:x", "2027-03-12", 1)], minor))).toEqual([
+			["muschg_14_day_hours", "shift:x", "2027-03-12", 4801, 4800],
+		]);
+	});
+
+	it("ends with the 18th birthday", () => {
+		const turning = { birthday: Temporal.PlainDate.from("2009-03-04") };
+		expect(judge([day("shift:a", "2027-03-03", 490)], turning)).toHaveLength(1);
+		expect(judge([day("shift:a", "2027-03-04", 490)], turning)).toEqual([]);
+	});
+});
+
+describe("the fingerprint", () => {
+	it("changes with the work judged and not with the rest of the schedule", () => {
+		const of = (...intervals: YouthWorkInterval[]) => judge(intervals)[0]?.inputFingerprint;
+		const base = of(day("shift:a", "2027-03-04", 540));
+		expect(of(day("shift:a", "2027-03-04", 540), day("shift:z", "2027-06-04", 60))).toBe(base);
+		expect(of(day("shift:a", "2027-03-04", 541))).not.toBe(base);
+	});
+});
+
+describe("planned working minutes", () => {
+	it("assumes the minimum break of § 4 ArbZG is taken", () => {
+		const breaks = { after360Minutes: 30, after540Minutes: 45 };
+		const planned = (gross: number) => plannedWorkMinutes(gross, breaks);
+		expect([360, 375, 390, 391, 540, 541, 570, 580, 585, 586].map(planned)).toEqual([
+			360, 360, 360, 361, 510, 511, 540, 540, 540, 541,
+		]);
+		expect(plannedWorkMinutes(540, null)).toBe(540);
+	});
+});

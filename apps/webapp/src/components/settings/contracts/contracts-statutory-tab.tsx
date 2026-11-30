@@ -230,6 +230,35 @@ function thresholdLabel(key: StatutoryThresholdKey, t: Translate): string {
 			return t("settings.contracts.statutory.key.youthNightStart", "Night rest starts");
 		case "de_jarbschg_night_end":
 			return t("settings.contracts.statutory.key.youthNightEnd", "Night rest ends");
+		case "de_muschg_max_daily_minutes":
+			return t("settings.contracts.statutory.key.maternityDaily", "Daily working time");
+		case "de_muschg_max_daily_minor_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityDailyMinor",
+				"Daily working time under 18",
+			);
+		case "de_muschg_max_14_day_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternity14Days",
+				"Working time in 14 consecutive days",
+			);
+		case "de_muschg_max_14_day_minor_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternity14DaysMinor",
+				"Working time in 14 consecutive days under 18",
+			);
+		case "de_muschg_min_rest_minutes":
+			return t("settings.contracts.statutory.key.maternityRest", "Minimum uninterrupted rest");
+		case "de_arbzg_break_after_360_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityBreak360",
+				"Break assumed in planned shifts of more than 6 up to 9 hours of work",
+			);
+		case "de_arbzg_break_after_540_minutes":
+			return t(
+				"settings.contracts.statutory.key.maternityBreak540",
+				"Break assumed in planned shifts of more than 9 hours of work",
+			);
 	}
 }
 

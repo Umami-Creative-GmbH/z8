@@ -14,7 +14,7 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { youthSeed } from "../youth/testing/youth-seed";
-import { recordMaternityWorkBan } from "./protection-records";
+import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
 import { recordOwnWillingness } from "./willingness-events";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -97,6 +97,7 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		const { work, warnings } = await clockOut(employee, "2027-03-04", "09:00", 150);
 		expect(warnings).toContainEqual({
 			type: "work_restriction",
+			restriction: "no_work",
 			message:
 				"This work conflicts with a work restriction: no work may be planned in this period.",
 			actualValue: 150,
@@ -155,6 +156,7 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		const warned = [
 			{
 				type: "work_restriction",
+				restriction: "no_work",
 				message:
 					"This work conflicts with a work restriction: no work may be planned in this period.",
 				actualValue: 120,
@@ -170,5 +172,126 @@ describe("maternity work-ban periods at clock-out (PostgreSQL)", () => {
 		expect(await restrictions("2027-03-06")).toEqual(warned);
 		expect(await restrictions("2027-03-05")).toEqual([]);
 		expect(await restrictions("2027-03-07")).toEqual(warned);
+	});
+
+	describe("a limits period (#2117)", () => {
+		const limited = async (label: string, options: { birthday?: string } = {}) => {
+			const employee = await fx.employee(org, label, options);
+			await recordMaternityLimitsPeriod(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				startsOn: "2027-02-01",
+				endsOn: "2027-04-20",
+			});
+			return employee;
+		};
+		const day = (offset: number) => `2027-03-${String(offset).padStart(2, "0")}`;
+		/** Clocks out and returns the restriction warnings; the work is recorded whatever they say. */
+		const warned = async (who: FixtureEmployee, date: string, time: string, minutes: number) => {
+			const { work, warnings } = await clockOut(who, date, time, minutes);
+			const { rows } = await admin.query("select id from work_period where id = $1", [work.id]);
+			expect(rows).toHaveLength(1);
+			expect(JSON.stringify(warnings)).not.toMatch(REVEALING);
+			return warnings
+				.filter((warning) => warning.type === "work_restriction")
+				.map((warning) => [warning.restriction, warning.limitValue, warning.message]);
+		};
+		const DAILY = [
+			"max_daily_hours",
+			510,
+			"This work conflicts with a work restriction: at most 8.5 hours on a day.",
+		];
+		const REST = [
+			"min_rest",
+			660,
+			"This work conflicts with a work restriction: at least 11 hours of uninterrupted rest.",
+		];
+		const FORTNIGHT = [
+			"max_14_day_hours",
+			5400,
+			"This work conflicts with a work restriction: at most 90 hours in 14 consecutive days.",
+		];
+
+		it("warns one minute past 8.5 hours on a day, by the recorded minutes", async () => {
+			const employee = await limited("daily");
+			expect(await warned(employee, day(1), "08:00", 510)).toEqual([]);
+			expect(await warned(employee, day(2), "08:00", 511)).toEqual([DAILY]);
+			// In two pieces: the second one breaks it.
+			expect(await warned(employee, day(3), "08:00", 240)).toEqual([]);
+			expect(await warned(employee, day(3), "13:00", 271)).toEqual([DAILY]);
+		});
+
+		it("gives each local day of a night shift its own minutes", async () => {
+			const employee = await limited("night");
+			// 18:00 to 04:00: six hours and four.
+			expect(await warned(employee, day(1), "18:00", 600)).toEqual([]);
+			// 15:29 to 24:00 is 8 hours 31 minutes.
+			expect(await warned(employee, day(4), "15:29", 600)).toEqual([DAILY]);
+			// The skipped hour of 28 March is not worked.
+			expect(await warned(employee, day(28), "00:00", 510)).toEqual([]);
+		});
+
+		it("warns one minute past 90 hours in the 14 days up to the work, whatever is planned", async () => {
+			const employee = await limited("fortnight");
+			const seedDays = [1, 2, 3, 4, 5, 8, 9, 10, 11, 12];
+			for (const date of seedDays) await seed.work(org, employee, day(date), "08:00", 510);
+			const subareaId = await seed.subarea(org, owner);
+			await seed.shift(org, employee, {
+				subareaId,
+				creatorUserId: owner.userId,
+				date: day(15),
+				startTime: "08:00",
+				endTime: "16:00",
+				status: "published",
+			});
+			expect(await warned(employee, day(14), "08:00", 300)).toEqual([]);
+			expect(await warned(employee, day(14), "14:00", 1)).toEqual([FORTNIGHT]);
+			// 1 March left the window: 8.5 hours fit again, less the minute.
+			expect(await warned(employee, day(15), "08:00", 509)).toEqual([]);
+		});
+
+		it("warns about less than 11 hours since the last work, also after the period's last day", async () => {
+			const employee = await limited("rest");
+			await seed.work(org, employee, day(1), "14:00", 360);
+			expect(await warned(employee, day(2), "06:59", 60)).toEqual([REST]);
+			await seed.work(org, employee, day(3), "14:00", 360);
+			expect(await warned(employee, day(4), "07:00", 60)).toEqual([]);
+			await seed.work(org, employee, "2027-04-20", "14:00", 360);
+			expect(await warned(employee, "2027-04-21", "06:59", 60)).toEqual([REST]);
+		});
+
+		it("does not take a break for a rest", async () => {
+			const employee = await limited("break");
+			await seed.work(org, employee, day(1), "08:00", 240);
+			expect(await warned(employee, day(1), "12:30", 240)).toEqual([]);
+		});
+
+		it("holds a minor to 8 hours and 80, and gives each broken limit its own warning", async () => {
+			const employee = await limited("minor", { birthday: "2010-06-01" });
+			expect(await warned(employee, day(1), "08:00", 480)).toEqual([]);
+			const over = await warned(employee, day(2), "08:00", 481);
+			expect(over.map(([restriction, limit]) => [restriction, limit])).toEqual([
+				["max_daily_hours", 480],
+			]);
+			for (const date of [3, 4, 5, 6, 8, 9, 10]) {
+				await seed.work(org, employee, day(date), "08:00", 480);
+			}
+			// 72 hours and a minute so far; the next full day ends at 80 hours and a minute.
+			const fortnight = await warned(employee, day(11), "08:00", 480);
+			expect(fortnight.map(([restriction, limit]) => [restriction, limit])).toEqual([
+				["max_14_day_hours", 4800],
+			]);
+		});
+
+		it("warns nobody outside the period or after the record is voided", async () => {
+			const employee = await limited("outside");
+			expect(await warned(employee, "2027-04-22", "08:00", 600)).toEqual([]);
+			await admin.query(
+				"update employee_maternity_protection set voided_at = now(), voided_by = $2 where employee_id = $1",
+				[employee.employeeId, owner.userId],
+			);
+			expect(await warned(employee, day(2), "08:00", 600)).toEqual([]);
+		});
 	});
 });

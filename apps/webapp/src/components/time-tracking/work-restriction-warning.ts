@@ -1,0 +1,44 @@
+import type { useTranslate } from "@tolgee/react";
+import type { ComplianceWarning } from "@/lib/effect/services/work-policy.service";
+
+type Translate = ReturnType<typeof useTranslate>["t"];
+
+/**
+ * A neutral clock-out warning (#2115, #2117): that the work conflicts with a work restriction, and
+ * the operative limit. Never the law or the reason.
+ */
+export function workRestrictionWarningMessage(
+	warning: Pick<ComplianceWarning, "restriction" | "limitValue">,
+	t: Translate,
+	locale: string,
+): string {
+	const hours = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+		warning.limitValue / 60,
+	);
+	switch (warning.restriction) {
+		case "max_daily_hours":
+			return t(
+				"timeTracking.compliance.workRestrictionMaxDailyHours",
+				"This work conflicts with a work restriction: at most {hours} hours on a day.",
+				{ hours },
+			);
+		case "max_14_day_hours":
+			return t(
+				"timeTracking.compliance.workRestrictionMax14DayHours",
+				"This work conflicts with a work restriction: at most {hours} hours in 14 consecutive days.",
+				{ hours },
+			);
+		case "min_rest":
+			return t(
+				"timeTracking.compliance.workRestrictionMinRest",
+				"This work conflicts with a work restriction: at least {hours} hours of uninterrupted rest.",
+				{ hours },
+			);
+		case "no_work":
+		case undefined:
+			return t(
+				"timeTracking.compliance.workRestriction",
+				"This work conflicts with a work restriction: no work may be planned in this period.",
+			);
+	}
+}

@@ -22,6 +22,7 @@ import { useClockVehicleUse } from "./clock-vehicle-use";
 import { warnVehicleUseLeftOut } from "./clock-vehicle-use-notice";
 import { showSavedClockToast } from "./saved-clock-toast";
 import { useQuickBreakHandler } from "./use-quick-break-handler";
+import { workRestrictionWarningMessage } from "./work-restriction-warning";
 
 interface ActiveWorkPeriodData {
 	id: string;
@@ -208,9 +209,10 @@ export function useClockInOutWidget(initialWorkPeriod: ActiveWorkPeriodData | nu
 					if (warning.type === "work_restriction") {
 						// Neutral by design (#2115): never names why the work is restricted.
 						toast.warning(t("timeTracking.compliance.violation", "Compliance Violation"), {
-							description: t(
-								"timeTracking.compliance.workRestriction",
-								"This work conflicts with a work restriction: no work may be planned in this period.",
+							description: workRestrictionWarningMessage(
+								warning,
+								t,
+								document.documentElement.lang || "en",
 							),
 							duration: 8000,
 							icon: <IconAlertTriangle className="size-5 text-orange-500" />,

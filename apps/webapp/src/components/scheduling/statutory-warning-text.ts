@@ -45,13 +45,35 @@ export function statutoryDomainLabel(domain: StatutoryComplianceDomain, t: Trans
 function workRestrictionWarningText(
 	finding: StatutoryComplianceFinding,
 	t: Translate,
+	locale: string,
 ): string | null {
 	if (finding.domain !== "work_restriction") return null;
+	const hours = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+		(finding.summary.limit?.value ?? 0) / 60,
+	);
 	switch (finding.restriction) {
 		case "no_work":
 			return t(
 				"scheduling:scheduling.statutory.workRestriction.noWork",
 				"Conflicts with a work restriction: no work may be planned in this period",
+			);
+		case "max_daily_hours":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.maxDailyHours",
+				"Conflicts with a work restriction: at most {hours} hours on a day",
+				{ hours },
+			);
+		case "max_14_day_hours":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.max14DayHours",
+				"Conflicts with a work restriction: at most {hours} hours in 14 consecutive days",
+				{ hours },
+			);
+		case "min_rest":
+			return t(
+				"scheduling:scheduling.statutory.workRestriction.minRest",
+				"Conflicts with a work restriction: at least {hours} hours of uninterrupted rest",
+				{ hours },
 			);
 		default:
 			return t(
@@ -76,7 +98,7 @@ export function statutoryWarningText(
 	options: { readonly dayShownBeside?: boolean } = {},
 ): string {
 	const specific =
-		workRestrictionWarningText(finding, t) ?? // #2115
+		workRestrictionWarningText(finding, t, locale) ?? // #2115
 		minijobWarningText(finding, t) ?? // #1989
 		shortTermWarningText(finding, t) ?? // #1990
 		workingStudentWarningText(finding, t) ?? // #1991

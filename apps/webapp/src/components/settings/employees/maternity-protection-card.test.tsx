@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 	attestWillingnessAction: vi.fn(),
 	listMaternityProtectionRecordsAction: vi.fn(),
 	listOwnMaternityProtectionRecordsAction: vi.fn(),
+	recordMaternityLimitsPeriodAction: vi.fn(),
 	recordMaternityWorkBanAction: vi.fn(),
 	recordOwnWillingnessAction: vi.fn(),
 	voidMaternityProtectionRecordAction: vi.fn(),
@@ -431,5 +432,30 @@ describe("MaternityProtectionCard, willingness (#2116)", () => {
 				endsOn: "2027-04-20",
 			}),
 		);
+	});
+});
+
+describe("MaternityProtectionCard, limits period (#2117)", () => {
+	it("lets an org admin record one with both dates", async () => {
+		mocks.listMaternityProtectionRecordsAction.mockResolvedValue({ success: true, data: [] });
+		mocks.recordMaternityLimitsPeriodAction.mockResolvedValue({ success: true, data: { id: "r" } });
+		renderCard("employee");
+
+		fireEvent.click(await screen.findByRole("radio", { name: /Working-time limits/ }));
+		expect(screen.getByText(/90 hours in any 14 consecutive days/)).toBeTruthy();
+		const first = screen.getByLabelText<HTMLInputElement>("First day");
+		const last = screen.getByLabelText<HTMLInputElement>("Last day");
+		expect(first.required && last.required).toBe(true);
+		fireEvent.change(first, { target: { value: "2027-03-10" } });
+		fireEvent.change(last, { target: { value: "2027-09-05" } });
+		fireEvent.click(screen.getByRole("button", { name: "Record period" }));
+		await waitFor(() =>
+			expect(mocks.recordMaternityLimitsPeriodAction).toHaveBeenCalledWith({
+				employeeId: "employee-a",
+				startsOn: "2027-03-10",
+				endsOn: "2027-09-05",
+			}),
+		);
+		expect(mocks.recordMaternityWorkBanAction).not.toHaveBeenCalled();
 	});
 });

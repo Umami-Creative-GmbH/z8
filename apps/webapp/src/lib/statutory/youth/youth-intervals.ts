@@ -61,19 +61,23 @@ export function plannedYouthInterval(
 	bounds: { readonly start: Instant; readonly end: Instant },
 	limits: JarbschgLimits | null,
 ): YouthWorkInterval {
-	const gross = minutesBetween(bounds.start, bounds.end);
 	return {
 		ref,
 		start: bounds.start,
 		end: bounds.end,
-		workMinutes: limits
-			? plannedShiftWorkMinutes(gross, {
-					first: limits.breakAfter270Minutes,
-					second: limits.breakAfter360Minutes,
-				})
-			: gross,
+		workMinutes: plannedYouthMinutes(minutesBetween(bounds.start, bounds.end), limits),
 		recorded: false,
 	};
+}
+
+/** The work in `gross` planned minutes of a minor, the minimum youth break taken. */
+export function plannedYouthMinutes(gross: number, limits: JarbschgLimits | null): number {
+	return limits
+		? plannedShiftWorkMinutes(gross, {
+				first: limits.breakAfter270Minutes,
+				second: limits.breakAfter360Minutes,
+			})
+		: gross;
 }
 
 /** Completed work as recorded youth work. */
@@ -143,11 +147,12 @@ function restOfShiftMinutes(
 	shift: { readonly start: Instant; readonly end: Instant },
 	restStart: Instant,
 	pieces: readonly { readonly start: Instant; readonly end: Instant }[],
-	limits: JarbschgLimits | null,
+	plannedMinutes: PlannedWorkMinutes,
+	day: PlainDate,
 	restEnd: Instant = shift.end,
 ): number {
-	const owedBreak =
-		minutesBetween(shift.start, shift.end) - plannedYouthInterval("", shift, limits).workMinutes;
+	const gross = minutesBetween(shift.start, shift.end);
+	const owedBreak = gross - plannedMinutes(gross, day);
 	const workedBefore = pieces.reduce(
 		(total, piece) =>
 			total + minutesBetween(later(piece.start, shift.start), earlier(piece.end, restStart)),
@@ -157,22 +162,49 @@ function restOfShiftMinutes(
 	return Math.max(0, minutesBetween(restStart, restEnd) - Math.max(0, owedBreak - breakTaken));
 }
 
+/** The working minutes of `grossMinutes` planned on `day`: less the breaks assumed to be taken. */
+export type PlannedWorkMinutes = (grossMinutes: number, day: PlainDate) => number;
+
+/** `workIntervalsOf` with the minimum youth break (§ 11 JArbSchG) assumed in planned work. */
+export function youthIntervalsOf(
+	input: Omit<Parameters<typeof workIntervalsOf>[0], "plannedMinutes"> & {
+		readonly limitsOn: LimitsOn;
+	},
+): YouthWorkInterval[] {
+	const { limitsOn, ...rest } = input;
+	return workIntervalsOf({
+		...rest,
+		plannedMinutes: (gross, day) => plannedYouthMinutes(gross, limitsOn(day)),
+	});
+}
+
 /**
  * One employee's work to judge, as of `now`. With `withoutRunningGrowth`, open clock-ins count
  * only what does not grow with the clock: one without a shift not at all, one within its shift up
  * to the shift's end, not past it. The planner's publish acknowledgement judges breach depth by
  * that view (`StatutoryFinding.stableDepth`).
  */
-export function youthIntervalsOf(input: {
+export function workIntervalsOf(input: {
 	readonly work: readonly YouthWorkRecord[];
 	readonly shifts: readonly YouthShiftRecord[];
 	readonly now: Instant;
 	readonly timezone: string;
-	readonly limitsOn: LimitsOn;
+	/** The work in planned time: shifts carry wall times only. */
+	readonly plannedMinutes: PlannedWorkMinutes;
 	readonly withoutRunningGrowth?: boolean;
 }): YouthWorkInterval[] {
 	const intervals: YouthWorkInterval[] = [];
-	const limitsAt = (instant: Instant) => input.limitsOn(plainDateAt(instant, input.timezone));
+	const planned = (
+		ref: string,
+		bounds: { readonly start: Instant; readonly end: Instant },
+		day: PlainDate,
+	) => ({
+		ref,
+		start: bounds.start,
+		end: bounds.end,
+		workMinutes: input.plannedMinutes(minutesBetween(bounds.start, bounds.end), day),
+		recorded: false,
+	});
 	/** Per shift id: whether open work belongs to it, and its completed work. */
 	const worked = new Map<
 		string,
@@ -210,10 +242,10 @@ export function youthIntervalsOf(input: {
 		if (!shift && input.withoutRunningGrowth) continue;
 		if (!shift) {
 			intervals.push({
-				...plannedYouthInterval(
+				...planned(
 					ref,
 					{ start: record.start, end: later(input.now, record.start) },
-					limitsAt(record.start),
+					plainDateAt(record.start, input.timezone),
 				),
 				inProgress: true,
 			});
@@ -234,7 +266,8 @@ export function youthIntervalsOf(input: {
 				shift,
 				record.start,
 				state.pieces,
-				input.limitsOn(shift.date),
+				input.plannedMinutes,
+				shift.date,
 				end,
 			),
 			recorded: false,
@@ -249,9 +282,8 @@ export function youthIntervalsOf(input: {
 		const state = worked.get(shift.id);
 		if (state?.open) continue;
 		const ref = `shift:${shift.id}`;
-		const limits = input.limitsOn(shift.date);
 		if (!state) {
-			intervals.push(plannedYouthInterval(ref, shift, limits));
+			intervals.push(planned(ref, shift, shift.date));
 			continue;
 		}
 		// Completed work ended before the shift does: the rest of the shift is still planned.
@@ -261,7 +293,13 @@ export function youthIntervalsOf(input: {
 				ref,
 				start: restStart,
 				end: shift.end,
-				workMinutes: restOfShiftMinutes(shift, restStart, state.pieces, limits),
+				workMinutes: restOfShiftMinutes(
+					shift,
+					restStart,
+					state.pieces,
+					input.plannedMinutes,
+					shift.date,
+				),
 				recorded: false,
 				plannedShift: plannedShiftOf(ref, shift),
 			});

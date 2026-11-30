@@ -53,6 +53,34 @@ describe("the neutral work-restriction projection", () => {
 		expect(JSON.stringify(projected)).not.toMatch(REVEALING);
 	});
 
+	it.each([
+		["muschg_daily_hours", "max_daily_hours", 510],
+		["muschg_14_day_hours", "max_14_day_hours", 5400],
+		["muschg_rest", "min_rest", 660],
+	])("projects %s as the limit alone (#2117)", (kind, restriction, value) => {
+		const projected = toStatutoryComplianceFinding({
+			...banFinding,
+			id: `${kind}:employee-1:shift:a:2027-03-15`,
+			kind,
+			legalReference: "§ 4 MuSchG",
+			summary: {
+				tier: "exceeded",
+				used: { unit: "minutes", value: 1234 },
+				limit: { unit: "minutes", value },
+			},
+		});
+		expect(projected).toMatchObject({
+			findingId: `work_restriction:${restriction}:employee-1:shift:a:2027-03-15`,
+			statutoryKind: "work_restriction",
+			restriction,
+			legalReference: "",
+			summary: { limit: { unit: "minutes", value } },
+			acknowledgementStatus: null,
+		});
+		expect(JSON.stringify(projected)).not.toMatch(REVEALING);
+		expect(JSON.stringify(projected)).not.toContain("1234");
+	});
+
 	it("refuses publication without naming the law", () => {
 		const refusal = statutoryPublicationRefusal([toStatutoryComplianceFinding(banFinding)]);
 		expect(refusal).toMatch(/work restriction/);

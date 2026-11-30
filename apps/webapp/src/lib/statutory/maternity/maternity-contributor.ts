@@ -1,17 +1,19 @@
 /**
- * Maternity protection in Scheduling and Staffing (#2115, spec #2058). Every employee with an
- * active work-ban period is judged, whatever her employment profile, ArbZG scope or work policy,
- * and whatever the organization's statutory preferences: entering a protection record is the
+ * Maternity protection in Scheduling and Staffing (#2115, #2117, spec #2058). Every employee with
+ * an active protection record is judged, whatever her employment profile, ArbZG scope or work
+ * policy, and whatever the organization's statutory preferences: entering a protection record is the
  * organization's decision to protect her, so there is no opt-out and no publish-block preference.
  *
- * The work judged is the employee time of her planned shifts (draft and published), Staffing's
- * proposals and her completed recorded work (`work-ban.ts`). External Contractor time is no
- * employee's and is not judged (#2010). Findings carry the MuSchG detail; the scheduling seam
- * projects them as neutral work restrictions for every reader (`work-restriction.ts`).
+ * Work-ban periods (`work-ban.ts`) judge the employee time of her planned shifts (draft and
+ * published), Staffing's proposals and her completed recorded work, each by itself. Limits periods
+ * (`working-time-limits.ts`) judge them together: recorded work, open clock-ins and the planned shifts
+ * not yet worked, each counted once (`workIntervalsOf`, as for youth limits, which a minor's work is
+ * held to independently). External Contractor time is no employee's and is not judged (#2010).
+ * Findings carry the MuSchG detail; the scheduling seam projects them as neutral work restrictions
+ * for every reader (`work-restriction.ts`).
  *
- * Later rules of #2058 (§ 4 limits, § 5 night work, § 6 Sundays and holidays, willingness on
- * waivable bans) extend this contributor: they read their records through `protection-records.ts`
- * and add findings beside the work-ban ones, each with its operative limit in `work-restriction.ts`.
+ * Later rules of #2058 (monthly average, § 5 night work, § 6 Sundays and holidays) are added to the
+ * rules of `working-time-limits.ts`, each with its operative limit in `work-restriction.ts`.
  */
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { loadEmployeeTime } from "@/lib/engagement/engagement-stints";
@@ -24,23 +26,38 @@ import type {
 } from "../scheduling/contributor";
 import { proposedShiftSubjectKey } from "../youth/jarbschg-contributor";
 import { loadYouthShifts, loadYouthWork } from "../youth/youth-facts";
-import { loadActiveWorkBans } from "./protection-records";
+import { workIntervalsOf } from "../youth/youth-intervals";
+import { loadActiveProtection } from "./protection-records";
 import { withoutBoundValues } from "./value-free-failure";
 import { type WorkBanInterval, workBanFindingsOf } from "./work-ban";
+import { loadWorkingTimeBaselines, workingTimeRange } from "./working-time-facts";
+import { workingTimeFindingsOf } from "./working-time-limits";
 
 async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFinding[]> {
-	// The day before the window too: a night shift from it runs into the window's first day.
-	const range = {
-		from: parsePlainDate(context.window.start).subtract({ days: 1 }).toString(),
-		until: context.window.endExclusive,
-	};
 	// Whatever their dates: recorded work touching the window may reach a period far from it.
-	const bans = await loadActiveWorkBans(context.db, {
+	const protection = await loadActiveProtection(context.db, {
 		organizationId: context.organizationId,
 		employeeIds: context.employeeIds,
 	});
-	const protectedEmployees = [...bans.keys()];
+	const protectedEmployees = [...protection.keys()];
 	if (protectedEmployees.length === 0) return [];
+
+	const limitsRange = workingTimeRange(context.window);
+	const limitedEmployees = protectedEmployees.filter((employeeId) =>
+		protection
+			.get(employeeId)
+			?.limits.some(
+				(period) => period.startsOn < limitsRange.until && period.endsOn >= limitsRange.from,
+			),
+	);
+	const range =
+		limitedEmployees.length > 0
+			? limitsRange
+			: {
+					// The day before the window too: a night shift from it runs into the window's first day.
+					from: parsePlainDate(context.window.start).subtract({ days: 1 }).toString(),
+					until: context.window.endExclusive,
+				};
 
 	const employeeTime = await loadEmployeeTime(
 		context.db,
@@ -65,39 +82,56 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 		select: "overlapping",
 		employeeTime,
 	});
+	const baselines = await loadWorkingTimeBaselines(context.db, {
+		organizationId: context.organizationId,
+		employeeIds: limitedEmployees,
+		...range,
+	});
 	const proposals = employeeProposedShifts(
 		employeeTime,
-		context.proposedShifts.filter((proposal) => bans.has(proposal.employeeId)),
+		context.proposedShifts.filter((proposal) => protection.has(proposal.employeeId)),
 		context.timezone,
-	);
+	).map((proposal) => {
+		const date = parsePlainDate(proposal.date);
+		return {
+			employeeId: proposal.employeeId,
+			date,
+			subjectKey: proposedShiftSubjectKey(proposal),
+			...shiftInterval(
+				{ date, startTime: proposal.startTime, endTime: proposal.endTime },
+				context.timezone,
+			),
+		};
+	});
 
 	const findings: StatutoryFinding[] = [];
 	for (const employeeId of protectedEmployees) {
+		const scope = {
+			organizationId: context.organizationId,
+			employeeId,
+			timezone: context.timezone,
+			judged: context.window,
+		};
+		const { bans = [], limits = [] } = protection.get(employeeId) ?? {};
+		const ownShifts = shifts.filter((shift) => shift.employeeId === employeeId);
+		const ownWork = work.get(employeeId) ?? [];
+		const ownProposals = proposals.filter((proposal) => proposal.employeeId === employeeId);
+
 		const intervals: WorkBanInterval[] = [
-			...shifts
-				.filter((shift) => shift.employeeId === employeeId)
-				.map((shift) => ({
-					subjectKey: `shift:${shift.id}`,
-					start: shift.start,
-					end: shift.end,
-					planned: true,
-				})),
-			...proposals
-				.filter((proposal) => proposal.employeeId === employeeId)
-				.map((proposal) => ({
-					subjectKey: proposedShiftSubjectKey(proposal),
-					...shiftInterval(
-						{
-							date: parsePlainDate(proposal.date),
-							startTime: proposal.startTime,
-							endTime: proposal.endTime,
-						},
-						context.timezone,
-					),
-					planned: true,
-				})),
+			...ownShifts.map((shift) => ({
+				subjectKey: `shift:${shift.id}`,
+				start: shift.start,
+				end: shift.end,
+				planned: true,
+			})),
+			...ownProposals.map(({ subjectKey, start, end }) => ({
+				subjectKey,
+				start,
+				end,
+				planned: true,
+			})),
 			// Completed work only: a running clock-in is judged when it clocks out.
-			...(work.get(employeeId) ?? []).flatMap((record) =>
+			...ownWork.flatMap((record) =>
 				record.end
 					? [
 							{
@@ -110,14 +144,35 @@ async function evaluate(context: StatutoryScheduleContext): Promise<StatutoryFin
 					: [],
 			),
 		];
+		findings.push(...workBanFindingsOf({ ...scope, bans, intervals }));
+
+		if (!limitedEmployees.includes(employeeId)) continue;
+		const plannedMinutes = baselines.plannedMinutesOf(employeeId);
 		findings.push(
-			...workBanFindingsOf({
-				organizationId: context.organizationId,
-				employeeId,
-				timezone: context.timezone,
-				bans: bans.get(employeeId) ?? [],
-				intervals,
-				judged: context.window,
+			...workingTimeFindingsOf({
+				...scope,
+				birthday: baselines.birthdayOf(employeeId),
+				periods: limits,
+				limitsOn: baselines.limitsOn,
+				intervals: [
+					...workIntervalsOf({
+						work: ownWork,
+						shifts: ownShifts,
+						now: context.now,
+						timezone: context.timezone,
+						plannedMinutes,
+					}),
+					...ownProposals.map(({ subjectKey, date, start, end }) => ({
+						ref: subjectKey,
+						start,
+						end,
+						workMinutes: plannedMinutes(
+							Math.round(start.until(end).total({ unit: "minutes" })),
+							date,
+						),
+						recorded: false,
+					})),
+				],
 			}),
 		);
 	}

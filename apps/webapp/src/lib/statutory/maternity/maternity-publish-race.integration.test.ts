@@ -29,7 +29,7 @@ import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { youthSeed } from "../youth/testing/youth-seed";
 import { statutoryBlockingScheduleContributors } from "../scheduling/contributors";
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
-import { recordMaternityWorkBan } from "./protection-records";
+import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
 import { attestWillingness, recordOwnWillingness } from "./willingness-events";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -350,6 +350,81 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			await planner.query("rollback");
 			planner.release();
 		}
+	});
+
+	describe("shifts going live at the same time in a limits period (#2117)", () => {
+		const limits = () =>
+			recordMaternityLimitsPeriod(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				startsOn: "2027-02-01",
+				endsOn: "2027-04-20",
+			});
+		/** Both published, each within the limits; moved to the same day they are 12 hours of it. */
+		const moveTo = (id: string, startTime: string, endTime: string) =>
+			run(
+				Effect.gen(function* () {
+					const service = yield* ShiftService;
+					return yield* service.upsertShift({
+						id,
+						organizationId: org.id,
+						timezone: org.timezone,
+						employeeId: employee.employeeId,
+						subareaId,
+						date: shiftDateBounds("2027-03-05", org.timezone).start,
+						startTime,
+						endTime,
+						createdBy: owner.userId,
+					});
+				}),
+			);
+
+		it("judges one after the other, so together they break no limit", async () => {
+			await limits();
+			const first = await shift("2027-03-02", "published");
+			const second = await shift("2027-03-03", "published");
+			const release = await holdWritesTo("shift");
+			let edits: Promise<Outcome>[] = [];
+			try {
+				edits = [moveTo(first, "08:00", "14:00")];
+				await waitingFor("shift");
+				edits.push(moveTo(second, "14:00", "20:00"));
+				expect(await Promise.race([finished(edits[1]), waitingFor("advisory")])).toBe("waiting");
+				await release();
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await edits[0]).toMatchObject({ _tag: "Success" });
+			expect(await edits[1]).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+		});
+
+		it("waits for a limits period being entered, and is refused once it is", async () => {
+			const id = await shift("2027-03-05", "draft");
+			await admin.query("update shift set end_time = '17:01' where id = $1", [id]);
+			const release = await holdWritesTo("audit_log");
+			let outcome: Promise<Outcome>;
+			try {
+				const recording = limits();
+				await waitingFor("audit_log");
+				outcome = publish();
+				expect(await Promise.race([finished(outcome), waitingFor("advisory")])).toBe("waiting");
+				await release();
+				await recording;
+			} catch (error) {
+				await release().catch(() => undefined);
+				throw error;
+			}
+			expect(await outcome).toMatchObject({
+				_tag: "Failure",
+				failure: { refusal: STATUTORY_PUBLICATION_BLOCKED },
+			});
+			expect(await shiftRow(id)).toMatchObject({ status: "draft" });
+		});
 	});
 
 	describe("revoking willingness in a waivable period (#2116)", () => {

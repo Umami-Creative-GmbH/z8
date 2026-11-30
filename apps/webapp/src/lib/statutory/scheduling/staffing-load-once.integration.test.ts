@@ -10,7 +10,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, organization as organizationTable } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { recordApprenticeRelease } from "../employee-context";
-import { recordMaternityWorkBan } from "../maternity/protection-records";
+import {
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+} from "../maternity/protection-records";
 import { minijobFixture } from "../minijob/__tests__/minijob-database-fixture";
 import { onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { shortTermFixture } from "../short-term/__tests__/short-term-fixture";
@@ -98,6 +101,14 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			startsOn: "2027-02-20",
 			endsOn: "2027-04-20",
 		});
+		const limitedWorker = await fx.employee(org, "limited", { birthday: "2010-06-01" });
+		await recordMaternityLimitsPeriod(db, {
+			organizationId: org.id,
+			employeeId: limitedWorker.employeeId,
+			actorUserId: owner.userId,
+			startsOn: "2027-02-20",
+			endsOn: "2027-04-20",
+		});
 		const candidates = [
 			minijobber,
 			seasonal,
@@ -106,6 +117,7 @@ describe("Staffing statutory reads per suggestion request (PostgreSQL)", () => {
 			minor,
 			apprentice,
 			protectedWorker,
+			limitedWorker,
 		];
 		for (const who of candidates) await shift(who, "2027-03-01");
 

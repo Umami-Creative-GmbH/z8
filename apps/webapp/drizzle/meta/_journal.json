@@ -2570,6 +2570,13 @@
       "when": 1816444800000,
       "tag": "0366_maternity_willingness_event",
       "breakpoints": true
+    },
+    {
+      "idx": 367,
+      "version": "7",
+      "when": 1816531200000,
+      "tag": "0367_maternity_working_time_baselines",
+      "breakpoints": true
     }
   ]
 }

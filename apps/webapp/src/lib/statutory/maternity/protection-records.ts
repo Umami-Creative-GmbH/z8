@@ -35,13 +35,16 @@ import {
 	type WillingnessView,
 } from "./willingness-events";
 import type { WorkBanPeriod } from "./work-ban";
+import type { LimitsPeriod } from "./working-time-limits";
 
 type Reader = Pick<DatabaseClient, "select">;
 
 export type MaternityProtectionRefusal = "statutory_invalid_range";
 
-/** Longest period a record may cover: a typo must not ban work for decades. */
+/** Longest work-ban period a record may cover: a typo must not ban work for decades. */
 export const MATERNITY_RECORD_MAX_DAYS = 366;
+/** Longest limits period: pregnancy and breastfeeding together outlast a year. */
+export const MATERNITY_LIMITS_MAX_DAYS = 731;
 
 /** A record as org admins and the employee herself read it. */
 export interface MaternityProtectionRecordView {
@@ -60,7 +63,7 @@ function refuse(message: string, field?: string): never {
 	throw new ValidationError({ message, refusal: "statutory_invalid_range", field });
 }
 
-function checkPeriod(startsOn: string, endsOn: string): void {
+function checkPeriod(startsOn: string, endsOn: string, maxDays: number): void {
 	let start: ReturnType<typeof parsePlainDate>;
 	let end: ReturnType<typeof parsePlainDate>;
 	try {
@@ -72,33 +75,60 @@ function checkPeriod(startsOn: string, endsOn: string): void {
 	if (comparePlainDates(start, end) > 0) {
 		refuse("The end date must not be before the start date", "endsOn");
 	}
-	if (start.until(end).days + 1 > MATERNITY_RECORD_MAX_DAYS) {
-		refuse(`A period covers at most ${MATERNITY_RECORD_MAX_DAYS} days`, "endsOn");
+	if (start.until(end).days + 1 > maxDays) {
+		refuse(`A period covers at most ${maxDays} days`, "endsOn");
 	}
+}
+
+interface RecordPeriod {
+	readonly organizationId: string;
+	readonly employeeId: string;
+	readonly actorUserId: string;
+	readonly startsOn: string;
+	readonly endsOn: string;
 }
 
 /** Records a work-ban period (both dates inclusive) for an employee of the organization. */
 export async function recordMaternityWorkBan(
 	db: Pick<DatabaseClient, "transaction">,
-	input: {
-		readonly organizationId: string;
-		readonly employeeId: string;
-		readonly actorUserId: string;
-		readonly banKind: MaternityWorkBanKind;
-		readonly startsOn: string;
-		readonly endsOn: string;
-	},
+	input: RecordPeriod & { readonly banKind: MaternityWorkBanKind },
 ): Promise<{ id: string }> {
-	checkPeriod(input.startsOn, input.endsOn);
-	return inRecordWriteTransaction("recordMaternityWorkBan", db, input, async (tx, audit) => {
+	checkPeriod(input.startsOn, input.endsOn, MATERNITY_RECORD_MAX_DAYS);
+	return recordPeriod("recordMaternityWorkBan", db, input, {
+		recordKind: "work_ban",
+		workBanKind: input.banKind,
+	});
+}
+
+/**
+ * Records a limits period (both dates inclusive) for an employee of the organization: the §§ 4–6
+ * limits apply on its days. It does not say whether she is pregnant or breastfeeding.
+ */
+export async function recordMaternityLimitsPeriod(
+	db: Pick<DatabaseClient, "transaction">,
+	input: RecordPeriod,
+): Promise<{ id: string }> {
+	checkPeriod(input.startsOn, input.endsOn, MATERNITY_LIMITS_MAX_DAYS);
+	return recordPeriod("recordMaternityLimitsPeriod", db, input, {
+		recordKind: "limits_period",
+		workBanKind: null,
+	});
+}
+
+function recordPeriod(
+	operation: string,
+	db: Pick<DatabaseClient, "transaction">,
+	input: RecordPeriod,
+	kind: Pick<MaternityProtectionRecordView, "recordKind" | "workBanKind">,
+): Promise<{ id: string }> {
+	return inRecordWriteTransaction(operation, db, input, async (tx, audit) => {
 		await loadEmployeeInOrganization(tx, input);
 		const [row] = await tx
 			.insert(employeeMaternityProtection)
 			.values({
 				organizationId: input.organizationId,
 				employeeId: input.employeeId,
-				recordKind: "work_ban",
-				workBanKind: input.banKind,
+				...kind,
 				startsOn: input.startsOn,
 				endsOn: input.endsOn,
 				createdBy: input.actorUserId,
@@ -239,20 +269,27 @@ export async function readMaternityProtectionRecordsForExport(
 	});
 }
 
+/** An employee's active protection records, as the monitors judge them. */
+export interface ActiveProtection {
+	/** With when she is willing to work in a waivable one. */
+	readonly bans: readonly WorkBanPeriod[];
+	readonly limits: readonly LimitsPeriod[];
+}
+
 /**
- * The active work-ban periods of the employees, by employee; with `range`, only those touching its
- * organization-local days `[from, until)`, with when she is willing to work in a waivable one. The
- * monitors' only read of protection records.
+ * The active protection records of the employees, by employee (none: not in the map); with
+ * `range`, only those touching its organization-local days `[from, until)`. The monitors' only read
+ * of protection records.
  */
-export async function loadActiveWorkBans(
+export async function loadActiveProtection(
 	db: Reader,
 	input: {
 		readonly organizationId: string;
 		readonly employeeIds: readonly string[];
 		readonly range?: { readonly from: string; readonly until: string };
 	},
-): Promise<Map<string, WorkBanPeriod[]>> {
-	const result = new Map<string, WorkBanPeriod[]>();
+): Promise<Map<string, ActiveProtection>> {
+	const result = new Map<string, { bans: WorkBanPeriod[]; limits: LimitsPeriod[] }>();
 	if (input.employeeIds.length === 0) return result;
 	const inRange = input.range
 		? [
@@ -263,11 +300,12 @@ export async function loadActiveWorkBans(
 				gte(employeeMaternityProtection.endsOn, input.range.from),
 			]
 		: [];
-	const rows = await withoutBoundValues("loadActiveWorkBans", async () =>
+	const rows = await withoutBoundValues("loadActiveProtection", async () =>
 		db
 			.select({
 				id: employeeMaternityProtection.id,
 				employeeId: employeeMaternityProtection.employeeId,
+				recordKind: employeeMaternityProtection.recordKind,
 				workBanKind: employeeMaternityProtection.workBanKind,
 				startsOn: employeeMaternityProtection.startsOn,
 				endsOn: employeeMaternityProtection.endsOn,
@@ -278,7 +316,6 @@ export async function loadActiveWorkBans(
 					eq(employeeMaternityProtection.organizationId, input.organizationId),
 					// Sorted, so callers passing the same employees share one memoized read.
 					inArray(employeeMaternityProtection.employeeId, [...new Set(input.employeeIds)].sort()),
-					eq(employeeMaternityProtection.recordKind, "work_ban"),
 					isNull(employeeMaternityProtection.voidedAt),
 					...inRange,
 				),
@@ -291,16 +328,20 @@ export async function loadActiveWorkBans(
 		rows.flatMap((row) => (row.workBanKind === "waivable" ? row.id : [])),
 	);
 	for (const row of rows) {
-		if (!row.workBanKind) continue;
-		const bans = result.get(row.employeeId) ?? [];
-		bans.push({
-			id: row.id,
-			banKind: row.workBanKind,
-			startsOn: row.startsOn,
-			endsOn: row.endsOn,
-			willing: willingSpans(willingness.get(row.id) ?? []),
-		});
-		result.set(row.employeeId, bans);
+		const own = result.get(row.employeeId) ?? { bans: [], limits: [] };
+		const { id, startsOn, endsOn } = row;
+		if (row.recordKind === "limits_period") {
+			own.limits.push({ id, startsOn, endsOn });
+		} else if (row.workBanKind) {
+			own.bans.push({
+				id,
+				banKind: row.workBanKind,
+				startsOn,
+				endsOn,
+				willing: willingSpans(willingness.get(id) ?? []),
+			});
+		}
+		result.set(row.employeeId, own);
 	}
 	return result;
 }

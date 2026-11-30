@@ -13,10 +13,11 @@ export type StatutoryComplianceDomain =
 
 /**
  * The operative limit of a neutral work-restriction finding, the only thing restricted readers
- * learn about why it conflicts. `no_work`: no work may be planned in this period (#2115). Later
- * limits (a daily maximum, no work after 20:00…) add their own value here.
+ * learn about why it conflicts. `no_work`: no work may be planned in this period (#2115).
+ * `max_daily_hours`, `max_14_day_hours`, `min_rest` (#2117): the value is the finding's `limit`.
+ * Later limits (no work after 20:00…) add their own value here.
  */
-export type WorkRestrictionLimit = "no_work";
+export type WorkRestrictionLimit = "no_work" | "max_daily_hours" | "max_14_day_hours" | "min_rest";
 
 export type ScheduleComplianceFindingType = "restTime" | "maxHours" | "overtime" | "statutory";
 

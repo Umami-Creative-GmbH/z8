@@ -1,0 +1,418 @@
+/**
+ * Maternity working-time limits (§ 4 MuSchG, #2117, spec #2058): 8.5 hours on a local day, 90 hours
+ * in any 14 consecutive days (under 18: 8 and 80) and 11 hours of uninterrupted rest, on the days of
+ * a limits period. Pure: judges one employee's planned and recorded work.
+ *
+ * Days are local days of the organization's calendar zone, like the shifts they judge. Work across
+ * midnight is split into its days, minutes are real elapsed minutes (a DST change counts the hours
+ * really worked), and work at the same time counts once. Where a break lies is not known, neither in
+ * a planned shift nor in recorded work, so it is taken in the middle of the work. Planned shifts carry
+ * wall times only: the minimum break of § 4 ArbZG (a minor's: § 11 JArbSchG) is assumed to be taken.
+ *
+ * What a period covers (CONTEXT.md): the daily limit judges its days. The 14-day limit judges the 14
+ * days up to and including each of its days, so work before the period counts and work after it does
+ * not. Rest is owed when the work before or after it lies on one of its days.
+ *
+ * Every rule is a function in `rules`; a later one (#2118 to #2120) is added there and gets its
+ * operative limit in `work-restriction.ts`. A breach is one finding on each piece of work of the
+ * day, critical and not acknowledgeable; only planned work blocks publication.
+ */
+import { localDayRange } from "@/lib/datetime/temporal-boundaries";
+import {
+	compareInstants,
+	type Instant,
+	type PlainDate,
+	parsePlainDate,
+	plainDateAt,
+} from "@/lib/datetime/temporal-core";
+import { type StatutoryFinding, statutoryFindingId } from "../finding";
+import { statutoryInputFingerprint } from "../fingerprint";
+import { isMinorOn } from "../youth/age";
+import type { YouthWorkInterval } from "../youth/jarbschg-rules";
+
+export const MATERNITY_DAILY_HOURS_KIND = "muschg_daily_hours";
+export const MATERNITY_14_DAY_HOURS_KIND = "muschg_14_day_hours";
+export const MATERNITY_REST_KIND = "muschg_rest";
+export const maternityWorkingTimeKinds = [
+	MATERNITY_DAILY_HOURS_KIND,
+	MATERNITY_14_DAY_HOURS_KIND,
+	MATERNITY_REST_KIND,
+] as const;
+export type MaternityWorkingTimeKind = (typeof maternityWorkingTimeKinds)[number];
+
+/** Days in the window of the 14-day limit. */
+export const MATERNITY_WINDOW_DAYS = 14;
+
+/** An active limits period; first and last day, `YYYY-MM-DD`, both inclusive. */
+export interface LimitsPeriod {
+	readonly id: string;
+	readonly startsOn: string;
+	readonly endsOn: string;
+}
+
+/** The `maternity_protection` baselines in force on a day. */
+export interface MaternityLimits {
+	readonly maxDailyMinutes: number;
+	readonly maxDailyMinorMinutes: number;
+	readonly max14DayMinutes: number;
+	readonly max14DayMinorMinutes: number;
+	readonly minRestMinutes: number;
+}
+
+/** The minimum breaks of § 4 ArbZG, as baselines. */
+export interface PlannedBreaks {
+	/** Due after more than six hours of work. */
+	readonly after360Minutes: number;
+	/** Due after more than nine hours of work. */
+	readonly after540Minutes: number;
+}
+
+/** The work in `grossMinutes` of a planned shift: the most that fits with its minimum break. */
+export function plannedWorkMinutes(grossMinutes: number, breaks: PlannedBreaks | null): number {
+	if (!breaks || grossMinutes <= 360) return grossMinutes;
+	const afterFirst = Math.max(360, grossMinutes - breaks.after360Minutes);
+	return afterFirst <= 540 ? afterFirst : Math.max(540, grossMinutes - breaks.after540Minutes);
+}
+
+interface Span {
+	readonly start: number;
+	readonly end: number;
+}
+
+interface LocatedWork extends YouthWorkInterval {
+	/** Local day the work starts on. */
+	readonly startDay: string;
+	/** Local days the work touches, with the working time on each (epoch milliseconds). */
+	readonly days: ReadonlyMap<string, readonly Span[]>;
+}
+
+interface Breach {
+	readonly kind: MaternityWorkingTimeKind;
+	/** The local day judged. */
+	readonly day: string;
+	/** The work that carries the finding. */
+	readonly work: readonly LocatedWork[];
+	/** Days whose work the breach depends on. */
+	readonly involves: ReadonlySet<string>;
+	readonly actual: number;
+	readonly limit: number;
+	/** What the verdict was reached on, for the fingerprint. */
+	readonly evidence: readonly (string | number)[];
+}
+
+/** What the rules judge. */
+interface Facts {
+	/** In start order. */
+	readonly work: readonly LocatedWork[];
+	readonly byDay: ReadonlyMap<string, readonly LocatedWork[]>;
+	/** Working minutes of a local day. */
+	readonly minutesOn: (day: string) => number;
+	readonly isLimited: (day: string) => boolean;
+	readonly isMinor: (day: string) => boolean;
+	readonly limitsOn: (day: string) => MaternityLimits | null;
+}
+
+const MILLISECONDS_PER_MINUTE = 60_000;
+const MINUTES_PER_DAY = 24 * 60;
+
+const addDays = (day: string, days: number) => parsePlainDate(day).add({ days }).toString();
+
+/** The working time of an interval: all of it, less its break in the middle. */
+function workingSpans(interval: YouthWorkInterval): Span[] {
+	const start = interval.start.epochMilliseconds;
+	const end = interval.end.epochMilliseconds;
+	const working = Math.min(
+		end - start,
+		Math.max(0, interval.workMinutes * MILLISECONDS_PER_MINUTE),
+	);
+	if (working >= end - start) return [{ start, end }];
+	const half = working / 2;
+	return [
+		{ start, end: start + half },
+		{ start: end - half, end },
+	];
+}
+
+function daysBetween(first: PlainDate, last: PlainDate): string[] {
+	const days: string[] = [];
+	for (let day = first; last.since(day).sign >= 0; day = day.add({ days: 1 })) {
+		days.push(day.toString());
+	}
+	return days;
+}
+
+/** Milliseconds covered by `spans`, time covered twice counted once. */
+function covered(spans: readonly Span[]): number {
+	let total = 0;
+	let reach = Number.NEGATIVE_INFINITY;
+	for (const span of spans.toSorted((a, b) => a.start - b.start)) {
+		const start = Math.max(span.start, reach);
+		if (span.end > start) total += span.end - start;
+		reach = Math.max(reach, span.end);
+	}
+	return total;
+}
+
+function locate(interval: YouthWorkInterval, timezone: string): LocatedWork {
+	const spans = workingSpans(interval);
+	const first = plainDateAt(interval.start, timezone);
+	const last = plainDateAt(interval.end.subtract({ nanoseconds: 1 }), timezone);
+	const days = new Map<string, Span[]>();
+	for (const day of daysBetween(first, last)) {
+		const range = localDayRange(day, timezone);
+		const from = range.start.epochMilliseconds;
+		const until = range.endExclusive.epochMilliseconds;
+		days.set(
+			day,
+			spans
+				.map((span) => ({ start: Math.max(span.start, from), end: Math.min(span.end, until) }))
+				.filter((span) => span.end > span.start),
+		);
+	}
+	return { ...interval, startDay: first.toString(), days };
+}
+
+const touchedDays = (work: readonly LocatedWork[]) =>
+	new Set(work.flatMap((piece) => [...piece.days.keys()]));
+
+const evidenceOf = (work: readonly LocatedWork[]) =>
+	work.flatMap((piece) => [
+		piece.ref,
+		piece.start.toString(),
+		piece.end.toString(),
+		piece.workMinutes,
+	]);
+
+/** § 4 Abs. 1 Satz 1: the hours of a local day. */
+function dailyHours(facts: Facts): Breach[] {
+	return [...facts.byDay].flatMap(([day, work]) => {
+		const limits = facts.isLimited(day) ? facts.limitsOn(day) : null;
+		if (!limits) return [];
+		const limit = facts.isMinor(day) ? limits.maxDailyMinorMinutes : limits.maxDailyMinutes;
+		const actual = facts.minutesOn(day);
+		if (actual <= limit) return [];
+		return [
+			{
+				kind: MATERNITY_DAILY_HOURS_KIND,
+				day,
+				work,
+				involves: touchedDays(work),
+				actual,
+				limit,
+				evidence: evidenceOf(work),
+			},
+		];
+	});
+}
+
+/**
+ * § 4 Abs. 1 Satz 1: the hours of the 14 days up to and including a limited day. A window that ends
+ * on a day without work holds no more than the one ending on the last day worked in it, so every
+ * window over the limit is found on a day worked.
+ */
+function fourteenDayHours(facts: Facts): Breach[] {
+	return [...facts.byDay].flatMap(([day, work]) => {
+		const limits = facts.isLimited(day) ? facts.limitsOn(day) : null;
+		if (!limits) return [];
+		const limit = facts.isMinor(day) ? limits.max14DayMinorMinutes : limits.max14DayMinutes;
+		const first = addDays(day, 1 - MATERNITY_WINDOW_DAYS);
+		const days = daysBetween(parsePlainDate(first), parsePlainDate(day));
+		const actual = days.reduce((total, other) => total + facts.minutesOn(other), 0);
+		if (actual <= limit) return [];
+		const inWindow = facts.work.filter((piece) => days.some((other) => piece.days.has(other)));
+		return [
+			{
+				kind: MATERNITY_14_DAY_HOURS_KIND,
+				day,
+				work,
+				involves: touchedDays(inWindow),
+				actual,
+				limit,
+				evidence: evidenceOf(inWindow),
+			},
+		];
+	});
+}
+
+/**
+ * § 4 Abs. 2: uninterrupted rest after the end of the day's work. A shorter gap is a break while
+ * both sides belong to one working day: pieces of one shift, recorded work without a gap, or work
+ * starting on the same local day within 24 hours less the rest (13 hours) of its first start, which
+ * leaves room for the rest within 24 hours. Any other shorter gap is a rest cut short, on the work
+ * that cuts it.
+ */
+function uninterruptedRest(facts: Facts): Breach[] {
+	const breaches: Breach[] = [];
+	/** The work so far that ends last. */
+	let reach = facts.work[0];
+	let workingDay: LocatedWork[] = [];
+	for (const [index, piece] of facts.work.entries()) {
+		const limits = facts.limitsOn(piece.startDay);
+		const before = reach;
+		reach = compareInstants(piece.end, before.end) > 0 ? piece : before;
+		if (index === 0 || !limits) {
+			workingDay = [piece];
+			continue;
+		}
+		const rest = minutesBetween(before.end, piece.start);
+		if (rest >= limits.minRestMinutes) {
+			workingDay = [piece];
+			continue;
+		}
+		if (continuesWorkingDay(workingDay, piece, before, limits)) {
+			workingDay.push(piece);
+			continue;
+		}
+		workingDay = [piece];
+		const involves = touchedDays([before, piece]);
+		if (![...involves].some(facts.isLimited)) continue;
+		breaches.push({
+			kind: MATERNITY_REST_KIND,
+			day: piece.startDay,
+			work: [piece],
+			involves,
+			actual: Math.max(0, rest),
+			limit: limits.minRestMinutes,
+			evidence: [before.ref, before.end.toString(), piece.start.toString()],
+		});
+	}
+	return breaches;
+}
+
+const minutesBetween = (from: Instant, to: Instant) =>
+	Math.round((to.epochMilliseconds - from.epochMilliseconds) / MILLISECONDS_PER_MINUTE);
+
+const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
+
+function continuesWorkingDay(
+	workingDay: readonly LocatedWork[],
+	piece: LocatedWork,
+	before: LocatedWork,
+	limits: MaternityLimits,
+): boolean {
+	const first = workingDay[0];
+	if (!first) return true;
+	if (workingDay.some((other) => shiftRefOf(other) === shiftRefOf(piece))) return true;
+	if (before.recorded && piece.recorded && compareInstants(piece.start, before.end) <= 0)
+		return true;
+	return (
+		first.startDay === piece.startDay &&
+		minutesBetween(first.start, piece.end) <= MINUTES_PER_DAY - limits.minRestMinutes
+	);
+}
+
+const rules: readonly ((facts: Facts) => Breach[])[] = [
+	dailyHours,
+	fourteenDayHours,
+	uninterruptedRest,
+];
+
+const LEGAL_REFERENCE: Record<MaternityWorkingTimeKind, string> = {
+	muschg_daily_hours: "§ 4 Abs. 1 MuSchG",
+	muschg_14_day_hours: "§ 4 Abs. 1 MuSchG",
+	muschg_rest: "§ 4 Abs. 2 MuSchG",
+};
+
+export function workingTimeFindingsOf(input: {
+	readonly organizationId: string;
+	readonly employeeId: string;
+	readonly timezone: string;
+	/** Null when unknown: judged as an adult. */
+	readonly birthday: PlainDate | null;
+	readonly periods: readonly LimitsPeriod[];
+	readonly intervals: readonly YouthWorkInterval[];
+	readonly limitsOn: (day: PlainDate) => MaternityLimits | null;
+	/** Organization-local days judged, `[start, endExclusive)`: report what work on them helps cause. */
+	readonly judged: { readonly start: string; readonly endExclusive: string };
+}): StatutoryFinding<MaternityWorkingTimeKind>[] {
+	if (input.periods.length === 0) return [];
+	const work = input.intervals
+		.filter((interval) => compareInstants(interval.end, interval.start) > 0)
+		.toSorted((a, b) => compareInstants(a.start, b.start) || compareInstants(a.end, b.end))
+		.map((interval) => locate(interval, input.timezone));
+	const byDay = new Map<string, LocatedWork[]>();
+	for (const piece of work) {
+		for (const [day, spans] of piece.days) {
+			if (spans.length === 0) continue;
+			const pieces = byDay.get(day);
+			if (pieces) pieces.push(piece);
+			else byDay.set(day, [piece]);
+		}
+	}
+	const minutes = new Map(
+		[...byDay].map(([day, pieces]) => [
+			day,
+			Math.round(
+				covered(pieces.flatMap((piece) => piece.days.get(day) ?? [])) / MILLISECONDS_PER_MINUTE,
+			),
+		]),
+	);
+	const coveringPeriods = (day: string) =>
+		input.periods.filter((period) => period.startsOn <= day && day <= period.endsOn);
+	const facts: Facts = {
+		work,
+		byDay,
+		minutesOn: (day) => minutes.get(day) ?? 0,
+		isLimited: (day) => coveringPeriods(day).length > 0,
+		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
+		limitsOn: (day) => input.limitsOn(parsePlainDate(day)),
+	};
+	const isJudged = (day: string) => day >= input.judged.start && day < input.judged.endExclusive;
+
+	return rules
+		.flatMap((rule) => rule(facts))
+		.filter((breach) => [...breach.involves].some(isJudged))
+		.flatMap((breach) =>
+			breach.work.map((piece): StatutoryFinding<MaternityWorkingTimeKind> => ({
+				// A shift through two days may break a limit on each.
+				id: `${statutoryFindingId(breach.kind, input.employeeId, piece.ref)}:${breach.day}`,
+				organizationId: input.organizationId,
+				employeeId: input.employeeId,
+				domain: "maternity_protection",
+				kind: breach.kind,
+				severity: "critical",
+				subjectKey: piece.ref,
+				// The day judged, never the period's dates.
+				periodStart: breach.day,
+				periodEnd: addDays(breach.day, 1),
+				legalReference: LEGAL_REFERENCE[breach.kind],
+				summary: {
+					tier: "exceeded",
+					used: { unit: "minutes", value: breach.actual },
+					limit: { unit: "minutes", value: breach.limit },
+					...(breach.kind === MATERNITY_REST_KIND ? { limitDirection: "floor" as const } : {}),
+				},
+				adminDetail: {
+					facts: {
+						protectionRecordIds: coveringPeriods(breach.day)
+							.map((period) => period.id)
+							.sort()
+							.join(","),
+					},
+				},
+				inputFingerprint: statutoryInputFingerprint({
+					kind: breach.kind,
+					subjectKey: piece.ref,
+					day: breach.day,
+					actual: breach.actual,
+					limit: breach.limit,
+					evidence: [...breach.evidence],
+				}),
+				acknowledgementKind: null,
+				// Recorded or running work cannot be unpublished; only planned work blocks publication.
+				blocksPublication: !piece.recorded && !piece.inProgress,
+			})),
+		);
+}
+
+/**
+ * What a working-time breach is about, for the publish block's guards: its rule and the day judged,
+ * whichever piece of the day's work carries it. Null for any other finding.
+ */
+export function maternityBreachScopeOf(
+	finding: Pick<StatutoryFinding, "kind" | "employeeId" | "periodStart">,
+): string | null {
+	return (maternityWorkingTimeKinds as readonly string[]).includes(finding.kind)
+		? JSON.stringify([finding.kind, finding.employeeId, "day", finding.periodStart])
+		: null;
+}

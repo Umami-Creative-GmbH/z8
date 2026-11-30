@@ -13,6 +13,7 @@ import {
 import {
 	listMaternityProtectionRecords,
 	type MaternityProtectionRecordView,
+	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
 	voidMaternityProtectionRecord,
 } from "@/lib/statutory/maternity/protection-records";
@@ -62,6 +63,23 @@ export const recordMaternityWorkBanAction = organizationAction(
 	({ actor, organizationId, input }) =>
 		storeStep("maternityProtection.recordWorkBan", (db) =>
 			recordMaternityWorkBan(db, { organizationId, actorUserId: actor.userId, ...input }),
+		),
+);
+
+/** A period in which the working-time limits apply; both dates are required. */
+export const recordMaternityLimitsPeriodAction = organizationAction(
+	{
+		name: "maternityProtection.recordLimitsPeriod",
+		requires: "orgAdmin",
+		schema: z.strictObject({
+			employeeId: uuidSchema,
+			startsOn: isoDateSchema,
+			endsOn: isoDateSchema,
+		}),
+	},
+	({ actor, organizationId, input }) =>
+		storeStep("maternityProtection.recordLimitsPeriod", (db) =>
+			recordMaternityLimitsPeriod(db, { organizationId, actorUserId: actor.userId, ...input }),
 		),
 );
 

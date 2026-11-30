@@ -19,6 +19,11 @@ import type {
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { restrictedSummary } from "../redaction";
 import { MATERNITY_WORK_BAN_KIND } from "./work-ban";
+import {
+	MATERNITY_14_DAY_HOURS_KIND,
+	MATERNITY_DAILY_HOURS_KIND,
+	MATERNITY_REST_KIND,
+} from "./working-time-limits";
 
 export const WORK_RESTRICTION_KIND = "work_restriction";
 
@@ -28,10 +33,16 @@ export function isWorkRestrictionFinding(finding: Pick<StatutoryFinding, "domain
 }
 
 /** The operative limit of a maternity finding, by its rule. */
-function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkRestrictionLimit {
+export function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkRestrictionLimit {
 	switch (finding.kind) {
 		case MATERNITY_WORK_BAN_KIND:
 			return "no_work";
+		case MATERNITY_DAILY_HOURS_KIND:
+			return "max_daily_hours";
+		case MATERNITY_14_DAY_HOURS_KIND:
+			return "max_14_day_hours";
+		case MATERNITY_REST_KIND:
+			return "min_rest";
 		default:
 			// A new maternity rule must name its operative limit here before it can reach Scheduling.
 			throw new Error("A maternity protection finding has no operative limit");
@@ -41,21 +52,23 @@ function operativeLimitOf(finding: Pick<StatutoryFinding, "kind">): WorkRestrict
 export function workRestrictionProjection(finding: StatutoryFinding): StatutoryComplianceFinding {
 	const restriction = operativeLimitOf(finding);
 	const { limit } = restrictedSummary(finding);
+	// Unique per operative limit, so two limits broken by one shift stay two findings; a limit of a
+	// day may be broken on each day a shift touches.
+	const findingId = statutoryFindingId(
+		`${WORK_RESTRICTION_KIND}:${restriction}`,
+		finding.employeeId,
+		finding.subjectKey,
+	);
 	return {
 		type: "statutory",
 		employeeId: finding.employeeId,
-		// Unique per operative limit, so two limits broken by one shift stay two findings.
-		findingId: statutoryFindingId(
-			`${WORK_RESTRICTION_KIND}:${restriction}`,
-			finding.employeeId,
-			finding.subjectKey,
-		),
+		findingId: restriction === "no_work" ? findingId : `${findingId}:${finding.periodStart}`,
 		statutoryKind: WORK_RESTRICTION_KIND,
 		domain: "work_restriction",
 		severity: finding.severity,
 		subjectKey: finding.subjectKey,
 		legalReference: "",
-		// The limit only: the minutes inside the restriction would tell where it starts or ends.
+		// The limit only: how far the work breaks it, or lies inside a ban period, is admin detail.
 		summary: limit ? { limit } : {},
 		restriction,
 		day: finding.periodStart,

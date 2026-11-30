@@ -23,6 +23,7 @@ const { fetchAuditLogs } = await import("@/lib/export/data-fetchers");
 const {
 	listMaternityProtectionRecordsAction,
 	listOwnMaternityProtectionRecordsAction,
+	recordMaternityLimitsPeriodAction,
 	recordMaternityWorkBanAction,
 	voidMaternityProtectionRecordAction,
 } = await import("./maternity-protection-actions");
@@ -296,5 +297,121 @@ describe("maternity protection record actions (PostgreSQL)", () => {
 		await expect(insert("limits_period", "mandatory")).rejects.toThrow(/work_ban_kind_check/);
 		await insert("work_ban", "mandatory");
 		await insert("limits_period", null);
+	});
+
+	describe("a limits period (#2117)", () => {
+		const period = (employee: FixtureEmployee) => ({
+			employeeId: employee.employeeId,
+			startsOn: "2027-03-10",
+			endsOn: "2028-09-05",
+		});
+
+		it("lets an org admin record, list and void one, and the employee read her own", async () => {
+			const { employee, peer, asAdmin, asMember } = await setup();
+			asAdmin();
+			const recorded = await recordMaternityLimitsPeriodAction(period(employee));
+			expect(recorded).toMatchObject({ success: true });
+			const id = recorded.success ? recorded.data.id : "";
+			const stored = {
+				id,
+				recordKind: "limits_period",
+				workBanKind: null,
+				startsOn: "2027-03-10",
+				endsOn: "2028-09-05",
+				voidedAt: null,
+				willingness: null,
+			};
+			expect(
+				await listMaternityProtectionRecordsAction({ employeeId: employee.employeeId }),
+			).toMatchObject({ success: true, data: [stored] });
+			asMember(employee);
+			expect(await listOwnMaternityProtectionRecordsAction()).toMatchObject({
+				success: true,
+				data: [stored],
+			});
+			asMember(peer);
+			expect(await listOwnMaternityProtectionRecordsAction()).toEqual({ success: true, data: [] });
+			asAdmin();
+			expect(
+				await voidMaternityProtectionRecordAction({
+					employeeId: employee.employeeId,
+					recordId: id,
+				}),
+			).toMatchObject({ success: true });
+		});
+
+		it("requires both dates, and accepts nothing else", async () => {
+			const { org, employee, asAdmin } = await setup();
+			asAdmin();
+			const base = period(employee);
+			const refusals = [
+				await recordMaternityLimitsPeriodAction({ ...base, startsOn: undefined } as never),
+				await recordMaternityLimitsPeriodAction({ ...base, endsOn: undefined } as never),
+				await recordMaternityLimitsPeriodAction({ ...base, endsOn: null } as never),
+				await recordMaternityLimitsPeriodAction({ ...base, endsOn: "" }),
+				await recordMaternityLimitsPeriodAction({ ...base, endsOn: "2027-03-09" }),
+				await recordMaternityLimitsPeriodAction({ ...base, endsOn: "2029-03-11" }),
+				await recordMaternityLimitsPeriodAction({ ...base, startsOn: "2027-02-30" }),
+				await recordMaternityLimitsPeriodAction({ ...base, reason: "breastfeeding" } as never),
+				await recordMaternityLimitsPeriodAction({ ...base, banKind: "mandatory" } as never),
+			];
+			for (const refusal of refusals) expect(refusal).toMatchObject({ success: false });
+			const { rows } = await admin.query(
+				"select id from employee_maternity_protection where organization_id = $1",
+				[org.id],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("refuses everyone below org admin and another organization's admin", async () => {
+			const { org, employee, manager, peer, asOtherAdmin, asMember } = await setup();
+			const attempt = async () =>
+				expect(await recordMaternityLimitsPeriodAction(period(employee))).toMatchObject({
+					success: false,
+				});
+			asMember(manager, "manager");
+			await attempt();
+			asMember(peer);
+			await attempt();
+			asMember(employee);
+			await attempt();
+			asOtherAdmin();
+			await attempt();
+			const { rows } = await admin.query(
+				`select id from employee_maternity_protection where employee_id = $1
+				 union all select id from audit_log where organization_id = $2`,
+				[employee.employeeId, org.id],
+			);
+			expect(rows).toEqual([]);
+		});
+
+		it("audits it exactly like a work ban: event type, actor, time and an opaque id", async () => {
+			const { org, orgAdmin, employee, asAdmin } = await setup();
+			asAdmin();
+			const recorded = await recordMaternityLimitsPeriodAction(period(employee));
+			const id = recorded.success ? recorded.data.id : "";
+			await voidMaternityProtectionRecordAction({ employeeId: employee.employeeId, recordId: id });
+			const { rows } = await admin.query(
+				`select entity_id, action, performed_by, employee_id, changes, metadata
+				 from audit_log where organization_id = $1 order by timestamp`,
+				[org.id],
+			);
+			expect(
+				rows.map((row) => [
+					row.action,
+					row.entity_id,
+					row.performed_by,
+					row.employee_id,
+					row.changes,
+				]),
+			).toEqual([
+				["statutory.protection_record_created", id, orgAdmin.userId, null, null],
+				["statutory.protection_record_voided", id, orgAdmin.userId, null, null],
+			]);
+			for (const row of rows) {
+				expect(JSON.stringify(row)).not.toMatch(/2027|2028|limits|work_ban|muschg|§/i);
+				expect(JSON.stringify(row)).not.toContain(employee.employeeId);
+			}
+		});
 	});
 });

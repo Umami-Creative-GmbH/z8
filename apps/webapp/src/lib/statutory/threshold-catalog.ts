@@ -60,6 +60,14 @@ export const statutoryThresholdCatalog = {
 	de_jarbschg_max_uninterrupted_minutes: { domain: "youth_protection", unit: "minutes" },
 	de_jarbschg_night_start: { domain: "youth_protection", unit: "minute_of_day" },
 	de_jarbschg_night_end: { domain: "youth_protection", unit: "minute_of_day" },
+	de_muschg_max_daily_minutes: { domain: "maternity_protection", unit: "minutes" },
+	de_muschg_max_daily_minor_minutes: { domain: "maternity_protection", unit: "minutes" },
+	de_muschg_max_14_day_minutes: { domain: "maternity_protection", unit: "minutes" },
+	de_muschg_max_14_day_minor_minutes: { domain: "maternity_protection", unit: "minutes" },
+	de_muschg_min_rest_minutes: { domain: "maternity_protection", unit: "minutes" },
+	// The minimum breaks assumed to be taken in a protected adult's planned shifts.
+	de_arbzg_break_after_360_minutes: { domain: "maternity_protection", unit: "minutes" },
+	de_arbzg_break_after_540_minutes: { domain: "maternity_protection", unit: "minutes" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

@@ -6,6 +6,7 @@
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
  * #2116: `db:push` re-applies migration 0366 for the guard that keeps willingness events append-only;
+ * #2117: it re-applies migration 0367 for the maternity working-time baselines;
  * migration 0365 (protection records) has nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
@@ -109,6 +110,41 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 		await installStatutoryFoundation(pool);
 
 		expect(await guard()).toEqual(migrated);
+	});
+
+	it("restores the maternity working-time baselines (#2117)", async () => {
+		const maternity = async () =>
+			(
+				await pool.query(
+					`SELECT country_code, threshold_key, effective_from_date, effective_until_date,
+						integer_value, unit, legal_reference
+					 FROM statutory_threshold
+					 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg)_'
+					 ORDER BY threshold_key`,
+				)
+			).rows;
+		const migrated = await maternity();
+		expect(migrated).toHaveLength(7);
+
+		// As schema push leaves the table: no baselines.
+		const client = await pool.connect();
+		try {
+			await client.query("BEGIN");
+			await client.query(`SELECT set_config('z8.statutory_baseline_maintenance', 'on', true)`);
+			await client.query(
+				`DELETE FROM statutory_threshold
+				 WHERE organization_id IS NULL AND threshold_key ~ '^de_(muschg|arbzg)_'`,
+			);
+			await client.query("COMMIT");
+		} finally {
+			client.release();
+		}
+		expect(await maternity()).toEqual([]);
+
+		await installStatutoryFoundation(pool);
+		await installStatutoryFoundation(pool);
+
+		expect(await maternity()).toEqual(migrated);
 	});
 
 	it("declares in Drizzle every index the migrations create on maternity protection tables (#2116)", async () => {
