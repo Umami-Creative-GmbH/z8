@@ -18,6 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { runWithBusyState } from "../run-with-busy-state";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import type {
 	AlreadyGrantedDaysView,
@@ -184,8 +185,7 @@ function AlreadyGrantedPanel({
 			days: entry ? String(entry.days) : "",
 		},
 		onSubmit: async ({ value }) => {
-			setBusy(true);
-			try {
+			await runWithBusyState(setBusy, async () => {
 				const result = await setSevereDisabilityAlreadyGrantedDays({
 					employeeId,
 					leaveYear: Number(value.leaveYear),
@@ -203,9 +203,7 @@ function AlreadyGrantedPanel({
 				} else {
 					onFailed(result);
 				}
-			} finally {
-				setBusy(false);
-			}
+			});
 		},
 	});
 

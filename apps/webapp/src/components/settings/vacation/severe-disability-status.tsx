@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { runWithBusyState } from "../run-with-busy-state";
 import { useDisplayContext } from "@/hooks/use-display-context";
 import { SevereDisabilityLeaveDifferences } from "./severe-disability-leave-differences";
 import type {
@@ -335,8 +336,7 @@ function SevereDisabilityPeriodPanel({
 		},
 		onSubmit: async ({ value }) => {
 			const dates = { validFrom: value.validFrom, validUntil: value.validUntil || null };
-			setBusy(true);
-			try {
+			await runWithBusyState(setBusy, async () => {
 				const result = period
 					? await changeSevereDisabilityPeriod({ employeeId, periodId: period.id, ...dates })
 					: await recordSevereDisabilityPeriod({ employeeId, ...dates });
@@ -345,25 +345,20 @@ function SevereDisabilityPeriodPanel({
 				} else {
 					failed(result);
 				}
-			} finally {
-				setBusy(false);
-			}
+			});
 		},
 	});
 
 	async function remove() {
 		if (!period) return;
-		setBusy(true);
-		try {
+		await runWithBusyState(setBusy, async () => {
 			const result = await removeSevereDisabilityPeriod({ employeeId, periodId: period.id });
 			if (result.success) {
 				done(t("settings.vacation.severeDisability.removed", "Severe disability period deleted"));
 			} else {
 				failed(result);
 			}
-		} finally {
-			setBusy(false);
-		}
+		});
 	}
 
 	return (
