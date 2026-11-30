@@ -217,12 +217,18 @@ export interface ProratedAllowance {
 	 */
 	statutoryMinimum?: EffectiveStatutoryMinimum;
 	/**
-	 * On an accrual policy with a youth minimum (#2136): the year's statutory entitlement, the
-	 * effective statutory minimum prorated like an allowance (`floorEligible` stints owe it in
-	 * full). The balance counts the posted accrual adjustments as at least this much, derived on
-	 * read; nothing is written for it.
+	 * On an accrual policy with a German-designated date from 2026 (#2136): the year's statutory
+	 * entitlement as of the evaluation date, the effective statutory minimum (the policy's, or a
+	 * larger youth minimum) prorated like an allowance (`floorEligible` stints owe it in full once
+	 * their waiting period is complete). The balance counts the posted accrual adjustments as at
+	 * least this much, derived on read; nothing is written for it.
 	 */
 	accrualFloorDays?: number;
+	/**
+	 * Set by the balance when `accrualFloorDays` raised it (#2136): the posted accrual adjustments
+	 * the floor replaced, for the allowance explanation.
+	 */
+	accrualFloorRaisedFrom?: number;
 }
 
 /** An `employee_employment_period` row. */
@@ -377,6 +383,12 @@ export function resolveVacationAllowance(input: {
 	/** The employee's birthday for the youth minimum (#2135); null or absent when not recorded. */
 	birthday?: PlainDate | null;
 	year: number;
+	/**
+	 * The organization-local date an accrual policy's statutory floor is entitled on (#2136): the
+	 * balance's evaluation date, so the request date for request validation. The year's end when
+	 * absent, as for carryover.
+	 */
+	asOf?: PlainDate;
 }): ProratedAllowance {
 	const yearStart = Temporal.PlainDate.from({ year: input.year, month: 1, day: 1 });
 	const yearEnd = Temporal.PlainDate.from({ year: input.year, month: 12, day: 31 });
@@ -501,11 +513,14 @@ function policyAllowance(
 }
 
 /**
- * The youth-raised statutory entitlement of a year on an accrual policy (#2136), or null without a
- * youth minimum: the effective statutory minimum prorated like an allowance. A floor-eligible
- * employment (waiting period complete, not leaving by 30 June) owes the whole minimum; another
- * earns 1/12 of it per full employment month with the half-day rule (§ 19 Abs. 4 JArbSchG), the
- * sum rounded once, upwards where the youth minimum raises it, and never more than one statutory
+ * The statutory entitlement of a year on an accrual policy (#2136), or null without a
+ * German-designated date from 2026: the effective statutory minimum over the German-designated
+ * dates (the policy's, or a larger youth minimum), prorated like an allowance, as entitled on
+ * `input.asOf` (the year's end by default). An employment that is floor-eligible
+ * (it completes the waiting period and does not leave by 30 June) owes the whole minimum once its
+ * waiting period is complete on that date (§ 4 BUrlG); until then, and for any other employment,
+ * 1/12 of it per full employment month completed by that date, with the half-day rule
+ * (§ 19 Abs. 4 JArbSchG). The sum is rounded once, upwards, and never exceeds one statutory
  * minimum for the year (§ 6 Abs. 1 BUrlG). The accrual policy's own proration switch never
  * reduces it.
  */
@@ -518,11 +533,14 @@ function accrualFloorDays(context: {
 	youthWerktage: number | null;
 }): number | null {
 	const { input, inYear, rates, yearStart, yearEnd, youthWerktage } = context;
-	if (youthWerktage === null || inYear.length === 0) return null;
+	if (input.year < FIRST_WORKING_WEEK_YEAR || inYear.length === 0) return null;
 	const employedDates = inYear.map((employment) => employedRange(employment, yearStart, yearEnd));
-	const yearMinimum = averageRate(rates, employedDates, youthWerktage).statutoryMinimum;
-	if (!yearMinimum?.youth) return null;
+	const yearRate = averageRate(rates, employedDates, youthWerktage);
+	// German statutory entitlement only (#2057, behind the rollout gate); adults included.
+	if (yearRate.germanMinimum <= 0) return null;
+	const yearMinimum = { days: yearRate.germanMinimum };
 	if (inYear.some((employment) => employment.startDate === null)) return yearMinimum.days;
+	const asOf = input.asOf ?? yearEnd;
 
 	const shares = (inYear as Array<EmploymentStint & { startDate: PlainDate }>).map((employment) => {
 		const stintRate = averageRate(
@@ -530,27 +548,44 @@ function accrualFloorDays(context: {
 			[employedRange(employment, yearStart, yearEnd)],
 			youthWerktage,
 		);
-		const minimum = stintRate.statutoryMinimum?.days ?? stintRate.minimum;
-		return prorateEmployment({
-			employment,
-			year: input.year,
-			yearStart,
-			yearEnd,
-			fullAllowance: minimum,
-			prorationRate: stintRate.youthRaisesMinimum ? stintRate.effectiveMinimumRaw : minimum,
-			roundUp: stintRate.youthRaisesMinimum,
-			statutoryMinimum: minimum,
-		});
+		const minimum = stintRate.germanMinimum;
+		const prorate = (stint: EmploymentStint & { startDate: PlainDate }) =>
+			prorateEmployment({
+				employment: stint,
+				year: input.year,
+				yearStart,
+				yearEnd,
+				fullAllowance: minimum,
+				prorationRate: stintRate.youthRaisesMinimum ? stintRate.germanMinimumRaw : minimum,
+				roundUp: stintRate.youthRaisesMinimum,
+				statutoryMinimum: minimum,
+			});
+		const whole = { combinedDays: minimum, roundUp: false, fullMinimum: minimum };
+		const atYearEnd = prorate(employment);
+		const countTo = atYearEnd?.employment.lastWorkingDay
+			? parsePlainDate(atYearEnd.employment.lastWorkingDay)
+			: yearEnd;
+		if (comparePlainDates(asOf, countTo) >= 0) {
+			if (!atYearEnd) return whole;
+			return {
+				...atYearEnd,
+				fullMinimum: atYearEnd.employment.floorEligible ? atYearEnd.employment.days : null,
+			};
+		}
+		const eligible = atYearEnd === null || atYearEnd.employment.floorEligible;
+		const waitingPeriodEnd = employmentMonthEnd(employment.startDate, WAITING_PERIOD_MONTHS);
+		if (eligible && comparePlainDates(asOf, waitingPeriodEnd) >= 0) return whole;
+		// Only the full employment months completed by `asOf` have arisen.
+		const toDate = prorate({ startDate: employment.startDate, lastWorkingDay: asOf });
+		return toDate
+			? { combinedDays: toDate.combinedDays, roundUp: toDate.roundUp, fullMinimum: null }
+			: { combinedDays: 0, roundUp: false, fullMinimum: null };
 	});
-	if (shares.some((share) => share === null)) return yearMinimum.days;
-	const prorated = shares.filter((share) => share !== null);
-	const total = prorated.reduce((sum, share) => sum + share.combinedDays, 0);
-	const sum = prorated.some((share) => share.roundUp) ? roundDaysUp(total) : roundDays(total);
+	const total = shares.reduce((sum, share) => sum + share.combinedDays, 0);
+	const sum = shares.some((share) => share.roundUp) ? roundDaysUp(total) : roundDays(total);
 	const cap = Math.max(
 		yearMinimum.days,
-		...prorated
-			.filter((share) => share.employment.floorEligible)
-			.map((share) => share.employment.days),
+		...shares.flatMap((share) => (share.fullMinimum === null ? [] : [share.fullMinimum])),
 	);
 	return Math.min(sum, cap);
 }
@@ -628,6 +663,7 @@ function averageRate(
 	let floored = 0;
 	let minimum = 0;
 	let effectiveMinimum = 0;
+	let germanMinimum = 0;
 	let reference = 0;
 	let youth = 0;
 	let youthRaisesAllowance = false;
@@ -654,6 +690,8 @@ function averageRate(
 			floored += Math.max(rateAnnual, rateYouth ?? 0) * share;
 			minimum += rateMinimum * share;
 			effectiveMinimum += Math.max(rateMinimum, rateYouth ?? 0) * share;
+			if (rate.germanStatutoryEntitlement)
+				germanMinimum += Math.max(rateMinimum, rateYouth ?? 0) * share;
 			reference += rate.referenceAnnualDays * share;
 			const week = {
 				startDate: from.toString(),
@@ -676,7 +714,8 @@ function averageRate(
 			flooredRaw: 0,
 			youthRaises: false,
 			minimum: 0,
-			effectiveMinimumRaw: 0,
+			germanMinimum: 0,
+			germanMinimumRaw: 0,
 			youthRaisesMinimum: false,
 		};
 	}
@@ -700,7 +739,10 @@ function averageRate(
 		flooredRaw: floored / weight,
 		youthRaises: youthRaisesAllowance,
 		minimum: policyMinimum,
-		effectiveMinimumRaw: effectiveMinimum / weight,
+		germanMinimum: youthRaisesMinimum
+			? roundDaysUp(germanMinimum / weight)
+			: roundDays(germanMinimum / weight),
+		germanMinimumRaw: germanMinimum / weight,
 		youthRaisesMinimum,
 		workingWeek: converted
 			? { referenceAllowance: roundDays(reference / weight), periods: mergeWeeks(weeks) }
@@ -724,8 +766,13 @@ interface AverageRate {
 	youthRaises: boolean;
 	/** The policy's converted statutory minimum. */
 	minimum: number;
-	/** The effective statutory minimum before rounding, which the accrual floor prorates (#2136). */
-	effectiveMinimumRaw: number;
+	/**
+	 * The effective statutory minimum over the German-designated dates only, weighted over all the
+	 * dates (0 without one): an accrual policy's floor (#2136). Rounded like `statutoryMinimum`.
+	 */
+	germanMinimum: number;
+	/** `germanMinimum` before rounding, which the accrual floor prorates. */
+	germanMinimumRaw: number;
 	/** The youth minimum raises some period's statutory minimum, so its share rounds up once. */
 	youthRaisesMinimum: boolean;
 	workingWeek?: WorkingWeekConversion;

@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import { createTestTolgee } from "@/test/render-with-translations";
+import { explainVacationAllowance } from "./prorated-allowance-explanation";
 import {
 	type AllowanceRate,
 	type EmploymentStint,
@@ -44,12 +46,28 @@ function accrualAllowance(input: {
 	employments: EmploymentStint[];
 	birthday?: string | null;
 	annualDays?: number;
+	workingDaysPerWeek?: number;
+	/** The date the floor is read on; the year's end by default. */
+	asOf?: string;
+	year?: number;
 }) {
+	const year = input.year ?? 2026;
 	return resolveVacationAllowance({
-		policy: policy(input.annualDays),
+		policy: {
+			...policy(input.annualDays),
+			allowanceRates: [
+				{
+					...germanYear(input.annualDays),
+					startDate: `${year}-01-01`,
+					endDate: `${year}-12-31`,
+					workingDaysPerWeek: input.workingDaysPerWeek ?? 5,
+				},
+			],
+		},
 		employments: input.employments,
 		birthday: input.birthday === null ? null : parsePlainDate(input.birthday ?? "2010-06-01"),
-		year: 2026,
+		year,
+		...(input.asOf ? { asOf: parsePlainDate(input.asOf) } : {}),
 	});
 }
 
@@ -121,7 +139,7 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 		expect(allowance.accrualFloorDays).toBe(25);
 	});
 
-	it("does not floor an adult's or an unassessed minor's accrual", () => {
+	it("floors an adult's or an unassessed minor's accrual at the policy's statutory minimum", () => {
 		const adult = accrualAllowance({
 			employments: [stint("2020-01-01", "2026-07-31")],
 			birthday: "1990-01-01",
@@ -131,44 +149,214 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			birthday: null,
 		});
 		for (const allowance of [adult, noBirthday]) {
+			expect(allowance.accrualFloorDays).toBe(20);
+			expect(balanceOf(allowance, 11.67).totalDays).toBe(20);
+		}
+		// On a four-day week: 20 × 4/5 = 16.
+		expect(
+			accrualAllowance({
+				employments: [stint("2020-01-01", "2026-07-31")],
+				birthday: "1990-01-01",
+				workingDaysPerWeek: 4,
+			}).accrualFloorDays,
+		).toBe(16);
+	});
+
+	it("does not floor a minor's or an adult's accrual outside a German-designated period", () => {
+		for (const birthday of ["2010-06-01", "1990-01-01"]) {
+			const allowance = resolveVacationAllowance({
+				policy: {
+					...policy(),
+					allowanceRates: [{ ...germanYear(), germanStatutoryEntitlement: false }],
+				},
+				employments: [stint("2020-01-01", "2026-07-31")],
+				birthday: parsePlainDate(birthday),
+				year: 2026,
+			});
 			expect(allowance.accrualFloorDays).toBeUndefined();
-			expect(balanceOf(allowance, 11.67).totalDays).toBe(11.67);
 		}
 	});
 
-	it("does not floor accrual outside a German-designated period", () => {
-		const allowance = resolveVacationAllowance({
-			policy: {
-				...policy(),
-				allowanceRates: [{ ...germanYear(), germanStatutoryEntitlement: false }],
-			},
-			employments: [stint("2020-01-01", "2026-07-31")],
-			birthday: parsePlainDate("2010-06-01"),
-			year: 2026,
-		});
-		expect(allowance.accrualFloorDays).toBeUndefined();
+	it("floors only the German-designated share of a year", () => {
+		// German from 1 July: half the adult's 20-day minimum; half the 15-year-old's 25 days.
+		const halves = (birthday: string) =>
+			resolveVacationAllowance({
+				policy: {
+					...policy(),
+					allowanceRates: [
+						{ ...germanYear(), endDate: "2026-06-30", germanStatutoryEntitlement: false },
+						{ ...germanYear(), startDate: "2026-07-01" },
+					],
+				},
+				employments: [stint("2020-01-01")],
+				birthday: parsePlainDate(birthday),
+				year: 2026,
+			}).accrualFloorDays;
+		expect(halves("1990-01-01")).toBe(10);
+		expect(halves("2010-06-01")).toBe(12.5);
 	});
 
-	it("counts the floored days as statutory, never as extra leave", () => {
-		const statutoryOf = (employments: EmploymentStint[], accrualDays: number) => {
-			const allowance = accrualAllowance({ employments, annualDays: 30 });
+	describe("as of the entitlement date", () => {
+		it("gives a September hire nothing before their first full month, then 1/12 per month", () => {
+			const hire = (asOf: string) =>
+				accrualAllowance({ employments: [stint("2026-09-01")], asOf }).accrualFloorDays;
+			expect(hire("2026-09-15")).toBe(0);
+			// 1 September to 30 September is the first full month: 25/12 = 2.0833 → 2.09.
+			expect(hire("2026-09-30")).toBe(2.09);
+			expect(hire("2026-11-15")).toBe(4.17);
+			// At the year's end: 4/12 × 25 = 8.3333 → 8.34.
+			expect(hire("2026-12-31")).toBe(8.34);
+			// Before the hire, and before the year.
+			expect(hire("2026-03-01")).toBe(0);
+		});
+
+		it("gives a continuing minor past the waiting period the whole floor from 1 January", () => {
+			expect(
+				accrualAllowance({ employments: [stint("2020-01-01")], asOf: "2026-01-02" })
+					.accrualFloorDays,
+			).toBe(25);
+			// Reading next year's balance in December: the waiting period ended long ago.
+			expect(
+				accrualAllowance({ employments: [stint("2020-01-01")], asOf: "2025-12-15", year: 2026 })
+					.accrualFloorDays,
+			).toBe(25);
+		});
+
+		it("gives the whole floor only once the waiting period is complete", () => {
+			// Hired 1 February: the waiting period ends 31 July; until then 1/12 per full month.
+			const hire = (asOf: string) =>
+				accrualAllowance({ employments: [stint("2026-02-01")], asOf }).accrualFloorDays;
+			expect(hire("2026-05-15")).toBe(6.25);
+			expect(hire("2026-07-31")).toBe(25);
+			// Hired 1 October 2025: the waiting period runs into the year and ends 31 March 2026.
+			const lastYearsHire = (asOf: string) =>
+				accrualAllowance({ employments: [stint("2025-10-01")], asOf }).accrualFloorDays;
+			expect(lastYearsHire("2026-02-10")).toBe(2.09);
+			expect(lastYearsHire("2026-03-31")).toBe(25);
+		});
+
+		it("keeps a leaver's floor once their employment has ended", () => {
+			expect(
+				accrualAllowance({
+					employments: [stint("2020-01-01", "2026-07-31")],
+					asOf: "2026-09-01",
+				}).accrualFloorDays,
+			).toBe(25);
+			// Leaving 31 May is not floor-eligible: by 15 March, two full months of the year.
+			expect(
+				accrualAllowance({
+					employments: [stint("2020-01-01", "2026-05-31")],
+					asOf: "2026-03-15",
+				}).accrualFloorDays,
+			).toBe(4.17);
+		});
+	});
+
+	describe("the statutory share of the year's own leave", () => {
+		const statutoryOf = (employments: EmploymentStint[], accrualDays: number, annualDays = 30) => {
+			const allowance = accrualAllowance({ employments, annualDays });
 			const earnedDays =
 				accrualDays +
 				startingAllowanceDays({
-					policy: { defaultAnnualDays: "30", accrualType: "monthly" },
+					policy: { defaultAnnualDays: String(annualDays), accrualType: "monthly" },
 					allowance,
 					accrualDays,
 				});
 			return ownYearStatutoryDays({
-				policy: { defaultAnnualDays: "30", statutoryMinimumDays: "20" },
+				policy: { defaultAnnualDays: String(annualDays), statutoryMinimumDays: "20" },
 				allowance,
 				earnedDays,
 			});
 		};
-		// Leaves in July: 7 × 2.5 posted, floored at 25, all of them statutory.
-		expect(statutoryOf([stint("2020-01-01", "2026-07-31")], 17.5)).toBe(25);
-		// A full year: 30 posted, 25/30 of them statutory.
-		expect(statutoryOf([stint("2020-01-01")], 30)).toBe(25);
+
+		it("counts the floored days as statutory, never as extra leave", () => {
+			// Leaves in July: 7 × 2.5 posted, floored at 25, all of them statutory.
+			expect(statutoryOf([stint("2020-01-01", "2026-07-31")], 17.5)).toBe(25);
+			// A full year: 30 posted, 25 of them statutory.
+			expect(statutoryOf([stint("2020-01-01")], 30)).toBe(25);
+		});
+
+		it("never makes the monthly shares' rounding statutory", () => {
+			// Twelve postings of 26/12 at 2.17 = 26.04: 25 statutory and 1.04 extra.
+			expect(statutoryOf([stint("2020-01-01")], 26.04, 26)).toBe(25);
+		});
+	});
+
+	it("does not apply to leave years before 2026", () => {
+		expect(
+			accrualAllowance({ employments: [stint("2020-01-01", "2025-07-31")], year: 2025 })
+				.accrualFloorDays,
+		).toBeUndefined();
+	});
+
+	describe("explanation", () => {
+		let t: Parameters<typeof explainVacationAllowance>[0]["t"];
+		beforeAll(async () => {
+			const tolgee = createTestTolgee("en");
+			await tolgee.run();
+			t = (key, fallback, params) => tolgee.t(key, fallback, params);
+		});
+		const explain = (balance: ReturnType<typeof balanceOf>) =>
+			balance.allowance
+				? explainVacationAllowance({ allowance: balance.allowance, year: 2026, locale: "en-GB", t })
+				: null;
+
+		it("explains the youth minimum raising a July leaver's monthly accrual", () => {
+			const allowance = accrualAllowance({ employments: [stint("2020-01-01", "2026-07-31")] });
+			const text = explain(balanceOf(allowance, 11.67));
+			expect(text).toBe(
+				"25 days instead of the 11.67 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week = 25 days",
+			);
+			expect(text).not.toMatch(/2010/);
+		});
+
+		it("explains the converted youth minimum on a four-day week", () => {
+			// 30 Werktage × 4/6 = 20 days; the policy's 20 reference days convert to 16, 7/12 posted.
+			const allowance = accrualAllowance({
+				employments: [stint("2020-01-01", "2026-07-31")],
+				workingDaysPerWeek: 4,
+			});
+			expect(explain(balanceOf(allowance, 9.33))).toBe(
+				"20 days instead of the 9.33 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 4 working days per week = 20 days",
+			);
+		});
+
+		it("explains a share of the youth minimum for the full employment months", () => {
+			const allowance = accrualAllowance({ employments: [stint("2026-09-01")] });
+			expect(explain(balanceOf(allowance, 6.67))).toBe(
+				"8.34 days instead of the 6.67 days accrued: the share for the full employment months of youth minimum (§ 19 Abs. 2 JArbSchG): 30 Werktage on 5 working days per week = 25 days",
+			);
+		});
+
+		it("cites the policy's statutory minimum when it is the binding floor", () => {
+			const adult = accrualAllowance({
+				employments: [stint("2020-01-01", "2026-07-31")],
+				birthday: "1990-01-01",
+			});
+			expect(explain(balanceOf(adult, 11.67))).toBe(
+				"20 days instead of the 11.67 days accrued: the policy's statutory minimum (§ 3 BUrlG): 20 days",
+			);
+			// A 17-year-old's youth minimum (20.84 days) is below a 24-day policy minimum, which binds.
+			const minor = resolveVacationAllowance({
+				policy: {
+					...policy(30),
+					statutoryMinimumDays: "24",
+					allowanceRates: [{ ...germanYear(30), referenceStatutoryMinimumDays: 24 }],
+				},
+				employments: [stint("2020-01-01", "2026-07-31")],
+				birthday: parsePlainDate("2008-06-01"),
+				year: 2026,
+			});
+			expect(minor.accrualFloorDays).toBe(24);
+			expect(explain(balanceOf(minor, 17.5, { annualDays: 30 }))).toBe(
+				"24 days instead of the 17.5 days accrued: the policy's statutory minimum (§ 3 BUrlG): 24 days",
+			);
+		});
+
+		it("says nothing about the floor once the monthly shares reach it", () => {
+			const allowance = accrualAllowance({ employments: [stint("2020-01-01")], annualDays: 30 });
+			expect(explain(balanceOf(allowance, 27.5, { annualDays: 30 }))).toBeNull();
+		});
 	});
 
 	it("tops up only the accrual: manual adjustments come on top of the floor", () => {

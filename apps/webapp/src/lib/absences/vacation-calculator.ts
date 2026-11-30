@@ -44,13 +44,13 @@ interface EmployeeAllowanceData {
  * The days a balance starts from before carryover and adjustments: on an annual policy the
  * vacation allowance (prorated in a start or exit year, `loadProratedVacationAllowances`), or
  * without one the custom or policy allowance; on an accrual policy 0, whose balance grows only
- * through its accrual adjustments (#1106), or the youth floor's top-up (`accrualFloorTopUp`).
+ * through its accrual adjustments (#1106), or the statutory floor's top-up (`accrualFloorTopUp`).
  */
 export function startingAllowanceDays(input: {
 	policy: Pick<VacationAllowanceData, "defaultAnnualDays" | "accrualType">;
 	allowance?: Pick<ProratedAllowance, "days" | "accrualFloorDays"> | null;
 	employeeAllowance?: Pick<EmployeeAllowanceData, "customAnnualDays"> | null;
-	/** The year's posted accrual adjustments, which the youth floor tops up (#2136). */
+	/** The year's posted accrual adjustments, which the statutory floor tops up (#2136). */
 	accrualDays?: number;
 }): number {
 	if (isAccrualPolicy(input.policy))
@@ -64,7 +64,7 @@ export function startingAllowanceDays(input: {
 }
 
 /**
- * The days the youth floor adds on an accrual policy (#2136): what the posted accrual adjustments
+ * The days the statutory floor adds on an accrual policy (#2136): what the posted accrual adjustments
  * fall short of the year's floor (`ProratedAllowance.accrualFloorDays`), so the year's own days
  * are at least the floor. Derived on read and never written; once the monthly shares reach the
  * floor it adds nothing, so the floor is never counted twice. Manual adjustments come on top.
@@ -113,8 +113,9 @@ export interface OwnYearLeaveTerms {
  * the sum of each employment's statutory part (the whole minimum once it is floor-eligible:
  * waiting period complete, not leaving by 30 June), capped at one statutory minimum for the year
  * and rounded once; never more than the earned days; a youth minimum is statutory, never
- * extra contractual leave, and so is an accrual policy's youth floor (#2136) in full. Without
- * one, the policy's ratio of statutory to annual days applies.
+ * extra contractual leave. On an accrual policy with a statutory floor (#2136) the floor is the
+ * statutory part, capped at the earned days. Without one, the policy's ratio of statutory to
+ * annual days applies.
  * A custom allowance is final, so its statutory days stay the statutory minimum.
  */
 export function ownYearStatutoryDays(input: {
@@ -125,19 +126,20 @@ export function ownYearStatutoryDays(input: {
 }): number {
 	const { allowance, earnedDays } = input;
 	const custom = allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance";
+	// An accrual policy's floor is its statutory part: never less, and the monthly shares'
+	// rounding above it never becomes statutory (#2136).
+	if (allowance.accrualFloorDays !== undefined)
+		return round2(Math.max(0, Math.min(earnedDays, allowance.accrualFloorDays)));
 	const effective = allowance.statutoryMinimum;
 	if (effective?.youth) {
 		if (custom) return effective.days;
 		// Each employment's own statutory part, so a later one never reclassifies an earlier floor.
 		const share =
 			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
-		const statutory = Math.max(
+		const statutory =
 			allowance.reason.kind === "prorated"
 				? statutoryDaysOfEmployments(allowance.reason.employments, effective.days)
-				: share * earnedDays,
-			// An accrual policy's floor is statutory entitlement in full (#2136).
-			allowance.accrualFloorDays ?? 0,
-		);
+				: share * earnedDays;
 		const clamped = Math.max(0, Math.min(earnedDays, statutory));
 		// Rounded like the allowance: upwards once where the youth minimum raised it, so an
 		// allowance that is all youth minimum never leaves 0.01 day as extra leave.
@@ -324,7 +326,7 @@ export function calculateVacationBalance({
 	year: number;
 	previouslyTakenDays?: number;
 	adjustmentTotal?: number; // Sum of all vacation adjustment events
-	/** The accrual adjustments within `adjustmentTotal`, which the youth floor tops up (#2136). */
+	/** The accrual adjustments within `adjustmentTotal`, which the statutory floor tops up (#2136). */
 	accrualDays?: number;
 	timezone?: string;
 	/**
@@ -480,7 +482,15 @@ export function calculateVacationBalance({
 		...(carryoverExpiryDate
 			? { carryoverExpiryTimezone: frozenCarryover?.timezone ?? timezone }
 			: {}),
-		...(allowance ? { allowance } : {}),
+		...(allowance
+			? {
+					allowance:
+						// The statutory floor raised the accrual (#2136): the explanation says from what.
+						isAccrualPolicy(organizationAllowance) && allowanceDays > 0 && accrualDays !== undefined
+							? { ...allowance, accrualFloorRaisedFrom: round2(accrualDays) }
+							: allowance,
+				}
+			: {}),
 		...(earningYears?.length ? { earningYears } : {}),
 	};
 }

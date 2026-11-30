@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { absenceEntry, employee } from "@/db/schema";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
+import { instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { mondayToFriday } from "./absence-days";
 import {
 	type AbsenceDaysDatabase,
@@ -376,6 +377,7 @@ export async function loadVacationBalances(
 			customCarryoverDays: days,
 		});
 	}
+	const currentDate = input.currentDate ?? currentTimestamp();
 	// Only employees of the organization get an allowance, and so a balance.
 	const allowances = await loadProratedVacationAllowances(database, {
 		organizationId,
@@ -384,6 +386,8 @@ export async function loadVacationBalances(
 		policies,
 		overrides,
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+		// An accrual policy's statutory floor as entitled at the evaluation time (#2136).
+		asOf: plainDateAt(instantFromDate(currentDate), input.timezone),
 	});
 	const absences = await database.query.absenceEntry.findMany({
 		where: and(
@@ -467,7 +471,6 @@ export async function loadVacationBalances(
 	).filter((row) => !input.absenceChanges?.some((change) => change.existingAbsenceId === row.id));
 	effectiveAbsences.push(...(input.absenceChanges?.map((change) => change.absence) ?? []));
 	const absencesByEmployee = Map.groupBy(effectiveAbsences, (absence) => absence.employeeId);
-	const currentDate = input.currentDate ?? currentTimestamp();
 
 	const balances = new Map<string, VacationBalance>();
 	const adjustments = new Map<string, VacationAdjustmentSums>();
@@ -495,7 +498,7 @@ export async function loadVacationBalances(
 			policy: employeePolicy,
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
-			// The youth floor tops up the posted accrual on read (#2136).
+			// The statutory floor tops up the posted accrual on read (#2136).
 			accrualDays: sums.accrual ?? 0,
 		});
 		const ownYear: OwnYearLeaveTerms = {

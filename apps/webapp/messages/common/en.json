@@ -563,7 +563,10 @@
     "updating": "Updating...",
     "uploading": "Uploading...",
     "vacationAllowance": {
+      "accrualFloor": "{days} days instead of the {accrued} days accrued: {minimum}",
+      "accrualFloorShare": "{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",
       "cappedAtFullAllowance": "capped at the full allowance",
+      "policyStatutoryMinimum": "the policy's statutory minimum (§ 3 BUrlG): {days} days",
       "convertedSummary": "{allowance} days: {conversion}",
       "employmentMonths": "{months, plural, one {# full employment month} other {# full employment months}}",
       "lastWorkingDay": "last working day {date}",

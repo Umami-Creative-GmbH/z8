@@ -563,7 +563,10 @@
     "updating": "Aktualisiere...",
     "uploading": "Hochladen...",
     "vacationAllowance": {
+      "accrualFloor": "{days} Tage statt der {accrued} angesammelten Tage: {minimum}",
+      "accrualFloorShare": "{days} Tage statt der {accrued} angesammelten Tage: anteilig für die vollen Beschäftigungsmonate, {minimum}",
       "cappedAtFullAllowance": "auf den vollen Anspruch begrenzt",
+      "policyStatutoryMinimum": "gesetzlicher Mindesturlaub der Richtlinie (§ 3 BUrlG): {days} Tage",
       "convertedSummary": "{allowance} Tage: {conversion}",
       "employmentMonths": "{months, plural, one {# voller Beschäftigungsmonat} other {# volle Beschäftigungsmonate}}",
       "lastWorkingDay": "letzter Arbeitstag {date}",

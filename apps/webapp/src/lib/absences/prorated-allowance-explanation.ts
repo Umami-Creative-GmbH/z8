@@ -38,6 +38,26 @@ export function explainVacationAllowance(input: {
 		? explainWorkingWeek(allowance.workingWeek, input.locale, t)
 		: null;
 	const youth = allowance.statutoryMinimum?.youth;
+	// The statutory minimum raised an accrual policy's monthly accrual (#2136): the youth minimum
+	// where it is the larger, otherwise the policy's statutory minimum.
+	const effective = allowance.statutoryMinimum;
+	if (allowance.accrualFloorDays !== undefined && allowance.accrualFloorRaisedFrom !== undefined) {
+		const youthBinds = youth != null && effective != null && effective.days > effective.policyDays;
+		return explainAccrualFloor({
+			floor: allowance.accrualFloorDays,
+			accrued: allowance.accrualFloorRaisedFrom,
+			minimum: effective?.days ?? allowance.accrualFloorDays,
+			basis:
+				youth && youthBinds
+					? explainYouthMinimum(youth, input.locale, t)
+					: t(
+							"common.vacationAllowance.policyStatutoryMinimum",
+							"the policy's statutory minimum (§ 3 BUrlG): {days} days",
+							{ days: effective?.policyDays ?? allowance.accrualFloorDays },
+						),
+			t,
+		});
+	}
 	// Only when it raised the allowance; never the birth date (#2135).
 	const youthMinimum = youth?.raisedAllowance ? explainYouthMinimum(youth, input.locale, t) : null;
 	if (reason.kind === "none") {
@@ -111,6 +131,33 @@ function explainYouthMinimum(youth: YouthMinimum, locale: string, t: Translate):
 			days: youth.days,
 		},
 	);
+}
+
+/**
+ * "25 days instead of the 11.67 days accrued: youth minimum (§ 19 Abs. 2 JArbSchG): …" (#2136):
+ * the statutory floor of an accrual policy, or its share for the full employment months so far.
+ */
+function explainAccrualFloor(input: {
+	floor: number;
+	accrued: number;
+	/** The year's effective statutory minimum. */
+	minimum: number;
+	/** The binding minimum's own explanation: the youth minimum's, or the policy's. */
+	basis: string;
+	t: Translate;
+}): string {
+	const params = { days: input.floor, accrued: input.accrued, minimum: input.basis };
+	return input.floor < input.minimum
+		? input.t(
+				"common.vacationAllowance.accrualFloorShare",
+				"{days} days instead of the {accrued} days accrued: the share for the full employment months of {minimum}",
+				params,
+			)
+		: input.t(
+				"common.vacationAllowance.accrualFloor",
+				"{days} days instead of the {accrued} days accrued: {minimum}",
+				params,
+			);
 }
 
 /**
