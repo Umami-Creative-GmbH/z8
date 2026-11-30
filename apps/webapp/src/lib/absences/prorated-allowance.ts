@@ -698,7 +698,9 @@ function bindingPeriodsOf(
 ): AccrualFloorPeriod[] | null {
 	const periods: AccrualFloorPeriod[] = [];
 	const sortedRanges = ranges.toSorted((left, right) => comparePlainDates(left[0], right[0]));
-	const sortedRates = rates.toSorted((left, right) => left.startDate.localeCompare(right.startDate));
+	const sortedRates = rates.toSorted((left, right) =>
+		left.startDate.localeCompare(right.startDate),
+	);
 	for (const rate of sortedRates) {
 		if (!rate.germanStatutoryEntitlement) continue;
 		const policyDays =
