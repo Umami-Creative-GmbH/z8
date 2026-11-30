@@ -115,8 +115,8 @@ function shiftNotFound(shiftId: string): NotFoundError {
  * writers and the employee lifecycle: organization, employee, then the shift.
  *
  * - organization `FOR SHARE`: the timezone writer takes `FOR NO KEY UPDATE`;
- * - the assignee `FOR KEY SHARE` (which the insert takes anyway): every writer of terms, hence of
- *   the frame, takes the employee row `FOR UPDATE`;
+ * - the assignee `FOR KEY SHARE` (which the insert takes anyway): every writer that changes the
+ *   frame takes the employee row `FOR UPDATE` (policy retirement does not, but it copies the frame);
  * - the shift `FOR SHARE`: conflicts with any edit, reassignment, publication or deletion.
  *
  * Under read committed each later statement sees what the writers waited for have committed.

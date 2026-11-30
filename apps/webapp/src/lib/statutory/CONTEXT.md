@@ -176,6 +176,7 @@ the frame of the terms in effect on its shift day, a call across midnight includ
 minutes, `limit` 0. Recorded work is never judged against the frame, nor a shift entered once it had
 ended. The frame's slots resolve by the same DST rule as shift times (`outside-frame.ts`). It never
 blocks publishing or clocking.
+_Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
 
 **Employee agreement** (on-call):
 The employee's voluntary agreement to a published call they need not work, recorded by an org admin
@@ -184,7 +185,6 @@ A draft or a proposal announces nothing to agree to. The frame agreement covers 
 shift day and resolved times, the frame, the timezone and the last announcement; a change of any of
 them makes it stale, and moving the call back once re-announced does not revive it.
 _Avoid_: acknowledging the warning (the planner's publish acknowledgement, which records no agreement)
-_Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
 
 **Block-week training allowance**:
 In a full block-release week (at least 25 hours of lessons on at least five days), additional
