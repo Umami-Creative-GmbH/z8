@@ -346,6 +346,7 @@
           "entry": "{year}: {days} days already granted",
           "historyEntry": "{year}: {days} days (was {previous})",
           "leaveYear": "Leave year",
+          "noBasis": "Already granted days need a severe disability period in that year and a custom allowance or manual adjustment of that year that could include them.",
           "panelTitle": "Already granted additional leave",
           "save": "Save days",
           "saved": "Already granted days saved",

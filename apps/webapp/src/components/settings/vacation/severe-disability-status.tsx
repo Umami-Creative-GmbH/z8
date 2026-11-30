@@ -63,6 +63,10 @@ const SEVERE_DISABILITY_REFUSALS = {
 		"settings.vacation.severeDisability.alreadyGranted.daysInvalid",
 		"Enter a number of days from 0 to 999.99, with at most two decimals.",
 	],
+	no_basis: [
+		"settings.vacation.severeDisability.alreadyGranted.noBasis",
+		"Already granted days need a severe disability period in that year and a custom allowance or manual adjustment of that year that could include them.",
+	],
 } satisfies RefusalMessages<SevereDisabilityRefusalCode>;
 
 /**

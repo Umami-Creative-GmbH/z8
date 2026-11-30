@@ -9,6 +9,7 @@ import {
 	type AdditionalLeaveEntitlement,
 	additionalLeaveForYear,
 	type DateSpan,
+	withoutAlreadyGranted,
 } from "./additional-leave";
 import { loadEmployeesAlreadyGranted } from "./already-granted-store";
 import { loadEmployeesPeriodsBetween } from "./store";
@@ -16,17 +17,24 @@ import { loadEmployeesPeriodsBetween } from "./store";
 /**
  * Each employee's additional leave for severe disability of the year (#2139), derived at read
  * time from the severe disability records, the employments and the vacation policy periods. Only
- * behind the vacation policy calculation rollout gate and from 2026; only employees with any
- * additional leave are keys. Server-side and without an actor: callers show the component only to
+ * behind the vacation policy calculation rollout gate and from 2026; only employees with a positive
+ * derived additional leave are keys. Server-side and without an actor: callers show the component only to
  * the employee and to holders of the severe disability permission (`revealAdditionalLeave`).
  *
  * The German designation is #2135's: the allowance rates flagged `germanStatutoryEntitlement`
  * give the designated dates, and the designated policies name the one the days were earned
  * under (the last in the year).
  *
- * Days HR states were already granted (#2140) are subtracted from `days` per year, never below 0;
- * an employee left with none is no key. Seam for later tickets: committed years (#2141) never
- * recompute from here, they are reviewed.
+ * Days HR states were already granted (#2140) are subtracted from `days` per year, never below 0,
+ * by `withoutAlreadyGranted` (`additional-leave.ts`); a positive entitlement fully offset stays a
+ * key at 0 days with its `alreadyGrantedDays`, so the employee and permission holders keep the
+ * line.
+ *
+ * Seam for committed years (#2141): they never recompute from here, they are reviewed. A review
+ * derives the year's entitlement with `additionalLeaveForYear` from
+ * `severeDisabilityPeriodsInLeaveYear`, reads the stated days with
+ * `severeDisabilityAlreadyGrantedDaysInLeaveYear` (`severe-disability.ts`) and nets them with the
+ * same `withoutAlreadyGranted`, so open and committed years share one net-entitlement path.
  */
 export async function loadAdditionalLeave(
 	database: AbsenceDaysDatabase,
@@ -73,8 +81,9 @@ export async function loadAdditionalLeave(
 				.map(({ startDate, endDate }) => ({ startDate, endDate })),
 			workingWeeks: rates,
 		});
-		const leave = derived && withoutAlreadyGranted(derived, alreadyGranted.get(employeeId) ?? 0);
-		if (!leave || leave.days <= 0) continue;
+		// Only a positive derived entitlement is a component; fully offset, it stays at 0 days.
+		if (!derived || derived.days <= 0) continue;
+		const leave = withoutAlreadyGranted(derived, alreadyGranted.get(employeeId) ?? 0);
 		result.set(employeeId, {
 			...leave,
 			earningPolicyId: earningPolicyOf(
@@ -85,15 +94,6 @@ export async function loadAdditionalLeave(
 		});
 	}
 	return result;
-}
-
-/**
- * The derived additional leave less the days HR states were already granted, never below 0; in
- * hundredths, like the stated days.
- */
-function withoutAlreadyGranted<T extends { days: number }>(leave: T, alreadyGranted: number): T {
-	if (alreadyGranted <= 0) return leave;
-	return { ...leave, days: Math.max(0, Math.round((leave.days - alreadyGranted) * 100) / 100) };
 }
 
 /**

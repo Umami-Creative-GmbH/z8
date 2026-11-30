@@ -78,7 +78,12 @@ export type SevereDisabilityRefusalCode =
 	/** The period overlaps another of the employee's periods. */
 	| "overlap"
 	/** Already granted days are no amount from 0 to 999.99 in hundredths, or the year is invalid (#2140). */
-	| "invalid_days";
+	| "invalid_days"
+	/**
+	 * Positive already granted days for a year without a status period, or without a custom
+	 * allowance or manual adjustment that could include them (#2140).
+	 */
+	| "no_basis";
 
 export class SevereDisabilityRefusal extends Error {
 	constructor(

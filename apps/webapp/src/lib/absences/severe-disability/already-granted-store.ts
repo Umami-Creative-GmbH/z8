@@ -1,9 +1,9 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { user } from "@/db/auth-schema";
-import { auditLog } from "@/db/schema";
+import { auditLog, employeeVacationAllowance, vacationAdjustment } from "@/db/schema";
 import { employeeSevereDisabilityAlreadyGranted } from "@/db/schema/severe-disability";
 import { AuditAction } from "@/lib/audit-logger";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
@@ -58,6 +58,41 @@ export async function loadAlreadyGranted(
 		)
 		.limit(1);
 	return row ? { ...row, days: Number(row.days) } : null;
+}
+
+/**
+ * Whether the employee has a custom allowance or a manual adjustment in the leave year: what a
+ * statement of already granted days needs. Neither table holds the organization; the caller has
+ * already checked that the employee is the organization's.
+ */
+export async function hasAllowanceOrManualAdjustment(
+	db: Reader,
+	scope: Scope & { leaveYear: number },
+): Promise<boolean> {
+	const [allowance] = await db
+		.select({ id: employeeVacationAllowance.id })
+		.from(employeeVacationAllowance)
+		.where(
+			and(
+				eq(employeeVacationAllowance.employeeId, scope.employeeId),
+				eq(employeeVacationAllowance.year, scope.leaveYear),
+				isNotNull(employeeVacationAllowance.customAnnualDays),
+			),
+		)
+		.limit(1);
+	if (allowance) return true;
+	const [manual] = await db
+		.select({ id: vacationAdjustment.id })
+		.from(vacationAdjustment)
+		.where(
+			and(
+				eq(vacationAdjustment.employeeId, scope.employeeId),
+				eq(vacationAdjustment.year, scope.leaveYear),
+				eq(vacationAdjustment.kind, "manual"),
+			),
+		)
+		.limit(1);
+	return manual !== undefined;
 }
 
 /** The stated days of one leave year for several employees of the organization, for the balance. */

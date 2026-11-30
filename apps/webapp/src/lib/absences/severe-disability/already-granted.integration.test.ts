@@ -9,7 +9,7 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
 	LifecycleDatabaseFixture,
 	SeededEmployee,
@@ -28,6 +28,7 @@ const {
 	readSevereDisabilityStatus,
 	recordSevereDisabilityPeriod,
 	setSevereDisabilityAlreadyGrantedDays,
+	severeDisabilityAlreadyGrantedDaysInLeaveYear,
 } = await import("./severe-disability");
 const { SevereDisabilityRefusal } = await import("./types");
 
@@ -42,6 +43,12 @@ describe("days of additional leave already granted (#2140)", () => {
 	});
 	afterAll(async () => {
 		await fixture.close();
+	});
+	afterEach(async () => {
+		// `adjusted_by` does not cascade, so the organization cleanup needs the rows gone first.
+		await fixture.pool.query(`delete from vacation_adjustment where employee_id = $1`, [
+			worker.employeeId,
+		]);
 	});
 	beforeEach(async () => {
 		organizationId = await fixture.createOrganization();
@@ -62,7 +69,29 @@ describe("days of additional leave already granted (#2140)", () => {
 			validFrom: "2024-05-01",
 			validUntil: null,
 		});
+		// The basis for a statement in 2026: a custom allowance, here equal to the policy's.
+		await customAllowance(2026, "30");
 	});
+
+	async function customAllowance(year: number, days: string) {
+		await fixture.db
+			.insert(employeeVacationAllowance)
+			.values({ employeeId: worker.employeeId, year, customAnnualDays: days });
+	}
+
+	async function adjustment(year: number, kind: "manual" | "accrual") {
+		await fixture.pool.query(
+			`insert into vacation_adjustment (employee_id, year, days, reason, kind, accrual_month, adjusted_by)
+			 values ($1, $2, 0.5, 'test', $3, $4, $5)`,
+			[
+				worker.employeeId,
+				year,
+				kind,
+				kind === "accrual" ? 1 : null,
+				kind === "manual" ? admin.employeeId : null,
+			],
+		);
+	}
 
 	/** A German-designated 30-day company default policy from 2025. */
 	async function germanPolicy() {
@@ -124,27 +153,95 @@ describe("days of additional leave already granted (#2140)", () => {
 			expect(await balanceOf()).toEqual({ totalDays: 32, additionalLeave: 2 });
 		});
 
-		it("never drops the additional leave below 0", async () => {
+		it("never drops the additional leave below 0, keeping a zero-day component for display", async () => {
 			await setDays(admin, 2026, 7.5);
 
-			expect(await balanceOf()).toEqual({ totalDays: 30, additionalLeave: undefined });
+			expect(await balanceOf()).toEqual({ totalDays: 30, additionalLeave: 0 });
+			const result = await loadVacationBalances(fixture.db, {
+				organizationId,
+				employeeIds: [worker.employeeId],
+				year: 2026,
+				timezone: "UTC",
+			});
+			expect(result.additionalLeave.get(worker.employeeId)).toMatchObject({
+				days: 0,
+				alreadyGrantedDays: 7.5,
+				rule: "status_all_year",
+			});
 		});
 
 		it("applies only to the leave year HR stated it for", async () => {
+			await customAllowance(2027, "30");
 			await setDays(admin, 2027, 5);
 
 			expect(await balanceOf(2026)).toEqual({ totalDays: 35, additionalLeave: 5 });
-			expect((await balanceOf(2027)).additionalLeave).toBeUndefined();
+			expect((await balanceOf(2027)).additionalLeave).toBe(0);
 		});
 
 		it("grants the full additional leave without an entry, even beside a custom allowance 5 days higher", async () => {
-			await fixture.db.insert(employeeVacationAllowance).values({
-				employeeId: worker.employeeId,
-				year: 2026,
-				customAnnualDays: "35",
-			});
+			await fixture.pool.query(
+				`update employee_vacation_allowance set custom_annual_days = 35
+				 where employee_id = $1 and year = 2026`,
+				[worker.employeeId],
+			);
 
 			expect(await balanceOf()).toEqual({ totalDays: 40, additionalLeave: 5 });
+		});
+
+		it("gives the server-side reader the stated days of a leave year, 0 without one (#2141 seam)", async () => {
+			await setDays(admin, 2026, 2.5);
+
+			const read = (year: number) =>
+				severeDisabilityAlreadyGrantedDaysInLeaveYear({
+					organizationId,
+					employeeId: worker.employeeId,
+					year,
+				});
+			expect(await read(2026)).toBe(2.5);
+			expect(await read(2025)).toBe(0);
+			// Organization-scoped.
+			const otherOrganizationId = await fixture.createOrganization();
+			expect(
+				await severeDisabilityAlreadyGrantedDaysInLeaveYear({
+					organizationId: otherOrganizationId,
+					employeeId: worker.employeeId,
+					year: 2026,
+				}),
+			).toBe(0);
+		});
+	});
+
+	describe("basis", () => {
+		it("refuses a positive amount for a year without a status period", async () => {
+			await customAllowance(2023, "30");
+
+			await expect(setDays(admin, 2023, 2)).rejects.toMatchObject({ code: "no_basis" });
+		});
+
+		it("refuses a positive amount for a year without a custom allowance or manual adjustment", async () => {
+			await expect(setDays(admin, 2027, 2)).rejects.toMatchObject({ code: "no_basis" });
+			// An accrual share is no basis either: the app wrote it, not HR.
+			await adjustment(2027, "accrual");
+			await expect(setDays(admin, 2027, 2)).rejects.toMatchObject({ code: "no_basis" });
+		});
+
+		it("accepts a manual adjustment of the year as the basis", async () => {
+			await adjustment(2027, "manual");
+
+			await setDays(admin, 2027, 2);
+
+			expect((await read(admin))?.alreadyGranted.map((entry) => entry.leaveYear)).toEqual([2027]);
+		});
+
+		it("always lets HR clear a stale statement with 0", async () => {
+			await setDays(admin, 2026, 3);
+			await fixture.pool.query(`delete from employee_vacation_allowance where employee_id = $1`, [
+				worker.employeeId,
+			]);
+
+			await setDays(admin, 2026, 0);
+
+			expect((await read(admin))?.alreadyGranted).toEqual([]);
 		});
 	});
 

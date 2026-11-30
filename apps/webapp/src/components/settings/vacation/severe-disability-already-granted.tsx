@@ -116,12 +116,13 @@ export function AlreadyGrantedDaysSection({
 function AlreadyGrantedStatement() {
 	const { t } = useTranslate();
 	return (
-		<p className="text-sm text-muted-foreground">
+		// A span: the action panel's description is a paragraph already.
+		<span className="block text-sm text-muted-foreground">
 			{t(
 				"settings.vacation.severeDisability.alreadyGranted.description",
 				"If a custom allowance or manual adjustment of a leave year already includes additional leave, state those days here. They are subtracted from that year's additional leave, never below 0. Only the days you state here count, never a matching number of days elsewhere.",
 			)}
-		</p>
+		</span>
 	);
 }
 
@@ -220,6 +221,8 @@ function AlreadyGrantedPanel({
 					</ActionPanelDescription>
 				</ActionPanelHeader>
 				<form
+					// The form's own messages, not the browser's, for the year and days ranges.
+					noValidate
 					onSubmit={(event) => {
 						event.preventDefault();
 						void form.handleSubmit();
@@ -230,8 +233,9 @@ function AlreadyGrantedPanel({
 						<form.Field
 							name="leaveYear"
 							validators={{
+								// The database's range, so the year error shows here instead of a refusal.
 								onSubmit: ({ value }) =>
-									/^\d{4}$/.test(value)
+									/^\d{4}$/.test(value) && Number(value) >= 1900
 										? undefined
 										: t(
 												"settings.vacation.severeDisability.alreadyGranted.yearInvalid",

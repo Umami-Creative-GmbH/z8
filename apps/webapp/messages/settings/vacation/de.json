@@ -346,6 +346,7 @@
           "entry": "{year}: {days} Tage bereits gewährt",
           "historyEntry": "{year}: {days} Tage (vorher {previous})",
           "leaveYear": "Urlaubsjahr",
+          "noBasis": "Bereits gewährte Tage setzen einen Zeitraum der Schwerbehinderung in diesem Jahr und einen individuellen Urlaubsanspruch oder eine manuelle Anpassung dieses Jahres voraus, die sie enthalten können.",
           "panelTitle": "Bereits gewährter Zusatzurlaub",
           "save": "Tage speichern",
           "saved": "Bereits gewährte Tage gespeichert",

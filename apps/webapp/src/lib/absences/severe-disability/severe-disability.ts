@@ -11,6 +11,7 @@ import { isUuid } from "@/lib/validations/uuid";
 import { holdsSevereDisabilityPermission } from "./access";
 import {
 	deleteAlreadyGranted,
+	hasAllowanceOrManualAdjustment,
 	loadAlreadyGranted,
 	loadAlreadyGrantedHistory,
 	loadAlreadyGrantedViews,
@@ -201,6 +202,8 @@ export async function setSevereDisabilityAlreadyGrantedDays(
 		const stored = await loadAlreadyGranted(tx, { ...scope, leaveYear });
 		const previousDays = stored?.days ?? 0;
 		if (previousDays === days) return;
+		// 0 always clears a statement; a positive one needs the year's basis.
+		if (days > 0) await refuseWithoutBasis(tx, { ...scope, leaveYear });
 		let rowId = stored?.id;
 		if (days === 0) {
 			await deleteAlreadyGranted(tx, { ...scope, leaveYear });
@@ -219,6 +222,25 @@ export async function setSevereDisabilityAlreadyGrantedDays(
 			changes: { before: { days: previousDays }, after: { days } },
 		});
 	});
+}
+
+/**
+ * The days HR stated the employee's custom allowance or adjustments of the calendar leave year
+ * already include, 0 without a statement (#2140). Organization-scoped; no actor, like
+ * `severeDisabilityPeriodsInLeaveYear`: a caller nets them with `withoutAlreadyGranted`
+ * (`additional-leave.ts`), so committed years (#2141) and open years share one path.
+ */
+export async function severeDisabilityAlreadyGrantedDaysInLeaveYear(
+	input: { organizationId: string; employeeId: string; year: number },
+	dependencies: { database?: Pick<DatabaseClient, "select"> } = {},
+): Promise<number> {
+	if (!isUuid(input.employeeId)) return 0;
+	const stored = await loadAlreadyGranted(dependencies.database ?? applicationDatabase, {
+		organizationId: input.organizationId,
+		employeeId: input.employeeId,
+		leaveYear: input.year,
+	});
+	return stored?.days ?? 0;
 }
 
 /**
@@ -258,6 +280,29 @@ function datesOrRefuse(input: DatesInput): SevereDisabilityDates {
 		);
 	}
 	return parsed.value;
+}
+
+/**
+ * A statement needs what the ticket presumes: a status period that holds in the leave year, and a
+ * custom allowance or a manual adjustment of that year that could already include the days.
+ */
+async function refuseWithoutBasis(
+	tx: Transaction,
+	scope: { organizationId: string; employeeId: string; leaveYear: number },
+) {
+	const year = String(scope.leaveYear).padStart(4, "0");
+	const status = await loadPeriodsBetween(tx, {
+		organizationId: scope.organizationId,
+		employeeId: scope.employeeId,
+		from: `${year}-01-01`,
+		until: `${year}-12-31`,
+	});
+	if (status.length === 0 || !(await hasAllowanceOrManualAdjustment(tx, scope))) {
+		throw new SevereDisabilityRefusal(
+			"no_basis",
+			"State already granted days only for a year with a severe disability period and a custom allowance or manual adjustment",
+		);
+	}
 }
 
 /** At most 999.99 days, in hundredths; a calendar leave year. */

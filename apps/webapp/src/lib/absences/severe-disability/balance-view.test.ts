@@ -73,4 +73,17 @@ describe("balanceView", () => {
 		expect(isTotalsOnly(shown)).toBe(false);
 		expect(balanceView(balance, { seesComponents: true })).toEqual(balance);
 	});
+
+	it("keeps a fully offset § 208 line with its already granted days for those who see components (#2140)", () => {
+		const additionalLeave = { days: 0, rule: "status_all_year", alreadyGrantedDays: 5 } as const;
+
+		expect(balanceView(balance, { seesComponents: true, additionalLeave })).toEqual({
+			...balance,
+			additionalLeave: { days: 0, rule: "status_all_year", alreadyGrantedDays: 5 },
+		});
+		// Anyone else: the same totals-only shape, the stated days nowhere.
+		const others = balanceView(balance, { seesComponents: false, additionalLeave });
+		expect(others).toEqual(balanceView(balance, { seesComponents: false }));
+		expect(JSON.stringify(others)).not.toContain("alreadyGranted");
+	});
 });

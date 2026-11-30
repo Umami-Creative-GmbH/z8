@@ -16,7 +16,7 @@ type ViewInput<Sees extends boolean> = {
 	/** The viewer is the employee or holds the severe disability permission. */
 	seesComponents: Sees;
 	/** The employee's additional leave of the year, when they have any. */
-	additionalLeave?: Pick<AdditionalLeave, "days" | "rule">;
+	additionalLeave?: Pick<AdditionalLeave, "days" | "rule" | "alreadyGrantedDays">;
 };
 
 export function balanceView(balance: VacationBalance, input: ViewInput<true>): VacationBalance;
@@ -30,9 +30,13 @@ export function balanceView(
 ): VacationBalanceView {
 	if (!input.seesComponents) return totalsOnly(balance);
 	const { additionalLeave } = input;
-	return additionalLeave
-		? { ...balance, additionalLeave: { days: additionalLeave.days, rule: additionalLeave.rule } }
-		: balance;
+	if (!additionalLeave) return balance;
+	const { days, rule, alreadyGrantedDays } = additionalLeave;
+	// A line fully offset by already granted days (#2140) stays, at 0 days.
+	return {
+		...balance,
+		additionalLeave: { days, rule, ...(alreadyGrantedDays ? { alreadyGrantedDays } : {}) },
+	};
 }
 
 export function isTotalsOnly(balance: VacationBalanceView): balance is VacationBalanceTotals {

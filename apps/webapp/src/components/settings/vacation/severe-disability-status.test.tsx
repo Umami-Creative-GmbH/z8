@@ -183,5 +183,19 @@ describe("SevereDisabilityStatusCard", () => {
 				}),
 			);
 		});
+
+		it("refuses a leave year before 1900 in the form, like the database", async () => {
+			vi.mocked(getSevereDisabilityStatus).mockResolvedValue({ success: true, data: status });
+			vi.mocked(setSevereDisabilityAlreadyGrantedDays).mockReset();
+			renderCard();
+
+			fireEvent.click(await screen.findByRole("button", { name: "State already granted days" }));
+			fireEvent.change(screen.getByLabelText("Leave year"), { target: { value: "1899" } });
+			fireEvent.change(screen.getByLabelText("Days already granted"), { target: { value: "1" } });
+			fireEvent.click(screen.getByRole("button", { name: "Save days" }));
+
+			expect(await screen.findByText("Enter a leave year such as 2026.")).toBeTruthy();
+			expect(setSevereDisabilityAlreadyGrantedDays).not.toHaveBeenCalled();
+		});
 	});
 });

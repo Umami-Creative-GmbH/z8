@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
-import { additionalLeaveForYear } from "./additional-leave";
+import { additionalLeaveForYear, withoutAlreadyGranted } from "./additional-leave";
 
 const date = parsePlainDate;
 const wholeYear = (year: number) => [{ startDate: `${year}-01-01`, endDate: `${year}-12-31` }];
@@ -177,5 +177,29 @@ describe("additionalLeaveForYear (§ 208 SGB IX)", () => {
 				germanDates: wholeYear(2026),
 			}),
 		).toMatchObject({ days: 0, rule: "status_part_year" });
+	});
+});
+
+describe("withoutAlreadyGranted (#2140)", () => {
+	const leave = { days: 5, rule: "status_all_year" as const };
+
+	it("subtracts the days HR stated, keeping what they were", () => {
+		expect(withoutAlreadyGranted(leave, 3)).toEqual({
+			days: 2,
+			rule: "status_all_year",
+			alreadyGrantedDays: 3,
+		});
+	});
+
+	it("never goes below 0", () => {
+		expect(withoutAlreadyGranted(leave, 7.5)).toMatchObject({ days: 0, alreadyGrantedDays: 7.5 });
+	});
+
+	it("keeps hundredths exact", () => {
+		expect(withoutAlreadyGranted({ ...leave, days: 2.08 }, 1.01).days).toBe(1.07);
+	});
+
+	it("leaves the leave as derived without a statement", () => {
+		expect(withoutAlreadyGranted(leave, 0)).toEqual(leave);
 	});
 });

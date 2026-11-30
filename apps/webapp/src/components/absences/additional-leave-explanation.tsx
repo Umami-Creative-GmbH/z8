@@ -17,14 +17,23 @@ export function AdditionalLeaveExplanation({
 	const { t } = useTranslate();
 	const tolgee = useTolgee(["language"]);
 	if (!additionalLeave) return null;
-	const days = new Intl.NumberFormat(tolgee.getLanguage() || "en").format(additionalLeave.days);
+	const format = new Intl.NumberFormat(tolgee.getLanguage() || "en");
+	const days = format.format(additionalLeave.days);
+	const { alreadyGrantedDays } = additionalLeave;
 	return (
 		<p className={className ?? "text-xs text-muted-foreground"}>
-			{t(
-				"common:vacationBalance.additionalLeave",
-				"Additional leave (§ 208 SGB IX): {days} days included",
-				{ days },
-			)}
+			{alreadyGrantedDays
+				? // #2140: HR stated the allowance or adjustments already include some; shown even at 0.
+					t(
+						"common:vacationBalance.additionalLeaveAlreadyGranted",
+						"Additional leave (§ 208 SGB IX): {days} days included; {granted} days of it are already part of your allowance or adjustments",
+						{ days, granted: format.format(alreadyGrantedDays) },
+					)
+				: t(
+						"common:vacationBalance.additionalLeave",
+						"Additional leave (§ 208 SGB IX): {days} days included",
+						{ days },
+					)}
 		</p>
 	);
 }
