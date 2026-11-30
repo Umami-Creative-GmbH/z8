@@ -152,6 +152,43 @@ growing once it has ended. The § 12 Abs. 4–5 TzBfG reference period that pays
 day, so it splits work at local midnight (`allocateTrackedDailyWorkMinutes`) and ignores shifts.
 _Avoid_: bucketing on-call band work by its start day alone
 
+**On-call frame** (on-call, Zeitrahmen):
+The reference days and reference hours the employer sets, within which it may call the employee
+in (§ 12 Abs. 3 Satz 1 TzBfG). A call outside it does not oblige the employee: it is voluntary, not
+unlawful. Recorded on the versioned on-call terms (`on_call_frame`, and as a template default
+`default_on_call_frame`) as weekly slots: an ISO weekday (1 = Monday … 7 = Sunday) and a half-open
+organization-timezone wall-clock interval [start, end) at minute precision, 00:00 ≤ start < end ≤
+24:00. Slots on one weekday never overlap; touching slots, Sunday 24:00 and Monday 00:00 included,
+are one continuous frame, so an overnight frame is two slots split at midnight. A frame holds at
+most 70 slots (`MAX_ON_CALL_FRAME_SLOTS`). An empty slot set
+means **not recorded**: Z8 holds no frame, which does not show the employer never set one. Every
+existing, imported and new terms row starts not recorded, and Z8 never infers a frame. Employer
+data per contract, not a statutory baseline; only org admins edit it, through the versioned terms
+writer. `lib/statutory/on-call/frame.ts` validates it; the contract resolver exposes the effective
+frame as `onCallTerms.frame`. Distinct from the **pay reference period** of § 12 Abs. 4–5 TzBfG
+(`reference-period.ts`), which looks back at hours worked to pay released days. Each terms period
+in the review window with no frame recorded raises one `info` notice, `on_call_frame_unrecorded`
+(subject `terms:<employment history id>`), with or without planned calls. It takes no
+acknowledgement, clears once a frame is recorded or the period leaves the window, and stays out
+of Scheduling, which judges shifts. A **call outside the frame** (`on_call_outside_frame`, per shift,
+`warning`) is a planned call (draft, published or a Staffing proposal) with elapsed minutes outside
+the frame of the terms in effect on its shift day, a call across midnight included; `used` is those
+minutes, `limit` 0. A shift that has ended is judged too, however late it was entered (unlike its
+notice); recorded work never is. The frame's slots resolve by the same DST rule as shift times (`outside-frame.ts`). It never
+blocks publishing or clocking.
+_Avoid_: reference hours (ambiguous with the pay reference period), agreed frame (the employer sets it)
+
+**Employee agreement** (on-call):
+The employee's voluntary agreement to a published call they need not work, recorded by an org admin
+with a reason: `on_call_short_notice_agreement` or `on_call_outside_frame_agreement`, one per finding.
+A draft or a proposal announces nothing to agree to. The frame agreement covers the assignee, the
+shift day and resolved times, the frame, the timezone and the last announcement; a change of any of
+them makes it stale, and moving the call back once re-announced does not revive it. Nor does
+changing the frame back: the terms writers record each change of a day's frame as a durable audit-log
+entry (`frame-changes.ts`), and the agreement holds those of its shift day. Edits that leave that
+day's frame alone (pay, hours, splitting the period) keep it current.
+_Avoid_: acknowledging the warning (the planner's publish acknowledgement, which records no agreement)
+
 **Block-week training allowance**:
 In a full block-release week (at least 25 hours of lessons on at least five days), additional
 in-company training events of up to two hours a week are allowed (§ 9 Abs. 1 Nr. 3 JArbSchG,
@@ -498,7 +535,7 @@ any of them (§ 27 Abs. 5 MuSchG is the minimum), then deleted by a scheduled jo
 recomputing do not extend the period. Audit log entries keep only the event type, actor, time and
 an opaque record id: no dates, kinds, rule names or fingerprints. Legal holds follow #2064.
 
-**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0365, void-only,
+**Where it lives** (#2115): records in `employee_maternity_protection` (migration 0366, void-only,
 no void reason) through `maternity/protection-records.ts`; org-admin actions and the employee's own
 read in `settings/employees/maternity-protection-actions.ts`. The `maternity_protection` contributor
 (`maternity/maternity-contributor.ts`) judges planned shifts, Staffing proposals and completed work
@@ -515,7 +552,7 @@ going live: publication, shift request approval and edits of published shifts lo
 then hold the employee's records until they commit (`maternity/protection-lock.ts`). The personal
 data export holds the employee's records, voided ones included, in the employee and the admin
 export; only she and org admins can start one.
-**Willingness** (#2116) is stored in `employee_maternity_willingness_event` (migration 0366): append-only
+**Willingness** (#2116) is stored in `employee_maternity_willingness_event` (migration 0367): append-only
 rows (a trigger refuses updates and direct deletes) that belong to one waivable record and go with it,
 written by `maternity/willingness-events.ts` through the records' own write path
 (`maternity/record-write.ts`: lock, audit, value-free failure). What the employee enters takes effect
@@ -534,7 +571,7 @@ also after the period.
 **Working-time limits** (#2117): org admins record a limits period beside work bans
 (`recordMaternityLimitsPeriod`, at most 731 days, both dates required). The 731-day cap is an input
 sanity bound: longer protection is recorded as successive periods. The baselines `de_muschg_*` and
-the assumed breaks `de_arbzg_break_*` are seeded by migration 0367, which `db:push` re-applies. The
+the assumed breaks `de_arbzg_break_*` are seeded by migration 0368, which `db:push` re-applies. The
 rules are functions in `maternity/working-time-limits.ts` (pure; later § 4 to § 6 rules join its
 `rules`), their reads in `working-time-facts.ts`. The contributor judges recorded work, open clock-ins,
 planned shifts and proposals together, 15 days around the judged window, and reports what work on a

@@ -330,7 +330,7 @@ export const employeeApprenticeRelease = pgTable(
 );
 
 /**
- * Maternity protection records (#2115, spec #2058, migration 0365): an org admin's effective
+ * Maternity protection records (#2115, spec #2058, migration 0366): an org admin's effective
  * restriction for an employee, inclusive dates in the organization's calendar. A `work_ban`
  * (`mandatory` or `waivable`) or a `limits_period` (§§ 4–6 MuSchG). No health facts, no note, and a
  * void records who and when only. Voided, never edited: a changed date is a void and a new record.
@@ -378,7 +378,7 @@ export const employeeMaternityProtection = pgTable(
 );
 
 /**
- * Willingness events (#2116, migration 0366): the employee's declarations and revocations for a
+ * Willingness events (#2116, migration 0367): the employee's declarations and revocations for a
  * waivable work-ban period, append-only (a trigger refuses an update, and a delete that is not a
  * cascade; `db:push` re-applies it like 0333's). `sequence` is the recording order.
  */

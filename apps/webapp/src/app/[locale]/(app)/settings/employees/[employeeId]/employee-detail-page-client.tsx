@@ -35,6 +35,7 @@ import { EmployeeCustomRolesCard } from "@/components/settings/custom-roles/empl
 import { EmploymentLifecycleEvents } from "@/components/settings/employee-employment-history/lifecycle-events";
 import { WageHistoryMergeNote } from "@/components/settings/employee-employment-history/wage-history-merge-note";
 import { EmployeeEmploymentHistoryCard } from "@/components/settings/employee-employment-history-card";
+import { invalidateOnCallViews } from "@/components/statutory/on-call/on-call-query-keys";
 import { OnCallStatusCard } from "@/components/statutory/on-call/on-call-status-card";
 import { EmployeeOffboardingSection } from "@/components/settings/employee-offboarding/employee-offboarding-section";
 import { LeavingDatePanel } from "@/components/settings/employee-offboarding/leaving-date-panel";
@@ -269,7 +270,8 @@ export function EmployeeDetailPageClient({
 	});
 	const { employee, isLoading, hasEmployee, updateEmployee, isUpdating } = employeeData;
 	// Terms, history, wage and employment-date changes move Minijob (#1989) and short-term (#1990)
-	// coverage, limit choice and earnings: refresh both monitors and the reviews built from them.
+	// coverage, limit choice and earnings, and on-call terms (#1992) with their frame (#2133):
+	// refresh these monitors and the reviews built from them.
 	// A work policy assigned to the employee alone changes the short-term limit choice too.
 	const refreshShortTermMonitor = () => {
 		const shortTermOrganizationId = employee?.organizationId ?? organizationId;
@@ -285,6 +287,8 @@ export function EmployeeDetailPageClient({
 		void queryClient.invalidateQueries({ queryKey: minijobMonitorQueryPrefix(employeeId) });
 		void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
 		refreshShortTermMonitor();
+		const onCallOrganizationId = employee?.organizationId ?? organizationId;
+		if (onCallOrganizationId) void invalidateOnCallViews(queryClient, onCallOrganizationId);
 	};
 	const refreshingMonitors =
 		<A, R>(mutate: (input: A) => Promise<R>) =>

@@ -5,9 +5,9 @@
  * #2017: migration 0336 (working-student daytime band) too; Drizzle declares its columns and check,
  * so `drizzle-kit push` builds them and the installer needs nothing more.
  * #2022: migration 0337 (minor contractors under JArbSchG) likewise.
- * #2116: `db:push` re-applies migration 0366 for the guard that keeps willingness events append-only;
- * #2117: it re-applies migration 0367 for the maternity working-time baselines;
- * migration 0365 (protection records) has nothing that Drizzle does not declare.
+ * #2116: `db:push` re-applies migration 0367 for the guard that keeps willingness events append-only;
+ * #2117: it re-applies migration 0368 for the maternity working-time baselines;
+ * migration 0366 (protection records) has nothing that Drizzle does not declare.
  */
 import { readFile } from "node:fs/promises";
 import { getTableConfig } from "drizzle-orm/pg-core";

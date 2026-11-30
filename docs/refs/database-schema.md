@@ -29,7 +29,19 @@ pnpm --dir apps/webapp run auth:generate
 pnpm --dir apps/webapp run auth:migrate
 ```
 
-`db:push` runs Drizzle's schema push and then installs the employee departure
+`db:push` first installs `z8_on_call_frame_is_valid` (#2132), the SQL function the on-call
+frame CHECK constraints on `employee_employment_history` and `contract_template_version` call.
+Drizzle declares those constraints, so `drizzle-kit push` fails on a fresh database with
+`function z8_on_call_frame_is_valid(jsonb) does not exist` unless the function exists first. The
+installer runs only the idempotent `CREATE OR REPLACE FUNCTION` statement of migration `0365`,
+the function's one source of truth. To install it before a direct `drizzle-kit push`, or to repair
+a pushed database:
+
+```bash
+phase run -- pnpm --dir apps/webapp run db:install-on-call-frame
+```
+
+`db:push` then runs Drizzle's schema push and installs the employee departure
 access functions from migration `0072`. Direct `drizzle-kit push` only applies the
 TypeScript schema; it does not install SQL functions. Without these functions,
 setup and settings access queries fail with
@@ -49,7 +61,7 @@ custom SQL migrations; production deployments must still use the migration runne
 platform-managed German baselines in `statutory_threshold`, the triggers that keep
 those baselines read-only and statutory acknowledgements immutable, `btree_gist`,
 and the overlap exclusion constraints. Push alone leaves the statutory monitors with
-no baselines. It also re-applies `0345` and `0366`, whose trigger keeps maternity
+no baselines. It also re-applies `0345` and `0367`, whose trigger keeps maternity
 willingness events append-only. To repair a database already pushed:
 
 ```bash
