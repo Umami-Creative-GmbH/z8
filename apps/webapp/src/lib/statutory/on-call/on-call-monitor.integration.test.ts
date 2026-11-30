@@ -1527,7 +1527,6 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			await expect(
 				acknowledgeOnCallShortNotice(db, {
 					organizationId: org.id,
-					timezone: org.timezone,
 					actorUserId: org.plannerUserId,
 					shiftId,
 					expectedFingerprint: notice.inputFingerprint,
@@ -1855,6 +1854,51 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 						item.terms,
 					]),
 			).toEqual([[`shift:${shiftId}`, "none", null]]);
+		});
+
+		it("lists each call's start and end for review, without changing what the agreement covers", async () => {
+			const { org, who } = await worker(SATURDAY);
+			const morning = await shiftOf(org, who.employeeId, "2026-03-07", "05:00", "07:00");
+			const night = await shiftOf(org, who.employeeId, "2026-03-07", "22:00", "02:00");
+			const list = (withNames?: boolean) =>
+				listOnCallReviewItems(db, {
+					organizationId: org.id,
+					timezone: org.timezone,
+					now: NOW,
+					withNames,
+				});
+
+			const items = (await list()).filter((item) => item.finding.kind === "on_call_outside_frame");
+			expect(new Map(items.map((item) => [item.finding.subjectKey, item.call]))).toEqual(
+				new Map([
+					[
+						`shift:${morning}`,
+						{
+							start: "2026-03-07T04:00:00Z",
+							end: "2026-03-07T06:00:00Z",
+							timezone: "Europe/Berlin",
+						},
+					],
+					[
+						`shift:${night}`,
+						{
+							start: "2026-03-07T21:00:00Z",
+							end: "2026-03-08T01:00:00Z",
+							timezone: "Europe/Berlin",
+						},
+					],
+				]),
+			);
+			expect(new Set(items.map((item) => item.finding.inputFingerprint))).toEqual(
+				new Set((await outsideFrame(org.id)).map((finding) => finding.inputFingerprint)),
+			);
+			// Findings judged as a whole week or call carry no call of their own.
+			expect(
+				(await list())
+					.filter((item) => item.finding.kind !== "on_call_outside_frame")
+					.every((item) => item.call === null),
+			).toBe(true);
+			expect((await list(false)).every((item) => item.call === null)).toBe(true);
 		});
 	});
 

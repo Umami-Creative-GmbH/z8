@@ -4,7 +4,9 @@
  * the employer-defined frame (#2134). They are separate findings with separate agreements. The
  * finding is recomputed here, server-side, and its own subject and input fingerprint are recorded: a
  * client never supplies them. The client sends the fingerprint it showed as a precondition only, so
- * nobody documents an agreement to a call they never saw (a shift moved meanwhile is refused).
+ * nobody documents an agreement to a call they never saw (a shift moved meanwhile is refused). The
+ * finding is judged and the agreement recorded in one transaction that holds back every writer of what
+ * the fingerprint depends on (`lockOnCallCall`).
  *
  * Moving the shift to another day, reassigning it or re-announcing it before it starts changes both
  * fingerprints and makes the agreements stale. Correcting the times after the shift started leaves
@@ -13,11 +15,13 @@
  * no call yet. Neither publishing nor clocking is ever blocked by these findings.
  */
 import { and, eq } from "drizzle-orm";
-import { shift } from "@/db/schema";
+import { organization } from "@/db/auth-schema";
+import { employee, shift } from "@/db/schema";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { NotFoundError, ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { shiftCalendarDate } from "@/lib/scheduling/shift-date";
+import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import {
 	recordStatutoryAcknowledgement,
 	type StatutoryAcknowledgementRecord,
@@ -33,11 +37,11 @@ export type OnCallAcknowledgementRefusal =
 	| "on_call_frame_finding_not_open"
 	| "on_call_frame_finding_changed";
 
-type AcknowledgeDb = Pick<DatabaseClient, "select" | "query" | "insert">;
+type AcknowledgeDb = Pick<DatabaseClient, "transaction">;
+type AcknowledgeTx = Parameters<Parameters<AcknowledgeDb["transaction"]>[0]>[0];
 
 interface OnCallAgreementInput {
 	readonly organizationId: string;
-	readonly timezone: string;
 	readonly actorUserId: string;
 	readonly shiftId: string;
 	/** The finding's fingerprint as the admin was shown it: they agree to those figures only. */
@@ -97,23 +101,80 @@ export function acknowledgeOnCallOutsideFrame(
 	});
 }
 
-async function recordOnCallAgreement(
+function shiftNotFound(shiftId: string): NotFoundError {
+	return new NotFoundError({
+		message: "Shift not found",
+		entityType: "shift",
+		entityId: shiftId,
+	});
+}
+
+/**
+ * Locks, until `tx` ends, what a call's findings depend on, and returns the locked call with the
+ * organization's timezone; null when the call was reassigned meanwhile. Lock order of the terms
+ * writers and the employee lifecycle: organization, employee, then the shift.
+ *
+ * - organization `FOR SHARE`: the timezone writer takes `FOR NO KEY UPDATE`;
+ * - the assignee `FOR KEY SHARE` (which the insert takes anyway): every writer of terms, hence of
+ *   the frame, takes the employee row `FOR UPDATE`;
+ * - the shift `FOR SHARE`: conflicts with any edit, reassignment, publication or deletion.
+ *
+ * Under read committed each later statement sees what the writers waited for have committed.
+ */
+async function lockOnCallCall(tx: AcknowledgeTx, organizationId: string, shiftId: string) {
+	const [org] = await tx
+		.select({ timezone: organization.timezone })
+		.from(organization)
+		.where(eq(organization.id, organizationId))
+		.for("share");
+	const ofShift = and(eq(shift.id, shiftId), eq(shift.organizationId, organizationId));
+	const [assigned] = await tx
+		.select({ employeeId: shift.employeeId })
+		.from(shift)
+		.where(ofShift)
+		.limit(1);
+	if (!assigned?.employeeId) throw shiftNotFound(shiftId);
+	await tx
+		.select({ id: employee.id })
+		.from(employee)
+		.where(and(eq(employee.id, assigned.employeeId), eq(employee.organizationId, organizationId)))
+		.for("key share");
+	const [row] = await tx
+		.select({ employeeId: shift.employeeId, date: shift.date, status: shift.status })
+		.from(shift)
+		.where(ofShift)
+		.for("share");
+	if (!row?.employeeId) throw shiftNotFound(shiftId);
+	if (row.employeeId !== assigned.employeeId) return null;
+	return {
+		employeeId: row.employeeId,
+		date: row.date,
+		status: row.status,
+		timezone: resolveOrganizationTimezone(org?.timezone).timezone,
+	};
+}
+
+function recordOnCallAgreement(
 	db: AcknowledgeDb,
 	input: OnCallAgreementInput,
 	agreement: OnCallAgreementKind,
 ): Promise<StatutoryAcknowledgementRecord> {
-	const [row] = await db
-		.select({ employeeId: shift.employeeId, date: shift.date, status: shift.status })
-		.from(shift)
-		.where(and(eq(shift.id, input.shiftId), eq(shift.organizationId, input.organizationId)))
-		.limit(1);
-	if (!row?.employeeId) {
-		throw new NotFoundError({
-			message: "Shift not found",
-			entityType: "shift",
-			entityId: input.shiftId,
+	return db.transaction((tx) => judgeAndRecordOnCallAgreement(tx, input, agreement));
+}
+
+async function judgeAndRecordOnCallAgreement(
+	tx: AcknowledgeTx,
+	input: OnCallAgreementInput,
+	agreement: OnCallAgreementKind,
+): Promise<StatutoryAcknowledgementRecord> {
+	const changed = () =>
+		new ValidationError({
+			message: "The shift or its terms changed since they were shown; review it again",
+			field: "expectedFingerprint",
+			refusal: agreement.refusals.changed,
 		});
-	}
+	const row = await lockOnCallCall(tx, input.organizationId, input.shiftId);
+	if (!row) throw changed();
 	if (row.status !== "published") {
 		// A draft announces no call yet: there is nothing the employee could have agreed to.
 		throw new ValidationError({
@@ -122,10 +183,10 @@ async function recordOnCallAgreement(
 			refusal: agreement.refusals.notPublished,
 		});
 	}
-	const day = shiftCalendarDate(row.date, input.timezone);
-	const findings = await evaluateOnCallFindings(db, {
+	const day = shiftCalendarDate(row.date, row.timezone);
+	const findings = await evaluateOnCallFindings(tx, {
 		organizationId: input.organizationId,
-		timezone: input.timezone,
+		timezone: row.timezone,
 		window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
 		employeeIds: [row.employeeId],
 		now: input.now,
@@ -143,13 +204,9 @@ async function recordOnCallAgreement(
 		});
 	}
 	if (finding.inputFingerprint !== input.expectedFingerprint) {
-		throw new ValidationError({
-			message: "The shift or its terms changed since they were shown; review it again",
-			field: "expectedFingerprint",
-			refusal: agreement.refusals.changed,
-		});
+		throw changed();
 	}
-	return recordStatutoryAcknowledgement(db, {
+	return recordStatutoryAcknowledgement(tx, {
 		...subject,
 		organizationId: input.organizationId,
 		actorUserId: input.actorUserId,

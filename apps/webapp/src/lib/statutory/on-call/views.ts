@@ -5,7 +5,7 @@
  * restricted audience before they leave the server.
  */
 import { and, asc, eq, inArray, lt } from "drizzle-orm";
-import { employeeEmploymentHistory } from "@/db/schema";
+import { employeeEmploymentHistory, shift } from "@/db/schema";
 import type { OnCallFrame } from "@/db/schema/contract-types";
 import { resolveEffectiveContractOnDay } from "@/lib/contracts/resolve-contract";
 import {
@@ -16,6 +16,8 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import { shiftCalendarDate } from "@/lib/scheduling/shift-date";
+import { shiftInterval } from "@/lib/scheduling/shift-occasion";
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadEmployeeInOrganization } from "../employee-scope";
@@ -62,6 +64,17 @@ export interface OnCallReviewItem {
 	 * (null: open-ended); null for findings on a shift, call or week.
 	 */
 	readonly terms: { readonly validFrom: string; readonly validUntil: string | null } | null;
+	/**
+	 * When the call of a short-notice or outside-frame finding starts and ends (ISO instants, read and
+	 * shown in the organization timezone), to tell calls of one day apart; null for other findings.
+	 */
+	readonly call: OnCallReviewCall | null;
+}
+
+export interface OnCallReviewCall {
+	readonly start: string;
+	readonly end: string;
+	readonly timezone: string;
 }
 
 const TERMS_SUBJECT_PREFIX = "terms:";
@@ -94,6 +107,54 @@ async function termsPeriodsBySubject(
 	);
 }
 
+const SHIFT_SUBJECT_PREFIX = "shift:";
+
+/** The calls of findings judged per call, by subject (`shift:<id>`), in the organization's zone. */
+async function callsBySubject(
+	db: Reader,
+	input: { readonly organizationId: string; readonly timezone: string },
+	findings: readonly OnCallFinding[],
+): Promise<ReadonlyMap<string, OnCallReviewCall>> {
+	const ids = [
+		...new Set(
+			findings
+				.filter((finding) => finding.subjectKey.startsWith(SHIFT_SUBJECT_PREFIX))
+				.map((finding) => finding.subjectKey.slice(SHIFT_SUBJECT_PREFIX.length)),
+		),
+	];
+	if (ids.length === 0) return new Map();
+	const rows = await db
+		.select({
+			id: shift.id,
+			date: shift.date,
+			startTime: shift.startTime,
+			endTime: shift.endTime,
+		})
+		.from(shift)
+		.where(and(eq(shift.organizationId, input.organizationId), inArray(shift.id, ids)));
+	return new Map(
+		rows.map((row) => {
+			const { start, end } = shiftInterval(
+				{
+					date: shiftCalendarDate(row.date, input.timezone),
+					startTime: row.startTime,
+					endTime: row.endTime,
+				},
+				input.timezone,
+			);
+			return [
+				`${SHIFT_SUBJECT_PREFIX}${row.id}`,
+				{ start: start.toString(), end: end.toString(), timezone: input.timezone },
+			] as const;
+		}),
+	);
+}
+
+/** Whether the finding is about one shift as a call; a short call may span several shifts. */
+function isJudgedPerShift(finding: OnCallFinding): boolean {
+	return finding.kind === "on_call_short_notice" || finding.kind === "on_call_outside_frame";
+}
+
 function reviewWindow(now: Instant, timezone: string) {
 	const today = plainDateAt(now, timezone);
 	return {
@@ -114,7 +175,7 @@ export async function listOnCallReviewItems(
 		readonly organizationId: string;
 		readonly timezone: string;
 		readonly now: Instant;
-		/** False: leave names and terms dates out (counts only). */
+		/** False: leave names, terms dates and call times out (counts only). */
 		readonly withNames?: boolean;
 	},
 ): Promise<OnCallReviewItem[]> {
@@ -144,12 +205,17 @@ export async function listOnCallReviewItems(
 		input.withNames === false
 			? new Map<string, OnCallReviewItem["terms"]>()
 			: await termsPeriodsBySubject(db, input.organizationId, findings);
+	const calls =
+		input.withNames === false
+			? new Map<string, OnCallReviewCall>()
+			: await callsBySubject(db, input, findings.filter(isJudgedPerShift));
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,
 			employeeName: names.get(finding.employeeId) || finding.employeeId,
 			finding,
 			terms: terms.get(finding.subjectKey) ?? null,
+			call: isJudgedPerShift(finding) ? (calls.get(finding.subjectKey) ?? null) : null,
 		}))
 		.toSorted(
 			(a, b) =>

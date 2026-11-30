@@ -453,6 +453,7 @@
       "reviews": {
         "acknowledge": "Document agreement",
         "acknowledged": "Agreement documented",
+        "callTimes": "Call {start} – {end} ({timezone})",
         "changed": "The shift changed since this list was loaded. Review it again before documenting the agreement.",
         "description": "Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
         "documented": "Agreement documented: {reason}",

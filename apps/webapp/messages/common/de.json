@@ -453,6 +453,7 @@
       "reviews": {
         "acknowledge": "Vereinbarung dokumentieren",
         "acknowledged": "Vereinbarung dokumentiert",
+        "callTimes": "Abruf {start} – {end} ({timezone})",
         "changed": "Die Schicht wurde seit dem Laden dieser Liste geändert. Überprüfen Sie sie erneut, bevor Sie die Vereinbarung dokumentieren.",
         "description": "Kurzfristige Abrufe, Abrufe außerhalb des Zeitrahmens, Abrufe unterhalb des Minimums, Wochen außerhalb des Abrufkorridors und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten und nächsten vier Wochen. Die Zeiterfassung wird niemals blockiert.",
         "documented": "Vereinbarung dokumentiert: {reason}",

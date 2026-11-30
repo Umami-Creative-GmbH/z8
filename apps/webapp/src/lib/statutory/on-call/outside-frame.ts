@@ -3,8 +3,9 @@
  * TzBfG). The frame's wall-clock slots are read in the organization timezone by the rule the
  * on-call monitor reads a shift's times by (`resolveScheduledWallClock`: a time in a DST gap moves
  * forward, a repeated one is its first occurrence), so a call planned at exactly a slot's times is
- * inside it. A slot that starts in a gap also covers the minutes right after it, which its wall clock
- * includes. The result is elapsed minutes, not a wall-clock difference.
+ * inside it: a slot wholly inside a gap moves forward with both its ends. A slot that starts in a gap
+ * and ends after it also covers the minutes right after the gap, which its wall clock includes. The
+ * result is elapsed minutes, not a wall-clock difference.
  */
 import { resolveScheduledWallClock } from "@/lib/datetime/temporal-boundaries";
 import {
@@ -62,14 +63,24 @@ export function minutesOutsideOnCallFrame(
 		const zoned = resolveScheduledWallClock({ date, time, timezone });
 		return { zoned, inGap: zoned.toPlainTime().toString({ smallestUnit: "minute" }) !== time };
 	};
-	const startInstant = (wallMinute: number): Instant => {
-		const { zoned, inGap } = resolve(wallMinute);
-		if (!inGap) return zoned.toInstant();
-		// The gap ends at the transition at or before the moved-forward time ("previous" is strict).
-		return (zoned.add({ nanoseconds: 1 }).getTimeZoneTransition("previous") ?? zoned).toInstant();
-	};
+	/** The instant the clocks resume after the gap a wall time lies in; null outside a gap. */
+	const gapEnd = ({ zoned, inGap }: ReturnType<typeof resolve>): Instant | null =>
+		inGap
+			? // The transition at or before the moved-forward time ("previous" is strict).
+				(zoned.add({ nanoseconds: 1 }).getTimeZoneTransition("previous") ?? zoned).toInstant()
+			: null;
 	const covered = wallSpans(frame, first, DAYS_BEFORE + 1 + DAYS_AFTER)
-		.map((span) => ({ start: startInstant(span.start), end: resolve(span.end).zoned.toInstant() }))
+		.map((span) => {
+			const start = resolve(span.start);
+			const end = resolve(span.end);
+			const startGap = gapEnd(start);
+			const endGap = gapEnd(end);
+			const insideOneGap = startGap && endGap && compareInstants(startGap, endGap) === 0;
+			return {
+				start: startGap && !insideOneGap ? startGap : start.zoned.toInstant(),
+				end: end.zoned.toInstant(),
+			};
+		})
 		.toSorted((a, b) => compareInstants(a.start, b.start));
 
 	let outside = 0;

@@ -11,6 +11,7 @@ import {
 	acknowledgeOnCallShortNoticeAction,
 	listOnCallReviewItemsAction,
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
+import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import {
 	invalidateOnCallViews,
 	onCallReviewsQueryKey,
@@ -20,14 +21,18 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TFormTextareaField } from "@/components/ui/tanstack-form-textarea";
-import { parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatPlainDate, formatPlainDateRange } from "@/lib/datetime/temporal-format";
+import { parseInstant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import {
+	formatInstant,
+	formatPlainDate,
+	formatPlainDateRange,
+} from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { OnCallAcknowledgementRefusal } from "@/lib/statutory/on-call/acknowledge";
-import type { OnCallReviewItem } from "@/lib/statutory/on-call/views";
+import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
@@ -219,6 +224,28 @@ function ReviewPeriod({ item }: { readonly item: OnCallReviewItem }) {
 	});
 }
 
+/** The call's start and end in the organization timezone, with both days when it ends on another. */
+function ReviewCallTimes({ call }: { readonly call: OnCallReviewCall }) {
+	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	const timeFormat = useTimeFormat();
+	const { timezone } = call;
+	const start = parseInstant(call.start);
+	const end = parseInstant(call.end);
+	const sameDay = plainDateAt(start, timezone).equals(plainDateAt(end, timezone));
+	const format = (instant: typeof start) =>
+		formatInstant(instant, { locale, timezone, timeFormat }, sameDay ? "time" : "dateTimeMedium");
+	return (
+		<span>
+			{t("common.onCall.reviews.callTimes", "Call {start} – {end} ({timezone})", {
+				start: format(start),
+				end: format(end),
+				timezone,
+			})}
+		</span>
+	);
+}
+
 function ReviewRow({
 	organizationId,
 	item,
@@ -243,6 +270,7 @@ function ReviewRow({
 				<Badge variant={finding.severity === "critical" ? "destructive" : "secondary"}>
 					<ReviewPeriod item={item} />
 				</Badge>
+				{item.call ? <ReviewCallTimes call={item.call} /> : null}
 				<span>{onCallFindingText(finding, t)}</span>
 				<span className="text-muted-foreground">{finding.legalReference}</span>
 			</div>
@@ -284,6 +312,8 @@ function ReviewRow({
 			shiftId &&
 			status !== "current" ? (
 				<EmployeeAgreementForm
+					// A reason typed for one state of the call is never sent for another.
+					key={finding.inputFingerprint}
 					kind={finding.kind}
 					organizationId={organizationId}
 					shiftId={shiftId}

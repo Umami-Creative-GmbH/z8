@@ -145,7 +145,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId,
-			timezone,
 			actorUserId: seed.owner.userId,
 			shiftId: seed.onCallShiftId,
 			expectedFingerprint: notice?.finding.inputFingerprint ?? "",

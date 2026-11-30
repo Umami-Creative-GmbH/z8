@@ -107,6 +107,50 @@ describe("minutes outside the on-call frame", () => {
 		expect(outside("2026-03-29 01:00-05:00", frame("7 01:00-02:45", "7 02:45-03:15"))).toBe(105);
 	});
 
+	it("moves a slot wholly inside a gap forward, as it moves a call planned at those times", () => {
+		// Sunday 02:30–02:45 does not exist: both ends move forward, to 03:30–03:45.
+		const slot = frame("7 02:30-02:45");
+		expect(outside("2026-03-29 02:30-02:45", slot)).toBe(0);
+		expect(outside("2026-03-29 03:30-03:45", slot)).toBe(0);
+		expect(outside("2026-03-29 03:00-03:15", slot)).toBe(15);
+		expect(outside("2026-03-29 03:00-04:00", slot)).toBe(45);
+		// Touching slots inside the gap are still one slot.
+		const split = frame("7 02:15-02:30", "7 02:30-02:45");
+		expect(outside("2026-03-29 02:15-02:45", split)).toBe(0);
+		expect(outside("2026-03-29 03:00-04:00", split)).toBe(30);
+		// A slot from the gap's first minute moves to where the clocks resume.
+		expect(outside("2026-03-29 03:00-03:45", frame("7 02:00-02:45"))).toBe(0);
+		// Lord Howe skips half an hour only (02:00 → 02:30 on Sunday 2026-10-04).
+		const howe = (call: string) =>
+			outside(`2026-10-04 ${call}`, frame("7 02:10-02:20"), "Australia/Lord_Howe");
+		expect(howe("02:40-02:50")).toBe(0);
+		expect(howe("02:30-02:40")).toBe(10);
+	});
+
+	it("covers no existing time with a slot that ends where the gap ends", () => {
+		expect(outside("2026-03-29 03:00-04:00", frame("7 02:30-03:00"))).toBe(60);
+		expect(outside("2026-03-29 01:00-04:00", frame("7 02:00-03:00"))).toBe(120);
+	});
+
+	it("keeps touching slots around a gap continuous", () => {
+		const around = frame("7 01:00-02:00", "7 02:00-02:30", "7 02:30-03:00", "7 03:00-05:00");
+		expect(outside("2026-03-29 01:00-05:00", around)).toBe(0);
+		expect(outside("2026-03-29 02:30-02:45", around)).toBe(0);
+		expect(outside("2026-03-29 03:00-03:15", around)).toBe(0);
+		// A slot across the gap's end starts when the clocks resume, so nothing is missing here.
+		expect(outside("2026-03-29 01:00-05:00", frame("7 01:00-02:00", "7 02:30-05:00"))).toBe(0);
+	});
+
+	it("keeps a slot in the repeated hour at its first occurrence", () => {
+		const slot = frame("7 02:30-02:45");
+		expect(outside("2026-10-25 02:30-02:45", slot)).toBe(0);
+		expect(outside("2026-10-25 03:00-03:15", slot)).toBe(15);
+		// 01:00–05:00 is five hours on the overlap day; the second 02:30–02:45 is outside.
+		expect(outside("2026-10-25 01:00-05:00", slot)).toBe(285);
+		// Touching slots that meet inside the repeated hour cover it whole, as one slot would.
+		expect(outside("2026-10-25 01:00-04:00", frame("7 01:00-02:30", "7 02:30-04:00"))).toBe(0);
+	});
+
 	it("reads the frame in the organization timezone", () => {
 		// 2026-03-08 02:00 → 03:00 in New York, not in Berlin.
 		expect(outside("2026-03-08 01:00-05:00", frame("1 01:00-05:00"), "America/New_York")).toBe(180);

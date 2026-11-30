@@ -244,6 +244,64 @@ describe("OnCallReviewsSection (#1992)", () => {
 		expect(mocks.acknowledgeOnCallShortNoticeAction).not.toHaveBeenCalled();
 	});
 
+	it("drops an unsent reason when the call it was typed for changes", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const shiftId = "11111111-1111-4111-8111-111111111111";
+		const show = (fingerprint: string) =>
+			mocks.listOnCallReviewItemsAction.mockResolvedValue({
+				success: true,
+				data: [outsideFrame("Alice", shiftId, fingerprint)],
+			});
+		show("v1:first");
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+		const reason = () => screen.getByRole<HTMLTextAreaElement>("textbox");
+		await screen.findByRole("textbox");
+		fireEvent.change(reason(), { target: { value: "Agreed to 18:00" } });
+
+		// A refresh of the same call keeps what was typed.
+		await client.refetchQueries();
+		expect(reason().value).toBe("Agreed to 18:00");
+
+		show("v1:moved");
+		await client.refetchQueries();
+		await waitFor(() => expect(reason().value).toBe(""));
+		fireEvent.click(screen.getByRole("button", { name: "Record employee agreement" }));
+		expect(
+			await screen.findByText("Describe how the employee agreed to work outside the time frame."),
+		).toBeTruthy();
+		expect(mocks.acknowledgeOnCallOutsideFrameAction).not.toHaveBeenCalled();
+	});
+
+	it("tells two calls on one day apart by their times in the organization's timezone", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const call = (shiftId: string, start: string, end: string) => ({
+			...outsideFrame("Alice", shiftId, `v1:${shiftId}`),
+			call: { start, end, timezone: "Pacific/Auckland" },
+		});
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [
+				// 25 November in Auckland (UTC+13): 06:00–09:30, and 22:00 to 02:00 on the 26th.
+				call("a", "2026-11-24T17:00:00Z", "2026-11-24T20:30:00Z"),
+				call("b", "2026-11-25T09:00:00Z", "2026-11-25T13:00:00Z"),
+			],
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		expect(await screen.findByText(/^Call 06:00 – 09:30 \(Pacific\/Auckland\)$/)).toBeTruthy();
+		expect(
+			screen.getByText(/^Call Nov 25, 2026, 22:00 – Nov 26, 2026, 02:00 \(Pacific\/Auckland\)$/),
+		).toBeTruthy();
+	});
+
 	it("asks for the reason before recording an agreement to a call outside the frame", async () => {
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		mocks.listOnCallReviewItemsAction.mockResolvedValue({

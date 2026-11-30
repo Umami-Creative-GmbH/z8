@@ -3,6 +3,7 @@
  * their invalidation when a planner edits the shift.
  */
 import { Effect, Layer } from "effect";
+import type { PoolClient } from "pg";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -149,7 +150,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const shown = await shownNoticeFingerprint(org, worker.employeeId, shiftDate, now);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
 			shiftId,
 			expectedFingerprint: shown,
@@ -226,7 +226,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await expect(
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: shown,
@@ -275,7 +274,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const acknowledge = async (now: Temporal.Instant) =>
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: await shownNoticeFingerprint(
@@ -501,7 +499,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		const noon = localInstant("2026-03-10", "12:00", org.timezone);
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
 			shiftId,
 			expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, "2026-03-10", noon),
@@ -553,7 +550,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await expect(
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: "v1:anything",
@@ -1309,7 +1305,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			const acknowledge = async (more: { expectedFingerprint?: string; reason?: string } = {}) =>
 				acknowledgeOnCallOutsideFrame(db, {
 					organizationId: org.id,
-					timezone: org.timezone,
 					actorUserId: hr.userId,
 					shiftId,
 					expectedFingerprint: more.expectedFingerprint ?? (await shown()).inputFingerprint,
@@ -1384,7 +1379,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 
 			await acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
-				timezone: org.timezone,
 				actorUserId: hr.userId,
 				shiftId,
 				expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, date, now),
@@ -1418,7 +1412,6 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			await expect(
 				acknowledgeOnCallOutsideFrame(db, {
 					organizationId: otherOrg.id,
-					timezone: otherOrg.timezone,
 					actorUserId: hr.userId,
 					shiftId,
 					expectedFingerprint: (await shown()).inputFingerprint,
@@ -1544,6 +1537,121 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			await edit("12:00", "Bring the keys");
 			expect((await shown()).summary).toEqual(before.summary);
 			expect(await statusOn()).toEqual(["stale"]);
+		});
+
+		describe("while the call changes concurrently", () => {
+			/** Runs `work` in an open transaction of its own connection; `pid` is its backend. */
+			async function inTransaction<T>(
+				work: (tx: { client: PoolClient; pid: number }) => Promise<T>,
+			): Promise<T> {
+				const client = await admin.connect();
+				try {
+					await client.query("BEGIN");
+					const { rows } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+					return await work({ client, pid: rows[0].pid });
+				} finally {
+					await client.query("ROLLBACK");
+					client.release();
+				}
+			}
+			/** The backend waiting for a lock `pid` holds, once there is one. */
+			async function backendBlockedBy(pid: number): Promise<number> {
+				return vi.waitFor(
+					async () => {
+						const { rows } = await admin.query<{ pid: number }>(
+							"SELECT pid FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))",
+							[pid],
+						);
+						expect(rows).toHaveLength(1);
+						return rows[0].pid;
+					},
+					{ timeout: 10_000, interval: 50 },
+				);
+			}
+			const settled = (work: Promise<unknown>) =>
+				work.then(
+					() => "recorded",
+					(error: { refusal?: string; _tag?: string }) => error.refusal ?? error._tag ?? error,
+				);
+
+			type Scenario = Awaited<ReturnType<typeof scenario>>;
+			const moved = async (client: PoolClient, s: Scenario) => {
+				await client.query(
+					`UPDATE shift SET start_time = '13:00', assignment_changed_at = '2026-03-04T11:30:00Z' WHERE id = $1`,
+					[s.shiftId],
+				);
+			};
+			const reassigned = async (client: PoolClient, s: Scenario) => {
+				const other = await fx.employee(s.org, "other");
+				await client.query(
+					`UPDATE shift SET employee_id = $2, assignment_changed_at = '2026-03-04T11:30:00Z' WHERE id = $1`,
+					[s.shiftId, other.employeeId],
+				);
+			};
+			const deleted = async (client: PoolClient, s: Scenario) => {
+				await client.query(`DELETE FROM shift WHERE id = $1`, [s.shiftId]);
+			};
+			/** As the terms writers do: the employee row first. */
+			const reframed = async (client: PoolClient, s: Scenario) => {
+				await client.query(`SELECT id FROM employee WHERE id = $1 FOR UPDATE`, [
+					s.worker.employeeId,
+				]);
+				await client.query(
+					`UPDATE employee_employment_history SET on_call_frame = $2 WHERE id = $1`,
+					[s.termsId, JSON.stringify([1, 2, 3, 4, 5, 6, 7].map((weekday) => slot(weekday, 8, 13)))],
+				);
+			};
+			const rezoned = async (client: PoolClient, s: Scenario) => {
+				await client.query(`UPDATE organization SET timezone = 'Europe/Vienna' WHERE id = $1`, [
+					s.org.id,
+				]);
+			};
+
+			it.each([
+				["moves the call", moved, "on_call_frame_finding_changed"],
+				["reassigns the call", reassigned, "on_call_frame_finding_changed"],
+				["deletes the call", deleted, "NotFoundError"],
+				["changes the frame", reframed, "on_call_frame_finding_changed"],
+				["changes the organization's timezone", rezoned, "on_call_frame_finding_changed"],
+			] as const)(
+				"refuses the agreement when a concurrent writer %s",
+				async (_name, change, refusal) => {
+					const s = await scenario();
+					const shown = (await s.shown()).inputFingerprint;
+					await inTransaction(async ({ client, pid }) => {
+						await change(client, s);
+						const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+						await backendBlockedBy(pid);
+						await client.query("COMMIT");
+						expect(await outcome).toBe(refusal);
+					});
+					expect(await s.acknowledgements()).toEqual([]);
+				},
+			);
+
+			it.each([
+				["a planner's edit of the call", moved],
+				["a change of the frame", reframed],
+				["a change of the organization's timezone", rezoned],
+			] as const)("holds back %s until the agreement is recorded", async (_name, change) => {
+				const s = await scenario();
+				const shown = (await s.shown()).inputFingerprint;
+				// The insert waits for the admin's user row: the finding is judged, nothing recorded yet.
+				await inTransaction(async ({ client: holder, pid }) => {
+					await holder.query(`SELECT id FROM "user" WHERE id = $1 FOR UPDATE`, [s.hr.userId]);
+					const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+					const acknowledging = await backendBlockedBy(pid);
+					await inTransaction(async ({ client: writer }) => {
+						const write = change(writer, s);
+						await backendBlockedBy(acknowledging);
+						await holder.query("COMMIT");
+						expect(await outcome).toBe("recorded");
+						await write;
+						await writer.query("COMMIT");
+					});
+				});
+				expect(await s.acknowledgements()).toHaveLength(1);
+			});
 		});
 
 		it("makes the planner's publish acknowledgement stale when the uncovered minutes change", async () => {

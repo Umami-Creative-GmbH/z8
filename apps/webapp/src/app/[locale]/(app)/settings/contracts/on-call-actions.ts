@@ -75,10 +75,9 @@ export const acknowledgeOnCallShortNoticeAction = organizationAction(
 		schema: agreementSchema,
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.onCall.acknowledgeShortNotice", async (db) =>
+		storeStep("contracts.onCall.acknowledgeShortNotice", (db) =>
 			acknowledgeOnCallShortNotice(db, {
 				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
 				actorUserId: actor.userId,
 				shiftId: input.shiftId,
 				expectedFingerprint: input.expectedFingerprint,
@@ -100,10 +99,9 @@ export const acknowledgeOnCallOutsideFrameAction = organizationAction(
 		schema: agreementSchema,
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.onCall.acknowledgeOutsideFrame", async (db) =>
+		storeStep("contracts.onCall.acknowledgeOutsideFrame", (db) =>
 			acknowledgeOnCallOutsideFrame(db, {
 				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
 				actorUserId: actor.userId,
 				shiftId: input.shiftId,
 				expectedFingerprint: input.expectedFingerprint,
