@@ -158,7 +158,9 @@ function VoidRecordButton({
 		},
 		onSuccess: () => {
 			toast.success(t("settings.maternityProtection.voidedToast", "Protection period voided"));
-			void queryClient.invalidateQueries({ queryKey: queryKey("employee", organizationId, employeeId) });
+			void queryClient.invalidateQueries({
+				queryKey: queryKey("employee", organizationId, employeeId),
+			});
 		},
 		onError: (error) => toast.error(error.message),
 	});
@@ -212,7 +214,9 @@ function RecordWorkBanForm({
 		onSuccess: () => {
 			toast.success(t("settings.maternityProtection.recorded", "Work-ban period recorded"));
 			form.reset();
-			void queryClient.invalidateQueries({ queryKey: queryKey("employee", organizationId, employeeId) });
+			void queryClient.invalidateQueries({
+				queryKey: queryKey("employee", organizationId, employeeId),
+			});
 		},
 		onError: (error) => toast.error(error.message),
 	});

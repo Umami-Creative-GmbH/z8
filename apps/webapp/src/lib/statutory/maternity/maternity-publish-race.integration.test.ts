@@ -12,7 +12,10 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { DatabaseServiceLive } from "@/lib/effect/services/database.service";
-import { ShiftRequestService, ShiftRequestServiceLive } from "@/lib/effect/services/shift-request.service";
+import {
+	ShiftRequestService,
+	ShiftRequestServiceLive,
+} from "@/lib/effect/services/shift-request.service";
 import { ShiftService, ShiftServiceLive } from "@/lib/effect/services/shift.service";
 import { shiftDateBounds } from "@/lib/scheduling/shift-date";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -175,7 +178,10 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 	}
 
 	/** Resolves once `count` sessions wait for a lock of the kind. */
-	async function waitingFor(what: "audit_log" | "shift" | "advisory", count = 1): Promise<"waiting"> {
+	async function waitingFor(
+		what: "audit_log" | "shift" | "advisory",
+		count = 1,
+	): Promise<"waiting"> {
 		const query =
 			what === "advisory"
 				? "select 1 from pg_locks where not granted and locktype = 'advisory'"
