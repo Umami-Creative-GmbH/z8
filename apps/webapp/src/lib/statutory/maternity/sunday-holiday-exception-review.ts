@@ -37,7 +37,7 @@ import {
 	exceptionActorNames,
 	isDay,
 } from "./exception-review";
-import { forbiddenWorkOf } from "./night-work";
+import { forbiddenWorkOf } from "./work-spans";
 import { type ArbzgSundayGround, isArbzgSundayGround } from "./protection-record-kinds";
 import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import {

@@ -11,6 +11,7 @@
  * (§ 28, `evening-exception.ts`). Neither covers the rest, a work ban, or Sundays and holidays.
  */
 import type { StatutoryFindingAcknowledgement } from "../finding";
+import { isDayWithin } from "./work-spans";
 
 /** An active authorization; first and last day of its validity, `YYYY-MM-DD`, both inclusive. */
 export interface MaternityAuthorization {
@@ -38,7 +39,7 @@ export function authorizationOn(
 		scope === "overtime" ? candidate.coversOvertime : candidate.coversNightWork,
 	);
 	const covering = [...days].map((day) =>
-		ofScope.find((candidate) => candidate.validFrom <= day && day <= candidate.validUntil),
+		ofScope.find((candidate) => isDayWithin(day, candidate.validFrom, candidate.validUntil)),
 	);
 	const [first] = covering;
 	if (!first || covering.some((found) => !found)) return undefined;

@@ -3,6 +3,7 @@ import type {
 	StatutoryComplianceDomain,
 	StatutoryComplianceFinding,
 } from "@/lib/scheduling/compliance/types";
+import { workRestrictionLimitText } from "@/lib/scheduling/compliance/work-restriction-limit-text";
 import type { TimeFormat } from "@/lib/user-preferences/time-format";
 import { minijobWarningText } from "./minijob-warning-text";
 import { onCallWarningText } from "./on-call-warning-text";
@@ -53,59 +54,24 @@ function workRestrictionWarningText(
 	locale: string,
 ): string | null {
 	if (finding.domain !== "work_restriction") return null;
-	const hours = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
-		(finding.summary.limit?.value ?? 0) / 60,
-	);
-	switch (finding.restriction) {
-		case "no_work":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.noWork",
-				"Conflicts with a work restriction: no work may be planned in this period",
-			);
-		case "max_daily_hours":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.maxDailyHours",
-				"Conflicts with a work restriction: at most {hours} hours on a day",
-				{ hours },
-			);
-		case "max_14_day_hours":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.max14DayHours",
-				"Conflicts with a work restriction: at most {hours} hours in 14 consecutive days",
-				{ hours },
-			);
-		case "min_rest":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.minRest",
-				"Conflicts with a work restriction: at least {hours} hours of uninterrupted rest",
-				{ hours },
-			);
-		case "no_evening_work":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.noEveningWork",
-				"Conflicts with a work restriction: no work after 20:00",
-			);
-		case "no_night_work":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.noNightWork",
-				"Conflicts with a work restriction: no work between 22:00 and 06:00",
-			);
-		case "no_sunday_holiday_work":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.noSundayHolidayWork",
-				"Conflicts with a work restriction: no work on Sundays and public holidays",
-			);
-		case "monthly_average":
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.monthlyAverage",
-				"Conflicts with a work restriction: no more than the contractual weekly hours on monthly average",
-			);
-		default:
-			return t(
-				"scheduling:scheduling.statutory.workRestriction.generic",
-				"Conflicts with a work restriction",
-			);
+	if (!finding.restriction) {
+		return t(
+			"scheduling:scheduling.statutory.workRestriction.generic",
+			"Conflicts with a work restriction",
+		);
 	}
+	return t(
+		"scheduling:scheduling.statutory.workRestriction.limit",
+		"Conflicts with a work restriction: {limit}",
+		{
+			limit: workRestrictionLimitText(
+				finding.restriction,
+				finding.summary.limit?.value ?? 0,
+				t,
+				locale,
+			),
+		},
+	);
 }
 
 /**

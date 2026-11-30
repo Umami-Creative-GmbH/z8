@@ -8,14 +8,31 @@ import {
 	type Instant,
 	laterInstant,
 	type PlainDate,
+	parseInstant,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
+import type { StatutoryFinding } from "../finding";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
-import { shiftRefOf } from "./working-time-limits";
 
 export interface WorkSpan {
 	readonly start: Instant;
 	readonly end: Instant;
+}
+
+/** Whether a day (`YYYY-MM-DD`) lies from `first` to `last`, both inclusive. */
+export const isDayWithin = (day: string, first: string, last: string) =>
+	first <= day && day <= last;
+
+/** The shift a piece of work belongs to, else the work itself. */
+export const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
+
+/**
+ * The part of a piece of work that is still planned, and so what a publication can let go live: all of
+ * a shift, the time still ahead of one she is clocked in on, nothing of other work.
+ */
+export function stillScheduledOf(piece: YouthWorkInterval): WorkSpan | null {
+	if (piece.recorded) return null;
+	return piece.inProgress ? (piece.stillScheduled ?? null) : piece;
 }
 
 /** The step of minutes outside a shift, or without one, an acknowledgement is given in. */
@@ -126,4 +143,10 @@ export function exceptionInputsOf(
 		inShift: forbiddenSpans(shift).map((span) => [span.start, span.end]),
 		outside: toStep(coveredMinutes(spans) - coveredMinutes(inside)),
 	};
+}
+
+/** When the work of a finding lies in its forbidden hours: from the first to the last minute. */
+export function forbiddenWorkOf(finding: Pick<StatutoryFinding, "adminDetail">): WorkSpan {
+	const { workStart, workEnd } = finding.adminDetail?.facts ?? {};
+	return { start: parseInstant(String(workStart)), end: parseInstant(String(workEnd)) };
 }

@@ -18,6 +18,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { ComplianceWarning } from "@/lib/effect/services/work-policy.service";
 import { type EmployeeTime, loadEmployeeTime } from "@/lib/engagement/engagement-stints";
 import type { WorkRestrictionLimit } from "@/lib/scheduling/compliance/types";
+import { workRestrictionLimitInEnglish } from "@/lib/scheduling/compliance/work-restriction-limit-text";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryFinding } from "../finding";
 import { loadPublicHolidayDateKeys } from "../holiday-days";
@@ -34,7 +35,7 @@ import { nightWorkFindingsOf } from "./night-work";
 import { loadActiveProtection } from "./protection-records";
 import { withSundayHolidayExceptions } from "./sunday-holiday-exception";
 import { sundayHolidayWorkOf } from "./sunday-holiday-work";
-import { withoutUncountedPlans } from "./work-spans";
+import { shiftRefOf, withoutUncountedPlans } from "./work-spans";
 import { withoutBoundValues } from "./value-free-failure";
 import { workBanFindingsOf } from "./work-ban";
 import { isLiftedWorkRestriction, operativeLimitOf } from "./work-restriction";
@@ -45,7 +46,6 @@ import {
 } from "./working-time-facts";
 import {
 	MATERNITY_MONTHLY_AVERAGE_KIND,
-	shiftRefOf,
 	workingTimeFindingsOf,
 	workOfWorkingDays,
 } from "./working-time-limits";
@@ -55,18 +55,7 @@ export function workRestrictionMessage(
 	restriction: WorkRestrictionLimit,
 	limitMinutes: number,
 ): string {
-	const hours = limitMinutes / 60;
-	const limit: Record<WorkRestrictionLimit, string> = {
-		no_work: "no work may be planned in this period",
-		max_daily_hours: `at most ${hours} hours on a day`,
-		max_14_day_hours: `at most ${hours} hours in 14 consecutive days`,
-		min_rest: `at least ${hours} hours of uninterrupted rest`,
-		no_evening_work: "no work after 20:00",
-		no_night_work: "no work between 22:00 and 06:00",
-		no_sunday_holiday_work: "no work on Sundays and public holidays",
-		monthly_average: "no more than the contractual weekly hours on monthly average",
-	};
-	return `This work conflicts with a work restriction: ${limit[restriction]}.`;
+	return `This work conflicts with a work restriction: ${workRestrictionLimitInEnglish(restriction, limitMinutes)}.`;
 }
 
 interface ClockOutWork {

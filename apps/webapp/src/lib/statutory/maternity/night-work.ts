@@ -21,7 +21,6 @@ import {
 	type Instant,
 	laterInstant,
 	type PlainDate,
-	parseInstant,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
@@ -31,12 +30,14 @@ import { authorizationOn, type MaternityAuthorization } from "./authorization";
 import {
 	coveredMinutes,
 	exceptionInputsOf,
+	isDayWithin,
 	localDaysOf,
 	overlap,
+	stillScheduledOf,
 	type WorkSpan,
 	workBySubject,
 } from "./work-spans";
-import { type LimitsPeriod, scheduledSpansOf, stillScheduledOf } from "./working-time-limits";
+import { type LimitsPeriod, scheduledSpansOf } from "./working-time-limits";
 
 export const MATERNITY_EVENING_WORK_KIND = "muschg_evening_work";
 export const MATERNITY_NIGHT_WORK_KIND = "muschg_night_work";
@@ -77,7 +78,7 @@ interface NightWorkInput {
 }
 
 const isLimited = (input: NightWorkInput, day: string) =>
-	input.periods.some((period) => period.startsOn <= day && day <= period.endsOn);
+	input.periods.some((period) => isDayWithin(day, period.startsOn, period.endsOn));
 
 /** The hours of a kind inside `span`, on the days of a limits period. */
 function forbiddenSpans(
@@ -207,10 +208,4 @@ export function nightWorkFindingsOf(
 			},
 		);
 	});
-}
-
-/** When the work of a finding lies in its forbidden hours: from the first to the last minute. */
-export function forbiddenWorkOf(finding: Pick<StatutoryFinding, "adminDetail">): WorkSpan {
-	const { workStart, workEnd } = finding.adminDetail?.facts ?? {};
-	return { start: parseInstant(String(workStart)), end: parseInstant(String(workEnd)) };
 }

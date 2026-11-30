@@ -36,6 +36,7 @@ import { statutoryInputFingerprint } from "../fingerprint";
 import { isMinorOn } from "../youth/age";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
 import { authorizationOn, type MaternityAuthorization } from "./authorization";
+import { isDayWithin, shiftRefOf, stillScheduledOf } from "./work-spans";
 
 export const MATERNITY_DAILY_HOURS_KIND = "muschg_daily_hours";
 export const MATERNITY_14_DAY_HOURS_KIND = "muschg_14_day_hours";
@@ -326,20 +327,6 @@ function workingDaysOf(
 
 const timeBetween = (from: Instant, to: Instant) => to.epochMilliseconds - from.epochMilliseconds;
 
-/** The shift a piece of work belongs to, else the work itself. */
-export const shiftRefOf = (piece: YouthWorkInterval) => piece.plannedShift?.ref ?? piece.ref;
-
-/**
- * The part of a piece of work that is still planned, and so what a publication can let go live: all of
- * a shift, the time still ahead of one she is clocked in on, nothing of other work.
- */
-export function stillScheduledOf(
-	piece: YouthWorkInterval,
-): { readonly start: Instant; readonly end: Instant } | null {
-	if (piece.recorded) return null;
-	return piece.inProgress ? (piece.stillScheduled ?? null) : piece;
-}
-
 /** The time of a piece of work, and that of its whole shift while some of it is still planned. */
 export function scheduledSpansOf(
 	piece: YouthWorkInterval,
@@ -546,7 +533,7 @@ export function workingTimeFindingsOf(input: {
 			return { start, end: endExclusive };
 		},
 		isLimited: (day) =>
-			input.periods.some((period) => period.startsOn <= day && day <= period.endsOn),
+			input.periods.some((period) => isDayWithin(day, period.startsOn, period.endsOn)),
 		isMinor: (day) => isMinorOn(input.birthday, parsePlainDate(day)),
 		limitsOn: (day) => input.limitsOn(parsePlainDate(day)),
 		weeklyMinutesOn: input.weeklyMinutesOn ?? (() => undefined),

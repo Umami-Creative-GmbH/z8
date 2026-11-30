@@ -44,7 +44,7 @@ import {
 	exceptionActorNames,
 	isDay,
 } from "./exception-review";
-import { forbiddenWorkOf } from "./night-work";
+import { forbiddenWorkOf } from "./work-spans";
 import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 

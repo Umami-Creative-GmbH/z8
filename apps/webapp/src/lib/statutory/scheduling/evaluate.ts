@@ -68,17 +68,22 @@ export function toStatutoryComplianceFinding(
 	};
 }
 
-/** Projections of `findings` in order, one work restriction (several may be told on one shift) once. */
-export function toStatutoryComplianceFindings(
-	findings: readonly StatutoryFinding[],
-): StatutoryComplianceFinding[] {
+/** Whether a projection is told for the first time: one work restriction may come of several findings. */
+function firstTelling(): (projected: StatutoryComplianceFinding) => boolean {
 	const told = new Set<string>();
-	return findings.map(toStatutoryComplianceFinding).filter((projected) => {
+	return (projected) => {
 		if (projected.domain !== "work_restriction") return true;
 		if (told.has(projected.findingId)) return false;
 		told.add(projected.findingId);
 		return true;
-	});
+	};
+}
+
+/** Projections of `findings` in order, one work restriction (several may be told on one shift) once. */
+export function toStatutoryComplianceFindings(
+	findings: readonly StatutoryFinding[],
+): StatutoryComplianceFinding[] {
+	return findings.map(toStatutoryComplianceFinding).filter(firstTelling());
 }
 
 async function runContributors(
@@ -174,7 +179,7 @@ export async function evaluateStatutoryScheduleWindow(
 			),
 		)
 		.filter((finding) => !finding.subjectWithheld && !finding.blocksForSubstituteDayAlone);
-	const told = new Set<string>();
+	const isFirstTelling = firstTelling();
 	for (const finding of [
 		...evaluated
 			.filter((candidate) => !candidate.subjectWithheld)
@@ -187,10 +192,7 @@ export async function evaluateStatutoryScheduleWindow(
 		...toldElsewhere,
 	]) {
 		const projected = toStatutoryComplianceFinding(finding);
-		if (projected.domain === "work_restriction") {
-			if (told.has(projected.findingId)) continue;
-			told.add(projected.findingId);
-		}
+		if (!isFirstTelling(projected)) continue;
 		findings.push(projected);
 		publishKeys.push(statutoryPublishKey(projected, finding));
 		periods.push(schedulingPeriodOf(finding));

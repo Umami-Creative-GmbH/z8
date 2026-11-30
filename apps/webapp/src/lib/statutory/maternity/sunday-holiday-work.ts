@@ -39,8 +39,11 @@ import {
 	shiftOfWork,
 	type WorkSpan,
 	workBySubject,
+	isDayWithin,
+	shiftRefOf,
+	stillScheduledOf,
 } from "./work-spans";
-import { type LimitsPeriod, shiftRefOf, stillScheduledOf } from "./working-time-limits";
+import type { LimitsPeriod } from "./working-time-limits";
 
 export const MATERNITY_SUNDAY_HOLIDAY_KIND = "muschg_sunday_holiday_work";
 export const MATERNITY_SUNDAY_HOLIDAY_REFERENCE = "§ 6 Abs. 1 MuSchG";
@@ -98,8 +101,8 @@ const spanOf = (day: PlainDate, timezone: string): WorkSpan => {
 function restrictedSpans(input: SundayHolidayInput, span: WorkSpan): WorkSpan[] {
 	return localDaysOf(span, input.timezone).flatMap((day) => {
 		const date = day.toString();
-		const limited = input.periods.some(
-			(period) => period.startsOn <= date && date <= period.endsOn,
+		const limited = input.periods.some((period) =>
+			isDayWithin(date, period.startsOn, period.endsOn),
 		);
 		return limited && isRestrictedDay(day, input.holidays)
 			? overlap(spanOf(day, input.timezone), span)

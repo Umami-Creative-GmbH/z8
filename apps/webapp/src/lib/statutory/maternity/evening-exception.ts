@@ -22,8 +22,8 @@ import {
 	type StatutoryAcknowledgementRecord,
 } from "../acknowledgements";
 import type { StatutoryFinding } from "../finding";
-import { forbiddenWorkOf } from "./night-work";
 import { withoutBoundValues } from "./value-free-failure";
+import { forbiddenWorkOf } from "./work-spans";
 
 type Reader = Pick<DatabaseClient, "select">;
 
@@ -82,7 +82,8 @@ export function isEndedBy(
 			compareInstants(instantFromDate(ending.withdrawnAt), work.start) > 0);
 	return (
 		inForce &&
-		(record.acknowledgedAt.getTime() <= ending.recordedAt.getTime() ||
+		(compareInstants(instantFromDate(record.acknowledgedAt), instantFromDate(ending.recordedAt)) <=
+			0 ||
 			decidesOn(ending, applicationReceivedOnOf(record), timezone))
 	);
 }

@@ -380,19 +380,27 @@ export function withinEffectiveWindow(
  * touch as one. Parts that stay apart get ids of their own.
  */
 export function uniteOccurrence(parts: readonly AssignedHolidayRange[]): AssignedHolidayRange[] {
-	const united: AssignedHolidayRange[] = [];
-	for (const part of parts.toSorted(
-		(left, right) => left.startDate.getTime() - right.startDate.getTime(),
-	)) {
+	const united: { range: AssignedHolidayRange; lastDay: PlainDate }[] = [];
+	const inDateOrder = parts
+		.map((range) => ({
+			range,
+			firstDay: plainDateAt(instantFromDate(range.startDate), "UTC"),
+			lastDay: plainDateAt(instantFromDate(range.endDate), "UTC"),
+		}))
+		.toSorted((left, right) => comparePlainDates(left.firstDay, right.firstDay));
+	for (const { range, firstDay, lastDay } of inDateOrder) {
 		const last = united.at(-1);
-		// A part ends with the last millisecond of its last day.
-		if (!last || part.startDate.getTime() > last.endDate.getTime() + 1) {
-			united.push(last ? { ...part, id: `${part.id}-${united.length + 1}` } : part);
-		} else if (part.endDate > last.endDate) {
-			united[united.length - 1] = { ...last, endDate: part.endDate };
+		if (!last || comparePlainDates(firstDay, last.lastDay.add({ days: 1 })) > 0) {
+			const own = last ? { ...range, id: `${range.id}-${united.length + 1}` } : range;
+			united.push({ range: own, lastDay });
+		} else if (comparePlainDates(lastDay, last.lastDay) > 0) {
+			united[united.length - 1] = {
+				range: { ...last.range, endDate: range.endDate },
+				lastDay,
+			};
 		}
 	}
-	return united;
+	return united.map(({ range }) => range);
 }
 
 export function mergeAssignedCustomHolidays(params: {
