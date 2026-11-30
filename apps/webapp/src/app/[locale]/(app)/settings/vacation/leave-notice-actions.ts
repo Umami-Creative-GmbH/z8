@@ -9,7 +9,7 @@ import {
 	loadEmployeeLeaveNotices,
 	recordExternalLeaveNotice as recordExternalLeaveNoticeInStore,
 } from "@/lib/absences/leave-notice-store";
-import { mayViewAdditionalLeave } from "@/lib/absences/severe-disability/additional-leave-visibility";
+import { additionalLeaveVisibility } from "@/lib/absences/severe-disability/additional-leave-visibility";
 import { storeStep } from "@/lib/organization-action/store-step";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
@@ -126,11 +126,13 @@ export const getEmployeeLeaveNotices = organizationAction(
 					timezone: await loadOrganizationTimezone(db, organizationId),
 					currentDate: dateFromInstant(systemClock.nowInstant()),
 					// Restored § 208 differences only for the employee and permission holders (#2141).
-					includeSevereDisabilityRestorations: await mayViewAdditionalLeave(db, {
-						organizationId,
-						employeeId,
-						viewerUserId: actor.userId,
-					}),
+					includeSevereDisabilityRestorations: (
+						await additionalLeaveVisibility(db, {
+							organizationId,
+							employeeId,
+							viewerUserId: actor.userId,
+						})
+					).seesComponents,
 				}),
 			);
 		}),

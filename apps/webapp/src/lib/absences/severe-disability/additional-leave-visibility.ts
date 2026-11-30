@@ -7,30 +7,30 @@ import { holdsSevereDisabilityPermission } from "./access";
 
 type Reader = Pick<DatabaseClient, "select">;
 
-/**
- * Whether the viewer sees an employee's whole vacation balance with its "Additional leave
- * (§ 208 SGB IX)" line (#2139): the employee themselves and holders of the severe disability
- * permission. Everyone else gets totals only (`balanceView`).
- */
-export async function mayViewAdditionalLeave(
-	db: Reader,
-	input: { organizationId: string; viewerUserId: string; employeeId: string },
-): Promise<boolean> {
-	const sees = await loadBalanceViewer(db, { ...input, employeeIds: [input.employeeId] });
-	return sees(input.employeeId);
-}
+/** What the viewer sees of one employee's vacation balance (`balanceView`). */
+export type BalanceVisibility = {
+	/**
+	 * The whole balance with its "Additional leave (§ 208 SGB IX)" line (#2139): the employee
+	 * themselves and holders of the severe disability permission. Everyone else gets totals only.
+	 */
+	seesComponents: boolean;
+	/**
+	 * The days HR stated were already granted (#2140): only a holder of the severe disability
+	 * permission; the employee sees the net line alone.
+	 */
+	seesAlreadyGrantedAmount: boolean;
+};
 
-/**
- * Whether the viewer sees an employee's whole balance, and whether also the days HR stated were
- * already granted (#2140): only a holder of the severe disability permission reads that amount;
- * the employee sees the net line alone (`balanceView`'s `seesAlreadyGrantedAmount`).
- */
+/** What the viewer sees of one employee's vacation balance. */
 export async function additionalLeaveVisibility(
 	db: Reader,
 	input: { organizationId: string; viewerUserId: string; employeeId: string },
-): Promise<{ seesComponents: boolean; seesAlreadyGrantedAmount: boolean }> {
-	const sees = await loadBalanceViewer(db, { ...input, employeeIds: [input.employeeId] });
-	return { seesComponents: sees(input.employeeId), seesAlreadyGrantedAmount: sees.holdsPermission };
+): Promise<BalanceVisibility> {
+	const viewer = await loadBalanceViewer(db, { ...input, employeeIds: [input.employeeId] });
+	return {
+		seesComponents: viewer(input.employeeId),
+		seesAlreadyGrantedAmount: viewer.holdsPermission,
+	};
 }
 
 /** Whether the viewer sees each employee's whole balance; `holdsPermission` for the stated days. */

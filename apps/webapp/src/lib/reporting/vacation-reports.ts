@@ -222,7 +222,7 @@ export async function generateAccrualProjectionResult(
 	options: {
 		/**
 		 * The viewer is the employee or holds the severe disability permission
-		 * (`mayViewAdditionalLeave`, #2139): they get the monthly rows with the policy's accrued
+		 * (`additionalLeaveVisibility`, #2139): they get the monthly rows with the policy's accrued
 		 * figures, and the additional leave for severe disability on its own. Anyone else gets the
 		 * year-end totals only, for every employee alike: a monthly series would show the month
 		 * the additional leave starts to count as a step of its own.

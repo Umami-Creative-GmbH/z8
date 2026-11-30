@@ -845,7 +845,7 @@ export async function previewVacationReconciliation(
 		reviewedBy: actorUserId,
 	});
 	// Totals only, unless the reviewer is the employee or holds the permission (#2139).
-	const seesComponents = await loadBalanceViewer(database, {
+	const viewer = await loadBalanceViewer(database, {
 		organizationId,
 		viewerUserId: actorUserId,
 		employeeIds: review.balances.map((row) => row.employeeId),
@@ -857,9 +857,9 @@ export async function previewVacationReconciliation(
 	) =>
 		balance
 			? balanceView(balance, {
-					seesComponents: seesComponents(employeeId),
+					seesComponents: viewer(employeeId),
 					// The days HR stated were already granted, for permission holders only (#2140).
-					seesAlreadyGrantedAmount: seesComponents.holdsPermission,
+					seesAlreadyGrantedAmount: viewer.holdsPermission,
 					additionalLeave,
 				})
 			: null;

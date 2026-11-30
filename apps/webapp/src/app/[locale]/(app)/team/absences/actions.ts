@@ -1164,7 +1164,7 @@ async function addMetricsToRows(
 	const yearStart = `${year}-01-01`;
 	const yearEnd = `${year}-12-31`;
 	// Totals only, unless the viewer is the employee or holds the permission (#2139).
-	const seesComponents = await loadBalanceViewer(db, {
+	const viewer = await loadBalanceViewer(db, {
 		organizationId,
 		viewerUserId,
 		employeeIds,
@@ -1209,7 +1209,7 @@ async function addMetricsToRows(
 		const metrics = calculateManagerAbsenceMetrics({
 			year,
 			balance: balance
-				? balanceView(balance, { seesComponents: seesComponents(row.id) })
+				? balanceView(balance, { seesComponents: viewer(row.id) })
 				: undefined,
 			configuration: configurations.get(row.id) ?? null,
 			absences: absencesByEmployeeId.get(row.id) ?? [],
