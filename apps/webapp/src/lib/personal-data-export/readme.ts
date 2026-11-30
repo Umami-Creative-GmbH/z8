@@ -169,6 +169,8 @@ export type PayrollCoverage = "all" | "employee" | "team";
 /** The people of the organization who can access the employee's data, besides the employee. */
 export interface PersonalDataReadmeAccess {
 	drivingLicenceVerifiers?: readonly { name: string }[];
+	/** Custom-role holders of the severe disability permission (#2138); owners and admins hold it too. */
+	severeDisabilityStatusHolders?: readonly { name: string }[];
 	ownersAndAdmins: readonly { name: string; role: "owner" | "admin" }[];
 	/** Direct managers, and people whose team permissions cover the employee's teams. */
 	managers: readonly { name: string; via: "direct" | "team" }[];
@@ -369,6 +371,13 @@ function renderAccess(
 			"Driving licence verifiers (your check evidence and PDF exports):",
 		),
 		(access.drivingLicenceVerifiers ?? []).map((person) => person.name),
+	);
+	group(
+		t(
+			"personalDataExport.readme.accessSevereDisabilityStatus",
+			"Severe disability status, besides owners and administrators (the periods of a recognised severe disability, if any are recorded for you):",
+		),
+		(access.severeDisabilityStatusHolders ?? []).map((person) => person.name),
 	);
 	group(
 		t(

@@ -4,18 +4,28 @@ import { and, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { absenceEntry, employee } from "@/db/schema";
 import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
+import { instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { mondayToFriday } from "./absence-days";
 import {
 	type AbsenceDaysDatabase,
 	loadWorkingDaysForEmployees,
 	loadWorkingWeekPeriodsForEmployees,
 } from "./absence-days-resolver";
-import { FIRST_WORKING_WEEK_YEAR, outsideVacationInYear } from "./prorated-allowance";
+import {
+	FIRST_WORKING_WEEK_YEAR,
+	outsideVacationInYear,
+	withoutHrNotes,
+} from "./prorated-allowance";
 import {
 	loadEmployeeEmployments,
 	loadEmployeeVacationOverrides,
 	loadProratedVacationAllowances,
 } from "./prorated-allowance-store";
+import type { AdditionalLeaveEntitlement } from "./severe-disability/additional-leave";
+import {
+	type AdditionalLeaveDifference,
+	loadAdditionalLeave,
+} from "./severe-disability/additional-leave-store";
 import type { AbsenceWithCategory, VacationBalance, VacationBalanceConfiguration } from "./types";
 import {
 	loadVacationAdjustmentSums,
@@ -42,6 +52,7 @@ import {
 	calculateVacationBalance,
 	type OwnYearLeaveTerms,
 	ownYearLeave,
+	ownYearStatutoryDays,
 	startingAllowanceDays,
 	vacationCharges,
 } from "./vacation-calculator";
@@ -102,6 +113,18 @@ export interface VacationBalances {
 			charges: LeaveCharge[];
 		}
 	>;
+	/**
+	 * Each employee's additional leave for severe disability (#2139), already in the totals and the
+	 * own-year leave; only employees with any are keys. Never on a balance: whoever hands a balance
+	 * to someone else passes it through `balanceView`, which shows the employee and holders of the
+	 * severe disability permission the whole balance with this line and anyone else only totals.
+	 */
+	additionalLeave: Map<string, AdditionalLeaveEntitlement>;
+	/**
+	 * In a committed year (#2141), the additional leave the records now derive beyond what the year
+	 * was committed with, for HR review; never in the balance. Only employees with one are keys.
+	 */
+	additionalLeaveDifferences: Map<string, AdditionalLeaveDifference>;
 }
 
 /**
@@ -124,13 +147,34 @@ function carriedLeaveForBalance(
 	if (storedDays === round2(liveDays)) {
 		// Undated days (restored, carried review days) never take a configured deadline. German
 		// rows have none, so their undated days stay in the row, open to notices (#2084).
+		// Restored § 208 days (#2141) always read as an item of their own that nothing dates.
+		const neverExpiring = (row: StoredEarningYearLeave) => row.neverExpiringDays ?? 0;
 		const splitsUndated = (row: StoredEarningYearLeave) =>
-			row.undatedDays > 0 && establishesExpiry(row.protection);
+			row.undatedDays - neverExpiring(row) > 0 && establishesExpiry(row.protection);
+		const splitsOff = (row: StoredEarningYearLeave) =>
+			splitsUndated(row) || neverExpiring(row) > 0;
 		const plain = stored.map((row) => ({
 			...row,
-			capacity: round2(row.capacity - row.reviewDays - (splitsUndated(row) ? row.undatedDays : 0)),
+			capacity: round2(
+				row.capacity -
+					row.reviewDays -
+					neverExpiring(row) -
+					(splitsUndated(row) ? row.undatedDays - neverExpiring(row) : 0),
+			),
 			debited: row.expiredAt !== null,
 		}));
+		const neverExpiringItems = stored
+			.filter((row) => neverExpiring(row) > 0)
+			.map((row): CarriedEarningYearLeave => ({
+				...row,
+				key: leaveItemKey({ kind: "never_expiring", rowId: row.key }),
+				capacity: neverExpiring(row),
+				configuredExpiry: null,
+				incapacityExpiry: null,
+				undated: true,
+				neverExpires: true,
+				debited: false,
+			}));
 		const usedBefore = new Map<string, ReadonlyMap<string, number>>();
 		// Days a leave notice covers with a documented opportunity follow its deadline (#2084).
 		const rows = applyNoticeDeadlines(plain, {
@@ -138,8 +182,9 @@ function carriedLeaveForBalance(
 			usedBeforeDelivery: (deliveredOn) => {
 				const known = usedBefore.get(deliveredOn);
 				if (known) return known;
+				// Never-expiring days (#2141) take charges in their usual order, though no notice covers them.
 				const used = allocateLeaveCharges(
-					[...plain, ...context.otherLeave],
+					[...plain, ...neverExpiringItems, ...context.otherLeave],
 					context.charges.filter((charge) => charge.date < deliveredOn),
 					notices.timezone,
 				).used;
@@ -160,12 +205,12 @@ function carriedLeaveForBalance(
 			// A row whose days are all undated reads as its undated item alone.
 			.filter(
 				(item) =>
-					item.capacity > 0 || !stored.some((row) => row.key === item.key && splitsUndated(row)),
+					item.capacity > 0 || !stored.some((row) => row.key === item.key && splitsOff(row)),
 			);
 		const undated = stored.filter(splitsUndated).map((row): CarriedEarningYearLeave => ({
 			...row,
 			key: leaveItemKey({ kind: "undated", rowId: row.key }),
-			capacity: row.undatedDays,
+			capacity: round2(row.undatedDays - neverExpiring(row)),
 			configuredExpiry: null,
 			incapacityExpiry: null,
 			undated: true,
@@ -184,7 +229,7 @@ function carriedLeaveForBalance(
 				debited: false,
 				underReview: true,
 			}));
-		return [...rows, ...undated, ...reviews];
+		return [...rows, ...undated, ...neverExpiringItems, ...reviews];
 	}
 	const protectedRow = stored.find((row) => !establishesExpiry(row.protection));
 	const datedExpiry = stored
@@ -227,6 +272,11 @@ export async function loadVacationBalances(
 		year: number;
 		timezone: string;
 		currentDate?: Date;
+		/**
+		 * When the committed-year predicate of the additional leave is read (#2141); defaults to
+		 * `currentDate`. The year-end reads the source year at its last instant but as committed now.
+		 */
+		committedYearsAsOf?: Date;
 		employeeEmploymentStartDateOverrides?: ReadonlyMap<string, string>;
 		accrualDaysOverrides?: ReadonlyMap<string, number>;
 		carryoverDaysOverrides?: ReadonlyMap<string, string>;
@@ -243,6 +293,11 @@ export async function loadVacationBalances(
 		incapacityAssumedAt?: Temporal.Instant;
 		/** Reviewed aggregate proposed by an authorized historical-usage preview. */
 		previouslyTakenOverride?: { employeeId: string; days: number };
+		/**
+		 * Keeps notes meant for HR only in the allowances, such as a youth minimum that could not be
+		 * assessed (#2137). Only HR reads set it; every other balance is stripped of them.
+		 */
+		hrNotes?: boolean;
 		/** Proposed dated history uses the production calculator during reconciliation review. */
 		absenceChanges?: readonly {
 			existingAbsenceId?: string;
@@ -269,13 +324,15 @@ export async function loadVacationBalances(
 		: [];
 	// An External Contractor has no vacation in a year without an employee day (#1996).
 	const externalContractors = new Set<string>();
-	if (organizationEmployeeIds.length > 0) {
-		for (const [employeeId, employments] of await loadEmployeeEmployments(database, {
-			organizationId,
-			employeeIds: organizationEmployeeIds,
-		})) {
-			if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
-		}
+	const employmentsByEmployee: Awaited<ReturnType<typeof loadEmployeeEmployments>> =
+		organizationEmployeeIds.length > 0
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds: organizationEmployeeIds,
+				})
+			: new Map();
+	for (const [employeeId, employments] of employmentsByEmployee) {
+		if (outsideVacationInYear(employments, year)) externalContractors.add(employeeId);
 	}
 	const employeeIds = organizationEmployeeIds.filter((id) => !externalContractors.has(id));
 	if (employeeIds.length === 0) {
@@ -289,6 +346,8 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
+			additionalLeaveDifferences: new Map(),
 		};
 	}
 
@@ -336,12 +395,17 @@ export async function loadVacationBalances(
 					],
 				]),
 			);
+	// German statutory entitlement (#2135) follows the policies' German designation, behind the gate.
+	const germanStatutoryPolicyIds = policyCalculationsEnabled
+		? await loadGermanStatutoryPolicyIds(database, { organizationId, periods })
+		: undefined;
 	const policies = new Map<string, WeightedVacationPolicy>();
 	const configurations = new Map<string, VacationBalanceConfiguration>();
 	for (const [employeeId, employeePeriods] of periods) {
 		const result = resolveWeightedVacationPolicy(employeePeriods, {
 			year,
 			workingWeeks: workingWeeks.get(employeeId),
+			germanStatutoryPolicyIds,
 		});
 		configurations.set(employeeId, result.configuration);
 		if (result.policy) policies.set(employeeId, result.policy);
@@ -357,6 +421,8 @@ export async function loadVacationBalances(
 			adjustments: new Map(),
 			externalContractors,
 			yearLeave: new Map(),
+			additionalLeave: new Map(),
+			additionalLeaveDifferences: new Map(),
 		};
 	const overrides = await loadEmployeeVacationOverrides(database, {
 		organizationId,
@@ -370,6 +436,7 @@ export async function loadVacationBalances(
 			customCarryoverDays: days,
 		});
 	}
+	const currentDate = input.currentDate ?? currentTimestamp();
 	// Only employees of the organization get an allowance, and so a balance.
 	const allowances = await loadProratedVacationAllowances(database, {
 		organizationId,
@@ -378,7 +445,29 @@ export async function loadVacationBalances(
 		policies,
 		overrides,
 		employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+		// An accrual policy's statutory floor as entitled at the evaluation time (#2136).
+		asOf: plainDateAt(instantFromDate(currentDate), input.timezone),
 	});
+	// Additional leave for severe disability (#2139): a statutory component derived when read.
+	const additionalLeaveResult = await loadAdditionalLeave(database, {
+		organizationId,
+		year,
+		// Whether the year is closed, for the committed-year predicate (#2141).
+		timezone: input.timezone,
+		currentDate: input.committedYearsAsOf ?? input.currentDate ?? currentTimestamp(),
+		germanStatutoryPolicyIds,
+		periods,
+		policies,
+		// An employment-date correction preview proposes its start dates here as well.
+		employments: input.employeeEmploymentStartDateOverrides?.size
+			? await loadEmployeeEmployments(database, {
+					organizationId,
+					employeeIds,
+					employeeEmploymentStartDateOverrides: input.employeeEmploymentStartDateOverrides,
+				})
+			: employmentsByEmployee,
+	});
+	const entitlements = additionalLeaveResult.entitlements;
 	const absences = await database.query.absenceEntry.findMany({
 		where: and(
 			or(isNull(absenceEntry.organizationId), eq(absenceEntry.organizationId, organizationId)),
@@ -461,18 +550,20 @@ export async function loadVacationBalances(
 	).filter((row) => !input.absenceChanges?.some((change) => change.existingAbsenceId === row.id));
 	effectiveAbsences.push(...(input.absenceChanges?.map((change) => change.absence) ?? []));
 	const absencesByEmployee = Map.groupBy(effectiveAbsences, (absence) => absence.employeeId);
-	const currentDate = input.currentDate ?? currentTimestamp();
 
 	const balances = new Map<string, VacationBalance>();
 	const adjustments = new Map<string, VacationAdjustmentSums>();
 	const yearLeave: VacationBalances["yearLeave"] = new Map();
-	for (const [employeeId, allowance] of allowances) {
+	const additionalLeave: VacationBalances["additionalLeave"] = new Map();
+	for (const [employeeId, loadedAllowance] of allowances) {
+		const allowance = input.hrNotes ? loadedAllowance : withoutHrNotes(loadedAllowance);
 		const employeePolicy = policies.get(employeeId);
 		if (!employeePolicy) continue;
 		const sums = adjustmentSums.get(employeeId) ?? { manual: 0, accrual: 0 };
 		if (input.accrualDaysOverrides?.has(employeeId))
 			sums.accrual = input.accrualDaysOverrides.get(employeeId) ?? sums.accrual;
 		adjustments.set(employeeId, sums);
+		const entitlement = entitlements.get(employeeId);
 		const frozenCarryover =
 			frozenCarryovers.get(employeeId)?.allowanceId === overrides.get(employeeId)?.allowanceId &&
 			frozenCarryovers.has(employeeId)
@@ -489,19 +580,19 @@ export async function loadVacationBalances(
 			policy: employeePolicy,
 			allowance,
 			employeeAllowance: overrides.get(employeeId) ?? null,
+			// The statutory floor tops up the posted accrual on read (#2136).
+			accrualDays: sums.accrual ?? 0,
 		});
-		const statutoryMinimum = Number(employeePolicy.statutoryMinimumDays);
 		const ownYear: OwnYearLeaveTerms = {
 			earningPolicyId,
+			additionalLeave: entitlement,
 			classification: earningPolicyId ? classifications.get(earningPolicyId) : undefined,
-			// A custom allowance is final and never prorated; the statutory days stay the policy's.
-			statutoryDays:
-				allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance"
-					? statutoryMinimum
-					: Number(employeePolicy.defaultAnnualDays) > 0
-						? (statutoryMinimum / Number(employeePolicy.defaultAnnualDays)) *
-							(allowanceDays + (sums.accrual ?? 0))
-						: statutoryMinimum,
+			// The effective statutory minimum's share, so a youth minimum is never extra days (#2135).
+			statutoryDays: ownYearStatutoryDays({
+				policy: employeePolicy,
+				allowance,
+				earnedDays: allowanceDays + (sums.accrual ?? 0),
+			}),
 		};
 		// Historical leave HR restored into this year (#2087) keeps its own earning year and policy.
 		const restored = [
@@ -547,9 +638,7 @@ export async function loadVacationBalances(
 			settledUsed: allocateLeaveCharges(leave, chargesFor(true), input.timezone).used,
 			charges,
 		});
-		balances.set(
-			employeeId,
-			calculateVacationBalance({
+		const balance = calculateVacationBalance({
 				frozenCarryover,
 				earningYearLeave:
 					carried.length || restored.length ? { carried, restored, ownYear } : undefined,
@@ -566,10 +655,13 @@ export async function loadVacationBalances(
 				currentDate,
 				year,
 				adjustmentTotal: vacationAdjustmentTotal(sums),
+				accrualDays: sums.accrual ?? 0,
 				previouslyTakenDays,
 				timezone: input.timezone,
-			}),
-		);
+				additionalLeave: entitlement,
+			});
+		balances.set(employeeId, balance);
+		if (entitlement) additionalLeave.set(employeeId, entitlement);
 	}
 	return {
 		policy,
@@ -581,6 +673,8 @@ export async function loadVacationBalances(
 		adjustments,
 		externalContractors,
 		yearLeave,
+		additionalLeave,
+		additionalLeaveDifferences: additionalLeaveResult.differences,
 	};
 }
 
@@ -659,4 +753,31 @@ async function withUsageBeforeYear(
 		);
 	}
 	return result;
+}
+
+/**
+ * The vacation policies of the periods that HR designated for German leave rules (#2080). The
+ * designation also covers German statutory entitlement, such as the youth minimum (#2135).
+ */
+async function loadGermanStatutoryPolicyIds(
+	database: AbsenceDaysDatabase,
+	input: {
+		organizationId: string;
+		periods: ReadonlyMap<string, readonly EmployeeVacationPolicyPeriod[]>;
+	},
+): Promise<Set<string>> {
+	const policyIds = [...input.periods.values()].flatMap((periods) =>
+		periods.map((period) =>
+			"policy" in period.resolution ? period.resolution.policy?.id : undefined,
+		),
+	);
+	const classifications = await loadLeaveExpiryClassifications(database, {
+		organizationId: input.organizationId,
+		policyIds,
+	});
+	return new Set(
+		[...classifications]
+			.filter(([, classification]) => classification.expiryRules === "german")
+			.map(([policyId]) => policyId),
+	);
 }

@@ -122,6 +122,22 @@ describe("renderPersonalDataExportReadme", () => {
 		expect(section).toContain("Rita Refund: read approved reports, record reimbursements");
 	});
 
+	it("lists who holds the severe disability permission through a custom role (#2138)", () => {
+		const section = sectionOf(
+			renderPersonalDataExportReadme({
+				...base,
+				kind: "employee",
+				access: { ...nobody, severeDisabilityStatusHolders: [{ name: "Hanna HR" }] },
+			}),
+			"Who can access your data",
+		);
+
+		expect(section).toContain(
+			"Severe disability status, besides owners and administrators (the periods of a recognised severe disability, if any are recorded for you):",
+		);
+		expect(section).toContain("  - Hanna HR");
+	});
+
 	it("says so when nobody holds a kind of access", () => {
 		const section = sectionOf(
 			renderPersonalDataExportReadme({ ...base, kind: "employee" }),
@@ -130,7 +146,8 @@ describe("renderPersonalDataExportReadme", () => {
 
 		expect(section).toContain("Personnel file officers");
 		expect(section).toContain("Driving licence verifiers");
-		expect(section.match(/- Nobody\./g)).toHaveLength(6);
+		expect(section).toContain("Severe disability status");
+		expect(section.match(/- Nobody\./g)).toHaveLength(7);
 	});
 
 	it("lists the configured retention period per document category and the audit log lifetime", () => {

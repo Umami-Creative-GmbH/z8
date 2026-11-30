@@ -4,7 +4,8 @@
  * The employee's absences with their sick detail, deputy and approval, the
  * vacation allowance overrides set for them, the vacation policies that reach
  * them (their own, their teams' and the organization default; names and rules
- * only), and every vacation adjustment with its reason. Nothing here is
+ * only), every vacation adjustment with its reason, and the periods of their
+ * severe disability status (#2138). Nothing here is
  * withheld: the employee and admin exports hold the same rows.
  *
  * `absence_entry.organization_id` is nullable on legacy rows, so absences are
@@ -33,6 +34,7 @@ import {
 } from "../collector";
 import { employeeNameLookup, instantText, loadSubjectEmployee } from "../values";
 import { absencesFieldGuide } from "./absences-fields";
+import { collectSevereDisabilityParts } from "./absences-severe-disability";
 import { collectVacationLeaveRecords } from "./vacation-leave-records";
 
 export const absencesCollector: PersonalDataCollector = {
@@ -171,6 +173,8 @@ async function collectAbsences(
 
 	// The carried leave and its expiry history (spec #2057), complete for Art. 15 (ADR 0003).
 	const leaveRecords = await collectVacationLeaveRecords(database, scope);
+	// Severe disability periods (#2138): the employee's own, in both export kinds.
+	const severeDisability = await collectSevereDisabilityParts(database, scope);
 	const byEmployee = await employeeNameLookup(database, organizationId, [
 		...absences.flatMap((row) => [row.deputyEmployeeId, row.approvedBy]),
 		...adjustments.map((row) => row.adjustedBy),
@@ -283,6 +287,7 @@ async function collectAbsences(
 				})),
 			),
 			...leaveRecords,
+			...severeDisability,
 		],
 	};
 }

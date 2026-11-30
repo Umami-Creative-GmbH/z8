@@ -140,6 +140,7 @@ export const contractTemplateVersion = pgTable(
 		defaultContractType: contractTypeEnum("default_contract_type"),
 		defaultEmploymentProfile: text("default_employment_profile").$type<EmploymentProfile>(),
 		defaultArbzgScope: text("default_arbzg_scope").$type<ArbzgScope>(),
+		defaultArbzgNightWorker: boolean("default_arbzg_night_worker"),
 		defaultOnCallHoursKind: text("default_on_call_hours_kind").$type<OnCallHoursKind>(),
 		defaultOnCallWeeklyMinutes: integer("default_on_call_weekly_minutes"),
 		defaultOnCallDailyMinutes: integer("default_on_call_daily_minutes"),

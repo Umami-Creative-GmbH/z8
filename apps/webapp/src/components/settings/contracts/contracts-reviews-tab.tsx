@@ -45,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import type { PreviewBulkContractActionResult } from "@/lib/contracts/bulk-operations";
 import { type EngagementFilter, filterByEngagement } from "@/lib/engagement/engagement-filter";
 import { Link } from "@/navigation";
+import { ArbzgWorkingTimeReviewsSection } from "./arbzg-working-time-reviews-section";
 import { todayIsoDateInTimezone } from "./contract-formatters";
 import { MaternityEveningExceptionsSection } from "./maternity-evening-exceptions-section";
 import { MaternitySundayHolidayExceptionsSection } from "./maternity-sunday-holiday-exceptions-section";
@@ -193,6 +194,13 @@ export function ContractsReviewsTab({
 					organizationId={organizationId}
 					includeResolved={includeResolved}
 					showWhenEmpty={domain === "maternity_protection"}
+				/>
+			)}
+			{shows("arbzg_working_time") && (
+				<ArbzgWorkingTimeReviewsSection
+					organizationId={organizationId}
+					includeResolved={includeResolved}
+					showWhenEmpty={domain === "arbzg_working_time"}
 				/>
 			)}
 		</div>

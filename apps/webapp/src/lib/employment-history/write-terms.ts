@@ -95,6 +95,7 @@ export type EmploymentTermsInput = {
 	sourceTemplateVersionId?: string | null;
 	employmentProfile?: EmploymentProfile;
 	arbzgScope?: ArbzgScope;
+	arbzgNightWorker?: boolean;
 	onCallHoursKind?: OnCallHoursKind | null;
 	onCallWeeklyMinutes?: number | null;
 	onCallDailyMinutes?: number | null;
@@ -338,6 +339,7 @@ async function insertTerms(
 		sourceBatchItemId: null,
 		employmentProfile: terms.employmentProfile ?? "regular",
 		arbzgScope: terms.arbzgScope ?? "standard",
+		arbzgNightWorker: terms.arbzgNightWorker ?? false,
 		onCallHoursKind: terms.onCallHoursKind ?? null,
 		onCallWeeklyMinutes: terms.onCallWeeklyMinutes ?? null,
 		onCallDailyMinutes: terms.onCallDailyMinutes ?? null,
@@ -625,6 +627,7 @@ export async function changeHourlyWage(
 			sourceTemplateVersionId: inForce.sourceTemplateVersionId,
 			employmentProfile: inForce.employmentProfile,
 			arbzgScope: inForce.arbzgScope,
+			arbzgNightWorker: inForce.arbzgNightWorker,
 			onCallHoursKind: inForce.onCallHoursKind,
 			onCallWeeklyMinutes: inForce.onCallWeeklyMinutes,
 			onCallDailyMinutes: inForce.onCallDailyMinutes,

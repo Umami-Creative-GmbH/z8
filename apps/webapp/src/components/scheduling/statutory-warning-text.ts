@@ -33,6 +33,11 @@ export function statutoryDomainLabel(domain: StatutoryComplianceDomain, t: Trans
 				"scheduling:scheduling.statutory.domain.apprenticeship",
 				"Apprentice release (BBiG)",
 			);
+		case "arbzg_working_time":
+			return t(
+				"scheduling:scheduling.statutory.domain.arbzgWorkingTime",
+				"Working-time average (§ 3 ArbZG)",
+			);
 		case "work_restriction":
 			return t("scheduling:scheduling.statutory.domain.workRestriction", "Work restriction");
 	}

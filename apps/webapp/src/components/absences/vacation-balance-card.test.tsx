@@ -76,6 +76,7 @@ describe("VacationBalanceCard", () => {
 									employmentMonths: 3,
 									days: 8,
 									floorApplied: false,
+									floorEligible: false,
 								},
 							],
 						},

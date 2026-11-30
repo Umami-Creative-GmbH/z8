@@ -99,6 +99,7 @@ const sampleEffectiveContract: EffectiveContractOnDay = {
 	currency: "EUR",
 	employmentProfile: "working_student",
 	arbzgScope: "standard",
+	arbzgNightWorker: false,
 	onCallTerms: {
 		hoursKind: "minimum",
 		weeklyMinutes: 900,
@@ -304,6 +305,30 @@ describe("EmployeeContractTab & ScopedManagerPolicyCard (#1930)", () => {
 
 		expect(await screen.findByText("Standard (ArbZG applies)")).toBeTruthy();
 		expect(screen.queryByText(/leitende Angestellte/)).toBeNull();
+	});
+
+	it("shows the confirmed night-worker status and lets the change form set it, with what it means (#2129)", async () => {
+		mocks.getEmployeeEffectiveContractAction.mockResolvedValue({
+			success: true,
+			data: { ...sampleEffectiveContract, arbzgNightWorker: true },
+		});
+		renderWithQuery(
+			<EmployeeContractTab
+				organizationId="org-1"
+				organizationTimezone="Europe/Berlin"
+				employeeId="emp-1"
+				workPolicies={[]}
+				employmentHistory={[]}
+			/>,
+		);
+
+		expect(await screen.findByText("Night worker (§ 2 Abs. 5 ArbZG)")).toBeTruthy();
+
+		fireEvent.click(screen.getByRole("button", { name: "Change contract" }));
+		const field = await screen.findByRole("combobox", { name: "Night worker" });
+		expect(field.textContent).toBe("Night worker (§ 2 Abs. 5 ArbZG)");
+		const hint = document.getElementById(field.getAttribute("aria-describedby") ?? "");
+		expect(hint?.textContent).toMatch(/not for a single night shift/);
 	});
 
 	it("opens Fixed-Term Extension panel with departure-sync choices", async () => {

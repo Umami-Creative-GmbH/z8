@@ -1695,6 +1695,14 @@
         "time_tracking": "Zeiterfassung",
         "works_council": "Betriebsrat"
       },
+      "permissions": {
+        "manage": {
+          "SevereDisabilityStatus": {
+            "description": "Zeiträume einer anerkannten Schwerbehinderung (§ 208 SGB IX) und ihren Verlauf sehen, erfassen, ändern und löschen. Wer diese Berechtigung nicht hat, erfährt nicht, dass ein solcher Eintrag existiert.",
+            "label": "Schwerbehindertenstatus verwalten"
+          }
+        }
+      },
       "table": {
         "actions": "Aktionen",
         "assigned": "Zugewiesen",

@@ -22,7 +22,8 @@ import {
 	leaveProtection,
 } from "./earning-year-leave";
 import { leaveItemKey, roundLeaveDays as round2 } from "./leave-item-key";
-import type { ProratedAllowance } from "./prorated-allowance";
+import { type ProratedAllowance, roundDaysUp } from "./prorated-allowance";
+import type { AdditionalLeave } from "./severe-disability/additional-leave";
 import type { AbsenceWithCategory, EarningYearBalance, VacationBalance } from "./types";
 import { isAccrualPolicy } from "./vacation-policy-settings";
 
@@ -44,18 +45,37 @@ interface EmployeeAllowanceData {
  * The days a balance starts from before carryover and adjustments: on an annual policy the
  * vacation allowance (prorated in a start or exit year, `loadProratedVacationAllowances`), or
  * without one the custom or policy allowance; on an accrual policy 0, whose balance grows only
- * through its accrual adjustments (#1106).
+ * through its accrual adjustments (#1106), or the statutory floor's top-up (`accrualFloorTopUp`).
  */
 export function startingAllowanceDays(input: {
 	policy: Pick<VacationAllowanceData, "defaultAnnualDays" | "accrualType">;
-	allowance?: Pick<ProratedAllowance, "days"> | null;
+	allowance?: Pick<ProratedAllowance, "days" | "accrualFloorDays"> | null;
 	employeeAllowance?: Pick<EmployeeAllowanceData, "customAnnualDays"> | null;
+	/** The year's posted accrual adjustments, which the statutory floor tops up (#2136). */
+	accrualDays?: number;
 }): number {
-	if (isAccrualPolicy(input.policy)) return 0;
+	if (isAccrualPolicy(input.policy))
+		return input.accrualDays === undefined
+			? 0
+			: accrualFloorTopUp(input.allowance ?? null, input.accrualDays);
 	if (input.allowance) return input.allowance.days;
 	return input.employeeAllowance?.customAnnualDays
 		? parseFloat(input.employeeAllowance.customAnnualDays)
 		: parseFloat(input.policy.defaultAnnualDays);
+}
+
+/**
+ * The days the statutory floor adds on an accrual policy (#2136): what the posted accrual adjustments
+ * fall short of the year's floor (`ProratedAllowance.accrualFloorDays`), so the year's own days
+ * are at least the floor. Derived on read and never written; once the monthly shares reach the
+ * floor it adds nothing, so the floor is never counted twice. Manual adjustments come on top.
+ */
+export function accrualFloorTopUp(
+	allowance: Pick<ProratedAllowance, "accrualFloorDays"> | null,
+	accrualDays: number,
+): number {
+	const floor = allowance?.accrualFloorDays;
+	return floor === undefined ? 0 : Math.max(0, round2(floor - accrualDays));
 }
 
 /** Approved vacation taken beyond the balance's days, to the hundredth; 0 when none (#1111). */
@@ -85,25 +105,105 @@ export interface OwnYearLeaveTerms {
 	 * working week and prorated like the allowance. A custom allowance never changes it.
 	 */
 	statutoryDays: number;
+	/**
+	 * The year's additional leave for severe disability (§ 208 SGB IX, #2139), on top of `days`:
+	 * statutory leave earned under a German-designated policy (`earningPolicyId`), so it always
+	 * keeps German protection, also when the year's earning policy (31 December) is not German.
+	 */
+	additionalLeave?: { days: number; earningPolicyId: string | null };
 }
 
-/** The year's own earned days as earning-year leave, split only under separate terms. */
+/**
+ * The statutory days of the year's own leave (`OwnYearLeaveTerms.statutoryDays`): the share of
+ * the earned days the statutory minimum makes up. With an effective statutory minimum (#2135) it
+ * is that minimum's share of the full allowance, applied to the earned days; in a prorated year
+ * the effective statutory minimum prorated by itself (`EffectiveStatutoryMinimum.proratedDays`,
+ * #2137: the whole minimum once an employment is floor-eligible, one minimum per year, rounded
+ * once), never derived from the policy's allowance; never more than the earned days; a youth
+ * minimum is statutory, never extra contractual leave. On an accrual policy with a statutory
+ * floor (#2136), with or without a custom allowance, the floor is the statutory part, capped at
+ * the earned days. Without one, the policy's ratio of statutory to annual days applies. A custom
+ * allowance's statutory days are its statutory floor (#2137), so the floored part is statutory;
+ * without one they stay the statutory minimum.
+ */
+export function ownYearStatutoryDays(input: {
+	policy: { defaultAnnualDays: string; statutoryMinimumDays: string };
+	allowance: ProratedAllowance;
+	/** The year's earned own days: the allowance and the accrual to date. */
+	earnedDays: number;
+}): number {
+	const { allowance, earnedDays } = input;
+	const custom = allowance.reason.kind === "none" && allowance.reason.cause === "custom_allowance";
+	// An accrual policy's floor is its statutory part: never less, and the monthly shares'
+	// rounding above it never becomes statutory (#2136).
+	if (allowance.accrualFloorDays !== undefined)
+		return round2(Math.max(0, Math.min(earnedDays, allowance.accrualFloorDays)));
+	const effective = allowance.statutoryMinimum;
+	if (effective?.youth) {
+		if (custom) return allowance.statutoryFloor?.days ?? effective.days;
+		const share =
+			allowance.fullAllowance > 0 ? Math.min(1, effective.days / allowance.fullAllowance) : 1;
+		const statutory =
+			allowance.reason.kind === "prorated"
+				? (effective.proratedDays ?? share * earnedDays)
+				: share * earnedDays;
+		const clamped = Math.max(0, Math.min(earnedDays, statutory));
+		// Rounded like the allowance: upwards once where the youth minimum raised it, so an
+		// allowance that is all youth minimum never leaves 0.01 day as extra leave.
+		return effective.youth.raisedAllowance ? roundDaysUp(clamped) : round2(clamped);
+	}
+	const statutoryMinimum = Number(input.policy.statutoryMinimumDays);
+	const annual = Number(input.policy.defaultAnnualDays);
+	if (custom) return allowance.statutoryFloor?.days ?? statutoryMinimum;
+	return annual > 0 ? (statutoryMinimum / annual) * earnedDays : statutoryMinimum;
+}
+
+/**
+ * The year's own earned days as earning-year leave, split only under separate terms. The
+ * additional leave for severe disability is statutory and German-protected: under a German
+ * earning policy it joins the statutory (or the whole) portion, which already has that
+ * protection, on top of the statutory days (youth minimum included); under any other earning
+ * policy it is a statutory portion of its own, under the German-designated policy it was earned
+ * under, capped at the year's own days.
+ */
 export function ownYearLeave(
 	year: number,
 	days: number,
 	terms: OwnYearLeaveTerms,
 ): EarningYearLeave[] {
-	const own = Math.max(0, round2(days));
+	const additional = round2(Math.max(0, terms.additionalLeave?.days ?? 0));
+	const own = Math.max(0, round2(days + additional));
 	const base = {
 		earningYear: year,
 		earningPolicyId: terms.earningPolicyId,
 		configuredExpiry: null,
 	};
+	if (terms.classification?.expiryRules !== "german" && additional > 0) {
+		const additionalCapacity = Math.min(own, additional);
+		return [
+			{
+				...base,
+				key: leaveItemKey({ kind: "own", year, portion: "all" }),
+				portion: "all",
+				protection: leaveProtection("all", terms.classification),
+				capacity: round2(own - additionalCapacity),
+			},
+			{
+				...base,
+				// Stored rows derive their protection from this policy and portion (`leaveProtection`).
+				earningPolicyId: terms.additionalLeave?.earningPolicyId ?? null,
+				key: leaveItemKey({ kind: "own", year, portion: "statutory" }),
+				portion: "statutory",
+				protection: "german_protection",
+				capacity: additionalCapacity,
+			},
+		];
+	}
 	if (
 		terms.classification?.expiryRules === "german" &&
 		terms.classification.extraDaysSeparateTerms
 	) {
-		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays)));
+		const statutory = Math.min(own, round2(Math.max(0, terms.statutoryDays) + additional));
 		return [
 			{
 				...base,
@@ -216,11 +316,19 @@ export function calculateVacationBalance({
 	currentDate,
 	year,
 	adjustmentTotal = 0,
+	accrualDays,
 	previouslyTakenDays = 0,
 	timezone = "UTC",
 	earningYearLeave,
 	legacyCarryoverProtected = false,
+	additionalLeave,
 }: {
+	/**
+	 * The year's additional leave for severe disability (#2139): a statutory component of its own
+	 * on top of the whole basic entitlement, on annual and accrual policies alike. Never part of
+	 * the accrual adjustments, so it counts exactly once here.
+	 */
+	additionalLeave?: AdditionalLeave | null;
 	organizationAllowance: VacationAllowanceData;
 	/** Persisted terms of a newly committed transfer, including explicit no-expiry. */
 	frozenCarryover?: {
@@ -241,6 +349,8 @@ export function calculateVacationBalance({
 	year: number;
 	previouslyTakenDays?: number;
 	adjustmentTotal?: number; // Sum of all vacation adjustment events
+	/** The accrual adjustments within `adjustmentTotal`, which the statutory floor tops up (#2136). */
+	accrualDays?: number;
 	timezone?: string;
 	/**
 	 * Earning-year leave carried into the year by committed transfers (#2080). Replaces
@@ -264,13 +374,16 @@ export function calculateVacationBalance({
 }): VacationBalance {
 	const currentInstant = currentDate instanceof Date ? instantFromDate(currentDate) : currentDate;
 
-	// 1. Calculate total annual days: the (prorated) allowance, or 0 on an accrual policy
+	// 1. Calculate total annual days: the (prorated) allowance, or on an accrual policy the youth
+	// floor's top-up (#2136), else 0
 	const allowanceDays = startingAllowanceDays({
 		policy: organizationAllowance,
 		allowance,
 		employeeAllowance,
+		accrualDays,
 	});
-	let totalDays = allowanceDays;
+	const additionalLeaveDays = additionalLeave?.days ?? 0;
+	let totalDays = allowanceDays + additionalLeaveDays;
 
 	// 2. Add carryover days from previous year (if not expired)
 	let carryoverDays = 0;
@@ -393,7 +506,15 @@ export function calculateVacationBalance({
 		...(carryoverExpiryDate
 			? { carryoverExpiryTimezone: frozenCarryover?.timezone ?? timezone }
 			: {}),
-		...(allowance ? { allowance } : {}),
+		...(allowance
+			? {
+					allowance:
+						// The statutory floor raised the accrual (#2136): the explanation says from what.
+						isAccrualPolicy(organizationAllowance) && allowanceDays > 0 && accrualDays !== undefined
+							? { ...allowance, accrualFloorRaisedFrom: round2(accrualDays) }
+							: allowance,
+				}
+			: {}),
 		...(earningYears?.length ? { earningYears } : {}),
 	};
 }

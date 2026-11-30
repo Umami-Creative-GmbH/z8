@@ -8,15 +8,34 @@
  */
 
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { LifecycleDatabaseFixture } from "@/lib/employee-lifecycle/testing/database.test.fixture";
 
 vi.setConfig({ testTimeout: 60_000 });
 
+const PINNED_NOW = "2026-12-15T10:00:00Z";
+
 const harness = vi.hoisted(() => ({
 	userId: null as string | null,
 	organizationId: null as string | null,
+	/**
+	 * The app clock, pinned to December 2026, after the seeded 2026 joiners and their November
+	 * vacation: already at collection, where `currentYear` is read, and again before each test;
+	 * `afterEach` restores the real clock.
+	 */
+	now: "2026-12-15T10:00:00Z" as string | null,
 }));
+
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () =>
+				harness.now ? original.parseInstant(harness.now) : original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
@@ -124,8 +143,13 @@ describe("prorated allowance explanation and overdrawn vacation (#1111)", () => 
 	});
 
 	beforeEach(() => {
+		harness.now = PINNED_NOW;
 		harness.userId = fixture.ownerUserId;
 		harness.organizationId = fixture.organizationId;
+	});
+
+	afterEach(() => {
+		harness.now = null;
 	});
 
 	afterAll(async () => {
@@ -145,6 +169,7 @@ describe("prorated allowance explanation and overdrawn vacation (#1111)", () => 
 					employmentMonths: 3,
 					days: 8,
 					floorApplied: false,
+					floorEligible: false,
 				},
 			],
 			cappedAtFullAllowance: false,
@@ -213,10 +238,17 @@ describe("prorated allowance explanation and overdrawn vacation (#1111)", () => 
 		if (!managerList.success) throw new Error(managerList.error);
 		expect(managerList.data.rows.map((row) => row.id)).toEqual([joinerId]);
 
+		// A manager without the severe disability permission sees totals only (#2139).
 		const managed = await getEmployeeVacationBalance(joinerId);
-		expect(managed.success && managed.data.balance?.allowance).toEqual(
-			(await getVacationBalance(joinerId, currentYear, "UTC"))?.allowance,
-		);
+		if (!managed.success) throw new Error(managed.error);
+		const own = await getVacationBalance(joinerId, currentYear, "UTC");
+		expect(managed.data.balance).toMatchObject({
+			totalsOnly: true,
+			totalDays: own?.totalDays,
+			remainingDays: own?.remainingDays,
+		});
+		expect(managed.data.balance).not.toHaveProperty("allowance");
+		expect(managerList.data.rows[0]).not.toHaveProperty("proratedAllowance");
 		expect((await getEmployeeVacationBalance(unmanagedJoinerId)).success).toBe(false);
 	});
 

@@ -45,6 +45,8 @@ export type EmploymentVacationRefresh = {
 			days: string;
 			/** Of `days`, those without the configured deadline (migration 0354). */
 			undatedDays?: string;
+			/** Of `undatedDays`, restored § 208 days that never expire (#2141, migration 0371). */
+			neverExpiringDays?: string;
 		}>;
 	}>;
 	carryoverEvidence: unknown[];
@@ -274,6 +276,7 @@ export async function planEmploymentVacationRefresh(
 				portion: row.portion,
 				days: String(row.days),
 				undatedDays: String(row.undatedDays),
+				neverExpiringDays: String(row.neverExpiringDays ?? 0),
 			})),
 		});
 		carryoverOverrides.set(allowance.year, String(value.applied));
@@ -394,6 +397,7 @@ async function correctEarningYearLeave(
 			portion: EarningYearLeavePortion;
 			days: string;
 			undatedDays?: string;
+			neverExpiringDays?: string;
 		}>;
 	},
 ) {
@@ -423,6 +427,9 @@ async function correctEarningYearLeave(
 			.set({
 				days: planned.get(`${row.earningYear}:${row.portion}`)?.days ?? row.days,
 				undatedDays: planned.get(`${row.earningYear}:${row.portion}`)?.undatedDays ?? "0",
+				// Restored § 208 days keep their protection through a correction (#2141).
+				neverExpiringDays:
+					planned.get(`${row.earningYear}:${row.portion}`)?.neverExpiringDays ?? "0",
 			})
 			.where(
 				and(

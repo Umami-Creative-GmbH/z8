@@ -51,6 +51,7 @@ import {
 	workPeriod,
 	workPolicyViolation,
 } from "@/db/schema";
+import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "@/lib/absences/severe-disability/audit-entity";
 import { AuditAction } from "@/lib/audit-logger";
 import { PERSONNEL_FILE_AUDIT_ENTITY_TYPE } from "@/lib/personnel-file/audit";
 import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
@@ -238,6 +239,14 @@ const EMPLOYEE_EXPORT_ACTIONS: ReadonlySet<string> = new Set<string>([
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDED,
 	AuditAction.STATUTORY_PROTECTION_EXCEPTION_ENDING_WITHDRAWN,
+	// Severe disability periods (#2138): dates only, of the employee's own record.
+	AuditAction.SEVERE_DISABILITY_PERIOD_RECORDED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_CHANGED,
+	AuditAction.SEVERE_DISABILITY_PERIOD_REMOVED,
+	// HR's decision on a historical § 208 difference (#2141): years and day counts only.
+	AuditAction.SEVERE_DISABILITY_LEAVE_REVIEWED,
+	// Already granted § 208 days (#2140): the leave year and days only.
+	AuditAction.SEVERE_DISABILITY_ALREADY_GRANTED_SET,
 ]);
 
 /** Older writers record a generic verb; allowed per entity type (`entity_type:action`). */
@@ -341,6 +350,10 @@ async function collectAuditLog(
 		if (row.performedBy !== userId) {
 			// Someone else's action: it matched by being about the employee.
 			about.push(row);
+			continue;
+		}
+		// A colleague's severe disability record stays out, even as an opaque action (#2138).
+		if (row.entityType === SEVERE_DISABILITY_AUDIT_ENTITY_TYPE && row.employeeId !== employeeId) {
 			continue;
 		}
 		const subject = subjectOf(row, employeeId, owners);

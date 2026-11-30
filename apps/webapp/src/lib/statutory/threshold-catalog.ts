@@ -14,6 +14,7 @@ export const statutoryDomains = [
 	"apprenticeship",
 	// #2058 MuSchG: protection records judged like youth limits, but never named to restricted readers.
 	"maternity_protection",
+	"arbzg_working_time",
 ] as const;
 export type StatutoryDomain = (typeof statutoryDomains)[number];
 
@@ -72,6 +73,12 @@ export const statutoryThresholdCatalog = {
 	// The minimum breaks assumed to be taken in a protected adult's planned shifts.
 	de_arbzg_break_after_360_minutes: { domain: "maternity_protection", unit: "minutes" },
 	de_arbzg_break_after_540_minutes: { domain: "maternity_protection", unit: "minutes" },
+	/** § 3 Satz 2 ArbZG: the average a Werktag may not exceed over the averaging window. */
+	de_arbzg_average_daily_minutes: { domain: "arbzg_working_time", unit: "minutes" },
+	/** § 3 Satz 2 ArbZG: the standard averaging window, in whole weeks (24). */
+	de_arbzg_average_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
+	/** § 6 Abs. 2 ArbZG: the averaging window of night workers, in whole weeks (4). */
+	de_arbzg_night_worker_window_weeks: { domain: "arbzg_working_time", unit: "weeks" },
 } as const satisfies Record<string, CatalogEntry>;
 
 export type StatutoryThresholdKey = keyof typeof statutoryThresholdCatalog;

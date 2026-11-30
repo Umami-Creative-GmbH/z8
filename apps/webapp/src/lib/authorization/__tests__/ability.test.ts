@@ -1351,3 +1351,60 @@ describe("On-behalf time entry creation", () => {
 		expect(ability.can("create", asAppSubject("TimeEntry", colleagueEntry))).toBe(false);
 	});
 });
+
+// ============================================
+// SEVERE DISABILITY STATUS (#2138)
+// ============================================
+
+describe("Severe disability status (#2138)", () => {
+	const membership = (role: "owner" | "admin" | "member") => ({
+		organizationId: ORG_1,
+		role,
+		status: "approved",
+	});
+	const employeeWith = (role: "admin" | "manager" | "employee") => ({
+		id: EMPLOYEE_1,
+		organizationId: ORG_1,
+		role,
+		teamId: null,
+	});
+
+	it("is granted to organization owners and admins", () => {
+		for (const role of ["owner", "admin"] as const) {
+			const ability = defineAbilityFor(createPrincipal({ orgMembership: membership(role) }));
+			expect(ability.can("manage", "SevereDisabilityStatus"), role).toBe(true);
+		}
+	});
+
+	it("is not granted to managers, workforce admins or employees by their role", () => {
+		for (const role of ["admin", "manager", "employee"] as const) {
+			const ability = defineAbilityFor(
+				createPrincipal({
+					orgMembership: membership("member"),
+					employee: employeeWith(role),
+					managedEmployeeIds: [EMPLOYEE_2],
+				}),
+			);
+			expect(ability.can("manage", "SevereDisabilityStatus"), role).toBe(false);
+			expect(ability.can("read", "SevereDisabilityStatus"), role).toBe(false);
+		}
+	});
+
+	it("is granted through a custom role", () => {
+		const ability = defineAbilityFor(
+			createPrincipal({
+				orgMembership: membership("member"),
+				employee: employeeWith("manager"),
+				customRoles: [
+					{
+						roleId: "role-hr",
+						roleName: "HR",
+						baseTier: "manager",
+						permissions: [{ action: "manage", subject: "SevereDisabilityStatus" }],
+					},
+				],
+			}),
+		);
+		expect(ability.can("manage", "SevereDisabilityStatus")).toBe(true);
+	});
+});

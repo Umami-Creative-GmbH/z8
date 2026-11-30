@@ -18,6 +18,7 @@ import {
 	vacationLeaveOpportunityAssessment,
 	vacationZ8LeaveNotice,
 } from "@/db/schema";
+import { severeDisabilityLeaveReview } from "@/db/schema/severe-disability";
 import { calendarYearAt, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { AbsenceDaysDatabase } from "./absence-days-resolver";
 import {
@@ -97,6 +98,21 @@ export type LeaveExpiryHistoryEntry =
 			correctedDeadlineDate: string;
 			basis: string;
 			reversedByName: string | null;
+	  }
+	| {
+			/**
+			 * A historical § 208 difference HR restored (#2141): only for the employee and holders of
+			 * the severe disability permission (`includeSevereDisabilityRestorations`).
+			 */
+			kind: "severe_disability_restoration";
+			id: string;
+			/** The decision. */
+			at: Date;
+			earningYear: number;
+			portion: EarningYearLeavePortion;
+			days: number;
+			/** The vacation year the days count in. */
+			restoredIntoYear: number;
 	  };
 
 /**
@@ -510,7 +526,15 @@ export async function loadLeaveNoticeCorrections(
  */
 export async function loadLeaveExpiryHistory(
 	database: AbsenceDaysDatabase,
-	input: { organizationId: string; employeeId: string },
+	input: {
+		organizationId: string;
+		employeeId: string;
+		/**
+		 * The viewer is the employee or holds the severe disability permission (#2141): only then
+		 * does the history hold restored § 208 differences. Never for totals-only viewers.
+		 */
+		includeSevereDisabilityRestorations?: boolean;
+	},
 ): Promise<LeaveExpiryHistoryEntry[]> {
 	const scope = (table: { organizationId: AnyPgColumn; employeeId: AnyPgColumn }) =>
 		and(eq(table.organizationId, input.organizationId), eq(table.employeeId, input.employeeId));
@@ -538,6 +562,17 @@ export async function loadLeaveExpiryHistory(
 		.select()
 		.from(vacationEarningYearLeave)
 		.where(and(scope(vacationEarningYearLeave), isNotNull(vacationEarningYearLeave.expiredAt)));
+	const severeDisabilityRestorations = input.includeSevereDisabilityRestorations
+		? await database
+				.select()
+				.from(severeDisabilityLeaveReview)
+				.where(
+					and(
+						scope(severeDisabilityLeaveReview),
+						eq(severeDisabilityLeaveReview.decision, "restored"),
+					),
+				)
+		: [];
 	const reversedExpiries = new Set(reversals.map((row) => row.reversal.expiryId));
 	const entries: LeaveExpiryHistoryEntry[] = [
 		...noticeExpiries.map((row): LeaveExpiryHistoryEntry => ({
@@ -594,6 +629,17 @@ export async function loadLeaveExpiryHistory(
 					]
 				: [];
 		}),
+		...severeDisabilityRestorations.map(
+			(row): LeaveExpiryHistoryEntry => ({
+				kind: "severe_disability_restoration",
+				id: row.id,
+				at: row.decidedAt,
+				earningYear: row.earningYear,
+				portion: "statutory",
+				days: Number(row.restoredDays),
+				restoredIntoYear: row.restoredIntoYear ?? row.earningYear + 1,
+			}),
+		),
 	];
 	return entries.toSorted((a, b) => a.at.getTime() - b.at.getTime() || a.id.localeCompare(b.id));
 }

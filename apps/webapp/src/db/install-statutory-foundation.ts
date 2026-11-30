@@ -4,15 +4,21 @@ import type { Pool } from "pg";
 /**
  * Idempotent migrations with statements schema push cannot create, in migration order: the German
  * baselines, guard triggers and overlap exclusions (0333), agricultural short-term work (0345), the
- * guard that keeps willingness events append-only (0367), and the maternity working-time and
- * night-work baselines (0368, 0369).
+ * ArbZG working-time average's baselines (0366, 0367), the severe disability periods' overlap
+ * exclusion (#2138, 0369) and leave review's final-decision guard (#2141, 0371), the guard that keeps
+ * willingness events append-only (0373), and the maternity working-time and night-work baselines
+ * (0374, 0375).
  */
 const MIGRATIONS = [
 	"0333_statutory_foundation.sql",
 	"0345_agricultural_short_term.sql",
-	"0367_maternity_willingness_event.sql",
-	"0368_maternity_working_time_baselines.sql",
-	"0369_maternity_night_work.sql",
+	"0366_arbzg_working_time_average.sql",
+	"0367_arbzg_night_worker.sql",
+	"0369_employee_severe_disability_period.sql",
+	"0371_severe_disability_retroactive_review.sql",
+	"0373_maternity_willingness_event.sql",
+	"0374_maternity_working_time_baselines.sql",
+	"0375_maternity_night_work.sql",
 ];
 
 /**

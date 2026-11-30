@@ -27,13 +27,22 @@ import {
 } from "@/lib/absences/category-rules";
 import { canRequireDeputy } from "@/lib/absences/deputy";
 import { loadLeaveExpiryClassifications } from "@/lib/absences/earning-year-leave-store";
-import type { VacationBalance, VacationBalanceConfiguration } from "@/lib/absences/types";
+import type {
+	VacationBalance,
+	VacationBalanceConfiguration,
+	VacationBalanceView,
+} from "@/lib/absences/types";
 import {
 	loadManualVacationAdjustments,
 	loadVacationAdjustmentSums,
 	type ManualVacationAdjustment,
 	type VacationAdjustmentSums,
 } from "@/lib/absences/vacation-adjustments";
+import {
+	additionalLeaveVisibility,
+	loadBalanceViewer,
+} from "@/lib/absences/severe-disability/additional-leave-visibility";
+import { balanceView } from "@/lib/absences/severe-disability/balance-view";
 import { loadVacationBalances } from "@/lib/absences/vacation-balance-store";
 import { vacationPolicyWriteFailure } from "@/lib/absences/vacation-policy-assignment-write";
 import {
@@ -42,6 +51,8 @@ import {
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
 import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
+import { createLogger } from "@/lib/logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ConflictError, DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
@@ -119,6 +130,8 @@ const employeeYearSchema = z.object({
 });
 
 const idSchema = z.string().min(1);
+
+const logger = createLogger("VacationSettingsActions");
 
 function normalizeOptionalText(value: string | null | undefined) {
 	const trimmed = value?.trim();
@@ -521,27 +534,52 @@ export const getEmployeesWithAllowances = organizationAction(
 					? records
 					: records.filter((employeeRecord) => scope.employeeIds.has(employeeRecord.id));
 				// The same server-side balance as the employee's Absences page (#1111).
-				const { balances, adjustments, configurations, policies, externalContractors } =
-					await loadVacationBalances(dbService.db, {
-						organizationId,
-						employeeIds: visible.map((employeeRecord) => employeeRecord.id),
-						year,
-						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
-					});
+				const employeeIds = visible.map((employeeRecord) => employeeRecord.id);
+				const {
+					balances,
+					adjustments,
+					configurations,
+					policies,
+					externalContractors,
+					additionalLeave,
+				} = await loadVacationBalances(dbService.db, {
+					organizationId,
+					employeeIds,
+					year,
+					timezone: await loadOrganizationTimezone(dbService.db, organizationId),
+					// HR-only notes (#2137) for an organization-wide reader, never a line manager.
+					hrNotes: scope.organizationWide,
+				});
+				// Totals only, unless the viewer is the employee or holds the permission (#2139).
+				const viewer = await loadBalanceViewer(dbService.db, {
+					organizationId,
+					viewerUserId: actor.userId,
+					employeeIds,
+				});
 				// Someone who was only an External Contractor that year has no vacation (#1996).
 				return visible.flatMap((employeeRecord) => {
 					if (externalContractors.has(employeeRecord.id)) return [];
-					const policy = policies.get(employeeRecord.id);
+					const sees = viewer(employeeRecord.id);
+					const view = viewedBalance(
+						balances.get(employeeRecord.id),
+						policies.get(employeeRecord.id),
+						{
+							seesComponents: sees,
+							seesAlreadyGrantedAmount: viewer.holdsPermission,
+							additionalLeave: additionalLeave.get(employeeRecord.id),
+						},
+					);
 					return [
 						{
 							...employeeRecord,
-							vacationBalance: balances.get(employeeRecord.id) ?? null,
+							// The allowance record (custom days, stored carryover) stays with the whole
+							// balance: beside totals it could be checked against them (#2139).
+							vacationAllowances: sees ? employeeRecord.vacationAllowances : [],
+							vacationBalance: view.balance,
 							vacationConfiguration: configurations.get(employeeRecord.id) ?? null,
-							vacationPolicy: policy
-								? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }
-								: null,
+							vacationPolicy: view.policy,
 							// The balance's manual and accrual adjustments for the year (#1105, #1106).
-							vacationAdjustments: adjustments.get(employeeRecord.id) ?? null,
+							vacationAdjustments: sees ? (adjustments.get(employeeRecord.id) ?? null) : null,
 						},
 					];
 				});
@@ -610,32 +648,58 @@ export const updateEmployeeAllowance = organizationAction(
 					),
 				}),
 			);
+			// Resolved before the write, so a failed lookup never leaves a write without its audit.
+			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
+				dbService.db
+					.select({ email: user.email })
+					.from(user)
+					.where(eq(user.id, actor.userId))
+					.limit(1),
+			);
 
-			return yield* dbService
-				.query("upsertEmployeeAllowance", async () => {
-					if (existing) {
-						const [updated] = await dbService.db
-							.update(employeeVacationAllowance)
-							.set({
-								customAnnualDays: data.customAnnualDays,
-								customCarryoverDays: data.customCarryoverDays,
-							})
-							.where(eq(employeeVacationAllowance.id, existing.id))
-							.returning();
-						return updated;
-					}
-
-					const [created] = await dbService.db
-						.insert(employeeVacationAllowance)
-						.values({
-							employeeId,
-							year,
-							customAnnualDays: data.customAnnualDays,
-							customCarryoverDays: data.customCarryoverDays,
-						})
-						.returning();
-					return created;
-				})
+			// Every save is audited with what was written, never the floor (#2137): the one-bit
+			// "below the minimum" answer is accepted only because each attempt leaves a trace. The
+			// audit row commits or rolls back with the allowance; a failure of either fails the save.
+			const saved = yield* dbService
+				.query("upsertEmployeeAllowance", () =>
+					withAuditTrail((audit) =>
+						dbService.db.transaction(async (tx) => {
+							const [row] = existing
+								? await tx
+										.update(employeeVacationAllowance)
+										.set({
+											customAnnualDays: data.customAnnualDays,
+											customCarryoverDays: data.customCarryoverDays,
+										})
+										.where(eq(employeeVacationAllowance.id, existing.id))
+										.returning()
+								: await tx
+										.insert(employeeVacationAllowance)
+										.values({
+											employeeId,
+											year,
+											customAnnualDays: data.customAnnualDays,
+											customCarryoverDays: data.customCarryoverDays,
+										})
+										.returning();
+							await audit.record(tx, {
+								organizationId,
+								action: AuditAction.VACATION_ALLOWANCE_UPDATED,
+								actorUserId: actor.userId,
+								actorEmail: actorUser?.email,
+								targetType: "vacation",
+								targetId: employeeId,
+								employeeId,
+								changes: {
+									customAnnualDays: row?.customAnnualDays ?? null,
+									customCarryoverDays: row?.customCarryoverDays ?? null,
+								},
+								metadata: { year, employeeId },
+							});
+							return row;
+						}),
+					),
+				)
 				.pipe(
 					Effect.mapError(
 						dbError(
@@ -645,6 +709,35 @@ export const updateEmployeeAllowance = organizationAction(
 						),
 					),
 				);
+			// Whether the saved custom allowance is below the statutory floor as it stands after the
+			// write (#2137). Only this answer leaves the server: the floor itself would reveal the age
+			// band or, against the totals, additional leave to an editor with a totals-only view. The
+			// write has committed, so a failed lookup still reports the save, as unknown (null).
+			const belowStatutoryMinimum = yield* dbService
+				.query("checkCustomAllowanceFloor", async (): Promise<boolean | null> => {
+					const customDays = Number.parseFloat(saved?.customAnnualDays ?? "");
+					if (!Number.isFinite(customDays)) return false;
+					const { balances } = await loadVacationBalances(dbService.db, {
+						organizationId,
+						employeeIds: [employeeId],
+						year,
+						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
+					});
+					const floor = balances.get(employeeId)?.allowance?.statutoryFloor;
+					return floor !== undefined && customDays < floor.days;
+				})
+				.pipe(
+					Effect.catch((error) =>
+						Effect.sync(() => {
+							logger.warn(
+								{ error, organizationId, employeeId, year },
+								"Custom allowance saved; its statutory floor could not be checked",
+							);
+							return null;
+						}),
+					),
+				);
+			return { belowStatutoryMinimum };
 		}),
 );
 
@@ -1131,7 +1224,9 @@ export const deleteVacationPolicy = organizationAction(
 		}),
 );
 
-export type EmployeeAdjustmentSummary = VacationAdjustmentSums & {
+export type EmployeeAdjustmentSummary = Omit<VacationAdjustmentSums, "accrual"> & {
+	/** The accrual to date; null for a viewer who sees only the balance's totals (#2139). */
+	accrual: number | null;
 	/** Manual adjustments only, newest first; accrual rows are summed in `accrual` (#1106). */
 	manualAdjustments: Array<Omit<ManualVacationAdjustment, "createdAt"> & { createdAt: string }>;
 };
@@ -1159,8 +1254,18 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 						loadVacationAdjustmentSums(dbService.db, { ...scope, employeeIds: [employeeId] }),
 						loadManualVacationAdjustments(dbService.db, scope),
 					]);
+					const employeeSums = sums.get(employeeId) ?? { manual: 0, accrual: 0 };
+					// The accrual to date is part of the balance: totals only, unless the viewer is the
+					// employee or holds the severe disability permission (#2139). Manual adjustments
+					// are the records the viewer manages.
+					const { seesComponents } = await additionalLeaveVisibility(dbService.db, {
+						organizationId,
+						viewerUserId: actor.userId,
+						employeeId,
+					});
 					return {
-						...(sums.get(employeeId) ?? { manual: 0, accrual: 0 }),
+						...employeeSums,
+						accrual: seesComponents ? employeeSums.accrual : null,
 						manualAdjustments: manualAdjustments.map((adjustment) => ({
 							...adjustment,
 							createdAt: adjustment.createdAt.toISOString(),
@@ -1171,15 +1276,43 @@ export const getEmployeeAdjustmentSummary = organizationAction(
 		}),
 );
 
+/**
+ * The balance and policy a viewer sees (#2139): the whole balance and the policy's annual days
+ * only when they see components (`additionalLeaveVisibility`), otherwise totals and the policy's
+ * name alone.
+ */
+function viewedBalance(
+	balance: VacationBalance | undefined,
+	policy: { name: string; defaultAnnualDays: string } | undefined,
+	input: Parameters<typeof balanceView>[1],
+): {
+	balance: VacationBalanceView | null;
+	policy: { name: string; defaultAnnualDays: string | null } | null;
+} {
+	return {
+		balance: balance ? balanceView(balance, input) : null,
+		policy: policy
+			? {
+					name: policy.name,
+					defaultAnnualDays: input.seesComponents ? policy.defaultAnnualDays : null,
+				}
+			: null,
+	};
+}
+
 export type EmployeeVacationBalanceView = {
 	/** Organization calendar zone for reviewing the stored carryover expiry. */
 	timezone: string;
 	/** The organization's current calendar year, the year the admin page edits. */
 	year: number;
-	/** Null when policy periods cannot produce a reliable balance. */
-	balance: VacationBalance | null;
+	/**
+	 * Null when policy periods cannot produce a reliable balance. Totals only for a viewer who is
+	 * neither the employee nor a holder of the severe disability permission (#2139).
+	 */
+	balance: VacationBalanceView | null;
 	configuration: VacationBalanceConfiguration | null;
-	policy: { name: string; defaultAnnualDays: string } | null;
+	/** The policy's annual days only beside a whole balance (#2139). */
+	policy: { name: string; defaultAnnualDays: string | null } | null;
 	/** The policy grants its allowance monthly or biweekly through accrual (#1106). */
 	accrualPolicy: boolean;
 };
@@ -1195,6 +1328,7 @@ export const getEmployeeVacationBalance = organizationAction(
 	({ actor, organizationId, input: employeeId }) =>
 		Effect.gen(function* () {
 			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "read");
+			const scope = yield* actor.managedScope();
 			const dbService = yield* DatabaseService;
 
 			return yield* dbService.query(
@@ -1202,21 +1336,32 @@ export const getEmployeeVacationBalance = organizationAction(
 				async (): Promise<EmployeeVacationBalanceView> => {
 					const timezone = await loadOrganizationTimezone(dbService.db, organizationId);
 					const year = calendarYearAt(systemClock.nowInstant(), timezone);
-					const { policies, balances, configurations } = await loadVacationBalances(dbService.db, {
-						organizationId,
-						employeeIds: [employeeId],
-						year,
-						timezone,
-					});
+					const { policies, balances, configurations, additionalLeave } =
+						await loadVacationBalances(dbService.db, {
+							organizationId,
+							employeeIds: [employeeId],
+							year,
+							timezone,
+							// HR-only notes (#2137) for an organization-wide reader, never a line manager.
+							hrNotes: scope.organizationWide,
+						});
 					const policy = policies.get(employeeId);
+					const visibility = await additionalLeaveVisibility(dbService.db, {
+						organizationId,
+						viewerUserId: actor.userId,
+						employeeId,
+					});
+					// Totals only, unless the viewer is the employee or holds the permission (#2139).
+					const view = viewedBalance(balances.get(employeeId), policy, {
+						...visibility,
+						additionalLeave: additionalLeave.get(employeeId),
+					});
 					return {
 						timezone,
 						year,
-						balance: balances.get(employeeId) ?? null,
+						balance: view.balance,
 						configuration: configurations.get(employeeId) ?? null,
-						policy: policy
-							? { name: policy.name, defaultAnnualDays: policy.defaultAnnualDays }
-							: null,
+						policy: view.policy,
 						accrualPolicy: policy ? isAccrualPolicy(policy) : false,
 					};
 				},

@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { Effect } from "effect";
 import { z } from "zod";
 import { organization } from "@/db/auth-schema";
+import { hiddenAuditEntityTypesFor } from "@/lib/absences/severe-disability/severe-disability";
 import { NotFoundError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { organizationAction } from "@/lib/organization-action/organization-action";
@@ -68,6 +69,16 @@ function organizationTimezone(organizationId: string) {
 	});
 }
 
+/** What of the audit log the viewer may not see: the severe disability record's entries (#2138). */
+function hiddenEntityTypes(organizationId: string, userId: string) {
+	return Effect.gen(function* () {
+		const dbService = yield* DatabaseService;
+		return yield* dbService.query("auditLog.hiddenEntityTypes", () =>
+			hiddenAuditEntityTypesFor({ organizationId, userId }, { database: dbService.db }),
+		);
+	});
+}
+
 /** Runs an audit query; a failure reaches the client as `safeMessage`. */
 function auditQuery<T>(safeMessage: string, run: () => Promise<T>) {
 	return Effect.tryPromise({
@@ -91,9 +102,10 @@ function dateFilters(startDate: string | undefined, endDate: string | undefined,
 /** Paginated audit logs of the active organization. */
 export const getAuditLogsAction = organizationAction(
 	{ name: "auditLog.getLogs", requires: "orgAdmin", schema: auditLogFiltersSchema },
-	({ organizationId, input }) =>
+	({ actor, organizationId, input }) =>
 		Effect.gen(function* () {
 			const timezone = yield* organizationTimezone(organizationId);
+			const hidden = yield* hiddenEntityTypes(organizationId, actor.userId);
 			return yield* auditQuery("Failed to fetch audit logs", (): Promise<AuditLogPage> => {
 				const queryFilters: AuditLogFilters = {
 					organizationId,
@@ -102,6 +114,7 @@ export const getAuditLogsAction = organizationAction(
 					performedBy: input.performedBy,
 					...dateFilters(input.startDate, input.endDate, timezone),
 					search: input.search,
+					hiddenEntityTypes: hidden,
 					limit: input.limit || 50,
 					offset: input.offset || 0,
 				};
@@ -113,13 +126,15 @@ export const getAuditLogsAction = organizationAction(
 /** Audit log statistics of the active organization. */
 export const getAuditStatsAction = organizationAction(
 	{ name: "auditLog.getStats", requires: "orgAdmin", schema: dateRangeSchema },
-	({ organizationId, input }) =>
+	({ actor, organizationId, input }) =>
 		Effect.gen(function* () {
 			const timezone = yield* organizationTimezone(organizationId);
+			const hidden = yield* hiddenEntityTypes(organizationId, actor.userId);
 			return yield* auditQuery("Failed to fetch audit statistics", (): Promise<AuditStats> => {
 				const range = resolveAuditDateRange(input.startDate, input.endDate, timezone);
 				return getAuditLogStats(organizationId, range.start, range.endExclusive, {
 					endExclusive: true,
+					hiddenEntityTypes: hidden,
 				});
 			});
 		}),
@@ -128,12 +143,15 @@ export const getAuditStatsAction = organizationAction(
 /** Audit logs of the active organization as JSON for download. */
 export const exportAuditLogsAction = organizationAction(
 	{ name: "auditLog.export", requires: "orgAdmin", schema: dateRangeSchema },
-	({ organizationId, input }) =>
+	({ actor, organizationId, input }) =>
 		Effect.gen(function* () {
 			const timezone = yield* organizationTimezone(organizationId);
+			const hidden = yield* hiddenEntityTypes(organizationId, actor.userId);
 			return yield* auditQuery("Failed to export audit logs", () => {
 				const range = resolveAuditDateRange(input.startDate, input.endDate, timezone);
-				return exportAuditLogs(organizationId, range.start, range.endExclusive);
+				return exportAuditLogs(organizationId, range.start, range.endExclusive, {
+					hiddenEntityTypes: hidden,
+				});
 			});
 		}),
 );

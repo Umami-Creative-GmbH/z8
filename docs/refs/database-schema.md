@@ -57,12 +57,14 @@ The repair is transactional and safe to repeat. It installs both access function
 without changing tenant rows or the migration ledger. It does not apply other
 custom SQL migrations; production deployments must still use the migration runner.
 
-`db:push` then re-applies the idempotent statutory foundation migration `0333`: the
-platform-managed German baselines in `statutory_threshold`, the triggers that keep
-those baselines read-only and statutory acknowledgements immutable, `btree_gist`,
-and the overlap exclusion constraints. Push alone leaves the statutory monitors with
-no baselines. It also re-applies `0345`, `0367`, whose trigger keeps maternity
-willingness events append-only, and `0368` and `0369` with the maternity baselines. To repair a database already pushed:
+`db:push` then re-applies the idempotent statutory migrations: the foundation `0333`,
+`0345` (agricultural short-term work), the ArbZG working-time average's `0366` and `0367`, the
+severe disability periods' and reviews' `0369` and `0371`, `0373`, whose trigger keeps maternity
+willingness events append-only, and `0374` and `0375` with the maternity baselines
+(`src/db/install-statutory-foundation.ts`). They install the platform-managed German baselines in
+`statutory_threshold`, the triggers that keep those baselines read-only and statutory
+acknowledgements immutable, `btree_gist`, and the overlap exclusion constraints. Push alone leaves the statutory monitors with
+no baselines. To repair a database already pushed:
 
 ```bash
 phase run -- pnpm --dir apps/webapp run db:install-statutory-foundation

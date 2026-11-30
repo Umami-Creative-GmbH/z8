@@ -7,8 +7,8 @@ import {
 import type { ProratedAllowance } from "@/lib/absences/prorated-allowance";
 import type {
 	AbsenceWithCategory,
-	VacationBalance,
 	VacationBalanceConfiguration,
+	VacationBalanceView,
 } from "@/lib/absences/types";
 
 export interface ManagerAbsenceMetrics {
@@ -31,8 +31,11 @@ export interface ManagerAbsenceMetrics {
  */
 export function calculateManagerAbsenceMetrics(input: {
 	year: number;
-	/** The employee's vacation balance for the year; undefined without a policy. */
-	balance: VacationBalance | undefined;
+	/**
+	 * The employee's vacation balance for the year; undefined without a policy. Totals only for a
+	 * viewer who is neither the employee nor a holder of the severe disability permission (#2139).
+	 */
+	balance: VacationBalanceView | undefined;
 	configuration?: VacationBalanceConfiguration | null;
 	absences: AbsenceWithCategory[];
 	/** The employee's working days in the year; defaults to Monday to Friday. */
@@ -76,6 +79,8 @@ export function calculateManagerAbsenceMetrics(input: {
 		remainingVacationDays: balance.remainingDays,
 		overdrawnVacationDays: balance.overdrawnDays,
 		sickDays,
-		...(balance.allowance ? { proratedAllowance: balance.allowance } : {}),
+		...("allowance" in balance && balance.allowance
+			? { proratedAllowance: balance.allowance }
+			: {}),
 	};
 }

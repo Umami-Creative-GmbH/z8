@@ -24,6 +24,8 @@ export const statutoryAcknowledgementKindDomains = {
 	maternity_evening_exception: "maternity_protection",
 	/** #2120: Sunday and public-holiday work under § 6 Abs. 1 MuSchG; recorded by `maternity/sunday-holiday-exception-review.ts`. */
 	maternity_sunday_holiday_exception: "maternity_protection",
+	/** #2128: a reviewed ISO week whose § 3 ArbZG averaging window exceeds 8 hours per Werktag. */
+	arbzg_working_time_average_review: "arbzg_working_time",
 } as const satisfies Record<string, StatutoryDomain>;
 
 export type StatutoryAcknowledgementKind = keyof typeof statutoryAcknowledgementKindDomains;
