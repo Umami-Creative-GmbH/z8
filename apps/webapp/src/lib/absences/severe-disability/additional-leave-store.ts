@@ -16,7 +16,10 @@ import {
 	type DateSpan,
 	withoutAlreadyGranted,
 } from "./additional-leave";
-import { loadEmployeesAlreadyGranted } from "./already-granted-store";
+import {
+	loadEmployeesAlreadyGranted,
+	loadEmployeesAlreadyGrantedAsOf,
+} from "./already-granted-store";
 import { loadEmployeesPeriodsAsOf, loadEmployeesPeriodsBetween } from "./store";
 /**
  * Each employee's additional leave for severe disability of the year (#2139), derived at read
@@ -32,8 +35,10 @@ import { loadEmployeesPeriodsAsOf, loadEmployeesPeriodsBetween } from "./store";
  * Days HR states were already granted (#2140) are subtracted from `days` per year, never below 0,
  * by `withoutAlreadyGranted` (`additional-leave.ts`); a positive entitlement fully offset stays a
  * key at 0 days with its `alreadyGrantedDays`. That one net-entitlement step is `derive`: the open
- * year, a committed year's difference and a posted year's baseline all go through it, and the
- * stated days are always read live, so changing them changes a pending difference at once.
+ * year, a committed year's difference and a posted year's baseline all go through it. The fresh
+ * derivation reads the stated days live, so changing them changes a pending difference at once;
+ * a posted year's baseline reads them as they stood at the close, so a later statement never
+ * rewrites the committed year (ADR 0005) nor slips past review.
  *
  * A committed year (#2141, `loadCommittedYears`) never recomputes:
  * its entitlement is its baseline, and where the records now derive more, the surplus is a
@@ -72,16 +77,21 @@ export async function loadAdditionalLeave(
 	 */
 	const derive = async (
 		rows: readonly { employeeId: string; validFrom: string; validUntil: string | null }[],
+		/** When the stated days are read; now unless a baseline at an earlier instant. */
+		alreadyGrantedAt?: Date,
 	) => {
 		const result = new Map<string, AdditionalLeaveEntitlement>();
 		if (!german?.size) return result;
 		const grouped = Map.groupBy(rows, (row) => row.employeeId);
 		// Days HR states the custom allowance or adjustments already include; nothing else counts.
-		const alreadyGranted = await loadEmployeesAlreadyGranted(database, {
+		const scope = {
 			organizationId: input.organizationId,
 			employeeIds: [...grouped.keys()],
 			leaveYear: input.year,
-		});
+		};
+		const alreadyGranted = alreadyGrantedAt
+			? await loadEmployeesAlreadyGrantedAsOf(database, { ...scope, at: alreadyGrantedAt })
+			: await loadEmployeesAlreadyGranted(database, scope);
 		for (const [employeeId, status] of grouped) {
 			const rates = input.policies.get(employeeId)?.allowanceRates ?? [];
 			const derived = additionalLeaveForYear({
@@ -129,15 +139,17 @@ export async function loadAdditionalLeave(
 	});
 	// A posted year without a transfer: the status as recorded when the year closed.
 	const postedOnly = [...committed].filter(([, year]) => !year.transfer).map(([id]) => id);
+	const close = new Date(leaveYearEnd(input.year, input.timezone).epochMilliseconds);
 	const atClose =
 		postedOnly.length && german?.size
 			? await derive(
 					await loadEmployeesPeriodsAsOf(database, {
 						organizationId: input.organizationId,
 						employeeIds: postedOnly,
-						at: new Date(leaveYearEnd(input.year, input.timezone).epochMilliseconds),
+						at: close,
 						...span,
 					}),
+					close,
 				)
 			: new Map<string, AdditionalLeaveEntitlement>();
 	const entitlements = new Map(derived);

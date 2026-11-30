@@ -275,8 +275,11 @@ function DecisionPanel({
 						result.refusal === "already_reviewed" ||
 						result.refusal === "not_found" ||
 						result.refusal === "difference_changed"
-					)
+					) {
+						// The difference this panel shows is gone or decided: reload and close.
 						onDecided();
+						onOpenChange(false);
+					}
 				}
 			});
 		},

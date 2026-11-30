@@ -204,10 +204,9 @@ export async function reviewSevereDisabilityLeaveDifference(
 					"already_reviewed",
 					"HR already decided this difference.",
 				);
-			if (!pending) {
-				if (decided.some((row) => row.earningYear === input.earningYear)) throw changed();
-				throw notFound();
-			}
+			// The employee is verified and no matching decision exists: a difference that vanished
+			// meanwhile (fully offset, the status shortened) is a changed one, so the form reloads.
+			if (!pending) throw changed();
 			if (
 				roundLeaveDays(input.baselineDays) !== pending.committedDays ||
 				roundLeaveDays(input.derivedDays) !== pending.derivedDays

@@ -112,6 +112,25 @@ describe("SevereDisabilityLeaveDifferences", () => {
 		);
 	});
 
+	it("closes the panel and reloads when the difference changed meanwhile", async () => {
+		vi.mocked(getSevereDisabilityLeaveDifferences).mockResolvedValue({
+			success: true,
+			data: [pending],
+		} as never);
+		vi.mocked(reviewSevereDisabilityLeaveDifference).mockResolvedValue({
+			success: false,
+			error: "The difference changed since you opened it.",
+			refusal: "difference_changed",
+		} as never);
+		renderDifferences();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Review" }));
+		expect(screen.getByRole("heading", { level: 2 })).toBeTruthy();
+		fireEvent.click(screen.getByRole("button", { name: "Record decision" }));
+		await waitFor(() => expect(screen.queryByRole("heading", { level: 2 })).toBeNull());
+		expect(getSevereDisabilityLeaveDifferences).toHaveBeenCalledTimes(2);
+	});
+
 	it("sends a restoration with the shown baseline and no note", async () => {
 		vi.mocked(getSevereDisabilityLeaveDifferences).mockResolvedValue({
 			success: true,

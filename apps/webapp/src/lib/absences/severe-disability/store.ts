@@ -9,6 +9,7 @@ import { auditLog, employee } from "@/db/schema";
 import { employeeSevereDisabilityPeriod } from "@/db/schema/severe-disability";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
+import { undoNewestFirst } from "./audit-replay";
 import type {
 	SevereDisabilityDates,
 	SevereDisabilityHistoryEntry,
@@ -276,6 +277,7 @@ export async function loadEmployeesPeriodsAsOf(
 			action: auditLog.action,
 			metadata: auditLog.metadata,
 			changes: auditLog.changes,
+			timestamp: auditLog.timestamp,
 		})
 		.from(auditLog)
 		.where(
@@ -286,22 +288,53 @@ export async function loadEmployeesPeriodsAsOf(
 				inArray(auditLog.action, Object.keys(HISTORY_ACTIONS)),
 				gt(auditLog.timestamp, scope.at),
 			),
-		)
-		.orderBy(desc(auditLog.timestamp), desc(auditLog.id));
+		);
 	const periods = new Map(current.map((row) => [row.id, row]));
-	for (const event of later) {
-		const action = HISTORY_ACTIONS[event.action as keyof typeof HISTORY_ACTIONS];
-		if (action === "recorded") periods.delete(event.entityId);
-		else if (action === "changed") {
-			const before = datesOf(parseJson(event.changes)?.before);
-			const period = periods.get(event.entityId);
-			if (before && period) periods.set(event.entityId, { ...period, ...before });
-		} else if (action === "removed") {
-			const dates = datesOf(event.metadata);
-			if (dates && event.employeeId)
-				periods.set(event.entityId, { id: event.entityId, employeeId: event.employeeId, ...dates });
-		}
-	}
+	const actionOf = (event: (typeof later)[number]) =>
+		HISTORY_ACTIONS[event.action as keyof typeof HISTORY_ACTIONS];
+	const sameDates = (
+		left: SevereDisabilityDates | null,
+		right: SevereDisabilityDates | undefined,
+	) =>
+		left !== null &&
+		right !== undefined &&
+		left.validFrom === right.validFrom &&
+		left.validUntil === right.validUntil;
+	// A period's lifecycle, newest first: its removal, its changes in the order they chain into its
+	// current dates, its recording; never the random id order of writes sharing a timestamp.
+	undoNewestFirst(later, {
+		key: (event) => event.entityId,
+		at: (event) => event.timestamp.getTime(),
+		pick: (ties) => {
+			const period = periods.get(ties[0].entityId);
+			return (
+				(period ? undefined : ties.find((event) => actionOf(event) === "removed")) ??
+				ties.find(
+					(event) => actionOf(event) === "changed" && sameDates(datesOf(event.metadata), period),
+				) ??
+				ties.find((event) => actionOf(event) === "changed") ??
+				ties.find((event) => actionOf(event) === "recorded") ??
+				ties[0]
+			);
+		},
+		undo: (event) => {
+			const action = actionOf(event);
+			if (action === "recorded") periods.delete(event.entityId);
+			else if (action === "changed") {
+				const before = datesOf(parseJson(event.changes)?.before);
+				const period = periods.get(event.entityId);
+				if (before && period) periods.set(event.entityId, { ...period, ...before });
+			} else if (action === "removed") {
+				const dates = datesOf(event.metadata);
+				if (dates && event.employeeId)
+					periods.set(event.entityId, {
+						id: event.entityId,
+						employeeId: event.employeeId,
+						...dates,
+					});
+			}
+		},
+	});
 	return [...periods.values()]
 		.filter(
 			(period) =>

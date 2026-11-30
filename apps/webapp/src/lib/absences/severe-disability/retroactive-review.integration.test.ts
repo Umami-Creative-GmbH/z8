@@ -41,8 +41,13 @@ const { loadVacationBalances } = await import("../vacation-balance-store");
 const { commitAnnualVacationCarryover, expireCommittedVacationCarryover } =
 	await import("../vacation-carryover");
 const { findYearsExceedingBalance } = await import("../vacation-year-balance-store");
-const { recordSevereDisabilityPeriod, setSevereDisabilityAlreadyGrantedDays } =
-	await import("./severe-disability");
+const {
+	changeSevereDisabilityPeriod,
+	recordSevereDisabilityPeriod,
+	setSevereDisabilityAlreadyGrantedDays,
+} = await import("./severe-disability");
+const { loadEmployeesPeriodsAsOf } = await import("./store");
+const { loadEmployeesAlreadyGrantedAsOf } = await import("./already-granted-store");
 const { listSevereDisabilityLeaveDifferences, reviewSevereDisabilityLeaveDifference } =
 	await import("./retroactive-review");
 const { SevereDisabilityLeaveReviewRefusal } = await import("./types");
@@ -509,6 +514,59 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 			]);
 		});
 
+		/** The days HR states 2026 already includes; its custom allowance is the basis. */
+		async function stateAlreadyGranted(days: number) {
+			await setSevereDisabilityAlreadyGrantedDays(
+				{
+					organizationId: fixture.organizationId,
+					actorUserId: fixture.ownerUserId,
+					employeeId: worker.employeeId,
+					leaveYear: 2026,
+					days,
+				},
+				{ database: fixture.db },
+			);
+		}
+		async function postedYearWithBasis() {
+			await postedYear();
+			await fixture.db
+				.insert(employeeVacationAllowance)
+				.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "24" });
+		}
+
+		it("keeps its baseline when the stated days drop after the close: 5 − 2, later 0", async () => {
+			await postedYearWithBasis();
+			await atTime("2026-12-15T09:00:00Z", async () => {
+				await recordStatus("2024-05-01");
+				await stateAlreadyGranted(2);
+			});
+			const atClose = (await balanceOf(2026, inJanuary))?.totalDays;
+			await atTime("2027-01-15T09:00:00Z", () => stateAlreadyGranted(0));
+
+			// The committed year keeps its 3 days; the 2 days no longer stated go to review.
+			expect((await balanceOf(2026, inJanuary))?.totalDays).toBe(atClose);
+			expect(await differences()).toEqual([
+				expect.objectContaining({
+					earningYear: 2026,
+					committedDays: 3,
+					derivedDays: 5,
+					differenceDays: 2,
+					review: null,
+				}),
+			]);
+		});
+
+		it("keeps its baseline when days are stated after the close: 5, later 5 − 2", async () => {
+			await postedYearWithBasis();
+			await atTime("2026-12-15T09:00:00Z", () => recordStatus("2024-05-01"));
+			const atClose = (await balanceOf(2026, inJanuary))?.totalDays;
+			await atTime("2027-01-15T09:00:00Z", () => stateAlreadyGranted(2));
+
+			// A later statement never lowers the committed year.
+			expect((await balanceOf(2026, inJanuary))?.totalDays).toBe(atClose);
+			expect(await differences()).toEqual([]);
+		});
+
 		it("keeps counting a status recorded before the close", async () => {
 			await postedYear();
 			await atTime("2026-12-15T09:00:00Z", () => recordStatus("2026-07-01"));
@@ -649,6 +707,71 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 		}
 	});
 
+	it("refuses a stale form as changed once its difference vanished", async () => {
+		await germanPolicy();
+		await commitYear(2026);
+		await recordStatus("2026-11-01");
+		expect(await differences()).toEqual([expect.objectContaining({ differenceDays: 1 })]);
+		await fixture.pool.query(
+			"delete from employee_severe_disability_period where employee_id = $1",
+			[worker.employeeId],
+		);
+		await expect(
+			review({ earningYear: 2026, baselineDays: 0, derivedDays: 1, decision: "restored" }),
+		).rejects.toMatchObject({ code: "difference_changed" });
+	});
+
+	it("replays writes sharing a millisecond in the order they happened", async () => {
+		await germanPolicy();
+		await fixture.db
+			.insert(employeeVacationAllowance)
+			.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "30" });
+		const scope = {
+			organizationId: fixture.organizationId,
+			actorUserId: fixture.ownerUserId,
+			employeeId: worker.employeeId,
+		};
+		const { id } = await atTime("2027-01-10T09:00:00.000Z", async () => {
+			const recorded = await recordSevereDisabilityPeriod({
+				...scope,
+				validFrom: "2026-01-01",
+				validUntil: "2026-06-30",
+			});
+			await setSevereDisabilityAlreadyGrantedDays(
+				{ ...scope, leaveYear: 2026, days: 1 },
+				{ database: fixture.db },
+			);
+			return recorded;
+		});
+		// Four changes of each, all in one millisecond.
+		await atTime("2027-01-11T09:00:00.000Z", async () => {
+			for (const validUntil of ["2026-07-31", "2026-08-31", "2026-09-30", "2026-10-31"])
+				await changeSevereDisabilityPeriod({
+					...scope,
+					periodId: id,
+					validFrom: "2026-01-01",
+					validUntil,
+				});
+			for (const days of [2, 3, 4, 5])
+				await setSevereDisabilityAlreadyGrantedDays(
+					{ ...scope, leaveYear: 2026, days },
+					{ database: fixture.db },
+				);
+		});
+		const at = new Date("2027-01-10T12:00:00.000Z");
+		const asOf = { organizationId: fixture.organizationId, employeeIds: [worker.employeeId], at };
+		expect(
+			await loadEmployeesPeriodsAsOf(fixture.db, {
+				...asOf,
+				from: "2026-01-01",
+				until: "2026-12-31",
+			}),
+		).toEqual([expect.objectContaining({ id, validFrom: "2026-01-01", validUntil: "2026-06-30" })]);
+		expect(await loadEmployeesAlreadyGrantedAsOf(fixture.db, { ...asOf, leaveYear: 2026 })).toEqual(
+			new Map([[worker.employeeId, 1]]),
+		);
+	});
+
 	it("shows a restoration in the balance history only when asked for a permitted viewer", async () => {
 		await germanPolicy();
 		await commitYear(2026);
@@ -745,6 +868,21 @@ describe("retroactive severe disability status in committed years (#2141)", () =
 			).rejects.toMatchObject({ code: "difference_changed" });
 			// Fully offset beyond the committed day: nothing is pending.
 			await alreadyGranted(4);
+			expect(await differences()).toEqual([]);
+		});
+
+		it("leaves a year committed by its transfer on its snapshot when days are stated later", async () => {
+			await germanPolicy();
+			await fixture.db
+				.insert(employeeVacationAllowance)
+				.values({ employeeId: worker.employeeId, year: 2026, customAnnualDays: "30" });
+			await recordStatus("2024-05-01");
+			await commitYear(2026);
+			const committed = (await balanceOf(2026))?.totalDays;
+
+			await alreadyGranted(2);
+			expect((await balanceOf(2026))?.totalDays).toBe(committed);
+			expect(committed).toBe(35);
 			expect(await differences()).toEqual([]);
 		});
 

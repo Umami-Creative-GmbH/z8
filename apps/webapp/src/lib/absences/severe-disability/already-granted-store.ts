@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, desc, eq, inArray, isNotNull } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { user } from "@/db/auth-schema";
 import { auditLog, employeeVacationAllowance, vacationAdjustment } from "@/db/schema";
@@ -8,6 +8,7 @@ import { employeeSevereDisabilityAlreadyGranted } from "@/db/schema/severe-disab
 import { AuditAction } from "@/lib/audit-logger";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { SEVERE_DISABILITY_AUDIT_ENTITY_TYPE } from "./audit-entity";
+import { undoNewestFirst } from "./audit-replay";
 import type { Transaction } from "./store";
 import type { AlreadyGrantedDaysView, AlreadyGrantedHistoryEntry } from "./types";
 
@@ -115,6 +116,76 @@ export async function loadEmployeesAlreadyGranted(
 			),
 		);
 	return new Map(rows.map((row) => [row.employeeId, Number(row.days)]));
+}
+
+/**
+ * `loadEmployeesAlreadyGranted` as the statements stood at `at` (#2141): today's days with every
+ * audited statement after `at` undone back to its `previousDays`, newest first; among statements
+ * sharing a timestamp, the one whose `days` is the current reconstructed value is the latest. For
+ * the baseline of a leave year committed by its postings, which a later statement never changes.
+ */
+export async function loadEmployeesAlreadyGrantedAsOf(
+	db: Reader,
+	scope: { organizationId: string; employeeIds: readonly string[]; leaveYear: number; at: Date },
+): Promise<Map<string, number>> {
+	const days = await loadEmployeesAlreadyGranted(db, scope);
+	if (scope.employeeIds.length === 0) return days;
+	const rows = await db
+		.select({
+			employeeId: auditLog.employeeId,
+			metadata: auditLog.metadata,
+			timestamp: auditLog.timestamp,
+		})
+		.from(auditLog)
+		.where(
+			and(
+				eq(auditLog.organizationId, scope.organizationId),
+				eq(auditLog.entityType, SEVERE_DISABILITY_AUDIT_ENTITY_TYPE),
+				eq(auditLog.action, AuditAction.SEVERE_DISABILITY_ALREADY_GRANTED_SET),
+				inArray(auditLog.employeeId, [...scope.employeeIds]),
+				gt(auditLog.timestamp, scope.at),
+			),
+		);
+	const statements = rows.flatMap((row) => {
+		const metadata = parseMetadata(row.metadata);
+		return row.employeeId &&
+			metadata?.leaveYear === scope.leaveYear &&
+			typeof metadata.days === "number" &&
+			typeof metadata.previousDays === "number"
+			? [
+					{
+						employeeId: row.employeeId,
+						at: row.timestamp.getTime(),
+						days: metadata.days,
+						previousDays: metadata.previousDays,
+					},
+				]
+			: [];
+	});
+	const current = (employeeId: string) => days.get(employeeId) ?? 0;
+	undoNewestFirst(statements, {
+		key: (statement) => statement.employeeId,
+		at: (statement) => statement.at,
+		pick: (ties) =>
+			ties.find((statement) => statement.days === current(statement.employeeId)) ?? ties[0],
+		undo: (statement) => {
+			if (statement.previousDays > 0) days.set(statement.employeeId, statement.previousDays);
+			else days.delete(statement.employeeId);
+		},
+	});
+	return days;
+}
+
+function parseMetadata(
+	value: string | null,
+): { leaveYear?: unknown; days?: unknown; previousDays?: unknown } | null {
+	if (!value) return null;
+	try {
+		const parsed: unknown = JSON.parse(value);
+		return parsed && typeof parsed === "object" ? parsed : null;
+	} catch {
+		return null;
+	}
 }
 
 /** Inserts or replaces the stated days of the leave year; returns the row's id. */

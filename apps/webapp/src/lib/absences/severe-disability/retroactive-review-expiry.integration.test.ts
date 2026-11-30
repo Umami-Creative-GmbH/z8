@@ -194,6 +194,61 @@ describe("restored § 208 differences across a following carryover (#2141)", () 
 		expect(rows?.every((row) => !row.expired && row.expiryDate === null)).toBe(true);
 	});
 
+	it("lets a notice of a later leave year cover the days they spared before its delivery", async () => {
+		// In 2028: the restored 2026 days and 30 days of 2027. A day off in January uses the older
+		// 2026 days first, so a 2027 notice delivered in February still covers all 30 2027 days.
+		await restoreAndCarryInto2028();
+		const [category] = await fixture.db
+			.insert(absenceCategory)
+			.values({ organizationId: fixture.organizationId, name: "Leave", type: "vacation" })
+			.returning();
+		await fixture.db.insert(absenceEntry).values({
+			organizationId: fixture.organizationId,
+			employeeId: worker.employeeId,
+			categoryId: category.id,
+			startDate: "2028-01-10",
+			endDate: "2028-01-10",
+			status: "approved",
+		});
+		at("2028-02-01T10:00:00Z");
+		const notice = await recordExternalLeaveNotice({
+			employeeId: worker.employeeId,
+			leaveYear: 2027,
+			days: 30,
+			deliveredOn: "2028-02-01",
+			deliveryMethod: "letter",
+			deliveryDetails: null,
+			deadline: "2028-06-30",
+			requestedToTakeLeave: true,
+			warnedOfLapse: true,
+			supportingDocuments: null,
+		});
+		if (!notice.success) throw new Error(notice.error);
+		const documented = await documentLeaveOpportunity({
+			noticeId: notice.data.id,
+			basis: "No operational block; the team plan left June free.",
+		});
+		if (!documented.success) throw new Error(documented.error);
+		vi.useRealTimers();
+
+		const result = await loadVacationBalances(fixture.db, {
+			organizationId: fixture.organizationId,
+			employeeIds: [worker.employeeId],
+			year: 2028,
+			timezone: "UTC",
+			currentDate: new Date("2028-03-01T00:00:00.000Z"),
+		});
+		const rows = result.balances.get(worker.employeeId)?.earningYears ?? [];
+		const covered = rows
+			.filter((row) => row.earningYear === 2027 && row.noticeId === notice.data.id)
+			.reduce((sum, row) => sum + row.days, 0);
+		expect(covered).toBe(30);
+		// The restored days stay outside any notice and give the January day.
+		const restored = rows.filter((row) => row.earningYear === 2026);
+		expect(restored.every((row) => !row.noticeId && row.expiryDate === null)).toBe(true);
+		expect(restored.reduce((sum, row) => sum + row.usedDays, 0)).toBe(1);
+	});
+
 	it("keeps them through a leave notice covering their leave year", async () => {
 		await restoreAndCarryInto2028();
 		at("2028-02-01T10:00:00Z");

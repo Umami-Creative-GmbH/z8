@@ -162,6 +162,18 @@ function carriedLeaveForBalance(
 			),
 			debited: row.expiredAt !== null,
 		}));
+		const neverExpiringItems = stored
+			.filter((row) => neverExpiring(row) > 0)
+			.map((row): CarriedEarningYearLeave => ({
+				...row,
+				key: leaveItemKey({ kind: "never_expiring", rowId: row.key }),
+				capacity: neverExpiring(row),
+				configuredExpiry: null,
+				incapacityExpiry: null,
+				undated: true,
+				neverExpires: true,
+				debited: false,
+			}));
 		const usedBefore = new Map<string, ReadonlyMap<string, number>>();
 		// Days a leave notice covers with a documented opportunity follow its deadline (#2084).
 		const rows = applyNoticeDeadlines(plain, {
@@ -169,8 +181,9 @@ function carriedLeaveForBalance(
 			usedBeforeDelivery: (deliveredOn) => {
 				const known = usedBefore.get(deliveredOn);
 				if (known) return known;
+				// Never-expiring days (#2141) take charges in their usual order, though no notice covers them.
 				const used = allocateLeaveCharges(
-					[...plain, ...context.otherLeave],
+					[...plain, ...neverExpiringItems, ...context.otherLeave],
 					context.charges.filter((charge) => charge.date < deliveredOn),
 					notices.timezone,
 				).used;
@@ -202,18 +215,6 @@ function carriedLeaveForBalance(
 			undated: true,
 			debited: false,
 		}));
-		const neverExpiringItems = stored
-			.filter((row) => neverExpiring(row) > 0)
-			.map((row): CarriedEarningYearLeave => ({
-				...row,
-				key: leaveItemKey({ kind: "never_expiring", rowId: row.key }),
-				capacity: neverExpiring(row),
-				configuredExpiry: null,
-				incapacityExpiry: null,
-				undated: true,
-				neverExpires: true,
-				debited: false,
-			}));
 		// Days under HR review (#2081) keep their earning year but lose the row's deadline.
 		const reviews = stored
 			.filter((row) => row.reviewDays > 0)
