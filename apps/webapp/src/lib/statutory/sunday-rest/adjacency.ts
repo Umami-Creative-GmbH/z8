@@ -4,11 +4,10 @@
  * it.
  *
  * Nobody designates replacement days in Z8, and which of several free days a worked day is matched to
- * (`replacement.ts`) is arbitrary, so adjacency never depends on that match. It is the same matching
- * over the same worked days and windows, run over the free days **with adjacent rest** alone: a worked
- * day matched there can be given a replacement day with rest, and as many worked days are as possible,
- * each with a day of its own. Fewer days never match more worked days, so whoever has a day
- * there has a replacement day; one that is replaced but has none there is the finding.
+ * (`replacement.ts`) is arbitrary, so adjacency never depends on that match. It is judged over every way
+ * to replace the same worked days, as many as can be: of those, the ones that give as many worked days
+ * as possible a day with adjacent rest, and the ones whose window ends first before the others
+ * (`rest-allocation.ts`). A worked day that is replaced but has none there is the finding.
  *
  * A side of a day **holds the rest** when the nearest work on it lies at least the § 5 length away and
  * a roster covers every part of that length still ahead. Work nearer than that breaks it, whatever else
@@ -16,19 +15,22 @@
  * unknown, counts as an unknown day, and a worked day matched only with those is provisional.
  */
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import type { RestSide, SundayRestDays } from "./days";
+import { epochDayOf, type RestSide, type SundayRestDays } from "./days";
 import {
 	judgeReplacementDays,
 	type ReplacementDayFacts,
 	type ReplacementJudgement,
 	type ReplacementObligation,
 } from "./replacement";
-
-/**
- * Whether a worked day can have a replacement day with adjacent rest: yes, no, or only if days
- * without a roster turn out that way.
- */
-export type ReplacementRestOutcome = "adjacent" | "provisional" | "insufficient";
+import {
+	NO_REPLACEMENT,
+	type RestAllocation,
+	type RestOutcome,
+	type RestWindow,
+	restAllocations,
+	WITH_REST,
+	WITHOUT_REST,
+} from "./rest-allocation";
 
 /** A free day that could replace a worked day, with the rest beside it. */
 export interface ReplacementRestDay {
@@ -47,9 +49,14 @@ export interface ReplacementRestDay {
 export type ReplacementRestMinutes = number | "running" | null;
 
 export interface ReplacementRestJudgement extends ReplacementObligation {
-	readonly outcome: ReplacementRestOutcome;
+	/** Whether it has a replacement day with adjacent rest: yes, no, or only if undecided days allow. */
+	readonly outcome: RestOutcome;
 	/** Whether the outcome and the evidence hold whatever was worked on days not read. */
 	readonly outcomeSettled: boolean;
+	/** Where they do not: whether days before or after those read can change them. */
+	readonly unread: RestAllocation["unread"];
+	/** Whether it is adjacent under any shorter rest too. */
+	readonly certain: boolean;
 	/** The dates `[start, endExclusive)` the judgement knows, as a replacement judgement's. */
 	readonly evidence: ReplacementJudgement["evidence"];
 	/**
@@ -99,16 +106,24 @@ export function couldReplace(day: PlainDate, facts: ReplacementDayFacts | null):
 
 /**
  * The rest judgement of each obligation, in the order given; `obligations`, `dayOn` and `unreadBefore`
- * as for `judgeReplacementDays`. `requiredOn` is the § 5 rest in minutes that applies on a day, null
- * when none does.
+ * as for `judgeReplacementDays`, and `replaced` what it judged of them, null for one not asked about: the
+ * rest of that one, and of one that is not replaced, says nothing. `requiredOn` is the § 5 rest in minutes that applies on a day, null when
+ * none does: nothing is needed beside it then.
+ *
+ * `unreadAfter` says the same of the days from `day` on. A worked day whose window ends later takes no
+ * day of those before it, but it may need the day with rest of one of them to be replaced at all. Its
+ * `obligations` are those whose window reaches a day before `day` and does not end there: the ones given
+ * to nobody else, worked or on a day not read.
  */
 export function judgeReplacementRest(
 	input: Parameters<typeof judgeReplacementDays>[0] &
-		Pick<SundayRestDays, "restBeside" | "isWithoutRoster"> & {
+		Pick<SundayRestDays, "restBeside" | "firstWithoutRoster"> & {
+			readonly replaced: readonly (ReplacementJudgement | null)[];
 			readonly requiredOn: (day: PlainDate) => number | null;
+			readonly unreadAfter?: Parameters<typeof judgeReplacementDays>[0]["unreadBefore"];
 		},
 ): ReplacementRestJudgement[] {
-	const { dayOn, restBeside, requiredOn } = input;
+	const { dayOn, restBeside, requiredOn, unreadBefore, unreadAfter } = input;
 	const sidesOn = (day: PlainDate, requiredMinutes: number) => {
 		const rest = restBeside(day);
 		return {
@@ -116,41 +131,110 @@ export function judgeReplacementRest(
 			after: sideHolds(rest.after, requiredMinutes),
 		};
 	};
-	const judged = judgeReplacementDays({
+	/** What `day` may turn out to be for a worked day (`rest-allocation.ts`). */
+	const possibilitiesOf = (day: PlainDate): number => {
+		const facts = dayOn(day);
+		if (!facts || !couldReplace(day, facts)) return NO_REPLACEMENT;
+		const atAll = facts.status === "unknown" ? NO_REPLACEMENT : 0;
+		const required = requiredOn(day);
+		if (required === null) return atAll | WITH_REST;
+		const { before, after } = sidesOn(day, required);
+		if (before === "holds" || after === "holds") return atAll | WITH_REST;
+		if (before === "short" && after === "short") return atAll | WITHOUT_REST;
+		return atAll | WITH_REST | WITHOUT_REST;
+	};
+	// Each day is worked out once.
+	const known = new Map<number, number>();
+	const possibilities = (epochDay: number, day: () => PlainDate): number => {
+		let found = known.get(epochDay);
+		if (found === undefined) {
+			found = possibilitiesOf(day());
+			known.set(epochDay, found);
+		}
+		return found;
+	};
+
+	// The matching over the days with rest alone.
+	const simple = judgeReplacementDays({
 		obligations: input.obligations,
-		unreadBefore: input.unreadBefore,
+		unreadBefore,
 		dayOn: (day) => {
-			const facts = dayOn(day);
-			if (!facts || !couldReplace(day, facts)) return facts;
-			const required = requiredOn(day);
-			if (required === null) return facts;
-			const { before, after } = sidesOn(day, required);
-			if (before === "holds" || after === "holds") return facts;
-			const status = before === "unknown" || after === "unknown" ? "unknown" : "worked";
-			return { ...facts, status };
+			const found = possibilities(epochDayOf(day), () => day);
+			return {
+				status: found === WITH_REST ? "free" : found & WITH_REST ? "unknown" : "worked",
+				publicHoliday: false,
+				absent: false,
+				employed: true,
+			};
 		},
 	});
+
+	const windowOf = (
+		{ worked, windowDays }: Pick<ReplacementObligation, "worked" | "windowDays">,
+		index: number,
+		given: boolean,
+	): RestWindow => {
+		const day = epochDayOf(worked);
+		return { index, start: day - (windowDays - 1), last: day + (windowDays - 1), given };
+	};
+	const given = input.obligations.map((obligation, index) => windowOf(obligation, index, true));
+	const read = {
+		start: unreadBefore ? epochDayOf(unreadBefore.day) : Number.NEGATIVE_INFINITY,
+		endExclusive: unreadAfter ? epochDayOf(unreadAfter.day) : Number.POSITIVE_INFINITY,
+	};
+	const reachesRead = ({ start, last }: RestWindow) =>
+		last >= read.start && start < read.endExclusive;
+	const unread = [...(unreadBefore?.obligations ?? []), ...(unreadAfter?.obligations ?? [])]
+		.map((obligation, position) => windowOf(obligation, given.length + position, false))
+		.filter(reachesRead);
+	const possibilitiesOn = (epochDay: number) => possibilities(epochDay, () => dateOf(epochDay));
+	const simpleOutcome = (index: number, outcomeSettled: boolean) => ({
+		outcome: REST_OUTCOME[(simple[index] as ReplacementJudgement).outcome],
+		settled: outcomeSettled,
+	});
+	const allocated = restAllocations({
+		windows: [...given, ...unread],
+		possibilitiesOn,
+		read,
+		simple: (index) => simpleOutcome(index, (simple[index] as ReplacementJudgement).outcomeSettled),
+	});
+	// As if nothing was worked on the days not read, where nothing more is left to read.
+	let readAlone: typeof allocated | undefined;
+	const allocatedOfRead = (index: number) => {
+		readAlone ??= restAllocations({
+			windows: given,
+			possibilitiesOn: (epochDay) =>
+				epochDay >= read.start && epochDay < read.endExclusive
+					? possibilitiesOn(epochDay)
+					: NO_REPLACEMENT,
+			read: { start: Number.NEGATIVE_INFINITY, endExclusive: Number.POSITIVE_INFINITY },
+			simple: (each) => simpleOutcome(each, true),
+		});
+		return readAlone(index);
+	};
 
 	/** The first day without a roster that leaves open whether `day` is free with rest. */
 	const firstWithoutRoster = (day: PlainDate): PlainDate => {
 		const required = requiredOn(day);
 		const sides = required === null ? null : sidesOn(day, required);
-		const missing = [
-			...(sides?.before === "unknown" ? [-1, -2] : []),
-			0,
-			...(sides?.after === "unknown" ? [1, 2] : []),
-		]
-			.map((days) => day.add({ days }))
-			.filter(input.isWithoutRoster);
-		return missing.sort(comparePlainDates)[0] ?? day;
+		return (
+			input.firstWithoutRoster(day, {
+				before: sides?.before === "unknown" ? (required ?? 0) : 0,
+				after: sides?.after === "unknown" ? (required ?? 0) : 0,
+			}) ?? day
+		);
 	};
-	const evidenceOf = ({ evidence, outcome }: ReplacementJudgement) => {
-		if (outcome !== "provisional") return evidence;
-		const endExclusive = firstWithoutRoster(parsePlainDate(evidence.endExclusive)).toString();
-		return {
-			start: evidence.start < endExclusive ? evidence.start : endExclusive,
-			endExclusive,
-		};
+	const evidenceOf = (
+		allocation: RestAllocation,
+		{ evidence, window }: ReplacementJudgement,
+	): ReplacementJudgement["evidence"] => {
+		if (allocation.outcome !== "provisional") return window;
+		const { undecided } = allocation;
+		const from = undecided ? dateOf(undecided.knownFrom).toString() : evidence.start;
+		const endExclusive = firstWithoutRoster(
+			undecided ? dateOf(undecided.first) : parsePlainDate(evidence.endExclusive),
+		).toString();
+		return { start: from < endExclusive ? from : endExclusive, endExclusive };
 	};
 	const daysOf = ({ window }: ReplacementJudgement): ReplacementRestDay[] => {
 		const days: ReplacementRestDay[] = [];
@@ -181,16 +265,39 @@ export function judgeReplacementRest(
 		}
 		return days;
 	};
-	return judged.map((judgement, index) => ({
-		...(input.obligations[index] as ReplacementObligation),
-		outcome:
-			judgement.outcome === "replaced"
-				? "adjacent"
-				: judgement.outcome === "provisional"
-					? "provisional"
-					: "insufficient",
-		outcomeSettled: judgement.outcomeSettled,
-		evidence: evidenceOf(judgement),
-		days: () => daysOf(judgement),
-	}));
+	return input.obligations.map((obligation, index) => {
+		const matched = simple[index] as ReplacementJudgement;
+		const common = { ...obligation, days: () => daysOf(matched) };
+		if (input.replaced[index]?.outcome !== "replaced") {
+			return {
+				...common,
+				outcome: REST_OUTCOME[matched.outcome],
+				outcomeSettled: matched.outcomeSettled,
+				unread: { before: !matched.outcomeSettled, after: false },
+				certain: false,
+				evidence: matched.evidence,
+			};
+		}
+		const { unread: needed, certain } = allocated(index);
+		const outcomeSettled = !needed.before && !needed.after;
+		const allocation = outcomeSettled ? allocated(index) : allocatedOfRead(index);
+		return {
+			...common,
+			outcome: allocation.outcome,
+			outcomeSettled,
+			unread: needed,
+			certain,
+			evidence: evidenceOf(allocation, matched),
+		};
+	});
 }
+
+const EPOCH = parsePlainDate("1970-01-01");
+const dateOf = (epochDay: number) => EPOCH.add({ days: epochDay });
+
+/** A worked day's match among the days with rest, as its rest. */
+const REST_OUTCOME = {
+	replaced: "adjacent",
+	provisional: "provisional",
+	missing: "insufficient",
+} as const satisfies Record<ReplacementJudgement["outcome"], RestOutcome>;

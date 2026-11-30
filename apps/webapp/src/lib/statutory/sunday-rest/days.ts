@@ -71,8 +71,15 @@ export interface SundayRestDays {
 	readonly statusOn: (day: PlainDate) => SundayRestDayStatus;
 	/** The rest directly before and after a day without work. */
 	readonly restBeside: (day: PlainDate) => { readonly before: RestSide; readonly after: RestSide };
-	/** Whether `day` is today or later and no roster covers it. */
-	readonly isWithoutRoster: (day: PlainDate) => boolean;
+	/**
+	 * The first day without a roster (from today on) of `day` itself and those that a rest of `before`
+	 * minutes directly before it or of `after` minutes directly after it would overlap; null when a
+	 * roster covers all of them.
+	 */
+	readonly firstWithoutRoster: (
+		day: PlainDate,
+		rest: { readonly before: number; readonly after: number },
+	) => PlainDate | null;
 }
 
 /** The instant an organization-local day starts, in epoch milliseconds, by days since 1970-01-01. */
@@ -391,24 +398,44 @@ export function sundayRestDays(input: {
 	/** The rest before `day` is known back to the end of the nearest day without a roster. */
 	const knownBefore = (day: number): number | null => {
 		for (let distance = 1; distance <= REST_REACHES_DAYS; distance += 1) {
-			if (withoutRoster(day - distance)) return dayStart(day) - dayStart(day - distance + 1);
+			if (withoutRoster(day - distance)) return betweenBefore(day, distance);
 		}
 		return null;
 	};
 	/** The rest after `day` is known up to the nearest day without a roster, or on today up to now. */
 	const knownAfter = (day: number): number | null => {
 		for (let distance = 1; distance <= REST_REACHES_DAYS; distance += 1) {
-			if (!withoutRoster(day + distance)) continue;
-			const known = Math.max(dayStart(day + distance), nowMilliseconds);
-			return known - dayStart(day + 1);
+			if (withoutRoster(day + distance)) return betweenAfter(day, distance);
 		}
 		return null;
 	};
+	/** Milliseconds from the end of the day `distance` days before `day` to its start. */
+	const betweenBefore = (day: number, distance: number) =>
+		dayStart(day) - dayStart(day - distance + 1);
+	/** Milliseconds from the end of `day` to what is left of the day `distance` days after it. */
+	const betweenAfter = (day: number, distance: number) =>
+		Math.max(dayStart(day + distance), nowMilliseconds) - dayStart(day + 1);
 	// Worked out on first use: only an employee with a replacement day needs the rest beside it.
 	let nearestWork: ReturnType<typeof nearestWorkByDay> | undefined;
 
 	return {
-		isWithoutRoster: (day) => withoutRoster(epochDayOf(day)),
+		firstWithoutRoster(day, rest) {
+			const epochDay = epochDayOf(day);
+			for (let distance = REST_REACHES_DAYS; distance >= 1; distance -= 1) {
+				if (!withoutRoster(epochDay - distance)) continue;
+				if (betweenBefore(epochDay, distance) < rest.before * MILLISECONDS_PER_MINUTE) {
+					return day.subtract({ days: distance });
+				}
+			}
+			if (withoutRoster(epochDay)) return day;
+			for (let distance = 1; distance <= REST_REACHES_DAYS; distance += 1) {
+				if (!withoutRoster(epochDay + distance)) continue;
+				if (betweenAfter(epochDay, distance) < rest.after * MILLISECONDS_PER_MINUTE) {
+					return day.add({ days: distance });
+				}
+			}
+			return null;
+		},
 		restBeside(day) {
 			nearestWork ??= nearestWorkByDay(intervals, dayStart);
 			const epochDay = epochDayOf(day);

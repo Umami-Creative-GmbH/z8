@@ -3,9 +3,11 @@
  * ArbZG) through both projections of the Sunday and holiday rest monitor, its rest length per covering
  * policy, and the acknowledgement that records the employer's technical or organizational reason.
  */
+import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { statutoryThreshold, workPolicyRegulation } from "@/db/schema";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -210,6 +212,61 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		]);
 	});
 
+	it("replaces every worked day first, and follows later ones that need the day with rest", async () => {
+		const org = await fx.organization("a");
+		const worker = await fx.employee(org, "worker");
+		// Every second Sunday from 2026-03-01, twelve of them, and a free Thursday with rest after each but
+		// the last: it lies in the windows of the Sundays around it. Wednesday 2026-02-18, without rest,
+		// replaces the first alone.
+		const first = parsePlainDate("2026-03-01");
+		const sundays = Array.from({ length: 12 }, (_, index) => first.add({ days: 14 * index }));
+		const last = sundays.at(-1) as (typeof sundays)[number];
+		const worked = new Set(sundays.map(String));
+		const free = new Set(sundays.slice(0, -1).map((sunday) => sunday.add({ days: 4 }).toString()));
+		const dayAfterFree = new Set(
+			sundays.slice(0, -1).map((sunday) => sunday.add({ days: 5 }).toString()),
+		);
+		for (
+			let day = first.subtract({ days: 13 });
+			day.toString() < last.add({ days: 14 }).toString();
+			day = day.add({ days: 1 })
+		) {
+			const date = day.toString();
+			if (date === "2026-02-18" || free.has(date)) continue;
+			if (day.dayOfWeek === 7 && !worked.has(date)) continue;
+			const late = dayAfterFree.has(date);
+			await seed.work(org, worker, date, late ? "11:00" : "10:00", late ? 540 : 600);
+		}
+		const adjacency = async (window: typeof WINDOW) => {
+			const reads = { work: 0 };
+			const reader = drizzle({
+				client: db.$client,
+				schema: db._.fullSchema,
+				logger: {
+					logQuery: (query) => {
+						if (query.includes("sunday_rest_clock_in")) reads.work += 1;
+					},
+				},
+			}) as typeof db;
+			const findings = await scheduled(org, [worker], { window, reader });
+			const subjects = findings.map((f) => [f.statutoryKind, f.subjectKey, f.provisional]);
+			return { reads: reads.work, subjects };
+		};
+		const week = { start: "2026-03-01", endExclusive: "2026-03-02" };
+		const all = { start: "2026-03-01", endExclusive: "2026-08-03" };
+		// The last Sunday has the Thursday before it alone, so every one gives up the one after it.
+		const findings = [[ADJACENCY, "2026-03-01", false]];
+		expect(await adjacency(week)).toEqual({ reads: 2, subjects: findings });
+		expect((await adjacency(all)).subjects).toEqual(findings);
+		// Not worked: the first Sunday keeps the Thursday after it.
+		await admin.query(
+			"update work_period set deleted_at = now() where employee_id = $1 and start_time = $2",
+			[worker.employeeId, new Date(`${last}T08:00:00Z`)],
+		);
+		expect((await adjacency(week)).subjects).toEqual([]);
+		expect((await adjacency(all)).subjects).toEqual([]);
+	});
+
 	it("measures by the covering policy's rest period on the day, else the statute's", async () => {
 		const org = await fx.organization("a");
 		const hr = await fx.user("hr");
@@ -263,6 +320,56 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 			exempt: undefined,
 			later: 660,
 		});
+	});
+
+	it("measures everyone by their own policy where no baseline is in force, and nobody without one", async () => {
+		const org = await fx.organization("a");
+		const hr = await fx.user("hr");
+		const names = ["plain", "longer", "shorter", "disabled"] as const;
+		const who = {} as Record<(typeof names)[number], FixtureEmployee>;
+		for (const name of names) {
+			who[name] = await fx.employee(org, name);
+			await workWindow(org, who[name], ["2026-11-10"]);
+		}
+		// 10 hours lie after the 10th.
+		for (const [name, minRestPeriodMinutes, regulationEnabled] of [
+			["longer", 720, true],
+			["shorter", 600, true],
+			["disabled", 720, false],
+		] as const) {
+			await rest.policy(org, hr, who[name], [
+				{ from: "1970-01-01", arrangement: null, minRestPeriodMinutes, regulationEnabled },
+			]);
+		}
+		const judgedBy = async (reader: typeof db) =>
+			(await scheduled(org, Object.values(who), { reader })).map((finding) => [
+				finding.employeeId,
+				finding.summary.limit?.value,
+			]);
+		const expected = [[who.longer.employeeId, 720]];
+		const rolledBack = new Error("rolled back");
+		await expect(
+			db.transaction(async (tx) => {
+				// Baseline rows are kept by a trigger; nobody else sees this transaction without them.
+				await tx.execute(sql`set local session_replication_role = replica`);
+				await tx
+					.delete(statutoryThreshold)
+					.where(eq(statutoryThreshold.thresholdKey, "de_arbzg_min_daily_rest_minutes"));
+				expect(await judgedBy(tx as unknown as typeof db)).toEqual(expected);
+				// One policy length alone for the whole organization is no baseline either.
+				await tx
+					.update(workPolicyRegulation)
+					.set({ minRestPeriodMinutes: 720 })
+					.where(eq(workPolicyRegulation.minRestPeriodMinutes, 600));
+				expect(new Map((await judgedBy(tx as unknown as typeof db)) as [string, number][])).toEqual(
+					new Map([
+						[who.longer.employeeId, 720],
+						[who.shorter.employeeId, 720],
+					]),
+				);
+				throw rolledBack;
+			}),
+		).rejects.toBe(rolledBack);
 	});
 
 	it("documents the technical or organizational reason for that finding alone, until the day or its rest changes", async () => {

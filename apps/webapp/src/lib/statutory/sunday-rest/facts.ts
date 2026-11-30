@@ -14,6 +14,7 @@ import {
 	isNull,
 	lt,
 	lte,
+	max,
 	min,
 	ne,
 	notInArray,
@@ -66,7 +67,7 @@ export interface SundayRestFacts {
 	readonly shiftsByEmployee: ReadonlyMap<string, readonly SundayRestPlannedShift[]>;
 	/**
 	 * The employee's assigned statutory public holidays (`YYYY-MM-DD`), never company holidays, from
-	 * `holidaysFrom` on.
+	 * `holidaysFrom` to `holidaysUntil`.
 	 */
 	readonly publicHolidaysByEmployee: ReadonlyMap<string, ReadonlySet<string>>;
 	/** Days (`YYYY-MM-DD`) of any approved absence, full or partial: never replacement days. */
@@ -110,8 +111,9 @@ export async function loadSundayRestFacts(
 		 * the employee's public holidays.
 		 */
 		readonly contractDates: readonly string[];
-		/** The first day whose public holidays are read; `from` when left out. */
+		/** The days whose public holidays are read, `[holidaysFrom, holidaysUntil)`. */
 		readonly holidaysFrom?: string;
+		readonly holidaysUntil?: string;
 		readonly shiftStatuses: readonly SundayRestShiftStatus[];
 		readonly replacesShiftId?: string | null;
 		readonly excludedShiftIds?: readonly string[];
@@ -142,7 +144,7 @@ export async function loadSundayRestFacts(
 		organizationId: input.organizationId,
 		employeeIds,
 		from: input.holidaysFrom ?? input.from,
-		until: input.until,
+		until: input.holidaysUntil ?? input.until,
 		publicOnly: true,
 	});
 	// The judged Sundays, and the public holidays: a worked holiday is judged on its own day.
@@ -393,6 +395,36 @@ export async function loadFirstRecordedWorkDays(
 						] as const,
 					]
 				: [],
+		),
+	);
+}
+
+/** The date of each employee's last assigned shift of `shiftStatuses`; none has no entry. */
+export async function loadLastPlannedDays(
+	db: SundayRestReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly employeeIds: readonly string[];
+		readonly shiftStatuses: readonly SundayRestShiftStatus[];
+	},
+): Promise<Map<string, PlainDate>> {
+	if (input.employeeIds.length === 0 || input.shiftStatuses.length === 0) return new Map();
+	const rows = await db
+		.select({ employeeId: shift.employeeId, last: max(shift.date) })
+		.from(shift)
+		.where(
+			and(
+				eq(shift.organizationId, input.organizationId),
+				inArray(shift.employeeId, canonicalIds(input.employeeIds)),
+				inArray(shift.status, [...new Set(input.shiftStatuses)].sort()),
+			),
+		)
+		.groupBy(shift.employeeId)
+		.orderBy(asc(shift.employeeId));
+	return new Map(
+		rows.flatMap(({ employeeId, last }) =>
+			employeeId && last ? [[employeeId, shiftCalendarDate(last, input.timezone)] as const] : [],
 		),
 	);
 }

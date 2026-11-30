@@ -537,7 +537,8 @@ recorded work. The longest window is each employee's own: an arrangement's count
 a holiday whose window reaches the judged days, and employees are read in groups within a doubling of
 it, so nobody is read further back for someone else's arrangement or for one that ended. A worked day
 whose window ends later never
-takes a day from one whose window ends earlier, so two windows ahead are enough. The review inbox judges replacement days over its horizon only: the 31 March grace is for
+takes a day from one whose window ends earlier, so two windows ahead are enough for the replacement day
+(the rest beside it is read further ahead where it needs to be). The review inbox judges replacement days over its horizon only: the 31 March grace is for
 the annual finding, and a replacement finding leaves the inbox a week after its window closed.
 A § 12 collective arrangement may set its own holiday window, or owe no holiday replacement day.
 _Avoid_: day off in lieu (time off, not a free Werktag), counting an approved absence or a public
@@ -551,8 +552,9 @@ never add up with hours after (7 before and 8 after are no 11). The length is th
 the adult ArbZG regulation covering the employee on that day (`adultArbzgRegulationOn`, so none with
 regulations disabled or `executive_exempt`), else the platform baseline
 `de_arbzg_min_daily_rest_minutes` (660) in force on it; § 5 Abs. 2 and § 7 deviations are what the policy
-sets. The hours beside it may be any time without work: a free Sunday, a public holiday, an absence or
-another replacement day all hold the rest. A day starts and ends at the organization's local midnight,
+sets. An employee with neither on a day needs no rest beside it, so nothing is reported for it: another
+employee's policy is never their length. The hours beside it may be any time without work: a free Sunday,
+a public holiday, an absence or another replacement day all hold the rest. A day starts and ends at the organization's local midnight,
 so a DST change counts as the hours that passed; beside work recorded with an offset the organization
 does not have then, at midnight of that offset. Recorded work, plans and a running clock-in end the rest
 as they make a day worked (see **Worked day**): nothing counts twice, and a plan nobody worked never
@@ -560,17 +562,24 @@ does. A side on a day no roster covers is **open**, unless work already known th
 A worked Sunday or holiday that is replaced but can have no replacement day with adjacent rest is the
 finding `arbzg_replacement_rest_adjacency` (subject the worked date, so it stays the same finding when
 days are matched otherwise). _Which_ free day a worked day is matched to is arbitrary (nobody designates
-replacement days in Z8), so the finding never rests on that day: `adjacency.ts` runs the same matching
-once more, over the same worked days and windows but the free days with adjacent rest alone. Whoever has
-a day there can be given a replacement day with rest (and has one: fewer days never match more), as many
-worked days as possible have, each its own; an employee with any such allocation has no finding. As with
-a missing day, where there are too few the one whose window ends later is named, so the number of
-findings is exact and which of the competing worked days carries one follows that order. It settles and
-reads back by its own `outcomeSettled` like the replacement itself, so it never needs the exact matched
-day, and a roster where no day has rest settles at once.
+replacement days in Z8), so the finding never rests on that day. It is judged over every allocation
+(`adjacency.ts`, `rest-allocation.ts`) that gives each replaced worked day a day of its own first: the same
+worked days as the replacement matching, so a missing finding and this one always agree. Among those, the
+ones that give as many of them as possible a day with adjacent rest count, and among those the ones that
+give it to the worked day whose window ends first, then the next. So a worked day goes without where
+another one could not be replaced otherwise (the 8th has a free day without rest and shares the only one
+with rest with the 15th, which has no other: the 8th is named), the number of findings is exact, and an
+employee with any allocation that leaves everyone rest has none.
+Unlike a replacement day, the rest can therefore depend on worked days whose window ends later, and theirs
+on later ones. An outcome is settled when it is certain from the days read: the worked day keeps a day with
+rest however the others are allocated, has none at all, or every worked day it depends on is read.
+Employees with one that is not are read again twice as far back, ahead, or both, at the latest from their
+first recorded work to their last planned work. A day with rest to spare, or days without rest to spare
+for whoever goes without, end the dependence; a roster where no day has rest settles at once.
 **Definite** when days without a roster can change nothing (tier `exceeded`), else **provisional**
-(`warning`): an open side, or a day without a roster that could be free with rest; `evidence` then ends
-at the first such day, which may be the neighbour of a free one. Both are a `warning`: technical or
+(`warning`): an open side, or a day without a roster that could be free with rest, or free without and so
+decide whose rest another worked day's replacement costs; `evidence` then ends at the first such day, which
+may be a neighbour of a free one that the rest needed would overlap. Both are a `warning`: technical or
 organizational reasons may allow it, and Z8 knows them only once documented. A worked day whose
 replacement is itself missing or provisional has that finding only.
 The acknowledgement (`arbzg_sunday_rest_review` on this finding kind) records the employer's technical or
