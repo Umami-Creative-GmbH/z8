@@ -44,8 +44,8 @@ import {
 	isSundayHolidayExceptionFinding,
 	loadSundayHolidayAcknowledgements,
 	MATERNITY_SUNDAY_HOLIDAY_EXCEPTION,
-	sundayHolidayExceptionOf,
 } from "./sunday-holiday-exception";
+import { shiftToAcknowledge } from "./sunday-holiday-work";
 import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
@@ -144,7 +144,7 @@ export async function listSundayHolidayExceptions(
 		const items = findings.flatMap((finding): SundayHolidayExceptionItem[] => {
 			const status = finding.acknowledgement?.status ?? "none";
 			if (status === "current" && !input.includeAcknowledged) return [];
-			const covering = sundayHolidayExceptionOf(finding, records);
+			const documenting = new Set(finding.acknowledgement?.recordIds);
 			const work = forbiddenWorkOf(finding);
 			return [
 				{
@@ -164,14 +164,14 @@ export async function listSundayHolidayExceptions(
 						.filter(
 							(record) =>
 								record.employeeId === finding.employeeId &&
-								record.subjectKey === finding.subjectKey,
+								(record.subjectKey === finding.subjectKey || documenting.has(record.id)),
 						)
 						.map((record) => ({
 							id: record.id,
 							acknowledgedAt: record.acknowledgedAt,
 							acknowledgedByName: actorName(record.acknowledgedBy),
 							arbzgGround: arbzgGroundOf(record),
-							covers: record.id === covering?.id,
+							covers: status === "current" && documenting.has(record.id),
 						})),
 				},
 			];
@@ -244,6 +244,7 @@ export async function acknowledgeSundayHolidayException(
 					"The week of the work has no work-free substitute day",
 				);
 			}
+			const shift = shiftToAcknowledge(finding);
 			const known = await loadSundayHolidayAcknowledgements(tx, {
 				organizationId,
 				employeeIds: [employeeId],
@@ -259,6 +260,7 @@ export async function acknowledgeSundayHolidayException(
 					loneWorkRiskRuledOut: true,
 					arbzgGround,
 					workDay: finding.periodStart,
+					...(shift ? { shift } : {}),
 				},
 				// Another ground is another acknowledgement.
 				revision: arbzgGround,

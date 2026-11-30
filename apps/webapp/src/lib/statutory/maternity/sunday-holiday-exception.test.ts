@@ -134,4 +134,91 @@ describe("the Sunday and public-holiday exception", () => {
 			["shift:4", "none", false],
 		]);
 	});
+
+	describe("of recorded work that belongs to another shift, or to none, since", () => {
+		const THURSDAY = "2027-03-04";
+		const planned = (id: string, from: string, to: string) => ({
+			ref: `shift:${id}`,
+			start: at(`${THURSDAY}T${from}`),
+			end: at(`${THURSDAY}T${to}`),
+		});
+		const recorded = (
+			id: string,
+			from: string,
+			to: string,
+			plannedShift?: ReturnType<typeof planned>,
+		) => ({
+			...planned(id, from, to),
+			ref: `work:${id}`,
+			workMinutes: 60,
+			recorded: true,
+			plannedShift,
+		});
+		const rest = [1, 2, 3, 5].map((day) => shift(day, true));
+		const judged = { start: THURSDAY, endExclusive: "2027-03-05" };
+		const thursday = (...pieces: Parameters<typeof judgeWork>[0]) =>
+			judgeWork([...rest, ...pieces], judged, [THURSDAY]);
+		const x = planned("x", "09:00", "17:00");
+		const acknowledgedOf = (
+			[{ finding: given }]: ReturnType<typeof judgeWork>,
+			acked: typeof x | null,
+		) =>
+			acknowledged({
+				subjectKey: given.subjectKey,
+				inputFingerprint: given.inputFingerprint,
+				metadata: acked
+					? { shift: { start: acked.start.toString(), end: acked.end.toString() } }
+					: {},
+			});
+		const ofShift = acknowledgedOf(thursday({ ...x, workMinutes: 480, recorded: false }), x);
+		const y = planned("y", "08:30", "16:30");
+
+		it("covers the work of the shift it was given for", () => {
+			const parts = (by?: typeof x) => [
+				recorded("a", "09:00", "12:00", by),
+				recorded("b", "13:00", "17:00", by),
+			];
+			expect(states(thursday(...parts()), [ofShift])).toEqual([
+				["work:a", "current", false],
+				["work:b", "current", false],
+			]);
+			expect(states(thursday(...parts(y)), [ofShift])).toEqual([["shift:y", "current", false]]);
+			// Another time than it was given for.
+			expect(states(thursday(recorded("a", "08:00", "12:00")), [ofShift])[0][1]).not.toBe(
+				"current",
+			);
+			expect(states(thursday(recorded("a", "09:00", "18:00", y)), [ofShift])[0][1]).not.toBe(
+				"current",
+			);
+		});
+
+		it("covers work recorded without a shift that a shift was saved over", () => {
+			const a = recorded("a", "09:00", "12:00");
+			const ofWork = acknowledgedOf(thursday(a), null);
+			expect(states(thursday({ ...a, plannedShift: y }), [ofWork])).toEqual([
+				["shift:y", "current", false],
+			]);
+			const b = recorded("b", "13:00", "14:00", y);
+			expect(states(thursday({ ...a, plannedShift: y }, b), [ofWork])).toEqual([
+				["shift:y", "stale", false],
+			]);
+			// Its part stays protected.
+			const lost = judgeWork(
+				[...rest, { ...a, plannedShift: y }, b, shift(6)],
+				{ start: "2027-03-06", endExclusive: "2027-03-07" },
+				[THURSDAY],
+			);
+			expect(states(lost, [ofWork])).toEqual([["shift:y", "stale", true]]);
+			expect(states(thursday({ ...a, end: at(`${THURSDAY}T13:00`) }), [ofWork])[0][1]).toBe(
+				"stale",
+			);
+		});
+
+		it("covers no planned work", () => {
+			for (const ahead of [{}, { inProgress: true }]) {
+				const other = { ...planned("z", "09:00", "17:00"), workMinutes: 480, recorded: false };
+				expect(states(thursday({ ...other, ...ahead }), [ofShift])[0][1]).toBe("none");
+			}
+		});
+	});
 });

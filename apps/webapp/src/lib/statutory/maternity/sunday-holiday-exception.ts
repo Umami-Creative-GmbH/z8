@@ -6,6 +6,9 @@
  * An acknowledgement covers the finding it was given for, by its input fingerprint, like every
  * statutory acknowledgement. The substitute day is judged each time (`sunday-holiday-work.ts`): while it
  * is missing the acknowledgement documents nothing, as a stale one, and it applies again with the day.
+ *
+ * Recorded work belongs to the shift it matches now, which may be deleted, edited away, or saved over it
+ * later, and with it changes the finding's subject. What was acknowledged for that work goes with it.
  */
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { StatutoryAcknowledgementKind } from "../acknowledgement-kinds";
@@ -31,50 +34,74 @@ const sameSubject = (record: StatutoryAcknowledgementRecord, finding: StatutoryF
 	record.findingKind === finding.kind &&
 	record.subjectKey === finding.subjectKey;
 
-/** The acknowledgement given for a finding as it is, whether or not its week has a substitute day. */
-export const sundayHolidayAcknowledgementOf = (
-	finding: StatutoryFinding,
+interface Documentation {
+	/** All of the work, whether or not its week has a substitute day. */
+	readonly whole: boolean;
+	/** Newest first. */
+	readonly records: readonly StatutoryAcknowledgementRecord[];
+}
+
+/**
+ * The acknowledgements that document a finding as it is, or the recorded work of it that belonged to
+ * another shift, or to none, when they were given (`documentedBy`), of each work the newest.
+ */
+function documentationOf(
+	{ finding, recordedWork, documentedBy }: SundayHolidayWork,
 	records: readonly StatutoryAcknowledgementRecord[],
-): StatutoryAcknowledgementRecord | undefined =>
-	records.find(
+): Documentation {
+	const own = records.find(
 		(record) =>
 			sameSubject(record, finding) && record.inputFingerprint === finding.inputFingerprint,
 	);
-
-/** The acknowledgement that covers a finding. */
-export const sundayHolidayExceptionOf = (
-	finding: StatutoryFinding,
-	records: readonly StatutoryAcknowledgementRecord[],
-): StatutoryAcknowledgementRecord | undefined =>
-	finding.exceptionUnavailable ? undefined : sundayHolidayAcknowledgementOf(finding, records);
+	if (own) return { whole: true, records: [own] };
+	const documented = new Set<string>();
+	const documenting = records.filter((record) => {
+		const added = documentedBy(record).filter((ref) => !documented.has(ref));
+		for (const ref of added) documented.add(ref);
+		return added.length > 0;
+	});
+	return {
+		whole: recordedWork?.every((ref) => documented.has(ref)) ?? false,
+		records: documenting,
+	};
+}
 
 /**
  * The findings with the state of their acknowledgements (`records`, newest first). Work outside the
  * judged days is reported only where its week takes the exception from it. There the planned work of
- * the week blocks publication too: it is what takes the substitute day, also of work already done.
- * Restricted readers are told so on that planned work (`onTakingWork`); the work reported for its week
+ * the week blocks publication too: it is what takes the substitute day, also of work already done
+ * (`blocksForSubstituteDayAlone`). Restricted readers are told so on that planned work (`onTakingWork`); the work reported for its week
  * alone is withheld from them, as nothing tells of it without an acknowledgement.
  */
 export function coveredSundayHolidayFindings(
 	work: readonly SundayHolidayWork[],
 	records: readonly StatutoryAcknowledgementRecord[],
 ): StatutoryFinding[] {
-	return work.flatMap(({ finding, onlyThroughItsWeek, substituteDayTakenBy }) => {
-		const covering = sundayHolidayExceptionOf(finding, records);
-		const lost = !covering && !!sundayHolidayAcknowledgementOf(finding, records);
+	return work.flatMap((found) => {
+		const { finding, onlyThroughItsWeek, substituteDayTakenBy } = found;
+		const documentation = documentationOf(found, records);
+		const covered = documentation.whole && !finding.exceptionUnavailable;
+		// Of work documented in part, that part keeps its substitute day.
+		const lost = documentation.records.length > 0 && (finding.exceptionUnavailable ?? false);
 		if (onlyThroughItsWeek && !lost) return [];
-		const latest = covering ?? records.find((record) => sameSubject(record, finding));
+		const taken = lost && substituteDayTakenBy.length > 0;
+		const latest =
+			(covered ? documentation.records[0] : undefined) ??
+			records.find((record) => sameSubject(record, finding)) ??
+			documentation.records[0];
 		return [
 			{
 				...finding,
-				blocksPublication: finding.blocksPublication || (lost && substituteDayTakenBy.length > 0),
+				blocksPublication: finding.blocksPublication || taken,
+				...(taken && !finding.blocksPublication ? { blocksForSubstituteDayAlone: true } : {}),
 				...(lost ? { substituteDayTakenBy } : {}),
 				...(onlyThroughItsWeek ? { subjectWithheld: true } : {}),
 				acknowledgement: {
-					status: covering ? ("current" as const) : latest ? ("stale" as const) : ("none" as const),
+					status: covered ? ("current" as const) : latest ? ("stale" as const) : ("none" as const),
 					acknowledgedAt: latest?.acknowledgedAt ?? null,
 					acknowledgedBy: latest?.acknowledgedBy ?? null,
 					reason: latest?.reason ?? null,
+					recordIds: documentation.records.map(({ id }) => id),
 				},
 			},
 		];

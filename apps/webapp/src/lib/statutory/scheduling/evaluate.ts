@@ -162,9 +162,9 @@ export async function evaluateStatutoryScheduleWindow(
 	const evaluated = (await evaluateStatutoryFindings(db, request, contributors)).filter(
 		(finding) => !isLiftedWorkRestriction(finding),
 	);
-	// Work outside the window that loses its exception is told on the window's planned work (#2120).
+	// Work outside the window, or done, that loses its exception is told on the window's planned work (#2120).
 	const toldElsewhere = evaluated
-		.filter((finding) => finding.subjectWithheld)
+		.filter((finding) => finding.subjectWithheld || finding.blocksForSubstituteDayAlone)
 		.flatMap((finding) =>
 			onTakingWork(
 				finding,
@@ -173,10 +173,17 @@ export async function evaluateStatutoryScheduleWindow(
 					request.window.start < workDays.endExclusive,
 			),
 		)
-		.filter((finding) => !finding.subjectWithheld);
+		.filter((finding) => !finding.subjectWithheld && !finding.blocksForSubstituteDayAlone);
 	const told = new Set<string>();
 	for (const finding of [
-		...evaluated.filter((candidate) => !candidate.subjectWithheld),
+		...evaluated
+			.filter((candidate) => !candidate.subjectWithheld)
+			// As without an acknowledgement, which a block on work already done would tell.
+			.map((candidate) =>
+				candidate.blocksForSubstituteDayAlone
+					? { ...candidate, blocksPublication: false }
+					: candidate,
+			),
 		...toldElsewhere,
 	]) {
 		const projected = toStatutoryComplianceFinding(finding);

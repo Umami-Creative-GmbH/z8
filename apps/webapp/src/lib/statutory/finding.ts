@@ -61,6 +61,8 @@ export interface StatutoryFindingAcknowledgement {
 	readonly acknowledgedBy?: string | null;
 	/** Admin-only (dropped by redaction). */
 	readonly reason?: string | null;
+	/** Admin-only (dropped by redaction): what documents the finding, where its subject does not tell (#2120). */
+	readonly recordIds?: readonly string[];
 }
 
 export interface StatutoryFinding<Kind extends string = string> {
@@ -111,6 +113,11 @@ export interface StatutoryFinding<Kind extends string = string> {
 		readonly subjectKey: string;
 		readonly workDays: { readonly start: string; readonly endExclusive: string };
 	}[];
+	/**
+	 * True where only that loss makes it block: the work itself would not (#2120, it is done). Restricted
+	 * readers are told the work as without an acknowledgement, and the block on what takes the day.
+	 */
+	readonly blocksForSubstituteDayAlone?: boolean;
 	/**
 	 * True where a finding is reported for that loss alone, outside its own days (#2120): it would not be
 	 * without an acknowledgement, so its subject and days are for org admins only.

@@ -102,6 +102,10 @@ export function workBySubject(
 	return subjects;
 }
 
+/** The shift work belongs to, or that is the work; null: work without one. */
+export const shiftOfWork = (first: YouthWorkInterval): WorkSpan | null =>
+	first.plannedShift ?? (first.recorded || first.inProgress ? null : first);
+
 /**
  * What an acknowledgement of forbidden work depends on (as for a youth sector exception). Of a shift:
  * its exact times, its forbidden time, and how much forbidden work lies outside it, in started quarters
@@ -113,7 +117,7 @@ export function exceptionInputsOf(
 	spans: readonly WorkSpan[],
 	forbiddenSpans: (span: WorkSpan) => readonly WorkSpan[],
 ) {
-	const shift = first.plannedShift ?? (first.recorded || first.inProgress ? null : first);
+	const shift = shiftOfWork(first);
 	if (!shift) return { start: first.start, covered: toStep(coveredMinutes(spans)) };
 	const inside = spans.flatMap((span) => overlap(span, shift));
 	return {

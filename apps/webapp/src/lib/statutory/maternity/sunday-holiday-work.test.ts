@@ -84,6 +84,8 @@ describe("Sundays and public holidays", () => {
 				}),
 				onlyThroughItsWeek: false,
 				substituteDayTakenBy: [],
+				recordedWork: null,
+				documentedBy: expect.any(Function),
 			},
 		]);
 	});
@@ -250,8 +252,20 @@ describe("the substitute day of the week", () => {
 		const full = march(1, 2, 3, 4, 5, 6, 7);
 		const found = [["shift:2027-03-07", true]];
 		expect(onlyOn("2027-03-03", full)).toEqual(found);
-		// The rest before Monday.
-		expect(onlyOn("2027-02-28", full)).toEqual(found);
+		// Monday is worked: the Sunday before it takes nothing.
+		expect(onlyOn("2027-02-28", [dayShift("2027-02-28", "14:00", "23:00"), ...full])).toEqual([
+			["shift:2027-02-28", false],
+		]);
+		// The rest before a free Monday.
+		const late = dayShift("2027-02-28", "14:00", "23:00");
+		const freeMonday = march(2, 3, 4, 5, 6, 7);
+		expect(onlyOn("2027-02-28", [late, ...freeMonday])).toEqual([
+			["shift:2027-02-28", false],
+			["shift:2027-03-07", true],
+		]);
+		expect(onlyOn("2027-02-28", [dayShift("2027-02-28"), ...freeMonday])).toEqual([
+			["shift:2027-02-28", false],
+		]);
 		expect(onlyOn("2027-02-27", full)).toEqual([]);
 		expect(onlyOn("2027-03-08", full)).toEqual([]);
 		expect(onlyOn(SUNDAY, full)).toEqual([["shift:2027-03-07", false]]);
@@ -311,6 +325,16 @@ describe("planned, running and recorded work", () => {
 			],
 		]);
 		expect(taken({ recorded: true })).toEqual([[false, []]]);
+	});
+
+	it("blames the Sunday before the week only where its work keeps Monday from being the day", () => {
+		const blamed = (intervals: readonly YouthWorkInterval[]) =>
+			judge(intervals)
+				.find(({ finding: found }) => found.subjectKey === `shift:${SUNDAY}`)
+				?.substituteDayTakenBy.map(({ subjectKey }) => subjectKey);
+		const late = dayShift("2027-02-28", "14:00", "23:00");
+		expect(blamed([late, ...march(1, 2, 3, 4, 5, 6, 7)])).not.toContain("shift:2027-02-28");
+		expect(blamed([late, ...march(2, 3, 4, 5, 6, 7)])).toContain("shift:2027-02-28");
 	});
 
 	it("keeps the fingerprint while the shift is worked as planned, whatever the week holds", () => {

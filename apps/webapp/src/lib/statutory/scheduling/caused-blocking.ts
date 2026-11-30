@@ -56,6 +56,21 @@ function sameScope(prior: StatutoryFinding, finding: StatutoryFinding, scope: st
 	);
 }
 
+/**
+ * Whether work already done had no substitute day before the change either (#2120): its week tells, also
+ * when the change leaves the work to another shift, or to none, and so to another finding.
+ */
+const wasLostBefore = (before: readonly StatutoryFinding[], finding: StatutoryFinding) =>
+	(finding.blocksForSubstituteDayAlone ?? false) &&
+	before.some(
+		(prior) =>
+			prior.kind === finding.kind &&
+			prior.employeeId === finding.employeeId &&
+			prior.periodStart < finding.periodEnd &&
+			finding.periodStart < prior.periodEnd &&
+			(prior.exceptionUnavailable ?? false),
+	);
+
 const MILLISECONDS_PER_MINUTE = 60_000;
 
 /**
@@ -147,6 +162,7 @@ export function causedBlockingFindings<F extends StatutoryFinding>(
 	return after.filter((finding) => {
 		if (!finding.blocksPublication) return false;
 		if (finding.kind === MATERNITY_REST_KIND) return causedRests.has(finding.id);
+		if (wasLostBefore(before, finding)) return false;
 		const scope = breachScopeOf(finding);
 		const priors = before.filter((prior) => sameScope(prior, finding, scope));
 		if (priors.every((prior) => deepensBreachedLimit(prior, finding))) return true;

@@ -119,6 +119,7 @@ export function onTakingWork(
 		subjectKey,
 		workDays,
 		subjectWithheld: false,
+		blocksForSubstituteDayAlone: undefined,
 		substituteDayTakenBy: undefined,
 	}));
 }

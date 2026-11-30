@@ -607,9 +607,13 @@ Work is what the other limits count: recorded, running and planned, every draft 
 in the publish guards only drafts going live, at clock-out none. A publication or an edit that takes the substitute day from a published,
 acknowledged shift is refused, whatever day of the week it is about, as an edit that shortens the rest
 before that day is; also when the holiday was already worked on its shift and what is published is later work of its week.
-Work recorded without a shift, or in the time of a draft (whose plan alone the guards leave out), is protected likewise. What takes the day is refused and told, on every
+Work recorded without a shift, or in the time of a draft (whose plan alone the guards leave out), is protected likewise.
+An acknowledgement goes with the work recorded under it when the shift is deleted or edited away, or one is saved over the
+work: it covers exactly the work its fingerprint was given for (the acknowledged shift's times are kept with it, the
+shift's history is not, so work in the time of a shift changed before it was worked counts as well). Planned work is covered by
+its own fingerprint alone. What takes the day is refused and told, on every
 restricted surface, as a conflict of the planned work that takes it (in the findings list, of the planned work of
-the window), never of the acknowledged work: outside the acknowledged work's own days nothing else would show
+the window), never of the acknowledged work, which blocks for them only as it would without an acknowledgement: outside the acknowledged work's own days nothing else would show
 that an acknowledgement exists. Work recorded anyway leaves the shift a finding; a week already without one does not
 lock its other shifts. Clock-out warns also where the closed work, beyond what was planned, takes the day of other acknowledged work.
 
@@ -688,7 +692,7 @@ whole or comes before it.
 the evening one; no table and no ending. `sunday-holiday-exception.ts` attaches its state: work outside the
 judged days is reported only where its week takes the exception from it, and then blocks while planned work
 takes part in that week. It names what takes the day (`substituteDayTakenBy`) and withholds the acknowledged
-work (`subjectWithheld`); `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
+work (`subjectWithheld`) or, of work done, its block (`blocksForSubstituteDayAlone`); `documentedBy` matches what is acknowledged to recorded work whatever shift it belongs to now; `onTakingWork` (`work-restriction.ts`) attributes it, and the projection of a withheld one is opaque.
 `exceptionUnavailable` on the finding tells `causedBlockingFindings` that a breach
 whose block was lifted is caused by the change. `sunday-holiday-exception-review.ts` lists and acknowledges.
 Queries on protection records, or on what only protected employees are read for, run in

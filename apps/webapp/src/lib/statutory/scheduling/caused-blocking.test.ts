@@ -143,6 +143,29 @@ describe("causedBlockingFindings", () => {
 				),
 			).toEqual([]);
 		});
+
+		it("is not caused by work already done being found on another shift, or none", () => {
+			const done = (subject: string, overrides: Partial<StatutoryFinding> = {}) =>
+				sunday({
+					id: `muschg_sunday_holiday_work:e1:${subject}`,
+					subjectKey: subject,
+					periodEnd: "2027-03-08",
+					exceptionUnavailable: true,
+					blocksForSubstituteDayAlone: true,
+					...overrides,
+				});
+			const rematched = done("work:a");
+			const before = { blocksPublication: false, blocksForSubstituteDayAlone: undefined };
+			expect(causedBlockingFindings([done("shift:x", before)], [rematched])).toEqual([]);
+			for (const other of [
+				{ exceptionUnavailable: false },
+				{ periodStart: "2027-03-14", periodEnd: "2027-03-15" },
+				{ employeeId: "e2" },
+			]) {
+				const prior = done("shift:x", { ...before, ...other });
+				expect(causedBlockingFindings([prior], [rematched])).toEqual([rematched]);
+			}
+		});
 	});
 
 	describe("a breach attributed by position", () => {

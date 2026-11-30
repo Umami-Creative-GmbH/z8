@@ -20,10 +20,14 @@ import {
 	compareInstants,
 	comparePlainDates,
 	earlierInstant,
+	type Instant,
 	laterInstant,
 	type PlainDate,
+	parseInstant,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
+import { workMatchesShift } from "@/lib/scheduling/shift-occasion";
+import type { StatutoryAcknowledgementRecord } from "../acknowledgements";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import type { YouthWorkInterval } from "../youth/jarbschg-rules";
@@ -32,6 +36,7 @@ import {
 	exceptionInputsOf,
 	localDaysOf,
 	overlap,
+	shiftOfWork,
 	type WorkSpan,
 	workBySubject,
 } from "./work-spans";
@@ -51,7 +56,16 @@ export interface SundayHolidayWork {
 	 * then be what takes it, also when the restricted work itself is done.
 	 */
 	readonly substituteDayTakenBy: NonNullable<StatutoryFinding["substituteDayTakenBy"]>;
+	/** The refs of its restricted work when all of it is recorded; else null. */
+	readonly recordedWork: readonly string[] | null;
+	/**
+	 * The refs of its recorded work an acknowledgement was given for, whatever shift the work belongs to
+	 * now: with the shift acknowledged, or without one, the fingerprint is the acknowledged one.
+	 */
+	readonly documentedBy: (record: StatutoryAcknowledgementRecord) => readonly string[];
 }
+
+type ExceptionRecord = Parameters<SundayHolidayWork["documentedBy"]>[0];
 
 interface SundayHolidayInput {
 	readonly organizationId: string;
@@ -143,6 +157,78 @@ function scheduledOn(
 	return [...taking.values()];
 }
 
+const fingerprintOf = (
+	input: SundayHolidayInput,
+	subjectKey: string,
+	pieces: Parameters<typeof exceptionInputsOf>[0],
+) =>
+	// The week is not in it: a substitute day lost, and one found again, are judged each time.
+	statutoryInputFingerprint({
+		kind: MATERNITY_SUNDAY_HOLIDAY_KIND,
+		employeeId: input.employeeId,
+		subjectKey,
+		...exceptionInputsOf(
+			pieces,
+			pieces.flatMap((piece) => restrictedSpans(input, piece)),
+			(span) => restrictedSpans(input, span),
+		),
+	});
+
+/** The times of the shift an acknowledgement was given for; null: for work without one. */
+function acknowledgedShiftOf(
+	record: ExceptionRecord,
+): { readonly start: Instant; readonly end: Instant } | null {
+	const { shift } = record.metadata;
+	if (typeof shift !== "object" || shift === null) return null;
+	const { start, end } = shift as { start?: unknown; end?: unknown };
+	return typeof start === "string" && typeof end === "string"
+		? { start: parseInstant(start), end: parseInstant(end) }
+		: null;
+}
+
+/**
+ * The recorded restricted work an acknowledgement was given for: that of its work, or that of the time of
+ * its shift, while the acknowledged fingerprint is still that of exactly this work in that shift.
+ */
+function recordedWorkDocumentedBy(
+	input: SundayHolidayInput,
+	recorded: readonly YouthWorkInterval[],
+	record: ExceptionRecord,
+): ReadonlySet<string> {
+	if (
+		record.employeeId !== input.employeeId ||
+		record.findingKind !== MATERNITY_SUNDAY_HOLIDAY_KIND
+	) {
+		return new Set();
+	}
+	const shift = acknowledgedShiftOf(record);
+	const distance = (piece: YouthWorkInterval, from: Instant) =>
+		Math.abs(piece.start.epochMilliseconds - from.epochMilliseconds);
+	const inItsTime = recorded.filter((piece) =>
+		shift ? workMatchesShift(shift, piece) : piece.ref === record.subjectKey,
+	);
+	// Less, where that fits, the work of another shift that starts nearer to it.
+	const nearest = inItsTime.filter(
+		(piece) =>
+			!shift ||
+			!piece.plannedShift ||
+			distance(piece, shift.start) <= distance(piece, piece.plannedShift.start),
+	);
+	for (const candidates of [inItsTime, nearest]) {
+		const [first, ...others] = candidates.map((piece) => ({
+			...piece,
+			plannedShift: shift ? { ref: record.subjectKey, ...shift } : undefined,
+		}));
+		if (
+			first &&
+			fingerprintOf(input, record.subjectKey, [first, ...others]) === record.inputFingerprint
+		) {
+			return new Set(candidates.map((piece) => piece.ref));
+		}
+	}
+	return new Set();
+}
+
 export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWork[] {
 	if (input.periods.length === 0) return [];
 	const { timezone } = input;
@@ -152,9 +238,19 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 	const isJudged = (day: PlainDate) =>
 		day.toString() >= input.judged.start && day.toString() < input.judged.endExclusive;
 
+	const recorded = input.intervals
+		.filter(
+			(piece) =>
+				piece.recorded &&
+				compareInstants(piece.end, piece.start) > 0 &&
+				restrictedSpans(input, piece).length > 0,
+		)
+		.toSorted((a, b) => compareInstants(a.start, b.start));
+
 	return [...workBySubject(input.intervals)].flatMap(
 		([subjectKey, pieces]): SundayHolidayWork[] => {
-			const spans = pieces.flatMap((piece) => restrictedSpans(input, piece));
+			const restricted = pieces.filter((piece) => restrictedSpans(input, piece).length > 0);
+			const spans = restricted.flatMap((piece) => restrictedSpans(input, piece));
 			if (spans.length === 0) return [];
 			const start = spans.map((span) => span.start).reduce(earlierInstant);
 			const end = spans.map((span) => span.end).reduce(laterInstant);
@@ -167,11 +263,16 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 			const weeksWithout = [...weeks.values()].filter(
 				(monday) => !daysOfWeek(monday).some((day) => isSubstituteDay(input, day, weekWork)),
 			);
-			// The day before too: its work decides the rest before a free Monday.
-			const daysTaken = weeksWithout.flatMap((monday) => [
-				monday.subtract({ days: 1 }),
-				...daysOfWeek(monday),
-			]);
+			// The day before too, where its work is what leaves a free Monday without the rest before it.
+			const daysTaken = weeksWithout.flatMap((monday) => {
+				const sunday = monday.subtract({ days: 1 });
+				const onSunday = spanOf(sunday, timezone);
+				const withoutSunday = weekWork.filter((piece) => overlap(piece, onSunday).length === 0);
+				return [
+					...(isSubstituteDay(input, monday, withoutSunday) ? [sunday] : []),
+					...daysOfWeek(monday),
+				];
+			});
 			const ownDaysJudged = pieces.some((piece) => localDaysOf(piece, timezone).some(isJudged));
 			if (!ownDaysJudged && !daysTaken.some(isJudged)) return [];
 
@@ -185,6 +286,7 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 				.filter((period) => period.startsOn < periodEnd && periodStart <= period.endsOn)
 				.map((period) => period.id);
 			const minutes = Math.ceil(coveredMinutes(spans));
+			const shift = shiftOfWork(pieces[0]);
 			const finding: SundayHolidayFinding = {
 				id: statutoryFindingId(MATERNITY_SUNDAY_HOLIDAY_KIND, input.employeeId, subjectKey),
 				organizationId: input.organizationId,
@@ -211,19 +313,16 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 						protectionRecordIds: recordIds.sort().join(","),
 						workStart: start.toString(),
 						workEnd: end.toString(),
+						// What an acknowledgement is given for, beside the subject's id.
+						shiftStart: shift ? shift.start.toString() : null,
+						shiftEnd: shift ? shift.end.toString() : null,
 						weeksWithoutSubstituteDay: weeksWithout
 							.toSorted(comparePlainDates)
 							.map(String)
 							.join(","),
 					},
 				},
-				// The week is not in it: a substitute day lost, and one found again, are judged each time.
-				inputFingerprint: statutoryInputFingerprint({
-					kind: MATERNITY_SUNDAY_HOLIDAY_KIND,
-					employeeId: input.employeeId,
-					subjectKey,
-					...exceptionInputsOf(pieces, spans, (span) => restrictedSpans(input, span)),
-				}),
+				inputFingerprint: fingerprintOf(input, subjectKey, pieces),
 				acknowledgementKind: "maternity_sunday_holiday_exception",
 				blocksPublication: pieces.some((piece) => {
 					const ahead = stillScheduledOf(piece);
@@ -237,8 +336,25 @@ export function sundayHolidayWorkOf(input: SundayHolidayInput): SundayHolidayWor
 					finding,
 					onlyThroughItsWeek: !ownDaysJudged,
 					substituteDayTakenBy: scheduledOn(daysTaken, weekWork, timezone),
+					recordedWork: restricted.every((piece) => piece.recorded)
+						? restricted.map((piece) => piece.ref)
+						: null,
+					documentedBy: (record) => {
+						const documented = recordedWorkDocumentedBy(input, recorded, record);
+						return restricted.flatMap(({ ref }) => (documented.has(ref) ? [ref] : []));
+					},
 				},
 			];
 		},
 	);
+}
+
+/** What an acknowledgement of a finding keeps of its shift, for `documentedBy`; null: work without one. */
+export function shiftToAcknowledge(
+	finding: Pick<StatutoryFinding, "adminDetail">,
+): { readonly start: string; readonly end: string } | null {
+	const { shiftStart, shiftEnd } = finding.adminDetail?.facts ?? {};
+	return typeof shiftStart === "string" && typeof shiftEnd === "string"
+		? { start: shiftStart, end: shiftEnd }
+		: null;
 }
