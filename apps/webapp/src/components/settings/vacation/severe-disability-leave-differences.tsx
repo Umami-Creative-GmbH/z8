@@ -187,10 +187,7 @@ export function SevereDisabilityLeaveDifferences({
 									) : null}
 								</div>
 							) : (
-								<Badge
-									variant="outline"
-									className="border-amber-500/50 text-amber-700 dark:text-amber-400"
-								>
+								<Badge variant="outline" className="border-warning/40 bg-warning/10 text-warning">
 									{t("settings.vacation.severeDisabilityReview.pending", "Pending review")}
 								</Badge>
 							)}
