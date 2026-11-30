@@ -322,7 +322,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 	describe("migration 0367 (#2130)", () => {
 		const CHECK = "organization_statutory_preference_arbzg_deviation_check";
 
-		async function apply0366() {
+		async function apply0367() {
 			const migration = await readFile(
 				new URL("../../drizzle/0367_arbzg_section_7_deviation.sql", import.meta.url),
 				"utf8",
@@ -413,8 +413,8 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 					[organizationId],
 				);
 
-				await apply0366();
-				await apply0366();
+				await apply0367();
+				await apply0367();
 
 				expect(await deviation()).toEqual(before);
 				expect(await storedPreference(organizationId)).toEqual([
@@ -448,7 +448,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 					[organizationId],
 				);
 
-				await apply0366();
+				await apply0367();
 
 				expect(await deviation()).toEqual(before);
 				expect(await storedPreference(organizationId)).toEqual([
@@ -460,7 +460,7 @@ describe("installStatutoryFoundation (PostgreSQL)", () => {
 					},
 				]);
 			} finally {
-				await apply0366();
+				await apply0367();
 				await pool.query(`DELETE FROM organization WHERE id = $1`, [organizationId]);
 			}
 		});

@@ -391,7 +391,7 @@ export function ArbzgWorkingTimeReviewsSection({
 							"No week above the working-time average to review.",
 						)}
 					</div>
-				) : (
+				) : items.length > 0 ? (
 					<ul className="space-y-3">
 						{items.map((item) => (
 							<li
@@ -440,7 +440,7 @@ export function ArbzgWorkingTimeReviewsSection({
 							</li>
 						))}
 					</ul>
-				)}
+				) : null}
 			</CardContent>
 		</Card>
 	);
