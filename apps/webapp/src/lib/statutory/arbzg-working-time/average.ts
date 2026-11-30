@@ -110,14 +110,31 @@ export function arbzgWorkingTimeWindowOf(
 	};
 }
 
+/**
+ * An employee stint on the window's first day, and no gap before a later employee day: a rehired
+ * employee's history starts over, so a gap is insufficient history instead of an average over the
+ * few days around it. The days after a departure are no gap; they are neutral.
+ */
+function employmentCoversWindow(
+	days: ArbzgWorkingTimeInput["days"],
+	start: PlainDate,
+	end: PlainDate,
+): boolean {
+	if (!days.get(start.toString())?.employed) return false;
+	let departed = false;
+	for (let day = start; day.until(end).sign >= 0; day = day.add({ days: 1 })) {
+		if (!days.get(day.toString())?.employed) departed = true;
+		else if (departed) return false;
+	}
+	return true;
+}
+
 export function judgeArbzgWorkingTimeWindow(input: ArbzgWorkingTimeInput): ArbzgWorkingTimeResult {
 	const window = arbzgWorkingTimeWindowOf(input);
 	const start = parsePlainDate(window.windowStart);
 	const end = parsePlainDate(window.windowEnd);
 
-	// A week is judged only once the employment covers the whole window: an employee stint on its
-	// first day. Later gaps between stints are neutral days.
-	if (!input.days.get(window.windowStart)?.employed) {
+	if (!employmentCoversWindow(input.days, start, end)) {
 		return { ...window, status: "insufficient_history" };
 	}
 

@@ -213,6 +213,41 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		expect(evaluation?.findings).toEqual([]);
 	});
 
+	it("reports insufficient history for a rehire inside the window, but judges the week of a departure", async () => {
+		const org = await onCall.organization("rehire");
+		// Local midnight in Berlin: away from 7 September through 4 October; left after 26 November.
+		const rehired = await employee(org, "rehired");
+		await onCall.employmentPeriod(org, rehired, "2024-12-31T23:00:00Z", "2026-09-06T22:00:00Z");
+		await onCall.employmentPeriod(org, rehired, "2026-10-04T22:00:00Z");
+		const left = await employee(org, "left");
+		await onCall.employmentPeriod(org, left, "2024-12-31T23:00:00Z", "2026-11-26T23:00:00Z");
+		await tenHourWeekdays(org, left);
+		const away = (date: string) => date >= "2026-09-07" && date <= "2026-10-04";
+		await workOn(
+			org,
+			rehired,
+			datesOf("2026-06-01", "2026-11-29", MON_FRI).filter((date) => !away(date)),
+			"07:00",
+			"17:00",
+		);
+
+		const evaluations = await evaluateArbzgWorkingTime(db, {
+			organizationId: org.id,
+			employeeIds: [rehired.employeeId, left.employeeId],
+			weeks: { from: W48, toExclusive: "2026-11-30" },
+		});
+		const of = (id: string) => evaluations.find((evaluation) => evaluation.employeeId === id);
+
+		expect(of(rehired.employeeId)?.results).toEqual([
+			expect.objectContaining({ status: "insufficient_history", windowStart: "2026-06-15" }),
+		]);
+		expect(of(rehired.employeeId)?.findings).toEqual([]);
+		// 24 × 6 Werktage, less the Friday and Saturday after the departure.
+		expect(of(left.employeeId)?.results).toEqual([
+			expect.objectContaining({ status: "judged", eligibleDays: 142, exceeded: true }),
+		]);
+	});
+
 	it("counts a half day off without work as a Werktag and a full day off as neutral", async () => {
 		const org = await onCall.organization("f");
 		const halves = await employee(org, "halves");

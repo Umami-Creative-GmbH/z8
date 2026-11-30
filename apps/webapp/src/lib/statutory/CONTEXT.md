@@ -42,7 +42,9 @@ critical, never in warning tiers. A Werktag is Monday to Saturday, free Saturday
 assigned public holidays; work on Sundays and holidays still counts. Days outside an employee stint,
 outside the ArbZG (executive exempt, a minor) and approved full-day absences, work on them included,
 are neutral: in neither total; a half day off still counts as a Werktag, its work included. A week
-whose window starts before the employment is **insufficient history**, not judged. Otherwise a week
+whose window the employment does not cover is **insufficient history**, not judged: the window starts
+before the employment, or a gap between two employee stints (a rehire) lies inside it. The days after
+a departure are no gap but neutral. Otherwise a week
 whose window counts a day with recorded work the payroll credit rule cannot allocate (stored minutes
 that disagree with the interval) is **unresolvable records**, not judged either; a record on neutral
 days only does not block it, and the employee's other weeks and the rest of the roster are still

@@ -182,19 +182,42 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 		});
 	});
 
-	it("leaves days outside employment and outside the ArbZG out of both totals", () => {
+	it("leaves days after a departure and outside the ArbZG out of both totals", () => {
 		const result = judge(
 			window((date) => {
-				if (date.toString() >= "2026-09-07" && date.toString() <= "2026-09-13") {
-					return { employed: false, workedMinutes: 600 };
-				}
+				// Employment ended on Wednesday of the judged week: three Werktage are left out.
+				if (date.toString() >= "2026-11-26") return { employed: false, workedMinutes: 600 };
 				if (date.toString() >= "2026-09-14" && date.toString() <= "2026-09-20") {
 					return { arbzgApplies: false, workedMinutes: 600 };
 				}
 				return {};
 			}),
 		);
-		expect(result).toMatchObject({ workedMinutes: 0, eligibleDays: 132 });
+		expect(result).toMatchObject({ status: "judged", workedMinutes: 0, eligibleDays: 135 });
+	});
+
+	it("reports insufficient history when a gap between stints lies inside the window", () => {
+		for (const [from, to] of [
+			["2026-06-16", "2026-11-22"],
+			["2026-09-09", "2026-09-09"],
+			["2026-11-28", "2026-11-28"],
+		] as const) {
+			const result = judge(
+				window((date) => ({
+					employed: date.toString() < from || date.toString() > to,
+					workedMinutes: date.dayOfWeek <= 5 ? 600 : 0,
+				})),
+			);
+			expect(result).toMatchObject({ status: "insufficient_history" });
+		}
+	});
+
+	it("reports insufficient history for a gap even after unresolvable records", () => {
+		const days = window((date) => ({
+			...broken("2026-07-01")(date),
+			employed: date.toString() !== "2026-09-09",
+		}));
+		expect(judge(days)).toMatchObject({ status: "insufficient_history" });
 	});
 
 	it("reports insufficient history when employment began inside the window", () => {
@@ -239,15 +262,17 @@ describe("ArbZG working-time average (§ 3 ArbZG)", () => {
 	});
 
 	it("judges a window whose unresolvable records lie on neutral days only", () => {
-		for (const neutral of [
-			{ approvedAbsence: "full_day" },
-			{ arbzgApplies: false },
-			{ employed: false },
-		] as const) {
+		for (const neutral of [{ approvedAbsence: "full_day" }, { arbzgApplies: false }] as const) {
 			expect(judge(window(broken("2026-11-26", neutral)))).toMatchObject({
 				status: "judged",
 				eligibleDays: 143,
 			});
 		}
+		// The Saturday after a departure.
+		const departed = window((date) => ({
+			...broken("2026-11-28")(date),
+			employed: date.toString() < "2026-11-28",
+		}));
+		expect(judge(departed)).toMatchObject({ status: "judged", eligibleDays: 143 });
 	});
 });
