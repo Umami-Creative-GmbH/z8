@@ -490,6 +490,26 @@
         "unspecified": "Nicht festgelegt (20 Std./Woche gesetzliche Vorgabe)",
         "weeklyHours": "Vereinbarte Wochenstunden"
       },
+      "onCallFrame": {
+        "addSlot": "Zeitfenster hinzufügen",
+        "employeeHelp": "Die Tage und Stunden, in denen der Arbeitgeber diese Person zur Arbeit abrufen kann (§ 12 Abs. 3 TzBfG). Abrufe außerhalb davon brauchen das Einverständnis der Person.",
+        "employeeLegend": "Vom Arbeitgeber festgelegter Zeitrahmen für Abrufe (Referenztage und -stunden)",
+        "errors": {
+          "invalidSlot": "Zeiten als HH:MM eingeben, Beginn vor Ende, zwischen 00:00 und 24:00. Einen Zeitrahmen über Mitternacht in zwei Zeitfenster aufteilen.",
+          "overlap": "Zeitfenster am selben Wochentag dürfen sich nicht überschneiden. Aneinandergrenzende Zeitfenster sind erlaubt.",
+          "tooManySlots": "Ein Zeitrahmen kann höchstens {max} Zeitfenster haben."
+        },
+        "fixValidation": "Bitte den Zeitrahmen für Abrufe vor dem Speichern korrigieren.",
+        "from": "Von",
+        "notRecorded": "Nicht erfasst",
+        "removeSlot": "Zeitfenster {number} entfernen ({day})",
+        "summary": "Zeitrahmen für Abrufe: {frame} ({timezone})",
+        "templateHelp": "Wird in Abrufarbeits-Bedingungen übernommen, die aus dieser Vorlage entstehen. Danach behalten die Bedingungen der Person ihren eigenen Zeitrahmen.",
+        "templateLegend": "Standard-Zeitrahmen für Abrufe (Referenztage und -stunden)",
+        "timezone": "Zeiten in der Zeitzone der Organisation: {timezone}",
+        "until": "Bis",
+        "weekday": "Wochentag"
+      },
       "presenceOverride": {
         "exempt": "Von Vor-Ort-Pflicht befreit",
         "inherit": "Erben",

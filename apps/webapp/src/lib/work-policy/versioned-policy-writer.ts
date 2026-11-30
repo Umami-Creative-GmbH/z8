@@ -771,6 +771,7 @@ export async function retirePolicyReferencesInTx(
 				onCallHoursKind: term.onCallHoursKind,
 				onCallWeeklyMinutes: term.onCallWeeklyMinutes,
 				onCallDailyMinutes: term.onCallDailyMinutes,
+				onCallFrame: term.onCallFrame,
 				migratedLegacyTerms: term.migratedLegacyTerms,
 				hourlyRate: term.hourlyRate,
 				currency: term.currency,
@@ -886,6 +887,7 @@ export async function retirePolicyReferencesInTx(
 				defaultOnCallHoursKind: version.defaultOnCallHoursKind,
 				defaultOnCallWeeklyMinutes: version.defaultOnCallWeeklyMinutes,
 				defaultOnCallDailyMinutes: version.defaultOnCallDailyMinutes,
+				defaultOnCallFrame: version.defaultOnCallFrame,
 				createdBy: actorUserId,
 				createdAt: now,
 			})

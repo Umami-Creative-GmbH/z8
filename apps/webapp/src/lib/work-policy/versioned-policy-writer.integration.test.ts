@@ -12,6 +12,7 @@
  */
 
 import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool, PoolClient } from "pg";
@@ -139,6 +140,17 @@ describe("versioned work policy writers & serialized location archival (PostgreS
 			lockRetries: 5,
 			logger: { log: () => {}, warn: () => {}, error: () => {} },
 		});
+		// The writers under test read and copy whole `employee_employment_history` rows, so the
+		// parked sibling also needs the terms columns later migrations add to that table (#2132, #2129).
+		for (const migration of ["0365_on_call_frame.sql", "0367_arbzg_night_worker.sql"]) {
+			for (const statement of readFileSync(path.join(migrationsFolder, migration), "utf8").split(
+				"--> statement-breakpoint",
+			)) {
+				// Not the statutory baseline rows, which need a transaction-local setting.
+				if (/statutory_(threshold|baseline)/.test(statement)) continue;
+				await siblingPool.query(statement);
+			}
+		}
 	});
 
 	afterAll(async () => {

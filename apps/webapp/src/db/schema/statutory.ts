@@ -76,7 +76,7 @@ export const organizationStatutoryPreference = pgTable(
 			.default(1080)
 			.notNull(),
 		/**
-		 * § 7 ArbZG averaging deviation (#2130, migration 0367): the collective or works agreement and
+		 * § 7 ArbZG averaging deviation (#2130, migration 0368): the collective or works agreement and
 		 * its enabling clause, and the averaging windows it sets in whole weeks (1..52) for the standard
 		 * rule and for night workers. All three null: no deviation, the statutory baselines apply.
 		 */

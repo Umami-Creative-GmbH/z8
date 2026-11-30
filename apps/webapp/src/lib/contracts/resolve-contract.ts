@@ -26,6 +26,7 @@ import type {
 	ArbzgScope,
 	BalanceMode,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -42,6 +43,7 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { termsCalendarDate } from "@/lib/employment-history/terms-in-force";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
+import { canonicalOnCallFrame } from "@/lib/statutory/on-call/frame";
 import { resolveEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import type { ContractType } from "@/lib/validations/employee";
 import {
@@ -117,6 +119,8 @@ export interface EmploymentHistorySnapshot {
 	readonly onCallHoursKind: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes: number | null;
 	readonly onCallDailyMinutes: number | null;
+	/** Employer-defined on-call frame; `[]` = not recorded. Optional for hand-built snapshots. */
+	readonly onCallFrame?: OnCallFrame;
 	readonly migratedLegacyTerms: boolean;
 	readonly hourlyRate: number | null;
 	readonly currency: string;
@@ -766,6 +770,7 @@ export function employmentHistorySnapshotOf(
 		onCallHoursKind: row.onCallHoursKind,
 		onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 		onCallDailyMinutes: row.onCallDailyMinutes,
+		onCallFrame: canonicalOnCallFrame(row.onCallFrame),
 		migratedLegacyTerms: row.migratedLegacyTerms,
 		hourlyRate: row.hourlyRate,
 		currency: row.currency,
@@ -1148,6 +1153,7 @@ function buildOnCallTerms(terms: EmploymentHistorySnapshot | null): ResolvedOnCa
 		callInMinBandMinutes,
 		callInMaxBandMinutes,
 		dailyMinutes: terms.onCallDailyMinutes,
+		frame: canonicalOnCallFrame(terms.onCallFrame),
 		statutoryMinDailyMinutes: STATUTORY_ON_CALL_MIN_DAILY_MINUTES,
 	};
 }

@@ -21,6 +21,10 @@ import {
 	shortTermMonitorQueryKey,
 	shortTermReviewsQueryKey,
 } from "@/components/settings/contracts/short-term-query-keys";
+import {
+	onCallReviewsQueryKey,
+	onCallStatusQueryKey,
+} from "@/components/statutory/on-call/on-call-query-keys";
 import { queryKeys } from "@/lib/query";
 import type { EmployeeDetail } from "@/lib/query/use-employee";
 import { EmployeeDetailPageClient } from "./employee-detail-page-client";
@@ -780,12 +784,24 @@ describe("employee detail Minijob monitor refresh (#1989)", () => {
 			2027,
 		);
 		const shortTermReviewsKey = shortTermReviewsQueryKey(realEmployee.organizationId, false);
+		// The on-call status card in the same tab and the on-call reviews (#2133): recording a frame
+		// clears their notice.
+		const onCallStatusKey = onCallStatusQueryKey(
+			realEmployee.organizationId,
+			realEmployee.id,
+			"three_months",
+		);
+		const onCallReviewsKey = onCallReviewsQueryKey(realEmployee.organizationId);
+		const foreignOnCallKey = onCallReviewsQueryKey("another-organization");
+		queryClient.setQueryData(foreignOnCallKey, []);
 
 		for (const [name, mutate] of mutations) {
 			queryClient.setQueryData(monitorKey, { months: [] });
 			queryClient.setQueryData(reviewsKey, []);
 			queryClient.setQueryData(shortTermKey, { applies: true });
 			queryClient.setQueryData(shortTermReviewsKey, []);
+			queryClient.setQueryData(onCallStatusKey, { findings: [] });
+			queryClient.setQueryData(onCallReviewsKey, []);
 			await act(async () => {
 				await mutate();
 			});
@@ -796,9 +812,12 @@ describe("employee detail Minijob monitor refresh (#1989)", () => {
 					queryClient.getQueryState(reviewsKey)?.isInvalidated,
 					queryClient.getQueryState(shortTermKey)?.isInvalidated,
 					queryClient.getQueryState(shortTermReviewsKey)?.isInvalidated,
-				]).toEqual([name, true, true, true, true]),
+					queryClient.getQueryState(onCallStatusKey)?.isInvalidated,
+					queryClient.getQueryState(onCallReviewsKey)?.isInvalidated,
+				]).toEqual([name, true, true, true, true, true, true]),
 			);
 		}
+		expect(queryClient.getQueryState(foreignOnCallKey)?.isInvalidated).toBe(false);
 	});
 
 	it("refreshes the short-term monitor after a scoped manager assigns a work policy", async () => {

@@ -283,6 +283,9 @@
       },
       "onCall": {
         "nearBand": "Arbeit auf Abruf: Woche bei {used}, nähert sich der Obergrenze des Abrufrahmens von {limit}",
+        "outsideFrame": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Der Mitarbeiter darf diesen Abruf ablehnen; ein Einsatz setzt sein freiwilliges Einverständnis voraus (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Das freiwillige Einverständnis des Mitarbeiters ist erfasst (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Arbeit auf Abruf: Bei einem Abruf wie geplant darf der Mitarbeiter diese Schicht ablehnen: {duration} außerhalb des Zeitrahmens. Ein Einsatz würde sein freiwilliges Einverständnis voraussetzen (§ 12 Abs. 3 TzBfG)",
         "overBand": "Arbeit auf Abruf: Woche bei {used}, über dem Abrufrahmen von {limit}",
         "shortCall": "Arbeit auf Abruf: Abruf von {duration} liegt unter dem Mindestwert von {minimum}",
         "shortNotice": "{days, plural, one {Arbeit auf Abruf: # voller Tag Ankündigungsfrist, {required} erforderlich (§ 12 Abs. 3 TzBfG)} other {Arbeit auf Abruf: # volle Tage Ankündigungsfrist, {required} erforderlich (§ 12 Abs. 3 TzBfG)}}",

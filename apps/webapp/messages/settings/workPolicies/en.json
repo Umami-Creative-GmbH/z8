@@ -490,6 +490,26 @@
         "unspecified": "Unspecified (20h/week statutory default)",
         "weeklyHours": "Agreed weekly hours"
       },
+      "onCallFrame": {
+        "addSlot": "Add slot",
+        "employeeHelp": "The days and hours in which the employer may call this employee in (§ 12 Abs. 3 TzBfG). Calls outside it need the employee's agreement.",
+        "employeeLegend": "Employer-defined time frame for calls (reference days and hours)",
+        "errors": {
+          "invalidSlot": "Enter times as HH:MM with the start before the end, between 00:00 and 24:00. Split a frame that runs past midnight into two slots.",
+          "overlap": "Slots on the same weekday must not overlap. Slots that only touch are fine.",
+          "tooManySlots": "A time frame can have at most {max} slots."
+        },
+        "fixValidation": "Fix the on-call time frame before saving.",
+        "from": "From",
+        "notRecorded": "Not recorded",
+        "removeSlot": "Remove slot {number} ({day})",
+        "summary": "Time frame for calls: {frame} ({timezone})",
+        "templateHelp": "Copied into on-call terms created from this template. The employee's terms keep their own frame afterwards.",
+        "templateLegend": "Default time frame for calls (reference days and hours)",
+        "timezone": "Times in the organization timezone: {timezone}",
+        "until": "Until",
+        "weekday": "Weekday"
+      },
       "presenceOverride": {
         "exempt": "Exempt from on-site requirement",
         "inherit": "Inherit",

@@ -7,6 +7,7 @@ import {
 	foreignKey,
 	index,
 	integer,
+	jsonb,
 	numeric,
 	pgTable,
 	text,
@@ -23,6 +24,7 @@ import {
 	contractTemplateVersion,
 	type EmploymentProfile,
 	type EmploymentTermAgreementKind,
+	type OnCallFrame,
 	type OnCallHoursKind,
 	type PresenceOverride,
 	type ScheduleMode,
@@ -83,6 +85,14 @@ export const employeeEmploymentHistory = pgTable(
 		onCallHoursKind: text("on_call_hours_kind").$type<OnCallHoursKind>(),
 		onCallWeeklyMinutes: integer("on_call_weekly_minutes"),
 		onCallDailyMinutes: integer("on_call_daily_minutes"),
+		/**
+		 * Employer-defined § 12 Abs. 3 TzBfG on-call frame (reference days and hours) as weekly
+		 * organization-timezone slots; `[]` means "not recorded" (see `lib/statutory/on-call/frame`).
+		 */
+		onCallFrame: jsonb("on_call_frame")
+			.$type<OnCallFrame>()
+			.default(sql`'[]'::jsonb`)
+			.notNull(),
 		/** True on pre-migration confirmed rows preserved intact until admin opts into live inheritance. */
 		migratedLegacyTerms: boolean("migrated_legacy_terms").default(false).notNull(),
 		/** The hourly wage of hourly terms; fixed terms carry none. */
@@ -159,6 +169,10 @@ export const employeeEmploymentHistory = pgTable(
 		check(
 			"employee_employment_history_on_call_check",
 			sql`((("schedule_source" IS DISTINCT FROM 'on_call' AND "on_call_hours_kind" IS NULL AND "on_call_weekly_minutes" IS NULL AND "on_call_daily_minutes" IS NULL) OR ("schedule_source" = 'on_call' AND "on_call_hours_kind" IN ('exact', 'minimum', 'maximum', 'unspecified') AND (("on_call_hours_kind" = 'unspecified' AND "on_call_weekly_minutes" IS NULL) OR ("on_call_hours_kind" IN ('exact', 'minimum', 'maximum') AND "on_call_weekly_minutes" BETWEEN 1 AND 10080)) AND ("on_call_daily_minutes" IS NULL OR "on_call_daily_minutes" BETWEEN 1 AND 1440))) IS TRUE)`,
+		),
+		check(
+			"employee_employment_history_on_call_frame_check",
+			sql`"on_call_frame" IS NOT NULL AND z8_on_call_frame_is_valid("on_call_frame") AND ("schedule_source" IS NOT DISTINCT FROM 'on_call' OR "on_call_frame" = '[]'::jsonb)`,
 		),
 		check(
 			"employee_employment_history_date_range_check",

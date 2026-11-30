@@ -19,8 +19,8 @@ export async function installStatutoryFoundation(pool: Pick<Pool, "connect">): P
 		await client.query(migration);
 		for (const later of [
 			"0345_agricultural_short_term.sql",
-			"0365_arbzg_working_time_average.sql",
-			"0366_arbzg_night_worker.sql",
+			"0366_arbzg_working_time_average.sql",
+			"0367_arbzg_night_worker.sql",
 		]) {
 			await client.query(
 				await readFile(new URL(`../../drizzle/${later}`, import.meta.url), "utf8"),

@@ -2561,21 +2561,28 @@
       "idx": 365,
       "version": "7",
       "when": 1816358400000,
-      "tag": "0365_arbzg_working_time_average",
+      "tag": "0365_on_call_frame",
       "breakpoints": true
     },
     {
       "idx": 366,
       "version": "7",
       "when": 1816444800000,
-      "tag": "0366_arbzg_night_worker",
+      "tag": "0366_arbzg_working_time_average",
       "breakpoints": true
     },
     {
       "idx": 367,
       "version": "7",
       "when": 1816531200000,
-      "tag": "0367_arbzg_section_7_deviation",
+      "tag": "0367_arbzg_night_worker",
+      "breakpoints": true
+    },
+    {
+      "idx": 368,
+      "version": "7",
+      "when": 1816617600000,
+      "tag": "0368_arbzg_section_7_deviation",
       "breakpoints": true
     }
   ]

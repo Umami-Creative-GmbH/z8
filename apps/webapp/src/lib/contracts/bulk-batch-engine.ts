@@ -20,6 +20,7 @@ import type {
 	ContractChangeBatchOperationKind,
 	ContractChangeBatchStatus,
 	EmploymentProfile,
+	OnCallFrame,
 	OnCallHoursKind,
 	PresenceOverride,
 	ScheduleMode,
@@ -32,6 +33,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import type { createDepartureCommands } from "@/lib/employee-lifecycle/commands";
 import type { DepartureClockOutPort, LifecycleActor } from "@/lib/employee-lifecycle/types";
 import { createLogger } from "@/lib/logger";
+import { isOnCallFrameRecorded, onCallFramesEqual } from "@/lib/statutory/on-call/frame";
 import type { ContractType } from "@/lib/validations/employee";
 import { adoptContractDefaultInTx, commitContractChangeInTx } from "./commit-contract-change";
 import { type ContractWriteTx, parseIsoCalendarDate } from "./contract-validation";
@@ -95,6 +97,8 @@ export interface BulkTermsUpdateChanges {
 	readonly onCallHoursKind?: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes?: number | null;
 	readonly onCallDailyMinutes?: number | null;
+	/** Only template application sets a frame; CSV and bulk updates keep the recorded one. */
+	readonly onCallFrame?: OnCallFrame;
 	readonly changeReason?: string | null;
 }
 
@@ -575,6 +579,7 @@ interface PriorSparseOperationalState {
 	readonly onCallHoursKind: OnCallHoursKind | null;
 	readonly onCallWeeklyMinutes: number | null;
 	readonly onCallDailyMinutes: number | null;
+	readonly onCallFrame: OnCallFrame;
 	readonly contractType: ContractType;
 	readonly hourlyRate: number | null;
 	readonly currency: string;
@@ -655,6 +660,7 @@ async function loadPriorSparseStateInTx(
 		onCallHoursKind: resolved.onCallTerms?.hoursKind ?? null,
 		onCallWeeklyMinutes: resolved.onCallTerms?.weeklyMinutes ?? null,
 		onCallDailyMinutes: resolved.onCallTerms?.dailyMinutes ?? null,
+		onCallFrame: resolved.onCallTerms?.frame ?? [],
 		contractType: resolved.contractType,
 		hourlyRate: resolved.hourlyRate,
 		currency: resolved.currency,
@@ -684,7 +690,7 @@ function customDaysEqual(a: readonly CustomWorkDay[], b: readonly CustomWorkDay[
 	return true;
 }
 
-interface LoadedTemplateVersionSnapshot {
+export interface LoadedTemplateVersionSnapshot {
 	readonly id: string;
 	readonly workPolicyId: string | null;
 	readonly weeklyContractMinutes: number | null;
@@ -700,6 +706,7 @@ interface LoadedTemplateVersionSnapshot {
 	readonly defaultOnCallHoursKind: OnCallHoursKind | null;
 	readonly defaultOnCallWeeklyMinutes: number | null;
 	readonly defaultOnCallDailyMinutes: number | null;
+	readonly defaultOnCallFrame: OnCallFrame;
 	readonly defaultHourlyRate: number | null;
 	readonly defaultCurrency: string | null;
 	readonly customDays: readonly CustomWorkDay[];
@@ -752,6 +759,7 @@ async function loadTemplateVersionSnapshot(
 		defaultOnCallHoursKind: version.defaultOnCallHoursKind,
 		defaultOnCallWeeklyMinutes: version.defaultOnCallWeeklyMinutes,
 		defaultOnCallDailyMinutes: version.defaultOnCallDailyMinutes,
+		defaultOnCallFrame: version.defaultOnCallFrame,
 		defaultHourlyRate: version.defaultHourlyRate,
 		defaultCurrency: version.defaultCurrency,
 		customDays: days.map((d) => ({
@@ -1074,6 +1082,7 @@ async function executeSparseContractMutationInTx(
 	let nextOnCallHoursKind: OnCallHoursKind | null = null;
 	let nextOnCallWeeklyMinutes: number | null = null;
 	let nextOnCallDailyMinutes: number | null = null;
+	let nextOnCallFrame: OnCallFrame = [];
 	if (nextScheduleSource === "on_call") {
 		nextOnCallHoursKind =
 			c.onCallHoursKind !== undefined ? c.onCallHoursKind : prior.onCallHoursKind;
@@ -1081,10 +1090,12 @@ async function executeSparseContractMutationInTx(
 			c.onCallWeeklyMinutes !== undefined ? c.onCallWeeklyMinutes : prior.onCallWeeklyMinutes;
 		nextOnCallDailyMinutes =
 			c.onCallDailyMinutes !== undefined ? c.onCallDailyMinutes : prior.onCallDailyMinutes;
+		nextOnCallFrame = c.onCallFrame !== undefined ? c.onCallFrame : prior.onCallFrame;
 		if (
 			nextOnCallHoursKind !== prior.onCallHoursKind ||
 			nextOnCallWeeklyMinutes !== prior.onCallWeeklyMinutes ||
-			nextOnCallDailyMinutes !== prior.onCallDailyMinutes
+			nextOnCallDailyMinutes !== prior.onCallDailyMinutes ||
+			!onCallFramesEqual(nextOnCallFrame, prior.onCallFrame)
 		) {
 			appliedAnyChange = true;
 		}
@@ -1140,6 +1151,7 @@ async function executeSparseContractMutationInTx(
 		onCallHoursKind: nextOnCallHoursKind,
 		onCallWeeklyMinutes: nextOnCallWeeklyMinutes,
 		onCallDailyMinutes: nextOnCallDailyMinutes,
+		onCallFrame: nextOnCallFrame,
 		changeReason: c.changeReason ?? null,
 		sourceTemplateVersionId: input.sourceTemplateVersionId ?? null,
 		sourceBatchItemId: input.item.id,
@@ -1164,7 +1176,7 @@ async function executeSparseContractMutationInTx(
 	return { status: "completed", result: completedResult, alreadyTerminal: false };
 }
 
-function buildTemplateChanges(
+export function buildTemplateChanges(
 	templateVersion: LoadedTemplateVersionSnapshot,
 	changeReason: string | null,
 ): BulkTermsUpdateChanges {
@@ -1208,6 +1220,10 @@ function buildTemplateChanges(
 					onCallHoursKind: templateVersion.defaultOnCallHoursKind,
 					onCallWeeklyMinutes: templateVersion.defaultOnCallWeeklyMinutes,
 					onCallDailyMinutes: templateVersion.defaultOnCallDailyMinutes,
+					// Without a default frame the employee's recorded frame stays.
+					...(isOnCallFrameRecorded(templateVersion.defaultOnCallFrame)
+						? { onCallFrame: templateVersion.defaultOnCallFrame }
+						: {}),
 				}
 			: {}),
 		changeReason,

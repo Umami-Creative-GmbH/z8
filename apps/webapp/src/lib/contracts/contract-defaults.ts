@@ -1548,6 +1548,7 @@ export async function previewContractDefaultChange(
 			onCallHoursKind: row.onCallHoursKind,
 			onCallWeeklyMinutes: row.onCallWeeklyMinutes,
 			onCallDailyMinutes: row.onCallDailyMinutes,
+			onCallFrame: row.onCallFrame,
 			migratedLegacyTerms: row.migratedLegacyTerms,
 			hourlyRate: row.hourlyRate,
 			currency: row.currency,
