@@ -220,7 +220,9 @@ function explainFloorEmployment(
 		days: employment.days,
 	};
 	const bindings = new Set(employment.periods.map((period) => period.binding));
-	if (bindings.size > 1)
+	// A minimum that changes, or covers only part of the employment, is dated per period with its
+	// annual amount, and the result weighted over the employment.
+	if (bindings.size > 1 || !coversEmployment(employment))
 		return t(
 			"common.vacationAllowance.accrualFloorEmploymentPeriods",
 			"the minimum of the employment from {start} to {end}: {periods}",
@@ -251,6 +253,21 @@ function explainFloorEmployment(
 				"the policy's statutory minimum (§ 3 BUrlG) for the employment from {start} to {end}: {days} days",
 				params,
 			);
+}
+
+/** Whether an employment's German-designated periods cover every one of its dates. */
+function coversEmployment(employment: NonNullable<AccrualFloorBasis["employment"]>): boolean {
+	const { periods } = employment;
+	if (periods.length === 0) return false;
+	if (periods[0].startDate !== employment.startDate) return false;
+	if (periods.at(-1)?.endDate !== employment.endDate) return false;
+	return periods.every(
+		(period, index) =>
+			index === 0 ||
+			parsePlainDate(periods[index - 1].endDate)
+				.add({ days: 1 })
+				.toString() === period.startDate,
+	);
 }
 
 /**

@@ -700,6 +700,59 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			);
 		});
 
+		describe("a retained employment only partly German-designated", () => {
+			/** January–February, then rehired 1 May; German-designated over `german` only. */
+			const partly = (birthday: string, german: [string, string]) => {
+				const rates: AllowanceRate[] = [];
+				const [from, through] = german;
+				if (from > "2026-01-01")
+					rates.push(
+						slice("2026-01-01", parsePlainDate(from).subtract({ days: 1 }).toString(), {
+							german: false,
+						}),
+					);
+				rates.push(slice(from, through));
+				if (through < "2026-12-31")
+					rates.push(
+						slice(parsePlainDate(through).add({ days: 1 }).toString(), "2026-12-31", {
+							german: false,
+						}),
+					);
+				return allowanceWith({
+					birthday,
+					employments: [stint("2020-01-01", "2026-02-28"), stint("2026-05-01")],
+					rates,
+				});
+			};
+
+			it("dates a youth minimum designated May to August only", () => {
+				// 25 × 4/8 = 12.5 over the employment, above the year's weighted 10.
+				const allowance = partly("2010-06-01", ["2026-05-01", "2026-08-31"]);
+				expect(allowance.accrualFloorDays).toBe(12.5);
+				expect(explain(balanceOf(allowance, 5))).toBe(
+					"12.5 days instead of the 5 days accrued: the minimum of the employment from 1 May 2026 to 31 Dec 2026: youth minimum (§ 19 Abs. 2 JArbSchG) from 1 May 2026 to 31 Aug 2026: 30 Werktage on 5 working days per week = 25 days a year; weighted over the employment = 12.5 days",
+				);
+			});
+
+			it("dates a youth minimum designated from 1 July", () => {
+				// 25 × 6/8 = 18.75 over the employment, above the year's weighted 15.
+				const allowance = partly("2010-06-01", ["2026-07-01", "2026-12-31"]);
+				expect(allowance.accrualFloorDays).toBe(18.75);
+				expect(explain(balanceOf(allowance, 5))).toBe(
+					"18.75 days instead of the 5 days accrued: the minimum of the employment from 1 May 2026 to 31 Dec 2026: youth minimum (§ 19 Abs. 2 JArbSchG) from 1 Jul 2026 to 31 Dec 2026: 30 Werktage on 5 working days per week = 25 days a year; weighted over the employment = 18.75 days",
+				);
+			});
+
+			it("dates the policy's minimum designated from 1 July", () => {
+				// 20 × 6/8 = 15 over the employment, above the year's weighted 12.
+				const allowance = partly("1990-01-01", ["2026-07-01", "2026-12-31"]);
+				expect(allowance.accrualFloorDays).toBe(15);
+				expect(explain(balanceOf(allowance, 5))).toBe(
+					"15 days instead of the 5 days accrued: the minimum of the employment from 1 May 2026 to 31 Dec 2026: the policy's statutory minimum (§ 3 BUrlG) from 1 Jul 2026 to 31 Dec 2026: 20 days a year; weighted over the employment = 15 days",
+				);
+			});
+		});
+
 		it("shows the Werktage conversion of a retained employment's youth minimum", () => {
 			// A 15-year-old on a 4-day week to April (30 × 4/6 = 20), 5 days from May (25): rehired
 			// 1 May, the employment keeps 25, above the year's weighted 24.
