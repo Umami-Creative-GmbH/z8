@@ -10,6 +10,7 @@
 
 import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { parseInstant } from "@/lib/datetime/temporal-core";
 import type {
 	LifecycleDatabaseFixture,
 	SeededEmployee,
@@ -20,7 +21,19 @@ vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 const harness = vi.hoisted(() => ({
 	userId: null as string | null,
 	organizationId: null as string | null,
+	/** The app clock, pinned to mid-2026 for every test: the actions read the current year. */
+	now: null as import("@/lib/datetime/temporal-core").Instant | null,
 }));
+
+vi.mock("@/lib/datetime/temporal-core", async (importOriginal) => {
+	const original = await importOriginal<typeof import("@/lib/datetime/temporal-core")>();
+	return {
+		...original,
+		systemClock: Object.freeze({
+			nowInstant: () => harness.now ?? original.systemClock.nowInstant(),
+		}),
+	};
+});
 
 vi.mock("next/headers", async () => (await import("@/test/integration-harness")).nextHeaders());
 vi.mock("next/server", async (original) =>
@@ -81,12 +94,14 @@ describe("days of additional leave already granted (#2140)", () => {
 	afterEach(async () => {
 		harness.userId = null;
 		harness.organizationId = null;
+		harness.now = null;
 		// `adjusted_by` does not cascade, so the organization cleanup needs the rows gone first.
 		await fixture.pool.query(`delete from vacation_adjustment where employee_id = $1`, [
 			worker.employeeId,
 		]);
 	});
 	beforeEach(async () => {
+		harness.now = parseInstant("2026-07-01T10:00:00Z");
 		organizationId = await fixture.createOrganization();
 		await fixture.pool.query(
 			"update vacation_policy_rollout set baseline_date=DATE '2026-01-01' where organization_id=$1",
