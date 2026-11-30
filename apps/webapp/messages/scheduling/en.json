@@ -282,6 +282,9 @@
       },
       "onCall": {
         "nearBand": "On-call: week at {used}, approaching the call-off band's limit of {limit}",
+        "outsideFrame": "On-call: {duration} outside the time frame. The employee may decline this call; working it requires their voluntary agreement (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "On-call: {duration} outside the time frame. The employee's voluntary agreement is recorded (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "On-call: If called as planned, the employee may decline this shift: {duration} outside the time frame. Working it would require their voluntary agreement (§ 12 Abs. 3 TzBfG)",
         "overBand": "On-call: week at {used}, above the call-off band of {limit}",
         "shortCall": "On-call: call of {duration} is below the minimum of {minimum}",
         "shortNotice": "{days, plural, one {On-call: # full day notice, {required} required (§ 12 Abs. 3 TzBfG)} other {On-call: # full days notice, {required} required (§ 12 Abs. 3 TzBfG)}}",

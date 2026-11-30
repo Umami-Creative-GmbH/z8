@@ -4,13 +4,16 @@ import { IconInfoCircle, IconPhoneCall } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
+import { useId } from "react";
 import { toast } from "sonner";
 import {
+	acknowledgeOnCallOutsideFrameAction,
 	acknowledgeOnCallShortNoticeAction,
 	listOnCallReviewItemsAction,
 } from "@/app/[locale]/(app)/settings/contracts/on-call-actions";
+import { useTimeFormat } from "@/components/providers/user-preferences-provider";
 import {
-	onCallQueryScope,
+	invalidateOnCallViews,
 	onCallReviewsQueryKey,
 } from "@/components/statutory/on-call/on-call-query-keys";
 import { onCallFindingText } from "@/components/statutory/on-call/on-call-text";
@@ -18,14 +21,23 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { TFormTextareaField } from "@/components/ui/tanstack-form-textarea";
-import { parsePlainDate } from "@/lib/datetime/temporal-core";
-import { formatPlainDate } from "@/lib/datetime/temporal-format";
+import { parseInstant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import {
+	formatInstant,
+	formatPlainDate,
+	formatPlainDateRange,
+} from "@/lib/datetime/temporal-format";
 import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { OnCallAcknowledgementRefusal } from "@/lib/statutory/on-call/acknowledge";
-import type { OnCallReviewItem } from "@/lib/statutory/on-call/views";
+import {
+	isOnCallAgreementFindingKind,
+	type OnCallAgreementFindingKind,
+	shiftIdOfSubject,
+} from "@/lib/statutory/on-call/finding-subject";
+import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
@@ -35,11 +47,49 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 
-function AcknowledgeShortNoticeForm({
+/** What the agreement form of one finding kind records and how it reads. */
+function useAgreementForm(kind: OnCallAgreementFindingKind) {
+	const { t } = useTranslate();
+	if (kind === "on_call_outside_frame") {
+		return {
+			action: acknowledgeOnCallOutsideFrameAction,
+			label: t(
+				"common.onCall.reviews.frameReason",
+				"Employee's voluntary agreement to work outside the time frame (§ 12 Abs. 3 TzBfG)",
+			),
+			reasonRequired: t(
+				"common.onCall.reviews.frameReasonRequired",
+				"Describe how the employee agreed to work outside the time frame.",
+			),
+			// Not the planner's publish acknowledgement, which records no agreement.
+			hint: t(
+				"common.onCall.reviews.frameHint",
+				"Records that the employee agreed to this published call. Confirming the warning when publishing does not record this agreement.",
+			),
+			submit: t("common.onCall.reviews.frameAcknowledge", "Record employee agreement"),
+			recorded: t("common.onCall.reviews.frameAcknowledged", "Employee agreement recorded"),
+		};
+	}
+	return {
+		action: acknowledgeOnCallShortNoticeAction,
+		label: t("common.onCall.reviews.reason", "Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)"),
+		reasonRequired: t(
+			"common.onCall.reviews.reasonRequired",
+			"Describe how the employee agreed to the short notice.",
+		),
+		hint: null,
+		submit: t("common.onCall.reviews.acknowledge", "Document agreement"),
+		recorded: t("common.onCall.reviews.acknowledged", "Agreement documented"),
+	};
+}
+
+function EmployeeAgreementForm({
+	kind,
 	organizationId,
 	shiftId,
 	fingerprint,
 }: {
+	readonly kind: OnCallAgreementFindingKind;
 	readonly organizationId: string;
 	readonly shiftId: string;
 	/** The fingerprint of the finding shown: the server refuses if the shift changed since. */
@@ -47,6 +97,8 @@ function AcknowledgeShortNoticeForm({
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
+	const agreement = useAgreementForm(kind);
+	const hintId = useId();
 	const refusals: RefusalMessages<OnCallAcknowledgementRefusal> = {
 		on_call_notice_shift_not_published: [
 			"common.onCall.reviews.notPublished",
@@ -60,10 +112,22 @@ function AcknowledgeShortNoticeForm({
 			"common.onCall.reviews.changed",
 			"The shift changed since this list was loaded. Review it again before documenting the agreement.",
 		],
+		on_call_frame_shift_not_published: [
+			"common.onCall.reviews.notPublished",
+			"The shift is not published yet. Publish it before documenting the employee's agreement.",
+		],
+		on_call_frame_finding_not_open: [
+			"common.onCall.reviews.frameNotOpen",
+			"The shift is no longer outside the time frame.",
+		],
+		on_call_frame_finding_changed: [
+			"common.onCall.reviews.frameChanged",
+			"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
+		],
 	};
 	const acknowledge = useMutation({
 		mutationFn: async (reason: string) => {
-			const result = await acknowledgeOnCallShortNoticeAction({
+			const result = await agreement.action({
 				shiftId,
 				expectedFingerprint: fingerprint,
 				reason,
@@ -72,9 +136,9 @@ function AcknowledgeShortNoticeForm({
 			return result.data;
 		},
 		onSuccess: () => {
-			toast.success(t("common.onCall.reviews.acknowledged", "Agreement documented"));
+			toast.success(agreement.recorded);
 			// Reviews & Conflicts and every Employee Detail status show these findings.
-			void queryClient.invalidateQueries({ queryKey: onCallQueryScope(organizationId) });
+			void invalidateOnCallViews(queryClient, organizationId);
 			void invalidateStatutoryReviewViews(queryClient, organizationId);
 		},
 		onError: (error) => {
@@ -104,13 +168,7 @@ function AcknowledgeShortNoticeForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) =>
-						value.trim()
-							? undefined
-							: t(
-									"common.onCall.reviews.reasonRequired",
-									"Describe how the employee agreed to the short notice.",
-								),
+					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
 				}}
 			>
 				{(field) => (
@@ -120,17 +178,71 @@ function AcknowledgeShortNoticeForm({
 						rows={2}
 						maxLength={2000}
 						required
-						label={t(
-							"common.onCall.reviews.reason",
-							"Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)",
-						)}
+						label={agreement.label}
 					/>
 				)}
 			</form.Field>
-			<Button type="submit" size="sm" variant="outline" disabled={acknowledge.isPending}>
-				{t("common.onCall.reviews.acknowledge", "Document agreement")}
+			{agreement.hint ? (
+				<p id={hintId} className="text-muted-foreground text-xs">
+					{agreement.hint}
+				</p>
+			) : null}
+			<Button
+				type="submit"
+				size="sm"
+				variant="outline"
+				disabled={acknowledge.isPending}
+				aria-describedby={agreement.hint ? hintId : undefined}
+			>
+				{agreement.submit}
 			</Button>
 		</form>
+	);
+}
+
+/**
+ * What the row is about: the day or week judged, or for a notice on the terms themselves (no frame
+ * recorded, #2133) the terms' own dates. Its judged period is cut to the review window, whose first
+ * day moves daily.
+ */
+function ReviewPeriod({ item }: { readonly item: OnCallReviewItem }) {
+	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
+	if (!item.terms) return day(item.finding.periodStart);
+	const { validFrom, validUntil } = item.terms;
+	if (validUntil === null) {
+		return t("common.onCall.reviews.termsFrom", "Terms from {from}", { from: day(validFrom) });
+	}
+	return t("common.onCall.reviews.termsPeriod", "Terms {period}", {
+		period: formatPlainDateRange(
+			parsePlainDate(validFrom),
+			parsePlainDate(validUntil).subtract({ days: 1 }),
+			locale,
+			"dateMedium",
+		),
+	});
+}
+
+/** The call's start and end in the organization timezone, with both days when it ends on another. */
+function ReviewCallTimes({ call }: { readonly call: OnCallReviewCall }) {
+	const { t } = useTranslate();
+	const locale = useTolgee(["language"]).getLanguage() ?? "en";
+	const timeFormat = useTimeFormat();
+	const { timezone } = call;
+	const start = parseInstant(call.start);
+	const end = parseInstant(call.end);
+	const sameDay = plainDateAt(start, timezone).equals(plainDateAt(end, timezone));
+	const format = (instant: typeof start) =>
+		formatInstant(instant, { locale, timezone, timeFormat }, sameDay ? "time" : "dateTimeMedium");
+	return (
+		<span>
+			{t("common.onCall.reviews.callTimes", "Call {start} – {end} ({timezone})", {
+				start: format(start),
+				end: format(end),
+				timezone,
+			})}
+		</span>
 	);
 }
 
@@ -142,10 +254,9 @@ function ReviewRow({
 	readonly item: OnCallReviewItem;
 }) {
 	const { t } = useTranslate();
-	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const { finding } = item;
 	const status = finding.acknowledgement?.status ?? null;
-	const shiftId = finding.subjectKey.startsWith("shift:") ? finding.subjectKey.slice(6) : null;
+	const shiftId = shiftIdOfSubject(finding.subjectKey);
 
 	return (
 		<li className={cn("space-y-1 rounded-lg border p-3", invalidatedItemClassName(status))}>
@@ -157,24 +268,34 @@ function ReviewRow({
 					{item.employeeName}
 				</Link>
 				<Badge variant={finding.severity === "critical" ? "destructive" : "secondary"}>
-					{formatPlainDate(parsePlainDate(finding.periodStart), locale, "dateMedium")}
+					<ReviewPeriod item={item} />
 				</Badge>
+				{item.call ? <ReviewCallTimes call={item.call} /> : null}
 				<span>{onCallFindingText(finding, t)}</span>
 				<span className="text-muted-foreground">{finding.legalReference}</span>
 			</div>
 			{status === "current" ? (
 				<p className="mt-1 text-muted-foreground text-sm">
-					{t("common.onCall.reviews.documented", "Agreement documented: {reason}", {
-						reason: finding.acknowledgement?.reason ?? "",
-					})}
+					{finding.kind === "on_call_outside_frame"
+						? t("common.onCall.reviews.frameDocumented", "Employee agreement recorded: {reason}", {
+								reason: finding.acknowledgement?.reason ?? "",
+							})
+						: t("common.onCall.reviews.documented", "Agreement documented: {reason}", {
+								reason: finding.acknowledgement?.reason ?? "",
+							})}
 				</p>
 			) : null}
 			{status === "stale" ? (
 				<InvalidatedAcknowledgementNotice className="mt-1 text-sm">
-					{t(
-						"common.onCall.reviews.stale",
-						"The shift changed after the agreement was documented. Document it again if it still holds.",
-					)}
+					{finding.kind === "on_call_outside_frame"
+						? t(
+								"common.onCall.reviews.frameStale",
+								"The shift, its announcement or the time frame changed after the agreement was recorded. Record it again if the employee agrees to the call as it is now.",
+							)
+						: t(
+								"common.onCall.reviews.stale",
+								"The shift changed after the agreement was documented. Document it again if it still holds.",
+							)}
 				</InvalidatedAcknowledgementNotice>
 			) : null}
 			{finding.acknowledgementKind ? (
@@ -190,17 +311,20 @@ function ReviewRow({
 					currentStatus={status}
 				/>
 			) : null}
-			{finding.kind === "on_call_short_notice" &&
+			{isOnCallAgreementFindingKind(finding.kind) &&
 			finding.acknowledgementKind &&
 			shiftId &&
 			status !== "current" ? (
-				<AcknowledgeShortNoticeForm
+				<EmployeeAgreementForm
+					// A reason typed for one state of the call is never sent for another.
+					key={finding.inputFingerprint}
+					kind={finding.kind}
 					organizationId={organizationId}
 					shiftId={shiftId}
 					fingerprint={finding.inputFingerprint}
 				/>
 			) : null}
-			{finding.kind === "on_call_short_notice" && !finding.acknowledgementKind ? (
+			{isOnCallAgreementFindingKind(finding.kind) && !finding.acknowledgementKind ? (
 				// A draft announces no call yet: there is no agreement to document until it is published.
 				<p className="mt-1 text-muted-foreground text-sm">
 					{t(
@@ -215,7 +339,8 @@ function ReviewRow({
 
 /**
  * § 12 TzBfG on-call findings of the last and next four weeks in Settings → Contracts → Reviews &
- * Conflicts (#1992), with short-notice agreements. Org admins only.
+ * Conflicts (#1992), with the employee's agreements to short-notice calls and to calls outside the
+ * on-call frame (#2134). Org admins only.
  */
 export function OnCallReviewsSection({
 	organizationId,
@@ -223,7 +348,7 @@ export function OnCallReviewsSection({
 	showWhenEmpty = false,
 }: {
 	readonly organizationId: string;
-	/** Also list short-notice call-ins whose agreement is documented (current). */
+	/** Also list calls whose agreement is documented (current). */
 	readonly includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
 	readonly showWhenEmpty?: boolean;
@@ -252,8 +377,8 @@ export function OnCallReviewsSection({
 				</CardTitle>
 				<CardDescription>
 					{t(
-						"common.onCall.reviews.description",
-						"Short-notice call-ins, calls below the minimum and weeks outside the call-off band in the last and next four weeks. Clocking is never blocked.",
+						"common.onCall.reviews.scope",
+						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
 			</CardHeader>

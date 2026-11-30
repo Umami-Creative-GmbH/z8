@@ -13,6 +13,7 @@ import type { CollectedCategory, PersonalDataExportScope, PersonalDataRow } from
 
 const { db } = await import("@/db");
 const { auditLogCollector } = await import("./collectors/audit-log");
+const { recordOnCallFrameChange } = await import("@/lib/statutory/on-call/frame-changes");
 
 const ORG = "t811a-org";
 
@@ -348,5 +349,53 @@ describe("personal data export: whom an audit row is about (#811 review)", () =>
 				performedBy === "t811a-olga" ? "Olga Owner" : "Bob Builder",
 			]),
 		);
+	});
+
+	it("holds an on-call frame change as an entry about the worker, also when an admin changes their own (#2061)", async () => {
+		const frame = [{ weekday: 1, startMinute: 480, endMinute: 840 }];
+		for (const employeeId of [ids.bob, ids.olga]) {
+			await db.transaction((tx) =>
+				recordOnCallFrameChange(tx, {
+					organizationId: ORG,
+					employeeId,
+					actorUserId: "t811a-olga",
+					days: { from: "2026-06-01", until: null },
+					before: [],
+					after: frame,
+				}),
+			);
+		}
+		const collected = async (
+			name: "bob" | "olga",
+			kind: PersonalDataExportScope["kind"],
+			key: string,
+		) =>
+			table(await auditLogCollector.collect(db, scopeOf(name, ids[name], kind)), key).filter(
+				(row) => row.action === "employee_on_call_frame.changed",
+			);
+		const entry = (employeeId: string, performedByYou: boolean) =>
+			expect.objectContaining({
+				entity_id: employeeId,
+				performed_by: "Olga Owner",
+				performed_by_you: performedByYou,
+				metadata: JSON.stringify({ from: "2026-06-01", until: null }),
+			});
+
+		expect(await collected("bob", "admin", "entries")).toEqual([entry(ids.bob, false)]);
+		expect(await collected("olga", "admin", "entries")).toEqual([entry(ids.olga, true)]);
+		// Like other terms changes, left out of the export an employee requests themselves.
+		expect(await collected("bob", "employee", "entries")).toEqual([]);
+		expect(await collected("olga", "employee", "entries")).toEqual([]);
+
+		// Only Bob's change is an action on a colleague.
+		for (const kind of ["admin", "employee"] as const) {
+			expect(await collected("olga", kind, "actions_on_others")).toEqual([
+				expect.objectContaining({
+					record_kind: "employee_on_call_frame",
+					other_person: expect.any(String),
+				}),
+			]);
+			expect(await collected("bob", kind, "actions_on_others")).toEqual([]);
+		}
 	});
 });
