@@ -27,6 +27,7 @@ import {
 	updateLocationInTx,
 } from "@/lib/locations/location-lifecycle";
 import { integrationAdminPool, openIntegrationPool } from "@/test/integration-database";
+import { addWorkPolicyWriterColumns } from "@/test/work-policy-writer-columns";
 import {
 	createVersionedWorkPolicy,
 	duplicateVersionedWorkPolicy,
@@ -139,6 +140,8 @@ describe("versioned work policy writers & serialized location archival (PostgreS
 			lockRetries: 5,
 			logger: { log: () => {}, warn: () => {}, error: () => {} },
 		});
+		await addWorkPolicyWriterColumns(pre0326Pool);
+		await addWorkPolicyWriterColumns(siblingPool);
 	});
 
 	afterAll(async () => {

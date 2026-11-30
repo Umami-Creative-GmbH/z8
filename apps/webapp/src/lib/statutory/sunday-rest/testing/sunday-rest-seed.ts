@@ -23,6 +23,8 @@ export function hospitalArrangement(
 }
 
 export function sundayRestSeed(admin: Pool) {
+	/** The last version number seeded per policy. */
+	const versionNumbers = new Map<string, number>();
 	return {
 		/** A one-day holiday of a new category of `type`, assigned to the whole organization. */
 		async holiday(
@@ -151,15 +153,23 @@ export function sundayRestSeed(admin: Pool) {
 				regulationEnabled?: boolean;
 			},
 		): Promise<void> {
+			const versionNumber = (versionNumbers.get(policyId) ?? 0) + 1;
+			versionNumbers.set(policyId, versionNumber);
 			const {
 				rows: [row],
 			} = await admin.query<{ id: string }>(
 				`insert into work_policy_version
 				 (policy_id, organization_id, version_number, effective_from_date, schedule_enabled,
 				  regulation_enabled, presence_enabled, created_by)
-				 values ($1, $2, (select count(*) + 1 from work_policy_version where policy_id = $1),
-				  $3, false, $4, false, $5) returning id`,
-				[policyId, org.id, version.from, version.regulationEnabled ?? true, creator.userId],
+				 values ($1, $2, $6, $3, false, $4, false, $5) returning id`,
+				[
+					policyId,
+					org.id,
+					version.from,
+					version.regulationEnabled ?? true,
+					creator.userId,
+					versionNumber,
+				],
 			);
 			const { arrangement } = version;
 			await admin.query(

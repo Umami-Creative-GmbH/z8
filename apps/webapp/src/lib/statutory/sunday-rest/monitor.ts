@@ -220,7 +220,7 @@ function yearsOf(window: SundayRestEvaluationRequest["window"]): number[] {
 	return years;
 }
 
-/** Never part of a reference, which the policy form takes as one line. */
+/** Never part of a reference: `collectiveArrangementColumns` stores it as one line. */
 const ARRANGEMENT_SEPARATOR = "\n";
 
 interface Base {
@@ -281,8 +281,9 @@ function annualFinding(base: Base, judgement: AnnualSundayJudgement): SundayRest
 		},
 		// What the decision rests on: which Sundays are worked, of how many covered, against which
 		// minimum. An arrangement counts by the requirement it leads to, not by its reference: a new
-		// agreement with the same figures changes nothing documented. Not `now`, and not which Sundays are still unknown: a roster covering them with
-		// free days changes nothing documented. Fewer worked Sundays change it too, but leave the
+		// agreement with the same figures changes nothing documented. Not `now`, and not which Sundays
+		// are still unknown: a roster covering them with free days changes nothing documented. Fewer
+		// worked Sundays change it too, but leave the
 		// acknowledgement current (`sundayRestAcknowledgementStatus`). Scheduling also counts draft
 		// shifts and proposals as worked, so a Sunday planned there is new evidence: an
 		// acknowledgement given in the review inbox (published shifts only) shows stale in
@@ -329,8 +330,7 @@ function replacementFinding(base: Base, judgement: ReplacementJudgement): Sunday
 			},
 		},
 		// What the decision rests on: the worked day, its window (an arrangement counts by the days it
-		// sets), and whether a day no roster covers
-		// could still replace it. Which free days other worked days took is not documented: a
+		// sets), and whether a day no roster covers could still replace it. Which free days other worked days took is not documented: a
 		// review documents the missing day itself.
 		inputFingerprint: statutoryInputFingerprint({
 			kind,
