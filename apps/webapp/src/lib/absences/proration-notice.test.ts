@@ -17,7 +17,6 @@ const joinedOctober: ProratedAllowance = {
 				days: 8,
 				floorApplied: false,
 				floorEligible: false,
-				statutoryDays: 8,
 			},
 		],
 		cappedAtFullAllowance: false,

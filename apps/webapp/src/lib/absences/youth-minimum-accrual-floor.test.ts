@@ -479,6 +479,23 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 		});
 	});
 
+	it("floors a custom allowance's accrual too, keeping #2137's statutory floor for its warning", () => {
+		// An adult with a custom 10 days a year on a monthly policy leaves in July: 7 × 10/12 posted.
+		const allowance = resolveVacationAllowance({
+			policy: policy(),
+			customAnnualDays: "10",
+			employments: [stint("2020-01-01", "2026-07-31")],
+			birthday: parsePlainDate("1990-01-01"),
+			year: 2026,
+		});
+		expect(allowance.reason).toEqual({ kind: "none", cause: "custom_allowance" });
+		// The custom allowance itself is not raised on an accrual policy (#2137 warns instead).
+		expect(allowance.days).toBe(10);
+		expect(allowance.statutoryFloor?.days).toBe(20);
+		expect(allowance.accrualFloorDays).toBe(20);
+		expect(balanceOf(allowance, 5.83).totalDays).toBe(20);
+	});
+
 	it("tops up only the accrual: manual adjustments come on top of the floor", () => {
 		const allowance = accrualAllowance({ employments: [stint("2020-01-01", "2026-07-31")] });
 		// Underground mining's 2.5 days are a manual adjustment.

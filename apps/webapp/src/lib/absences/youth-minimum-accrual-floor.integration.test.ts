@@ -18,6 +18,7 @@ vi.mock("next/cache", async (original) =>
 );
 
 const {
+	employeeVacationAllowance,
 	vacationAdjustment,
 	vacationAllowance,
 	vacationPolicyAssignment,
@@ -281,6 +282,26 @@ describe("youth minimum floor on accrual policies (#2136)", () => {
 			accrualFloorDays: 20,
 			accrualFloorRaisedFrom: 17.5,
 			statutoryMinimum: { policyDays: 20, youth: null, days: 20 },
+		});
+	});
+
+	it("floors the accrual of a custom allowance on an accrual policy", async () => {
+		const employeeId = await adultOn(await germanMonthlyPolicy("30"), "2027-07-31");
+		await fixture.db.insert(employeeVacationAllowance).values({
+			employeeId,
+			year: 2027,
+			customAnnualDays: "12",
+		});
+		await accrueVacationPeriods(fixture.organizationId, { year: 2027, months: ALL_MONTHS });
+		// Seven monthly shares of the custom 12 days, floored at the policy's 20-day minimum.
+		expect(await adjustmentsOf(employeeId)).toHaveLength(7);
+		const balance = await balanceOf(employeeId);
+		expect(balance).toMatchObject({ totalDays: 20 });
+		expect(balance?.allowance).toMatchObject({
+			days: 12,
+			accrualFloorDays: 20,
+			accrualFloorRaisedFrom: 7,
+			statutoryFloor: { days: 20 },
 		});
 	});
 

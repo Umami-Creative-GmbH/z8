@@ -12,6 +12,7 @@ import type {
 	AccrualFloorPeriod,
 	ProratedAllowance,
 	ProratedEmployment,
+	StatutoryFloor,
 	WorkingWeekConversion,
 	YouthMinimum,
 } from "./prorated-allowance";
@@ -72,7 +73,7 @@ export function explainVacationAllowance(input: {
 					},
 				)
 			: t(
-					"common.vacationAllowance.policyStatutoryMinimum",
+					"common.vacationAllowance.accrualFloorPolicyMinimum",
 					"the policy's statutory minimum (§ 3 BUrlG): {days} days",
 					{ days: floorBasis?.germanDays ?? effective?.policyDays ?? allowance.accrualFloorDays },
 				);
@@ -92,7 +93,16 @@ export function explainVacationAllowance(input: {
 	const youthMinimum = youth?.raisedAllowance ? explainYouthMinimum(youth, input.locale, t) : null;
 	if (reason.kind === "none") {
 		// The youth minimum replaces the policy allowance, so its conversion is the one that matters.
-		const details = youthMinimum ?? conversion;
+		const raisedCustom =
+			allowance.customAllowanceDays !== undefined && allowance.statutoryFloor
+				? explainRaisedCustomAllowance(
+						allowance.customAllowanceDays,
+						allowance.statutoryFloor,
+						youth ? { text: explainYouthMinimum(youth, input.locale, t), days: youth.days } : null,
+						t,
+					)
+				: null;
+		const details = raisedCustom ?? youthMinimum ?? conversion;
 		return details
 			? t("common.vacationAllowance.convertedSummary", "{allowance} days: {conversion}", {
 					allowance: allowance.days,
@@ -231,6 +241,66 @@ function explainBindingPeriods(
 }
 
 /**
+ * "custom allowance of 5 days raised to the youth minimum (§ 19 Abs. 2 JArbSchG): … = 25 days,
+ * prorated 25 × 3/12 = 6.25 days" (#2137): the binding minimum's legal basis and annual amount,
+ * then the proration of a part year.
+ */
+function explainRaisedCustomAllowance(
+	custom: number,
+	floor: StatutoryFloor,
+	/** The youth minimum's conversion and its weighted days. */
+	youthMinimum: { text: string; days: number } | null,
+	t: Translate,
+): string {
+	const minimum =
+		floor.basis === "youth_minimum" && youthMinimum
+			? // A capped rehire keeps a whole minimum above the weighted youth minimum: say so.
+				!floor.proration && floor.days !== youthMinimum.days
+				? t(
+						"common.vacationAllowance.minimumRetained",
+						"{minimum}, the year keeps the full minimum of {days} days",
+						{ minimum: youthMinimum.text, days: floor.days },
+					)
+				: youthMinimum.text
+			: t(
+					"common.vacationAllowance.policyStatutoryMinimum",
+					"statutory minimum (§ 3 BUrlG, vacation policy) = {days} days",
+					// The whole minimum the year keeps, which a capped rehire can raise above the
+					// weighted annual minimum; the annual minimum is what a proration starts from.
+					{ days: floor.proration ? floor.annualDays : floor.days },
+				);
+	const raised = t(
+		"common.vacationAllowance.customAllowanceRaised",
+		"custom allowance of {custom} days raised to the {minimum}",
+		{ custom, minimum },
+	);
+	if (!floor.proration) return raised;
+	const { employmentMonths, exactDays } = floor.proration;
+	// "= 7.5, rounded up to 8 days (§ 5 Abs. 2 BUrlG)" when the half-day rule rounded the share.
+	const result =
+		exactDays === undefined
+			? t("common.vacationAllowance.minimumProratedResult", "{days} days", { days: floor.days })
+			: t(
+					"common.vacationAllowance.minimumProratedHalfDay",
+					"{exact}, rounded up to {days} days (§ 5 Abs. 2 BUrlG)",
+					{ exact: exactDays, days: floor.days },
+				);
+	const proration =
+		floor.proration.employments === 1
+			? t(
+					"common.vacationAllowance.minimumProrated",
+					"prorated {annual} × {months}/12 = {result}",
+					{ annual: floor.annualDays, months: employmentMonths, result },
+				)
+			: t(
+					"common.vacationAllowance.minimumProratedEmployments",
+					"prorated over {employments} employments = {result}",
+					{ employments: floor.proration.employments, result },
+				);
+	return `${raised}, ${proration}`;
+}
+
+/**
  * "4 working days per week", with the dates of each working week when it changes, or always with
  * `dated`.
  */
@@ -289,6 +359,54 @@ function explainEmployment(employment: ProratedEmployment, locale: string, t: Tr
 		parts.push(t("common.vacationAllowance.statutoryMinimumApplies", "statutory minimum applies"));
 	}
 	return parts.join(", ");
+}
+
+/**
+ * For HR only (#2137): the youth minimum could not be assessed because no birthday is recorded.
+ * Null when it was assessed or does not apply. Never shown to the employee.
+ */
+export function explainYouthMinimumAssessment(input: {
+	allowance: ProratedAllowance;
+	t: Translate;
+}): string | null {
+	if (!input.allowance.statutoryMinimum?.youthNotAssessed) return null;
+	return input.t(
+		"common.vacationAllowance.youthMinimumNotAssessed",
+		"Youth minimum (§ 19 Abs. 2 JArbSchG) not assessed: no birthday is recorded. Add it if the employee may be under 18.",
+	);
+}
+
+/**
+ * The warning beside a custom allowance below the year's statutory floor (#2137), citing the
+ * minimum that binds: saving still succeeds, and the balance reads the allowance as the floor (on
+ * an accrual policy the accrual floor, #2136). Null when it is not below.
+ */
+export function explainCustomAllowanceBelowStatutoryFloor(input: {
+	/** The entered custom allowance; empty when none is set. */
+	customAnnualDays: string;
+	floor: StatutoryFloor | undefined;
+	/** A monthly or biweekly policy, whose balance follows the accrual. */
+	accrualPolicy?: boolean;
+	t: Translate;
+}): string | null {
+	const { floor, t } = input;
+	const custom = Number.parseFloat(input.customAnnualDays);
+	if (!floor || !Number.isFinite(custom) || custom >= floor.days) return null;
+	const minimum =
+		floor.basis === "youth_minimum"
+			? t("common.vacationAllowance.youthMinimumName", "the youth minimum (§ 19 Abs. 2 JArbSchG)")
+			: t("common.vacationAllowance.statutoryMinimumName", "the statutory minimum (§ 3 BUrlG)");
+	return input.accrualPolicy
+		? t(
+				"common.vacationAllowance.customBelowMinimumAccrual",
+				"Below {minimum} of {floor} days. You can save it, but the employee is still entitled to {floor} days.",
+				{ minimum, floor: floor.days },
+			)
+		: t(
+				"common.vacationAllowance.customBelowMinimum",
+				"Below {minimum} of {floor} days. You can save it, but the balance uses {floor} days.",
+				{ minimum, floor: floor.days },
+			);
 }
 
 /** "2 days overdrawn": approved vacation beyond the balance. Null when nothing is overdrawn. */
