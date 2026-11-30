@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Starts an isolated PostgreSQL 16 database, hands it to the shared suite runner
 # (migration verifier + the Vitest `integration` project), and removes only its
-# label-owned container. Extra arguments are passed through to Vitest.
+# label-owned container and its volume. Extra arguments are passed through to Vitest.
 set -euo pipefail
 
 readonly sentinel="approval-workflow-repository-test"
@@ -21,7 +21,7 @@ cleanup() {
 		owner_label="$(docker inspect --format '{{ index .Config.Labels "z8.agent-owned" }}' "$container_name")"
 		if [ "$owner_label" = "$sentinel" ]; then
 			printf 'Verified container ownership label: %s=%s\n' "z8.agent-owned" "$owner_label"
-			docker rm --force "$container_name"
+			docker rm --force --volumes "$container_name"
 			printf 'Removed disposable PostgreSQL container: %s\n' "$container_name"
 		else
 			printf 'Refusing to remove %s: z8.agent-owned is %s\n' "$container_name" "$owner_label" >&2
