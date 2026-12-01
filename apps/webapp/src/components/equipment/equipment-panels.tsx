@@ -26,6 +26,7 @@ import {
 	CorrectionEditor,
 	type CorrectionTarget,
 } from "./equipment-corrections";
+import { ReceiveAccessoriesForm } from "./equipment-assignment-accessories";
 import { CloseReturnForm, ReceiveExceptionForm } from "./equipment-exceptions";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
 import { HandoutPdfPrint } from "./equipment-handout-print";
@@ -118,6 +119,8 @@ export type EquipmentPanelSelection =
 	| { kind: "issue"; employeeId?: string; itemId?: string }
 	| { kind: "historical"; employeeId?: string }
 	| { kind: "receipt"; assignmentId: string }
+	/** Owed accessories received on their own (#2170). */
+	| { kind: "accessory_receipt"; assignmentId: string }
 	| { kind: "transfer"; assignmentId: string }
 	| { kind: "closure"; assignmentId: string }
 	| { kind: "exception_receipt"; assignmentId: string; exceptionId: string }
@@ -229,6 +232,7 @@ export function useEquipmentPanels(data: EquipmentView) {
 function panelSize(selection: EquipmentPanelSelection) {
 	switch (selection.kind) {
 		case "receipt":
+		case "accessory_receipt":
 		case "closure":
 		case "exception_receipt":
 		case "issued":
@@ -409,6 +413,16 @@ function AssignmentPanelForm({
 		case "receipt":
 			return assignment.canReceive ? (
 				<ReceiveEquipmentForm
+					key={key}
+					assignment={assignment}
+					timezone={data.timezone}
+					today={data.today}
+					{...actions}
+				/>
+			) : null;
+		case "accessory_receipt":
+			return assignment.canReceiveAccessories ? (
+				<ReceiveAccessoriesForm
 					key={key}
 					assignment={assignment}
 					timezone={data.timezone}

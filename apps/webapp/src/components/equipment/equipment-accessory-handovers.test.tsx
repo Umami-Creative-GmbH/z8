@@ -1,0 +1,247 @@
+// @vitest-environment jsdom
+/** #2170 (ADR 0016): accessory checklists on the issue and receipt forms, and owed accessories in views. */
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type {
+	EquipmentAssignmentView,
+	EquipmentView,
+} from "@/lib/organization/equipment/contracts";
+import { DEFAULT_EQUIPMENT_LIST_QUERY } from "./equipment-list-state";
+import { EquipmentAssignmentDetail, EquipmentOverview } from "./equipment-workspace";
+import {
+	heldAssignment,
+	ids,
+	pickerEmployee,
+	stubLayoutApis,
+	view,
+} from "./testing/equipment-view.test-fixture";
+
+const api = vi.hoisted(() => ({
+	change: vi.fn(),
+	assignment: vi.fn(async () => ({ success: false, code: "AuthorizationError" })),
+	refresh: vi.fn(),
+	replace: vi.fn(),
+	push: vi.fn(),
+	toast: { success: vi.fn(), error: vi.fn() },
+}));
+vi.mock("@/lib/organization/equipment/actions", () => ({
+	changeEquipment: api.change,
+	getEquipmentAssignment: api.assignment,
+}));
+vi.mock("@/navigation", () => ({
+	useRouter: () => ({ refresh: api.refresh, replace: api.replace, push: api.push }),
+	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
+}));
+vi.mock("@tolgee/react", async () => {
+	const { translate } = await import("./testing/equipment-view.test-fixture");
+	return {
+		useTranslate: () => ({ t: translate }),
+		useTolgee: () => ({ getLanguage: () => "en" }),
+	};
+});
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
+vi.mock("sonner", () => ({ toast: api.toast }));
+vi.mock("@/components/user-avatar", () => ({ UserAvatar: () => <span aria-hidden="true" /> }));
+beforeAll(stubLayoutApis);
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+const recorded = { success: true, data: { ok: true, id: heldAssignment.id, revision: 8 } };
+const withConsole: EquipmentView = {
+	...view,
+	availableItems: [
+		{
+			...view.availableItems[0],
+			accessories: [
+				{ name: "Controller", quantity: 2 },
+				{ name: "Charger", quantity: 1 },
+			],
+		},
+	],
+};
+const controller = "21700000-0000-4000-8000-0000000000a1";
+const charger = "21700000-0000-4000-8000-0000000000a2";
+const withAccessories: EquipmentAssignmentView = {
+	...heldAssignment,
+	accessories: [
+		{
+			id: controller,
+			name: "Controller",
+			issuedQuantity: 2,
+			receivedQuantity: 0,
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 2,
+			receivableQuantity: 2,
+		},
+		{
+			id: charger,
+			name: "Charger",
+			issuedQuantity: 1,
+			receivedQuantity: 1,
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 0,
+			receivableQuantity: 0,
+		},
+	],
+};
+/** The laptop came back without one controller, which the holder still owes. */
+const owingOnly: EquipmentAssignmentView = {
+	...withAccessories,
+	held: false,
+	canReceive: false,
+	outstandingQuantity: 0,
+	receivableQuantity: 0,
+	physicallyReceivedQuantity: 1,
+	canReceiveAccessories: true,
+	accessories: [
+		{
+			...withAccessories.accessories[0],
+			receivedQuantity: 1,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+		},
+		withAccessories.accessories[1],
+	],
+};
+
+function overview(data: EquipmentView) {
+	return render(<EquipmentOverview data={data} query={DEFAULT_EQUIPMENT_LIST_QUERY} />);
+}
+async function openRowAction(user: ReturnType<typeof userEvent.setup>, action: string) {
+	await user.click(screen.getByRole("button", { name: "Actions for L-02" }));
+	await user.click(await screen.findByRole("menuitem", { name: action }));
+	return within(await screen.findByRole("dialog"));
+}
+
+describe("Accessory checklist at issue", () => {
+	it("offers the chosen item's accessories unticked and sends only what is ticked, capped by the list", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		overview(withConsole);
+		await user.click(screen.getAllByRole("button", { name: "Issue equipment" })[0]);
+		const panel = within(await screen.findByRole("dialog"));
+		expect(panel.queryByRole("group", { name: "Accessories handed out" })).toBeNull();
+		await user.selectOptions(panel.getByLabelText(/^Equipment item/), ids.laptop);
+		const checklist = within(panel.getByRole("group", { name: "Accessories handed out" }));
+		const tick = (name: string) => checklist.getByRole("checkbox", { name });
+		expect((tick("Controller") as HTMLInputElement).checked).toBe(false);
+		expect((tick("Charger") as HTMLInputElement).checked).toBe(false);
+		expect(checklist.getByText("of 2 listed")).toBeTruthy();
+
+		await user.click(panel.getByLabelText(/^Current employee/));
+		await user.click(await screen.findByRole("option", { name: /Alex Current/ }));
+		await waitFor(() => expect(screen.queryByRole("option", { name: /Alex Current/ })).toBeNull());
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
+		await user.click(tick("Controller"));
+		const count = checklist.getByRole("textbox", { name: "Count of Controller" });
+		await user.clear(count);
+		await user.type(count, "3");
+		await user.click(panel.getByRole("button", { name: "Record issuance" }));
+		expect(
+			await checklist.findByText("Enter a whole number from 1 to 2 for Controller."),
+		).toBeTruthy();
+		expect(api.change).not.toHaveBeenCalled();
+
+		await user.clear(count);
+		await user.type(count, "1");
+		await user.click(panel.getByRole("button", { name: "Record issuance" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "issue_individual",
+			itemId: ids.laptop,
+			accessories: [{ name: "Controller", quantity: 1 }],
+		});
+	});
+
+	it("sends no accessories when none are ticked", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		overview(withConsole);
+		await user.click(screen.getAllByRole("button", { name: "Issue equipment" })[0]);
+		const panel = within(await screen.findByRole("dialog"));
+		await user.selectOptions(panel.getByLabelText(/^Equipment item/), ids.laptop);
+		await user.click(panel.getByLabelText(/^Current employee/));
+		await user.click(await screen.findByRole("option", { name: /Alex Current/ }));
+		await waitFor(() => expect(screen.queryByRole("option", { name: /Alex Current/ })).toBeNull());
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
+		await user.click(panel.getByRole("button", { name: "Record issuance" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).not.toHaveProperty("accessories");
+	});
+});
+
+describe("Accessory checklist at receipt", () => {
+	it("lists only accessories still to come back and records the ticked ones with the item", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		overview({ ...view, assignments: [withAccessories] });
+		const panel = await openRowAction(user, "Record receipt");
+		const checklist = within(panel.getByRole("group", { name: "Accessories received" }));
+		expect(checklist.getAllByRole("checkbox")).toHaveLength(1);
+		expect(
+			(checklist.getByRole("checkbox", { name: "Controller" }) as HTMLInputElement).checked,
+		).toBe(false);
+		expect(panel.getByText(/unticked accessories stay owed by Alex Current/)).toBeTruthy();
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
+		await user.click(checklist.getByRole("checkbox", { name: "Controller" }));
+		const count = checklist.getByRole("textbox", { name: "Count of Controller" });
+		await user.clear(count);
+		await user.type(count, "1");
+		await user.click(panel.getByRole("button", { name: "Record receipt" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "receive_individual",
+			assignmentId: heldAssignment.id,
+			accessories: [{ accessoryId: controller, quantity: 1 }],
+		});
+	});
+
+	it("receives owed accessories on their own after the item is back", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		overview({ ...view, assignments: [owingOnly] });
+		expect(screen.getByText("1 accessory owed")).toBeTruthy();
+		const panel = await openRowAction(user, "Receive accessories");
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
+		await user.click(panel.getByRole("button", { name: "Record accessory receipt" }));
+		expect(await panel.findByText("Tick at least one accessory that came back.")).toBeTruthy();
+		await user.click(panel.getByRole("checkbox", { name: "Controller" }));
+		await user.click(panel.getByRole("button", { name: "Record accessory receipt" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "receive_accessories",
+			assignmentId: heldAssignment.id,
+			expectedRevision: heldAssignment.revision,
+			actualDate: "2026-11-04",
+			accessories: [{ accessoryId: controller, quantity: 1 }],
+		});
+	});
+});
+
+describe("Owed accessories on the assignment page", () => {
+	it("shows what was handed out, received and is still owed", () => {
+		render(
+			<EquipmentAssignmentDetail
+				data={{
+					...view,
+					employees: [...view.employees, pickerEmployee(ids.jamie, "Jamie New", false)],
+					assignments: [owingOnly],
+				}}
+				back="/equipment"
+			/>,
+		);
+		const section = within(screen.getByRole("region", { name: "Accessories handed out" }));
+		const [controllerLine, chargerLine] = section.getAllByRole("listitem");
+		expect(controllerLine.textContent).toContain("2 handed out");
+		expect(controllerLine.textContent).toContain("1 received");
+		expect(controllerLine.textContent).toContain("1 owed");
+		expect(chargerLine.textContent).not.toContain("owed");
+		expect(screen.getByRole("button", { name: "Receive accessories" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
+	});
+});

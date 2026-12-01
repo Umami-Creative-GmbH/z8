@@ -47,6 +47,42 @@ export function assignmentSettlement(a: StoredSettlement): ReturnSettlement {
 	};
 }
 
+/**
+ * The equipment_assignment_accessory columns that store one accessory line's settlement
+ * (#2170, ADR 0016). The line follows its assignment's return requirement.
+ */
+export interface StoredAccessorySettlement {
+	quantity: number;
+	receivedQuantity: number;
+	lostQuantity: number;
+	waivedQuantity: number;
+	exceptionReceivedQuantity: number;
+}
+export function accessorySettlement(
+	line: StoredAccessorySettlement,
+	terms: Pick<StoredSettlement, "returnRequired">,
+): ReturnSettlement {
+	return assignmentSettlement({ ...line, returnRequired: terms.returnRequired });
+}
+
+/** An accessory line's stored counters. Unlike the item, a line has no `received` flag: it never holds custody. */
+export function accessorySettlementColumns(s: ReturnSettlement) {
+	const { receivedQuantity, lostQuantity, waivedQuantity, exceptionReceivedQuantity } =
+		settlementColumns(s);
+	return { receivedQuantity, lostQuantity, waivedQuantity, exceptionReceivedQuantity };
+}
+
+/**
+ * Whether an assignment still has an outstanding return: its item or quantity, or any
+ * accessory line handed out with it (ADR 0016). Issued-to-keep owes nothing.
+ */
+export function owesReturn(
+	settlement: ReturnSettlement,
+	accessories: readonly ReturnSettlement[] = [],
+) {
+	return [settlement, ...accessories].some((s) => outstandingQuantity(s) > 0);
+}
+
 /** The equipment_exception columns that store its recovery. */
 export function exceptionRecovery(e: {
 	quantity: number;

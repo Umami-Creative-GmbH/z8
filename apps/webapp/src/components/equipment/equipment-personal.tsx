@@ -19,6 +19,7 @@ import type {
 	EquipmentAssignmentView,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
+import { AssignmentAccessories, OwedAccessoriesText } from "./equipment-assignment-accessories";
 import { CorrectionHistory } from "./equipment-corrections";
 import { EquipmentExceptionTotals } from "./equipment-exceptions";
 import { PrintHandoutButton } from "./equipment-handout-print";
@@ -54,13 +55,14 @@ function PersonalRow({
 					<ItemIdentity assignment={assignment} />
 				</span>
 				<span className="col-span-2 flex flex-col gap-1 text-sm tabular-nums @4xl/main:col-span-1">
-					{assignment.outstanding ? (
+					{assignment.outstandingQuantity > 0 ? (
 						<span className="font-medium">
 							{t("settings.equipment.personal.remaining", "{count} to return", {
 								count: assignment.outstandingQuantity.toLocaleString(locale),
 							})}
 						</span>
 					) : null}
+					<OwedAccessoriesText assignment={assignment} className="font-medium" />
 					<span className="text-muted-foreground">
 						{t("settings.equipment.personal.quantity", "{count} issued", {
 							count: assignment.quantity.toLocaleString(locale),
@@ -126,6 +128,7 @@ function PersonalRow({
 						</dd>
 					</div>
 				</dl>
+				<AssignmentAccessories assignment={assignment} timezone={data.timezone} />
 				<EquipmentExceptionTotals assignment={assignment} />
 				{assignment.handoutId ? (
 					<PrintHandoutButton
