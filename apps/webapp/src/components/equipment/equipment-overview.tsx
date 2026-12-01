@@ -317,6 +317,7 @@ export function EquipmentOverview({
 				disabled={pending}
 				onIssue={() => open({ kind: "issue" })}
 				onRecordHistorical={() => open({ kind: "historical" })}
+				onHandout={() => open({ kind: "handout" })}
 			/>
 		</>
 	);

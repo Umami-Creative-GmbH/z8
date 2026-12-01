@@ -254,6 +254,36 @@ const receivedAccessoriesSchema = z
 		(lines) => new Set(lines.map((line) => line.accessoryId)).size === lines.length,
 		"Each accessory can be received once per receipt.",
 	);
+/** The most lines one equipment handout may hold. */
+export const EQUIPMENT_HANDOUT_MAX_LINES = 100;
+const handoutLineTerms = {
+	condition: equipmentConditionSchema,
+	returnRequired: z.boolean(),
+	explicitDeadline: calendarDate.nullable().optional(),
+	notes: z.string().trim().max(4000).optional(),
+};
+/**
+ * One line of an equipment handout (#2174) with every default already resolved
+ * by the client: an individually identified item with the accessories handed
+ * over, or a quantity of a quantity type.
+ */
+export const equipmentHandoutLineSchema = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("individual"),
+		itemId: z.uuid(),
+		expectedRevision: z.number().int().nonnegative(),
+		...handoutLineTerms,
+		accessories: issuedAccessoriesSchema.optional(),
+	}),
+	z.strictObject({
+		kind: z.literal("quantity"),
+		typeId: z.uuid(),
+		expectedTypeRevision: z.number().int().nonnegative(),
+		quantity: equipmentQuantitySchema,
+		...handoutLineTerms,
+	}),
+]);
+export type EquipmentHandoutLineInput = z.infer<typeof equipmentHandoutLineSchema>;
 /**
  * Corrected accessory counts on a transfer leg (#2173): each line's amended count,
  * zero included. Lines not named keep their recorded counts.
@@ -271,6 +301,14 @@ const amendedAccessoriesSchema = z
 		"Each accessory can be amended once per leg.",
 	);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
+	/** Several lines for one employee on one date, all or nothing (#2174). */
+	z.strictObject({
+		kind: z.literal("issue_handout"),
+		...request,
+		employeeId: z.uuid(),
+		handoutDate: calendarDate,
+		lines: z.array(equipmentHandoutLineSchema).min(1).max(EQUIPMENT_HANDOUT_MAX_LINES),
+	}),
 	z.strictObject({
 		kind: z.literal("propose_custody_receipt"),
 		...request,
@@ -510,6 +548,28 @@ export type EquipmentRefusal =
 export type EquipmentOutcome =
 	| { ok: true; id: string; revision: number }
 	| { ok: false; reason: EquipmentRefusal };
+/** The assignments one equipment handout issued, in line order (#2174). */
+export type EquipmentHandoutIssued = {
+	ok: true;
+	handoutId: string;
+	assignments: { lineIndex: number; assignmentId: string; revision: number }[];
+};
+/**
+ * The outcome of `issue_handout`. A refusal caused by one line's equipment or terms
+ * names its index, so the draft can mark it; `duplicate_item` names the line
+ * repeating an item. A refusal concerning the whole handout (the date, the
+ * employee, their employment or departure, scope over them, the policy, a
+ * request conflict) has no `lineIndex`.
+ */
+export type EquipmentHandoutOutcome =
+	| EquipmentHandoutIssued
+	| { ok: false; reason: EquipmentRefusal | "duplicate_item"; lineIndex?: number };
+/** What a command returns: a handout's outcome for `issue_handout`, else the single-record one. */
+export type EquipmentCommandOutcome<Input = EquipmentChange> = unknown extends Input
+	? EquipmentOutcome | EquipmentHandoutOutcome
+	: Input extends { kind: "issue_handout" }
+		? EquipmentHandoutOutcome
+		: EquipmentOutcome;
 export const equipmentFiltersSchema = z.strictObject({
 	holderId: z.uuid().optional(),
 	typeId: z.uuid().optional(),

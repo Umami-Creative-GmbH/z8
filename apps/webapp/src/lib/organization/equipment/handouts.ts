@@ -5,6 +5,7 @@ import { organization, user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import {
 	equipmentAssignment,
+	equipmentAssignmentAccessory,
 	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
@@ -102,6 +103,10 @@ export async function readEquipmentHandout(
 			)
 			.orderBy(asc(equipmentAssignment.id));
 		if (!lines.length) throw refused();
+		// The handout's own line order (#2174); a one-line handout has no position.
+		lines.sort(
+			(a, b) => (a.assignment.handoutLine?.position ?? 0) - (b.assignment.handoutLine?.position ?? 0),
+		);
 		const own =
 			!!access.employeeId &&
 			lines.every((line) => line.assignment.employeeId === access.employeeId) &&
@@ -134,6 +139,24 @@ export async function readEquipmentHandout(
 				),
 			);
 		const issueOf = new Map(issues.map((issue) => [issue.assignmentId, issue]));
+		// What went out with each item: the immutable counts fixed at issue (#2170, ADR 0016).
+		const handedOver = await tx
+			.select({
+				assignmentId: equipmentAssignmentAccessory.assignmentId,
+				name: equipmentAssignmentAccessory.name,
+				quantity: equipmentAssignmentAccessory.issuedQuantity,
+			})
+			.from(equipmentAssignmentAccessory)
+			.where(
+				and(
+					eq(equipmentAssignmentAccessory.organizationId, actor.organizationId),
+					inArray(equipmentAssignmentAccessory.assignmentId, assignmentIds),
+				),
+			)
+			.orderBy(asc(equipmentAssignmentAccessory.position));
+		const accessoriesOf = new Map<string, { name: string; quantity: number }[]>();
+		for (const { assignmentId, ...accessory } of handedOver)
+			accessoriesOf.set(assignmentId, [...(accessoriesOf.get(assignmentId) ?? []), accessory]);
 		const [subject] = await tx
 			.select({
 				personnelNumber: employee.employeeNumber,
@@ -194,6 +217,7 @@ export async function readEquipmentHandout(
 				serialNumber: line.serialNumber,
 				quantity: issue?.quantity ?? assignment.quantity,
 				condition: issue?.condition ?? "unknown",
+				accessories: accessoriesOf.get(assignment.id) ?? [],
 				returnRequired: line.returnRequired,
 				returnDeadline: line.returnRequired
 					? effectiveEquipmentDeadline(line.explicitDeadline, line.departureDeadline)
