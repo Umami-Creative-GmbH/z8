@@ -6,7 +6,8 @@ import {
 	equipmentAssignmentAccessory,
 	equipmentCorrection,
 } from "@/db/schema/equipment";
-import { dateFromInstant } from "@/lib/datetime/temporal-core";
+import { user } from "@/db/auth-schema";
+import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import { accessoryCorrectionField, type IssuedAccessoryLine } from "./accessory-handovers";
 import type { EquipmentAccessory, EquipmentCondition } from "./contracts";
 import { accessorySettlement, settlementViolation } from "./settlement";
@@ -176,6 +177,20 @@ export async function amendTransferAccessories(
 			return { ok: false, reason: "accessory_mismatch" };
 	}
 
+	// Rows brought to zero are deleted: keep who recorded them and when for the snapshot.
+	const removed = new Map<string, { recordedBy: string | null; recordedAt: string }>();
+	for (const { line, after } of receiptChanges) {
+		const row = handedBack.get(line.id);
+		if (!row || after !== 0) continue;
+		const [recorder] = row.actorId
+			? await tx.select({ name: user.name }).from(user).where(eq(user.id, row.actorId))
+			: [];
+		removed.set(line.id, {
+			recordedBy: recorder?.name ?? null,
+			recordedAt: instantFromDate(row.recordedAt).toString(),
+		});
+	}
+
 	for (const { line, before, after } of receiptChanges) {
 		const row = handedBack.get(line.id);
 		if (row && after === 0)
@@ -245,6 +260,12 @@ export async function amendTransferAccessories(
 		for (const change of changes) {
 			before[accessoryField(change.line.name)] = change.before;
 			after[accessoryField(change.line.name)] = change.after;
+			// A removed hand-back keeps who recorded it and when, as for `correct_receipt` (#2171).
+			const gone = removed.get(change.line.id);
+			if (assignment === source && gone) {
+				before[`${accessoryField(change.line.name)}:recordedBy`] = gone.recordedBy;
+				before[`${accessoryField(change.line.name)}:recordedAt`] = gone.recordedAt;
+			}
 		}
 		await tx.update(equipmentCorrection).set({ before, after }).where(where);
 	}

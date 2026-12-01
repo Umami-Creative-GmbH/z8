@@ -338,6 +338,55 @@ it("amends the accessory counts of both transfer legs with a reason, keeping bef
 	).toEqual(refused("accessory_mismatch"));
 });
 
+it("keeps who recorded an accessory hand-back a transfer correction removes (#2171 review)", async () => {
+	const { source, controller, charger } = await issuedConsole();
+	// The charger is handed back but stays with the organization; only controllers pass on.
+	const moved = await ok(
+		transfer(
+			source,
+			{
+				accessories: [
+					{ accessoryId: controller, quantity: 2 },
+					{ accessoryId: charger, quantity: 1 },
+				],
+			},
+			{ accessories: [{ name: "Controller", quantity: 2 }] },
+		),
+	);
+	const first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	await ok(
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: charger, quantity: 0 }],
+			},
+			issue: { actualDate: "2026-11-10", condition: "good" },
+			reason: "The charger was never handed back",
+		}),
+	);
+	const amended = await assignment(first.id);
+	expect(amended.accessoryReceipts.map((r) => r.name)).toEqual(["Controller"]);
+	expect(lines(amended)[1]).toMatchObject({ name: "Charger", outstandingQuantity: 1 });
+	expect(
+		amended.corrections?.find((c) => c.reason === "The charger was never handed back"),
+	).toMatchObject({
+		before: {
+			"accessory:Charger": 1,
+			"accessory:Charger:recordedBy": "Person owner",
+			"accessory:Charger:recordedAt": expect.stringMatching(/^2026-11-20T10:00:00/),
+		},
+		after: { "accessory:Charger": 0 },
+	});
+});
+
 it("moves accessories handed back with the receipt to its corrected date and condition", async () => {
 	const { source, controller, charger } = await issuedConsole();
 	const moved = await ok(
