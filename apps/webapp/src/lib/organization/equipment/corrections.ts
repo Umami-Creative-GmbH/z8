@@ -33,7 +33,10 @@ import type {
 	EquipmentOutcome,
 	EquipmentRefusal,
 } from "./contracts";
-import { amendTransferAccessories } from "./accessory-transfers";
+import {
+	amendTransferAccessories,
+	followReceiptEvidence,
+} from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
 import { settle, settlementColumns } from "./settlement";
@@ -824,6 +827,7 @@ export async function correctEquipmentTransfer(
 		},
 	});
 	if (!accessories.ok) throw new CorrectionRefusal(accessories);
+	await followReceiptEvidence(tx, actor.organizationId, receipt.id, change.receipt);
 	return first;
 }
 

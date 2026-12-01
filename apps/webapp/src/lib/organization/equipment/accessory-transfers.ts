@@ -67,6 +67,27 @@ export function passedOnAccessories(
 	return { ok: true, lines: lines.sort((a, b) => a.position - b.position) };
 }
 
+/**
+ * Accessories that came back with an item receipt share its date and condition, so an
+ * amended receipt carries its accessory receipt rows along (#2173).
+ */
+export async function followReceiptEvidence(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	receiptId: string,
+	evidence: { actualDate: string; condition: EquipmentCondition },
+) {
+	await tx
+		.update(equipmentAccessoryReceipt)
+		.set({ actualDate: evidence.actualDate, condition: evidence.condition })
+		.where(
+			and(
+				eq(equipmentAccessoryReceipt.organizationId, organizationId),
+				eq(equipmentAccessoryReceipt.handoverId, receiptId),
+			),
+		);
+}
+
 type AmendedCount = { accessoryId: string; quantity: number };
 type CorrectionValues = Record<string, string | number | boolean | null>;
 const accessoryField = (name: string) => `accessory:${name}`;

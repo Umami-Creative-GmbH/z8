@@ -337,6 +337,41 @@ it("amends the accessory counts of both transfer legs with a reason, keeping bef
 	).toEqual(refused("accessory_mismatch"));
 });
 
+it("moves accessories handed back with the receipt to its corrected date and condition", async () => {
+	const { source, controller, charger } = await issuedConsole();
+	const moved = await ok(
+		transfer(source, { accessories: [{ accessoryId: controller, quantity: 1 }] }),
+	);
+	const first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	await ok(
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-08",
+				condition: "worn",
+				accessories: [{ accessoryId: charger, quantity: 1 }],
+			},
+			issue: { actualDate: "2026-11-09", condition: "good" },
+			reason: "Handed over two days earlier, visibly used",
+		}),
+	);
+	const amended = await assignment(first.id);
+	expect(amended.receipt).toMatchObject({ actualDate: "2026-11-08", condition: "worn" });
+	expect(amended.accessoryReceipts).toHaveLength(2);
+	for (const row of amended.accessoryReceipts)
+		expect(row).toMatchObject({
+			handoverId: amended.receipt?.id,
+			actualDate: "2026-11-08",
+			condition: "worn",
+		});
+});
+
 it("refuses accessory counts on quantity transfers", async () => {
 	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
 	const shirts = await setup({
