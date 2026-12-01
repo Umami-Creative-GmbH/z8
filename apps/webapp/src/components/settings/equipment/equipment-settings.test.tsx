@@ -8,7 +8,10 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import type { EquipmentSetupView } from "@/lib/organization/equipment/contracts";
+import type {
+	EquipmentAccessory,
+	EquipmentSetupView,
+} from "@/lib/organization/equipment/contracts";
 import { EquipmentSettings } from "./equipment-settings";
 
 const api = vi.hoisted(() => ({
@@ -61,7 +64,7 @@ const laptopType = {
 	id: "15360000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
-	accessories: [],
+	accessories: [] as EquipmentAccessory[],
 	defaultReturnRequired: true,
 	used: true,
 	archived: false,
@@ -508,7 +511,7 @@ it("corrects an item's details from its row menu and reloads the list (#2167)", 
 		inCustody: false,
 		archived: false,
 		typeFixed: false,
-		accessories: [],
+		accessories: [] as EquipmentAccessory[],
 		revision: 2,
 	} as const;
 	const data: EquipmentSetupView = {
@@ -557,7 +560,7 @@ it("maintains an individual type's default accessories from its menu, and offers
 		id: "21690000-0000-4000-8000-000000000011",
 		name: "Shirt",
 		trackingMode: "quantity",
-		accessories: [],
+		accessories: [] as EquipmentAccessory[],
 	} as const;
 	const data = {
 		...configured,
