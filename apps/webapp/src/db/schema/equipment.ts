@@ -22,6 +22,7 @@ import {
 	employeeDeparture,
 	employeeEmploymentPeriod,
 } from "./employee-lifecycle";
+import { EQUIPMENT_CONDITIONS, type EquipmentCondition } from "./equipment-conditions";
 import { employee } from "./organization";
 
 /** One equipment accessory (ADR 0016): a name and a positive whole-number quantity. */
@@ -452,11 +453,11 @@ export const equipmentHandover = pgTable(
 		effective: jsonb("effective").$type<{
 			quantity: number;
 			actualDate: string | null;
-			condition: "good" | "worn" | "damaged" | "unknown";
+			condition: EquipmentCondition;
 			notes: string | null;
 		}>(),
 		condition: text("condition", {
-			enum: ["good", "worn", "damaged", "unknown"],
+			enum: EQUIPMENT_CONDITIONS,
 		}).notNull(),
 		notes: text("notes"),
 		actorId: text("actor_id").references(() => user.id, {
@@ -654,7 +655,7 @@ export const equipmentAccessoryReceipt = pgTable(
 		quantity: integer("quantity").notNull(),
 		actualDate: date("actual_date").notNull(),
 		condition: text("condition", {
-			enum: ["good", "worn", "damaged", "unknown"],
+			enum: EQUIPMENT_CONDITIONS,
 		}).notNull(),
 		notes: text("notes"),
 		actorId: text("actor_id").references(() => user.id, {
@@ -1063,7 +1064,7 @@ export const equipmentCustodyReceipt = pgTable(
 		itemRevision: integer("item_revision").notNull(),
 		actualDate: date("actual_date").notNull(),
 		condition: text("condition", {
-			enum: ["good", "worn", "damaged", "unknown"],
+			enum: EQUIPMENT_CONDITIONS,
 		}).notNull(),
 		proposedBy: text("proposed_by").references(() => user.id, {
 			onDelete: "set null",

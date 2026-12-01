@@ -18,6 +18,7 @@ import {
 import type {
 	EquipmentAccessoryExceptionView,
 	EquipmentAssignmentView,
+	EquipmentCondition,
 	EquipmentExceptionView,
 } from "@/lib/organization/equipment/contracts";
 import {
@@ -300,7 +301,7 @@ export function ReceiveExceptionForm({
 		defaultValues: {
 			quantity: "1",
 			actualDate: "",
-			condition: "unknown" as "unknown" | "good" | "worn" | "damaged",
+			condition: "unknown" as EquipmentCondition,
 			notes: "",
 		},
 		onSubmitInvalid: () =>

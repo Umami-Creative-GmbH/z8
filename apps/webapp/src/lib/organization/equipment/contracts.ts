@@ -4,9 +4,14 @@ import type {
 	EquipmentCorrectionAccessory,
 	EquipmentCorrectionValues,
 } from "@/db/schema/equipment";
+import { EQUIPMENT_CONDITIONS, type EquipmentCondition } from "@/db/schema/equipment-conditions";
 import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
 
-export type { EquipmentCorrectionAccessory, EquipmentCorrectionValues } from "@/db/schema/equipment";
+export type { EquipmentCondition } from "@/db/schema/equipment-conditions";
+export type {
+	EquipmentCorrectionAccessory,
+	EquipmentCorrectionValues,
+} from "@/db/schema/equipment";
 
 /** A correction snapshot's accessory entries (#2171), keyed by line id or `<line id>:<decision id>`. */
 export function accessorySnapshots(
@@ -208,13 +213,7 @@ const calendarDate = z.string().refine((value) => {
 		return false;
 	}
 }, "Enter a valid calendar date.");
-export const equipmentConditionSchema = z.enum([
-	"good",
-	"worn",
-	"damaged",
-	"unknown",
-]);
-export type EquipmentCondition = z.infer<typeof equipmentConditionSchema>;
+export const equipmentConditionSchema = z.enum(EQUIPMENT_CONDITIONS);
 const handoverFields = {
 	...request,
 	...revision,

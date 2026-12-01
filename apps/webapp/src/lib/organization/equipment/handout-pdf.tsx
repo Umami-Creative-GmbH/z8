@@ -9,6 +9,7 @@ import {
 } from "@/lib/datetime/temporal-format";
 import { loadPdfTextFonts } from "@/lib/pdf/pdf-fonts";
 import { wrapPdfLines } from "@/lib/pdf/pdf-wrap";
+import type { EquipmentCondition } from "./contracts";
 import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
 import type { EquipmentHandoutPdfText } from "./handout-pdf-text";
 
@@ -19,7 +20,7 @@ export type EquipmentHandoutPdfLine = {
 	identifier: string | null;
 	serialNumber: string | null;
 	quantity: number;
-	condition: "good" | "worn" | "damaged" | "unknown";
+	condition: EquipmentCondition;
 	/** The equipment accessories handed over with the item, as counted at issue. */
 	accessories: { name: string; quantity: number }[];
 	returnRequired: boolean;
