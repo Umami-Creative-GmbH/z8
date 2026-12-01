@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import {
 	equipmentAccessoryException,
+	equipmentAccessoryReceipt,
 	equipmentAssignment,
 	equipmentAssignmentAccessory,
 	equipmentCaseHoldEvent,
@@ -22,7 +23,11 @@ import {
 import { buildAuthUserName } from "@/lib/auth/derived-user-name";
 import { effectiveException, effectiveHandover } from "@/lib/organization/equipment/corrections";
 import { effectiveEquipmentDeadline } from "@/lib/organization/equipment/deadlines";
-import { assignmentSettlement, outstandingQuantity } from "@/lib/organization/equipment/settlement";
+import {
+	accessorySettlement,
+	assignmentSettlement,
+	outstandingQuantity,
+} from "@/lib/organization/equipment/settlement";
 import { type PersonalDataCollector, tablePart } from "../collector";
 import { instantText, jsonText, loadSubjectEmployee } from "../values";
 import { equipmentFieldGuide } from "./equipment-fields";
@@ -238,6 +243,42 @@ export const equipmentCollector: PersonalDataCollector = {
 					.leftJoin(user, actorJoin(equipmentHandout.issuedBy))
 					.where(eq(equipmentHandout.organizationId, organizationId))
 					.orderBy(asc(equipmentHandout.createdAt), asc(equipmentHandout.id));
+				// Accessory lines and their receipts are part of the assignment's personal history (ADR 0016).
+				const accessories = await tx
+					.select({
+						record: equipmentAssignmentAccessory,
+						returnRequired: equipmentAssignment.returnRequired,
+					})
+					.from(equipmentAssignmentAccessory)
+					.innerJoin(
+						equipmentAssignment,
+						assignmentJoin(
+							equipmentAssignmentAccessory.assignmentId,
+							equipmentAssignmentAccessory.organizationId,
+						),
+					)
+					.where(and(subject, eq(equipmentAssignmentAccessory.organizationId, organizationId)))
+					.orderBy(
+						asc(equipmentAssignmentAccessory.assignmentId),
+						asc(equipmentAssignmentAccessory.position),
+					);
+				const accessoryReceipts = await tx
+					.select({ record: equipmentAccessoryReceipt, actor })
+					.from(equipmentAccessoryReceipt)
+					.innerJoin(
+						equipmentAssignment,
+						assignmentJoin(
+							equipmentAccessoryReceipt.assignmentId,
+							equipmentAccessoryReceipt.organizationId,
+						),
+					)
+					.leftJoin(user, actorJoin(equipmentAccessoryReceipt.actorId))
+					.where(and(subject, eq(equipmentAccessoryReceipt.organizationId, organizationId)))
+					.orderBy(
+						asc(equipmentAccessoryReceipt.actualDate),
+						asc(equipmentAccessoryReceipt.recordedAt),
+						asc(equipmentAccessoryReceipt.id),
+					);
 				const holds = await tx
 					.select({ record: equipmentCaseHoldEvent, actor })
 					.from(equipmentCaseHoldEvent)
@@ -367,6 +408,65 @@ export const equipmentCollector: PersonalDataCollector = {
 								handed_over_return_required: a.handoutLine?.returnRequired ?? null,
 								handed_over_explicit_deadline: a.handoutLine?.explicitDeadline ?? null,
 								handed_over_departure_deadline: a.handoutLine?.departureDeadline ?? null,
+							})),
+						),
+						tablePart(
+							"accessories",
+							[
+								"id",
+								"assignment_id",
+								"name",
+								"issued_quantity",
+								"quantity",
+								"physically_received_quantity",
+								"lost_quantity",
+								"waived_quantity",
+								"exception_received_quantity",
+								"outstanding_quantity",
+							],
+							accessories.map(({ record: r, returnRequired }) => {
+								const settlement = accessorySettlement(r, { returnRequired });
+								return {
+									id: r.id,
+									assignment_id: r.assignmentId,
+									name: r.name,
+									issued_quantity: r.issuedQuantity,
+									quantity: r.quantity,
+									physically_received_quantity: settlement.received,
+									lost_quantity: settlement.lost,
+									waived_quantity: settlement.waived,
+									exception_received_quantity: settlement.recovered,
+									outstanding_quantity: outstandingQuantity(settlement),
+								};
+							}),
+						),
+						tablePart(
+							"accessory_receipts",
+							[
+								"id",
+								"assignment_id",
+								"accessory_id",
+								"handover_id",
+								"exception_id",
+								"quantity",
+								"actual_date",
+								"condition",
+								"notes",
+								"recorded_by",
+								"recorded_at",
+							],
+							accessoryReceipts.map(({ record: r, actor }) => ({
+								id: r.id,
+								assignment_id: r.assignmentId,
+								accessory_id: r.accessoryId,
+								handover_id: r.handoverId,
+								exception_id: r.exceptionId,
+								quantity: r.quantity,
+								actual_date: r.actualDate,
+								condition: r.condition,
+								notes: r.notes,
+								recorded_by: by(actor),
+								recorded_at: instantText(r.recordedAt),
 							})),
 						),
 						tablePart(

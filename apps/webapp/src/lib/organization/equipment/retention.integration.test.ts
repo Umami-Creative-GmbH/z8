@@ -230,6 +230,69 @@ async function view() {
 	if (!result.success) throw new Error(JSON.stringify(result));
 	return result.data;
 }
+it("keeps an assignment with an owed accessory and deletes accessory history with its assignment (#2172)", async () => {
+	await setup({ kind: "configure_policy", retentionMonths: 1, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	const item = await setup({ kind: "register_item", typeId: type.id, identifier: "LAP-01" });
+	const assignment = await command({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: holderId,
+		actualDate: "2026-01-31",
+		condition: "good",
+		returnRequired: true,
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	await command({
+		kind: "receive_individual",
+		assignmentId: assignment.id,
+		expectedRevision: (await view()).assignments[0].revision,
+		actualDate: "2026-01-31",
+		condition: "good",
+	});
+	const { runEquipmentRetentionJob } = await import("@/lib/jobs/equipment-retention");
+	// Long past the retention period, the charger is still owed: never eligible.
+	clock.now = "2026-06-01T10:00:00Z";
+	expect((await runEquipmentRetentionJob()).deletedCount).toBe(0);
+	expect((await view()).assignments[0]).toMatchObject({
+		id: assignment.id,
+		outstanding: true,
+		retention: { status: "outstanding" },
+	});
+
+	const [held] = (await view()).assignments;
+	await command({
+		kind: "receive_accessories",
+		assignmentId: assignment.id,
+		expectedRevision: held.revision,
+		actualDate: "2026-06-01",
+		condition: "worn",
+		notes: "Private accessory note",
+		accessories: [{ accessoryId: held.accessories[0].id, quantity: 1 }],
+	});
+	expect((await view()).assignments[0].retention.status).toBe("retained");
+	clock.now = "2026-07-02T10:00:00Z";
+	expect((await runEquipmentRetentionJob()).deletedCount).toBe(1);
+	expect((await view()).assignments).toEqual([]);
+	const remaining = await pool.query(
+		`select (select count(*)::int from equipment_assignment_accessory where organization_id='t1549-org') as lines,
+		 (select count(*)::int from equipment_accessory_receipt where organization_id='t1549-org') as receipts`,
+	);
+	expect(remaining.rows).toEqual([{ lines: 0, receipts: 0 }]);
+});
+
 it("cleans closed history at the organization calendar boundary, never a partial outstanding return", async () => {
 	const assignment = await issue();
 	await command({

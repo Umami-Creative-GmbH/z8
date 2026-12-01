@@ -564,6 +564,72 @@ function writeLineSettlement(
 		);
 }
 
+export type OwedAccessory = { name: string; outstandingQuantity: number };
+
+/**
+ * The accessories each assignment still owes, in list order (ADR 0016): what reminders,
+ * departure previews and retention see beside the item's own outstanding return.
+ */
+export async function readOwedAccessories(
+	tx: Pick<EquipmentTransaction, "select">,
+	organizationId: string,
+	assignments: readonly { id: string; returnRequired: boolean }[],
+) {
+	const owed = new Map<string, OwedAccessory[]>();
+	for (const [assignmentId, lines] of await readAccessorySettlements(
+		tx,
+		organizationId,
+		assignments,
+	)) {
+		const outstanding = lines
+			.map(({ name, settlement }) => ({
+				name,
+				outstandingQuantity: outstandingQuantity(settlement),
+			}))
+			.filter((line) => line.outstandingQuantity > 0);
+		if (outstanding.length) owed.set(assignmentId, outstanding);
+	}
+	return owed;
+}
+
+/** Each assignment's accessory lines with their settlement under its return terms, in list order. */
+export async function readAccessorySettlements(
+	tx: Pick<EquipmentTransaction, "select">,
+	organizationId: string,
+	assignments: readonly { id: string; returnRequired: boolean }[],
+) {
+	const lines = new Map<string, { name: string; settlement: ReturnSettlement }[]>();
+	const terms = new Map(assignments.map((a) => [a.id, a]));
+	if (!terms.size) return lines;
+	const rows = await tx
+		.select()
+		.from(equipmentAssignmentAccessory)
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				inArray(equipmentAssignmentAccessory.assignmentId, [...terms.keys()]),
+			),
+		)
+		.orderBy(
+			asc(equipmentAssignmentAccessory.assignmentId),
+			asc(equipmentAssignmentAccessory.position),
+		);
+	for (const row of rows) {
+		const assignment = terms.get(row.assignmentId);
+		if (!assignment) continue;
+		lines.set(row.assignmentId, [
+			...(lines.get(row.assignmentId) ?? []),
+			{ name: row.name, settlement: accessorySettlement(row, assignment) },
+		]);
+	}
+	return lines;
+}
+
+/** Owed accessories as one plain list for notification text: "Charger × 1, Mouse × 2". */
+export function owedAccessoryText(owed: readonly OwedAccessory[]) {
+	return owed.map((line) => `${line.name} × ${line.outstandingQuantity}`).join(", ");
+}
+
 /** Each assignment's accessory lines with their settlement, and the accessories received back. */
 export async function readAssignmentAccessories(
 	tx: EquipmentTransaction,

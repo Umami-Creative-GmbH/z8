@@ -196,6 +196,81 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		accessories: {
+			summary: t(
+				"personalDataExport.readme.fields.equipment.accessories.summary",
+				"The accessories handed out with your retained individually identified equipment, such as a charger or controllers, and how each is settled. Accessories follow their assignment's return requirement and deadline; one still owed keeps the assignment outstanding after the item itself is back. They are removed with their assignment.",
+			),
+			fields: {
+				...commonFieldExplanations(t, ["id"]),
+				assignment_id: evidence.assignment_id,
+				name: t(
+					"personalDataExport.readme.fields.equipment.accessories.name",
+					"The accessory's name as it was handed out; later changes to the item's accessory list do not change it.",
+				),
+				issued_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.issuedQuantity",
+					"How many of this accessory were originally recorded as handed out.",
+				),
+				quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.quantity",
+					"How many of this accessory count as handed out after corrections.",
+				),
+				physically_received_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.physicallyReceivedQuantity",
+					"How many were physically received back, including recovery after a loss or waiver. Lost and waived decisions alone never increase this count.",
+				),
+				lost_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.lostQuantity",
+					"How many were closed as lost, including any later recovered; the loss decision is preserved.",
+				),
+				waived_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.waivedQuantity",
+					"How many no longer had to be returned because the return was waived; waiver does not claim receipt.",
+				),
+				exception_received_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.exceptionReceivedQuantity",
+					"Physical receipts against lost or waived quantities (recovery); this overlap is counted once when computing what is still owed.",
+				),
+				outstanding_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessories.outstandingQuantity",
+					"How many are still owed: handed out minus received and lost or waived, adding back recovery to avoid double settlement; zero for equipment issued to keep.",
+				),
+			},
+		},
+		accessory_receipts: {
+			summary: t(
+				"personalDataExport.readme.fields.equipment.accessoryReceipts.summary",
+				"Each physical receipt of accessories, either together with the item or later on its own.",
+			),
+			fields: {
+				...evidence,
+				accessory_id: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.accessoryId",
+					"The accessory line in the accessories part that this receipt settles.",
+				),
+				handover_id: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.handoverId",
+					"The item receipt in the handovers part when the accessory came back with the item; empty when it was received later on its own.",
+				),
+				quantity: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.quantity",
+					"How many of the accessory were received.",
+				),
+				actual_date: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.actualDate",
+					"The calendar date the accessory was received, in the organization's timezone; separate from the UTC entry timestamp.",
+				),
+				condition: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.condition",
+					"The recorded good, worn, damaged or unknown condition of the received accessory.",
+				),
+				notes: t(
+					"personalDataExport.readme.fields.equipment.accessoryReceipts.notes",
+					"Optional notes recorded with the receipt.",
+				),
+			},
+		},
 		handovers: {
 			summary: t(
 				"personalDataExport.readme.fields.equipment.handovers.summary",

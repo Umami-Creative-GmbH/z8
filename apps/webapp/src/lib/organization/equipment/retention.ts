@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableName, inArray, not, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization } from "@/db/auth-schema";
@@ -33,7 +33,12 @@ import type {
 	EquipmentRetentionView,
 } from "./contracts";
 import { effectiveHandover } from "./corrections";
-import { assignmentSettlement, outstandingQuantity } from "./settlement";
+import {
+	assignmentSettlement,
+	owesReturn,
+	owesReturnSql,
+	type ReturnSettlement,
+} from "./settlement";
 import { type EquipmentTransaction, lockEquipmentOrganization } from "./setup";
 
 /** Keep the whole anniversary day. Calendar months clamp month ends; DST follows the org zone. */
@@ -60,8 +65,13 @@ function expiry(
 	}
 }
 
+/**
+ * `accessories` are the assignment's accessory line settlements: an owed accessory keeps
+ * the assignment outstanding, so it is never eligible for cleanup (ADR 0016).
+ */
 export function equipmentRetentionStatus(
 	assignment: typeof equipmentAssignment.$inferSelect,
+	accessories: readonly ReturnSettlement[],
 	months: number | null,
 	timezone: string,
 	now: Instant,
@@ -75,7 +85,7 @@ export function equipmentRetentionStatus(
 		expiresAt: end?.toString() ?? null,
 		caseHeld: assignment.caseHeld,
 		status:
-			outstandingQuantity(assignmentSettlement(assignment)) > 0
+			owesReturn(assignmentSettlement(assignment), accessories)
 				? "outstanding"
 				: assignment.caseHeld
 					? "case_hold"
@@ -152,13 +162,21 @@ export async function cleanupEquipmentHistory(
 		const candidates = await tx
 			.select()
 			.from(equipmentAssignment)
-			.where(eq(equipmentAssignment.organizationId, organizationId))
+			.where(
+				and(
+					eq(equipmentAssignment.organizationId, organizationId),
+					// An owed return, item or accessory, is never eligible (ADR 0016). Deciding it
+					// here, under the same locks, keeps the scan to one statement.
+					not(owesReturnSql(getTableName(equipmentAssignment))),
+				),
+			)
 			.orderBy(asc(equipmentAssignment.id));
 		let deletedCount = 0;
 		for (const assignment of candidates) {
+			// The candidate query already excluded owed accessories; accessory history
+			// itself goes with its assignment (FK cascade).
 			if (
-				equipmentRetentionStatus(assignment, config.months, timezone, now)
-					.status !== "due"
+				equipmentRetentionStatus(assignment, [], config.months, timezone, now).status !== "due"
 			)
 				continue;
 			const evidence = await tx

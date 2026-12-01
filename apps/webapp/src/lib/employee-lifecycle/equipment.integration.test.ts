@@ -139,6 +139,86 @@ async function equipment(employeeId: string) {
 	if (!result.success) throw new Error(JSON.stringify(result));
 	return result.data.assignments;
 }
+/** A laptop handed out with a charger and two mice, received back with one mouse only (#2172). */
+async function laptopWithOwedAccessories(employeeId: string) {
+	const type = await setup({
+		kind: "create_type",
+		name: "Laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: type.id,
+		identifier: `LAP-${randomUUID().slice(0, 8)}`,
+	});
+	const issued = await actions.changeEquipment({
+		kind: "issue_individual",
+		requestId: randomUUID(),
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId,
+		actualDate: context.now.slice(0, 10),
+		condition: "good",
+		returnRequired: true,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	if (!issued.success || !issued.data.ok) throw new Error(JSON.stringify(issued));
+	const held = (await equipment(employeeId)).find((a) => a.id === issued.data.id);
+	const received = await actions.changeEquipment({
+		kind: "receive_individual",
+		requestId: randomUUID(),
+		assignmentId: issued.data.id,
+		expectedRevision: held?.revision,
+		actualDate: context.now.slice(0, 10),
+		condition: "good",
+		accessories: [{ accessoryId: held?.accessories[1].id, quantity: 1 }],
+	});
+	if (!received.success || !received.data.ok) throw new Error(JSON.stringify(received));
+	return issued.data;
+}
+
+it("previews accessories still owed after the item came back (#2172)", async () => {
+	const target = await fixture.seedEmployee();
+	const laptop = await laptopWithOwedAccessories(target.employeeId);
+	const preview = await previewEmployeeDeparture(fixture.db, {
+		...actor(),
+		actorUserId: fixture.ownerUserId,
+		employeeId: target.employeeId,
+		lastWorkingDay: "2026-10-25",
+		replacementEmployeeId: null,
+		now: parseInstant(context.now),
+	});
+	expect(preview).toMatchObject({
+		kind: "ok",
+		preview: {
+			equipment: [
+				{
+					assignmentId: laptop.id,
+					outstandingQuantity: 0,
+					accessories: [
+						{ name: "Charger", outstandingQuantity: 1 },
+						{ name: "Mouse", outstandingQuantity: 1 },
+					],
+					effectiveDeadline: "2026-10-25",
+				},
+			],
+		},
+	});
+});
+
 it("reprints a handout with the return deadline it was issued with after offboarding starts (#2168)", async () => {
 	const target = await fixture.seedEmployee();
 	const before = await issue(target.employeeId);
