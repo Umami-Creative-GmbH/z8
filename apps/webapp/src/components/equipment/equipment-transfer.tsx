@@ -24,6 +24,7 @@ import {
 	type AccessoryDraft,
 	accessoryChecklistError,
 	checkedAccessories,
+	editedPassOnLines,
 	firstError,
 	PassOnAccessoryChecklist,
 	passOnAccessoryDrafts,
@@ -72,7 +73,7 @@ function useTransferEquipmentForm({
 				notes: "",
 				returnRequired: assignment.transfer?.defaultReturnRequired ?? true,
 				explicitDeadline: "",
-				/** Staff changes to the passed-on lines; see `passOnAccessoryDrafts`. */
+				/** Only the passed-on lines staff edited; see `editedPassOnLines`. */
 				accessories: [] as AccessoryDraft[],
 			},
 		},
@@ -381,14 +382,21 @@ export function TransferEquipmentForm({
 									),
 							}}
 						>
-							{(field) => (
-								<PassOnAccessoryChecklist
-									drafts={passOnAccessoryDrafts(handedBack, field.state.value)}
-									onChange={field.handleChange}
-									disabled={pending}
-									error={firstError(field.state.meta.errors)}
-								/>
-							)}
+							{(field) => {
+								const shown = passOnAccessoryDrafts(handedBack, field.state.value);
+								return (
+									<PassOnAccessoryChecklist
+										drafts={shown}
+										onChange={(next) =>
+											field.handleChange(
+												editedPassOnLines(field.state.value, shown, next),
+											)
+										}
+										disabled={pending}
+										error={firstError(field.state.meta.errors)}
+									/>
+								);
+							}}
 						</form.Field>
 					)}
 				</form.Subscribe>

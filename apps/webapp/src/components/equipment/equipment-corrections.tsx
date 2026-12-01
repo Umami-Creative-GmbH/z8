@@ -765,33 +765,37 @@ function TransferCorrectionForm({
 						<NotesField field={field} pending={actions.pending} t={t} />
 					)}
 				</form.Field>
-				<form.Field
-					name="issueAccessories"
-					validators={{
-						onSubmit: ({ value }) =>
-							accessoryCountError(
-								withinHandedBack(value, form.getFieldValue("receiptAccessories")),
-								t,
-							),
-					}}
-				>
-					{(field) => (
-						<AccessoryCountFields
-							legend={t(
-								"settings.equipment.accessories.passOnLegend",
-								"Accessories passed on",
+				<form.Subscribe selector={(state) => state.values.receiptAccessories}>
+					{(handedBack) => (
+						<form.Field
+							name="issueAccessories"
+							validators={{
+								onSubmit: ({ value }) =>
+									accessoryCountError(
+										withinHandedBack(value, form.getFieldValue("receiptAccessories")),
+										t,
+									),
+							}}
+						>
+							{(field) => (
+								<AccessoryCountFields
+									legend={t(
+										"settings.equipment.accessories.passOnLegend",
+										"Accessories passed on",
+									)}
+									help={t(
+										"settings.equipment.accessories.passedOnHelp",
+										"How many of each the new holder got, at most what was handed back.",
+									)}
+									drafts={withinHandedBack(field.state.value, handedBack)}
+									onChange={field.handleChange}
+									disabled={actions.pending}
+									error={firstError(field.state.meta.errors)}
+								/>
 							)}
-							help={t(
-								"settings.equipment.accessories.passedOnHelp",
-								"How many of each the new holder got, at most what was handed back.",
-							)}
-							drafts={field.state.value}
-							onChange={field.handleChange}
-							disabled={actions.pending}
-							error={firstError(field.state.meta.errors)}
-						/>
+						</form.Field>
 					)}
-				</form.Field>
+				</form.Subscribe>
 			</fieldset>
 			<form.Field
 				name="reason"

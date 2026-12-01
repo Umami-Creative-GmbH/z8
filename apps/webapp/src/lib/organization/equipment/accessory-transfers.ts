@@ -105,7 +105,13 @@ export async function amendTransferAccessories(
 	transfer: {
 		receiptId: string;
 		source: { id: string; returnRequired: boolean; correctionRevision: number };
-		destination: { id: string; returnRequired: boolean; correctionRevision: number };
+		destination: {
+			id: string;
+			returnRequired: boolean;
+			correctionRevision: number;
+			/** The actor holds the destination: they may not lower what they owe. */
+			own: boolean;
+		};
 		receipt: readonly AmendedCount[];
 		issue: readonly AmendedCount[];
 		evidence: {
@@ -117,7 +123,11 @@ export async function amendTransferAccessories(
 		};
 	},
 ): Promise<
-	{ ok: true } | { ok: false; reason: "not_found" | "excess_quantity" | "accessory_mismatch" }
+	| { ok: true }
+	| {
+			ok: false;
+			reason: "not_found" | "excess_quantity" | "accessory_mismatch" | "self_exception";
+	  }
 > {
 	const { source, destination } = transfer;
 	const linesOf = (assignmentId: string) =>
@@ -162,6 +172,7 @@ export async function amendTransferAccessories(
 		const line = destinationLines.find((l) => l.id === accessoryId);
 		if (!line) return { ok: false, reason: "not_found" };
 		if (line.quantity === quantity) continue;
+		if (destination.own && quantity < line.quantity) return { ok: false, reason: "self_exception" };
 		if (settlementViolation(accessorySettlement({ ...line, quantity }, destination)))
 			return { ok: false, reason: "excess_quantity" };
 		issueChanges.push({ line, before: line.quantity, after: quantity });

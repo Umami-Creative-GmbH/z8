@@ -372,6 +372,110 @@ it("moves accessories handed back with the receipt to its corrected date and con
 		});
 });
 
+it("keeps accessories handed back with a transfer receipt on its date when correct_receipt amends it", async () => {
+	const { source, controller } = await issuedConsole();
+	await ok(transfer(source, { accessories: [{ accessoryId: controller, quantity: 1 }] }));
+	const first = await assignment(source.id);
+	const receipt = first.receipt;
+	if (!receipt) throw new Error("receipt missing");
+	await ok(
+		attempt({
+			kind: "correct_receipt",
+			assignmentId: first.id,
+			handoverId: receipt.id,
+			expectedRevision: first.revision,
+			quantity: 1,
+			actualDate: receipt.actualDate,
+			condition: "worn",
+			reason: "The controller came back scuffed",
+		}),
+	);
+	expect((await assignment(first.id)).accessoryReceipts).toMatchObject([
+		{ handoverId: receipt.id, actualDate: "2026-11-10", condition: "worn" },
+	]);
+});
+
+it("refuses lowering the actor's own accessories as the new holder", async () => {
+	const { source, controller } = await issuedConsole();
+	const moved = await ok(
+		attempt({
+			kind: "transfer_equipment",
+			assignmentId: source.id,
+			expectedRevision: source.revision,
+			expectedIssuanceRevision: source.transfer?.expectedIssuanceRevision,
+			employeeId: ids.owner,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: controller, quantity: 2 }],
+			},
+			issue: { actualDate: "2026-11-10", condition: "good", returnRequired: true },
+		}),
+	);
+	const first = await assignment(source.id);
+	const mine = await assignment(moved.id);
+	const correct = (quantity: number) =>
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: mine.id,
+			expectedDestinationRevision: mine.revision,
+			quantity: 1,
+			receipt: { actualDate: "2026-11-10", condition: "good" },
+			issue: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: mine.accessories[0].id, quantity }],
+			},
+			reason: "I only got one controller",
+		});
+	expect(await correct(1)).toEqual(refused("self_exception"));
+	expect(lines(await assignment(mine.id))).toEqual([
+		{ name: "Controller", issuedQuantity: 2, receivedQuantity: 0, outstandingQuantity: 2 },
+	]);
+});
+
+it("refuses accessory amendments on a quantity transfer correction", async () => {
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const shirts = await setup({
+		kind: "create_type",
+		name: "Shirt",
+		trackingMode: "quantity",
+		defaultReturnRequired: true,
+	});
+	const issued = await change({
+		kind: "issue_quantity",
+		typeId: shirts.id,
+		expectedRevision: 1,
+		quantity: 3,
+		employeeId: ids.holder,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+	});
+	const source = await assignment(issued.id);
+	const moved = await ok(transfer(source));
+	const first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	const correct = (receipt: Record<string, unknown>, issue: Record<string, unknown>) =>
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: { actualDate: "2026-11-10", condition: "good", ...receipt },
+			issue: { actualDate: "2026-11-10", condition: "good", ...issue },
+			reason: "Shirts have no accessories",
+		});
+	expect(await correct({ accessories: [] }, {})).toEqual(refused("invalid_input"));
+	expect(await correct({}, { accessories: [] })).toEqual(refused("invalid_input"));
+	expect(await assignment(first.id)).toMatchObject({ revision: first.revision });
+});
+
 it("refuses accessory counts on quantity transfers", async () => {
 	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
 	const shirts = await setup({

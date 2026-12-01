@@ -634,6 +634,12 @@ export async function correctEquipment(
 					eq(equipmentHandover.id, h.id),
 				),
 			);
+		// Accessories that came back with an item receipt share its date and condition.
+		if (h.kind === "receipt" && h.actualDate)
+			await followReceiptEvidence(tx, actor.organizationId, h.id, {
+				actualDate: h.actualDate,
+				condition: h.condition,
+			});
 	}
 	for (const e of exceptions)
 		await tx
@@ -763,6 +769,25 @@ export async function correctEquipmentTransfer(
 		.where(assignmentWhere(actor.organizationId, change.assignmentId));
 	if (!source || !destination || !issue || !receipt)
 		return refused("transfer_conflict");
+	// Accessories go with individually identified items only, as on the transfer itself.
+	if (
+		!source.itemId &&
+		(change.receipt.accessories !== undefined ||
+			change.issue.accessories !== undefined)
+	)
+		return refused("invalid_input");
+	const [destinationHolder] = await tx
+		.select({ userId: employee.userId })
+		.from(employee)
+		.where(
+			and(
+				eq(employee.organizationId, actor.organizationId),
+				eq(
+					employee.id,
+					destination.employeeId ?? "00000000-0000-0000-0000-000000000000",
+				),
+			),
+		);
 	const current = effectiveHandover(issue);
 	const { accessories: receiptAccessories = [], ...receiptEvidence } =
 		change.receipt;
@@ -815,6 +840,8 @@ export async function correctEquipmentTransfer(
 		destination: {
 			...destination,
 			correctionRevision: change.expectedDestinationRevision,
+			// Lowering one's own accessories is a closure, as for correct_issue.
+			own: destinationHolder?.userId === actor.userId,
 		},
 		receipt: receiptAccessories,
 		issue: issueAccessories,
@@ -827,7 +854,6 @@ export async function correctEquipmentTransfer(
 		},
 	});
 	if (!accessories.ok) throw new CorrectionRefusal(accessories);
-	await followReceiptEvidence(tx, actor.organizationId, receipt.id, change.receipt);
 	return first;
 }
 

@@ -702,6 +702,66 @@ describe("Corrections", () => {
 		});
 	});
 
+	it("marks the passed-on count invalid against the live handed-back count", async () => {
+		const user = userEvent.setup();
+		const receipt = { ...issue, id: "transfer-receipt", actualDate: "2026-11-04" };
+		const line = {
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+			receivedQuantity: 0,
+		};
+		detail({
+			...heldAssignment,
+			canReceive: false,
+			canCorrect: true,
+			canCorrectReceipt: true,
+			receipts: [receipt],
+			receipt,
+			accessories: [{ ...line, id: "controller", name: "Controller", issuedQuantity: 1 }],
+			accessoryReceipts: [
+				{
+					id: "accessory-receipt",
+					accessoryId: "controller",
+					name: "Controller",
+					quantity: 1,
+					handoverId: receipt.id,
+					actualDate: "2026-11-04",
+					condition: "good",
+					notes: null,
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-04T10:00:00Z",
+				},
+			],
+			correctionTransfers: [
+				{
+					destinationAssignmentId: "destination",
+					expectedDestinationRevision: 2,
+					receiptId: receipt.id,
+					issue: { ...issue, id: "destination-issue", actualDate: "2026-11-04" },
+					accessories: [
+						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1 },
+					],
+				},
+			],
+		});
+		const panel = await correct(user, "Correct transfer 1");
+		const handedBack = within(panel.getByRole("group", { name: "Accessories handed back" }));
+		const passedOn = within(panel.getByRole("group", { name: "Accessories passed on" }));
+		await user.clear(handedBack.getByLabelText("Controller"));
+		await user.type(handedBack.getByLabelText("Controller"), "0");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Nothing came back");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(
+			await passedOn.findByText("Enter a whole number from 0 to 0 for Controller."),
+		).toBeTruthy();
+		expect(passedOn.getByLabelText("Controller").getAttribute("aria-invalid")).toBe("true");
+		expect(handedBack.getByLabelText("Controller").getAttribute("aria-invalid")).toBeNull();
+		expect(api.change).not.toHaveBeenCalled();
+	});
+
 	it("labels amended accessory counts in the correction history", async () => {
 		const user = userEvent.setup();
 		detail(

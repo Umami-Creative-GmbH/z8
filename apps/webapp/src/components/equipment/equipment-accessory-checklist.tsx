@@ -78,6 +78,25 @@ export function passOnAccessoryDrafts(
 		});
 }
 
+/**
+ * The passed-on lines staff changed, kept as overrides for `passOnAccessoryDrafts`.
+ * Lines they never touched are left out, so they keep following the handed-back counts.
+ */
+export function editedPassOnLines(
+	overrides: readonly AccessoryDraft[],
+	shown: readonly AccessoryDraft[],
+	next: readonly AccessoryDraft[],
+): AccessoryDraft[] {
+	const edited = next.filter((line) => {
+		const before = shown.find((draft) => draft.key === line.key);
+		return !before || before.checked !== line.checked || before.quantity !== line.quantity;
+	});
+	return [
+		...overrides.filter((line) => !edited.some((draft) => draft.key === line.key)),
+		...edited,
+	];
+}
+
 export function accessoryChecklistError(
 	drafts: readonly AccessoryDraft[],
 	t: ReturnType<typeof useTranslate>["t"],
