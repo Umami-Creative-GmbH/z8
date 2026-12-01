@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Gjennomgå samsvarsunntak",
         "reviewPolicyViolations": "Gjennomgå retningslinjebrudd",
         "statutoryDomain": {
+          "arbzg_working_time": "Gjennomsnittlig arbeidstid: {count} åpne",
+          "maternity_protection": "Mødrevern: {count} åpne",
           "minijob": "Minijobb: {count} åpne",
           "on_call": "Beredskap: {count} åpne",
           "short_term": "Korttidsarbeid: {count} åpne",
+          "sunday_holiday_rest": "Søndags- og helligdagsfri: {count} åpne",
           "working_student": "Arbeidende studenter: {count} åpne",
           "youth_apprentice": "Ungdom og lærlinger: {count} åpne"
         }

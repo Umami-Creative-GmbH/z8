@@ -8,13 +8,17 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import type { EquipmentSetupView } from "@/lib/organization/equipment/contracts";
+import type {
+	EquipmentAccessory,
+	EquipmentSetupView,
+} from "@/lib/organization/equipment/contracts";
 import { EquipmentSettings } from "./equipment-settings";
 
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
 	read: vi.fn(),
 	detail: vi.fn(),
+	update: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 }));
@@ -22,9 +26,14 @@ vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipmentSetup: api.change,
 	getEquipmentSetup: api.read,
 	getEquipmentSetupDetail: api.detail,
+	updateEquipmentItem: api.update,
 }));
 vi.mock("sonner", () => ({
 	toast: { success: api.toastSuccess, error: api.toastError },
+}));
+vi.mock("@/navigation", () => ({
+	useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
+	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
@@ -55,6 +64,7 @@ const laptopType = {
 	id: "15360000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
+	accessories: [] as EquipmentAccessory[],
 	defaultReturnRequired: true,
 	used: true,
 	archived: false,
@@ -96,6 +106,8 @@ it("does not label a held identity as available for another assignment", () => {
 						status: "available",
 						inCustody: true,
 						archived: false,
+						typeFixed: true,
+						accessories: [],
 						revision: 2,
 					},
 				],
@@ -483,4 +495,111 @@ it("cancels the type panel without a command and starts the next one empty", asy
 		"value",
 		"",
 	);
+});
+
+it("corrects an item's details from its row menu and reloads the list (#2167)", async () => {
+	const user = userEvent.setup();
+	const phoneType = { ...laptopType, id: "15360000-0000-4000-8000-000000000011", name: "Phone", used: false };
+	const archivedType = { ...laptopType, id: "15360000-0000-4000-8000-000000000012", name: "Old", archived: true };
+	const cables = { ...laptopType, id: "15360000-0000-4000-8000-000000000013", name: "Cables", trackingMode: "quantity" } as const;
+	const item = {
+		id: "15370000-0000-4000-8000-000000000020",
+		typeId: laptopType.id,
+		identifier: "L-O1",
+		serialNumber: null,
+		status: "available",
+		inCustody: false,
+		archived: false,
+		typeFixed: false,
+		accessories: [] as EquipmentAccessory[],
+		revision: 2,
+	} as const;
+	const data: EquipmentSetupView = {
+		...configured,
+		types: [laptopType, phoneType, archivedType, cables],
+		selectableTypes: [laptopType, phoneType, cables],
+		items: [item],
+	};
+	api.update.mockResolvedValue({ success: true, data: { ok: true, id: item.id, revision: 3 } });
+	api.read.mockResolvedValue({ success: true, data: { ...data, items: [{ ...item, identifier: "L-01", revision: 3 }] } });
+	render(<EquipmentSettings initialData={data} />);
+
+	await openRowAction(user, "Actions for item L-O1", "Edit details");
+	const panel = await screen.findByRole("dialog", { name: "Edit item details" });
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	// Only active individually tracked types are offered.
+	expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+		"Laptop",
+		"Phone",
+	]);
+	await user.keyboard("{Escape}");
+	const identifier = within(panel).getByLabelText("Equipment identifier");
+	await user.clear(identifier);
+	await user.type(identifier, "L-01");
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(api.update).toHaveBeenCalledWith(
+		expect.objectContaining({ kind: "update_item", itemId: item.id, identifier: "L-01" }),
+	);
+	expect(api.read).toHaveBeenCalled();
+	expect(screen.getByText("L-01")).toBeTruthy();
+});
+
+it("maintains an individual type's default accessories from its menu (#2169)", async () => {
+	const user = userEvent.setup();
+	const consoleType = {
+		...laptopType,
+		id: "21690000-0000-4000-8000-000000000010",
+		name: "Console",
+		revision: 4,
+		accessories: [{ name: "Controller", quantity: 2 }],
+	};
+	const data = {
+		...configured,
+		types: [consoleType],
+		selectableTypes: [consoleType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: consoleType.id, revision: 5 },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await openRowAction(user, "Actions for type Console", "Default accessories");
+	const panel = await screen.findByRole("dialog", { name: "Default accessories" });
+	expect(within(panel).getByLabelText("Name of accessory 1")).toHaveProperty("value", "Controller");
+	await user.click(within(panel).getByRole("button", { name: "Add accessory" }));
+	await user.type(within(panel).getByLabelText("Name of accessory 2"), "HDMI cable");
+	await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
+
+	expect(api.change).toHaveBeenCalledWith({
+		kind: "set_type_accessories",
+		requestId: expect.any(String),
+		id: consoleType.id,
+		expectedRevision: 4,
+		accessories: [
+			{ name: "Controller", quantity: 2 },
+			{ name: "HDMI cable", quantity: 1 },
+		],
+	});
+	await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Default accessories saved."));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("does not offer default accessories for quantity types (#2169)", async () => {
+	const user = userEvent.setup();
+	const shirts = {
+		...laptopType,
+		id: "21690000-0000-4000-8000-000000000011",
+		name: "Shirt",
+		trackingMode: "quantity",
+		accessories: [] as EquipmentAccessory[],
+	} as const;
+	render(<EquipmentSettings initialData={{ ...configured, types: [shirts], selectableTypes: [shirts] }} />);
+
+	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
+	const menu = await screen.findByRole("menu");
+	expect(within(menu).queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
 });

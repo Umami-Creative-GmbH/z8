@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Aday kurulum",
+          "ready": "Geçişi incelemeye hazır"
+        },
+        "copiedAnnouncement": "{label} kopyalandı.",
+        "copyFailed": "Otomatik olarak kopyalanamadı. Metni seçin ve manuel olarak kopyalayın.",
+        "credentials": {
+          "botToken": "Bot Kullanıcısı OAuth Belirteci",
+          "botTokenHelp": "Slack uygulamanızı yükledikten sonra OAuth & Permissions altında bulunur.",
+          "description": "Kimlik bilgileri, değiştirilemez kuruluş kapsamlı bir revizyonda saklanır ve kaydedildikten sonra bir daha asla görüntülenmez.",
+          "heading": "2. Kimlik bilgilerini girin (yalnızca yazma)",
+          "saveButton": "Kimlik bilgilerini doğrula ve kaydet",
+          "signingSecret": "İmzalama Gizli Anahtarı",
+          "signingSecretHelp": "Slack'te Basic Information → App Credentials altında bulunur.",
+          "storedBadge": "Saklandı (revizyon v{revision})",
+          "updateButton": "Yeni kimlik bilgisi revizyonunu doğrula ve kaydet"
+        },
+        "credentialsSavedAnnouncement": "Slack bot kimliği doğrulandı ve kimlik bilgileri {revision} numaralı revizyonda saklandı.",
+        "description": "Canlı Slack teslimatını kesintiye uğratmadan kuruluşunuzun kendi Slack uygulamasını oluşturun ve doğrulayın. Geçiş işlemi doğrulama başarılı olduktan sonra ayrı olarak gerçekleştirilir.",
+        "emptyPrompt": "Kuruluş kapsamlı doğrulama URL'lerine sahip özel bir Slack uygulama manifestosu oluşturun. Mevcut Slack bağlantınız kurulum boyunca iletime devam eder.",
+        "errors": {
+          "appClaimed": "Bu Slack uygulaması başka bir Z8 kuruluşu tarafından zaten sahiplenilmiş.",
+          "candidateNotFound": "Aday Slack kurulumu bulunamadı. Sayfayı yeniden yükleyin ve uygulamayı tekrar hazırlayın.",
+          "credentialsMissing": "Saklanan kimlik bilgileri bulunamadı. Bot belirtecinizi ve imzalama gizli anahtarınızı yeniden girip doğrulayın.",
+          "credentialsNotConfigured": "Test mesajı göndermeden önce Slack kimlik bilgilerinizi kaydedin ve doğrulayın.",
+          "identityMismatch": "Slack eksik veya tutarsız uygulama ve bot meta verileri döndürdü. Uygulama kimlik bilgilerini doğrulayın ve tekrar deneyin.",
+          "invalidBotToken": "Slack bot belirtecini reddetti. Bot Kullanıcısı OAuth Belirtecinizi kontrol edin ve tekrar deneyin.",
+          "invalidBotTokenFormat": "Bot belirteci xoxb- ile başlamalıdır.",
+          "invalidSigningSecretFormat": "İmzalama gizli anahtarı boşluk içermemeli ve en az 16 karakter olmalıdır.",
+          "invalidSlackUserId": "Geçerli bir Slack üye kimliği girin (örneğin, U01234567).",
+          "missingScope": "Bot belirtecinde gerekli Slack kapsamları (users:read dahil) eksik. Uygulamayı oluşturulan manifestodan yeniden yükleyin.",
+          "prepareFailed": "Kuruluşa ait Slack uygulaması hazırlanamadı.",
+          "privateTestFailed": "Sentetik özel test mesajı gönderilemedi.",
+          "refreshFailed": "Slack doğrulama durumu yenilenemedi.",
+          "saveCredentialsFailed": "Slack kimlik bilgileri doğrulanamadı ve kaydedilemedi.",
+          "workspaceClaimed": "Bu Slack çalışma alanı zaten başka bir Z8 kuruluşuna bağlı."
+        },
+        "manifestDownloaded": "Slack uygulaması manifesti indirildi.",
+        "prepareButton": "Slack uygulama manifesti oluştur",
+        "prepare": {
+          "commandsUrl": "Slash Komutu URL'si",
+          "copyManifest": "Manifesti kopyala",
+          "copyUrl": "Kopyala",
+          "downloadManifest": "İndir",
+          "eventsUrl": "Etkinlik Abonelikleri URL'si",
+          "heading": "1. Slack uygulamanızı hazırlayın",
+          "instructions": "Slack API'de (api.slack.com/apps), Create New App → From an app manifest seçeneğini belirleyin, bu manifesti yapıştırın ve uygulamayı çalışma alanınıza yükleyin.",
+          "interactionsUrl": "Etkileşim İstek URL'si",
+          "manifestLabel": "Slack uygulama manifesti"
+        },
+        "preparedAnnouncement": "Kuruluşa ait Slack uygulama manifesti oluşturuldu.",
+        "privateTestSentAnnouncement": "Sentetik özel test mesajı Slack'e gönderildi.",
+        "readyAnnouncement": "Slack uygulaması doğrulaması tamamlandı. Geçiş incelemesi için hazır.",
+        "readyBanner": "Kuruluşunuza ait Slack uygulaması kimlik, imzalı gelen etkinlik ve özel test teslimatı kontrollerini geçti. Siz bir geçişi inceleyip onaylayana kadar mevcut Slack trafiği geçerli bağlantınızda kalmaya devam eder.",
+        "refreshedAnnouncement": "Slack doğrulama durumu yenilendi.",
+        "status": {
+          "expired": "Süresi doldu",
+          "failed": "İşlem gerekiyor",
+          "passed": "Geçti",
+          "pending": "Beklemede"
+        },
+        "stepExpiredAt": "Daha önce {timestamp} tarihinde doğrulandı. Doğrulama kanıtının süresi doldu ve yenilenmelidir.",
+        "stepFailureCode": "Son doğrulama denetimi başarısız oldu ({code}). Adımı düzeltin ve tekrar deneyin.",
+        "steps": {
+          "identity": {
+            "description": "Slack bot meta verilerinden (auth.test ve bots.info) onaylandı ve kuruluşunuza bağlandı.",
+            "title": "Uygulama ve çalışma alanı kimliği"
+          },
+          "privateTest": {
+            "description": "Slack üye kimliğinize (Slack profili → Üye kimliğini kopyala kısmında bulunur) özel bir doğrulama DM'si gönderin.",
+            "title": "Sentetik özel test mesajı"
+          },
+          "signedEvent": {
+            "description": "Kimlik bilgilerini kaydettikten sonra Slack'te Etkinlik Abonelikleri'ni etkinleştirin ve aday uygulamanıza doğrudan bir mesaj veya @bahsetme gönderin, ardından durumu yenileyin.",
+            "retry": "İmzalı etkinliği yeniden kontrol et",
+            "title": "Yeni imzalanmış uygulama ve çalışma alanı etkinliği"
+          }
+        },
+        "stepVerifiedAt": "Doğrulandı: {timestamp}",
+        "test": {
+          "description": "Aday testi hiçbir zaman üretim komutlarını, onay işlemlerini veya canlı bildirimleri yürütmez.",
+          "heading": "3. Aday uygulamayı test edin ve doğrulayın",
+          "refreshStatus": "Durumu yenile",
+          "retryPrivateTest": "Özel testi tekrar dene",
+          "sendPrivateTest": "Test DM'si gönder",
+          "slackUserIdLabel": "Slack Üye Kimliğiniz"
+        },
+        "title": "Kuruluşa ait Slack uygulamasını hazırlayın ve test edin",
+        "validation": {
+          "botTokenRequired": "Bot User OAuth Token gereklidir.",
+          "signingSecretRequired": "Signing Secret gereklidir.",
+          "slackUserIdRequired": "Slack üye kimliği gereklidir."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

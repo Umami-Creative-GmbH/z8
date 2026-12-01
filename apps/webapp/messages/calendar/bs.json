@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Imate {count} prenesenih dana. Ističu {date}.",
       "carryoverFrom": "Prijenos iz {year}.",
       "daysRemaining": "Preostali dani",
+      "earningYearExpired": "Iz {year}: isteklo {date}",
+      "earningYearExpiring": "{count, plural, one {Iz {year}: preostao # dan, dostupan do {date}} few {Iz {year}: preostala # dana, dostupna do {date}} other {Iz {year}: preostalo # dana, dostupno do {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Iz {year}: preostao # dan, zadržan dok vaš poslodavac pregleda pravila o odsustvu} few {Iz {year}: preostala # dana, zadržana dok vaš poslodavac pregleda pravila o odsustvu} other {Iz {year}: preostalo # dana, zadržano dok vaš poslodavac pregleda pravila o odsustvu}}",
+      "earningYearProtected": "{count, plural, one {Iz {year}: preostao # dan, bez određenog datuma isteka} few {Iz {year}: preostala # dana, bez određenog datuma isteka} other {Iz {year}: preostalo # dana, bez određenog datuma isteka}}",
+      "earningYearUnderReview": "{count, plural, one {Iz {year}: preostao # dan, zadržan dok vaš poslodavac pregleda zahtjev riješen nakon roka} few {Iz {year}: preostala # dana, zadržana dok vaš poslodavac pregleda zahtjev riješen nakon roka} other {Iz {year}: preostalo # dana, zadržano dok vaš poslodavac pregleda zahtjev riješen nakon roka}}",
       "outOfTotalDays": "od ukupno {totalDays} dana",
       "pending": "Na čekanju",
       "title": "Stanje godišnjeg odmora za {year}.",
@@ -176,6 +181,18 @@
       "startTime": "Vrijeme početka",
       "submitRequest": "Pošalji zahtjev",
       "title": "Zatraži odsustvo"
+    },
+    "leaveNotices": {
+      "acknowledge": "Potvrdi prijem",
+      "acknowledged": "Potvrđeno {date}",
+      "acknowledgedToast": "Obavještenje potvrđeno",
+      "acknowledgeFailed": "Potvrđivanje obavještenja nije uspjelo",
+      "alreadyAcknowledged": "Ovo obavještenje je već potvrđeno.",
+      "deadline": "Iskoristiti do {deadline}",
+      "delivered": "Dostavljeno {date}",
+      "description": "Vaš poslodavac je zatražio da iskoristite ove dane prije nego što isteknu. Potvrđivanje obavještenja nije obavezno.",
+      "showText": "Prikaži obavještenje",
+      "title": "Obavještenja o vašem preostalom godišnjem odmoru"
     },
     "period": {
       "am": "AM",

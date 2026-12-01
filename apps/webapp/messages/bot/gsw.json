@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Du chasch Freigabe-Aafroge und tägliche Zuesammenfassige au direkt in {platform} erhalte.",
+        "manageLinks": "Verwalten Sie Ihre Chat-Links und Benachrichtigungseinstellungen in Z8 unter Einstellungen → Benachrichtigungen.",
         "title": "Z8 Bot Befehl"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Dä Discord-Account isch scho mit eme Z8-Account in dere Organisation verknüpft.",
       "linkAlreadyLinkedSlack": "Dä Slack-Account isch scho mit eme Z8-Account in däm Workspace verknüpft.",
       "linkExpired": "De Link-Code isch abglaufe. Bitte generier en neue in dine Z8-Iistellige.",
+      "linkIneligible": "Ihr Z8-Konto ist für die Verknüpfung in dieser Organisation nicht berechtigt. Bitte kontaktieren Sie Ihren Administrator.",
       "linkInvalid": "Ungültige Link-Code. Bitte prüef de Code und probier es nomal.",
+      "linkRateLimited": "Zu viele Verknüpfungsversuche. Bitte warten Sie einige Minuten und erstellen Sie unter Einstellungen → Benachrichtigungen einen neuen Code.",
       "linkSuccess": "Dis Telegram-Konto isch mit Z8 verknüpft! Gib /help ii, zum d'Befehl z'gseh.",
       "linkSuccessDiscord": "Din Discord-Account isch mit Z8 verknüpft worde! Du chasch jetzt Slash-Befehl wie `/clockedin` und `/pending` bruuche.",
       "linkSuccessSlack": "Din Slack-Account isch mit Z8 verknüpft worde! Bruuch `/z8 help`, zum verfüegbari Befehl z'gseh.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Din Slack-Account isch nöd mit Z8 verknüpft. Gang im Z8-Dashboard uf Iistellige > Integratione > Slack, zum en Verknüpfungscode z'generiere, und bruuch dänn: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Din Slack-Account isch nöd mit Z8 verknüpft. Gang im Z8-Dashboard uf Iistellige > Integratione > Slack, zum en Verknüpfungscode z'generiere, und schick dänn: link YOUR_CODE",
       "notLinkedTeams": "Ich ha dis Z8-Konto nöd gfunde. Stell sicher, dass dini Teams-E-Mail mit dinere Z8-E-Mail übereistimmt.",
+      "notLinkedTeamsLinkCode": "Ihr Microsoft Teams-Konto ist noch nicht mit Z8 verknüpft. Öffnen Sie Einstellungen → Benachrichtigungen in Z8, um einen Verknüpfungscode zu generieren, und senden Sie anschliessend 'link <CODE>' hierher.",
       "noUser": "Benutzerkonto chönne mir nöd identifiziere.",
       "replyUndelivered": "Din Befääl isch verarbeitet worde, aber d Antwort het nöd chönne aazeigt werde. Überprüef din Status, bevor d en nomal widerholsch.",
+      "retiringTeamsNotice": "Diese veraltete Z8 Teams-App wird eingestellt. Bestehende Genehmigungskarten können hier weiterhin bearbeitet werden, während neue Befehle und Benachrichtigungen die aktive Z8 Teams-App Ihrer Organisation verwenden.",
       "setupBody": "Dini Organisation muess mit Z8 verbunde werde. Klick unte, zum de Iirichtigsprozess z'starte.",
       "setupButton": "Iirichtig abschliesse",
       "setupNote": "Nur Organisations-Admins chönd die Iirichtig abschliesse.",

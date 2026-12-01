@@ -76,9 +76,11 @@
         "reviewPolicyViolations": "Review policy violations",
         "statutoryDomain": {
           "arbzg_working_time": "Working-time average: {count} open",
+          "maternity_protection": "Maternity protection: {count} open",
           "minijob": "Minijob: {count} open",
           "on_call": "On-call: {count} open",
           "short_term": "Short-term: {count} open",
+          "sunday_holiday_rest": "Sunday & holiday rest: {count} open",
           "working_student": "Working students: {count} open",
           "youth_apprentice": "Youth & apprentices: {count} open"
         }

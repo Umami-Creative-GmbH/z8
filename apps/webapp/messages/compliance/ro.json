@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Examinați excepțiile de conformitate",
         "reviewPolicyViolations": "Examinați încălcările de politică",
         "statutoryDomain": {
+          "arbzg_working_time": "Media timpului de lucru: {count} deschise",
+          "maternity_protection": "Protecția maternității: {count} deschise",
           "minijob": "Minijob: {count} deschise",
           "on_call": "De gardă: {count} deschise",
           "short_term": "Termen scurt: {count} deschise",
+          "sunday_holiday_rest": "Repaus duminica și de sărbători: {count} deschise",
           "working_student": "Studenți angajați: {count} deschise",
           "youth_apprentice": "Tineri și ucenici: {count} deschise"
         }

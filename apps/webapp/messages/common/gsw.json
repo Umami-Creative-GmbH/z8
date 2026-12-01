@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Vereinbarig dokumentiert",
       "agreementStale": "Schicht sit de Vereinbarig gänderet",
+      "agreementStaleFrame": "Schicht oder Zeitrahmen seit der Vereinbarung geändert",
       "finding": {
+        "frameUnrecorded": "In Z8 ist kein Zeitrahmen (Referenztage und -stunden) für diese Abrufbedingungen erfasst, daher können Abrufe nicht dagegen geprüft werden. Erfassen Sie den vom Arbeitgeber festgelegten Rahmen.",
         "nearBand": "Wuche abgruefe für {used}, näächeret sich de Abruefband-Limite vo {limit}",
         "other": "Abruefregle gföhrdet",
+        "outsideFrame": "{duration} dieses Abrufs liegt ausserhalb des Abruf-Zeitrahmens. Der Mitarbeiter kann ihn ablehnen; die Arbeitsleistung erfordert seine freiwillige Zustimmung.",
+        "outsideFrameDraft": "Falls wie geplant abgerufen, kann der Mitarbeiter diese Schicht ablehnen: {duration} liegt ausserhalb des Abruf-Zeitrahmens. Die Arbeitsleistung würde seine freiwillige Zustimmung erfordern.",
         "overBand": "Wuche abgruefe für {used}, über em Abruefband vo {limit}",
         "shortCall": "Schicht vo {duration} isch chürzer als de Mindestabruef vo {minimum}",
         "shortNotice": "{days, plural, one {Mit # volle Tag Vorlaufziit ufbotte; {required} sind erforderlich} other {Mit # volle Tääg Vorlaufziit ufbotte; {required} sind erforderlich}}",
@@ -384,6 +388,12 @@
         "underBand": "Wuche abgruefe für {used}, under em Abruefband vo {limit}"
       },
       "findingsTitle": "Überprüefige vo de letschte und nächste vier Wuche",
+      "frameNotChecked": "In Z8 ist für diesen Zeitraum ganz oder teilweise kein Zeitrahmen (Referenztage und -stunden) erfasst, sodass Z8 Abrufe dort nicht dagegen prüfen kann.",
+      "frame": {
+        "notRecorded": "Nicht in Z8 erfasst",
+        "timezone": "Zeiten in {timezone}",
+        "title": "Zeitrahmen für Abrufe (Referenztage und -stunden)"
+      },
       "hoursKind": {
         "exact": "Gnau veriibarti Wuchestunde",
         "maximum": "Maximale Wuchestunde (bis zu −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Vereibarig dokumentiere",
         "acknowledged": "Vereibarig dokumentiert",
+        "callTimes": "Abruf {start} – {end} ({timezone})",
         "changed": "D Schicht het sich gänderet, siit die Liste glade worde isch. Überprüef si nomal, bevor d Vereibarig dokumentiert wird.",
-        "description": "Churzfrischtigi Iisätz, Iisätz under em Minimum und Wuche usserhalb vo de Abbruefbandbreiti i de letschte und nächste vier Wuche. S Iistempfle isch nie blockiert.",
         "documented": "Vereibarig dokumentiert: {reason}",
         "draft": "No nöd veröffetlicht. Veröffentlich d Schicht, bevor d Zuestimmig vom Mitarbeiter dokumentiert wird.",
         "empty": "Kei Abbruef-Iiträg zum Überprüefe.",
+        "frameAcknowledge": "Zustimmung des Mitarbeiters erfassen",
+        "frameAcknowledged": "Zustimmung des Mitarbeiters erfasst",
+        "frameChanged": "Die Schicht oder der Zeitrahmen hat sich seit dem Laden dieser Liste geändert. Prüfen Sie sie erneut, bevor Sie die Zustimmung erfassen.",
+        "frameDocumented": "Zustimmung des Mitarbeiters erfasst: {reason}",
+        "frameHint": "Erfasst, dass der Mitarbeiter diesem veröffentlichten Abruf zugestimmt hat. Das Bestätigen der Warnung beim Veröffentlichen erfasst diese Zustimmung nicht.",
+        "frameNotOpen": "Die Schicht liegt nicht mehr ausserhalb des Zeitrahmens.",
+        "frameReason": "Freiwillige Zustimmung des Mitarbeiters zur Arbeit ausserhalb des Zeitrahmens (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Beschreiben Sie, wie der Mitarbeiter der Arbeit ausserhalb des Zeitrahmens zugestimmt hat.",
+        "frameStale": "Die Schicht, deren Ankündigung oder der Zeitrahmen hat sich nach der Erfassung der Zustimmung geändert. Erfassen Sie sie erneut, wenn der Mitarbeiter dem Abruf in der jetzigen Form zustimmt.",
         "notOpen": "D Schicht het kei churzfrischtigi Meldig meh.",
         "notPublished": "D Schicht isch no nöd veröffetlicht. Veröffentlich si, bevor d Zuestimmig vom Mitarbeiter dokumentiert wird.",
         "reason": "Freiwilligi Zuestimmig vom Mitarbeiter (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschriib, wie de Mitarbeiter de Churzfrischtigkeit zuegstimmt het.",
+        "scope": "Kurzfristige Abrufe, Abrufe ausserhalb des Abruf-Zeitrahmens, Abrufe unter dem Minimum, Wochen ausserhalb des Abrufbandes und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten und nächsten vier Wochen. Die Zeiterfassung wird nie blockiert.",
         "stale": "D Schicht het sich gänderet, nochdem d Vereibarig dokumentiert worde isch. Dokumentier si nomal, wenn si immer no gilt.",
+        "termsFrom": "Bedingungen ab {from}",
+        "termsPeriod": "Bedingungen {period}",
         "title": "Arbet uf Abpruef (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Gsetzliche Mindestiisatz gilt",
@@ -563,19 +585,46 @@
     "updating": "Wird aktualisiert...",
     "uploading": "Am ufelade...",
     "vacationAllowance": {
+      "accrualFloor": "{days} Tage anstelle der {accrued} erworbenen Tage: {minimum}",
+      "accrualFloorEmploymentPeriods": "das Minimum der Anstellung von {start} bis {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "das gesetzliche Minimum der Richtlinie (§ 3 BUrlG) für die Anstellung von {start} bis {end}: {days} Tage",
+      "accrualFloorEmploymentYouth": "das Jugendminimum (§ 19 Abs. 2 JArbSchG) für die Anstellung von {start} bis {end}: {werktage} Werktage auf {weeks} = {days} Tage",
+      "accrualFloorPolicyMinimum": "das gesetzliche Minimum der Richtlinie (§ 3 BUrlG): {days} Tage",
+      "accrualFloorShare": "{days} Tage anstelle der {accrued} erworbenen Tage: der Anteil für die vollen Anstellungsmonate von {minimum}",
       "cappedAtFullAllowance": "decklet ufs volle Guthabe",
       "convertedSummary": "{allowance} Täg: {conversion}",
+      "customAllowanceRaised": "individueller Anspruch von {custom} Tagen auf das {minimum} erhöht",
+      "customBelowMinimum": "Unter dem {minimum} von {floor} Tagen. Sie können speichern, aber der Saldo verwendet {floor} Tage.",
+      "customBelowMinimumAccrual": "Unter dem {minimum} von {floor} Tagen. Sie können speichern, aber der Mitarbeiter hat weiterhin Anspruch auf {floor} Tage.",
+      "datePeriod": "{start} bis {end}",
       "employmentMonths": "{months, plural, one {# volle Aastelligsmonet} other {# volli Aastelligsmonet}}",
+      "floorCheckedOnSave": "Die gesetzliche Untergrenze wird beim Speichern geprüft.",
       "lastWorkingDay": "letschte Arbetstag {date}",
+      "minimumProrated": "anteilig {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "anteilig über {employments} Anstellungen = {result}",
+      "minimumProratedHalfDay": "{exact}, aufgerundet auf {days} Tage (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} Tage",
+      "minimumRetained": "{minimum}, das Jahr behält das volle Minimum von {days} Tagen bei",
       "notEmployed": "{allowance} vo {fullAllowance} Tääg: nöd aagstellt im {year}",
       "overdrawn": "{days, plural, one {# Tag überzoge} other {# Tääg überzoge}}",
       "overdrawnHint": "Ferietääg über s Guthabe use gnah. Wird nur zur Information aazeigt: es wird nüüt abzoge.",
+      "policyMinimumPeriod": "der gesetzliche Mindestanspruch der Richtlinie (§ 3 BUrlG) von {start} bis {end}: {days} Tage im Jahr",
+      "policyStatutoryMinimum": "Gesetzlicher Mindestanspruch (§ 3 BUrlG, Ferienrichtlinie) = {days} Tage",
+      "policyStatutoryMinimumDated": "der gesetzliche Mindestanspruch der Richtlinie (§ 3 BUrlG) an den für Deutschland festgelegten Daten {periods}: {days} Tage",
       "proratedSummary": "{allowance} vo {fullAllowance} Tääg, aateilig: {details}",
+      "savedBelowMinimum": "Der gespeicherte individuelle Anspruch liegt unter dem gesetzlichen Mindestanspruch; für den Saldo wird das Minimum angewendet.",
       "started": "aagfange am {date}",
       "statutoryMinimumApplies": "gsetzliche Mindestaspruch gilt",
+      "statutoryMinimumName": "der gesetzliche Mindestanspruch (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; gewichtet über das Jahr = {days} Tage",
+      "weightedMinimumEmployment": "{periods}; gewichtet über das Anstellungsverhältnis = {days} Tage",
       "workingDaysPerWeek": "{days, plural, one {# Arbetstag pro Wuche} other {# Arbetstäg pro Wuche}}",
       "workingWeekConversion": "{reference} Referenztäg umgrechnet in {weeks}",
-      "workingWeekPeriod": "{week} vo {start} bis {end}"
+      "workingWeekPeriod": "{week} vo {start} bis {end}",
+      "youthMinimum": "Jugendminimum (§ 19 Abs. 2 JArbSchG): {werktage} Werktage bei {weeks} = {days} Tage",
+      "youthMinimumName": "das Jugendminimum (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Jugendminimum (§ 19 Abs. 2 JArbSchG) nicht ermittelt: Es ist kein Geburtsdatum hinterlegt. Fügen Sie es hinzu, falls der Mitarbeiter unter 18 Jahre alt sein könnte.",
+      "youthMinimumPeriod": "Jugendminimum (§ 19 Abs. 2 JArbSchG) von {start} bis {end}: {werktage} Werktage bei {week} = {days} Tage im Jahr"
     },
     "validate": "Validiere",
     "validationError": "Validierigsfehler",
@@ -594,6 +643,16 @@
       "tue": "Die",
       "we": "Mi",
       "wed": "Mit"
+    },
+    "workRestriction": {
+      "max14DayHours": "höchstens {hours} Stunden an 14 aufeinanderfolgenden Tagen",
+      "maxDailyHours": "höchstens {hours} Stunden an einem Tag",
+      "minRest": "mindestens {hours} Stunden ununterbrochene Ruhezeit",
+      "monthlyAverage": "nicht mehr als die vertraglichen Wochenstunden im Monatsdurchschnitt",
+      "noEveningWork": "keine Arbeit nach 20:00 Uhr",
+      "noNightWork": "keine Arbeit zwischen 22:00 und 06:00 Uhr",
+      "noSundayHolidayWork": "keine Arbeit an Sonn- und Feiertagen",
+      "noWork": "in diesem Zeitraum darf keine Arbeit geplant werden"
     },
     "worksCouncil": {
       "changeLogDescription": "Änderige mit Uswirkige uf d Belegschaft für die Organisation und Periode.",
@@ -1743,6 +1802,10 @@
         "message": "Organisier e Prüefig vom Original-Fahruuswiis für {employeeName}, Kategori {classes}, bis {deadline}.",
         "title": "Fahruuswiis-Prüefig fällig"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Ihre Notfallkontakte wurden durch eine andere Person geändert. Sie können diese in Ihrem Profil einsehen.} phone {Ihre private Telefonnummer wurde durch eine andere Person geändert. Sie können diese in Ihrem Profil einsehen.} other {Ihre Notfallkontakte und Ihre private Telefonnummer wurden durch eine andere Person geändert. Sie können diese in Ihrem Profil einsehen.}} Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte an Ihr HR-Team.",
+        "title": "Ihre Notfallkontakte wurden geändert"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} isch deaktiviert worde. # bevorstehendi Schicht isch jetzt offe.} other {{employeeName} isch deaktiviert worde. # bevorstehendi Schichte sind jetzt offe.}}",
         "title": "Schichte bruched öpper"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Nach em Ustrittsdatum erfassti Arbet muess überprüft wärde (Ustritt per {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} hat noch ausstehendes Zubehör von {equipment} ({accessories}), fällig am {deadline}. Öffnen Sie Geräte, um die Rückgabe zu vereinbaren.",
         "message": "{employeeName} hät no usstehendi Uusrüschtig ({quantity}), fällig am {deadline}. Öffne Uusrüschtig, zum d Rückgab z organisiere.",
-        "title": "Rückgab vo dr Uusrüschtig überfällig"
+        "title": "Rückgab vo dr Uusrüschtig überfällig",
+        "withAccessoriesMessage": "{employeeName} hat noch das ausstehende Gerät {equipment} samt Zubehör ({accessories}), fällig am {deadline}. Öffnen Sie Geräte, um die Rückgabe zu vereinbaren."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Bitte geben Sie das ausstehende Zubehör von {equipment} ({accessories}) bis {deadline} zurück. Öffnen Sie «Meine Geräte» für Details.",
         "message": "Bitte gib diini usstehendi Uusrüschtig ({quantity}) bis am {deadline} zrugg. Öffne Miini Uusrüschtig für d Detail.",
-        "title": "Rückgab vo dr Uusrüschtig fällig"
+        "title": "Rückgab vo dr Uusrüschtig fällig",
+        "withAccessoriesMessage": "Bitte geben Sie {equipment} samt Zubehör ({accessories}) bis {deadline} zurück. Öffnen Sie «Meine Geräte» für Details."
       },
       "forgottenClockOutReminder": {
         "message": "Dini Schicht het um {endTime} ({timezone}) gändet. Stämpfel us, wänn du fertig gschaffet häsch.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Lad dini persönliche Date vor em {untilDate} unter «Mini Date» abe. Denach cha s nur no en Administrator für dich exportiere.",
         "title": "Lad dini persönliche Date abe, bevor du gahsch"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Ihr Bankkonto wurde per {validFrom} geändert. Die aktuell hinterlegte IBAN endet auf {lastFour}. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "bankAccountEnded": "Ihr Bankkonto wurde per {validFrom} beendet. Ab diesem Tag ist kein Bankkonto mehr für Sie hinterlegt. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "childAdded": "In Ihren persönlichen Daten wurde ein Kind hinzugefügt. Sie können es in Ihrem Profil einsehen. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "childCorrected": "Ein Kind in Ihren persönlichen Daten wurde korrigiert. Sie können es in Ihrem Profil einsehen. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "childRemoved": "Ein Kind wurde aus Ihren persönlichen Daten entfernt. Sie können Ihre Kinder in Ihrem Profil einsehen. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "healthInsuranceChanged": "Ihre Krankenkasse wurde per {validFrom} geändert. Sie können dies in Ihrem Profil einsehen. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "healthInsuranceEnded": "Ihre Krankenkasse wurde per {validFrom} beendet. Ab diesem Tag ist keine Krankenkasse mehr für Sie hinterlegt. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "homeAddressChanged": "Ihre Wohnadresse wurde per {validFrom} geändert. Sie können diese in Ihrem Profil einsehen. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "homeAddressEnded": "Ihre Wohnadresse wurde per {validFrom} beendet. Ab diesem Tag ist keine Wohnadresse mehr für Sie hinterlegt. Wenn Sie diese Änderung nicht erwartet haben, wenden Sie sich bitte direkt an Ihr HR-Team.",
+        "title": "Ihre persönlichen Daten wurden geändert"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Ihr Antrag auf Hinzufügen eines Kindes wurde genehmigt.",
+          "title": "Hinzufügen des Kindes genehmigt"
+        },
+        "childCorrect": {
+          "message": "Ihr Antrag auf Korrektur eines Kindes wurde genehmigt.",
+          "title": "Korrektur des Kindes genehmigt"
+        },
+        "childRemove": {
+          "message": "Ihr Antrag auf Entfernen eines Kindes wurde genehmigt.",
+          "title": "Entfernen des Kindes genehmigt"
+        },
+        "healthInsurance": {
+          "message": "Die Änderung Ihrer Krankenkasse per {validFrom} wurde genehmigt.",
+          "title": "Änderung der Krankenkasse genehmigt"
+        },
+        "homeAddress": {
+          "message": "Die Änderung Ihrer Wohnadresse per {validFrom} wurde genehmigt.",
+          "title": "Änderung der Wohnadresse genehmigt"
+        },
+        "message": "Die Änderung Ihres Bankkontos per {validFrom} wurde genehmigt.",
+        "title": "Änderung des Bankkontos genehmigt"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Ihr Antrag auf Hinzufügen eines Kindes wurde abgelehnt. Öffnen Sie den Antrag, um den Grund einzusehen.",
+          "title": "Chind hinzuefüege abglehnt"
+        },
+        "childCorrect": {
+          "message": "Dini Afrag zur Korrektur vome Chind isch abglehnt worde. Öffne d Afrag zum gseh werum.",
+          "title": "Chind-Korrektur abglehnt"
+        },
+        "childRemove": {
+          "message": "Dini Afrag zum es Chind z'entferne isch abglehnt worde. Öffne d Afrag zum gseh werum.",
+          "title": "Chind entferne abglehnt"
+        },
+        "healthInsurance": {
+          "message": "Dini Chrankekasse-Apassig per {validFrom} isch abglehnt worde. Öffne d Afrag zum gseh werum.",
+          "title": "Chrankekasse-Apassig abglehnt"
+        },
+        "homeAddress": {
+          "message": "Dini Wohnadress-Apassig per {validFrom} isch abglehnt worde. Öffne d Afrag zum gseh werum.",
+          "title": "Wohnadress-Apassig abglehnt"
+        },
+        "message": "Dini Bankverbindigs-Apassig per {validFrom} isch abglehnt worde. Öffne d Afrag zum gseh werum.",
+        "title": "Bankverbindigs-Apassig abglehnt"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "En Mitarbeiter möcht es Chind zu sine persönliche Date hinzuefüege.",
+          "title": "Chind hinzuefüege wartet uf Bestätigung"
+        },
+        "childCorrect": {
+          "message": "En Mitarbeiter möcht es Chind i sine persönliche Date korrigiere.",
+          "title": "Chind-Korrektur wartet uf Bestätigung"
+        },
+        "childRemove": {
+          "message": "En Mitarbeiter möcht es Chind us sine persönliche Date entferne.",
+          "title": "Chind entferne wartet uf Bestätigung"
+        },
+        "healthInsurance": {
+          "message": "En Mitarbeiter möcht d Chrankekasse per {validFrom} ändere.",
+          "title": "Chrankekasse-Apassig wartet uf Bestätigung"
+        },
+        "homeAddress": {
+          "message": "En Mitarbeiter möcht d Wohnadress per {validFrom} ändere.",
+          "title": "Wohnadress-Apassig wartet uf Bestätigung"
+        },
+        "message": "En Mitarbeiter möcht d Bankverbindig per {validFrom} ändere.",
+        "title": "Bankverbindigs-Apassig wartet uf Bestätigung"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Dini Dokumänt für \"{title}\" sind akzeptiert worde.",
@@ -2219,8 +2370,23 @@
           "title": "Reisespesen"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Benachrichtigung deaktiviert",
       "enabled": "Benachrichtigung aktiviert",
+      "mandatoryEmail": "Wird immer per E-Mail gschickt",
       "mandatoryInbox": "Immer in Ihren Posteingang zugestellt",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Fahrberechtigung sistiert oder beendet",
         "driving_details_missing_reminder": "Fahrtdetails fähled",
         "driving_licence_reminder": "Fahruuswiis-Prüefig fällig",
+        "emergency_contacts_changed": "Notfallkontakt gänderet",
         "employee_deactivation_shifts_opened": "Schichte, wo dur e Deaktivierig offe worde sind",
         "equipment_return_reminder": "Erinnerige a d Uusrüschtigsrückgab",
         "forgotten_clock_out_reminder": "Vergessenes Ausstempeln",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Persönlechi Date dur en Administrator exportiert",
         "personal_data_export_ready": "Export vo de persönliche Date isch parat",
         "personal_data_export_reminder": "Lade dini Date abe, bevor du gahsch",
+        "personal_details_changed": "Persönlichi Date gänderet",
         "personnel_file_document_request_decided": "Dokumäntaaforderig akzeptiert, zrugggschickt oder abbroche",
         "personnel_file_document_requested": "Dokumänt vo dir aagforderet",
         "personnel_file_document_request_overdue": "Dokumäntaaforderig überfellig",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Zuegriff Lohnabrechnig (dini Arbetszit und Absänze, exportiert für d Lohnabrechnig):",
       "accessPayrollTeam": "dis Team",
       "accessPersonnelFileOfficers": "Personaldossier-Verantwortlichi (d Dokument i Irem Personaldossier vo däne Kategorie):",
+      "accessSevereDisabilityStatus": "Schwerbehinderigsstatus, ussert Inhaber und Administratore (d Zitrüüm vonere anerkannte Schwerbehinderig, falls für dich erfasst):",
       "accessTitle": "Wär Zuegriff uf dini Date hät",
       "category": {
         "absences": "Dini Absänze, Ferieguthabe und Ferieapassige.",
@@ -2433,6 +2602,29 @@
             "status": "Öb d Abweseheit usstehend, bewilligt oder abglehnt isch.",
             "summary": "Dini Abweseheite, wie Ferie, Chranket oder Homeoffice, mitsamt em Bewilligungsstatus."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "D Täg, wo i däm Jahr scho bewilligt worde sind.",
+            "leaveYear": "S Urlaubsjahr (Kalenderjahr), für das d Ufstellig gilt.",
+            "summary": "D Zuesatzurlaubstäg wäge Schwerbehinderig, wo d HR scho i dim individuelle Aspruch oder i manuelle Apassige vom Urlaubsjahr berücksichtigt hät. Sie werdet vom Zuesatzurlaub vo däm Jahr abzoge, damit sie nöd dopplet gwährt werdet."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "D Zuesatzurlaubstäg, wo i däm Jahr scho azellt worde sind, inklusive früenere Entscheidige.",
+            "decidedAt": "Wenn HR entschiede hät (UTC).",
+            "decidedBy": "Wer entschiede hät.",
+            "decision": "restored: D Täg sind zu dim Urlaub hinzuegfüegt worde; not_restored: HR hät dokumentiert, werum nöd.",
+            "derivedDays": "D Zuesatzurlaubstäg, wo sich us em erfasste Status für das Jahr ergend.",
+            "differenceDays": "D Täg, über die d HR entschiede hät.",
+            "earningYear": "S abgschlossene Urlaubsjahr, zu däm de Zuesatzurlaub ghört.",
+            "reasonCode": "Werum kei Täg widerhergstellt worde sind: granted_outside_z8 (usserhalb vo Z8 scho gwährt oder abgolte), status_not_confirmed (Status für die Periode nöd bestätigt) oder earlier_entry_corrected (Korrektur vomene früenere Itrag); leer bi einere Widerherstellig.",
+            "restoredDays": "D Täg, wo widerhergstellt worde sind; 0, wenn keini widerhergstellt worde sind.",
+            "restoredIntoYear": "S Urlaubsjahr, i däm d widerhergstellte Täg bezoge werde chönd; leer, wenn keini widerhergstellt worde sind.",
+            "summary": "Entscheidige vo de HR zum Zuesatzurlaub (§ 208 SGB IX) vomene Urlaubsjahr, wo scho abgschlosse gsi isch, won din Status defür erfasst worde isch: öb die zuesätzliche Täg für das Urlaubsjahr widerhergstellt worde sind."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "D Zitrüüm, wo d HR dini anerkanti Schwerbehinderig (§ 208 SGB IX) erfasst hät, wo dich zu Zuesatzurlaub berechtigt. Es werdet nur Date gspeicheret: kei Grad vo de Behinderig, Diagnos oder Dokumänt.",
+            "validFrom": "De erschti Tag, wo de Status gilt (JJJJ-MM-TT).",
+            "validUntil": "De letschti Tag, wo de Status gilt (JJJJ-MM-TT); leer, solangs keis bekannts Endi git."
+          },
           "shared": {
             "year": "S Feriejahr."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Dini Ferietääg fürs Jahr; leer, wenn d Zahl vo diner Richtlinie gilt.",
             "customCarryoverDays": "D Tääg, wo usem Vorjahr überno worde sind; leer, wenn keini für di feschtgleit worde sind.",
             "summary": "Feriekontingent, wo für di persönlich statt diner Ferierichtlinie pro Jahr feschtgleit sind."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Wenn de Jahresabschluss de Übertrag bestätigt hät (UTC).",
+            "days": "D Täg, wo is nächste Jahr überträit worde sind, nach allfällige überprüefte Korrekture.",
+            "expiredAt": "Wänn dä unbruuchti Räscht vo dä übertragne Tääg abgloffe isch (UTC).",
+            "expiryDate": "D Frist, wo für di übertragne Tääg golte hät (UTC, letschte gültige Zytpunkt); läär, wänn kaini golte hät.",
+            "originalDays": "D Tääg, wo bim Jahresabschluss zerscht überträit worde sind.",
+            "outcome": "generated: dä Jahresabschluss hät d Tääg berächnet; legacy_preserved: en vorher feschtgleite Betrag isch bhalte worde, wien er gsi isch.",
+            "reviewedAt": "Wänn e überprüefti Korrektur d Tääg gänderet hät (UTC).",
+            "sourceYear": "S Jahr, us däm d Tääg überträit worde sind.",
+            "summary": "Dä unbruuchti Ferieaspruch, wo dä Jahresabschluss vo eim Jahr is nächste überträit hät."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "D Frist vo dä Richtlinie für d Tääg (UTC, letschte gültige Zytpunkt); gilt nur döt, wo d Bestimmige vo dä Richtlinie das feschtleged.",
+            "createdAt": "Wänn dä Jahresabschluss d Tääg überträit hät (UTC).",
+            "days": "D übertragne Tääg.",
+            "earningPolicy": "D Ferierichtlinie, unter där du d Tääg erworbe häsch.",
+            "earningYear": "S Jahr, wo du d Tääg erworbe häsch.",
+            "expiredAt": "Wänn s Ablaufdatum vo dä Richtlinie-Frist aagwändet worde isch (UTC).",
+            "expiredDays": "Tääg, wo unbruucht abgloffe sind.",
+            "forfeitedDays": "Tääg, wo dur d Übertragsgränze vo dä Richtlinie oder en nöd erlaubte Übertrag am Jahresendi abzoge worde sind.",
+            "portion": "all, oder statutory und extra, wänn d Richtlinie separati Bestimmige für vertraglichi Zusatztääg hät.",
+            "receivingYear": "S Jahr, in das d Tääg überträit worde sind.",
+            "summary": "Dini übertragne Ferie pro Jahr, wo du s erworbe häsch, mit dä Ferierichtlinie, unter där du s erworbe häsch.",
+            "undatedDays": "Vo dä übertragne Tääg die, für wo kani Richtlinie-Frist gilt, wie zum Byschpiil widerhergstellti Tääg."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Wänn es erfasst worde isch (UTC).",
+            "attestedBy": "Wär d Mitteilig erfasst hät.",
+            "days": "D Tääg, wo du lut dä Mitteilig söllsch neh.",
+            "deadline": "D Frist, wo aagee worde isch (UTC, letschte gültige Zytpunkt).",
+            "deliveredOn": "Dä Tag, a däm d Mitteilig zuegstellt worde isch (YYYY-MM-DD).",
+            "deliveryDetails": "Wyteri Details dezue, wie si übermittlet worde isch.",
+            "deliveryMethod": "Wie si übermittlet worde isch: in_person, letter, email oder other.",
+            "id": "D Chännig vo dä Mitteilig, uf die sich Beurteilige und Korrekture beziehnd.",
+            "leaveYear": "S Feriejahr, wo d Mitteilig abdeckt.",
+            "requestedToTakeLeave": "Öb du ufgforderet worde bisch, d Tääg z neh.",
+            "summary": "Feriemitteilige, wo dir usserhalb vo dä App zuegstellt und erfasst worde sind.",
+            "supportingDocuments": "Wo d Beleg zur Mitteilig ufbewahrt wärded.",
+            "warnedOfLapse": "Öb davor gwarnet worde isch, dass unbruuchti Tääg chönd verfalle."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "D Beleg, uf däne d Feschtstellig basiert.",
+            "deadline": "D 15-Monats-Frist (UTC, letschte gültige Zytpunkt).",
+            "finding": "continuous, partly_worked oder evidence_gap.",
+            "incapableThroughDeadline": "Öb es bis zum Ablauf vo dä Frist aduurt hät.",
+            "incapableThroughoutLeaveYear": "Öb d Arbeitsunfähigkeit s ganze Feriejahr aduurt hät.",
+            "leaveYear": "S überprüefte Feriejahr.",
+            "reviewedAt": "Wänn es erfasst worde isch (UTC).",
+            "reviewedBy": "Wär d Feschtstellig erfasst hät.",
+            "summary": "Feschtstellige dezue, öb du während emene ganze Feriejahr und über d 15-Monats-Frist ununterbroche arbeitsunfähig gsi bisch."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Wänn entschide worde isch (UTC).",
+            "decidedBy": "Wär entschide hät.",
+            "decision": "restored oder expiry_stands.",
+            "decisionReason": "Warum dä Verfall bestah blybt, wänn das so isch.",
+            "earningPolicy": "D Ferierichtlinie, unter där du d Tääg erworbe häsch.",
+            "earningYear": "S Jahr, wo du d Tääg erworbe häsch.",
+            "lossReason": "expired, carryover_not_allowed oder carryover_capped.",
+            "lostDays": "D verfallne Tääg.",
+            "portion": "all, statutory oder extra.",
+            "restoredDays": "D Tääg, wo widerhergstellt worde sind.",
+            "restoredIntoYear": "S Jahr, wo die widerhergstellte Tääg dezuezelle.",
+            "summary": "Ferietääg, wo verlore gange sind, bevor d Verfallsregle vo de Richtlinie feschtgleit gsi sind, und de Entscheid dezue."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Warum die ursprünglechi Frist falsch gsi isch.",
+            "confirmedAt": "Wenns bestätigt worde isch (UTC).",
+            "confirmedBy": "Wer d Korrektur bestätigt hät.",
+            "correctedDeadline": "Die richtigi Frist (UTC, letschte gültige Zytpunkt).",
+            "leaveYear": "S Feriejahr, wo d Mitteilig abdeckt.",
+            "noticeId": "D Mitteilig, wo korrigiert worde isch.",
+            "originalDeadline": "D Frist, wo ide Mitteilig aagee gsi isch (UTC, letschte gültige Zytpunkt).",
+            "summary": "Korrekture vore Firiemitteilig, wo die falschi Frist aagee gha hät."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "D Tääg, wo d Mitteilig abdeckt hät.",
+            "deadline": "D Frist vo de Mitteilig (UTC, letschte gültige Zytpunkt).",
+            "earningYear": "S Jahr, wo du d Tääg aagsammlet häsch.",
+            "expiredAt": "Wenn d Tääg abgloffe sind (UTC).",
+            "expiredBy": "Wer de Verfall usgfüehrt hät, oder 'System' für de automatischi Ablauf.",
+            "expiredDays": "D betroffene Tääg, wo unbruucht verfalle sind.",
+            "id": "D ID vom Verfall, woruf sich Rückgängigmachige beziehnd.",
+            "noticeId": "D Mitteilig, wo d Frist devo gulte hät.",
+            "portion": "alli, gsetzlichi oder zuesätzlechi.",
+            "summary": "Tääg, wo abgloffe sind, nachdem d Frist vonere Firiemitteilig verbii gsi isch."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "S Jahr, wo du d Tääg aagsammlet häsch.",
+            "expiryId": "De Verfall, wo rückgängig gmacht worde isch.",
+            "portion": "alli, gsetzlichi oder zuesätzlechi.",
+            "restoredDays": "D Tääg, wo widerhergstellt worde sind.",
+            "restoredInPlace": "Öb d Tääg wider uf din überträite Urlaub zruggbuecht worde sind.",
+            "restoredIntoYear": "S Jahr, wo die widerhergstellte Tääg dezuezelle.",
+            "reversedAt": "Wenn d Tääg widerhergstellt worde sind (UTC).",
+            "reversedBy": "Wer d Korrektur bestätigt hät.",
+            "summary": "Verfäll, wo rückgängig gmacht worde sind, will d Frist vo de Mitteilig korrigiert worde isch."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Wenns erfasst worde isch (UTC).",
+            "assessedBy": "Wer d Feschtschtellig erfasst hät.",
+            "basis": "Warum du d Tääg bis zu de Frist häsch chönne neh.",
+            "noticeId": "D Mitteilig, wo d Feschtschtellig betrifft.",
+            "summary": "Feschtschtellige, dass du e echti Glägeheit gha häsch, d Tääg us de Firiemitteilig z neh."
+          },
+          "vacationLeaveReviews": {
+            "days": "D Tääg, wo zrugg i d Überprüefig gange sind.",
+            "decidedAt": "Wenns entschiede worde isch (UTC).",
+            "decidedBy": "Wer entschiede hät.",
+            "decision": "bhalte oder abgloffe; leer solangs no unentschide isch.",
+            "decisionBasis": "Warum de Verfall bestah blybt, wenn d Tääg abgloffe sind.",
+            "earningYear": "S Jahr, wo du d Tääg aagsammlet häsch.",
+            "expiredDays": "Tääg, wo dur de Entscheid verfalle sind.",
+            "heldInYear": "S Jahr, i dem d Tääg für d Überprüefig zruggbhalte wärded, wenn s eignige Jahr scho abgschlosse gsi isch; suscht leer.",
+            "reason": "denied_after_deadline oder cancelled_after_deadline.",
+            "receivingYear": "S Jahr, i das d Tääg überträit worde sind.",
+            "returnedAt": "Wenn d Tääg zrugg i d Überprüefig gange sind (UTC).",
+            "summary": "Tääg, wo duren rechtziitige Ferieaadrag über d Frist use zruggbhalte worde sind und zrugg i d Überprüefig gange sind, will de Aadrag abglehnt oder storniert worde isch."
           },
           "vacationPolicies": {
             "accrualStartMonth": "De Monet (1 bis 12), wo d Aasammlig vo Ferietääg aafangt.",
@@ -2466,6 +2777,29 @@
             "summary": "D Ferierichtlinie, wo für di gelted: dir zuegwise, dine Teams oder de Standard vo de Organisation.",
             "validFrom": "De erschti Tag, wo d Richtlinie gilt (YYYY-MM-DD).",
             "validUntil": "De letschti Tag, wo d Richtlinie gilt (YYYY-MM-DD); leer, solang si gilt."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Wenn du s zur Kenntnis gnoo häsch (UTC).",
+            "bodyHtml": "D Nachricht wie gsendet (HTML).",
+            "bodyText": "D Nachricht als Reintekscht.",
+            "days": "D Täg, wo d Benachrichtigung verlangt hät, dass du si nimmsch.",
+            "deadline": "D Frist, wo si aagit (UTC, letschte gültige Moment).",
+            "deadlineBasis": "Worum d Frist gilt.",
+            "deliveredAt": "Wenn de E-Mail-Dienst si aagnoo hät (UTC).",
+            "deliveryFailure": "Worum d Zuestellig fählgschlage isch, falls das passiert isch.",
+            "deliveryState": "vorbereitet, verworfe, i de Warteschlange, zuegstellt, fählgschlage oder unbekannt.",
+            "discardedAt": "Wenn si verworfe worde isch (UTC).",
+            "discardedBy": "Wer si verworfe hät, falls si nie gschickt worde isch.",
+            "id": "D Kennig vo de Benachrichtigung, worauf sich Beurteilige und Korrekture beziehnd.",
+            "leaveYear": "S Feriejohr, wo d Benachrichtigung abdeckt.",
+            "locale": "D Sprooch, wo si din gschribe gsi isch.",
+            "preparedAt": "Wenn si vorbereitet worde isch (UTC).",
+            "preparedBy": "Wer si vorbereitet hät.",
+            "queuedAt": "Wenn s Sende aagfange hät (UTC).",
+            "recipientEmail": "D Adrässe, wo si dra gschickt worde isch.",
+            "sentBy": "Wer si gschickt hät.",
+            "subject": "De E-Mail-Betreff.",
+            "summary": "Feriebenachrichtigunge, wo i de App vorbereitet worde sind, mit de gnaue Nachricht und ihrere Zuestellig."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "D'Organisationsfahrzüüg, wo dir oder dine Teams zuegwise sind, wo d'App zersch vorschlat, wänn du es Fahrzüüg bi dinere Arbet erfassisch.",
             "vehicle": "De Name vom Fahrzüüg."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "De Kontoinhaber vom Bankkonto, wo am valid_from gulte hät, wo du gfrogt häsch; leer, wenn keis gulte hät.",
+            "originalBic": "De BIC vom Bankkonto, wo am valid_from gulte hät, wo du gfrogt häsch.",
+            "originalIban": "D IBAN vom Bankkonto, wo am valid_from gulte hät, wo du gfrogt häsch.",
+            "requestedAccountHolder": "De Kontoinhaber, wo du aagfrogt häsch.",
+            "requestedBic": "De BIC, wo du aagfrogt häsch, falls vorhande.",
+            "requestedIban": "D IBAN, wo du aagfrogt häsch.",
+            "summary": "Jedi Änderig a dim Bankkonto, wo du aagfrogt häsch, mit de zugehörige Entscheidig."
+          },
+          "bankAccounts": {
+            "accountHolder": "De Name vom Kontoinhaber.",
+            "bic": "De BIC vo de Bank, falls eine erfasst worde isch.",
+            "iban": "D IBAN vom Konto, vollständig, ohni Leerzeiche.",
+            "summary": "S Bankkonto, wo din Lohn druf uszahlt wird, wie s vo de Organisation über d Ziit erfasst worde isch: jede Iitrag, beendeti und zuekünftigi inklusive."
+          },
           "billableRates": {
             "hourlyRate": "De verrechneti Stundesatz.",
             "level": "Öb de Satz für dini ganzi Arbet oder für es einzigs Projekt gilt.",
             "project": "S'Projekt, wo de Satz defür gilt; läär für dini ganzi Arbet.",
             "summary": "D'Sätz, wo d'Organisation de Chunde für dini Arbet verrechnet."
+          },
+          "childChangeRequests": {
+            "action": "Was du aagfrogt häsch: es Chind hinzuefüege, es erfassts Chind korrigiere oder eis entferne.",
+            "childId": "S Chind, wo s bi enere Korrektur oder Entfernig drum goht, oder s Chind, wo dur en gnehmigte Hinzuefüegig erstellt worde isch (sini ID i children, solang s erfasst isch); leer für en Hinzuefüegig, wo nöd gnehmigt worde isch.",
+            "originalDateOfBirth": "S Geburtsdatum vom Chind, wie s erfasst gsi isch, wo du gfrogt häsch (YYYY-MM-DD).",
+            "originalFirstName": "De Vorname vom Chind, wie n er erfasst gsi isch, wo du gfrogt häsch; leer für en Hinzuefüegig.",
+            "originalGender": "S Gschlächt vom Chind, wie s erfasst gsi isch, wo du gfrogt häsch, falls eis erfasst worde isch.",
+            "originalLastName": "De Nachname vom Chind, wie n er erfasst gsi isch, wo du gfrogt häsch, falls eine erfasst worde isch.",
+            "requestedDateOfBirth": "S Geburtsdatum, wo du aagfrogt häsch (YYYY-MM-DD); leer für en Entfernig.",
+            "requestedFirstName": "De Vorname, wo du aagfrogt häsch; leer für en Entfernig.",
+            "requestedGender": "S Gschlächt, wo du aagfrogt häsch, falls aagee.",
+            "requestedLastName": "De Nachname, wo du aagfrogt häsch, falls aagee.",
+            "summary": "Jedes Chind, wo du beaadräit häsch hinzuezfüege, z korrigiere oder z entferne, mit de zugehörige Entscheidig. So en Aatrag hät keis valid-from: en gnehmigte gilt sofort."
+          },
+          "children": {
+            "dateOfBirth": "S Geburtsdatum vom Chind (YYYY-MM-DD).",
+            "firstName": "De Vorname vom Chind.",
+            "gender": "S Gschlächt vom Chind (männlich, wiiblich oder anders), falls erfasst.",
+            "id": "D Kennig vom Chind; child_change_requests nennt si in child_id.",
+            "lastName": "De Nachname vom Chind, falls erfasst.",
+            "summary": "Dini Chind, wie d Organisation si jetzt erfasst. En iitrag vo me entfernte Chind wird do nümme ufgführt; dini Aaträg une bhalted, worum s gange isch. Si werded bhalte, solang du als externe Uftragnehmer schaffsch, aber denn nöd i de App aazeigt."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Ob ein Tag als höchstens ein Tag zählt, unabhängig von der Arbeitsdauer.",
@@ -2960,6 +3330,13 @@
             "status": "Wo d Ufgab staht.",
             "summary": "D Ufgabe, wo d App für din Ustritt usgfüehrt hät."
           },
+          "emergencyContacts": {
+            "name": "De Name vom Kontakt.",
+            "phoneNumber": "D Telefonnummere vom Kontakt.",
+            "position": "1 oder 2: d Reihefolg, wo du für dini Notfallkontakt aagee häsch.",
+            "relationship": "Wie de Kontakt zu dir stoht, zum Bispil Partner oder Mueter.",
+            "summary": "D Persone, wo me söll aalüüte, wänn der bi de Arbet öppis passiert – maximal zwei, so wie du oder en Administrator si erfasst händ. Si wärded glöscht, wänn dis Arbetsverhältnis ändet."
+          },
           "employee": {
             "birthday": "Din Geburtstag (YYYY-MM-DD).",
             "contractType": "Din Vertragstyp.",
@@ -3021,6 +3398,42 @@
             "group": "De Name vo de Gruppe.",
             "summary": "D Mitarbeitergruppe, wo du dezueghörsch."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "D Betriebsnummer vo dere Versicherig, falls si us de Liste uusgwählt worden isch.",
+            "originalInsurerName": "D Versicherig, wo am valid_from gulte hät, wo du gfragt häsch.",
+            "originalKind": "D Art (gsetzlich oder privat) vo de Chrankeversicherig, wo am valid_from gulte hät, wo du gfragt häsch; leer, wänn keini gulte hät.",
+            "requestedBetriebsnummer": "D Betriebsnummer vo de Versicherig, wo du us de Liste uusgwählt häsch; leer bi ere manuell iitippte oder private Versicherig.",
+            "requestedInsurerName": "D Versicherig, wo du aagfragt häsch.",
+            "requestedKind": "D Art vo de Chrankeversicherig, wo du aagfragt häsch: gsetzlich oder privat.",
+            "summary": "Jedi Änderig a dinere Chrankeversicherig, wo du beaatreit häsch, zäme mit em Entscheid."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "D Betriebsnummer (Unternämesnummere) vo de gsetzliche Versicherig, kopiert us de Lischte vo de gsetzliche Chrankekasse vom GKV-Spitzeverband, wo d Versicherig uusgwählt worden isch; leer bi ere private Versicherig oder einere, wo de Name manuell iitippt worden isch.",
+            "insurerName": "De Name vo de Versicherig.",
+            "kind": "Öb du gsetzlich (statutory) oder privat (private) versicheret bisch.",
+            "summary": "Dini Chrankeversicherig, wie si vo de Organisation im Lauf vo de Ziit erfasst worden isch: jede Iitrag, beendeti und zuekünftigi inklusive. Si bliibt gspycheret, während du als externe Uftragnehmer schaffsch, aber dänn gilt keini."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "De Adresszuesatz vo dere Wohnadress, falls si eine gha hät.",
+            "originalCity": "D Ortschaft vo dere Wohnadress.",
+            "originalCountry": "Das Land vo dere Wohnadress, als zwei-buechstabige ISO 3166-1-Code.",
+            "originalPostalCode": "D Postleitzahl vo dere Wohnadress.",
+            "originalStreet": "D Strass und Huusnummere vo de Wohnadress, wo am valid_from gulte hät, wo du gfragt häsch; leer, wänn keini gulte hät.",
+            "requestedAdditionalLine": "De Adresszuesatz, wo du beaatreit häsch, falls vorhande.",
+            "requestedCity": "D Ortschaft, wo du beaatreit häsch.",
+            "requestedCountry": "Das Land, wo du beaatreit häsch, als zwei-buechstabige ISO 3166-1-Code.",
+            "requestedPostalCode": "D Postleitzahl, wo du beaatreit häsch.",
+            "requestedStreet": "D Strass und Huusnummere, wo du beaatreit häsch, falls aagee.",
+            "summary": "Jedi Änderig a dinere Wohnadress, wo du beaatreit häsch, zäme mit em Entscheid."
+          },
+          "homeAddresses": {
+            "additionalLine": "En zuesätzliche Adresszile, wie z. B. c/o oder es Geböide, falls erfasst.",
+            "city": "D Stadt.",
+            "country": "Das Land, als zwei-buechstabige ISO 3166-1-Code (zum Biispiil DE).",
+            "postalCode": "D Postleitzahl.",
+            "street": "D Strass und Huusnummere, falls erfasst.",
+            "summary": "Dini Wohnadress, wie si vo de Organisation im Lauf vo de Ziit erfasst worden isch: jede Iitrag, beendeti und zuekünftigi inklusive."
+          },
           "locationSupervision": {
             "location": "De Name vom Standort.",
             "subarea": "De Beriich innerhalb vom Standort; leer für de ganz Standort.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "De Name vom Manager.",
             "summary": "Dini Manager."
+          },
+          "maternityAuthorizations": {
+            "authority": "D Behörde, wo entschide hät.",
+            "coversNightWork": "Öb si s Schaffe zwüschet 22:00 und 06:00 Uhr erlaubt.",
+            "coversOvertime": "Öb si Überstunde erlaubt.",
+            "createdAt": "Wänn s erfasst worden isch.",
+            "createdBy": "Wär s erfasst hät.",
+            "decidedOn": "De Tag vom Entscheid.",
+            "summary": "D ziitlich befristete Bewilligunge vo de Behörde für Überstunde oder Nachtarbet, wo en Administrator vo de Organisation für dich erfasst hät.",
+            "validFrom": "De erschti Tag, wo si gültig isch.",
+            "validUntil": "De letschti Tag, wo si gültig isch.",
+            "voidedAt": "Wänn si annulliert worden isch, falls das de Fall isch. Si gilt nümme.",
+            "voidedBy": "Wär si annulliert hät."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal oder provisional_prohibition.",
+            "recordedAt": "Wänn s erfasst worden isch. S gilt ab dänn.",
+            "recordedBy": "Wär s erfasst hät.",
+            "summary": "D Entscheidigunge vo de Behörde, wo für dich erfasst worde sind und settigi Uusnahme beended.",
+            "withdrawnAt": "Wänn si zruggzoge worden isch, falls das passiert isch. Si gilt ab dänn nümme.",
+            "withdrawnBy": "Wär si zruggzoge hät."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Wänn s erfasst worden isch.",
+            "acknowledgedBy": "Wär s erfasst hät.",
+            "applicationReceivedOn": "De Tag, wo d Behörde de vollständigi Aatrag übercho hät.",
+            "loneWork": "Öb de Admin bestätigt hät, dass Alleinarbet kes unzumutbars Risiko für dich darschtellt.",
+            "medicalClearance": "Ob de Admin bestätigt hät, dass es ärztlichs Zügnis nöd geg d Arbet spricht.",
+            "summary": "D Usnahme vo de Begränzig für d Abigarbeit, wo en Organisations-Admin für dich erfasst hät, jeweils für en einzelni Arbet.",
+            "willingness": "Ob de Admin bestätigt hät, dass du dich usdrücklich bereit erklärt häsch.",
+            "workDay": "De Tag vo de Arbet."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "De letscht Tag vo de Periode.",
+            "recordKind": "work_ban: Es dörf keini Arbet für dich plant werde. limits_period: Arbetszit-Limite gelted.",
+            "startsOn": "De erst Tag vo de Periode.",
+            "summary": "D Muetterschutz-Periode, wo für dich erfasst worde sind, inklusive de stornierte. D Organisation erfasst nur s Gültigkeitsdatum, kein Grund und keini Gsundheitsdate.",
+            "voidedAt": "Wenn de Iitrag storniert worde isch, falls überhaupt. En stornierte Iitrag gilt nüme.",
+            "voidedBy": "Wer de Iitrag storniert hät.",
+            "workBanKind": "mandatory oder waivable, für es Arbetsverbot."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Wenns erfasst worde isch.",
+            "acknowledgedBy": "Wer s erfasst hät.",
+            "arbzgGround": "De Paragraph und d Nummere vo § 10 ArbZG, wo d Arbet erlaubt.",
+            "loneWork": "Ob de Admin bestätigt hät, dass Alleinarbet kes unzumutbars Risiko für dich darstellt.",
+            "summary": "D Usnahme vo de Begränzig für Sunntigs- und Fiirtigsarbet, wo en Organisations-Admin für dich erfasst hät, jeweils für en einzelni Arbet.",
+            "willingness": "Ob de Admin bestätigt hät, dass du dich usdrücklich bereit erklärt häsch.",
+            "workDay": "De Tag vo de Arbet."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "Ab wenn s gilt.",
+            "eventKind": "declaration oder revocation.",
+            "periodEndsOn": "De letscht Tag vo de Periode, für wos gilt.",
+            "periodStartsOn": "De erst Tag vo de Periode, für wos gilt.",
+            "provenance": "employee_declaration: Du häsch es im Z8 iitreit. org_admin_attestation: En Organisations-Admin hät s bestätigt.",
+            "recordedAt": "Wenns erfasst worde isch.",
+            "recordedBy": "Wer s erfasst hät.",
+            "summary": "Dini Bereitschaftserklärige zum Schaffe während ere verzichtbare Arbetsverbot-Periode und dini Widerzüg."
+          },
+          "personalDetails": {
+            "ended": "Ob de Iitrag de vorherig beendet hät: Ab valid_from gilt kein Wert meh, drum sind die andere Felder leer.",
+            "inForce": "Ob de Iitrag am Tag vom Export gültig gsi isch.",
+            "validFrom": "De erst Tag, wo de Iitrag gilt (JJJJ-MM-TT). Er gilt bis zum valid_from vom nächste Iitrag."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "D Gnähmigung, wo d Aafroog durlaufe hät (ihri ID in approvals.json, workflows).",
+            "decidedAt": "Wenn d Aafroog gnähmigt, abglehnt, zruggzoge oder abbrucht worde isch; leer, solang si offe isch.",
+            "decidedBy": "Wer d Aafroog gnähmigt, abglehnt oder zruggzoge hät; leer, solang si offe isch oder wenn d App si abbrucht hät.",
+            "decisionReason": "D Begründig vo de Person, wo über d Aafroog entschiede hät; bi ere Ablehnig git s immer eini.",
+            "reason": "D Notiz, wo du zu de Aafroog hinzuegfüegt häsch.",
+            "selfApproved": "Ob d Aafroog sofort gnähmigt worde isch, will niemert suscht drüber hät chönne entscheide.",
+            "status": "Status vo de Aafroog: open, approved, rejected, withdrawn (vo dir) oder cancelled (vo de App, z. B. wenn dis Aastelligsverhältnis beendet worde isch).",
+            "validFrom": "De erst Tag, ab dem d Änderig söll gelte, wo du beaatreit häsch (JJJJ-MM-TT)."
           },
           "policyAssignments": {
             "captureEnabled": "Nur für d Standorterfassig: öb din Standort erfasst wird, wenn di ii- oder usstempflisch.",
@@ -3039,6 +3526,10 @@
             "policyKind": "D Art vo de Richtlinie: Arbet, Ferie, Fiirtig (e Fiirtigsvorlag), Fiirtigszueordnig (en einzelne Fiirtig), Fiirtigskategori, Änderig, Zueschlag, Arbetskategorieset oder Standorterfassig.",
             "priority": "Welli Zueordnig gwünnt, wenn mehreri gelted: die höcheri Zahl gwünnt.",
             "summary": "Jedi Richtlinie, wo für dich gilt: dir zuegordnet, dine Teams zuegordnet oder de Standard vo de Organisation."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "D Telefonnummere.",
+            "summary": "D privati Telefonnummere, wo du de Organisation freiwillig aageh häsch, falls überhaupt. Si wird glöscht, wenn dis Aastelligsverhältnis endet."
           },
           "projectAssignmentHistory": {
             "summary": "Früecheri und aktuelli Projektzueordnige, und wenn si gulte händ."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Physischi Rücknahme geg verloreni oder erlasseni Mängene (recovery); die Überschnidig wird eimol zellt, wenn berächnet wird, was no gschuldet isch.",
+            "issuedQuantity": "Wie vili vo dem Zuebehör ursprünglich als usgeh erfasst worde sind.",
+            "lostQuantity": "Wie vili als verlore abgschlosse worde sind, inklusive dene, wo spöter wider uftaucht sind; de Verlustentscheid bliibt erhalte.",
+            "name": "De Name vom Zuebehör, wies usgeh worde isch; spöteri Änderige a de Zuebehörliste vom Artikel ändered en nöd.",
+            "outstandingQuantity": "Wie vili no usstehend sind: usgeh minus zruggübercho und verlore oder erlah, plus recovery zur Vermidig vo Doppelverrächnig; null bi Grät, wo zum Bhalte usgeh worde sind.",
+            "physicallyReceivedQuantity": "Wie vili physisch zruggübercho worde sind, inklusive recovery nach emne Verlust oder Erlass. Verlust- und Erlassentscheid allei erhöhed die Zahl nie.",
+            "quantity": "Wie vili vo dem Zuebehör nach Korrekture als usgeh gelted.",
+            "summary": "S Zuebehör, wo zäme mit dim bhaltene, individuell identifizierte Grät usgeh worde isch (z. B. Ladegrät oder Controller), und wie jedes devo abgrechnet wird. Zuebehör folgt de Rückgabepflicht und Frist vo de Zueordnig; solang no eins fehlt, bliibt d Zueordnig offe, au wenn s Grät selber scho zrugg isch. Si werded zäme mit ihrere Zueordnig glöscht.",
+            "waivedQuantity": "Wie vili nüme händ müesse zrugggeh werde, will uf d Rückgab verzichtet worde isch; en Verzicht behauptet nöd, dass es zruggcho isch."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "D Zuebehör-Ziile vo de Zueordnig, wo dur de Entscheid abgschlosse worde isch.",
+            "decidedBy": "De Aazeigename vom Bsitzer oder Admin, wo de Entscheid troffe hät, sofern sini Organisationsidentität no verfügbar isch.",
+            "kind": "Öb s Zuebehör als verlore abgschlosse worde isch oder uf d Ruckgab verzichtet worde isch; keis vo beidne bedütet, dass es physisch zruggbrocht worde isch.",
+            "name": "De Name vom Zuebehör, wie s usghändigt worde isch.",
+            "quantity": "Wie vell Stuck vom Zuebehör mit em Entscheid abgschlosse worde sind.",
+            "reason": "De Pflichtgrund, wo vom Bsitzer oder Admin erfasst worde isch, wo de Entscheid troffe hät.",
+            "receivedQuantity": "Wie vell sithär ufgrund vo däm Entscheid physisch empfange worde sind (Wiedergewinnig); wird nie dopplet zellt, wänn berächnet wird, was no gschuldet isch.",
+            "summary": "Begründeti Entscheid, wo Zuebehör, wo du no gschuldet häsch (wie z. B. es Ladegrät), als verlore oder mit Verzicht uf d Ruckgab abgschlosse händ. Si beändet d Pflicht, ohni z behaupte, dass s Zuebehör zruggcho isch; e spöteri Wiedergewinnig wird eimol zellt. Si werded zämme mit ihrer Zueordnig glöscht."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "D Zuebehör-Zyle im Zuebehör-Teil, wo mit däre Quittig begliche wird.",
+            "actualDate": "S Kaländerdatum, wo s Zuebehör empfange worde isch, i de Zitzone vo de Organisation; unabhängig vom UTC-Zitstämpfel vom Ytrag.",
+            "condition": "De erfassti Zuestand vom empfangene Zuebehör: guet, abgnützt, bschädigt oder unbekannt.",
+            "handoverId": "D Artikelquittig im Übergabe-Teil, wänn s Zuebehör zämme mit em Artikel zruggcho isch; läär, wänn s spöter separat empfange worde isch.",
+            "notes": "Optionale Notize, wo mit de Quittig erfasst worde sind.",
+            "quantity": "Wie vell Stuck vom Zuebehör empfange worde sind.",
+            "summary": "Jede physischi Empfang vo Zuebehör, entweder zämme mit em Artikel oder spöter separat."
+          },
           "actualDate": "S ursprüngleche tatsächleche Übergab-Kaländerdatum, wie's i de Ziitzone vo de Organisation erfasst worde isch. Läär bedüütet es explizit unbekannts historischs Usgabedatum, nöd s Iitragsdatum.",
           "after": "JSON vo de Wert nach dere Änderig, mit de gliiche Bedüütige vo de Nachwiisfelder wie vorane. Usgabeveriibarigswert enthalted returnRequired, explicitDeadline und employmentPeriodId. Kaländerdate sind trennt vom UTC recorded_at vo de Änderig.",
           "assignmentId": "Die bhalteni Zuewiisig, zu dere de Nachwiis ghört; nur diini Zuewiisige i dere Organisation sind enthalte.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON vo de effektive Wert vor dere Änderig: Übergabmengi, actualDate (null für unbekannti historischi Usgab), Zuestand und Notize, oder Usnahm-Art, Mengi und Grund. Usgabeänderige bhalted au s früeneri returnRequired, explicitDeadline und de ursprünglech Aastelligs-/Uustritts-/Deaktivierigsverlouf bii.",
           "condition": "De ursprünglech erfasst guet, abgnutzt, beschädigt oder unbekannt Zuestand; en unbekannte Zuestand bedüütet nöd automatisch en unbekannts Datum.",
+          "correctionAccessoryReceiptId": "D aapassti Zuebehörquittig, wo separat erfasst worde isch, falls die Korrektur eini aapasst hät; si isch villicht nümme ufgfüehrt, wänn d Korrektur si uf null gsetzt hät. Zuebehör-Aazahle, wo dur e Korrektur aapasst worde sind, erschiened bi 'vorher' und 'nachher' under Zuebehör, ein Ytrag pro Zuebehör-Zyle (nach ID) oder pro Wiedergewinnig (nach Zyle-ID und Entscheid-ID), jewils mit em Zuebehörname, de Aazahl, em allfällige Entscheid, gäge de s zrugggfüehrt worde isch, und bi nere glöschte Quittig, wär si wänn erfasst hät.",
           "correctionReason": "Die obligatorischi Begründig, worum d Korrektur gmacht worde isch.",
           "corrections": {
             "summary": "Begründeti Vorher-/Nachher-Änderige a diine bhaltene Übergabe und Entscheidige, inklusiv Veriibarigsänderige. Ursprünglechi Nachwiis bliibed separat; en Übertrag beinhaltet nur diini eigeti Übergab und Änderig, nie di personäbezogeni Historie vom andere Bsitzer."
@@ -3122,6 +3644,21 @@
             "summary": "Ursprünglichi begründeti Entscheidige über Verlust und Erlass und ihri aktuelle korrigierte Wärt. Die schlüssed Rückgabepflichte ab, ohni en physische Iigang z'bechaupte; verchnüpfti Iigangsnachwiis erfassed d'Wiedergwünnig oder spöteri Rückgab separat."
           },
           "explicitDeadline": "S'separat veriibarte Rückgabedatum als Kaländertag i de Zitzone vo de Organisation, oder leer.",
+          "handedOverDepartureDeadline": "S Ruckgabedatum, wo vo me Ustritt oder ere Deaktivierig abgleitet isch, wo scho in Chraft gsi isch, wo dir d Uusrüstig übercho häsch, oder läär. En Ustritt, wo spöter aagfange hät, erschynt nur under departure_deadline.",
+          "handedOverExplicitDeadline": "S separat veribarte Ruckgabedatum bi de Übergab vo de Uusrüstig als Kaländertag i de Zitzone vo de Organisation, oder läär.",
+          "handedOverIdentifier": "D Kännig vom Artikel bi de Übergab an di; e spöteri Korrektur vom Artikel tuet das nid ändere. Läär bi Mengenuusrüstig.",
+          "handedOverReturnRequired": "Öb e Ruckgab erforderlich gsi isch, wo dir d Uusrüstig übercho häsch; e spöteri Änderig vo de Veribarig tuet das nid ändere.",
+          "handedOverSerialNumber": "D Serienummere vom Artikel bi de Übergab an di, oder läär, wänn er keini gha hät.",
+          "handedOverType": "De Name vom Uusrüstigstyp bi de Übergab an di, wie n er uf em Übergabedokumänt staht; e spöteri Umbenännig tuet das nid ändere.",
+          "handoutId": "D Übergab, wo die Zueordnig usglöst hät, ufgfüehrt im Übergabe-Teil.",
+          "handouts": {
+            "employmentPeriodId": "D Aastelligsperiode, wo du d Uusrüstig empfange häsch, oder läär, wänn keini erfasst worde isch.",
+            "handoutDate": "De Kaländertag vo de Übergab i de Zitzone vo de Organisation, oder läär bi me historische Ytrag mit unbekanntem Datum.",
+            "issuedBy": "De Aazeigename vo de Person, wo d Uusrüstig usggää hät, sofern ihri Organisations-Identität no verfüegbar isch.",
+            "lineCount": "Wie vell Zueordnige d Übergab usggää hät; es werded weniger aazeigt, wänn dur Dateufbewahrigs-Regle einigi glöscht worde sind.",
+            "recordedAt": "De UTC-Zitstämpfel, wo d Übergab erfasst worde isch, unabhängig vom Übergabedatum.",
+            "summary": "D Übergabe, bi däne du dini bhalteni Uusrüstig übercho häsch: ein physische Ustuusch an eim Datum. E Übergab wird glöscht, sobald ihri letschti bhalteni Zueordnig glöscht wird."
+          },
           "handoverId": "D'ID vo de gänderete Übergab, oder leer bi ere Usnahm-Änderig.",
           "handoverKind": "«Usgab» erfasst d'Usgab; «Iigang» erfasst de physischi Iigang, inklusiv ere verchnüpfte Wiedergwünnig. Weder en Verlust- no en Erlass-Abschluss isch sälber en Übergab.",
           "handoverQuantity": "Die ursprünglich erfassti Übergabemängi, wo au nach Korrektur erhalte bliibt.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Fälder",
       "filesTitle": "Dateie",
       "formatJson": "D JSON-Dateie sind di vollständigi, maschineläsbari Kopii vo diine Date. D CSV-Dateie wiederholed die Tabälle für Tabällekalkulatione.",
-      "formatOtherPeople": "Persone, wo dini Datesätz bearbeitet händ, wärded namentlich gnännt. Persone, wo du bearbeitet häsch, erschiined nur als anonymi ID.",
+      "formatOtherPeopleNameOnly": "Persone, wo dini Yträg bearbeitet händ, werded nur mit em Name gnannt, nie mit de E-Mail-Adrässe. De Name isch läär, wänn keine erfasst isch oder d Person nie zu {organization} ghört hät. Persone, wo du bearbeitet häsch, erschiened nur als anonymi ID.",
       "formatsTitle": "Format",
       "formatTimes": "Ziitpünkt wärded in UTC aageh (ISO 8601, mit Z am Ändi). Ziitiiträg händ au de UTC-Offset, wo dört gulte hät, wo si erfasst worde sind. Kaländertäg wärded als YYYY-MM-DD aageh.",
       "intro": "Das Archiv enthaltet di personebezogene Date, wo {organization} über {employee} hät, Stand {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: kei Ufbewahrigsfrischt feschtgleit",
       "retentionCategoryYears": "{years, plural, other {{category}: # Jahr} }",
       "retentionDocuments": "Dokumänt in diim Personaldossier wärded für d Frischt ufbewahrt, wo {organization} für ihri Kategorii feschtgleit hät. D Frischt lauft ab em 1. Januar nach em spätere Jahr vo diim Aastelligsändi oder em Jahr vom Dokumänt. Dokumänt vonere Kategorii ohni Frischt wärded ufbewahrt, bis si öpper löscht.",
+      "retentionOnCallFrame": "Uusnahm: Yträg über e Änderig vo dim Pikett-Rahme werded ufbewahrt, solang dis Personalprofil existiert. Nach {days} Täg enthaltet si nümme d Täg und Schtunde vom Rahme, sondern nur no, wär d Änderig gmacht hät, wänn und für weli Date.",
       "retentionOther": "Usser wenn obenandersch aageh, wärded dini andere Date ufbewahrt, bis {organization} si löscht oder diin Mitarbeiterdatesatz glöscht wird.",
       "retentionTitle": "Wie lang dini Date ufbewahrt wärded",
       "rightsAccess": "Uskumpft über dini personebezogene Date und e Kopii devo z überchoo (Art. 15 DSGVO)",
@@ -3789,6 +4327,9 @@
     "alt": "Benutzer-Avatar"
   },
   "vacationBalance": {
+    "additionalLeave": "Zuesatzurlaub (§ 208 SGB IX): {days} Täg inbegriffe",
+    "additionalLeaveAlreadyGranted": "Zuesatzurlaub (§ 208 SGB IX): {days} Täg inbegriffe; {granted} Täg devo sind scho Teil vom Aaspruch oder vo de Aapassige",
+    "additionalLeavePartlyGranted": "Zuesatzurlaub (§ 208 SGB IX): {days} Täg inbegriffe. En Teil vo däm Zuesatzurlaub isch scho i dim Aaspruch oder i dine Aapassige enthalte.",
     "conflictingPolicies": "Widersprüchlichi Ferierichtlinie",
     "missingPolicy": "Fehlendi Ferierichtlinie",
     "previouslyTaken": "Enthaltet {days} Täg, wo vor em Tracking bezoge worde sind",

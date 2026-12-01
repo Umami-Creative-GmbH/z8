@@ -6,6 +6,7 @@ import {
 	IconCircleCheck,
 	IconPackageExport,
 	IconPackageImport,
+	IconPencil,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useState } from "react";
@@ -24,10 +25,14 @@ import type {
 	EquipmentReadinessItemView,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
-import { Link } from "@/navigation";
+import { Link, useRouter } from "@/navigation";
+import { EquipmentAccessoryList, EquipmentItemAccessoriesPanel } from "./equipment-accessories";
+import { AccessoryLines, AssignmentAccessories, OwedAccessoriesText } from "./equipment-assignment-accessories";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
+import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { ExceptionReceiptButton } from "./equipment-history";
+import { EquipmentItemEditPanel } from "./equipment-item-edit";
 import { assignmentHref, equipmentItemHref } from "./equipment-list-state";
 import { issuanceAvailability, useEquipmentPanels } from "./equipment-panels";
 import {
@@ -89,13 +94,53 @@ function ItemFacts({ item }: { item: EquipmentReadinessItemView }) {
 	);
 }
 
+/** What the item comes with (#2169); read-only once the item or its type is archived. */
+function ItemAccessories({
+	item,
+	pending,
+	onEdit,
+}: {
+	item: EquipmentReadinessItemView;
+	pending: boolean;
+	onEdit: () => void;
+}) {
+	const { t } = useTranslate();
+	const title = t("settings.equipment.accessories.title", "Accessories");
+	return (
+		<Card className="gap-4" role="region" aria-label={title}>
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+				<h2 className="font-semibold leading-none">{title}</h2>
+				{!item.archived && !item.typeArchived ? (
+					<Button variant="outline" size="sm" disabled={pending} onClick={onEdit}>
+						<IconPencil className="size-4" aria-hidden="true" />
+						{t("settings.equipment.accessories.edit", "Edit accessories")}
+					</Button>
+				) : null}
+			</CardHeader>
+			<CardContent className="space-y-2">
+				<EquipmentAccessoryList accessories={item.accessories} />
+				{!item.archived && item.typeArchived ? (
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"settings.equipment.accessories.typeArchived",
+							"This item's type is archived, so its accessories can no longer change.",
+						)}
+					</p>
+				) : null}
+			</CardContent>
+		</Card>
+	);
+}
+
 /** Who holds the item now, with a way into that assignment. */
 function CurrentHolder({
 	item,
 	assignment,
+	timezone,
 }: {
 	item: EquipmentReadinessItemView;
 	assignment: EquipmentAssignmentView | undefined;
+	timezone: string;
 }) {
 	const { t } = useTranslate();
 	const title = t("settings.equipment.item.holder", "Current holder");
@@ -124,6 +169,16 @@ function CurrentHolder({
 							{t("settings.equipment.item.openAssignment", "Open assignment")}
 							<IconChevronRight className="size-4" aria-hidden="true" />
 						</Link>
+						<AssignmentAccessories assignment={assignment} timezone={timezone} />
+						{assignment.handoutId ? (
+							<div>
+								<PrintHandoutButton
+									handoutId={assignment.handoutId}
+									defaultLanguage={assignment.handoutLanguage}
+									size="sm"
+								/>
+							</div>
+						) : null}
 					</>
 				) : item.inCustody ? (
 					<p className="text-muted-foreground">
@@ -199,9 +254,36 @@ function EarlierAssignments({
 									<span className="text-muted-foreground tabular-nums">
 										{dated(assignment.issue.actualDate)} – {dated(assignment.receipt?.actualDate)}
 									</span>
+									<OwedAccessoriesText assignment={assignment} className="text-muted-foreground" />
 								</span>
 								<AssignmentStatusBadge assignment={assignment} />
 							</Link>
+							{assignment.accessories.length ? (
+								<div className="px-6 pb-4">
+									<AccessoryLines
+										accessories={assignment.accessories}
+										label={t(
+											"settings.equipment.item.accessoriesWith",
+											"Accessories with {holder}",
+											{ holder: assignment.holderName },
+										)}
+									/>
+								</div>
+							) : null}
+							{assignment.handoutId ? (
+								<div className="px-6 pb-4">
+									<PrintHandoutButton
+										handoutId={assignment.handoutId}
+										defaultLanguage={assignment.handoutLanguage}
+										size="sm"
+										accessibleName={t(
+											"settings.equipment.item.printHandoutFor",
+											"Print handout PDF for {holder}",
+											{ holder: assignment.holderName },
+										)}
+									/>
+								</div>
+							) : null}
 						</li>
 					))}
 				</ul>
@@ -225,13 +307,19 @@ export function EquipmentItemDetail({
 	data,
 	photos,
 	labelAction,
+	typeOptions = [],
 }: {
 	item: EquipmentReadinessItemView;
 	data: EquipmentView;
 	photos?: ReactNode;
 	labelAction?: ReactNode;
+	/** Types the item may be corrected to (#2167); empty once its type is fixed. */
+	typeOptions?: { id: string; name: string }[];
 }) {
 	const { t } = useTranslate();
+	const router = useRouter();
+	const [editing, setEditing] = useState(false);
+	const [editingAccessories, setEditingAccessories] = useState(false);
 	const { open, panel, pending } = useEquipmentPanels(data);
 	const dates = useEquipmentDates(data.timezone);
 	const [confirmation, setConfirmation] = useState<{
@@ -285,6 +373,12 @@ export function EquipmentItemDetail({
 					{photos}
 					<ItemFacts item={item} />
 					<div className="flex flex-wrap items-center gap-2">
+						{!item.archived ? (
+							<Button variant="outline" disabled={pending} onClick={() => setEditing(true)}>
+								<IconPencil className="size-4" aria-hidden="true" />
+								{t("settings.equipment.itemEdit.menu", "Edit details")}
+							</Button>
+						) : null}
 						{issuable ? (
 							<Button disabled={pending} onClick={() => open({ kind: "issue", itemId: item.id })}>
 								<IconPackageExport className="size-4" aria-hidden="true" />
@@ -342,10 +436,15 @@ export function EquipmentItemDetail({
 						) : null}
 						{labelAction}
 					</div>
+					<ItemAccessories
+						item={item}
+						pending={pending}
+						onEdit={() => setEditingAccessories(true)}
+					/>
 					<EarlierAssignments item={item} assignments={earlier} timezone={data.timezone} />
 				</div>
 				<div className="flex min-w-0 flex-col gap-4">
-					<CurrentHolder item={item} assignment={current} />
+					<CurrentHolder item={item} assignment={current} timezone={data.timezone} />
 					{hasCustodyWork(item) ? (
 						<Card className="gap-4">
 							<CardContent className="space-y-3">
@@ -360,6 +459,19 @@ export function EquipmentItemDetail({
 				</div>
 			</div>
 			<ReadinessConfirmation confirmation={confirmation} onClose={() => setConfirmation(null)} />
+			<EquipmentItemEditPanel
+				item={item}
+				types={typeOptions}
+				open={editing}
+				onOpenChange={setEditing}
+				onSaved={() => router.refresh()}
+			/>
+			<EquipmentItemAccessoriesPanel
+				item={item}
+				open={editingAccessories}
+				onOpenChange={setEditingAccessories}
+				onSaved={() => router.refresh()}
+			/>
 			{panel}
 		</>
 	);

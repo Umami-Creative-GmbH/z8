@@ -47,6 +47,42 @@ export function assignmentSettlement(a: StoredSettlement): ReturnSettlement {
 	};
 }
 
+/**
+ * The equipment_assignment_accessory columns that store one accessory line's settlement
+ * (#2170, ADR 0016). The line follows its assignment's return requirement.
+ */
+export interface StoredAccessorySettlement {
+	quantity: number;
+	receivedQuantity: number;
+	lostQuantity: number;
+	waivedQuantity: number;
+	exceptionReceivedQuantity: number;
+}
+export function accessorySettlement(
+	line: StoredAccessorySettlement,
+	terms: Pick<StoredSettlement, "returnRequired">,
+): ReturnSettlement {
+	return assignmentSettlement({ ...line, returnRequired: terms.returnRequired });
+}
+
+/** An accessory line's stored counters. Unlike the item, a line has no `received` flag: it never holds custody. */
+export function accessorySettlementColumns(s: ReturnSettlement) {
+	const { receivedQuantity, lostQuantity, waivedQuantity, exceptionReceivedQuantity } =
+		settlementColumns(s);
+	return { receivedQuantity, lostQuantity, waivedQuantity, exceptionReceivedQuantity };
+}
+
+/**
+ * Whether an assignment still has an outstanding return: its item or quantity, or any
+ * accessory line handed out with it (ADR 0016). Issued-to-keep owes nothing.
+ */
+export function owesReturn(
+	settlement: ReturnSettlement,
+	accessories: readonly ReturnSettlement[] = [],
+) {
+	return [settlement, ...accessories].some((s) => outstandingQuantity(s) > 0);
+}
+
 /** The equipment_exception columns that store its recovery. */
 export function exceptionRecovery(e: {
 	quantity: number;
@@ -70,6 +106,16 @@ export function settlementColumns(s: ReturnSettlement) {
 export function outstandingSql(alias: string): SQL {
 	const a = sql.identifier(alias);
 	return sql`(CASE WHEN ${a}.return_required THEN ${a}.quantity::bigint - ${a}.received_quantity - ${a}.lost_quantity - ${a}.waived_quantity + ${a}.exception_received_quantity ELSE 0 END)`;
+}
+
+/**
+ * `owesReturn` for an equipment_assignment row in raw SQL: its item or quantity, or any
+ * accessory line handed out with it, still has an outstanding return (ADR 0016). Accessory
+ * lines follow the assignment's return requirement, so issued-to-keep owes nothing.
+ */
+export function owesReturnSql(alias: string): SQL {
+	const a = sql.identifier(alias);
+	return sql`(${outstandingSql(alias)} > 0 OR (${a}.return_required AND EXISTS (SELECT 1 FROM equipment_assignment_accessory x WHERE x.organization_id=${a}.organization_id AND x.assignment_id=${a}.id AND x.quantity::bigint - x.received_quantity - x.lost_quantity - x.waived_quantity + x.exception_received_quantity > 0)))`;
 }
 
 export function outstandingQuantity(s: ReturnSettlement) {

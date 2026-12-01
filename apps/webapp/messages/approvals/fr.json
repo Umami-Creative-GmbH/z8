@@ -389,6 +389,7 @@
       "violations": "Violations de conformité",
       "violationType": {
         "breakRequired": "Pause obligatoire manquante",
+        "companyWeeklyLimit": "Limite hebdomadaire de l'entreprise dépassée",
         "jarbschgBreak": "Pause manquante pour un mineur (JArbSchG)",
         "jarbschgDailyMax": "Dépassement de la durée quotidienne maximale pour un mineur (JArbSchG)",
         "jarbschgDaysPerWeek": "Plus de cinq jours de travail par semaine pour un mineur (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Dépassement de la durée hebdomadaire maximale pour un mineur (JArbSchG)",
         "maxDaily": "Durée quotidienne maximale dépassée",
         "maxUninterrupted": "Durée maximale de travail ininterrompu dépassée",
-        "maxWeekly": "Nombre maximal d'heures hebdomadaires dépassé",
         "overtimeDaily": "Seuil d'heures supplémentaires quotidiennes dépassé",
         "overtimeMonthly": "Seuil d'heures supplémentaires mensuelles dépassé",
         "overtimeWeekly": "Seuil d'heures supplémentaires hebdomadaires dépassé",
         "restPeriod": "Période de repos trop courte"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Titulaire du compte",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Ajouter un enfant",
+        "after": "Après",
+        "before": "Avant",
+        "child": "Enfant",
+        "correctTitle": "Corriger un enfant",
+        "dateOfBirth": "Date de naissance",
+        "externalContractor": "Désormais prestataire externe, sans enfant enregistré dans le dossier : cette demande ne peut être que rejetée",
+        "female": "Féminin",
+        "firstName": "Prénom",
+        "gender": "Genre",
+        "lastName": "Nom",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Masculin",
+        "other": "Autre",
+        "reason": "Motif de l'employé",
+        "removed": "Cet enfant a été supprimé depuis que la demande a été effectuée : elle ne peut être que rejetée",
+        "removeTitle": "Supprimer un enfant"
+      },
+      "current": "Actuel",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Numéro d'employeur",
+        "externalContractor": "Désormais prestataire externe, sans assurance santé : cette demande ne peut être que rejetée",
+        "kind": "Assurance",
+        "none": "Aucune assurance santé enregistrée",
+        "private": "Privée",
+        "statutory": "Légale",
+        "title": "Changement d'assurance santé"
+      },
+      "homeAddress": {
+        "additionalLine": "Ligne supplémentaire",
+        "city": "Ville",
+        "country": "Pays",
+        "none": "Aucune adresse personnelle enregistrée",
+        "postalCode": "Code postal",
+        "street": "Rue et numéro",
+        "title": "Changement d'adresse personnelle"
+      },
+      "iban": "IBAN",
+      "none": "Aucun compte bancaire enregistré",
+      "note": "Note de l'employé",
+      "requested": "Demandé",
+      "subtitle": "À partir du {validFrom}",
+      "title": "Changement de compte bancaire",
+      "validFrom": "Valable à partir du"
     },
     "reasonRequired": "Un motif est requis",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Demandes d'absence",
       "compliance_exception": "Exceptions de conformité",
       "period_submission": "Soumissions de période",
+      "personal_details_change_request": "Informations personnelles",
       "time_entry": "Corrections d'heures",
       "travel_expense_claim": "Frais de déplacement",
       "travel_expense_report": "Notes de frais"
@@ -646,6 +697,7 @@
       "absenceEntry": "Demande d'absence",
       "complianceException": "Exception de conformité",
       "periodSubmission": "Soumission de période",
+      "personalDetailsChangeRequest": "Demande de modification des informations personnelles",
       "timeEntry": "Saisie de temps",
       "travelExpenseClaim": "Note de frais de déplacement",
       "travelExpenseReport": "Note de frais"

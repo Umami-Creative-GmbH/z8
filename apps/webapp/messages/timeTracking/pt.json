@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Violação de Conformidade",
-      "warning": "Aviso de Conformidade"
+      "warning": "Aviso de Conformidade",
+      "workRestrictionLimit": "Este trabalho entra em conflito com uma restrição de trabalho: {limit}."
     },
     "correction": {
       "clockIn": "Entrada",

@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Sie haben {count} übertragene Tage. Diese verfallen am {date}.",
       "carryoverFrom": "Übertrag aus {year}",
       "daysRemaining": "Verbleibende Tage",
+      "earningYearExpired": "Aus {year}: am {date} verfallen",
+      "earningYearExpiring": "{count, plural, one {Aus {year}: # Tag übrig, verfügbar bis {date}} other {Aus {year}: # Tage übrig, verfügbar bis {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Aus {year}: # Tag übrig, vorläufig beibehalten, während Ihr Arbeitgeber die Urlaubsregeln prüft} other {Aus {year}: # Tage übrig, vorläufig beibehalten, während Ihr Arbeitgeber die Urlaubsregeln prüft}}",
+      "earningYearProtected": "{count, plural, one {Aus {year}: # Tag übrig, ohne festgelegtes Ablaufdatum} other {Aus {year}: # Tage übrig, ohne festgelegtes Ablaufdatum}}",
+      "earningYearUnderReview": "{count, plural, one {Aus {year}: # Tag übrig, vorläufig beibehalten, während Ihr Arbeitgeber einen nach Fristablauf entschiedenen Antrag prüft} other {Aus {year}: # Tage übrig, vorläufig beibehalten, während Ihr Arbeitgeber einen nach Fristablauf entschiedenen Antrag prüft}}",
       "outOfTotalDays": "von insgesamt {totalDays} Tagen",
       "pending": "Ausstehend",
       "title": "Urlaubssaldo {year}",
@@ -176,6 +181,18 @@
       "startTime": "Startzeit",
       "submitRequest": "Antrag einreichen",
       "title": "Abwesenheit beantragen"
+    },
+    "leaveNotices": {
+      "acknowledge": "Bestätigen",
+      "acknowledged": "Am {date} bestätigt",
+      "acknowledgedToast": "Mitteilung bestätigt",
+      "acknowledgeFailed": "Mitteilung konnte nicht bestätigt werden",
+      "alreadyAcknowledged": "Diese Mitteilung wurde bereits bestätigt.",
+      "deadline": "Bis {deadline} nehmen",
+      "delivered": "Zugestellt am {date}",
+      "description": "Ihr Arbeitgeber hat Sie aufgefordert, diese Tage zu nehmen, bevor sie verfallen können. Die Bestätigung der Mitteilung ist optional.",
+      "showText": "Mitteilung anzeigen",
+      "title": "Mitteilungen über Ihren Resturlaub"
     },
     "period": {
       "am": "VM",

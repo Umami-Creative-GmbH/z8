@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Sözleşme belgelendi",
       "agreementStale": "Vardiya sözleşmeden bu yana değişti",
+      "agreementStaleFrame": "Vardiya veya zaman aralığı anlaşmadan bu yana değişti",
       "finding": {
+        "frameUnrecorded": "Z8'de bu çağrı üzerine çalışma şartları için kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmuyor, bu nedenle çağrılar buna göre denetlenemiyor. İşverenin belirlediği zaman aralığını kaydedin.",
         "nearBand": "Haftalık çağrılan süre: {used}; çağrı bandının {limit} olan sınırına yaklaşıyor",
         "other": "Çağrı üzerine çalışma kuralı risk altında",
+        "outsideFrame": "Bu çağrının {duration} kadarı çağrı üzerine çalışma zaman aralığının dışındadır. Çalışan bunu reddedebilir; bu sürede çalışması gönüllü onayını gerektirir.",
+        "outsideFrameDraft": "Planlandığı gibi çağrılırsa çalışan bu vardiyayı reddedebilir: {duration} çağrı üzerine çalışma zaman aralığının dışındadır. Bu vardiyada çalışılması çalışanın gönüllü onayını gerektirir.",
         "overBand": "Haftalık çağrılan süre: {used}; çağrı bandının {limit} olan sınırının üzerinde",
         "shortCall": "{duration} süreli vardiya, asgari {minimum} çağrı süresinden daha kısa",
         "shortNotice": "{days, plural, other {# tam gün önceden bildirimle çağrıldı; {required} gereklidir} }",
@@ -384,6 +388,12 @@
         "underBand": "Haftalık çağrılan süre: {used}; çağrı bandının {limit} olan sınırının altında"
       },
       "findingsTitle": "Son ve sonraki dört haftanın kontrolleri",
+      "frameNotChecked": "Bu dönemin tamamı veya bir kısmı için Z8'de kayıtlı bir zaman aralığı (referans günler ve saatler) bulunmamaktadır, bu nedenle Z8 çağrıları burada denetleyemez.",
+      "frame": {
+        "notRecorded": "Z8'de kayıtlı değil",
+        "timezone": "Saatler {timezone} saat dilimindedir",
+        "title": "Çağrılar için zaman aralığı (referans günler ve saatler)"
+      },
       "hoursKind": {
         "exact": "Tam olarak kararlaştırılan haftalık çalışma saati",
         "maximum": "Maksimum haftalık çalışma saati (%−20'ye kadar)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Anlaşmayı belgele",
         "acknowledged": "Anlaşma belgelendi",
+        "callTimes": "Çağrı {start} – {end} ({timezone})",
         "changed": "Vardiya bu liste yüklendikten sonra değişti. Anlaşmayı belgelemeden önce tekrar inceleyin.",
-        "description": "Son dört ve gelecek dört haftadaki kısa bildirimli çağrılar, asgari sürenin altındaki çağrılar ve çağrı aralığı dışındaki haftalar. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
         "documented": "Anlaşma belgelendi: {reason}",
         "draft": "Henüz yayınlanmadı. Çalışanın anlaşmasını belgelemeden önce vardiyayı yayınlayın.",
         "empty": "İncelenecek çağrı üzerine çalışma bulgusu yok.",
+        "frameAcknowledge": "Çalışan onayını kaydet",
+        "frameAcknowledged": "Çalışan onayı kaydedildi",
+        "frameChanged": "Bu liste yüklendiğinden beri vardiya veya zaman aralığı değişti. Onayı kaydetmeden önce tekrar inceleyin.",
+        "frameDocumented": "Çalışan onayı kaydedildi: {reason}",
+        "frameHint": "Çalışanın bu yayınlanan çağrıyı kabul ettiğini kaydeder. Yayınlama sırasındaki uyarıyı onaylamak bu kabulü kaydetmez.",
+        "frameNotOpen": "Vardiya artık zaman aralığının dışında değil.",
+        "frameReason": "Çalışanın zaman aralığı dışında çalışmaya yönelik gönüllü onayı (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Çalışanın zaman aralığı dışında çalışmayı nasıl kabul ettiğini açıklayın.",
+        "frameStale": "Onay kaydedildikten sonra vardiya, duyurusu veya zaman aralığı değişti. Çalışan çağrının şu anki halini kabul ediyorsa yeniden kaydedin.",
         "notOpen": "Vardiyada artık kısa bildirim bulgusu yok.",
         "notPublished": "Vardiya henüz yayınlanmadı. Çalışanın anlaşmasını belgelemeden önce vardiyayı yayınlayın.",
         "reason": "Çalışanın gönüllü anlaşması (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Çalışanın kısa bildirimi nasıl kabul ettiğini açıklayın.",
+        "scope": "Geçtiğimiz ve önümüzdeki dört haftadaki kısa bildirimli çağrılar, çağrı üzerine çalışma zaman aralığı dışındaki çağrılar, asgarinin altındaki çağrılar, çağrı bandı dışındaki haftalar ve Z8'de zaman aralığı kaydedilmemiş çağrı şartları. Giriş-çıkış kaydı hiçbir zaman engellenmez.",
         "stale": "Vardiya, anlaşma belgelendikten sonra değişti. Hâlâ geçerliyse tekrar belgeleyin.",
+        "termsFrom": "{from} tarihinden itibaren şartlar",
+        "termsPeriod": "{period} şartları",
         "title": "Çağrı üzerine çalışma (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Yasal asgari çağrı süresi geçerlidir",
@@ -563,19 +585,46 @@
     "updating": "Güncelleniyor...",
     "uploading": "Yükleniyor...",
     "vacationAllowance": {
+      "accrualFloor": "Hak kazanılan {accrued} gün yerine {days} gün: {minimum}",
+      "accrualFloorEmploymentPeriods": "{start} - {end} arasındaki istihdam için asgari tutar: {periods}",
+      "accrualFloorEmploymentPolicy": "{start} - {end} arasındaki istihdam için politikanın yasal asgarisi (§ 3 BUrlG): {days} gün",
+      "accrualFloorEmploymentYouth": "{start} - {end} arasındaki istihdam için genç çalışan asgarisi (§ 19 Abs. 2 JArbSchG): {weeks} üzerinde {werktage} Werktage = {days} gün",
+      "accrualFloorPolicyMinimum": "politikanın yasal asgarisi (§ 3 BUrlG): {days} gün",
+      "accrualFloorShare": "Hak kazanılan {accrued} gün yerine {days} gün: {minimum} değerinin tam çalışma aylarına düşen payı",
       "cappedAtFullAllowance": "tam hak edişle sınırlandırıldı",
       "convertedSummary": "{allowance} gün: {conversion}",
+      "customAllowanceRaised": "{custom} günlük özel izin hakkı {minimum} seviyesine yükseltildi",
+      "customBelowMinimum": "{floor} günlük {minimum} değerinin altında. Kaydedebilirsiniz ancak bakiye için {floor} gün kullanılır.",
+      "customBelowMinimumAccrual": "{floor} günlük {minimum} değerinin altında. Kaydedebilirsiniz ancak çalışan yine de {floor} gün hakkına sahiptir.",
+      "datePeriod": "{start} - {end}",
       "employmentMonths": "{months, plural, other {# tam çalışma ayı} }",
+      "floorCheckedOnSave": "Kaydettiğinizde yasal alt sınır kontrol edilecektir.",
       "lastWorkingDay": "son çalışma günü: {date}",
+      "minimumProrated": "orantılı {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "{employments} istihdam üzerinden orantılı = {result}",
+      "minimumProratedHalfDay": "{exact}, yukarı yuvarlanarak {days} güne tamamlandı (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} gün",
+      "minimumRetained": "{minimum}, yıl {days} günlük tam asgari süreyi korur",
       "notEmployed": "{fullAllowance} gün üzerinden {allowance} gün: {year} yılında istihdam edilmedi",
       "overdrawn": "{days, plural, other {# gün aşıldı} }",
       "overdrawnHint": "Hak edişin ötesinde kullanılan izin. Yalnızca bilgilendirme amaçlı gösterilmektedir: herhangi bir kesinti yapılmaz.",
+      "policyMinimumPeriod": "{start} ile {end} arasındaki politikanın yasal asgari süresi (§ 3 BUrlG): yılda {days} gün",
+      "policyStatutoryMinimum": "yasal asgari süre (§ 3 BUrlG, izin politikası) = {days} gün",
+      "policyStatutoryMinimumDated": "Almanya için belirlenen {periods} tarihlerindeki politikanın yasal asgari süresi (§ 3 BUrlG): {days} gün",
       "proratedSummary": "{fullAllowance} gün üzerinden {allowance} gün, orantılı: {details}",
+      "savedBelowMinimum": "Kaydedilen özel izin hakkı yasal asgari sürenin altındadır; bakiye için asgari süre uygulanır.",
       "started": "başlangıç: {date}",
       "statutoryMinimumApplies": "yasal asgari geçerlidir",
+      "statutoryMinimumName": "yasal asgari süre (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; yıl geneline ağırlıklı oranı = {days} gün",
+      "weightedMinimumEmployment": "{periods}; çalışma süresine göre ağırlıklı oranı = {days} gün",
       "workingDaysPerWeek": "{days, plural, other {Haftada # iş günü} }",
       "workingWeekConversion": "{reference} referans gün {weeks} olarak dönüştürüldü",
-      "workingWeekPeriod": "{week}, {start} ile {end} arası"
+      "workingWeekPeriod": "{week}, {start} ile {end} arası",
+      "youthMinimum": "genç çalışan asgari süresi (§ 19 Abs. 2 JArbSchG): {weeks} için {werktage} Werktage = {days} gün",
+      "youthMinimumName": "genç çalışan asgari süresi (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Genç çalışan asgari süresi (§ 19 Abs. 2 JArbSchG) değerlendirilmedi: doğum tarihi kayıtlı değil. Çalışanın 18 yaşın altında olma ihtimali varsa ekleyin.",
+      "youthMinimumPeriod": "{start} ile {end} arasındaki genç çalışan asgari süresi (§ 19 Abs. 2 JArbSchG): {week} için {werktage} Werktage = yılda {days} gün"
     },
     "validate": "Doğrula",
     "validationError": "Doğrulama hatası",
@@ -594,6 +643,16 @@
       "tue": "Sal",
       "we": "Çar",
       "wed": "Çar"
+    },
+    "workRestriction": {
+      "max14DayHours": "ardışık 14 günde en fazla {hours} saat",
+      "maxDailyHours": "bir günde en fazla {hours} saat",
+      "minRest": "en az {hours} saat kesintisiz dinlenme",
+      "monthlyAverage": "aylık ortalamada sözleşmedeki haftalık çalışma saatinden fazla olamaz",
+      "noEveningWork": "saat 20:00'den sonra çalışma yapılamaz",
+      "noNightWork": "saat 22:00 ile 06:00 arasında çalışma yapılamaz",
+      "noSundayHolidayWork": "Pazar günleri ve resmi tatillerde çalışma yapılamaz",
+      "noWork": "bu dönemde çalışma planlanamaz"
     },
     "worksCouncil": {
       "changeLogDescription": "Bu kuruluş ve dönem kapsamındaki iş gücünü etkileyen değişiklikler.",
@@ -1743,6 +1802,10 @@
         "message": "{employeeName} için {classes} sınıfı orijinal sürücü belgesi kontrolünü en geç {deadline} tarihine kadar ayarlayın.",
         "title": "Sürücü belgesi kontrolünün süresi geldi"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Acil durum kişileriniz başka biri tarafından değiştirildi. Bunları profilinizde görebilirsiniz.} phone {Kişisel telefon numaranız başka biri tarafından değiştirildi. Bunu profilinizde görebilirsiniz.} other {Acil durum kişileriniz ve kişisel telefon numaranız başka biri tarafından değiştirildi. Bunları profilinizde görebilirsiniz.}} Bu değişikliği beklemiyorduysanız İK ekibinizle iletişime geçin.",
+        "title": "Acil durum kişileriniz değişti"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, other {{employeeName} devre dışı bırakıldı. Yaklaşan # vardiya şu anda açık.} }",
         "title": "Vardiyalar için birine ihtiyaç var"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Ayrılma tarihinden sonra kaydedilen çalışmaların incelenmesi gerekiyor (ayrılma tarihi: {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} adlı çalışanın {deadline} tarihine kadar teslim etmesi gereken {equipment} ekipmanına ait teslim edilmemiş aksesuarları ({accessories}) bulunuyor. İade işlemlerini düzenlemek için Ekipman'ı açın.",
         "message": "{employeeName} adlı kullanıcının {deadline} tarihine kadar iade edilmesi gereken zimmetli ekipmanı ({quantity}) bulunuyor. İadeyi ayarlamak için Ekipman'ı açın.",
-        "title": "Ekipman iadesi gecikti"
+        "title": "Ekipman iadesi gecikti",
+        "withAccessoriesMessage": "{employeeName} adlı çalışanın {deadline} tarihine kadar teslim etmesi gereken aksesuarlarıyla birlikte {equipment} ekipmanı ({accessories}) bulunuyor. İade işlemlerini düzenlemek için Ekipman'ı açın."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Lütfen {equipment} ekipmanının teslim edilmemiş aksesuarlarını ({accessories}) {deadline} tarihine kadar iade edin. Ayrıntılar için Ekipmanım'ı açın.",
         "message": "Lütfen zimmetinizdeki ekipmanı ({quantity}) {deadline} tarihine kadar iade edin. Ayrıntılar için Ekipmanlarım'ı açın.",
-        "title": "Ekipman iade zamanı"
+        "title": "Ekipman iade zamanı",
+        "withAccessoriesMessage": "Lütfen {equipment} ekipmanını aksesuarlarıyla birlikte ({accessories}) {deadline} tarihine kadar iade edin. Ayrıntılar için Ekipmanım'ı açın."
       },
       "forgottenClockOutReminder": {
         "message": "Vardiyanız {endTime} ({timezone}) saatinde sona erdi. Çalışmayı bitirdiyseniz çıkış yapın.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "{untilDate} tarihinden önce kişisel verilerinizi Verilerim bölümünden indirin. Bu tarihten sonra verileri sizin için yalnızca bir yönetici dışa aktarabilir.",
         "title": "Ayrılmadan önce kişisel verilerinizi indirin"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Banka hesabınız {validFrom} tarihinden itibaren değiştirildi. Kayıtlı yeni IBAN {lastFour} ile bitiyor. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "bankAccountEnded": "Banka hesabınız {validFrom} tarihi itibarıyla sonlandırıldı. Bu tarihten itibaren adınıza kayıtlı bir banka hesabı bulunmamaktadır. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "childAdded": "Kişisel bilgilerinize bir çocuk eklendi. Bunu profilinizde görebilirsiniz. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "childCorrected": "Kişisel bilgilerinizdeki bir çocuk bilgisi düzeltildi. Bunu profilinizde görebilirsiniz. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "childRemoved": "Kişisel bilgilerinizden bir çocuk kaldırıldı. Çocuklarınızı profilinizde görebilirsiniz. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "healthInsuranceChanged": "Sağlık sigortanız {validFrom} tarihinden itibaren değiştirildi. Bunu profilinizde görebilirsiniz. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "healthInsuranceEnded": "Sağlık sigortanız {validFrom} tarihi itibarıyla sonlandırıldı. Bu tarihten itibaren adınıza kayıtlı bir sağlık sigortası bulunmamaktadır. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "homeAddressChanged": "Ev adresiniz {validFrom} tarihinden itibaren değiştirildi. Bunu profilinizde görebilirsiniz. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "homeAddressEnded": "Ev adresiniz {validFrom} tarihi itibarıyla sonlandırıldı. Bu tarihten itibaren adınıza kayıtlı bir ev adresi bulunmamaktadır. Bu değişikliği beklemiyorduysanız hemen İK ekibinizle iletişime geçin.",
+        "title": "Kişisel bilgileriniz değişti"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Çocuk ekleme talebiniz onaylandı.",
+          "title": "Çocuk ekleme onaylandı"
+        },
+        "childCorrect": {
+          "message": "Çocuk bilgisi düzeltme talebiniz onaylandı.",
+          "title": "Çocuk bilgisi düzeltme onaylandı"
+        },
+        "childRemove": {
+          "message": "Çocuk kaldırma talebiniz onaylandı.",
+          "title": "Çocuk kaldırma onaylandı"
+        },
+        "healthInsurance": {
+          "message": "{validFrom} tarihinden itibaren geçerli sağlık sigortası değişikliğiniz onaylandı.",
+          "title": "Sağlık sigortası değişikliği onaylandı"
+        },
+        "homeAddress": {
+          "message": "{validFrom} tarihinden itibaren geçerli ev adresi değişikliğiniz onaylandı.",
+          "title": "Ev adresi değişikliği onaylandı"
+        },
+        "message": "{validFrom} tarihinden itibaren geçerli banka hesabı değişikliğiniz onaylandı.",
+        "title": "Banka hesabı değişikliği onaylandı"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Çocuk ekleme talebiniz reddedildi. Nedenini görmek için talebi açın.",
+          "title": "Çocuk ekleme reddedildi"
+        },
+        "childCorrect": {
+          "message": "Çocuk bilgisi düzeltme talebiniz reddedildi. Nedenini görmek için talebi açın.",
+          "title": "Çocuk bilgisi düzeltme reddedildi"
+        },
+        "childRemove": {
+          "message": "Çocuk silme talebiniz reddedildi. Nedenini görmek için talebi açın.",
+          "title": "Çocuk silme reddedildi"
+        },
+        "healthInsurance": {
+          "message": "{validFrom} tarihinden itibaren sağlık sigortası değişikliğiniz reddedildi. Nedenini görmek için talebi açın.",
+          "title": "Sağlık sigortası değişikliği reddedildi"
+        },
+        "homeAddress": {
+          "message": "{validFrom} tarihinden itibaren ev adresi değişikliğiniz reddedildi. Nedenini görmek için talebi açın.",
+          "title": "Ev adresi değişikliği reddedildi"
+        },
+        "message": "{validFrom} tarihinden itibaren banka hesabı değişikliğiniz reddedildi. Nedenini görmek için talebi açın.",
+        "title": "Banka hesabı değişikliği reddedildi"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "Bir çalışan, kişisel bilgilerine çocuk eklemek istiyor.",
+          "title": "Çocuk ekleme onay bekliyor"
+        },
+        "childCorrect": {
+          "message": "Bir çalışan, kişisel bilgilerindeki çocuk bilgisini düzeltmek istiyor.",
+          "title": "Çocuk bilgisi düzeltme onay bekliyor"
+        },
+        "childRemove": {
+          "message": "Bir çalışan, kişisel bilgilerinden bir çocuğu silmek istiyor.",
+          "title": "Çocuk silme onay bekliyor"
+        },
+        "healthInsurance": {
+          "message": "Bir çalışan, {validFrom} tarihinden itibaren sağlık sigortasını değiştirmek istiyor.",
+          "title": "Sağlık sigortası değişikliği onay bekliyor"
+        },
+        "homeAddress": {
+          "message": "Bir çalışan, {validFrom} tarihinden itibaren ev adresini değiştirmek istiyor.",
+          "title": "Ev adresi değişikliği onay bekliyor"
+        },
+        "message": "Bir çalışan, {validFrom} tarihinden itibaren banka hesabını değiştirmek istiyor.",
+        "title": "Banka hesabı değişikliği onay bekliyor"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "\"{title}\" için belgeleriniz kabul edildi.",
@@ -2219,8 +2370,23 @@
           "title": "Seyahat Masrafları"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Bildirim devre dışı bırakıldı",
       "enabled": "Bildirim etkinleştirildi",
+      "mandatoryEmail": "Her zaman e-posta ile gönderilir",
       "mandatoryInbox": "Her zaman gelen kutunuza iletilir",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Sürüş yetkisi askıya alındı veya sona erdi",
         "driving_details_missing_reminder": "Sürüş ayrıntıları eksik",
         "driving_licence_reminder": "Sürücü belgesi kontrolünün süresi geldi",
+        "emergency_contacts_changed": "Acil durum kişileri değiştirildi",
         "employee_deactivation_shifts_opened": "Bir devre dışı bırakma nedeniyle açılan vardiyalar",
         "equipment_return_reminder": "Ekipman iade hatırlatıcıları",
         "forgotten_clock_out_reminder": "Unutulan çıkış",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Kişisel veriler bir yönetici tarafından dışa aktarıldı",
         "personal_data_export_ready": "Kişisel veri dışa aktarımı hazır",
         "personal_data_export_reminder": "Ayrılmadan önce verilerinizi indirin",
+        "personal_details_changed": "Kişisel bilgiler değiştirildi",
         "personnel_file_document_request_decided": "Belge talebi kabul edildi, iade edildi veya iptal edildi",
         "personnel_file_document_requested": "Sizden belge talep edildi",
         "personnel_file_document_request_overdue": "Belge talebinin süresi geçti",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Bordro erişimi (bordro için dışa aktarılan çalışma süreniz ve devamsızlıklarınız):",
       "accessPayrollTeam": "ekibiniz",
       "accessPersonnelFileOfficers": "Özlük dosyası sorumluları (özlük dosyanızda bu kategorilere ait belgeler):",
+      "accessSevereDisabilityStatus": "Sahipler ve yöneticiler haricinde, ağır engellilik durumu (adınıza kayıtlıysa, tanınmış bir ağır engellilik dönemleri):",
       "accessTitle": "Verilerinize kimler erişebilir",
       "category": {
         "absences": "Devamsızlıklarınız, izin haklarınız ve izin düzeltmeleriniz.",
@@ -2433,6 +2602,29 @@
             "status": "Devamsızlığın beklemede, onaylandı veya reddedildi olma durumu.",
             "summary": "İzin, hastalık veya evden çalışma gibi devamsızlıklarınız ve bunların onay durumu."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "O yıl için halihazırda verilmiş günler.",
+            "leaveYear": "Ekstrenin ait olduğu izin yılı (takvim yılı).",
+            "summary": "İK'nın, özel izin hakkınızın veya bir izin yılındaki manuel ayarlamaların halihazırda içerdiğini belirttiği ağır engellilik ek izin günleri. İki kez verilmemesi için o yılın ek izninden düşülür."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Önceki kararlar da dahil olmak üzere, o yıl halihazırda sayılmış olan ek izin günleri.",
+            "decidedAt": "İK'nın karar verdiği zaman (UTC).",
+            "decidedBy": "Karar veren kişi.",
+            "decision": "restored: günler izninize eklendi; not_restored: İK neden eklenmediğini belgeledi.",
+            "derivedDays": "Kayıtlı durumun o yıl için sağladığı ek izin günleri.",
+            "differenceDays": "İK'nın hakkında karar verdiği günler.",
+            "earningYear": "Ek iznin ait olduğu kapanmış izin yılı.",
+            "reasonCode": "Neden hiçbir günün geri yüklenmediği: granted_outside_z8 (Z8 dışında zaten verilmiş veya telafi edilmiş), status_not_confirmed (bu dönem için durum onaylanmadı) veya earlier_entry_corrected (önceki bir kaydın düzeltilmesi); geri yükleme durumunda boştur.",
+            "restoredDays": "Geri yüklenen günler; hiçbiri geri yüklenmediğinde 0.",
+            "restoredIntoYear": "Geri yüklenen günlerin kullanılabileceği izin yılı; hiçbiri geri yüklenmediğinde boştur.",
+            "summary": "Durumunuz kaydedildiğinde zaten kapanmış olan bir izin yılına ait ek izin (§ 208 SGB IX) hakkındaki İK kararları: fazladan günlerin o izin yılına geri yüklenip yüklenmediği."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "İK'nın, size ek izin hakkı tanıyan onaylanmış ağır engellilik durumunuzu (§ 208 SGB IX) kaydettiği dönemler. Yalnızca tarihler saklanır: engellilik derecesi, tanı veya belge tutulmaz.",
+            "validFrom": "Durumun geçerli olduğu ilk gün (YYYY-MM-DD).",
+            "validUntil": "Durumun geçerli olduğu son gün (YYYY-MM-DD); bilinen bir bitişi olmadığı sürece boştur."
+          },
           "shared": {
             "year": "İzin yılı."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Yıl içindeki izin günleriniz; poliçenizdeki sayı geçerli olduğunda boştur.",
             "customCarryoverDays": "Önceki yıldan bu yıla devredilen günler; sizin için hiç belirlenmemişse boştur.",
             "summary": "İzin poliçeniz yerine sizin için kişisel olarak tanımlanan yıllık izin hakları."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Yıl sonu devrinin işlendiği zaman (UTC).",
+            "days": "İncelenen herhangi bir düzeltmeden sonra, bir sonraki yıla devredilen günler.",
+            "expiredAt": "Devredilen günlerin kullanılmayan kısmının süresinin dolduğu tarih (UTC).",
+            "expiryDate": "Devredilen günler için geçerli son tarih (UTC, son geçerli an); herhangi biri geçerli olmadığında boştur.",
+            "originalDays": "Yıl sonunda ilk kez devredilen günler.",
+            "outcome": "generated: yıl sonu günleri hesapladı; legacy_preserved: daha önce belirlenen miktar olduğu gibi korundu.",
+            "reviewedAt": "İncelenen bir düzeltmenin günleri değiştirdiği tarih (UTC).",
+            "sourceYear": "Günlerin devredildiği kaynak yıl.",
+            "summary": "Yıl sonunda her bir yıldan bir sonrakine aktarılan kullanılmamış izin."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "Politikanın günler için belirlediği son tarih (UTC, son geçerli an); yalnızca politika koşullarının bunu gerektirdiği durumlarda geçerlidir.",
+            "createdAt": "Yıl sonunda günlerin devredildiği tarih (UTC).",
+            "days": "Devredilen günler.",
+            "earningPolicy": "Günleri kapsamında kazandığınız izin politikası.",
+            "earningYear": "Günleri kazandığınız yıl.",
+            "expiredAt": "Politika son tarihinin sona ermesinin uygulandığı tarih (UTC).",
+            "expiredDays": "Kullanılmadan süresi dolan günler.",
+            "forfeitedDays": "Politikanın devir üst sınırı veya izin verilmeyen bir devir nedeniyle yıl sonunda kaldırılan günler.",
+            "portion": "tümü, veya politika sözleşmeye bağlı ek günler için ayrı şartlar belirlediğinde yasal ve ek.",
+            "receivingYear": "Günlerin devredildiği hedef yıl.",
+            "summary": "Kazandığınız izin politikasıyla birlikte, kazandığınız yıla göre devredilen izniniz.",
+            "undatedDays": "Devredilen günlerden, geri yüklenen günler gibi politika son tarihine tabi olmayanlar."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Kaydedildiği tarih (UTC).",
+            "attestedBy": "Bildirimi kaydeden kişi.",
+            "days": "Bildirimin kullanmanızı istediği günler.",
+            "deadline": "Belirtilen son tarih (UTC, son geçerli an).",
+            "deliveredOn": "Bildirimin verildiği gün (YYYY-AA-GG).",
+            "deliveryDetails": "Nasıl verildiğine dair daha fazla ayrıntı.",
+            "deliveryMethod": "Nasıl verildiği: in_person, letter, email veya other.",
+            "id": "Değerlendirmelerin ve düzeltmelerin başvurduğu bildirim tanımlayıcısı.",
+            "leaveYear": "Bildirimin kapsadığı izin yılı.",
+            "requestedToTakeLeave": "Günleri kullanmanızı isteyip istemediği.",
+            "summary": "Uygulama dışında size iletilen, kaydedilmiş izin bildirimleri.",
+            "supportingDocuments": "Bildirimi destekleyen belgelerin nerede saklandığı.",
+            "warnedOfLapse": "Kullanılmayan günlerin geçerliliğini yitirebileceği konusunda uyarıda bulunup bulunmadığı."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Bulgunun dayandığı kanıt.",
+            "deadline": "15 aylık son tarih (UTC, son geçerli an).",
+            "finding": "continuous, partly_worked veya evidence_gap.",
+            "incapableThroughDeadline": "Son tarihe kadar sürüp sürmediği.",
+            "incapableThroughoutLeaveYear": "İş göremezliğin tüm izin yılı boyunca sürüp sürmediği.",
+            "leaveYear": "İncelenen izin yılı.",
+            "reviewedAt": "Kaydedildiği tarih (UTC).",
+            "reviewedBy": "Bulguyu kaydeden kişi.",
+            "summary": "Bir izin yılı boyunca ve bu yılın 15 aylık son tarihine kadar çalışamaz durumda olup olmadığınıza ilişkin bulgular."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Karara bağlandığı tarih (UTC).",
+            "decidedBy": "Karar veren kişi.",
+            "decision": "restored veya expiry_stands.",
+            "decisionReason": "Sona erme durumu geçerliliğini koruduğunda, nedeni.",
+            "earningPolicy": "Günleri kapsamında kazandığınız izin politikası.",
+            "earningYear": "Günleri kazandığınız yıl.",
+            "lossReason": "expired, carryover_not_allowed veya carryover_capped.",
+            "lostDays": "Kaybedilen günler.",
+            "portion": "all, statutory veya extra.",
+            "restoredDays": "Geri yüklenen günler.",
+            "restoredIntoYear": "Geri yüklenen günlerin dahil edildiği yıl.",
+            "summary": "Politikasının süre sonu kuralları belirlenmeden önce kaybedilen izin ve buna ilişkin karar."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Orijinal son tarihin neden yanlış olduğu.",
+            "confirmedAt": "Onaylandığı zaman (UTC).",
+            "confirmedBy": "Düzeltmeyi kimin onayladığı.",
+            "correctedDeadline": "Doğru son tarih (UTC, son geçerli an).",
+            "leaveYear": "Bildirimin kapsadığı izin yılı.",
+            "noticeId": "Düzeltilen bildirim.",
+            "originalDeadline": "Bildirimde belirtilen son tarih (UTC, son geçerli an).",
+            "summary": "Yanlış son tarihi belirten bir izin bildiriminin düzeltmeleri."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Bildirimin kapsadığı günler.",
+            "deadline": "Bildirimin son tarihi (UTC, son geçerli an).",
+            "earningYear": "Günleri kazandığınız yıl.",
+            "expiredAt": "Günlerin süresinin dolduğu zaman (UTC).",
+            "expiredBy": "Süre sonu işlemini kimin çalıştırdığı veya otomatik işlem için sistem.",
+            "expiredDays": "Kullanılmadan süresi dolan kapsamdaki günler.",
+            "id": "Geri almaların referans verdiği süre sonu tanımlayıcısı.",
+            "noticeId": "Son tarihi uygulanan bildirim.",
+            "portion": "tümü, yasal veya ek.",
+            "summary": "Bir izin bildiriminin son tarihi geçtikten sonra süresi dolan günler."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "Günleri kazandığınız yıl.",
+            "expiryId": "Geri alınan süre sonu işlemi.",
+            "portion": "tümü, yasal veya ek.",
+            "restoredDays": "Geri yüklenen günler.",
+            "restoredInPlace": "Günlerin devredilen izninize geri eklenip eklenmediği.",
+            "restoredIntoYear": "Geri yüklenen günlerin dahil edildiği yıl.",
+            "reversedAt": "Günlerin geri yüklendiği zaman (UTC).",
+            "reversedBy": "Düzeltmeyi kimin onayladığı.",
+            "summary": "Bildirimin son tarihi düzeltildiği için geri alınan süre sonu işlemleri."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Kaydedildiği zaman (UTC).",
+            "assessedBy": "Tespiti kimin kaydettiği.",
+            "basis": "Günleri son tarihe kadar neden kullanabildiğiniz.",
+            "noticeId": "Tespitin ilgili olduğu bildirim.",
+            "summary": "Bir izin bildiriminin kapsadığı günleri kullanmak için gerçek bir fırsatınız olduğuna dair tespitler."
+          },
+          "vacationLeaveReviews": {
+            "days": "İncelemeye geri dönen günler.",
+            "decidedAt": "Karara bağlandığı zaman (UTC).",
+            "decidedBy": "Kimin karar verdiği.",
+            "decision": "tutuldu veya süresi doldu; karara bağlanmamışken boş.",
+            "decisionBasis": "Günlerin süresi dolduğunda süre sonunun neden geçerli kaldığı.",
+            "earningYear": "Günleri kazandığınız yıl.",
+            "expiredDays": "Kararla süresi dolan günler.",
+            "heldInYear": "Kendi yılları zaten kapanmışken günlerin inceleme için tutulduğu yıl; aksi takdirde boş.",
+            "reason": "denied_after_deadline veya cancelled_after_deadline.",
+            "receivingYear": "Günlerin devredildiği yıl.",
+            "returnedAt": "Günlerin incelemeye geri döndüğü zaman (UTC).",
+            "summary": "Zamanında yapılan bir izin talebinin son tarihin ötesine taşıdığı ve talep reddedildiğinde veya iptal edildiğinde incelemeye geri dönen günler."
           },
           "vacationPolicies": {
             "accrualStartMonth": "İzin günleri tahakkukunun başladığı ay (1 ila 12).",
@@ -2466,6 +2777,29 @@
             "summary": "Sizin için geçerli olan izin poliçeleri: size atanmış, ekiplerinize atanmış veya kuruluşun varsayılanı.",
             "validFrom": "Poliçenin geçerli olduğu ilk gün (YYYY-MM-DD).",
             "validUntil": "Poliçenin geçerli olduğu son gün (YYYY-MM-DD); geçerli olduğu sürece boştur."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Onayladığınız zaman (UTC).",
+            "bodyHtml": "Gönderildiği şekliyle ileti (HTML).",
+            "bodyText": "Düz metin olarak ileti.",
+            "days": "Bildirimin kullanmanızı istediği günler.",
+            "deadline": "Belirttiği son tarih (UTC, son geçerli an).",
+            "deadlineBasis": "Son tarihin neden geçerli olduğu.",
+            "deliveredAt": "E-posta servisinin kabul ettiği zaman (UTC).",
+            "deliveryFailure": "Teslimat başarısız olduysa, neden başarısız olduğu.",
+            "deliveryState": "hazırlandı, iptal edildi, sıraya alındı, teslim edildi, başarısız veya bilinmiyor.",
+            "discardedAt": "İptal edildiği zaman (UTC).",
+            "discardedBy": "Hiç gönderilmediyse, kimin iptal ettiği.",
+            "id": "Değerlendirmelerin ve düzeltmelerin referans verdiği bildirim kimliği.",
+            "leaveYear": "Bildirimin kapsadığı izin yılı.",
+            "locale": "Yazıldığı dil.",
+            "preparedAt": "Hazırlandığı zaman (UTC).",
+            "preparedBy": "Kimin hazırladığı.",
+            "queuedAt": "Gönderimin başladığı zaman (UTC).",
+            "recipientEmail": "Gönderildiği adres.",
+            "sentBy": "Kimin gönderdiği.",
+            "subject": "E-posta konusu.",
+            "summary": "Tam iletisi ve teslimat durumuyla birlikte, uygulamada hazırlanan izin bildirimleri."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Çalışmanızda bir araç kaydettiğinizde uygulamanın ilk olarak önerdiği, size veya ekiplerinize atanmış kuruluş araçları.",
             "vehicle": "Aracın adı."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Talepte bulunduğunuz sırada valid_from tarihinde geçerli olan banka hesabının hesap sahibi; hiçbiri geçerli olmadığında boştur.",
+            "originalBic": "Talepte bulunduğunuz sırada valid_from tarihinde geçerli olan banka hesabının BIC kodu.",
+            "originalIban": "Talepte bulunduğunuz sırada valid_from tarihinde geçerli olan banka hesabının IBAN'ı.",
+            "requestedAccountHolder": "Talep ettiğiniz hesap sahibi.",
+            "requestedBic": "Varsa, talep ettiğiniz BIC kodu.",
+            "requestedIban": "Talep ettiğiniz IBAN.",
+            "summary": "Banka hesabınız için talep ettiğiniz her değişiklik ve buna ilişkin karar."
+          },
+          "bankAccounts": {
+            "accountHolder": "Hesap sahibinin adı.",
+            "bic": "Kaydedilmişse, bankanın BIC kodu.",
+            "iban": "Hesabın boşluksuz, tam IBAN'ı.",
+            "summary": "Kuruluş tarafından zaman içinde kaydedildiği şekliyle maaşınızın ödendiği banka hesabı: sona eren ve gelecekteki kayıtlar dahil tüm girişler."
+          },
           "billableRates": {
             "hourlyRate": "Faturalandırılan saatlik ücret.",
             "level": "Ücretin tüm çalışmalarınız için mi yoksa tek bir proje için mi geçerli olduğu.",
             "project": "Ücretin geçerli olduğu proje; tüm çalışmalarınız için geçerliyse boştur.",
             "summary": "Kuruluşun çalışmalarınız için müşterilere fatura ettiği ücretler."
+          },
+          "childChangeRequests": {
+            "action": "Talep ettiğiniz işlem: çocuk ekleme, kayıtlı bir çocuğu düzeltme veya silme.",
+            "childId": "Düzeltme veya silme işleminin ilgili olduğu çocuk ya da onaylanan bir eklemenin oluşturduğu çocuk (kayıtlı olduğu sürece children tablosundaki kimliği); onaylanmamış bir ekleme için boştur.",
+            "originalDateOfBirth": "Talepte bulunduğunuz sırada kayıtlı olan çocuğun doğum tarihi (YYYY-MM-DD).",
+            "originalFirstName": "Talepte bulunduğunuz sırada kayıtlı olan çocuğun adı; ekleme işlemi için boştur.",
+            "originalGender": "Talepte bulunduğunuz sırada kaydedilmişse, çocuğun cinsiyeti.",
+            "originalLastName": "Talepte bulunduğunuz sırada kaydedilmişse, çocuğun soyadı.",
+            "requestedDateOfBirth": "Talep ettiğiniz doğum tarihi (YYYY-MM-DD); silme işlemi için boştur.",
+            "requestedFirstName": "Talep ettiğiniz ad; silme işlemi için boştur.",
+            "requestedGender": "Varsa, talep ettiğiniz cinsiyet.",
+            "requestedLastName": "Varsa, talep ettiğiniz soyadı.",
+            "summary": "Eklenmesini, düzeltilmesini veya silinmesini talep ettiğiniz her çocuk ve buna ilişkin karar. Bu tür taleplerin valid-from tarihi yoktur: Onaylanan talep hemen yürürlüğe girer."
+          },
+          "children": {
+            "dateOfBirth": "Çocuğun doğum tarihi (YYYY-MM-DD).",
+            "firstName": "Çocuğun adı.",
+            "gender": "Kaydedilmişse, çocuğun cinsiyeti (erkek, kadın veya diğer).",
+            "id": "Çocuğun kimliği; child_change_requests bunu child_id olarak adlandırır.",
+            "lastName": "Kaydedilmişse, çocuğun soyadı.",
+            "summary": "Kuruluşun şu anda kaydettiği şekliyle çocuklarınız. Silinen bir çocuk artık burada listelenmez; aşağıdaki talepleriniz, talep edilen bilgileri saklar. Harici Yüklenici olarak çalıştığınız sürece saklanırlar, ancak bu süre boyunca uygulamada gösterilmezler."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Çalışma ne kadar sürerse sürsün, bir günün en fazla bir gün sayılıp sayılmayacağı.",
@@ -2960,6 +3330,13 @@
             "status": "Görevin mevcut durumu.",
             "summary": "Uygulamanın ayrılışınız için yürüttüğü görevler."
           },
+          "emergencyContacts": {
+            "name": "İletişim kişisinin adı.",
+            "phoneNumber": "İletişim kişisinin telefon numarası.",
+            "position": "1 veya 2: acil durum kişilerinizi belirttiğiniz sıra.",
+            "relationship": "Kişinin sizinle olan yakınlık derecesi; örneğin eş veya anne.",
+            "summary": "İş yerinde başınıza bir şey gelmesi durumunda aranacak, sizin veya bir yöneticinin girdiği en fazla iki kişi. İstihdamınız sona erdiğinde silinirler."
+          },
           "employee": {
             "birthday": "Doğum gününüz (YYYY-AA-GG).",
             "contractType": "Sözleşme türünüz.",
@@ -3021,6 +3398,42 @@
             "group": "Grubun adı.",
             "summary": "Dahil olduğunuz çalışan grupları."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Listeden seçilmişse, ilgili sigorta şirketinin Betriebsnummer'i.",
+            "originalInsurerName": "Talep ettiğinizde valid_from tarihinde geçerli olan sigorta şirketi.",
+            "originalKind": "Talep ettiğinizde valid_from tarihinde geçerli olan sağlık sigortasının türü (yasal veya özel); hiçbiri geçerli olmadığında boştur.",
+            "requestedBetriebsnummer": "Listeden seçtiğiniz sigorta şirketinin Betriebsnummer'i; manuel girilen veya özel sigorta şirketleri için boştur.",
+            "requestedInsurerName": "Talep ettiğiniz sigorta şirketi.",
+            "requestedKind": "Talep ettiğiniz sağlık sigortası türü: yasal veya özel.",
+            "summary": "Sağlık sigortanızda talep ettiğiniz her değişiklik ve kararı."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Sigorta şirketi seçildiğinde GKV-Spitzenverband yasal sağlık sigortaları listesinden kopyalanan yasal sigorta şirketinin Betriebsnummer'i (iş yeri numarası); özel sigorta şirketi veya adı manuel girilen sigorta şirketi için boştur.",
+            "insurerName": "Sigorta şirketinin adı.",
+            "kind": "Yasal olarak (statutory) mı yoksa özel olarak (private) mı sigortalı olduğunuz.",
+            "summary": "Kuruluş tarafından zaman içinde kaydedilen sağlık sigortanız: sona erenler ve gelecekteki kayıtlar dahil tüm girişler. Harici Yüklenici olarak çalıştığınız sürece saklanır ancak o dönemde hiçbiri geçerli olmaz."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Varsa, bu ev adresinin ek satırı.",
+            "originalCity": "Bu ev adresinin şehri.",
+            "originalCountry": "İki harfli ISO 3166-1 kodu olarak bu ev adresinin ülkesi.",
+            "originalPostalCode": "Bu ev adresinin posta kodu.",
+            "originalStreet": "Talep ettiğinizde valid_from tarihinde geçerli olan ev adresinin sokak ve bina numarası; hiçbiri geçerli olmadığında boştur.",
+            "requestedAdditionalLine": "Talep ettiğiniz ek satır (varsa).",
+            "requestedCity": "Talep ettiğiniz şehir.",
+            "requestedCountry": "İki harfli ISO 3166-1 kodu olarak talep ettiğiniz ülke.",
+            "requestedPostalCode": "Talep ettiğiniz posta kodu.",
+            "requestedStreet": "Talep ettiğiniz sokak ve bina numarası (varsa).",
+            "summary": "Ev adresiniz için talep ettiğiniz her değişiklik ve kararı."
+          },
+          "homeAddresses": {
+            "additionalLine": "Kaydedilmişse c/o veya bina gibi ek bir adres satırı.",
+            "city": "Şehir.",
+            "country": "İki harfli ISO 3166-1 kodu olarak ülke (örneğin DE).",
+            "postalCode": "Posta kodu.",
+            "street": "Kaydedilmişse sokak ve bina numarası.",
+            "summary": "Kuruluş tarafından zaman içinde kaydedilen ev adresiniz: sona erenler ve gelecekteki kayıtlar dahil tüm girişler."
+          },
           "locationSupervision": {
             "location": "Konumun adı.",
             "subarea": "Konum içindeki alan; tüm konum için boştur.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Yöneticinin adı.",
             "summary": "Yöneticileriniz."
+          },
+          "maternityAuthorizations": {
+            "authority": "Kararı veren yetkili makam.",
+            "coversNightWork": "22:00 ile 06:00 saatleri arasında çalışmaya izin verip vermediği.",
+            "coversOvertime": "Fazla mesaiye izin verip vermediği.",
+            "createdAt": "Ne zaman kaydedildiği.",
+            "createdBy": "Kim tarafından kaydedildiği.",
+            "decidedOn": "Kararın verildiği gün.",
+            "summary": "Bir kuruluş yöneticisinin sizin için kaydettiği, yetkili makamın fazla mesai veya gece çalışması için verdiği süreli izinler.",
+            "validFrom": "Geçerli olduğu ilk gün.",
+            "validUntil": "Geçerli olduğu son gün.",
+            "voidedAt": "Hükümsüz kılındıysa ne zaman kılındığı. Artık geçerli değildir.",
+            "voidedBy": "Kim tarafından hükümsüz kılındığı."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal veya provisional_prohibition.",
+            "recordedAt": "Ne zaman kaydedildiği. O andan itibaren geçerlidir.",
+            "recordedBy": "Kim tarafından kaydedildiği.",
+            "summary": "Yetkili makamın sizin için kaydedilen ve bu tür istisnaları sona erdiren kararları.",
+            "withdrawnAt": "Geri çekildiyse ne zaman geri çekildiği. O andan itibaren artık geçerli değildir.",
+            "withdrawnBy": "Kim tarafından geri çekildiği."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Ne zaman kaydedildiği.",
+            "acknowledgedBy": "Kim tarafından kaydedildiği.",
+            "applicationReceivedOn": "Yetkili makamın eksiksiz başvuruyu aldığı gün.",
+            "loneWork": "Yöneticinin yalnız çalışmanın sizin için kabul edilemez bir risk oluşturmadığını onaylayıp onaylamadığı.",
+            "medicalClearance": "Yöneticinin, bir sağlık raporunun çalışmaya engel teşkil etmediğini onaylayıp onaylamadığı.",
+            "summary": "Bir kuruluş yöneticisinin sizin için kaydettiği ve her biri tek bir iş parçasına yönelik olan akşam çalışması sınırı istisnaları.",
+            "willingness": "Yöneticinin, istekliliğinizi açıkça beyan ettiğinizi onaylayıp onaylamadığı.",
+            "workDay": "Çalışma günü."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Dönemin son günü.",
+            "recordKind": "work_ban: sizin için hiçbir çalışma planlanamaz. limits_period: çalışma süresi sınırları geçerlidir.",
+            "startsOn": "Dönemin ilk günü.",
+            "summary": "İptal edilenler de dahil olmak üzere sizin için kaydedilen analık koruma dönemleri. Kuruluş neden veya sağlık bilgisi kaydetmez, yalnızca geçerlilik tarihlerini kaydeder.",
+            "voidedAt": "İptal edildiyse, kaydın ne zaman iptal edildiği. İptal edilen bir kayıt artık geçerli değildir.",
+            "voidedBy": "Kaydı kimin iptal ettiği.",
+            "workBanKind": "Bir çalışma yasağı için zorunlu (mandatory) veya feragat edilebilir (waivable)."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Ne zaman kaydedildiği.",
+            "acknowledgedBy": "Kimin kaydettiği.",
+            "arbzgGround": "§ 10 ArbZG'nin çalışmaya izin veren fıkrası ve bendi.",
+            "loneWork": "Yöneticinin, yalnız çalışmanın sizin için kabul edilemez bir risk teşkil etmediğini onaylayıp onaylamadığı.",
+            "summary": "Bir kuruluş yöneticisinin sizin için kaydettiği ve her biri tek bir iş parçasına yönelik olan pazar ve resmi tatil çalışması sınırı istisnaları.",
+            "willingness": "Yöneticinin, istekliliğinizi açıkça beyan ettiğinizi onaylayıp onaylamadığı.",
+            "workDay": "Çalışma günü."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "Hangi tarihten itibaren geçerli olduğu.",
+            "eventKind": "beyan veya geri alma.",
+            "periodEndsOn": "Geçerli olduğu dönemin son günü.",
+            "periodStartsOn": "Geçerli olduğu dönemin ilk günü.",
+            "provenance": "employee_declaration: bunu Z8'e siz girdiniz. org_admin_attestation: bir kuruluş yöneticisi bunu onayladı.",
+            "recordedAt": "Ne zaman kaydedildiği.",
+            "recordedBy": "Kimin kaydettiği.",
+            "summary": "Feragat edilebilir bir çalışma yasağı döneminde çalışmaya istekli olduğunuza dair beyanlarınız ve geri almalarınız."
+          },
+          "personalDetails": {
+            "ended": "Bu kaydın bir öncekini sonlandırıp sonlandırmadığı: valid_from tarihinden itibaren hiçbir değer geçerli değildir, bu nedenle diğer alanları boştur.",
+            "inForce": "Dışa aktarmanın yapıldığı gün bu kaydın geçerli olup olmadığı.",
+            "validFrom": "Bu kaydın geçerli olduğu ilk gün (YYYY-MM-DD). Bir sonraki kaydın valid_from tarihine kadar geçerlidir."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "Talebin geçtiği onay süreci (approvals.json, workflows içindeki kimliği).",
+            "decidedAt": "Talebin ne zaman onaylandığı, reddedildiği, geri çekildiği veya iptal edildiği; talep açıkken boştur.",
+            "decidedBy": "Talebi kimin onayladığı, reddettiği veya geri çektiği; talep açıkken ya da uygulama tarafından iptal edildiğinde boştur.",
+            "decisionReason": "Talebi karara bağlayan kişinin belirttiği gerekçe; ret işlemlerinde her zaman bir gerekçe bulunur.",
+            "reason": "Talebe eklediğiniz not.",
+            "selfApproved": "Başka kimse karar veremeyeceği için talebin derhal onaylanıp onaylanmadığı.",
+            "status": "Talebin mevcut durumu: açık, onaylandı, reddedildi, geri çekildi (sizin tarafınızdan) veya iptal edildi (uygulama tarafından, örneğin işten ayrıldığınızda).",
+            "validFrom": "Değişikliğin uygulanmasını talep ettiğiniz ilk gün (YYYY-MM-DD)."
           },
           "policyAssignments": {
             "captureEnabled": "Yalnızca konum kaydı için: giriş veya çıkış yaptığınızda konumunuzun alınıp alınmayacağı.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Politika türü: çalışma, izin, tatil (tatil ön ayarı), tatil ataması (tek bir tatil), tatil kategorisi, değişiklik, ek ücret, çalışma kategorisi seti veya konum kaydı.",
             "priority": "Birden fazlası geçerli olduğunda hangi atamanın öncelikli olduğu: daha yüksek sayı kazanır.",
             "summary": "Sizin için geçerli olan tüm politikalar: size atanan, ekiplerinize atanan veya kuruluşun varsayılanı."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Telefon numarası.",
+            "summary": "Varsa kuruluşa vermeyi tercih ettiğiniz kişisel telefon numaranız. İstihdamınız sona erdiğinde silinir."
           },
           "projectAssignmentHistory": {
             "summary": "Geçmiş ve mevcut proje atamaları ve bunların geçerli olduğu tarihler."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Kayıp veya feragat edilen miktarlara karşılık fiziksel teslim alımlar (geri kazanım); hala borçlu olunan miktar hesaplanırken bu çakışma bir kez sayılır.",
+            "issuedQuantity": "Bu aksesuardan başlangıçta kaç tanesinin teslim edildi olarak kaydedildiği.",
+            "lostQuantity": "Daha sonra geri kazanılanlar da dahil olmak üzere kaç tanesinin kayıp olarak kapatıldığı; kayıp kararı korunur.",
+            "name": "Aksesuarın teslim edildiği andaki adı; öğenin aksesuar listesinde daha sonra yapılan değişiklikler bunu değiştirmez.",
+            "outstandingQuantity": "Hala borçlu olunan miktar: teslim edilen eksi alınan ve kayıp veya feragat edilen, mükerrer mahsubu önlemek için geri kazanım tekrar eklenir; sizde kalmak üzere verilen ekipmanlar için sıfırdır.",
+            "physicallyReceivedQuantity": "Kayıp veya feragat sonrasındaki geri kazanım dahil olmak üzere, fiziksel olarak kaç tanesinin geri alındığı. Yalnızca kayıp ve feragat kararları bu sayıyı asla artırmaz.",
+            "quantity": "Düzeltmelerden sonra bu aksesuardan kaç tanesinin teslim edilmiş sayıldığı.",
+            "summary": "Şarj cihazı veya kumandalar gibi üzerinizde kalan tekil olarak tanımlanmış ekipmanla birlikte verilen aksesuarlar ve her birinin nasıl mahsup edildiği. Aksesuarlar, kendi zimmetlerinin iade şartına ve son tarihine tabidir; henüz borçlu olunan bir aksesuar bulunması, ana öğe iade edilmiş olsa bile zimmetin açık kalmasına neden olur. Zimmetleriyle birlikte kaldırılırlar.",
+            "waivedQuantity": "İadeden feragat edildiği için kaç tanesinin artık iade edilmesinin gerekmediği; feragat, teslim alındığı anlamına gelmez."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "Bu kararın kapattığı zimmetin aksesuar satırı.",
+            "decidedBy": "Kuruluş kimliği mevcut olduğu sürece kararı veren sahibin veya yöneticinin görünen adı.",
+            "kind": "Aksesuarın kayıp olarak mı kapatıldığı yoksa iadesinden mi feragat edildiği; ikisi de fiziksel olarak iade edildiği anlamına gelmez.",
+            "name": "Aksesuarın teslim edildiği andaki adı.",
+            "quantity": "Kararın ilgili aksesuardan kaç tanesini kapattığı.",
+            "reason": "Kararı veren sahip veya yönetici tarafından kaydedilen zorunlu gerekçe.",
+            "receivedQuantity": "Bu karara karşılık o tarihten bu yana fiziksel olarak kaç tanesinin teslim alındığı (kurtarma); hâlâ borçlu olunan miktar hesaplanırken asla iki kez sayılmaz.",
+            "summary": "Şarj cihazı gibi hâlâ borçlu olduğunuz aksesuarları kayıp veya iadesinden feragat edilmiş olarak kapatan gerekçeli kararlar. Aksesuarın geri geldiğini öne sürmeden yükümlülüğü sonlandırırlar; daha sonraki bir kurtarma bir kez sayılır. İlgili zimmetle birlikte kaldırılırlar."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "Aksesuarlar bölümünde bu makbuzun kapattığı aksesuar satırı.",
+            "actualDate": "UTC giriş zaman damgasından ayrı olarak, kuruluşun saat diliminde aksesuarın teslim alındığı takvim tarihi.",
+            "condition": "Teslim alınan aksesuarın kaydedilen iyi, yıpranmış, hasarlı veya bilinmeyen durumu.",
+            "handoverId": "Aksesuar eşyayla birlikte geri geldiğinde devir teslimler bölümündeki eşya makbuzu; daha sonra tek başına teslim alındığında boştur.",
+            "notes": "Makbuzla birlikte kaydedilen isteğe bağlı notlar.",
+            "quantity": "Aksesuardan kaç adet teslim alındığı.",
+            "summary": "Aksesuarların eşyayla birlikte veya daha sonra tek başına her bir fiziksel teslim alımı."
+          },
           "actualDate": "Kuruluşun saat diliminde kaydedilmiş olan orijinal fiili teslim takvim tarihi. Boş olması, giriş tarihini değil, geçmiş teslim tarihinin açıkça bilinmediğini gösterir.",
           "after": "Bu değişiklikten sonraki değerlerin JSON'ı; önceki kanıt alanı anlamları geçerlidir. Veriliş sözleşmesi değerleri returnRequired, explicitDeadline ve employmentPeriodId alanlarını içerir. Takvim tarihleri, değişikliğin UTC recorded_at değerinden ayrıdır.",
           "assignmentId": "Bu kanıtın ait olduğu saklanan atama; yalnızca bu kuruluştaki atamalarınız dahil edilir.",
@@ -3091,6 +3612,7 @@
           },
           "before": "Bu değişiklikten önceki geçerli değerlerin JSON'ı: teslim miktarı, actualDate (bilinmeyen geçmiş teslimler için null), durum ve notlar veya istisna türü, miktar ve gerekçe. Teslim değişiklikleri ayrıca önceki returnRequired, explicitDeadline ve orijinal istihdam/ayrılma/devre dışı bırakma soybağını da saklar.",
           "condition": "Orijinal olarak kaydedilen iyi, yıpranmış, hasarlı veya bilinmeyen durum; bilinmeyen durum, tarihin bilinmediği anlamına gelmez.",
+          "correctionAccessoryReceiptId": "Bu düzeltme birini değiştirdiyse tek başına kaydedilmiş olan değiştirilmiş aksesuar makbuzu; düzeltme bunu sıfıra indirdiğinde artık listelenmeyebilir. Herhangi bir düzeltmeyle değiştirilen aksesuar sayıları, aksesuarlar altında öncesi ve sonrası şeklinde görünür; her aksesuar satırı için (kimliğiyle anahtarlanmış) veya her kurtarma için (satır kimliği ve karar kimliğiyle anahtarlanmış) bir giriş bulunur ve her birinde aksesuar adı, adedi, varsa hangi karara karşılık kurtarıldığı ve kaldırılan bir makbuz için bunu kimin ne zaman kaydettiği yer alır.",
           "correctionReason": "Düzeltmenin neden yapıldığına dair zorunlu açıklama.",
           "corrections": {
             "summary": "Sözleşme değişiklikleri de dahil olmak üzere, saklanan teslimlerinize ve kararlarınıza ilişkin gerekçeli öncesi/sonrası değişiklikler. Orijinal kanıtlar ayrı kalır; bir aktarım yalnızca kendi tesliminizi ve değişikliğinizi içerir, diğer kullanıcının kişisel geçmişini asla içermez."
@@ -3122,6 +3644,21 @@
             "summary": "Orijinal gerekçeli kayıp ve feragat kararları ile bunların güncel düzeltilmiş değerleri. Bunlar, fiziksel teslim alma iddiasında bulunmadan iade yükümlülüklerini kapatır; bağlantılı teslim alma kanıtı, geri kazanımı veya daha sonraki iadeyi ayrı olarak kaydeder."
           },
           "explicitDeadline": "Kuruluşun saat diliminde bir takvim günü olarak ayrıca kararlaştırılan iade tarihi veya boş.",
+          "handedOverDepartureDeadline": "Ekipman size teslim edildiğinde zaten yürürlükte olan bir ayrılış veya devre dışı bırakmadan türetilen iade tarihi ya da boş. Daha sonra başlayan bir ayrılış yalnızca departure_deadline alanında görünür.",
+          "handedOverExplicitDeadline": "Ekipman size teslim edildiğinde ayrıca kararlaştırılan, kuruluşun saat dilimindeki bir takvim günü olarak iade tarihi veya boş.",
+          "handedOverIdentifier": "Size teslim edildiğinde eşyanın tanımlayıcısı; eşyada sonradan yapılan bir düzeltme bunu değiştirmez. Miktar takipli ekipmanlar için boştur.",
+          "handedOverReturnRequired": "Ekipman size teslim edildiğinde iadenin gerekli olup olmadığı; anlaşmada sonradan yapılan bir değişiklik bunu değiştirmez.",
+          "handedOverSerialNumber": "Size teslim edildiğinde eşyanın seri numarası veya yoksa boş.",
+          "handedOverType": "Ekipman size teslim edildiğinde teslim belgesinde gösterildiği şekliyle ekipman türünün adı; daha sonra yeniden adlandırılması bunu değiştirmez.",
+          "handoutId": "Teslimler bölümünde listelenen, bu zimmeti oluşturan teslim işlemi.",
+          "handouts": {
+            "employmentPeriodId": "Ekipmanı teslim aldığınız istihdam dönemi veya kaydedilmemişse boş.",
+            "handoutDate": "Kuruluşun saat diliminde teslimin yapıldığı takvim günü veya tarihi bilinmeyen geçmiş bir giriş için boş.",
+            "issuedBy": "Kuruluş kimliği hâlâ mevcut olduğunda, ekipmanı teslim eden personelin görünen adı.",
+            "lineCount": "Teslimin kaç zimmet oluşturduğu; kayıt saklama politikası bazılarını kaldırdığında daha az görünür.",
+            "recordedAt": "Teslim tarihinden ayrı olarak teslimin kaydedildiği UTC zaman damgası.",
+            "summary": "Elinizde tuttuğunuz ekipmanı teslim aldığınız işlemler: tek bir tarihteki tek bir fiziksel alışveriş. Bir teslim işlemi, elinizde kalan son zimmetiyle birlikte kaldırılır."
+          },
           "handoverId": "Düzeltilen teslimin kimliği veya bir istisna değişikliği için boş.",
           "handoverKind": "Veriliş kayıtları ekipman vermeyi; teslim alma kayıtları ise bağlantılı bir geri kazanım dâhil olmak üzere fiziksel teslim almayı kaydeder. Ne kayıp ne de feragat ile kapatma işlemi tek başına bir teslim sayılmaz.",
           "handoverQuantity": "Düzeltmeden sonra bile korunan, başlangıçta kaydedilmiş teslim miktarı.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Alanlar",
       "filesTitle": "Dosyalar",
       "formatJson": "JSON dosyaları, verilerinizin makine tarafından okunabilen eksiksiz kopyasıdır. CSV dosyaları ise elektronik tablolar için bu tabloları yineler.",
-      "formatOtherPeople": "Kayıtlarınız üzerinde işlem yapan kişilerin adları belirtilir. İşlem yaptığınız kişiler ise yalnızca anonim bir kimlik olarak görünür.",
+      "formatOtherPeopleNameOnly": "Kayıtlarınız üzerinde işlem yapan kişiler yalnızca adlarıyla belirtilir, asla e-posta adresleriyle belirtilmez. Kayıtlarda bir ad yoksa veya kişi hiçbir zaman {organization} bünyesinde yer almadıysa ad boştur. Üzerinde işlem yaptığınız kişiler yalnızca anonim bir kimlik olarak görünür.",
       "formatsTitle": "Biçimler",
       "formatTimes": "Zaman noktaları UTC (ISO 8601, Z ile biten) olarak yazılır. Saat girişleri ayrıca kaydedildikleri yerde geçerli olan UTC farkını da taşır. Takvim günleri YYYY-MM-DD olarak yazılır.",
       "intro": "Bu arşiv, {organization} tarafından {employee} hakkında tutulan kişisel verileri {exportedAt} (UTC) tarihindeki haliyle içerir.",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: saklama süresi belirlenmedi",
       "retentionCategoryYears": "{years, plural, other {{category}: # yıl} }",
       "retentionDocuments": "Özlük dosyanızdaki belgeler, {organization} tarafından kategorileri için belirlenen süre boyunca saklanır. Bu süre, iş akdinizin sona erdiği yıl ile belgenin yılından daha sonra olanını takip eden 1 Ocak tarihinden itibaren işlemeye başlar. Süresi belirlenmemiş bir kategoriye ait belgeler, birisi onları silene kadar saklanır.",
+      "retentionOnCallFrame": "İstisna: İcap çerçevesi değişikliğinize ilişkin kayıtlar, çalışan kaydınız mevcut olduğu sürece saklanır. {days} gün sonra artık çerçevenin günlerini ve saatlerini içermez; yalnızca değişikliği kimin, ne zaman ve hangi tarihler için yaptığını içerir.",
       "retentionOther": "Yukarıda aksi belirtilmedikçe diğer verileriniz, {organization} tarafından silinene veya çalışan kaydınız silinene kadar saklanır.",
       "retentionTitle": "Verilerinizin saklanma süresi",
       "rightsAccess": "kişisel verilerinize erişme ve bunların bir kopyasını alma (GDPR Madde 15)",
@@ -3789,6 +4327,9 @@
     "alt": "Kullanıcı avatarı"
   },
   "vacationBalance": {
+    "additionalLeave": "Ek izin (§ 208 SGB IX): {days} gün dahil",
+    "additionalLeaveAlreadyGranted": "Ek izin (§ 208 SGB IX): {days} gün dahil; bunun {granted} günü halihazırda izin hakkının veya düzeltmelerin bir parçasıdır",
+    "additionalLeavePartlyGranted": "Ek izin (§ 208 SGB IX): {days} gün dahil. Bu ek iznin bir kısmı halihazırda izin hakkınıza veya düzeltmelerinize dahildir.",
     "conflictingPolicies": "Çakışan izin politikaları",
     "missingPolicy": "Eksik izin politikası",
     "previouslyTaken": "Takip öncesinde kullanılan {days} günü içerir",

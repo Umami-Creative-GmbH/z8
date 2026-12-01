@@ -41,6 +41,7 @@ async function ItemContent({ params }: Props) {
 				<EquipmentItemDetail
 					item={read.item}
 					data={read.view}
+					typeOptions={read.typeOptions}
 					photos={
 						read.view.itemPhotos ? (
 							<EquipmentItemPhotos item={read.item} photos={read.view.itemPhotos} />

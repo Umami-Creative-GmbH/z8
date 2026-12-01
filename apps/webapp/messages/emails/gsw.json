@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Sicherheitswarnig: Zwei-Faktor-Authentifizierig aktiviert",
       "verifyEmail": "Bestätig dini E-Mail-Adrässe"
     },
+    "vacationLeaveNotice": {
+      "action": "Ferie beaatraage in Z8",
+      "contact": "Falls dich öppis dra hinderet, die Täg rächtzitig z neh, red bitte vor em Fristablauf mit {organization}.",
+      "correction": "Die Mittäilig korrigiert en früeneri Mittäilig, wo {previousDeadline} als Frist aagää hät. Das Datum isch falsch gsi; d Frist isch {deadline}.",
+      "daysValue": "{days, plural, one {# Tag} other {# Täg}}",
+      "deadline": "Bezieh bis",
+      "greeting": "Hallo {name},",
+      "leaveYear": "Ferie-Jahr",
+      "outstandingDays": "Offeni Täg",
+      "request": "{days, plural, one {Du häsch no # Tag Ferie us em Ferie-Jahr {year}. {organization} bittet dich, {days, plural, one {dä Tag} other {die Täg}} bis am {deadline} z beaatraage und z neh.} other {Du häsch no # Täg Ferie us em Ferie-Jahr {year}. {organization} bittet dich, {days, plural, one {dä Tag} other {die Täg}} bis am {deadline} z beaatraage und z neh.}}",
+      "subject": "Bitte nimm dini offene Ferie us em Jahr {year}",
+      "warning": "Ferie us em Ferie-Jahr {year}, wo du bis zum Ändi vo {deadline} nid gnoo häsch, chönd verfalle."
+    },
     "variables": {
       "noReason": "Kei Grund aagee",
       "noTime": "-",

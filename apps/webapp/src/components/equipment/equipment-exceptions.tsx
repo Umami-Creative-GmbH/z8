@@ -16,13 +16,37 @@ import {
 	parsePlainDate,
 } from "@/lib/datetime/temporal-core";
 import type {
+	EquipmentAccessoryExceptionView,
 	EquipmentAssignmentView,
+	EquipmentCondition,
 	EquipmentExceptionView,
 } from "@/lib/organization/equipment/contracts";
+import {
+	AccessoryChecklist,
+	type AccessoryDraft,
+	accessoryChecklistError,
+	checkedAccessories,
+	firstError,
+} from "./equipment-accessory-checklist";
 import {
 	actualDateError,
 	quantityError,
 } from "./equipment-handover-validation";
+
+/** Owed accessory lines as an unticked closure checklist, each capped by what is still owed. */
+function closureAccessoryDrafts(
+	assignment: Pick<EquipmentAssignmentView, "accessories">,
+): AccessoryDraft[] {
+	return assignment.accessories
+		.filter((line) => line.outstandingQuantity > 0)
+		.map((line) => ({
+			key: line.id,
+			name: line.name,
+			maximum: line.outstandingQuantity,
+			checked: false,
+			quantity: String(line.outstandingQuantity),
+		}));
+}
 import {
 	ActualDateField,
 	ConditionField,
@@ -48,12 +72,17 @@ export function CloseReturnForm({
 	onCancel,
 }: ExceptionFormActions) {
 	const { t } = useTranslate();
+	const locale = useLocale();
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
+	// The item or quantity can be closed while it is still owed; owed accessories line by line (#2171).
+	const itemOwed = assignment.outstandingQuantity > 0;
 	const form = useForm({
 		defaultValues: {
 			outcome: "lost" as "lost" | "waived",
+			closeItem: itemOwed,
 			quantity: "1",
+			accessories: closureAccessoryDrafts(assignment),
 			reason: "",
 		},
 		onSubmitInvalid: () =>
@@ -61,12 +90,17 @@ export function CloseReturnForm({
 				?.querySelector<HTMLElement>('[aria-invalid="true"]')
 				?.focus(),
 		onSubmit: async ({ value }) => {
+			const accessories = checkedAccessories(value.accessories).map(({ key, quantity }) => ({
+				accessoryId: key,
+				quantity,
+			}));
 			const payload = {
 				kind: "close_return" as const,
 				assignmentId: assignment.id,
 				expectedRevision: assignment.revision,
 				outcome: value.outcome,
-				quantity: Number(value.quantity),
+				...(value.closeItem ? { quantity: Number(value.quantity) } : {}),
+				...(accessories.length ? { accessories } : {}),
 				reason: value.reason.trim(),
 			};
 			await submit({ ...payload, requestId: identity(payload) });
@@ -130,29 +164,84 @@ export function CloseReturnForm({
 						</TFormItem>
 					)}
 				</form.Field>
-				<form.Field
-					name="quantity"
-					validators={{
-						onSubmit: ({ value }) =>
-							quantityError(value, t) ??
-							(Number(value) > assignment.outstandingQuantity
-								? t(
-										"settings.equipment.exception.quantityExcess",
-										"Quantity exceeds the remaining balance for this action.",
-									)
-								: undefined),
-					}}
-				>
+				<form.Subscribe selector={(s) => s.values.closeItem}>
+					{(closeItem) =>
+						closeItem ? (
+							<form.Field
+								name="quantity"
+								validators={{
+									onSubmit: ({ value }) =>
+										quantityError(value, t) ??
+										(Number(value) > assignment.outstandingQuantity
+											? t(
+													"settings.equipment.exception.quantityExcess",
+													"Quantity exceeds the remaining balance for this action.",
+												)
+											: undefined),
+								}}
+							>
+								{(field) => (
+									<QuantityField
+										field={field}
+										maximum={assignment.outstandingQuantity}
+										pending={pending}
+										t={t}
+									/>
+								)}
+							</form.Field>
+						) : null
+					}
+				</form.Subscribe>
+			</fieldset>
+			{itemOwed && assignment.accessories.some((line) => line.outstandingQuantity > 0) ? (
+				<form.Field name="closeItem">
 					{(field) => (
-						<QuantityField
-							field={field}
-							maximum={assignment.outstandingQuantity}
-							pending={pending}
-							t={t}
-						/>
+						<label className="flex items-center gap-2 text-sm">
+							<input
+								type="checkbox"
+								name={field.name}
+								checked={field.state.value}
+								disabled={pending}
+								onChange={(e) => field.handleChange(e.target.checked)}
+							/>
+							{t("settings.equipment.accessories.closeItem", "Close the item ({identifier})", {
+								identifier: assignment.identifier,
+							})}
+						</label>
 					)}
 				</form.Field>
-			</fieldset>
+			) : null}
+			<form.Field
+				name="accessories"
+				validators={{
+					onSubmit: ({ value, fieldApi }) =>
+						accessoryChecklistError(value, t) ??
+						(fieldApi.form.getFieldValue("closeItem") || value.some((draft) => draft.checked)
+							? undefined
+							: t(
+									"settings.equipment.accessories.closeNothing",
+									"Tick the item or at least one owed accessory to close.",
+								)),
+				}}
+			>
+				{(field) => (
+					<AccessoryChecklist
+						legend={t(
+							"settings.equipment.accessories.closeLegend",
+							"Owed accessories to close",
+						)}
+						limitLabel={(draft) =>
+							t("settings.equipment.accessories.owed", "{count} owed", {
+								count: draft.maximum.toLocaleString(locale),
+							})
+						}
+						drafts={field.state.value}
+						onChange={field.handleChange}
+						disabled={pending}
+						error={firstError(field.state.meta.errors)}
+					/>
+				)}
+			</form.Field>
 			<form.Field
 				name="reason"
 				validators={{
@@ -198,7 +287,8 @@ export function ReceiveExceptionForm({
 	submit,
 	onCancel,
 }: ExceptionFormActions & {
-	exception: EquipmentExceptionView;
+	/** The item's decision, or an accessory line's (#2171). */
+	exception: EquipmentExceptionView | EquipmentAccessoryExceptionView;
 	today: string;
 	timezone: string;
 }) {
@@ -206,11 +296,12 @@ export function ReceiveExceptionForm({
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
 	const maximum = exception.receivableQuantity;
+	const accessory = "accessoryId" in exception ? exception : null;
 	const form = useForm({
 		defaultValues: {
 			quantity: "1",
 			actualDate: "",
-			condition: "unknown" as "unknown" | "good" | "worn" | "damaged",
+			condition: "unknown" as EquipmentCondition,
 			notes: "",
 		},
 		onSubmitInvalid: () =>
@@ -218,14 +309,20 @@ export function ReceiveExceptionForm({
 				?.querySelector<HTMLElement>('[aria-invalid="true"]')
 				?.focus(),
 		onSubmit: async ({ value }) => {
-			const payload = {
+			const evidence = {
 				kind: "receive_exception" as const,
 				assignmentId: assignment.id,
-				exceptionId: exception.id,
 				expectedRevision: assignment.revision,
-				...value,
-				quantity: Number(value.quantity),
+				actualDate: value.actualDate,
+				condition: value.condition,
+				notes: value.notes,
 			};
+			const payload = accessory
+				? {
+						...evidence,
+						accessories: [{ exceptionId: accessory.id, quantity: Number(value.quantity) }],
+					}
+				: { ...evidence, exceptionId: exception.id, quantity: Number(value.quantity) };
 			await submit({ ...payload, requestId: identity(payload) });
 		},
 	});
@@ -248,8 +345,9 @@ export function ReceiveExceptionForm({
 			}
 			description={
 				<>
-					<span translate="no">{assignment.identifier}</span> ·{" "}
-					{assignment.holderName} · <span translate="no">{timezone}</span>
+					<span translate="no">{assignment.identifier}</span>
+					{accessory ? ` · ${accessory.name}` : null} · {assignment.holderName} ·{" "}
+					<span translate="no">{timezone}</span>
 				</>
 			}
 			submitLabel={

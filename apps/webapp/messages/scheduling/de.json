@@ -75,17 +75,17 @@
       "open": "Offene Schicht",
       "publish": {
         "failed": "Veröffentlichung der Schichten fehlgeschlagen",
-        "published": "{count} Schicht(en) veröffentlicht",
-        "statutoryBlocked": "Einige Schichten verstoßen gegen Grenzwerte des Jugendarbeitsschutzgesetzes (JArbSchG). Ändern Sie die Schichten oder bestätigen Sie vor der Veröffentlichung eine gesetzliche Branchenausnahme."
+        "limitsBlocked": "Einige Schichten verstoßen gegen gesetzliche Höchstgrenzen oder stehen im Konflikt mit einer Arbeitseinschränkung. Ändern Sie die Schichten oder weisen Sie sie neu zu, bevor Sie sie veröffentlichen; einige gesetzliche Höchstgrenzen erlauben eine bestätigte Branchenausnahme.",
+        "published": "{count} Schicht(en) veröffentlicht"
       },
       "retry": "Erneut versuchen",
       "shiftList": "Schichtliste",
       "shiftUpdate": {
         "failed": "Aktualisierung der Schicht fehlgeschlagen",
+        "limitsBlocked": "Diese Änderung an einer veröffentlichten Schicht verstößt gegen eine gesetzliche Höchstgrenze oder steht im Konflikt mit einer Arbeitseinschränkung, die über das bereits Veröffentlichte hinausgeht. Ändern Sie die Schicht oder weisen Sie sie einer anderen Person zu. Wenn eine Grenze eine Branchenausnahme zulässt, planen Sie sie als Entwurfsschicht, bestätigen Sie die Ausnahme und veröffentlichen Sie sie anschließend.",
         "overlapDescription": "Diese Schicht überschneidet sich mit {count} anderen Schicht(en)",
         "overlapWarning": "Schicht mit Überschneidungswarnung gespeichert",
         "skillOverrideReasonRequired": "Dem Mitarbeiter fehlt an diesem Tag eine erforderliche Qualifikation. Öffnen Sie die Schicht, um einen Grund anzugeben.",
-        "statutoryBlocked": "Diese Änderung an einer veröffentlichten Schicht verstößt über das bereits Veröffentlichte hinaus gegen Grenzwerte des Jugendarbeitsschutzgesetzes (JArbSchG). Ändern Sie die Schicht so, dass kein Grenzwert neu oder weiter überschritten wird. Eine Branchenausnahme kann nur für eine gespeicherte Schicht bestätigt werden: Um sie mit einer solchen Ausnahme zu planen, fügen Sie sie als Entwurfsschicht hinzu, bestätigen Sie die Ausnahme und veröffentlichen Sie sie anschließend.",
         "updated": "Schicht aktualisiert"
       },
       "supportFailed": "Vorlagen oder Compliance-Informationen konnten nicht aktualisiert werden. Vor dem Veröffentlichen erneut prüfen.",
@@ -146,6 +146,7 @@
       "confirmReject": "Ablehnung bestätigen",
       "description": "Ausstehende Übernahme- und Tauschanfragen genehmigen oder ablehnen",
       "empty": "Keine ausstehenden Anfragen",
+      "limitsBlocked": "Die Genehmigung dieser Anfrage würde für die Person, die die Schicht übernimmt, gegen eine gesetzliche Höchstgrenze verstoßen oder mit einer Arbeitseinschränkung kollidieren. Lehnen Sie die Anfrage ab oder bitten Sie jemand anderen, die Schicht zu übernehmen.",
       "loadFailed": "Anfragen konnten nicht geladen werden",
       "loading": "Anfragen werden geladen…",
       "notes": "Notizen: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Anfrage konnte nicht abgelehnt werden",
       "rejectReason": "Grund für die Ablehnung (optional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Die Genehmigung dieser Anfrage würde gegen Grenzwerte des Jugendarbeitsschutzgesetzes (JArbSchG) für die Person verstoßen, welche die Schicht übernimmt. Lehnen Sie die Anfrage ab oder bitten Sie jemand anderen, die Schicht zu übernehmen.",
       "swapSummary": "{requester} möchte diese Schicht an {target} übergeben",
       "swapWithoutTarget": "{requester} möchte diese Schicht abgeben, hat jedoch keinen Kollegen benannt",
       "title": "Schichtanfragen",
@@ -226,11 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Freistellung von Auszubildenden (BBiG)",
-        "arbzgWorkingTime": "Arbeitszeitdurchschnitt (§ 3 ArbZG)",
+        "arbzgWorkingTime": "Durchschnittliche Arbeitszeit (§ 3 ArbZG)",
         "minijob": "Minijob-Grenze",
         "onCall": "Arbeit auf Abruf (§ 12 TzBfG)",
         "shortTerm": "Grenze für kurzfristige Beschäftigung",
+        "sundayHolidayRest": "Sonn- und Feiertagsruhe (§ 11 ArbZG)",
         "workingStudent": "Werkstudenten-Grenze",
+        "workRestriction": "Arbeitseinschränkung",
         "youthProtection": "Jugendarbeitsschutz (JArbSchG)"
       },
       "findings": {
@@ -283,9 +285,9 @@
       },
       "onCall": {
         "nearBand": "Arbeit auf Abruf: Woche bei {used}, nähert sich der Obergrenze des Abrufrahmens von {limit}",
-        "outsideFrame": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Der Mitarbeiter darf diesen Abruf ablehnen; ein Einsatz setzt sein freiwilliges Einverständnis voraus (§ 12 Abs. 3 TzBfG)",
-        "outsideFrameAgreed": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Das freiwillige Einverständnis des Mitarbeiters ist erfasst (§ 12 Abs. 3 TzBfG)",
-        "outsideFrameDraft": "Arbeit auf Abruf: Bei einem Abruf wie geplant darf der Mitarbeiter diese Schicht ablehnen: {duration} außerhalb des Zeitrahmens. Ein Einsatz würde sein freiwilliges Einverständnis voraussetzen (§ 12 Abs. 3 TzBfG)",
+        "outsideFrame": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Mitarbeitende können diesen Abruf ablehnen; der Einsatz erfordert deren freiwillige Zustimmung (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Arbeit auf Abruf: {duration} außerhalb des Zeitrahmens. Die freiwillige Zustimmung der Arbeitskraft ist erfasst (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Arbeit auf Abruf: Bei Abruf wie geplant können Mitarbeitende diese Schicht ablehnen: {duration} außerhalb des Zeitrahmens. Der Einsatz würde deren freiwillige Zustimmung erfordern (§ 12 Abs. 3 TzBfG)",
         "overBand": "Arbeit auf Abruf: Woche bei {used}, über dem Abrufrahmen von {limit}",
         "shortCall": "Arbeit auf Abruf: Abruf von {duration} liegt unter dem Mindestwert von {minimum}",
         "shortNotice": "{days, plural, one {Arbeit auf Abruf: # voller Tag Ankündigungsfrist, {required} erforderlich (§ 12 Abs. 3 TzBfG)} other {Arbeit auf Abruf: # volle Tage Ankündigungsfrist, {required} erforderlich (§ 12 Abs. 3 TzBfG)}}",
@@ -297,8 +299,22 @@
         "calendarDaysRemaining": "Kurzfristige Beschäftigung (3-Monats-Grenze): noch {remaining} von {limit} Kalendertagen in diesem Jahr übrig",
         "daysExceeded": "Tagesgrenze für kurzfristige Beschäftigung überschritten: {used} von {limit} Arbeitstagen in diesem Jahr",
         "daysRemaining": "Kurzfristige Beschäftigung: noch {remaining} von {limit} Arbeitstagen in diesem Jahr übrig",
-        "weeksExceeded": "Landwirtschaftliche Zeitgrenze überschritten: {used} von {limit} Kalendertagen",
-        "weeksRemaining": "Kurzfristige landwirtschaftliche Beschäftigung: {remaining} von {limit} Kalendertagen übrig"
+        "weeksExceeded": "Grenze für kurzfristige landwirtschaftliche Beschäftigung überschritten: {used} von {limit} Kalendertagen",
+        "weeksRemaining": "Kurzfristige landwirtschaftliche Beschäftigung: noch {remaining} von {limit} Kalendertagen übrig"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Freie Sonntage {year}: {worked} von {workable} möglichen Arbeitssonntagen gearbeitet oder geplant",
+        "annualUnreachable": "Freie Sonntage {year}: {worked} Sonntage gearbeitet oder geplant, maximal {workable} gewährleisten das jährliche Minimum an freien Sonntagen ({reference})",
+        "holidayReplacementMissing": "Feiertag {date} gearbeitet: Es verbleibt kein freier Montag–Samstag als Ersatzruhetag ({reference})",
+        "holidayReplacementRestMissing": "Feiertag {date} gearbeitet: Es verbleibt kein Ersatzruhetag mit {hours} Stunden ununterbrochener Ruhezeit unmittelbar davor oder danach ({reference})",
+        "holidayReplacementRestUnplanned": "Feiertag {date} gearbeitet: Noch kein Ersatzruhetag mit {hours} Stunden ununterbrochener Ruhezeit unmittelbar davor oder danach geplant",
+        "holidayReplacementUnplanned": "Feiertag {date} gearbeitet: Noch kein Ersatzruhetag geplant",
+        "provisional": "{text} (vorläufig: kein Dienstplan ab {date})",
+        "replacementProvisional": "{text} (vorläufig: Ruhetage an Tagen ohne Dienstplan, der erste am {date})",
+        "sundayReplacementMissing": "Sonntag {date} gearbeitet: Es verbleibt kein freier Montag–Samstag als Ersatzruhetag ({reference})",
+        "sundayReplacementRestMissing": "Sonntag {date} gearbeitet: Es verbleibt kein Ersatzruhetag mit {hours} Stunden ununterbrochener Ruhezeit unmittelbar davor oder danach ({reference})",
+        "sundayReplacementRestUnplanned": "Sonntag {date} gearbeitet: Noch kein Ersatzruhetag mit {hours} Stunden ununterbrochener Ruhezeit unmittelbar davor oder danach geplant",
+        "sundayReplacementUnplanned": "Sonntag {date} gearbeitet: Noch kein Ersatzruhetag geplant"
       },
       "warning": "{area}: Gesetzliche Grenze gefährdet",
       "warningApproaching": "{area}: Annäherung an gesetzliche Grenze",
@@ -307,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Werkstudent: {used} von {limit} Wochen über 20 h in 12 Monaten",
         "lectureWeek": "Werkstudent >20 h in Vorlesungswoche: {hours} h werktägliche Tagesarbeit (Grenze {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Steht im Konflikt mit einer Arbeitseinschränkung",
+        "limit": "Steht im Konflikt mit einer Arbeitseinschränkung: {limit}"
       }
     },
     "templates": {

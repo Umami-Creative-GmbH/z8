@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Compliance-Verstoss",
-      "warning": "Compliance-Hiwiis"
+      "warning": "Compliance-Hiwiis",
+      "workRestrictionLimit": "Die Arbet staht im Konflikt mit ere Arbetsiischränkig: {limit}."
     },
     "correction": {
       "clockIn": "Iistämple",

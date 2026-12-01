@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Vous avez {count} jours reportés. Ils expirent le {date}.",
       "carryoverFrom": "Report de {year}",
       "daysRemaining": "Jours restants",
+      "earningYearExpired": "De {year} : expiré le {date}",
+      "earningYearExpiring": "{count, plural, one {De {year} : # jour restant, disponible jusqu'au {date}} other {De {year} : # jours restants, disponibles jusqu'au {date}}}",
+      "earningYearOutstanding": "{count, plural, one {De {year} : # jour restant, conservé pendant que votre employeur examine les règles relatives aux congés} other {De {year} : # jours restants, conservés pendant que votre employeur examine les règles relatives aux congés}}",
+      "earningYearProtected": "{count, plural, one {De {year} : # jour restant, sans date d'expiration définie} other {De {year} : # jours restants, sans date d'expiration définie}}",
+      "earningYearUnderReview": "{count, plural, one {De {year} : # jour restant, conservé pendant que votre employeur examine une demande traitée après sa date limite} other {De {year} : # jours restants, conservés pendant que votre employeur examine une demande traitée après sa date limite}}",
       "outOfTotalDays": "sur un total de {totalDays} jours",
       "pending": "En attente",
       "title": "Solde de vacances {year}",
@@ -176,6 +181,18 @@
       "startTime": "Heure de début",
       "submitRequest": "Soumettre la demande",
       "title": "Demander une absence"
+    },
+    "leaveNotices": {
+      "acknowledge": "Accuser réception",
+      "acknowledged": "Accusé de réception le {date}",
+      "acknowledgedToast": "Notification confirmée",
+      "acknowledgeFailed": "Échec de l'accusé de réception de la notification",
+      "alreadyAcknowledged": "Vous avez déjà accusé réception de cette notification.",
+      "deadline": "À prendre avant le {deadline}",
+      "delivered": "Remis le {date}",
+      "description": "Votre employeur vous a demandé de poser ces jours avant qu'ils n'expirent. Accuser réception d'une notification est facultatif.",
+      "showText": "Afficher la notification",
+      "title": "Notifications concernant vos congés restants"
     },
     "period": {
       "am": "Matin",

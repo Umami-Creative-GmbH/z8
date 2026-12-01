@@ -6,6 +6,7 @@ import {
 	registerKioskFob,
 	resolveActiveKioskFob,
 } from "@/lib/time-tracking/kiosk/fob-store";
+import { pdfPageTexts } from "@/lib/organization/equipment/label-pdf.test.fixture";
 import { resolveEmployeeOrganizationAccess } from "./access";
 import { createDepartureCommands } from "./commands";
 import { previewEmployeeDeparture } from "./queries";
@@ -138,6 +139,167 @@ async function equipment(employeeId: string) {
 	if (!result.success) throw new Error(JSON.stringify(result));
 	return result.data.assignments;
 }
+/** A laptop handed out with a charger and two mice, received back with one mouse only (#2172). */
+async function laptopWithOwedAccessories(employeeId: string) {
+	const type = await setup({
+		kind: "create_type",
+		name: "Laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: type.id,
+		identifier: `LAP-${randomUUID().slice(0, 8)}`,
+	});
+	const issued = await actions.changeEquipment({
+		kind: "issue_individual",
+		requestId: randomUUID(),
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId,
+		actualDate: context.now.slice(0, 10),
+		condition: "good",
+		returnRequired: true,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	if (!issued.success || !issued.data.ok) throw new Error(JSON.stringify(issued));
+	const held = (await equipment(employeeId)).find((a) => a.id === issued.data.id);
+	const received = await actions.changeEquipment({
+		kind: "receive_individual",
+		requestId: randomUUID(),
+		assignmentId: issued.data.id,
+		expectedRevision: held?.revision,
+		actualDate: context.now.slice(0, 10),
+		condition: "good",
+		accessories: [{ accessoryId: held?.accessories[1].id, quantity: 1 }],
+	});
+	if (!received.success || !received.data.ok) throw new Error(JSON.stringify(received));
+	return issued.data;
+}
+
+it("previews accessories still owed after the item came back (#2172)", async () => {
+	const target = await fixture.seedEmployee();
+	const laptop = await laptopWithOwedAccessories(target.employeeId);
+	const preview = await previewEmployeeDeparture(fixture.db, {
+		...actor(),
+		actorUserId: fixture.ownerUserId,
+		employeeId: target.employeeId,
+		lastWorkingDay: "2026-10-25",
+		replacementEmployeeId: null,
+		now: parseInstant(context.now),
+	});
+	expect(preview).toMatchObject({
+		kind: "ok",
+		preview: {
+			equipment: [
+				{
+					assignmentId: laptop.id,
+					outstandingQuantity: 0,
+					accessories: [
+						{ name: "Charger", outstandingQuantity: 1 },
+						{ name: "Mouse", outstandingQuantity: 1 },
+					],
+					effectiveDeadline: "2026-10-25",
+				},
+			],
+		},
+	});
+});
+
+it("reprints a handout with the return deadline it was issued with after offboarding starts (#2168)", async () => {
+	const target = await fixture.seedEmployee();
+	const before = await issue(target.employeeId);
+	// Late enough that no other test in this organization crosses it.
+	await schedule(target.employeeId, "2026-12-15");
+	const during = await issue(target.employeeId);
+	const handoutText = async (assignmentId: string) => {
+		const assignment = (await equipment(target.employeeId)).find((a) => a.id === assignmentId);
+		if (!assignment?.handoutId) throw new Error(`No handout for ${assignmentId}`);
+		const result = await actions.printEquipmentHandout({
+			handoutId: assignment.handoutId,
+			language: "en",
+		});
+		if (!result.success) throw new Error(JSON.stringify(result));
+		return (await pdfPageTexts(Buffer.from(result.data.pdf, "base64"))).join("");
+	};
+
+	// Signed without a deadline, the departure's later deadline never appears on a reprint.
+	expect(await handoutText(before.id)).not.toContain("Dec 15, 2026");
+	// Issued during the departure, the departure-derived deadline was part of the handout.
+	expect(await handoutText(during.id)).toContain("Dec 15, 2026");
+});
+
+it("gives every line of a handout issued during a departure its deadline, and refuses one after the cutoff (#2174)", async () => {
+	const target = await fixture.seedEmployee();
+	const departure = await schedule(target.employeeId, "2026-12-15");
+	const shirts = await setup({
+		kind: "create_type",
+		name: "Handout shirt",
+		trackingMode: "quantity",
+		defaultReturnRequired: true,
+	});
+	const line = (extra: Record<string, unknown>) => ({
+		kind: "quantity",
+		typeId: shirts.id,
+		expectedTypeRevision: 1,
+		quantity: 1,
+		condition: "good",
+		returnRequired: true,
+		...extra,
+	});
+	const handout = () =>
+		actions.changeEquipment({
+			kind: "issue_handout",
+			requestId: randomUUID(),
+			employeeId: target.employeeId,
+			handoutDate: context.now.slice(0, 10),
+			lines: [line({}), line({ explicitDeadline: "2026-11-30" }), line({ returnRequired: false })],
+		});
+
+	const issued = await handout();
+	if (!issued.success || !issued.data.ok) throw new Error(JSON.stringify(issued));
+	const held = new Map((await equipment(target.employeeId)).map((a) => [a.id, a]));
+	expect(
+		issued.data.assignments.map(({ assignmentId }) => {
+			const assignment = held.get(assignmentId);
+			return [assignment?.departureDeadline, assignment?.effectiveDeadline, assignment?.departureId];
+		}),
+	).toEqual([
+		["2026-12-15", "2026-12-15", departure.departureId],
+		["2026-12-15", "2026-11-30", departure.departureId],
+		// Kept equipment owes nothing, so it inherits no deadline.
+		[null, null, departure.departureId],
+	]);
+
+	context.now = "2026-12-15T23:00:00Z";
+	expect(
+		await commands().executeDeparture({
+			...actor(),
+			employeeId: target.employeeId,
+			employmentPeriodId: target.employmentPeriodId,
+			...departure,
+		}),
+	).toMatchObject({ status: "effective" });
+	// The employee's employment concerns the whole handout, not one line.
+	expect(await handout()).toEqual({
+		success: true,
+		data: { ok: false, reason: "employee_not_current" },
+	});
+});
+
 it("previews current required returns, recomputes on schedule, and preserves explicit dates and receipts when moving or cancelling", async () => {
 	const target = await fixture.seedEmployee();
 	const early = await issue(target.employeeId, "2026-10-23");

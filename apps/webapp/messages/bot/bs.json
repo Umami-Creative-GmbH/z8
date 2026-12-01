@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Također možete primati zahtjeve za odobrenje i dnevne preglede direktno u {platform}.",
+        "manageLinks": "Upravljajte vezama za chat i postavkama obavještenja u aplikaciji Z8 pod Postavke → Obavještenja.",
         "title": "Komande bota Z8"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Ovaj Discord račun je već povezan sa Z8 računom u ovoj organizaciji.",
       "linkAlreadyLinkedSlack": "Ovaj Slack račun je već povezan sa Z8 računom u ovom radnom prostoru.",
       "linkExpired": "Ovaj kod za povezivanje je istekao. Generišite novi u postavkama sistema Z8.",
+      "linkIneligible": "Vaš Z8 račun ne ispunjava uslove za povezivanje u ovoj organizaciji. Obratite se svom administratoru.",
       "linkInvalid": "Nevažeći kod za povezivanje. Provjerite svoj kod i pokušajte ponovo.",
+      "linkRateLimited": "Previše pokušaja povezivanja. Pričekajte nekoliko minuta i generišite novi kod u Postavke → Obavještenja.",
       "linkSuccess": "Vaš Telegram račun je povezan sa sistemom Z8! Upišite /help da biste vidjeli dostupne komande.",
       "linkSuccessDiscord": "Vaš Discord račun je povezan sa Z8! Sada možete koristiti slash komande poput `/clockedin` i `/pending`.",
       "linkSuccessSlack": "Vaš Slack račun je povezan sa Z8! Koristite `/z8 help` da vidite dostupne komande.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Vaš Slack račun nije povezan sa Z8. Idite na Postavke > Integracije > Slack na vašoj Z8 kontrolnoj tabli da generišete kod za povezivanje, a zatim upotrijebite: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Vaš Slack račun nije povezan sa Z8. Idite na Postavke > Integracije > Slack na vašoj Z8 kontrolnoj tabli da generišete kod za povezivanje, a zatim pošaljite: link YOUR_CODE",
       "notLinkedTeams": "Nisam uspio pronaći vaš Z8 račun. Provjerite da li se vaša Teams e-pošta podudara s e-poštom vašeg Z8 računa.",
+      "notLinkedTeamsLinkCode": "Vaš Microsoft Teams račun još uvijek nije povezan sa Z8. Otvorite Postavke → Obavještenja u Z8 da generišete kod za povezivanje, a zatim pošaljite 'link <CODE>' ovdje.",
       "noUser": "Nije moguće identifikovati vaš korisnički račun.",
       "replyUndelivered": "Vaša komanda je obrađena, ali odgovor nije mogao biti prikazan. Provjerite svoj status prije ponavljanja.",
+      "retiringTeamsNotice": "Ova zastarjela Z8 Teams aplikacija se ukida. Postojeće kartice odobrenja ostaju operativne ovdje, dok će nove komande i obavještenja koristiti aktivnu Z8 Teams aplikaciju vaše organizacije.",
       "setupBody": "Vaša organizacija mora biti povezana sa Z8. Kliknite ispod da započnete proces podešavanja.",
       "setupButton": "Dovrši podešavanje",
       "setupNote": "Samo administratori organizacije mogu dovršiti ovo podešavanje.",

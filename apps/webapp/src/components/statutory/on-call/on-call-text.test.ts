@@ -82,7 +82,7 @@ describe("on-call frame not recorded notice (#2133)", () => {
 			"Z8 has no time frame (reference days and hours) recorded for these on-call terms, so it cannot check calls against it. Record the frame the employer has set.",
 		);
 		expect(deCommon.common.onCall.finding.frameUnrecorded).toBe(
-			"In Z8 ist für diese Abrufbedingungen kein Zeitrahmen (Referenztage und -stunden) erfasst, daher kann Z8 Abrufe nicht daran prüfen. Erfassen Sie den Zeitrahmen, den der Arbeitgeber festgelegt hat.",
+			"In Z8 ist für diese Abrufarbeitsbedingungen kein Zeitrahmen (Referenztage und -stunden) hinterlegt, sodass Abrufe nicht abgeglichen werden können. Erfassen Sie den vom Arbeitgeber festgelegten Zeitrahmen.",
 		);
 	});
 });
@@ -168,7 +168,7 @@ describe("calls outside the on-call frame (#2134)", () => {
 		}
 		for (const text of texts.de) {
 			expect(text).toMatch(/ablehnen/);
-			expect(text).toMatch(/freiwillige[sn]? Einverständnis/);
+			expect(text).toMatch(/\bfreiwillig(?:e Zustimmung|es Einverständnis)\b/);
 		}
 	});
 

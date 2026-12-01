@@ -96,6 +96,16 @@
         "untitledReceipt": "Unbenannter Beleg",
         "untitledTrip": "Unbenannte Reise"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Antrag auf Änderung der Bankverbindung",
+        "childAddTitle": "Antrag auf Hinzufügen eines Kindes",
+        "childCorrectTitle": "Antrag auf Korrektur eines Kindes",
+        "childRemoveTitle": "Antrag auf Entfernen eines Kindes",
+        "childSubtitle": "Kinder",
+        "healthInsuranceTitle": "Antrag auf Änderung der Krankenkasse",
+        "homeAddressTitle": "Antrag auf Adressänderung",
+        "subtitle": "Ab {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korrektur für eine Zeiterfassung",
         "title": "Zeitkorrekturantrag"
@@ -108,6 +118,7 @@
       "complianceException": "Compliance-Ausnahmen konnten nicht geladen werden.",
       "earlierClaim": "Frühere Ansprüche konnten nicht geladen werden.",
       "expenseReport": "Spesenabrechnungen konnten nicht geladen werden.",
+      "personalDetails": "Anträge zu persönlichen Daten konnten nicht geladen werden.",
       "timeCorrection": "Zeitkorrekturanträge konnten nicht geladen werden.",
       "title": "Einige Anfragen konnten nicht geladen werden."
     },
@@ -117,7 +128,8 @@
       "expired": "Abgelaufen",
       "inReview": "In Prüfung",
       "rejected": "Abgelehnt",
-      "returned": "Zurückgegeben"
+      "returned": "Zurückgegeben",
+      "withdrawn": "Zurückgezogen"
     },
     "summary": {
       "ariaLabel": "Anfrageübersicht",
@@ -132,6 +144,7 @@
       "complianceException": "Compliance-Ausnahme",
       "earlierClaim": "Früherer Anspruch",
       "expenseReport": "Spesenabrechnung",
+      "personalDetails": "Persönliche Daten",
       "timeCorrection": "Zeitkorrektur"
     },
     "unavailableTitle": "Anfragen nicht verfügbar"

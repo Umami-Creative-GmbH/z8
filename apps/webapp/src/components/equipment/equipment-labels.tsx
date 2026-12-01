@@ -32,22 +32,10 @@ import {
 	type RefusalOverrides,
 } from "@/lib/organization-action/action-error-message";
 import { cn } from "@/lib/utils";
+import { unprintableCharacters } from "./equipment-pdf-errors";
 
 /** An item whose label can be printed: its identity, and its identifier for people. */
 export type LabelItem = { id: string; identifier: string };
-
-/** `U+1F600` code points as the character beside its code, so people can find it either way. */
-function unprintableCharacters(codePoints: unknown) {
-	if (!Array.isArray(codePoints)) return "";
-	return codePoints
-		.flatMap((code) => {
-			const value = typeof code === "string" ? Number.parseInt(code.replace(/^U\+/, ""), 16) : NaN;
-			return Number.isInteger(value) && value <= 0x10ffff
-				? [`${String.fromCodePoint(value)} (${code})`]
-				: [];
-		})
-		.join(", ");
-}
 
 const NOT_IN_SCOPE: ActionMessage = [
 	"settings.equipment.labels.notAllowed",

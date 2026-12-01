@@ -76,7 +76,8 @@ export function EquipmentItemPhotos({
 	}
 
 	return (
-		<Card className="gap-4" role="region" aria-label={title}>
+		// `#photos` is where *Manage photos* in equipment settings lands (#2166).
+		<Card id="photos" className="scroll-mt-20 gap-4" role="region" aria-label={title}>
 			<CardHeader>
 				<h2 className="font-semibold leading-none">{title}</h2>
 				<CardDescription>

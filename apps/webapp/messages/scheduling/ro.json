@@ -75,17 +75,17 @@
       "open": "Tură deschisă",
       "publish": {
         "failed": "Publicarea turelor a eșuat",
-        "published": "S-au publicat {count} tură(e)",
-        "statutoryBlocked": "Unele ture încalcă limitele de protecție a muncii pentru tineri (JArbSchG). Modificați turele sau confirmați o excepție sectorială legală înainte de publicare."
+        "limitsBlocked": "Unele ture încalcă o limită legală sau intră în conflict cu o restricție de lucru. Modificați sau realocați turele înainte de publicare; unele limite legale permit o excepție sectorială confirmată.",
+        "published": "S-au publicat {count} tură(e)"
       },
       "retry": "Reîncearcă",
       "shiftList": "Listă de ture",
       "shiftUpdate": {
         "failed": "Actualizarea turei a eșuat",
+        "limitsBlocked": "Această modificare adusă unei ture publicate încalcă o limită legală sau intră în conflict cu o restricție de lucru peste ceea ce a fost deja publicat. Modificați tura sau alocați-o altcuiva. Acolo unde o limită permite o excepție sectorială, planificați-o ca tură ciornă, confirmați excepția, apoi publicați-o.",
         "overlapDescription": "Această tură se suprapune cu alte {count} tură(e)",
         "overlapWarning": "Tură salvată cu avertisment de suprapunere",
         "skillOverrideReasonRequired": "Angajatul nu deține o competență necesară în această zi. Deschideți tura pentru a introduce un motiv.",
-        "statutoryBlocked": "Această modificare a unei ture publicate încalcă limitele de protecție a muncii pentru tineri (JArbSchG) dincolo de ceea ce a fost deja publicat. Modificați tura astfel încât să nu încalce nicio limită din nou sau suplimentar. O excepție sectorială poate fi confirmată doar pentru o tură salvată: pentru a planifica cu o excepție, adăugați-o ca tură ciornă, confirmați excepția, apoi publicați-o.",
         "updated": "Tură actualizată"
       },
       "supportFailed": "Șabloanele sau informațiile de conformitate nu au putut fi reîmprospătate. Verificați din nou înainte de a publica.",
@@ -146,6 +146,7 @@
       "confirmReject": "Confirmă respingerea",
       "description": "Aprobați sau respingeți cererile în așteptare de preluare și schimb de tură",
       "empty": "Nicio cerere în așteptare",
+      "limitsBlocked": "Aprobarea acestei cereri ar încălca o limită legală sau ar intra în conflict cu o restricție de lucru pentru angajatul care preia tura. Respingeți cererea sau solicitați altcuiva să preia tura.",
       "loadFailed": "Încărcarea cererilor a eșuat",
       "loading": "Se încarcă cererile…",
       "notes": "Note: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Respingerea cererii a eșuat",
       "rejectReason": "Motivul respingerii (opțional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Aprobarea acestei cereri ar încălca limitele de protecție a muncii pentru tineri (JArbSchG) pentru angajatul care preia tura. Respingeți cererea sau cereți altei persoane să preia tura.",
       "swapSummary": "{requester} dorește să cedeze această tură către {target}",
       "swapWithoutTarget": "{requester} dorește să cedeze această tură, dar nu a specificat un coleg",
       "title": "Cereri de tură",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Scutire pentru ucenici (BBiG)",
+        "arbzgWorkingTime": "Media timpului de lucru (§ 3 ArbZG)",
         "minijob": "Limită Minijob",
         "onCall": "Muncă la cerere (§ 12 TzBfG)",
         "shortTerm": "Limită pentru angajare pe termen scurt",
+        "sundayHolidayRest": "Repaus duminical și de sărbători legale (§ 11 ArbZG)",
         "workingStudent": "Limită pentru student angajat",
+        "workRestriction": "Restricție de lucru",
         "youthProtection": "Protecția tinerilor la locul de muncă (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Muncă la cerere: săptămâna la {used}, aproape de limita intervalului de solicitare de {limit}",
+        "outsideFrame": "La apel: {duration} în afara intervalului de timp. Angajatul poate refuza această solicitare; efectuarea acesteia necesită acordul său voluntar (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "La apel: {duration} în afara intervalului de timp. Acordul voluntar al angajatului este înregistrat (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "La apel: dacă este chemat conform planificării, angajatul poate refuza această tură: {duration} în afara intervalului de timp. Efectuarea acesteia ar necesita acordul său voluntar (§ 12 Abs. 3 TzBfG)",
         "overBand": "Muncă la cerere: săptămâna la {used}, peste intervalul de solicitare de {limit}",
         "shortCall": "Muncă la cerere: solicitarea de {duration} este sub minimul de {minimum}",
         "shortNotice": "{days, plural, one {Muncă la cerere: preaviz de # zi întreagă, {required} necesare (§ 12 Abs. 3 TzBfG)} other {Muncă la cerere: preaviz de # zile întregi, {required} necesare (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Limită de 3 luni pe termen scurt depășită: {used} din {limit} zile calendaristice în acest an",
         "calendarDaysRemaining": "Muncă pe termen scurt (limită de 3 luni): {remaining} din {limit} zile calendaristice rămase în acest an",
         "daysExceeded": "Limita de zile pe termen scurt depășită: {used} din {limit} zile lucrătoare în acest an",
-        "daysRemaining": "Muncă pe termen scurt: {remaining} din {limit} zile lucrătoare rămase în acest an"
+        "daysRemaining": "Muncă pe termen scurt: {remaining} din {limit} zile lucrătoare rămase în acest an",
+        "weeksExceeded": "Limita pentru munca pe termen scurt în agricultură a fost depășită: {used} din {limit} zile calendaristice",
+        "weeksRemaining": "Muncă pe termen scurt în agricultură: au mai rămas {remaining} din {limit} zile calendaristice"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Duminici libere {year}: {worked} din {workable} duminici care pot fi lucrate sunt lucrate sau planificate",
+        "annualUnreachable": "Duminici libere {year}: {worked} duminici lucrate sau planificate, cel mult {workable} permit minimul anual de duminici libere ({reference})",
+        "holidayReplacementMissing": "Sărbătoare legală {date} lucrată: nu a mai rămas nicio zi liberă de luni până sâmbătă ca zi de repaus compensatorie ({reference})",
+        "holidayReplacementRestMissing": "Sărbătoare legală {date} lucrată: nu a mai rămas nicio zi de repaus compensatorie cu {hours} ore de repaus neîntrerupt direct înainte sau după aceasta ({reference})",
+        "holidayReplacementRestUnplanned": "Sărbătoare legală {date} lucrată: nu este planificată încă nicio zi de repaus compensatorie cu {hours} ore de repaus neîntrerupt direct înainte sau după aceasta",
+        "holidayReplacementUnplanned": "Sărbătoare legală {date} lucrată: nu este planificată încă nicio zi de repaus compensatorie",
+        "provisional": "{text} (provizoriu: fără planificare de la {date})",
+        "replacementProvisional": "{text} (provizoriu: se bazează pe zile fără planificare, prima pe {date})",
+        "sundayReplacementMissing": "Duminică {date} lucrată: nu a mai rămas nicio zi liberă de luni până sâmbătă ca zi de repaus compensatorie ({reference})",
+        "sundayReplacementRestMissing": "Duminică {date} lucrată: nu a mai rămas nicio zi de repaus compensatorie cu {hours} ore de repaus neîntrerupt direct înainte sau după aceasta ({reference})",
+        "sundayReplacementRestUnplanned": "Duminică {date} lucrată: nu este planificată încă nicio zi de repaus compensatorie cu {hours} ore de repaus neîntrerupt direct înainte sau după aceasta",
+        "sundayReplacementUnplanned": "Duminică {date} lucrată: nu este planificată încă nicio zi de repaus compensatorie"
       },
       "warning": "{area}: limită legală în pericol",
       "warningApproaching": "{area}: se apropie de limita legală",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Student angajat: {used} din {limit} săptămâni peste 20 h în 12 luni",
         "lectureWeek": "Student angajat >20 h în săptămâna de cursuri: {hours} h de muncă în timpul zilei în zile lucrătoare (limită {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Intră în conflict cu o restricție de lucru",
+        "limit": "Intră în conflict cu o restricție de lucru: {limit}"
       }
     },
     "templates": {

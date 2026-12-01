@@ -282,6 +282,9 @@
           "descriptionAt": "{name} wird nach Ihrer Bestätigung zu einer ehemaligen Mitarbeiterin bzw. einem ehemaligen Mitarbeiter (Vorschau für {time}, {timeZone}). Der Zugriff auf diese Organisation endet, Sitzungen werden abgemeldet und der Verlauf bleibt erhalten. Überprüfen Sie vor der Bestätigung, was sich sonst noch ändert.",
           "documentRequests": "{count, plural, one {# offene Dokumentanforderung wird storniert} other {# offene Dokumentanforderungen werden storniert}}",
           "drivingAuthorizations": "{count, plural, one {# Fahrberechtigung endet, einschließlich ausgesetzter} other {# Fahrberechtigungen enden, einschließlich ausgesetzter}}",
+          "emergencyContacts": "{count, plural, one {# Notfallkontakt wurde gelöscht} other {# Notfallkontakte wurden gelöscht}}",
+          "equipmentAccessoriesDue": "{identifier} ({type}): Zubehör ausstehend, fällig am {date}",
+          "equipmentAccessoriesUndated": "{identifier} ({type}): Zubehör ausstehend, keine Frist erfasst",
           "equipmentDescription": "Das Beschäftigungsverhältnis und der Zugriff enden auch dann, wenn Ausrüstung fehlt. Befugte Personen können dies unter „Ausrüstung“ nachverfolgen, auch für ehemalige Mitarbeiter. Die Rückgabe eines physischen Schlüssels oder Transponders stellt dessen Berechtigung nicht wieder her.",
           "equipmentDue": "{identifier} ({type}): {count} ausstehend, fällig {date}",
           "equipmentSwitchedOff": "Das Beschäftigungsverhältnis und der Zugriff enden auch dann, wenn Ausrüstung fehlt. Die Ausrüstungsverwaltung ist für diese Organisation deaktiviert, daher bleiben diese Rückgaben erfasst, können jedoch erst nach erneuter Aktivierung nachverfolgt werden.",
@@ -303,6 +306,8 @@
           "nothingElse": "Sonst ändert sich nichts.",
           "ownManagers": "Eigene Führungskräfte",
           "ownPrimaryManager": "{name} (primäre Führungskraft)",
+          "personalDetailsRequests": "{count, plural, one {# offene Änderungsanfrage für persönliche Daten wurde storniert} other {# offene Änderungsanfragen für persönliche Daten wurden storniert}}",
+          "privatePhoneNumber": "Die private Telefonnummer wurde gelöscht",
           "projectManager": "Projektleitung: {name}",
           "projectMember": "Projektmitglied: {name}",
           "recordsTitle": "Datensätze und Abrechnung",
@@ -349,8 +354,10 @@
             "absences": "Stornierte Abwesenheiten",
             "access": "Kiosk-Badges und Fahrberechtigungen",
             "documentRequests": "Stornierte Dokumentanforderungen",
+            "emergencyContacts": "Gelöschte Notfallkontakte",
             "grants": "Innegehabte Berechtigungen",
             "managers": "Führungskraft-Zuordnungen",
+            "personalDetailsRequests": "Abgebrochene Anträge auf Änderung der persönlichen Daten",
             "shareLinks": "Freigabelinks für Berichte",
             "shifts": "Schichten, die geöffnet wurden",
             "teams": "Teams und Projekte"
@@ -360,8 +367,11 @@
             "absenceUnnamed": "Eine Abwesenheit (Daten nicht erfasst)",
             "documentRequests": "{count, plural, one {# offene Dokumentanforderung wurde storniert; fordern Sie diese in der Personalakte erneut an} other {# offene Dokumentanforderungen wurden storniert; fordern Sie diese in der Personalakte erneut an}}",
             "drivingAuthorizations": "{count, plural, one {# Fahrberechtigung ist abgelaufen; eine neue Prüfung ist erforderlich} other {# Fahrberechtigungen sind abgelaufen; eine neue Prüfung ist erforderlich}}",
+            "emergencyContacts": "{count, plural, one {# Notfallkontakt wurde gelöscht; der/die Mitarbeitende kann ihn erneut eingeben} other {# Notfallkontakte wurden gelöscht; der/die Mitarbeitende kann sie erneut eingeben}}",
             "kioskBadges": "{count, plural, one {# Kiosk-Ausweis wurde widerrufen} other {# Kiosk-Ausweise wurden widerrufen}}",
             "ownManager": "Verwaltet von {name}",
+            "personalDetailsRequests": "{count, plural, one {# offener Antrag auf Änderung der persönlichen Daten wurde abgebrochen; der/die Mitarbeitende kann die Änderung erneut beantragen} other {# offene Anträge auf Änderung der persönlichen Daten wurden abgebrochen; der/die Mitarbeitende kann die Änderungen erneut beantragen}}",
+            "privatePhoneNumber": "Die private Telefonnummer wurde gelöscht; der/die Mitarbeitende kann sie erneut eingeben",
             "projectAssignment": "Dem Projekt {name} zugewiesen",
             "projectManager": "Manager von Projekt {name}",
             "reportLinkEnded": "{name} hat einen anderen Manager behalten",
@@ -520,6 +530,7 @@
           "futureTerms": "Bestätigte Bedingungen beginnen nach dem Ausscheiden.",
           "legacyAuthority": "Diese Genehmigung kann nicht automatisch übertragen werden. Weisen Sie sie unter „Genehmigungen“ neu zu.",
           "noReplacement": "Es wurde keine Vertretung ausgewählt.",
+          "noReviewer": "Niemand sonst darf über diesen Antrag auf Änderung persönlicher Daten entscheiden. Weisen Sie einem weiteren Organisations-Admin den Mitarbeiterstatus zu oder gewähren Sie Zugriff auf die Entgeltabrechnung, und wiederholen Sie dann die fehlgeschlagene Aufgabe.",
           "targetAlreadyPending": "Die Vertretung prüft diese Genehmigung bereits.",
           "targetIneligible": "Die ausgewählte Vertretung kann über diese Genehmigungen nicht entscheiden.",
           "targetIsRequester": "Die Vertretung hat diese Genehmigung beantragt und kann nicht darüber entscheiden.",
@@ -569,6 +580,7 @@
         "statusOpen": "Offen",
         "tasks": {
           "approvalHandover": "Genehmigungsübergabe",
+          "approvalRelease": "Weiterleitung von Anträgen auf Änderung persönlicher Daten",
           "billingSync": "Aktualisierung der Abrechnungsplätze",
           "clockPostprocess": "Pausen- und Zuschlagsverarbeitung",
           "clockRepair": "Timer-Reparatur",
@@ -1694,14 +1706,6 @@
       "permissionCategories": {
         "time_tracking": "Zeiterfassung",
         "works_council": "Betriebsrat"
-      },
-      "permissions": {
-        "manage": {
-          "SevereDisabilityStatus": {
-            "description": "Zeiträume einer anerkannten Schwerbehinderung (§ 208 SGB IX) und ihren Verlauf sehen, erfassen, ändern und löschen. Wer diese Berechtigung nicht hat, erfährt nicht, dass ein solcher Eintrag existiert.",
-            "label": "Schwerbehindertenstatus verwalten"
-          }
-        }
       },
       "table": {
         "actions": "Aktionen",

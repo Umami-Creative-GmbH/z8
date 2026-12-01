@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Εξέταση εξαιρέσεων συμμόρφωσης",
         "reviewPolicyViolations": "Εξέταση παραβιάσεων πολιτικής",
         "statutoryDomain": {
+          "arbzg_working_time": "Μέσος όρος χρόνου εργασίας: {count} σε εκκρεμότητα",
+          "maternity_protection": "Προστασία μητρότητας: {count} σε εκκρεμότητα",
           "minijob": "Minijob: {count} ανοιχτά",
           "on_call": "Σε ετοιμότητα: {count} ανοιχτά",
           "short_term": "Βραχυπρόθεσμα: {count} ανοιχτά",
+          "sunday_holiday_rest": "Ανάπαυση Κυριακών & αργιών: {count} σε εκκρεμότητα",
           "working_student": "Εργαζόμενοι φοιτητές: {count} ανοιχτά",
           "youth_apprentice": "Νέοι και μαθητευόμενοι: {count} ανοιχτά"
         }

@@ -43,16 +43,20 @@ export type AssignmentStatusKind =
 	| "received"
 	| "closed";
 
-/** One label per assignment; physical receipt wins over the obligation's state. */
+/**
+ * One label per assignment. Anything still owed wins, so an item received back
+ * while an accessory is owed reads as outstanding or overdue (ADR 0016); otherwise
+ * physical receipt wins over how the obligation was closed.
+ */
 export function assignmentStatus(
 	assignment: Pick<
 		ListAssignment,
 		"held" | "overdue" | "outstanding" | "returnRequired"
 	>,
 ): AssignmentStatusKind {
-	if (!assignment.held) return "received";
 	if (assignment.overdue) return "overdue";
 	if (assignment.outstanding) return "outstanding";
+	if (!assignment.held) return "received";
 	return assignment.returnRequired ? "closed" : "keep";
 }
 

@@ -96,6 +96,16 @@
         "untitledReceipt": "Račun bez naslova",
         "untitledTrip": "Putovanje bez naslova"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Zahtjev za promjenu bankovnog računa",
+        "childAddTitle": "Zahtjev za dodavanje djeteta",
+        "childCorrectTitle": "Zahtjev za ispravak podataka o djetetu",
+        "childRemoveTitle": "Zahtjev za uklanjanje djeteta",
+        "childSubtitle": "Djeca",
+        "healthInsuranceTitle": "Zahtjev za promjenu zdravstvenog osiguranja",
+        "homeAddressTitle": "Zahtjev za promjenu kućne adrese",
+        "subtitle": "Od {date}"
+      },
       "timeCorrection": {
         "subtitle": "Ispravak unosa radnog vremena",
         "title": "Zahtjev za ispravak radnog vremena"
@@ -108,6 +118,7 @@
       "complianceException": "Nije bilo moguće učitati iznimke od usklađenosti.",
       "earlierClaim": "Nije bilo moguće učitati ranija potraživanja.",
       "expenseReport": "Nije bilo moguće učitati izvješća o troškovima.",
+      "personalDetails": "Nije bilo moguće učitati zahtjeve za promjenu osobnih podataka.",
       "timeCorrection": "Nije moguće učitati zahtjeve za ispravak radnog vremena.",
       "title": "Nije moguće učitati neke zahtjeve."
     },
@@ -117,7 +128,8 @@
       "expired": "Isteklo",
       "inReview": "U pregledu",
       "rejected": "Odbijeno",
-      "returned": "Vraćeno"
+      "returned": "Vraćeno",
+      "withdrawn": "Povučeno"
     },
     "summary": {
       "ariaLabel": "Sažetak zahtjeva",
@@ -132,6 +144,7 @@
       "complianceException": "Iznimka od usklađenosti",
       "earlierClaim": "Ranije potraživanje",
       "expenseReport": "Izvješće o troškovima",
+      "personalDetails": "Osobni podaci",
       "timeCorrection": "Ispravak vremena"
     },
     "unavailableTitle": "Zahtjevi nisu dostupni"

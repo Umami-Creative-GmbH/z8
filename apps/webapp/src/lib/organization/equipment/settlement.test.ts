@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+	accessorySettlement,
+	accessorySettlementColumns,
 	applyClosure,
 	applyReceipt,
 	isFullyReceived,
 	outstandingQuantity,
+	owesReturn,
 	receivableQuantity,
 	settle,
 	settlementViolation,
@@ -162,5 +165,42 @@ describe("settle", () => {
 		expect(settle(terms, receipts, exceptions)).toEqual(
 			settle(terms, [...receipts].reverse(), [...exceptions].reverse()),
 		);
+	});
+});
+
+describe("accessory lines (ADR 0016)", () => {
+	const charger = {
+		quantity: 2,
+		receivedQuantity: 1,
+		lostQuantity: 0,
+		waivedQuantity: 0,
+		exceptionReceivedQuantity: 0,
+	};
+	const item = { quantity: 1, returnRequired: true, ...NOTHING_YET, received: 1 };
+
+	it("settles under the assignment's return terms", () => {
+		expect(outstandingQuantity(accessorySettlement(charger, { returnRequired: true }))).toBe(1);
+		expect(outstandingQuantity(accessorySettlement(charger, { returnRequired: false }))).toBe(0);
+		expect(receivableQuantity(accessorySettlement(charger, { returnRequired: false }))).toBe(1);
+	});
+
+	it("keeps an assignment owing while any accessory is outstanding", () => {
+		expect(owesReturn(item)).toBe(false);
+		expect(owesReturn(item, [accessorySettlement(charger, item)])).toBe(true);
+		expect(
+			owesReturn({ ...item, returnRequired: false }, [
+				accessorySettlement(charger, { returnRequired: false }),
+			]),
+		).toBe(false);
+	});
+
+	it("stores no custody flag on an accessory line", () => {
+		const settled = applyReceipt(accessorySettlement(charger, item), 1);
+		expect(settled.ok && accessorySettlementColumns(settled.settlement)).toEqual({
+			receivedQuantity: 2,
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			exceptionReceivedQuantity: 0,
+		});
 	});
 });

@@ -4,13 +4,14 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization, user } from "@/db/auth-schema";
-import { employee, employeeEmploymentPeriod, team } from "@/db/schema";
+import { employee, employeeEmploymentPeriod, team, userSettings } from "@/db/schema";
 import {
 	equipmentAssignment,
 	equipmentCaseHoldEvent,
 	equipmentCommand,
 	equipmentCorrection,
 	equipmentException,
+	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
 	equipmentPolicy,
@@ -30,6 +31,18 @@ import {
 	resolveEmployeeOrganizationAccess,
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
+import { correctAccessoryReceipt } from "./accessory-corrections";
+import {
+	prepareAccessoryClosure,
+	prepareAccessoryReceipt,
+	prepareAccessoryRecovery,
+	readAssignmentAccessories,
+	recordAccessoryClosure,
+	recordAccessoryReceipt,
+	recordIssuedAccessories,
+	resolveIssuedAccessories,
+} from "./accessory-handovers";
+import { handedBackAccessories, passedOnAccessories } from "./accessory-transfers";
 import {
 	authorizeCustodyConfirmation,
 	receiptProposer,
@@ -38,7 +51,10 @@ import {
 import {
 	type EquipmentAssignmentView,
 	type EquipmentChange,
+	type EquipmentCommandOutcome,
 	type EquipmentExceptionView,
+	type EquipmentHandoutIssued,
+	type EquipmentHandoutOutcome,
 	type EquipmentFilters,
 	type EquipmentHandoverView,
 	type EquipmentItemRead,
@@ -55,6 +71,7 @@ import {
 	effectiveHandover,
 } from "./corrections";
 import { effectiveEquipmentDeadline } from "./deadlines";
+import { equipmentHandoutPdfLanguage } from "./handout-contracts";
 import {
 	equipmentPickerColumns,
 	equipmentPickerPerson,
@@ -75,6 +92,7 @@ import {
 	exceptionRecovery,
 	isFullyReceived,
 	outstandingQuantity,
+	owesReturn,
 	receivableQuantity,
 	recoverableQuantity,
 	settlementColumns,
@@ -136,22 +154,50 @@ async function organizationCalendar(
 	};
 }
 
-/** The command boundary owns authorization, replay, chronology and all writes together. */
-export async function applyEquipmentChange(
+/**
+ * Invalid input. When every problem lies inside handout lines (#2174), the first such
+ * line is named so the draft can mark it; a problem with the command's own fields,
+ * or with the list of lines as a whole, names none.
+ */
+function invalidInput(
+	issues: readonly { path: readonly PropertyKey[] }[],
+): EquipmentOutcome | EquipmentHandoutOutcome {
+	const lines = issues.map(({ path }) =>
+		path[0] === "lines" && typeof path[1] === "number" ? path[1] : undefined,
+	);
+	if (!lines.length || lines.some((line) => line === undefined))
+		return { ok: false, reason: "invalid_input" };
+	return { ok: false, reason: "invalid_input", lineIndex: Math.min(...(lines as number[])) };
+}
+
+/**
+ * The command boundary owns authorization, replay, chronology and all writes together.
+ * `issue_handout` returns the handout's outcome; every other command its record's.
+ */
+export async function applyEquipmentChange<const Input>(
+	db: typeof database,
+	actor: EquipmentActor,
+	input: Input,
+): Promise<EquipmentCommandOutcome<Input>> {
+	return (await applyAnyEquipmentChange(db, actor, input)) as EquipmentCommandOutcome<Input>;
+}
+
+async function applyAnyEquipmentChange(
 	db: typeof database,
 	actor: EquipmentActor,
 	input: unknown,
-): Promise<EquipmentOutcome> {
+): Promise<EquipmentOutcome | EquipmentHandoutOutcome> {
 	const parsed = equipmentChangeSchema.safeParse(input);
-	if (!parsed.success) return { ok: false, reason: "invalid_input" };
+	if (!parsed.success) return invalidInput(parsed.error.issues);
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
 		.update(JSON.stringify({ actor: actor.userId, change }))
 		.digest("hex");
 	return db
-		.transaction(async (tx): Promise<EquipmentOutcome> => {
+		.transaction(async (tx): Promise<EquipmentOutcome | EquipmentHandoutOutcome> => {
 			// Route before locks, then confirm under them. Employee user identity must not drift.
 			const [target] =
+				change.kind === "issue_handout" ||
 				change.kind === "record_historical_individual" ||
 				change.kind === "record_historical_quantity" ||
 				change.kind === "register_historical_individual" ||
@@ -224,6 +270,7 @@ export async function applyEquipmentChange(
 					return { ok: false, reason: access.all ? "not_found" : "forbidden" };
 			} else {
 				const subjectId =
+					change.kind === "issue_handout" ||
 					change.kind === "record_historical_individual" ||
 					change.kind === "record_historical_quantity" ||
 					change.kind === "register_historical_individual" ||
@@ -276,6 +323,7 @@ export async function applyEquipmentChange(
 			if (
 				(change.kind === "correct_issue" ||
 					change.kind === "correct_receipt" ||
+					change.kind === "correct_accessory_receipt" ||
 					change.kind === "correct_exception" ||
 					change.kind === "correct_transfer") &&
 				!(await canCorrectEquipmentHistory(
@@ -295,12 +343,12 @@ export async function applyEquipmentChange(
 						eq(equipmentCommand.requestId, change.requestId),
 					),
 				);
-			if (
-				replay?.result &&
-				"employeeId" in change &&
-				!(await equipmentCoversAssignment(tx, actor, access, replay.result.id))
-			)
-				return { ok: false, reason: "forbidden" };
+			if (replay?.result && "employeeId" in change)
+				for (const id of "assignments" in replay.result
+					? replay.result.assignments.map((line) => line.assignmentId)
+					: [replay.result.id])
+					if (!(await equipmentCoversAssignment(tx, actor, access, id)))
+						return { ok: false, reason: "forbidden" };
 			if (replay)
 				return !replay.result
 					? { ok: false, reason: "history_removed" }
@@ -334,7 +382,9 @@ export async function applyEquipmentChange(
 				return outcome;
 			}
 			const outcome =
-				change.kind === "place_case_hold" || change.kind === "release_case_hold"
+				change.kind === "issue_handout"
+					? await issueEquipmentHandout(tx, actor, change, target, today, now)
+					: change.kind === "place_case_hold" || change.kind === "release_case_hold"
 					? await changeEquipmentCaseHold(tx, actor, change, now)
 					: change.kind === "correct_transfer"
 						? await correctEquipmentTransfer(
@@ -349,25 +399,16 @@ export async function applyEquipmentChange(
 								change.kind === "correct_receipt" ||
 								change.kind === "correct_exception"
 							? await correctEquipment(tx, actor, change, today, now, timezone)
-							: change.kind === "close_return"
+							: change.kind === "correct_accessory_receipt"
+								? await correctAccessoryReceipt(tx, actor, change, today, now, timezone)
+								: change.kind === "close_return"
 								? await closeEquipmentReturn(tx, actor, change, now)
-								: change.kind === "transfer_equipment"
-									? await transferEquipment(
-											tx,
-											actor,
-											change,
-											target,
-											today,
-											now,
-										)
-									: await performHandover(
-											tx,
-											actor,
-											change,
-											target,
-											today,
-											now,
-										);
+								: change.kind === "receive_accessories" ||
+										(change.kind === "receive_exception" && !change.exceptionId)
+									? await receiveOwedAccessories(tx, actor, change, today, now, timezone)
+									: change.kind === "transfer_equipment"
+										? await transferEquipment(tx, actor, change, target, today, now)
+										: await performHandover(tx, actor, change, target, today, now);
 			if (!outcome.ok) return outcome;
 			await tx.insert(equipmentCommand).values({
 				organizationId: actor.organizationId,
@@ -421,6 +462,8 @@ async function closeEquipmentReturn(
 		.from(equipmentAssignment)
 		.where(assignmentScope(actor.organizationId, change.assignmentId));
 	if (!assignment) return { ok: false, reason: "not_found" };
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId && change.accessories) return { ok: false, reason: "invalid_input" };
 	const [holder] = await tx
 		.select({ userId: employee.userId })
 		.from(employee)
@@ -437,34 +480,250 @@ async function closeEquipmentReturn(
 		return { ok: false, reason: "self_exception" };
 	if (assignment.revision !== change.expectedRevision)
 		return { ok: false, reason: "stale_revision" };
-	const settled = applyClosure(
-		assignmentSettlement(assignment),
+	const settled =
+		change.quantity === undefined
+			? undefined
+			: applyClosure(assignmentSettlement(assignment), change.outcome, change.quantity);
+	if (settled && !settled.ok) return settled;
+	// Owed accessories close like the item, line by line (#2171, ADR 0016).
+	const accessories = await prepareAccessoryClosure(
+		tx,
+		actor.organizationId,
+		assignment,
 		change.outcome,
-		change.quantity,
+		change.accessories ?? [],
 	);
-	if (!settled.ok) return settled;
-	await tx.insert(equipmentException).values({
-		organizationId: actor.organizationId,
-		assignmentId: assignment.id,
+	if (!accessories.ok) return accessories;
+	if (change.quantity !== undefined)
+		await tx.insert(equipmentException).values({
+			organizationId: actor.organizationId,
+			assignmentId: assignment.id,
+			kind: change.outcome,
+			quantity: change.quantity,
+			reason: change.reason,
+			actorId: actor.userId,
+			recordedAt: dateFromInstant(now),
+		});
+	await recordAccessoryClosure(tx, actor.organizationId, assignment.id, accessories, {
 		kind: change.outcome,
-		quantity: change.quantity,
 		reason: change.reason,
 		actorId: actor.userId,
-		recordedAt: dateFromInstant(now),
+		recordedAt: now,
 	});
 	const revision = assignment.revision + 1;
 	await tx
 		.update(equipmentAssignment)
-		.set({ ...settlementColumns(settled.settlement), revision })
+		.set({ ...(settled ? settlementColumns(settled.settlement) : {}), revision })
 		.where(assignmentScope(actor.organizationId, assignment.id));
 	const outcome = { ok: true, id: assignment.id, revision } as const;
 	return outcome;
 }
 
+/**
+ * Owed accessories received on their own (#2170, ADR 0016), usually after the item came
+ * back without them, or received against their loss or return waiver (#2171). Same rules
+ * as an item receipt: no self-receipt, current revision, a date neither in the future nor
+ * before the issue, at most what each line (or decision) can receive.
+ */
+async function receiveOwedAccessories(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	change: Extract<EquipmentChange, { kind: "receive_accessories" | "receive_exception" }>,
+	today: Temporal.PlainDate,
+	now: Temporal.Instant,
+	timezone: string,
+): Promise<EquipmentOutcome> {
+	const [assignment] = await tx
+		.select()
+		.from(equipmentAssignment)
+		.where(assignmentScope(actor.organizationId, change.assignmentId));
+	if (!assignment) return { ok: false, reason: "not_found" };
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId) return { ok: false, reason: "invalid_input" };
+	const [holder] = await tx
+		.select({ userId: employee.userId })
+		.from(employee)
+		.where(
+			and(
+				eq(employee.organizationId, actor.organizationId),
+				eq(employee.id, assignment.employeeId ?? "00000000-0000-0000-0000-000000000000"),
+			),
+		);
+	if (holder?.userId === actor.userId) return { ok: false, reason: "self_receipt" };
+	if (assignment.revision !== change.expectedRevision)
+		return { ok: false, reason: "stale_revision" };
+	const actualDate = parsePlainDate(change.actualDate);
+	if (Temporal.PlainDate.compare(actualDate, today) > 0)
+		return { ok: false, reason: "future_date" };
+	const [originalIssue] = await tx
+		.select()
+		.from(equipmentHandover)
+		.where(
+			and(
+				eq(equipmentHandover.organizationId, actor.organizationId),
+				eq(equipmentHandover.assignmentId, assignment.id),
+				eq(equipmentHandover.kind, "issue"),
+			),
+		);
+	const issue = originalIssue ? effectiveHandover(originalIssue) : undefined;
+	if (
+		!issue ||
+		(issue.actualDate !== null &&
+			Temporal.PlainDate.compare(actualDate, parsePlainDate(issue.actualDate)) < 0)
+	)
+		return { ok: false, reason: "conflicting_history" };
+	const accessories =
+		change.kind === "receive_accessories"
+			? await prepareAccessoryReceipt(tx, actor.organizationId, assignment, change.accessories)
+			: await prepareAccessoryRecovery(
+					tx,
+					actor.organizationId,
+					assignment,
+					change.accessories ?? [],
+					actualDate,
+					timezone,
+				);
+	if (!accessories.ok) return accessories;
+	await recordAccessoryReceipt(tx, actor.organizationId, assignment.id, accessories, {
+		handoverId: null,
+		actualDate: change.actualDate,
+		condition: change.condition,
+		notes: change.notes || null,
+		actorId: actor.userId,
+		recordedAt: now,
+	});
+	const revision = assignment.revision + 1;
+	await tx
+		.update(equipmentAssignment)
+		.set({ revision })
+		.where(assignmentScope(actor.organizationId, assignment.id));
+	return { ok: true, id: assignment.id, revision };
+}
+
+/** A refusal after writes began: thrown so the whole command's transaction rolls back. */
 class TransferRefusal extends Error {
-	constructor(readonly outcome: Extract<EquipmentOutcome, { ok: false }>) {
+	constructor(readonly outcome: Extract<EquipmentOutcome | EquipmentHandoutOutcome, { ok: false }>) {
 		super("Equipment transfer refused");
 	}
+}
+
+/** The handout a handover's issue joins, and the line's index on it (#2174). */
+type HandoutSlot = { id: string | null; position: number };
+
+/**
+ * Refusals of an issue that concern the employee or the whole handout rather than
+ * the line's equipment: the date, the employee and their employment, departure
+ * context, scope over the employee and the policy. A handout reports them without
+ * a line index. Marked by identity, so single commands return them unchanged.
+ */
+const handoutRefusals = new WeakSet<object>();
+function concernsHandout<const Refusal extends { ok: false }>(refusal: Refusal): Refusal {
+	handoutRefusals.add(refusal);
+	return refusal;
+}
+
+/**
+ * One equipment handout (#2174, spec #2165): every line is issued through the same
+ * handover path as its single issue command, under this command's locks, onto one
+ * handout. The first refused line rolls everything back and is named by its index.
+ */
+async function issueEquipmentHandout(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	change: Extract<EquipmentChange, { kind: "issue_handout" }>,
+	target: HandoverTarget,
+	today: Temporal.PlainDate,
+	now: Temporal.Instant,
+): Promise<EquipmentHandoutOutcome> {
+	const items = new Set<string>();
+	for (const [lineIndex, line] of change.lines.entries()) {
+		if (line.kind !== "individual") continue;
+		// UUIDs compare without regard to letter case, as PostgreSQL does.
+		const itemId = line.itemId.toLowerCase();
+		if (items.has(itemId)) return { ok: false, reason: "duplicate_item", lineIndex };
+		items.add(itemId);
+	}
+	const slot: HandoutSlot = { id: null, position: 0 };
+	// A type's first issue marks it used, which advances its revision; later lines of
+	// the same type were read from the same state as the first.
+	const typeRevisions = new Map<string, number>();
+	const assignments: EquipmentHandoutIssued["assignments"] = [];
+	for (const [lineIndex, line] of change.lines.entries()) {
+		slot.position = lineIndex;
+		const terms = {
+			requestId: change.requestId,
+			employeeId: change.employeeId,
+			actualDate: change.handoutDate,
+			condition: line.condition,
+			notes: line.notes,
+			returnRequired: line.returnRequired,
+			explicitDeadline: line.explicitDeadline,
+		};
+		let expectedRevision = line.kind === "individual" ? line.expectedRevision : line.expectedTypeRevision;
+		if (line.kind === "quantity") {
+			const typeKey = line.typeId.toLowerCase();
+			const expected = typeRevisions.get(typeKey);
+			if (expected === undefined) typeRevisions.set(typeKey, line.expectedTypeRevision);
+			else if (expected !== line.expectedTypeRevision)
+				throw new TransferRefusal({ ok: false, reason: "stale_revision", lineIndex });
+			else {
+				const [type] = await tx
+					.select({ revision: equipmentType.revision })
+					.from(equipmentType)
+					.where(
+						and(
+							eq(equipmentType.organizationId, actor.organizationId),
+							eq(equipmentType.id, line.typeId),
+						),
+					);
+				expectedRevision = type?.revision ?? expectedRevision;
+			}
+		}
+		let issued: EquipmentOutcome;
+		try {
+			issued = await performHandover(
+				tx,
+				actor,
+				line.kind === "individual"
+					? {
+							...terms,
+							kind: "issue_individual",
+							itemId: line.itemId,
+							expectedRevision,
+							accessories: line.accessories,
+						}
+					: {
+							...terms,
+							kind: "issue_quantity",
+							typeId: line.typeId,
+							quantity: line.quantity,
+							expectedRevision,
+						},
+				target,
+				today,
+				now,
+				slot,
+			);
+		} catch (error) {
+			if (error instanceof TransferRefusal)
+				throw new TransferRefusal({ ...error.outcome, lineIndex });
+			throw error;
+		}
+		if (!issued.ok)
+			throw new TransferRefusal(handoutRefusals.has(issued) ? issued : { ...issued, lineIndex });
+		assignments.push({ lineIndex, assignmentId: issued.id, revision: issued.revision });
+	}
+	if (!slot.id) throw new Error("Missing equipment handout");
+	await tx
+		.update(equipmentHandout)
+		.set({ lineCount: change.lines.length })
+		.where(
+			and(
+				eq(equipmentHandout.organizationId, actor.organizationId),
+				eq(equipmentHandout.id, slot.id),
+			),
+		);
+	return { ok: true, handoutId: slot.id, assignments };
 }
 
 /** No second public writer: both legs use the normal rules under one lock/replay boundary. */
@@ -521,16 +780,20 @@ async function transferEquipment(
 				eq(equipmentHandover.kind, "receipt"),
 			),
 		);
+	// Accessories go with individually identified items only (ADR 0016).
+	const { accessories: handedBack, ...receiptEvidence } = change.receipt;
+	const { accessories: passedOn, ...issueEvidence } = change.issue;
+	if (!source.itemId && (handedBack || passedOn)) return { ok: false, reason: "invalid_input" };
 	const receipt = await performHandover(
 		tx,
 		actor,
 		{
-			...change.receipt,
+			...receiptEvidence,
 			requestId: change.requestId,
 			expectedRevision: change.expectedRevision,
 			assignmentId: source.id,
 			...(source.itemId
-				? { kind: "receive_individual" }
+				? { kind: "receive_individual", accessories: handedBack }
 				: { kind: "receive_quantity", quantity: change.quantity }),
 		},
 		target,
@@ -539,7 +802,7 @@ async function transferEquipment(
 	);
 	if (!receipt.ok) throw new TransferRefusal(receipt);
 	const common = {
-		...change.issue,
+		...issueEvidence,
 		requestId: change.requestId,
 		employeeId: change.employeeId,
 	};
@@ -589,20 +852,31 @@ async function transferEquipment(
 	// The receipt just written has the transaction timestamp. Obtain its identity
 	// from this command rather than inferring linkage from equal handover dates.
 	const priorReceiptIds = new Set(priorReceipts.map((h) => h.id));
-	const receiptEvidence = sourceEvidence.find(
+	const transferReceipt = sourceEvidence.find(
 		(h) => !priorReceiptIds.has(h.id),
 	);
-	if (!issuedEvidence || !receiptEvidence)
+	if (!issuedEvidence || !transferReceipt)
 		throw new Error("Missing transfer evidence");
 	await tx.insert(equipmentTransfer).values({
 		organizationId: actor.organizationId,
-		receiptId: receiptEvidence.id,
+		receiptId: transferReceipt.id,
 		issueId: issuedEvidence.id,
 	});
+	// The new holder starts with what was handed back, or less (#2173).
+	const accessories = passedOnAccessories(
+		await handedBackAccessories(tx, actor.organizationId, transferReceipt.id),
+		passedOn,
+	);
+	if (!accessories.ok) throw new TransferRefusal(accessories);
+	await recordIssuedAccessories(tx, actor.organizationId, issued.id, accessories.lines);
 	return issued;
 }
 
-/** Transaction primitive shared by ordinary handovers and both transfer legs. */
+/**
+ * Transaction primitive shared by ordinary handovers, both transfer legs and every
+ * handout line. An issue opens its own one-line handout unless `handout` names the
+ * handout it joins; the first line of a handout opens it there.
+ */
 async function performHandover(
 	tx: EquipmentTransaction,
 	actor: EquipmentActor,
@@ -610,6 +884,7 @@ async function performHandover(
 	target: HandoverTarget,
 	today: Temporal.PlainDate,
 	now: Temporal.Instant,
+	handout?: HandoutSlot,
 ): Promise<EquipmentOutcome> {
 	const historical =
 		change.kind === "record_historical_individual" ||
@@ -627,7 +902,7 @@ async function performHandover(
 	const actualDate =
 		change.actualDate === null ? null : parsePlainDate(change.actualDate);
 	if (actualDate && Temporal.PlainDate.compare(actualDate, today) > 0)
-		return { ok: false, reason: "future_date" };
+		return concernsHandout({ ok: false, reason: "future_date" });
 	const recordedAt = dateFromInstant(now);
 	let result: { id: string; revision: number };
 	if (individual || quantityIssue || registration) {
@@ -656,14 +931,14 @@ async function performHandover(
 				),
 			);
 		if (!current || !target || current.userId !== target.userId)
-			return { ok: false, reason: "not_found" };
+			return concernsHandout({ ok: false, reason: "not_found" });
 		const employeeAccess = await resolveEmployeeOrganizationAccess(tx, {
 			organizationId: actor.organizationId,
 			userId: current.userId,
 			now,
 		});
 		if (!historical && (!current.current || !employeeAccess.allowed))
-			return { ok: false, reason: "employee_not_current" };
+			return concernsHandout({ ok: false, reason: "employee_not_current" });
 		const periods = await tx
 			.select()
 			.from(employeeEmploymentPeriod)
@@ -705,7 +980,7 @@ async function performHandover(
 				(periods.length > 0 && candidates.length === 0) ||
 				(change.employmentPeriodId && candidates.length === 0))
 		)
-			return { ok: false, reason: "conflicting_history" };
+			return concernsHandout({ ok: false, reason: "conflicting_history" });
 		const period = candidates[0];
 		let [item] = individual
 			? await tx
@@ -785,7 +1060,7 @@ async function performHandover(
 				? eligible[0]
 				: null
 			: eligible.find((c) => !c.deactivationId);
-		if (!ending) return { ok: false, reason: "conflicting_history" };
+		if (!ending) return concernsHandout({ ok: false, reason: "conflicting_history" });
 		if (
 			!(await equipmentCoversContext(
 				tx,
@@ -794,12 +1069,25 @@ async function performHandover(
 				ending,
 			))
 		)
-			return { ok: false, reason: "forbidden" };
+			return concernsHandout({ ok: false, reason: "forbidden" });
+		// Accessories go out with individually identified items only, from the item's list (ADR 0016).
+		const handedOver =
+			change.kind === "issue_individual" || change.kind === "register_and_issue_individual"
+				? change.accessories
+				: undefined;
+		if (item && handedOver && !resolveIssuedAccessories(item.accessories, handedOver).ok)
+			return { ok: false, reason: "accessory_mismatch" };
 		const prepared = await prepareEquipmentTypeForIssuance(tx, {
 			organizationId: actor.organizationId,
 			typeId,
 		});
-		if (!prepared.ok) return prepared;
+		if (!prepared.ok) return prepared.reason === "policy_required" ? concernsHandout(prepared) : prepared;
+		const accessories = resolveIssuedAccessories(
+			item ? item.accessories : registration ? prepared.accessoryDefaults : [],
+			handedOver,
+		);
+		// Preparing the type may already have written; roll back rather than return.
+		if (!accessories.ok) throw new TransferRefusal(accessories);
 		if (registration) {
 			[item] = await tx
 				.insert(equipmentItem)
@@ -808,6 +1096,7 @@ async function performHandover(
 					typeId,
 					identifier: change.identifier,
 					serialNumber: change.serialNumber || null,
+					accessories: prepared.accessoryDefaults,
 					createdBy: actor.userId,
 					updatedBy: actor.userId,
 					createdAt: recordedAt,
@@ -815,10 +1104,37 @@ async function performHandover(
 				})
 				.returning();
 		}
+		// Every issue, a single one included, is one handout: one employee, one date (#2168).
+		const handoutId =
+			handout?.id ??
+			(
+				await tx
+					.insert(equipmentHandout)
+					.values({
+						organizationId: actor.organizationId,
+						employeeId: change.employeeId,
+						employmentPeriodId: period?.id ?? null,
+						handoutDate: change.actualDate,
+						issuedBy: actor.userId,
+						createdAt: recordedAt,
+					})
+					.returning({ id: equipmentHandout.id })
+			)[0].id;
+		if (handout) handout.id = handoutId;
 		const [assignment] = await tx
 			.insert(equipmentAssignment)
 			.values({
 				organizationId: actor.organizationId,
+				handoutId,
+				handoutLine: {
+					...(handout ? { position: handout.position } : {}),
+					typeName: type.name,
+					identifier: item?.identifier ?? null,
+					serialNumber: item?.serialNumber ?? null,
+					returnRequired: change.returnRequired,
+					explicitDeadline: change.explicitDeadline ?? null,
+					departureDeadline: change.returnRequired ? (ending?.deadline ?? null) : null,
+				},
 				itemId: item?.id ?? null,
 				typeId,
 				quantity,
@@ -845,6 +1161,7 @@ async function performHandover(
 			actorId: actor.userId,
 			recordedAt,
 		});
+		await recordIssuedAccessories(tx, actor.organizationId, assignment.id, accessories.lines);
 		if (item)
 			await tx
 				.update(equipmentItem)
@@ -863,6 +1180,9 @@ async function performHandover(
 			.from(equipmentAssignment)
 			.where(assignmentScope(actor.organizationId, change.assignmentId));
 		if (!assignment) return { ok: false, reason: "not_found" };
+		// Quantity equipment has no accessories (ADR 0016).
+		if (change.kind === "receive_exception" && change.accessories && !assignment.itemId)
+			return { ok: false, reason: "invalid_input" };
 		if (
 			change.kind !== "receive_exception" &&
 			(change.kind === "receive_individual") !== (assignment.itemId !== null)
@@ -890,20 +1210,21 @@ async function performHandover(
 		const settlement = assignmentSettlement(assignment);
 		if (isFullyReceived(settlement))
 			return { ok: false, reason: "already_received" };
-		const quantity = change.kind === "receive_individual" ? 1 : change.quantity;
-		const [originalException] =
-			change.kind === "receive_exception"
-				? await tx
-						.select()
-						.from(equipmentException)
-						.where(
-							and(
-								eq(equipmentException.organizationId, actor.organizationId),
-								eq(equipmentException.assignmentId, assignment.id),
-								eq(equipmentException.id, change.exceptionId),
-							),
-						)
-				: [];
+		// Routing sends a receive_exception without an item decision to the accessory path.
+		const quantity = change.kind === "receive_individual" ? 1 : (change.quantity ?? 0);
+		const exceptionId = change.kind === "receive_exception" ? change.exceptionId : undefined;
+		const [originalException] = exceptionId
+			? await tx
+					.select()
+					.from(equipmentException)
+					.where(
+						and(
+							eq(equipmentException.organizationId, actor.organizationId),
+							eq(equipmentException.assignmentId, assignment.id),
+							eq(equipmentException.id, exceptionId),
+						),
+					)
+			: [];
 		const exception = originalException
 			? effectiveException(originalException)
 			: undefined;
@@ -955,17 +1276,47 @@ async function performHandover(
 			: [];
 		if (assignment.itemId && !item?.inCustody)
 			return { ok: false, reason: "item_unavailable" };
-		await tx.insert(equipmentHandover).values({
-			organizationId: actor.organizationId,
-			assignmentId: assignment.id,
-			kind: "receipt",
-			exceptionId: exception?.id ?? null,
-			quantity,
+		// Accessories received with the item; any not named stay owed (ADR 0016). A recovery
+		// of the item may bring accessories recovered against their own decisions (#2171).
+		const accessories =
+			change.kind === "receive_exception"
+				? await prepareAccessoryRecovery(
+						tx,
+						actor.organizationId,
+						assignment,
+						change.accessories ?? [],
+						parsePlainDate(change.actualDate),
+						(await organizationCalendar(tx, actor.organizationId)).timezone,
+					)
+				: await prepareAccessoryReceipt(
+						tx,
+						actor.organizationId,
+						assignment,
+						change.kind === "receive_individual" ? (change.accessories ?? []) : [],
+					);
+		if (!accessories.ok) return accessories;
+		const [receipt] = await tx
+			.insert(equipmentHandover)
+			.values({
+				organizationId: actor.organizationId,
+				assignmentId: assignment.id,
+				kind: "receipt",
+				exceptionId: exception?.id ?? null,
+				quantity,
+				actualDate: change.actualDate,
+				condition: change.condition,
+				notes: change.notes || null,
+				actorId: actor.userId,
+				recordedAt,
+			})
+			.returning({ id: equipmentHandover.id });
+		await recordAccessoryReceipt(tx, actor.organizationId, assignment.id, accessories, {
+			handoverId: receipt.id,
 			actualDate: change.actualDate,
 			condition: change.condition,
 			notes: change.notes || null,
 			actorId: actor.userId,
-			recordedAt,
+			recordedAt: now,
 		});
 		if (exception && settled.recovery)
 			await tx
@@ -1127,7 +1478,21 @@ export async function readEquipmentItem(
 		const view = await readEquipment(db, actor, { kind: "item", itemId });
 		const [item] = view.readinessItems;
 		if (!item) throw unreadable();
-		return { kind: "item", item, view };
+		const typeOptions =
+			item.typeFixed || item.archived
+				? []
+				: await db
+						.select({ id: equipmentType.id, name: equipmentType.name })
+						.from(equipmentType)
+						.where(
+							and(
+								eq(equipmentType.organizationId, actor.organizationId),
+								eq(equipmentType.trackingMode, "individual"),
+								sql`${equipmentType.archivedAt} is null`,
+							),
+						)
+						.orderBy(asc(equipmentType.name), asc(equipmentType.id));
+		return { kind: "item", item, view, typeOptions };
 	} catch (error) {
 		if (error instanceof HeldByReader)
 			return { kind: "holder", assignmentId: error.assignmentId };
@@ -1245,9 +1610,11 @@ export async function readEquipment(
 				current: employeeHasOrganizationAccess(calendar.now),
 				currentScope: equipmentSubjectScope(access, calendar.now, false),
 				deactivatedAt: employee.deactivatedAt,
+				locale: userSettings.locale,
 			})
 			.from(employee)
 			.innerJoin(user, eq(user.id, employee.userId))
+			.leftJoin(userSettings, eq(userSettings.userId, employee.userId))
 			.leftJoin(team, equipmentPickerTeamJoin)
 			.where(
 				and(
@@ -1261,6 +1628,10 @@ export async function readEquipment(
 				),
 			)
 			.orderBy(asc(user.name), asc(employee.id));
+		// The language a handout PDF is preselected in: the employee's own UI language.
+		const handoutLanguageOf = new Map(
+			employees.map((e) => [e.id, equipmentHandoutPdfLanguage(e.locale)]),
+		);
 		const employeeMap = new Map(
 			employees.map((e) => [
 				e.id,
@@ -1452,6 +1823,11 @@ export async function readEquipment(
 					employeeMap,
 				)
 			: new Map<string, NonNullable<EquipmentAssignmentView["transfers"]>>();
+		const accessoryRecords = await readAssignmentAccessories(
+			tx,
+			actor.organizationId,
+			rows.map((r) => r.assignment),
+		);
 		const filters = scope.kind === "overview" ? scope.filters : {};
 		const assignments: EquipmentAssignmentView[] = [];
 		for (const { assignment, item, type } of rows) {
@@ -1462,7 +1838,12 @@ export async function readEquipment(
 			// Exception closure settles the obligation without pretending physical receipt.
 			const settlement = assignmentSettlement(assignment);
 			const outstandingReturn = outstandingQuantity(settlement);
-			const outstanding = outstandingReturn > 0;
+			const accessoryLines = accessoryRecords.lines.get(assignment.id) ?? [];
+			// Owed accessories keep the assignment outstanding after the item is back (ADR 0016).
+			const outstanding = owesReturn(
+				settlement,
+				accessoryLines.map((line) => line.settlement),
+			);
 			const receivable = receivableQuantity(settlement);
 			const effectiveDeadline = effectiveEquipmentDeadline(
 				assignment.explicitDeadline,
@@ -1532,10 +1913,18 @@ export async function readEquipment(
 						);
 					if (peer) {
 						const h = effectiveHandover(peer.handover);
+						const peerAccessories = await readAssignmentAccessories(
+							tx,
+							actor.organizationId,
+							[peer.assignment],
+						);
 						correctionTransfers.push({
 							destinationAssignmentId: peer.assignment.id,
 							expectedDestinationRevision: peer.assignment.revision,
 							receiptId: link.receiptId,
+							accessories: (
+								peerAccessories.lines.get(peer.assignment.id) ?? []
+							).map((line) => line.view),
 							issue: {
 								id: h.id,
 								exceptionId: h.exceptionId,
@@ -1555,6 +1944,7 @@ export async function readEquipment(
 			assignments.push({
 				retention: equipmentRetentionStatus(
 					assignment,
+					accessoryLines.map((line) => line.settlement),
 					calendar.retentionMonths,
 					timezone,
 					calendar.now,
@@ -1594,11 +1984,22 @@ export async function readEquipment(
 							staffView && holder.userId !== actor.userId && recoverable > 0,
 					};
 				}),
-				canCloseException:
+				accessories: accessoryLines.map((line) => line.view),
+				accessoryReceipts: accessoryRecords.receipts.get(assignment.id) ?? [],
+				accessoryExceptions: (accessoryRecords.exceptions.get(assignment.id) ?? []).map(
+					(decision) => ({
+						...decision,
+						canReceive:
+							staffView && holder.userId !== actor.userId && decision.receivableQuantity > 0,
+					}),
+				),
+				canReceiveAccessories:
 					staffView &&
-					access.canAdminister &&
-					outstanding &&
-					holder.userId !== actor.userId,
+					holder.userId !== actor.userId &&
+					accessoryLines.some((line) => line.view.receivableQuantity > 0),
+				// Closing covers the item or quantity and owed accessories (#2171).
+				canCloseException:
+					staffView && access.canAdminister && outstanding && holder.userId !== actor.userId,
 				id: assignment.id,
 				itemId: item?.id ?? null,
 				trackingMode: type.trackingMode,
@@ -1622,6 +2023,8 @@ export async function readEquipment(
 				employmentPeriodId: assignment.employmentPeriodId,
 				departureId: assignment.departureId,
 				deactivationId: assignment.deactivationId,
+				handoutId: assignment.handoutId,
+				handoutLanguage: handoutLanguageOf.get(holder.id) ?? "en",
 				outstanding,
 				overdue,
 				held: !isFullyReceived(settlement),
@@ -1664,6 +2067,7 @@ export async function readEquipment(
 							typeName: equipmentType.name,
 							defaultReturnRequired: equipmentType.defaultReturnRequired,
 							revision: equipmentItem.revision,
+							accessories: equipmentItem.accessories,
 						})
 						.from(equipmentItem)
 						.innerJoin(
@@ -1816,6 +2220,7 @@ export async function readEquipment(
 								id: equipmentType.id,
 								name: equipmentType.name,
 								defaultReturnRequired: equipmentType.defaultReturnRequired,
+								accessories: equipmentType.accessoryDefaults,
 							})
 							.from(equipmentType)
 							.where(

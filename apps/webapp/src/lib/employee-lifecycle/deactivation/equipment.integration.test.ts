@@ -222,6 +222,75 @@ it("previews outstanding equipment on the organization-local deactivation day an
 	);
 });
 
+it("previews accessories still owed after the item came back and keeps them owed after deactivation (#2172)", async () => {
+	const target = await fixture.seedEmployee();
+	const type = await setup({
+		kind: "create_type",
+		name: "Console",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Controller", quantity: 2 }],
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: type.id,
+		identifier: `CON-${randomUUID().slice(0, 8)}`,
+	});
+	const issued = await actions.changeEquipment({
+		kind: "issue_individual",
+		requestId: randomUUID(),
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: target.employeeId,
+		actualDate: "2026-10-20",
+		condition: "good",
+		returnRequired: true,
+		accessories: [{ name: "Controller", quantity: 2 }],
+	});
+	if (!issued.success || !issued.data.ok) throw new Error(JSON.stringify(issued));
+	const [held] = await equipment(target.employeeId);
+	expect(
+		await actions.changeEquipment({
+			kind: "receive_individual",
+			requestId: randomUUID(),
+			assignmentId: issued.data.id,
+			expectedRevision: held.revision,
+			actualDate: "2026-10-20",
+			condition: "good",
+		}),
+	).toMatchObject({ success: true, data: { ok: true } });
+	expect(await preview(target.employeeId)).toMatchObject({
+		success: true,
+		data: {
+			employmentEnding: {
+				equipment: {
+					returns: [
+						{
+							assignmentId: issued.data.id,
+							outstandingQuantity: 0,
+							accessories: [{ name: "Controller", outstandingQuantity: 2 }],
+							effectiveDeadline: "2026-10-20",
+						},
+					],
+				},
+			},
+		},
+	});
+	expect(await deactivate(target.employeeId)).toMatchObject({ success: true });
+	expect(await equipment(target.employeeId)).toEqual([
+		expect.objectContaining({
+			id: issued.data.id,
+			outstanding: true,
+			effectiveDeadline: "2026-10-20",
+		}),
+	]);
+});
+
 it("reactivation and later schedules preserve old deadlines and deactivation lineage while old retries leave fresh equipment alone", async () => {
 	const target = await fixture.seedEmployee();
 	const old = await issue(target.employeeId);

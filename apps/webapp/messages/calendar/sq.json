@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Keni {count} ditë të bartura. Ato skadojnë më {date}.",
       "carryoverFrom": "Të bartura nga {year}",
       "daysRemaining": "Ditë të mbetura",
+      "earningYearExpired": "Nga {year}: ka skaduar më {date}",
+      "earningYearExpiring": "{count, plural, one {Nga {year}: edhe # ditë, e disponueshme deri më {date}} other {Nga {year}: edhe # ditë, të disponueshme deri më {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Nga {year}: edhe # ditë, e mbajtur ndërsa punëdhënësi juaj rishikon rregullat e pushimit} other {Nga {year}: edhe # ditë, të mbajtura ndërsa punëdhënësi juaj rishikon rregullat e pushimit}}",
+      "earningYearProtected": "{count, plural, other {Nga {year}: edhe # ditë, pa një datë të caktuar skadimi} }",
+      "earningYearUnderReview": "{count, plural, one {Nga {year}: edhe # ditë, e mbajtur ndërsa punëdhënësi juaj rishikon një kërkesë të vendosur pas afatit të saj} other {Nga {year}: edhe # ditë, të mbajtura ndërsa punëdhënësi juaj rishikon një kërkesë të vendosur pas afatit të saj}}",
       "outOfTotalDays": "nga {totalDays} ditë gjithsej",
       "pending": "Në pritje",
       "title": "Bilanci i pushimeve {year}",
@@ -176,6 +181,18 @@
       "startTime": "Ora e fillimit",
       "submitRequest": "Dërgo kërkesën",
       "title": "Kërko mungesë"
+    },
+    "leaveNotices": {
+      "acknowledge": "Konfirmo",
+      "acknowledged": "Konfirmuar më {date}",
+      "acknowledgedToast": "Njoftimi u konfirmua",
+      "acknowledgeFailed": "Dështoi konfirmimi i njoftimit",
+      "alreadyAcknowledged": "Ky njoftim është konfirmuar tashmë.",
+      "deadline": "Merre deri më {deadline}",
+      "delivered": "Dorëzuar më {date}",
+      "description": "Punëdhënësi juaj ju kërkoi t'i merrni këto ditë para se të skadojnë. Konfirmimi i njoftimit është opsional.",
+      "showText": "Shfaq njoftimin",
+      "title": "Njoftime për pushimet tuaja të mbetura"
     },
     "period": {
       "am": "AM",

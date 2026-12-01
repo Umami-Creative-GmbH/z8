@@ -150,6 +150,86 @@ export function EquipmentHistory({
 									)}
 						</TimelineItem>
 					);
+				if (entry.kind === "accessory_exception") {
+					const { exception } = entry;
+					const title =
+						exception.kind === "lost"
+							? t("settings.equipment.accessories.lostTitle", "{name} lost", {
+									name: exception.name,
+								})
+							: t("settings.equipment.accessories.waivedTitle", "{name} return waived", {
+									name: exception.name,
+								});
+					return (
+						<TimelineItem
+							key={entry.key}
+							title={`${title} · ${t("settings.equipment.handover.quantity", "Quantity")}: ${exception.quantity.toLocaleString(locale)}`}
+							time={dates.date(entry.date)}
+							dateTime={entry.date}
+						>
+							<p className="whitespace-pre-wrap text-foreground">{exception.reason}</p>
+							<p className="tabular-nums">
+								{exception.kind === "lost"
+									? t("settings.equipment.exception.recoveredQuantity", "Recovered quantity")
+									: t(
+											"settings.equipment.exception.waivedReceivedQuantity",
+											"Physically received after waiver",
+										)}
+								: {exception.receivedQuantity.toLocaleString(locale)}
+							</p>
+							<p>{recorded(exception.actorName, exception.recordedAt)}</p>
+							{exception.canReceive && onReceiveException ? (
+								<ExceptionReceiptButton
+									exception={exception}
+									size="sm"
+									className="mt-2"
+									disabled={pending}
+									onClick={() => onReceiveException(exception.id)}
+								/>
+							) : null}
+						</TimelineItem>
+					);
+				}
+				if (entry.kind === "accessory_receipt") {
+					const { receipt, exception } = entry;
+					return (
+						<TimelineItem
+							key={entry.key}
+							title={
+								<span className="inline-flex flex-wrap items-center gap-2">
+									{exception?.kind === "lost"
+										? t("settings.equipment.accessories.recoveryTitle", "Accessory recovered")
+										: exception
+											? t(
+													"settings.equipment.accessories.waivedReceiptTitle",
+													"Accessory received after waiver",
+												)
+											: t(
+													"settings.equipment.accessories.laterReceiptTitle",
+													"Accessories received",
+												)}
+									{entry.amended ? <AmendedBadge /> : null}
+								</span>
+							}
+							time={dates.date(entry.date)}
+							dateTime={entry.date}
+						>
+							<p className="tabular-nums">
+								{`${receipt.name} × ${receipt.quantity.toLocaleString(locale)} · ${conditionLabel(receipt.condition, t)}`}
+							</p>
+							{exception ? (
+								<p>
+									{t("settings.equipment.exception.linkedDecision", "Linked decision")}:{" "}
+									{exception.reason}
+								</p>
+							) : null}
+							{receipt.notes ? (
+								<p className="whitespace-pre-wrap text-foreground">{receipt.notes}</p>
+							) : null}
+							<p>{recorded(receipt.actorName, receipt.recordedAt)}</p>
+						</TimelineItem>
+					);
+				}
 				if (entry.kind === "exception") {
 					const { exception } = entry;
 					return (
@@ -225,6 +305,19 @@ export function EquipmentHistory({
 							{handover.quantity.toLocaleString(locale)} ·{" "}
 							{conditionLabel(handover.condition, t)}
 						</p>
+						{entry.accessories.length ? (
+							<p className="tabular-nums">
+								{t(
+									"settings.equipment.accessories.receivedWithItem",
+									"Accessories received: {lines}",
+									{
+										lines: entry.accessories
+											.map((line) => `${line.name} × ${line.quantity.toLocaleString(locale)}`)
+											.join(", "),
+									},
+								)}
+							</p>
+						) : null}
 						{entry.transfer ? (
 							<p>
 								{entry.transfer.direction === "in"

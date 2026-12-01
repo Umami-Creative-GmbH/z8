@@ -594,30 +594,68 @@ function EquipmentSection({ plan, locale }: { plan: DeactivationPreview; locale:
 			<ItemList>
 				{returns.map((item) => (
 					<li key={item.assignmentId} className="break-words">
-						{item.effectiveDeadline
-							? t(
-									"settings.employees.lifecycle.deactivationPreview.equipmentDue",
-									"{identifier} ({type}): {count} outstanding, due {date}",
+						{item.outstandingQuantity === 0
+							? item.effectiveDeadline
+								? t(
+										"settings.employees.lifecycle.deactivationPreview.equipmentAccessoriesDue",
+										"{identifier} ({type}): accessories outstanding, due {date}",
+										{
+											identifier: item.identifier,
+											type: item.typeName,
+											date: formatPlainDate(
+												parsePlainDate(item.effectiveDeadline),
+												locale,
+												"dateMedium",
+											),
+										},
+									)
+								: t(
+										"settings.employees.lifecycle.deactivationPreview.equipmentAccessoriesUndated",
+										"{identifier} ({type}): accessories outstanding, no recorded deadline",
+										{ identifier: item.identifier, type: item.typeName },
+									)
+							: item.effectiveDeadline
+								? t(
+										"settings.employees.lifecycle.deactivationPreview.equipmentDue",
+										"{identifier} ({type}): {count} outstanding, due {date}",
+										{
+											identifier: item.identifier,
+											type: item.typeName,
+											count: item.outstandingQuantity,
+											date: formatPlainDate(
+												parsePlainDate(item.effectiveDeadline),
+												locale,
+												"dateMedium",
+											),
+										},
+									)
+								: t(
+										"settings.employees.lifecycle.deactivationPreview.equipmentUndated",
+										"{identifier} ({type}): {count} outstanding, no recorded deadline",
+										{
+											identifier: item.identifier,
+											type: item.typeName,
+											count: item.outstandingQuantity,
+										},
+									)}
+						{item.accessories.length ? (
+							<span className="block text-muted-foreground">
+								{t(
+									"settings.equipment.departure.accessories",
+									"Accessories outstanding: {accessories}",
 									{
-										identifier: item.identifier,
-										type: item.typeName,
-										count: item.outstandingQuantity,
-										date: formatPlainDate(
-											parsePlainDate(item.effectiveDeadline),
-											locale,
-											"dateMedium",
-										),
-									},
-								)
-							: t(
-									"settings.employees.lifecycle.deactivationPreview.equipmentUndated",
-									"{identifier} ({type}): {count} outstanding, no recorded deadline",
-									{
-										identifier: item.identifier,
-										type: item.typeName,
-										count: item.outstandingQuantity,
+										accessories: item.accessories
+											.map((accessory) =>
+												t("settings.equipment.accessories.line", "{name} × {quantity}", {
+													name: accessory.name,
+													quantity: accessory.outstandingQuantity,
+												}),
+											)
+											.join(", "),
 									},
 								)}
+							</span>
+						) : null}
 					</li>
 				))}
 			</ItemList>

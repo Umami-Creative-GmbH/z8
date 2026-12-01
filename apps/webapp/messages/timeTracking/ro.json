@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Încălcare a conformității",
-      "warning": "Notificare de conformitate"
+      "warning": "Notificare de conformitate",
+      "workRestrictionLimit": "Această activitate intră în conflict cu o restricție de muncă: {limit}."
     },
     "correction": {
       "clockIn": "Intrare",

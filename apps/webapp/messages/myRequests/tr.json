@@ -96,6 +96,16 @@
         "untitledReceipt": "Başlıksız fiş",
         "untitledTrip": "Başlıksız seyahat"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Banka hesabı değişiklik talebi",
+        "childAddTitle": "Çocuk ekleme talebi",
+        "childCorrectTitle": "Çocuk bilgisi düzeltme talebi",
+        "childRemoveTitle": "Çocuk silme talebi",
+        "childSubtitle": "Çocuklar",
+        "healthInsuranceTitle": "Sağlık sigortası değişikliği talebi",
+        "homeAddressTitle": "Ev adresi değişikliği talebi",
+        "subtitle": "{date} tarihinden itibaren"
+      },
       "timeCorrection": {
         "subtitle": "Zaman girişi için düzeltme",
         "title": "Zaman düzeltme isteği"
@@ -108,6 +118,7 @@
       "complianceException": "Uyumluluk istisnaları yüklenemedi.",
       "earlierClaim": "Önceki talepler yüklenemedi.",
       "expenseReport": "Masraf raporları yüklenemedi.",
+      "personalDetails": "Kişisel bilgi talepleri yüklenemedi.",
       "timeCorrection": "Zaman düzeltme istekleri yüklenemedi.",
       "title": "Bazı istekler yüklenemedi."
     },
@@ -117,7 +128,8 @@
       "expired": "Süresi doldu",
       "inReview": "İnceleniyor",
       "rejected": "Reddedildi",
-      "returned": "İade edildi"
+      "returned": "İade edildi",
+      "withdrawn": "Geri çekildi"
     },
     "summary": {
       "ariaLabel": "İstek özeti",
@@ -132,6 +144,7 @@
       "complianceException": "Uyumluluk istisnası",
       "earlierClaim": "Önceki talep",
       "expenseReport": "Masraf raporu",
+      "personalDetails": "Kişisel bilgiler",
       "timeCorrection": "Zaman düzeltme"
     },
     "unavailableTitle": "İstekler kullanılamıyor"

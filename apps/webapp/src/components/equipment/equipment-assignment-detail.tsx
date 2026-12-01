@@ -4,6 +4,7 @@ import {
 	IconChevronDown,
 	IconCircleX,
 	IconPackageImport,
+	IconPlugConnected,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
@@ -22,9 +23,11 @@ import type {
 	EquipmentCorrectionView,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
+import { AssignmentAccessories } from "./equipment-assignment-accessories";
 import { conditionLabel } from "./equipment-copy";
 import { CorrectionHistory, CorrectionMenu } from "./equipment-corrections";
 import { EquipmentExceptionTotals } from "./equipment-exceptions";
+import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { EquipmentHistory } from "./equipment-history";
 import {
@@ -150,9 +153,10 @@ function AssignmentFacts({
 						)}
 					</Fact>
 				</dl>
+				<AssignmentAccessories assignment={assignment} timezone={timezone} />
 				<EquipmentExceptionTotals assignment={assignment} />
 				{assignment.trackingMode === "individual" &&
-				assignment.receipt?.condition === "damaged" ? (
+					assignment.receipt?.condition === "damaged" ? (
 					<p className="text-sm text-muted-foreground">
 						{t(
 							"settings.equipment.custody.damageHelp",
@@ -189,6 +193,16 @@ function AssignmentActions({
 				>
 					<IconPackageImport className="size-4" aria-hidden="true" />
 					{t("settings.equipment.handover.receive", "Record receipt")}
+				</Button>
+			) : null}
+			{assignment.canReceiveAccessories ? (
+				<Button
+					variant={assignment.canReceive ? "outline" : "default"}
+					disabled={pending}
+					onClick={() => open({ kind: "accessory_receipt", assignmentId: assignment.id })}
+				>
+					<IconPlugConnected className="size-4" aria-hidden="true" />
+					{t("settings.equipment.accessories.receiveTitle", "Receive accessories")}
 				</Button>
 			) : null}
 			{assignment.canCloseException ? (
@@ -362,6 +376,12 @@ export function EquipmentAssignmentDetail({
 								})
 							}
 						/>
+						{assignment.handoutId ? (
+							<PrintHandoutButton
+								handoutId={assignment.handoutId}
+								defaultLanguage={assignment.handoutLanguage}
+							/>
+						) : null}
 					</AssignmentActions>
 					<Card className="gap-4">
 						<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">

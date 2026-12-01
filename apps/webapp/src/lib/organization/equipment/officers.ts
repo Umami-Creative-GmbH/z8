@@ -122,7 +122,7 @@ export async function applyEquipmentOfficerChange(
 				),
 			);
 		if (replay)
-			return replay.result && replay.fingerprint === fingerprint
+			return replay.result && replay.fingerprint === fingerprint && "id" in replay.result
 				? replay.result
 				: { ok: false, reason: "request_conflict" };
 		const [existing] = await tx

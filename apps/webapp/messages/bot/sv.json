@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Du kan även ta emot förfrågningar om godkännande och dagliga sammanfattningar direkt i {platform}.",
+        "manageLinks": "Hantera dina chattlänkar och aviseringsinställningar i Z8 under Inställningar → Aviseringar.",
         "title": "Z8 Bot-kommandon"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Detta Discord-konto är redan kopplat till ett Z8-konto i denna organisation.",
       "linkAlreadyLinkedSlack": "Detta Slack-konto är redan kopplat till ett Z8-konto i denna arbetsyta.",
       "linkExpired": "Denna länkningskod har gått ut. Skapa en ny i dina Z8-inställningar.",
+      "linkIneligible": "Ditt Z8-konto är inte behörigt att länkas i den här organisationen. Kontakta din administratör.",
       "linkInvalid": "Ogiltig länkningskod. Kontrollera koden och försök igen.",
+      "linkRateLimited": "För många länkningsförsök. Vänta några minuter och generera en ny kod under Inställningar → Aviseringar.",
       "linkSuccess": "Ditt Telegram-konto har länkats till Z8! Skriv /help för att se tillgängliga kommandon.",
       "linkSuccessDiscord": "Ditt Discord-konto har kopplats till Z8! Du kan nu använda snedstreckskommandon som `/clockedin` och `/pending`.",
       "linkSuccessSlack": "Ditt Slack-konto har kopplats till Z8! Använd `/z8 help` för att se tillgängliga kommandon.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Ditt Slack-konto är inte kopplat till Z8. Gå till Inställningar > Integreringar > Slack i din Z8-instrumentpanel för att generera en kopplingskod, använd sedan: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Ditt Slack-konto är inte kopplat till Z8. Gå till Inställningar > Integreringar > Slack i din Z8-instrumentpanel för att generera en kopplingskod, skicka sedan: link YOUR_CODE",
       "notLinkedTeams": "Jag kunde inte hitta ditt Z8-konto. Kontrollera att din e-postadress för Teams matchar e-postadressen för ditt Z8-konto.",
+      "notLinkedTeamsLinkCode": "Ditt Microsoft Teams-konto är inte länkat till Z8 ännu. Öppna Inställningar → Aviseringar i Z8 för att generera en länkkod, och skicka sedan 'link <CODE>' här.",
       "noUser": "Det gick inte att identifiera ditt användarkonto.",
       "replyUndelivered": "Ditt kommando behandlades, men svaret kunde inte visas. Kontrollera din status innan du försöker igen.",
+      "retiringTeamsNotice": "Denna äldre Z8 Teams-app kommer att tas ur bruk. Befintliga godkännandekort kan fortfarande hanteras här, medan nya kommandon och aviseringar använder din organisations aktiva Z8 Teams-app.",
       "setupBody": "Din organisation måste anslutas till Z8. Klicka nedan för att påbörja konfigurationen.",
       "setupButton": "Slutför konfiguration",
       "setupNote": "Endast organisationsadministratörer kan slutföra denna konfiguration.",

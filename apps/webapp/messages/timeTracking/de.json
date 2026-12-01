@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Compliance-Verstoß",
-      "warning": "Compliance-Hinweis"
+      "warning": "Compliance-Hinweis",
+      "workRestrictionLimit": "Diese Arbeitszeit steht im Konflikt mit einer Arbeitszeitbeschränkung: {limit}."
     },
     "correction": {
       "clockIn": "Einstempeln",

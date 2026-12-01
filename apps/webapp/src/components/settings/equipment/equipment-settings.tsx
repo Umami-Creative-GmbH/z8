@@ -2,6 +2,8 @@
 
 import { useTranslate } from "@tolgee/react";
 import { useId, useState } from "react";
+import { EquipmentAccessoriesPanel } from "@/components/equipment/equipment-accessories";
+import { EquipmentItemEditPanel } from "@/components/equipment/equipment-item-edit";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import type { EquipmentSetupView } from "@/lib/organization/equipment/contracts";
@@ -33,6 +35,12 @@ export function EquipmentSettings({
 	const [archiveTarget, setArchiveTarget] =
 		useState<EquipmentArchiveTarget | null>(null);
 	const [showArchived, setShowArchived] = useState(false);
+	const [editItemId, setEditItemId] = useState<string | null>(null);
+	const [accessoriesTypeId, setAccessoriesTypeId] = useState<string | null>(null);
+	const accessoriesType =
+		data.types.find((type) => type.id === accessoriesTypeId && !type.archived) ?? null;
+	const editItem = data.items.find((item) => item.id === editItemId && !item.archived) ?? null;
+	const typeName = (id: string) => data.types.find((type) => type.id === id)?.name ?? "";
 	const archivedSwitchId = useId();
 
 	function openPanel(next: EquipmentSetupPanel) {
@@ -77,7 +85,31 @@ export function EquipmentSettings({
 				onAdd={() => openPanel({ kind: "type" })}
 				onEdit={(type) => void editType(type.id)}
 				onPhoto={(type) => setPhotoTypeId(type.id)}
+				onAccessories={(type) => setAccessoriesTypeId(type.id)}
 				onArchive={setArchiveTarget}
+			/>
+			<EquipmentAccessoriesPanel
+				title={t("settings.equipment.accessories.typeTitle", "Default accessories")}
+				description={t(
+					"settings.equipment.accessories.typeDescription",
+					"New items of this type start with these accessories. Existing items keep their own lists.",
+				)}
+				accessories={accessoriesType?.accessories ?? null}
+				revisionKey={accessoriesType ? `${accessoriesType.id}:${accessoriesType.revision}` : "none"}
+				open={accessoriesType !== null}
+				onOpenChange={(open) => {
+					if (!open) setAccessoriesTypeId(null);
+				}}
+				save={async (accessories, requestId) =>
+					accessoriesType !== null &&
+					(await submit({
+						kind: "set_type_accessories",
+						requestId,
+						id: accessoriesType.id,
+						expectedRevision: accessoriesType.revision,
+						accessories,
+					})) !== false
+				}
 			/>
 			{/* Keyed by type so one type's upload results never show for another. */}
 			<EquipmentTypePhotoDialog
@@ -92,7 +124,17 @@ export function EquipmentSettings({
 				visibleItems={items}
 				pending={pending}
 				onRegister={() => openPanel({ kind: "item" })}
+				onEditDetails={(item) => setEditItemId(item.id)}
 				onArchive={setArchiveTarget}
+			/>
+			<EquipmentItemEditPanel
+				item={editItem ? { ...editItem, typeName: typeName(editItem.typeId) } : null}
+				types={data.selectableTypes.filter((type) => type.trackingMode === "individual")}
+				open={editItem !== null}
+				onOpenChange={(open) => {
+					if (!open) setEditItemId(null);
+				}}
+				onSaved={reload}
 			/>
 
 			<EquipmentSetupPanels

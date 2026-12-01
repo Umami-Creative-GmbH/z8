@@ -115,6 +115,7 @@ describe("DeactivationPreviewDialog", () => {
 								identifier: "L-01",
 								typeName: "Laptop",
 								outstandingQuantity: 2,
+								accessories: [],
 								explicitDeadline: "2026-10-20",
 								effectiveDeadline: "2026-10-20",
 							},
@@ -133,6 +134,37 @@ describe("DeactivationPreviewDialog", () => {
 		expect(screen.getByText("Equipment officer")).toBeTruthy();
 		await user.click(screen.getByRole("button", { name: "Deactivate" }));
 		expect(props.onConfirm).toHaveBeenCalledWith({});
+	});
+
+	it("lists accessories still owed after the item came back (#2172)", () => {
+		renderDialog({
+			plan: emptyPlan({
+				employmentEnding: emptyEmploymentEndingPlan({
+					equipment: {
+						returns: [
+							{
+								assignmentId: "assignment",
+								identifier: "CON-01",
+								typeName: "Console",
+								outstandingQuantity: 0,
+								accessories: [
+									{ name: "Controller", outstandingQuantity: 2 },
+									{ name: "Charger", outstandingQuantity: 1 },
+								],
+								explicitDeadline: null,
+								effectiveDeadline: "2026-10-20",
+							},
+						],
+						officerGrantHolderIds: [],
+					},
+				}),
+			}),
+		});
+		const section = within(screen.getByRole("region", { name: "Outstanding equipment returns" }));
+		const line = section.getByText(/CON-01/).closest("li")?.textContent ?? "";
+		expect(line).not.toContain("0 outstanding");
+		expect(line).toContain("Oct 20, 2026");
+		expect(line).toContain("Accessories outstanding: Controller × 2, Charger × 1");
 	});
 
 	it("confirms with the replacement manager picked for each report left without one", async () => {

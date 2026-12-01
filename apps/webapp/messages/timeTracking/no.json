@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Regelverksbrudd",
-      "warning": "Samsvarsvarsel"
+      "warning": "Samsvarsvarsel",
+      "workRestrictionLimit": "Dette arbeidet er i konflikt med en arbeidsbegrensning: {limit}."
     },
     "correction": {
       "clockIn": "Stemple inn",

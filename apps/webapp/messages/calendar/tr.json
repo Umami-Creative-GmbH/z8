@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Devreden {count} gününüz var. Süreleri {date} tarihinde doluyor.",
       "carryoverFrom": "{year} yılından devreden",
       "daysRemaining": "Kalan Günler",
+      "earningYearExpired": "{year} yılından: {date} tarihinde süresi doldu",
+      "earningYearExpiring": "{count, plural, other {{year} yılından: # gün kaldı, {date} tarihine kadar kullanılabilir} }",
+      "earningYearOutstanding": "{count, plural, other {{year} yılından: # gün kaldı, işvereniniz izin kurallarını incelerken tutuluyor} }",
+      "earningYearProtected": "{count, plural, other {{year} yılından: # gün kaldı, belirlenmiş bir son geçerlilik tarihi yok} }",
+      "earningYearUnderReview": "{count, plural, other {{year} yılından: # gün kaldı, işvereniniz süresi geçtikten sonra karara bağlanan bir talebi incelerken tutuluyor} }",
       "outOfTotalDays": "toplam {totalDays} gün içinden",
       "pending": "Beklemede",
       "title": "Tatil Bakiyesi {year}",
@@ -176,6 +181,18 @@
       "startTime": "Başlangıç saati",
       "submitRequest": "Talep Gönder",
       "title": "İzin İste"
+    },
+    "leaveNotices": {
+      "acknowledge": "Onayla",
+      "acknowledged": "{date} tarihinde onaylandı",
+      "acknowledgedToast": "Bildirim onaylandı",
+      "acknowledgeFailed": "Bildirim onaylanamadı",
+      "alreadyAcknowledged": "Bu bildirim zaten onaylandı.",
+      "deadline": "{deadline} tarihine kadar kullanın",
+      "delivered": "{date} tarihinde iletildi",
+      "description": "İşvereniniz bu günleri süreleri dolmadan önce kullanmanızı istedi. Bildirimi onaylamak isteğe bağlıdır.",
+      "showText": "Bildirimi göster",
+      "title": "Kalan izinlerinizle ilgili bildirimler"
     },
     "period": {
       "am": "ÖÖ",

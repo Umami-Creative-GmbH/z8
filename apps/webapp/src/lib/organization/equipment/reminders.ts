@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, getTableName, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, getTableName, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { member, organization, user } from "@/db/auth-schema";
 import {
@@ -9,6 +9,7 @@ import {
 } from "@/db/schema";
 import {
 	equipmentAssignment,
+	equipmentItem,
 	equipmentOfficerGrant,
 } from "@/db/schema/equipment";
 import { equipmentReminderDelivery } from "@/db/schema/equipment-reminders";
@@ -38,8 +39,9 @@ import {
 	equipmentWorkerAccess,
 	lockEquipmentContext,
 } from "./access";
+import { owedAccessoryText, readOwedAccessories } from "./accessory-handovers";
 import { effectiveEquipmentDeadline } from "./deadlines";
-import { assignmentSettlement, outstandingQuantity, outstandingSql } from "./settlement";
+import { assignmentSettlement, outstandingQuantity, owesReturnSql } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
 
 type Delivery = typeof equipmentReminderDelivery.$inferSelect;
@@ -59,6 +61,7 @@ async function readOccasion(
 	const [row] = await tx
 		.select({
 			assignment: equipmentAssignment,
+			identifier: equipmentItem.identifier,
 			timezone: organization.timezone,
 			subject: {
 				id: employee.id,
@@ -75,6 +78,13 @@ async function readOccasion(
 		)
 		.innerJoin(employee, assignmentEmployee)
 		.innerJoin(user, eq(user.id, employee.userId))
+		.leftJoin(
+			equipmentItem,
+			and(
+				eq(equipmentItem.id, equipmentAssignment.itemId),
+				eq(equipmentItem.organizationId, equipmentAssignment.organizationId),
+			),
+		)
 		.where(
 			and(
 				eq(equipmentAssignment.organizationId, organizationId),
@@ -83,11 +93,14 @@ async function readOccasion(
 		);
 	if (!row) return null;
 	const quantity = outstandingQuantity(assignmentSettlement(row.assignment));
+	// Owed accessories keep the assignment's occasions after the item is back (ADR 0016).
+	const accessories =
+		(await readOwedAccessories(tx, organizationId, [row.assignment])).get(assignmentId) ?? [];
 	const deadline = effectiveEquipmentDeadline(
 		row.assignment.explicitDeadline,
 		row.assignment.departureDeadline,
 	);
-	if (quantity <= 0 || !deadline) return null;
+	if ((quantity <= 0 && !accessories.length) || !deadline) return null;
 	const timezone = row.timezone ?? "UTC";
 	const today = now.toZonedDateTimeISO(timezone).toPlainDate();
 	const days = parsePlainDate(deadline).until(today).days;
@@ -102,6 +115,7 @@ async function readOccasion(
 				...row,
 				timezone,
 				quantity,
+				accessories,
 				deadline,
 				audience,
 				occasionDate: today.toString(),
@@ -224,12 +238,55 @@ async function recipientAllowed(
 		now,
 	));
 }
+/**
+ * Reminder copy naming the owed accessories of an individually identified item (#2172):
+ * with the item still out, or only the accessories after the item came back.
+ */
+function accessoryReminderCopy(occasion: Occasion) {
+	const itemOwed = occasion.quantity > 0;
+	if (occasion.audience === "employee")
+		return itemOwed
+			? {
+					titleKey: "common:notifications.content.equipmentReturnReminder.title",
+					titleDefault: "Equipment return due",
+					messageKey:
+						"common:notifications.content.equipmentReturnReminder.withAccessoriesMessage",
+					messageDefault:
+						"Please return {equipment} with its accessories ({accessories}) by {deadline}. Open My equipment for the details.",
+				}
+			: {
+					titleKey: "common:notifications.content.equipmentReturnReminder.title",
+					titleDefault: "Equipment return due",
+					messageKey:
+						"common:notifications.content.equipmentReturnReminder.accessoriesMessage",
+					messageDefault:
+						"Please return the outstanding accessories of {equipment} ({accessories}) by {deadline}. Open My equipment for the details.",
+				};
+	return itemOwed
+		? {
+				titleKey: "common:notifications.content.equipmentReturnOverdue.title",
+				titleDefault: "Equipment return overdue",
+				messageKey:
+					"common:notifications.content.equipmentReturnOverdue.withAccessoriesMessage",
+				messageDefault:
+					"{employeeName} has outstanding equipment {equipment} with its accessories ({accessories}) due on {deadline}. Open Equipment to arrange its return.",
+			}
+		: {
+				titleKey: "common:notifications.content.equipmentReturnOverdue.title",
+				titleDefault: "Equipment return overdue",
+				messageKey: "common:notifications.content.equipmentReturnOverdue.accessoriesMessage",
+				messageDefault:
+					"{employeeName} still has outstanding accessories of {equipment} ({accessories}) due on {deadline}. Open Equipment to arrange their return.",
+			};
+}
+
 function reminderParams(
 	occasion: Occasion,
 	recipientUserId: string,
 ): CreateNotificationParams {
-	const copy =
-		occasion.audience === "employee"
+	const copy = occasion.accessories.length
+		? accessoryReminderCopy(occasion)
+		: occasion.audience === "employee"
 			? {
 					titleKey:
 						"common:notifications.content.equipmentReturnReminder.title",
@@ -251,6 +308,12 @@ function reminderParams(
 		employeeName: occasion.subject.name,
 		quantity: occasion.quantity,
 		deadline: notificationParam.plainDate(parsePlainDate(occasion.deadline)),
+		...(occasion.accessories.length
+			? {
+					equipment: occasion.identifier ?? "",
+					accessories: owedAccessoryText(occasion.accessories),
+				}
+			: {}),
 	});
 	const { assignment, deadline, timezone, occasionDate, audience } = occasion;
 	return {
@@ -358,7 +421,7 @@ export function listEquipmentReminderCandidates() {
 		.where(
 			and(
 				eq(equipmentAssignment.returnRequired, true),
-				gt(outstandingSql(getTableName(equipmentAssignment)), 0),
+				owesReturnSql(getTableName(equipmentAssignment)),
 			),
 		);
 }

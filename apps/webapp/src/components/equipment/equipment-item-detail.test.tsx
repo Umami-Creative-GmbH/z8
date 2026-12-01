@@ -18,11 +18,15 @@ import {
 
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
+	update: vi.fn(),
+	print: vi.fn(),
 	refresh: vi.fn(),
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
+	updateEquipmentItem: api.update,
+	printEquipmentHandout: api.print,
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({ refresh: api.refresh, replace: vi.fn(), push: vi.fn() }),
@@ -53,9 +57,12 @@ const item: EquipmentReadinessItemView = {
 	typeName: "Laptop",
 	identifier: "L-01",
 	serialNumber: "C02XK1",
+	accessories: [{ name: "Charger", quantity: 1 }],
 	status: "available",
 	inCustody: false,
 	archived: false,
+	typeArchived: false,
+	typeFixed: false,
 	revision: 3,
 	canClear: false,
 	canMarkUnavailable: true,
@@ -90,7 +97,11 @@ const earlier: EquipmentAssignmentView = {
 function page(
 	current: Partial<EquipmentReadinessItemView> = {},
 	data: Partial<EquipmentView> = {},
-	slots: { photos?: React.ReactNode; labelAction?: React.ReactNode } = {},
+	slots: {
+		photos?: React.ReactNode;
+		labelAction?: React.ReactNode;
+		typeOptions?: { id: string; name: string }[];
+	} = {},
 ) {
 	const shown = { ...item, ...current };
 	return render(
@@ -240,6 +251,36 @@ describe("Item page (#2103)", () => {
 		).toBe(`/equipment/assignments/${earlier.id}`);
 	});
 
+	it("prints the handout of an earlier assignment from the item page", async () => {
+		const user = userEvent.setup();
+		const handoutId = "21680000-0000-4000-8000-000000000031";
+		api.print.mockResolvedValue({ success: false, code: "AuthorizationError" });
+		page(
+			{ inCustody: true },
+			{
+				availableItems: [],
+				assignments: [
+					held,
+					{ ...earlier, handoutId, handoutLanguage: "de" },
+					{
+						...earlier,
+						id: "15370000-0000-4000-8000-000000000032",
+						holderName: "No Handout",
+						handoutId: null,
+					},
+				],
+			},
+		);
+		const history = within(screen.getByRole("region", { name: "Earlier assignments" }));
+		expect(history.queryByRole("button", { name: "Print handout PDF for No Handout" })).toBeNull();
+
+		await user.click(history.getByRole("button", { name: "Print handout PDF for Robin Former" }));
+		const panel = within(await screen.findByRole("dialog", { name: "Print handout PDF" }));
+		expect(panel.getByRole("radio", { name: "Deutsch" }).getAttribute("aria-checked")).toBe("true");
+		await user.click(panel.getByRole("button", { name: "Create PDF" }));
+		expect(api.print).toHaveBeenCalledWith({ handoutId, language: "de" });
+	});
+
 	it("orders earlier assignments newest first by date, not by assignment ID", () => {
 		const ended = (
 			id: string,
@@ -377,5 +418,72 @@ describe("Item page (#2103)", () => {
 		);
 		expect(screen.getByText("Photos go here")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Print label" })).toBeTruthy();
+	});
+});
+
+describe("Item correction (#2167)", () => {
+	it("edits the item's details from its page and refreshes it", async () => {
+		const user = userEvent.setup();
+		api.update.mockResolvedValue({ success: true, data: { ok: true, id: ids.laptop, revision: 4 } });
+		page({}, {}, { typeOptions: [{ id: ids.laptopType, name: "Laptop" }] });
+
+		await user.click(screen.getByRole("button", { name: "Edit details" }));
+		const panel = await screen.findByRole("dialog", { name: "Edit item details" });
+		expect(within(panel).getByLabelText("Equipment identifier")).toHaveProperty("value", "L-01");
+		await user.click(within(panel).getByRole("button", { name: "Save details" }));
+
+		expect(api.update).toHaveBeenCalledWith(
+			expect.objectContaining({ kind: "update_item", itemId: ids.laptop, expectedRevision: 3 }),
+		);
+		expect(api.refresh).toHaveBeenCalled();
+	});
+
+	it("offers no edit for an archived item", () => {
+		page({ archived: true, canMarkUnavailable: false, canRetire: false });
+		expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
+	});
+});
+
+describe("Item accessories (#2169)", () => {
+	it("shows the item's accessory list and edits it from the item page", async () => {
+		const user = userEvent.setup();
+		api.update.mockResolvedValue({
+			success: true,
+			data: { ok: true, id: ids.laptop, revision: 4 },
+		});
+		page();
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+
+		await user.click(accessories.getByRole("button", { name: "Edit accessories" }));
+		const panel = await screen.findByRole("dialog", { name: "Edit accessories" });
+		expect(within(panel).getByLabelText("Name of accessory 1")).toHaveProperty("value", "Charger");
+		await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
+		expect(api.update).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: "set_item_accessories",
+				itemId: ids.laptop,
+				expectedRevision: 3,
+				accessories: [{ name: "Charger", quantity: 1 }],
+			}),
+		);
+		expect(api.refresh).toHaveBeenCalled();
+	});
+
+	it("shows an active item's list read-only while its type is archived", () => {
+		page({ typeArchived: true });
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
+		expect(
+			accessories.getByText("This item's type is archived, so its accessories can no longer change."),
+		).toBeTruthy();
+	});
+
+	it("shows an archived item's list read-only", () => {
+		page({ archived: true, canMarkUnavailable: false, canRetire: false });
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
 	});
 });

@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Postavljanje kandidata",
+          "ready": "Spremno za pregled prebacivanja"
+        },
+        "copiedAnnouncement": "{label} kopirano.",
+        "copyFailed": "Automatsko kopiranje nije uspjelo. Označite tekst i kopirajte ga ručno.",
+        "credentials": {
+          "botToken": "Bot User OAuth Token",
+          "botTokenHelp": "Nalazi se pod OAuth & Permissions nakon instalacije vaše Slack aplikacije.",
+          "description": "Vjerodajnice se pohranjuju u nepromjenjivoj reviziji na razini organizacije i više se ne prikazuju nakon spremanja.",
+          "heading": "2. Unesite vjerodajnice (samo za pisanje)",
+          "saveButton": "Verificiraj i spremi vjerodajnice",
+          "signingSecret": "Signing Secret",
+          "signingSecretHelp": "Nalazi se pod Basic Information → App Credentials na Slacku.",
+          "storedBadge": "Pohranjeno (revizija v{revision})",
+          "updateButton": "Verificiraj i spremi novu reviziju vjerodajnica"
+        },
+        "credentialsSavedAnnouncement": "Identitet Slack bota je verificiran, a vjerodajnice su pohranjene u reviziji {revision}.",
+        "description": "Izradite i verificirajte vlastitu Slack aplikaciju svoje organizacije bez prekidanja aktivne isporuke na Slacku. Prebacivanje se odvija zasebno nakon uspješne verifikacije.",
+        "emptyPrompt": "Generirajte namjenski manifest Slack aplikacije s URL-ovima za verifikaciju na razini organizacije. Vaša trenutna Slack veza nastavlja s isporukom tijekom cijelog postavljanja.",
+        "errors": {
+          "appClaimed": "Ovu Slack aplikaciju već je preuzela druga Z8 organizacija.",
+          "candidateNotFound": "Kandidatska Slack konfiguracija nije pronađena. Ponovno učitajte i pripremite aplikaciju.",
+          "credentialsMissing": "Pohranjene vjerodajnice nisu pronađene. Ponovno unesite i verificirajte token bota i signing secret.",
+          "credentialsNotConfigured": "Spremite i verificirajte svoje Slack vjerodajnice prije slanja testne poruke.",
+          "identityMismatch": "Slack je vratio nepotpune ili nedosljedne metapodatke aplikacije i bota. Provjerite vjerodajnice aplikacije i pokušajte ponovno.",
+          "invalidBotToken": "Slack je odbio token bota. Provjerite svoj Bot User OAuth Token i pokušajte ponovno.",
+          "invalidBotTokenFormat": "Token bota mora počinjati s xoxb-.",
+          "invalidSigningSecretFormat": "Signing secret mora imati najmanje 16 znakova bez razmaka.",
+          "invalidSlackUserId": "Unesite valjani Slack ID člana (primjerice, U01234567).",
+          "missingScope": "Tokenu bota nedostaju potrebni Slack opsezi (uključujući users:read). Ponovno instalirajte aplikaciju iz generiranog manifesta.",
+          "prepareFailed": "Nije uspjela priprema Slack aplikacije u vlasništvu organizacije.",
+          "privateTestFailed": "Nije uspjelo slanje sintetičke privatne testne poruke.",
+          "refreshFailed": "Nije uspjelo osvježavanje statusa provjere za Slack.",
+          "saveCredentialsFailed": "Provjera i spremanje vjerodajnica za Slack nisu uspjeli.",
+          "workspaceClaimed": "Ovaj Slack radni prostor već je povezan s drugom Z8 organizacijom."
+        },
+        "manifestDownloaded": "Manifest Slack aplikacije je preuzet.",
+        "prepareButton": "Generiraj manifest Slack aplikacije",
+        "prepare": {
+          "commandsUrl": "URL za Slash naredbu",
+          "copyManifest": "Kopiraj manifest",
+          "copyUrl": "Kopiraj",
+          "downloadManifest": "Preuzmi",
+          "eventsUrl": "URL za pretplate na događaje",
+          "heading": "1. Pripremite svoju Slack aplikaciju",
+          "instructions": "U Slack API-ju (api.slack.com/apps) odaberite Create New App → From an app manifest, zalijepite ovaj manifest i instalirajte aplikaciju u svoj radni prostor.",
+          "interactionsUrl": "URL zahtjeva za interaktivnost",
+          "manifestLabel": "Manifest Slack aplikacije"
+        },
+        "preparedAnnouncement": "Generiran je manifest Slack aplikacije u vlasništvu organizacije.",
+        "privateTestSentAnnouncement": "Sintetička privatna testna poruka poslana je na Slack.",
+        "readyAnnouncement": "Provjera Slack aplikacije dovršena. Spremno za pregled prebacivanja.",
+        "readyBanner": "Vaša Slack aplikacija u vlasništvu organizacije prošla je provjere identiteta, potpisanog dolaznog događaja i isporuke privatnog testa. Postojeći Slack promet ostaje na vašoj trenutnoj vezi dok ne pregledate i potvrdite prebacivanje.",
+        "refreshedAnnouncement": "Status provjere za Slack je osvježen.",
+        "status": {
+          "expired": "Isteklo",
+          "failed": "Potrebna radnja",
+          "passed": "Prošlo",
+          "pending": "Na čekanju"
+        },
+        "stepExpiredAt": "Prethodno provjereno: {timestamp}. Dokaz je istekao i mora se osvježiti.",
+        "stepFailureCode": "Posljednja provjera nije uspjela ({code}). Ispravite korak i pokušajte ponovno.",
+        "steps": {
+          "identity": {
+            "description": "Potvrđeno iz metapodataka Slack bota (auth.test i bots.info) i povezano s vašom organizacijom.",
+            "title": "Identitet aplikacije i radnog prostora"
+          },
+          "privateTest": {
+            "description": "Pošaljite privatnu poruku za provjeru na svoj Slack ID člana (nalazi se u Slack profilu → Copy member ID).",
+            "title": "Sintetička privatna testna poruka"
+          },
+          "signedEvent": {
+            "description": "Nakon spremanja vjerodajnica omogućite Event Subscriptions u Slacku i pošaljite izravnu poruku ili @spominjanje kandidatskoj aplikaciji, a zatim osvježite status.",
+            "retry": "Ponovno provjeri potpisani događaj",
+            "title": "Novi potpisani događaj aplikacije i radnog prostora"
+          }
+        },
+        "stepVerifiedAt": "Provjereno: {timestamp}",
+        "test": {
+          "description": "Testiranje kandidatske aplikacije nikada ne izvršava produkcijske naredbe, radnje odobrenja ili stvarne obavijesti.",
+          "heading": "3. Testirajte i provjerite kandidatsku aplikaciju",
+          "refreshStatus": "Osvježi status",
+          "retryPrivateTest": "Ponovi privatni test",
+          "sendPrivateTest": "Pošalji testni DM",
+          "slackUserIdLabel": "Vaš Slack ID člana"
+        },
+        "title": "Pripremite i testirajte Slack aplikaciju u vlasništvu organizacije",
+        "validation": {
+          "botTokenRequired": "Bot User OAuth Token je obavezan.",
+          "signingSecretRequired": "Signing Secret je obavezan.",
+          "slackUserIdRequired": "Slack ID člana je obavezan."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

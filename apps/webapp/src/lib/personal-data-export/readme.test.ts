@@ -182,7 +182,9 @@ describe("renderPersonalDataExportReadme", () => {
 		});
 
 		expect(readme).toContain("Audit-Log-Einträge werden nach 365 Tagen gelöscht.");
-		expect(readme).toContain("Ausnahme: Einträge über eine Änderung Ihres Zeitrahmens");
+		expect(readme).toContain(
+			"Ausnahme: Einträge über eine Änderung Ihres Zeitrahmens für Arbeit auf Abruf",
+		);
 		expect(readme).toContain("Nach 365 Tagen enthalten sie");
 	});
 

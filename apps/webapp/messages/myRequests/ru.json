@@ -96,6 +96,16 @@
         "untitledReceipt": "Чек без названия",
         "untitledTrip": "Поездка без названия"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Запрос на изменение банковского счета",
+        "childAddTitle": "Запрос на добавление ребенка",
+        "childCorrectTitle": "Запрос на исправление данных ребенка",
+        "childRemoveTitle": "Запрос на удаление данных ребенка",
+        "childSubtitle": "Дети",
+        "healthInsuranceTitle": "Запрос на изменение медицинской страховки",
+        "homeAddressTitle": "Запрос на изменение домашнего адреса",
+        "subtitle": "С {date}"
+      },
       "timeCorrection": {
         "subtitle": "Корректировка записи учета времени",
         "title": "Запрос на корректировку времени"
@@ -108,6 +118,7 @@
       "complianceException": "Не удалось загрузить нормативные исключения.",
       "earlierClaim": "Не удалось загрузить более ранние заявки.",
       "expenseReport": "Не удалось загрузить отчеты о расходах.",
+      "personalDetails": "Не удалось загрузить запросы на изменение личных данных.",
       "timeCorrection": "Не удалось загрузить запросы на корректировку времени.",
       "title": "Не удалось загрузить некоторые запросы."
     },
@@ -117,7 +128,8 @@
       "expired": "Истек",
       "inReview": "На рассмотрении",
       "rejected": "Отклонено",
-      "returned": "Возвращено"
+      "returned": "Возвращено",
+      "withdrawn": "Отозвано"
     },
     "summary": {
       "ariaLabel": "Сводка по запросам",
@@ -132,6 +144,7 @@
       "complianceException": "Нормативное исключение",
       "earlierClaim": "Более ранняя заявка",
       "expenseReport": "Отчет о расходах",
+      "personalDetails": "Личные данные",
       "timeCorrection": "Корректировка времени"
     },
     "unavailableTitle": "Запросы недоступны"

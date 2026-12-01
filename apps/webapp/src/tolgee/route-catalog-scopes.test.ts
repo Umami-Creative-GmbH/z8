@@ -24,6 +24,26 @@ function pathname(file: string) {
 		.filter((segment) => !segment.startsWith("("))
 		.join("/")}`;
 }
+
+function installedBoundaryRoutes(file: string): string[] {
+	const sources = [readFileSync(file, "utf8")];
+	let directory = path.dirname(file);
+	while (directory !== root) {
+		const layout = path.join(directory, "layout.tsx");
+		if (existsSync(layout)) sources.push(readFileSync(layout, "utf8"));
+		directory = path.dirname(directory);
+	}
+	return sources
+		.reverse()
+		.flatMap((source) =>
+			[...source.matchAll(/<RouteTranslationBoundary\s+route="([^"]+)"/g)].map((match) => match[1]),
+		);
+}
+
+const pageBoundaries = new Map(
+	pages.map((page) => [page, installedBoundaryRoutes(path.join(root, page))]),
+);
+
 function leaves(tree: TreeTranslationsData, prefix = ""): Record<string, string> {
 	const entries: [string, string][] = [];
 	function visit(branch: TreeTranslationsData, currentPrefix: string) {
@@ -95,28 +115,29 @@ describe("route catalog wiring", () => {
 			const complete = leaves(
 				(await loadCompleteServerTranslations(locale))[locale] as TreeTranslationsData,
 			);
-			const records = new Map(
+			const slices = new Map(
 				await Promise.all(
 					ROUTE_CATALOG_SCOPES.map(
-						async (scope) =>
-							[
-								scope.route,
-								leaves(
-									mergeCatalogRecords(shell, await loadRouteCatalogSlice(locale, scope)).records[
-										locale
-									] as TreeTranslationsData,
-								),
-							] as const,
+						async (scope) => [scope.route, await loadRouteCatalogSlice(locale, scope)] as const,
 					),
 				),
 			);
+			const records = new Map<string, Record<string, string>>();
 			const missing: string[] = [];
-			for (const page of pages) {
-				const scope = getRouteCatalogScope(pathname(page));
-				if (!scope) continue;
-				const actual = records.get(scope.route);
+			for (const [page, routes] of pageBoundaries) {
+				const signature = routes.join("|");
+				let actual = records.get(signature);
+				if (!actual) {
+					const combined = routes.reduce((catalog, route) => {
+						const slice = slices.get(route);
+						if (!slice) throw new Error(`No catalog slice for ${route}`);
+						return mergeCatalogRecords(catalog, slice);
+					}, shell);
+					actual = leaves(combined.records[locale] as TreeTranslationsData);
+					records.set(signature, actual);
+				}
 				for (const key of reachableKeys(path.join(root, page)))
-					if (complete[key] !== undefined && actual?.[key] !== complete[key])
+					if (complete[key] !== undefined && actual[key] !== complete[key])
 						missing.push(`${pathname(page)}: ${key}`);
 			}
 			expect(missing).toEqual([]);
@@ -152,18 +173,7 @@ describe("route catalog wiring", () => {
 	it("covers every locale page with an installed boundary ancestor", () => {
 		const uncoveredPages = pages.filter((page) => {
 			const scope = getRouteCatalogScope(pathname(page));
-			if (!scope) return true;
-			let directory = path.dirname(path.join(root, page));
-			const sources = [readFileSync(path.join(root, page), "utf8")];
-			while (directory.startsWith(root) && directory !== root) {
-				const layout = path.join(directory, "layout.tsx");
-				if (existsSync(layout)) sources.push(readFileSync(layout, "utf8"));
-				directory = path.dirname(directory);
-			}
-			return !sources.some(
-				(source) =>
-					source.includes("RouteTranslationBoundary") && source.includes(`route="${scope.route}"`),
-			);
+			return !scope || !pageBoundaries.get(page)?.includes(scope.route);
 		});
 		expect(uncoveredPages).toEqual([]);
 	});
@@ -172,17 +182,7 @@ describe("route catalog wiring", () => {
 		expect(normalizedPages).toContain("licenses/page.tsx");
 		expect(normalizedPages).not.toContain("(auth)/licenses/page.tsx");
 
-		let directory = path.dirname(path.join(root, "licenses/page.tsx"));
-		const sources = [readFileSync(path.join(root, "licenses/page.tsx"), "utf8")];
-		while (directory.startsWith(root) && directory !== root) {
-			const layout = path.join(directory, "layout.tsx");
-			if (existsSync(layout)) sources.push(readFileSync(layout, "utf8"));
-			directory = path.dirname(directory);
-		}
-		const boundaryRoutes = sources.flatMap((source) =>
-			[...source.matchAll(/route="([^"]+)"/g)].map((match) => match[1]),
-		);
-		expect(boundaryRoutes).toEqual(["/licenses"]);
+		expect(installedBoundaryRoutes(path.join(root, "licenses/page.tsx"))).toEqual(["/licenses"]);
 	});
 	it("loads the sick-note strings where sick notes are recorded and managed (#984)", () => {
 		expect(getRouteCatalogScope("/team/absences")?.namespaces).toEqual(
@@ -258,17 +258,7 @@ describe("route catalog wiring", () => {
 				),
 			);
 			const measurements: Record<string, number> = {};
-			for (const page of pages) {
-				let directory = path.dirname(path.join(root, page));
-				const sources = [readFileSync(path.join(root, page), "utf8")];
-				while (directory.startsWith(root) && directory !== root) {
-					const layout = path.join(directory, "layout.tsx");
-					if (existsSync(layout)) sources.push(readFileSync(layout, "utf8"));
-					directory = path.dirname(directory);
-				}
-				const routes = sources.flatMap((source) =>
-					[...source.matchAll(/route="([^"]+)"/g)].map((match) => match[1]),
-				);
+			for (const [page, routes] of pageBoundaries) {
 				const bytes =
 					rootBytes + routes.reduce((sum, route) => sum + (scopeBytes.get(route) ?? 0), 0);
 				expect(bytes, pathname(page)).toBeLessThan(completeBytes);

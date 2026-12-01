@@ -216,16 +216,16 @@
     },
     "vacationLeaveNotice": {
       "action": "Urlaub in Z8 beantragen",
-      "contact": "Wenn Sie etwas daran hindert, diese Tage rechtzeitig zu nehmen, sprechen Sie bitte vor Ablauf der Frist mit {organization}.",
-      "correction": "Dieser Hinweis berichtigt einen früheren Hinweis, der {previousDeadline} als Frist nannte. Dieses Datum war falsch; die Frist ist {deadline}.",
+      "contact": "Falls Sie diese Tage aus bestimmten Gründen nicht rechtzeitig nehmen können, wenden Sie sich bitte vor Ablauf der Frist an {organization}.",
+      "correction": "Diese Benachrichtigung korrigiert eine frühere Benachrichtigung, in der {previousDeadline} als Frist angegeben war. Dieses Datum war falsch; die Frist ist der {deadline}.",
       "daysValue": "{days, plural, one {# Tag} other {# Tage}}",
       "deadline": "Zu nehmen bis",
       "greeting": "Hallo {name},",
       "leaveYear": "Urlaubsjahr",
-      "outstandingDays": "Offene Tage",
-      "request": "Sie haben noch {days, plural, one {# Urlaubstag} other {# Urlaubstage}} aus dem Urlaubsjahr {year}. {organization} fordert Sie auf, {days, plural, one {diesen Tag} other {diese Tage}} bis {deadline} zu beantragen und zu nehmen.",
-      "subject": "Bitte nehmen Sie Ihren offenen Urlaub aus {year}",
-      "warning": "Urlaub aus dem Urlaubsjahr {year}, den Sie bis zum Ende von {deadline} nicht genommen haben, kann verfallen."
+      "outstandingDays": "Verbleibende Tage",
+      "request": "{days, plural, one {Sie haben noch # Tag Urlaub aus dem Urlaubsjahr {year}. {organization} bittet Sie, {days, plural, one {diesen Tag} other {diese Tage}} bis zum {deadline} zu beantragen und zu nehmen.} other {Sie haben noch # Tage Urlaub aus dem Urlaubsjahr {year}. {organization} bittet Sie, {days, plural, one {diesen Tag} other {diese Tage}} bis zum {deadline} zu beantragen und zu nehmen.}}",
+      "subject": "Bitte nehmen Sie Ihren Resturlaub aus dem Jahr {year}",
+      "warning": "Urlaub aus dem Urlaubsjahr {year}, den Sie nicht bis zum Ablauf von {deadline} genommen haben, kann verfallen."
     },
     "variables": {
       "noReason": "Kein Grund angegeben",

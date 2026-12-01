@@ -96,6 +96,16 @@
         "untitledReceipt": "Chitanță fără titlu",
         "untitledTrip": "Deplasare fără titlu"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Cerere de modificare a contului bancar",
+        "childAddTitle": "Cerere de adăugare a unui copil",
+        "childCorrectTitle": "Cerere de corectare a datelor unui copil",
+        "childRemoveTitle": "Cerere de eliminare a unui copil",
+        "childSubtitle": "Copii",
+        "healthInsuranceTitle": "Cerere de modificare a asigurării de sănătate",
+        "homeAddressTitle": "Cerere de modificare a adresei de domiciliu",
+        "subtitle": "De la {date}"
+      },
       "timeCorrection": {
         "subtitle": "Corecție pentru o înregistrare de pontaj",
         "title": "Cerere de corectare a pontajului"
@@ -108,6 +118,7 @@
       "complianceException": "Excepțiile de conformitate nu au putut fi încărcate.",
       "earlierClaim": "Cererile anterioare nu au putut fi încărcate.",
       "expenseReport": "Deconturile de cheltuieli nu au putut fi încărcate.",
+      "personalDetails": "Cererile privind datele personale nu au putut fi încărcate.",
       "timeCorrection": "Cererile de corectare a pontajului nu au putut fi încărcate.",
       "title": "Unele cereri nu au putut fi încărcate."
     },
@@ -117,7 +128,8 @@
       "expired": "Expirat",
       "inReview": "În examinare",
       "rejected": "Respins",
-      "returned": "Returnat"
+      "returned": "Returnat",
+      "withdrawn": "Retrasă"
     },
     "summary": {
       "ariaLabel": "Rezumat cereri",
@@ -132,6 +144,7 @@
       "complianceException": "Excepție de conformitate",
       "earlierClaim": "Cerere anterioară",
       "expenseReport": "Decont de cheltuieli",
+      "personalDetails": "Date personale",
       "timeCorrection": "Corectare pontaj"
     },
     "unavailableTitle": "Cereri indisponibile"

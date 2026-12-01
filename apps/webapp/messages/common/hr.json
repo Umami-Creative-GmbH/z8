@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Dogovor je dokumentiran",
       "agreementStale": "Smjena je promijenjena od dogovora",
+      "agreementStaleFrame": "Smjena ili vremenski okvir promijenili su se od postizanja sporazuma",
       "finding": {
+        "frameUnrecorded": "U sustavu Z8 nije zabilježen vremenski okvir (referentni dani i sati) za ove uvjete pripravnosti, stoga se pozivi ne mogu provjeriti u odnosu na njega. Zabilježite okvir koji je poslodavac postavio.",
         "nearBand": "U tjednu je pozvano {used}, što se približava granici raspona rada na poziv od {limit}",
         "other": "Pravilo rada na poziv je ugroženo",
+        "outsideFrame": "{duration} ovog poziva izvan je vremenskog okvira pripravnosti. Zaposlenik ga može odbiti; rad u tom vremenu zahtijeva njegov dobrovoljni pristanak.",
+        "outsideFrameDraft": "Ako bude pozvan prema planu, zaposlenik može odbiti ovu smjenu: {duration} je izvan vremenskog okvira pripravnosti. Rad u tom vremenu zahtijevao bi njegov dobrovoljni pristanak.",
         "overBand": "U tjednu je pozvano {used}, što premašuje raspon rada na poziv od {limit}",
         "shortCall": "Smjena od {duration} kraća je od minimalnog poziva od {minimum}",
         "shortNotice": "{days, plural, one {Pozvano uz najavu od # punog dana; potrebno je {required}} few {Pozvano uz najavu od # puna dana; potrebno je {required}} other {Pozvano uz najavu od # punih dana; potrebno je {required}}}",
@@ -384,6 +388,12 @@
         "underBand": "U tjednu je pozvano {used}, što je ispod raspona rada na poziv od {limit}"
       },
       "findingsTitle": "Provjere posljednja četiri i sljedeća četiri tjedna",
+      "frameNotChecked": "U sustavu Z8 nije zabilježen vremenski okvir (referentni dani i sati) za cijelo ovo razdoblje ili njegov dio, stoga Z8 ne može provjeriti pozive u odnosu na njega.",
+      "frame": {
+        "notRecorded": "Nije zabilježeno u sustavu Z8",
+        "timezone": "Vremena u: {timezone}",
+        "title": "Vremenski okvir za pozive (referentni dani i sati)"
+      },
       "hoursKind": {
         "exact": "Točno ugovoreni tjedni sati",
         "maximum": "Maksimalni tjedni sati (do −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Evidentirajte suglasnost",
         "acknowledged": "Suglasnost evidentirana",
+        "callTimes": "Poziv {start} – {end} ({timezone})",
         "changed": "Smjena je promijenjena od učitavanja ovog popisa. Ponovno je pregledajte prije evidentiranja suglasnosti.",
-        "description": "Pozivi s kratkim rokom, pozivi ispod minimalnog trajanja i tjedni izvan ugovorenog raspona u posljednja i sljedeća četiri tjedna. Registracija radnog vremena nikada nije blokirana.",
         "documented": "Suglasnost evidentirana: {reason}",
         "draft": "Još nije objavljeno. Objavite smjenu prije evidentiranja suglasnosti zaposlenika.",
         "empty": "Nema nalaza rada po pozivu za pregled.",
+        "frameAcknowledge": "Zabilježi pristanak zaposlenika",
+        "frameAcknowledged": "Pristanak zaposlenika je zabilježen",
+        "frameChanged": "Smjena ili vremenski okvir promijenili su se od učitavanja ovog popisa. Pregledajte ga ponovno prije bilježenja pristanka.",
+        "frameDocumented": "Zabilježen pristanak zaposlenika: {reason}",
+        "frameHint": "Bilježi da je zaposlenik pristao na ovaj objavljeni poziv. Potvrđivanje upozorenja prilikom objave ne bilježi ovaj pristanak.",
+        "frameNotOpen": "Smjena više nije izvan vremenskog okvira.",
+        "frameReason": "Dobrovoljni pristanak zaposlenika na rad izvan vremenskog okvira (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Opišite kako je zaposlenik pristao na rad izvan vremenskog okvira.",
+        "frameStale": "Smjena, njezina najava ili vremenski okvir promijenili su se nakon bilježenja pristanka. Zabilježite ga ponovno ako zaposlenik pristane na poziv u trenutnom obliku.",
         "notOpen": "Smjena više nema nalaz o kratkom roku obavijesti.",
         "notPublished": "Smjena još nije objavljena. Objavite je prije evidentiranja suglasnosti zaposlenika.",
         "reason": "Dobrovoljna suglasnost zaposlenika (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Opišite kako je zaposlenik pristao na kratki rok obavijesti.",
+        "scope": "Kratkoročni pozivi na rad, pozivi izvan vremenskog okvira pripravnosti, pozivi ispod minimuma, tjedni izvan raspona poziva na rad i uvjeti pripravnosti bez zabilježenog vremenskog okvira u sustavu Z8 u posljednja i sljedeća četiri tjedna. Evidentiranje radnog vremena nikada nije blokirano.",
         "stale": "Smjena se promijenila nakon evidentiranja suglasnosti. Ponovno je evidentirajte ako i dalje vrijedi.",
+        "termsFrom": "Uvjeti od {from}",
+        "termsPeriod": "Uvjeti: {period}",
         "title": "Rad po pozivu (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Primjenjuje se zakonski minimalni poziv",
@@ -563,19 +585,46 @@
     "updating": "Ažuriranje...",
     "uploading": "Učitavanje...",
     "vacationAllowance": {
+      "accrualFloor": "{days} dana umjesto prikupljenih {accrued} dana: {minimum}",
+      "accrualFloorEmploymentPeriods": "zakonski minimum radnog odnosa od {start} do {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "zakonski minimum pravila (§ 3 BUrlG) za radni odnos od {start} do {end}: {days} dana",
+      "accrualFloorEmploymentYouth": "zakonski minimum za mlade (§ 19 Abs. 2 JArbSchG) za radni odnos od {start} do {end}: {werktage} radnih dana (Werktage) na {weeks} = {days} dana",
+      "accrualFloorPolicyMinimum": "zakonski minimum pravila (§ 3 BUrlG): {days} dana",
+      "accrualFloorShare": "{days} dana umjesto prikupljenih {accrued} dana: udio za pune mjesece radnog odnosa od {minimum}",
       "cappedAtFullAllowance": "ograničeno na puni fond",
       "convertedSummary": "{allowance} dana: {conversion}",
+      "customAllowanceRaised": "prilagođeni iznos od {custom} dana povećan na {minimum}",
+      "customBelowMinimum": "Ispod {minimum} od {floor} dana. Možete spremiti, no u stanju se koristi {floor} dana.",
+      "customBelowMinimumAccrual": "Ispod {minimum} od {floor} dana. Možete spremiti, no zaposlenik i dalje ima pravo na {floor} dana.",
+      "datePeriod": "{start} do {end}",
       "employmentMonths": "{months, plural, one {# puni mjesec zaposlenja} few {# puna mjeseca zaposlenja} other {# punih mjeseci zaposlenja}}",
+      "floorCheckedOnSave": "Zakonski minimum provjerit će se prilikom spremanja.",
       "lastWorkingDay": "zadnji radni dan {date}",
+      "minimumProrated": "razmjerno {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "razmjerno raspoređeno na {employments} radnih odnosa = {result}",
+      "minimumProratedHalfDay": "{exact}, zaokruženo na {days} dana (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} dana",
+      "minimumRetained": "{minimum}, godina zadržava puni minimum od {days} dana",
       "notEmployed": "{allowance} od {fullAllowance} dana: nije u radnom odnosu u {year}.",
       "overdrawn": "{days, plural, one {# dan prekoračenja} other {# dana prekoračenja} }",
       "overdrawnHint": "Godišnji odmor iskorišten iznad fonda. Prikazano samo informativno: ništa se ne oduzima.",
+      "policyMinimumPeriod": "zakonski minimum pravila (§ 3 BUrlG) od {start} do {end}: {days} dana godišnje",
+      "policyStatutoryMinimum": "zakonski minimum (§ 3 BUrlG, pravila o godišnjem odmoru) = {days} dana",
+      "policyStatutoryMinimumDated": "zakonski minimum pravila (§ 3 BUrlG) na datume određene u Njemačkoj {periods}: {days} dana",
       "proratedSummary": "{allowance} od {fullAllowance} dana, razmjerno: {details}",
+      "savedBelowMinimum": "Spremljeno prilagođeno pravo na odmor ispod je zakonskog minimuma; na stanje se primjenjuje minimum.",
       "started": "početak rada {date}",
       "statutoryMinimumApplies": "primjenjuje se zakonski minimum",
+      "statutoryMinimumName": "zakonski minimum (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; ponderirano kroz godinu = {days} dana",
+      "weightedMinimumEmployment": "{periods}; ponderirano kroz radni odnos = {days} dana",
       "workingDaysPerWeek": "{days, plural, one {# radni dan tjedno} few {# radna dana tjedno} other {# radnih dana tjedno}}",
       "workingWeekConversion": "{reference} referentnih dana pretvoreno u {weeks}",
-      "workingWeekPeriod": "{week} od {start} do {end}"
+      "workingWeekPeriod": "{week} od {start} do {end}",
+      "youthMinimum": "minimum za mlade (§ 19 Abs. 2 JArbSchG): {werktage} Werktage na {weeks} = {days} dana",
+      "youthMinimumName": "minimum za mlade (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Minimum za mlade (§ 19 Abs. 2 JArbSchG) nije procijenjen: datum rođenja nije zabilježen. Dodajte ga ako zaposlenik možda ima manje od 18 godina.",
+      "youthMinimumPeriod": "minimum za mlade (§ 19 Abs. 2 JArbSchG) od {start} do {end}: {werktage} Werktage na {week} = {days} dana godišnje"
     },
     "validate": "Provjeri valjanost",
     "validationError": "Pogreška provjere valjanosti",
@@ -594,6 +643,16 @@
       "tue": "Uto",
       "we": "Sr",
       "wed": "Sri"
+    },
+    "workRestriction": {
+      "max14DayHours": "najviše {hours} sati u 14 uzastopnih dana",
+      "maxDailyHours": "najviše {hours} sati dnevno",
+      "minRest": "najmanje {hours} sati neprekinutog odmora",
+      "monthlyAverage": "ne više od ugovorenih tjednih sati u mjesečnom prosjeku",
+      "noEveningWork": "bez rada nakon 20:00",
+      "noNightWork": "bez rada između 22:00 i 06:00",
+      "noSundayHolidayWork": "bez rada nedjeljom i blagdanima",
+      "noWork": "u ovom razdoblju ne smije se planirati rad"
     },
     "worksCouncil": {
       "changeLogDescription": "Promjene koje utječu na radnu snagu, ograničene na ovu organizaciju i razdoblje.",
@@ -1743,6 +1802,10 @@
         "message": "Dogovorite provjeru originalne vozačke dozvole za {employeeName}, kategorija {classes}, do {deadline}.",
         "title": "Dospjela provjera vozačke dozvole"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Netko drugi promijenio je vaše kontakte za hitne slučajeve. Možete ih vidjeti na svom profilu.} phone {Netko drugi promijenio je vaš privatni telefonski broj. Možete ga vidjeti na svom profilu.} other {Netko drugi promijenio je vaše kontakte za hitne slučajeve i privatni telefonski broj. Možete ih vidjeti na svom profilu.}} Ako niste očekivali ovu promjenu, obratite se svom HR timu.",
+        "title": "Promijenjeni su vaši kontakti za hitne slučajeve"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} je deaktiviran. # nadolazeća smjena sada je otvorena.} other {{employeeName} je deaktiviran. # nadolazećih smjena sada je otvoreno.}}",
         "title": "Smjene trebaju nekoga"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Rad evidentiran nakon datuma odlaska zahtijeva pregled (odlazak stupa na snagu {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} još uvijek ima nepovraćeni pribor za opremu {equipment} ({accessories}) s rokom do {deadline}. Otvorite Opremu kako biste dogovorili povrat.",
         "message": "{employeeName} ima nepovraćenu opremu ({quantity}) s rokom povrata {deadline}. Otvorite Opremu kako biste organizirali njezin povrat.",
-        "title": "Prekoračen rok za povrat opreme"
+        "title": "Prekoračen rok za povrat opreme",
+        "withAccessoriesMessage": "{employeeName} ima nepovraćenu opremu {equipment} s pripadajućim priborom ({accessories}) s rokom do {deadline}. Otvorite Opremu kako biste dogovorili povrat."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Molimo vratite nepovraćeni pribor za opremu {equipment} ({accessories}) do {deadline}. Za pojedinosti otvorite Moja oprema.",
         "message": "Vratite nepovraćenu opremu ({quantity}) do {deadline}. Otvorite stavku Moja oprema za pojedinosti.",
-        "title": "Dospijeće povrata opreme"
+        "title": "Dospijeće povrata opreme",
+        "withAccessoriesMessage": "Molimo vratite opremu {equipment} s pripadajućim priborom ({accessories}) do {deadline}. Za pojedinosti otvorite Moja oprema."
       },
       "forgottenClockOutReminder": {
         "message": "Vaša smjena završila je u {endTime} ({timezone}). Odjavite se ako ste završili s radom.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Preuzmite svoje osobne podatke pod Moji podaci prije {untilDate}. Nakon toga ih samo administrator može izvesti za vas.",
         "title": "Preuzmite svoje osobne podatke prije odlaska"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Vaš bankovni račun promijenjen je od {validFrom}. Evidentirani IBAN sada završava na {lastFour}. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "bankAccountEnded": "Vaš bankovni račun prestao je važiti od {validFrom}. Od tog dana za vas nema evidentiranog bankovnog računa. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "childAdded": "Dijete je dodano u vaše osobne podatke. Možete ga vidjeti na svom profilu. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "childCorrected": "Podaci o djetetu u vašim osobnim podacima su ispravljeni. Možete ih vidjeti na svom profilu. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "childRemoved": "Dijete je uklonjeno iz vaših osobnih podataka. Popis svoje djece možete vidjeti na svom profilu. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "healthInsuranceChanged": "Vaše zdravstveno osiguranje promijenjeno je od {validFrom}. Možete ga vidjeti na svom profilu. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "healthInsuranceEnded": "Vaše zdravstveno osiguranje prestalo je važiti od {validFrom}. Od tog dana za vas nema evidentiranog zdravstvenog osiguranja. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "homeAddressChanged": "Vaša kućna adresa promijenjena je od {validFrom}. Možete je vidjeti na svom profilu. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "homeAddressEnded": "Vaša kućna adresa prestala je važiti od {validFrom}. Od tog dana za vas nema evidentirane kućne adrese. Ako niste očekivali ovu promjenu, odmah se obratite svom HR timu.",
+        "title": "Promijenjeni su vaši osobni podaci"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Vaš zahtjev za dodavanje djeteta je odobren.",
+          "title": "Dodavanje djeteta odobreno"
+        },
+        "childCorrect": {
+          "message": "Vaš zahtjev za ispravak podataka o djetetu je odobren.",
+          "title": "Ispravak podataka o djetetu odobren"
+        },
+        "childRemove": {
+          "message": "Vaš zahtjev za uklanjanje djeteta je odobren.",
+          "title": "Uklanjanje djeteta odobreno"
+        },
+        "healthInsurance": {
+          "message": "Promjena vašeg zdravstvenog osiguranja od {validFrom} je odobrena.",
+          "title": "Promjena zdravstvenog osiguranja odobrena"
+        },
+        "homeAddress": {
+          "message": "Promjena vaše kućne adrese od {validFrom} je odobrena.",
+          "title": "Promjena kućne adrese odobrena"
+        },
+        "message": "Promjena vašeg bankovnog računa od {validFrom} je odobrena.",
+        "title": "Promjena bankovnog računa odobrena"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Vaš zahtjev za dodavanje djeteta je odbijen. Otvorite zahtjev kako biste vidjeli razlog.",
+          "title": "Dodavanje djeteta odbijeno"
+        },
+        "childCorrect": {
+          "message": "Vaš zahtjev za ispravak podataka o djetetu je odbijen. Otvorite zahtjev kako biste vidjeli zašto.",
+          "title": "Ispravak podataka o djetetu odbijen"
+        },
+        "childRemove": {
+          "message": "Vaš zahtjev za uklanjanje djeteta je odbijen. Otvorite zahtjev kako biste vidjeli zašto.",
+          "title": "Uklanjanje djeteta odbijeno"
+        },
+        "healthInsurance": {
+          "message": "Vaša promjena zdravstvenog osiguranja od {validFrom} je odbijena. Otvorite zahtjev kako biste vidjeli zašto.",
+          "title": "Promjena zdravstvenog osiguranja odbijena"
+        },
+        "homeAddress": {
+          "message": "Vaša promjena kućne adrese od {validFrom} je odbijena. Otvorite zahtjev kako biste vidjeli zašto.",
+          "title": "Promjena kućne adrese odbijena"
+        },
+        "message": "Vaša promjena bankovnog računa od {validFrom} je odbijena. Otvorite zahtjev kako biste vidjeli zašto.",
+        "title": "Promjena bankovnog računa odbijena"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "Zaposlenik traži dodavanje djeteta u svoje osobne podatke.",
+          "title": "Dodavanje djeteta čeka odobrenje"
+        },
+        "childCorrect": {
+          "message": "Zaposlenik traži ispravak podataka o djetetu u svojim osobnim podacima.",
+          "title": "Ispravak podataka o djetetu čeka odobrenje"
+        },
+        "childRemove": {
+          "message": "Zaposlenik traži uklanjanje djeteta iz svojih osobnih podataka.",
+          "title": "Uklanjanje djeteta čeka odobrenje"
+        },
+        "healthInsurance": {
+          "message": "Zaposlenik traži promjenu zdravstvenog osiguranja od {validFrom}.",
+          "title": "Promjena zdravstvenog osiguranja čeka odobrenje"
+        },
+        "homeAddress": {
+          "message": "Zaposlenik traži promjenu kućne adrese od {validFrom}.",
+          "title": "Promjena kućne adrese čeka odobrenje"
+        },
+        "message": "Zaposlenik traži promjenu bankovnog računa od {validFrom}.",
+        "title": "Promjena bankovnog računa čeka odobrenje"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Vaši dokumenti za \"{title}\" su prihvaćeni.",
@@ -2219,8 +2370,23 @@
           "title": "Putni troškovi"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Obavijest je onemogućena",
       "enabled": "Obavijest je omogućena",
+      "mandatoryEmail": "Uvijek se šalje e-poštom",
       "mandatoryInbox": "Uvijek se isporučuje u vašu pristiglu poštu",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Ovlaštenje za vožnju suspendirano ili završeno",
         "driving_details_missing_reminder": "Nedostaju podaci o vožnji",
         "driving_licence_reminder": "Dospjela provjera vozačke dozvole",
+        "emergency_contacts_changed": "Kontakti za hitne slučajeve promijenjeni",
         "employee_deactivation_shifts_opened": "Smjene otvorene deaktivacijom",
         "equipment_return_reminder": "Podsjetnici za povrat opreme",
         "forgotten_clock_out_reminder": "Zaboravljena odjava",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Administrator je izvezao osobne podatke",
         "personal_data_export_ready": "Izvoz osobnih podataka je spreman",
         "personal_data_export_reminder": "Preuzmite svoje podatke prije odlaska",
+        "personal_details_changed": "Osobni podaci promijenjeni",
         "personnel_file_document_request_decided": "Zahtjev za dokument je prihvaćen, vraćen ili otkazan",
         "personnel_file_document_requested": "Od vas je zatražen dokument",
         "personnel_file_document_request_overdue": "Rok za zahtjev za dokument je istekao",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Pristup obračunu plaća (vaše radno vrijeme i odsustva, izvezeno za obračun plaća):",
       "accessPayrollTeam": "vaš tim",
       "accessPersonnelFileOfficers": "Referenti za kadrovsku evidenciju (dokumenti u vašem kadrovskom dosjeu iz ovih kategorija):",
+      "accessSevereDisabilityStatus": "Status teškog invaliditeta, osim vlasnika i administratora (razdoblja priznatog teškog invaliditeta, ako su evidentirana za vas):",
       "accessTitle": "Tko može pristupiti vašim podacima",
       "category": {
         "absences": "Vaša odsustva, dani godišnjeg odmora i prilagodbe godišnjeg odmora.",
@@ -2433,6 +2602,29 @@
             "status": "Je li odsutnost na čekanju, odobrena ili odbijena.",
             "summary": "Vaše odsutnosti, poput godišnjeg odmora, bolovanja ili rada od kuće, s njihovim odobrenjem."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "Dani koji su već odobreni te godine.",
+            "leaveYear": "Godina godišnjeg odmora (kalendarska godina) na koju se izvadak odnosi.",
+            "summary": "Dani dodatnog dopusta za teški invaliditet za koje je HR naveo da ih vaša prilagođena kvota ili ručna usklađivanja godine godišnjeg odmora već uključuju. Oduzimaju se od dodatnog dopusta za tu godinu kako ne bi bili dodijeljeni dvaput."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Dani dodatnog dopusta te godine koji su već uračunati, uključujući ranije odluke.",
+            "decidedAt": "Kada je HR donio odluku (UTC).",
+            "decidedBy": "Tko je donio odluku.",
+            "decision": "restored: dani su dodani vašem godišnjem odmoru; not_restored: HR je dokumentirao zašto nisu.",
+            "derivedDays": "Dani dodatnog dopusta koje evidentirani status donosi za tu godinu.",
+            "differenceDays": "Dani o kojima je HR donio odluku.",
+            "earningYear": "Zaključena godina godišnjeg odmora kojoj dodatni dopust pripada.",
+            "reasonCode": "Zašto nijedan dan nije vraćen: granted_outside_z8 (već odobreno ili nadoknađeno izvan sustava Z8), status_not_confirmed (status nije potvrđen za ovo razdoblje) ili earlier_entry_corrected (ispravak ranijeg unosa); prazno u slučaju vraćanja.",
+            "restoredDays": "Vraćeni dani; 0 ako nijedan nije vraćen.",
+            "restoredIntoYear": "Godina godišnjeg odmora u kojoj se vraćeni dani mogu iskoristiti; prazno ako nijedan dan nije vraćen.",
+            "summary": "Odluke HR-a o dodatnom dopustu (§ 208 SGB IX) za godinu godišnjeg odmora koja je već bila zaključena kada je vaš status evidentiran za nju: jesu li dodatni dani vraćeni u tu godinu godišnjeg odmora."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Razdoblja u kojima je HR evidentirao vaš priznati teški invaliditet (§ 208 SGB IX), koji vam daje pravo na dodatni dopust. Pohranjuju se samo datumi: bez stupnja invaliditeta, dijagnoze ili dokumenta.",
+            "validFrom": "Prvi dan primjene statusa (GGGG-MM-DD).",
+            "validUntil": "Zadnji dan primjene statusa (GGGG-MM-DD); prazno dok nema poznatog završetka."
+          },
           "shared": {
             "year": "Godina godišnjeg odmora."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Vaši dani godišnjeg odmora za ovu godinu; prazno ako se primjenjuje broj iz pravila.",
             "customCarryoverDays": "Dani preneseni u ovu godinu iz prethodne; prazno ako vam nije postavljen nijedan dan.",
             "summary": "Godišnji odmor postavljen osobno za vas, umjesto općih pravila o godišnjem odmoru, po godini."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Kada je na kraju godine izvršen prijenos (UTC).",
+            "days": "Dani preneseni u sljedeću godinu, nakon eventualnog pregledanog ispravka.",
+            "expiredAt": "Kada je istekao neiskorišteni ostatak prenesenih dana (UTC).",
+            "expiryDate": "Rok koji se primjenjivao na prenesene dane (UTC, zadnji važeći trenutak); prazno ako se nijedan nije primjenjivao.",
+            "originalDays": "Dani koje je kraj godine prvotno prenio.",
+            "outcome": "generated: kraj godine je izračunao dane; legacy_preserved: prethodno postavljeni iznos zadržan je kakav jest.",
+            "reviewedAt": "Kada je pregledani ispravak promijenio dane (UTC).",
+            "sourceYear": "Godina iz koje su dani preneseni.",
+            "summary": "Neiskorišteni godišnji odmor koji je kraj godine prenio iz svake godine u sljedeću."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "Rok pravila za dane (UTC, zadnji važeći trenutak); primjenjuje se samo gdje je to utvrđeno uvjetima pravila.",
+            "createdAt": "Kada je kraj godine prenio dane (UTC).",
+            "days": "Preneseni dani.",
+            "earningPolicy": "Pravilo o godišnjem odmoru prema kojem ste stekli dane.",
+            "earningYear": "Godina u kojoj ste stekli dane.",
+            "expiredAt": "Kada je primijenjen istek roka prema pravilu (UTC).",
+            "expiredDays": "Dani koji su istekli neiskorišteni.",
+            "forfeitedDays": "Dani koje je ograničenje prijenosa prema pravilu ili nedopušteni prijenos uklonio na kraju godine.",
+            "portion": "all, ili statutory i extra kada pravilo sadrži zasebne uvjete za dodatne ugovorne dane.",
+            "receivingYear": "Godina u koju su dani preneseni.",
+            "summary": "Vaš preneseni godišnji odmor po godini u kojoj ste ga stekli, s pravilom o godišnjem odmoru prema kojem ste ga stekli.",
+            "undatedDays": "Od prenesenih dana, oni na koje se ne primjenjuje rok pravila, poput vraćenih dana."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Kada je zabilježeno (UTC).",
+            "attestedBy": "Tko je zabilježio obavijest.",
+            "days": "Dani za koje je obavijest tražila da ih iskoristite.",
+            "deadline": "Rok naveden u obavijesti (UTC, zadnji važeći trenutak).",
+            "deliveredOn": "Dan kada je obavijest uručena (YYYY-MM-DD).",
+            "deliveryDetails": "Više pojedinosti o načinu uručenja.",
+            "deliveryMethod": "Kako je uručena: in_person, letter, email ili other.",
+            "id": "Identifikator obavijesti na koji se procjene i ispravci pozivaju.",
+            "leaveYear": "Godina godišnjeg odmora koju obavijest obuhvaća.",
+            "requestedToTakeLeave": "Je li se u njoj tražilo da iskoristite dane.",
+            "summary": "Evidentirane obavijesti o dopustu uručene izvan aplikacije.",
+            "supportingDocuments": "Gdje se čuvaju dokumenti koji potkrepljuju obavijest.",
+            "warnedOfLapse": "Je li sadržavala upozorenje da neiskorišteni dani mogu propasti."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Dokazi na kojima se nalaz temelji.",
+            "deadline": "Rok od 15 mjeseci (UTC, zadnji važeći trenutak).",
+            "finding": "continuous, partly_worked ili evidence_gap.",
+            "incapableThroughDeadline": "Je li trajalo do isteka roka.",
+            "incapableThroughoutLeaveYear": "Je li nesposobnost za rad trajala cijelu godinu godišnjeg odmora.",
+            "leaveYear": "Pregledana godina godišnjeg odmora.",
+            "reviewedAt": "Kada je zabilježeno (UTC).",
+            "reviewedBy": "Tko je zabilježio nalaz.",
+            "summary": "Nalazi o tome jeste li bili nesposobni za rad tijekom cijele godine godišnjeg odmora i kroz njezin rok od 15 mjeseci."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Kada je donesena odluka (UTC).",
+            "decidedBy": "Tko je odlučio.",
+            "decision": "restored ili expiry_stands.",
+            "decisionReason": "Zašto istek ostaje na snazi, u slučaju da ostaje.",
+            "earningPolicy": "Pravilo o godišnjem odmoru prema kojem ste stekli dane.",
+            "earningYear": "Godina u kojoj ste stekli dane.",
+            "lossReason": "expired, carryover_not_allowed ili carryover_capped.",
+            "lostDays": "Izgubljeni dani.",
+            "portion": "all, statutory ili extra.",
+            "restoredDays": "Vraćeni dani.",
+            "restoredIntoYear": "Godina u koju se ubrajaju vraćeni dani.",
+            "summary": "Godišnji odmor izgubljen prije nego što su određena pravila o isteku prema pravilniku i odluka o tome."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Zašto je prvotni rok bio pogrešan.",
+            "confirmedAt": "Kada je potvrđeno (UTC).",
+            "confirmedBy": "Tko je potvrdio ispravak.",
+            "correctedDeadline": "Ispravan rok (UTC, zadnji važeći trenutak).",
+            "leaveYear": "Godina godišnjeg odmora koju obavijest pokriva.",
+            "noticeId": "Ispravljena obavijest.",
+            "originalDeadline": "Rok naveden u obavijesti (UTC, zadnji važeći trenutak).",
+            "summary": "Ispravci obavijesti o godišnjem odmoru u kojoj je bio naveden pogrešan rok."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Dani koje je obavijest obuhvaćala.",
+            "deadline": "Rok iz obavijesti (UTC, zadnji važeći trenutak).",
+            "earningYear": "Godina u kojoj ste stekli dane.",
+            "expiredAt": "Kada su dani istekli (UTC).",
+            "expiredBy": "Tko je pokrenuo istek, ili sustav za automatsko pokretanje.",
+            "expiredDays": "Obuhvaćeni dani koji su istekli neiskorišteni.",
+            "id": "Identifikator isteka na koji se odnose poništenja.",
+            "noticeId": "Obavijest čiji se rok primjenjivao.",
+            "portion": "svi, zakonski ili dodatni.",
+            "summary": "Dani koji su istekli nakon isteka roka iz obavijesti o godišnjem odmoru."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "Godina u kojoj ste stekli dane.",
+            "expiryId": "Poništeni istek.",
+            "portion": "svi, zakonski ili dodatni.",
+            "restoredDays": "Vraćeni dani.",
+            "restoredInPlace": "Jesu li dani vraćeni u vaš preneseni godišnji odmor.",
+            "restoredIntoYear": "Godina u koju se ubrajaju vraćeni dani.",
+            "reversedAt": "Kada su dani vraćeni (UTC).",
+            "reversedBy": "Tko je potvrdio ispravak.",
+            "summary": "Isteci poništeni zbog ispravka roka u obavijesti."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Kada je zabilježeno (UTC).",
+            "assessedBy": "Tko je zabilježio nalaz.",
+            "basis": "Zašto ste mogli iskoristiti dane do roka.",
+            "noticeId": "Obavijest na koju se nalaz odnosi.",
+            "summary": "Nalazi da ste imali stvarnu priliku iskoristiti dane obuhvaćene obaviješću o godišnjem odmoru."
+          },
+          "vacationLeaveReviews": {
+            "days": "Dani vraćeni na pregled.",
+            "decidedAt": "Kada je odlučeno (UTC).",
+            "decidedBy": "Tko je odlučio.",
+            "decision": "zadržano ili isteklo; prazno dok nije odlučeno.",
+            "decisionBasis": "Zašto istek ostaje na snazi, kada su dani istekli.",
+            "earningYear": "Godina u kojoj ste stekli dane.",
+            "expiredDays": "Dani istekli odlukom.",
+            "heldInYear": "Godina u kojoj se dani drže na pregledu kada je njihova izvorna godina već zatvorena; u suprotnom prazno.",
+            "reason": "denied_after_deadline ili cancelled_after_deadline.",
+            "receivingYear": "Godina u koju su dani preneseni.",
+            "returnedAt": "Kada su se dani vratili na pregled (UTC).",
+            "summary": "Dani koje je pravovremeni zahtjev za godišnji odmor zadržao nakon roka, a koji su vraćeni na pregled kada je zahtjev odbijen ili otkazan."
           },
           "vacationPolicies": {
             "accrualStartMonth": "Mjesec (1 do 12) od kojeg počinje obračun dana godišnjeg odmora.",
@@ -2466,6 +2777,29 @@
             "summary": "Pravila o godišnjem odmoru koja se primjenjuju na vas: dodijeljena vama, vašim timovima ili zadana pravila organizacije.",
             "validFrom": "Prvi dan primjene pravila (GGGG-MM-DD).",
             "validUntil": "Zadnji dan primjene pravila (GGGG-MM-DD); prazno dok je u primjeni."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Kada ste potvrdili primitak (UTC).",
+            "bodyHtml": "Poslana poruka (HTML).",
+            "bodyText": "Poruka u obliku običnog teksta.",
+            "days": "Dani za koje vas je obavijest tražila da ih iskoristite.",
+            "deadline": "Rok koji navodi (UTC, zadnji važeći trenutak).",
+            "deadlineBasis": "Zašto se rok primjenjuje.",
+            "deliveredAt": "Kada ju je usluga e-pošte prihvatila (UTC).",
+            "deliveryFailure": "Zašto isporuka nije uspjela, ako nije uspjela.",
+            "deliveryState": "pripremljeno, odbačeno, u redu čekanja, isporučeno, neuspjelo ili nepoznato.",
+            "discardedAt": "Kada je odbačena (UTC).",
+            "discardedBy": "Tko ju je odbacio, ako nikada nije poslana.",
+            "id": "Identifikator obavijesti na koji se procjene i ispravci odnose.",
+            "leaveYear": "Godina godišnjeg odmora koju obavijest obuhvaća.",
+            "locale": "Jezik na kojem je napisana.",
+            "preparedAt": "Kada je pripremljena (UTC).",
+            "preparedBy": "Tko ju je pripremio.",
+            "queuedAt": "Kada je slanje započelo (UTC).",
+            "recipientEmail": "Adresa na koju je poslana.",
+            "sentBy": "Tko ju je poslao.",
+            "subject": "Predmet e-pošte.",
+            "summary": "Obavijesti o godišnjem odmoru pripremljene u aplikaciji, s točnom porukom i njezinom isporukom."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Vozila organizacije dodijeljena vama ili vašim timovima, koja aplikacija prva predlaže kada evidentirate vozilo na svom radu.",
             "vehicle": "Naziv vozila."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Vlasnik bankovnog računa koji je vrijedio na valid_from u trenutku vašeg zahtjeva; prazno ako nijedan nije vrijedio.",
+            "originalBic": "BIC bankovnog računa koji je vrijedio na valid_from u trenutku vašeg zahtjeva.",
+            "originalIban": "IBAN bankovnog računa koji je vrijedio na valid_from u trenutku vašeg zahtjeva.",
+            "requestedAccountHolder": "Vlasnik računa kojeg ste zatražili.",
+            "requestedBic": "BIC koji ste zatražili, ako postoji.",
+            "requestedIban": "IBAN koji ste zatražili.",
+            "summary": "Svaka promjena bankovnog računa koju ste zatražili, s pripadajućom odlukom."
+          },
+          "bankAccounts": {
+            "accountHolder": "Ime vlasnika računa.",
+            "bic": "BIC banke, ako je evidentiran.",
+            "iban": "IBAN računa, u cijelosti, bez razmaka.",
+            "summary": "Bankovni račun na koji se isplaćuje vaša plaća, kako ga je organizacija evidentirala tijekom vremena: svaki unos, uključujući završene i buduće."
+          },
           "billableRates": {
             "hourlyRate": "Fakturirana stopa po satu.",
             "level": "Primjenjuje li se stopa na sav vaš rad ili na jedan projekt.",
             "project": "Projekt na koji se stopa primjenjuje; prazno za sav vaš rad.",
             "summary": "Stope koje organizacija naplaćuje klijentima za vaš rad."
+          },
+          "childChangeRequests": {
+            "action": "Što ste zatražili: dodavanje djeteta, ispravak evidentiranog djeteta ili uklanjanje djeteta.",
+            "childId": "Dijete na koje se ispravak ili uklanjanje odnosi, ili dijete stvoreno odobrenim dodavanjem (njegov id u children dok je evidentirano); prazno za neodobreno dodavanje.",
+            "originalDateOfBirth": "Datum rođenja djeteta kako je bio evidentiran u trenutku vašeg zahtjeva (YYYY-MM-DD).",
+            "originalFirstName": "Ime djeteta kako je bilo evidentirano u trenutku vašeg zahtjeva; prazno za dodavanje.",
+            "originalGender": "Spol djeteta kako je bio evidentiran u trenutku vašeg zahtjeva, ako je bio naveden.",
+            "originalLastName": "Prezime djeteta kako je bilo evidentirano u trenutku vašeg zahtjeva, ako je bilo navedeno.",
+            "requestedDateOfBirth": "Datum rođenja koji ste zatražili (YYYY-MM-DD); prazno za uklanjanje.",
+            "requestedFirstName": "Ime koje ste zatražili; prazno za uklanjanje.",
+            "requestedGender": "Spol koji ste zatražili, ako postoji.",
+            "requestedLastName": "Prezime koje ste zatražili, ako postoji.",
+            "summary": "Svako dijete koje ste zatražili dodati, ispraviti ili ukloniti, s pripadajućom odlukom. Takav zahtjev nema valid-from: odobreni se primjenjuje odmah."
+          },
+          "children": {
+            "dateOfBirth": "Datum rođenja djeteta (YYYY-MM-DD).",
+            "firstName": "Ime djeteta.",
+            "gender": "Spol djeteta (muški, ženski ili ostalo), ako je evidentiran.",
+            "id": "Identifikator djeteta; child_change_requests ga navodi u child_id.",
+            "lastName": "Prezime djeteta, ako je evidentirano.",
+            "summary": "Vaša djeca kako ih organizacija trenutno vodi. Uklonjeno dijete više nije navedeno ovdje; vaši zahtjevi u nastavku čuvaju podatke o onome što se tražilo. Čuvaju se dok radite kao vanjski suradnik (External Contractor), iako se tada ne prikazuju u aplikaciji."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Računa li se dan kao najviše jedan dan, bez obzira na trajanje rada.",
@@ -2960,6 +3330,13 @@
             "status": "U kojem je statusu zadatak.",
             "summary": "Zadaci koje je aplikacija pokrenula za vaš odlazak."
           },
+          "emergencyContacts": {
+            "name": "Ime kontakta.",
+            "phoneNumber": "Telefonski broj kontakta.",
+            "position": "1 ili 2: redoslijed kojim ste naveli svoje kontakte za hitne slučajeve.",
+            "relationship": "Odnos kontakta s vama, na primjer partner ili majka.",
+            "summary": "Osobe koje treba nazvati ako vam se nešto dogodi na radu, najviše dvije, kako ste ih unijeli vi ili administrator. Brišu se nakon prestanka vašeg radnog odnosa."
+          },
           "employee": {
             "birthday": "Vaš datum rođenja (YYYY-MM-DD).",
             "contractType": "Vrsta vašeg ugovora.",
@@ -3021,6 +3398,42 @@
             "group": "Naziv grupe.",
             "summary": "Grupe zaposlenika kojima pripadate."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Betriebsnummer tog osiguravatelja ako je odabran s popisa.",
+            "originalInsurerName": "Osiguravatelj koji je vrijedio na dan valid_from kada ste zatražili.",
+            "originalKind": "Vrsta (obvezno ili privatno) zdravstvenog osiguranja koje je vrijedilo na dan valid_from kada ste zatražili; prazno ako nijedno nije vrijedilo.",
+            "requestedBetriebsnummer": "Betriebsnummer osiguravatelja kojeg ste odabrali s popisa; prazno za ručno upisanog ili privatnog osiguravatelja.",
+            "requestedInsurerName": "Osiguravatelj kojeg ste zatražili.",
+            "requestedKind": "Vrsta zdravstvenog osiguranja koju ste zatražili: obvezno ili privatno.",
+            "summary": "Svaka promjena zdravstvenog osiguranja koju ste zatražili, s pripadajućom odlukom."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Betriebsnummer (broj tvrtke) obveznog osiguravatelja, preuzet s popisa obveznih zdravstvenih osiguravatelja saveza GKV-Spitzenverband kada je osiguravatelj odabran; prazno za privatnog osiguravatelja ili osiguravatelja čiji je naziv ručno upisan.",
+            "insurerName": "Naziv osiguravatelja.",
+            "kind": "Jeste li osigurani u okviru obveznog (statutory) ili privatnog (private) osiguranja.",
+            "summary": "Vaše zdravstveno osiguranje kako ga je organizacija bilježila tijekom vremena: uključeni su svi unosi, završeni i budući. Zadržava se dok radite kao vanjski suradnik, no tada se nijedno ne primjenjuje."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Dodatni redak te kućne adrese, ako postoji.",
+            "originalCity": "Grad te kućne adrese.",
+            "originalCountry": "Država te kućne adrese, kao dvoslovni kôd ISO 3166-1.",
+            "originalPostalCode": "Poštanski broj te kućne adrese.",
+            "originalStreet": "Ulica i kućni broj kućne adrese koja je vrijedila na dan valid_from kada ste zatražili; prazno ako nijedna nije vrijedila.",
+            "requestedAdditionalLine": "Dodatni redak koji ste zatražili, ako postoji.",
+            "requestedCity": "Grad koji ste zatražili.",
+            "requestedCountry": "Država koju ste zatražili, kao dvoslovni kôd ISO 3166-1.",
+            "requestedPostalCode": "Poštanski broj koji ste zatražili.",
+            "requestedStreet": "Ulica i kućni broj koje ste zatražili, ako postoje.",
+            "summary": "Svaka promjena kućne adrese koju ste zatražili, s pripadajućom odlukom."
+          },
+          "homeAddresses": {
+            "additionalLine": "Dodatni redak adrese, kao što je c/o ili zgrada, ako je zabilježen.",
+            "city": "Grad.",
+            "country": "Država, kao dvoslovni kôd ISO 3166-1 (primjerice DE).",
+            "postalCode": "Poštanski broj.",
+            "street": "Ulica i kućni broj, ako su zabilježeni.",
+            "summary": "Vaša kućna adresa kako ju je organizacija bilježila tijekom vremena: uključeni su svi unosi, završeni i budući."
+          },
           "locationSupervision": {
             "location": "Naziv lokacije.",
             "subarea": "Područje unutar lokacije; prazno za cijelu lokaciju.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Ime voditelja.",
             "summary": "Vaši voditelji."
+          },
+          "maternityAuthorizations": {
+            "authority": "Nadležno tijelo koje je donijelo odluku.",
+            "coversNightWork": "Dopušta li rad između 22:00 i 06:00.",
+            "coversOvertime": "Dopušta li prekovremeni rad.",
+            "createdAt": "Kada je zabilježeno.",
+            "createdBy": "Tko je zabilježio.",
+            "decidedOn": "Dan donošenja odluke.",
+            "summary": "Vremenski ograničena odobrenja nadležnog tijela za prekovremeni ili noćni rad koja je administrator organizacije zabilježio za vas.",
+            "validFrom": "Prvi dan važenja.",
+            "validUntil": "Posljednji dan važenja.",
+            "voidedAt": "Kada je poništeno, ako jest. Više se ne primjenjuje.",
+            "voidedBy": "Tko je poništio."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal ili provisional_prohibition.",
+            "recordedAt": "Kada je zabilježeno. Primjenjuje se od tada.",
+            "recordedBy": "Tko je zabilježio.",
+            "summary": "Odluke nadležnog tijela zabilježene za vas kojima se ukidaju takva izuzeća.",
+            "withdrawnAt": "Kada je povučeno, ako jest. Više se ne primjenjuje od tada.",
+            "withdrawnBy": "Tko je povukao."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Kada je zabilježeno.",
+            "acknowledgedBy": "Tko je zabilježio.",
+            "applicationReceivedOn": "Dan kada je nadležno tijelo zaprimilo potpunu prijavu.",
+            "loneWork": "Je li administrator potvrdio da samostalni rad ne predstavlja neprihvatljiv rizik za vas.",
+            "medicalClearance": "Je li administrator potvrdio da liječnička potvrda ne priječi rad.",
+            "summary": "Iznimke od ograničenja večernjeg rada koje je administrator organizacije evidentirao za vas, svaka za pojedinačni radni zadatak.",
+            "willingness": "Je li administrator potvrdio da ste izričito izjavili svoju spremnost.",
+            "workDay": "Dan obavljanja rada."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Posljednji dan razdoblja.",
+            "recordKind": "work_ban: za vas se ne smije planirati rad. limits_period: primjenjuju se ograničenja radnog vremena.",
+            "startsOn": "Prvi dan razdoblja.",
+            "summary": "Evidentirana razdoblja rodiljne zaštite za vas, uključujući poništena. Organizacija bilježi samo datume stupanja na snagu, bez razloga i bez zdravstvenih podataka.",
+            "voidedAt": "Kada je zapis poništen, ako je poništen. Poništeni zapis više se ne primjenjuje.",
+            "voidedBy": "Tko je poništio zapis.",
+            "workBanKind": "obvezno ili odrecivo, za zabranu rada."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Kada je evidentirano.",
+            "acknowledgedBy": "Tko je to evidentirao.",
+            "arbzgGround": "Stavak i broj § 10. ArbZG-a koji dopušta rad.",
+            "loneWork": "Je li administrator potvrdio da samostalni rad ne predstavlja neprihvatljiv rizik za vas.",
+            "summary": "Iznimke od ograničenja rada nedjeljom i blagdanom koje je administrator organizacije evidentirao za vas, svaka za pojedinačni radni zadatak.",
+            "willingness": "Je li administrator potvrdio da ste izričito izjavili svoju spremnost.",
+            "workDay": "Dan obavljanja rada."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "Od kada se primjenjuje.",
+            "eventKind": "izjava ili opoziv.",
+            "periodEndsOn": "Posljednji dan razdoblja na koje se odnosi.",
+            "periodStartsOn": "Prvi dan razdoblja na koje se odnosi.",
+            "provenance": "employee_declaration: unijeli ste u Z8. org_admin_attestation: administrator organizacije je to potvrdio.",
+            "recordedAt": "Kada je evidentirano.",
+            "recordedBy": "Tko je to evidentirao.",
+            "summary": "Vaše izjave o spremnosti za rad tijekom razdoblja zabrane rada s mogućnošću odricanja i vaši opozivi."
+          },
+          "personalDetails": {
+            "ended": "Je li ovaj unos prekinuo prethodni: od datuma valid_from ne primjenjuje se nijedna vrijednost, pa su njegova ostala polja prazna.",
+            "inForce": "Je li se ovaj unos primjenjivao na dan izvoza.",
+            "validFrom": "Prvi dan primjene ovog unosa (GGGG-MM-DD). Primjenjuje se do datuma valid_from sljedećeg unosa."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "Odobrenje kroz koje je zahtjev prošao (njegov id u approvals.json, workflows).",
+            "decidedAt": "Kada je zahtjev odobren, odbijen, povučen ili otkazan; prazno dok je otvoren.",
+            "decidedBy": "Tko je odobrio, odbio ili povukao zahtjev; prazno dok je otvoren ili kada ga je aplikacija otkazala.",
+            "decisionReason": "Razlog koji je navela osoba koja je odlučivala o zahtjevu; odbijanje uvijek ima razlog.",
+            "reason": "Napomena koju ste dodali zahtjevu.",
+            "selfApproved": "Je li zahtjev odmah odobren jer nitko drugi nije mogao odlučiti o njemu.",
+            "status": "Status zahtjeva: otvoren, odobren, odbijen, povučen (s vaše strane) ili otkazan (od strane aplikacije, npr. kada vam je prestao radni odnos).",
+            "validFrom": "Prvi dan od kojeg ste zatražili primjenu promjene (GGGG-MM-DD)."
           },
           "policyAssignments": {
             "captureEnabled": "Samo za bilježenje položaja: bilježi li se vaš položaj pri prijavi ili odjavi.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Vrsta pravila: rad, godišnji odmor, praznik (unaprijed postavljeni praznici), dodjela praznika (pojedinačni praznik), kategorija praznika, izmjena, doplata, skup kategorija rada ili bilježenje položaja.",
             "priority": "Koja dodjela ima prednost kada ih se primjenjuje više: veći broj ima prednost.",
             "summary": "Svako pravilo koje se primjenjuje na vas: dodijeljeno vama, vašim timovima ili zadano za organizaciju."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Broj telefona.",
+            "summary": "Privatni broj telefona koji ste odlučili dati organizaciji, ako postoji. Briše se po prestanku vašeg radnog odnosa."
           },
           "projectAssignmentHistory": {
             "summary": "Ranije i trenutne dodjele projekata te kada su se primjenjivale."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Fizički primici naspram izgubljenih ili otpisanih količina (povrat); ovo preklapanje računa se jednom pri izračunu preostalog duga.",
+            "issuedQuantity": "Koliko je komada ove dodatne opreme izvorno evidentirano kao izdano.",
+            "lostQuantity": "Koliko ih je zaključeno kao izgubljeno, uključujući naknadno vraćene; odluka o gubitku se zadržava.",
+            "name": "Naziv dodatne opreme pri izdavanju; naknadne promjene na popisu opreme artikla ne mijenjaju ga.",
+            "outstandingQuantity": "Koliko se još duguje: izdano minus primljeno i izgubljeno ili otpisano, uz ponovno pribrajanje povrata radi izbjegavanja dvostrukog obračuna; nula za opremu izdanu u trajno vlasništvo.",
+            "physicallyReceivedQuantity": "Koliko ih je fizički vraćeno, uključujući povrat nakon gubitka ili otpisa. Same odluke o gubitku i otpisu nikada ne povećavaju ovaj broj.",
+            "quantity": "Koliko se komada ove dodatne opreme smatra izdanim nakon ispravaka.",
+            "summary": "Dodatna oprema izdana uz vašu zadržanu pojedinačno identificiranu opremu, kao što su punjač ili kontroleri, te način na koji se svaki rješava. Dodatna oprema prati obvezu i rok povrata zaduženja; dugovanje ijednog dijela opreme ostavlja zaduženje otvorenim čak i nakon što je sam artikl vraćen. Uklanjaju se sa svojim zaduženjem.",
+            "waivedQuantity": "Koliko ih se više nije moralo vratiti jer je povrat otpisan; odricanje od povrata ne podrazumijeva primitak."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "Stavka dodatne opreme u zaduženju koju je ova odluka zaključila.",
+            "decidedBy": "Prikazano ime vlasnika ili administratora koji je donio odluku, ako je njihov identitet u organizaciji i dalje dostupan.",
+            "kind": "Je li dodatna oprema zaključena kao izgubljena ili je njezin povrat oprošten; ni jedno ni drugo ne znači da je fizički vraćena.",
+            "name": "Naziv dodatne opreme kakav je bio prilikom izdavanja.",
+            "quantity": "Koliko je komada dodatne opreme zaključeno ovom odlukom.",
+            "reason": "Obvezan razlog koji je zabilježio vlasnik ili administrator koji je donio odluku.",
+            "receivedQuantity": "Koliko je fizički primljeno na temelju ove odluke od tada (povrat); nikada se ne računa dvaput pri izračunu onoga što se još duguje.",
+            "summary": "Obrazložene odluke kojima je dodatna oprema koju ste još dugovali, poput punjača, zaključena kao izgubljena ili je njezin povrat oprošten. One ukidaju obvezu bez tvrdnje da je dodatna oprema vraćena; kasniji povrat računa se jednom. Uklanjaju se zajedno sa svojim zaduženjem."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "Stavka dodatne opreme u dijelu s dodatnom opremom koju ova potvrda podmiruje.",
+            "actualDate": "Kalendarski datum primitka dodatne opreme u vremenskoj zoni organizacije; odvojeno od UTC vremenske oznake unosa.",
+            "condition": "Zabilježeno dobro, istrošeno, oštećeno ili nepoznato stanje primljene dodatne opreme.",
+            "handoverId": "Potvrda o primitku stavke u dijelu o primopredajama kada je dodatna oprema vraćena sa stavkom; prazno ako je primljena kasnije zasebno.",
+            "notes": "Neobavezne bilješke zabilježene uz potvrdu.",
+            "quantity": "Koliko je komada dodatne opreme primljeno.",
+            "summary": "Svaki fizički primitak dodatne opreme, bilo zajedno sa stavkom ili kasnije zasebno."
+          },
           "actualDate": "Izvorni stvarni kalendarski datum primopredaje zabilježen u vremenskoj zoni organizacije. Prazno polje označava izričito nepoznat povijesni datum izdavanja, a ne datum unosa.",
           "after": "JSON vrijednosti nakon ove izmjene, uz ista značenja polja dokaza kao i prije. Vrijednosti ugovora o izdavanju uključuju returnRequired, explicitDeadline i employmentPeriodId. Kalendarski datumi razlikuju se od UTC vrijednosti recorded_at izmjene.",
           "assignmentId": "Zadržano zaduženje kojem ovaj dokaz pripada; uključena su samo vaša zaduženja u ovoj organizaciji.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON važećih vrijednosti prije ove izmjene: količina primopredaje, actualDate (null za nepoznato povijesno izdavanje), stanje i bilješke ili vrsta iznimke, količina i razlog. Izmjene izdavanja također zadržavaju prethodne vrijednosti returnRequired, explicitDeadline te izvornu sljedivost zaposlenja/odlaska/deaktivacije.",
           "condition": "Izvorno zabilježeno dobro, istrošeno, oštećeno ili nepoznato stanje; nepoznato stanje ne implicira nepoznat datum.",
+          "correctionAccessoryReceiptId": "Izmijenjena potvrda o primitku dodatne opreme koja je zabilježena zasebno, ako je ova ispravka izmijenila neku; možda više nije navedena ako ju je ispravka svela na nulu. Broj komada dodatne opreme izmijenjen bilo kojom ispravkom prikazuje se u poljima prije i poslije pod dodatnom opremom, jedan unos po stavci dodatne opreme (prema njezinom ID-ju) ili po povratu (prema ID-ju stavke i ID-ju odluke), svaki s nazivom dodatne opreme, njezinim brojem, odlukom na temelju koje je vraćena ako postoji, a za uklonjenu potvrdu tko ju je i kada zabilježio.",
           "correctionReason": "Obavezno obrazloženje zašto je ispravak napravljen.",
           "corrections": {
             "summary": "Obrazložene izmjene prije/poslije vaših zadržanih primopredaja i odluka, uključujući promjene ugovora. Izvorni dokazi ostaju zasebni; prijenos uključuje samo vašu vlastitu primopredaju i izmjenu, nikada osobnu povijest drugog posjednika."
@@ -3122,6 +3644,21 @@
             "summary": "Izvorne obrazložene odluke o gubitku i otpisu te njihove trenutačne ispravljene vrijednosti. One zaključuju obveze povrata bez potvrde fizičkog primitka; dokaz o povezanom primitku zasebno bilježi pronalazak ili kasniji povrat."
           },
           "explicitDeadline": "Zasebno dogovoreni datum povrata kao kalendarski dan u vremenskoj zoni organizacije, ili prazno.",
+          "handedOverDepartureDeadline": "Datum povrata izveden iz odlaska ili deaktivacije koji su već bili na snazi kada vam je oprema predana, ili prazno. Odlazak koji je započeo kasnije prikazuje se samo u departure_deadline.",
+          "handedOverExplicitDeadline": "Zasebno dogovoreni datum povrata u trenutku kada vam je oprema predana, kao kalendarski dan u vremenskoj zoni organizacije, ili prazno.",
+          "handedOverIdentifier": "Identifikator stavke u trenutku kada vam je predana; kasnija ispravka stavke ga ne mijenja. Prazno za količinsku opremu.",
+          "handedOverReturnRequired": "Je li povrat bio obvezan u trenutku kada vam je oprema predana; kasnija izmjena ugovora to ne mijenja.",
+          "handedOverSerialNumber": "Serijski broj stavke u trenutku kada vam je predana, ili prazno ako ga nije imala.",
+          "handedOverType": "Naziv vrste opreme u trenutku kada vam je predana, kako je prikazan na dokumentu o izdavanju; kasnije preimenovanje ga ne mijenja.",
+          "handoutId": "Izdavanje kojim je dodijeljeno ovo zaduženje, navedeno u dijelu o izdavanju.",
+          "handouts": {
+            "employmentPeriodId": "Razdoblje zaposlenja u kojem ste primili opremu, ili prazno ako nijedno nije zabilježeno.",
+            "handoutDate": "Kalendarski dan izdavanja u vremenskoj zoni organizacije, ili prazno za povijesni unos s nepoznatim datumom.",
+            "issuedBy": "Prikazano ime člana osoblja koji je izdao opremu, ako je njegov identitet u organizaciji i dalje dostupan.",
+            "lineCount": "Koliko je zaduženja izdano ovim izdavanjem; prikazuje se manje ako su neka uklonjena pravilima o zadržavanju zapisa.",
+            "recordedAt": "UTC vremenska oznaka kada je izdavanje zabilježeno, odvojeno od datuma izdavanja.",
+            "summary": "Izdavanja u kojima ste primili svoju zadržanu opremu: jedna fizička razmjena na jedan datum. Izdavanje se uklanja s posljednjim zadržanim zaduženjem."
+          },
           "handoverId": "ID izmijenjene primopredaje, ili prazno za izmjenu iznimke.",
           "handoverKind": "Izdavanje bilježi izdavanje; primitak bilježi fizički primitak, uključujući povezani pronalazak. Niti zaključenje zbog gubitka niti zbog otpisa samo po sebi nije primopredaja.",
           "handoverQuantity": "Izvorno zabilježena količina primopredaje, sačuvana čak i nakon ispravka.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Polja",
       "filesTitle": "Datoteke",
       "formatJson": "JSON datoteke potpuna su, strojno čitljiva kopija vaših podataka. CSV datoteke ponavljaju njihove tablice za proračunske tablice.",
-      "formatOtherPeople": "Osobe koje su poduzele radnje na vašim zapisima navedene su imenom. Osobe nad kojima ste vi poduzeli radnje prikazuju se samo kao anonimni ID.",
+      "formatOtherPeopleNameOnly": "Osobe koje su vršile radnje nad vašim zapisima navedene su samo imenom, nikada adresom e-pošte. Ime je prazno ako nije zabilježeno ili ako osoba nikada nije pripadala organizaciji {organization}. Osobe nad kojima ste vi vršili radnje prikazuju se samo kao anonimni ID.",
       "formatsTitle": "Formati",
       "formatTimes": "Vremenske točke zapisane su u UTC-u (ISO 8601, završavaju sa Z). Vremenski unosi također sadrže UTC pomak koji je bio na snazi na mjestu gdje su zabilježeni. Kalendarski dani zapisani su kao YYYY-MM-DD.",
       "intro": "Ova arhiva sadrži osobne podatke koje {organization} čuva o {employee}, očitano {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: nije postavljeno razdoblje čuvanja",
       "retentionCategoryYears": "{years, plural, few {{category}: # godine} other {{category}: # godina} }",
       "retentionDocuments": "Dokumenti u vašem osobnom dosjeu čuvaju se tijekom razdoblja koje je {organization} odredila za njihovu kategoriju. To se razdoblje računa od 1. siječnja nakon godine prestanka vašeg radnog odnosa ili godine dokumenta, ovisno o tome što je kasnije. Dokumenti iz kategorije bez određenog razdoblja čuvaju se dok ih netko ne izbriše.",
+      "retentionOnCallFrame": "Iznimka: unosi o promjeni vašeg okvira pripravnosti čuvaju se sve dok postoji vaš zapis o zaposleniku. Nakon {days} dana više ne sadrže dane i sate okvira, već samo tko je napravio promjenu, kada i za koje datume.",
       "retentionOther": "Osim ako gore nije drukčije navedeno, vaši ostali podaci čuvaju se dok ih {organization} ne izbriše ili dok se ne izbriše vaša evidencija zaposlenika.",
       "retentionTitle": "Koliko se dugo čuvaju vaši podaci",
       "rightsAccess": "dobiti pristup svojim osobnim podacima i njihovu kopiju (čl. 15. GDPR-a)",
@@ -3789,6 +4327,9 @@
     "alt": "Korisnički avatar"
   },
   "vacationBalance": {
+    "additionalLeave": "Dodatni godišnji odmor (§ 208 SGB IX): uključeno {days} dana",
+    "additionalLeaveAlreadyGranted": "Dodatni godišnji odmor (§ 208 SGB IX): uključeno {days} dana; {granted} dana od toga već je dio dodijeljenog odmora ili prilagodbi",
+    "additionalLeavePartlyGranted": "Dodatni godišnji odmor (§ 208 SGB IX): uključeno {days} dana. Dio ovog dodatnog godišnjeg odmora već je uključen u vaš dodijeljeni odmor ili prilagodbe.",
     "conflictingPolicies": "Sukobljena pravila o godišnjem odmoru",
     "missingPolicy": "Nedostaje pravilo o godišnjem odmoru",
     "previouslyTaken": "Uključuje {days} dana prethodno iskorištenih prije praćenja",

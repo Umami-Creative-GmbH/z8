@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Du har {count} sparade dagar kvar. De löper ut {date}.",
       "carryoverFrom": "Överfört från {year}",
       "daysRemaining": "Återstående dagar",
+      "earningYearExpired": "Från {year}: löpte ut den {date}",
+      "earningYearExpiring": "{count, plural, one {Från {year}: # dag kvar, tillgänglig till {date}} other {Från {year}: # dagar kvar, tillgängliga till {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Från {year}: # dag kvar, behålls medan din arbetsgivare ser över ledighetsreglerna} other {Från {year}: # dagar kvar, behålls medan din arbetsgivare ser över ledighetsreglerna}}",
+      "earningYearProtected": "{count, plural, one {Från {year}: # dag kvar, utan fastställt utgångsdatum} other {Från {year}: # dagar kvar, utan fastställt utgångsdatum}}",
+      "earningYearUnderReview": "{count, plural, one {Från {year}: # dag kvar, behålls medan din arbetsgivare granskar en begäran som beslutades efter sista svarsdatum} other {Från {year}: # dagar kvar, behålls medan din arbetsgivare granskar en begäran som beslutades efter sista svarsdatum}}",
       "outOfTotalDays": "av totalt {totalDays} dagar",
       "pending": "Väntande",
       "title": "Semestersaldo {year}",
@@ -176,6 +181,18 @@
       "startTime": "Starttid",
       "submitRequest": "Skicka förfrågan",
       "title": "Ansök om frånvaro"
+    },
+    "leaveNotices": {
+      "acknowledge": "Bekräfta",
+      "acknowledged": "Bekräftades den {date}",
+      "acknowledgedToast": "Meddelandet har bekräftats",
+      "acknowledgeFailed": "Det gick inte att bekräfta meddelandet",
+      "alreadyAcknowledged": "Det här meddelandet har redan bekräftats.",
+      "deadline": "Ta ut senast {deadline}",
+      "delivered": "Levererades den {date}",
+      "description": "Din arbetsgivare har bett dig att ta ut dessa dagar innan de förfaller. Det är valfritt att bekräfta ett meddelande.",
+      "showText": "Visa meddelandet",
+      "title": "Meddelanden om din innestående semester"
     },
     "period": {
       "am": "FM",

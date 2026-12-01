@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Pregledajte izuzetke od usklađenosti",
         "reviewPolicyViolations": "Pregledajte kršenja pravila",
         "statutoryDomain": {
+          "arbzg_working_time": "Prosjek radnog vremena: {count} otvorenih",
+          "maternity_protection": "Zaštita majčinstva: {count} otvorenih",
           "minijob": "Minijob: {count} otvoreno",
           "on_call": "Pripravnost: {count} otvoreno",
           "short_term": "Kratkoročno: {count} otvoreno",
+          "sunday_holiday_rest": "Odmor nedjeljom i praznicima: {count} otvorenih",
           "working_student": "Studenti koji rade: {count} otvoreno",
           "youth_apprentice": "Mladi i pripravnici: {count} otvoreno"
         }

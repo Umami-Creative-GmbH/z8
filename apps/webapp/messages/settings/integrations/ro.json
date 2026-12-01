@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Configurare candidată",
+          "ready": "Gata pentru examinarea comutării"
+        },
+        "copiedAnnouncement": "{label} copiat.",
+        "copyFailed": "Nu s-a putut copia automat. Selectați textul și copiați-l manual.",
+        "credentials": {
+          "botToken": "Bot User OAuth Token",
+          "botTokenHelp": "Se găsește sub OAuth & Permissions după instalarea aplicației Slack.",
+          "description": "Acreditările sunt stocate într-o revizie imutabilă la nivel de organizație și nu mai sunt afișate niciodată după salvare.",
+          "heading": "2. Introduceți acreditările (doar scriere)",
+          "saveButton": "Verificați și salvați acreditările",
+          "signingSecret": "Signing Secret",
+          "signingSecretHelp": "Se găsește sub Basic Information → App Credentials în Slack.",
+          "storedBadge": "Stocat (revizia v{revision})",
+          "updateButton": "Verificați și salvați noua revizie de acreditări"
+        },
+        "credentialsSavedAnnouncement": "Identitatea botului Slack a fost verificată și acreditările au fost stocate în revizia {revision}.",
+        "description": "Creați și verificați propria aplicație Slack a organizației dvs. fără a întrerupe livrarea Slack activă. Comutarea are loc separat, după ce verificarea reușește.",
+        "emptyPrompt": "Generați un manifest dedicat al aplicației Slack cu adrese URL de verificare specifice organizației. Conexiunea dvs. Slack curentă continuă să livreze pe tot parcursul configurării.",
+        "errors": {
+          "appClaimed": "Această aplicație Slack este deja revendicată de o altă organizație Z8.",
+          "candidateNotFound": "Configurarea candidată pentru Slack nu a fost găsită. Reîncărcați și pregătiți din nou aplicația.",
+          "credentialsMissing": "Acreditările stocate nu au putut fi găsite. Reintroduceți și verificați tokenul botului și secretul de semnare.",
+          "credentialsNotConfigured": "Salvați și verificați acreditările Slack înainte de a trimite un mesaj de test.",
+          "identityMismatch": "Slack a returnat metadate incomplete sau inconsecvente despre aplicație și bot. Verificați acreditările aplicației și încercați din nou.",
+          "invalidBotToken": "Slack a respins tokenul botului. Verificați parametrul Bot User OAuth Token și încercați din nou.",
+          "invalidBotTokenFormat": "Tokenul botului trebuie să înceapă cu xoxb-.",
+          "invalidSigningSecretFormat": "Secretul de semnare trebuie să aibă cel puțin 16 caractere, fără spații.",
+          "invalidSlackUserId": "Introduceți un ID valid de membru Slack (de exemplu, U01234567).",
+          "missingScope": "Tokenului botului îi lipsesc permisiunile Slack necesare (inclusiv users:read). Reinstalați aplicația din manifestul generat.",
+          "prepareFailed": "Nu s-a putut pregăti aplicația Slack deținută de organizație.",
+          "privateTestFailed": "Nu s-a putut trimite mesajul privat de test sintetic.",
+          "refreshFailed": "Nu s-a putut reîmprospăta starea verificării Slack.",
+          "saveCredentialsFailed": "Verificarea și salvarea credențialelor Slack au eșuat.",
+          "workspaceClaimed": "Acest spațiu de lucru Slack este deja conectat la o altă organizație Z8."
+        },
+        "manifestDownloaded": "Manifestul aplicației Slack a fost descărcat.",
+        "prepareButton": "Generează manifestul aplicației Slack",
+        "prepare": {
+          "commandsUrl": "URL comandă Slash",
+          "copyManifest": "Copiază manifestul",
+          "copyUrl": "Copiază",
+          "downloadManifest": "Descarcă",
+          "eventsUrl": "URL abonare la evenimente",
+          "heading": "1. Pregătiți aplicația Slack",
+          "instructions": "În Slack API (api.slack.com/apps), alegeți Create New App → From an app manifest, lipiți acest manifest și instalați aplicația în spațiul dvs. de lucru.",
+          "interactionsUrl": "URL solicitare interactivitate",
+          "manifestLabel": "Manifest aplicație Slack"
+        },
+        "preparedAnnouncement": "Manifestul aplicației Slack deținute de organizație a fost generat.",
+        "privateTestSentAnnouncement": "Mesajul privat de test sintetic a fost trimis către Slack.",
+        "readyAnnouncement": "Verificarea aplicației Slack este finalizată. Pregătit pentru examinarea comutării.",
+        "readyBanner": "Aplicația Slack deținută de organizația dvs. a trecut verificările de identitate, de eveniment primit semnat și de livrare a testului privat. Traficul Slack existent rămâne pe conexiunea curentă până când examinați și confirmați comutarea.",
+        "refreshedAnnouncement": "Starea verificării Slack a fost reîmprospătată.",
+        "status": {
+          "expired": "Expirat",
+          "failed": "Acțiune necesară",
+          "passed": "Reușit",
+          "pending": "În așteptare"
+        },
+        "stepExpiredAt": "Verificat anterior la {timestamp}. Dovada a expirat și trebuie reîmprospătată.",
+        "stepFailureCode": "Ultima verificare a eșuat ({code}). Remediați pasul și reîncercați.",
+        "steps": {
+          "identity": {
+            "description": "Confirmat din metadatele botului Slack (auth.test și bots.info) și asociat organizației dvs.",
+            "title": "Identitatea aplicației și a spațiului de lucru"
+          },
+          "privateTest": {
+            "description": "Trimiteți un mesaj direct privat de verificare către ID-ul dvs. de membru Slack (se găsește în profilul Slack → Copy member ID).",
+            "title": "Mesaj privat de test sintetic"
+          },
+          "signedEvent": {
+            "description": "După salvarea credențialelor, activați Event Subscriptions în Slack și trimiteți un mesaj direct sau o mențiune @ către aplicația candidată, apoi reîmprospătați starea.",
+            "retry": "Reverifică evenimentul semnat",
+            "title": "Eveniment semnat recent pentru aplicație și spațiul de lucru"
+          }
+        },
+        "stepVerifiedAt": "Verificat: {timestamp}",
+        "test": {
+          "description": "Testarea aplicației candidate nu execută niciodată comenzi de producție, acțiuni de aprobare sau notificări live.",
+          "heading": "3. Testați și verificați aplicația candidată",
+          "refreshStatus": "Reîmprospătează starea",
+          "retryPrivateTest": "Reîncearcă testul privat",
+          "sendPrivateTest": "Trimite mesaj direct de test",
+          "slackUserIdLabel": "ID-ul dvs. de membru Slack"
+        },
+        "title": "Pregătiți și testați aplicația Slack deținută de organizație",
+        "validation": {
+          "botTokenRequired": "Tokenul OAuth de utilizator bot este obligatoriu.",
+          "signingSecretRequired": "Signing Secret este obligatoriu.",
+          "slackUserIdRequired": "ID-ul de membru Slack este obligatoriu."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

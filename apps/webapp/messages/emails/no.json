@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Sikkerhetsvarsel: Tofaktorautentisering aktivert",
       "verifyEmail": "Bekreft e-postadressen din"
     },
+    "vacationLeaveNotice": {
+      "action": "Be om ferie i Z8",
+      "contact": "Hvis noe hindrer deg i å ta ut disse dagene i tide, ber vi deg ta kontakt med {organization} før fristen.",
+      "correction": "Dette varselet korrigerer et tidligere varsel der fristen var satt til {previousDeadline}. Den datoen var feil; fristen er {deadline}.",
+      "daysValue": "{days, plural, one {# dag} other {# dager}}",
+      "deadline": "Ta ut innen",
+      "greeting": "Hei {name},",
+      "leaveYear": "Ferieår",
+      "outstandingDays": "Gjenværende dager",
+      "request": "{days, plural, one {Du har fortsatt # feriedag igjen fra ferieåret {year}. {organization} ber deg søke om og ta ut {days, plural, one {denne dagen} other {disse dagene}} innen {deadline}.} other {Du har fortsatt # feriedager igjen fra ferieåret {year}. {organization} ber deg søke om og ta ut {days, plural, one {denne dagen} other {disse dagene}} innen {deadline}.}}",
+      "subject": "Vennligst ta ut gjenværende ferie fra {year}",
+      "warning": "Ferie fra ferieåret {year} som du ikke har tatt ut innen utgangen av {deadline}, kan bortfalle."
+    },
     "variables": {
       "noReason": "Ingen grunn oppgitt",
       "noTime": "-",

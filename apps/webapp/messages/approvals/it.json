@@ -389,6 +389,7 @@
       "violations": "Violazioni di conformità",
       "violationType": {
         "breakRequired": "Pausa obbligatoria mancante",
+        "companyWeeklyLimit": "Limite settimanale aziendale superato",
         "jarbschgBreak": "Pausa per minori mancante (JArbSchG)",
         "jarbschgDailyMax": "Superato il massimo giornaliero per minori (JArbSchG)",
         "jarbschgDaysPerWeek": "Più di cinque giorni lavorativi a settimana per un minore (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Superato il massimo settimanale per minori (JArbSchG)",
         "maxDaily": "Ore massime giornaliere superate",
         "maxUninterrupted": "Lavoro ininterrotto massimo superato",
-        "maxWeekly": "Ore settimanali massime superate",
         "overtimeDaily": "Soglia di straordinario giornaliero superata",
         "overtimeMonthly": "Soglia di straordinario mensile superata",
         "overtimeWeekly": "Soglia di straordinario settimanale superata",
         "restPeriod": "Periodo di riposo troppo breve"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Intestatario del conto",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Aggiungi un figlio",
+        "after": "Dopo",
+        "before": "Prima",
+        "child": "Figlio",
+        "correctTitle": "Correggi un figlio",
+        "dateOfBirth": "Data di nascita",
+        "externalContractor": "Attualmente collaboratore esterno senza figli registrati: questa richiesta può essere solo rifiutata",
+        "female": "Femmina",
+        "firstName": "Nome",
+        "gender": "Genere",
+        "lastName": "Cognome",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Maschio",
+        "other": "Altro",
+        "reason": "Motivazione del dipendente",
+        "removed": "Questo figlio è stato rimosso dopo l'invio della richiesta: può essere solo rifiutata",
+        "removeTitle": "Rimuovi un figlio"
+      },
+      "current": "Attuale",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Numero datore di lavoro",
+        "externalContractor": "Attualmente collaboratore esterno senza assicurazione sanitaria: questa richiesta può essere solo rifiutata",
+        "kind": "Assicurazione",
+        "none": "Nessuna assicurazione sanitaria registrata",
+        "private": "Privata",
+        "statutory": "Pubblica",
+        "title": "Modifica dell'assicurazione sanitaria"
+      },
+      "homeAddress": {
+        "additionalLine": "Riga aggiuntiva",
+        "city": "Città",
+        "country": "Paese",
+        "none": "Nessun indirizzo di residenza registrato",
+        "postalCode": "Codice postale",
+        "street": "Via e numero civico",
+        "title": "Modifica dell'indirizzo di residenza"
+      },
+      "iban": "IBAN",
+      "none": "Nessun conto bancario registrato",
+      "note": "Nota del dipendente",
+      "requested": "Richiesto",
+      "subtitle": "Da {validFrom}",
+      "title": "Modifica del conto bancario",
+      "validFrom": "Valido da"
     },
     "reasonRequired": "È richiesto un motivo",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Richieste di assenza",
       "compliance_exception": "Eccezioni di conformità",
       "period_submission": "Invii del periodo",
+      "personal_details_change_request": "Dati personali",
       "time_entry": "Correzioni orario",
       "travel_expense_claim": "Spese di viaggio",
       "travel_expense_report": "Note spese"
@@ -646,6 +697,7 @@
       "absenceEntry": "Richiesta di assenza",
       "complianceException": "Eccezione di conformità",
       "periodSubmission": "Invio periodo",
+      "personalDetailsChangeRequest": "Richiesta di modifica dei dati personali",
       "timeEntry": "Inserimento orario",
       "travelExpenseClaim": "Richiesta rimborso spese di viaggio",
       "travelExpenseReport": "Nota spese"
