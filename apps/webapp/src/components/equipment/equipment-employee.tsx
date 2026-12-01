@@ -80,6 +80,7 @@ export function EmployeeEquipment({
 			disabled={pending}
 			onIssue={() => open({ kind: "issue", employeeId })}
 			onRecordHistorical={() => open({ kind: "historical", employeeId })}
+			onHandout={() => open({ kind: "handout", employeeId })}
 		/>
 	);
 	const back = `/equipment/employees/${employeeId}`;

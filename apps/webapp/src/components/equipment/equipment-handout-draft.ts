@@ -1,0 +1,195 @@
+import type {
+	EquipmentCondition,
+	EquipmentHandoutLineInput,
+	EquipmentView,
+} from "@/lib/organization/equipment/contracts";
+import {
+	type AccessoryDraft,
+	checkedAccessories,
+	issueAccessoryDrafts,
+} from "./equipment-accessory-checklist";
+
+/**
+ * The equipment handout draft (#2174): client state only. It reserves nothing and
+ * is never saved; the server checks every line again when it is confirmed.
+ */
+
+/** "type" follows each line's type default. */
+export type HandoutReturnChoice = "type" | "required" | "keep";
+
+/** What one line hands over when it does not use the handout defaults. */
+export interface HandoutLineTerms {
+	condition: EquipmentCondition;
+	returnRequired: boolean;
+	explicitDeadline: string;
+	notes: string;
+}
+
+export interface HandoutLineDraft {
+	/** Stable within the draft; several quantity lines may share a type. */
+	key: string;
+	kind: "individual" | "quantity";
+	/** The item's or the quantity type's id. Revisions are read when confirming. */
+	equipmentId: string;
+	quantity: string;
+	accessories: AccessoryDraft[];
+	useDefaults: boolean;
+	own: HandoutLineTerms;
+}
+
+export interface HandoutDefaults {
+	condition: EquipmentCondition;
+	returnChoice: HandoutReturnChoice;
+	explicitDeadline: string;
+	notes: string;
+}
+
+export interface HandoutDraft {
+	employeeId: string;
+	handoutDate: string;
+	defaults: HandoutDefaults;
+	lines: HandoutLineDraft[];
+}
+
+export const handoutDefaults: HandoutDefaults = {
+	condition: "good",
+	returnChoice: "type",
+	explicitDeadline: "",
+	notes: "",
+};
+
+export type HandoutCandidate =
+	| { kind: "individual"; item: EquipmentView["availableItems"][number] }
+	| { kind: "quantity"; type: EquipmentView["availableQuantityTypes"][number] };
+
+/** The draft line's equipment as the current read offers it, if it is still available. */
+export function handoutCandidate(
+	data: EquipmentView,
+	line: Pick<HandoutLineDraft, "kind" | "equipmentId">,
+) {
+	if (line.kind === "individual") {
+		const item = data.availableItems.find((candidate) => candidate.id === line.equipmentId);
+		return item ? ({ kind: "individual", item } as const) : undefined;
+	}
+	const type = data.availableQuantityTypes.find((candidate) => candidate.id === line.equipmentId);
+	return type ? ({ kind: "quantity", type } as const) : undefined;
+}
+
+export function candidateLabel(candidate: HandoutCandidate) {
+	return candidate.kind === "individual"
+		? `${candidate.item.identifier} · ${candidate.item.typeName}`
+		: candidate.type.name;
+}
+
+function defaultReturnRequired(candidate: HandoutCandidate) {
+	return candidate.kind === "individual"
+		? candidate.item.defaultReturnRequired
+		: candidate.type.defaultReturnRequired;
+}
+
+/** The terms a line hands over with: its own, or the handout defaults resolved for its type. */
+export function resolvedLineTerms(
+	defaults: HandoutDefaults,
+	line: HandoutLineDraft,
+	candidate: HandoutCandidate,
+): HandoutLineTerms {
+	if (!line.useDefaults) return line.own;
+	const returnRequired =
+		defaults.returnChoice === "type"
+			? defaultReturnRequired(candidate)
+			: defaults.returnChoice === "required";
+	return {
+		condition: defaults.condition,
+		returnRequired,
+		explicitDeadline: returnRequired ? defaults.explicitDeadline : "",
+		notes: defaults.notes,
+	};
+}
+
+/** A new line for `candidate`, using the defaults, with its accessories unticked. */
+export function newHandoutLine(
+	candidate: HandoutCandidate,
+	defaults: HandoutDefaults,
+	key: string,
+): HandoutLineDraft {
+	const line: HandoutLineDraft = {
+		key,
+		kind: candidate.kind,
+		equipmentId: candidate.kind === "individual" ? candidate.item.id : candidate.type.id,
+		quantity: "1",
+		accessories: issueAccessoryDrafts(
+			candidate.kind === "individual" ? candidate.item.accessories : [],
+		),
+		useDefaults: true,
+		own: { condition: "good", returnRequired: true, explicitDeadline: "", notes: "" },
+	};
+	return { ...line, own: resolvedLineTerms(defaults, line, candidate) };
+}
+
+/**
+ * The `issue_handout` lines: every default resolved onto each line, and the
+ * revisions the current read shows. `undefined` while a line's equipment is no
+ * longer offered.
+ */
+export function resolveHandoutLines(
+	data: EquipmentView,
+	draft: Pick<HandoutDraft, "defaults" | "lines">,
+): EquipmentHandoutLineInput[] | undefined {
+	const lines: EquipmentHandoutLineInput[] = [];
+	for (const line of draft.lines) {
+		const candidate = handoutCandidate(data, line);
+		if (!candidate) return undefined;
+		const terms = resolvedLineTerms(draft.defaults, line, candidate);
+		const common = {
+			condition: terms.condition,
+			returnRequired: terms.returnRequired,
+			explicitDeadline:
+				terms.returnRequired && terms.explicitDeadline ? terms.explicitDeadline : null,
+			notes: terms.notes,
+		};
+		lines.push(
+			candidate.kind === "individual"
+				? {
+						kind: "individual",
+						itemId: candidate.item.id,
+						expectedRevision: candidate.item.revision,
+						...common,
+						accessories: checkedAccessories(line.accessories).map(({ key, quantity }) => ({
+							name: key,
+							quantity,
+						})),
+					}
+				: {
+						kind: "quantity",
+						typeId: candidate.type.id,
+						expectedTypeRevision: candidate.type.revision,
+						quantity: Number(line.quantity),
+						...common,
+					},
+		);
+	}
+	return lines;
+}
+
+/** Available equipment matching `query`, leaving out items already on the draft. */
+export function searchHandoutCandidates(
+	data: EquipmentView,
+	query: string,
+	lines: readonly HandoutLineDraft[],
+): HandoutCandidate[] {
+	const needle = query.trim().toLocaleLowerCase();
+	const taken = new Set(
+		lines.filter((line) => line.kind === "individual").map((line) => line.equipmentId),
+	);
+	const candidates: HandoutCandidate[] = [
+		...data.availableItems
+			.filter((item) => !taken.has(item.id))
+			.map((item) => ({ kind: "individual", item }) as const),
+		...data.availableQuantityTypes.map((type) => ({ kind: "quantity", type }) as const),
+	];
+	return needle
+		? candidates.filter((candidate) =>
+				candidateLabel(candidate).toLocaleLowerCase().includes(needle),
+			)
+		: candidates;
+}

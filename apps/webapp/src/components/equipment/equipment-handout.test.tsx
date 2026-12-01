@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+/**
+ * #2174: staff build one equipment handout for one employee: defaults set once,
+ * overridden per line, accessory checklists, a review, then confirm. The draft
+ * is client state only; a refused handout keeps it with the failing line marked.
+ */
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import type { EquipmentView } from "@/lib/organization/equipment/contracts";
+import { DEFAULT_EQUIPMENT_LIST_QUERY } from "./equipment-list-state";
+import { EmployeeEquipment, EquipmentOverview } from "./equipment-workspace";
+import {
+	heldAssignment,
+	ids,
+	quantityType,
+	stubLayoutApis,
+	view,
+} from "./testing/equipment-view.test-fixture";
+
+const api = vi.hoisted(() => ({
+	change: vi.fn(),
+	assignment: vi.fn(),
+	refresh: vi.fn(),
+	toast: { success: vi.fn(), error: vi.fn() },
+}));
+vi.mock("@/lib/organization/equipment/actions", () => ({
+	changeEquipment: api.change,
+	getEquipmentAssignment: api.assignment,
+	printEquipmentHandout: vi.fn(),
+}));
+vi.mock("@/navigation", () => ({
+	useRouter: () => ({ refresh: api.refresh, replace: vi.fn(), push: vi.fn() }),
+	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
+}));
+vi.mock("@tolgee/react", async () => {
+	const { translate } = await import("./testing/equipment-view.test-fixture");
+	return {
+		useTranslate: () => ({ t: translate }),
+		useTolgee: () => ({ getLanguage: () => "en" }),
+	};
+});
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
+vi.mock("sonner", () => ({ toast: api.toast }));
+vi.mock("@/components/user-avatar", () => ({
+	UserAvatar: () => <span aria-hidden="true" />,
+}));
+beforeAll(stubLayoutApis);
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+const tablet = "15370000-0000-4000-8000-000000000021";
+const handoutView: EquipmentView = {
+	...view,
+	availableQuantityTypes: [quantityType],
+	availableItems: [
+		{
+			...view.availableItems[0],
+			accessories: [
+				{ name: "Charger", quantity: 1 },
+				{ name: "Bag", quantity: 1 },
+			],
+		} as EquipmentView["availableItems"][number],
+		{
+			id: tablet,
+			typeId: ids.laptopType,
+			typeName: "Tablet",
+			identifier: "T-07",
+			defaultReturnRequired: true,
+			revision: 5,
+			accessories: [],
+		},
+	],
+};
+
+async function openHandout(user: ReturnType<typeof userEvent.setup>) {
+	await user.click(screen.getByRole("button", { name: "More ways to record equipment" }));
+	await user.click(await screen.findByRole("menuitem", { name: "New equipment handout" }));
+	return within(await screen.findByRole("dialog"));
+}
+async function add(
+	user: ReturnType<typeof userEvent.setup>,
+	panel: ReturnType<typeof within>,
+	search: string,
+	name: string,
+) {
+	const field = panel.getByRole("searchbox", { name: "Search available equipment" });
+	await user.clear(field);
+	await user.type(field, search);
+	await user.click(panel.getByRole("button", { name: `Add ${name}` }));
+}
+const line = (panel: ReturnType<typeof within>, name: string) =>
+	within(panel.getByRole("group", { name: new RegExp(`^Line \\d+: ${name}`) }));
+
+it("resolves the handout defaults onto each line, keeps a line's own overrides and sends ticked accessories", async () => {
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			handoutId: "handout-1",
+			assignments: [
+				{ lineIndex: 0, assignmentId: ids.assignment, revision: 1 },
+				{ lineIndex: 1, assignmentId: "a2", revision: 1 },
+				{ lineIndex: 2, assignmentId: "a3", revision: 1 },
+			],
+		},
+	});
+	api.assignment.mockResolvedValue({
+		success: true,
+		data: { ...handoutView, assignments: [{ ...heldAssignment, handoutId: "handout-1" }] },
+	});
+	const user = userEvent.setup();
+	render(<EmployeeEquipment data={handoutView} employeeId={ids.alex} variant="page" />);
+	const panel = await openHandout(user);
+
+	// The employee page presets its employee.
+	expect(panel.getByText("Alex Current")).toBeTruthy();
+	await user.type(panel.getByLabelText(/^Handout date/), "2026-11-04");
+	const defaults = within(panel.getByRole("group", { name: "Defaults for every line" }));
+	await user.selectOptions(defaults.getByLabelText("Condition"), "good");
+	await user.selectOptions(defaults.getByLabelText("Return"), "required");
+	await user.type(defaults.getByLabelText(/^Return deadline/), "2026-12-31");
+
+	await add(user, panel, "l-0", "L-01 · Laptop");
+	// Each line shows its photo; an item can be added once, quantity equipment again.
+	expect(panel.queryByRole("button", { name: "Add L-01 · Laptop" })).toBeNull();
+	await add(user, panel, "shirt", "Shirt size M");
+	await add(user, panel, "T-07", "T-07 · Tablet");
+	expect(panel.getAllByTestId("equipment-photo-placeholder").length).toBeGreaterThanOrEqual(3);
+
+	const laptop = line(panel, "L-01");
+	// Accessories start unticked: tick only what goes out.
+	await user.click(laptop.getByRole("checkbox", { name: "Charger" }));
+	const shirts = line(panel, "Shirt size M");
+	await user.clear(shirts.getByLabelText(/^Quantity/));
+	await user.type(shirts.getByLabelText(/^Quantity/), "3");
+	// Override the shirts: kept, worn.
+	await user.click(shirts.getByRole("checkbox", { name: "Use handout defaults" }));
+	await user.selectOptions(shirts.getByLabelText("Return"), "keep");
+	await user.selectOptions(shirts.getByLabelText("Condition"), "worn");
+
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	const review = within(panel.getByRole("list", { name: "Handout lines" }));
+	expect(review.getByText(/Charger/)).toBeTruthy();
+	expect(api.change).not.toHaveBeenCalled();
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+
+	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(1));
+	expect(api.change).toHaveBeenCalledWith({
+		kind: "issue_handout",
+		requestId: expect.any(String),
+		employeeId: ids.alex,
+		handoutDate: "2026-11-04",
+		lines: [
+			{
+				kind: "individual",
+				itemId: ids.laptop,
+				expectedRevision: 3,
+				condition: "good",
+				returnRequired: true,
+				explicitDeadline: "2026-12-31",
+				notes: "",
+				accessories: [{ name: "Charger", quantity: 1 }],
+			},
+			{
+				kind: "quantity",
+				typeId: ids.shirtType,
+				expectedTypeRevision: 2,
+				quantity: 3,
+				condition: "worn",
+				returnRequired: false,
+				explicitDeadline: null,
+				notes: "",
+			},
+			{
+				kind: "individual",
+				itemId: tablet,
+				expectedRevision: 5,
+				condition: "good",
+				returnRequired: true,
+				explicitDeadline: "2026-12-31",
+				notes: "",
+				accessories: [],
+			},
+		],
+	});
+	// Confirmed: the handout PDF is offered right away.
+	expect(await screen.findByRole("button", { name: "Create PDF" })).toBeTruthy();
+});
+
+it("keeps a refused draft and marks the failing line", async () => {
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: false, reason: "item_unavailable", lineIndex: 1 },
+	});
+	const user = userEvent.setup();
+	render(<EquipmentOverview data={handoutView} query={DEFAULT_EQUIPMENT_LIST_QUERY} />);
+	const panel = await openHandout(user);
+
+	// The overview has no employee preset: it must be picked.
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	expect(await panel.findByText("Select a current employee.")).toBeTruthy();
+	expect(panel.getByText("Add at least one item or quantity equipment.")).toBeTruthy();
+	await user.click(panel.getByLabelText(/^Current employee/));
+	await user.click(await screen.findByRole("option", { name: /Alex Current/ }));
+	await waitFor(() => expect(screen.queryByRole("option", { name: /Alex Current/ })).toBeNull());
+	await user.type(panel.getByLabelText(/^Handout date/), "2026-11-04");
+	await add(user, panel, "L-01", "L-01 · Laptop");
+	await add(user, panel, "T-07", "T-07 · Tablet");
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+
+	// Back in the draft: both lines are still there, the tablet is marked.
+	const tabletLine = await waitFor(() => line(panel, "T-07"));
+	expect(tabletLine.getByText(/no longer available/i)).toBeTruthy();
+	expect(panel.getByRole("group", { name: /^Line 2: T-07/ }).getAttribute("aria-invalid")).toBe(
+		"true",
+	);
+	expect(
+		panel.getByRole("group", { name: /^Line 1: L-01/ }).getAttribute("aria-invalid"),
+	).toBeNull();
+	expect(api.refresh).toHaveBeenCalled();
+	// Removing the failing line clears its mark and the draft can be submitted again.
+	await user.click(tabletLine.getByRole("button", { name: "Remove T-07" }));
+	expect(panel.queryByText(/no longer available/i)).toBeNull();
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(2));
+	expect(api.change.mock.calls[1]?.[0].lines).toHaveLength(1);
+});
