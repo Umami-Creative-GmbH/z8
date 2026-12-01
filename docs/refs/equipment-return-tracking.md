@@ -351,6 +351,14 @@ Equipment identifiers remain unique within the organization even after retiremen
 - Every accepted correction writes one `equipment.item_updated` audit entry on the `equipment_item` with `{ before, after }` identifier, serial number and type. No reason is required.
 - Labels encode the permanent item ID, so they keep resolving; after an identifier change the UI says printed labels show the old identifier until reprinted. *Edit details* is offered in the equipment settings item list and on the item page.
 
+### Equipment accessory lists (#2169)
+
+- An equipment accessory (ADR 0016) is a name and a whole-number quantity. Lists are `jsonb` arrays: `equipment_type.accessory_defaults` and `equipment_item.accessories` (migration 0382). One schema, `equipmentAccessoryListSchema`, validates both: names trimmed, 1–100 characters and unique per list ignoring case; quantities 1–999; at most 50 lines.
+- **Type defaults:** the setup action's `set_type_accessories` command replaces an individually tracked type's defaults, under the owner/admin setup gate, with `expectedRevision` and replay through `equipment_setup_command`. Quantity types, and an `update_type` that would make a type with defaults quantity-tracked, are refused as `individual_required`. Archived types are read-only.
+- **Item lists:** registration copies the type's current defaults onto the item (`register_item`, `register_and_issue_individual` and `register_historical_individual`, through `prepareEquipmentTypeForIssuance`). Existing items started with empty lists, as every type did. `updateEquipmentItem` takes `set_item_accessories` with the item-correction authority, revision, replay and `equipment.item_updated` audit rules above (`{ before, after }` accessories). Archived items and items of archived types are read-only.
+- A type's defaults never change existing items, and neither list changes what an assignment recorded: accessories handed out are fixed on the assignment (#2170). Type views and item views carry `accessories`.
+- UI: *Default accessories* in an individual type's menu in equipment settings, and an *Accessories* card with *Edit accessories* on the item page. Item views carry `typeArchived`, so the item page hides *Edit accessories* once the item or its type is archived.
+
 ## Staff's own equipment (Q27)
 
 An employee cannot confirm their own physical return, including when acting as an owner or admin. Another authorized person must receive it. Another owner or admin must close that person's own obligation as lost or return waived. Corrections cannot bypass these restrictions. Staff may record equipment issued to themselves.

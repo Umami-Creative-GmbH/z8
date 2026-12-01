@@ -51,6 +51,7 @@ const laptop: EquipmentTypeView = {
 	id: "21040000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
+	accessories: [],
 	defaultReturnRequired: true,
 	used: true,
 	archived: false,

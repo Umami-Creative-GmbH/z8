@@ -26,6 +26,7 @@ import type {
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
 import { Link, useRouter } from "@/navigation";
+import { EquipmentAccessoryList, EquipmentItemAccessoriesPanel } from "./equipment-accessories";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { ExceptionReceiptButton } from "./equipment-history";
@@ -86,6 +87,44 @@ function ItemFacts({ item }: { item: EquipmentReadinessItemView }) {
 							: t("settings.equipment.item.active", "Active")}
 					</Fact>
 				</dl>
+			</CardContent>
+		</Card>
+	);
+}
+
+/** What the item comes with (#2169); read-only once the item or its type is archived. */
+function ItemAccessories({
+	item,
+	pending,
+	onEdit,
+}: {
+	item: EquipmentReadinessItemView;
+	pending: boolean;
+	onEdit: () => void;
+}) {
+	const { t } = useTranslate();
+	const title = t("settings.equipment.accessories.title", "Accessories");
+	return (
+		<Card className="gap-4" role="region" aria-label={title}>
+			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
+				<h2 className="font-semibold leading-none">{title}</h2>
+				{!item.archived && !item.typeArchived ? (
+					<Button variant="outline" size="sm" disabled={pending} onClick={onEdit}>
+						<IconPencil className="size-4" aria-hidden="true" />
+						{t("settings.equipment.accessories.edit", "Edit accessories")}
+					</Button>
+				) : null}
+			</CardHeader>
+			<CardContent className="space-y-2">
+				<EquipmentAccessoryList accessories={item.accessories} />
+				{!item.archived && item.typeArchived ? (
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"settings.equipment.accessories.typeArchived",
+							"This item's type is archived, so its accessories can no longer change.",
+						)}
+					</p>
+				) : null}
 			</CardContent>
 		</Card>
 	);
@@ -239,6 +278,7 @@ export function EquipmentItemDetail({
 	const { t } = useTranslate();
 	const router = useRouter();
 	const [editing, setEditing] = useState(false);
+	const [editingAccessories, setEditingAccessories] = useState(false);
 	const { open, panel, pending } = useEquipmentPanels(data);
 	const dates = useEquipmentDates(data.timezone);
 	const [confirmation, setConfirmation] = useState<{
@@ -355,6 +395,11 @@ export function EquipmentItemDetail({
 						) : null}
 						{labelAction}
 					</div>
+					<ItemAccessories
+						item={item}
+						pending={pending}
+						onEdit={() => setEditingAccessories(true)}
+					/>
 					<EarlierAssignments item={item} assignments={earlier} timezone={data.timezone} />
 				</div>
 				<div className="flex min-w-0 flex-col gap-4">
@@ -378,6 +423,12 @@ export function EquipmentItemDetail({
 				types={typeOptions}
 				open={editing}
 				onOpenChange={setEditing}
+				onSaved={() => router.refresh()}
+			/>
+			<EquipmentItemAccessoriesPanel
+				item={item}
+				open={editingAccessories}
+				onOpenChange={setEditingAccessories}
 				onSaved={() => router.refresh()}
 			/>
 			{panel}

@@ -21,6 +21,25 @@ const typeFields = {
 	trackingMode: z.enum(["individual", "quantity"]),
 	defaultReturnRequired: z.boolean(),
 };
+/** The most accessories one type or item lists, and the most of one accessory. */
+export const EQUIPMENT_ACCESSORY_LIMITS = { lines: 50, name: 100, quantity: 999 } as const;
+/**
+ * An equipment accessory list (ADR 0016, #2169): names are trimmed, non-empty and
+ * unique per list ignoring case; quantities are positive whole numbers.
+ */
+export const equipmentAccessoryListSchema = z
+	.array(
+		z.strictObject({
+			name: z.string().trim().min(1).max(EQUIPMENT_ACCESSORY_LIMITS.name),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.name.toLowerCase())).size === lines.length,
+		"Accessory names must be unique.",
+	);
+export type EquipmentAccessory = z.infer<typeof equipmentAccessoryListSchema>[number];
 export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("configure_policy"),
@@ -41,6 +60,14 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 		...request,
 		...revision,
 		id: z.uuid(),
+	}),
+	/** Replaces an individually tracked type's default accessories (#2169). */
+	z.strictObject({
+		kind: z.literal("set_type_accessories"),
+		...request,
+		...revision,
+		id: z.uuid(),
+		accessories: equipmentAccessoryListSchema,
 	}),
 	z.strictObject({
 		kind: z.literal("register_item"),
@@ -72,6 +99,20 @@ export const equipmentItemUpdateSchema = z.strictObject({
 	serialNumber: z.string().trim().max(200),
 });
 export type EquipmentItemUpdate = z.infer<typeof equipmentItemUpdateSchema>;
+/** Replaces one item's own equipment accessories (#2169), under item-correction authority. */
+export const equipmentItemAccessoriesSchema = z.strictObject({
+	kind: z.literal("set_item_accessories"),
+	...request,
+	...revision,
+	itemId: z.uuid(),
+	accessories: equipmentAccessoryListSchema,
+});
+export type EquipmentItemAccessoriesChange = z.infer<typeof equipmentItemAccessoriesSchema>;
+/** Every item maintenance command the item-correction action accepts. */
+export const equipmentItemMaintenanceSchema = z.discriminatedUnion("kind", [
+	equipmentItemUpdateSchema,
+	equipmentItemAccessoriesSchema,
+]);
 export type EquipmentItemUpdateRefusal =
 	| "invalid_input"
 	| "not_found"
@@ -113,6 +154,8 @@ export interface EquipmentTypeView extends DisplayPhoto {
 	name: string;
 	trackingMode: "individual" | "quantity";
 	defaultReturnRequired: boolean;
+	/** Default equipment accessories copied onto new items; always empty for quantity types. */
+	accessories: EquipmentAccessory[];
 	used: boolean;
 	archived: boolean;
 	revision: number;
@@ -122,6 +165,8 @@ export interface EquipmentItemView extends DisplayPhoto {
 	typeId: string;
 	identifier: string;
 	serialNumber: string | null;
+	/** The item's own equipment accessories (#2169), offered at future handouts. */
+	accessories: EquipmentAccessory[];
 	status: "available" | "unavailable" | "retired";
 	inCustody: boolean;
 	archived: boolean;
@@ -538,6 +583,8 @@ export interface EquipmentReadinessItemView extends EquipmentItemView {
 		canConfirm: boolean;
 	};
 	typeName: string;
+	/** The item's type is archived, so the item's accessory list is read-only (#2169). */
+	typeArchived: boolean;
 	canClear: boolean;
 	canMarkUnavailable: boolean;
 	canRetire: boolean;

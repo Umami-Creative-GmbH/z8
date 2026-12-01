@@ -26,7 +26,7 @@ export const EQUIPMENT_SETUP_REFUSALS = {
 	],
 	individual_required: [
 		"settings.equipment.errors.individual",
-		"Only individually tracked types can have item identities.",
+		"Only individually tracked types can have item identities and accessories.",
 	],
 	identifier_taken: [
 		"settings.equipment.errors.identifier",
@@ -64,6 +64,15 @@ export const EQUIPMENT_ITEM_UPDATE_REFUSALS = {
 	history_removed: [
 		"settings.equipment.itemEdit.removed",
 		"This request expired under retention. Reload the item and save again.",
+	],
+} satisfies RefusalMessages<EquipmentItemUpdateRefusal>;
+
+/** Why an item's accessory list change was refused (#2169). */
+export const EQUIPMENT_ITEM_ACCESSORY_REFUSALS = {
+	...EQUIPMENT_ITEM_UPDATE_REFUSALS,
+	archived: [
+		"settings.equipment.accessories.archived",
+		"This item or its type was archived, so its accessories can no longer change. Reload the item.",
 	],
 } satisfies RefusalMessages<EquipmentItemUpdateRefusal>;
 

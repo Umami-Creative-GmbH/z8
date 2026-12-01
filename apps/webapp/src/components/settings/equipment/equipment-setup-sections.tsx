@@ -146,6 +146,7 @@ export function EquipmentTypesCard({
 	onAdd,
 	onEdit,
 	onPhoto,
+	onAccessories,
 	onArchive,
 }: {
 	types: EquipmentTypeView[];
@@ -154,6 +155,7 @@ export function EquipmentTypesCard({
 	onAdd: () => void;
 	onEdit: (type: EquipmentTypeView) => void;
 	onPhoto: (type: EquipmentTypeView) => void;
+	onAccessories: (type: EquipmentTypeView) => void;
 	onArchive: (target: EquipmentArchiveTarget) => void;
 }) {
 	const { t } = useTranslate();
@@ -191,6 +193,7 @@ export function EquipmentTypesCard({
 						pending={pending}
 						onEdit={onEdit}
 						onPhoto={onPhoto}
+						onAccessories={onAccessories}
 						onArchive={(type) =>
 							onArchive({
 								kind: "archive_type",

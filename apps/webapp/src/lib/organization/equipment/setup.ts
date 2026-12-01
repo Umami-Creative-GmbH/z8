@@ -32,6 +32,7 @@ function typeView(type: typeof equipmentType.$inferSelect): EquipmentTypeView {
 		name: type.name,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		accessories: type.accessoryDefaults,
 		revision: type.revision,
 		used: type.usedAt !== null,
 		archived: type.archivedAt !== null,
@@ -63,6 +64,7 @@ function itemView({
 		typeId: item.typeId,
 		identifier: item.identifier,
 		serialNumber: item.serialNumber,
+		accessories: item.accessories,
 		status: item.status,
 		inCustody: item.inCustody,
 		archived: item.archivedAt !== null,
@@ -189,6 +191,8 @@ export async function prepareEquipmentTypeForIssuance(
 		typeId: type.id,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		/** Copied onto an item registered under this type (#2169). */
+		accessoryDefaults: type.accessoryDefaults,
 	} as const;
 }
 
@@ -272,7 +276,8 @@ export async function applyEquipmentSetupChange(
 				result = type;
 			} else if (
 				change.kind === "update_type" ||
-				change.kind === "archive_type"
+				change.kind === "archive_type" ||
+				change.kind === "set_type_accessories"
 			) {
 				const where = and(
 					eq(equipmentType.organizationId, actor.organizationId),
@@ -289,16 +294,27 @@ export async function applyEquipmentSetupChange(
 					type.trackingMode !== change.trackingMode
 				)
 					return { ok: false, reason: "tracking_mode_fixed" };
+				// Accessories belong with individually identified items only (ADR 0016).
+				const accessoriesRefused =
+					change.kind === "set_type_accessories"
+						? type.trackingMode !== "individual"
+						: change.kind === "update_type" &&
+							change.trackingMode !== "individual" &&
+							type.accessoryDefaults.length > 0;
+				if (accessoriesRefused)
+					return { ok: false, reason: "individual_required" };
 				const [updated] = await tx
 					.update(equipmentType)
 					.set({
 						...(change.kind === "archive_type"
 							? { archivedAt: now }
-							: {
-									name: change.name,
-									trackingMode: change.trackingMode,
-									defaultReturnRequired: change.defaultReturnRequired,
-								}),
+							: change.kind === "set_type_accessories"
+								? { accessoryDefaults: change.accessories }
+								: {
+										name: change.name,
+										trackingMode: change.trackingMode,
+										defaultReturnRequired: change.defaultReturnRequired,
+									}),
 						revision: type.revision + 1,
 						...audit,
 					})
@@ -331,6 +347,7 @@ export async function applyEquipmentSetupChange(
 						typeId: change.typeId,
 						identifier: change.identifier,
 						serialNumber: change.serialNumber || null,
+						accessories: used.accessoryDefaults,
 						createdBy: actor.userId,
 						createdAt: now,
 						...audit,

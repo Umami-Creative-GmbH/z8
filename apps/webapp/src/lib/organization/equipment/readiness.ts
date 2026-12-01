@@ -80,6 +80,7 @@ export async function readItemReadiness(
 		.select({
 			item: equipmentItem,
 			typeName: equipmentType.name,
+			typeArchivedAt: equipmentType.archivedAt,
 			typeFixed: equipmentItemTypeFixed,
 			anonymousHeld: sql<boolean>`not exists(select 1 from equipment_assignment a where a.organization_id=${equipmentItem.organizationId} and a.item_id=${equipmentItem.id} and not a.received)`,
 			personalHistoryCleaned: sql<boolean>`exists (select 1 from equipment_item_custody_history h where h.organization_id=${equipmentItem.organizationId} and h.item_id=${equipmentItem.id})`,
@@ -155,7 +156,14 @@ export async function readItemReadiness(
 		receiptActors.map((actor) => [actor.id, actor.name]),
 	);
 	return items.map(
-		({ item, typeName, typeFixed, personalHistoryCleaned, anonymousHeld }) => {
+		({
+			item,
+			typeName,
+			typeArchivedAt,
+			typeFixed,
+			personalHistoryCleaned,
+			anonymousHeld,
+		}) => {
 			const receipt = receipts.find(
 				(r) =>
 					r.itemId === item.id &&
@@ -195,8 +203,10 @@ export async function readItemReadiness(
 				id: item.id,
 				typeId: item.typeId,
 				typeName,
+				typeArchived: typeArchivedAt !== null,
 				identifier: item.identifier,
 				serialNumber: item.serialNumber,
+				accessories: item.accessories,
 				status: item.status,
 				inCustody: item.inCustody,
 				archived: !!item.archivedAt,

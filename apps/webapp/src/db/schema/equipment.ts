@@ -23,6 +23,12 @@ import {
 } from "./employee-lifecycle";
 import { employee } from "./organization";
 
+/** One equipment accessory (ADR 0016): a name and a positive whole-number quantity. */
+export interface EquipmentAccessoryLine {
+	name: string;
+	quantity: number;
+}
+
 export const equipmentPolicy = pgTable(
 	"equipment_policy",
 	{
@@ -56,6 +62,11 @@ export const equipmentType = pgTable(
 			enum: ["individual", "quantity"],
 		}).notNull(),
 		defaultReturnRequired: boolean("default_return_required").notNull(),
+		/** Default equipment accessories of an individually tracked type (#2169), copied onto each new item. */
+		accessoryDefaults: jsonb("accessory_defaults")
+			.$type<EquipmentAccessoryLine[]>()
+			.notNull()
+			.default([]),
 		usedAt: timestamp("used_at", { withTimezone: true }),
 		archivedAt: timestamp("archived_at", { withTimezone: true }),
 		revision: integer("revision").notNull().default(1),
@@ -83,6 +94,10 @@ export const equipmentType = pgTable(
 			sql`${t.trackingMode} in ('individual', 'quantity')`,
 		),
 		check("equipment_type_revision_positive", sql`${t.revision} > 0`),
+		check(
+			"equipment_type_accessory_defaults_array",
+			sql`jsonb_typeof(${t.accessoryDefaults}) = 'array'`,
+		),
 	],
 );
 
@@ -103,6 +118,8 @@ export const equipmentItem = pgTable(
 					sql`lower(regexp_replace(${equipmentItem.identifier}, '^[[:space:]]+|[[:space:]]+$', '', 'g'))`,
 			),
 		serialNumber: text("serial_number"),
+		/** The item's own equipment accessories (#2169); changes affect only future handouts. */
+		accessories: jsonb("accessories").$type<EquipmentAccessoryLine[]>().notNull().default([]),
 		/** Nonpersonal custody survives deletion of retained employee history. */
 		inCustody: boolean("in_custody").notNull().default(false),
 		lastHandoverDate: date("last_handover_date"),
@@ -153,6 +170,7 @@ export const equipmentItem = pgTable(
 			sql`${t.status} in ('available', 'unavailable', 'retired')`,
 		),
 		check("equipment_item_revision_positive", sql`${t.revision} > 0`),
+		check("equipment_item_accessories_array", sql`jsonb_typeof(${t.accessories}) = 'array'`),
 	],
 );
 

@@ -13,7 +13,7 @@ import {
 	equipmentCoversItem,
 	lockEquipmentContext,
 } from "./access";
-import { type EquipmentItemUpdateOutcome, equipmentItemUpdateSchema } from "./contracts";
+import { type EquipmentItemUpdateOutcome, equipmentItemMaintenanceSchema } from "./contracts";
 import {
 	type EquipmentTransaction,
 	equipmentItemTypeFixed,
@@ -28,18 +28,19 @@ const denied = () =>
 	});
 
 /**
- * Correct one item's identifier, serial number and, while it was never issued,
- * its type (#2167). Authority is the item's availability authority, decided under
- * the equipment lock: owners, admins and officers whose scope covers the item.
- * Anyone else, another organization's or a missing item, and equipment switched
- * off are an `AuthorizationError`; everything else is a refusal outcome.
+ * Maintain one item: correct its identifier, serial number and, while it was never
+ * issued, its type (#2167), or replace its own accessory list (#2169). Authority is
+ * the item's availability authority, decided under the equipment lock: owners,
+ * admins and officers whose scope covers the item. Anyone else, another
+ * organization's or a missing item, and equipment switched off are an
+ * `AuthorizationError`; everything else is a refusal outcome.
  */
 export async function correctEquipmentItem(
 	db: typeof database,
 	actor: EquipmentActor,
 	input: unknown,
 ): Promise<EquipmentItemUpdateOutcome> {
-	const parsed = equipmentItemUpdateSchema.safeParse(input);
+	const parsed = equipmentItemMaintenanceSchema.safeParse(input);
 	if (!parsed.success) return { ok: false, reason: "invalid_input" };
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
@@ -55,8 +56,19 @@ export async function correctEquipmentItem(
 				eq(equipmentItem.id, change.itemId),
 			);
 			const [item] = await tx
-				.select({ row: equipmentItem, typeFixed: equipmentItemTypeFixed })
+				.select({
+					row: equipmentItem,
+					typeFixed: equipmentItemTypeFixed,
+					typeArchivedAt: equipmentType.archivedAt,
+				})
 				.from(equipmentItem)
+				.innerJoin(
+					equipmentType,
+					and(
+						eq(equipmentType.organizationId, equipmentItem.organizationId),
+						eq(equipmentType.id, equipmentItem.typeId),
+					),
+				)
 				.where(scope);
 			if (!item || !(await equipmentCoversItem(tx, actor, access, change.itemId))) throw denied();
 			const [replay] = await tx
@@ -78,21 +90,30 @@ export async function correctEquipmentItem(
 			if (current.revision !== change.expectedRevision)
 				return { ok: false, reason: "stale_revision" };
 			if (current.archivedAt) return { ok: false, reason: "archived" };
-			if (change.typeId !== current.typeId) {
-				if (item.typeFixed) return { ok: false, reason: "type_fixed" };
-				const refusal = await changeableTo(tx, actor.organizationId, change.typeId);
-				if (refusal) return { ok: false, reason: refusal };
+			let before: Record<string, unknown>;
+			let after: Record<string, unknown>;
+			if (change.kind === "set_item_accessories") {
+				// An archived type is read-only, and so are its items' accessory lists.
+				if (item.typeArchivedAt) return { ok: false, reason: "archived" };
+				before = { accessories: current.accessories };
+				after = { accessories: change.accessories };
+			} else {
+				if (change.typeId !== current.typeId) {
+					if (item.typeFixed) return { ok: false, reason: "type_fixed" };
+					const refusal = await changeableTo(tx, actor.organizationId, change.typeId);
+					if (refusal) return { ok: false, reason: refusal };
+				}
+				before = {
+					identifier: current.identifier,
+					serialNumber: current.serialNumber,
+					typeId: current.typeId,
+				};
+				after = {
+					identifier: change.identifier,
+					serialNumber: change.serialNumber || null,
+					typeId: change.typeId,
+				};
 			}
-			const before = {
-				identifier: current.identifier,
-				serialNumber: current.serialNumber,
-				typeId: current.typeId,
-			};
-			const after = {
-				identifier: change.identifier,
-				serialNumber: change.serialNumber || null,
-				typeId: change.typeId,
-			};
 			const now = systemClock.nowInstant();
 			const revision = current.revision + 1;
 			await tx

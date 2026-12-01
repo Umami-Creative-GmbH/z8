@@ -55,9 +55,11 @@ const item: EquipmentReadinessItemView = {
 	typeName: "Laptop",
 	identifier: "L-01",
 	serialNumber: "C02XK1",
+	accessories: [{ name: "Charger", quantity: 1 }],
 	status: "available",
 	inCustody: false,
 	archived: false,
+	typeArchived: false,
 	typeFixed: false,
 	revision: 3,
 	canClear: false,
@@ -407,5 +409,49 @@ describe("Item correction (#2167)", () => {
 	it("offers no edit for an archived item", () => {
 		page({ archived: true, canMarkUnavailable: false, canRetire: false });
 		expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
+	});
+});
+
+describe("Item accessories (#2169)", () => {
+	it("shows the item's accessory list and edits it from the item page", async () => {
+		const user = userEvent.setup();
+		api.update.mockResolvedValue({
+			success: true,
+			data: { ok: true, id: ids.laptop, revision: 4 },
+		});
+		page();
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+
+		await user.click(accessories.getByRole("button", { name: "Edit accessories" }));
+		const panel = await screen.findByRole("dialog", { name: "Edit accessories" });
+		expect(within(panel).getByLabelText("Name of accessory 1")).toHaveProperty("value", "Charger");
+		await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
+		expect(api.update).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: "set_item_accessories",
+				itemId: ids.laptop,
+				expectedRevision: 3,
+				accessories: [{ name: "Charger", quantity: 1 }],
+			}),
+		);
+		expect(api.refresh).toHaveBeenCalled();
+	});
+
+	it("shows an active item's list read-only while its type is archived", () => {
+		page({ typeArchived: true });
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
+		expect(
+			accessories.getByText("This item's type is archived, so its accessories can no longer change."),
+		).toBeTruthy();
+	});
+
+	it("shows an archived item's list read-only", () => {
+		page({ archived: true, canMarkUnavailable: false, canRetire: false });
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
 	});
 });
