@@ -388,7 +388,11 @@ it("marks a line corrected later when only an accessory's handed-out count was c
 		accessories: [{ accessoryId: charger.id, quantity: 1 }],
 	});
 
-	expect((await printed(handoutId)).text).toContain("corrected later, see Z8");
+	const { text } = await printed(handoutId);
+	expect(text).toContain("corrected later, see Z8");
+	// The receipt keeps what was handed over, not the corrected count.
+	expect(text).toContain("2 × Charger");
+	expect(text).not.toContain("1 × Charger");
 });
 
 it("lets owners, covering officers and the employee themselves print, and refuses everyone else", async () => {

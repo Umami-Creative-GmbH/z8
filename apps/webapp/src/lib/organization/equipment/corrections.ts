@@ -65,7 +65,7 @@ const assignmentWhere = (organizationId: string, id: string) =>
 		eq(equipmentAssignment.organizationId, organizationId),
 		eq(equipmentAssignment.id, id),
 	);
-/** Whether calendar date  falls before . */
+/** Whether calendar date `a` falls before `b`. */
 export const earlier = (a: string, b: string) =>
 	Temporal.PlainDate.compare(parsePlainDate(a), parsePlainDate(b)) < 0;
 function handoverValues(h: Handover) {
