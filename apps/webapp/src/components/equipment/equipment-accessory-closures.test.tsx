@@ -284,7 +284,7 @@ describe("Accessory history", () => {
 				},
 			],
 		});
-		expect(screen.getByText("1 handed out (2 recorded at issue)")).toBeTruthy();
+		expect(screen.getByText("1 handed out (2 recorded at handout)")).toBeTruthy();
 		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
 		expect(
 			await screen.findByRole("rowheader", { name: "Controller (accessory count)" }),

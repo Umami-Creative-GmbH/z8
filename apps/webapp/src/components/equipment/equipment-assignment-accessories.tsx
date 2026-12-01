@@ -89,7 +89,7 @@ export function AccessoryLines({
 									})
 								: t(
 										"settings.equipment.accessories.issuedCorrected",
-										"{count} handed out ({recorded} recorded at issue)",
+										"{count} handed out ({recorded} recorded at handout)",
 										{ count: count(line.quantity), recorded: count(line.issuedQuantity) },
 									)}
 						</span>
