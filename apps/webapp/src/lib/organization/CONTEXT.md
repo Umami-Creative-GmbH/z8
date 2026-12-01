@@ -354,6 +354,14 @@ _Avoid_: serial number, assignment identifier
 An optional picture that helps people recognize an individually identified equipment item or an equipment type. It shows the equipment itself, never its condition at a handover, and is not part of any employee's equipment history.
 _Avoid_: condition photo, handover evidence, attachment
 
+**Equipment accessory**:
+A part that belongs with an individually identified equipment item, such as a console's controllers or a phone's charger, counted by name and quantity rather than registered as its own item. What was actually handed over is fixed on the assignment, and an accessory not brought back stays owed until it is received or closed as lost or return waived.
+_Avoid_: add-on, bundle, sub-item, separate equipment item
+
+**Equipment handout**:
+One physical exchange in which one employee receives one or more pieces of equipment on one date. Each piece still becomes its own equipment assignment, and the handout can be printed as a receipt document for the employee to sign.
+_Avoid_: cart, batch, equipment issue (can mean a fault)
+
 **Equipment label**:
 A printed tag stuck to an individually identified equipment item, showing its equipment identifier and a QR code that opens the item in Z8 for people authorized to see it. It never names the holder and stays valid for the item's whole life.
 _Avoid_: asset tag, barcode, badge (that is a kiosk credential)
