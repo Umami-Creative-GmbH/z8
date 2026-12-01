@@ -389,6 +389,7 @@
       "violations": "Порушення нормативів",
       "violationType": {
         "breakRequired": "Відсутня обов'язкова перерва",
+        "companyWeeklyLimit": "Перевищено щотижневий ліміт компанії",
         "jarbschgBreak": "Відсутня перерва для неповнолітніх (JArbSchG)",
         "jarbschgDailyMax": "Перевищено щоденний максимум для неповнолітніх (JArbSchG)",
         "jarbschgDaysPerWeek": "Понад п’ять робочих днів на тиждень для неповнолітнього (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Перевищено щотижневий максимум для неповнолітніх (JArbSchG)",
         "maxDaily": "Перевищено максимальну кількість годин на день",
         "maxUninterrupted": "Перевищено максимальний час безперервної роботи",
-        "maxWeekly": "Перевищено максимальну кількість годин на тиждень",
         "overtimeDaily": "Перевищено поріг денних понаднормових годин",
         "overtimeMonthly": "Перевищено поріг місячних понаднормових годин",
         "overtimeWeekly": "Перевищено поріг тижневих понаднормових годин",
         "restPeriod": "Занадто короткий період відпочинку"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Власник рахунку",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Додати дитину",
+        "after": "Після",
+        "before": "До",
+        "child": "Дитина",
+        "correctTitle": "Виправити дані дитини",
+        "dateOfBirth": "Дата народження",
+        "externalContractor": "Тепер це зовнішній підрядник, у якого немає записів про дітей: цей запит можна лише відхилити",
+        "female": "Жіноча",
+        "firstName": "Ім'я",
+        "gender": "Стать",
+        "lastName": "Прізвище",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Чоловіча",
+        "other": "Інша",
+        "reason": "Причина співробітника",
+        "removed": "Цю дитину було видалено після створення запиту: його можна лише відхилити",
+        "removeTitle": "Видалити дитину"
+      },
+      "current": "Поточне",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Номер роботодавця",
+        "externalContractor": "Тепер це зовнішній підрядник, у якого немає медичного страхування: цей запит можна лише відхилити",
+        "kind": "Страхування",
+        "none": "Немає записів про медичне страхування",
+        "private": "Приватне",
+        "statutory": "Державне",
+        "title": "Зміна медичного страхування"
+      },
+      "homeAddress": {
+        "additionalLine": "Додатковий рядок",
+        "city": "Місто",
+        "country": "Країна",
+        "none": "Немає записів про домашню адресу",
+        "postalCode": "Поштовий індекс",
+        "street": "Вулиця та номер будинку",
+        "title": "Зміна домашньої адреси"
+      },
+      "iban": "IBAN",
+      "none": "Немає записів про банківський рахунок",
+      "note": "Примітка співробітника",
+      "requested": "Запитуване",
+      "subtitle": "З {validFrom}",
+      "title": "Зміна банківського рахунку",
+      "validFrom": "Діє з"
     },
     "reasonRequired": "Необхідно вказати причину",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Запити на відсутність",
       "compliance_exception": "Винятки відповідності",
       "period_submission": "Подання за періоди",
+      "personal_details_change_request": "Особисті дані",
       "time_entry": "Виправлення часу",
       "travel_expense_claim": "Витрати на відрядження",
       "travel_expense_report": "Звіти про витрати"
@@ -646,6 +697,7 @@
       "absenceEntry": "Запит на відсутність",
       "complianceException": "Виняток відповідності",
       "periodSubmission": "Подання періоду",
+      "personalDetailsChangeRequest": "Запит на зміну особистих даних",
       "timeEntry": "Запис часу",
       "travelExpenseClaim": "Заявка на витрати на відрядження",
       "travelExpenseReport": "Звіт про витрати"

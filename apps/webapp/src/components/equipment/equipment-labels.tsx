@@ -37,7 +37,7 @@ import { cn } from "@/lib/utils";
 export type LabelItem = { id: string; identifier: string };
 
 /** `U+1F600` code points as the character beside its code, so people can find it either way. */
-function unprintableCharacters(codePoints: unknown) {
+export function unprintableCharacters(codePoints: unknown) {
 	if (!Array.isArray(codePoints)) return "";
 	return codePoints
 		.flatMap((code) => {

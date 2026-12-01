@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Configuration candidate",
+          "ready": "Prêt pour examiner le basculement"
+        },
+        "copiedAnnouncement": "{label} copié.",
+        "copyFailed": "Impossible de copier automatiquement. Sélectionnez le texte et copiez-le manuellement.",
+        "credentials": {
+          "botToken": "Jeton OAuth d'utilisateur de bot",
+          "botTokenHelp": "Disponible sous OAuth & Permissions après avoir installé votre application Slack.",
+          "description": "Les identifiants sont stockés dans une révision immuable propre à l'organisation et ne sont plus jamais affichés après l'enregistrement.",
+          "heading": "2. Saisir les identifiants (écriture seule)",
+          "saveButton": "Vérifier et enregistrer les identifiants",
+          "signingSecret": "Secret de signature",
+          "signingSecretHelp": "Disponible sous Basic Information → App Credentials dans Slack.",
+          "storedBadge": "Stocké (révision v{revision})",
+          "updateButton": "Vérifier et enregistrer la nouvelle révision des identifiants"
+        },
+        "credentialsSavedAnnouncement": "Identité du bot Slack vérifiée et identifiants stockés dans la révision {revision}.",
+        "description": "Créez et vérifiez l'application Slack de votre organisation sans interrompre la distribution Slack en direct. Le basculement s'effectue séparément une fois la vérification réussie.",
+        "emptyPrompt": "Générez un manifeste d'application Slack dédié avec des URL de vérification propres à l'organisation. Votre connexion Slack actuelle continue de fonctionner tout au long de la configuration.",
+        "errors": {
+          "appClaimed": "Cette application Slack est déjà revendiquée par une autre organisation Z8.",
+          "candidateNotFound": "La configuration Slack candidate est introuvable. Rechargez la page et préparez à nouveau l'application.",
+          "credentialsMissing": "Les identifiants stockés sont introuvables. Saisissez à nouveau et vérifiez votre jeton de bot et votre secret de signature.",
+          "credentialsNotConfigured": "Enregistrez et vérifiez vos identifiants Slack avant d'envoyer un message de test.",
+          "identityMismatch": "Slack a renvoyé des métadonnées d'application et de bot incomplètes ou incohérentes. Vérifiez les identifiants de l'application et réessayez.",
+          "invalidBotToken": "Slack a rejeté le jeton de bot. Vérifiez votre jeton OAuth d'utilisateur de bot et réessayez.",
+          "invalidBotTokenFormat": "Le jeton de bot doit commencer par xoxb-.",
+          "invalidSigningSecretFormat": "Le secret de signature doit comporter au moins 16 caractères sans espaces.",
+          "invalidSlackUserId": "Saisissez un ID de membre Slack valide (par exemple, U01234567).",
+          "missingScope": "Le jeton de bot ne dispose pas des portées Slack requises (notamment users:read). Réinstallez l'application à partir du manifeste généré.",
+          "prepareFailed": "Impossible de préparer l'application Slack appartenant à l'organisation.",
+          "privateTestFailed": "Impossible d'envoyer le message de test privé synthétique.",
+          "refreshFailed": "Impossible d'actualiser l'état de vérification de Slack.",
+          "saveCredentialsFailed": "Échec de la vérification et de l'enregistrement des identifiants Slack.",
+          "workspaceClaimed": "Cet espace de travail Slack est déjà connecté à une autre organisation Z8."
+        },
+        "manifestDownloaded": "Manifeste de l'application Slack téléchargé.",
+        "prepareButton": "Générer le manifeste de l'application Slack",
+        "prepare": {
+          "commandsUrl": "URL de commande barre oblique",
+          "copyManifest": "Copier le manifeste",
+          "copyUrl": "Copier",
+          "downloadManifest": "Télécharger",
+          "eventsUrl": "URL des abonnements aux événements",
+          "heading": "1. Préparez votre application Slack",
+          "instructions": "Dans l'API Slack (api.slack.com/apps), choisissez Create New App → From an app manifest, collez ce manifeste et installez l'application dans votre espace de travail.",
+          "interactionsUrl": "URL de requête d'interactivité",
+          "manifestLabel": "Manifeste de l'application Slack"
+        },
+        "preparedAnnouncement": "Manifeste de l'application Slack appartenant à l'organisation généré.",
+        "privateTestSentAnnouncement": "Message de test privé synthétique envoyé à Slack.",
+        "readyAnnouncement": "Vérification de l'application Slack terminée. Prête pour l'examen du basculement.",
+        "readyBanner": "Votre application Slack appartenant à l'organisation a réussi les vérifications d'identité, d'événement entrant signé et de remise de test privé. Le trafic Slack existant reste sur votre connexion actuelle jusqu'à ce que vous examiniez et confirmiez le basculement.",
+        "refreshedAnnouncement": "État de vérification de Slack actualisé.",
+        "status": {
+          "expired": "Expiré",
+          "failed": "Action requise",
+          "passed": "Réussi",
+          "pending": "En attente"
+        },
+        "stepExpiredAt": "Précédemment vérifié le {timestamp}. La preuve a expiré et doit être actualisée.",
+        "stepFailureCode": "La dernière vérification a échoué ({code}). Corrigez l'étape et réessayez.",
+        "steps": {
+          "identity": {
+            "description": "Confirmé à partir des métadonnées du bot Slack (auth.test et bots.info) et associé à votre organisation.",
+            "title": "Identité de l'application et de l'espace de travail"
+          },
+          "privateTest": {
+            "description": "Envoyez un message direct de vérification privé à votre identifiant de membre Slack (disponible dans Profil Slack → Copier l'identifiant du membre).",
+            "title": "Message de test privé synthétique"
+          },
+          "signedEvent": {
+            "description": "Après avoir enregistré les identifiants, activez Event Subscriptions dans Slack et envoyez un message direct ou une @mention à votre application candidate, puis actualisez l'état.",
+            "retry": "Revérifier l'événement signé",
+            "title": "Nouvel événement signé d'application et d'espace de travail"
+          }
+        },
+        "stepVerifiedAt": "Vérifié : {timestamp}",
+        "test": {
+          "description": "Les tests de l'application candidate n'exécutent jamais de commandes de production, d'actions d'approbation ou de notifications en direct.",
+          "heading": "3. Tester et vérifier l'application candidate",
+          "refreshStatus": "Actualiser l'état",
+          "retryPrivateTest": "Réessayer le test privé",
+          "sendPrivateTest": "Envoyer un message direct de test",
+          "slackUserIdLabel": "Votre identifiant de membre Slack"
+        },
+        "title": "Préparer et tester l'application Slack appartenant à l'organisation",
+        "validation": {
+          "botTokenRequired": "Le jeton OAuth d'utilisateur de bot est requis.",
+          "signingSecretRequired": "Le secret de signature est requis.",
+          "slackUserIdRequired": "L'identifiant de membre Slack est requis."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

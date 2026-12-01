@@ -96,6 +96,16 @@
         "untitledReceipt": "Чек без назви",
         "untitledTrip": "Поїздка без назви"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Запит на зміну банківського рахунку",
+        "childAddTitle": "Запит на додавання дитини",
+        "childCorrectTitle": "Запит на виправлення даних дитини",
+        "childRemoveTitle": "Запит на видалення дитини",
+        "childSubtitle": "Діти",
+        "healthInsuranceTitle": "Запит на зміну медичного страхування",
+        "homeAddressTitle": "Запит на зміну домашньої адреси",
+        "subtitle": "З {date}"
+      },
       "timeCorrection": {
         "subtitle": "Виправлення запису часу",
         "title": "Запит на виправлення часу"
@@ -108,6 +118,7 @@
       "complianceException": "Не вдалося завантажити винятки відповідності.",
       "earlierClaim": "Не вдалося завантажити попередні заявки.",
       "expenseReport": "Не вдалося завантажити звіти про витрати.",
+      "personalDetails": "Не вдалося завантажити запити щодо особистих даних.",
       "timeCorrection": "Не вдалося завантажити запити на виправлення часу.",
       "title": "Не вдалося завантажити деякі запити."
     },
@@ -117,7 +128,8 @@
       "expired": "Термін дії минув",
       "inReview": "На розгляді",
       "rejected": "Відхилено",
-      "returned": "Повернуто"
+      "returned": "Повернуто",
+      "withdrawn": "Відкликано"
     },
     "summary": {
       "ariaLabel": "Зведення запитів",
@@ -132,6 +144,7 @@
       "complianceException": "Виняток відповідності",
       "earlierClaim": "Попередня заявка",
       "expenseReport": "Звіт про витрати",
+      "personalDetails": "Особисті дані",
       "timeCorrection": "Коригування часу"
     },
     "unavailableTitle": "Запити недоступні"

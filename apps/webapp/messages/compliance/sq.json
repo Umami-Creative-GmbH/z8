@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Shqyrto përjashtimet nga përputhshmëria",
         "reviewPolicyViolations": "Shqyrto shkeljet e politikave",
         "statutoryDomain": {
+          "arbzg_working_time": "Mesatarja e kohës së punës: {count} hapur",
+          "maternity_protection": "Mbrojtja e lehonisë: {count} hapur",
           "minijob": "Minijob: {count} të hapura",
           "on_call": "Në gatishmëri: {count} të hapura",
           "short_term": "Afatshkurtra: {count} të hapura",
+          "sunday_holiday_rest": "Pushimi të dielave dhe festave: {count} hapur",
           "working_student": "Studentë në punë: {count} të hapur",
           "youth_apprentice": "Të rinj dhe praktikantë: {count} të hapur"
         }

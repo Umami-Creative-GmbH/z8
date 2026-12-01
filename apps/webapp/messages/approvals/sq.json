@@ -389,6 +389,7 @@
       "violations": "Shkelje të pajtueshmërisë",
       "violationType": {
         "breakRequired": "Mungon pushimi i detyrueshëm",
+        "companyWeeklyLimit": "Kufiri javor i kompanisë është tejkaluar",
         "jarbschgBreak": "Mungon pushimi për të mitur (JArbSchG)",
         "jarbschgDailyMax": "U tejkalua maksimumi ditor për të mitur (JArbSchG)",
         "jarbschgDaysPerWeek": "Më shumë se pesë ditë pune në javë për një të mitur (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "U tejkalua maksimumi javor për të mitur (JArbSchG)",
         "maxDaily": "U tejkaluan orët maksimale ditore",
         "maxUninterrupted": "U tejkalua puna maksimale e pandërprerë",
-        "maxWeekly": "U tejkaluan orët maksimale javore",
         "overtimeDaily": "U tejkalua pragu ditor i orëve shtesë",
         "overtimeMonthly": "U tejkalua pragu mujor i orëve shtesë",
         "overtimeWeekly": "U tejkalua pragu javor i orëve shtesë",
         "restPeriod": "Periudha e pushimit është shumë e shkurtër"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Mbajtësi i llogarisë",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Shto një fëmijë",
+        "after": "Pas",
+        "before": "Para",
+        "child": "Fëmijë",
+        "correctTitle": "Korrigjo një fëmijë",
+        "dateOfBirth": "Data e lindjes",
+        "externalContractor": "Tani është Kontraktues i jashtëm, i cili nuk ka fëmijë të regjistruar në dosje: kjo kërkesë mund të refuzohet vetëm",
+        "female": "Femër",
+        "firstName": "Emri",
+        "gender": "Gjinia",
+        "lastName": "Mbiemri",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Mashkull",
+        "other": "Tjetër",
+        "reason": "Arsyeja e punonjësit",
+        "removed": "Ky fëmijë është hequr që kur është bërë kërkesa: ajo mund të refuzohet vetëm",
+        "removeTitle": "Hiq një fëmijë"
+      },
+      "current": "Aktuale",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Numri i punëdhënësit",
+        "externalContractor": "Tani është Kontraktues i jashtëm, i cili nuk ka sigurim shëndetësor: kjo kërkesë mund të refuzohet vetëm",
+        "kind": "Sigurimi",
+        "none": "Nuk ka sigurim shëndetësor të regjistruar",
+        "private": "Privat",
+        "statutory": "Ligjor",
+        "title": "Ndryshimi i sigurimit shëndetësor"
+      },
+      "homeAddress": {
+        "additionalLine": "Rresht shtesë",
+        "city": "Qyteti",
+        "country": "Shteti",
+        "none": "Nuk ka adresë banimi të regjistruar",
+        "postalCode": "Kodi postar",
+        "street": "Rruga dhe numri i shtëpisë",
+        "title": "Ndryshimi i adresës së banimit"
+      },
+      "iban": "IBAN",
+      "none": "Nuk ka llogari bankare të regjistruar",
+      "note": "Shënimi i punonjësit",
+      "requested": "E kërkuar",
+      "subtitle": "Nga {validFrom}",
+      "title": "Ndryshimi i llogarisë bankare",
+      "validFrom": "E vlefshme nga"
     },
     "reasonRequired": "Kërkohet një arsye",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Kërkesat për mungesë",
       "compliance_exception": "Përjashtimet e përputhshmërisë",
       "period_submission": "Dorëzimet e periudhës",
+      "personal_details_change_request": "Të dhënat personale",
       "time_entry": "Korrigjimet e orarit",
       "travel_expense_claim": "Shpenzimet e udhëtimit",
       "travel_expense_report": "Raportet e shpenzimeve"
@@ -646,6 +697,7 @@
       "absenceEntry": "Kërkesë për mungesë",
       "complianceException": "Përjashtim i përputhshmërisë",
       "periodSubmission": "Dorëzimi i periudhës",
+      "personalDetailsChangeRequest": "Kërkesë për ndryshimin e të dhënave personale",
       "timeEntry": "Regjistrim i orarit",
       "travelExpenseClaim": "Kërkesë për shpenzime udhëtimi",
       "travelExpenseReport": "Raport shpenzimesh"

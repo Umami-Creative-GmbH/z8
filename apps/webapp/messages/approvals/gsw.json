@@ -389,6 +389,7 @@
       "violations": "Compliance-Verstöss",
       "violationType": {
         "breakRequired": "Erforderliche Pause fehlt",
+        "companyWeeklyLimit": "Wöchentliche Firmenlimite überschritten",
         "jarbschgBreak": "Ruhepause für Jugendliche fehlt (JArbSchG)",
         "jarbschgDailyMax": "Tägliche Höchstarbeitszeit für Jugendliche überschritten (JArbSchG)",
         "jarbschgDaysPerWeek": "Mehr als fünf Arbeitstage pro Woche für Minderjährige (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Wöchentliche Höchstarbeitszeit für Jugendliche überschritten (JArbSchG)",
         "maxDaily": "Maximale tägliche Arbeitszeit überschritten",
         "maxUninterrupted": "Maximale ununterbrochene Arbeitszeit überschritten",
-        "maxWeekly": "Maximali wöchentlichi Stundezahl überschritte",
         "overtimeDaily": "Täglichi Überstundegränze überschritte",
         "overtimeMonthly": "Monatlichi Überstundegränze überschritte",
         "overtimeWeekly": "Wöchentlichi Überstundegränze überschritte",
         "restPeriod": "Ruehziit z churz"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Kontoinhaber",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Kind hinzufügen",
+        "after": "Nachher",
+        "before": "Vorher",
+        "child": "Kind",
+        "correctTitle": "Kind korrigieren",
+        "dateOfBirth": "Geburtsdatum",
+        "externalContractor": "Jetzt ein externer Auftragnehmer, für den keine Kinder erfasst sind: Dieser Antrag kann nur abgelehnt werden",
+        "female": "Weiblich",
+        "firstName": "Vorname",
+        "gender": "Geschlecht",
+        "lastName": "Nachname",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Männlich",
+        "other": "Divers",
+        "reason": "Begründung des Mitarbeitenden",
+        "removed": "Dieses Kind wurde seit der Antragstellung entfernt: Der Antrag kann nur abgelehnt werden",
+        "removeTitle": "Kind entfernen"
+      },
+      "current": "Aktuell",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Arbeitgebernummer",
+        "externalContractor": "Jetzt ein externer Auftragnehmer ohne hinterlegte Krankenversicherung: Dieser Antrag kann nur abgelehnt werden",
+        "kind": "Versicherung",
+        "none": "Keine Krankenversicherung hinterlegt",
+        "private": "Privat",
+        "statutory": "Gesetzlich",
+        "title": "Änderung der Krankenversicherung"
+      },
+      "homeAddress": {
+        "additionalLine": "Adresszusatz",
+        "city": "Ort",
+        "country": "Land",
+        "none": "Keine Wohnadresse hinterlegt",
+        "postalCode": "Postleitzahl",
+        "street": "Strasse und Hausnummer",
+        "title": "Änderung der Wohnadresse"
+      },
+      "iban": "IBAN",
+      "none": "Kein Bankkonto hinterlegt",
+      "note": "Notiz des Mitarbeitenden",
+      "requested": "Beantragt",
+      "subtitle": "Ab {validFrom}",
+      "title": "Änderung des Bankkontos",
+      "validFrom": "Gültig ab"
     },
     "reasonRequired": "Ein Grund ist erforderlich",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Abwäseheitsaaträg",
       "compliance_exception": "Compliance-Usnahme",
       "period_submission": "Periode-Iigabe",
+      "personal_details_change_request": "Personalien",
       "time_entry": "Ziitkorrekture",
       "travel_expense_claim": "Reisespäse",
       "travel_expense_report": "Späsebricht"
@@ -646,6 +697,7 @@
       "absenceEntry": "Abweseheitsaafrog",
       "complianceException": "Compliance-Usnahm",
       "periodSubmission": "Iireichig vo de Periode",
+      "personalDetailsChangeRequest": "Antrag auf Änderung der Personalien",
       "timeEntry": "Ziiterfassig",
       "travelExpenseClaim": "Speseabrechnig",
       "travelExpenseReport": "Späsebricht"

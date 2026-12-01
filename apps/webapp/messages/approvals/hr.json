@@ -389,6 +389,7 @@
       "violations": "Kršenja usklađenosti",
       "violationType": {
         "breakRequired": "Nedostaje obavezna pauza",
+        "companyWeeklyLimit": "Premašen je tjedni limit tvrtke",
         "jarbschgBreak": "Nedostaje stanka za maloljetnike (JArbSchG)",
         "jarbschgDailyMax": "Prekoračen dnevni maksimum za maloljetnike (JArbSchG)",
         "jarbschgDaysPerWeek": "Više od pet radnih dana tjedno za maloljetnika (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Prekoračen tjedni maksimum za maloljetnike (JArbSchG)",
         "maxDaily": "Prekoračen maksimalan broj dnevnih sati",
         "maxUninterrupted": "Prekoračen maksimalan neprekidni rad",
-        "maxWeekly": "Prekoračen maksimalan broj tjednih sati",
         "overtimeDaily": "Prekoračen dnevni prag prekovremenih sati",
         "overtimeMonthly": "Prekoračen mjesečni prag prekovremenih sati",
         "overtimeWeekly": "Prekoračen tjedni prag prekovremenih sati",
         "restPeriod": "Razdoblje odmora je prekratko"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Vlasnik računa",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Dodaj dijete",
+        "after": "Nakon",
+        "before": "Prije",
+        "child": "Dijete",
+        "correctTitle": "Ispravi podatke o djetetu",
+        "dateOfBirth": "Datum rođenja",
+        "externalContractor": "Sada je vanjski suradnik koji nema evidentirane djece: ovaj se zahtjev može samo odbiti",
+        "female": "Žensko",
+        "firstName": "Ime",
+        "gender": "Spol",
+        "lastName": "Prezime",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Muško",
+        "other": "Ostalo",
+        "reason": "Razlog zaposlenika",
+        "removed": "Ovo je dijete uklonjeno nakon podnošenja zahtjeva: zahtjev se može samo odbiti",
+        "removeTitle": "Ukloni dijete"
+      },
+      "current": "Trenutačno",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Broj poslodavca",
+        "externalContractor": "Sada je vanjski suradnik koji nema zdravstveno osiguranje: ovaj se zahtjev može samo odbiti",
+        "kind": "Osiguranje",
+        "none": "Nema evidentiranog zdravstvenog osiguranja",
+        "private": "Privatno",
+        "statutory": "Zakonsko",
+        "title": "Promjena zdravstvenog osiguranja"
+      },
+      "homeAddress": {
+        "additionalLine": "Dodatni redak",
+        "city": "Grad",
+        "country": "Država",
+        "none": "Nema evidentirane kućne adrese",
+        "postalCode": "Poštanski broj",
+        "street": "Ulica i kućni broj",
+        "title": "Promjena kućne adrese"
+      },
+      "iban": "IBAN",
+      "none": "Nema evidentiranog bankovnog računa",
+      "note": "Napomena zaposlenika",
+      "requested": "Zatraženo",
+      "subtitle": "Od {validFrom}",
+      "title": "Promjena bankovnog računa",
+      "validFrom": "Vrijedi od"
     },
     "reasonRequired": "Razlog je obavezan",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Zahtjevi za odsustvo",
       "compliance_exception": "Iznimke od usklađenosti",
       "period_submission": "Predaje razdoblja",
+      "personal_details_change_request": "Osobni podaci",
       "time_entry": "Ispravci radnog vremena",
       "travel_expense_claim": "Putni troškovi",
       "travel_expense_report": "Izvješća o troškovima"
@@ -646,6 +697,7 @@
       "absenceEntry": "Zahtjev za odsutnost",
       "complianceException": "Iznimka od usklađenosti",
       "periodSubmission": "Prijava razdoblja",
+      "personalDetailsChangeRequest": "Zahtjev za promjenu osobnih podataka",
       "timeEntry": "Unos radnog vremena",
       "travelExpenseClaim": "Zahtjev za putne troškove",
       "travelExpenseReport": "Izvješće o troškovima"

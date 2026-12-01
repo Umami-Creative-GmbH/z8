@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Tienes {count} días transferidos. Caducan el {date}.",
       "carryoverFrom": "Transferido de {year}",
       "daysRemaining": "Días restantes",
+      "earningYearExpired": "De {year}: caducó el {date}",
+      "earningYearExpiring": "{count, plural, one {De {year}: queda # día, disponible hasta el {date}} other {De {year}: quedan # días, disponibles hasta el {date}}}",
+      "earningYearOutstanding": "{count, plural, one {De {year}: queda # día, retenido mientras su empleador revisa las normas de permisos} other {De {year}: quedan # días, retenidos mientras su empleador revisa las normas de permisos}}",
+      "earningYearProtected": "{count, plural, one {De {year}: queda # día, sin fecha de caducidad fijada} other {De {year}: quedan # días, sin fecha de caducidad fijada}}",
+      "earningYearUnderReview": "{count, plural, one {De {year}: queda # día, retenido mientras su empleador revisa una solicitud decidida fuera de plazo} other {De {year}: quedan # días, retenidos mientras su empleador revisa una solicitud decidida fuera de plazo}}",
       "outOfTotalDays": "de un total de {totalDays} días",
       "pending": "Pendiente",
       "title": "Saldo de vacaciones {year}",
@@ -176,6 +181,18 @@
       "startTime": "Hora de inicio",
       "submitRequest": "Enviar solicitud",
       "title": "Solicitar ausencia"
+    },
+    "leaveNotices": {
+      "acknowledge": "Confirmar recepción",
+      "acknowledged": "Recepción confirmada el {date}",
+      "acknowledgedToast": "Aviso confirmado",
+      "acknowledgeFailed": "Error al confirmar la recepción del aviso",
+      "alreadyAcknowledged": "La recepción de este aviso ya ha sido confirmada.",
+      "deadline": "Tomar antes del {deadline}",
+      "delivered": "Entregado el {date}",
+      "description": "Su empleador le ha pedido que tome estos días antes de que caduquen. Confirmar la recepción de un aviso es opcional.",
+      "showText": "Mostrar el aviso",
+      "title": "Avisos sobre sus vacaciones pendientes"
     },
     "period": {
       "am": "AM",

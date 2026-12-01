@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Liczba przeniesionych dni: {count}. Tracą ważność {date}.",
       "carryoverFrom": "Przeniesienie z {year}",
       "daysRemaining": "Pozostałe dni",
+      "earningYearExpired": "Z {year}: wygasły {date}",
+      "earningYearExpiring": "{count, plural, one {Z {year}: pozostał # dzień, dostępny do {date}} few {Z {year}: pozostały # dni, dostępne do {date}} many {Z {year}: pozostało # dni, dostępne do {date}} other {Z {year}: pozostało # dnia, dostępne do {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Z {year}: pozostał # dzień, zachowany na czas weryfikacji zasad urlopowych przez pracodawcę} few {Z {year}: pozostały # dni, zachowane na czas weryfikacji zasad urlopowych przez pracodawcę} many {Z {year}: pozostało # dni, zachowane na czas weryfikacji zasad urlopowych przez pracodawcę} other {Z {year}: pozostało # dnia, zachowane na czas weryfikacji zasad urlopowych przez pracodawcę}}",
+      "earningYearProtected": "{count, plural, one {Z {year}: pozostał # dzień, bez określonej daty wygaśnięcia} few {Z {year}: pozostały # dni, bez określonej daty wygaśnięcia} many {Z {year}: pozostało # dni, bez określonej daty wygaśnięcia} other {Z {year}: pozostało # dnia, bez określonej daty wygaśnięcia}}",
+      "earningYearUnderReview": "{count, plural, one {Z {year}: pozostał # dzień, zachowany na czas rozpatrywania przez pracodawcę wniosku rozstrzygniętego po terminie} few {Z {year}: pozostały # dni, zachowane na czas rozpatrywania przez pracodawcę wniosku rozstrzygniętego po terminie} many {Z {year}: pozostało # dni, zachowane na czas rozpatrywania przez pracodawcę wniosku rozstrzygniętego po terminie} other {Z {year}: pozostało # dnia, zachowane na czas rozpatrywania przez pracodawcę wniosku rozstrzygniętego po terminie}}",
       "outOfTotalDays": "z {totalDays} dostępnych dni",
       "pending": "Oczekujące",
       "title": "Bilans urlopowy {year}",
@@ -176,6 +181,18 @@
       "startTime": "Czas rozpoczęcia",
       "submitRequest": "Wyślij wniosek",
       "title": "Złóż wniosek o nieobecność"
+    },
+    "leaveNotices": {
+      "acknowledge": "Potwierdź zapoznanie się",
+      "acknowledged": "Potwierdzono zapoznanie się w dniu {date}",
+      "acknowledgedToast": "Powiadomienie potwierdzone",
+      "acknowledgeFailed": "Nie udało się potwierdzić zapoznania się z powiadomieniem",
+      "alreadyAcknowledged": "To powiadomienie zostało już potwierdzone.",
+      "deadline": "Wykorzystaj do {deadline}",
+      "delivered": "Doręczono {date}",
+      "description": "Twój pracodawca poprosił Cię o wykorzystanie tych dni, zanim wygasną. Potwierdzenie zapoznania się z powiadomieniem jest opcjonalne.",
+      "showText": "Pokaż powiadomienie",
+      "title": "Powiadomienia o zaległym urlopie"
     },
     "period": {
       "am": "rano",

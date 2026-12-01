@@ -96,6 +96,16 @@
         "untitledReceipt": "Rachunek bez tytułu",
         "untitledTrip": "Podróż bez tytułu"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Wniosek o zmianę konta bankowego",
+        "childAddTitle": "Wniosek o dodanie dziecka",
+        "childCorrectTitle": "Wniosek o korektę danych dziecka",
+        "childRemoveTitle": "Wniosek o usunięcie dziecka",
+        "childSubtitle": "Dzieci",
+        "healthInsuranceTitle": "Wniosek o zmianę ubezpieczenia zdrowotnego",
+        "homeAddressTitle": "Wniosek o zmianę adresu zamieszkania",
+        "subtitle": "Od {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korekta wpisu czasu pracy",
         "title": "Wniosek o korektę czasu pracy"
@@ -108,6 +118,7 @@
       "complianceException": "Nie udało się załadować wyjątków dotyczących zgodności.",
       "earlierClaim": "Nie udało się załadować wcześniejszych roszczeń.",
       "expenseReport": "Nie udało się załadować raportów wydatków.",
+      "personalDetails": "Nie udało się załadować wniosków dotyczących danych osobowych.",
       "timeCorrection": "Nie udało się załadować wniosków o korektę czasu pracy.",
       "title": "Nie udało się załadować niektórych wniosków."
     },
@@ -117,7 +128,8 @@
       "expired": "Wygasły",
       "inReview": "W trakcie weryfikacji",
       "rejected": "Odrzucone",
-      "returned": "Zwrócony"
+      "returned": "Zwrócony",
+      "withdrawn": "Wycofany"
     },
     "summary": {
       "ariaLabel": "Podsumowanie wniosków",
@@ -132,6 +144,7 @@
       "complianceException": "Wyjątek dotyczący zgodności",
       "earlierClaim": "Wcześniejsze roszczenie",
       "expenseReport": "Raport wydatków",
+      "personalDetails": "Dane osobowe",
       "timeCorrection": "Korekta czasu pracy"
     },
     "unavailableTitle": "Wnioski niedostępne"

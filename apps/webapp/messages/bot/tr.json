@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Onay taleplerini ve günlük özetleri doğrudan {platform} üzerinden de alabilirsiniz.",
+        "manageLinks": "Sohbet bağlantılarınızı ve bildirim tercihlerinizi Z8'de Ayarlar → Bildirimler altından yönetin.",
         "title": "Z8 Bot Komutları"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Bu Discord hesabı, bu kuruluştaki bir Z8 hesabına zaten bağlı.",
       "linkAlreadyLinkedSlack": "Bu Slack hesabı, bu çalışma alanındaki bir Z8 hesabına zaten bağlı.",
       "linkExpired": "Bu bağlantı kodunun süresi doldu. Lütfen Z8 ayarlarınızdan yeni bir kod oluşturun.",
+      "linkIneligible": "Z8 hesabınız bu kuruluşta bağlanmaya uygun değil. Lütfen yöneticinizle iletişime geçin.",
       "linkInvalid": "Geçersiz bağlantı kodu. Lütfen kodunuzu kontrol edin ve tekrar deneyin.",
+      "linkRateLimited": "Çok fazla bağlama denemesi yapıldı. Lütfen birkaç dakika bekleyin ve Ayarlar → Bildirimler bölümünden yeni bir kod oluşturun.",
       "linkSuccess": "Telegram hesabınız Z8'e başarıyla bağlandı! Kullanılabilir komutları görmek için /help yazın.",
       "linkSuccessDiscord": "Discord hesabınız Z8'e bağlandı! Artık `/clockedin` ve `/pending` gibi eğik çizgi komutlarını kullanabilirsiniz.",
       "linkSuccessSlack": "Slack hesabınız Z8'e bağlandı! Kullanılabilir komutları görmek için `/z8 help` komutunu kullanın.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Slack hesabınız Z8'e bağlı değil. Bağlantı kodu oluşturmak için Z8 panelinizde Ayarlar > Entegrasyonlar > Slack bölümüne gidin, ardından şunu kullanın: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Slack hesabınız Z8'e bağlı değil. Bağlantı kodu oluşturmak için Z8 panelinizde Ayarlar > Entegrasyonlar > Slack bölümüne gidin, ardından şunu gönderin: link YOUR_CODE",
       "notLinkedTeams": "Z8 hesabınızı bulamadım. Teams e-postanızın Z8 hesap e-postanızla eşleştiğinden emin olun.",
+      "notLinkedTeamsLinkCode": "Microsoft Teams hesabınız henüz Z8'e bağlanmadı. Bir bağlantı kodu oluşturmak için Z8'de Ayarlar → Bildirimler'i açın, ardından buraya 'link <CODE>' gönderin.",
       "noUser": "Kullanıcı hesabınız tanımlanamadı.",
       "replyUndelivered": "Komutunuz işlendi ancak yanıtı gösterilemedi. Tekrarlamadan önce durumunuzu kontrol edin.",
+      "retiringTeamsNotice": "Bu eski Z8 Teams uygulaması kullanımdan kaldırılıyor. Mevcut onay kartları üzerinde buradan işlem yapılmaya devam edilebilir, ancak yeni komutlar ve bildirimler kuruluşunuzun etkin Z8 Teams uygulamasını kullanacaktır.",
       "setupBody": "Organizasyonunuzun Z8'e bağlanması gerekiyor. Kurulum sürecini başlatmak için aşağıya tıklayın.",
       "setupButton": "Kurulumu Tamamla",
       "setupNote": "Bu kurulumu yalnızca organizasyon yöneticileri tamamlayabilir.",

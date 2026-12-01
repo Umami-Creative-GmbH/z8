@@ -32,17 +32,39 @@ function typeView(type: typeof equipmentType.$inferSelect): EquipmentTypeView {
 		name: type.name,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		accessories: type.accessoryDefaults,
 		revision: type.revision,
 		used: type.usedAt !== null,
 		archived: type.archivedAt !== null,
 	};
 }
-function itemView(item: typeof equipmentItem.$inferSelect): EquipmentItemView {
+/**
+ * Whether an item was ever issued, which fixes its type (#2167): a retained
+ * assignment, nonpersonal custody history or a latest handover date. The last two
+ * survive retention cleanup, so an item that was issued once keeps its type.
+ */
+// The outer columns are written table-qualified: in a single-table select Drizzle
+// renders column references bare, and inside the subqueries a bare "id" would
+// bind to the assignment or history row instead of the item. Every caller
+// selects from the unaliased `equipment_item` table.
+export const equipmentItemTypeFixed = sql<boolean>`("equipment_item"."last_handover_date" is not null or "equipment_item"."in_custody"
+ or exists (select 1 from equipment_assignment a where a.organization_id = "equipment_item"."organization_id" and a.item_id = "equipment_item"."id")
+ or exists (select 1 from equipment_item_custody_history h where h.organization_id = "equipment_item"."organization_id" and h.item_id = "equipment_item"."id"))`;
+
+function itemView({
+	item,
+	typeFixed,
+}: {
+	item: typeof equipmentItem.$inferSelect;
+	typeFixed: boolean;
+}): EquipmentItemView {
 	return {
+		typeFixed,
 		id: item.id,
 		typeId: item.typeId,
 		identifier: item.identifier,
 		serialNumber: item.serialNumber,
+		accessories: item.accessories,
 		status: item.status,
 		inCustody: item.inCustody,
 		archived: item.archivedAt !== null,
@@ -68,7 +90,7 @@ export async function readEquipmentSetupDetail(
 		return type ? { kind: "type", record: typeView(type) } : null;
 	}
 	const [item] = await db
-		.select()
+		.select({ item: equipmentItem, typeFixed: equipmentItemTypeFixed })
 		.from(equipmentItem)
 		.where(
 			and(
@@ -111,7 +133,7 @@ export async function readEquipmentSetup(
 		.where(eq(equipmentType.organizationId, organizationId))
 		.orderBy(asc(equipmentType.name), asc(equipmentType.id));
 	const items = await db
-		.select()
+		.select({ item: equipmentItem, typeFixed: equipmentItemTypeFixed })
 		.from(equipmentItem)
 		.where(eq(equipmentItem.organizationId, organizationId))
 		.orderBy(asc(equipmentItem.identifier), asc(equipmentItem.id));
@@ -169,6 +191,8 @@ export async function prepareEquipmentTypeForIssuance(
 		typeId: type.id,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		/** Copied onto an item registered under this type (#2169). */
+		accessoryDefaults: type.accessoryDefaults,
 	} as const;
 }
 
@@ -252,7 +276,8 @@ export async function applyEquipmentSetupChange(
 				result = type;
 			} else if (
 				change.kind === "update_type" ||
-				change.kind === "archive_type"
+				change.kind === "archive_type" ||
+				change.kind === "set_type_accessories"
 			) {
 				const where = and(
 					eq(equipmentType.organizationId, actor.organizationId),
@@ -269,16 +294,27 @@ export async function applyEquipmentSetupChange(
 					type.trackingMode !== change.trackingMode
 				)
 					return { ok: false, reason: "tracking_mode_fixed" };
+				// Accessories belong with individually identified items only (ADR 0016).
+				const accessoriesRefused =
+					change.kind === "set_type_accessories"
+						? type.trackingMode !== "individual"
+						: change.kind === "update_type" &&
+							change.trackingMode !== "individual" &&
+							type.accessoryDefaults.length > 0;
+				if (accessoriesRefused)
+					return { ok: false, reason: "individual_required" };
 				const [updated] = await tx
 					.update(equipmentType)
 					.set({
 						...(change.kind === "archive_type"
 							? { archivedAt: now }
-							: {
-									name: change.name,
-									trackingMode: change.trackingMode,
-									defaultReturnRequired: change.defaultReturnRequired,
-								}),
+							: change.kind === "set_type_accessories"
+								? { accessoryDefaults: change.accessories }
+								: {
+										name: change.name,
+										trackingMode: change.trackingMode,
+										defaultReturnRequired: change.defaultReturnRequired,
+									}),
 						revision: type.revision + 1,
 						...audit,
 					})
@@ -311,6 +347,7 @@ export async function applyEquipmentSetupChange(
 						typeId: change.typeId,
 						identifier: change.identifier,
 						serialNumber: change.serialNumber || null,
+						accessories: used.accessoryDefaults,
 						createdBy: actor.userId,
 						createdAt: now,
 						...audit,

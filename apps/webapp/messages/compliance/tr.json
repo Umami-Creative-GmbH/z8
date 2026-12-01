@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Uyumluluk istisnalarını inceleyin",
         "reviewPolicyViolations": "Politika ihlallerini inceleyin",
         "statutoryDomain": {
+          "arbzg_working_time": "Çalışma süresi ortalaması: {count} açık",
+          "maternity_protection": "Annelik koruması: {count} açık",
           "minijob": "Minijob: {count} açık",
           "on_call": "Çağrı üzerine: {count} açık",
           "short_term": "Kısa süreli: {count} açık",
+          "sunday_holiday_rest": "Pazar ve tatil dinlenmesi: {count} açık",
           "working_student": "Çalışan öğrenciler: {count} açık",
           "youth_apprentice": "Gençler ve çıraklar: {count} açık"
         }

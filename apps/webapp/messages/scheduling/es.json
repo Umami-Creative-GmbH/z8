@@ -75,17 +75,17 @@
       "open": "Turno abierto",
       "publish": {
         "failed": "Error al publicar los turnos",
-        "published": "Se han publicado {count} turno(s)",
-        "statutoryBlocked": "Algunos turnos infringen los límites de protección de menores (JArbSchG). Modifica los turnos o reconoce una excepción sectorial legal antes de publicar."
+        "limitsBlocked": "Algunos turnos infringen un límite legal o entran en conflicto con una restricción laboral. Cambie o reasigne los turnos antes de publicar; algunos límites legales permiten una excepción sectorial reconocida.",
+        "published": "Se han publicado {count} turno(s)"
       },
       "retry": "Reintentar",
       "shiftList": "Lista de turnos",
       "shiftUpdate": {
         "failed": "Error al actualizar el turno",
+        "limitsBlocked": "Este cambio en un turno publicado infringe un límite legal o entra en conflicto con una restricción laboral más allá de lo ya publicado. Cambie el turno o asígnelo a otra persona. Si un límite permite una excepción sectorial, planifíquelo como borrador de turno, reconozca la excepción y luego publíquelo.",
         "overlapDescription": "Este turno se solapa con otros {count} turno(s)",
         "overlapWarning": "Turno guardado con advertencia de solapamiento",
         "skillOverrideReasonRequired": "El empleado carece de una habilidad requerida para este día. Abra el turno para indicar un motivo.",
-        "statutoryBlocked": "Este cambio en un turno publicado infringe los límites de protección de menores (JArbSchG) más allá de lo ya publicado. Modifica el turno para que no vuelva a infringir ningún límite ni lo supere más. Solo se puede reconocer una excepción sectorial para un turno guardado: para planificarlo con una, añádelo como turno en borrador, reconoce la excepción y luego publícalo.",
         "updated": "Turno actualizado"
       },
       "supportFailed": "No se pudieron actualizar las plantillas o la información de cumplimiento. Vuelve a comprobarlo antes de publicar.",
@@ -146,6 +146,7 @@
       "confirmReject": "Confirmar rechazo",
       "description": "Aprobar o rechazar solicitudes pendientes de toma y cambio de turno",
       "empty": "No hay solicitudes pendientes",
+      "limitsBlocked": "Aprobar esta solicitud infringiría un límite legal o entraría en conflicto con una restricción laboral para el empleado que asume el turno. Rechace la solicitud o pida a otra persona que asuma el turno.",
       "loadFailed": "No se pudieron cargar las solicitudes",
       "loading": "Cargando solicitudes…",
       "notes": "Notas: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "No se pudo rechazar la solicitud",
       "rejectReason": "Motivo del rechazo (opcional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Aprobar esta solicitud infringiría los límites de protección de menores (JArbSchG) para el empleado que asume el turno. Rechaza la solicitud o pide a otra persona que asuma el turno.",
       "swapSummary": "{requester} desea ceder este turno a {target}",
       "swapWithoutTarget": "{requester} desea ceder este turno, pero no ha nombrado a ningún compañero",
       "title": "Solicitudes de turno",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Dispensa para aprendices (BBiG)",
+        "arbzgWorkingTime": "Promedio de tiempo de trabajo (§ 3 ArbZG)",
         "minijob": "Límite de minijob",
         "onCall": "Trabajo a demanda (§ 12 TzBfG)",
         "shortTerm": "Límite de empleo a corto plazo",
+        "sundayHolidayRest": "Descanso dominical y en días festivos (§ 11 ArbZG)",
         "workingStudent": "Límite de estudiante trabajador",
+        "workRestriction": "Restricción laboral",
         "youthProtection": "Protección de menores (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Bajo demanda: semana en {used}, acercándose al límite de la franja de disponibilidad de {limit}",
+        "outsideFrame": "En guardia: {duration} fuera del margen de tiempo. El empleado puede rechazar esta llamada; trabajarla requiere su acuerdo voluntario (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "En guardia: {duration} fuera del margen de tiempo. Se ha registrado el acuerdo voluntario del empleado (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "En guardia: si se le llama según lo previsto, el empleado puede rechazar este turno: {duration} fuera del margen de tiempo. Trabajarlo requeriría su acuerdo voluntario (§ 12 Abs. 3 TzBfG)",
         "overBand": "Bajo demanda: semana en {used}, por encima de la franja de disponibilidad de {limit}",
         "shortCall": "Bajo demanda: la llamada de {duration} está por debajo del mínimo de {minimum}",
         "shortNotice": "{days, plural, one {Bajo demanda: preaviso de # día completo, {required} obligatorio(s) (§ 12 párr. 3 TzBfG)} other {Bajo demanda: preaviso de # días completos, {required} obligatorio(s) (§ 12 párr. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Límite de empleo a corto plazo de 3 meses superado: {used} de {limit} días naturales este año",
         "calendarDaysRemaining": "Empleo a corto plazo (límite de 3 meses): quedan {remaining} de {limit} días naturales este año",
         "daysExceeded": "Límite de días de empleo a corto plazo superado: {used} de {limit} días laborables este año",
-        "daysRemaining": "Empleo a corto plazo: quedan {remaining} de {limit} días laborables este año"
+        "daysRemaining": "Empleo a corto plazo: quedan {remaining} de {limit} días laborables este año",
+        "weeksExceeded": "Límite de empleo a corto plazo agrícola superado: {used} de {limit} días naturales",
+        "weeksRemaining": "Empleo agrícola a corto plazo: quedan {remaining} de {limit} días naturales"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Domingos libres {year}: {worked} de {workable} domingos laborables se han trabajado o están planificados",
+        "annualUnreachable": "Domingos libres {year}: {worked} domingos trabajados o planificados; como máximo {workable} permiten el mínimo anual de domingos libres ({reference})",
+        "holidayReplacementMissing": "Festivo {date} trabajado: no queda ningún lunes a sábado libre como día de descanso compensatorio ({reference})",
+        "holidayReplacementRestMissing": "Festivo {date} trabajado: no queda ningún día de descanso compensatorio con {hours} horas de descanso ininterrumpido inmediatamente antes o después ({reference})",
+        "holidayReplacementRestUnplanned": "Festivo {date} trabajado: aún no se ha planificado ningún día de descanso compensatorio con {hours} horas de descanso ininterrumpido inmediatamente antes o después",
+        "holidayReplacementUnplanned": "Festivo {date} trabajado: aún no se ha planificado ningún día de descanso compensatorio",
+        "provisional": "{text} (provisional: sin cuadrante a partir del {date})",
+        "replacementProvisional": "{text} (provisional: descansos en días sin cuadrante, el primero el {date})",
+        "sundayReplacementMissing": "Domingo {date} trabajado: no queda ningún lunes a sábado libre como día de descanso compensatorio ({reference})",
+        "sundayReplacementRestMissing": "Domingo {date} trabajado: no queda ningún día de descanso compensatorio con {hours} horas de descanso ininterrumpido inmediatamente antes o después ({reference})",
+        "sundayReplacementRestUnplanned": "Domingo {date} trabajado: aún no se ha planificado ningún día de descanso compensatorio con {hours} horas de descanso ininterrumpido inmediatamente antes o después",
+        "sundayReplacementUnplanned": "Domingo {date} trabajado: aún no se ha planificado ningún día de descanso compensatorio"
       },
       "warning": "{area}: límite legal en riesgo",
       "warningApproaching": "{area}: aproximándose al límite legal",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Estudiante trabajador: {used} de {limit} semanas por encima de 20 h en 12 meses",
         "lectureWeek": "Estudiante trabajador >20 h en semana lectiva: {hours} h de trabajo diurno en días laborables (límite {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Entra en conflicto con una restricción laboral",
+        "limit": "Entra en conflicto con una restricción laboral: {limit}"
       }
     },
     "templates": {

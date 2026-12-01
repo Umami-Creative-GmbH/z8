@@ -75,17 +75,17 @@
       "open": "Offene Schicht",
       "publish": {
         "failed": "Schichte händ nöd chöne veröffentlicht werde",
-        "published": "{count} Schicht(e) veröffentlicht",
-        "statutoryBlocked": "Einige Schichten verstossen gegen die Jugendarbeitsschutzgrenzen (JArbSchG). Ändern Sie die Schichten oder bestätigen Sie eine gesetzliche Branchenausnahme vor der Veröffentlichung."
+        "limitsBlocked": "Einigi Schichte verstossed geges gsetzliche Limit oder kollidiered mitere Iischränkig bi de Arbet. Änder oder wiis d Schichte neu zue, vorem Veröffentliche; einigi gsetzlichi Limite erlaubed e bestätigti Brancheusnahm.",
+        "published": "{count} Schicht(e) veröffentlicht"
       },
       "retry": "Erneut versuchen",
       "shiftList": "Schichtliste",
       "shiftUpdate": {
         "failed": "Schicht hät nöd chöne aktualisiert werde",
+        "limitsBlocked": "Die Änderig vonere veröffentlichte Schicht verstosst geges gsetzliche Limit oder kollidiert mitere Iischränkig bi de Arbet über das use, was scho veröffentlicht gsi isch. Änder d Schicht oder teils öpper andersch zue. Wo es Limit e Brancheusnahm erlaubt, plan si als Entwurfsschicht, bestätig d Usnahm und veröffentlich si dänn.",
         "overlapDescription": "Die Schicht überschniidet sich mit {count} andere Schicht(e)",
         "overlapWarning": "Schicht mit Überschniidigswarnig gspeicheret",
         "skillOverrideReasonRequired": "Dem/der Mitarbeitenden fehlt an diesem Tag eine erforderliche Qualifikation. Öffnen Sie die Schicht, um einen Grund anzugeben.",
-        "statutoryBlocked": "Diese Änderung an einer veröffentlichten Schicht verstösst über das bereits Veröffentlichte hinaus gegen die Jugendarbeitsschutzgrenzen (JArbSchG). Ändern Sie die Schicht so, dass sie keine Grenzwerte neu oder weiter verletzt. Eine Branchenausnahme kann nur für eine gespeicherte Schicht bestätigt werden: Um dies mit einer solchen zu planen, fügen Sie sie als Entwurfsschicht hinzu, bestätigen Sie die Ausnahme und veröffentlichen Sie sie anschliessend.",
         "updated": "Schicht aktualisiert"
       },
       "supportFailed": "Vorlagen oder Compliance-Informationen konnten nicht aktualisiert werden. Vor dem Veröffentlichen erneut prüfen.",
@@ -146,6 +146,7 @@
       "confirmReject": "Ablehnung bestätigen",
       "description": "Ausstehende Übernahme- und Tauschanfragen genehmigen oder ablehnen",
       "empty": "Keine ausstehenden Anfragen",
+      "limitsBlocked": "D Genehmigung vo dem Aatrag wür geges gsetzliche Limit verstosse oder mitere Iischränkig bi de Arbet für de Mitarbeiter kollidiere, wo d Schicht übernimmt. Lehn de Aatrag ab oder frög öpper andersch, d Schicht z überneh.",
       "loadFailed": "Anfragen konnten nicht geladen werden",
       "loading": "Anfragen werden geladen…",
       "notes": "Notizen: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Die Anfrage konnte nicht abgelehnt werden",
       "rejectReason": "Grund für die Ablehnung (optional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Die Genehmigung dieses Antrags würde die Jugendarbeitsschutzgrenzen (JArbSchG) für die Person verletzen, die die Schicht übernimmt. Lehnen Sie den Antrag ab oder bitten Sie jemand anderen, die Schicht zu übernehmen.",
       "swapSummary": "{requester} möchte diese Schicht an {target} übergeben",
       "swapWithoutTarget": "{requester} möchte diese Schicht abgeben, hat aber keine Kollegin und keinen Kollegen genannt",
       "title": "Schichtanfragen",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Freistellung von Lernenden (BBiG)",
+        "arbzgWorkingTime": "Arbetszitdurchschnitt (§ 3 ArbZG)",
         "minijob": "Minijob-Grenze",
         "onCall": "Arbeit auf Abruf (§ 12 TzBfG)",
         "shortTerm": "Grenze für kurzfristige Beschäftigung",
+        "sundayHolidayRest": "Sunntigs- und Fiirtigsrueh (§ 11 ArbZG)",
         "workingStudent": "Werkstudenten-Grenze",
+        "workRestriction": "Iischränkig bi de Arbet",
         "youthProtection": "Jugendarbeitsschutz (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Arbet uf Abruef: Wuche bi {used}, nähert sich de Abruffänschter-Limite vo {limit}",
+        "outsideFrame": "Pikett: {duration} usserhalb vom Zitfeischter. De Mitarbeiter dörf de Iisatz ablehne; d Arbet erfordert sini freiwilligi Zuestimmig (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Pikett: {duration} usserhalb vom Zitfeischter. D freiwilligi Zuestimmig vom Mitarbeiter isch erfasst (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Pikett: Falls wie plant ufbotte, dörf de Mitarbeiter die Schicht ablehne: {duration} usserhalb vom Zitfeischter. D Arbet wür sini freiwilligi Zuestimmig erfordere (§ 12 Abs. 3 TzBfG)",
         "overBand": "Arbet uf Abruef: Wuche bi {used}, über em Abruffänschter vo {limit}",
         "shortCall": "Arbet uf Abruef: Isatz vo {duration} isch under em Minimum vo {minimum}",
         "shortNotice": "{days, plural, one {Arbet uf Abruef: # volle Tag Aachündigung, {required} erforderlich (§ 12 Abs. 3 TzBfG)} other {Arbet uf Abruef: # volli Täg Aachündigung, {required} erforderlich (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "3-Monats-Limite für churzfrischtigi Bschäftigung überschritte: {used} vo {limit} Kaländertäg i däm Jahr",
         "calendarDaysRemaining": "Churzfrischtigi Bschäftigung (3-Monats-Limite): no {remaining} vo {limit} Kaländertäg übrig i däm Jahr",
         "daysExceeded": "Tageslimite für churzfrischtigi Bschäftigung überschritte: {used} vo {limit} Arbeitstäg i däm Jahr",
-        "daysRemaining": "Churzfrischtigi Bschäftigung: no {remaining} vo {limit} Arbeitstäg übrig i däm Jahr"
+        "daysRemaining": "Churzfrischtigi Bschäftigung: no {remaining} vo {limit} Arbeitstäg übrig i däm Jahr",
+        "weeksExceeded": "Limite für landwirtschaftlichi Churzfrischtarbet überschritte: {used} vo {limit} Kalendertäg",
+        "weeksRemaining": "Landwirtschaftlichi Churzfrischtarbet: no {remaining} vo {limit} Kalendertäg übrig"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Freii Sunntig {year}: {worked} vo {workable} mögliche Sunntig sind gschafft oder plant",
+        "annualUnreachable": "Freii Sunntig {year}: {worked} Sunntig gschafft oder plant, maximal {workable} erlaubed s jährliche Minimum a freie Sunntig ({reference})",
+        "holidayReplacementMissing": "Fiirtig {date} gschafft: keis freis Mäntig–Samschtig isch me als Ersatzruhetag übrig ({reference})",
+        "holidayReplacementRestMissing": "Fiirtig {date} gschafft: es git kein Ersatzruhetag me mit {hours} Stund ununterbrochener Rueh direkt davor oder danach ({reference})",
+        "holidayReplacementRestUnplanned": "Fiirtig {date} gschafft: es isch no kein Ersatzruhetag mit {hours} Stund ununterbrochener Rueh direkt davor oder danach plant",
+        "holidayReplacementUnplanned": "Fiirtig {date} gschafft: no kein Ersatzruhetag plant",
+        "provisional": "{text} (provisorisch: kein Dienstplan ab {date})",
+        "replacementProvisional": "{text} (provisorisch: Rueh a Täg ohni Dienstplan, de erschti am {date})",
+        "sundayReplacementMissing": "Sunntig {date} gschafft: keis freis Mäntig–Samschtig isch me als Ersatzruhetag übrig ({reference})",
+        "sundayReplacementRestMissing": "Sunntig {date} gschafft: es git kein Ersatzruhetag me mit {hours} Stund ununterbrochener Rueh direkt davor oder danach ({reference})",
+        "sundayReplacementRestUnplanned": "Sunntig {date} gschafft: es isch no kein Ersatzruhetag mit {hours} Stund ununterbrochener Rueh direkt davor oder danach plant",
+        "sundayReplacementUnplanned": "Sunntig {date} gschafft: no kein Ersatzruhetag plant"
       },
       "warning": "{area}: gsetzlichi Limite gföhrdet",
       "warningApproaching": "{area}: nähert sich de gsetzliche Limite",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Werkstudent: {used} vo {limit} Wuche über 20 h i 12 Mönet",
         "lectureWeek": "Werkstudent >20 h i de Vorläsigswuche: {hours} h Tagsüber-Aarbet a Wärchtag (Limit {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Kollidiert mitere Iischränkig bi de Arbet",
+        "limit": "Kollidiert mitere Iischränkig bi de Arbet: {limit}"
       }
     },
     "templates": {

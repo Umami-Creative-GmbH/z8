@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Kršenje propisa",
-      "warning": "Obavještenje o usklađenosti"
+      "warning": "Obavještenje o usklađenosti",
+      "workRestrictionLimit": "Ovaj rad je u suprotnosti s ograničenjem rada: {limit}."
     },
     "correction": {
       "clockIn": "Evidentiraj dolazak",

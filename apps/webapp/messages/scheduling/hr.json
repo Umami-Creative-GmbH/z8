@@ -75,17 +75,17 @@
       "open": "Otvorena smjena",
       "publish": {
         "failed": "Objavljivanje smjena nije uspjelo",
-        "published": "Objavljeno smjena: {count}",
-        "statutoryBlocked": "Neke smjene krše zakonska ograničenja o zaštiti mladih (JArbSchG). Promijenite smjene ili potvrdite zakonsku sektorsku iznimku prije objavljivanja."
+        "limitsBlocked": "Neke smjene krše zakonsko ograničenje ili su u sukobu s radnim ograničenjem. Promijenite ili ponovno dodijelite smjene prije objavljivanja; neka zakonska ograničenja dopuštaju potvrđeno sektorsko izuzeće.",
+        "published": "Objavljeno smjena: {count}"
       },
       "retry": "Pokušaj ponovno",
       "shiftList": "Popis smjena",
       "shiftUpdate": {
         "failed": "Ažuriranje smjene nije uspjelo",
+        "limitsBlocked": "Ova promjena objavljene smjene krši zakonsko ograničenje ili je u sukobu s radnim ograničenjem više od onoga što je već objavljeno. Promijenite smjenu ili je dodijelite nekom drugom. Gdje ograničenje dopušta sektorsko izuzeće, isplanirajte je kao skicu smjene, potvrdite izuzeće, a zatim je objavite.",
         "overlapDescription": "Ova se smjena preklapa s još {count} smjena",
         "overlapWarning": "Smjena je spremljena uz upozorenje o preklapanju",
         "skillOverrideReasonRequired": "Zaposleniku na ovaj dan nedostaje potrebna vještina. Otvorite smjenu kako biste naveli razlog.",
-        "statutoryBlocked": "Ova promjena objavljene smjene krši zakonska ograničenja o zaštiti mladih (JArbSchG) iznad onoga što je već objavljeno. Promijenite smjenu tako da ne krši nova ograničenja niti postojeća u većoj mjeri. Sektorska iznimka može se potvrditi samo za spremljenu smjenu: kako biste planirali s iznimkom, dodajte je kao skicu smjene, potvrdite iznimku, a zatim je objavite.",
         "updated": "Smjena je ažurirana"
       },
       "supportFailed": "Predloške ili podatke o usklađenosti nije moguće osvježiti. Provjerite ponovno prije objave.",
@@ -146,6 +146,7 @@
       "confirmReject": "Potvrdi odbijanje",
       "description": "Odobrite ili odbijte zahtjeve na čekanju za preuzimanje i zamjenu",
       "empty": "Nema zahtjeva na čekanju",
+      "limitsBlocked": "Odobravanje ovog zahtjeva prekršilo bi zakonsko ograničenje ili bilo u sukobu s radnim ograničenjem za zaposlenika koji preuzima smjenu. Odbijte zahtjev ili zatražite od nekog drugog da preuzme smjenu.",
       "loadFailed": "Učitavanje zahtjeva nije uspjelo",
       "loading": "Učitavanje zahtjeva…",
       "notes": "Napomene: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Odbijanje zahtjeva nije uspjelo",
       "rejectReason": "Razlog odbijanja (neobavezno)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Odobravanje ovog zahtjeva prekršilo bi ograničenja o zaštiti mladih (JArbSchG) za zaposlenika koji preuzima smjenu. Odbijte zahtjev ili zatražite od nekog drugog da preuzme smjenu.",
       "swapSummary": "{requester} želi prepustiti ovu smjenu korisniku {target}",
       "swapWithoutTarget": "{requester} želi prepustiti ovu smjenu, ali nije naveo kolegu",
       "title": "Zahtjevi za smjenu",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Oslobođenje od rada za pripravnike (BBiG)",
+        "arbzgWorkingTime": "Prosjek radnog vremena (§ 3 ArbZG)",
         "minijob": "Ograničenje za minijob",
         "onCall": "Rad na poziv (§ 12 TzBfG)",
         "shortTerm": "Ograničenje za kratkotrajno zaposlenje",
+        "sundayHolidayRest": "Odmor nedjeljom i blagdanom (§ 11 ArbZG)",
         "workingStudent": "Ograničenje za zaposlene studente",
+        "workRestriction": "Radno ograničenje",
         "youthProtection": "Zaštita mladih (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Rad na poziv: tjedan na {used}, približava se gornjoj granici raspona pozivanja od {limit}",
+        "outsideFrame": "Pripravnost: {duration} izvan vremenskog okvira. Zaposlenik može odbiti ovaj poziv; rad u ovom terminu zahtijeva njegov dobrovoljni pristanak (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Pripravnost: {duration} izvan vremenskog okvira. Zabilježen je dobrovoljni pristanak zaposlenika (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Pripravnost: Ako bude pozvan prema planu, zaposlenik može odbiti ovu smjenu: {duration} izvan vremenskog okvira. Rad u ovom terminu zahtijevao bi njegov dobrovoljni pristanak (§ 12 Abs. 3 TzBfG)",
         "overBand": "Rad na poziv: tjedan na {used}, iznad raspona pozivanja od {limit}",
         "shortCall": "Rad na poziv: poziv od {duration} kraći je od minimuma od {minimum}",
         "shortNotice": "{days, plural, one {Rad na poziv: # puni dan najave unaprijed, potrebno {required} (§ 12 st. 3 TzBfG)} few {Rad na poziv: # puna dana najave unaprijed, potrebno {required} (§ 12 st. 3 TzBfG)} other {Rad na poziv: # punih dana najave unaprijed, potrebno {required} (§ 12 st. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Tromjesečni limit za kratkotrajno zaposlenje premašen: {used} od {limit} kalendarskih dana ove godine",
         "calendarDaysRemaining": "Kratkotrajno zaposlenje (ograničenje od 3 mjeseca): preostalo {remaining} od {limit} kalendarskih dana ove godine",
         "daysExceeded": "Dnevni limit za kratkotrajno zaposlenje premašen: {used} od {limit} radnih dana ove godine",
-        "daysRemaining": "Kratkotrajno zaposlenje: preostalo {remaining} od {limit} radnih dana ove godine"
+        "daysRemaining": "Kratkotrajno zaposlenje: preostalo {remaining} od {limit} radnih dana ove godine",
+        "weeksExceeded": "Prekoračeno ograničenje kratkotrajnog zapošljavanja u poljoprivredi: {used} od {limit} kalendarskih dana",
+        "weeksRemaining": "Kratkotrajno zapošljavanje u poljoprivredi: preostalo je {remaining} od {limit} kalendarskih dana"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Slobodne nedjelje {year}: odrađeno je ili isplanirano {worked} od {workable} nedjelja u kojima se može raditi",
+        "annualUnreachable": "Slobodne nedjelje {year}: odrađeno ili isplanirano je {worked} nedjelja, najviše {workable} omogućuje godišnji minimum slobodnih nedjelja ({reference})",
+        "holidayReplacementMissing": "Rad na državni blagdan {date}: nije preostao nijedan slobodan ponedjeljak – subota kao zamjenski dan odmora ({reference})",
+        "holidayReplacementRestMissing": "Rad na državni blagdan {date}: nije preostao zamjenski dan odmora s {hours} sati neprekidnog odmora neposredno prije ili poslije ({reference})",
+        "holidayReplacementRestUnplanned": "Rad na državni blagdan {date}: još nije isplaniran zamjenski dan odmora s {hours} sati neprekidnog odmora neposredno prije ili poslije",
+        "holidayReplacementUnplanned": "Rad na državni blagdan {date}: zamjenski dan odmora još nije isplaniran",
+        "provisional": "{text} (privremeno: nema rasporeda od {date})",
+        "replacementProvisional": "{text} (privremeno: odmor u danima bez rasporeda, prvi {date})",
+        "sundayReplacementMissing": "Rad u nedjelju {date}: nije preostao nijedan slobodan ponedjeljak – subota kao zamjenski dan odmora ({reference})",
+        "sundayReplacementRestMissing": "Rad u nedjelju {date}: nije preostao zamjenski dan odmora s {hours} sati neprekidnog odmora neposredno prije ili poslije ({reference})",
+        "sundayReplacementRestUnplanned": "Rad u nedjelju {date}: još nije isplaniran zamjenski dan odmora s {hours} sati neprekidnog odmora neposredno prije ili poslije",
+        "sundayReplacementUnplanned": "Rad u nedjelju {date}: zamjenski dan odmora još nije isplaniran"
       },
       "warning": "{area}: zakonski limit ugrožen",
       "warningApproaching": "{area}: približavanje zakonskom limitu",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Zaposleni student: {used} od {limit} tjedana iznad 20 h u 12 mjeseci",
         "lectureWeek": "Zaposleni student >20 h u tjednu predavanja: {hours} h rada radnim danom danju (ograničenje {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "U sukobu s radnim ograničenjem",
+        "limit": "U sukobu s radnim ograničenjem: {limit}"
       }
     },
     "templates": {

@@ -12,6 +12,7 @@ import {
 } from "@react-pdf/renderer";
 import QRCode from "qrcode";
 import { loadPdfTextFonts, type PdfTextFonts } from "@/lib/pdf/pdf-fonts";
+import { wrapPdfLines as wrapLines } from "@/lib/pdf/pdf-wrap";
 import {
 	EQUIPMENT_LABEL_SHEET,
 	EQUIPMENT_LABEL_SHEET_POSITIONS,
@@ -57,37 +58,6 @@ const sizes = {
 	single: { padding: 2 * MM, qr: 25 * MM, gap: 2 * MM, identifier: 9, detail: 7, small: 6 },
 } as const;
 const MIN_IDENTIFIER_SIZE = 2;
-
-/** Break opportunities: after a space, hyphen, slash, underscore or full stop. */
-const SEGMENTS = /[^\s\-/_.]*[\s\-/_.]?/gu;
-
-/**
- * `text` in lines no wider than `width` at `fontSize`: broken after a space or
- * separator where one fits, else between characters. Every character is kept.
- */
-function wrapLines(fonts: PdfTextFonts, text: string, width: number, fontSize: number): string[] {
-	const fits = (line: string) => fonts.widthOf(line.trimEnd(), fontSize) <= width;
-	const lines: string[] = [];
-	let line = "";
-	for (const segment of text.match(SEGMENTS) ?? []) {
-		if (!segment) continue;
-		if (fits(line + segment)) {
-			line += segment;
-			continue;
-		}
-		if (line) lines.push(line.trimEnd());
-		line = "";
-		for (const character of segment) {
-			if (line && !fits(line + character)) {
-				lines.push(line);
-				line = "";
-			}
-			line += character;
-		}
-	}
-	if (line.trimEnd()) lines.push(line.trimEnd());
-	return lines;
-}
 
 type LabelText = {
 	identifier: { lines: string[]; fontSize: number };

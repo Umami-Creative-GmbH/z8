@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Marrëveshja u dokumentua",
       "agreementStale": "Ndërrimi ka ndryshuar që nga marrëveshja",
+      "agreementStaleFrame": "Ndërrimi ose korniza kohore ka ndryshuar që nga marrëveshja",
       "finding": {
+        "frameUnrecorded": "Z8 nuk ka asnjë kornizë kohore (ditë dhe orë referimi) të regjistruar për këto kushte gatishmërie, kështu që nuk mund t'i kontrollojë thirrjet me të. Regjistroni kornizën që ka caktuar punëdhënësi.",
         "nearBand": "Java kërkoi {used}, duke iu afruar kufirit të fashës së thirrjes prej {limit}",
         "other": "Rregulli i punës me thirrje në rrezik",
+        "outsideFrame": "{duration} e kësaj thirrjeje është jashtë kornizës kohore të gatishmërisë. Punonjësi mund ta refuzojë atë; punimi i saj kërkon marrëveshjen e tij vullnetare.",
+        "outsideFrameDraft": "Nëse thirret sipas planit, punonjësi mund ta refuzojë këtë ndërrim: {duration} është jashtë kornizës kohore të gatishmërisë. Punimi i tij do të kërkonte marrëveshjen e tij vullnetare.",
         "overBand": "Java kërkoi {used}, mbi fashën e thirrjes prej {limit}",
         "shortCall": "Ndërrimi prej {duration} është më i shkurtër se thirrja minimale prej {minimum}",
         "shortNotice": "{days, plural, one {Thirrur me njoftim prej # dite të plotë; kërkohen {required}} other {Thirrur me njoftim prej # ditësh të plota; kërkohen {required}}}",
@@ -384,6 +388,12 @@
         "underBand": "Java kërkoi {used}, nën fashën e thirrjes prej {limit}"
       },
       "findingsTitle": "Kontrollet e katër javëve të fundit dhe të ardhshme",
+      "frameNotChecked": "Asnjë kornizë kohore (ditët dhe orët e referencës) nuk është regjistruar në Z8 për të gjithë ose një pjesë të kësaj periudhe, kështu që Z8 nuk mund t'i kontrollojë thirrjet me të atje.",
+      "frame": {
+        "notRecorded": "Nuk është regjistruar në Z8",
+        "timezone": "Orët në {timezone}",
+        "title": "Korniza kohore për thirrjet (ditët dhe orët e referencës)"
+      },
       "hoursKind": {
         "exact": "Orët javore saktësisht të rëna dakord",
         "maximum": "Orët maksimale javore (deri në −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Dokumento marrëveshjen",
         "acknowledged": "Marrëveshja u dokumentua",
+        "callTimes": "Thirrja {start} – {end} ({timezone})",
         "changed": "Turni ka ndryshuar që nga ngarkimi i kësaj liste. Shqyrtojeni përsëri përpara se të dokumentoni marrëveshjen.",
-        "description": "Thirrjet me njoftim të shkurtër, thirrjet nën minimumin dhe javët jashtë brezit të thirrjes në katër javët e fundit dhe të ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
         "documented": "Marrëveshja u dokumentua: {reason}",
         "draft": "Ende e papublikuar. Publikoni turnin përpara se të dokumentoni marrëveshjen e punonjësit.",
         "empty": "Nuk ka gjetje të gatishmërisë për t'u shqyrtuar.",
+        "frameAcknowledge": "Regjistro marrëveshjen e punonjësit",
+        "frameAcknowledged": "Marrëveshja e punonjësit u regjistrua",
+        "frameChanged": "Ndërrimi ose korniza kohore ka ndryshuar që nga ngarkimi i kësaj liste. Rishikojeni përsëri përpara se të regjistroni marrëveshjen.",
+        "frameDocumented": "Marrëveshja e punonjësit u regjistrua: {reason}",
+        "frameHint": "Regjistron që punonjësi ra dakord me këtë thirrje të publikuar. Konfirmimi i paralajmërimit gjatë publikimit nuk e regjistron këtë marrëveshje.",
+        "frameNotOpen": "Ndërrimi nuk është më jashtë kornizës kohore.",
+        "frameReason": "Marrëveshja vullnetare e punonjësit për të punuar jashtë kornizës kohore (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Përshkruani se si punonjësi ra dakord të punojë jashtë kornizës kohore.",
+        "frameStale": "Ndërrimi, njoftimi i tij ose korniza kohore ndryshoi pasi u regjistrua marrëveshja. Regjistrojeni sërish nëse punonjësi bie dakord me thirrjen ashtu siç është tani.",
         "notOpen": "Turni nuk ka më një gjetje për njoftim të shkurtër.",
         "notPublished": "Turni nuk është publikuar ende. Publikojeni atë përpara se të dokumentoni marrëveshjen e punonjësit.",
         "reason": "Marrëveshja vullnetare e punonjësit (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Përshkruani se si punonjësi ra dakord me njoftimin e shkurtër.",
+        "scope": "Thirrjet me njoftim të shkurtër, thirrjet jashtë kornizës kohore të gatishmërisë, thirrjet nën minimumin, javët jashtë brezit të thirrjes dhe kushtet e gatishmërisë pa kornizë kohore të regjistruar në Z8, në katër javët e fundit dhe të ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
         "stale": "Turni ndryshoi pasi u dokumentua marrëveshja. Dokumentojeni përsëri nëse ajo mbetet ende e vlefshme.",
+        "termsFrom": "Kushtet nga {from}",
+        "termsPeriod": "Kushtet {period}",
         "title": "Puna në gatishmëri (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Zbatohet thirrja minimale ligjore",
@@ -563,19 +585,46 @@
     "updating": "Po përditësohet...",
     "uploading": "Po ngarkohet...",
     "vacationAllowance": {
+      "accrualFloor": "{days} ditë në vend të {accrued} ditëve të akumuluara: {minimum}",
+      "accrualFloorEmploymentPeriods": "minimumi i punësimit nga {start} deri më {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "minimumi ligjor i rregullores (§ 3 BUrlG) për punësimin nga {start} deri më {end}: {days} ditë",
+      "accrualFloorEmploymentYouth": "minimumi për të rinjtë (§ 19 Abs. 2 JArbSchG) për punësimin nga {start} deri më {end}: {werktage} Werktage në {weeks} = {days} ditë",
+      "accrualFloorPolicyMinimum": "minimumi ligjor i rregullores (§ 3 BUrlG): {days} ditë",
+      "accrualFloorShare": "{days} ditë në vend të {accrued} ditëve të akumuluara: pjesa për muajt e plotë të punësimit prej {minimum}",
       "cappedAtFullAllowance": "kufizuar në lejen e plotë",
       "convertedSummary": "{allowance} ditë: {conversion}",
+      "customAllowanceRaised": "leja e personalizuar prej {custom} ditësh u rrit në {minimum}",
+      "customBelowMinimum": "Nën {minimum} prej {floor} ditësh. Mund ta ruani, por bilanci përdor {floor} ditë.",
+      "customBelowMinimumAccrual": "Nën {minimum} prej {floor} ditësh. Mund ta ruani, por punonjësi ka ende të drejtë për {floor} ditë.",
+      "datePeriod": "{start} deri më {end}",
       "employmentMonths": "{months, plural, one {# muaj i plotë punësimi} other {# muaj të plotë punësimi}}",
+      "floorCheckedOnSave": "Pragu ligjor do të kontrollohet kur ta ruani.",
       "lastWorkingDay": "dita e fundit e punës {date}",
+      "minimumProrated": "në proporcion {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "llogaritur në proporcion mbi {employments} punësime = {result}",
+      "minimumProratedHalfDay": "{exact}, rrumbullakosur lart në {days} ditë (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} ditë",
+      "minimumRetained": "{minimum}, viti ruan minimumin e plotë prej {days} ditësh",
       "notEmployed": "{allowance} nga {fullAllowance} ditë: pa marrëdhënie pune në {year}",
       "overdrawn": "{days, plural, one {# ditë e tejkaluar} other {# ditë të tejkaluara}}",
       "overdrawnHint": "Pushime të marra përtej lejes së caktuar. Shfaqet vetëm për informacion: asgjë nuk zbritet.",
+      "policyMinimumPeriod": "minimumi ligjor i politikës (§ 3 BUrlG) nga {start} deri më {end}: {days} ditë në vit",
+      "policyStatutoryMinimum": "minimumi ligjor (§ 3 BUrlG, politika e pushimeve) = {days} ditë",
+      "policyStatutoryMinimumDated": "minimumi ligjor i politikës (§ 3 BUrlG) në datat e përcaktuara gjermane {periods}: {days} ditë",
       "proratedSummary": "{allowance} nga {fullAllowance} ditë, në proporcion: {details}",
+      "savedBelowMinimum": "Sasia e personalizuar e ruajtur është nën minimumin ligjor; bilanci zbaton minimumin.",
       "started": "filloi më {date}",
       "statutoryMinimumApplies": "zbatohet minimumi ligjor",
+      "statutoryMinimumName": "minimumi ligjor (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; e peshuar gjatë vitit = {days} ditë",
+      "weightedMinimumEmployment": "{periods}; e peshuar gjatë punësimit = {days} ditë",
       "workingDaysPerWeek": "{days, plural, other {# ditë pune në javë} }",
       "workingWeekConversion": "{reference} ditë referencë të konvertuara në {weeks}",
-      "workingWeekPeriod": "{week} nga {start} deri më {end}"
+      "workingWeekPeriod": "{week} nga {start} deri më {end}",
+      "youthMinimum": "minimumi për të rinjtë (§ 19 Abs. 2 JArbSchG): {werktage} Werktage në {weeks} = {days} ditë",
+      "youthMinimumName": "minimumi për të rinjtë (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Minimumi për të rinjtë (§ 19 Abs. 2 JArbSchG) nuk është vlerësuar: nuk është regjistruar datëlindja. Shtojeni atë nëse punonjësi mund të jetë nën 18 vjeç.",
+      "youthMinimumPeriod": "minimumi për të rinjtë (§ 19 Abs. 2 JArbSchG) nga {start} deri më {end}: {werktage} Werktage në {week} = {days} ditë në vit"
     },
     "validate": "Valido",
     "validationError": "Gabim vërtetimi",
@@ -594,6 +643,16 @@
       "tue": "Mar",
       "we": "Më",
       "wed": "Mër"
+    },
+    "workRestriction": {
+      "max14DayHours": "më së shumti {hours} orë në 14 ditë radhazi",
+      "maxDailyHours": "më së shumti {hours} orë në një ditë",
+      "minRest": "të paktën {hours} orë pushim të pandërprerë",
+      "monthlyAverage": "jo më shumë se orët javore të kontratës në mesataren mujore",
+      "noEveningWork": "pa punë pas orës 20:00",
+      "noNightWork": "pa punë midis orës 22:00 dhe 06:00",
+      "noSundayHolidayWork": "pa punë të dielave dhe në festa zyrtare",
+      "noWork": "nuk mund të planifikohet punë në këtë periudhë"
     },
     "worksCouncil": {
       "changeLogDescription": "Ndryshimet që ndikojnë në fuqinë punëtore të përcaktuara për këtë organizatë dhe periudhë.",
@@ -1743,6 +1802,10 @@
         "message": "Organizoni një kontroll të patentë shoferit origjinal për {employeeName}, kategoria {classes}, deri më {deadline}.",
         "title": "Afati i kontrollit të patentë shoferit"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Kontaktet tuaja të emergjencës u ndryshuan nga dikush tjetër. Mund t'i shihni ato në profilin tuaj.} phone {Numri juaj privat i telefonit u ndryshua nga dikush tjetër. Mund ta shihni atë në profilin tuaj.} other {Kontaktet tuaja të emergjencës dhe numri juaj privat i telefonit u ndryshuan nga dikush tjetër. Mund t'i shihni ato në profilin tuaj.}} Nëse nuk e prisnit këtë ndryshim, kontaktoni ekipin tuaj të BNJ-së.",
+        "title": "Kontaktet tuaja të emergjencës ndryshuan"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} u çaktivizua. # turn i ardhshëm është i hapur tani.} other {{employeeName} u çaktivizua. # turne të ardhshme janë të hapura tani.}}",
         "title": "Turnet kanë nevojë për dikë"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Puna e regjistruar pas datës së largimit kërkon shqyrtim (largimi hyn në fuqi më {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} ka ende aksesorë të pakthyer të {equipment} ({accessories}) me afat më {deadline}. Hapni Pajisjet për të organizuar kthimin e tyre.",
         "message": "{employeeName} ka pajisje të padorëzuara ({quantity}) me afat më {deadline}. Hapni Pajisjet për të organizuar kthimin e tyre.",
-        "title": "Afati i kthimit të pajisjeve ka kaluar"
+        "title": "Afati i kthimit të pajisjeve ka kaluar",
+        "withAccessoriesMessage": "{employeeName} ka pajisje të pakthyer {equipment} me aksesorët e saj ({accessories}) me afat më {deadline}. Hapni Pajisjet për të organizuar kthimin e saj."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Ju lutemi ktheni aksesorët e pakthyer të {equipment} ({accessories}) deri më {deadline}. Hapni Pajisjet e mia për detaje.",
         "message": "Ju lutemi ktheni pajisjet tuaja të padorëzuara ({quantity}) deri më {deadline}. Hapni Pajisjet e mia për detajet.",
-        "title": "Afati i kthimit të pajisjeve"
+        "title": "Afati i kthimit të pajisjeve",
+        "withAccessoriesMessage": "Ju lutemi ktheni {equipment} së bashku me aksesorët e saj ({accessories}) deri më {deadline}. Hapni Pajisjet e mia për detaje."
       },
       "forgottenClockOutReminder": {
         "message": "Turni juaj përfundoi në {endTime} ({timezone}). Regjistroni daljen nëse keni përfunduar punën.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Shkarkoni të dhënat tuaja personale te Të dhënat e mia para datës {untilDate}. Pas kësaj, vetëm një administrator mund t'i eksportojë ato për ju.",
         "title": "Shkarkoni të dhënat tuaja personale para se të largoheni"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Llogaria juaj bankare u ndryshua nga {validFrom}. IBAN-i i regjistruar tani përfundon me {lastFour}. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "bankAccountEnded": "Llogaria juaj bankare u mbyll nga {validFrom}. Asnjë llogari bankare nuk është e regjistruar për ju nga ajo ditë. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "childAdded": "Një fëmijë u shtua në të dhënat tuaja personale. Mund ta shihni në profilin tuaj. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "childCorrected": "Një fëmijë në të dhënat tuaja personale u korrigjua. Mund ta shihni në profilin tuaj. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "childRemoved": "Një fëmijë u hoq nga të dhënat tuaja personale. Mund t'i shihni fëmijët tuaj në profilin tuaj. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "healthInsuranceChanged": "Sigurimi juaj shëndetësor u ndryshua nga {validFrom}. Mund ta shihni në profilin tuaj. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "healthInsuranceEnded": "Sigurimi juaj shëndetësor u ndërpre nga {validFrom}. Asnjë sigurim shëndetësor nuk është i regjistruar për ju nga ajo ditë. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "homeAddressChanged": "Adresa juaj e shtëpisë u ndryshua nga {validFrom}. Mund ta shihni në profilin tuaj. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "homeAddressEnded": "Adresa juaj e shtëpisë u hoq nga {validFrom}. Asnjë adresë shtëpie nuk është e regjistruar për ju nga ajo ditë. Nëse nuk e prisnit këtë ndryshim, kontaktoni menjëherë ekipin tuaj të BNJ-së.",
+        "title": "Të dhënat tuaja personale ndryshuan"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Kërkesa juaj për të shtuar një fëmijë u miratua.",
+          "title": "Shtimi i fëmijës u miratua"
+        },
+        "childCorrect": {
+          "message": "Kërkesa juaj për të korrigjuar të dhënat e fëmijës u miratua.",
+          "title": "Korrigjimi i të dhënave të fëmijës u miratua"
+        },
+        "childRemove": {
+          "message": "Kërkesa juaj për të hequr një fëmijë u miratua.",
+          "title": "Heqja e fëmijës u miratua"
+        },
+        "healthInsurance": {
+          "message": "Ndryshimi i sigurimit tuaj shëndetësor nga {validFrom} u miratua.",
+          "title": "Ndryshimi i sigurimit shëndetësor u miratua"
+        },
+        "homeAddress": {
+          "message": "Ndryshimi i adresës suaj të shtëpisë nga {validFrom} u miratua.",
+          "title": "Ndryshimi i adresës së shtëpisë u miratua"
+        },
+        "message": "Ndryshimi i llogarisë suaj bankare nga {validFrom} u miratua.",
+        "title": "Ndryshimi i llogarisë bankare u miratua"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Kërkesa juaj për të shtuar një fëmijë u refuzua. Hapni kërkesën për të parë arsyen.",
+          "title": "Shtimi i fëmijës u refuzua"
+        },
+        "childCorrect": {
+          "message": "Kërkesa juaj për korrigjimin e të dhënave të fëmijës u refuzua. Hapni kërkesën për të parë arsyen.",
+          "title": "Korrigjimi i fëmijës u refuzua"
+        },
+        "childRemove": {
+          "message": "Kërkesa juaj për heqjen e fëmijës u refuzua. Hapni kërkesën për të parë arsyen.",
+          "title": "Heqja e fëmijës u refuzua"
+        },
+        "healthInsurance": {
+          "message": "Ndryshimi i sigurimit tuaj shëndetësor nga {validFrom} u refuzua. Hapni kërkesën për të parë arsyen.",
+          "title": "Ndryshimi i sigurimit shëndetësor u refuzua"
+        },
+        "homeAddress": {
+          "message": "Ndryshimi i adresës suaj të banimit nga {validFrom} u refuzua. Hapni kërkesën për të parë arsyen.",
+          "title": "Ndryshimi i adresës së banimit u refuzua"
+        },
+        "message": "Ndryshimi i llogarisë suaj bankare nga {validFrom} u refuzua. Hapni kërkesën për të parë arsyen.",
+        "title": "Ndryshimi i llogarisë bankare u refuzua"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "Një punonjës kërkon të shtojë një fëmijë në të dhënat e tij personale.",
+          "title": "Shtimi i fëmijës në pritje të miratimit"
+        },
+        "childCorrect": {
+          "message": "Një punonjës kërkon të korrigjojë një fëmijë në të dhënat e tij personale.",
+          "title": "Korrigjimi i fëmijës në pritje të miratimit"
+        },
+        "childRemove": {
+          "message": "Një punonjës kërkon të heqë një fëmijë nga të dhënat e tij personale.",
+          "title": "Heqja e fëmijës në pritje të miratimit"
+        },
+        "healthInsurance": {
+          "message": "Një punonjës kërkon të ndryshojë sigurimin shëndetësor nga {validFrom}.",
+          "title": "Ndryshimi i sigurimit shëndetësor në pritje të miratimit"
+        },
+        "homeAddress": {
+          "message": "Një punonjës kërkon të ndryshojë adresën e banimit nga {validFrom}.",
+          "title": "Ndryshimi i adresës së banimit në pritje të miratimit"
+        },
+        "message": "Një punonjës kërkon të ndryshojë llogarinë bankare nga {validFrom}.",
+        "title": "Ndryshimi i llogarisë bankare në pritje të miratimit"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Dokumentet tuaja për \"{title}\" u pranuan.",
@@ -2219,8 +2370,23 @@
           "title": "Shpenzimet e udhëtimit"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Njoftimi u çaktivizua",
       "enabled": "Njoftimi u aktivizua",
+      "mandatoryEmail": "Dërgohet gjithmonë me email",
       "mandatoryInbox": "Dërgohet gjithmonë në kutinë tuaj hyrëse",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Autorizimi i drejtimit të mjetit u pezullua ose përfundoi",
         "driving_details_missing_reminder": "Mungojnë detajet e drejtimit të automjetit",
         "driving_licence_reminder": "Afati i kontrollit të patentë shoferit",
+        "emergency_contacts_changed": "Kontaktet e emergjencës u ndryshuan",
         "employee_deactivation_shifts_opened": "Turne të hapura nga një çaktivizim",
         "equipment_return_reminder": "Kujtuesit e kthimit të pajisjeve",
         "forgotten_clock_out_reminder": "Dalje e harruar",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Të dhënat personale u eksportuan nga një administrator",
         "personal_data_export_ready": "Eksportimi i të dhënave personale është gati",
         "personal_data_export_reminder": "Shkarkoni të dhënat tuaja para se të largoheni",
+        "personal_details_changed": "Të dhënat personale u ndryshuan",
         "personnel_file_document_request_decided": "Kërkesa për dokument u pranua, u kthye ose u anulua",
         "personnel_file_document_requested": "Dokument i kërkuar nga ju",
         "personnel_file_document_request_overdue": "Kërkesa për dokument ka kaluar afatin",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Qasja në listëpagesa (koha juaj e punës dhe mungesat, të eksportuara për listëpagesat):",
       "accessPayrollTeam": "ekipi juaj",
       "accessPersonnelFileOfficers": "Zyrtarët e dosjes së personelit (dokumentet në dosjen tuaj të personelit të këtyre kategorive):",
+      "accessSevereDisabilityStatus": "Statusi i aftësisë së kufizuar të rëndë, përveç pronarëve dhe administratorëve (periudhat e një aftësie të kufizuar të rëndë të njohur, nëse ka të regjistruar për ju):",
       "accessTitle": "Kush mund të ketë qasje në të dhënat tuaja",
       "category": {
         "absences": "Mungesat tuaja, lejet vjetore dhe rregullimet e pushimeve.",
@@ -2433,6 +2602,29 @@
             "status": "Nëse mungesa është në pritje, e miratuar apo e refuzuar.",
             "summary": "Mungesat tuaja, si leja, sëmundja ose puna nga shtëpia, bashkë me miratimin e tyre."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "Ditët e dhëna tashmë për atë vit.",
+            "leaveYear": "Viti i pushimeve (viti kalendarik) për të cilin vlen pasqyra.",
+            "summary": "Ditët e pushimit shtesë për aftësi të kufizuar të rëndë që Burimet Njerëzore kanë deklaruar se përfshihen tashmë në kuotën tuaj të personalizuar ose rregullimet manuale të një viti pushimesh. Ato zbriten nga pushimi shtesë i atij viti, në mënyrë që të mos jepen dy herë."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Ditët e pushimit shtesë që janë llogaritur tashmë atë vit, duke përfshirë vendimet e mëparshme.",
+            "decidedAt": "Kur vendosën Burimet Njerëzore (UTC).",
+            "decidedBy": "Kush vendosi.",
+            "decision": "restored: ditët iu shtuan pushimeve tuaja; not_restored: Burimet Njerëzore dokumentuan arsyen pse jo.",
+            "derivedDays": "Ditët e pushimit shtesë që jep statusi i regjistruar për atë vit.",
+            "differenceDays": "Ditët për të cilat Burimet Njerëzore morën vendim.",
+            "earningYear": "Viti i mbyllur i pushimeve të cilit i përket pushimi shtesë.",
+            "reasonCode": "Pse nuk u rikthyen ditë: granted_outside_z8 (tashmë e dhënë ose e kompensuar jashtë Z8), status_not_confirmed (statusi nuk është konfirmuar për këtë periudhë) ose earlier_entry_corrected (korrigjim i një regjistrimi të mëparshëm); bosh në rast rikthimi.",
+            "restoredDays": "Ditët e rikthyera; 0 kur nuk u rikthye asnjë.",
+            "restoredIntoYear": "Viti i pushimeve në të cilin mund të merren ditët e rikthyera; bosh kur nuk u rikthye asnjë.",
+            "summary": "Vendimet e Burimeve Njerëzore mbi pushimin shtesë (§ 208 SGB IX) të një viti pushimesh që ishte mbyllur tashmë kur u regjistrua statusi juaj për të: nëse ditët shtesë u rikthyen në atë vit pushimesh."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Periudhat gjatë të cilave Burimet Njerëzore regjistruan aftësinë tuaj të kufizuar të rëndë të njohur (§ 208 SGB IX), e cila ju jep të drejtën për pushim shtesë. Ruhen vetëm datat: asnjë shkallë e aftësisë së kufizuar, diagnozë apo dokument.",
+            "validFrom": "Dita e parë kur zbatohet statusi (YYYY-MM-DD).",
+            "validUntil": "Dita e fundit kur zbatohet statusi (YYYY-MM-DD); bosh për sa kohë nuk ka një mbyllje të njohur."
+          },
           "shared": {
             "year": "Viti i pushimeve."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Ditët tuaja të pushimit për vitin; bosh kur zbatohet numri i politikës suaj.",
             "customCarryoverDays": "Ditët e bartura në këtë vit nga viti i kaluar; bosh kur nuk është caktuar asnjë për ju.",
             "summary": "Normat e pushimeve të caktuara personalisht për ju, në vend të politikës suaj të pushimeve, për çdo vit."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Kur fundi i vitit kreu transferimin (UTC).",
+            "days": "Ditët e bartura në vitin pasardhës, pas çdo korrigjimi të shqyrtuar.",
+            "expiredAt": "Kur skadoi pjesa e mbetur e papërdorur e ditëve të bartura (UTC).",
+            "expiryDate": "Afati i fundit që zbatohej për ditët e bartura (UTC, momenti i fundit i vlefshëm); bosh kur nuk zbatohej asnjë.",
+            "originalDays": "Ditët që fundi i vitit barti fillimisht.",
+            "outcome": "generated: fundi i vitit llogariti ditët; legacy_preserved: një sasi e caktuar më parë u ruajt ashtu siç ishte.",
+            "reviewedAt": "Kur një korrigjim i shqyrtuar ndryshoi ditët (UTC).",
+            "sourceYear": "Viti nga i cili u bartën ditët.",
+            "summary": "Pushimi i papërdorur që fundi i vitit transferoi nga çdo vit në tjetrin."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "Afati i fundit i politikës për ditët (UTC, momenti i fundit i vlefshëm); zbatohet vetëm aty ku e përcaktojnë kushtet e politikës.",
+            "createdAt": "Kur fundi i vitit barti ditët (UTC).",
+            "days": "Ditët e bartura.",
+            "earningPolicy": "Politika e pushimeve sipas së cilës i fituat ditët.",
+            "earningYear": "Viti në të cilin i fituat ditët.",
+            "expiredAt": "Kur u zbatua skadimi i afatit të politikës (UTC).",
+            "expiredDays": "Ditët që skaduan të papërdorura.",
+            "forfeitedDays": "Ditët që kufiri i bartjes sipas politikës ose një bartje e palejuar hoqi në fund të vitit.",
+            "portion": "all, ose statutory dhe extra kur politika mban kushte të veçanta për ditët shtesë kontraktuale.",
+            "receivingYear": "Viti në të cilin u bartën ditët.",
+            "summary": "Pushimi juaj i bartur sipas çdo viti që e keni fituar, së bashku me politikën e pushimeve sipas së cilës e keni fituar.",
+            "undatedDays": "Nga ditët e bartura, ato për të cilat nuk zbatohet asnjë afat politike, si p.sh. ditët e rikthyera."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Kur u regjistrua (UTC).",
+            "attestedBy": "Kush e regjistroi njoftimin.",
+            "days": "Ditët që njoftimi ju kërkoi të merrnit.",
+            "deadline": "Afati i fundit që përcaktonte ai (UTC, momenti i fundit i vlefshëm).",
+            "deliveredOn": "Dita kur u dha njoftimi (YYYY-MM-DD).",
+            "deliveryDetails": "Më shumë detaje mbi mënyrën se si u dha.",
+            "deliveryMethod": "Si u dha: in_person, letter, email ose other.",
+            "id": "Identifikuesi i njoftimit, të cilit i referohen vlerësimet dhe korrigjimet.",
+            "leaveYear": "Viti i pushimit që mbulon njoftimi.",
+            "requestedToTakeLeave": "Nëse ju kërkoi të merrnit ditët.",
+            "summary": "Njoftimet e pushimit të dhëna jashtë aplikacionit, siç janë regjistruar.",
+            "supportingDocuments": "Vendi ku ruhen dokumentet mbështetëse të njoftimit.",
+            "warnedOfLapse": "Nëse paralajmëroi që ditët e papërdorura mund të skadojnë."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Provat mbi të cilat mbështetet konstatimi.",
+            "deadline": "Afati 15-mujor (UTC, momenti i fundit i vlefshëm).",
+            "finding": "continuous, partly_worked ose evidence_gap.",
+            "incapableThroughDeadline": "Nëse zgjati deri në afatin e fundit.",
+            "incapableThroughoutLeaveYear": "Nëse paaftësia zgjati gjatë gjithë vitit të pushimit.",
+            "leaveYear": "Viti i shqyrtuar i pushimit.",
+            "reviewedAt": "Kur u regjistrua (UTC).",
+            "reviewedBy": "Kush e regjistroi konstatimin.",
+            "summary": "Konstatimet nëse keni qenë të paaftë për të punuar gjatë gjithë një viti pushimi dhe deri në afatin e tij 15-mujor."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Kur u vendos (UTC).",
+            "decidedBy": "Kush vendosi.",
+            "decision": "restored ose expiry_stands.",
+            "decisionReason": "Pse mbetet në fuqi skadimi, në rastet kur mbetet.",
+            "earningPolicy": "Politika e pushimeve sipas së cilës i fituat ditët.",
+            "earningYear": "Viti në të cilin i fituat ditët.",
+            "lossReason": "expired, carryover_not_allowed ose carryover_capped.",
+            "lostDays": "Ditët e humbura.",
+            "portion": "all, statutory ose extra.",
+            "restoredDays": "Ditët e rikthyera.",
+            "restoredIntoYear": "Viti në të cilin llogariten ditët e rikthyera.",
+            "summary": "Pushimi i humbur para se të përcaktoheshin rregullat e skadimit të politikës së tij dhe vendimi për të."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Pse afati fillestar ishte i gabuar.",
+            "confirmedAt": "Kur u konfirmua (UTC).",
+            "confirmedBy": "Kush e konfirmoi korrigjimin.",
+            "correctedDeadline": "Afati i saktë (UTC, çasti i fundit i vlefshëm).",
+            "leaveYear": "Viti i pushimit që mbulon njoftimi.",
+            "noticeId": "Njoftimi i korrigjuar.",
+            "originalDeadline": "Afati i përcaktuar në njoftim (UTC, çasti i fundit i vlefshëm).",
+            "summary": "Korrigjimet e një njoftimi pushimi që përcaktonte një afat të gabuar."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Ditët që mbulonte njoftimi.",
+            "deadline": "Afati i njoftimit (UTC, çasti i fundit i vlefshëm).",
+            "earningYear": "Viti gjatë të cilit i fituat ditët.",
+            "expiredAt": "Kur skaduan ditët (UTC).",
+            "expiredBy": "Kush e ekzekutoi skadimin, ose sistemi për ekzekutimin automatik.",
+            "expiredDays": "Ditët e mbuluara që skaduan të papërdorura.",
+            "id": "Identifikuesi i skadimit, të cilit i referohen anulimet.",
+            "noticeId": "Njoftimi afati i të cilit u zbatua.",
+            "portion": "të gjitha, ligjore ose shtesë.",
+            "summary": "Ditët që skaduan pasi kaloi afati i njoftimit të pushimit."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "Viti gjatë të cilit i fituat ditët.",
+            "expiryId": "Skadimi i anuluar.",
+            "portion": "të gjitha, ligjore ose shtesë.",
+            "restoredDays": "Ditët e rikthyera.",
+            "restoredInPlace": "Nëse ditët iu kthyen pushimit tuaj të bartur.",
+            "restoredIntoYear": "Viti në të cilin llogariten ditët e rikthyera.",
+            "reversedAt": "Kur u rikthyen ditët (UTC).",
+            "reversedBy": "Kush e konfirmoi korrigjimin.",
+            "summary": "Skadimet e anuluara për shkak se afati i njoftimit u korrigjua."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Kur u regjistrua (UTC).",
+            "assessedBy": "Kush e regjistroi konstatimin.",
+            "basis": "Pse mund t'i merrnit ditët brenda afatit.",
+            "noticeId": "Njoftimi me të cilin lidhet konstatimi.",
+            "summary": "Konstatimet se keni pasur një mundësi reale për t'i marrë ditët që mbulon një njoftim pushimi."
+          },
+          "vacationLeaveReviews": {
+            "days": "Ditët e kthyera për shqyrtim.",
+            "decidedAt": "Kur u vendos (UTC).",
+            "decidedBy": "Kush vendosi.",
+            "decision": "të mbajtura ose të skaduara; bosh për sa kohë nuk është vendosur.",
+            "decisionBasis": "Pse skadimi mbetet në fuqi, kur ditët skaduan.",
+            "earningYear": "Viti gjatë të cilit i fituat ditët.",
+            "expiredDays": "Ditët e skaduara nga vendimi.",
+            "heldInYear": "Viti në të cilin mbahen ditët për shqyrtim kur viti i tyre kishte përfunduar tashmë; bosh në raste të tjera.",
+            "reason": "denied_after_deadline ose cancelled_after_deadline.",
+            "receivingYear": "Viti në të cilin u bartën ditët.",
+            "returnedAt": "Kur ditët u kthyen për shqyrtim (UTC).",
+            "summary": "Ditët që një kërkesë pushimi në kohë i mbajti përtej një afati dhe që u kthyen për shqyrtim kur kërkesa u refuzua ose u anulua."
           },
           "vacationPolicies": {
             "accrualStartMonth": "Muaji (1 deri në 12) nga i cili fillon akumulimi i ditëve të pushimit.",
@@ -2466,6 +2777,29 @@
             "summary": "Politikat e pushimeve që zbatohen për ju: të caktuara për ju, për ekipet tuaja ose standarde të organizatës.",
             "validFrom": "Dita e parë kur zbatohet politika (VVVV-MM-DD).",
             "validUntil": "Dita e fundit kur zbatohet politika (VVVV-MM-DD); bosh për sa kohë zbatohet."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Kur e konfirmuat (UTC).",
+            "bodyHtml": "Mesazhi siç u dërgua (HTML).",
+            "bodyText": "Mesazhi si tekst i thjeshtë.",
+            "days": "Ditët që njoftimi ju kërkoi të merrni.",
+            "deadline": "Afati i fundit që përcakton (UTC, çasti i fundit i vlefshëm).",
+            "deadlineBasis": "Pse zbatohet afati i fundit.",
+            "deliveredAt": "Kur e pranoi shërbimi i postës elektronike (UTC).",
+            "deliveryFailure": "Pse dështoi dorëzimi, nëse dështoi.",
+            "deliveryState": "e përgatitur, e hedhur poshtë, në radhë, e dorëzuar, e dështuar ose e panjohur.",
+            "discardedAt": "Kur u hodh poshtë (UTC).",
+            "discardedBy": "Kush e hodhi poshtë, nëse nuk u dërgua kurrë.",
+            "id": "Identifikuesi i njoftimit, të cilit i referohen vlerësimet dhe korrigjimet.",
+            "leaveYear": "Viti i pushimeve që mbulon njoftimi.",
+            "locale": "Gjuha në të cilën u shkrua.",
+            "preparedAt": "Kur u përgatit (UTC).",
+            "preparedBy": "Kush e përgatiti.",
+            "queuedAt": "Kur filloi dërgimi (UTC).",
+            "recipientEmail": "Adresa në të cilën u dërgua.",
+            "sentBy": "Kush e dërgoi.",
+            "subject": "Subjekti i email-it.",
+            "summary": "Njoftimet e lejes të përgatitura në aplikacion, me mesazhin e saktë dhe dorëzimin e tij."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Automjetet e organizatës të caktuara për ju ose ekipet tuaja, të cilat aplikacioni i sugjeron të parat kur regjistroni një automjet në punën tuaj.",
             "vehicle": "Emri i automjetit."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Mbajtësi i llogarisë bankare që vlente në valid_from kur kërkuat; bosh kur nuk vlente asnjë.",
+            "originalBic": "BIC-u i llogarisë bankare që vlente në valid_from kur kërkuat.",
+            "originalIban": "IBAN-i i llogarisë bankare që vlente në valid_from kur kërkuat.",
+            "requestedAccountHolder": "Mbajtësi i llogarisë që kërkuat.",
+            "requestedBic": "BIC-u që kërkuat, nëse ka.",
+            "requestedIban": "IBAN-i që kërkuat.",
+            "summary": "Çdo ndryshim në llogarinë tuaj bankare që keni kërkuar, bashkë me vendimin përkatës."
+          },
+          "bankAccounts": {
+            "accountHolder": "Emri i mbajtësit të llogarisë.",
+            "bic": "BIC-u i bankës, nëse është regjistruar një i tillë.",
+            "iban": "IBAN-i i llogarisë, i plotë, pa hapësira.",
+            "summary": "Llogaria bankare ku paguhet paga juaj, siç është regjistruar nga organizata me kalimin e kohës: përfshirë çdo regjistrim, ato të përfunduara dhe ato të ardhshme."
+          },
           "billableRates": {
             "hourlyRate": "Tarifa e faturuar për orë.",
             "level": "Nëse tarifa zbatohet për të gjithë punën tuaj apo për një projekt.",
             "project": "Projekti për të cilin zbatohet tarifa; bosh për të gjithë punën tuaj.",
             "summary": "Tarifat që organizata u faturon klientëve për punën tuaj."
+          },
+          "childChangeRequests": {
+            "action": "Çfarë keni kërkuar: shtimin e një fëmije, korrigjimin e një fëmije të regjistruar ose heqjen e një fëmije.",
+            "childId": "Fëmija me të cilin lidhet një korrigjim ose heqje, ose fëmija që u krijua nga një shtim i miratuar (id-ja e tij në children, për sa kohë është i regjistruar); bosh për një shtim të pamiratuar.",
+            "originalDateOfBirth": "Datëlindja e fëmijës siç ishte regjistruar kur keni kërkuar (YYYY-MM-DD).",
+            "originalFirstName": "Emri i fëmijës siç ishte regjistruar kur keni kërkuar; bosh për një shtim.",
+            "originalGender": "Gjinia e fëmijës siç ishte regjistruar kur keni kërkuar, nëse ka pasur një të tillë.",
+            "originalLastName": "Mbiemri i fëmijës siç ishte regjistruar kur keni kërkuar, nëse ka pasur një të tillë.",
+            "requestedDateOfBirth": "Datëlindja që keni kërkuar (YYYY-MM-DD); bosh për një heqje.",
+            "requestedFirstName": "Emri që keni kërkuar; bosh për një heqje.",
+            "requestedGender": "Gjinia që keni kërkuar, nëse ka.",
+            "requestedLastName": "Mbiemri që keni kërkuar, nëse ka.",
+            "summary": "Çdo fëmijë që keni kërkuar të shtoni, korrigjoni ose hiqni, bashkë me vendimin përkatës. Një kërkesë e tillë nuk ka valid-from: një e miratuar zbatohet menjëherë."
+          },
+          "children": {
+            "dateOfBirth": "Datëlindja e fëmijës (YYYY-MM-DD).",
+            "firstName": "Emri i fëmijës.",
+            "gender": "Gjinia e fëmijës (mashkull, femër ose tjetër), nëse është regjistruar.",
+            "id": "Identifikuesi i fëmijës; child_change_requests e emërton në child_id.",
+            "lastName": "Mbiemri i fëmijës, nëse është regjistruar.",
+            "summary": "Fëmijët tuaj siç i regjistron organizata tani. Një fëmijë i hequr nuk listohet më këtu; kërkesat tuaja më poshtë ruajnë atë për çka është kërkuar. Ata ruhen për sa kohë punoni si Kontraktues i Jashtëm, megjithëse nuk shfaqen në aplikacion atëherë."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Nëse një ditë llogaritet si më së shumti një ditë, pavarësisht sa zgjat puna.",
@@ -2960,6 +3330,13 @@
             "status": "Gjendja e detyrës.",
             "summary": "Detyrat që aplikacioni ekzekutoi për largimin tuaj."
           },
+          "emergencyContacts": {
+            "name": "Emri i kontaktit.",
+            "phoneNumber": "Numri i telefonit të kontaktit.",
+            "position": "1 ose 2: rendi me të cilin keni dhënë kontaktet tuaja të urgjencës.",
+            "relationship": "Marrëdhënia e kontaktit me ju, për shembull partneri/ja ose nëna.",
+            "summary": "Personat për t'u kontaktuar nëse ju ndodh diçka në punë, më së shumti dy, siç i keni futur ju ose një administrator. Ata fshihen kur përfundon marrëdhënia juaj e punës."
+          },
           "employee": {
             "birthday": "Ditëlindja juaj (YYYY-MM-DD).",
             "contractType": "Lloji i kontratës suaj.",
@@ -3021,6 +3398,42 @@
             "group": "Emri i grupit.",
             "summary": "Grupet e punonjësve ku bëni pjesë."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Betriebsnummer i atij siguruesi, nëse është zgjedhur nga lista.",
+            "originalInsurerName": "Siguruesi që zbatohej në valid_from kur keni kërkuar.",
+            "originalKind": "Lloji (ligjor ose privat) i sigurimit shëndetësor që zbatohej në valid_from kur keni kërkuar; bosh nëse nuk zbatohej asnjë.",
+            "requestedBetriebsnummer": "Betriebsnummer i siguruesit që zgjodhët nga lista; bosh për një sigurues të shtypur me dorë ose privat.",
+            "requestedInsurerName": "Siguruesi që kërkuat.",
+            "requestedKind": "Lloji i sigurimit shëndetësor që kërkuat: ligjor ose privat.",
+            "summary": "Çdo ndryshim në sigurimin tuaj shëndetësor që keni kërkuar, bashkë me vendimin përkatës."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Betriebsnummer (numri i kompanisë) i siguruesit ligjor, kopjuar nga lista e siguruesve shëndetësorë ligjorë të GKV-Spitzenverband kur u zgjodh siguruesi; bosh për një sigurues privat ose një sigurues emri i të cilit u shtyp me dorë.",
+            "insurerName": "Emri i siguruesit.",
+            "kind": "Nëse jeni të siguruar ligjërisht (statutory) apo privatisht (private).",
+            "summary": "Sigurimi juaj shëndetësor siç është regjistruar nga organizata me kalimin e kohës: çdo regjistrim, përfshirë ato të përfunduara dhe të ardhshme. Ai mbahet ndërsa punoni si Kontraktues i Jashtëm, por nuk zbatohet asnjë në atë kohë."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Rreshti shtesë i asaj adrese banimi, nëse kishte një të tillë.",
+            "originalCity": "Qyteti i asaj adrese banimi.",
+            "originalCountry": "Shteti i asaj adrese banimi, si kod ISO 3166-1 me dy shkronja.",
+            "originalPostalCode": "Kodi postar i asaj adrese banimi.",
+            "originalStreet": "Rruga dhe numri i shtëpisë i adresës së banimit që zbatohej në valid_from kur keni kërkuar; bosh nëse nuk zbatohej asnjë.",
+            "requestedAdditionalLine": "Rreshti shtesë që keni kërkuar, nëse ka.",
+            "requestedCity": "Qyteti që keni kërkuar.",
+            "requestedCountry": "Shteti që keni kërkuar, si kod ISO 3166-1 me dy shkronja.",
+            "requestedPostalCode": "Kodi postar që keni kërkuar.",
+            "requestedStreet": "Rruga dhe numri i shtëpisë që keni kërkuar, nëse ka.",
+            "summary": "Çdo ndryshim në adresën tuaj të banimit që keni kërkuar, bashkë me vendimin përkatës."
+          },
+          "homeAddresses": {
+            "additionalLine": "Një rresht shtesë adrese, si p.sh. c/o ose një ndërtesë, nëse është regjistruar.",
+            "city": "Qyteti.",
+            "country": "Shteti, si kod ISO 3166-1 me dy shkronja (për shembull DE).",
+            "postalCode": "Kodi postar.",
+            "street": "Rruga dhe numri i shtëpisë, nëse janë regjistruar.",
+            "summary": "Adresa juaj e banimit siç është regjistruar nga organizata me kalimin e kohës: çdo regjistrim, përfshirë ato të përfunduara dhe të ardhshme."
+          },
           "locationSupervision": {
             "location": "Emri i vendndodhjes.",
             "subarea": "Zona brenda vendndodhjes; bosh për të gjithë vendndodhjen.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Emri i menaxherit.",
             "summary": "Menaxherët tuaj."
+          },
+          "maternityAuthorizations": {
+            "authority": "Autoriteti që vendosi.",
+            "coversNightWork": "Nëse lejon punën midis orës 22:00 dhe 06:00.",
+            "coversOvertime": "Nëse lejon orët jashtë orarit.",
+            "createdAt": "Kur u regjistrua.",
+            "createdBy": "Kush e regjistroi.",
+            "decidedOn": "Dita e vendimit të tij.",
+            "summary": "Autorizimet me afat të kufizuar kohor të autoritetit për orë shtesë ose punë nate që një administrator i organizatës regjistroi për ju.",
+            "validFrom": "Dita e parë kur është e vlefshme.",
+            "validUntil": "Dita e fundit kur është e vlefshme.",
+            "voidedAt": "Kur u shfuqizua, nëse është shfuqizuar. Nuk zbatohet më.",
+            "voidedBy": "Kush e shfuqizoi."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal ose provisional_prohibition.",
+            "recordedAt": "Kur u regjistrua. Zbatohet që nga ai moment.",
+            "recordedBy": "Kush e regjistroi.",
+            "summary": "Vendimet e autoritetit të regjistruara për ju që u japin fund përjashtimeve të tilla.",
+            "withdrawnAt": "Kur u tërhoq, nëse është tërhequr. Nuk zbatohet më që nga ai moment.",
+            "withdrawnBy": "Kush e tërhoqi."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Kur u regjistrua.",
+            "acknowledgedBy": "Kush e regjistroi.",
+            "applicationReceivedOn": "Dita kur autoriteti mori aplikimin e plotë.",
+            "loneWork": "Nëse administratori konfirmoi se të punuarit vetëm nuk përbën rrezik të papranueshëm për ju.",
+            "medicalClearance": "Nëse administratori ka konfirmuar se një certifikatë mjekësore nuk flet kundër punës.",
+            "summary": "Përjashtimet nga kufiri i punës në mbrëmje që një administrator organizate ka regjistruar për ju, secili për një punë.",
+            "willingness": "Nëse administratori ka konfirmuar se ju keni deklaruar shprehimisht gatishmërinë tuaj.",
+            "workDay": "Dita e punës."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Dita e fundit e periudhës.",
+            "recordKind": "work_ban: nuk mund të planifikohet asnjë punë për ju. limits_period: zbatohen kufijtë e orarit të punës.",
+            "startsOn": "Dita e parë e periudhës.",
+            "summary": "Periudhat e mbrojtjes së lehonisë të regjistruara për ju, përfshirë ato të anuluara. Organizata regjistron vetëm datat efektive, pa arsye dhe pa të dhëna shëndetësore.",
+            "voidedAt": "Kur është anuluar regjistrimi, nëse është anuluar. Një regjistrim i anuluar nuk zbatohet më.",
+            "voidedBy": "Kush e anuloi regjistrimin.",
+            "workBanKind": "mandatory ose waivable, për një ndalim pune."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Kur është regjistruar.",
+            "acknowledgedBy": "Kush e regjistroi.",
+            "arbzgGround": "Paragrafi dhe numri i § 10 të ArbZG që e lejon punën.",
+            "loneWork": "Nëse administratori ka konfirmuar se puna e vetme nuk përbën një rrezik të papranueshëm për ju.",
+            "summary": "Përjashtimet nga kufiri i punës të dielave dhe në festa zyrtare që një administrator organizate ka regjistruar për ju, secili për një punë.",
+            "willingness": "Nëse administratori ka konfirmuar se ju keni deklaruar shprehimisht gatishmërinë tuaj.",
+            "workDay": "Dita e punës."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "Nga kur zbatohet.",
+            "eventKind": "declaration ose revocation.",
+            "periodEndsOn": "Dita e fundit e periudhës për të cilën është.",
+            "periodStartsOn": "Dita e parë e periudhës për të cilën është.",
+            "provenance": "employee_declaration: e keni futur ju në Z8. org_admin_attestation: e ka vërtetuar një administrator organizate.",
+            "recordedAt": "Kur është regjistruar.",
+            "recordedBy": "Kush e regjistroi.",
+            "summary": "Deklaratat tuaja se jeni të gatshëm të punoni në një periudhë me ndalim pune të heqshëm dorë, dhe revokimet tuaja."
+          },
+          "personalDetails": {
+            "ended": "Nëse ky regjistrim e përfundoi regjistrimin e mëparshëm: nga valid_from nuk zbatohet asnjë vlerë, prandaj fushat e tjera të tij janë bosh.",
+            "inForce": "Nëse ky regjistrim zbatohej në ditën kur u krye eksporti.",
+            "validFrom": "Dita e parë kur zbatohet ky regjistrim (YYYY-MM-DD). Ai zbatohet deri në valid_from të regjistrimit pasardhës."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "Miratimi nëpër të cilin kaloi kërkesa (id-ja e saj në approvals.json, workflows).",
+            "decidedAt": "Kur u miratua, u refuzua, u tërhoq ose u anulua kërkesa; bosh për sa kohë është e hapur.",
+            "decidedBy": "Kush e miratoi, e refuzoi ose e tërhoqi kërkesën; bosh për sa kohë është e hapur ose kur aplikacioni e ka anuluar atë.",
+            "decisionReason": "Arsyeja që dha personi i cili vendosi për kërkesën; një refuzim ka gjithmonë një të tillë.",
+            "reason": "Shënimi që i keni shtuar kërkesës.",
+            "selfApproved": "Nëse kërkesa u miratua menjëherë sepse askush tjetër nuk mund të vendoste për të.",
+            "status": "Statusi i kërkesës: open, approved, rejected, withdrawn (nga ju) ose cancelled (nga aplikacioni, për shembull kur përfundoi punësimi juaj).",
+            "validFrom": "Dita e parë nga e cila kërkuat të zbatohet ndryshimi (YYYY-MM-DD)."
           },
           "policyAssignments": {
             "captureEnabled": "Vetëm për regjistrimin e pozicionit: nëse pozicioni juaj regjistrohet kur shënoni hyrjen ose daljen.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Lloji i politikës: punë, pushim vjetor, festë zyrtare (paracaktim feste), caktim feste (një festë e vetme), kategori feste, ndryshim, shtesë, grup kategorish pune ose regjistrim pozicioni.",
             "priority": "Cili caktim ka përparësi kur zbatohen disa: numri më i lartë fiton.",
             "summary": "Çdo politikë që zbatohet për ju: e caktuar për ju, për ekipet tuaja ose e parazgjedhur nga organizata."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Numri i telefonit.",
+            "summary": "Numri privat i telefonit që zgjodhët t'i jepnit organizatës, nëse ka. Ai fshihet kur përfundon punësimi juaj."
           },
           "projectAssignmentHistory": {
             "summary": "Caktimet e mëparshme dhe aktuale të projekteve, dhe kur ato janë zbatuar."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Pranimet fizike përkundrejt sasive të humbura ose të hequra dorë (rikthim); kjo mbivendosje llogaritet një herë gjatë llogaritjes së asaj që ka mbetur pa u kthyer.",
+            "issuedQuantity": "Sa copë të këtij aksesori u regjistruan fillimisht si të dorëzuara.",
+            "lostQuantity": "Sa u mbyllën si të humbura, duke përfshirë çdo aksesor të rikthyer më vonë; vendimi i humbjes ruhet.",
+            "name": "Emri i aksesorit ashtu siç u dorëzua; ndryshimet e mëvonshme në listën e aksesorëve të artikullit nuk e ndryshojnë atë.",
+            "outstandingQuantity": "Sa mbeten ende pa u kthyer: të dorëzuara minus të marra dhe të humbura ose të hequra dorë, duke rishtuar rikthimin për të shmangur shlyerjen e dyfishtë; zero për pajisjet e lëshuara për t'u mbajtur.",
+            "physicallyReceivedQuantity": "Sa janë marrë fizikisht mbrapsht, përfshirë rikthimin pas një humbjeje ose heqjeje dorë. Vetëm vendimet për humbje dhe heqje dorë nuk e rrisin kurrë këtë numër.",
+            "quantity": "Sa copë të këtij aksesori llogariten si të dorëzuara pas korrigjimeve.",
+            "summary": "Aksesorët e dorëzuar me pajisjet tuaja të identifikuara individualisht të mbajtura, të tilla si karikuesi ose telekomandat, dhe mënyra se si shlyhet secili. Aksesorët ndjekin kërkesën dhe afatin e kthimit të caktimit të tyre; një aksesor ende i pakthyer e mban caktimin të hapur edhe pasi vetë artikulli është kthyer. Ata hiqen bashkë me caktimin e tyre.",
+            "waivedQuantity": "Sa prej tyre nuk kishin më nevojë të ktheheshin sepse u hoq dorë nga kthimi; heqja dorë nuk pretendon pranimin."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "Rreshti i aksesorit të caktimit që mbylli ky vendim.",
+            "decidedBy": "Emri i shfaqur i pronarit ose administratorit që mori vendimin, kur identiteti i tyre në organizatë mbetet i disponueshëm.",
+            "kind": "Nëse aksessori u mbyll si i humbur apo u hoq dorë nga kthimi i tij; asnjëra nuk do të thotë se u kthye fizikisht.",
+            "name": "Emri i aksesorit ashtu siç u dorëzua.",
+            "quantity": "Sa njësi të aksesorit mbylli vendimi.",
+            "reason": "Arsyeja e detyrueshme e regjistruar nga pronari ose administratori që mori vendimin.",
+            "receivedQuantity": "Sa janë marrë fizikisht kundrejt këtij vendimi që atëherë (rikthim); nuk llogariten kurrë dy herë gjatë llogaritjes së asaj që detyrohet ende.",
+            "summary": "Vendime të arsyetuara që mbyllën aksesorët që kishit ende detyrim, si p.sh. një karikues, si të humbur ose me heqje dorë nga kthimi. Ato i japin fund detyrimit pa pretenduar se aksesori u kthye; një rikthim i mëvonshëm llogaritet një herë. Ato hiqen bashkë me caktimin e tyre."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "Rreshti i aksesorit në pjesën e aksesorëve që shlyen kjo marrje.",
+            "actualDate": "Data kalendarike kur u mor aksesori, në zonën kohore të organizatës; e ndarë nga vula kohore UTC e regjistrimit.",
+            "condition": "Gjendja e regjistruar e aksesorit të marrë: e mirë, e konsumuar, e dëmtuar ose e panjohur.",
+            "handoverId": "Marrja e artikullit në pjesën e dorëzimeve kur aksesori u kthye bashkë me artikullin; bosh kur u mor më vonë më vete.",
+            "notes": "Shënime opsionale të regjistruara me marrjen.",
+            "quantity": "Sa njësi të aksesorit u morën.",
+            "summary": "Çdo marrje fizike e aksesorëve, qoftë bashkë me artikullin apo më vonë më vete."
+          },
           "actualDate": "Data kalendarike reale origjinale e dorëzimit, siç është regjistruar në zonën kohore të organizatës. Bosh nënkupton një datë historike lëshimi qartësisht të panjohur, jo datën e regjistrimit.",
           "after": "JSON i vlerave pas këtij ndryshimi, duke përdorur të njëjtat kuptime të fushave të provave si më parë. Vlerat e marrëveshjes së lëshimit përfshijnë returnRequired, explicitDeadline dhe employmentPeriodId. Datat kalendarike dallohen nga recorded_at në UTC të ndryshimit.",
           "assignmentId": "Caktimi i ruajtur të cilit i përket kjo provë; përfshihen vetëm caktimet tuaja në këtë organizatë.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON i vlerave efektive para këtij ndryshimi: sasia e dorëzimit, actualDate (null për lëshim historik të panjohur), gjendja dhe shënimet, ose lloji i përjashtimit, sasia dhe arsyeja. Ndryshimet e lëshimit ruajnë gjithashtu returnRequired e mëparshëm, explicitDeadline dhe rrjedhën origjinale të punësimit/largimit/çaktivizimit.",
           "condition": "Gjendja e regjistruar fillimisht: e mirë, e konsumuar, e dëmtuar ose e panjohur; gjendja e panjohur nuk nënkupton një datë të panjohur.",
+          "correctionAccessoryReceiptId": "Marrja e modifikuar e aksesorit që u regjistrua më vete, nëse ky korrigjim modifikoi një të tillë; mund të mos listohet më nëse korrigjimi e çoi në zero. Numri i aksesorëve të modifikuar nga çdo korrigjim shfaqet te përpara dhe pas nën aksesorët, një hyrje për çdo rresht aksesori (me çelës ID-në e tij) ose për çdo rikthim (me çelës ID-në e rreshtit dhe ID-në e vendimit), secili me emrin e aksesorit, numrin e tij, vendimin ndaj të cilit u rikthye nëse ka, dhe për një marrje të hequr, personin që e regjistroi dhe kohën kur u bë.",
           "correctionReason": "Shpjegimi i detyrueshëm i arsyes pse u bë korrigjimi.",
           "corrections": {
             "summary": "Ndryshime të arsyetuara para/pas për dorëzimet dhe vendimet tuaja të ruajtura, duke përfshirë ndryshimet e marrëveshjes. Provat origjinale mbeten të veçanta; një transferim përfshin vetëm dorëzimin dhe ndryshimin tuaj, kurrë historikun personal të mbajtësit tjetër."
@@ -3122,6 +3644,21 @@
             "summary": "Vendimet origjinale të arsyetuara për humbje dhe heqje dorë dhe vlerat e tyre aktuale të korrigjuara. Këto mbyllin detyrimet e kthimit pa pretenduar pranim fizik; provat e lidhura të pranimit regjistrojnë veçmas rikuperimin ose kthimin e mëvonshëm."
           },
           "explicitDeadline": "Data e rënë dakord veçmas e kthimit si ditë kalendarike në zonën kohore të organizatës, ose bosh.",
+          "handedOverDepartureDeadline": "Data e kthimit e nxjerrë nga një largim ose çaktivizim që ishte tashmë në fuqi kur pajisja iu dorëzua juve, ose bosh. Një largim që ka nisur më vonë shfaqet vetëm te departure_deadline.",
+          "handedOverExplicitDeadline": "Data e rënë dakord veçmas për kthimin kur pajisja iu dorëzua juve, si ditë kalendarike në zonën kohore të organizatës, ose bosh.",
+          "handedOverIdentifier": "Identifikuesi i artikullit kur iu dorëzua juve; një korrigjim i mëvonshëm i artikullit nuk e ndryshon atë. Bosh për pajisjet me sasi.",
+          "handedOverReturnRequired": "Nëse kërkohej kthimi kur pajisja iu dorëzua juve; një modifikim i mëvonshëm i marrëveshjes nuk e ndryshon atë.",
+          "handedOverSerialNumber": "Numri serial i artikullit kur iu dorëzua juve, ose bosh kur nuk kishte asnjë.",
+          "handedOverType": "Emri i llojit të pajisjes kur iu dorëzua juve, ashtu siç e tregon dokumenti i dorëzimit; një riemërtim i mëvonshëm nuk e ndryshon atë.",
+          "handoutId": "Dorëzimi që lëshoi këtë caktim, i listuar në pjesën e dorëzimeve.",
+          "handouts": {
+            "employmentPeriodId": "Periudha e punësimit në të cilën keni marrë pajisjen, ose bosh nëse nuk është regjistruar asnjë.",
+            "handoutDate": "Dita kalendarike e dorëzimit në zonën kohore të organizatës, ose bosh për një regjistrim historik me datë të panjohur.",
+            "issuedBy": "Emri i shfaqur i anëtarit të stafit që lëshoi pajisjen, kur identiteti i tij në organizatë mbetet i disponueshëm.",
+            "lineCount": "Sa caktime lëshoi dorëzimi; shfaqen më pak kur ruajtja e të dhënave ka hequr disa prej tyre.",
+            "recordedAt": "Vula kohore UTC në të cilën u regjistrua dorëzimi, e ndarë nga data e dorëzimit.",
+            "summary": "Dorëzimet në të cilat keni marrë pajisjet tuaja të mbajtura: një shkëmbim fizik në një datë. Një dorëzim hiqet bashkë me caktimin e tij të fundit të mbajtur."
+          },
           "handoverId": "ID-ja e dorëzimit të modifikuar, ose bosh për një modifikim përjashtimi.",
           "handoverKind": "Lëshimi regjistron dhënien; pranimi regjistron marrjen fizike, duke përfshirë një rikuperim të lidhur. As mbyllja si e humbur dhe as si e hequr dorë nuk përbën vetvetiu dorëzim.",
           "handoverQuantity": "Sasia e dorëzimit e regjistruar fillimisht, e ruajtur edhe pas korrigjimit.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Fushat",
       "filesTitle": "Skedarët",
       "formatJson": "Skedarët JSON janë kopja e plotë dhe e lexueshme nga makina e të dhënave tuaja. Skedarët CSV përsërisin tabelat e tyre për fletëllogaritëse.",
-      "formatOtherPeople": "Personat që kanë vepruar mbi të dhënat tuaja emërtohen. Personat mbi të cilët keni vepruar ju shfaqen vetëm si një ID anonime.",
+      "formatOtherPeopleNameOnly": "Personat që kanë vepruar mbi të dhënat tuaja emërtohen vetëm me emrin e tyre, kurrë me adresën e emailit. Emri është bosh kur nuk ka asnjë të dhënë të regjistruar, ose kur personi nuk ka qenë kurrë pjesë e {organization}. Personat mbi të cilët keni vepruar shfaqen vetëm si një ID anonime.",
       "formatsTitle": "Formatet",
       "formatTimes": "Pikat në kohë janë të shkruara në UTC (ISO 8601, që përfundojnë me Z). Regjistrimet e kohës mbajnë gjithashtu zhvendosjen UTC në fuqi aty ku janë regjistruar. Ditët kalendarike janë shkruar si YYYY-MM-DD.",
       "intro": "Ky arkiv përmban të dhënat personale që {organization} mban për {employee}, sipas leximit më {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: nuk është caktuar periudhë ruajtjeje",
       "retentionCategoryYears": "{years, plural, one {{category}: # vit} other {{category}: # vjet}}",
       "retentionDocuments": "Dokumentet në dosjen tuaj të personelit ruhen për periudhën që {organization} ka caktuar për kategorinë e tyre. Periudha llogaritet nga data 1 janar pas vitit më të vonshëm midis vitit kur përfundoi punësimi juaj dhe vitit të dokumentit. Dokumentet e një kategorie pa periudhë të caktuar ruhen derisa dikush t'i fshijë ato.",
+      "retentionOnCallFrame": "Përjashtim: regjistrimet rreth një ndryshimi të kornizës suaj të gatishmërisë ruhen për aq kohë sa ekziston dosja juaj e punonjësit. Pas {days} ditësh ato nuk mbajnë më ditët dhe orët e kornizës, por vetëm kush e bëri ndryshimin, kur dhe për cilat data.",
       "retentionOther": "Përveç rasteve të përcaktuara më sipër, të dhënat tuaja të tjera ruhen derisa {organization} t'i fshijë ato ose të fshihet dosja juaj e punonjësit.",
       "retentionTitle": "Sa kohë ruhen të dhënat tuaja",
       "rightsAccess": "të keni qasje në të dhënat tuaja personale dhe të merrni një kopje të tyre (Neni 15 i GDPR-së)",
@@ -3789,6 +4327,9 @@
     "alt": "Avatari i përdoruesit"
   },
   "vacationBalance": {
+    "additionalLeave": "Pushim shtesë (§ 208 SGB IX): {days} ditë të përfshira",
+    "additionalLeaveAlreadyGranted": "Pushim shtesë (§ 208 SGB IX): {days} ditë të përfshira; {granted} ditë prej tyre janë tashmë pjesë e lejes vjetore ose rregullimeve",
+    "additionalLeavePartlyGranted": "Pushim shtesë (§ 208 SGB IX): {days} ditë të përfshira. Një pjesë e këtij pushimi shtesë është përfshirë tashmë në lejen tuaj vjetore ose rregullimet.",
     "conflictingPolicies": "Përplasje politikash për pushimet",
     "missingPolicy": "Mungon politika e pushimeve",
     "previouslyTaken": "Përfshin {days} ditë të marra më parë përpara gjurmimit",

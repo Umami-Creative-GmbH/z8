@@ -96,6 +96,16 @@
         "untitledReceipt": "Faturë pa titull",
         "untitledTrip": "Udhëtim pa titull"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Kërkesë për ndryshimin e llogarisë bankare",
+        "childAddTitle": "Kërkesë për shtimin e një fëmije",
+        "childCorrectTitle": "Kërkesë për korrigjimin e një fëmije",
+        "childRemoveTitle": "Kërkesë për heqjen e një fëmije",
+        "childSubtitle": "Fëmijët",
+        "healthInsuranceTitle": "Kërkesë për ndryshimin e sigurimit shëndetësor",
+        "homeAddressTitle": "Kërkesë për ndryshimin e adresës së shtëpisë",
+        "subtitle": "Nga {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korrigjim për regjistrimin e orarit",
         "title": "Kërkesë për korrigjimin e orarit"
@@ -108,6 +118,7 @@
       "complianceException": "Përjashtimet nga përputhshmëria nuk mund të ngarkoheshin.",
       "earlierClaim": "Kërkesat e mëparshme nuk mund të ngarkoheshin.",
       "expenseReport": "Raportet e shpenzimeve nuk mund të ngarkoheshin.",
+      "personalDetails": "Kërkesat për të dhënat personale nuk mund të ngarkoheshin.",
       "timeCorrection": "Kërkesat për korrigjimin e orarit nuk mund të ngarkoheshin.",
       "title": "Disa kërkesa nuk mund të ngarkoheshin."
     },
@@ -117,7 +128,8 @@
       "expired": "Skaduar",
       "inReview": "Në shqyrtim",
       "rejected": "Refuzuar",
-      "returned": "Kthyer"
+      "returned": "Kthyer",
+      "withdrawn": "Tërhequr"
     },
     "summary": {
       "ariaLabel": "Përmbledhja e kërkesës",
@@ -132,6 +144,7 @@
       "complianceException": "Përjashtim nga përputhshmëria",
       "earlierClaim": "Kërkesë e mëparshme",
       "expenseReport": "Raport shpenzimesh",
+      "personalDetails": "Të dhënat personale",
       "timeCorrection": "Korrigjim i orarit"
     },
     "unavailableTitle": "Kërkesat nuk janë të disponueshme"

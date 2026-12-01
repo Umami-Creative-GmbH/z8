@@ -389,7 +389,7 @@
       "violations": "Compliance-Verstöße",
       "violationType": {
         "breakRequired": "Erforderliche Pause fehlt",
-        "companyWeeklyLimit": "Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
+        "companyWeeklyLimit": "Wöchentliches Unternehmenslimit überschritten",
         "jarbschgBreak": "Ruhepause für Jugendliche fehlt (JArbSchG)",
         "jarbschgDailyMax": "Tägliche Höchstarbeitszeit für Jugendliche überschritten (JArbSchG)",
         "jarbschgDaysPerWeek": "Mehr als fünf Arbeitstage pro Woche für Jugendliche (JArbSchG)",
@@ -409,6 +409,56 @@
         "overtimeWeekly": "Wöchentliche Überstundengrenze überschritten",
         "restPeriod": "Ruhezeit zu kurz"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Kontoinhaber",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Kind hinzufügen",
+        "after": "Nachher",
+        "before": "Vorher",
+        "child": "Kind",
+        "correctTitle": "Kind korrigieren",
+        "dateOfBirth": "Geburtsdatum",
+        "externalContractor": "Jetzt ein externer Auftragnehmer, für den keine Kinder erfasst sind: Dieser Antrag kann nur abgelehnt werden",
+        "female": "Weiblich",
+        "firstName": "Vorname",
+        "gender": "Geschlecht",
+        "lastName": "Nachname",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Männlich",
+        "other": "Divers",
+        "reason": "Begründung des Mitarbeiters",
+        "removed": "Dieses Kind wurde seit der Antragsstellung entfernt: Dieser Antrag kann nur abgelehnt werden",
+        "removeTitle": "Kind entfernen"
+      },
+      "current": "Aktuell",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Betriebsnummer",
+        "externalContractor": "Jetzt ein externer Auftragnehmer, für den keine Krankenversicherung erfasst ist: Dieser Antrag kann nur abgelehnt werden",
+        "kind": "Versicherung",
+        "none": "Keine Krankenversicherung hinterlegt",
+        "private": "Privat",
+        "statutory": "Gesetzlich",
+        "title": "Änderung der Krankenversicherung"
+      },
+      "homeAddress": {
+        "additionalLine": "Adresszusatz",
+        "city": "Stadt",
+        "country": "Land",
+        "none": "Keine Wohnadresse hinterlegt",
+        "postalCode": "Postleitzahl",
+        "street": "Straße und Hausnummer",
+        "title": "Änderung der Wohnadresse"
+      },
+      "iban": "IBAN",
+      "none": "Kein Bankkonto hinterlegt",
+      "note": "Notiz des Mitarbeiters",
+      "requested": "Beantragt",
+      "subtitle": "Ab {validFrom}",
+      "title": "Änderung der Bankverbindung",
+      "validFrom": "Gültig ab"
     },
     "reasonRequired": "Eine Begründung ist erforderlich",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Abwesenheitsanträge",
       "compliance_exception": "Compliance-Ausnahmen",
       "period_submission": "Zeitraum-Einreichungen",
+      "personal_details_change_request": "Persönliche Daten",
       "time_entry": "Zeitkorrekturen",
       "travel_expense_claim": "Reisekosten",
       "travel_expense_report": "Ausgabenberichte"
@@ -646,6 +697,7 @@
       "absenceEntry": "Abwesenheitsantrag",
       "complianceException": "Compliance-Ausnahme",
       "periodSubmission": "Periodeneinreichung",
+      "personalDetailsChangeRequest": "Änderungsantrag für persönliche Daten",
       "timeEntry": "Zeiterfassung",
       "travelExpenseClaim": "Reisekostenabrechnung",
       "travelExpenseReport": "Ausgabenbericht"

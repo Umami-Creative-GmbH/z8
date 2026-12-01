@@ -2668,6 +2668,34 @@
       "when": 1817654400000,
       "tag": "0380_maternity_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1817740800000,
+      "tag": "0381_equipment_handout",
+      "breakpoints": true
+    },
+    {
+      "idx": 382,
+      "version": "7",
+      "when": 1817827200000,
+      "tag": "0382_equipment_accessory_lists",
+      "breakpoints": true
+    },
+    {
+      "idx": 383,
+      "version": "7",
+      "when": 1817913600000,
+      "tag": "0383_equipment_assignment_accessories",
+      "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1818000000000,
+      "tag": "0384_equipment_accessory_closures",
+      "breakpoints": true
     }
   ]
 }

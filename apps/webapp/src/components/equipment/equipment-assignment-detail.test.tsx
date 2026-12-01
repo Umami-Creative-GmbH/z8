@@ -104,6 +104,20 @@ describe("Assignment page", () => {
 		}
 		expect(screen.getByText(/As of .*Europe\/Berlin/)).toBeTruthy();
 	});
+	it("offers the handout PDF of the handout that issued the assignment (#2168)", () => {
+		const { rerender } = detail({
+			...heldAssignment,
+			handoutId: "21680000-0000-4000-8000-000000000021",
+		});
+		expect(screen.getByRole("button", { name: "Print handout PDF" })).toBeTruthy();
+		rerender(
+			<EquipmentAssignmentDetail
+				data={{ ...view, assignments: [heldAssignment] }}
+				back="/equipment"
+			/>,
+		);
+		expect(screen.queryByRole("button", { name: "Print handout PDF" })).toBeNull();
+	});
 	it("heads the page with the item and its status, and leads back to the list it came from", () => {
 		detail(
 			{ ...heldAssignment, serialNumber: "C02XK1" },
@@ -574,6 +588,7 @@ describe("Corrections", () => {
 							quantity: 2,
 							actualDate: "2026-11-04",
 						},
+						accessories: [],
 					},
 				],
 			},
@@ -605,6 +620,178 @@ describe("Corrections", () => {
 			issue: { actualDate: "2026-11-04" },
 			reason: "One shirt moved in this transfer",
 		});
+	});
+
+	it("amends the accessories handed back and passed on with the transfer", async () => {
+		const user = userEvent.setup();
+		api.change.mockResolvedValue({ success: true, data: { ok: true } });
+		const receipt = { ...issue, id: "transfer-receipt", actualDate: "2026-11-04" };
+		const line = {
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+		};
+		detail({
+			...heldAssignment,
+			canReceive: false,
+			canCorrect: true,
+			canCorrectReceipt: true,
+			receipts: [receipt],
+			receipt,
+			accessories: [
+				{ ...line, id: "controller", name: "Controller", issuedQuantity: 2, quantity: 2, receivedQuantity: 1 },
+				{ ...line, id: "charger", name: "Charger", issuedQuantity: 1, quantity: 1, receivedQuantity: 0 },
+			],
+			accessoryReceipts: [
+				{
+					id: "accessory-receipt",
+					accessoryId: "controller",
+					name: "Controller",
+					quantity: 1,
+					handoverId: receipt.id,
+					actualDate: "2026-11-04",
+					condition: "good",
+					notes: null,
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-04T10:00:00Z",
+				},
+			],
+			correctionTransfers: [
+				{
+					destinationAssignmentId: "destination",
+					expectedDestinationRevision: 2,
+					receiptId: receipt.id,
+					issue: { ...issue, id: "destination-issue", actualDate: "2026-11-04" },
+					accessories: [
+						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1, quantity: 1, receivedQuantity: 0 },
+					],
+				},
+			],
+		});
+		const panel = await correct(user, "Correct transfer 1");
+		const handedBack = within(panel.getByRole("group", { name: "Accessories handed back" }));
+		const passedOn = within(panel.getByRole("group", { name: "Accessories passed on" }));
+		expect((handedBack.getByLabelText("Controller") as HTMLInputElement).value).toBe("1");
+		expect((handedBack.getByLabelText("Charger") as HTMLInputElement).value).toBe("0");
+		expect((passedOn.getByLabelText("Controller") as HTMLInputElement).value).toBe("1");
+		await user.clear(handedBack.getByLabelText("Controller"));
+		await user.type(handedBack.getByLabelText("Controller"), "3");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Both controllers came back");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(
+			await handedBack.findByText("Enter a whole number from 0 to 2 for Controller."),
+		).toBeTruthy();
+		expect(api.change).not.toHaveBeenCalled();
+		await user.clear(handedBack.getByLabelText("Controller"));
+		await user.type(handedBack.getByLabelText("Controller"), "2");
+		await user.clear(passedOn.getByLabelText("Controller"));
+		await user.type(passedOn.getByLabelText("Controller"), "2");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "correct_transfer",
+			receipt: {
+				accessories: [
+					{ accessoryId: "controller", quantity: 2 },
+					{ accessoryId: "charger", quantity: 0 },
+				],
+			},
+			issue: { accessories: [{ accessoryId: "passed-controller", quantity: 2 }] },
+		});
+	});
+
+	it("marks the passed-on count invalid against the live handed-back count", async () => {
+		const user = userEvent.setup();
+		const receipt = { ...issue, id: "transfer-receipt", actualDate: "2026-11-04" };
+		const line = {
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+			receivedQuantity: 0,
+		};
+		detail({
+			...heldAssignment,
+			canReceive: false,
+			canCorrect: true,
+			canCorrectReceipt: true,
+			receipts: [receipt],
+			receipt,
+			accessories: [{ ...line, id: "controller", name: "Controller", issuedQuantity: 1, quantity: 1 }],
+			accessoryReceipts: [
+				{
+					id: "accessory-receipt",
+					accessoryId: "controller",
+					name: "Controller",
+					quantity: 1,
+					handoverId: receipt.id,
+					actualDate: "2026-11-04",
+					condition: "good",
+					notes: null,
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-04T10:00:00Z",
+				},
+			],
+			correctionTransfers: [
+				{
+					destinationAssignmentId: "destination",
+					expectedDestinationRevision: 2,
+					receiptId: receipt.id,
+					issue: { ...issue, id: "destination-issue", actualDate: "2026-11-04" },
+					accessories: [
+						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1, quantity: 1 },
+					],
+				},
+			],
+		});
+		const panel = await correct(user, "Correct transfer 1");
+		const handedBack = within(panel.getByRole("group", { name: "Accessories handed back" }));
+		const passedOn = within(panel.getByRole("group", { name: "Accessories passed on" }));
+		await user.clear(handedBack.getByLabelText("Controller"));
+		await user.type(handedBack.getByLabelText("Controller"), "0");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Nothing came back");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(
+			await passedOn.findByText("Enter a whole number from 0 to 0 for Controller."),
+		).toBeTruthy();
+		expect(passedOn.getByLabelText("Controller").getAttribute("aria-invalid")).toBe("true");
+		expect(handedBack.getByLabelText("Controller").getAttribute("aria-invalid")).toBeNull();
+		expect(api.change).not.toHaveBeenCalled();
+	});
+
+	it("labels amended accessory counts in the correction history", async () => {
+		const user = userEvent.setup();
+		detail(
+			{
+				...heldAssignment,
+				canReceive: false,
+				corrections: [
+					{
+						id: "correction",
+						handoverId: issue.id,
+						exceptionId: null,
+						expectedRevision: 6,
+						reason: "Both controllers came back",
+						actorId: "admin",
+						actorName: "Sam Admin",
+						recordedAt: "2026-11-05T09:00:00Z",
+						before: { accessories: { "passed-controller": { name: "Controller", quantity: 1 } } },
+						after: { accessories: { "passed-controller": { name: "Controller", quantity: 2 } } },
+					},
+				],
+			},
+			{ canManage: false, canAdminister: false },
+		);
+		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
+		const row = (await screen.findByRole("rowheader", { name: "Controller (accessory count)" }))
+			.parentElement as HTMLElement;
+		expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+			"1",
+			"2",
+		]);
 	});
 
 	it("shows the original records and amendments in a collapsed card without offering corrections to readers", async () => {

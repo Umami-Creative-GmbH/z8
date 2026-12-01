@@ -2,6 +2,7 @@
 import {
 	IconChevronDown,
 	IconHistory,
+	IconPackages,
 	IconPlus,
 	IconRefresh,
 	IconSettings,
@@ -56,9 +57,9 @@ export function EquipmentSettingsLink() {
 }
 
 /**
- * "Issue equipment" with "Record existing holding" in its attached menu. Where
- * only a historical holding may be recorded (a former employee), that is the
- * one button.
+ * "Issue equipment" with "New equipment handout" and "Record existing holding"
+ * in its attached menu. Where only a historical holding may be recorded (a
+ * former employee), that is the one button.
  */
 export function EquipmentIssueActions({
 	canIssue,
@@ -66,18 +67,22 @@ export function EquipmentIssueActions({
 	disabled,
 	onIssue,
 	onRecordHistorical,
+	onHandout,
 }: {
 	canIssue: boolean;
 	canRecordHistorical: boolean;
 	disabled?: boolean;
 	onIssue: () => void;
 	onRecordHistorical: () => void;
+	/** Starts an equipment handout of several lines (#2174). */
+	onHandout?: () => void;
 }) {
 	const { t } = useTranslate();
 	const historicalLabel = t(
 		"settings.equipment.historical.title",
 		"Record existing holding",
 	);
+	const menu = canRecordHistorical || !!onHandout;
 	if (!canIssue)
 		return canRecordHistorical ? (
 			<Button
@@ -92,14 +97,14 @@ export function EquipmentIssueActions({
 	return (
 		<div className="flex w-fit items-stretch">
 			<Button
-				className={cn(canRecordHistorical && "rounded-r-none")}
+				className={cn(menu && "rounded-r-none")}
 				disabled={disabled}
 				onClick={onIssue}
 			>
 				<IconPlus className="size-4" aria-hidden="true" />
 				{t("settings.equipment.custody.issue", "Issue equipment")}
 			</Button>
-			{canRecordHistorical ? (
+			{menu ? (
 				<DropdownMenu>
 					<DropdownMenuTrigger asChild>
 						<Button
@@ -115,10 +120,18 @@ export function EquipmentIssueActions({
 						</Button>
 					</DropdownMenuTrigger>
 					<DropdownMenuContent align="end">
-						<DropdownMenuItem onClick={onRecordHistorical}>
-							<IconHistory aria-hidden="true" />
-							{historicalLabel}
-						</DropdownMenuItem>
+						{onHandout ? (
+							<DropdownMenuItem onClick={onHandout}>
+								<IconPackages aria-hidden="true" />
+								{t("settings.equipment.handout.title", "New equipment handout")}
+							</DropdownMenuItem>
+						) : null}
+						{canRecordHistorical ? (
+							<DropdownMenuItem onClick={onRecordHistorical}>
+								<IconHistory aria-hidden="true" />
+								{historicalLabel}
+							</DropdownMenuItem>
+						) : null}
 					</DropdownMenuContent>
 				</DropdownMenu>
 			) : null}

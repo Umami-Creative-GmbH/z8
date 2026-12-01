@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Du har {count} overførte dager. De utløper {date}.",
       "carryoverFrom": "Overført fra {year}",
       "daysRemaining": "Gjenværende dager",
+      "earningYearExpired": "Fra {year}: utløp {date}",
+      "earningYearExpiring": "{count, plural, one {Fra {year}: # dag igjen, tilgjengelig til {date}} other {Fra {year}: # dager igjen, tilgjengelig til {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Fra {year}: # dag igjen, beholdes mens arbeidsgiveren din vurderer fraværsreglene} other {Fra {year}: # dager igjen, beholdes mens arbeidsgiveren din vurderer fraværsreglene}}",
+      "earningYearProtected": "{count, plural, one {Fra {year}: # dag igjen, uten fastsatt utløpsdato} other {Fra {year}: # dager igjen, uten fastsatt utløpsdato}}",
+      "earningYearUnderReview": "{count, plural, one {Fra {year}: # dag igjen, beholdes mens arbeidsgiveren din vurderer en forespørsel som ble avgjort etter fristen} other {Fra {year}: # dager igjen, beholdes mens arbeidsgiveren din vurderer en forespørsel som ble avgjort etter fristen}}",
       "outOfTotalDays": "av totalt {totalDays} dager",
       "pending": "Avventer",
       "title": "Feriesaldo {year}",
@@ -176,6 +181,18 @@
       "startTime": "Starttid",
       "submitRequest": "Send inn forespørsel",
       "title": "Be om fravær"
+    },
+    "leaveNotices": {
+      "acknowledge": "Bekreft",
+      "acknowledged": "Bekreftet {date}",
+      "acknowledgedToast": "Varsel bekreftet",
+      "acknowledgeFailed": "Kunne ikke bekrefte varselet",
+      "alreadyAcknowledged": "Dette varselet er allerede bekreftet.",
+      "deadline": "Må tas ut innen {deadline}",
+      "delivered": "Levert {date}",
+      "description": "Arbeidsgiveren din har bedt deg om å ta ut disse dagene før de utløper. Det er valgfritt å bekrefte et varsel.",
+      "showText": "Vis varselet",
+      "title": "Varsler om gjenstående ferie"
     },
     "period": {
       "am": "AM",

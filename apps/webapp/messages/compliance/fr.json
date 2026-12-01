@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Examiner les exceptions de conformité",
         "reviewPolicyViolations": "Examiner les violations des règles",
         "statutoryDomain": {
+          "arbzg_working_time": "Moyenne du temps de travail : {count} en cours",
+          "maternity_protection": "Protection de la maternité : {count} en cours",
           "minijob": "Minijob : {count} en attente",
           "on_call": "Astreinte : {count} en attente",
           "short_term": "Court terme : {count} en attente",
+          "sunday_holiday_rest": "Repos dominical et jours fériés : {count} en cours",
           "working_student": "Étudiants salariés : {count} en attente",
           "youth_apprentice": "Jeunes et apprentis : {count} en attente"
         }

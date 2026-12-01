@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Överenskommelse dokumenterad",
       "agreementStale": "Skiftet har ändrats sedan överenskommelsen",
+      "agreementStaleFrame": "Passet eller tidsramen har ändrats sedan överenskommelsen",
       "finding": {
+        "frameUnrecorded": "Z8 har ingen tidsram (referensdagar och timmar) registrerad för dessa jourvillkor, så inkallningar kan inte kontrolleras mot den. Registrera ramen som arbetsgivaren har angett.",
         "nearBand": "Veckan avropade {used}, närmar sig avropsintervallets gräns på {limit}",
         "other": "Avropsregel i riskzonen",
+        "outsideFrame": "{duration} av denna inkallning ligger utanför jourtidsramen. Den anställde kan avböja den; arbete under denna tid kräver frivilligt samtycke.",
+        "outsideFrameDraft": "Om den anställde kallas in enligt plan kan hen avböja detta pass: {duration} ligger utanför jourtidsramen. Att arbeta under denna tid skulle kräva frivilligt samtycke.",
         "overBand": "Veckan avropade {used}, över avropsintervallet på {limit}",
         "shortCall": "Skift på {duration} är kortare än minimiavropet på {minimum}",
         "shortNotice": "{days, plural, one {Kallades in med # hel dags varsel; {required} krävs} other {Kallades in med # hela dagars varsel; {required} krävs}}",
@@ -384,6 +388,12 @@
         "underBand": "Veckan avropade {used}, under avropsintervallet på {limit}"
       },
       "findingsTitle": "Kontroller av de senaste och kommande fyra veckorna",
+      "frameNotChecked": "Ingen tidsram (referensdagar och timmar) har registrerats i Z8 för hela eller delar av denna period, så Z8 kan inte kontrollera inkallningar mot den.",
+      "frame": {
+        "notRecorded": "Inte registrerat i Z8",
+        "timezone": "Tider i {timezone}",
+        "title": "Tidsram för inkallningar (referensdagar och timmar)"
+      },
       "hoursKind": {
         "exact": "Exakt avtalad veckoarbetstid",
         "maximum": "Maximal veckoarbetstid (ner till −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Dokumentera överenskommelse",
         "acknowledged": "Överenskommelse dokumenterad",
+        "callTimes": "Inkallning {start} – {end} ({timezone})",
         "changed": "Skiftet har ändrats sedan listan lästes in. Granska det igen innan du dokumenterar överenskommelsen.",
-        "description": "Tillkallningar med kort varsel, tillkallningar under miniminivån och veckor utanför tillkallningsintervallet under de senaste och kommande fyra veckorna. Stämpling blockeras aldrig.",
         "documented": "Överenskommelse dokumenterad: {reason}",
         "draft": "Inte publicerat ännu. Publicera skiftet innan du dokumenterar medarbetarens överenskommelse.",
         "empty": "Inga avvikelser för tillkallning att granska.",
+        "frameAcknowledge": "Registrera anställds godkännande",
+        "frameAcknowledged": "Anställds godkännande har registrerats",
+        "frameChanged": "Passet eller tidsramen har ändrats sedan listan lästes in. Granska den igen innan du registrerar godkännandet.",
+        "frameDocumented": "Anställds godkännande registrerat: {reason}",
+        "frameHint": "Registrerar att den anställde har godkänt denna publicerade inkallning. Att bekräfta varningen vid publicering registrerar inte detta godkännande.",
+        "frameNotOpen": "Passet ligger inte längre utanför tidsramen.",
+        "frameReason": "Anställds frivilliga godkännande att arbeta utanför tidsramen (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Beskriv hur den anställde godkände att arbeta utanför tidsramen.",
+        "frameStale": "Passet, dess avisering eller tidsramen ändrades efter att godkännandet registrerades. Registrera det igen om den anställde godkänner inkallningen så som den är utformad nu.",
         "notOpen": "Skiftet har inte längre någon avvikelse om kort varsel.",
         "notPublished": "Skiftet är inte publicerat ännu. Publicera det innan du dokumenterar medarbetarens överenskommelse.",
         "reason": "Medarbetarens frivilliga överenskommelse (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beskriv hur medarbetaren godkände det korta varslet.",
+        "scope": "Inkallningar med kort varsel, inkallningar utanför jourtidsramen, inkallningar under miniminivån, veckor utanför avropsintervallet och jourvillkor utan registrerad tidsram i Z8, under de senaste och kommande fyra veckorna. Stämpling blockeras aldrig.",
         "stale": "Skiftet ändrades efter att överenskommelsen dokumenterades. Dokumentera den igen om den fortfarande gäller.",
+        "termsFrom": "Villkor från {from}",
+        "termsPeriod": "Villkor {period}",
         "title": "Arbete på tillkallning (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Lagstadgad minimitid vid tillkallning tillämpas",
@@ -563,19 +585,46 @@
     "updating": "Uppdaterar...",
     "uploading": "Laddar upp...",
     "vacationAllowance": {
+      "accrualFloor": "{days} dagar istället för de {accrued} intjänade dagarna: {minimum}",
+      "accrualFloorEmploymentPeriods": "anställningens miniminivå från {start} till {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "policyns lagstadgade miniminivå (§ 3 BUrlG) för anställningen från {start} till {end}: {days} dagar",
+      "accrualFloorEmploymentYouth": "ungdomsminiminivån (§ 19 Abs. 2 JArbSchG) för anställningen från {start} till {end}: {werktage} Werktage under {weeks} = {days} dagar",
+      "accrualFloorPolicyMinimum": "policyns lagstadgade miniminivå (§ 3 BUrlG): {days} dagar",
+      "accrualFloorShare": "{days} dagar istället för de {accrued} intjänade dagarna: andelen för fullständiga anställningsmånader av {minimum}",
       "cappedAtFullAllowance": "begränsad till full tilldelning",
       "convertedSummary": "{allowance} dagar: {conversion}",
+      "customAllowanceRaised": "anpassat antal på {custom} dagar har höjts till {minimum}",
+      "customBelowMinimum": "Under {minimum} på {floor} dagar. Du kan spara, men saldot använder {floor} dagar.",
+      "customBelowMinimumAccrual": "Under {minimum} på {floor} dagar. Du kan spara, men den anställde har fortfarande rätt till {floor} dagar.",
+      "datePeriod": "{start} till {end}",
       "employmentMonths": "{months, plural, one {# hel anställningsmånad} other {# hela anställningsmånader}}",
+      "floorCheckedOnSave": "Den lagstadgade miniminivån kontrolleras när du sparar.",
       "lastWorkingDay": "sista arbetsdag {date}",
+      "minimumProrated": "proportionerat {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "proportionerat över {employments} anställningar = {result}",
+      "minimumProratedHalfDay": "{exact}, avrundat uppåt till {days} dagar (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} dagar",
+      "minimumRetained": "{minimum}, året behåller det fulla minimivärdet på {days} dagar",
       "notEmployed": "{allowance} av {fullAllowance} dagar: ej anställd under {year}",
       "overdrawn": "{days, plural, one {# dag överskriden} other {# dagar överskridna}}",
       "overdrawnHint": "Semester uttagen utöver tilldelningen. Visas endast som information: inget dras av.",
+      "policyMinimumPeriod": "policyens lagstadgade minimum (§ 3 BUrlG) från {start} till {end}: {days} dagar per år",
+      "policyStatutoryMinimum": "lagstadgat minimum (§ 3 BUrlG, semesterpolicy) = {days} dagar",
+      "policyStatutoryMinimumDated": "policyens lagstadgade minimum (§ 3 BUrlG) på de tysk-angivna datumen {periods}: {days} dagar",
       "proratedSummary": "{allowance} av {fullAllowance} dagar, proportionellt beräknat: {details}",
+      "savedBelowMinimum": "Det sparade anpassade saldot understiger det lagstadgade minimivärdet; saldot tillämpar minimivärdet.",
       "started": "började {date}",
       "statutoryMinimumApplies": "lagstadgat minimum gäller",
+      "statutoryMinimumName": "det lagstadgade minimivärdet (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; viktat över året = {days} dagar",
+      "weightedMinimumEmployment": "{periods}; viktat över anställningen = {days} dagar",
       "workingDaysPerWeek": "{days, plural, one {# arbetsdag per vecka} other {# arbetsdagar per vecka}}",
       "workingWeekConversion": "{reference} referensdagar konverterade till {weeks}",
-      "workingWeekPeriod": "{week} från {start} till {end}"
+      "workingWeekPeriod": "{week} från {start} till {end}",
+      "youthMinimum": "ungdomsminimum (§ 19 st. 2 JArbSchG): {werktage} Werktage på {weeks} = {days} dagar",
+      "youthMinimumName": "ungdomsminimumet (§ 19 st. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Ungdomsminimum (§ 19 st. 2 JArbSchG) har inte bedömts: inget födelsedatum har registrerats. Lägg till det om den anställde kan vara under 18 år.",
+      "youthMinimumPeriod": "ungdomsminimum (§ 19 st. 2 JArbSchG) från {start} till {end}: {werktage} Werktage på {week} = {days} dagar per år"
     },
     "validate": "Validera",
     "validationError": "Valideringsfel",
@@ -594,6 +643,16 @@
       "tue": "Tis",
       "we": "On",
       "wed": "Ons"
+    },
+    "workRestriction": {
+      "max14DayHours": "högst {hours} timmar under 14 på varandra följande dagar",
+      "maxDailyHours": "högst {hours} timmar per dag",
+      "minRest": "minst {hours} timmars sammanhängande vila",
+      "monthlyAverage": "inte mer än de avtalsenliga veckoarbetstimmarna i genomsnitt per månad",
+      "noEveningWork": "inget arbete efter kl. 20:00",
+      "noNightWork": "inget arbete mellan 22:00 och 06:00",
+      "noSundayHolidayWork": "inget arbete på söndagar och allmänna helgdagar",
+      "noWork": "inget arbete får planeras under denna period"
     },
     "worksCouncil": {
       "changeLogDescription": "Ändringar som påverkar personalstyrkan, avgränsade till denna organisation och period.",
@@ -1743,6 +1802,10 @@
         "message": "Ordna en kontroll av originalkörkort för {employeeName}, behörighet {classes}, senast {deadline}.",
         "title": "Körkortskontroll ska utföras"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Dina nödkontakter ändrades av någon annan. Du kan se dem i din profil.} phone {Ditt privata telefonnummer ändrades av någon annan. Du kan se det i din profil.} other {Dina nödkontakter och ditt privata telefonnummer ändrades av någon annan. Du kan se dem i din profil.}} Kontakta din HR-avdelning om du inte förväntade dig denna ändring.",
+        "title": "Dina nödkontakter har ändrats"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} inaktiverades. # kommande arbetspass är nu öppet.} other {{employeeName} inaktiverades. # kommande arbetspass är nu öppna.}}",
         "title": "Arbetspass saknar personal"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Arbete registrerat efter avgångsdatum behöver granskas (avgång träder i kraft {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} har fortfarande utestående tillbehör till {equipment} ({accessories}) som förfaller den {deadline}. Öppna Utrustning för att ordna med återlämningen.",
         "message": "{employeeName} har utestående utrustning ({quantity}) som ska återlämnas senast {deadline}. Öppna Utrustning för att ordna återlämningen.",
-        "title": "Återlämning av utrustning förfallen"
+        "title": "Återlämning av utrustning förfallen",
+        "withAccessoriesMessage": "{employeeName} har utestående utrustning {equipment} med tillhörande tillbehör ({accessories}) som förfaller den {deadline}. Öppna Utrustning för att ordna med återlämningen."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Vänligen returnera de utestående tillbehören till {equipment} ({accessories}) senast {deadline}. Öppna Min utrustning för mer information.",
         "message": "Vänligen återlämna din utestående utrustning ({quantity}) senast {deadline}. Öppna Min utrustning för mer information.",
-        "title": "Återlämning av utrustning förfaller"
+        "title": "Återlämning av utrustning förfaller",
+        "withAccessoriesMessage": "Vänligen returnera {equipment} med dess tillbehör ({accessories}) senast {deadline}. Öppna Min utrustning för information."
       },
       "forgottenClockOutReminder": {
         "message": "Ditt arbetspass slutade kl. {endTime} ({timezone}). Stämpla ut om du har slutat arbeta.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Ladda ned dina personuppgifter under Mina uppgifter före {untilDate}. Därefter kan endast en administratör exportera dem åt dig.",
         "title": "Ladda ned dina personuppgifter innan du slutar"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Ditt bankkonto ändrades från och med {validFrom}. Det IBAN som nu är registrerat slutar på {lastFour}. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "bankAccountEnded": "Ditt bankkonto avslutades från och med {validFrom}. Inget bankkonto är registrerat för dig från och med det datumet. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "childAdded": "Ett barn har lagts till i dina personuppgifter. Du kan se det i din profil. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "childCorrected": "Ett barn i dina personuppgifter har korrigerats. Du kan se det i din profil. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "childRemoved": "Ett barn har tagits bort från dina personuppgifter. Du kan se dina barn i din profil. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "healthInsuranceChanged": "Din sjukförsäkring ändrades från och med {validFrom}. Du kan se den i din profil. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "healthInsuranceEnded": "Din sjukförsäkring avslutades från och med {validFrom}. Ingen sjukförsäkring är registrerad för dig från och med det datumet. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "homeAddressChanged": "Din hemadress ändrades från och med {validFrom}. Du kan se den i din profil. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "homeAddressEnded": "Din hemadress avslutades från och med {validFrom}. Ingen hemadress är registrerad för dig från och med det datumet. Kontakta din HR-avdelning omedelbart om du inte förväntade dig denna ändring.",
+        "title": "Dina personuppgifter har ändrats"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Din förfrågan om att lägga till ett barn har godkänts.",
+          "title": "Tillägg av barn godkänt"
+        },
+        "childCorrect": {
+          "message": "Din begäran om att korrigera ett barn har godkänts.",
+          "title": "Korrigering av barn godkänd"
+        },
+        "childRemove": {
+          "message": "Din begäran om att ta bort ett barn har godkänts.",
+          "title": "Borttagning av barn godkänd"
+        },
+        "healthInsurance": {
+          "message": "Din ändring av sjukförsäkring från och med {validFrom} har godkänts.",
+          "title": "Ändring av sjukförsäkring godkänd"
+        },
+        "homeAddress": {
+          "message": "Din adressändring från och med {validFrom} har godkänts.",
+          "title": "Adressändring godkänd"
+        },
+        "message": "Din bankkontoändring från och med {validFrom} har godkänts.",
+        "title": "Bankkontoändring godkänd"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Din begäran om att lägga till ett barn avvisades. Öppna begäran för att se varför.",
+          "title": "Tillägg av barn avslogs"
+        },
+        "childCorrect": {
+          "message": "Din begäran om att korrigera ett barn avslogs. Öppna begäran för att se varför.",
+          "title": "Korrigering av barn avslogs"
+        },
+        "childRemove": {
+          "message": "Din begäran om att ta bort ett barn avslogs. Öppna begäran för att se varför.",
+          "title": "Borttagning av barn avslogs"
+        },
+        "healthInsurance": {
+          "message": "Din ändring av sjukförsäkring från {validFrom} avslogs. Öppna begäran för att se varför.",
+          "title": "Ändring av sjukförsäkring avslogs"
+        },
+        "homeAddress": {
+          "message": "Din ändring av hemadress från {validFrom} avslogs. Öppna begäran för att se varför.",
+          "title": "Ändring av hemadress avslogs"
+        },
+        "message": "Din ändring av bankkonto från {validFrom} avslogs. Öppna begäran för att se varför.",
+        "title": "Ändring av bankkonto avslogs"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "En medarbetare ber om att få lägga till ett barn i sina personuppgifter.",
+          "title": "Tillägg av barn väntar på godkännande"
+        },
+        "childCorrect": {
+          "message": "En medarbetare ber om att få korrigera ett barn i sina personuppgifter.",
+          "title": "Korrigering av barn väntar på godkännande"
+        },
+        "childRemove": {
+          "message": "En medarbetare ber om att få ta bort ett barn från sina personuppgifter.",
+          "title": "Borttagning av barn väntar på godkännande"
+        },
+        "healthInsurance": {
+          "message": "En medarbetare ber om att få ändra sin sjukförsäkring från {validFrom}.",
+          "title": "Ändring av sjukförsäkring väntar på godkännande"
+        },
+        "homeAddress": {
+          "message": "En medarbetare ber om att få ändra sin hemadress från {validFrom}.",
+          "title": "Ändring av hemadress väntar på godkännande"
+        },
+        "message": "En medarbetare ber om att få ändra sitt bankkonto från {validFrom}.",
+        "title": "Ändring av bankkonto väntar på godkännande"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Dina dokument för \"{title}\" godtogs.",
@@ -2219,8 +2370,23 @@
           "title": "Reseutlägg"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Avisering inaktiverad",
       "enabled": "Avisering aktiverad",
+      "mandatoryEmail": "Skickas alltid med e-post",
       "mandatoryInbox": "Levereras alltid till din inkorg",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Körtillstånd tillfälligt upphävt eller upphört",
         "driving_details_missing_reminder": "Körinformation saknas",
         "driving_licence_reminder": "Körkortskontroll ska utföras",
+        "emergency_contacts_changed": "Nödkontakter har ändrats",
         "employee_deactivation_shifts_opened": "Arbetspass som öppnats på grund av en inaktivering",
         "equipment_return_reminder": "Påminnelser om återlämning av utrustning",
         "forgotten_clock_out_reminder": "Glömd utstämpling",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Personuppgifter har exporterats av en administratör",
         "personal_data_export_ready": "Export av personuppgifter är klar",
         "personal_data_export_reminder": "Ladda ner dina data innan du lämnar",
+        "personal_details_changed": "Personuppgifter har ändrats",
         "personnel_file_document_request_decided": "Dokumentbegäran godkänd, returnerad eller avbruten",
         "personnel_file_document_requested": "Dokument begärt från dig",
         "personnel_file_document_request_overdue": "Dokumentbegäran har förfallit",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Lönetillgång (din arbetstid och frånvaro, exporterad för lönehantering):",
       "accessPayrollTeam": "ditt team",
       "accessPersonnelFileOfficers": "Personalaktansvariga (dokumenten i din personalakt inom dessa kategorier):",
+      "accessSevereDisabilityStatus": "Status för grav funktionsnedsättning, förutom ägare och administratörer (perioderna för en erkänd grav funktionsnedsättning, om sådana har registrerats för dig):",
       "accessTitle": "Vem som har tillgång till dina uppgifter",
       "category": {
         "absences": "Din frånvaro, semesterkvoter och semesterjusteringar.",
@@ -2433,6 +2602,29 @@
             "status": "Huruvida frånvaron väntar på godkännande, är godkänd eller avvisad.",
             "summary": "Dina frånvarotillfällen, såsom semester, sjukdom eller hemarbete, med deras godkännandestatus."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "De dagar som redan beviljats det året.",
+            "leaveYear": "Det semesterår (kalenderår) som sammanställningen avser.",
+            "summary": "De dagar med extra semester för grav funktionsnedsättning som HR angav att din anpassade tilldelning eller manuella justeringar för ett semesterår redan inkluderar. De dras av från det årets extra semester, så att de inte beviljas två gånger."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "De extra semesterdagar som redan räknats det året, inklusive tidigare beslut.",
+            "decidedAt": "När HR beslutade (UTC).",
+            "decidedBy": "Vem som beslutade.",
+            "decision": "restored: dagarna lades till din semester; not_restored: HR dokumenterade varför inte.",
+            "derivedDays": "De extra semesterdagar som den registrerade statusen ger för det året.",
+            "differenceDays": "De dagar HR beslutade om.",
+            "earningYear": "Det stängda semesterår som den extra semestern tillhör.",
+            "reasonCode": "Varför inga dagar återställdes: granted_outside_z8 (redan beviljade eller kompenserade utanför Z8), status_not_confirmed (status inte bekräftad för denna period) eller earlier_entry_corrected (korrigering av en tidigare post); tomt vid en återställning.",
+            "restoredDays": "De dagar som återställdes; 0 när inga återställdes.",
+            "restoredIntoYear": "Det semesterår då de återställda dagarna kan tas ut; tomt när inga återställdes.",
+            "summary": "HR:s beslut om extra semester (§ 208 SGB IX) för ett semesterår som redan var stängt när din status registrerades för det: huruvida de extra dagarna återställdes till det semesteråret."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "De perioder under vilka HR registrerade din erkända grava funktionsnedsättning (§ 208 SGB IX), vilket ger dig rätt till extra semester. Endast datum sparas: ingen grad av funktionsnedsättning, diagnos eller dokument.",
+            "validFrom": "Den första dagen som statusen gäller (ÅÅÅÅ-MM-DD).",
+            "validUntil": "Den sista dagen som statusen gäller (ÅÅÅÅ-MM-DD); tomt så länge den inte har något känt slut."
+          },
           "shared": {
             "year": "Semesteråret."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Dina semesterdagar för året; tomt när antalet i din policy gäller.",
             "customCarryoverDays": "Dagarna som förts över till detta år från föregående år; tomt om inga har angetts för dig.",
             "summary": "Semestertilldelning som angetts personligen för dig per år, i stället för din semesterpolicy."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "När överföringen slutfördes vid årsskiftet (UTC).",
+            "days": "De dagar som överfördes till nästa år, efter eventuell granskad korrigering.",
+            "expiredAt": "När den outnyttjade återstoden av de överförda dagarna förföll (UTC).",
+            "expiryDate": "Tidsfristen som gällde för de överförda dagarna (UTC, sista giltiga tidpunkt); tomt om ingen gällde.",
+            "originalDays": "Dagarna som först fördes över vid årsskiftet.",
+            "outcome": "generated: årsskiftet beräknade dagarna; legacy_preserved: ett tidigare fastställt antal behölls som det var.",
+            "reviewedAt": "När en granskad korrigering ändrade dagarna (UTC).",
+            "sourceYear": "Året dagarna fördes över från.",
+            "summary": "Den outnyttjade semestern som årsskiftet flyttade från varje år till nästa."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "Policyns tidsfrist för dagarna (UTC, sista giltiga tidpunkt); gäller endast där policyns villkor fastställer det.",
+            "createdAt": "När årsskiftet förde över dagarna (UTC).",
+            "days": "De överförda dagarna.",
+            "earningPolicy": "Semesterpolicyn som du tjänade in dagarna under.",
+            "earningYear": "Året du tjänade in dagarna.",
+            "expiredAt": "När policytidsfristens utgång tillämpades (UTC).",
+            "expiredDays": "Dagar som förföll outnyttjade.",
+            "forfeitedDays": "Dagar som togs bort vid årsskiftet på grund av policyns överföringstak eller otillåten överföring.",
+            "portion": "all, eller statutory och extra när policyn har separata villkor för extra avtalsdagar.",
+            "receivingYear": "Året dagarna fördes över till.",
+            "summary": "Din överförda semester per intjänandeår, tillsammans med semesterpolicyn du tjänade in den under.",
+            "undatedDays": "Av de överförda dagarna, de som ingen policytidsfrist gäller för, såsom återställda dagar."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "När det registrerades (UTC).",
+            "attestedBy": "Vem som registrerade meddelandet.",
+            "days": "Dagarna som meddelandet uppmanade dig att ta ut.",
+            "deadline": "Tidsfristen som angavs (UTC, sista giltiga tidpunkt).",
+            "deliveredOn": "Dagen då meddelandet lämnades (YYYY-MM-DD).",
+            "deliveryDetails": "Fler detaljer om hur det delgavs.",
+            "deliveryMethod": "Hur det lämnades: in_person, letter, email eller other.",
+            "id": "Meddelandets identifierare, som bedömningar och korrigeringar hänvisar till.",
+            "leaveYear": "Semesteråret som meddelandet omfattar.",
+            "requestedToTakeLeave": "Huruvida det innehöll en uppmaning att ta ut dagarna.",
+            "summary": "Semestermeddelanden som har lämnats till dig utanför appen, såsom de registrerats.",
+            "supportingDocuments": "Var handlingar som styrker meddelandet förvaras.",
+            "warnedOfLapse": "Huruvida det varnade för att outnyttjade dagar kan förfalla."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Underlaget som bedömningen grundar sig på.",
+            "deadline": "15-månadersfristen (UTC, sista giltiga tidpunkt).",
+            "finding": "continuous, partly_worked eller evidence_gap.",
+            "incapableThroughDeadline": "Huruvida det varade fram till och med tidsfristen.",
+            "incapableThroughoutLeaveYear": "Huruvida arbetsoförmågan varade under hela semesteråret.",
+            "leaveYear": "Det granskade semesteråret.",
+            "reviewedAt": "När det registrerades (UTC).",
+            "reviewedBy": "Vem som registrerade bedömningen.",
+            "summary": "Bedömningar gällande om du var oförmögen att arbeta under ett helt semesterår och fram till och med dess 15-månadersfrist."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "När det beslutades (UTC).",
+            "decidedBy": "Vem som fattade beslutet.",
+            "decision": "restored eller expiry_stands.",
+            "decisionReason": "Varför förfallandet kvarstår, i de fall det gör det.",
+            "earningPolicy": "Semesterpolicyn som du tjänade in dagarna under.",
+            "earningYear": "Året du tjänade in dagarna.",
+            "lossReason": "expired, carryover_not_allowed eller carryover_capped.",
+            "lostDays": "De förlorade dagarna.",
+            "portion": "all, statutory eller extra.",
+            "restoredDays": "Dagarna som återställdes.",
+            "restoredIntoYear": "Året som de återställda dagarna räknas till.",
+            "summary": "Semester som förlorats innan policyns förfalloregler fastställdes, samt beslutet om den."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Varför den ursprungliga tidsfristen var felaktig.",
+            "confirmedAt": "När det bekräftades (UTC).",
+            "confirmedBy": "Vem som bekräftade korrigeringen.",
+            "correctedDeadline": "Den korrekta tidsfristen (UTC, sista giltiga tidpunkt).",
+            "leaveYear": "Semesteråret som meddelandet omfattar.",
+            "noticeId": "Meddelandet som korrigerades.",
+            "originalDeadline": "Tidsfristen som angavs i meddelandet (UTC, sista giltiga tidpunkt).",
+            "summary": "Korrigeringar av ett ledighetsmeddelande som angav fel tidsfrist."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Dagarna som meddelandet omfattade.",
+            "deadline": "Meddelandets tidsfrist (UTC, sista giltiga tidpunkt).",
+            "earningYear": "Året du tjänade in dagarna.",
+            "expiredAt": "När dagarna förföll (UTC).",
+            "expiredBy": "Vem som körde förfalloprocessen, eller system för den automatiska körningen.",
+            "expiredDays": "De omfattade dagarna som förföll outnyttjade.",
+            "id": "Förfallets identifierare, som upphävanden hänvisar till.",
+            "noticeId": "Meddelandet vars tidsfrist gällde.",
+            "portion": "alla, lagstadgade eller extra.",
+            "summary": "Dagar som förföll efter att ett ledighetsmeddelandes tidsfrist löpt ut."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "Året du tjänade in dagarna.",
+            "expiryId": "Förfallet som upphävdes.",
+            "portion": "alla, lagstadgade eller extra.",
+            "restoredDays": "Dagarna som återställdes.",
+            "restoredInPlace": "Huruvida dagarna återfördes till din sparade semester.",
+            "restoredIntoYear": "Året som de återställda dagarna räknas till.",
+            "reversedAt": "När dagarna återställdes (UTC).",
+            "reversedBy": "Vem som bekräftade korrigeringen.",
+            "summary": "Förfall som upphävdes eftersom meddelandets tidsfrist korrigerades."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "När det registrerades (UTC).",
+            "assessedBy": "Vem som registrerade fastställandet.",
+            "basis": "Varför du kunde ta ut dagarna före tidsfristen.",
+            "noticeId": "Meddelandet som fastställandet avser.",
+            "summary": "Fastställanden om att du hade en reell möjlighet att ta ut dagarna som ett ledighetsmeddelande omfattar."
+          },
+          "vacationLeaveReviews": {
+            "days": "Dagarna som återfördes till granskning.",
+            "decidedAt": "När det beslutades (UTC).",
+            "decidedBy": "Vem som beslutade.",
+            "decision": "behållna eller förfallna; tomt så länge inget beslut fattats.",
+            "decisionBasis": "Varför förfallet kvarstår, när dagarna förföll.",
+            "earningYear": "Året du tjänade in dagarna.",
+            "expiredDays": "Dagar som beslutet lät förfalla.",
+            "heldInYear": "Året som dagarna hålls kvar i för granskning när deras eget år redan har stängts; tomt annars.",
+            "reason": "denied_after_deadline eller cancelled_after_deadline.",
+            "receivingYear": "Året som dagarna överfördes till.",
+            "returnedAt": "När dagarna återfördes till granskning (UTC).",
+            "summary": "Dagar som en semesteransökan gjord i tid höll kvar efter en tidsfrist och som återfördes till granskning när ansökan avslogs eller annullerades."
           },
           "vacationPolicies": {
             "accrualStartMonth": "Månaden (1 till 12) som intjäningen av semesterdagar börjar från.",
@@ -2466,6 +2777,29 @@
             "summary": "Semesterpolicyerna som gäller för dig: tilldelade till dig, till dina team eller organisationens standard.",
             "validFrom": "Första dagen policyn gäller (ÅÅÅÅ-MM-DD).",
             "validUntil": "Sista dagen policyn gäller (ÅÅÅÅ-MM-DD); tomt så länge den gäller."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "När du bekräftade det (UTC).",
+            "bodyHtml": "Meddelandet som det skickades (HTML).",
+            "bodyText": "Meddelandet som ren text.",
+            "days": "Dagarna som meddelandet uppmanade dig att ta ut.",
+            "deadline": "Tidsfristen som anges (UTC, sista giltiga tidpunkt).",
+            "deadlineBasis": "Varför tidsfristen gäller.",
+            "deliveredAt": "När e-posttjänsten tog emot det (UTC).",
+            "deliveryFailure": "Varför leveransen misslyckades, om den gjorde det.",
+            "deliveryState": "förberedd, kasserad, i kö, levererad, misslyckad eller okänd.",
+            "discardedAt": "När det kasserades (UTC).",
+            "discardedBy": "Vem som kasserade det, om det aldrig skickades.",
+            "id": "Meddelandets identifierare, som bedömningar och korrigeringar hänvisar till.",
+            "leaveYear": "Semesteråret som meddelandet avser.",
+            "locale": "Språket det skrevs på.",
+            "preparedAt": "När det förbereddes (UTC).",
+            "preparedBy": "Vem som förberedde det.",
+            "queuedAt": "När sändningen påbörjades (UTC).",
+            "recipientEmail": "Adressen det skickades till.",
+            "sentBy": "Vem som skickade det.",
+            "subject": "E-postens ämne.",
+            "summary": "Ledighetsmeddelanden förberedda i appen, med det exakta meddelandet och dess leverans."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Organisationens fordon som tilldelats dig eller dina team, som appen föreslår först när du anger ett fordon för ditt arbete.",
             "vehicle": "Fordonets namn."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Kontoinnehavaren för bankkontot som gällde på valid_from när du frågade; tomt om inget gällde.",
+            "originalBic": "BIC för bankkontot som gällde på valid_from när du frågade.",
+            "originalIban": "IBAN för bankkontot som gällde på valid_from när du frågade.",
+            "requestedAccountHolder": "Kontoinnehavaren du begärde.",
+            "requestedBic": "BIC du begärde, om någon.",
+            "requestedIban": "IBAN du begärde.",
+            "summary": "Varje ändring av ditt bankkonto som du har begärt, tillsammans med dess beslut."
+          },
+          "bankAccounts": {
+            "accountHolder": "Kontoinnehavarens namn.",
+            "bic": "Bankens BIC, om någon registrerats.",
+            "iban": "Kontots IBAN, i sin helhet, utan mellanslag.",
+            "summary": "Bankkontot som din lön betalas ut till, så som organisationen har registrerat det över tid: varje post, inklusive avslutade och framtida sådana."
+          },
           "billableRates": {
             "hourlyRate": "Den fakturerade taxan per timme.",
             "level": "Huruvida taxan gäller för allt ditt arbete eller för ett visst projekt.",
             "project": "Projektet som taxan gäller för; tomt för allt ditt arbete.",
             "summary": "Taxorna som organisationen fakturerar kunder för ditt arbete."
+          },
+          "childChangeRequests": {
+            "action": "Vad du begärde: lägga till ett barn, korrigera ett registrerat barn eller ta bort ett.",
+            "childId": "Barnet som en korrigering eller borttagning avser, eller barnet som skapades genom ett godkänt tillägg (dess id i children, så länge det är registrerat); tomt för ett tillägg som inte godkänts.",
+            "originalDateOfBirth": "Barnets födelsedatum så som det var registrerat när du frågade (ÅÅÅÅ-MM-DD).",
+            "originalFirstName": "Barnets förnamn så som det var registrerat när du frågade; tomt för ett tillägg.",
+            "originalGender": "Barnets kön så som det var registrerat när du frågade, om något angavs.",
+            "originalLastName": "Barnets efternamn så som det var registrerat när du frågade, om något angavs.",
+            "requestedDateOfBirth": "Födelsedatumet du begärde (ÅÅÅÅ-MM-DD); tomt vid borttagning.",
+            "requestedFirstName": "Förnamnet du begärde; tomt vid borttagning.",
+            "requestedGender": "Könet du begärde, om något.",
+            "requestedLastName": "Efternamnet du begärde, om något.",
+            "summary": "Varje barn du begärt att lägga till, korrigera eller ta bort, tillsammans med dess beslut. En sådan begäran saknar gäller-från-datum: ett godkänt beslut tillämpas omedelbart."
+          },
+          "children": {
+            "dateOfBirth": "Barnets födelsedatum (ÅÅÅÅ-MM-DD).",
+            "firstName": "Barnets förnamn.",
+            "gender": "Barnets kön (man, kvinna eller annat), om registrerat.",
+            "id": "Barnets identifierare; child_change_requests anger den i child_id.",
+            "lastName": "Barnets efternamn, om registrerat.",
+            "summary": "Dina barn så som organisationen registrerar dem nu. Ett borttaget barn listas inte längre här; dina förfrågningar nedan behåller informationen om vad de avsåg. De sparas medan du arbetar som extern konsult, men visas då inte i appen."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Huruvida en dag räknas som högst en dag, oavsett arbetets längd.",
@@ -2960,6 +3330,13 @@
             "status": "Uppgiftens status.",
             "summary": "Uppgifterna som appen körde för din avgång."
           },
+          "emergencyContacts": {
+            "name": "Kontaktens namn.",
+            "phoneNumber": "Kontaktens telefonnummer.",
+            "position": "1 eller 2: ordningen du angav dina nödkontakter i.",
+            "relationship": "Hur kontakten är relaterad till dig, till exempel partner eller mor.",
+            "summary": "Personerna att kontakta om något händer dig på jobbet, högst två, så som du eller en administratör angav dem. De raderas när din anställning upphör."
+          },
           "employee": {
             "birthday": "Ditt födelsedatum (YYYY-MM-DD).",
             "contractType": "Din avtalstyp.",
@@ -3021,6 +3398,42 @@
             "group": "Gruppens namn.",
             "summary": "Medarbetargrupperna du tillhör."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Det försäkringsbolagets Betriebsnummer, om det valdes från listan.",
+            "originalInsurerName": "Försäkringsbolaget som gällde vid valid_from när du gjorde förfrågan.",
+            "originalKind": "Typen (lagstadgad eller privat) av sjukförsäkring som gällde vid valid_from när du gjorde förfrågan; tomt om ingen gällde.",
+            "requestedBetriebsnummer": "Betriebsnummer för det försäkringsbolag du valde från listan; tomt för ett manuellt angivet eller privat försäkringsbolag.",
+            "requestedInsurerName": "Försäkringsbolaget du begärde.",
+            "requestedKind": "Typen av sjukförsäkring du begärde: lagstadgad eller privat.",
+            "summary": "Varje ändring av din sjukförsäkring som du begärde, med dess beslut."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Det lagstadgade försäkringsbolagets Betriebsnummer (organisationsnummer), kopierat från GKV-Spitzenverbands lista över lagstadgade sjukförsäkringsbolag när försäkringsbolaget valdes; tomt för ett privat försäkringsbolag eller ett försäkringsbolag vars namn angavs manuellt.",
+            "insurerName": "Försäkringsbolagets namn.",
+            "kind": "Om du är lagstadgat försäkrad (statutory) eller privatförsäkrad (private).",
+            "summary": "Din sjukförsäkring så som den registrerats av organisationen över tid: varje post, inklusive avslutade och framtida. Den behålls medan du arbetar som External Contractor, men ingen gäller då."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Den extra adressraden för den hemadressen, om den hade någon.",
+            "originalCity": "Orten för den hemadressen.",
+            "originalCountry": "Landet för den hemadressen, som en tvåställig ISO 3166-1-kod.",
+            "originalPostalCode": "Postnumret för den hemadressen.",
+            "originalStreet": "Gata och husnummer för den hemadress som gällde vid valid_from när du gjorde förfrågan; tomt om ingen gällde.",
+            "requestedAdditionalLine": "Den extra adressraden du begärde, om någon.",
+            "requestedCity": "Orten du begärde.",
+            "requestedCountry": "Landet du begärde, som en tvåställig ISO 3166-1-kod.",
+            "requestedPostalCode": "Postnumret du begärde.",
+            "requestedStreet": "Gata och husnummer du begärde, om några.",
+            "summary": "Varje ändring av din hemadress som du begärde, med dess beslut."
+          },
+          "homeAddresses": {
+            "additionalLine": "En extra adressrad, som t.ex. c/o eller en byggnad, om det registrerats.",
+            "city": "Orten.",
+            "country": "Landet, som en tvåställig ISO 3166-1-kod (till exempel DE).",
+            "postalCode": "Postnumret.",
+            "street": "Gata och husnummer, om det registrerats.",
+            "summary": "Din hemadress så som den registrerats av organisationen över tid: varje post, inklusive avslutade och framtida."
+          },
           "locationSupervision": {
             "location": "Platsens namn.",
             "subarea": "Området inom platsen; tomt för hela platsen.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Chefens namn.",
             "summary": "Dina chefer."
+          },
+          "maternityAuthorizations": {
+            "authority": "Myndigheten som beslutade.",
+            "coversNightWork": "Om det tillåter arbete mellan 22:00 och 06:00.",
+            "coversOvertime": "Om det tillåter övertid.",
+            "createdAt": "När det registrerades.",
+            "createdBy": "Vem som registrerade det.",
+            "decidedOn": "Dagen för beslutet.",
+            "summary": "Myndighetens tidsbegränsade tillstånd för övertid eller nattarbete som en organisationsadministratör registrerade för dig.",
+            "validFrom": "Första dagen det är giltigt.",
+            "validUntil": "Sista dagen det är giltigt.",
+            "voidedAt": "När det ogiltigförklarades, om så skedde. Det gäller inte längre.",
+            "voidedBy": "Vem som ogiltigförklarade det."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal eller provisional_prohibition.",
+            "recordedAt": "När det registrerades. Det gäller från och med då.",
+            "recordedBy": "Vem som registrerade det.",
+            "summary": "Myndighetens beslut som registrerats för dig och som upphäver sådana undantag.",
+            "withdrawnAt": "När det återkallades, om så skedde. Det gäller inte längre från och med då.",
+            "withdrawnBy": "Vem som återkallade det."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "När det registrerades.",
+            "acknowledgedBy": "Vem som registrerade det.",
+            "applicationReceivedOn": "Dagen då myndigheten tog emot den fullständiga ansökan.",
+            "loneWork": "Om administratören bekräftade att ensamarbete inte utgör en oacceptabel risk för dig.",
+            "medicalClearance": "Huruvida administratören bekräftade att ett läkarintyg inte talar emot arbetet.",
+            "summary": "Undantagen från gränsen för kvällsarbete som en organisationsadministratör registrerade för dig, vart och ett för ett enskilt arbete.",
+            "willingness": "Huruvida administratören bekräftade att du uttryckligen förklarat dig villig.",
+            "workDay": "Dagen för arbetet."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Periodens sista dag.",
+            "recordKind": "work_ban: inget arbete får planeras för dig. limits_period: arbetstidsbegränsningar gäller.",
+            "startsOn": "Periodens första dag.",
+            "summary": "Moderskapsskyddsperioderna som registrerats för dig, inklusive ogiltigförklarade. Organisationen registrerar endast giltighetsdatum, inga skäl och ingen hälsoinformation.",
+            "voidedAt": "När posten ogiltigförklarades, om den gjorde det. En ogiltigförklarad post gäller inte längre.",
+            "voidedBy": "Vem som ogiltigförklarade posten.",
+            "workBanKind": "mandatory eller waivable, för ett arbetsförbud."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "När det registrerades.",
+            "acknowledgedBy": "Vem som registrerade det.",
+            "arbzgGround": "Stycket och punkten i § 10 ArbZG som tillåter arbetet.",
+            "loneWork": "Huruvida administratören bekräftade att ensamarbete inte utgör en oacceptabel risk för dig.",
+            "summary": "Undantagen från gränsen för arbete på söndagar och helgdagar som en organisationsadministratör registrerade för dig, vart och ett för ett enskilt arbete.",
+            "willingness": "Huruvida administratören bekräftade att du uttryckligen förklarat dig villig.",
+            "workDay": "Dagen för arbetet."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "Från när det gäller.",
+            "eventKind": "declaration eller revocation.",
+            "periodEndsOn": "Sista dagen i perioden som det avser.",
+            "periodStartsOn": "Första dagen i perioden som det avser.",
+            "provenance": "employee_declaration: du angav det i Z8. org_admin_attestation: en organisationsadministratör intygade det.",
+            "recordedAt": "När det registrerades.",
+            "recordedBy": "Vem som registrerade det.",
+            "summary": "Dina förklaringar om att du är villig att arbeta under en period med hävbart arbetsförbud, samt dina återkallanden."
+          },
+          "personalDetails": {
+            "ended": "Huruvida denna post avslutade den föregående: från valid_from gäller inget värde, så dess övriga fält är tomma.",
+            "inForce": "Huruvida denna post gällde den dag exporten gjordes.",
+            "validFrom": "Första dagen denna post gäller (YYYY-MM-DD). Den gäller fram till valid_from för nästa post."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "Godkännandet som begäran genomgick (dess id i approvals.json, arbetsflöden).",
+            "decidedAt": "När begäran godkändes, avslogs, drogs tillbaka eller avbröts; tomt medan den är öppen.",
+            "decidedBy": "Vem som godkände, avslog eller drog tillbaka begäran; tomt medan den är öppen eller när appen avbröt den.",
+            "decisionReason": "Skälet som personen som beslutade om begäran angav; ett avslag har alltid ett.",
+            "reason": "Anteckningen du lade till i begäran.",
+            "selfApproved": "Huruvida begäran godkändes omedelbart eftersom ingen annan kunde besluta om den.",
+            "status": "Status för begäran: open, approved, rejected, withdrawn (av dig) eller cancelled (av appen, till exempel när din anställning upphörde).",
+            "validFrom": "Första dagen du begärde att ändringen ska gälla från (YYYY-MM-DD)."
           },
           "policyAssignments": {
             "captureEnabled": "Endast för positionsregistrering: om din position registreras när du stämplar in eller ut.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Typ av policy: arbete, semester, helgdag (en helgdagsförinställning), helgdagstilldelning (en enskild helgdag), helgdagskategori, ändring, tillägg, arbetskategoriuppsättning eller positionsregistrering.",
             "priority": "Vilken tilldelning som vinner när flera gäller: det högre numret vinner.",
             "summary": "Varje policy som gäller för dig: tilldelad till dig, till dina team eller organisationens standard."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Telefonnumret.",
+            "summary": "Det privata telefonnummer du valde att lämna till organisationen, om något. Det raderas när din anställning upphör."
           },
           "projectAssignmentHistory": {
             "summary": "Tidigare och nuvarande projekttilldelningar, och när de gällde."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Fysiska mottaganden mot förlorade eller efterskänkta antal (återfående); denna överlappning räknas en gång vid beräkning av vad som fortfarande är utestående.",
+            "issuedQuantity": "Hur många av detta tillbehör som ursprungligen registrerades som utlämnade.",
+            "lostQuantity": "Hur många som stängdes som förlorade, inklusive eventuella som senare återficks; förlustbeslutet bevaras.",
+            "name": "Tillbehörets namn så som det lämnades ut; senare ändringar i artikelns tillbehörslista ändrar det inte.",
+            "outstandingQuantity": "Hur många som fortfarande är utestående: utlämnade minus mottagna och förlorade eller efterskänkta, med återfående tillagt igen för att undvika dubbelavräkning; noll för utrustning som tilldelats att behålla.",
+            "physicallyReceivedQuantity": "Hur många som fysiskt togs emot tillbaka, inklusive återfående efter förlust eller efterskänkning. Enbart beslut om förlust och efterskänkning ökar aldrig detta antal.",
+            "quantity": "Hur många av detta tillbehör som räknas som utlämnade efter korrigeringar.",
+            "summary": "Tillbehören som lämnades ut tillsammans med din behållna individuellt identifierade utrustning, såsom en laddare eller handkontroller, och hur var och en regleras. Tillbehör följer sin tilldelnings returkrav och tidsfrist; ett som fortfarande är utestående håller tilldelningen öppen efter att själva artikeln har återlämnats. De tas bort tillsammans med sin tilldelning.",
+            "waivedQuantity": "Hur många som inte längre behövde återlämnas på grund av att returen efterskänktes; efterskänkning innebär inte mottagande."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "Tillbehörsraden i tilldelningen som detta beslut stängde.",
+            "decidedBy": "Visningsnamnet för ägaren eller administratören som fattade beslutet, när deras organisationsidentitet fortfarande finns tillgänglig.",
+            "kind": "Huruvida tillbehöret avskrevs som förlorat eller om återlämning efterskänktes; ingetdera innebär att det returnerades fysiskt.",
+            "name": "Tillbehörets namn när det delades ut.",
+            "quantity": "Hur många av tillbehöret som beslutet avslutade.",
+            "reason": "Den obligatoriska anledningen som registrerades av ägaren eller administratören som fattade beslutet.",
+            "receivedQuantity": "Hur många som fysiskt har tagits emot mot detta beslut sedan dess (återfående); räknas aldrig två gånger vid beräkning av vad som fortfarande är utestående.",
+            "summary": "Motiverade beslut som avslutade tillbehör du fortfarande var skyldig att återlämna, t.ex. en laddare, som förlorade eller där återlämning efterskänktes. De avslutar skyldigheten utan att göra gällande att tillbehöret återlämnades; ett senare återfående räknas en gång. De tas bort tillsammans med sin tilldelning."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "Tillbehörsraden i tillbehörsdelen som denna mottagning reglerar.",
+            "actualDate": "Kalenderdatumet då tillbehöret togs emot, i organisationens tidszon; separat från UTC-tidsstämpeln för registreringen.",
+            "condition": "Det mottagna tillbehörets registrerade skick: gott, slitet, skadat eller okänt.",
+            "handoverId": "Artikelmottagningen i överlämningsdelen när tillbehöret returnerades tillsammans med artikeln; tomt när det togs emot separat senare.",
+            "notes": "Valfria anteckningar som registrerades vid mottagandet.",
+            "quantity": "Hur många av tillbehöret som togs emot.",
+            "summary": "Varje fysisk mottagning av tillbehör, antingen tillsammans med artikeln eller separat senare."
+          },
           "actualDate": "Det ursprungliga faktiska kalenderdatumet för överlämningen enligt organisationens tidszon. Tomt innebär ett uttryckligen okänt historiskt utlämningsdatum, inte registreringsdatumet.",
           "after": "JSON med värden efter denna ändring, med samma betydelse för bevisfälten som tidigare. Värden för utlämningsavtal inkluderar returnRequired, explicitDeadline och employmentPeriodId. Kalenderdatum är skilda från ändringens UTC-registrerade recorded_at.",
           "assignmentId": "Den sparade tilldelningen som detta bevis tillhör; endast dina tilldelningar i denna organisation inkluderas.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON med gällande värden före denna ändring: överlämnat antal, actualDate (null för okänd historisk utlämning), skick och anteckningar, eller undantagstyp, antal och anledning. Ändringar av utlämning behåller även tidigare returnRequired, explicitDeadline och ursprunglig anställnings-/avsluts-/avaktiveringshärkomst.",
           "condition": "Det ursprungligen registrerade skicket: bra, slitet, skadat eller okänt; okänt skick innebär inte ett okänt datum.",
+          "correctionAccessoryReceiptId": "Den ändrade tillbehörsmottagningen som registrerades separat, om denna korrigering ändrade en sådan; den kanske inte längre visas om korrigeringen sänkte den till noll. Antal tillbehör som ändrats genom en korrigering visas i före och efter under tillbehör, en post per tillbehörsrad (med dess ID som nyckel) eller per återfående (med rad-ID och besluts-ID som nyckel), var och en med tillbehörets namn, dess antal, beslutet det återficks mot om tillämpligt, och för en borttagen mottagning vem som registrerade den och när.",
           "correctionReason": "Den obligatoriska förklaringen till varför korrigeringen gjordes.",
           "corrections": {
             "summary": "Motiverade före/efter-ändringar av dina sparade överlämningar och beslut, inklusive avtalsändringar. Ursprungliga bevis förblir separata; en överföring inkluderar endast din egen överlämning och ändring, aldrig den andra innehavarens personliga historik."
@@ -3122,6 +3644,21 @@
             "summary": "Ursprungliga motiverade förlust- och avskrivningsbeslut och deras aktuella korrigerade värden. Dessa avslutar returskyldigheter utan att hävda fysiskt mottagande; kopplade mottagningsbevis registrerar återfående eller senare retur separat."
           },
           "explicitDeadline": "Det separat överenskomna returdatumet som en kalenderdag i organisationens tidszon, eller tomt.",
+          "handedOverDepartureDeadline": "Återlämningsdatumet härlett från ett avslut eller en inaktivering som redan var i kraft när utrustningen överlämnades till dig, eller tomt. Ett avslut som påbörjades senare visas endast i departure_deadline.",
+          "handedOverExplicitDeadline": "Det separat överenskomna återlämningsdatumet när utrustningen överlämnades till dig, som en kalenderdag i organisationens tidszon, eller tomt.",
+          "handedOverIdentifier": "Artikelns identifierare när den överlämnades till dig; en senare korrigering av artikeln ändrar inte detta. Tomt för volymutrustning.",
+          "handedOverReturnRequired": "Huruvida återlämning krävdes när utrustningen överlämnades till dig; en senare ändring av avtalet ändrar inte detta.",
+          "handedOverSerialNumber": "Artikelns serienummer när den överlämnades till dig, eller tomt om den saknade sådant.",
+          "handedOverType": "Utrustningstypens namn när den överlämnades till dig, så som det visas i utlämningsdokumentet; ett senare namnbyte ändrar inte detta.",
+          "handoutId": "Utlämningen som utfärdade denna tilldelning, listad i utlämningsdelen.",
+          "handouts": {
+            "employmentPeriodId": "Anställningsperioden under vilken du tog emot utrustningen, eller tomt om ingen har registrerats.",
+            "handoutDate": "Kalenderdagen för utlämningen i organisationens tidszon, eller tomt för en historisk post med okänt datum.",
+            "issuedBy": "Visningsnamnet för den medarbetare som lämnade ut utrustningen, om dennes organisationsidentitet fortfarande finns tillgänglig.",
+            "lineCount": "Hur många tilldelningar utlämningen utfärdade; färre visas om datalagringen har tagit bort några av dem.",
+            "recordedAt": "UTC-tidsstämpeln då utlämningen registrerades, separat från utlämningsdatumet.",
+            "summary": "Utlämningarna där du tog emot din kvarvarande utrustning: ett fysiskt överlämnande på ett datum. En utlämning tas bort tillsammans med dess sista kvarvarande tilldelning."
+          },
           "handoverId": "Den ändrade överlämningens ID, eller tomt för en undantagsändring.",
           "handoverKind": "Utlämning registrerar utlämning; mottagning registrerar fysisk mottagning, inklusive ett kopplat återfående. Varken avslut genom förlust eller avskrivning är i sig en överlämning.",
           "handoverQuantity": "Det ursprungligen registrerade överlämningsantalet, bevarat även efter korrigering.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Fält",
       "filesTitle": "Filer",
       "formatJson": "JSON-filerna är den fullständiga, maskinläsbara kopian av dina uppgifter. CSV-filerna upprepar deras tabeller för kalkylark.",
-      "formatOtherPeople": "Personer som har hanterat dina uppgifter namnges. Personer som du har hanterat visas endast med ett anonymt ID.",
+      "formatOtherPeopleNameOnly": "Personer som hanterat dina uppgifter anges endast med sitt namn, aldrig med e-postadress. Namnet är tomt om inget finns registrerat, eller om personen aldrig tillhörde {organization}. Personer som du hanterat visas endast som ett anonymt ID.",
       "formatsTitle": "Format",
       "formatTimes": "Tidpunkter skrivs i UTC (ISO 8601, slutar med Z). Tidsregistreringar har även den UTC-avvikelse som gällde där de registrerades. Kalenderdagar skrivs som YYYY-MM-DD.",
       "intro": "Detta arkiv innehåller de personuppgifter {organization} har om {employee}, per {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: ingen lagringsperiod angiven",
       "retentionCategoryYears": "{years, plural, other {{category}: # år} }",
       "retentionDocuments": "Dokument i din personalakt sparas under den period som {organization} har angett för deras kategori. Perioden räknas från den 1 januari efter det senare av året då din anställning upphörde och dokumentets år. Dokument i en kategori utan angiven period sparas tills någon raderar dem.",
+      "retentionOnCallFrame": "Undantag: poster om en ändring av din beredskapsram sparas så länge din medarbetarpost finns kvar. Efter {days} dagar innehåller de inte längre ramens dagar och timmar, utan endast vem som gjorde ändringen, när och för vilka datum.",
       "retentionOther": "Om inte annat anges ovan sparas dina övriga uppgifter tills {organization} raderar dem eller din medarbetarpost raderas.",
       "retentionTitle": "Hur länge dina uppgifter sparas",
       "rightsAccess": "få tillgång till dina personuppgifter och en kopia av dem (Art. 15 GDPR)",
@@ -3789,6 +4327,9 @@
     "alt": "Användaravatar"
   },
   "vacationBalance": {
+    "additionalLeave": "Tilläggsledighet (§ 208 SGB IX): {days} dagar ingår",
+    "additionalLeaveAlreadyGranted": "Tilläggsledighet (§ 208 SGB IX): {days} dagar ingår; {granted} dagar av dem är redan en del av kvoten eller justeringarna",
+    "additionalLeavePartlyGranted": "Tilläggsledighet (§ 208 SGB IX): {days} dagar ingår. En del av denna tilläggsledighet ingår redan i din kvot eller dina justeringar.",
     "conflictingPolicies": "Motstridiga semesterpolicyer",
     "missingPolicy": "Semesterpolicy saknas",
     "previouslyTaken": "Inkluderar {days} dagar som tidigare tagits ut före spårning",

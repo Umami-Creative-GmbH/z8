@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Avviso di sicurezza: autenticazione a due fattori attivata",
       "verifyEmail": "Verifica il tuo indirizzo email"
     },
+    "vacationLeaveNotice": {
+      "action": "Richiedi ferie in Z8",
+      "contact": "Se qualcosa ti impedisce di usufruire di questi giorni per tempo, contatta {organization} prima della scadenza.",
+      "correction": "Questo avviso corregge una precedente comunicazione in cui era indicata come data di scadenza il {previousDeadline}. Quella data era errata; la scadenza è il {deadline}.",
+      "daysValue": "{days, plural, one {# giorno} other {# giorni}}",
+      "deadline": "Da fruire entro",
+      "greeting": "Ciao {name},",
+      "leaveYear": "Anno di ferie",
+      "outstandingDays": "Giorni residui",
+      "request": "{days, plural, one {Hai ancora # giorno di ferie relativo all'anno di ferie {year}. {organization} ti invita a richiedere e fruire di {days, plural, one {questo giorno} other {questi giorni}} entro il {deadline}.} other {Hai ancora # giorni di ferie relativi all'anno di ferie {year}. {organization} ti invita a richiedere e fruire di {days, plural, one {questo giorno} other {questi giorni}} entro il {deadline}.}}",
+      "subject": "Ti invitiamo a fruire delle ferie residue del {year}",
+      "warning": "Le ferie dell'anno di ferie {year} non fruite entro il termine del {deadline} potrebbero decadere."
+    },
     "variables": {
       "noReason": "Nessun motivo specificato",
       "noTime": "-",

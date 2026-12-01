@@ -96,6 +96,16 @@
         "untitledReceipt": "Untitled receipt",
         "untitledTrip": "Untitled trip"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Bank account change request",
+        "childAddTitle": "Request to add a child",
+        "childCorrectTitle": "Request to correct a child",
+        "childRemoveTitle": "Request to remove a child",
+        "childSubtitle": "Children",
+        "healthInsuranceTitle": "Health insurance change request",
+        "homeAddressTitle": "Home address change request",
+        "subtitle": "From {date}"
+      },
       "timeCorrection": {
         "subtitle": "Correction for a time entry",
         "title": "Time correction request"
@@ -108,6 +118,7 @@
       "complianceException": "Compliance exceptions could not be loaded.",
       "earlierClaim": "Earlier claims could not be loaded.",
       "expenseReport": "Expense reports could not be loaded.",
+      "personalDetails": "Personal details requests could not be loaded.",
       "timeCorrection": "Time correction requests could not be loaded.",
       "title": "Some requests could not be loaded."
     },
@@ -117,7 +128,8 @@
       "expired": "Expired",
       "inReview": "In review",
       "rejected": "Rejected",
-      "returned": "Returned"
+      "returned": "Returned",
+      "withdrawn": "Withdrawn"
     },
     "summary": {
       "ariaLabel": "Request summary",
@@ -132,6 +144,7 @@
       "complianceException": "Compliance exception",
       "earlierClaim": "Earlier claim",
       "expenseReport": "Expense report",
+      "personalDetails": "Personal details",
       "timeCorrection": "Time correction"
     },
     "unavailableTitle": "Requests unavailable"

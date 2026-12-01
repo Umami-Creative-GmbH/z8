@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Sinjalizim sigurie: Autentifikimi me dy faktorë u aktivizua",
       "verifyEmail": "Verifikoni adresën tuaj të email-it"
     },
+    "vacationLeaveNotice": {
+      "action": "Kërkoni pushime në Z8",
+      "contact": "Nëse diçka ju pengon t'i merrni këto ditë në kohë, ju lutemi flisni me {organization} përpara afatit.",
+      "correction": "Ky njoftim korrigjon një njoftim të mëparshëm që përcaktonte {previousDeadline} si afat. Ajo datë ishte e gabuar; afati është {deadline}.",
+      "daysValue": "{days, plural, other {# ditë} }",
+      "deadline": "Të merren deri më",
+      "greeting": "Përshëndetje {name},",
+      "leaveYear": "Viti i pushimeve",
+      "outstandingDays": "Ditët e mbetura",
+      "request": "{days, plural, one {Keni ende # ditë pushimi nga viti i pushimeve {year}. {organization} ju kërkon ta kërkoni dhe ta merrni {days, plural, one {këtë ditë} other {këto ditë}} deri më {deadline}.} other {Keni ende # ditë pushimi nga viti i pushimeve {year}. {organization} ju kërkon t'i kërkoni dhe t'i merrni {days, plural, one {këtë ditë} other {këto ditë}} deri më {deadline}.}}",
+      "subject": "Ju lutemi merrni pushimet tuaja të mbetura nga viti {year}",
+      "warning": "Pushimet nga viti i pushimeve {year} që nuk i keni marrë deri në fund të {deadline} mund të skadojnë."
+    },
     "variables": {
       "noReason": "Nuk është dhënë asnjë arsye",
       "noTime": "-",

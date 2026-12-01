@@ -75,17 +75,17 @@
       "open": "Öppet pass",
       "publish": {
         "failed": "Det gick inte att publicera arbetspassen",
-        "published": "Publicerade {count} arbetspass",
-        "statutoryBlocked": "Vissa skift bryter mot gränser för ungdomsskydd (JArbSchG). Ändra skiften eller bekräfta ett lagstadgat branschundantag innan publicering."
+        "limitsBlocked": "Vissa arbetspass bryter mot en lagstadgad gräns eller står i konflikt med en arbetsrestriktion. Ändra eller omfördela passen före publicering. Vissa lagstadgade gränser tillåter ett bekräftat branschundantag.",
+        "published": "Publicerade {count} arbetspass"
       },
       "retry": "Försök igen",
       "shiftList": "Passlista",
       "shiftUpdate": {
         "failed": "Kunde inte uppdatera passet",
+        "limitsBlocked": "Denna ändring av ett publicerat arbetspass bryter mot en lagstadgad gräns eller står i konflikt med en arbetsrestriktion utöver vad som redan publicerats. Ändra passet eller tilldela det till någon annan. Om en gräns tillåter ett branschundantag ska du planera det som ett utkastpass, bekräfta undantaget och sedan publicera det.",
         "overlapDescription": "Det här passet överlappar med {count} annat/andra pass",
         "overlapWarning": "Passet sparades med överlappningsvarning",
         "skillOverrideReasonRequired": "Medarbetaren saknar en kompetens som krävs denna dag. Öppna passet för att ange ett skäl.",
-        "statutoryBlocked": "Denna ändring av ett publicerat skift bryter mot gränser för ungdomsskydd (JArbSchG) utöver vad som redan publicerats. Ändra skiftet så att det inte bryter mot någon gräns på nytt eller ytterligare. Ett branschundantag kan endast bekräftas för ett sparat skift: för att planera detta med ett sådant lägger du till det som ett utkastskift, bekräftar undantaget och publicerar det sedan.",
         "updated": "Passet har uppdaterats"
       },
       "supportFailed": "Mallar eller efterlevnadsinformation kunde inte uppdateras. Kontrollera igen innan du publicerar.",
@@ -146,6 +146,7 @@
       "confirmReject": "Bekräfta nekande",
       "description": "Godkänn eller neka väntande förfrågningar om passövertagande och passbyte",
       "empty": "Inga väntande förfrågningar",
+      "limitsBlocked": "Om denna förfrågan godkänns bryts en lagstadgad gräns eller skapas en konflikt med en arbetsrestriktion för den anställde som tar passet. Avvisa förfrågan eller be någon annan att ta passet.",
       "loadFailed": "Det gick inte att läsa in förfrågningar",
       "loading": "Läser in förfrågningar…",
       "notes": "Anteckningar: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Det gick inte att neka förfrågan",
       "rejectReason": "Skäl för att neka (valfritt)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Att godkänna denna förfrågan skulle bryta mot gränser för ungdomsskydd (JArbSchG) för den anställde som tar skiftet. Avvisa förfrågan eller be någon annan att ta skiftet.",
       "swapSummary": "{requester} vill lämna över det här passet till {target}",
       "swapWithoutTarget": "{requester} vill lämna över det här passet, men har inte angett en kollega",
       "title": "Passförfrågningar",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Ledighet för lärling (BBiG)",
+        "arbzgWorkingTime": "Genomsnittlig arbetstid (§ 3 ArbZG)",
         "minijob": "Minijobb-gräns",
         "onCall": "Arbete på anrop (§ 12 TzBfG)",
         "shortTerm": "Gräns för korttidsanställning",
+        "sundayHolidayRest": "Söndags- och helgdagsledighet (§ 11 ArbZG)",
         "workingStudent": "Gräns för arbetande student",
+        "workRestriction": "Arbetsrestriktion",
         "youthProtection": "Ungdomsskydd (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Jour: vecka på {used}, närmar sig avropsintervallets gräns på {limit}",
+        "outsideFrame": "Beredskap: {duration} utanför tidsramen. Den anställde kan avböja denna inkallelse; arbete kräver dennes frivilliga samtycke (§ 12 mom. 3 TzBfG)",
+        "outsideFrameAgreed": "Beredskap: {duration} utanför tidsramen. Den anställdes frivilliga samtycke har registrerats (§ 12 mom. 3 TzBfG)",
+        "outsideFrameDraft": "Beredskap: Om inkallelse sker enligt plan kan den anställde avböja detta pass: {duration} utanför tidsramen. Arbete kräver dennes frivilliga samtycke (§ 12 mom. 3 TzBfG)",
         "overBand": "Jour: vecka på {used}, över avropsintervallet på {limit}",
         "shortCall": "Jour: inkallning på {duration} understiger minimigränsen på {minimum}",
         "shortNotice": "{days, plural, one {Jour: # hel dags varsel, {required} krävs (§ 12 Abs. 3 TzBfG)} other {Jour: # hela dagars varsel, {required} krävs (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Gräns för korttidsanställning på 3 månader överskriden: {used} av {limit} kalenderdagar i år",
         "calendarDaysRemaining": "Korttidsanställning (3-månadersgräns): {remaining} av {limit} kalenderdagar kvar i år",
         "daysExceeded": "Dagsgräns för korttidsanställning överskriden: {used} av {limit} arbetsdagar i år",
-        "daysRemaining": "Korttidsanställning: {remaining} av {limit} arbetsdagar kvar i år"
+        "daysRemaining": "Korttidsanställning: {remaining} av {limit} arbetsdagar kvar i år",
+        "weeksExceeded": "Gränsen för korttidsarbete inom jordbruk har överskridits: {used} av {limit} kalenderdagar",
+        "weeksRemaining": "Korttidsarbete inom jordbruk: {remaining} av {limit} kalenderdagar kvar"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Lediga söndagar {year}: {worked} av {workable} söndagar som kan arbetas är arbetade eller planerade",
+        "annualUnreachable": "Lediga söndagar {year}: {worked} söndagar arbetade eller planerade, högst {workable} tillåter det årliga minimiantalet lediga söndagar ({reference})",
+        "holidayReplacementMissing": "Helgdag {date} arbetad: ingen ledig måndag–lördag återstår som ersättande vilodag ({reference})",
+        "holidayReplacementRestMissing": "Helgdag {date} arbetad: ingen ersättande vilodag med {hours} timmars sammanhängande vila direkt före eller efter återstår ({reference})",
+        "holidayReplacementRestUnplanned": "Helgdag {date} arbetad: ingen ersättande vilodag med {hours} timmars sammanhängande vila direkt före eller efter har planerats ännu",
+        "holidayReplacementUnplanned": "Helgdag {date} arbetad: ingen ersättande vilodag har planerats ännu",
+        "provisional": "{text} (preliminärt: inget schema från {date})",
+        "replacementProvisional": "{text} (preliminärt: vilar på dagar utan schema, den första den {date})",
+        "sundayReplacementMissing": "Söndag {date} arbetad: ingen ledig måndag–lördag återstår som ersättande vilodag ({reference})",
+        "sundayReplacementRestMissing": "Söndag {date} arbetad: ingen ersättande vilodag med {hours} timmars sammanhängande vila direkt före eller efter återstår ({reference})",
+        "sundayReplacementRestUnplanned": "Söndag {date} arbetad: ingen ersättande vilodag med {hours} timmars sammanhängande vila direkt före eller efter har planerats ännu",
+        "sundayReplacementUnplanned": "Söndag {date} arbetad: ingen ersättande vilodag har planerats ännu"
       },
       "warning": "{area}: lagstadgad gräns i riskzonen",
       "warningApproaching": "{area}: närmar sig den lagstadgade gränsen",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Arbetande student: {used} av {limit} veckor över 20 h under 12 månader",
         "lectureWeek": "Arbetande student >20 h under föreläsningsvecka: {hours} h dagtidsarbete på vardagar (gräns {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Står i konflikt med en arbetsrestriktion",
+        "limit": "Står i konflikt med en arbetsrestriktion: {limit}"
       }
     },
     "templates": {

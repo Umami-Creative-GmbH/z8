@@ -1,23 +1,36 @@
 "use client";
 import { useTranslate } from "@tolgee/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EQUIPMENT_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
-import { ActionPanel, ActionPanelContent } from "@/components/ui/action-panel";
-import { changeEquipment } from "@/lib/organization/equipment/actions";
+import {
+	ActionPanel,
+	ActionPanelBody,
+	ActionPanelContent,
+	ActionPanelDescription,
+	ActionPanelFooter,
+	ActionPanelHeader,
+	ActionPanelTitle,
+} from "@/components/ui/action-panel";
+import { Button } from "@/components/ui/button";
+import { changeEquipment, getEquipmentAssignment } from "@/lib/organization/equipment/actions";
 import type {
 	EquipmentAssignmentView,
 	EquipmentChange,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
+import type { EquipmentHandoutPdfLanguage } from "@/lib/organization/equipment/handout-contracts";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { useRouter } from "@/navigation";
 import {
 	CorrectionEditor,
 	type CorrectionTarget,
 } from "./equipment-corrections";
+import { ReceiveAccessoriesForm } from "./equipment-assignment-accessories";
 import { CloseReturnForm, ReceiveExceptionForm } from "./equipment-exceptions";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
+import { EquipmentHandoutForm } from "./equipment-handout";
+import { HandoutPdfPrint } from "./equipment-handout-print";
 import {
 	HistoricalEquipmentForm,
 	IssueEquipmentForm,
@@ -62,7 +75,7 @@ export function useEquipmentSubmit() {
 	const [pending, setPending] = useState(false);
 	const submit = useCallback(
 		async (
-			change: EquipmentChange,
+			change: Exclude<EquipmentChange, { kind: "issue_handout" }>,
 			onError: (message: string) => void = toast.error,
 		) => {
 			const failed = () =>
@@ -106,11 +119,24 @@ export function useEquipmentSubmit() {
 export type EquipmentPanelSelection =
 	| { kind: "issue"; employeeId?: string; itemId?: string }
 	| { kind: "historical"; employeeId?: string }
+	/** Several lines for one employee in one equipment handout (#2174). */
+	| { kind: "handout"; employeeId?: string }
 	| { kind: "receipt"; assignmentId: string }
+	/** Owed accessories received on their own (#2170). */
+	| { kind: "accessory_receipt"; assignmentId: string }
 	| { kind: "transfer"; assignmentId: string }
 	| { kind: "closure"; assignmentId: string }
 	| { kind: "exception_receipt"; assignmentId: string; exceptionId: string }
-	| { kind: "correction"; assignmentId: string; target: CorrectionTarget };
+	| { kind: "correction"; assignmentId: string; target: CorrectionTarget }
+	/** A single issue was just recorded: offer its handout PDF (#2168). */
+	| { kind: "issued"; assignmentId: string };
+
+/** The single issues whose new handout the panel offers to print right away. */
+const ISSUE_KINDS: ReadonlySet<EquipmentChange["kind"]> = new Set([
+	"issue_individual",
+	"issue_quantity",
+	"register_and_issue_individual",
+]);
 
 /** Whether the reader may transfer this assignment to someone else in scope. */
 export function canTransfer(
@@ -173,7 +199,10 @@ export function useEquipmentPanels(data: EquipmentView) {
 		async (change) => {
 			setError(null);
 			const saved = await submit(change, setError);
-			if (saved) setSelection(null);
+			if (saved)
+				setSelection(
+					ISSUE_KINDS.has(change.kind) ? { kind: "issued", assignmentId: saved.id } : null,
+				);
 			return saved;
 		},
 		[submit],
@@ -194,6 +223,7 @@ export function useEquipmentPanels(data: EquipmentView) {
 							submit={run}
 							pending={pending}
 							onCancel={close}
+							onIssued={(assignmentId) => setSelection({ kind: "issued", assignmentId })}
 						/>
 					) : null}
 				</EquipmentFormErrorContext>
@@ -206,8 +236,10 @@ export function useEquipmentPanels(data: EquipmentView) {
 function panelSize(selection: EquipmentPanelSelection) {
 	switch (selection.kind) {
 		case "receipt":
+		case "accessory_receipt":
 		case "closure":
 		case "exception_receipt":
+		case "issued":
 			return "compact" as const;
 		default:
 			return "default" as const;
@@ -224,7 +256,88 @@ type IssuanceSelection = Extract<
 	EquipmentPanelSelection,
 	{ kind: "issue" | "historical" }
 >;
-type AssignmentSelection = Exclude<EquipmentPanelSelection, IssuanceSelection>;
+type AssignmentSelection = Exclude<
+	EquipmentPanelSelection,
+	IssuanceSelection | { kind: "handout" | "issued" }
+>;
+
+type IssuedHandout = { handoutId: string; language: EquipmentHandoutPdfLanguage };
+
+/**
+ * The new assignment's handout. The page's own read may not list it, since
+ * overview filters apply there, so it is read by its assignment, which no
+ * filter narrows. `null` while loading, `false` when it cannot be read.
+ */
+function useIssuedHandout(assignmentId: string): IssuedHandout | null | false {
+	const [handout, setHandout] = useState<IssuedHandout | null | false>(null);
+	useEffect(() => {
+		let current = true;
+		getEquipmentAssignment(assignmentId)
+			.then((result) => {
+				const assignment = result.success
+					? result.data.assignments.find((candidate) => candidate.id === assignmentId)
+					: undefined;
+				if (current)
+					setHandout(
+						assignment?.handoutId
+							? { handoutId: assignment.handoutId, language: assignment.handoutLanguage }
+							: false,
+					);
+			})
+			.catch(() => {
+				if (current) setHandout(false);
+			});
+		return () => {
+			current = false;
+		};
+	}, [assignmentId]);
+	return handout;
+}
+
+/** After a single issue: the new handout's PDF for the employee to sign. */
+function IssuedPanel({ assignmentId, onDone }: { assignmentId: string; onDone: () => void }) {
+	const { t } = useTranslate();
+	const handout = useIssuedHandout(assignmentId);
+	return (
+		<>
+			<ActionPanelHeader>
+				<ActionPanelTitle>{t("settings.equipment.handoutPdf.issued", "Equipment issued")}</ActionPanelTitle>
+				<ActionPanelDescription>
+					{t(
+						"settings.equipment.handoutPdf.issuedHelp",
+						"Print the handout PDF for the employee to sign.",
+					)}
+				</ActionPanelDescription>
+			</ActionPanelHeader>
+			{handout ? (
+				<HandoutPdfPrint
+					handoutId={handout.handoutId}
+					defaultLanguage={handout.language}
+					onDone={onDone}
+					cancelLabel={t("settings.equipment.handoutPdf.done", "Done")}
+				/>
+			) : (
+				<>
+					<ActionPanelBody>
+						<p className="text-sm text-muted-foreground" role="status">
+							{handout === null
+								? t("settings.equipment.handoutPdf.loading", "Loading the handout…")
+								: t(
+										"settings.equipment.handoutPdf.later",
+										"The handout PDF can be printed later from the assignment.",
+									)}
+						</p>
+					</ActionPanelBody>
+					<ActionPanelFooter>
+						<Button variant="outline" onClick={onDone}>
+							{t("settings.equipment.handoutPdf.done", "Done")}
+						</Button>
+					</ActionPanelFooter>
+				</>
+			)}
+		</>
+	);
+}
 
 function PanelForm({
 	data,
@@ -232,11 +345,25 @@ function PanelForm({
 	submit,
 	pending,
 	onCancel,
+	onIssued,
 }: PanelActions & {
 	data: EquipmentView;
 	selection: EquipmentPanelSelection;
+	/** A handout was recorded: offer its PDF through its first assignment. */
+	onIssued: (assignmentId: string) => void;
 }) {
 	const actions = { submit, pending, onCancel };
+	if (selection.kind === "issued")
+		return <IssuedPanel assignmentId={selection.assignmentId} onDone={onCancel} />;
+	if (selection.kind === "handout")
+		return issuanceAvailability(data, selection.employeeId).canIssue ? (
+			<EquipmentHandoutForm
+				data={data}
+				employeeId={selection.employeeId}
+				onIssued={onIssued}
+				onCancel={onCancel}
+			/>
+		) : null;
 	if (selection.kind === "issue" || selection.kind === "historical")
 		return (
 			<IssuancePanelForm data={data} selection={selection} actions={actions} />
@@ -309,6 +436,16 @@ function AssignmentPanelForm({
 					{...actions}
 				/>
 			) : null;
+		case "accessory_receipt":
+			return assignment.canReceiveAccessories ? (
+				<ReceiveAccessoriesForm
+					key={key}
+					assignment={assignment}
+					timezone={data.timezone}
+					today={data.today}
+					{...actions}
+				/>
+			) : null;
 		case "transfer":
 			return canTransfer(data, assignment) ? (
 				<TransferEquipmentForm
@@ -343,6 +480,7 @@ function AssignmentPanelForm({
 					}}
 					selection={selection.target}
 					today={data.today}
+					timezone={data.timezone}
 					{...actions}
 				/>
 			);
@@ -361,7 +499,8 @@ function ExceptionReceiptPanelForm({
 	exceptionId: string;
 	actions: PanelActions;
 }) {
-	const exception = assignment.exceptions.find(
+	// The decision on the item or quantity, or on an accessory line (#2171).
+	const exception = [...assignment.exceptions, ...assignment.accessoryExceptions].find(
 		(candidate) => candidate.id === exceptionId && candidate.canReceive,
 	);
 	return exception ? (

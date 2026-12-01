@@ -1,8 +1,9 @@
 "use client";
 
-import { IconArchive, IconDots, IconPencil, IconPhoto } from "@tabler/icons-react";
+import { IconArchive, IconDots, IconListDetails, IconPencil, IconPhoto } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
+import { equipmentItemHref } from "@/components/equipment/equipment-list-state";
 import { EquipmentPhotoThumbnail } from "@/components/equipment/equipment-photo";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ import type {
 	EquipmentItemView,
 	EquipmentTypeView,
 } from "@/lib/organization/equipment/contracts";
+import { Link } from "@/navigation";
 
 /** The "•••" menu of an equipment settings row. */
 export function EquipmentRowMenu({
@@ -87,6 +89,7 @@ export function EquipmentTypeList({
 	pending,
 	onEdit,
 	onPhoto,
+	onAccessories,
 	onArchive,
 }: {
 	types: EquipmentTypeView[];
@@ -94,6 +97,8 @@ export function EquipmentTypeList({
 	onEdit: (type: EquipmentTypeView) => void;
 	/** Add, replace or remove the type's photo (#2104). */
 	onPhoto: (type: EquipmentTypeView) => void;
+	/** Maintain an individually tracked type's default accessories (#2169). */
+	onAccessories: (type: EquipmentTypeView) => void;
 	onArchive: (type: EquipmentTypeView) => void;
 }) {
 	const { t } = useTranslate();
@@ -166,6 +171,12 @@ export function EquipmentTypeList({
 												? t("settings.equipment.photos.typeChange", "Change photo")
 												: t("settings.equipment.photos.addOne", "Add photo")}
 										</DropdownMenuItem>
+										{type.trackingMode === "individual" ? (
+											<DropdownMenuItem onClick={() => onAccessories(type)}>
+												<IconListDetails className="size-4" aria-hidden="true" />
+												{t("settings.equipment.accessories.typeMenu", "Default accessories")}
+											</DropdownMenuItem>
+										) : null}
 										<ArchiveMenuItem onClick={() => onArchive(type)} />
 									</EquipmentRowMenu>
 								) : null}
@@ -203,11 +214,14 @@ export function EquipmentItemList({
 	items,
 	types,
 	pending,
+	onEditDetails,
 	onArchive,
 }: {
 	items: EquipmentItemView[];
 	types: EquipmentTypeView[];
 	pending: boolean;
+	/** Correct the item's identifier, serial number or type (#2167). */
+	onEditDetails: (item: EquipmentItemView) => void;
 	onArchive: (item: EquipmentItemView) => void;
 }) {
 	const { t } = useTranslate();
@@ -242,9 +256,13 @@ export function EquipmentItemList({
 							<TableCell className="whitespace-normal px-4">
 								<div className="flex min-w-0 flex-wrap items-center gap-2">
 									<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
-									<span className="break-all font-medium" translate="no">
+									<Link
+										href={equipmentItemHref(item.id)}
+										className="break-all font-medium underline-offset-4 hover:underline focus-visible:underline"
+										translate="no"
+									>
 										{item.identifier}
-									</span>
+									</Link>
 									{item.archived ? <ArchivedBadge /> : null}
 								</div>
 							</TableCell>
@@ -271,6 +289,17 @@ export function EquipmentItemList({
 											{ identifier: item.identifier },
 										)}
 									>
+										<DropdownMenuItem onClick={() => onEditDetails(item)}>
+											<IconPencil className="size-4" aria-hidden="true" />
+											{t("settings.equipment.itemEdit.menu", "Edit details")}
+										</DropdownMenuItem>
+										{/* The item page's gallery (#2166): its authority and limits apply. */}
+										<DropdownMenuItem asChild>
+											<Link href={`${equipmentItemHref(item.id)}#photos`}>
+												<IconPhoto className="size-4" aria-hidden="true" />
+												{t("settings.equipment.photos.manage", "Manage photos")}
+											</Link>
+										</DropdownMenuItem>
 										<ArchiveMenuItem onClick={() => onArchive(item)} />
 									</EquipmentRowMenu>
 								) : null}

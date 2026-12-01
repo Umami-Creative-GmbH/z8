@@ -1,5 +1,25 @@
 import { z } from "zod";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import type {
+	EquipmentCorrectionAccessory,
+	EquipmentCorrectionValues,
+} from "@/db/schema/equipment";
+import { EQUIPMENT_CONDITIONS, type EquipmentCondition } from "@/db/schema/equipment-conditions";
+import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
+
+export type { EquipmentCondition } from "@/db/schema/equipment-conditions";
+export type {
+	EquipmentCorrectionAccessory,
+	EquipmentCorrectionValues,
+} from "@/db/schema/equipment";
+
+/** A correction snapshot's accessory entries (#2171), keyed by line id or `<line id>:<decision id>`. */
+export function accessorySnapshots(
+	values: EquipmentCorrectionValues,
+): Record<string, EquipmentCorrectionAccessory> {
+	const entries = values.accessories;
+	return entries !== null && typeof entries === "object" ? entries : {};
+}
 import type { EquipmentItemPhotos, EquipmentPhotoRef } from "./photo-types";
 
 /** The photo a type or item shows (#2104): its cover, else its type's, else none (an icon). */
@@ -9,7 +29,10 @@ export type EquipmentDepartureReturn = DisplayPhoto & {
 	assignmentId: string;
 	identifier: string;
 	typeName: string;
+	/** The item's or quantity's own outstanding return; zero when only accessories are owed. */
 	outstandingQuantity: number;
+	/** Accessories handed out with the item that are still owed, in list order (ADR 0016). */
+	accessories: { name: string; outstandingQuantity: number }[];
 	explicitDeadline: string | null;
 	effectiveDeadline: string | null;
 };
@@ -21,6 +44,25 @@ const typeFields = {
 	trackingMode: z.enum(["individual", "quantity"]),
 	defaultReturnRequired: z.boolean(),
 };
+/** The most accessories one type or item lists, and the most of one accessory. */
+export const EQUIPMENT_ACCESSORY_LIMITS = { lines: 50, name: 100, quantity: 999 } as const;
+/**
+ * An equipment accessory list (ADR 0016, #2169): names are trimmed, non-empty and
+ * unique per list ignoring case; quantities are positive whole numbers.
+ */
+export const equipmentAccessoryListSchema = z
+	.array(
+		z.strictObject({
+			name: z.string().trim().min(1).max(EQUIPMENT_ACCESSORY_LIMITS.name),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.name.toLowerCase())).size === lines.length,
+		"Accessory names must be unique.",
+	);
+export type EquipmentAccessory = z.infer<typeof equipmentAccessoryListSchema>[number];
 export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("configure_policy"),
@@ -42,6 +84,14 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 		...revision,
 		id: z.uuid(),
 	}),
+	/** Replaces an individually tracked type's default accessories (#2169). */
+	z.strictObject({
+		kind: z.literal("set_type_accessories"),
+		...request,
+		...revision,
+		id: z.uuid(),
+		accessories: equipmentAccessoryListSchema,
+	}),
 	z.strictObject({
 		kind: z.literal("register_item"),
 		...request,
@@ -57,6 +107,48 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	}),
 ]);
 export type EquipmentSetupChange = z.infer<typeof equipmentSetupChangeSchema>;
+/**
+ * Item correction (#2167): the item's full identity as it should now read. The
+ * type may differ only while the item has never been issued.
+ */
+export const equipmentItemUpdateSchema = z.strictObject({
+	kind: z.literal("update_item"),
+	...request,
+	...revision,
+	itemId: z.uuid(),
+	typeId: z.uuid(),
+	identifier: z.string().trim().min(1).max(100),
+	/** Empty clears the serial number. */
+	serialNumber: z.string().trim().max(200),
+});
+export type EquipmentItemUpdate = z.infer<typeof equipmentItemUpdateSchema>;
+/** Replaces one item's own equipment accessories (#2169), under item-correction authority. */
+export const equipmentItemAccessoriesSchema = z.strictObject({
+	kind: z.literal("set_item_accessories"),
+	...request,
+	...revision,
+	itemId: z.uuid(),
+	accessories: equipmentAccessoryListSchema,
+});
+export type EquipmentItemAccessoriesChange = z.infer<typeof equipmentItemAccessoriesSchema>;
+/** Every item maintenance command the item-correction action accepts. */
+export const equipmentItemMaintenanceSchema = z.discriminatedUnion("kind", [
+	equipmentItemUpdateSchema,
+	equipmentItemAccessoriesSchema,
+]);
+export type EquipmentItemUpdateRefusal =
+	| "invalid_input"
+	| "not_found"
+	| "archived"
+	| "individual_required"
+	| "identifier_taken"
+	| "type_fixed"
+	| "stale_revision"
+	| "request_conflict"
+	| "history_removed";
+export type EquipmentItemUpdateOutcome =
+	| { ok: true; id: string; revision: number }
+	| { ok: false; reason: EquipmentItemUpdateRefusal };
 export const equipmentSetupDetailSchema = z.strictObject({
 	kind: z.enum(["type", "item"]),
 	id: z.uuid(),
@@ -85,6 +177,8 @@ export interface EquipmentTypeView extends DisplayPhoto {
 	name: string;
 	trackingMode: "individual" | "quantity";
 	defaultReturnRequired: boolean;
+	/** Default equipment accessories copied onto new items; always empty for quantity types. */
+	accessories: EquipmentAccessory[];
 	used: boolean;
 	archived: boolean;
 	revision: number;
@@ -94,9 +188,13 @@ export interface EquipmentItemView extends DisplayPhoto {
 	typeId: string;
 	identifier: string;
 	serialNumber: string | null;
+	/** The item's own equipment accessories (#2169), offered at future handouts. */
+	accessories: EquipmentAccessory[];
 	status: "available" | "unavailable" | "retired";
 	inCustody: boolean;
 	archived: boolean;
+	/** The item was issued at least once, so its type can no longer be corrected (#2167). */
+	typeFixed: boolean;
 	revision: number;
 }
 export interface EquipmentSetupView {
@@ -115,13 +213,7 @@ const calendarDate = z.string().refine((value) => {
 		return false;
 	}
 }, "Enter a valid calendar date.");
-export const equipmentConditionSchema = z.enum([
-	"good",
-	"worn",
-	"damaged",
-	"unknown",
-]);
-export type EquipmentCondition = z.infer<typeof equipmentConditionSchema>;
+export const equipmentConditionSchema = z.enum(EQUIPMENT_CONDITIONS);
 const handoverFields = {
 	...request,
 	...revision,
@@ -144,12 +236,119 @@ const transferEvidence = {
 	condition: equipmentConditionSchema,
 	notes: z.string().trim().max(4000).optional(),
 };
-export const equipmentQuantitySchema = z
-	.number()
-	.int()
-	.positive()
-	.max(2147483647);
+export const equipmentQuantitySchema = z.number().int().positive().max(2147483647);
+/**
+ * The accessories actually handed over with an individually identified item
+ * (#2170, ADR 0016): names from the item's list, ignoring case, each at most its
+ * listed quantity. Accessories left unticked are simply absent.
+ */
+const issuedAccessoriesSchema = z
+	.array(
+		z.strictObject({
+			name: z.string().trim().min(1).max(EQUIPMENT_ACCESSORY_LIMITS.name),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.name.toLowerCase())).size === lines.length,
+		"Accessory names must be unique.",
+	);
+/** Per accessory line of an assignment, a count of at least `min`; each line named once. */
+const accessoryCountSchema = (min: 0 | 1) =>
+	z
+		.array(
+			z.strictObject({
+				accessoryId: z.uuid(),
+				quantity: z.number().int().min(min).max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+			}),
+		)
+		.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+		.refine(
+			(lines) => new Set(lines.map((line) => line.accessoryId)).size === lines.length,
+			"Each accessory line can be named once.",
+		);
+/** Accessory lines of an assignment physically received back, each at most its receivable quantity. */
+const receivedAccessoriesSchema = accessoryCountSchema(1);
+/** Accessory lines and how many of each to close as lost or return waived (#2171). */
+const accessoryCountsSchema = accessoryCountSchema(1);
+/** Accessories received against their loss or return waiver (#2171), one count per decision. */
+const recoveredAccessoriesSchema = z
+	.array(
+		z.strictObject({
+			exceptionId: z.uuid(),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.min(1)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.exceptionId)).size === lines.length,
+		"Each accessory decision can be named once.",
+	);
+/** The most lines one equipment handout may hold. */
+export const EQUIPMENT_HANDOUT_MAX_LINES = 100;
+const handoutLineTerms = {
+	condition: equipmentConditionSchema,
+	returnRequired: z.boolean(),
+	explicitDeadline: calendarDate.nullable().optional(),
+	notes: z.string().trim().max(4000).optional(),
+};
+/**
+ * One line of an equipment handout (#2174) with every default already resolved
+ * by the client: an individually identified item with the accessories handed
+ * over, or a quantity of a quantity type.
+ */
+export const equipmentHandoutLineSchema = z.discriminatedUnion("kind", [
+	z.strictObject({
+		kind: z.literal("individual"),
+		itemId: z.uuid(),
+		expectedRevision: z.number().int().nonnegative(),
+		...handoutLineTerms,
+		accessories: issuedAccessoriesSchema.optional(),
+	}),
+	z.strictObject({
+		kind: z.literal("quantity"),
+		typeId: z.uuid(),
+		expectedTypeRevision: z.number().int().nonnegative(),
+		quantity: equipmentQuantitySchema,
+		...handoutLineTerms,
+	}),
+]);
+export type EquipmentHandoutLineInput = z.infer<typeof equipmentHandoutLineSchema>;
+/**
+ * Corrected accessory counts (#2171, #2173): each named line's amended count, zero
+ * included, on an issue, a receipt or a transfer leg. Lines not named keep theirs.
+ */
+const amendedAccessoriesSchema = accessoryCountSchema(0);
+/**
+ * A receipt correction's amended accessory counts (#2171). Accessories recovered with an
+ * item recovery name their decision, so two recoveries of one line stay distinct.
+ */
+const receiptAmendmentsSchema = z
+	.array(
+		z.strictObject({
+			accessoryId: z.uuid(),
+			exceptionId: z.uuid().optional(),
+			quantity: z.number().int().min(0).max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines * 2)
+	.refine(
+		(lines) =>
+			new Set(lines.map((line) => `${line.accessoryId}:${line.exceptionId ?? ""}`)).size ===
+			lines.length,
+		"Each accessory receipt can be amended once.",
+	);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
+	/** Several lines for one employee on one date, all or nothing (#2174). */
+	z.strictObject({
+		kind: z.literal("issue_handout"),
+		...request,
+		employeeId: z.uuid(),
+		handoutDate: calendarDate,
+		lines: z.array(equipmentHandoutLineSchema).min(1).max(EQUIPMENT_HANDOUT_MAX_LINES),
+	}),
 	z.strictObject({
 		kind: z.literal("propose_custody_receipt"),
 		...request,
@@ -187,8 +386,16 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		destinationAssignmentId: z.uuid(),
 		expectedDestinationRevision: z.number().int().positive(),
 		quantity: equipmentQuantitySchema,
-		receipt: z.strictObject(transferEvidence),
-		issue: z.strictObject(transferEvidence),
+		receipt: z.strictObject({
+			...transferEvidence,
+			/** Source accessory lines and how many came back with this receipt (#2173). */
+			accessories: amendedAccessoriesSchema.optional(),
+		}),
+		issue: z.strictObject({
+			...transferEvidence,
+			/** Destination accessory lines and how many the new holder got (#2173). */
+			accessories: amendedAccessoriesSchema.optional(),
+		}),
 		reason: z.string().trim().min(1).max(4000),
 	}),
 	z.strictObject({
@@ -204,6 +411,8 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable(),
 		employmentPeriodId: z.uuid().nullable(),
+		/** Amended counts handed out per accessory line (#2171); lines not named keep theirs. */
+		accessories: amendedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("correct_receipt"),
@@ -213,6 +422,26 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		handoverId: z.uuid(),
 		reason: z.string().trim().min(1).max(4000),
 		quantity: z.number().int().nonnegative().max(2147483647),
+		...transferEvidence,
+		/**
+		 * Amended counts received with this item receipt per accessory line (#2171). On an
+		 * item recovery, `exceptionId` names the decision each accessory was recovered against.
+		 */
+		accessories: receiptAmendmentsSchema.optional(),
+	}),
+	/**
+	 * Corrects accessories received on their own, after their item or against their
+	 * decision (#2171). Accessories received with the item are corrected through
+	 * `correct_receipt`. Zero removes a mistaken receipt.
+	 */
+	z.strictObject({
+		kind: z.literal("correct_accessory_receipt"),
+		...request,
+		...revision,
+		assignmentId: z.uuid(),
+		accessoryReceiptId: z.uuid(),
+		reason: z.string().trim().min(1).max(4000),
+		quantity: z.number().int().nonnegative().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
 		...transferEvidence,
 	}),
 	z.strictObject({
@@ -245,22 +474,44 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		identifier: z.string().trim().min(1).max(100),
 		serialNumber: z.string().trim().max(200).optional(),
 	}),
-	z.strictObject({
-		kind: z.literal("receive_exception"),
-		...handoverFields,
-		assignmentId: z.uuid(),
-		exceptionId: z.uuid(),
-		quantity: equipmentQuantitySchema,
-	}),
-	z.strictObject({
-		kind: z.literal("close_return"),
-		...request,
-		...revision,
-		assignmentId: z.uuid(),
-		outcome: z.enum(["lost", "waived"]),
-		quantity: equipmentQuantitySchema,
-		reason: z.string().trim().min(1).max(4000),
-	}),
+	/**
+	 * Physical receipt against a loss or return waiver: of the item or quantity
+	 * (`exceptionId` with `quantity`), of accessories against their own decisions
+	 * (#2171), or both at once.
+	 */
+	z
+		.strictObject({
+			kind: z.literal("receive_exception"),
+			...handoverFields,
+			assignmentId: z.uuid(),
+			exceptionId: z.uuid().optional(),
+			quantity: equipmentQuantitySchema.optional(),
+			accessories: recoveredAccessoriesSchema.optional(),
+		})
+		.refine(
+			(change) =>
+				(change.exceptionId === undefined) === (change.quantity === undefined) &&
+				(change.exceptionId !== undefined || change.accessories !== undefined),
+			{ message: "Name an item decision with its quantity, accessory decisions, or both." },
+		),
+	/**
+	 * Closes the item or quantity, owed accessory lines (#2171), or both, as lost or
+	 * return waived. At least one of `quantity` and `accessories` is named.
+	 */
+	z
+		.strictObject({
+			kind: z.literal("close_return"),
+			...request,
+			...revision,
+			assignmentId: z.uuid(),
+			outcome: z.enum(["lost", "waived"]),
+			quantity: equipmentQuantitySchema.optional(),
+			accessories: accessoryCountsSchema.min(1).optional(),
+			reason: z.string().trim().min(1).max(4000),
+		})
+		.refine((change) => change.quantity !== undefined || change.accessories !== undefined, {
+			message: "Name a quantity or accessories to close.",
+		}),
 	z.strictObject({
 		kind: z.literal("transfer_equipment"),
 		...request,
@@ -269,11 +520,17 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		quantity: equipmentQuantitySchema,
 		expectedIssuanceRevision: z.number().int().positive(),
-		receipt: z.strictObject(transferEvidence),
+		receipt: z.strictObject({
+			...transferEvidence,
+			/** Accessories the first employee handed back (#2173); any not named stay owed by them. */
+			accessories: receivedAccessoriesSchema.optional(),
+		}),
 		issue: z.strictObject({
 			...transferEvidence,
 			returnRequired: z.boolean(),
 			explicitDeadline: calendarDate.nullable().optional(),
+			/** Accessories passed on, each at most what was handed back; omitted means all of them. */
+			accessories: issuedAccessoriesSchema.optional(),
 		}),
 	}),
 	z.strictObject({
@@ -286,6 +543,8 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable().optional(),
+		/** Accessories handed over, from the type's defaults the new item starts with. */
+		accessories: issuedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("clear_item"),
@@ -327,11 +586,22 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable().optional(),
+		/** Accessories handed over with the item, from its own list. */
+		accessories: issuedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("receive_individual"),
 		...handoverFields,
 		assignmentId: z.uuid(),
+		/** Accessories received back with the item; any not named stay owed. */
+		accessories: receivedAccessoriesSchema.optional(),
+	}),
+	/** Owed accessories received after their item (#2170), under the item receipt rules. */
+	z.strictObject({
+		kind: z.literal("receive_accessories"),
+		...handoverFields,
+		assignmentId: z.uuid(),
+		accessories: receivedAccessoriesSchema.min(1),
 	}),
 ]);
 export type EquipmentChange = z.infer<typeof equipmentChangeSchema>;
@@ -356,10 +626,34 @@ export type EquipmentRefusal =
 	| "quantity_required"
 	| "excess_quantity"
 	| "future_date"
-	| "conflicting_history";
+	| "conflicting_history"
+	/** Accessories handed out that the item's list does not hold, or more than it lists (#2170). */
+	| "accessory_mismatch";
 export type EquipmentOutcome =
 	| { ok: true; id: string; revision: number }
 	| { ok: false; reason: EquipmentRefusal };
+/** The assignments one equipment handout issued, in line order (#2174). */
+export type EquipmentHandoutIssued = {
+	ok: true;
+	handoutId: string;
+	assignments: { lineIndex: number; assignmentId: string; revision: number }[];
+};
+/**
+ * The outcome of `issue_handout`. A refusal caused by one line's equipment or terms
+ * names its index, so the draft can mark it; `duplicate_item` names the line
+ * repeating an item. A refusal concerning the whole handout (the date, the
+ * employee, their employment or departure, scope over them, the policy, a
+ * request conflict) has no `lineIndex`.
+ */
+export type EquipmentHandoutOutcome =
+	| EquipmentHandoutIssued
+	| { ok: false; reason: EquipmentRefusal | "duplicate_item"; lineIndex?: number };
+/** What a command returns: a handout's outcome for `issue_handout`, else the single-record one. */
+export type EquipmentCommandOutcome<Input = EquipmentChange> = unknown extends Input
+	? EquipmentOutcome | EquipmentHandoutOutcome
+	: Input extends { kind: "issue_handout" }
+		? EquipmentHandoutOutcome
+		: EquipmentOutcome;
 export const equipmentFiltersSchema = z.strictObject({
 	holderId: z.uuid().optional(),
 	typeId: z.uuid().optional(),
@@ -393,7 +687,65 @@ export interface EquipmentExceptionView {
 	recordedAt: string;
 	canReceive: boolean;
 }
+/** One accessory handed out with an assignment's item (#2170, ADR 0016), and how it is settled. */
+export interface EquipmentAssignmentAccessoryView {
+	id: string;
+	name: string;
+	/** How many were handed over, as originally recorded. */
+	issuedQuantity: number;
+	/** How many the settlement accounts for: `issuedQuantity` unless an issue correction amended it (#2171). */
+	quantity: number;
+	/** Physically received back, recoveries included. */
+	receivedQuantity: number;
+	lostQuantity: number;
+	waivedQuantity: number;
+	/** Still owed: always zero when issued to keep. */
+	outstandingQuantity: number;
+	/** The most a receipt may take now. */
+	receivableQuantity: number;
+}
+/** An owed accessory closed as lost or return waived (#2171), and what was recovered since. */
+export interface EquipmentAccessoryExceptionView {
+	id: string;
+	accessoryId: string;
+	name: string;
+	kind: "lost" | "waived";
+	quantity: number;
+	receivedQuantity: number;
+	/** What can still be physically received against this decision. */
+	receivableQuantity: number;
+	reason: string;
+	actorId: string | null;
+	actorName: string | null;
+	recordedAt: string;
+	canReceive: boolean;
+}
+/** Accessories received back, with their item or later on their own. */
+export interface EquipmentAccessoryReceiptView {
+	id: string;
+	accessoryId: string;
+	name: string;
+	/** As received, or as a receipt correction amended it; the correction keeps the previous count (#2171). */
+	quantity: number;
+	/** The item receipt they came back with, else null. */
+	handoverId: string | null;
+	/** The accessory loss or return waiver they were recovered against (#2171), else null. */
+	exceptionId: string | null;
+	actualDate: string;
+	condition: EquipmentCondition;
+	notes: string | null;
+	actorId: string | null;
+	actorName: string | null;
+	recordedAt: string;
+}
 export interface EquipmentAssignmentView extends DisplayPhoto {
+	/** Accessories handed out with the item, in list order; always empty for quantity equipment. */
+	accessories: EquipmentAssignmentAccessoryView[];
+	accessoryReceipts: EquipmentAccessoryReceiptView[];
+	/** Owed accessories closed as lost or return waived (#2171), oldest first. */
+	accessoryExceptions: EquipmentAccessoryExceptionView[];
+	/** Staff may receive owed accessories on their own: the item is back and something is still receivable. */
+	canReceiveAccessories: boolean;
 	retention?: EquipmentRetentionView;
 	caseHolds?: {
 		id: string;
@@ -407,6 +759,8 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 		expectedDestinationRevision: number;
 		receiptId: string;
 		issue: EquipmentHandoverView;
+		/** The new holder's accessory lines, amendable with the transfer (#2173). */
+		accessories: EquipmentAssignmentAccessoryView[];
 	}[];
 	canCorrect?: boolean;
 	canCorrectReceipt?: boolean;
@@ -452,6 +806,10 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 	employmentPeriodId: string | null;
 	departureId: string | null;
 	deactivationId: string | null;
+	/** The handout that issued this assignment, printable as a handout PDF (#2168). */
+	handoutId: string | null;
+	/** The holder's own language, which the handout PDF is preselected in. */
+	handoutLanguage: EquipmentHandoutPdfLanguage;
 	outstanding: boolean;
 	overdue: boolean;
 	held: boolean;
@@ -477,10 +835,12 @@ export interface EquipmentCorrectionView {
 	id: string;
 	handoverId: string | null;
 	exceptionId: string | null;
+	/** The accessory receipt recorded on its own that this corrected (#2171); gone once corrected to zero. */
+	accessoryReceiptId: string | null;
 	expectedRevision: number;
 	reason: string;
-	before: Record<string, string | number | boolean | null>;
-	after: Record<string, string | number | boolean | null>;
+	before: EquipmentCorrectionValues;
+	after: EquipmentCorrectionValues;
 	actorId: string | null;
 	actorName: string | null;
 	recordedAt: string;
@@ -508,6 +868,8 @@ export interface EquipmentReadinessItemView extends EquipmentItemView {
 		canConfirm: boolean;
 	};
 	typeName: string;
+	/** The item's type is archived, so the item's accessory list is read-only (#2169). */
+	typeArchived: boolean;
 	canClear: boolean;
 	canMarkUnavailable: boolean;
 	canRetire: boolean;
@@ -536,6 +898,8 @@ export interface EquipmentView {
 		id: string;
 		name: string;
 		defaultReturnRequired: boolean;
+		/** The defaults a new item starts with, offered as its handout checklist. */
+		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
 	policyConfigured: boolean;
 	timezone: string;
@@ -554,6 +918,8 @@ export interface EquipmentView {
 		typeName: string;
 		defaultReturnRequired: boolean;
 		revision: number;
+		/** The item's own accessory list, offered unticked as its handout checklist. */
+		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
 	employees: (EquipmentPickerPerson & {
 		former: boolean;
@@ -567,7 +933,13 @@ export interface EquipmentView {
  * without that authority is pointed to their own assignment instead.
  */
 export type EquipmentItemRead =
-	| { kind: "item"; item: EquipmentReadinessItemView; view: EquipmentView }
+	| {
+			kind: "item";
+			item: EquipmentReadinessItemView;
+			view: EquipmentView;
+			/** Active individually tracked types the item may be corrected to; empty once its type is fixed. */
+			typeOptions: { id: string; name: string }[];
+	  }
 	| { kind: "holder"; assignmentId: string };
 
 /**

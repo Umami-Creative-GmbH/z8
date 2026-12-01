@@ -29,6 +29,11 @@ function successMessage(
 				"settings.equipment.types.archivedToast",
 				"Equipment type archived.",
 			);
+		case "set_type_accessories":
+			return t(
+				"settings.equipment.accessories.typeSaved",
+				"Default accessories saved.",
+			);
 		case "register_item":
 			return t(
 				"settings.equipment.items.registered",

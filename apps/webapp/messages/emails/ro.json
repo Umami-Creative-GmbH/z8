@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Alertă de securitate: Autentificare cu doi factori activată",
       "verifyEmail": "Verificați-vă adresa de e-mail"
     },
+    "vacationLeaveNotice": {
+      "action": "Solicitați concediu în Z8",
+      "contact": "Dacă vă împiedică ceva să efectuați aceste zile la timp, vă rugăm să discutați cu {organization} înainte de termenul-limită.",
+      "correction": "Această notificare corectează o notificare anterioară care indica {previousDeadline} drept termen-limită. Acea dată a fost incorectă; termenul-limită este {deadline}.",
+      "daysValue": "{days, plural, one {# zi} other {# zile}}",
+      "deadline": "De efectuat până la",
+      "greeting": "Bună {name},",
+      "leaveYear": "An de concediu",
+      "outstandingDays": "Zile restante",
+      "request": "{days, plural, one {Mai aveți # zi de concediu din anul de concediu {year}. {organization} vă roagă să solicitați și să efectuați {days, plural, one {această zi} other {aceste zile}} până la {deadline}.} other {Mai aveți # zile de concediu din anul de concediu {year}. {organization} vă roagă să solicitați și să efectuați {days, plural, one {această zi} other {aceste zile}} până la {deadline}.}}",
+      "subject": "Vă rugăm să vă efectuați concediul restant din {year}",
+      "warning": "Concediul din anul de concediu {year} pe care nu l-ați efectuat până la sfârșitul datei de {deadline} poate expira."
+    },
     "variables": {
       "noReason": "Niciun motiv furnizat",
       "noTime": "-",

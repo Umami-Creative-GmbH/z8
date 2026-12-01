@@ -78,6 +78,17 @@ function renderPersonal(assignments: EquipmentAssignmentView[]) {
 	return render(<PersonalEquipment data={{ ...personal, assignments }} />);
 }
 
+it("offers the employee the handout PDF of their own equipment in their language (#2168)", async () => {
+	const user = userEvent.setup();
+	renderPersonal([
+		own({ handoutId: "21680000-0000-4000-8000-000000000021", handoutLanguage: "de" }),
+	]);
+	await user.click(screen.getByRole("button", { name: /L-02/ }));
+	await user.click(await screen.findByRole("button", { name: "Print handout PDF" }));
+	const panel = within(await screen.findByRole("dialog", { name: "Print handout PDF" }));
+	expect(panel.getByRole("radio", { name: "Deutsch" }).getAttribute("aria-checked")).toBe("true");
+});
+
 it("leads with the remaining partial return before opening its evidence", async () => {
 	const user = userEvent.setup();
 	renderPersonal([{ ...partialAssignment, canReceive: false }]);

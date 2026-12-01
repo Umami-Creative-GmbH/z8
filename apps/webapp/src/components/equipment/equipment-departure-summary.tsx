@@ -41,10 +41,30 @@ export function EquipmentDepartureSummary({
 								<EquipmentPhotoThumbnail photo={item.photo} size="sm" />
 								<span className="min-w-0 break-words">
 									<span translate="no">{item.identifier}</span>
-									{item.identifier !== item.typeName ? ` · ${item.typeName}` : ""} ·{" "}
-									{t("settings.equipment.departure.quantity", "{count} outstanding", {
-										count: item.outstandingQuantity,
-									})}
+									{item.identifier !== item.typeName ? ` · ${item.typeName}` : ""}
+									{item.outstandingQuantity > 0
+										? ` · ${t("settings.equipment.departure.quantity", "{count} outstanding", {
+												count: item.outstandingQuantity,
+											})}`
+										: ""}
+									{item.accessories.length ? (
+										<span className="block text-muted-foreground">
+											{t(
+												"settings.equipment.departure.accessories",
+												"Accessories outstanding: {accessories}",
+												{
+													accessories: item.accessories
+														.map((accessory) =>
+															t("settings.equipment.accessories.line", "{name} × {quantity}", {
+																name: accessory.name,
+																quantity: accessory.outstandingQuantity,
+															}),
+														)
+														.join(", "),
+												},
+											)}
+										</span>
+									) : null}
 								</span>
 							</span>
 							<span>

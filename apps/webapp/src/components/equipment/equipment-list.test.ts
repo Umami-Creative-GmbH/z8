@@ -66,12 +66,18 @@ const closed = assignment("L-LOST", {
 });
 
 describe("assignment status and deadlines", () => {
-	it("labels physical receipt before the obligation's state", () => {
+	it("labels what is owed, then physical receipt, then how the obligation closed", () => {
 		expect(assignmentStatus(overdue)).toBe("overdue");
 		expect(assignmentStatus(dueToday)).toBe("outstanding");
 		expect(assignmentStatus(returned)).toBe("received");
 		expect(assignmentStatus(keep)).toBe("keep");
 		expect(assignmentStatus(closed)).toBe("closed");
+	});
+
+	it("keeps an item returned with an accessory still owed outstanding or overdue (#2170)", () => {
+		const owing = { ...returned, outstanding: true, overdue: false };
+		expect(assignmentStatus(owing)).toBe("outstanding");
+		expect(assignmentStatus({ ...owing, overdue: true })).toBe("overdue");
 	});
 
 	it("reads overdue days and due-soon days in calendar days from the organization's today", () => {
@@ -105,6 +111,9 @@ describe("key figures", () => {
 		status: "available",
 		inCustody: false,
 		archived: false,
+		typeFixed: false,
+		accessories: [],
+		typeArchived: false,
 		revision: 1,
 		canClear: false,
 		canMarkUnavailable: true,

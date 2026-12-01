@@ -76,9 +76,11 @@
         "reviewPolicyViolations": "Richtlinienverstöße überprüfen",
         "statutoryDomain": {
           "arbzg_working_time": "Arbeitszeitdurchschnitt: {count} offen",
+          "maternity_protection": "Mutterschutz: {count} offen",
           "minijob": "Minijob: {count} offen",
           "on_call": "Rufbereitschaft: {count} offen",
           "short_term": "Kurzfristig: {count} offen",
+          "sunday_holiday_rest": "Sonn- und Feiertagsruhe: {count} offen",
           "working_student": "Werkstudierende: {count} offen",
           "youth_apprentice": "Jugendliche & Auszubildende: {count} offen"
         }

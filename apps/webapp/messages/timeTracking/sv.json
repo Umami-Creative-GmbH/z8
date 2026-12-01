@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Regelöverträdelse",
-      "warning": "Regelefterlevnadsmeddelande"
+      "warning": "Regelefterlevnadsmeddelande",
+      "workRestrictionLimit": "Detta arbete strider mot en arbetsbegränsning: {limit}."
     },
     "correction": {
       "clockIn": "Stämpla in",

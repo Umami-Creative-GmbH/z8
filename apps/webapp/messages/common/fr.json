@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Accord documenté",
       "agreementStale": "Quart modifié depuis l'accord",
+      "agreementStaleFrame": "Quart de travail ou plage horaire modifié(e) depuis l'accord",
       "finding": {
+        "frameUnrecorded": "Z8 n'a aucune plage horaire (jours et heures de référence) enregistrée pour ces conditions d'astreinte et ne peut donc pas vérifier les interventions. Enregistrez la plage horaire définie par l'employeur.",
         "nearBand": "Semaine appelée pour {used}, proche de la limite de la plage d'appel de {limit}",
         "other": "Règle de travail sur appel menacée",
+        "outsideFrame": "{duration} de cette intervention se situe en dehors de la plage horaire d'astreinte. L'employé peut la refuser ; l'effectuer nécessite son accord volontaire.",
+        "outsideFrameDraft": "S'il est sollicité comme prévu, l'employé peut refuser ce quart de travail : {duration} se situe en dehors de la plage horaire d'astreinte. L'effectuer nécessiterait son accord volontaire.",
         "overBand": "Semaine appelée pour {used}, supérieure à la plage d'appel de {limit}",
         "shortCall": "Le quart de {duration} est plus court que la durée minimale d'appel de {minimum}",
         "shortNotice": "{days, plural, one {Appelé avec # jour complet de préavis ; {required} sont requis} other {Appelé avec # jours complets de préavis ; {required} sont requis}}",
@@ -384,6 +388,12 @@
         "underBand": "Semaine appelée pour {used}, inférieure à la plage d'appel de {limit}"
       },
       "findingsTitle": "Vérifications des quatre dernières et quatre prochaines semaines",
+      "frameNotChecked": "Aucune plage horaire (jours et heures de référence) n'est enregistrée dans Z8 pour tout ou partie de cette période ; Z8 ne peut donc pas y vérifier les interventions.",
+      "frame": {
+        "notRecorded": "Non enregistré dans Z8",
+        "timezone": "Heures en {timezone}",
+        "title": "Plage horaire pour les interventions (jours et heures de référence)"
+      },
       "hoursKind": {
         "exact": "Heures hebdomadaires exactement convenues",
         "maximum": "Heures hebdomadaires maximales (jusqu'à −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Documenter l'accord",
         "acknowledged": "Accord documenté",
+        "callTimes": "Intervention {start} – {end} ({timezone})",
         "changed": "Le créneau a été modifié depuis le chargement de cette liste. Vérifiez-le à nouveau avant de documenter l'accord.",
-        "description": "Appels avec délai de prévenance court, interventions inférieures au minimum et semaines hors de la plage d'appel au cours des quatre dernières et prochaines semaines. Le pointage n'est jamais bloqué.",
         "documented": "Accord documenté : {reason}",
         "draft": "Pas encore publié. Publiez le créneau avant de documenter l'accord du salarié.",
         "empty": "Aucun constat lié au travail sur appel à examiner.",
+        "frameAcknowledge": "Enregistrer l'accord de l'employé",
+        "frameAcknowledged": "Accord de l'employé enregistré",
+        "frameChanged": "Le quart de travail ou la plage horaire a changé depuis le chargement de cette liste. Vérifiez-le à nouveau avant d'enregistrer l'accord.",
+        "frameDocumented": "Accord de l'employé enregistré : {reason}",
+        "frameHint": "Enregistre le fait que l'employé a accepté cette intervention publiée. Confirmer l'avertissement lors de la publication n'enregistre pas cet accord.",
+        "frameNotOpen": "Le quart de travail n'est plus en dehors de la plage horaire.",
+        "frameReason": "Accord volontaire de l'employé pour travailler en dehors de la plage horaire (§ 12 al. 3 TzBfG)",
+        "frameReasonRequired": "Décrivez comment l'employé a accepté de travailler en dehors de la plage horaire.",
+        "frameStale": "Le quart de travail, sa publication ou la plage horaire a changé après l'enregistrement de l'accord. Enregistrez-le à nouveau si l'employé accepte l'intervention telle qu'elle est définie actuellement.",
         "notOpen": "Le créneau ne présente plus de constat lié à un délai de prévenance court.",
         "notPublished": "Le créneau n'est pas encore publié. Publiez-le avant de documenter l'accord du salarié.",
         "reason": "Accord volontaire du salarié (§ 12 al. 3 TzBfG)",
         "reasonRequired": "Décrivez comment le salarié a accepté le délai de prévenance court.",
+        "scope": "Interventions de dernière minute, interventions hors plage horaire d'astreinte, interventions inférieures au minimum, semaines hors plage d'appel et conditions d'astreinte sans plage horaire enregistrée dans Z8, au cours des quatre dernières et quatre prochaines semaines. Le pointage n'est jamais bloqué.",
         "stale": "Le créneau a été modifié après la documentation de l'accord. Documentez-le à nouveau s'il est toujours valable.",
+        "termsFrom": "Conditions à compter du {from}",
+        "termsPeriod": "Conditions {period}",
         "title": "Travail sur appel (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Le minimum légal d'intervention s'applique",
@@ -563,19 +585,46 @@
     "updating": "Mise à jour en cours...",
     "uploading": "Téléchargement...",
     "vacationAllowance": {
+      "accrualFloor": "{days} jours au lieu des {accrued} jours acquis : {minimum}",
+      "accrualFloorEmploymentPeriods": "le minimum pour la période d'emploi du {start} au {end} : {periods}",
+      "accrualFloorEmploymentPolicy": "le minimum légal de la politique (§ 3 BUrlG) pour la période d'emploi du {start} au {end} : {days} jours",
+      "accrualFloorEmploymentYouth": "le minimum pour les jeunes (§ 19 al. 2 JArbSchG) pour la période d'emploi du {start} au {end} : {werktage} Werktage sur {weeks} = {days} jours",
+      "accrualFloorPolicyMinimum": "le minimum légal de la politique (§ 3 BUrlG) : {days} jours",
+      "accrualFloorShare": "{days} jours au lieu des {accrued} jours acquis : la part correspondant aux mois complets d'emploi de {minimum}",
       "cappedAtFullAllowance": "plafonné au droit complet",
       "convertedSummary": "{allowance} jours : {conversion}",
+      "customAllowanceRaised": "droits personnalisés de {custom} jours portés au {minimum}",
+      "customBelowMinimum": "Inférieur au {minimum} de {floor} jours. Vous pouvez enregistrer, mais le solde utilisera {floor} jours.",
+      "customBelowMinimumAccrual": "Inférieur au {minimum} de {floor} jours. Vous pouvez enregistrer, mais l'employé a toujours droit à {floor} jours.",
+      "datePeriod": "du {start} au {end}",
       "employmentMonths": "{months, plural, one {# mois complet d'emploi} other {# mois complets d'emploi}}",
+      "floorCheckedOnSave": "Le minimum légal sera vérifié lors de l'enregistrement.",
       "lastWorkingDay": "dernier jour travaillé le {date}",
+      "minimumProrated": "au prorata {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "au prorata sur {employments} contrats = {result}",
+      "minimumProratedHalfDay": "{exact}, arrondi à l'entier supérieur à {days} jours (§ 5 al. 2 BUrlG)",
+      "minimumProratedResult": "{days} jours",
+      "minimumRetained": "{minimum}, l'année conserve le minimum complet de {days} jours",
       "notEmployed": "{allowance} sur {fullAllowance} jours : non employé en {year}",
       "overdrawn": "{days, plural, one {# jour dépassé} other {# jours dépassés}}",
       "overdrawnHint": "Congés pris au-delà du droit. Affiché pour information uniquement : rien n'est déduit.",
+      "policyMinimumPeriod": "le minimum légal de la politique (§ 3 BUrlG) du {start} au {end} : {days} jours par an",
+      "policyStatutoryMinimum": "minimum légal (§ 3 BUrlG, politique de congés) = {days} jours",
+      "policyStatutoryMinimumDated": "le minimum légal de la politique (§ 3 BUrlG) aux dates désignées pour l'Allemagne {periods} : {days} jours",
       "proratedSummary": "{allowance} sur {fullAllowance} jours, au prorata : {details}",
+      "savedBelowMinimum": "L'attribution personnalisée enregistrée est inférieure au minimum légal ; le solde applique le minimum.",
       "started": "a débuté le {date}",
       "statutoryMinimumApplies": "le minimum légal s'applique",
+      "statutoryMinimumName": "le minimum légal (§ 3 BUrlG)",
+      "weightedMinimum": "{periods} ; pondéré sur l'année = {days} jours",
+      "weightedMinimumEmployment": "{periods} ; pondéré sur la période d'emploi = {days} jours",
       "workingDaysPerWeek": "{days, plural, one {# jour ouvré par semaine} other {# jours ouvrés par semaine}}",
       "workingWeekConversion": "{reference} jours de référence convertis en {weeks}",
-      "workingWeekPeriod": "{week} du {start} au {end}"
+      "workingWeekPeriod": "{week} du {start} au {end}",
+      "youthMinimum": "minimum pour les jeunes (§ 19 Abs. 2 JArbSchG) : {werktage} Werktage sur {weeks} = {days} jours",
+      "youthMinimumName": "le minimum pour les jeunes (§ 19 Abs. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Minimum pour les jeunes (§ 19 Abs. 2 JArbSchG) non évalué : aucune date de naissance n'est enregistrée. Ajoutez-la si l'employé est susceptible d'avoir moins de 18 ans.",
+      "youthMinimumPeriod": "minimum pour les jeunes (§ 19 Abs. 2 JArbSchG) du {start} au {end} : {werktage} Werktage sur {week} = {days} jours par an"
     },
     "validate": "Valider",
     "validationError": "Erreur de validation",
@@ -594,6 +643,16 @@
       "tue": "Mar",
       "we": "Me",
       "wed": "Mer"
+    },
+    "workRestriction": {
+      "max14DayHours": "au maximum {hours} heures sur 14 jours consécutifs",
+      "maxDailyHours": "au maximum {hours} heures par jour",
+      "minRest": "au moins {hours} heures de repos ininterrompu",
+      "monthlyAverage": "pas plus que les heures contractuelles hebdomadaires en moyenne mensuelle",
+      "noEveningWork": "aucun travail après 20:00",
+      "noNightWork": "aucun travail entre 22:00 et 06:00",
+      "noSundayHolidayWork": "aucun travail les dimanches et jours fériés",
+      "noWork": "aucun travail ne peut être planifié durant cette période"
     },
     "worksCouncil": {
       "changeLogDescription": "Modifications ayant un impact sur les effectifs limitées à cette organisation et cette période.",
@@ -1743,6 +1802,10 @@
         "message": "Organisez un contrôle de l'original du permis de conduire pour {employeeName}, catégorie {classes}, avant le {deadline}.",
         "title": "Contrôle du permis de conduire requis"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Vos contacts d'urgence ont été modifiés par quelqu'un d'autre. Vous pouvez les consulter dans votre profil.} phone {Votre numéro de téléphone privé a été modifié par quelqu'un d'autre. Vous pouvez le consulter dans votre profil.} other {Vos contacts d'urgence et votre numéro de téléphone privé ont été modifiés par quelqu'un d'autre. Vous pouvez les consulter dans votre profil.}} Si vous n'attendiez pas cette modification, contactez votre équipe RH.",
+        "title": "Vos contacts d'urgence ont été modifiés"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} a été désactivé(e). # créneau à venir est désormais ouvert.} other {{employeeName} a été désactivé(e). # créneaux à venir sont désormais ouverts.}}",
         "title": "Des créneaux nécessitent une affectation"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName} : les heures enregistrées après la date de départ doivent être vérifiées (départ effectif le {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} a encore des accessoires non restitués pour {equipment} ({accessories}) attendus pour le {deadline}. Ouvrez Équipement pour organiser leur retour.",
         "message": "{employeeName} a de l'équipement non retourné ({quantity}) à rendre le {deadline}. Ouvrez Équipement pour organiser son retour.",
-        "title": "Retour d'équipement en retard"
+        "title": "Retour d'équipement en retard",
+        "withAccessoriesMessage": "{employeeName} a du matériel non restitué ({equipment}) avec ses accessoires ({accessories}) attendu pour le {deadline}. Ouvrez Équipement pour organiser son retour."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Veuillez restituer les accessoires non retournés de {equipment} ({accessories}) avant le {deadline}. Ouvrez Mon équipement pour voir les détails.",
         "message": "Veuillez retourner votre équipement non rendu ({quantity}) avant le {deadline}. Ouvrez Mon équipement pour afficher les détails.",
-        "title": "Retour d'équipement prévu"
+        "title": "Retour d'équipement prévu",
+        "withAccessoriesMessage": "Veuillez restituer {equipment} avec ses accessoires ({accessories}) avant le {deadline}. Ouvrez Mon équipement pour voir les détails."
       },
       "forgottenClockOutReminder": {
         "message": "Votre quart de travail s'est terminé à {endTime} ({timezone}). Pointez votre départ si vous avez fini de travailler.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Téléchargez vos données personnelles dans Mes données avant le {untilDate}. Passé ce délai, seul un administrateur pourra les exporter pour vous.",
         "title": "Téléchargez vos données personnelles avant votre départ"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Votre compte bancaire a été modifié à compter du {validFrom}. L'IBAN actuellement enregistré se termine par {lastFour}. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "bankAccountEnded": "Votre compte bancaire a pris fin à compter du {validFrom}. Aucun compte bancaire n'est enregistré pour vous à partir de cette date. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "childAdded": "Un enfant a été ajouté à vos informations personnelles. Vous pouvez le voir dans votre profil. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "childCorrected": "Les informations d'un enfant ont été corrigées dans vos informations personnelles. Vous pouvez les voir dans votre profil. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "childRemoved": "Un enfant a été supprimé de vos informations personnelles. Vous pouvez voir vos enfants dans votre profil. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "healthInsuranceChanged": "Votre assurance maladie a été modifiée à compter du {validFrom}. Vous pouvez la voir dans votre profil. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "healthInsuranceEnded": "Votre assurance maladie a pris fin à compter du {validFrom}. Aucune assurance maladie n'est enregistrée pour vous à partir de cette date. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "homeAddressChanged": "Votre adresse de domicile a été modifiée à compter du {validFrom}. Vous pouvez la voir dans votre profil. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "homeAddressEnded": "Votre adresse de domicile a pris fin à compter du {validFrom}. Aucune adresse de domicile n'est enregistrée pour vous à partir de cette date. Si vous n'attendiez pas cette modification, contactez immédiatement votre équipe RH.",
+        "title": "Vos informations personnelles ont été modifiées"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Votre demande d'ajout d'un enfant a été approuvée.",
+          "title": "Ajout d'un enfant approuvé"
+        },
+        "childCorrect": {
+          "message": "Votre demande de correction concernant un enfant a été approuvée.",
+          "title": "Correction d'un enfant approuvée"
+        },
+        "childRemove": {
+          "message": "Votre demande de suppression d'un enfant a été approuvée.",
+          "title": "Suppression d'un enfant approuvée"
+        },
+        "healthInsurance": {
+          "message": "Votre changement d'assurance maladie à compter du {validFrom} a été approuvé.",
+          "title": "Changement d'assurance maladie approuvé"
+        },
+        "homeAddress": {
+          "message": "Votre changement d'adresse de domicile à compter du {validFrom} a été approuvé.",
+          "title": "Changement d'adresse de domicile approuvé"
+        },
+        "message": "Votre changement de compte bancaire à compter du {validFrom} a été approuvé.",
+        "title": "Changement de compte bancaire approuvé"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Votre demande d'ajout d'un enfant a été rejetée. Ouvrez la demande pour en voir la raison.",
+          "title": "Ajout d'enfant rejeté"
+        },
+        "childCorrect": {
+          "message": "Votre demande d'ajout ou de modification d'un enfant a été rejetée. Ouvrez la demande pour en voir la raison.",
+          "title": "Modification d'enfant rejetée"
+        },
+        "childRemove": {
+          "message": "Votre demande de suppression d'un enfant a été rejetée. Ouvrez la demande pour en voir la raison.",
+          "title": "Suppression d'enfant rejetée"
+        },
+        "healthInsurance": {
+          "message": "Votre changement d'assurance maladie à compter du {validFrom} a été rejeté. Ouvrez la demande pour en voir la raison.",
+          "title": "Changement d'assurance maladie rejeté"
+        },
+        "homeAddress": {
+          "message": "Votre changement d'adresse personnelle à compter du {validFrom} a été rejeté. Ouvrez la demande pour en voir la raison.",
+          "title": "Changement d'adresse personnelle rejeté"
+        },
+        "message": "Votre changement de coordonnées bancaires à compter du {validFrom} a été rejeté. Ouvrez la demande pour en voir la raison.",
+        "title": "Changement de coordonnées bancaires rejeté"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "Un employé demande à ajouter un enfant à ses informations personnelles.",
+          "title": "Ajout d'enfant en attente de validation"
+        },
+        "childCorrect": {
+          "message": "Un employé demande à modifier un enfant dans ses informations personnelles.",
+          "title": "Modification d'enfant en attente de validation"
+        },
+        "childRemove": {
+          "message": "Un employé demande à supprimer un enfant de ses informations personnelles.",
+          "title": "Suppression d'enfant en attente de validation"
+        },
+        "healthInsurance": {
+          "message": "Un employé demande à modifier son assurance maladie à compter du {validFrom}.",
+          "title": "Changement d'assurance maladie en attente de validation"
+        },
+        "homeAddress": {
+          "message": "Un employé demande à modifier son adresse personnelle à compter du {validFrom}.",
+          "title": "Changement d'adresse personnelle en attente de validation"
+        },
+        "message": "Un employé demande à modifier ses coordonnées bancaires à compter du {validFrom}.",
+        "title": "Changement de coordonnées bancaires en attente de validation"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Vos documents pour « {title} » ont été acceptés.",
@@ -2219,8 +2370,23 @@
           "title": "Frais de déplacement"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Notification désactivée",
       "enabled": "Notification activée",
+      "mandatoryEmail": "Toujours envoyé par e-mail",
       "mandatoryInbox": "Toujours livré dans votre boîte de réception",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Autorisation de conduite suspendue ou expirée",
         "driving_details_missing_reminder": "Informations de conduite manquantes",
         "driving_licence_reminder": "Contrôle du permis de conduire requis",
+        "emergency_contacts_changed": "Contacts d'urgence modifiés",
         "employee_deactivation_shifts_opened": "Créneaux ouverts suite à une désactivation",
         "equipment_return_reminder": "Rappels de retour d'équipement",
         "forgotten_clock_out_reminder": "Oubli de pointage de sortie",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Données personnelles exportées par un administrateur",
         "personal_data_export_ready": "Export des données personnelles prêt",
         "personal_data_export_reminder": "Téléchargez vos données avant votre départ",
+        "personal_details_changed": "Informations personnelles modifiées",
         "personnel_file_document_request_decided": "Demande de document acceptée, renvoyée ou annulée",
         "personnel_file_document_requested": "Document requis de votre part",
         "personnel_file_document_request_overdue": "Demande de document en retard",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Accès à la paie (vos temps de travail et absences, exportés pour la paie) :",
       "accessPayrollTeam": "votre équipe",
       "accessPersonnelFileOfficers": "Gestionnaires des dossiers du personnel (les documents de votre dossier du personnel relevant de ces catégories) :",
+      "accessSevereDisabilityStatus": "Statut de handicap lourd, en dehors des propriétaires et administrateurs (les périodes de handicap lourd reconnu, le cas échéant enregistrées pour vous) :",
       "accessTitle": "Qui peut accéder à vos données",
       "category": {
         "absences": "Vos absences, droits aux congés et ajustements de congés.",
@@ -2433,6 +2602,29 @@
             "status": "Indique si l'absence est en attente, approuvée ou refusée.",
             "summary": "Vos absences, telles que les congés, la maladie ou le télétravail, avec leur statut d'approbation."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "Les jours déjà accordés cette année-là.",
+            "leaveYear": "L'année de congé (année civile) concernée par le relevé.",
+            "summary": "Les jours de congé supplémentaire pour handicap lourd dont les RH ont indiqué qu'ils étaient déjà inclus dans votre solde personnalisé ou vos ajustements manuels pour une année de congé. Ils sont déduits du congé supplémentaire de cette année-là, afin de ne pas être accordés deux fois."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Les jours de congé supplémentaire déjà comptabilisés cette année-là, y compris les décisions antérieures.",
+            "decidedAt": "Date et heure de la décision des RH (UTC).",
+            "decidedBy": "Personne ayant pris la décision.",
+            "decision": "restored : les jours ont été ajoutés à vos congés ; not_restored : les RH ont consigné la raison pour laquelle ils ne l'ont pas été.",
+            "derivedDays": "Les jours de congé supplémentaire accordés pour cette année-là par le statut enregistré.",
+            "differenceDays": "Les jours décidés par les RH.",
+            "earningYear": "L'année de congé clôturée à laquelle se rattache le congé supplémentaire.",
+            "reasonCode": "Raison pour laquelle aucun jour n'a été rétabli : granted_outside_z8 (déjà accordé ou indemnisé hors Z8), status_not_confirmed (statut non confirmé pour cette période) ou earlier_entry_corrected (correction d'une entrée antérieure) ; vide en cas de rétablissement.",
+            "restoredDays": "Les jours rétablis ; 0 si aucun ne l'a été.",
+            "restoredIntoYear": "L'année de congé au cours de laquelle les jours rétablis peuvent être pris ; vide si aucun n'a été rétabli.",
+            "summary": "Décisions des RH concernant les congés supplémentaires (§ 208 SGB IX) d'une année de congé déjà clôturée lors de l'enregistrement de votre statut : indique si les jours supplémentaires ont été rétablis pour cette année de congé."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Les périodes durant lesquelles les RH ont enregistré votre handicap lourd reconnu (§ 208 SGB IX), qui vous donne droit à des congés supplémentaires. Seules les dates sont conservées : aucun degré de handicap, diagnostic ou document.",
+            "validFrom": "Le premier jour d'application du statut (AAAA-MM-JJ).",
+            "validUntil": "Le dernier jour d'application du statut (AAAA-MM-JJ) ; vide tant qu'il n'a pas de date de fin connue."
+          },
           "shared": {
             "year": "L'année de congés."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Vos jours de congés pour l'année ; vide lorsque le nombre défini par votre politique s'applique.",
             "customCarryoverDays": "Les jours reportés sur cette année depuis l'année précédente ; vide si aucun n'a été défini pour vous.",
             "summary": "Solde de congés annuel défini pour vous personnellement, à la place de votre politique de congés."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Date et heure de validation du report lors de la clôture annuelle (UTC).",
+            "days": "Les jours reportés sur l'année suivante, après toute correction vérifiée.",
+            "expiredAt": "Date et heure d'expiration du solde non utilisé des jours reportés (UTC).",
+            "expiryDate": "La date limite qui s'appliquait aux jours reportés (UTC, dernier instant valide) ; vide si aucune ne s'appliquait.",
+            "originalDays": "Les jours initialement reportés lors de la clôture annuelle.",
+            "outcome": "generated : la clôture annuelle a calculé les jours ; legacy_preserved : un montant préalablement défini a été conservé tel quel.",
+            "reviewedAt": "Date et heure auxquelles une correction validée a modifié les jours (UTC).",
+            "sourceYear": "L'année depuis laquelle les jours ont été reportés.",
+            "summary": "Les congés non utilisés que la clôture annuelle a reportés d'une année sur l'autre."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "La date limite de la politique pour ces jours (UTC, dernier instant valide) ; elle s'applique uniquement lorsque les modalités de la politique le prévoient.",
+            "createdAt": "Date et heure auxquelles la clôture annuelle a reporté les jours (UTC).",
+            "days": "Les jours reportés.",
+            "earningPolicy": "La politique de congés au titre de laquelle vous avez acquis ces jours.",
+            "earningYear": "L'année au cours de laquelle vous avez acquis ces jours.",
+            "expiredAt": "Date et heure auxquelles l'échéance de la date limite de la politique a été appliquée (UTC).",
+            "expiredDays": "Jours non utilisés ayant expiré.",
+            "forfeitedDays": "Jours retirés lors de la clôture annuelle par le plafond de report de la politique ou en raison d'un report non autorisé.",
+            "portion": "all, ou statutory et extra lorsque la politique prévoit des modalités distinctes pour les jours contractuels supplémentaires.",
+            "receivingYear": "L'année vers laquelle les jours ont été reportés.",
+            "summary": "Vos congés reportés par année d'acquisition, avec la politique de congés au titre de laquelle vous les avez acquis.",
+            "undatedDays": "Parmi les jours reportés, ceux auxquels aucune date limite de politique ne s'applique, tels que les jours rétablis."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Date et heure de l'enregistrement (UTC).",
+            "attestedBy": "Personne ayant enregistré la notification.",
+            "days": "Les jours que la notification vous a demandé de poser.",
+            "deadline": "La date limite indiquée (UTC, dernier instant valide).",
+            "deliveredOn": "Le jour où la notification a été remise (AAAA-MM-JJ).",
+            "deliveryDetails": "Plus de détails sur le mode de transmission.",
+            "deliveryMethod": "Mode de transmission : in_person, letter, email ou other.",
+            "id": "L'identifiant de la notification, auquel se réfèrent les évaluations et corrections.",
+            "leaveYear": "L'année de référence des congés couverte par la notification.",
+            "requestedToTakeLeave": "Indique si elle vous demandait de poser les jours.",
+            "summary": "Notifications de congés qui vous ont été remises en dehors de l'application, telles qu'enregistrées.",
+            "supportingDocuments": "Emplacement où sont conservés les justificatifs de la notification.",
+            "warnedOfLapse": "Indique si elle avertissait que les jours non utilisés pouvaient être perdus."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Les éléments de preuve sur lesquels repose la conclusion.",
+            "deadline": "Le délai limite de 15 mois (UTC, dernier instant valide).",
+            "finding": "continuous, partly_worked ou evidence_gap.",
+            "incapableThroughDeadline": "Indique si elle s'est prolongée jusqu'à la date limite.",
+            "incapableThroughoutLeaveYear": "Indique si l'incapacité a duré toute l'année de référence des congés.",
+            "leaveYear": "L'année de référence des congés examinée.",
+            "reviewedAt": "Date et heure de l'enregistrement (UTC).",
+            "reviewedBy": "Personne ayant enregistré la conclusion.",
+            "summary": "Conclusions sur votre incapacité à travailler tout au long d'une année de référence des congés et jusqu'à son délai limite de 15 mois."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Date et heure de la décision (UTC).",
+            "decidedBy": "Personne ayant pris la décision.",
+            "decision": "restored ou expiry_stands.",
+            "decisionReason": "Raison pour laquelle l'expiration est maintenue, le cas échéant.",
+            "earningPolicy": "La politique de congés au titre de laquelle vous avez acquis ces jours.",
+            "earningYear": "L'année au cours de laquelle vous avez acquis ces jours.",
+            "lossReason": "expired, carryover_not_allowed ou carryover_capped.",
+            "lostDays": "Les jours perdus.",
+            "portion": "all, statutory ou extra.",
+            "restoredDays": "Les jours rétablis.",
+            "restoredIntoYear": "L'année dans laquelle les jours rétablis sont comptabilisés.",
+            "summary": "Congés perdus avant que les règles d'expiration de la politique ne soient définies, et décision associée."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "La raison pour laquelle la date limite initiale était incorrecte.",
+            "confirmedAt": "Quand cela a été confirmé (UTC).",
+            "confirmedBy": "Qui a confirmé la correction.",
+            "correctedDeadline": "La date limite correcte (UTC, dernier instant valide).",
+            "leaveYear": "L'année de référence des congés couverte par l'avis.",
+            "noticeId": "L'avis corrigé.",
+            "originalDeadline": "La date limite indiquée par l'avis (UTC, dernier instant valide).",
+            "summary": "Corrections d'un avis de congé indiquant une date limite erronée."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Les jours couverts par l'avis.",
+            "deadline": "La date limite de l'avis (UTC, dernier instant valide).",
+            "earningYear": "L'année au cours de laquelle vous avez acquis les jours.",
+            "expiredAt": "Quand les jours ont expiré (UTC).",
+            "expiredBy": "Qui a exécuté l'expiration, ou « system » pour l'exécution automatique.",
+            "expiredDays": "Les jours couverts qui ont expiré sans avoir été utilisés.",
+            "id": "L'identifiant de l'expiration, auquel font référence les annulations.",
+            "noticeId": "L'avis dont la date limite s'appliquait.",
+            "portion": "all, statutory ou extra.",
+            "summary": "Jours ayant expiré après l'échéance de la date limite d'un avis de congé."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "L'année au cours de laquelle vous avez acquis les jours.",
+            "expiryId": "L'expiration annulée.",
+            "portion": "all, statutory ou extra.",
+            "restoredDays": "Les jours rétablis.",
+            "restoredInPlace": "Indique si les jours ont été réintégrés dans vos congés reportés.",
+            "restoredIntoYear": "L'année dans laquelle les jours rétablis sont comptabilisés.",
+            "reversedAt": "Quand les jours ont été rétablis (UTC).",
+            "reversedBy": "Qui a confirmé la correction.",
+            "summary": "Expirations annulées suite à la correction de la date limite de l'avis."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Quand cela a été enregistré (UTC).",
+            "assessedBy": "Qui a enregistré le constat.",
+            "basis": "Pourquoi vous aviez la possibilité de poser les jours avant la date limite.",
+            "noticeId": "L'avis auquel se rapporte le constat.",
+            "summary": "Constats attestant que vous aviez une opportunité réelle de poser les jours couverts par un avis de congé."
+          },
+          "vacationLeaveReviews": {
+            "days": "Les jours renvoyés pour réexamen.",
+            "decidedAt": "Quand la décision a été prise (UTC).",
+            "decidedBy": "Qui a pris la décision.",
+            "decision": "kept ou expired ; vide tant qu'aucune décision n'a été prise.",
+            "decisionBasis": "Pourquoi l'expiration est maintenue, lorsque les jours ont expiré.",
+            "earningYear": "L'année au cours de laquelle vous avez acquis les jours.",
+            "expiredDays": "Jours que la décision a fait expirer.",
+            "heldInYear": "L'année dans laquelle les jours sont retenus pour réexamen lorsque leur propre année était déjà clôturée ; vide dans le cas contraire.",
+            "reason": "denied_after_deadline ou cancelled_after_deadline.",
+            "receivingYear": "L'année sur laquelle les jours ont été reportés.",
+            "returnedAt": "Quand les jours ont été renvoyés pour réexamen (UTC).",
+            "summary": "Jours retenus au-delà d'une date limite par une demande de congé faite à temps, renvoyés pour réexamen lorsque la demande a été refusée ou annulée."
           },
           "vacationPolicies": {
             "accrualStartMonth": "Le mois (1 à 12) à partir duquel commence le cumul des jours de congés.",
@@ -2466,6 +2777,29 @@
             "summary": "Les politiques de congés qui s'appliquent à vous : qui vous sont attribuées, attribuées à vos équipes ou par défaut pour l'organisation.",
             "validFrom": "Le premier jour où la politique s'applique (AAAA-MM-JJ).",
             "validUntil": "Le dernier jour où la politique s'applique (AAAA-MM-JJ) ; vide tant qu'elle s'applique."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Quand vous en avez accusé réception (UTC).",
+            "bodyHtml": "Le message tel qu'envoyé (HTML).",
+            "bodyText": "Le message en texte brut.",
+            "days": "Les jours que l'avis vous a demandé de prendre.",
+            "deadline": "La date limite indiquée (UTC, dernier instant valide).",
+            "deadlineBasis": "Pourquoi la date limite s'applique.",
+            "deliveredAt": "Quand le service d'e-mail l'a accepté (UTC).",
+            "deliveryFailure": "Pourquoi la distribution a échoué, le cas échéant.",
+            "deliveryState": "prepared, discarded, queued, delivered, failed ou unknown.",
+            "discardedAt": "Quand il a été abandonné (UTC).",
+            "discardedBy": "Qui l'a abandonné, s'il n'a jamais été envoyé.",
+            "id": "L'identifiant de l'avis, auquel les évaluations et corrections font référence.",
+            "leaveYear": "L'année de congés couverte par l'avis.",
+            "locale": "La langue dans laquelle il a été rédigé.",
+            "preparedAt": "Quand il a été préparé (UTC).",
+            "preparedBy": "Qui l'a préparé.",
+            "queuedAt": "Quand l'envoi a commencé (UTC).",
+            "recipientEmail": "L'adresse à laquelle il a été envoyé.",
+            "sentBy": "Qui l'a envoyé.",
+            "subject": "L'objet de l'e-mail.",
+            "summary": "Avis de congés préparés dans l'application, avec le message exact et sa distribution."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Les véhicules de l'organisation assignés à vous ou à vos équipes, que l'application suggère en premier lorsque vous enregistrez un véhicule sur votre travail.",
             "vehicle": "Le nom du véhicule."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Le titulaire du compte bancaire applicable à la date valid_from lors de votre demande ; vide si aucun ne s'appliquait.",
+            "originalBic": "Le code BIC du compte bancaire applicable à la date valid_from lors de votre demande.",
+            "originalIban": "L'IBAN du compte bancaire applicable à la date valid_from lors de votre demande.",
+            "requestedAccountHolder": "Le titulaire de compte que vous avez demandé.",
+            "requestedBic": "Le code BIC que vous avez demandé, le cas échéant.",
+            "requestedIban": "L'IBAN que vous avez demandé.",
+            "summary": "Chaque modification de votre compte bancaire que vous avez demandée, avec la décision associée."
+          },
+          "bankAccounts": {
+            "accountHolder": "Le nom du titulaire du compte.",
+            "bic": "Le code BIC de la banque, s'il a été enregistré.",
+            "iban": "L'IBAN du compte, au complet, sans espaces.",
+            "summary": "Le compte bancaire sur lequel votre salaire est versé, tel qu'enregistré par l'organisation au fil du temps : chaque entrée, y compris celles terminées et futures."
+          },
           "billableRates": {
             "hourlyRate": "Le taux horaire facturé.",
             "level": "Indique si le taux s'applique à l'ensemble de votre travail ou à un seul projet.",
             "project": "Le projet auquel le taux s'applique ; vide pour l'ensemble de votre travail.",
             "summary": "Les taux que l'organisation facture aux clients pour votre travail."
+          },
+          "childChangeRequests": {
+            "action": "Ce que vous avez demandé : ajouter un enfant, corriger un enfant enregistré ou en supprimer un.",
+            "childId": "L'enfant concerné par une correction ou une suppression, ou l'enfant créé par un ajout approuvé (son identifiant dans children, tant qu'il est enregistré) ; vide pour un ajout non approuvé.",
+            "originalDateOfBirth": "La date de naissance de l'enfant telle qu'enregistrée au moment de votre demande (YYYY-MM-DD).",
+            "originalFirstName": "Le prénom de l'enfant tel qu'enregistré au moment de votre demande ; vide pour un ajout.",
+            "originalGender": "Le genre de l'enfant tel qu'enregistré au moment de votre demande, le cas échéant.",
+            "originalLastName": "Le nom de famille de l'enfant tel qu'enregistré au moment de votre demande, le cas échéant.",
+            "requestedDateOfBirth": "La date de naissance que vous avez demandée (YYYY-MM-DD) ; vide pour une suppression.",
+            "requestedFirstName": "Le prénom que vous avez demandé ; vide pour une suppression.",
+            "requestedGender": "Le genre que vous avez demandé, le cas échéant.",
+            "requestedLastName": "Le nom de famille que vous avez demandé, le cas échéant.",
+            "summary": "Chaque enfant que vous avez demandé d'ajouter, de corriger ou de supprimer, avec la décision associée. Une telle demande n'a pas de valid-from : une demande approuvée s'applique immédiatement."
+          },
+          "children": {
+            "dateOfBirth": "La date de naissance de l'enfant (YYYY-MM-DD).",
+            "firstName": "Le prénom de l'enfant.",
+            "gender": "Le genre de l'enfant (male, female ou other), s'il est enregistré.",
+            "id": "L'identifiant de l'enfant ; child_change_requests le nomme dans child_id.",
+            "lastName": "Le nom de famille de l'enfant, s'il est enregistré.",
+            "summary": "Vos enfants tels que l'organisation les enregistre actuellement. Un enfant supprimé ne figure plus ici ; vos demandes ci-dessous conservent ce sur quoi elles portaient. Ils sont conservés pendant que vous travaillez en tant qu'External Contractor, bien qu'ils ne soient pas affichés dans l'application à ce moment-là."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Indique si une journée compte pour au maximum un jour, quelle que soit la durée du travail.",
@@ -2960,6 +3330,13 @@
             "status": "Le statut de la tâche.",
             "summary": "Les tâches exécutées par l'application pour votre départ."
           },
+          "emergencyContacts": {
+            "name": "Le nom du contact.",
+            "phoneNumber": "Le numéro de téléphone du contact.",
+            "position": "1 ou 2 : l'ordre dans lequel vous avez indiqué vos contacts d'urgence.",
+            "relationship": "Le lien du contact avec vous, par exemple partenaire ou mère.",
+            "summary": "Les personnes à contacter en cas d'incident sur votre lieu de travail, deux au maximum, telles que saisies par vous ou par un administrateur. Elles sont supprimées à la fin de votre contrat de travail."
+          },
           "employee": {
             "birthday": "Votre date de naissance (AAAA-MM-JJ).",
             "contractType": "Votre type de contrat.",
@@ -3021,6 +3398,42 @@
             "group": "Le nom du groupe.",
             "summary": "Les groupes d'employés auxquels vous appartenez."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Le Betriebsnummer de cet assureur, s'il a été sélectionné dans la liste.",
+            "originalInsurerName": "L'assureur qui était applicable à la date valid_from au moment de votre demande.",
+            "originalKind": "Le type (public ou privé) d'assurance maladie applicable à la date valid_from au moment de votre demande ; vide si aucun ne s'appliquait.",
+            "requestedBetriebsnummer": "Le Betriebsnummer de l'assureur que vous avez sélectionné dans la liste ; vide s'il s'agit d'un assureur privé ou saisi manuellement.",
+            "requestedInsurerName": "L'assureur que vous avez demandé.",
+            "requestedKind": "Le type d'assurance maladie que vous avez demandé : public ou privé.",
+            "summary": "Chaque modification de votre assurance maladie que vous avez demandée, accompagnée de la décision associée."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Le Betriebsnummer (numéro d'entreprise) de l'assureur public, copié à partir de la liste des caisses d'assurance maladie publiques du GKV-Spitzenverband lorsque l'assureur a été sélectionné ; vide pour un assureur privé ou si son nom a été saisi manuellement.",
+            "insurerName": "Le nom de l'assureur.",
+            "kind": "Indique si vous êtes affilié(e) au régime public (statutory) ou privé (private).",
+            "summary": "Votre assurance maladie telle qu'enregistrée par l'organisation au fil du temps : toutes les entrées, y compris passées et futures. Elle est conservée lorsque vous travaillez en tant que prestataire externe, mais aucune ne s'applique alors."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Le complément d'adresse de ce domicile, le cas échéant.",
+            "originalCity": "La ville de ce domicile.",
+            "originalCountry": "Le pays de ce domicile, sous la forme d'un code ISO 3166-1 à deux lettres.",
+            "originalPostalCode": "Le code postal de ce domicile.",
+            "originalStreet": "La rue et le numéro de l'adresse de domicile applicables à la date valid_from au moment de votre demande ; vide si aucun ne s'appliquait.",
+            "requestedAdditionalLine": "Le complément d'adresse que vous avez demandé, le cas échéant.",
+            "requestedCity": "La ville que vous avez demandée.",
+            "requestedCountry": "Le pays que vous avez demandé, sous la forme d'un code ISO 3166-1 à deux lettres.",
+            "requestedPostalCode": "Le code postal que vous avez demandé.",
+            "requestedStreet": "La rue et le numéro que vous avez demandés, le cas échéant.",
+            "summary": "Chaque modification de votre adresse de domicile que vous avez demandée, accompagnée de la décision associée."
+          },
+          "homeAddresses": {
+            "additionalLine": "Un complément d'adresse, tel que c/o ou un bâtiment, s'il est enregistré.",
+            "city": "La ville.",
+            "country": "Le pays, sous la forme d'un code ISO 3166-1 à deux lettres (par exemple DE).",
+            "postalCode": "Le code postal.",
+            "street": "La rue et le numéro, s'ils sont enregistrés.",
+            "summary": "Votre adresse de domicile telle qu'enregistrée par l'organisation au fil du temps : toutes les entrées, y compris passées et futures."
+          },
           "locationSupervision": {
             "location": "Le nom de l'emplacement.",
             "subarea": "La zone au sein de l'emplacement ; vide pour l'ensemble du site.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Le nom du responsable.",
             "summary": "Vos responsables."
+          },
+          "maternityAuthorizations": {
+            "authority": "L'autorité qui a pris la décision.",
+            "coversNightWork": "Indique si cela autorise le travail entre 22:00 et 06:00.",
+            "coversOvertime": "Indique si cela autorise les heures supplémentaires.",
+            "createdAt": "Date et heure de l'enregistrement.",
+            "createdBy": "Qui l'a enregistré.",
+            "decidedOn": "La date de la décision.",
+            "summary": "Les autorisations temporaires délivrées par l'autorité pour les heures supplémentaires ou le travail de nuit qu'un administrateur de l'organisation a enregistrées pour vous.",
+            "validFrom": "Le premier jour de validité.",
+            "validUntil": "Le dernier jour de validité.",
+            "voidedAt": "Date à laquelle cela a été invalidé, le cas échéant. Cela ne s'applique plus.",
+            "voidedBy": "Qui l'a invalidé."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal ou provisional_prohibition.",
+            "recordedAt": "Date à laquelle cela a été enregistré. S'applique à compter de cette date.",
+            "recordedBy": "Qui l'a enregistré.",
+            "summary": "Les décisions de l'autorité enregistrées pour vous qui mettent fin à ces dérogations.",
+            "withdrawnAt": "Date à laquelle cela a été retiré, le cas échéant. Ne s'applique plus à compter de cette date.",
+            "withdrawnBy": "Qui l'a retiré."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Date et heure de l'enregistrement.",
+            "acknowledgedBy": "Qui l'a enregistré.",
+            "applicationReceivedOn": "Le jour où l'autorité a reçu le dossier complet.",
+            "loneWork": "Indique si l'administrateur a confirmé que le travail isolé ne présente aucun risque inacceptable pour vous.",
+            "medicalClearance": "Indique si l'administrateur a confirmé qu'aucun certificat médical ne s'oppose au travail.",
+            "summary": "Les dérogations à la limite de travail en soirée enregistrées pour vous par un administrateur de l'organisation, chacune pour une tâche spécifique.",
+            "willingness": "Indique si l'administrateur a confirmé que vous avez expressément déclaré votre accord.",
+            "workDay": "Le jour du travail."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Le dernier jour de la période.",
+            "recordKind": "work_ban : aucun travail ne peut être planifié pour vous. limits_period : les limites de temps de travail s'appliquent.",
+            "startsOn": "Le premier jour de la période.",
+            "summary": "Les périodes de protection de la maternité enregistrées pour vous, y compris celles qui ont été annulées. L'organisation enregistre uniquement les dates effectives, sans motif ni information médicale.",
+            "voidedAt": "Date et heure auxquelles l'enregistrement a été annulé, le cas échéant. Un enregistrement annulé ne s'applique plus.",
+            "voidedBy": "Qui a annulé l'enregistrement.",
+            "workBanKind": "mandatory ou waivable, pour une interdiction de travail."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Quand cela a été enregistré.",
+            "acknowledgedBy": "Qui l'a enregistré.",
+            "arbzgGround": "L'alinéa et le numéro de l'art. 10 de l'ArbZG autorisant le travail.",
+            "loneWork": "Indique si l'administrateur a confirmé que le travail isolé ne présente aucun risque inacceptable pour vous.",
+            "summary": "Les dérogations à la limite de travail les dimanches et jours fériés enregistrées pour vous par un administrateur de l'organisation, chacune pour une tâche spécifique.",
+            "willingness": "Indique si l'administrateur a confirmé que vous avez expressément déclaré votre accord.",
+            "workDay": "Le jour du travail."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "À compter de quand cela s'applique.",
+            "eventKind": "declaration ou revocation.",
+            "periodEndsOn": "Le dernier jour de la période concernée.",
+            "periodStartsOn": "Le premier jour de la période concernée.",
+            "provenance": "employee_declaration : vous l'avez saisi dans Z8. org_admin_attestation : un administrateur de l'organisation l'a attesté.",
+            "recordedAt": "Quand cela a été enregistré.",
+            "recordedBy": "Qui l'a enregistré.",
+            "summary": "Vos déclarations confirmant votre accord pour travailler pendant une période d'interdiction de travail avec dérogation possible, ainsi que vos révocations."
+          },
+          "personalDetails": {
+            "ended": "Indique si cette entrée a mis fin à la précédente : à compter de valid_from, aucune valeur ne s'applique, ses autres champs sont donc vides.",
+            "inForce": "Indique si cette entrée s'appliquait le jour de l'exportation.",
+            "validFrom": "Le premier jour où cette entrée s'applique (AAAA-MM-JJ). Elle s'applique jusqu'au valid_from de l'entrée suivante."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "L'approbation par laquelle la demande est passée (son identifiant dans approvals.json, workflows).",
+            "decidedAt": "Date et heure auxquelles la demande a été approuvée, rejetée, retirée ou annulée ; vide tant qu'elle est en cours.",
+            "decidedBy": "Qui a approuvé, rejeté ou retiré la demande ; vide tant qu'elle est en cours ou lorsque l'application l'a annulée.",
+            "decisionReason": "Le motif fourni par la personne qui a statué sur la demande ; un refus en comporte toujours un.",
+            "reason": "La note que vous avez ajoutée à la demande.",
+            "selfApproved": "Indique si la demande a été approuvée immédiatement car personne d'autre ne pouvait statuer dessus.",
+            "status": "État de la demande : open (en cours), approved (approuvée), rejected (rejetée), withdrawn (retirée par vous) ou cancelled (annulée par l'application, par exemple à la fin de votre contrat).",
+            "validFrom": "Le premier jour à compter duquel vous avez demandé l'application de la modification (AAAA-MM-JJ)."
           },
           "policyAssignments": {
             "captureEnabled": "Pour la saisie de position uniquement : indique si votre position est enregistrée lorsque vous pointez.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Le type de politique : travail, congés, jour férié (préréglage), affectation de jour férié (un seul jour férié), catégorie de jour férié, modification, majoration, ensemble de catégories de travail ou saisie de position.",
             "priority": "L'affectation prioritaire lorsque plusieurs s'appliquent : le numéro le plus élevé l'emporte.",
             "summary": "Toutes les politiques qui s'appliquent à vous : qui vous sont attribuées, attribuées à vos équipes, ou définies par défaut pour l'organisation."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Le numéro de téléphone.",
+            "summary": "Le numéro de téléphone personnel que vous avez choisi de communiquer à l'organisation, le cas échéant. Il est supprimé à la fin de votre contrat."
           },
           "projectAssignmentHistory": {
             "summary": "Affectations de projets antérieures et actuelles, ainsi que leurs dates d'application."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Retours physiques pour des quantités perdues ou ayant fait l'objet d'une dispense (récupération) ; ce chevauchement n'est comptabilisé qu'une seule fois lors du calcul du solde restant dû.",
+            "issuedQuantity": "Nombre d'exemplaires de cet accessoire initialement enregistrés comme distribués.",
+            "lostQuantity": "Nombre d'exemplaires clôturés comme perdus, y compris ceux récupérés ultérieurement ; la décision de perte est conservée.",
+            "name": "Le nom de l'accessoire tel qu'il a été distribué ; les modifications ultérieures apportées à la liste des accessoires de l'article ne le modifient pas.",
+            "outstandingQuantity": "Nombre d'exemplaires encore dus : distribués moins reçus et perdus ou dispensés, en réintégrant les récupérations pour éviter un double décompte ; zéro pour le matériel cédé à titre définitif.",
+            "physicallyReceivedQuantity": "Nombre d'exemplaires physiquement réceptionnés en retour, y compris les récupérations après une perte ou une dispense. Les décisions de perte et de dispense seules n'augmentent jamais ce décompte.",
+            "quantity": "Nombre d'exemplaires de cet accessoire considérés comme distribués après corrections.",
+            "summary": "Les accessoires remis avec le matériel individuellement identifié que vous conservez, comme un chargeur ou des manettes, et la façon dont chacun est liquidé. Les accessoires suivent les exigences et délais de restitution de leur attribution ; un accessoire encore dû maintient l'attribution en suspens même après la restitution de l'article principal. Ils sont retirés en même temps que leur attribution.",
+            "waivedQuantity": "Nombre d'exemplaires qui n'avaient plus à être restitués en raison d'une dispense de retour ; la dispense ne vaut pas confirmation de réception."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "La ligne d'accessoire de l'attribution que cette décision a clôturée.",
+            "decidedBy": "Le nom d'affichage du propriétaire ou de l'administrateur ayant pris la décision, lorsque son identité au sein de l'organisation reste disponible.",
+            "kind": "Indique si l'accessoire a été clôturé comme perdu ou si sa restitution a été dispensée ; aucune de ces mentions ne signifie qu'il a été physiquement restitué.",
+            "name": "Le nom de l'accessoire tel qu'il a été remis.",
+            "quantity": "Le nombre d'exemplaires de l'accessoire clôturés par la décision.",
+            "reason": "Le motif obligatoire consigné par le propriétaire ou l'administrateur ayant pris la décision.",
+            "receivedQuantity": "Le nombre d'exemplaires physiquement reçus suite à cette décision depuis (récupération) ; jamais comptabilisé deux fois lors du calcul du solde restant dû.",
+            "summary": "Décisions motivées ayant clôturé des accessoires que vous deviez encore restituer, comme un chargeur, pour cause de perte ou de dispense de restitution. Elles mettent fin à l'obligation sans affirmer que l'accessoire a été restitué ; une récupération ultérieure n'est comptabilisée qu'une seule fois. Elles sont supprimées en même temps que leur attribution."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "La ligne d'accessoire dans la section des accessoires que cette réception règle.",
+            "actualDate": "La date civile de réception de l'accessoire, dans le fuseau horaire de l'organisation ; distincte de l'horodatage UTC d'enregistrement.",
+            "condition": "L'état consigné de l'accessoire reçu : bon, usagé, endommagé ou inconnu.",
+            "handoverId": "La réception de l'article dans la section des remises lorsque l'accessoire a été restitué avec l'article ; vide lorsqu'il a été reçu ultérieurement séparément.",
+            "notes": "Remarques facultatives consignées avec la réception.",
+            "quantity": "Le nombre d'exemplaires de l'accessoire reçus.",
+            "summary": "Chaque réception physique d'accessoires, soit avec l'article, soit ultérieurement de manière séparée."
+          },
           "actualDate": "La date civile réelle de remise d'origine telle qu'enregistrée dans le fuseau horaire de l'organisation. Une valeur vide indique une date historique d'attribution explicitement inconnue, et non la date de saisie.",
           "after": "JSON des valeurs après cet avenant, avec les mêmes significations de champs de preuve qu'auparavant. Les valeurs de l'accord d'attribution incluent returnRequired, explicitDeadline et employmentPeriodId. Les dates civiles sont distinctes du champ recorded_at UTC de l'avenant.",
           "assignmentId": "L'attribution conservée à laquelle appartient cette preuve ; seules vos attributions au sein de cette organisation sont incluses.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON des valeurs effectives avant cet avenant : quantité remise, actualDate (null pour une attribution historique inconnue), état et notes, ou type d'exception, quantité et motif. Les avenants d'attribution conservent également les valeurs antérieures de returnRequired, explicitDeadline et l'historique d'origine d'emploi/départ/désactivation.",
           "condition": "L'état initialement enregistré : bon, usé, endommagé ou inconnu ; un état inconnu n'implique pas une date inconnue.",
+          "correctionAccessoryReceiptId": "La réception d'accessoire modifiée qui a été consignée séparément, si cette correction en a modifié une ; elle peut ne plus être listée si la correction l'a ramenée à zéro. Les quantités d'accessoires modifiées par toute correction apparaissent dans « avant » et « après » sous les accessoires, avec une entrée par ligne d'accessoire (indexée par son identifiant) ou par récupération (indexée par l'identifiant de ligne et l'identifiant de décision), chacune comportant le nom de l'accessoire, sa quantité, la décision relative à sa récupération le cas échéant, ainsi que l'auteur et la date de l'enregistrement pour une réception supprimée.",
           "correctionReason": "L'explication obligatoire de la raison pour laquelle la correction a été effectuée.",
           "corrections": {
             "summary": "Avenants motivés avant/après à vos remises et décisions conservées, y compris les modifications d'accord. Les preuves d'origine restent distinctes ; un transfert n'inclut que votre propre remise et avenant, jamais l'historique personnel de l'autre détenteur."
@@ -3122,6 +3644,21 @@
             "summary": "Décisions motivées d'origine de perte et de dispense et leurs valeurs corrigées actuelles. Celles-ci clôturent les obligations de retour sans attester d'une réception physique ; les preuves de réception liées enregistrent séparément la récupération ou le retour ultérieur."
           },
           "explicitDeadline": "La date de retour convenue séparément sous forme de jour civil dans le fuseau horaire de l'organisation, ou vide.",
+          "handedOverDepartureDeadline": "La date de restitution issue d'un départ ou d'une désactivation déjà en vigueur lors de la remise de l'équipement, ou vide. Un départ ayant commencé ultérieurement apparaît uniquement dans departure_deadline.",
+          "handedOverExplicitDeadline": "La date de restitution convenue séparément lors de la remise de l'équipement, sous la forme d'un jour civil dans le fuseau horaire de l'organisation, ou vide.",
+          "handedOverIdentifier": "L'identifiant de l'article lors de sa remise ; une correction ultérieure de l'article ne le modifie pas. Vide pour les équipements gérés en quantité.",
+          "handedOverReturnRequired": "Indique si la restitution était exigée lors de la remise de l'équipement ; une modification ultérieure de l'accord ne change pas cette mention.",
+          "handedOverSerialNumber": "Le numéro de série de l'article lors de sa remise, ou vide s'il n'en avait aucun.",
+          "handedOverType": "Le nom du type d'équipement lors de sa remise, tel qu'il apparaît sur le bon de remise ; un renommage ultérieur ne le modifie pas.",
+          "handoutId": "La remise ayant émis cette attribution, répertoriée dans la section des remises.",
+          "handouts": {
+            "employmentPeriodId": "La période d'emploi au cours de laquelle vous avez reçu l'équipement, ou vide si aucune n'a été enregistrée.",
+            "handoutDate": "Le jour civil de la remise dans le fuseau horaire de l'organisation, ou vide pour une entrée historique à date inconnue.",
+            "issuedBy": "Le nom d'affichage du membre du personnel ayant délivré l'équipement, lorsque son identité au sein de l'organisation reste disponible.",
+            "lineCount": "Le nombre d'attributions générées par la remise ; un nombre inférieur s'affiche si la conservation des données en a supprimé certaines.",
+            "recordedAt": "L'horodatage UTC auquel la remise a été enregistrée, distinct de la date de la remise.",
+            "summary": "Les remises au cours desquelles vous avez reçu vos équipements conservés : un échange physique à une date donnée. Une remise est supprimée avec sa dernière attribution conservée."
+          },
           "handoverId": "L'identifiant de la remise modifiée, ou vide pour une modification d'exception.",
           "handoverKind": "Distribution enregistre la remise initiale ; Réception enregistre la réception physique, y compris une récupération liée. Ni la clôture pour perte ni la clôture pour dispense ne constitue en soi une remise.",
           "handoverQuantity": "La quantité remise initialement enregistrée, conservée même après correction.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Champs",
       "filesTitle": "Fichiers",
       "formatJson": "Les fichiers JSON constituent la copie complète et lisible par machine de vos données. Les fichiers CSV reprennent leurs tableaux pour les tableurs.",
-      "formatOtherPeople": "Les personnes ayant agi sur vos enregistrements sont nommées. Les personnes sur lesquelles vous avez agi apparaissent uniquement sous la forme d'un identifiant anonyme.",
+      "formatOtherPeopleNameOnly": "Les personnes ayant agi sur vos dossiers sont désignées par leur nom uniquement, jamais par leur adresse e-mail. Le nom est vide si aucun n'est consigné ou si la personne n'a jamais appartenu à {organization}. Les personnes sur lesquelles vous avez agi apparaissent uniquement sous un identifiant anonyme.",
       "formatsTitle": "Formats",
       "formatTimes": "Les horodatages sont écrits en UTC (ISO 8601, se terminant par Z). Les saisies d'heures comportent également le décalage UTC en vigueur là où elles ont été enregistrées. Les jours civils sont écrits sous la forme YYYY-MM-DD.",
       "intro": "Cette archive contient les données personnelles conservées par {organization} concernant {employee}, telles qu'extraites le {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category} : aucune durée de conservation définie",
       "retentionCategoryYears": "{years, plural, one {{category} : # an} other {{category} : # ans}}",
       "retentionDocuments": "Les documents de votre dossier du personnel sont conservés pendant la durée définie par {organization} pour leur catégorie. La durée court à compter du 1er janvier suivant la plus tardive des deux dates : l'année de fin de votre contrat ou l'année du document. Les documents d'une catégorie sans durée définie sont conservés jusqu'à leur suppression manuelle.",
+      "retentionOnCallFrame": "Exception : les entrées relatives à une modification de votre cadre d'astreinte sont conservées tant que votre dossier d'employé existe. Après {days} jours, elles ne contiennent plus les jours et les heures du cadre, mais seulement l'auteur de la modification, la date de celle-ci et les dates concernées.",
       "retentionOther": "Sauf mention contraire ci-dessus, vos autres données sont conservées jusqu'à ce que {organization} les supprime ou que votre dossier d'employé soit supprimé.",
       "retentionTitle": "Durée de conservation de vos données",
       "rightsAccess": "accéder à vos données personnelles et en obtenir une copie (art. 15 du RGPD)",
@@ -3789,6 +4327,9 @@
     "alt": "Avatar utilisateur"
   },
   "vacationBalance": {
+    "additionalLeave": "Congés supplémentaires (§ 208 SGB IX) : {days} jours inclus",
+    "additionalLeaveAlreadyGranted": "Congés supplémentaires (§ 208 SGB IX) : {days} jours inclus ; dont {granted} jours font déjà partie des droits ou des ajustements",
+    "additionalLeavePartlyGranted": "Congés supplémentaires (§ 208 SGB IX) : {days} jours inclus. Une partie de ces congés supplémentaires est déjà comprise dans vos droits ou vos ajustements.",
     "conflictingPolicies": "Politiques de congés en conflit",
     "missingPolicy": "Politique de congés manquante",
     "previouslyTaken": "Comprend {days} jours déjà pris avant le suivi",

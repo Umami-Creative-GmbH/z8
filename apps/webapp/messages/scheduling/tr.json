@@ -75,17 +75,17 @@
       "open": "Açık Vardiya",
       "publish": {
         "failed": "Vardiyalar yayınlanamadı",
-        "published": "{count} vardiya yayınlandı",
-        "statutoryBlocked": "Bazı vardiyalar gençleri koruma sınırlarını (JArbSchG) ihlal ediyor. Yayınlamadan önce vardiyaları değiştirin veya yasal bir sektörel istisnayı onaylayın."
+        "limitsBlocked": "Bazı vardiyalar yasal bir sınırı aşıyor veya bir çalışma kısıtlamasıyla çakışıyor. Yayınlamadan önce vardiyaları değiştirin veya yeniden atayın; bazı yasal sınırlar onaylanmış bir sektör istisnasına izin verir.",
+        "published": "{count} vardiya yayınlandı"
       },
       "retry": "Yeniden Dene",
       "shiftList": "Vardiya listesi",
       "shiftUpdate": {
         "failed": "Vardiya güncellenemedi",
+        "limitsBlocked": "Yayınlanmış bir vardiyada yapılan bu değişiklik, yasal bir sınırı aşıyor veya önceden yayınlananın ötesinde bir çalışma kısıtlamasıyla çakışıyor. Vardiyayı değiştirin veya başka birine atayın. Bir sınırın sektör istisnasına izin verdiği durumlarda, bunu taslak vardiya olarak planlayın, istisnayı onaylayın ve ardından yayınlayın.",
         "overlapDescription": "Bu vardiya diğer {count} vardiya ile çakışıyor",
         "overlapWarning": "Vardiya, çakışma uyarısıyla kaydedildi",
         "skillOverrideReasonRequired": "Çalışan bu gün gerekli bir beceriye sahip değil. Bir gerekçe belirtmek için vardiyayı açın.",
-        "statutoryBlocked": "Yayınlanmış bir vardiyada yapılan bu değişiklik, gençleri koruma sınırlarını (JArbSchG) halihazırda yayınlanmış olanın da ötesinde ihlal ediyor. Vardiyayı hiçbir sınırı yeniden veya daha fazla ihlal etmeyecek şekilde değiştirin. Sektörel istisna yalnızca kaydedilmiş bir vardiya için onaylanabilir: bunu istisnayla planlamak için taslak vardiya olarak ekleyin, istisnayı onaylayın ve ardından yayınlayın.",
         "updated": "Vardiya güncellendi"
       },
       "supportFailed": "Şablonlar veya uyumluluk bilgileri yenilenemedi. Yayınlamadan önce tekrar kontrol edin.",
@@ -146,6 +146,7 @@
       "confirmReject": "Reddetmeyi onayla",
       "description": "Bekleyen vardiya alma ve takas taleplerini onaylayın veya reddedin",
       "empty": "Bekleyen talep yok",
+      "limitsBlocked": "Bu talebin onaylanması, vardiyayı devralacak çalışan için yasal bir sınırın aşılmasına veya bir çalışma kısıtlamasıyla çakışmasına neden olur. Talebi reddedin veya vardiyayı başka birinin almasını isteyin.",
       "loadFailed": "Talepler yüklenemedi",
       "loading": "Talepler yükleniyor…",
       "notes": "Notlar: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Talep reddedilemedi",
       "rejectReason": "Reddetme gerekçesi (isteğe bağlı)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Bu talebin onaylanması, vardiyayı devralan çalışan için gençleri koruma sınırlarını (JArbSchG) ihlal eder. Talebi reddedin veya vardiyayı başka birinin almasını isteyin.",
       "swapSummary": "{requester} bu vardiyayı {target} kişisine devretmek istiyor",
       "swapWithoutTarget": "{requester} bu vardiyayı devretmek istiyor ancak bir iş arkadaşı belirtmedi",
       "title": "Vardiya talepleri",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Çırak izni (BBiG)",
+        "arbzgWorkingTime": "Ortalama çalışma süresi (§ 3 ArbZG)",
         "minijob": "Minijob sınırı",
         "onCall": "Çağrı üzerine çalışma (§ 12 TzBfG)",
         "shortTerm": "Kısa süreli istihdam sınırı",
+        "sundayHolidayRest": "Pazar ve tatil günü dinlenmesi (§ 11 ArbZG)",
         "workingStudent": "Çalışan öğrenci sınırı",
+        "workRestriction": "Çalışma kısıtlaması",
         "youthProtection": "Gençleri koruma (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Çağrı üzerine: Hafta {used} seviyesinde, {limit} olan çağrı aralığı sınırına yaklaşıyor",
+        "outsideFrame": "Çağrı üzerine: Zaman aralığı dışında {duration}. Çalışan bu çağrıyı reddedebilir; çalışması gönüllü onayını gerektirir (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Çağrı üzerine: Zaman aralığı dışında {duration}. Çalışanın gönüllü onayı kaydedildi (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Çağrı üzerine: Planlandığı gibi çağrılırsa çalışan bu vardiyayı reddedebilir: Zaman aralığı dışında {duration}. Vardiyada çalışması gönüllü onayını gerektirir (§ 12 Abs. 3 TzBfG)",
         "overBand": "Çağrı üzerine: Hafta {used} seviyesinde, {limit} çağrı aralığının üzerinde",
         "shortCall": "Çağrı üzerine: {duration} süreli çağrı, {minimum} asgari sınırının altında",
         "shortNotice": "{days, plural, other {Çağrı üzerine: # tam gün önceden bildirim yapıldı, {required} gerekli (§ 12 Abs. 3 TzBfG)} }",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Kısa süreli 3 ay sınırı aşıldı: Bu yıl {limit} takvim gününden {used} gün kullanıldı",
         "calendarDaysRemaining": "Kısa süreli istihdam (3 ay sınırı): Bu yıl {limit} takvim gününden {remaining} gün kaldı",
         "daysExceeded": "Kısa süreli gün sınırı aşıldı: Bu yıl {limit} iş gününden {used} gün kullanıldı",
-        "daysRemaining": "Kısa süreli istihdam: Bu yıl {limit} iş gününden {remaining} gün kaldı"
+        "daysRemaining": "Kısa süreli istihdam: Bu yıl {limit} iş gününden {remaining} gün kaldı",
+        "weeksExceeded": "Tarımsal kısa süreli sınır aşıldı: {limit} takvim gününden {used} gün",
+        "weeksRemaining": "Tarımsal kısa süreli istihdam: {limit} takvim gününden {remaining} gün kaldı"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Boş pazar günleri {year}: Çalışılabilecek {workable} pazar gününden {worked} gün çalışıldı veya planlandı",
+        "annualUnreachable": "Boş pazar günleri {year}: {worked} pazar günü çalışıldı veya planlandı, yıllık asgari boş pazar günü için en fazla {workable} güne izin veriliyor ({reference})",
+        "holidayReplacementMissing": "{date} resmi tatilinde çalışıldı: Telafi dinlenme günü olarak boş Pazartesi–Cumartesi günü kalmadı ({reference})",
+        "holidayReplacementRestMissing": "{date} resmi tatilinde çalışıldı: Doğrudan öncesinde veya sonrasında {hours} saat kesintisiz dinlenme içeren telafi dinlenme günü kalmadı ({reference})",
+        "holidayReplacementRestUnplanned": "{date} resmi tatilinde çalışıldı: Doğrudan öncesinde veya sonrasında {hours} saat kesintisiz dinlenme içeren bir telafi dinlenme günü henüz planlanmadı",
+        "holidayReplacementUnplanned": "{date} resmi tatilinde çalışıldı: Henüz telafi dinlenme günü planlanmadı",
+        "provisional": "{text} (geçici: {date} tarihinden itibaren vardiya çizelgesi yok)",
+        "replacementProvisional": "{text} (geçici: ilki {date} tarihinde olmak üzere vardiya çizelgesi olmayan günlerdeki dinlenmeler)",
+        "sundayReplacementMissing": "{date} Pazar günü çalışıldı: Telafi dinlenme günü olarak boş Pazartesi–Cumartesi günü kalmadı ({reference})",
+        "sundayReplacementRestMissing": "{date} Pazar günü çalışıldı: Doğrudan öncesinde veya sonrasında {hours} saat kesintisiz dinlenme içeren telafi dinlenme günü kalmadı ({reference})",
+        "sundayReplacementRestUnplanned": "{date} Pazar günü çalışıldı: Doğrudan öncesinde veya sonrasında {hours} saat kesintisiz dinlenme içeren bir telafi dinlenme günü henüz planlanmadı",
+        "sundayReplacementUnplanned": "{date} Pazar günü çalışıldı: Henüz telafi dinlenme günü planlanmadı"
       },
       "warning": "{area}: yasal sınır risk altında",
       "warningApproaching": "{area}: yasal sınıra yaklaşıyor",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Çalışan öğrenci: 12 ayda 20 saatin üzerinde {used} / {limit} hafta",
         "lectureWeek": "Ders haftasında >20 sa çalışan öğrenci: Hafta içi gündüz {hours} sa çalışma (sınır {limit} sa)"
+      },
+      "workRestriction": {
+        "generic": "Bir çalışma kısıtlamasıyla çakışıyor",
+        "limit": "Bir çalışma kısıtlamasıyla çakışıyor: {limit}"
       }
     },
     "templates": {

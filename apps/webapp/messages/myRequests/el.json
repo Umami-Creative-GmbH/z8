@@ -96,6 +96,16 @@
         "untitledReceipt": "Απόδειξη χωρίς τίτλο",
         "untitledTrip": "Ταξίδι χωρίς τίτλο"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Αίτημα αλλαγής τραπεζικού λογαριασμού",
+        "childAddTitle": "Αίτημα προσθήκης τέκνου",
+        "childCorrectTitle": "Αίτημα διόρθωσης στοιχείων τέκνου",
+        "childRemoveTitle": "Αίτημα αφαίρεσης τέκνου",
+        "childSubtitle": "Παιδιά",
+        "healthInsuranceTitle": "Αίτημα αλλαγής ασφάλισης υγείας",
+        "homeAddressTitle": "Αίτημα αλλαγής διεύθυνσης κατοικίας",
+        "subtitle": "Από {date}"
+      },
       "timeCorrection": {
         "subtitle": "Διόρθωση εγγραφής χρόνου",
         "title": "Αίτημα διόρθωσης χρόνου"
@@ -108,6 +118,7 @@
       "complianceException": "Δεν ήταν δυνατή η φόρτωση των εξαιρέσεων συμμόρφωσης.",
       "earlierClaim": "Δεν ήταν δυνατή η φόρτωση των προηγούμενων αξιώσεων.",
       "expenseReport": "Δεν ήταν δυνατή η φόρτωση των αναφορών εξόδων.",
+      "personalDetails": "Δεν ήταν δυνατή η φόρτωση των αιτημάτων προσωπικών στοιχείων.",
       "timeCorrection": "Τα αιτήματα διόρθωσης χρόνου δεν ήταν δυνατό να φορτωθούν.",
       "title": "Ορισμένα αιτήματα δεν ήταν δυνατό να φορτωθούν."
     },
@@ -117,7 +128,8 @@
       "expired": "Έληξε",
       "inReview": "Υπό εξέταση",
       "rejected": "Απορρίφθηκε",
-      "returned": "Επεστράφη"
+      "returned": "Επεστράφη",
+      "withdrawn": "Αποσύρθηκε"
     },
     "summary": {
       "ariaLabel": "Σύνοψη αιτημάτων",
@@ -132,6 +144,7 @@
       "complianceException": "Εξαίρεση συμμόρφωσης",
       "earlierClaim": "Προηγούμενη αξίωση",
       "expenseReport": "Αναφορά εξόδων",
+      "personalDetails": "Προσωπικά στοιχεία",
       "timeCorrection": "Διόρθωση χρόνου"
     },
     "unavailableTitle": "Τα αιτήματα δεν είναι διαθέσιμα"
