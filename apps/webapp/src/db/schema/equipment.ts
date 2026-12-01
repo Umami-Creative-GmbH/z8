@@ -519,6 +519,129 @@ export const equipmentHandover = pgTable(
 	],
 );
 
+/**
+ * One equipment accessory handed out with an individually identified item (#2170, ADR 0016).
+ * It follows its assignment's return terms and settles with the same arithmetic as the
+ * assignment quantity, but never holds the item: an owed accessory keeps the assignment
+ * outstanding after the item itself is received. Personal history, deleted with the assignment.
+ */
+export const equipmentAssignmentAccessory = pgTable(
+	"equipment_assignment_accessory",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		assignmentId: uuid("assignment_id").notNull(),
+		/** Its place in the item's list at issue, so views keep that order. */
+		position: integer("position").notNull(),
+		/** The accessory's name as the item listed it at issue; later list edits never rewrite it. */
+		name: text("name").notNull(),
+		/** How many were handed over, as originally recorded. */
+		issuedQuantity: integer("issued_quantity").notNull(),
+		/** How many the settlement accounts for: the issued count unless a correction amended it. */
+		quantity: integer("quantity").notNull(),
+		receivedQuantity: integer("received_quantity").notNull().default(0),
+		lostQuantity: integer("lost_quantity").notNull().default(0),
+		waivedQuantity: integer("waived_quantity").notNull().default(0),
+		/** Physical receipts against a loss or return waiver of this accessory. */
+		exceptionReceivedQuantity: integer("exception_received_quantity").notNull().default(0),
+	},
+	(t) => [
+		unique("equipment_assignment_accessory_id_org_assignment_unique").on(
+			t.id,
+			t.organizationId,
+			t.assignmentId,
+		),
+		unique("equipment_assignment_accessory_position_unique").on(
+			t.organizationId,
+			t.assignmentId,
+			t.position,
+		),
+		foreignKey({
+			name: "equipment_assignment_accessory_assignment_org_fk",
+			columns: [t.assignmentId, t.organizationId],
+			foreignColumns: [equipmentAssignment.id, equipmentAssignment.organizationId],
+		}).onDelete("cascade"),
+		check(
+			"equipment_assignment_accessory_name_check",
+			sql`length(btrim(${t.name})) between 1 and 100`,
+		),
+		check(
+			"equipment_assignment_accessory_quantity_check",
+			sql`${t.issuedQuantity} > 0 and ${t.quantity} >= 0 and ${t.receivedQuantity} >= 0 and ${t.receivedQuantity} <= ${t.quantity}`,
+		),
+		// Mirrors settlementViolation (lib/organization/equipment/settlement.ts); the return terms live on the assignment.
+		check(
+			"equipment_assignment_accessory_settlement_check",
+			sql`${t.lostQuantity} >= 0 and ${t.waivedQuantity} >= 0 and ${t.exceptionReceivedQuantity} >= 0 and ${t.exceptionReceivedQuantity} <= ${t.receivedQuantity} and ${t.exceptionReceivedQuantity}::bigint <= ${t.lostQuantity}::bigint + ${t.waivedQuantity} and ${t.receivedQuantity}::bigint + ${t.lostQuantity} + ${t.waivedQuantity} - ${t.exceptionReceivedQuantity} <= ${t.quantity}`,
+		),
+	],
+);
+
+/**
+ * Accessories physically received back (#2170): with the item, linked to its receipt
+ * handover and sharing its date and condition, or later on their own. Personal history.
+ */
+export const equipmentAccessoryReceipt = pgTable(
+	"equipment_accessory_receipt",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		assignmentId: uuid("assignment_id").notNull(),
+		accessoryId: uuid("accessory_id").notNull(),
+		/** The item receipt these came back with, else null for a later accessory receipt. */
+		handoverId: uuid("handover_id"),
+		quantity: integer("quantity").notNull(),
+		actualDate: date("actual_date").notNull(),
+		condition: text("condition", {
+			enum: ["good", "worn", "damaged", "unknown"],
+		}).notNull(),
+		notes: text("notes"),
+		actorId: text("actor_id").references(() => user.id, {
+			onDelete: "set null",
+		}),
+		recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [
+		unique("equipment_accessory_receipt_id_org_assignment_unique").on(
+			t.id,
+			t.organizationId,
+			t.assignmentId,
+		),
+		foreignKey({
+			name: "equipment_accessory_receipt_accessory_fk",
+			columns: [t.accessoryId, t.organizationId, t.assignmentId],
+			foreignColumns: [
+				equipmentAssignmentAccessory.id,
+				equipmentAssignmentAccessory.organizationId,
+				equipmentAssignmentAccessory.assignmentId,
+			],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "equipment_accessory_receipt_handover_fk",
+			columns: [t.handoverId, t.organizationId, t.assignmentId],
+			foreignColumns: [
+				equipmentHandover.id,
+				equipmentHandover.organizationId,
+				equipmentHandover.assignmentId,
+			],
+		}).onDelete("cascade"),
+		index("equipment_accessory_receipt_assignment_idx").on(t.organizationId, t.assignmentId),
+		check("equipment_accessory_receipt_quantity_positive", sql`${t.quantity} > 0`),
+		check(
+			"equipment_accessory_receipt_condition_check",
+			sql`${t.condition} in ('good', 'worn', 'damaged', 'unknown')`,
+		),
+		check(
+			"equipment_accessory_receipt_notes_check",
+			sql`${t.notes} is null or length(${t.notes}) <= 4000`,
+		),
+	],
+);
+
 /** Actor-bound replay stores no handover free text. */
 export const equipmentCommand = pgTable(
 	"equipment_command",

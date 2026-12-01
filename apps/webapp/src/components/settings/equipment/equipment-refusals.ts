@@ -154,6 +154,10 @@ export const EQUIPMENT_REFUSALS = {
 		"settings.equipment.handover.chronology",
 		"The dates conflict with the item’s handover history. Check the actual dates.",
 	],
+	accessory_mismatch: [
+		"settings.equipment.handover.accessoryMismatch",
+		"The item’s accessory list changed. Reload and check the accessories again.",
+	],
 	stale_revision: [
 		"settings.equipment.handover.stale",
 		"This record changed. Reload equipment and review it before submitting again.",

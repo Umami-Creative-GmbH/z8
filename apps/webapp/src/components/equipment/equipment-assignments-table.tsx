@@ -8,6 +8,7 @@ import {
 	IconDots,
 	IconEye,
 	IconPackageImport,
+	IconPlugConnected,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui/table";
 import type { EquipmentAssignmentView } from "@/lib/organization/equipment/contracts";
 import { useRouter } from "@/navigation";
+import { OwedAccessoriesText } from "./equipment-assignment-accessories";
 import type { AssignmentSort, AssignmentSortColumn } from "./equipment-list";
 import { assignmentHref } from "./equipment-list-state";
 import {
@@ -39,7 +41,7 @@ import {
 	ItemIdentity,
 } from "./equipment-status";
 
-export type AssignmentRowAction = "receipt" | "transfer" | "closure";
+export type AssignmentRowAction = "receipt" | "accessory_receipt" | "transfer" | "closure";
 
 /** A column header that sorts the list; the same column again flips the direction. */
 function SortableHead({
@@ -152,6 +154,7 @@ export function EquipmentAssignmentsTable({
 					const transferable = canTransfer(assignment);
 					const hasCommands =
 						assignment.canReceive ||
+						assignment.canReceiveAccessories ||
 						transferable ||
 						assignment.canCloseException;
 					return (
@@ -179,6 +182,10 @@ export function EquipmentAssignmentsTable({
 								<span className="text-muted-foreground">
 									/ {assignment.quantity.toLocaleString(locale)}
 								</span>
+								<OwedAccessoriesText
+									assignment={assignment}
+									className="block text-xs text-muted-foreground"
+								/>
 							</TableCell>
 							<TableCell>
 								<DeadlineText assignment={assignment} today={today} />
@@ -219,6 +226,14 @@ export function EquipmentAssignmentsTable({
 													"settings.equipment.handover.receive",
 													"Record receipt",
 												)}
+											</DropdownMenuItem>
+										) : null}
+										{assignment.canReceiveAccessories ? (
+											<DropdownMenuItem
+												onClick={() => onAction("accessory_receipt", assignment.id)}
+											>
+												<IconPlugConnected aria-hidden="true" />
+												{t("settings.equipment.accessories.receiveTitle", "Receive accessories")}
 											</DropdownMenuItem>
 										) : null}
 										{transferable ? (

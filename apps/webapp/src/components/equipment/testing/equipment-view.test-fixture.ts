@@ -123,6 +123,7 @@ export const view: EquipmentView = {
 			identifier: "L-01",
 			defaultReturnRequired: false,
 			revision: 3,
+			accessories: [],
 		},
 	],
 	assignments: [],
@@ -142,6 +143,9 @@ export const issue: EquipmentHandoverView = {
 
 /** An identified laptop held by Alex, overdue since November 4. */
 export const heldAssignment: EquipmentAssignmentView = {
+	accessories: [],
+	accessoryReceipts: [],
+	canReceiveAccessories: false,
 	lostQuantity: 0,
 	waivedQuantity: 0,
 	recoveredQuantity: 0,

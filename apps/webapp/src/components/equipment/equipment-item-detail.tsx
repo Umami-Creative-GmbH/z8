@@ -27,6 +27,7 @@ import type {
 } from "@/lib/organization/equipment/contracts";
 import { Link, useRouter } from "@/navigation";
 import { EquipmentAccessoryList, EquipmentItemAccessoriesPanel } from "./equipment-accessories";
+import { AccessoryLines, AssignmentAccessories, OwedAccessoriesText } from "./equipment-assignment-accessories";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
@@ -135,9 +136,11 @@ function ItemAccessories({
 function CurrentHolder({
 	item,
 	assignment,
+	timezone,
 }: {
 	item: EquipmentReadinessItemView;
 	assignment: EquipmentAssignmentView | undefined;
+	timezone: string;
 }) {
 	const { t } = useTranslate();
 	const title = t("settings.equipment.item.holder", "Current holder");
@@ -166,6 +169,7 @@ function CurrentHolder({
 							{t("settings.equipment.item.openAssignment", "Open assignment")}
 							<IconChevronRight className="size-4" aria-hidden="true" />
 						</Link>
+						<AssignmentAccessories assignment={assignment} timezone={timezone} />
 						{assignment.handoutId ? (
 							<div>
 								<PrintHandoutButton
@@ -250,9 +254,22 @@ function EarlierAssignments({
 									<span className="text-muted-foreground tabular-nums">
 										{dated(assignment.issue.actualDate)} – {dated(assignment.receipt?.actualDate)}
 									</span>
+									<OwedAccessoriesText assignment={assignment} className="text-muted-foreground" />
 								</span>
 								<AssignmentStatusBadge assignment={assignment} />
 							</Link>
+							{assignment.accessories.length ? (
+								<div className="px-6 pb-4">
+									<AccessoryLines
+										accessories={assignment.accessories}
+										label={t(
+											"settings.equipment.item.accessoriesWith",
+											"Accessories with {holder}",
+											{ holder: assignment.holderName },
+										)}
+									/>
+								</div>
+							) : null}
 						</li>
 					))}
 				</ul>
@@ -413,7 +430,7 @@ export function EquipmentItemDetail({
 					<EarlierAssignments item={item} assignments={earlier} timezone={data.timezone} />
 				</div>
 				<div className="flex min-w-0 flex-col gap-4">
-					<CurrentHolder item={item} assignment={current} />
+					<CurrentHolder item={item} assignment={current} timezone={data.timezone} />
 					{hasCustodyWork(item) ? (
 						<Card className="gap-4">
 							<CardContent className="space-y-3">

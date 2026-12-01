@@ -32,6 +32,13 @@ import {
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import {
+	prepareAccessoryReceipt,
+	readAssignmentAccessories,
+	recordAccessoryReceipt,
+	recordIssuedAccessories,
+	resolveIssuedAccessories,
+} from "./accessory-handovers";
+import {
 	authorizeCustodyConfirmation,
 	receiptProposer,
 	receiveAnonymousCustody,
@@ -77,6 +84,7 @@ import {
 	exceptionRecovery,
 	isFullyReceived,
 	outstandingQuantity,
+	owesReturn,
 	receivableQuantity,
 	recoverableQuantity,
 	settlementColumns,
@@ -353,23 +361,11 @@ export async function applyEquipmentChange(
 							? await correctEquipment(tx, actor, change, today, now, timezone)
 							: change.kind === "close_return"
 								? await closeEquipmentReturn(tx, actor, change, now)
-								: change.kind === "transfer_equipment"
-									? await transferEquipment(
-											tx,
-											actor,
-											change,
-											target,
-											today,
-											now,
-										)
-									: await performHandover(
-											tx,
-											actor,
-											change,
-											target,
-											today,
-											now,
-										);
+								: change.kind === "receive_accessories"
+									? await receiveOwedAccessories(tx, actor, change, today, now)
+									: change.kind === "transfer_equipment"
+										? await transferEquipment(tx, actor, change, target, today, now)
+										: await performHandover(tx, actor, change, target, today, now);
 			if (!outcome.ok) return outcome;
 			await tx.insert(equipmentCommand).values({
 				organizationId: actor.organizationId,
@@ -461,6 +457,78 @@ async function closeEquipmentReturn(
 		.where(assignmentScope(actor.organizationId, assignment.id));
 	const outcome = { ok: true, id: assignment.id, revision } as const;
 	return outcome;
+}
+
+/**
+ * Owed accessories received on their own (#2170, ADR 0016), usually after the item came
+ * back without them. Same rules as an item receipt: no self-receipt, current revision,
+ * a date neither in the future nor before the issue, at most what each line can receive.
+ */
+async function receiveOwedAccessories(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	change: Extract<EquipmentChange, { kind: "receive_accessories" }>,
+	today: Temporal.PlainDate,
+	now: Temporal.Instant,
+): Promise<EquipmentOutcome> {
+	const [assignment] = await tx
+		.select()
+		.from(equipmentAssignment)
+		.where(assignmentScope(actor.organizationId, change.assignmentId));
+	if (!assignment) return { ok: false, reason: "not_found" };
+	const [holder] = await tx
+		.select({ userId: employee.userId })
+		.from(employee)
+		.where(
+			and(
+				eq(employee.organizationId, actor.organizationId),
+				eq(employee.id, assignment.employeeId ?? "00000000-0000-0000-0000-000000000000"),
+			),
+		);
+	if (holder?.userId === actor.userId) return { ok: false, reason: "self_receipt" };
+	if (assignment.revision !== change.expectedRevision)
+		return { ok: false, reason: "stale_revision" };
+	const actualDate = parsePlainDate(change.actualDate);
+	if (Temporal.PlainDate.compare(actualDate, today) > 0)
+		return { ok: false, reason: "future_date" };
+	const [originalIssue] = await tx
+		.select()
+		.from(equipmentHandover)
+		.where(
+			and(
+				eq(equipmentHandover.organizationId, actor.organizationId),
+				eq(equipmentHandover.assignmentId, assignment.id),
+				eq(equipmentHandover.kind, "issue"),
+			),
+		);
+	const issue = originalIssue ? effectiveHandover(originalIssue) : undefined;
+	if (
+		!issue ||
+		(issue.actualDate !== null &&
+			Temporal.PlainDate.compare(actualDate, parsePlainDate(issue.actualDate)) < 0)
+	)
+		return { ok: false, reason: "conflicting_history" };
+	const accessories = await prepareAccessoryReceipt(
+		tx,
+		actor.organizationId,
+		assignment,
+		change.accessories,
+	);
+	if (!accessories.ok) return accessories;
+	await recordAccessoryReceipt(tx, actor.organizationId, assignment.id, accessories, {
+		handoverId: null,
+		actualDate: change.actualDate,
+		condition: change.condition,
+		notes: change.notes || null,
+		actorId: actor.userId,
+		recordedAt: now,
+	});
+	const revision = assignment.revision + 1;
+	await tx
+		.update(equipmentAssignment)
+		.set({ revision })
+		.where(assignmentScope(actor.organizationId, assignment.id));
+	return { ok: true, id: assignment.id, revision };
 }
 
 class TransferRefusal extends Error {
@@ -797,11 +865,24 @@ async function performHandover(
 			))
 		)
 			return { ok: false, reason: "forbidden" };
+		// Accessories go out with individually identified items only, from the item's list (ADR 0016).
+		const handedOver =
+			change.kind === "issue_individual" || change.kind === "register_and_issue_individual"
+				? change.accessories
+				: undefined;
+		if (item && handedOver && !resolveIssuedAccessories(item.accessories, handedOver).ok)
+			return { ok: false, reason: "accessory_mismatch" };
 		const prepared = await prepareEquipmentTypeForIssuance(tx, {
 			organizationId: actor.organizationId,
 			typeId,
 		});
 		if (!prepared.ok) return prepared;
+		const accessories = resolveIssuedAccessories(
+			item ? item.accessories : registration ? prepared.accessoryDefaults : [],
+			handedOver,
+		);
+		// Preparing the type may already have written; roll back rather than return.
+		if (!accessories.ok) throw new TransferRefusal(accessories);
 		if (registration) {
 			[item] = await tx
 				.insert(equipmentItem)
@@ -869,6 +950,7 @@ async function performHandover(
 			actorId: actor.userId,
 			recordedAt,
 		});
+		await recordIssuedAccessories(tx, actor.organizationId, assignment.id, accessories.lines);
 		if (item)
 			await tx
 				.update(equipmentItem)
@@ -979,17 +1061,36 @@ async function performHandover(
 			: [];
 		if (assignment.itemId && !item?.inCustody)
 			return { ok: false, reason: "item_unavailable" };
-		await tx.insert(equipmentHandover).values({
-			organizationId: actor.organizationId,
-			assignmentId: assignment.id,
-			kind: "receipt",
-			exceptionId: exception?.id ?? null,
-			quantity,
+		// Accessories received with the item; any not named stay owed (ADR 0016).
+		const accessories = await prepareAccessoryReceipt(
+			tx,
+			actor.organizationId,
+			assignment,
+			change.kind === "receive_individual" ? (change.accessories ?? []) : [],
+		);
+		if (!accessories.ok) return accessories;
+		const [receipt] = await tx
+			.insert(equipmentHandover)
+			.values({
+				organizationId: actor.organizationId,
+				assignmentId: assignment.id,
+				kind: "receipt",
+				exceptionId: exception?.id ?? null,
+				quantity,
+				actualDate: change.actualDate,
+				condition: change.condition,
+				notes: change.notes || null,
+				actorId: actor.userId,
+				recordedAt,
+			})
+			.returning({ id: equipmentHandover.id });
+		await recordAccessoryReceipt(tx, actor.organizationId, assignment.id, accessories, {
+			handoverId: receipt.id,
 			actualDate: change.actualDate,
 			condition: change.condition,
 			notes: change.notes || null,
 			actorId: actor.userId,
-			recordedAt,
+			recordedAt: now,
 		});
 		if (exception && settled.recovery)
 			await tx
@@ -1496,6 +1597,11 @@ export async function readEquipment(
 					employeeMap,
 				)
 			: new Map<string, NonNullable<EquipmentAssignmentView["transfers"]>>();
+		const accessoryRecords = await readAssignmentAccessories(
+			tx,
+			actor.organizationId,
+			rows.map((r) => r.assignment),
+		);
 		const filters = scope.kind === "overview" ? scope.filters : {};
 		const assignments: EquipmentAssignmentView[] = [];
 		for (const { assignment, item, type } of rows) {
@@ -1506,7 +1612,12 @@ export async function readEquipment(
 			// Exception closure settles the obligation without pretending physical receipt.
 			const settlement = assignmentSettlement(assignment);
 			const outstandingReturn = outstandingQuantity(settlement);
-			const outstanding = outstandingReturn > 0;
+			const accessoryLines = accessoryRecords.lines.get(assignment.id) ?? [];
+			// Owed accessories keep the assignment outstanding after the item is back (ADR 0016).
+			const outstanding = owesReturn(
+				settlement,
+				accessoryLines.map((line) => line.settlement),
+			);
 			const receivable = receivableQuantity(settlement);
 			const effectiveDeadline = effectiveEquipmentDeadline(
 				assignment.explicitDeadline,
@@ -1638,10 +1749,17 @@ export async function readEquipment(
 							staffView && holder.userId !== actor.userId && recoverable > 0,
 					};
 				}),
+				accessories: accessoryLines.map((line) => line.view),
+				accessoryReceipts: accessoryRecords.receipts.get(assignment.id) ?? [],
+				canReceiveAccessories:
+					staffView &&
+					holder.userId !== actor.userId &&
+					accessoryLines.some((line) => line.view.receivableQuantity > 0),
+				// Closing covers the item or quantity, not accessories.
 				canCloseException:
 					staffView &&
 					access.canAdminister &&
-					outstanding &&
+					outstandingReturn > 0 &&
 					holder.userId !== actor.userId,
 				id: assignment.id,
 				itemId: item?.id ?? null,
@@ -1710,6 +1828,7 @@ export async function readEquipment(
 							typeName: equipmentType.name,
 							defaultReturnRequired: equipmentType.defaultReturnRequired,
 							revision: equipmentItem.revision,
+							accessories: equipmentItem.accessories,
 						})
 						.from(equipmentItem)
 						.innerJoin(
@@ -1862,6 +1981,7 @@ export async function readEquipment(
 								id: equipmentType.id,
 								name: equipmentType.name,
 								defaultReturnRequired: equipmentType.defaultReturnRequired,
+								accessories: equipmentType.accessoryDefaults,
 							})
 							.from(equipmentType)
 							.where(

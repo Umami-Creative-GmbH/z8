@@ -220,11 +220,37 @@ const transferEvidence = {
 	condition: equipmentConditionSchema,
 	notes: z.string().trim().max(4000).optional(),
 };
-export const equipmentQuantitySchema = z
-	.number()
-	.int()
-	.positive()
-	.max(2147483647);
+export const equipmentQuantitySchema = z.number().int().positive().max(2147483647);
+/**
+ * The accessories actually handed over with an individually identified item
+ * (#2170, ADR 0016): names from the item's list, ignoring case, each at most its
+ * listed quantity. Accessories left unticked are simply absent.
+ */
+const issuedAccessoriesSchema = z
+	.array(
+		z.strictObject({
+			name: z.string().trim().min(1).max(EQUIPMENT_ACCESSORY_LIMITS.name),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.name.toLowerCase())).size === lines.length,
+		"Accessory names must be unique.",
+	);
+/** Accessory lines of an assignment physically received back, each at most its receivable quantity. */
+const receivedAccessoriesSchema = z
+	.array(
+		z.strictObject({
+			accessoryId: z.uuid(),
+			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+	.refine(
+		(lines) => new Set(lines.map((line) => line.accessoryId)).size === lines.length,
+		"Each accessory can be received once per receipt.",
+	);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("propose_custody_receipt"),
@@ -362,6 +388,8 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable().optional(),
+		/** Accessories handed over, from the type's defaults the new item starts with. */
+		accessories: issuedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("clear_item"),
@@ -403,11 +431,22 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable().optional(),
+		/** Accessories handed over with the item, from its own list. */
+		accessories: issuedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("receive_individual"),
 		...handoverFields,
 		assignmentId: z.uuid(),
+		/** Accessories received back with the item; any not named stay owed. */
+		accessories: receivedAccessoriesSchema.optional(),
+	}),
+	/** Owed accessories received after their item (#2170), under the item receipt rules. */
+	z.strictObject({
+		kind: z.literal("receive_accessories"),
+		...handoverFields,
+		assignmentId: z.uuid(),
+		accessories: receivedAccessoriesSchema.min(1),
 	}),
 ]);
 export type EquipmentChange = z.infer<typeof equipmentChangeSchema>;
@@ -432,7 +471,9 @@ export type EquipmentRefusal =
 	| "quantity_required"
 	| "excess_quantity"
 	| "future_date"
-	| "conflicting_history";
+	| "conflicting_history"
+	/** Accessories handed out that the item's list does not hold, or more than it lists (#2170). */
+	| "accessory_mismatch";
 export type EquipmentOutcome =
 	| { ok: true; id: string; revision: number }
 	| { ok: false; reason: EquipmentRefusal };
@@ -469,7 +510,42 @@ export interface EquipmentExceptionView {
 	recordedAt: string;
 	canReceive: boolean;
 }
+/** One accessory handed out with an assignment's item (#2170, ADR 0016), and how it is settled. */
+export interface EquipmentAssignmentAccessoryView {
+	id: string;
+	name: string;
+	/** How many were handed over. */
+	issuedQuantity: number;
+	/** Physically received back, recoveries included. */
+	receivedQuantity: number;
+	lostQuantity: number;
+	waivedQuantity: number;
+	/** Still owed: always zero when issued to keep. */
+	outstandingQuantity: number;
+	/** The most a receipt may take now. */
+	receivableQuantity: number;
+}
+/** Accessories received back, with their item or later on their own. */
+export interface EquipmentAccessoryReceiptView {
+	id: string;
+	accessoryId: string;
+	name: string;
+	quantity: number;
+	/** The item receipt they came back with, else null. */
+	handoverId: string | null;
+	actualDate: string;
+	condition: EquipmentCondition;
+	notes: string | null;
+	actorId: string | null;
+	actorName: string | null;
+	recordedAt: string;
+}
 export interface EquipmentAssignmentView extends DisplayPhoto {
+	/** Accessories handed out with the item, in list order; always empty for quantity equipment. */
+	accessories: EquipmentAssignmentAccessoryView[];
+	accessoryReceipts: EquipmentAccessoryReceiptView[];
+	/** Staff may receive owed accessories on their own: the item is back and something is still receivable. */
+	canReceiveAccessories: boolean;
 	retention?: EquipmentRetentionView;
 	caseHolds?: {
 		id: string;
@@ -618,6 +694,8 @@ export interface EquipmentView {
 		id: string;
 		name: string;
 		defaultReturnRequired: boolean;
+		/** The defaults a new item starts with, offered as its handout checklist. */
+		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
 	policyConfigured: boolean;
 	timezone: string;
@@ -636,6 +714,8 @@ export interface EquipmentView {
 		typeName: string;
 		defaultReturnRequired: boolean;
 		revision: number;
+		/** The item's own accessory list, offered unticked as its handout checklist. */
+		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
 	employees: (EquipmentPickerPerson & {
 		former: boolean;

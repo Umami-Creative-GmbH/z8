@@ -33,6 +33,15 @@ import {
 	equipmentConditionSchema,
 } from "@/lib/organization/equipment/contracts";
 import { useRouter } from "@/navigation";
+import {
+	accessoryChecklistError,
+	checkedAccessories,
+	firstError,
+	IssueAccessoryChecklist,
+	issueAccessoryDrafts,
+	ReceiptAccessoryChecklist,
+	receiptAccessoryDrafts,
+} from "./equipment-accessory-checklist";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
 import {
@@ -321,6 +330,8 @@ function useIssueEquipmentForm({
 			employeeId: employeeId ?? "",
 			returnRequired: preselected?.defaultReturnRequired ?? true,
 			explicitDeadline: "",
+			/** The chosen item's (or new item's type's) accessories, unticked (ADR 0016). */
+			accessories: issueAccessoryDrafts(preselected?.accessories ?? []),
 		},
 		onSubmitInvalid: () =>
 			element.current
@@ -345,6 +356,11 @@ function useIssueEquipmentForm({
 						? value.explicitDeadline
 						: null,
 			};
+			const ticked = checkedAccessories(value.accessories).map(({ key, quantity }) => ({
+				name: key,
+				quantity,
+			}));
+			const accessories = ticked.length ? { accessories: ticked } : {};
 			if (mode === "historical") {
 				const evidence = {
 					...common,
@@ -395,6 +411,7 @@ function useIssueEquipmentForm({
 					identifier: value.identifier,
 					serialNumber: value.serialNumber,
 					expectedRevision: 0 as const,
+					...accessories,
 				};
 				const saved = await submit({ ...payload, requestId: identity(payload) });
 				if (saved) onRegistered?.(saved.id);
@@ -413,6 +430,7 @@ function useIssueEquipmentForm({
 					kind: "issue_individual" as const,
 					itemId: item.id,
 					expectedRevision: item.revision,
+					...accessories,
 				};
 				await submit({ ...payload, requestId: identity(payload) });
 			}
@@ -523,6 +541,21 @@ function EquipmentIssueForm({
 					) : null
 				}
 			</form.Subscribe>
+			{mode === "new" ? (
+				<form.Field
+					name="accessories"
+					validators={{ onSubmit: ({ value }) => accessoryChecklistError(value, t) }}
+				>
+					{(field) => (
+						<IssueAccessoryChecklist
+							drafts={field.state.value}
+							onChange={field.handleChange}
+							disabled={pending}
+							error={firstError(field.state.meta.errors)}
+						/>
+					)}
+				</form.Field>
+			) : null}
 			<ReturnAgreementFields form={form} pending={pending} />
 			<form.Field name="notes">
 				{(field) => <NotesField field={field} pending={pending} t={t} />}
@@ -589,6 +622,10 @@ function RegistrationFields({
 										);
 										form.setFieldValue("explicitDeadline", "");
 									}
+									form.setFieldValue(
+										"accessories",
+										issueAccessoryDrafts(type?.accessories ?? []),
+									);
 								}}
 							>
 								<option value="">
@@ -800,18 +837,27 @@ export function ReceiveEquipmentForm({
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
 	const form = useForm({
-		defaultValues: { ...handoverDefaults, quantity: "1" },
+		defaultValues: {
+			...handoverDefaults,
+			quantity: "1",
+			/** Accessories still to come back with the item, unticked (ADR 0016). */
+			accessories: receiptAccessoryDrafts(assignment),
+		},
 		onSubmitInvalid: () =>
 			element.current
 				?.querySelector<HTMLElement>('[aria-invalid="true"]')
 				?.focus(),
 		onSubmit: async ({ value }) => {
-			const { quantity, ...handover } = value;
+			const { quantity, accessories, ...handover } = value;
 			const common = {
 				assignmentId: assignment.id,
 				expectedRevision: assignment.revision,
 				...handover,
 			};
+			const received = checkedAccessories(accessories).map((line) => ({
+				accessoryId: line.key,
+				quantity: line.quantity,
+			}));
 			const payload =
 				assignment.trackingMode === "quantity"
 					? {
@@ -819,7 +865,11 @@ export function ReceiveEquipmentForm({
 							kind: "receive_quantity" as const,
 							quantity: Number(quantity),
 						}
-					: { ...common, kind: "receive_individual" as const };
+					: {
+							...common,
+							kind: "receive_individual" as const,
+							...(received.length ? { accessories: received } : {}),
+						};
 			await submit({ ...payload, requestId: identity(payload) });
 		},
 	});
@@ -898,6 +948,33 @@ export function ReceiveEquipmentForm({
 					)}
 				</form.Field>
 			</div>
+			<form.Field
+				name="accessories"
+				validators={{ onSubmit: ({ value }) => accessoryChecklistError(value, t) }}
+			>
+				{(field) => (
+					<ReceiptAccessoryChecklist
+						drafts={field.state.value}
+						onChange={field.handleChange}
+						disabled={pending}
+						error={firstError(field.state.meta.errors)}
+						returnRequired={assignment.returnRequired}
+						help={
+							assignment.returnRequired
+								? t(
+										"settings.equipment.accessories.receiptHelp",
+										"Tick what came back with the item. The item is received either way; any accessory still to come back that you leave unticked stays owed by {holder}.",
+										{ holder: assignment.holderName },
+									)
+								: t(
+										"settings.equipment.accessories.receiptKeepHelp",
+										"Issued to keep: tick what came back with the item. Any accessory still to come back that you leave unticked stays with {holder}.",
+										{ holder: assignment.holderName },
+									)
+						}
+					/>
+				)}
+			</form.Field>
 			<form.Field name="notes">
 				{(field) => <NotesField field={field} pending={pending} t={t} />}
 			</form.Field>
@@ -970,6 +1047,29 @@ function EquipmentChoiceFields({
 										);
 										form.setFieldValue("explicitDeadline", "");
 									}
+									// A new choice starts from its own list, unticked; quantity equipment has none.
+									// Back to registration, the still-selected type's defaults apply again.
+									const registering =
+										e.target.value === "new"
+											? data.registrationTypes.find(
+													(type) => type.id === form.getFieldValue("typeId"),
+												)
+											: undefined;
+									// Return terms follow the current choice: back to registration, the type's default.
+									if (registering) {
+										form.setFieldValue("returnRequired", registering.defaultReturnRequired);
+										form.setFieldValue("explicitDeadline", "");
+									}
+									form.setFieldValue(
+										"accessories",
+										issueAccessoryDrafts(
+											registering
+												? registering.accessories
+												: selected && "accessories" in selected
+													? selected.accessories
+													: [],
+										),
+									);
 								}}
 							>
 								<option value="">
