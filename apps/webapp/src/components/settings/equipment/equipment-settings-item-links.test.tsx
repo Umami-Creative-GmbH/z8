@@ -19,6 +19,7 @@ vi.mock("@/navigation", () => ({
 	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
 vi.mock("@tolgee/react", async () => {
 	const { translate } = await import("@/components/equipment/testing/equipment-view.test-fixture");
 	return { useTranslate: () => ({ t: translate }) };

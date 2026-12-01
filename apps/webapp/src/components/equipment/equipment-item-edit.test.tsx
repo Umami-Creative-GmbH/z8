@@ -2,7 +2,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
-import { EquipmentItemEditPanel } from "./equipment-item-edit";
+import { type EditableEquipmentItem, EquipmentItemEditPanel } from "./equipment-item-edit";
 
 const api = vi.hoisted(() => ({
 	update: vi.fn(),
@@ -47,7 +47,7 @@ const item = {
 	revision: 3,
 };
 
-function renderPanel(current: Partial<typeof item> = {}, types = [laptop, phone]) {
+function renderPanel(current: Partial<EditableEquipmentItem> = {}, types = [laptop, phone]) {
 	const onSaved = vi.fn(async () => {});
 	const onOpenChange = vi.fn();
 	render(

@@ -237,7 +237,7 @@ describe("renderEquipmentHandoutPdf", () => {
 		if (typeStart === undefined || identifierStart === undefined)
 			throw new Error("Missing Type or Identifier heading");
 		const usableUntilRuns = runs.filter(
-			(run) => run.text.includes("Usable") || run.text.includes("2027") && run.x < identifierStart,
+			(run) => run.text.includes("Usable") || (run.text.includes("2027") && run.x < identifierStart),
 		);
 		expect(usableUntilRuns.length).toBeGreaterThan(0);
 		for (const run of usableUntilRuns) {
