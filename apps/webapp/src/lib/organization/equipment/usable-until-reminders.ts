@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, between, eq, isNotNull, isNull, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { member, organization, user } from "@/db/auth-schema";
 import { employee, notificationPreference } from "@/db/schema";
@@ -75,6 +75,7 @@ async function readUsableUntilOccasion(
 				id: equipmentAssignment.id,
 				employeeId: equipmentAssignment.employeeId,
 			},
+			holderUserId: employee.userId,
 		})
 		.from(equipmentItem)
 		.innerJoin(organization, eq(organization.id, equipmentItem.organizationId))
@@ -86,6 +87,7 @@ async function readUsableUntilOccasion(
 			),
 		)
 		.leftJoin(equipmentAssignment, openItemAssignment)
+		.leftJoin(employee, assignmentHolder)
 		.where(
 			and(
 				eq(equipmentItem.organizationId, organizationId),
@@ -108,10 +110,12 @@ async function readUsableUntilOccasion(
 	const occasion: EquipmentUsableUntilOccasion | null =
 		daysUntil === 30 ? "30_days_before" : daysUntil === 0 ? "on_date" : null;
 	if (!occasion) return null;
-	const activeAssignmentId =
+	const activeAssignment =
 		row.item.inCustody && row.activeAssignment?.employeeId
-			? row.activeAssignment.id
+			? row.activeAssignment
 			: null;
+	const activeAssignmentId = activeAssignment?.id ?? null;
+	const holderUserId = activeAssignment ? (row.holderUserId ?? null) : null;
 	return {
 		item: row.item,
 		typeName: row.typeName,
@@ -119,6 +123,7 @@ async function readUsableUntilOccasion(
 		usableUntilDate: row.item.usableUntilDate,
 		occasion,
 		activeAssignmentId,
+		holderUserId,
 	};
 }
 type UsableUntilOccasion = NonNullable<
@@ -137,6 +142,7 @@ async function usableUntilStaffRecipients(
 	tx: EquipmentTransaction,
 	organizationId: string,
 	activeAssignmentId: string | null,
+	holderUserId: string | null,
 	now: Instant,
 ) {
 	const candidates = await tx
@@ -153,6 +159,8 @@ async function usableUntilStaffRecipients(
 	const administrators: string[] = [];
 	for (const candidate of candidates) {
 		if (isReservedEmail(candidate.email)) continue;
+		// Never notify the current holder, even if they also hold officer or admin authority.
+		if (holderUserId && candidate.userId === holderUserId) continue;
 		const access = await equipmentWorkerAccess(
 			tx,
 			{ organizationId, userId: candidate.userId },
@@ -212,6 +220,7 @@ async function usableUntilRecipientAllowed(
 			tx,
 			occasion.item.organizationId,
 			occasion.activeAssignmentId,
+			occasion.holderUserId,
 			now,
 		)
 	).includes(recipientUserId);
@@ -347,7 +356,26 @@ async function prepareUsableUntil(
 	return usableUntilReminderParams(current, delivery.recipientUserId);
 }
 
-export function listEquipmentUsableUntilReminderCandidates() {
+export function listEquipmentUsableUntilReminderCandidates(now?: Instant) {
+	// Any IANA timezone's local date is within +/- 1 calendar day of UTC, so a
+	// 3-day window around UTC today and UTC today + 30 never misses an occasion.
+	const dateWindow = now
+		? (() => {
+				const utcToday = now.toZonedDateTimeISO("UTC").toPlainDate();
+				return or(
+					between(
+						equipmentItem.usableUntilDate,
+						utcToday.subtract({ days: 1 }).toString(),
+						utcToday.add({ days: 1 }).toString(),
+					),
+					between(
+						equipmentItem.usableUntilDate,
+						utcToday.add({ days: 29 }).toString(),
+						utcToday.add({ days: 31 }).toString(),
+					),
+				);
+			})()
+		: undefined;
 	return db
 		.select({
 			id: equipmentItem.id,
@@ -364,6 +392,7 @@ export function listEquipmentUsableUntilReminderCandidates() {
 				isNull(equipmentItem.archivedAt),
 				ne(equipmentItem.status, "retired"),
 				isNotNull(equipmentItem.usableUntilDate),
+				...(dateWindow ? [dateWindow] : []),
 			),
 		);
 }
@@ -374,7 +403,9 @@ export function listEquipmentUsableUntilReminderCandidates() {
  * durable per-(item, usable_until_date, timezone, occasion, recipient, channel) dedup.
  */
 export async function runEquipmentUsableUntilReminders(clock: Clock) {
-	const items = await listEquipmentUsableUntilReminderCandidates();
+	const items = await listEquipmentUsableUntilReminderCandidates(
+		clock.nowInstant(),
+	);
 	const result = { inAppCreated: 0, externalSent: 0, externalFailed: 0 };
 	for (const item of items) {
 		const { organizationId } = item;
@@ -396,6 +427,7 @@ export async function runEquipmentUsableUntilReminders(clock: Clock) {
 				tx,
 				organizationId,
 				occasion.activeAssignmentId,
+				occasion.holderUserId,
 				now,
 			);
 		});

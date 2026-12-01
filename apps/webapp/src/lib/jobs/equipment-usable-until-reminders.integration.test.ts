@@ -567,3 +567,80 @@ it("honors per-channel preferences, recipient language, channel availability, am
 	).toHaveLength(1);
 	expect(harness.mail).toHaveBeenCalledTimes(2);
 });
+
+it("excludes the current holder even when they are the sole covering officer or an administrator, falling back to another administrator and obsoleting pending holder deliveries", async () => {
+	// Case 1: holder is the sole covering officer -> excluded from officers, falls back to accessible owner.
+	const officerHolder = await fixture.seedEmployee();
+	await grant(officerHolder.employeeId, {
+		scope: "selected",
+		employeeIds: [officerHolder.employeeId],
+		teamIds: [],
+	});
+	const officerHeldItem = await registerItem("HLM-OFF-HOLD", "2026-04-28");
+	await issueItem(officerHeldItem.id, officerHolder.employeeId);
+	// Seed a pending delivery for the holder to confirm the locked recheck obsoletes it.
+	await fixture.pool.query(
+		`insert into equipment_usable_until_reminder_delivery(organization_id,item_id,usable_until_date,timezone,occasion,recipient_user_id,channel,created_at)
+		values($1,$2,'2026-04-28','Europe/Berlin','30_days_before',$3,'in_app','2026-03-29T00:00:00Z')`,
+		[fixture.organizationId, officerHeldItem.id, officerHolder.userId],
+	);
+
+	// Case 2: holder is an administrator (owner) with no covering officer -> excluded from fallback; another admin receives it.
+	const otherAdmin = await fixture.seedEmployee({ role: "admin" });
+	const ownerHeldItem = await registerItem("HLM-ADM-HOLD", "2026-04-28");
+	await issueItem(ownerHeldItem.id, fixture.ownerEmployeeId);
+	await fixture.pool.query(
+		`insert into equipment_usable_until_reminder_delivery(organization_id,item_id,usable_until_date,timezone,occasion,recipient_user_id,channel,created_at)
+		values($1,$2,'2026-04-28','Europe/Berlin','30_days_before',$3,'email','2026-03-29T00:00:00Z')`,
+		[fixture.organizationId, ownerHeldItem.id, fixture.ownerUserId],
+	);
+
+	harness.now = "2026-03-29T12:00:00Z";
+	await runEquipmentRemindersJob();
+
+	// Officer-holder receives nothing; both non-holding administrators receive the fallback notice for officerHeldItem.
+	expect(await inbox(officerHolder.userId)).toHaveLength(0);
+	expect(
+		(await inbox(fixture.ownerUserId)).map((n) => n.entityId),
+	).toEqual([officerHeldItem.id]);
+	// Admin-holder does not receive ownerHeldItem; otherAdmin receives both officerHeldItem and ownerHeldItem.
+	expect(
+		(await inbox(otherAdmin.userId)).map((n) => n.entityId).sort(),
+	).toEqual([officerHeldItem.id, ownerHeldItem.id].sort());
+	expect(harness.mail.mock.calls.map(([m]) => m.to).sort()).toEqual(
+		[
+			`${fixture.ownerUserId}@lifecycle.test`,
+			`${otherAdmin.userId}@lifecycle.test`,
+			`${otherAdmin.userId}@lifecycle.test`,
+		].sort(),
+	);
+
+	// Both pre-seeded pending deliveries to the respective holders transitioned to obsolete.
+	const obsoleteRows = await fixture.pool.query(
+		`select item_id, recipient_user_id, state from equipment_usable_until_reminder_delivery
+		where organization_id=$1 and ((item_id=$2 and recipient_user_id=$3) or (item_id=$4 and recipient_user_id=$5))
+		order by item_id`,
+		[
+			fixture.organizationId,
+			officerHeldItem.id,
+			officerHolder.userId,
+			ownerHeldItem.id,
+			fixture.ownerUserId,
+		],
+	);
+	expect(obsoleteRows.rows).toEqual(
+		expect.arrayContaining([
+			{
+				item_id: officerHeldItem.id,
+				recipient_user_id: officerHolder.userId,
+				state: "obsolete",
+			},
+			{
+				item_id: ownerHeldItem.id,
+				recipient_user_id: fixture.ownerUserId,
+				state: "obsolete",
+			},
+		]),
+	);
+	expect(obsoleteRows.rows).toHaveLength(2);
+});
