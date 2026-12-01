@@ -197,8 +197,9 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 ]);
 export type EquipmentSetupChange = z.infer<typeof equipmentSetupChangeSchema>;
 /**
- * Item correction (#2167): the item's full identity as it should now read. The
- * type may differ only while the item has never been issued.
+ * Item correction (#2167, #2183): the item's full identity as it should now read,
+ * plus optional usable-until date update with reasoned audit tracking. The type
+ * may differ only while the item has never been issued.
  */
 export const equipmentItemUpdateSchema = z.strictObject({
 	kind: z.literal("update_item"),
@@ -209,6 +210,10 @@ export const equipmentItemUpdateSchema = z.strictObject({
 	identifier: z.string().trim().min(1).max(100),
 	/** Empty clears the serial number. */
 	serialNumber: z.string().trim().max(200),
+	/** Optional usable-until date update (#2183): omit to leave unchanged, `null` to clear. */
+	usableUntilDate: calendarDate.nullable().optional(),
+	/** Required (non-empty trimmed) when changing or clearing an already-set usable-until date (#2183). */
+	reason: z.string().trim().max(1000).optional(),
 });
 export type EquipmentItemUpdate = z.infer<typeof equipmentItemUpdateSchema>;
 /** Replaces one item's own equipment accessories (#2169), under item-correction authority. */
@@ -229,6 +234,8 @@ export type EquipmentItemUpdateRefusal =
 	| "invalid_input"
 	| "not_found"
 	| "archived"
+	| "item_retired"
+	| "reason_required"
 	| "individual_required"
 	| "identifier_taken"
 	| "type_fixed"

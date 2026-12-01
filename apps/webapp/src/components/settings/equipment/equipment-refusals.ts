@@ -53,6 +53,14 @@ export const EQUIPMENT_ITEM_UPDATE_REFUSALS = {
 		"settings.equipment.itemEdit.archived",
 		"Archived items and types cannot be chosen. Reload the item and select an active type.",
 	],
+	item_retired: [
+		"settings.equipment.itemEdit.retiredUsableUntil",
+		"Retired items cannot have their usable-until date changed.",
+	],
+	reason_required: [
+		"settings.equipment.itemEdit.reasonRequired",
+		"Enter a reason for changing or clearing the usable-until date.",
+	],
 	type_fixed: [
 		"settings.equipment.itemEdit.typeFixed",
 		"This item has been issued, so its type is fixed. Archive it and register a new item to use another type.",

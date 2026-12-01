@@ -539,3 +539,227 @@ it("records old and new values in the audit log and keeps the label resolving th
 	expect(pdfQrCodeTexts(pdf)).toEqual([`https://app.z8.example/equipment/items/${itemId}`]);
 	expect((await pdfPageTexts(pdf))[0]).toContain("PHN-01");
 });
+
+it("supports reasoned usable-until date corrections, enforces retired/archived/authority rules, and restores issue eligibility (#2183)", async () => {
+	const { items, laptopId } = await register(["EXP-01", "EXP-02", "EXP-RET", "EXP-ARC"]);
+	const [expiredId, otherId, retiredId, archivedId] = items as [string, string, string, string];
+
+	// 1. Setting a usable-until date where none existed succeeds without a reason.
+	const setInitial = await ok(
+		update({
+			itemId: expiredId,
+			expectedRevision: 1,
+			typeId: laptopId,
+			identifier: "EXP-01",
+			serialNumber: "SN-1",
+			usableUntilDate: "2026-11-19",
+		}),
+	);
+	expect(setInitial.revision).toBe(2);
+	expect(await item(expiredId)).toMatchObject({
+		usableUntilDate: "2026-11-19",
+		pastUsableUntil: true,
+	});
+	// Item is now past usable-until date (today is 2026-11-20) and cannot be issued.
+	expect(
+		await actions.changeEquipment({
+			kind: "issue_individual",
+			requestId: crypto.randomUUID(),
+			itemId: expiredId,
+			expectedRevision: 2,
+			employeeId: ids.holder,
+			actualDate: "2026-11-20",
+			condition: "good",
+			notes: "",
+			returnRequired: true,
+			explicitDeadline: null,
+		}),
+	).toMatchObject({ success: true, data: { ok: false, reason: "item_past_usable_until" } });
+
+	// 2. Changing or clearing an already-set usable-until date without a non-empty trimmed reason is refused.
+	for (const badReason of [undefined, "", "   "]) {
+		expect(
+			await update({
+				itemId: expiredId,
+				expectedRevision: 2,
+				typeId: laptopId,
+				identifier: "EXP-01",
+				serialNumber: "SN-1",
+				usableUntilDate: "2026-11-20",
+				...(badReason !== undefined ? { reason: badReason } : {}),
+			}),
+		).toEqual({ success: true, data: { ok: false, reason: "reason_required" } });
+		expect(
+			await update({
+				itemId: expiredId,
+				expectedRevision: 2,
+				typeId: laptopId,
+				identifier: "EXP-01",
+				serialNumber: "SN-1",
+				usableUntilDate: null,
+				...(badReason !== undefined ? { reason: badReason } : {}),
+			}),
+		).toEqual({ success: true, data: { ok: false, reason: "reason_required" } });
+	}
+
+	// 3. Extending past date to organization-local today with a reason succeeds, audits before/after/reason, replays idempotently, and restores issue eligibility.
+	const extendRequestId = crypto.randomUUID();
+	const extendPayload = {
+		kind: "update_item",
+		requestId: extendRequestId,
+		itemId: expiredId,
+		expectedRevision: 2,
+		typeId: laptopId,
+		identifier: "EXP-01",
+		serialNumber: "SN-1",
+		usableUntilDate: "2026-11-20",
+		reason: "  Recertified by manufacturer through Nov 20  ",
+	};
+	const extended = await ok(actions.updateEquipmentItem(extendPayload));
+	expect(extended.revision).toBe(3);
+	// Exact replay returns the same outcome without duplicating audit log rows.
+	expect(await actions.updateEquipmentItem(extendPayload)).toEqual({
+		success: true,
+		data: extended,
+	});
+	// Conflicting payload on same requestId returns request_conflict.
+	expect(
+		await actions.updateEquipmentItem({ ...extendPayload, reason: "Different reason" }),
+	).toEqual({ success: true, data: { ok: false, reason: "request_conflict" } });
+
+	const auditRows = (
+		await pool.query(
+			"select changes from audit_log where organization_id='t2167i-org' and entity_id=$1 and action='equipment.item_updated' order by timestamp asc, id asc",
+			[expiredId],
+		)
+	).rows;
+	expect(auditRows).toHaveLength(2);
+	expect(JSON.parse(auditRows[0].changes)).toEqual({
+		before: { identifier: "EXP-01", serialNumber: "SN-1", typeId: laptopId, usableUntilDate: null },
+		after: {
+			identifier: "EXP-01",
+			serialNumber: "SN-1",
+			typeId: laptopId,
+			usableUntilDate: "2026-11-19",
+		},
+	});
+	expect(JSON.parse(auditRows[1].changes)).toEqual({
+		before: {
+			identifier: "EXP-01",
+			serialNumber: "SN-1",
+			typeId: laptopId,
+			usableUntilDate: "2026-11-19",
+		},
+		after: {
+			identifier: "EXP-01",
+			serialNumber: "SN-1",
+			typeId: laptopId,
+			usableUntilDate: "2026-11-20",
+		},
+		reason: "Recertified by manufacturer through Nov 20",
+	});
+
+	// No readiness events were created and the item is immediately issuable again.
+	expect(
+		(
+			await pool.query(
+				"select count(*)::int as c from equipment_item_readiness_event where item_id=$1",
+				[expiredId],
+			)
+		).rows[0].c,
+	).toBe(0);
+	const overview = await actions.getEquipmentOverview({});
+	if (!overview.success) throw new Error("Expected overview");
+	expect(overview.data.availableItems.map((candidate) => candidate.id)).toContain(expiredId);
+	await issue(expiredId, ids.holder, 3);
+
+	// 4. Covering officer can clear an existing date with a reason; out-of-scope officer gets AuthorizationError.
+	await ok(
+		update({
+			itemId: otherId,
+			expectedRevision: 1,
+			typeId: laptopId,
+			identifier: "EXP-02",
+			serialNumber: "SN-1",
+			usableUntilDate: "2026-12-31",
+			reason: "Initial inspection date",
+		}),
+	);
+	await issue(otherId, ids.other, 2);
+	await ok(
+		actions.changeEquipmentOfficerGrant({
+			kind: "set_officer_grant",
+			requestId: crypto.randomUUID(),
+			employeeId: ids.officer,
+			expectedRevision: 0,
+			scope: "selected",
+			teamIds: [],
+			employeeIds: [ids.other],
+		}),
+	);
+	session.userId = "t2167i-officer";
+	// Out-of-scope item (held by ids.holder) -> AuthorizationError.
+	expect(
+		await update({
+			itemId: expiredId,
+			expectedRevision: 4,
+			typeId: laptopId,
+			identifier: "EXP-01",
+			serialNumber: "SN-1",
+			usableUntilDate: null,
+			reason: "Out of scope attempt",
+		}),
+	).toMatchObject({ success: false, code: "AuthorizationError" });
+	// Covered item (held by ids.other) -> clearing with reason succeeds.
+	const cleared = await ok(
+		update({
+			itemId: otherId,
+			expectedRevision: 3,
+			typeId: laptopId,
+			identifier: "EXP-02",
+			serialNumber: "SN-1",
+			usableUntilDate: null,
+			reason: "No expiry applies to this model",
+		}),
+	);
+	expect(cleared.revision).toBe(4);
+	expect(await item(otherId)).toMatchObject({ usableUntilDate: null, pastUsableUntil: false });
+
+	// 5. Retired and archived items refuse usable-until date edits.
+	session.userId = "t2167i-owner";
+	await change({ kind: "retire_item", itemId: retiredId, expectedRevision: 1 });
+	expect(
+		await update({
+			itemId: retiredId,
+			expectedRevision: 2,
+			typeId: laptopId,
+			identifier: "EXP-RET",
+			serialNumber: "SN-1",
+			usableUntilDate: "2027-01-01",
+			reason: "Should refuse on retired",
+		}),
+	).toEqual({ success: true, data: { ok: false, reason: "item_retired" } });
+	// Identifier typo correction on a retired item without changing usableUntilDate still works.
+	await ok(
+		update({
+			itemId: retiredId,
+			expectedRevision: 2,
+			typeId: laptopId,
+			identifier: "EXP-RET-FIXED",
+			serialNumber: "SN-1",
+		}),
+	);
+
+	await setup({ kind: "archive_item", id: archivedId, expectedRevision: 1 });
+	expect(
+		await update({
+			itemId: archivedId,
+			expectedRevision: 2,
+			typeId: laptopId,
+			identifier: "EXP-ARC",
+			serialNumber: "SN-1",
+			usableUntilDate: "2027-01-01",
+			reason: "Should refuse on archived",
+		}),
+	).toEqual({ success: true, data: { ok: false, reason: "archived" } });
+});

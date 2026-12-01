@@ -147,3 +147,88 @@ it("requires an identifier and reports refusals, keeping the request for a retry
 		"This item changed. Reload it before saving again.",
 	);
 });
+
+it("sets a usable-until date without requiring a reason when none existed (#2183)", async () => {
+	const user = userEvent.setup();
+	api.update.mockResolvedValue({ success: true, data: { ok: true, id: item.id, revision: 4 } });
+	const { panel } = renderPanel({ usableUntilDate: null, status: "available" });
+
+	expect(within(panel).queryByLabelText(/Reason/)).toBeNull();
+	await user.type(within(panel).getByLabelText("Usable until (optional)"), "2027-06-30");
+	expect(
+		within(panel).getByLabelText("Reason for setting usable-until date (optional)"),
+	).toBeTruthy();
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+
+	expect(api.update).toHaveBeenCalledWith({
+		kind: "update_item",
+		requestId: expect.any(String),
+		itemId: item.id,
+		expectedRevision: 3,
+		typeId: laptop.id,
+		identifier: "LAP-O1",
+		serialNumber: "SN-1",
+		usableUntilDate: "2027-06-30",
+	});
+});
+
+it("requires a non-empty trimmed reason when changing or clearing an existing usable-until date (#2183)", async () => {
+	const user = userEvent.setup();
+	api.update.mockResolvedValue({ success: true, data: { ok: true, id: item.id, revision: 4 } });
+	const { panel } = renderPanel({ usableUntilDate: "2026-11-01", status: "available" });
+
+	const usableUntil = within(panel).getByLabelText("Usable until (optional)");
+	expect(usableUntil).toHaveProperty("value", "2026-11-01");
+	await user.clear(usableUntil);
+
+	const reason = within(panel).getByLabelText(/Reason for changing usable-until date/);
+	await user.type(reason, "   ");
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+	expect(
+		within(panel).getByText("Enter a reason for changing or clearing the usable-until date."),
+	).toBeTruthy();
+	expect(document.activeElement).toBe(reason);
+	expect(api.update).not.toHaveBeenCalled();
+
+	await user.clear(reason);
+	await user.type(reason, "  No longer time-limited  ");
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+	expect(api.update).toHaveBeenCalledWith({
+		kind: "update_item",
+		requestId: expect.any(String),
+		itemId: item.id,
+		expectedRevision: 3,
+		typeId: laptop.id,
+		identifier: "LAP-O1",
+		serialNumber: "SN-1",
+		usableUntilDate: null,
+		reason: "No longer time-limited",
+	});
+});
+
+it("disables usable-until date editing on retired items while keeping identifier edits usable (#2183)", async () => {
+	const user = userEvent.setup();
+	api.update.mockResolvedValue({ success: true, data: { ok: true, id: item.id, revision: 4 } });
+	const { panel } = renderPanel({ usableUntilDate: "2026-11-01", status: "retired" });
+
+	expect(within(panel).getByLabelText("Usable until (optional)")).toHaveProperty(
+		"disabled",
+		true,
+	);
+	expect(
+		within(panel).getByText("Retired items cannot have their usable-until date changed."),
+	).toBeTruthy();
+	const identifier = within(panel).getByLabelText("Equipment identifier");
+	await user.clear(identifier);
+	await user.type(identifier, "LAP-RET");
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+	expect(api.update).toHaveBeenCalledWith({
+		kind: "update_item",
+		requestId: expect.any(String),
+		itemId: item.id,
+		expectedRevision: 3,
+		typeId: laptop.id,
+		identifier: "LAP-RET",
+		serialNumber: "SN-1",
+	});
+});
