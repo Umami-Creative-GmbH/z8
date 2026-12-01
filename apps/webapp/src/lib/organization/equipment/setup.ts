@@ -42,9 +42,13 @@ function typeView(type: typeof equipmentType.$inferSelect): EquipmentTypeView {
  * assignment, nonpersonal custody history or a latest handover date. The last two
  * survive retention cleanup, so an item that was issued once keeps its type.
  */
-export const equipmentItemTypeFixed = sql<boolean>`(${equipmentItem.lastHandoverDate} is not null or ${equipmentItem.inCustody}
- or exists (select 1 from equipment_assignment a where a.organization_id = ${equipmentItem.organizationId} and a.item_id = ${equipmentItem.id})
- or exists (select 1 from equipment_item_custody_history h where h.organization_id = ${equipmentItem.organizationId} and h.item_id = ${equipmentItem.id}))`;
+// The outer columns are written table-qualified: in a single-table select Drizzle
+// renders column references bare, and inside the subqueries a bare "id" would
+// bind to the assignment or history row instead of the item. Every caller
+// selects from the unaliased `equipment_item` table.
+export const equipmentItemTypeFixed = sql<boolean>`("equipment_item"."last_handover_date" is not null or "equipment_item"."in_custody"
+ or exists (select 1 from equipment_assignment a where a.organization_id = "equipment_item"."organization_id" and a.item_id = "equipment_item"."id")
+ or exists (select 1 from equipment_item_custody_history h where h.organization_id = "equipment_item"."organization_id" and h.item_id = "equipment_item"."id"))`;
 
 function itemView({
 	item,

@@ -49,6 +49,7 @@ const item = (n: number, identifier: string, status: EquipmentReadinessItemView[
 		status,
 		inCustody: false,
 		archived: false,
+		typeFixed: false,
 		revision: 1,
 		canClear: false,
 		canMarkUnavailable: true,

@@ -354,6 +354,50 @@ it("keeps the type fixed after retention cleanup removed the item's issue histor
 	).toEqual({ success: true, data: { ok: false, reason: "type_fixed" } });
 });
 
+it("keeps the type fixed when a retained assignment is the only evidence of issuance", async () => {
+	const { items, phoneId } = await register(["LAP-01"]);
+	const itemId = items[0] as string;
+	const assignment = await issue(itemId, ids.holder);
+	await change({
+		kind: "receive_individual",
+		assignmentId: assignment.id,
+		expectedRevision: assignment.revision,
+		actualDate: "2026-11-02",
+		condition: "good",
+	});
+	// Data without a recorded latest handover date (for example, an unknown
+	// historical date): only the retained assignment shows the item was issued.
+	await pool.query(
+		"update equipment_item set last_handover_date=null, in_custody=false where organization_id='t2167i-org' and id=$1",
+		[itemId],
+	);
+	expect(
+		(
+			await pool.query(
+				"select count(*)::int as n from equipment_item_custody_history where organization_id='t2167i-org' and item_id=$1",
+				[itemId],
+			)
+		).rows[0].n,
+	).toBe(0);
+
+	const current = await item(itemId);
+	expect(current.typeFixed).toBe(true);
+	expect(await actions.getEquipmentItem(itemId)).toMatchObject({ data: { typeOptions: [] } });
+	expect(await actions.getEquipmentSetup()).toMatchObject({
+		success: true,
+		data: { items: [{ id: itemId, typeFixed: true }] },
+	});
+	expect(
+		await update({
+			itemId,
+			expectedRevision: current.revision,
+			typeId: phoneId,
+			identifier: "LAP-01",
+			serialNumber: "SN-1",
+		}),
+	).toEqual({ success: true, data: { ok: false, reason: "type_fixed" } });
+});
+
 it("refuses archived items and stale revisions, corrects retired items, and replays accepted requests", async () => {
 	const { items, laptopId } = await register(["LAP-01", "LAP-02"]);
 	const [archived, retired] = items as [string, string];
@@ -470,7 +514,8 @@ it("records old and new values in the audit log and keeps the label resolving th
 	);
 
 	const audit = await pool.query(
-		"select entity_type, entity_id, performed_by, action, changes from audit_log where organization_id='t2167i-org'",
+		"select entity_type, entity_id, performed_by, action, changes from audit_log where organization_id='t2167i-org' and entity_id=$1 and action='equipment.item_updated'",
+		[itemId],
 	);
 	expect(audit.rows).toHaveLength(1);
 	expect(audit.rows[0]).toMatchObject({

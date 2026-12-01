@@ -102,6 +102,7 @@ it("does not label a held identity as available for another assignment", () => {
 						status: "available",
 						inCustody: true,
 						archived: false,
+						typeFixed: true,
 						revision: 2,
 					},
 				],
