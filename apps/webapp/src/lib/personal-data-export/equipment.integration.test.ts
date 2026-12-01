@@ -923,11 +923,13 @@ it("exports the handout that issued each retained assignment, and no one else's 
 		defaultReturnRequired: true,
 	});
 	const issued: string[] = [];
+	const itemIds: string[] = [];
 	for (const [identifier, subject] of [
 		["HANDOUT-ADA", 1],
 		["HANDOUT-BOB", 3],
 	] as const) {
 		const item = await setup({ kind: "register_item", typeId: type.id, identifier });
+		itemIds.push(item.id);
 		issued.push(
 			(
 				await change({
@@ -942,6 +944,17 @@ it("exports the handout that issued each retained assignment, and no one else's 
 			).id,
 		);
 	}
+	// A later identifier correction (#2167) changes the item, not what was handed over.
+	const corrected = await equipmentActions.updateEquipmentItem({
+		kind: "update_item",
+		requestId: crypto.randomUUID(),
+		itemId: itemIds[0],
+		expectedRevision: 2,
+		typeId: type.id,
+		identifier: "HANDOUT-ADA-2",
+		serialNumber: "",
+	});
+	if (!corrected.success || !corrected.data.ok) throw new Error(JSON.stringify(corrected));
 	harness.userId = "t1548-ada";
 
 	const own = await build("employee");
@@ -950,6 +963,15 @@ it("exports the handout that issued each retained assignment, and no one else's 
 		(a: { id: string }) => a.id === issued[0],
 	);
 	expect(assignment.handout_id).toEqual(expect.any(String));
+	expect(assignment).toMatchObject({
+		identifier: "HANDOUT-ADA-2",
+		handed_over_type: "Handout laptop",
+		handed_over_identifier: "HANDOUT-ADA",
+		handed_over_serial_number: null,
+		handed_over_return_required: true,
+		handed_over_explicit_deadline: null,
+		handed_over_departure_deadline: null,
+	});
 	expect(own.equipment.handouts).toEqual([
 		{
 			id: assignment.handout_id,

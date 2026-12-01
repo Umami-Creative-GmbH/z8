@@ -430,11 +430,19 @@ it("reprints what was handed over after the type is renamed and the item is corr
 		trackingMode: "individual",
 		defaultReturnRequired: true,
 	});
-	// An identifier and serial number correction (#2167) changes the item itself.
-	await pool.query(
-		"update equipment_item set identifier='LAP-99', serial_number='SN-NEW' where id=$1",
-		[items[0]],
-	);
+	// An identifier and serial number correction (#2167) changes the item itself, even while issued.
+	expect(
+		await actions.updateEquipmentItem({
+			kind: "update_item",
+			requestId: crypto.randomUUID(),
+			itemId: items[0],
+			// The issue advanced the item's revision.
+			expectedRevision: 2,
+			typeId: laptopTypeId,
+			identifier: "LAP-99",
+			serialNumber: "SN-NEW",
+		}),
+	).toMatchObject({ success: true, data: { ok: true } });
 
 	const { text } = await printed(handoutId);
 	for (const shown of ["Notebook Größe M", "LAP-01", "SN-LAP-01"]) expect(text).toContain(shown);

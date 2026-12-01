@@ -170,6 +170,30 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 					"personalDataExport.readme.fields.equipment.reactivatedAt",
 					"When that deactivation was later reactivated, as a UTC instant, or empty; reactivation does not erase old equipment obligations or deadlines.",
 				),
+				handed_over_type: t(
+					"personalDataExport.readme.fields.equipment.handedOverType",
+					"The equipment type's name when it was handed to you, as the handout document shows it; a later renaming does not change it.",
+				),
+				handed_over_identifier: t(
+					"personalDataExport.readme.fields.equipment.handedOverIdentifier",
+					"The item's identifier when it was handed to you; a later correction of the item does not change it. Empty for quantity equipment.",
+				),
+				handed_over_serial_number: t(
+					"personalDataExport.readme.fields.equipment.handedOverSerialNumber",
+					"The item's serial number when it was handed to you, or empty when it had none.",
+				),
+				handed_over_return_required: t(
+					"personalDataExport.readme.fields.equipment.handedOverReturnRequired",
+					"Whether return was required when the equipment was handed to you; a later amendment of the agreement does not change it.",
+				),
+				handed_over_explicit_deadline: t(
+					"personalDataExport.readme.fields.equipment.handedOverExplicitDeadline",
+					"The separately agreed return date when the equipment was handed to you, as a calendar day in the organization's timezone, or empty.",
+				),
+				handed_over_departure_deadline: t(
+					"personalDataExport.readme.fields.equipment.handedOverDepartureDeadline",
+					"The return date derived from a departure or deactivation that was already in force when the equipment was handed to you, or empty. A departure that started later appears in departure_deadline only.",
+				),
 			},
 		},
 		handovers: {
