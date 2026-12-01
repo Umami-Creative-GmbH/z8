@@ -219,4 +219,51 @@ describe("renderEquipmentHandoutPdf", () => {
 			}),
 		).rejects.toMatchObject({ codePoints: ["U+1F600"] });
 	});
+
+	it("prints the snapshotted usable-until date in English and German inside the type column, and omits it when absent (#2185)", async () => {
+		const datedLine = { ...handout.lines[0], usableUntilDate: "2027-06-30" };
+		const englishPdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "en",
+			text: equipmentHandoutPdfDefaultText("en"),
+			lines: [datedLine],
+		});
+		const englishText = await textOf(englishPdf);
+		expect(englishText).toContain("Usable until:");
+		expect(englishText).toContain("Jun 30, 2027");
+		const [runs = []] = await pdfPageTextRuns(englishPdf);
+		const typeStart = runs.find((run) => run.text === "Type")?.x;
+		const identifierStart = runs.find((run) => run.text === "Identifier")?.x;
+		if (typeStart === undefined || identifierStart === undefined)
+			throw new Error("Missing Type or Identifier heading");
+		const usableUntilRuns = runs.filter(
+			(run) => run.text.includes("Usable") || run.text.includes("2027") && run.x < identifierStart,
+		);
+		expect(usableUntilRuns.length).toBeGreaterThan(0);
+		for (const run of usableUntilRuns) {
+			expect(run.x).toBeGreaterThanOrEqual(typeStart - 0.5);
+			expect(run.x + run.width).toBeLessThanOrEqual(identifierStart + 0.5);
+		}
+
+		const germanPdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "de",
+			text: equipmentHandoutPdfDefaultText("de"),
+			lines: [datedLine],
+		});
+		const germanText = await textOf(germanPdf);
+		expect(germanText).toContain("Nutzbar bis:");
+		expect(germanText).toContain("30. Juni 2027");
+		expect(germanText).not.toContain("Usable until");
+
+		const legacyPdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "en",
+			text: equipmentHandoutPdfDefaultText("en"),
+			lines: [handout.lines[0], { ...handout.lines[0], usableUntilDate: null }],
+		});
+		const legacyText = await textOf(legacyPdf);
+		expect(legacyText).not.toContain("Usable until");
+		expect(legacyText).not.toContain("Nutzbar bis");
+	});
 });

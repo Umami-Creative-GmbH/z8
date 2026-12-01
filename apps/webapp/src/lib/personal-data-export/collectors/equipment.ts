@@ -363,6 +363,7 @@ export const equipmentCollector: PersonalDataCollector = {
 								"handed_over_type",
 								"handed_over_identifier",
 								"handed_over_serial_number",
+								"handed_over_usable_until_date",
 								"handed_over_return_required",
 								"handed_over_explicit_deadline",
 								"handed_over_departure_deadline",
@@ -401,10 +402,11 @@ export const equipmentCollector: PersonalDataCollector = {
 								deactivated_at: instantText(ending?.at),
 								deactivation_timezone: ending?.timezone ?? null,
 								reactivated_at: instantText(ending?.reactivatedAt),
-								// What the handout line handed over, as recorded at issue (#2168).
+								// What the handout line handed over, as recorded at issue (#2168, #2185).
 								handed_over_type: a.handoutLine?.typeName ?? null,
 								handed_over_identifier: a.handoutLine?.identifier ?? null,
 								handed_over_serial_number: a.handoutLine?.serialNumber ?? null,
+								handed_over_usable_until_date: a.handoutLine?.usableUntilDate ?? null,
 								handed_over_return_required: a.handoutLine?.returnRequired ?? null,
 								handed_over_explicit_deadline: a.handoutLine?.explicitDeadline ?? null,
 								handed_over_departure_deadline: a.handoutLine?.departureDeadline ?? null,

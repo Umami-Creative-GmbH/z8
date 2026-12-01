@@ -260,6 +260,8 @@ export type EquipmentHandoutLine = {
 	typeName: string;
 	identifier: string | null;
 	serialNumber: string | null;
+	/** The item's usable-until date at issue (#2185, ADR 0017); absent on legacy or quantity lines. */
+	usableUntilDate?: string | null;
 	returnRequired: boolean;
 	explicitDeadline: string | null;
 	/** The departure-derived deadline already in force at issue, else null. */

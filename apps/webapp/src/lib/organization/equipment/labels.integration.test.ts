@@ -274,3 +274,28 @@ it("refuses while equipment tracking is off and rejects malformed requests", asy
 	await pool.query("update organization set equipment_enabled=false where id='t2105i-org'");
 	expect(await print(items)).toMatchObject(refused);
 });
+
+it("keeps printed equipment labels date-free even when an item has a usable-until date (#2185)", async () => {
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Safety Helmet",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: type.id,
+		identifier: "HLM-001",
+		usableUntilDate: "2099-06-30",
+	});
+
+	for (const layout of ["sheet", "single"] as const) {
+		const pdf = pdfOf(await print([item.id], layout));
+		const text = (await pdfPageTexts(pdf)).join("");
+		expect(text).toContain("HLM-001");
+		expect(text).toContain("Safety Helmet");
+		for (const forbidden of ["2099", "Jun 30", "30. Juni", "Usable until", "Nutzbar bis"])
+			expect(text).not.toContain(forbidden);
+	}
+});

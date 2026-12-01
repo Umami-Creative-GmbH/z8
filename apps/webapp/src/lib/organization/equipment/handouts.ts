@@ -217,6 +217,7 @@ export async function readEquipmentHandout(
 				typeName: line.typeName,
 				identifier: line.identifier,
 				serialNumber: line.serialNumber,
+				usableUntilDate: line.usableUntilDate ?? null,
 				quantity: issue?.quantity ?? assignment.quantity,
 				condition: issue?.condition ?? "unknown",
 				accessories: accessoriesOf.get(assignment.id) ?? [],

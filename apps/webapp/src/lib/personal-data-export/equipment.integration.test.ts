@@ -968,6 +968,7 @@ it("exports the handout that issued each retained assignment, and no one else's 
 		handed_over_type: "Handout laptop",
 		handed_over_identifier: "HANDOUT-ADA",
 		handed_over_serial_number: null,
+		handed_over_usable_until_date: null,
 		handed_over_return_required: true,
 		handed_over_explicit_deadline: null,
 		handed_over_departure_deadline: null,
@@ -1262,4 +1263,149 @@ it("exports accessory losses and waivers with their reason, decider and recovery
 	);
 	expect(decisions).toHaveLength(2);
 	expect(own.files["equipment.json"]).not.toContain("Bob secret equipment");
+});
+
+it("exports handed_over_usable_until_date strictly from handout_line without reading live item master data (#2185)", async () => {
+	harness.userId = "t1548-owner";
+	const equipmentActions = await import("@/lib/organization/equipment/actions");
+	const setup = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipmentSetup({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	const change = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipment({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const helmetType = await setup({
+		kind: "create_type",
+		name: "Safety Helmet",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	const datedItem = await setup({
+		kind: "register_item",
+		typeId: helmetType.id,
+		identifier: "HLM-DATED",
+		usableUntilDate: "2027-06-30",
+	});
+	const undatedItem = await setup({
+		kind: "register_item",
+		typeId: helmetType.id,
+		identifier: "HLM-UNDATED",
+	});
+	const legacyItem = await setup({
+		kind: "register_item",
+		typeId: helmetType.id,
+		identifier: "HLM-LEGACY",
+		usableUntilDate: "2029-05-01",
+	});
+	const datedIssued = await change({
+		kind: "issue_individual",
+		itemId: datedItem.id,
+		employeeId: id(1),
+		expectedRevision: 1,
+		actualDate: "2026-11-04",
+		condition: "good",
+		returnRequired: true,
+	});
+	const undatedIssued = await change({
+		kind: "issue_individual",
+		itemId: undatedItem.id,
+		employeeId: id(1),
+		expectedRevision: 1,
+		actualDate: "2026-11-04",
+		condition: "good",
+		returnRequired: true,
+	});
+	const legacyIssued = await change({
+		kind: "issue_individual",
+		itemId: legacyItem.id,
+		employeeId: id(1),
+		expectedRevision: 1,
+		actualDate: "2026-11-04",
+		condition: "good",
+		returnRequired: true,
+	});
+	// Mutate live nonpersonal item usable_until_date after issuance.
+	const editedDated = await equipmentActions.updateEquipmentItem({
+		kind: "update_item",
+		requestId: crypto.randomUUID(),
+		itemId: datedItem.id,
+		expectedRevision: 2,
+		typeId: helmetType.id,
+		identifier: "HLM-DATED",
+		serialNumber: "",
+		usableUntilDate: "2028-12-31",
+		reason: "Recertified live item",
+	});
+	if (!editedDated.success || !editedDated.data.ok) throw new Error(JSON.stringify(editedDated));
+	const editedUndated = await equipmentActions.updateEquipmentItem({
+		kind: "update_item",
+		requestId: crypto.randomUUID(),
+		itemId: undatedItem.id,
+		expectedRevision: 2,
+		typeId: helmetType.id,
+		identifier: "HLM-UNDATED",
+		serialNumber: "",
+		usableUntilDate: "2029-01-15",
+	});
+	if (!editedUndated.success || !editedUndated.data.ok)
+		throw new Error(JSON.stringify(editedUndated));
+	// Simulate a pre-#2185 assignment whose handout_line lacks usableUntilDate while the live item has one.
+	await pool.query(
+		"update equipment_assignment set handout_line = handout_line - 'usableUntilDate' where id=$1",
+		[legacyIssued.id],
+	);
+
+	const assertArchive = (archive: Awaited<ReturnType<typeof build>>) => {
+		const byId = new Map<string, Record<string, unknown>>(
+			archive.equipment.assignments.map((row: Record<string, unknown>) => [String(row.id), row]),
+		);
+		expect(byId.get(datedIssued.id)).toMatchObject({
+			handed_over_usable_until_date: "2027-06-30",
+		});
+		expect(byId.get(undatedIssued.id)).toMatchObject({
+			handed_over_usable_until_date: null,
+		});
+		expect(byId.get(legacyIssued.id)).toMatchObject({
+			handed_over_usable_until_date: null,
+		});
+		// Quantity assignment from beforeEach also has null.
+		expect(byId.get(id(20))).toMatchObject({
+			handed_over_usable_until_date: null,
+		});
+		expect(archive.files["equipment/assignments.csv"]).toContain("handed_over_usable_until_date");
+		expect(archive.files["equipment/assignments.csv"]).toContain("2027-06-30");
+		expect(archive.files["README.txt"]).toContain("handed_over_usable_until_date");
+		const allText = Object.values(archive.files).join("\n");
+		for (const liveOnly of ["2028-12-31", "2029-01-15", "2029-05-01"])
+			expect(allText).not.toContain(liveOnly);
+	};
+
+	harness.userId = "t1548-ada";
+	assertArchive(await build("employee"));
+
+	harness.userId = "t1548-owner";
+	assertArchive(await build("admin"));
+
+	const categories = await Promise.all(
+		PERSONAL_DATA_COLLECTORS.map((c) =>
+			c.collect(db, {
+				organizationId: ORG,
+				employeeId: id(1),
+				userId: "t1548-ada",
+				kind: "employee",
+			}),
+		),
+	);
+	expect(findUnexplainedFields(readmeContentsOf(categories, PERSONAL_DATA_COLLECTORS))).toEqual([]);
 });

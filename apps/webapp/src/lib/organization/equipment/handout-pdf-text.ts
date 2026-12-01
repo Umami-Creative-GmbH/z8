@@ -13,6 +13,7 @@ export type EquipmentHandoutPdfText = {
 	type: string;
 	identifier: string;
 	serialNumber: string;
+	usableUntil: string;
 	quantity: string;
 	condition: string;
 	accessories: string;
@@ -52,6 +53,7 @@ const GERMAN: EquipmentHandoutPdfText = {
 	type: "Art",
 	identifier: "Kennung",
 	serialNumber: "Seriennummer",
+	usableUntil: "Nutzbar bis",
 	quantity: "Menge",
 	condition: "Zustand",
 	accessories: "Zubehör",
@@ -96,6 +98,7 @@ export function equipmentHandoutPdfText(
 		type: t("settings.equipment.handoutPdf.type", "Type"),
 		identifier: t("settings.equipment.handoutPdf.identifier", "Identifier"),
 		serialNumber: t("settings.equipment.handoutPdf.serialNumber", "Serial number"),
+		usableUntil: t("settings.equipment.handoutPdf.usableUntil", "Usable until"),
 		quantity: t("settings.equipment.handoutPdf.quantity", "Qty"),
 		condition: t("settings.equipment.handoutPdf.condition", "Condition"),
 		accessories: t("settings.equipment.handoutPdf.accessories", "Accessories"),

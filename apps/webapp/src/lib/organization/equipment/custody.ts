@@ -1251,6 +1251,7 @@ async function performHandover(
 					typeName: type.name,
 					identifier: item?.identifier ?? null,
 					serialNumber: item?.serialNumber ?? null,
+					...(item ? { usableUntilDate: item.usableUntilDate ?? null } : {}),
 					returnRequired: change.returnRequired,
 					explicitDeadline: change.explicitDeadline ?? null,
 					departureDeadline: change.returnRequired ? (ending?.deadline ?? null) : null,
