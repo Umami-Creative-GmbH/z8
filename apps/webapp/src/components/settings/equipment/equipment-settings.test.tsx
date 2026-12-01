@@ -620,7 +620,7 @@ it("configures, validates, renames, and clears custom identifier prefixes on ind
 	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
 	await user.type(within(panel).getByLabelText("Type name"), "Toner");
 	const prefixInput = within(panel).getByLabelText("Identifier prefix (optional)");
-	await user.type(prefixInput, "-bad-");
+	await user.type(prefixInput, "ß");
 	await user.click(within(panel).getByRole("button", { name: "Save type" }));
 	expect(
 		await within(panel).findByText(
@@ -628,6 +628,16 @@ it("configures, validates, renames, and clears custom identifier prefixes on ind
 		),
 	).toBeTruthy();
 	expect(document.activeElement).toBe(prefixInput);
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(prefixInput);
+	await user.type(prefixInput, "-bad-");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	expect(
+		await within(panel).findByText(
+			"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+		),
+	).toBeTruthy();
 	expect(api.change).not.toHaveBeenCalled();
 
 	await user.clear(prefixInput);

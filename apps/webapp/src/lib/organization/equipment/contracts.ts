@@ -42,26 +42,26 @@ const revision = { expectedRevision: z.number().int().nonnegative() };
 /** Fallback prefix for generated equipment identifiers when a type has no custom prefix (#2180). */
 export const DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX = "EQ";
 export const EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH = 20;
-const EQUIPMENT_IDENTIFIER_PREFIX_PATTERN = /^[A-Z0-9](?:[A-Z0-9-]{0,18}[A-Z0-9])?$/;
-/** Whether a trimmed, uppercased string is a valid custom equipment identifier prefix. */
+const EQUIPMENT_IDENTIFIER_PREFIX_INPUT_PATTERN =
+	/^[A-Za-z0-9](?:[A-Za-z0-9-]{0,18}[A-Za-z0-9])?$/;
+/** Whether a trimmed string contains only 1–20 ASCII letters, digits, or internal hyphens (validated before uppercasing so non-ASCII like `ß` or `ﬁ` are rejected). */
 export function isValidEquipmentIdentifierPrefix(value: string): boolean {
-	return EQUIPMENT_IDENTIFIER_PREFIX_PATTERN.test(value);
+	return EQUIPMENT_IDENTIFIER_PREFIX_INPUT_PATTERN.test(value);
 }
 /**
- * Optional custom prefix on an individually tracked type (#2180): trimmed and
- * uppercased, 1–20 ASCII letters, digits, or internal hyphens; empty/whitespace
- * clears to `null`.
+ * Optional custom prefix on an individually tracked type (#2180): validated as
+ * 1–20 ASCII letters, digits, or internal hyphens before uppercasing;
+ * empty/whitespace clears to `null`.
  */
 export const equipmentIdentifierPrefixSchema = z
 	.string()
-	.transform((value) => {
-		const normalized = value.trim().toUpperCase();
-		return normalized.length === 0 ? null : normalized;
-	})
+	.transform((value) => value.trim())
 	.refine(
-		(value) => value === null || EQUIPMENT_IDENTIFIER_PREFIX_PATTERN.test(value),
+		(value) =>
+			value.length === 0 || EQUIPMENT_IDENTIFIER_PREFIX_INPUT_PATTERN.test(value),
 		"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
 	)
+	.transform((value) => (value.length === 0 ? null : value.toUpperCase()))
 	.nullable()
 	.optional();
 const typeFields = {

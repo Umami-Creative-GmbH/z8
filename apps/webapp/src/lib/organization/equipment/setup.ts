@@ -29,6 +29,7 @@ import {
 import {
 	allocateEquipmentIdentifiers,
 	peekEquipmentIdentifierPreviews,
+	peekEquipmentIdentifierPreviewsFromKeys,
 	resolveEquipmentIdentifierPrefix,
 } from "./identifier-sequence";
 
@@ -158,10 +159,11 @@ export async function readEquipmentSetup(
 	const activeIndividualPrefixes = types
 		.filter((type) => type.trackingMode === "individual" && type.archivedAt === null)
 		.map((type) => resolveEquipmentIdentifierPrefix(type.identifierPrefix));
-	const previews = await peekEquipmentIdentifierPreviews(
+	const previews = await peekEquipmentIdentifierPreviewsFromKeys(
 		db,
 		organizationId,
 		activeIndividualPrefixes,
+		items.map((row) => row.item.identifierKey),
 	);
 	const views = types.map((type) =>
 		typeView(
@@ -233,9 +235,27 @@ export async function prepareEquipmentTypeForIssuance(
 
 function setupFingerprintPayload(change: EquipmentSetupChange) {
 	if (change.kind === "register_item") {
+		// Preserve exact pre-deployment key shape/order for manual registrations (no `identifierMode`),
+		// while canonically distinguishing `generate` mode without hashing generated identifiers.
+		const serial =
+			change.serialNumber !== undefined
+				? { serialNumber: change.serialNumber }
+				: {};
+		if (change.identifierMode === "generate") {
+			return {
+				kind: "register_item" as const,
+				requestId: change.requestId,
+				typeId: change.typeId,
+				identifierMode: "generate" as const,
+				...serial,
+			};
+		}
 		return {
-			...change,
-			identifierMode: change.identifierMode ?? "manual",
+			kind: "register_item" as const,
+			requestId: change.requestId,
+			typeId: change.typeId,
+			identifier: change.identifier,
+			...serial,
 		};
 	}
 	return change;

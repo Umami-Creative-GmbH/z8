@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import type { db as database } from "@/db";
 import { equipmentIdentifierSequence, equipmentItem } from "@/db/schema/equipment";
 import { DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX } from "./contracts";
@@ -18,6 +18,39 @@ export function resolveEquipmentIdentifierPrefix(customPrefix: string | null | u
 /** Formats `<PREFIX>-<zero-padded 4+ digits>`, expanding naturally past 9999. */
 export function formatEquipmentIdentifier(prefix: string, value: number): string {
 	return `${prefix}-${String(value).padStart(4, "0")}`;
+}
+
+/** Pure helper that advances past any already-taken lowercase `identifier_key`. */
+function computeNextFreeEquipmentIdentifiers(
+	prefix: string,
+	count: number,
+	lastValue: number,
+	takenKeys: ReadonlySet<string>,
+): { identifiers: string[]; lastValue: number } {
+	if (count <= 0) return { identifiers: [], lastValue };
+	const identifiers: string[] = [];
+	let current = lastValue;
+	while (identifiers.length < count) {
+		if (current >= MAX_SEQUENCE_VALUE) {
+			throw new Error(`Equipment identifier sequence exhausted for prefix ${prefix}.`);
+		}
+		current += 1;
+		const candidate = formatEquipmentIdentifier(prefix, current);
+		if (!takenKeys.has(candidate.toLowerCase())) {
+			identifiers.push(candidate);
+		}
+	}
+	return { identifiers, lastValue: current };
+}
+
+/** SQL filter matching numeric keys above `lastValue` for one prefix; CASE guards the bigint cast. */
+function collidingKeysPredicate(prefix: string, lastValue: number) {
+	const prefixLower = `${prefix.toLowerCase()}-`;
+	const suffixStart = prefixLower.length + 1;
+	return and(
+		sql`starts_with(${equipmentItem.identifierKey}, ${prefixLower})`,
+		sql`case when substr(${equipmentItem.identifierKey}, ${suffixStart}) ~ '^[0-9]+$' and length(substr(${equipmentItem.identifierKey}, ${suffixStart})) <= 10 then substr(${equipmentItem.identifierKey}, ${suffixStart})::bigint > ${lastValue} else false end`,
+	);
 }
 
 /**
@@ -47,40 +80,60 @@ async function findNextFreeEquipmentIdentifiers(
 	}
 	if (count <= 0) return { identifiers: [], lastValue };
 
-	const prefixLower = `${prefix.toLowerCase()}-`;
-	const suffixStart = prefixLower.length + 1;
-	// CASE guarantees PostgreSQL only casts suffixes that are 1..10 ASCII digits.
 	const existing = await db
 		.select({ identifierKey: equipmentItem.identifierKey })
 		.from(equipmentItem)
 		.where(
 			and(
 				eq(equipmentItem.organizationId, organizationId),
-				sql`starts_with(${equipmentItem.identifierKey}, ${prefixLower})`,
-				sql`case when substr(${equipmentItem.identifierKey}, ${suffixStart}) ~ '^[0-9]+$' and length(substr(${equipmentItem.identifierKey}, ${suffixStart})) <= 10 then substr(${equipmentItem.identifierKey}, ${suffixStart})::bigint > ${lastValue} else false end`,
+				collidingKeysPredicate(prefix, lastValue),
 			),
 		);
 
 	const taken = new Set(existing.map((row) => row.identifierKey));
-	const identifiers: string[] = [];
-	let current = lastValue;
-	while (identifiers.length < count) {
-		if (current >= MAX_SEQUENCE_VALUE) {
-			throw new Error(`Equipment identifier sequence exhausted for prefix ${prefix}.`);
-		}
-		current += 1;
-		const candidate = formatEquipmentIdentifier(prefix, current);
-		if (!taken.has(candidate.toLowerCase())) {
-			identifiers.push(candidate);
-		}
+	return computeNextFreeEquipmentIdentifiers(prefix, count, lastValue, taken);
+}
+
+/**
+ * Read-only provisional previews computed from already-loaded item keys (only
+ * one sequence query, zero extra `equipment_item` queries).
+ */
+export async function peekEquipmentIdentifierPreviewsFromKeys(
+	db: Pick<typeof database, "select">,
+	organizationId: string,
+	prefixes: Iterable<string>,
+	existingIdentifierKeys: Iterable<string>,
+): Promise<Map<string, string>> {
+	const uniquePrefixes = [...new Set(prefixes)];
+	const previews = new Map<string, string>();
+	if (uniquePrefixes.length === 0) return previews;
+
+	const sequenceRows = await db
+		.select({
+			prefix: equipmentIdentifierSequence.prefix,
+			lastValue: equipmentIdentifierSequence.lastValue,
+		})
+		.from(equipmentIdentifierSequence)
+		.where(eq(equipmentIdentifierSequence.organizationId, organizationId));
+	const counters = new Map(sequenceRows.map((row) => [row.prefix, row.lastValue]));
+	const taken = new Set(existingIdentifierKeys);
+
+	for (const prefix of uniquePrefixes) {
+		const { identifiers } = computeNextFreeEquipmentIdentifiers(
+			prefix,
+			1,
+			counters.get(prefix) ?? 0,
+			taken,
+		);
+		if (identifiers[0]) previews.set(prefix, identifiers[0]);
 	}
-	return { identifiers, lastValue: current };
+	return previews;
 }
 
 /**
  * Read-only provisional previews of the next free identifier for each given
- * prefix. Safe to run inside a single transaction connection (executes queries
- * sequentially).
+ * prefix using at most two batched queries (one for sequences, one for any
+ * colliding keys across all requested prefixes).
  */
 export async function peekEquipmentIdentifierPreviews(
 	db: Pick<typeof database, "select">,
@@ -100,13 +153,26 @@ export async function peekEquipmentIdentifierPreviews(
 		.where(eq(equipmentIdentifierSequence.organizationId, organizationId));
 	const counters = new Map(sequenceRows.map((row) => [row.prefix, row.lastValue]));
 
+	const predicates = uniquePrefixes.map((prefix) =>
+		collidingKeysPredicate(prefix, counters.get(prefix) ?? 0),
+	);
+	const existing = await db
+		.select({ identifierKey: equipmentItem.identifierKey })
+		.from(equipmentItem)
+		.where(
+			and(
+				eq(equipmentItem.organizationId, organizationId),
+				predicates.length === 1 ? predicates[0] : or(...predicates),
+			),
+		);
+	const taken = new Set(existing.map((row) => row.identifierKey));
+
 	for (const prefix of uniquePrefixes) {
-		const { identifiers } = await findNextFreeEquipmentIdentifiers(
-			db,
-			organizationId,
+		const { identifiers } = computeNextFreeEquipmentIdentifiers(
 			prefix,
 			1,
 			counters.get(prefix) ?? 0,
+			taken,
 		);
 		if (identifiers[0]) previews.set(prefix, identifiers[0]);
 	}

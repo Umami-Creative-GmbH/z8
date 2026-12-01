@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { integrationAdminPool } from "@/test/integration-database";
 
@@ -101,8 +102,17 @@ async function configurePolicy() {
 it("validates, normalizes, renames, and clears custom prefixes on individual types and refuses them on quantity types", async () => {
 	await configurePolicy();
 
-	// Reject malformed prefixes (leading/trailing hyphens, spaces, non-ASCII, >20 chars).
-	for (const badPrefix of ["-TONER", "TONER-", "TO NER", "TONER_1", "TÖNER", "A".repeat(21)]) {
+	// Reject malformed prefixes (leading/trailing hyphens, spaces, non-ASCII including ß/ﬁ, >20 chars).
+	for (const badPrefix of [
+		"-TONER",
+		"TONER-",
+		"TO NER",
+		"TONER_1",
+		"TÖNER",
+		"ß",
+		"ﬁ",
+		"A".repeat(21),
+	]) {
 		expect(
 			await actions.changeEquipmentSetup({
 				kind: "create_type",
@@ -537,4 +547,87 @@ it("replays generated registrations idempotently without advancing the counter, 
 		"select last_value from equipment_identifier_sequence where organization_id = 't2180-org' and prefix = 'RAD'",
 	);
 	expect(seqRow.rows[0]?.last_value).toBe(6);
+});
+
+it("preserves pre-deployment manual register_item replay fingerprints and equates omitted vs explicit manual mode", async () => {
+	await configurePolicy();
+	const type = await accepted({
+		kind: "create_type",
+		name: "Monitor",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+		identifierPrefix: "MON",
+	});
+
+	// 1. Pre-deployment manual command row hashed without `identifierMode`.
+	const legacyRequestId = crypto.randomUUID();
+	const legacyItemId = crypto.randomUUID();
+	const legacyChange = {
+		kind: "register_item",
+		requestId: legacyRequestId,
+		typeId: type.id,
+		identifier: "MON-LEGACY",
+		serialNumber: "SN-OLD",
+	};
+	const legacyFingerprint = createHash("sha256")
+		.update(JSON.stringify({ actor: "t2180-owner", change: legacyChange }))
+		.digest("hex");
+	await pool.query(
+		"insert into equipment_setup_command(organization_id,request_id,fingerprint,result) values($1,$2,$3,$4::jsonb)",
+		[
+			"t2180-org",
+			legacyRequestId,
+			legacyFingerprint,
+			JSON.stringify({ ok: true, id: legacyItemId, revision: 1 }),
+		],
+	);
+
+	// Retrying with original payload (omitted identifierMode) and explicit manual mode both replay cleanly.
+	expect(await actions.changeEquipmentSetup(legacyChange)).toEqual({
+		success: true,
+		data: { ok: true, id: legacyItemId, revision: 1 },
+	});
+	expect(
+		await actions.changeEquipmentSetup({
+			identifierMode: "manual",
+			serialNumber: "SN-OLD",
+			identifier: "MON-LEGACY",
+			typeId: type.id,
+			requestId: legacyRequestId,
+			kind: "register_item",
+		}),
+	).toEqual({
+		success: true,
+		data: { ok: true, id: legacyItemId, revision: 1 },
+	});
+	// Switching the same requestId to generate mode conflicts.
+	expect(
+		await actions.changeEquipmentSetup({
+			kind: "register_item",
+			requestId: legacyRequestId,
+			typeId: type.id,
+			identifierMode: "generate",
+			serialNumber: "SN-OLD",
+		}),
+	).toMatchObject({
+		success: true,
+		data: { ok: false, reason: "request_conflict" },
+	});
+
+	// 2. Fresh manual registration replays identically across omitted vs explicit manual mode regardless of key order.
+	const manualRequestId = crypto.randomUUID();
+	const firstManual = await actions.changeEquipmentSetup({
+		kind: "register_item",
+		requestId: manualRequestId,
+		typeId: type.id,
+		identifier: "MON-M1",
+	});
+	const explicitManualReplay = await actions.changeEquipmentSetup({
+		identifierMode: "manual",
+		identifier: "MON-M1",
+		typeId: type.id,
+		requestId: manualRequestId,
+		kind: "register_item",
+	});
+	expect(explicitManualReplay).toEqual(firstManual);
 });
