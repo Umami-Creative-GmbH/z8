@@ -10,7 +10,10 @@ export type EquipmentDepartureReturn = DisplayPhoto & {
 	assignmentId: string;
 	identifier: string;
 	typeName: string;
+	/** The item's or quantity's own outstanding return; zero when only accessories are owed. */
 	outstandingQuantity: number;
+	/** Accessories handed out with the item that are still owed, in list order (ADR 0016). */
+	accessories: { name: string; outstandingQuantity: number }[];
 	explicitDeadline: string | null;
 	effectiveDeadline: string | null;
 };

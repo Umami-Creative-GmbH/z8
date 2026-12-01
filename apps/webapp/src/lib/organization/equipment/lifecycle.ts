@@ -5,8 +5,9 @@ import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/te
 import type { LifecycleClient } from "@/lib/employee-lifecycle/types";
 import type { EquipmentDepartureReturn } from "./contracts";
 import { effectiveEquipmentDeadline, equipmentDepartureDeadline } from "./deadlines";
+import { readOwedAccessories } from "./accessory-handovers";
 import { readReaderDisplayPhotos } from "./photo-reads";
-import { outstandingSql } from "./settlement";
+import { outstandingSql, owesReturnSql } from "./settlement";
 import { lockEquipmentOrganization } from "./setup";
 
 type Client = Pick<LifecycleClient, "execute">;
@@ -46,9 +47,15 @@ export async function readEquipmentDepartureReturns(
   FROM equipment_assignment a JOIN equipment_type t ON t.id=a.type_id AND t.organization_id=a.organization_id
   LEFT JOIN equipment_item i ON i.id=a.item_id AND i.organization_id=a.organization_id
   WHERE a.organization_id=${subject.organizationId} AND a.employee_id=${subject.employeeId}::uuid
-   AND ${outstandingSql("a")} > 0
+   AND ${owesReturnSql("a")}
   ORDER BY t.name, i.identifier, a.id
  `);
+	// Owed accessories keep an assignment outstanding after its item is back (ADR 0016).
+	const accessories = await readOwedAccessories(
+		tx,
+		subject.organizationId,
+		result.rows.map((row) => ({ id: row.id, returnRequired: true })),
+	);
 	const photos =
 		reader && result.rows.length
 			? await readReaderDisplayPhotos(
@@ -64,6 +71,7 @@ export async function readEquipmentDepartureReturns(
 		identifier: row.identifier,
 		typeName: row.type_name,
 		outstandingQuantity: row.outstanding,
+		accessories: accessories.get(row.id) ?? [],
 		explicitDeadline: row.explicit_deadline,
 		effectiveDeadline: effectiveEquipmentDeadline(
 			row.explicit_deadline,
@@ -83,7 +91,7 @@ export async function countOutstandingEquipmentReturns(
 	const result = await tx.execute<{ count: number }>(sql`
   SELECT count(*)::integer AS count FROM equipment_assignment a
   WHERE a.organization_id=${organizationId}
-   AND ${outstandingSql("a")} > 0
+   AND ${owesReturnSql("a")}
  `);
 	return result.rows[0]?.count ?? 0;
 }
