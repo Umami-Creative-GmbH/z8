@@ -270,6 +270,20 @@ function EarlierAssignments({
 									/>
 								</div>
 							) : null}
+							{assignment.handoutId ? (
+								<div className="px-6 pb-4">
+									<PrintHandoutButton
+										handoutId={assignment.handoutId}
+										defaultLanguage={assignment.handoutLanguage}
+										size="sm"
+										accessibleName={t(
+											"settings.equipment.item.printHandoutFor",
+											"Print handout PDF for {holder}",
+											{ holder: assignment.holderName },
+										)}
+									/>
+								</div>
+							) : null}
 						</li>
 					))}
 				</ul>

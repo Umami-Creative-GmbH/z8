@@ -264,18 +264,27 @@ export function PrintHandoutButton({
 	defaultLanguage,
 	variant = "outline",
 	size,
+	accessibleName,
 }: {
 	handoutId: string;
 	defaultLanguage: EquipmentHandoutPdfLanguage;
 	variant?: "default" | "outline";
 	size?: "sm";
+	/** Tells several print buttons on one page apart, e.g. by holder. */
+	accessibleName?: string;
 }) {
 	const { t } = useTranslate();
 	const [open, setOpen] = useState(false);
 	const title = t("settings.equipment.handoutPdf.print", "Print handout PDF");
 	return (
 		<>
-			<Button type="button" variant={variant} size={size} onClick={() => setOpen(true)}>
+			<Button
+				type="button"
+				variant={variant}
+				size={size}
+				aria-label={accessibleName}
+				onClick={() => setOpen(true)}
+			>
 				<IconFileText className="size-4" aria-hidden="true" />
 				{title}
 			</Button>
