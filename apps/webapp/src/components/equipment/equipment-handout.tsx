@@ -72,6 +72,7 @@ import {
 	handoutDefaults,
 	newHandoutLine,
 	newInlineHandoutLine,
+	provisionalHandoutLinePreviews,
 	reconcileAccessories,
 	resolvedLineTerms,
 	resolveHandoutLines,
@@ -936,7 +937,14 @@ function HandoutLineFields({
 					type="button"
 					variant="ghost"
 					size="icon"
-					aria-label={t("settings.equipment.handout.remove", "Remove {name}", { name: short })}
+					aria-label={
+						line.kind === "new_individual"
+							? t("settings.equipment.handout.removeLine", "Remove line {number}: {name}", {
+									number: index + 1,
+									name,
+								})
+							: t("settings.equipment.handout.remove", "Remove {name}", { name: short })
+					}
 					onClick={onRemove}
 				>
 					<IconTrash className="size-4" aria-hidden="true" />
@@ -965,7 +973,6 @@ function HandoutLineFields({
 								</TFormLabel>
 								<TFormControl hasError={field.state.meta.errors.length > 0}>
 									<select
-										aria-label={t("settings.equipment.handover.type", "Equipment type")}
 										className={equipmentSelectClass}
 										value={field.state.value}
 										onBlur={field.handleBlur}
@@ -1037,14 +1044,13 @@ function HandoutLineFields({
 					<form.Subscribe
 						selector={(state) => ({
 							generateIdentifier: Boolean(state.values.lines[index]?.generateIdentifier),
-							equipmentId: state.values.lines[index]?.equipmentId ?? "",
+							lines: state.values.lines,
 						})}
 					>
-						{({ generateIdentifier, equipmentId }) => {
-							const selectedType = generateIdentifier
-								? data.registrationTypes.find((type) => type.id === equipmentId)
-								: undefined;
-							const preview = selectedType?.nextIdentifierPreview ?? null;
+						{({ generateIdentifier, lines }) => {
+							const preview = generateIdentifier
+								? (provisionalHandoutLinePreviews(data, lines).get(line.key) ?? null)
+								: null;
 							return (
 								<>
 									<div
@@ -1306,6 +1312,7 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 		<form.Subscribe selector={(state) => state.values}>
 			{(draft) => {
 				const employee = data.employees.find((candidate) => candidate.id === draft.employeeId);
+				const provisionalPreviews = provisionalHandoutLinePreviews(data, draft.lines);
 				return (
 					<div className="space-y-4">
 						<dl className="grid gap-2 text-sm sm:grid-cols-2">
@@ -1332,6 +1339,7 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 								const candidate = handoutCandidate(data, line);
 								if (!candidate) return null;
 								const terms = resolvedLineTerms(draft.defaults, line, candidate);
+								const preview = provisionalPreviews.get(line.key) ?? null;
 								const accessories = line.accessories
 									.filter((accessory) => accessory.checked)
 									.map((accessory) => `${accessory.quantity} × ${accessory.name}`);
@@ -1341,24 +1349,38 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 										<div className="min-w-0 flex-1 space-y-0.5">
 											<p className="font-medium" translate={candidateTranslate(candidate)}>
 												{candidate.kind === "quantity" ? `${line.quantity} × ` : null}
-												{candidate.kind === "new_individual"
-													? line.generateIdentifier
-														? t(
-																"settings.equipment.handout.reviewNewGenerated",
-																"New {type} · Generated identifier",
-																{ type: candidate.type.name },
-															)
-														: `${(line.identifier ?? "").trim()} · ${candidate.type.name}`
-													: candidateLabel(candidate)}
+												{candidate.kind === "new_individual" ? (
+													line.generateIdentifier ? (
+														t(
+															"settings.equipment.handout.reviewNewGenerated",
+															"New {type} · Generated identifier",
+															{ type: candidate.type.name },
+														)
+													) : (
+														<>
+															<span translate="no">{(line.identifier ?? "").trim()}</span>
+															{" · "}
+															{candidate.type.name}
+														</>
+													)
+												) : (
+													candidateLabel(candidate)
+												)}
 											</p>
 											{candidate.kind === "new_individual" &&
 											line.generateIdentifier &&
-											candidate.type.nextIdentifierPreview ? (
+											preview ? (
 												<p className="text-muted-foreground">
 													{t(
-														"settings.equipment.handout.reviewProvisionalPreview",
-														"Provisional preview: {preview} (assigned on confirm)",
-														{ preview: candidate.type.nextIdentifierPreview },
+														"settings.equipment.handout.reviewProvisionalPrefix",
+														"Provisional preview:",
+													)}{" "}
+													<span className="font-mono" translate="no">
+														{preview}
+													</span>{" "}
+													{t(
+														"settings.equipment.handout.reviewProvisionalSuffix",
+														"(assigned on confirm)",
 													)}
 												</p>
 											) : null}

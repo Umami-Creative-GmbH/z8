@@ -399,7 +399,14 @@ describe("Issuing equipment", () => {
 			canAdminister: false,
 			availableItems: [],
 			registrationTypes: [
-				{ id: ids.laptopType, name: "Laptop", defaultReturnRequired: true },
+				{
+					id: ids.laptopType,
+					name: "Laptop",
+					defaultReturnRequired: true,
+					identifierPrefix: null,
+					nextIdentifierPreview: "EQ-0001",
+					accessories: [],
+				},
 			],
 		});
 		expect(

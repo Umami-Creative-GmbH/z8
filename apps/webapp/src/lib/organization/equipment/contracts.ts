@@ -974,9 +974,9 @@ export interface EquipmentView {
 		name: string;
 		defaultReturnRequired: boolean;
 		/** Optional custom prefix for generated identifiers (#2181); null uses `EQ`. */
-		identifierPrefix?: string | null;
+		identifierPrefix: string | null;
 		/** Provisional next generated identifier for this type (#2181). */
-		nextIdentifierPreview?: string | null;
+		nextIdentifierPreview: string | null;
 		/** The defaults a new item starts with, offered as its handout checklist. */
 		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];

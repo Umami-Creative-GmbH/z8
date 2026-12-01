@@ -1,8 +1,9 @@
-import type {
-	EquipmentAccessory,
-	EquipmentCondition,
-	EquipmentHandoutLineInput,
-	EquipmentView,
+import {
+	DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX,
+	type EquipmentAccessory,
+	type EquipmentCondition,
+	type EquipmentHandoutLineInput,
+	type EquipmentView,
 } from "@/lib/organization/equipment/contracts";
 import {
 	type AccessoryDraft,
@@ -334,4 +335,47 @@ export function reconcileAccessories(
 			);
 		});
 	return same ? undefined : next;
+}
+
+/**
+ * Distinct provisional identifier previews across all generated inline lines in
+ * a handout draft (#2181), keyed by `line.key`. Multiple lines resolving to the
+ * same prefix (including types sharing the `EQ` fallback) advance sequentially
+ * and skip identifiers already claimed by earlier manual lines or known stock.
+ */
+export function provisionalHandoutLinePreviews(
+	data: Pick<EquipmentView, "registrationTypes" | "availableItems">,
+	lines: readonly HandoutLineDraft[],
+): Map<string, string> {
+	const previews = new Map<string, string>();
+	const typesById = new Map(data.registrationTypes.map((type) => [type.id, type]));
+	const cursors = new Map<string, number>();
+	const claimed = new Set(data.availableItems.map((item) => item.identifier.trim().toLowerCase()));
+
+	for (const line of lines) {
+		if (line.kind !== "new_individual") continue;
+		if (!line.generateIdentifier) {
+			const manual = line.identifier?.trim().toLowerCase();
+			if (manual) claimed.add(manual);
+			continue;
+		}
+		const type = typesById.get(line.equipmentId);
+		if (!type?.nextIdentifierPreview) continue;
+		const prefix = type.identifierPrefix ?? DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX;
+		const prefixDash = `${prefix}-`;
+		if (!type.nextIdentifierPreview.startsWith(prefixDash)) continue;
+		const suffix = type.nextIdentifierPreview.slice(prefixDash.length);
+		if (!/^\d+$/.test(suffix)) continue;
+		let candidateNum = cursors.get(prefix) ?? Number(suffix);
+		if (!Number.isSafeInteger(candidateNum) || candidateNum < 1) continue;
+		let candidate = `${prefixDash}${String(candidateNum).padStart(4, "0")}`;
+		while (claimed.has(candidate.toLowerCase())) {
+			candidateNum += 1;
+			candidate = `${prefixDash}${String(candidateNum).padStart(4, "0")}`;
+		}
+		claimed.add(candidate.toLowerCase());
+		cursors.set(prefix, candidateNum + 1);
+		previews.set(line.key, candidate);
+	}
+	return previews;
 }

@@ -420,11 +420,10 @@ it("adds inline new-item lines to a handout with opt-in identifier generation, p
 	await user.type(secondLine.getByLabelText(/Equipment identifier/), "TONER-MANUAL");
 
 	await user.click(panel.getByRole("button", { name: "Review handout" }));
-	expect(panel.getByText("New Toner · Generated identifier")).toBeTruthy();
-	expect(
-		panel.getByText("Provisional preview: TONER-0007 (assigned on confirm)"),
-	).toBeTruthy();
-	expect(panel.getByText("TONER-MANUAL · Toner")).toBeTruthy();
+	const reviewList = within(panel.getByRole("list", { name: "Handout lines" }));
+	expect(reviewList.getByText("New Toner · Generated identifier")).toBeTruthy();
+	expect(reviewList.getByText("TONER-0007")).toBeTruthy();
+	expect(reviewList.getByText("TONER-MANUAL")).toBeTruthy();
 
 	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
 	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(1));
@@ -454,4 +453,74 @@ it("adds inline new-item lines to a handout with opt-in identifier generation, p
 		],
 	});
 	expect(api.change.mock.calls[0]?.[0].lines[0]).not.toHaveProperty("identifier");
+});
+
+it("shows distinct provisional previews for multiple generated lines sharing a custom prefix or the EQ fallback (#2181)", async () => {
+	const tonerTypeId = "21810000-0000-4000-8000-000000000091";
+	const laptopTypeId = "21810000-0000-4000-8000-000000000092";
+	const phoneTypeId = "21810000-0000-4000-8000-000000000093";
+	const multiTypes: EquipmentView = {
+		...handoutView,
+		registrationTypes: [
+			{
+				id: tonerTypeId,
+				name: "Toner",
+				defaultReturnRequired: false,
+				identifierPrefix: "TONER",
+				nextIdentifierPreview: "TONER-0007",
+				accessories: [],
+			},
+			{
+				id: laptopTypeId,
+				name: "Laptop",
+				defaultReturnRequired: true,
+				identifierPrefix: null,
+				nextIdentifierPreview: "EQ-0003",
+				accessories: [],
+			},
+			{
+				id: phoneTypeId,
+				name: "Phone",
+				defaultReturnRequired: true,
+				identifierPrefix: null,
+				nextIdentifierPreview: "EQ-0003",
+				accessories: [],
+			},
+		],
+	};
+
+	const { user, panel } = await startHandout(multiTypes);
+	for (let i = 0; i < 4; i++) {
+		await user.click(panel.getByRole("button", { name: "Register new item" }));
+	}
+
+	const line1 = within(panel.getByRole("group", { name: /^Line 1:/ }));
+	await user.selectOptions(line1.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.click(line1.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line2 = within(panel.getByRole("group", { name: /^Line 2:/ }));
+	await user.selectOptions(line2.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.click(line2.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line3 = within(panel.getByRole("group", { name: /^Line 3:/ }));
+	await user.selectOptions(line3.getByLabelText(/Equipment type/), laptopTypeId);
+	await user.click(line3.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line4 = within(panel.getByRole("group", { name: /^Line 4:/ }));
+	await user.selectOptions(line4.getByLabelText(/Equipment type/), phoneTypeId);
+	await user.click(line4.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	// Distinct provisional previews in the line editor:
+	expect(line1.getByText("TONER-0007")).toBeTruthy();
+	expect(line2.getByText("TONER-0008")).toBeTruthy();
+	expect(line3.getByText("EQ-0003")).toBeTruthy();
+	expect(line4.getByText("EQ-0004")).toBeTruthy();
+
+	// Distinct provisional previews carry through to the confirmation review step:
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	const reviewList = within(panel.getByRole("list", { name: "Handout lines" }));
+	expect(reviewList.getByText("TONER-0007")).toBeTruthy();
+	expect(reviewList.getByText("TONER-0008")).toBeTruthy();
+	expect(reviewList.getByText("EQ-0003")).toBeTruthy();
+	expect(reviewList.getByText("EQ-0004")).toBeTruthy();
 });
