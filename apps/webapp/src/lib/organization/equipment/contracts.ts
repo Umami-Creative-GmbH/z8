@@ -342,6 +342,21 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		/** Amended counts received with this item receipt per accessory line (#2171). */
 		accessories: amendedAccessoriesSchema.optional(),
 	}),
+	/**
+	 * Corrects accessories received on their own, after their item or against their
+	 * decision (#2171). Accessories received with the item are corrected through
+	 * `correct_receipt`. Zero removes a mistaken receipt.
+	 */
+	z.strictObject({
+		kind: z.literal("correct_accessory_receipt"),
+		...request,
+		...revision,
+		assignmentId: z.uuid(),
+		accessoryReceiptId: z.uuid(),
+		reason: z.string().trim().min(1).max(4000),
+		quantity: z.number().int().nonnegative().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		...transferEvidence,
+	}),
 	z.strictObject({
 		kind: z.literal("correct_exception"),
 		...request,
@@ -703,6 +718,8 @@ export interface EquipmentCorrectionView {
 	id: string;
 	handoverId: string | null;
 	exceptionId: string | null;
+	/** The accessory receipt recorded on its own that this corrected (#2171); gone once corrected to zero. */
+	accessoryReceiptId: string | null;
 	expectedRevision: number;
 	reason: string;
 	before: Record<string, string | number | boolean | null>;

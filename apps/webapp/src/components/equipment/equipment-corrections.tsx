@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parseInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	EQUIPMENT_ACCESSORY_LIMITS,
+	type EquipmentAccessoryReceiptView,
 	type EquipmentAssignmentView,
 	type EquipmentCondition,
 	type EquipmentCorrectionView,
@@ -858,6 +859,8 @@ export function CorrectionMenu({
 				return `${t("settings.equipment.correction.exception", "Correct exception")} ${index}`;
 			case "transfer":
 				return `${t("settings.equipment.correction.transfer", "Correct transfer")} ${index}`;
+			case "accessory_receipt":
+				return `${t("settings.equipment.correction.accessoryReceipt", "Correct accessory receipt")} ${index}`;
 		}
 	};
 	return (
@@ -950,7 +953,136 @@ export function CorrectionEditor({
 				/>
 			) : null;
 		}
+		case "accessory_receipt": {
+			const receipt = assignment.accessoryReceipts.find(
+				(r) => r.id === selection.id && r.handoverId === null,
+			);
+			return receipt && assignment.canCorrectReceipt ? (
+				<AccessoryReceiptCorrectionForm
+					key={`${receipt.id}:${assignment.revision}`}
+					assignment={assignment}
+					receipt={receipt}
+					today={today}
+					{...actions}
+				/>
+			) : null;
+		}
 	}
+}
+
+/**
+ * Corrects accessories received on their own (#2171): count, date, condition and notes.
+ * Zero removes a mistaken receipt; the amendment keeps what it said.
+ */
+function AccessoryReceiptCorrectionForm({
+	assignment,
+	receipt,
+	today,
+	...actions
+}: {
+	assignment: EquipmentAssignmentView;
+	receipt: EquipmentAccessoryReceiptView;
+	today: string;
+} & Actions) {
+	const { t } = useTranslate();
+	const identity = useCommandIdentity();
+	const { element, onSubmitInvalid } = useInvalidFocus();
+	const decision = assignment.accessoryExceptions.find((e) => e.id === receipt.exceptionId);
+	const line = assignment.accessories.find((l) => l.id === receipt.accessoryId);
+	// This receipt's count plus what can still come back: against its decision for a recovery.
+	const maximum =
+		receipt.quantity + (decision ? decision.receivableQuantity : (line?.receivableQuantity ?? 0));
+	const form = useForm({
+		defaultValues: {
+			quantity: String(receipt.quantity),
+			actualDate: receipt.actualDate,
+			condition: receipt.condition,
+			notes: receipt.notes ?? "",
+			reason: "",
+		},
+		onSubmitInvalid,
+		onSubmit: async ({ value }) => {
+			const payload = {
+				kind: "correct_accessory_receipt" as const,
+				assignmentId: assignment.id,
+				accessoryReceiptId: receipt.id,
+				expectedRevision: assignment.revision,
+				quantity: Number(value.quantity),
+				actualDate: value.actualDate,
+				condition: value.condition,
+				notes: value.notes,
+				reason: value.reason.trim(),
+			};
+			await actions.submit({ ...payload, requestId: identity(payload) });
+		},
+	});
+	return (
+		<FormFrame
+			{...actions}
+			assignment={assignment}
+			title={t("settings.equipment.correction.accessoryReceipt", "Correct accessory receipt")}
+			element={element}
+			onSubmit={() => void form.handleSubmit()}
+		>
+			<p className="text-sm">
+				{decision
+					? t(
+							"settings.equipment.correction.accessoryRecoveryHelp",
+							"{name}, received against its decision: {reason}",
+							{ name: receipt.name, reason: decision.reason },
+						)
+					: receipt.name}
+			</p>
+			<form.Field
+				name="quantity"
+				validators={{
+					onSubmit: ({ value }) =>
+						!/^\d+$/.test(value.trim()) || Number(value) > maximum
+							? t(
+									"settings.equipment.accessories.correctionCountInvalid",
+									"Enter a whole number from 0 to {maximum} for {name}.",
+									{ maximum, name: receipt.name },
+								)
+							: undefined,
+				}}
+			>
+				{(field) => <CountField field={field} minimum={0} maximum={maximum} t={t} />}
+			</form.Field>
+			<form.Field
+				name="actualDate"
+				validators={{ onSubmit: ({ value }) => actualDateError(value, today, t) }}
+			>
+				{(field) => (
+					<ActualDateField field={field} today={today} pending={actions.pending} t={t} />
+				)}
+			</form.Field>
+			<form.Field name="condition">
+				{(field) => (
+					<ConditionField
+						value={field.state.value}
+						onChange={field.handleChange}
+						disabled={actions.pending}
+						t={t}
+					/>
+				)}
+			</form.Field>
+			<form.Field name="notes">
+				{(field) => <NotesField field={field} pending={actions.pending} t={t} />}
+			</form.Field>
+			<form.Field
+				name="reason"
+				validators={{ onSubmit: ({ value }) => reasonError(value, t) }}
+			>
+				{(field) => (
+					<TextField
+						field={field}
+						label={t("settings.equipment.correction.reason", "Amendment reason")}
+						multiline
+					/>
+				)}
+			</form.Field>
+		</FormFrame>
+	);
 }
 
 /** Every amendment with its reason, author and the before/after values. */

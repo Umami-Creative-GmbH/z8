@@ -94,6 +94,9 @@ export async function correctEquipment(
 		.from(equipmentAssignment)
 		.where(assignmentWhere(actor.organizationId, change.assignmentId));
 	if (!assignment?.employeeId) return refused("not_found");
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId && "accessories" in change && change.accessories)
+		return refused("invalid_input");
 	const access = await equipmentAccess(tx, actor);
 	const [holder] = await tx
 		.select({

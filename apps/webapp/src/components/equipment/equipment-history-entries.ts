@@ -44,6 +44,7 @@ export type HistoryEntry =
 			recordedAt: string;
 			receipt: EquipmentAccessoryReceiptView;
 			exception?: EquipmentAccessoryExceptionView;
+			amended: boolean;
 	  }
 	/** An owed accessory closed as lost or return waived (#2171). */
 	| {
@@ -112,6 +113,7 @@ export function historyEntries(
 					recordedAt: receipt.recordedAt,
 					receipt,
 					exception: accessoryExceptions.find((e) => e.id === receipt.exceptionId),
+					amended: corrections.some((c) => c.accessoryReceiptId === receipt.id),
 				}),
 			),
 		...accessoryExceptions.map(

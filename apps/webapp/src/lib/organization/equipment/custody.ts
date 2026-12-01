@@ -31,6 +31,7 @@ import {
 	resolveEmployeeOrganizationAccess,
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
+import { correctAccessoryReceipt } from "./accessory-corrections";
 import {
 	prepareAccessoryClosure,
 	prepareAccessoryReceipt,
@@ -289,6 +290,7 @@ export async function applyEquipmentChange(
 			if (
 				(change.kind === "correct_issue" ||
 					change.kind === "correct_receipt" ||
+					change.kind === "correct_accessory_receipt" ||
 					change.kind === "correct_exception" ||
 					change.kind === "correct_transfer") &&
 				!(await canCorrectEquipmentHistory(
@@ -362,7 +364,9 @@ export async function applyEquipmentChange(
 								change.kind === "correct_receipt" ||
 								change.kind === "correct_exception"
 							? await correctEquipment(tx, actor, change, today, now, timezone)
-							: change.kind === "close_return"
+							: change.kind === "correct_accessory_receipt"
+								? await correctAccessoryReceipt(tx, actor, change, today, now, timezone)
+								: change.kind === "close_return"
 								? await closeEquipmentReturn(tx, actor, change, now)
 								: change.kind === "receive_accessories" ||
 										(change.kind === "receive_exception" && !change.exceptionId)
@@ -423,6 +427,8 @@ async function closeEquipmentReturn(
 		.from(equipmentAssignment)
 		.where(assignmentScope(actor.organizationId, change.assignmentId));
 	if (!assignment) return { ok: false, reason: "not_found" };
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId && change.accessories) return { ok: false, reason: "invalid_input" };
 	const [holder] = await tx
 		.select({ userId: employee.userId })
 		.from(employee)
@@ -497,6 +503,8 @@ async function receiveOwedAccessories(
 		.from(equipmentAssignment)
 		.where(assignmentScope(actor.organizationId, change.assignmentId));
 	if (!assignment) return { ok: false, reason: "not_found" };
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId) return { ok: false, reason: "invalid_input" };
 	const [holder] = await tx
 		.select({ userId: employee.userId })
 		.from(employee)
@@ -995,6 +1003,9 @@ async function performHandover(
 			.from(equipmentAssignment)
 			.where(assignmentScope(actor.organizationId, change.assignmentId));
 		if (!assignment) return { ok: false, reason: "not_found" };
+		// Quantity equipment has no accessories (ADR 0016).
+		if (change.kind === "receive_exception" && change.accessories && !assignment.itemId)
+			return { ok: false, reason: "invalid_input" };
 		if (
 			change.kind !== "receive_exception" &&
 			(change.kind === "receive_individual") !== (assignment.itemId !== null)

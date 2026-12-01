@@ -927,6 +927,11 @@ export const equipmentCorrection = pgTable(
 		assignmentId: uuid("assignment_id").notNull(),
 		handoverId: uuid("handover_id"),
 		exceptionId: uuid("exception_id"),
+		/**
+		 * An accessory receipt recorded on its own that this corrected (#2171). No foreign key:
+		 * a correction to zero removes the receipt, and the snapshots keep what it said.
+		 */
+		accessoryReceiptId: uuid("accessory_receipt_id"),
 		expectedRevision: integer("expected_revision").notNull(),
 		reason: text("reason").notNull(),
 		before: jsonb("before")
@@ -984,7 +989,7 @@ export const equipmentCorrection = pgTable(
 		),
 		check(
 			"equipment_correction_target_check",
-			sql`(${t.handoverId} is null) <> (${t.exceptionId} is null)`,
+			sql`num_nonnulls(${t.handoverId}, ${t.exceptionId}, ${t.accessoryReceiptId}) = 1`,
 		),
 	],
 );

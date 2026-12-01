@@ -5,7 +5,9 @@ export type CorrectionTarget =
 	| { kind: "issue" }
 	| { kind: "receipt"; id: string }
 	| { kind: "exception"; id: string }
-	| { kind: "transfer"; id: string };
+	| { kind: "transfer"; id: string }
+	/** Accessories received on their own, after the item or against their decision (#2171). */
+	| { kind: "accessory_receipt"; id: string };
 
 /** Every record the reader may amend, numbered within its kind as the history lists them. */
 export function correctionTargets(assignment: EquipmentAssignmentView) {
@@ -29,6 +31,12 @@ export function correctionTargets(assignment: EquipmentAssignmentView) {
 					kind: "exception",
 					id: e.id,
 				}))
+			: []),
+		...(assignment.canCorrectReceipt
+			? numbered(
+					assignment.accessoryReceipts.filter((r) => r.handoverId === null),
+					(r) => ({ kind: "accessory_receipt", id: r.id }),
+				)
 			: []),
 		...(assignment.canCorrectReceipt
 			? numbered(assignment.correctionTransfers, (e) => ({

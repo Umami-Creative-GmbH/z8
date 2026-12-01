@@ -351,6 +351,10 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 					"personalDataExport.readme.fields.equipment.handoverId",
 					"The amended handover's ID, or empty for an exception amendment.",
 				),
+				accessory_receipt_id: t(
+					"personalDataExport.readme.fields.equipment.correctionAccessoryReceiptId",
+					"The amended accessory receipt that was recorded on its own, if this correction amended one; it may no longer be listed when the correction brought it to zero. Accessory counts appear in before and after as accessory:<name>.",
+				),
 				reason: t(
 					"personalDataExport.readme.fields.equipment.correctionReason",
 					"The mandatory explanation of why the correction was made.",

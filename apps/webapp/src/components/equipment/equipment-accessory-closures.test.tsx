@@ -346,3 +346,90 @@ describe("Correcting accessory counts", () => {
 		});
 	});
 });
+
+describe("Correcting accessories received on their own", () => {
+	const laterId = "21710000-0000-4000-8000-0000000000d3";
+	/** One controller came back by post on 4 November, after the console. */
+	const later: EquipmentAssignmentView = {
+		...owing,
+		accessories: [
+			{
+				...owing.accessories[0],
+				receivedQuantity: 2,
+				outstandingQuantity: 0,
+				receivableQuantity: 0,
+			},
+			owing.accessories[1],
+		],
+		accessoryReceipts: [
+			...owing.accessoryReceipts,
+			{
+				id: laterId,
+				accessoryId: controller,
+				name: "Controller",
+				quantity: 1,
+				handoverId: null,
+				exceptionId: null,
+				actualDate: "2026-11-04",
+				condition: "worn",
+				notes: "Came by post",
+				actorId: "owner",
+				actorName: "Sam Owner",
+				recordedAt: "2026-11-04T09:00:00Z",
+			},
+		],
+		corrections: [
+			{
+				id: "c2",
+				handoverId: null,
+				exceptionId: null,
+				accessoryReceiptId: laterId,
+				expectedRevision: 5,
+				reason: "Wrong day",
+				before: { "accessory:Controller": 1, actualDate: "2026-11-03" },
+				after: { "accessory:Controller": 1, actualDate: "2026-11-04" },
+				actorId: "owner",
+				actorName: "Sam Owner",
+				recordedAt: "2026-11-04T12:00:00Z",
+			},
+		],
+	};
+
+	it("marks it amended in the history and corrects it with a reason", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail(later);
+		const history = within(
+			screen
+				.getByRole("heading", { name: "Handover history" })
+				.closest("[data-slot=card]") as HTMLElement,
+		);
+		expect(history.getByText("Controller × 1 · Worn")).toBeTruthy();
+		expect(history.getAllByText("Amended").length).toBeGreaterThan(0);
+
+		await user.click(screen.getByRole("button", { name: "Correct a record" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Correct accessory receipt 1" }));
+		const panel = within(await screen.findByRole("dialog"));
+		const quantity = panel.getByLabelText(/^Quantity/) as HTMLInputElement;
+		expect(quantity.value).toBe("1");
+		// One owed controller at most: what this receipt holds plus what is still owed.
+		await user.clear(quantity);
+		await user.type(quantity, "2");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Only one came back");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(await panel.findByText("Enter a whole number from 0 to 1 for Controller.")).toBeTruthy();
+		await user.clear(quantity);
+		await user.type(quantity, "0");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "correct_accessory_receipt",
+			accessoryReceiptId: laterId,
+			quantity: 0,
+			actualDate: "2026-11-04",
+			condition: "worn",
+			notes: "Came by post",
+			reason: "Only one came back",
+		});
+	});
+});

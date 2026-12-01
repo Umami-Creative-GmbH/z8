@@ -5,8 +5,9 @@
 --   as the item. It is personal history, deleted with its assignment and accessory line.
 -- * `equipment_accessory_receipt.exception_id` links a recovery to the decision it was received
 --   against, on the same accessory line.
--- Issue and receipt corrections need no new column: they amend the line's settlement `quantity`
--- and rewrite accessory receipt rows in place, keeping previous counts in `equipment_correction`.
+-- * Issue and receipt corrections amend the line's settlement `quantity` and rewrite accessory
+--   receipt rows in place, keeping previous counts in `equipment_correction`; that record can now
+--   name an accessory receipt recorded on its own (`accessory_receipt_id`).
 -- Idempotent: tables, columns and constraints are created once. No backfill.
 CREATE TABLE IF NOT EXISTS "equipment_accessory_exception" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
@@ -54,5 +55,21 @@ DO $$ BEGIN
 		ALTER TABLE "equipment_accessory_receipt" ADD CONSTRAINT "equipment_accessory_receipt_exception_fk"
 			FOREIGN KEY ("exception_id", "organization_id", "accessory_id")
 			REFERENCES "equipment_accessory_exception"("id", "organization_id", "accessory_id") ON DELETE CASCADE;
+	END IF;
+END $$;
+--> statement-breakpoint
+-- Accessories received on their own are corrected through `correct_accessory_receipt`; the
+-- correction names that receipt. No foreign key: a correction to zero removes the receipt and the
+-- correction's before/after snapshots keep what it said. Retention removes it with the assignment.
+ALTER TABLE "equipment_correction" ADD COLUMN IF NOT EXISTS "accessory_receipt_id" uuid;
+--> statement-breakpoint
+DO $$ BEGIN
+	IF EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'equipment_correction_target_check'
+		AND pg_get_constraintdef(oid) NOT LIKE '%num_nonnulls%') THEN
+		ALTER TABLE "equipment_correction" DROP CONSTRAINT "equipment_correction_target_check";
+	END IF;
+	IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'equipment_correction_target_check') THEN
+		ALTER TABLE "equipment_correction" ADD CONSTRAINT "equipment_correction_target_check"
+			CHECK (num_nonnulls("handover_id", "exception_id", "accessory_receipt_id") = 1);
 	END IF;
 END $$;

@@ -753,3 +753,237 @@ it("closes the item and its owed accessories in one decision", async () => {
 		["Charger", "lost", 1],
 	]);
 });
+
+const accessoryReceiptCorrection = (
+	view: Awaited<ReturnType<typeof assignment>>,
+	accessoryReceiptId: string,
+	extra: Record<string, unknown> = {},
+) =>
+	attempt({
+		kind: "correct_accessory_receipt",
+		assignmentId: view.id,
+		accessoryReceiptId,
+		expectedRevision: view.revision,
+		reason: "Recorded the wrong day",
+		quantity: 1,
+		actualDate: "2026-11-16",
+		condition: "good",
+		notes: "",
+		...extra,
+	});
+
+it("corrects accessories received on their own, keeping before and after and replaying settlement", async () => {
+	const { id, controller } = await consoleReturnedShort();
+	let view = await assignment(id);
+	await change({
+		kind: "receive_accessories",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-15",
+		condition: "worn",
+		notes: "Came by post",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	view = await assignment(id);
+	const later = view.accessoryReceipts.find((r) => r.handoverId === null);
+	const withItem = view.accessoryReceipts.find((r) => r.handoverId !== null);
+	if (!later || !withItem) throw new Error("accessory receipts missing");
+
+	// Both controllers are back: one more would exceed what was handed out.
+	expect(await accessoryReceiptCorrection(view, later.id, { quantity: 2 })).toEqual(
+		refused("excess_quantity"),
+	);
+	expect(await accessoryReceiptCorrection(view, later.id, { actualDate: "2026-11-01" })).toEqual(
+		refused("conflicting_history"),
+	);
+	expect(await accessoryReceiptCorrection(view, later.id, { actualDate: "2026-11-21" })).toEqual(
+		refused("future_date"),
+	);
+	expect(
+		await accessoryReceiptCorrection(view, later.id, { expectedRevision: view.revision - 1 }),
+	).toEqual(refused("stale_revision"));
+	expect(await accessoryReceiptCorrection(view, later.id, { reason: " " })).toEqual(
+		refused("invalid_input"),
+	);
+	expect(await accessoryReceiptCorrection(view, crypto.randomUUID())).toEqual(refused("not_found"));
+	// Accessories received with the item are corrected through their item receipt.
+	expect(await accessoryReceiptCorrection(view, withItem.id)).toEqual(refused("not_found"));
+	session.userId = "t2171a-holder";
+	expect(await accessoryReceiptCorrection(view, later.id)).toEqual(refused("forbidden"));
+	session.userId = "t2171a-owner";
+
+	await ok(accessoryReceiptCorrection(view, later.id));
+	view = await assignment(id);
+	expect(view.accessoryReceipts.find((r) => r.id === later.id)).toMatchObject({
+		quantity: 1,
+		actualDate: "2026-11-16",
+		condition: "good",
+		notes: null,
+	});
+	const correction = view.corrections?.find((c) => c.reason === "Recorded the wrong day");
+	expect(correction).toMatchObject({
+		accessoryReceiptId: later.id,
+		handoverId: null,
+		exceptionId: null,
+		actorName: "Person owner",
+		before: {
+			"accessory:Controller": 1,
+			actualDate: "2026-11-15",
+			condition: "worn",
+			notes: "Came by post",
+		},
+		after: {
+			"accessory:Controller": 1,
+			actualDate: "2026-11-16",
+			condition: "good",
+			notes: null,
+		},
+	});
+
+	// Received by mistake: brought to zero, the controller is owed again.
+	await ok(
+		accessoryReceiptCorrection(view, later.id, {
+			quantity: 0,
+			reason: "It was another console's controller",
+		}),
+	);
+	view = await assignment(id);
+	expect(view.accessoryReceipts.some((r) => r.id === later.id)).toBe(false);
+	expect(lines(view)[0]).toMatchObject({ receivedQuantity: 1, outstandingQuantity: 1 });
+	expect(
+		view.corrections?.find((c) => c.reason === "It was another console's controller"),
+	).toMatchObject({
+		before: { "accessory:Controller": 1 },
+		after: { "accessory:Controller": 0 },
+	});
+});
+
+it("corrects an accessory recovery against its decision, never before the decision", async () => {
+	const { id, charger } = await consoleReturnedShort();
+	let view = await assignment(id);
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Charger lost",
+		accessories: [{ accessoryId: charger, quantity: 1 }],
+	});
+	view = await assignment(id);
+	await change({
+		kind: "receive_exception",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-20",
+		condition: "good",
+		accessories: [{ exceptionId: view.accessoryExceptions[0].id, quantity: 1 }],
+	});
+	view = await assignment(id);
+	const recovery = view.accessoryReceipts.find((r) => r.exceptionId !== null);
+	if (!recovery) throw new Error("recovery missing");
+	expect(await accessoryReceiptCorrection(view, recovery.id, { actualDate: "2026-11-19" })).toEqual(
+		refused("conflicting_history"),
+	);
+	await ok(
+		accessoryReceiptCorrection(view, recovery.id, { quantity: 0, actualDate: "2026-11-20" }),
+	);
+	view = await assignment(id);
+	expect(view.accessoryExceptions[0]).toMatchObject({ receivedQuantity: 0, canReceive: true });
+	expect(lines(view)[1]).toMatchObject({
+		receivedQuantity: 0,
+		lostQuantity: 1,
+		outstandingQuantity: 0,
+	});
+});
+
+it("refuses the actor's own accessory receipt corrections", async () => {
+	const { id, controller } = await consoleReturnedShort(ids.owner);
+	let view = await assignment(id);
+	session.userId = "t2171a-admin";
+	await change({
+		kind: "receive_accessories",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-15",
+		condition: "good",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	session.userId = "t2171a-owner";
+	view = await assignment(id);
+	const later = view.accessoryReceipts.find((r) => r.handoverId === null);
+	if (!later) throw new Error("accessory receipt missing");
+	expect(await accessoryReceiptCorrection(view, later.id)).toEqual(refused("self_receipt"));
+});
+
+it("refuses accessory data on quantity equipment as invalid input", async () => {
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const shirts = await setup({
+		kind: "create_type",
+		name: "Shirt",
+		trackingMode: "quantity",
+		defaultReturnRequired: true,
+	});
+	const issued = await change({
+		kind: "issue_quantity",
+		typeId: shirts.id,
+		expectedRevision: 1,
+		quantity: 3,
+		employeeId: ids.holder,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+	});
+	let view = await assignment(issued.id);
+	await change({
+		kind: "receive_quantity",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		quantity: 1,
+		actualDate: "2026-11-10",
+		condition: "good",
+	});
+	view = await assignment(issued.id);
+	const line = [{ accessoryId: crypto.randomUUID(), quantity: 1 }];
+	for (const input of [
+		{
+			kind: "close_return",
+			outcome: "lost",
+			reason: "Lost",
+			quantity: 1,
+			accessories: line,
+		},
+		{
+			kind: "receive_exception",
+			actualDate: "2026-11-10",
+			condition: "good",
+			accessories: [{ exceptionId: crypto.randomUUID(), quantity: 1 }],
+		},
+		{
+			...issueCorrection(view),
+			quantity: 3,
+			accessories: line,
+		},
+		{
+			kind: "correct_receipt",
+			handoverId: view.receipts[0].id,
+			reason: "Count",
+			quantity: 1,
+			actualDate: "2026-11-10",
+			condition: "good",
+			accessories: line,
+		},
+		{
+			kind: "correct_accessory_receipt",
+			accessoryReceiptId: crypto.randomUUID(),
+			reason: "Count",
+			quantity: 1,
+			actualDate: "2026-11-10",
+			condition: "good",
+			notes: "",
+		},
+	])
+		expect(
+			await attempt({ assignmentId: issued.id, expectedRevision: view.revision, ...input }),
+		).toEqual(refused("invalid_input"));
+	expect((await assignment(issued.id)).revision).toBe(view.revision);
+});

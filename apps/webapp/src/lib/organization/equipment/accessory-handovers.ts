@@ -637,6 +637,13 @@ export async function readAssignmentAccessories(
 	const received = await tx
 		.select({ record: equipmentAccessoryReceipt, actorName: user.name })
 		.from(equipmentAccessoryReceipt)
+		.innerJoin(
+			equipmentAssignmentAccessory,
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, equipmentAccessoryReceipt.organizationId),
+				eq(equipmentAssignmentAccessory.id, equipmentAccessoryReceipt.accessoryId),
+			),
+		)
 		.leftJoin(user, eq(user.id, equipmentAccessoryReceipt.actorId))
 		.where(
 			and(
@@ -647,6 +654,8 @@ export async function readAssignmentAccessories(
 		.orderBy(
 			asc(equipmentAccessoryReceipt.actualDate),
 			asc(equipmentAccessoryReceipt.recordedAt),
+			// Accessories received together keep the list order.
+			asc(equipmentAssignmentAccessory.position),
 			asc(equipmentAccessoryReceipt.id),
 		);
 	for (const { record, actorName } of received) {

@@ -196,14 +196,20 @@ export function EquipmentHistory({
 						<TimelineItem
 							key={entry.key}
 							title={
-								exception?.kind === "lost"
-									? t("settings.equipment.accessories.recoveryTitle", "Accessory recovered")
-									: exception
-										? t(
-												"settings.equipment.accessories.waivedReceiptTitle",
-												"Accessory received after waiver",
-											)
-										: t("settings.equipment.accessories.laterReceiptTitle", "Accessories received")
+								<span className="inline-flex flex-wrap items-center gap-2">
+									{exception?.kind === "lost"
+										? t("settings.equipment.accessories.recoveryTitle", "Accessory recovered")
+										: exception
+											? t(
+													"settings.equipment.accessories.waivedReceiptTitle",
+													"Accessory received after waiver",
+												)
+											: t(
+													"settings.equipment.accessories.laterReceiptTitle",
+													"Accessories received",
+												)}
+									{entry.amended ? <AmendedBadge /> : null}
+								</span>
 							}
 							time={dates.date(entry.date)}
 							dateTime={entry.date}
