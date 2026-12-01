@@ -8,6 +8,7 @@ import {
 	employeeEmploymentPeriod,
 } from "@/db/schema";
 import {
+	equipmentAccessoryException,
 	equipmentAccessoryReceipt,
 	equipmentAssignment,
 	equipmentAssignmentAccessory,
@@ -185,6 +186,38 @@ export const equipmentCollector: PersonalDataCollector = {
 					.leftJoin(user, actorJoin(equipmentException.actorId))
 					.where(and(subject, eq(equipmentException.organizationId, organizationId)))
 					.orderBy(asc(equipmentException.recordedAt), asc(equipmentException.id));
+				// Owed accessories closed as lost or return waived, with their recovery (#2171).
+				const accessoryExceptions = await tx
+					.select({
+						record: equipmentAccessoryException,
+						name: equipmentAssignmentAccessory.name,
+						actor,
+					})
+					.from(equipmentAccessoryException)
+					.innerJoin(
+						equipmentAssignment,
+						assignmentJoin(
+							equipmentAccessoryException.assignmentId,
+							equipmentAccessoryException.organizationId,
+						),
+					)
+					.innerJoin(
+						equipmentAssignmentAccessory,
+						and(
+							eq(
+								equipmentAssignmentAccessory.organizationId,
+								equipmentAccessoryException.organizationId,
+							),
+							eq(equipmentAssignmentAccessory.id, equipmentAccessoryException.accessoryId),
+						),
+					)
+					.leftJoin(user, actorJoin(equipmentAccessoryException.actorId))
+					.where(and(subject, eq(equipmentAccessoryException.organizationId, organizationId)))
+					.orderBy(
+						asc(equipmentAccessoryException.recordedAt),
+						asc(equipmentAssignmentAccessory.position),
+						asc(equipmentAccessoryException.id),
+					);
 				const corrections = await tx
 					.select({ record: equipmentCorrection, actor })
 					.from(equipmentCorrection)
@@ -414,6 +447,7 @@ export const equipmentCollector: PersonalDataCollector = {
 								"assignment_id",
 								"accessory_id",
 								"handover_id",
+								"exception_id",
 								"quantity",
 								"actual_date",
 								"condition",
@@ -426,6 +460,7 @@ export const equipmentCollector: PersonalDataCollector = {
 								assignment_id: r.assignmentId,
 								accessory_id: r.accessoryId,
 								handover_id: r.handoverId,
+								exception_id: r.exceptionId,
 								quantity: r.quantity,
 								actual_date: r.actualDate,
 								condition: r.condition,
@@ -507,12 +542,40 @@ export const equipmentCollector: PersonalDataCollector = {
 							}),
 						),
 						tablePart(
+							"accessory_exceptions",
+							[
+								"id",
+								"assignment_id",
+								"accessory_id",
+								"name",
+								"kind",
+								"quantity",
+								"reason",
+								"received_quantity",
+								"decided_by",
+								"recorded_at",
+							],
+							accessoryExceptions.map(({ record: r, name, actor }) => ({
+								id: r.id,
+								assignment_id: r.assignmentId,
+								accessory_id: r.accessoryId,
+								name,
+								kind: r.kind,
+								quantity: r.quantity,
+								reason: r.reason,
+								received_quantity: r.receivedQuantity,
+								decided_by: by(actor),
+								recorded_at: instantText(r.recordedAt),
+							})),
+						),
+						tablePart(
 							"corrections",
 							[
 								"id",
 								"assignment_id",
 								"handover_id",
 								"exception_id",
+								"accessory_receipt_id",
 								"reason",
 								"before",
 								"after",
@@ -524,6 +587,7 @@ export const equipmentCollector: PersonalDataCollector = {
 								assignment_id: r.assignmentId,
 								handover_id: r.handoverId,
 								exception_id: r.exceptionId,
+								accessory_receipt_id: r.accessoryReceiptId,
 								reason: r.reason,
 								before: jsonText(r.before),
 								after: jsonText(r.after),

@@ -640,8 +640,8 @@ describe("Corrections", () => {
 			receipts: [receipt],
 			receipt,
 			accessories: [
-				{ ...line, id: "controller", name: "Controller", issuedQuantity: 2, receivedQuantity: 1 },
-				{ ...line, id: "charger", name: "Charger", issuedQuantity: 1, receivedQuantity: 0 },
+				{ ...line, id: "controller", name: "Controller", issuedQuantity: 2, quantity: 2, receivedQuantity: 1 },
+				{ ...line, id: "charger", name: "Charger", issuedQuantity: 1, quantity: 1, receivedQuantity: 0 },
 			],
 			accessoryReceipts: [
 				{
@@ -665,7 +665,7 @@ describe("Corrections", () => {
 					receiptId: receipt.id,
 					issue: { ...issue, id: "destination-issue", actualDate: "2026-11-04" },
 					accessories: [
-						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1, receivedQuantity: 0 },
+						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1, quantity: 1, receivedQuantity: 0 },
 					],
 				},
 			],
@@ -719,7 +719,7 @@ describe("Corrections", () => {
 			canCorrectReceipt: true,
 			receipts: [receipt],
 			receipt,
-			accessories: [{ ...line, id: "controller", name: "Controller", issuedQuantity: 1 }],
+			accessories: [{ ...line, id: "controller", name: "Controller", issuedQuantity: 1, quantity: 1 }],
 			accessoryReceipts: [
 				{
 					id: "accessory-receipt",
@@ -742,7 +742,7 @@ describe("Corrections", () => {
 					receiptId: receipt.id,
 					issue: { ...issue, id: "destination-issue", actualDate: "2026-11-04" },
 					accessories: [
-						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1 },
+						{ ...line, id: "passed-controller", name: "Controller", issuedQuantity: 1, quantity: 1 },
 					],
 				},
 			],
@@ -778,15 +778,15 @@ describe("Corrections", () => {
 						actorId: "admin",
 						actorName: "Sam Admin",
 						recordedAt: "2026-11-05T09:00:00Z",
-						before: { "accessory:Controller": 1 },
-						after: { "accessory:Controller": 2 },
+						before: { accessories: { "passed-controller": { name: "Controller", quantity: 1 } } },
+						after: { accessories: { "passed-controller": { name: "Controller", quantity: 2 } } },
 					},
 				],
 			},
 			{ canManage: false, canAdminister: false },
 		);
 		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
-		const row = (await screen.findByRole("rowheader", { name: "Accessory: Controller" }))
+		const row = (await screen.findByRole("rowheader", { name: "Controller (accessory count)" }))
 			.parentElement as HTMLElement;
 		expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
 			"1",

@@ -7,8 +7,17 @@ import {
 	equipmentCorrection,
 } from "@/db/schema/equipment";
 import { dateFromInstant } from "@/lib/datetime/temporal-core";
-import type { IssuedAccessoryLine } from "./accessory-handovers";
-import type { EquipmentAccessory, EquipmentCondition } from "./contracts";
+import {
+	accessorySnapshotKey,
+	type IssuedAccessoryLine,
+	removedReceiptEvidence,
+	withAccessorySnapshots,
+} from "./accessory-handovers";
+import type {
+	EquipmentAccessory,
+	EquipmentCondition,
+	EquipmentCorrectionAccessory,
+} from "./contracts";
 import { accessorySettlement, settlementViolation } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
 
@@ -67,30 +76,10 @@ export function passedOnAccessories(
 	return { ok: true, lines: lines.sort((a, b) => a.position - b.position) };
 }
 
-/**
- * Accessories that came back with an item receipt share its date and condition, so an
- * amended receipt carries its accessory receipt rows along (#2173).
- */
-export async function followReceiptEvidence(
-	tx: EquipmentTransaction,
-	organizationId: string,
-	receiptId: string,
-	evidence: { actualDate: string; condition: EquipmentCondition },
-) {
-	await tx
-		.update(equipmentAccessoryReceipt)
-		.set({ actualDate: evidence.actualDate, condition: evidence.condition })
-		.where(
-			and(
-				eq(equipmentAccessoryReceipt.organizationId, organizationId),
-				eq(equipmentAccessoryReceipt.handoverId, receiptId),
-			),
-		);
-}
+// Accessories that came back with a corrected item receipt follow its date and condition
+// in `prepareAccessoryAmendment`, which the transfer's receipt-leg correction runs.
 
 type AmendedCount = { accessoryId: string; quantity: number };
-type CorrectionValues = Record<string, string | number | boolean | null>;
-const accessoryField = (name: string) => `accessory:${name}`;
 
 /**
  * Amends the accessory counts of a transfer's two legs (#2173) after both legs' own
@@ -194,6 +183,13 @@ export async function amendTransferAccessories(
 			return { ok: false, reason: "accessory_mismatch" };
 	}
 
+	// Rows brought to zero are deleted: keep who recorded them and when for the snapshot.
+	const removed = new Map<string, { recordedBy: string | null; recordedAt: string }>();
+	for (const { line, after } of receiptChanges) {
+		const row = handedBack.get(line.id);
+		if (row && after === 0) removed.set(line.id, await removedReceiptEvidence(tx, row));
+	}
+
 	for (const { line, before, after } of receiptChanges) {
 		const row = handedBack.get(line.id);
 		if (row && after === 0)
@@ -258,13 +254,24 @@ export async function amendTransferAccessories(
 		);
 		const [correction] = await tx.select().from(equipmentCorrection).where(where);
 		if (!correction) throw new Error("Missing transfer correction record");
-		const before: CorrectionValues = { ...correction.before };
-		const after: CorrectionValues = { ...correction.after };
+		// Keyed by line id under `accessories`, as for `correct_issue` and `correct_receipt` (#2171).
+		const before: Record<string, EquipmentCorrectionAccessory> = {};
+		const after: Record<string, EquipmentCorrectionAccessory> = {};
 		for (const change of changes) {
-			before[accessoryField(change.line.name)] = change.before;
-			after[accessoryField(change.line.name)] = change.after;
+			const key = accessorySnapshotKey(change.line.id);
+			before[key] = { name: change.line.name, quantity: change.before };
+			after[key] = { name: change.line.name, quantity: change.after };
+			// A removed hand-back keeps who recorded it and when.
+			const gone = removed.get(change.line.id);
+			if (assignment === source && gone) Object.assign(before[key], gone);
 		}
-		await tx.update(equipmentCorrection).set({ before, after }).where(where);
+		await tx
+			.update(equipmentCorrection)
+			.set({
+				before: withAccessorySnapshots(correction.before, before),
+				after: withAccessorySnapshots(correction.after, after),
+			})
+			.where(where);
 	}
 	return { ok: true };
 }

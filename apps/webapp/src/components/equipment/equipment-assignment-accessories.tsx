@@ -3,9 +3,10 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
 import { useId, useRef } from "react";
-import type {
-	EquipmentAssignmentView,
-	EquipmentCondition,
+import {
+	accessorySnapshots,
+	type EquipmentAssignmentView,
+	type EquipmentCondition,
 } from "@/lib/organization/equipment/contracts";
 import {
 	accessoryChecklistError,
@@ -82,15 +83,35 @@ export function AccessoryLines({
 					<span className="min-w-0 break-words font-medium">{line.name}</span>
 					<span className="flex flex-wrap gap-x-3 text-muted-foreground tabular-nums">
 						<span>
-							{t("settings.equipment.accessories.issued", "{count} handed out", {
-								count: count(line.issuedQuantity),
-							})}
+							{line.quantity === line.issuedQuantity
+								? t("settings.equipment.accessories.issued", "{count} handed out", {
+										count: count(line.quantity),
+									})
+								: t(
+										"settings.equipment.accessories.issuedCorrected",
+										"{count} handed out ({recorded} recorded at issue)",
+										{ count: count(line.quantity), recorded: count(line.issuedQuantity) },
+									)}
 						</span>
 						<span>
 							{t("settings.equipment.accessories.received", "{count} received", {
 								count: count(line.receivedQuantity),
 							})}
 						</span>
+						{line.lostQuantity > 0 ? (
+							<span>
+								{t("settings.equipment.accessories.lost", "{count} lost", {
+									count: count(line.lostQuantity),
+								})}
+							</span>
+						) : null}
+						{line.waivedQuantity > 0 ? (
+							<span>
+								{t("settings.equipment.accessories.waived", "{count} return waived", {
+									count: count(line.waivedQuantity),
+								})}
+							</span>
+						) : null}
 						{line.outstandingQuantity > 0 ? (
 							<span className="font-medium text-foreground">
 								{t("settings.equipment.accessories.owed", "{count} owed", {
@@ -109,7 +130,10 @@ export function AssignmentAccessories({
 	assignment,
 	timezone,
 }: {
-	assignment: Pick<EquipmentAssignmentView, "accessories" | "accessoryReceipts" | "returnRequired">;
+	assignment: Pick<
+		EquipmentAssignmentView,
+		"accessories" | "accessoryReceipts" | "accessoryExceptions" | "corrections" | "returnRequired"
+	>;
 	timezone: string;
 }) {
 	const { t } = useTranslate();
@@ -118,6 +142,19 @@ export function AssignmentAccessories({
 	const headingId = useId();
 	if (!assignment.accessories.length) return null;
 	const count = (value: number) => value.toLocaleString(locale);
+	const recorded = (actorName: string | null, recordedAt: string) =>
+		` · ${actorName ?? t("settings.equipment.custody.removedActor", "Removed account")} · ${dates.instant(recordedAt)}`;
+	// Accessory counts amended by corrections (#2171, #2173), with who and when.
+	const amendments = (assignment.corrections ?? []).flatMap((correction) => {
+		const before = accessorySnapshots(correction.before);
+		return Object.entries(accessorySnapshots(correction.after)).map(([field, entry]) => ({
+			correction,
+			field,
+			name: entry.name,
+			before: before[field]?.quantity ?? 0,
+			after: entry.quantity,
+		}));
+	});
 	return (
 		<section aria-labelledby={headingId} className="space-y-3">
 			<h3 id={headingId} className="text-sm font-medium">
@@ -132,9 +169,59 @@ export function AssignmentAccessories({
 					)}
 				</p>
 			) : null}
+			{assignment.accessoryExceptions.length ? (
+				<ul
+					aria-label={t("settings.equipment.accessories.decisions", "Accessory closures")}
+					className="space-y-1 text-sm text-muted-foreground"
+				>
+					{assignment.accessoryExceptions.map((decision) => (
+						<li key={decision.id} className="break-words">
+							{decision.kind === "lost"
+								? t("settings.equipment.accessories.lostLine", "{name} × {count} lost: {reason}", {
+										name: decision.name,
+										count: count(decision.quantity),
+										reason: decision.reason,
+									})
+								: t(
+										"settings.equipment.accessories.waivedLine",
+										"{name} × {count} return waived: {reason}",
+										{ name: decision.name, count: count(decision.quantity), reason: decision.reason },
+									)}
+							{decision.receivedQuantity > 0
+								? ` · ${t("settings.equipment.accessories.recoveredCount", "{count} recovered", {
+										count: count(decision.receivedQuantity),
+									})}`
+								: null}
+							{recorded(decision.actorName, decision.recordedAt)}
+						</li>
+					))}
+				</ul>
+			) : null}
+			{amendments.length ? (
+				<ul
+					aria-label={t("settings.equipment.accessories.amendments", "Accessory corrections")}
+					className="space-y-1 text-sm text-muted-foreground"
+				>
+					{amendments.map(({ correction, field, name, before, after }) => (
+						<li key={`${correction.id}:${field}`} className="break-words">
+							{t(
+								"settings.equipment.accessories.amendmentLine",
+								"{name}: {before} → {after} corrected: {reason}",
+								{
+									name,
+									before: String(before),
+									after: String(after),
+									reason: correction.reason,
+								},
+							)}
+							{recorded(correction.actorName, correction.recordedAt)}
+						</li>
+					))}
+				</ul>
+			) : null}
 			{assignment.accessoryReceipts.length ? (
 				<ul className="space-y-1 text-sm text-muted-foreground">
-					{assignment.accessoryReceipts.map((receipt) => (
+					{assignment.accessoryReceipts.filter((receipt) => receipt.quantity > 0).map((receipt) => (
 						<li key={receipt.id} className="break-words">
 							{t(
 								"settings.equipment.accessories.receiptLine",

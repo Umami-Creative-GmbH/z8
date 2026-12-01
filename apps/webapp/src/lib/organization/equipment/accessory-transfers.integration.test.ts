@@ -122,9 +122,10 @@ async function assignment(id: string) {
 	return view;
 }
 const lines = (view: Awaited<ReturnType<typeof assignment>>) =>
-	view.accessories.map(({ name, issuedQuantity, receivedQuantity, outstandingQuantity }) => ({
+	// Handed out as settled: `quantity` (#2171); `issuedQuantity` keeps the original count.
+	view.accessories.map(({ name, quantity, receivedQuantity, outstandingQuantity }) => ({
 		name,
-		issuedQuantity,
+		issuedQuantity: quantity,
 		receivedQuantity,
 		outstandingQuantity,
 	}));
@@ -165,6 +166,14 @@ async function issuedConsole() {
 	const [controller, charger] = source.accessories;
 	return { itemId: item.id, source, controller: controller.id, charger: charger.id };
 }
+/** A correction snapshot's accessory entries by name (names are unique per assignment). */
+const byName = (values: Record<string, unknown> | undefined) =>
+	Object.fromEntries(
+		Object.values((values?.accessories ?? {}) as Record<string, { name: string }>).map((entry) => [
+			entry.name,
+			entry,
+		]),
+	);
 function transfer(
 	source: Awaited<ReturnType<typeof assignment>>,
 	receipt: Record<string, unknown> = {},
@@ -299,23 +308,29 @@ it("amends the accessory counts of both transfer legs with a reason, keeping bef
 		]),
 	);
 	expect(amendedFirst.corrections).toMatchObject([
-		{
-			reason: "Both controllers and the charger were in the bag",
-			before: { "accessory:Controller": 1, "accessory:Charger": 0 },
-			after: { "accessory:Controller": 2, "accessory:Charger": 1 },
-		},
+		{ reason: "Both controllers and the charger were in the bag" },
 	]);
+	const [sourceCorrection] = amendedFirst.corrections ?? [];
+	expect(byName(sourceCorrection.before)).toEqual({
+		Controller: { name: "Controller", quantity: 1 },
+		Charger: { name: "Charger", quantity: 0 },
+	});
+	expect(byName(sourceCorrection.after)).toEqual({
+		Controller: { name: "Controller", quantity: 2 },
+		Charger: { name: "Charger", quantity: 1 },
+	});
 
 	const amendedSecond = await assignment(second.id);
 	expect(lines(amendedSecond)).toEqual([
 		{ name: "Controller", issuedQuantity: 2, receivedQuantity: 0, outstandingQuantity: 2 },
 	]);
-	expect(amendedSecond.corrections).toMatchObject([
-		{
-			before: { "accessory:Controller": 1 },
-			after: { "accessory:Controller": 2 },
-		},
-	]);
+	const [destinationCorrection] = amendedSecond.corrections ?? [];
+	expect(byName(destinationCorrection.before)).toEqual({
+		Controller: { name: "Controller", quantity: 1 },
+	});
+	expect(byName(destinationCorrection.after)).toEqual({
+		Controller: { name: "Controller", quantity: 2 },
+	});
 
 	// Lowering what was handed back below what the new holder has is refused too.
 	expect(
@@ -335,6 +350,60 @@ it("amends the accessory counts of both transfer legs with a reason, keeping bef
 			reason: "No controllers after all",
 		}),
 	).toEqual(refused("accessory_mismatch"));
+});
+
+it("keeps who recorded an accessory hand-back a transfer correction removes (#2171 review)", async () => {
+	const { source, controller, charger } = await issuedConsole();
+	// The charger is handed back but stays with the organization; only controllers pass on.
+	const moved = await ok(
+		transfer(
+			source,
+			{
+				accessories: [
+					{ accessoryId: controller, quantity: 2 },
+					{ accessoryId: charger, quantity: 1 },
+				],
+			},
+			{ accessories: [{ name: "Controller", quantity: 2 }] },
+		),
+	);
+	const first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	await ok(
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: charger, quantity: 0 }],
+			},
+			issue: { actualDate: "2026-11-10", condition: "good" },
+			reason: "The charger was never handed back",
+		}),
+	);
+	const amended = await assignment(first.id);
+	expect(amended.accessoryReceipts.map((r) => r.name)).toEqual(["Controller"]);
+	expect(lines(amended)[1]).toMatchObject({ name: "Charger", outstandingQuantity: 1 });
+	expect(
+		amended.corrections?.find((c) => c.reason === "The charger was never handed back"),
+	).toMatchObject({
+		before: {
+			accessories: {
+				[charger]: {
+					name: "Charger",
+					quantity: 1,
+					recordedBy: "Person owner",
+					recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
+				},
+			},
+		},
+		after: { accessories: { [charger]: { name: "Charger", quantity: 0 } } },
+	});
 });
 
 it("moves accessories handed back with the receipt to its corrected date and condition", async () => {

@@ -30,13 +30,12 @@ import {
 } from "./access";
 import type {
 	EquipmentChange,
+	EquipmentCorrectionValues,
 	EquipmentOutcome,
 	EquipmentRefusal,
 } from "./contracts";
-import {
-	amendTransferAccessories,
-	followReceiptEvidence,
-} from "./accessory-transfers";
+import { prepareAccessoryAmendment, withAccessorySnapshots } from "./accessory-handovers";
+import { amendTransferAccessories } from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
 import { settle, settlementColumns } from "./settlement";
@@ -97,6 +96,9 @@ export async function correctEquipment(
 		.from(equipmentAssignment)
 		.where(assignmentWhere(actor.organizationId, change.assignmentId));
 	if (!assignment?.employeeId) return refused("not_found");
+	// Quantity equipment has no accessories (ADR 0016).
+	if (!assignment.itemId && "accessories" in change && change.accessories)
+		return refused("invalid_input");
 	const access = await equipmentAccess(tx, actor);
 	const [holder] = await tx
 		.select({
@@ -145,9 +147,10 @@ export async function correctEquipment(
 	if (!issue) return refused("conflicting_history");
 	let handoverId: string | null = null;
 	let exceptionId: string | null = null;
-	let before: Record<string, string | number | boolean | null>;
-	let after: Record<string, string | number | boolean | null>;
+	let before: EquipmentCorrectionValues;
+	let after: EquipmentCorrectionValues;
 	const proposed = { ...assignment };
+	let amendedHandover: Handover | undefined;
 	if (change.kind === "correct_exception") {
 		const decision = exceptions.find((e) => e.id === change.exceptionId);
 		if (!decision) return refused("not_found");
@@ -349,6 +352,7 @@ export async function correctEquipment(
 			};
 		}
 		Object.assign(h, handoverValues({ ...h, ...after }));
+		amendedHandover = h;
 	}
 	// Validate the whole effective settlement, including all recoveries. No closure
 	// or reversal is a physical receipt, and recovered units still belong to a decision.
@@ -385,6 +389,28 @@ export async function correctEquipment(
 	if (!settled.ok) return refused(settled.reason);
 	if (assignment.itemId && proposed.quantity !== 1)
 		return refused("excess_quantity");
+	// Accessory lines replay too (#2171): under the corrected return terms and dates,
+	// with any amended accessory counts. Lowering one's own counts is a closure.
+	const accessories = await prepareAccessoryAmendment(
+		tx,
+		actor.organizationId,
+		proposed,
+		{
+			timezone,
+			issueDate: issue.actualDate,
+			issued: change.kind === "correct_issue" ? change.accessories : undefined,
+			receipt:
+				change.kind === "correct_receipt" && amendedHandover
+					? { handover: amendedHandover, lines: change.accessories ?? [] }
+					: undefined,
+		},
+	);
+	if (!accessories.ok) return refused(accessories.reason);
+	if (own && accessories.lowered) return refused("self_exception");
+	if (change.kind !== "correct_exception") {
+		before = withAccessorySnapshots(before, accessories.before);
+		after = withAccessorySnapshots(after, accessories.after);
+	}
 	for (const e of exceptions)
 		e.receivedQuantity = settled.recoveredByException.get(e.id) ?? 0;
 	const hIds = handovers.map((h) => h.id);
@@ -634,12 +660,6 @@ export async function correctEquipment(
 					eq(equipmentHandover.id, h.id),
 				),
 			);
-		// Accessories that came back with an item receipt share its date and condition.
-		if (h.kind === "receipt" && h.actualDate)
-			await followReceiptEvidence(tx, actor.organizationId, h.id, {
-				actualDate: h.actualDate,
-				condition: h.condition,
-			});
 	}
 	for (const e of exceptions)
 		await tx
@@ -691,6 +711,7 @@ export async function correctEquipment(
 				),
 			);
 	}
+	await accessories.write(actor.userId, now);
 	await tx.insert(equipmentCorrection).values({
 		organizationId: actor.organizationId,
 		assignmentId: assignment.id,
