@@ -238,12 +238,14 @@ export function EquipmentItemsCard({
 	visibleItems,
 	pending,
 	onRegister,
+	onEditDetails,
 	onArchive,
 }: {
 	data: EquipmentSetupView;
 	visibleItems: EquipmentItemView[];
 	pending: boolean;
 	onRegister: () => void;
+	onEditDetails: (item: EquipmentItemView) => void;
 	onArchive: (target: EquipmentArchiveTarget) => void;
 }) {
 	const { t } = useTranslate();
@@ -307,6 +309,7 @@ export function EquipmentItemsCard({
 						items={visibleItems}
 						types={data.types}
 						pending={pending}
+						onEditDetails={onEditDetails}
 						onArchive={(item) =>
 							onArchive({
 								kind: "archive_item",

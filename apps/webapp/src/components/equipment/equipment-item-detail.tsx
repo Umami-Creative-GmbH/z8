@@ -6,6 +6,7 @@ import {
 	IconCircleCheck,
 	IconPackageExport,
 	IconPackageImport,
+	IconPencil,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useState } from "react";
@@ -24,10 +25,11 @@ import type {
 	EquipmentReadinessItemView,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
-import { Link } from "@/navigation";
+import { Link, useRouter } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { ExceptionReceiptButton } from "./equipment-history";
+import { EquipmentItemEditPanel } from "./equipment-item-edit";
 import { assignmentHref, equipmentItemHref } from "./equipment-list-state";
 import { issuanceAvailability, useEquipmentPanels } from "./equipment-panels";
 import {
@@ -225,13 +227,18 @@ export function EquipmentItemDetail({
 	data,
 	photos,
 	labelAction,
+	typeOptions = [],
 }: {
 	item: EquipmentReadinessItemView;
 	data: EquipmentView;
 	photos?: ReactNode;
 	labelAction?: ReactNode;
+	/** Types the item may be corrected to (#2167); empty once its type is fixed. */
+	typeOptions?: { id: string; name: string }[];
 }) {
 	const { t } = useTranslate();
+	const router = useRouter();
+	const [editing, setEditing] = useState(false);
 	const { open, panel, pending } = useEquipmentPanels(data);
 	const dates = useEquipmentDates(data.timezone);
 	const [confirmation, setConfirmation] = useState<{
@@ -285,6 +292,12 @@ export function EquipmentItemDetail({
 					{photos}
 					<ItemFacts item={item} />
 					<div className="flex flex-wrap items-center gap-2">
+						{!item.archived ? (
+							<Button variant="outline" disabled={pending} onClick={() => setEditing(true)}>
+								<IconPencil className="size-4" aria-hidden="true" />
+								{t("settings.equipment.itemEdit.menu", "Edit details")}
+							</Button>
+						) : null}
 						{issuable ? (
 							<Button disabled={pending} onClick={() => open({ kind: "issue", itemId: item.id })}>
 								<IconPackageExport className="size-4" aria-hidden="true" />
@@ -360,6 +373,13 @@ export function EquipmentItemDetail({
 				</div>
 			</div>
 			<ReadinessConfirmation confirmation={confirmation} onClose={() => setConfirmation(null)} />
+			<EquipmentItemEditPanel
+				item={item}
+				types={typeOptions}
+				open={editing}
+				onOpenChange={setEditing}
+				onSaved={() => router.refresh()}
+			/>
 			{panel}
 		</>
 	);

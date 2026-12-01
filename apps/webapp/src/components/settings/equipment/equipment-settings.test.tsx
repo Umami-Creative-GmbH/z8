@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
 	change: vi.fn(),
 	read: vi.fn(),
 	detail: vi.fn(),
+	update: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 }));
@@ -22,6 +23,7 @@ vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipmentSetup: api.change,
 	getEquipmentSetup: api.read,
 	getEquipmentSetupDetail: api.detail,
+	updateEquipmentItem: api.update,
 }));
 vi.mock("sonner", () => ({
 	toast: { success: api.toastSuccess, error: api.toastError },
@@ -483,4 +485,52 @@ it("cancels the type panel without a command and starts the next one empty", asy
 		"value",
 		"",
 	);
+});
+
+it("corrects an item's details from its row menu and reloads the list (#2167)", async () => {
+	const user = userEvent.setup();
+	const phoneType = { ...laptopType, id: "15360000-0000-4000-8000-000000000011", name: "Phone", used: false };
+	const archivedType = { ...laptopType, id: "15360000-0000-4000-8000-000000000012", name: "Old", archived: true };
+	const cables = { ...laptopType, id: "15360000-0000-4000-8000-000000000013", name: "Cables", trackingMode: "quantity" } as const;
+	const item = {
+		id: "15370000-0000-4000-8000-000000000020",
+		typeId: laptopType.id,
+		identifier: "L-O1",
+		serialNumber: null,
+		status: "available",
+		inCustody: false,
+		archived: false,
+		typeFixed: false,
+		revision: 2,
+	} as const;
+	const data: EquipmentSetupView = {
+		...configured,
+		types: [laptopType, phoneType, archivedType, cables],
+		selectableTypes: [laptopType, phoneType, cables],
+		items: [item],
+	};
+	api.update.mockResolvedValue({ success: true, data: { ok: true, id: item.id, revision: 3 } });
+	api.read.mockResolvedValue({ success: true, data: { ...data, items: [{ ...item, identifier: "L-01", revision: 3 }] } });
+	render(<EquipmentSettings initialData={data} />);
+
+	await openRowAction(user, "Actions for item L-O1", "Edit details");
+	const panel = await screen.findByRole("dialog", { name: "Edit item details" });
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	// Only active individually tracked types are offered.
+	expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+		"Laptop",
+		"Phone",
+	]);
+	await user.keyboard("{Escape}");
+	const identifier = within(panel).getByLabelText("Equipment identifier");
+	await user.clear(identifier);
+	await user.type(identifier, "L-01");
+	await user.click(within(panel).getByRole("button", { name: "Save details" }));
+
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	expect(api.update).toHaveBeenCalledWith(
+		expect.objectContaining({ kind: "update_item", itemId: item.id, identifier: "L-01" }),
+	);
+	expect(api.read).toHaveBeenCalled();
+	expect(screen.getByText("L-01")).toBeTruthy();
 });

@@ -439,6 +439,8 @@ export enum AuditAction {
 	EQUIPMENT_PHOTO_ADDED = "equipment.photo_added",
 	EQUIPMENT_PHOTO_REMOVED = "equipment.photo_removed",
 	EQUIPMENT_PHOTO_COVER_CHOSEN = "equipment.photo_cover_chosen",
+	// Item correction (#2167): old and new identifier, serial number and type of one item.
+	EQUIPMENT_ITEM_UPDATED = "equipment.item_updated",
 
 	// Scheduled exports (#988): the schedule lifecycle and one entry per run. Automatic
 	// actions are attributed to the schedule owner.
