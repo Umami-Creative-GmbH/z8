@@ -259,7 +259,9 @@ function correctionAccessoryDrafts(
 			quantity: String(current),
 		};
 	});
-}/** A decision's organization date and a short reason, naming the recovery it covers. */
+}
+
+/** A decision's organization date and a short reason, naming the recovery it covers. */
 function decisionLabel(
 	decision: { recordedAt: string; reason: string } | undefined,
 	organizationDate: (instant: string) => string,
@@ -270,7 +272,9 @@ function decisionLabel(
 		date: organizationDate(decision.recordedAt),
 		reason: reason.length > 40 ? `${reason.slice(0, 39)}…` : reason,
 	};
-}export function HandoverCorrectionForm({
+}
+
+export function HandoverCorrectionForm({
 	assignment,
 	handover,
 	kind,
@@ -1295,8 +1299,6 @@ function CorrectionEvidence({
 			"settings.equipment.correction.decisionReason",
 			"Effective decision reason",
 		),
-		recordedBy: t("settings.equipment.correction.recordedBy", "Originally recorded by"),
-		recordedAt: t("settings.equipment.correction.recordedAt", "Originally entered at"),
 	};
 	function value(
 		field: string,

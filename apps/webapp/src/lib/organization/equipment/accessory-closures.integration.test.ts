@@ -853,13 +853,21 @@ it("corrects accessories received on their own, keeping before and after and rep
 		view.corrections?.find((c) => c.reason === "It was another console's controller"),
 	).toMatchObject({
 		before: {
-			accessories: { [later.accessoryId]: { name: "Controller", quantity: 1 } },
-			// The removed receipt's original recorder and entry time stay in the history.
-			recordedBy: "Person owner",
-			recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
+			accessories: {
+				[later.accessoryId]: {
+					name: "Controller",
+					quantity: 1,
+					// The removed receipt's original recorder and entry time stay in the history.
+					recordedBy: "Person owner",
+					recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
+				},
+			},
 		},
 		after: { accessories: { [later.accessoryId]: { name: "Controller", quantity: 0 } } },
 	});
+	const zeroed = view.corrections?.find((c) => c.reason === "It was another console's controller");
+	expect(zeroed?.before).not.toHaveProperty("recordedBy");
+	expect(zeroed?.before).not.toHaveProperty("recordedAt");
 });
 
 it("corrects an accessory recovery against its decision, never before the decision", async () => {

@@ -535,9 +535,14 @@ describe("Removed accessory receipts in correction history", () => {
 					expectedRevision: 6,
 					reason: "Another console's controller",
 					before: {
-						accessories: { [controller]: { name: "Controller", quantity: 1 } },
-						recordedBy: "Robin Receiver",
-						recordedAt: "2026-11-04T09:00:00Z",
+						accessories: {
+							[controller]: {
+								name: "Controller",
+								quantity: 1,
+								recordedBy: "Robin Receiver",
+								recordedAt: "2026-11-04T09:00:00Z",
+							},
+						},
 					},
 					after: { accessories: { [controller]: { name: "Controller", quantity: 0 } } },
 					actorId: "owner",
@@ -547,11 +552,11 @@ describe("Removed accessory receipts in correction history", () => {
 			],
 		});
 		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
-		const row = (await screen.findByRole("rowheader", { name: "Originally recorded by" })).closest(
-			"tr",
-		) as HTMLElement;
+		const row = (
+			await screen.findByRole("rowheader", { name: "Controller: originally recorded by" })
+		).closest("tr") as HTMLElement;
 		expect(within(row).getByText("Robin Receiver")).toBeTruthy();
-		expect(screen.getByRole("rowheader", { name: "Originally entered at" })).toBeTruthy();
+		expect(screen.getByRole("rowheader", { name: "Controller: originally entered at" })).toBeTruthy();
 	});
 });
 

@@ -184,6 +184,12 @@ export async function correctAccessoryReceipt(
 	// Keyed by line id: accessory names are free text (#2171 re-review).
 	const recovery = record.exceptionId ? { exceptionId: record.exceptionId } : {};
 	const key = accessorySnapshotKey(line.id, record.exceptionId);
+	// Who received it and when it was entered, in its entry as for every other writer:
+	// the receipt itself is gone at zero.
+	const removed =
+		change.quantity === 0
+			? { recordedBy, recordedAt: instantFromDate(record.recordedAt).toString() }
+			: {};
 	await tx.insert(equipmentCorrection).values({
 		organizationId: actor.organizationId,
 		assignmentId: assignment.id,
@@ -191,13 +197,12 @@ export async function correctAccessoryReceipt(
 		expectedRevision: change.expectedRevision,
 		reason: change.reason,
 		before: {
-			accessories: { [key]: { name: line.name, quantity: record.quantity, ...recovery } },
+			accessories: {
+				[key]: { name: line.name, quantity: record.quantity, ...recovery, ...removed },
+			},
 			actualDate: record.actualDate,
 			condition: record.condition,
 			notes: record.notes,
-			// Who received it and when it was entered: the receipt itself is gone at zero.
-			recordedBy,
-			recordedAt: instantFromDate(record.recordedAt).toString(),
 		},
 		after: {
 			accessories: { [key]: { name: line.name, quantity: change.quantity, ...recovery } },
