@@ -207,6 +207,8 @@ export type EquipmentHandoutLine = {
 	explicitDeadline: string | null;
 	/** The departure-derived deadline already in force at issue, else null. */
 	departureDeadline: string | null;
+	/** Its index among the handout's lines (#2174); absent on a one-line handout. */
+	position?: number;
 };
 
 /**
@@ -715,7 +717,15 @@ export const equipmentCommand = pgTable(
 			.references(() => organization.id, { onDelete: "cascade" }),
 		requestId: uuid("request_id").notNull(),
 		fingerprint: text("fingerprint"),
-		result: jsonb("result").$type<{ ok: true; id: string; revision: number }>(),
+		/** One record's `{ id, revision }`, or an equipment handout's assignments (#2174). */
+		result: jsonb("result").$type<
+			| { ok: true; id: string; revision: number }
+			| {
+					ok: true;
+					handoutId: string;
+					assignments: { lineIndex: number; assignmentId: string; revision: number }[];
+			  }
+		>(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

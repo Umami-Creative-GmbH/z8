@@ -29,6 +29,7 @@ import {
 import { ReceiveAccessoriesForm } from "./equipment-assignment-accessories";
 import { CloseReturnForm, ReceiveExceptionForm } from "./equipment-exceptions";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
+import { EquipmentHandoutForm } from "./equipment-handout";
 import { HandoutPdfPrint } from "./equipment-handout-print";
 import {
 	HistoricalEquipmentForm,
@@ -74,7 +75,7 @@ export function useEquipmentSubmit() {
 	const [pending, setPending] = useState(false);
 	const submit = useCallback(
 		async (
-			change: EquipmentChange,
+			change: Exclude<EquipmentChange, { kind: "issue_handout" }>,
 			onError: (message: string) => void = toast.error,
 		) => {
 			const failed = () =>
@@ -118,6 +119,8 @@ export function useEquipmentSubmit() {
 export type EquipmentPanelSelection =
 	| { kind: "issue"; employeeId?: string; itemId?: string }
 	| { kind: "historical"; employeeId?: string }
+	/** Several lines for one employee in one equipment handout (#2174). */
+	| { kind: "handout"; employeeId?: string }
 	| { kind: "receipt"; assignmentId: string }
 	/** Owed accessories received on their own (#2170). */
 	| { kind: "accessory_receipt"; assignmentId: string }
@@ -220,6 +223,7 @@ export function useEquipmentPanels(data: EquipmentView) {
 							submit={run}
 							pending={pending}
 							onCancel={close}
+							onIssued={(assignmentId) => setSelection({ kind: "issued", assignmentId })}
 						/>
 					) : null}
 				</EquipmentFormErrorContext>
@@ -254,7 +258,7 @@ type IssuanceSelection = Extract<
 >;
 type AssignmentSelection = Exclude<
 	EquipmentPanelSelection,
-	IssuanceSelection | { kind: "issued" }
+	IssuanceSelection | { kind: "handout" | "issued" }
 >;
 
 type IssuedHandout = { handoutId: string; language: EquipmentHandoutPdfLanguage };
@@ -341,13 +345,25 @@ function PanelForm({
 	submit,
 	pending,
 	onCancel,
+	onIssued,
 }: PanelActions & {
 	data: EquipmentView;
 	selection: EquipmentPanelSelection;
+	/** A handout was recorded: offer its PDF through its first assignment. */
+	onIssued: (assignmentId: string) => void;
 }) {
 	const actions = { submit, pending, onCancel };
 	if (selection.kind === "issued")
 		return <IssuedPanel assignmentId={selection.assignmentId} onDone={onCancel} />;
+	if (selection.kind === "handout")
+		return issuanceAvailability(data, selection.employeeId).canIssue ? (
+			<EquipmentHandoutForm
+				data={data}
+				employeeId={selection.employeeId}
+				onIssued={onIssued}
+				onCancel={onCancel}
+			/>
+		) : null;
 	if (selection.kind === "issue" || selection.kind === "historical")
 		return (
 			<IssuancePanelForm data={data} selection={selection} actions={actions} />

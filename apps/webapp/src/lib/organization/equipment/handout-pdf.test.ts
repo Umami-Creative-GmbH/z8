@@ -31,6 +31,10 @@ const handout = {
 			serialNumber: "SN-998877",
 			quantity: 1,
 			condition: "good" as const,
+			accessories: [
+				{ name: "Netzteil 65 W", quantity: 1 },
+				{ name: "Tasche", quantity: 2 },
+			],
 			returnRequired: true,
 			returnDeadline: "2027-03-31",
 			corrected: false,
@@ -66,11 +70,16 @@ describe("renderEquipmentHandoutPdf", () => {
 			"LAP-0042",
 			"SN-998877",
 			"Good",
-			"Return required",
 			"Mar 31, 2027",
 			"Europe/Berlin",
+			// The accessories that went out with the item, as counted at issue.
+			"Accessories",
+			"1 × Netzteil 65 W",
+			"2 × Tasche",
 		])
 			expect(text).toContain(shown);
+		// A narrow table cell wraps between words, which the text extraction joins without a space.
+		expect(text.replace(/\s/g, "")).toContain("Returnrequired");
 		// The neutral receipt sentence and both signature fields.
 		expect(text).toContain("received the equipment listed above");
 		expect(text).toContain("Signature employee");
@@ -93,6 +102,7 @@ describe("renderEquipmentHandoutPdf", () => {
 			"Übergabeprotokoll",
 			"30. Nov. 2026",
 			"31. März 2027",
+			"Zubehör",
 			"Unterschrift Mitarbeiter",
 		])
 			expect(text).toContain(shown);
@@ -115,6 +125,7 @@ describe("renderEquipmentHandoutPdf", () => {
 					serialNumber: null,
 					quantity: 3,
 					condition: "worn",
+					accessories: [],
 					returnRequired: false,
 					returnDeadline: null,
 					corrected: false,
@@ -175,6 +186,27 @@ describe("renderEquipmentHandoutPdf", () => {
 		const text = (await textOf(pdf)).replace(/\s/g, "");
 		expect(text).toContain(identifier);
 		expect(text).toContain(serialNumber);
+	});
+
+	it("prints every one of 50 long accessories, continuing the line on the next page with the column headings", async () => {
+		const accessories = Array.from({ length: 50 }, (_, index) => ({
+			name: `Accessory ${String(index).padStart(2, "0")} ${"Z".repeat(86)}`,
+			quantity: 99,
+		}));
+		const pdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "en",
+			text: equipmentHandoutPdfDefaultText("en"),
+			lines: [{ ...handout.lines[0], accessories }],
+		});
+
+		const pages = await pdfPageTexts(pdf);
+		expect(pages.length).toBeGreaterThan(1);
+		const text = pages.join("").replace(/\s/g, "");
+		for (const accessory of accessories)
+			expect(text).toContain(`99×${accessory.name}`.replace(/\s/g, ""));
+		// The column headings repeat above the continued line.
+		for (const page of pages) expect(page).toContain("Accessories");
 	});
 
 	it("refuses a name no PDF font can draw instead of printing missing glyphs", async () => {

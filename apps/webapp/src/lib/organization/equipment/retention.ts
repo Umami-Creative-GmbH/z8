@@ -386,12 +386,15 @@ export async function recordEquipmentCommandAssignments(
 	tx: EquipmentTransaction,
 	organizationId: string,
 	change: EquipmentChange,
-	outcome: { id: string },
+	/** One record's outcome, or a handout's: each of its assignments ties the command to retention. */
+	outcome: { id: string } | { assignments: { assignmentId: string }[] },
 	now: Instant,
 ) {
 	const ids = [
 		...new Set([
-			outcome.id,
+			...("assignments" in outcome
+				? outcome.assignments.map((line) => line.assignmentId)
+				: [outcome.id]),
 			...("assignmentId" in change ? [change.assignmentId] : []),
 			...("destinationAssignmentId" in change
 				? [change.destinationAssignmentId]
