@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { isSameOriginRequest } from "@/lib/domain/same-origin";
 import {
 	compareInstants,
 	instantFromDate,
@@ -71,7 +72,7 @@ export async function GET(_request: Request, context: Context) {
 	}
 }
 export async function POST(request: Request, context: Context) {
-	if (request.headers.get("origin") !== new URL(request.url).origin)
+	if (!(await isSameOriginRequest(request)))
 		return failure("Upload origin denied", 403);
 	const actor = await runServerActionSafe(vehiclePhotosActor("upload"));
 	if (!actor.success)
