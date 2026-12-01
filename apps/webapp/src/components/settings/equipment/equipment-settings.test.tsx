@@ -28,6 +28,10 @@ vi.mock("@/lib/organization/equipment/actions", () => ({
 vi.mock("sonner", () => ({
 	toast: { success: api.toastSuccess, error: api.toastError },
 }));
+vi.mock("@/navigation", () => ({
+	useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
+	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
+}));
 vi.mock("@tolgee/react", () => ({
 	useTranslate: () => ({
 		t: (_key: string, fallback: string, params?: Record<string, unknown>) =>
