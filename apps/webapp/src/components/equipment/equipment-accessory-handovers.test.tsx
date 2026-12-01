@@ -199,10 +199,17 @@ describe("Accessory checklist at receipt", () => {
 		expect(lines[1].textContent).toContain("1 handed out");
 		expect(lines[1].textContent).toContain("1 received");
 		expect(lines[1].textContent).not.toContain("owed");
+		expect(lines[1].textContent).toContain("all received");
+		expect(lines[0].textContent).not.toContain("all received");
 		expect(
 			(checklist.getByRole("checkbox", { name: "Controller" }) as HTMLInputElement).checked,
 		).toBe(false);
-		expect(panel.getByText(/unticked accessories stay owed by Alex Current/)).toBeTruthy();
+		// The help speaks only about accessories still to come back, not the charger already returned.
+		expect(
+			panel.getByText(
+				/accessory still to come back that you leave unticked stays owed by Alex Current/,
+			),
+		).toBeTruthy();
 		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
 		await user.click(checklist.getByRole("checkbox", { name: "Controller" }));
 		const count = checklist.getByRole("textbox", { name: "Count of Controller" });
@@ -271,11 +278,17 @@ describe("Accessory checklist at receipt", () => {
 		expect(panel.getByText(/Issued to keep/)).toBeTruthy();
 		const checklist = within(panel.getByRole("group", { name: "Accessories received" }));
 		expect(checklist.getAllByRole("listitem")[0].textContent).toContain("2 kept");
+		expect(checklist.getAllByRole("listitem")[1].textContent).toContain("all received");
+		expect(
+			panel.getByText(
+				/accessory still to come back that you leave unticked stays with Alex Current/,
+			),
+		).toBeTruthy();
 	});
 });
 
 describe("Accessory checklist when registering during issue", () => {
-	it("restores the chosen type's accessories when returning to registration", async () => {
+	it("restores the chosen type's accessories and return terms when returning to registration", async () => {
 		const user = userEvent.setup();
 		const consoleType = "21700000-0000-4000-8000-0000000000c1";
 		overview({
@@ -299,9 +312,15 @@ describe("Accessory checklist when registering during issue", () => {
 		await user.selectOptions(choice, "new");
 		await user.selectOptions(panel.getByLabelText(/^Equipment type/), consoleType);
 		expect(checklist().getByRole("checkbox", { name: "Controller" })).toBeTruthy();
+		const returnRequired = () =>
+			(panel.getByLabelText("Return required") as HTMLInputElement).checked;
+		expect(returnRequired()).toBe(true);
+		// The laptop is issued to keep by default.
 		await user.selectOptions(choice, ids.laptop);
 		expect(checklist().getByRole("checkbox", { name: "Charger" })).toBeTruthy();
+		expect(returnRequired()).toBe(false);
 		await user.selectOptions(choice, "new");
+		expect(returnRequired()).toBe(true);
 		expect((panel.getByLabelText(/^Equipment type/) as HTMLSelectElement).value).toBe(consoleType);
 		expect(checklist().getByRole("checkbox", { name: "Controller" })).toBeTruthy();
 		expect(checklist().queryByRole("checkbox", { name: "Charger" })).toBeNull();

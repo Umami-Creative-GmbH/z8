@@ -963,12 +963,12 @@ export function ReceiveEquipmentForm({
 							assignment.returnRequired
 								? t(
 										"settings.equipment.accessories.receiptHelp",
-										"Tick what came back with the item. The item is received either way; unticked accessories stay owed by {holder}.",
+										"Tick what came back with the item. The item is received either way; any accessory still to come back that you leave unticked stays owed by {holder}.",
 										{ holder: assignment.holderName },
 									)
 								: t(
 										"settings.equipment.accessories.receiptKeepHelp",
-										"Issued to keep: tick what came back with the item. Unticked accessories stay with {holder}.",
+										"Issued to keep: tick what came back with the item. Any accessory still to come back that you leave unticked stays with {holder}.",
 										{ holder: assignment.holderName },
 									)
 						}
@@ -1055,6 +1055,11 @@ function EquipmentChoiceFields({
 													(type) => type.id === form.getFieldValue("typeId"),
 												)
 											: undefined;
+									// Return terms follow the current choice: back to registration, the type's default.
+									if (registering) {
+										form.setFieldValue("returnRequired", registering.defaultReturnRequired);
+										form.setFieldValue("explicitDeadline", "");
+									}
 									form.setFieldValue(
 										"accessories",
 										issueAccessoryDrafts(

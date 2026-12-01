@@ -220,6 +220,9 @@ export function ReceiptAccessoryChecklist({
 						count: count(counts.received),
 					}),
 				];
+				// Already back in full: nothing left to tick, so the help text does not apply.
+				if (counts.received >= counts.issued)
+					parts.push(t("settings.equipment.accessories.allReceived", "all received"));
 				if (!returnRequired && counts.issued > counts.received)
 					parts.push(
 						t("settings.equipment.accessories.kept", "{count} kept", {
