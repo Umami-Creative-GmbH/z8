@@ -96,6 +96,16 @@
         "untitledReceipt": "Recibo sin título",
         "untitledTrip": "Viaje sin título"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Solicitud de cambio de cuenta bancaria",
+        "childAddTitle": "Solicitud para agregar un hijo",
+        "childCorrectTitle": "Solicitud para corregir un hijo",
+        "childRemoveTitle": "Solicitud para eliminar un hijo",
+        "childSubtitle": "Hijos",
+        "healthInsuranceTitle": "Solicitud de cambio de seguro médico",
+        "homeAddressTitle": "Solicitud de cambio de domicilio",
+        "subtitle": "Desde {date}"
+      },
       "timeCorrection": {
         "subtitle": "Corrección de un registro de tiempo",
         "title": "Solicitud de corrección de tiempo"
@@ -108,6 +118,7 @@
       "complianceException": "No se pudieron cargar las excepciones de cumplimiento.",
       "earlierClaim": "No se pudieron cargar las reclamaciones anteriores.",
       "expenseReport": "No se pudieron cargar los informes de gastos.",
+      "personalDetails": "No se pudieron cargar las solicitudes de datos personales.",
       "timeCorrection": "No se pudieron cargar las solicitudes de corrección de tiempo.",
       "title": "No se pudieron cargar algunas solicitudes."
     },
@@ -117,7 +128,8 @@
       "expired": "Vencido",
       "inReview": "En revisión",
       "rejected": "Rechazado",
-      "returned": "Devuelto"
+      "returned": "Devuelto",
+      "withdrawn": "Retirada"
     },
     "summary": {
       "ariaLabel": "Resumen de solicitudes",
@@ -132,6 +144,7 @@
       "complianceException": "Excepción de cumplimiento",
       "earlierClaim": "Reclamación anterior",
       "expenseReport": "Informe de gastos",
+      "personalDetails": "Datos personales",
       "timeCorrection": "Corrección de horario"
     },
     "unavailableTitle": "Solicitudes no disponibles"

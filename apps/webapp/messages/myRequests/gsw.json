@@ -96,6 +96,16 @@
         "untitledReceipt": "Unbenannter Beleg",
         "untitledTrip": "Unbenannte Reise"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Aatrag für d Änderig vom Bankkonto",
+        "childAddTitle": "Aatrag zum es Chind hinzuezfüege",
+        "childCorrectTitle": "Aatrag zum e Chindaagab korrigiere",
+        "childRemoveTitle": "Aatrag zum es Chind z entfärne",
+        "childSubtitle": "Chind",
+        "healthInsuranceTitle": "Aatrag uf Änderig vo de Chrankekasse",
+        "homeAddressTitle": "Aatrag uf Änderig vo de Wohnadrässe",
+        "subtitle": "Ab {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korrektur für en Ziit-Iitrag",
         "title": "Ziitkorrektur-Aatrag"
@@ -108,6 +118,7 @@
       "complianceException": "Compliance-Ausnahmen konnten nicht geladen werden.",
       "earlierClaim": "Frühere Ansprüche konnten nicht geladen werden.",
       "expenseReport": "Spesenabrechnungen konnten nicht geladen werden.",
+      "personalDetails": "Aaträg zu persönliche Date händ nöd chönne glade werde.",
       "timeCorrection": "Ziitkorrektur-Aaträg händ nöd chöne glade werde.",
       "title": "Einigi Aaträg händ nöd chöne glade werde."
     },
@@ -117,7 +128,8 @@
       "expired": "Abgelaufen",
       "inReview": "In Überprüfig",
       "rejected": "Abglehnt",
-      "returned": "Zurückgegeben"
+      "returned": "Zurückgegeben",
+      "withdrawn": "Zruggzoge"
     },
     "summary": {
       "ariaLabel": "Aatragsübersicht",
@@ -132,6 +144,7 @@
       "complianceException": "Compliance-Ausnahme",
       "earlierClaim": "Früherer Anspruch",
       "expenseReport": "Spesenabrechnung",
+      "personalDetails": "Persönlichi Date",
       "timeCorrection": "Zeitkorrektur"
     },
     "unavailableTitle": "Aaträg nöd verfügbar"

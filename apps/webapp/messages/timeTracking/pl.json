@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Naruszenie przepisów",
-      "warning": "Powiadomienie o zgodności"
+      "warning": "Powiadomienie o zgodności",
+      "workRestrictionLimit": "Ta praca koliduje z ograniczeniem czasu pracy: {limit}."
     },
     "correction": {
       "clockIn": "Rozpocznij pracę",

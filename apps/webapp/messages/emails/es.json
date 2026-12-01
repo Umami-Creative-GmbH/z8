@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Alerta de seguridad: Autenticación de dos factores activada",
       "verifyEmail": "Verifique su dirección de correo electrónico"
     },
+    "vacationLeaveNotice": {
+      "action": "Solicitar vacaciones en Z8",
+      "contact": "Si algo le impide tomarse estos días a tiempo, hable con {organization} antes de la fecha límite.",
+      "correction": "Este aviso corrige un aviso anterior en el que se indicaba {previousDeadline} como fecha límite. Esa fecha era incorrecta; la fecha límite es {deadline}.",
+      "daysValue": "{days, plural, one {# día} other {# días}}",
+      "deadline": "Disfrutar antes de",
+      "greeting": "Hola, {name}:",
+      "leaveYear": "Año de vacaciones",
+      "outstandingDays": "Días pendientes",
+      "request": "{days, plural, one {Todavía tiene # día de vacaciones del año de vacaciones {year}. {organization} le pide que solicite y disfrute {days, plural, one {este día} other {estos días}} antes de {deadline}.} other {Todavía tiene # días de vacaciones del año de vacaciones {year}. {organization} le pide que solicite y disfrute {days, plural, one {este día} other {estos días}} antes de {deadline}.}}",
+      "subject": "Por favor, disfrute sus vacaciones pendientes de {year}",
+      "warning": "Las vacaciones del año de vacaciones {year} que no haya disfrutado antes de que finalice {deadline} pueden caducar."
+    },
     "variables": {
       "noReason": "No se indicó ningún motivo",
       "noTime": "-",

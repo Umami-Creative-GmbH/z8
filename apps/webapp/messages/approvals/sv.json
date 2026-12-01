@@ -389,6 +389,7 @@
       "violations": "Efterlevnadsöverträdelser",
       "violationType": {
         "breakRequired": "Obligatorisk rast saknas",
+        "companyWeeklyLimit": "Företagets veckogräns har överskridits",
         "jarbschgBreak": "Rast saknas för minderårig (JArbSchG)",
         "jarbschgDailyMax": "Högsta dagliga arbetstid för minderårig överskriden (JArbSchG)",
         "jarbschgDaysPerWeek": "Mer än fem arbetsdagar i veckan för en minderårig (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Högsta veckoarbetstid för minderårig överskriden (JArbSchG)",
         "maxDaily": "Maximal daglig arbetstid överskriden",
         "maxUninterrupted": "Maximal sammanhängande arbetstid överskriden",
-        "maxWeekly": "Maximalt antal veckotimmar har överskridits",
         "overtimeDaily": "Gränsen för daglig övertid har överskridits",
         "overtimeMonthly": "Gränsen för månatlig övertid har överskridits",
         "overtimeWeekly": "Gränsen för veckoövertid har överskridits",
         "restPeriod": "Viloperioden är för kort"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Kontoinnehavare",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Lägg till ett barn",
+        "after": "Efter",
+        "before": "Före",
+        "child": "Barn",
+        "correctTitle": "Korrigera ett barn",
+        "dateOfBirth": "Födelsedatum",
+        "externalContractor": "Nu extern uppdragstagare utan registrerade barn: denna begäran kan endast avvisas",
+        "female": "Kvinna",
+        "firstName": "Förnamn",
+        "gender": "Kön",
+        "lastName": "Efternamn",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Man",
+        "other": "Annat",
+        "reason": "Medarbetarens motivering",
+        "removed": "Detta barn har tagits bort sedan begäran gjordes: den kan endast avvisas",
+        "removeTitle": "Ta bort ett barn"
+      },
+      "current": "Nuvarande",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Arbetsgivarnummer",
+        "externalContractor": "Nu extern uppdragstagare utan sjukförsäkring: denna begäran kan endast avvisas",
+        "kind": "Försäkring",
+        "none": "Ingen sjukförsäkring registrerad",
+        "private": "Privat",
+        "statutory": "Lagstadgad",
+        "title": "Ändring av sjukförsäkring"
+      },
+      "homeAddress": {
+        "additionalLine": "Tilläggsrad",
+        "city": "Ort",
+        "country": "Land",
+        "none": "Ingen hemadress registrerad",
+        "postalCode": "Postnummer",
+        "street": "Gatuadress och husnummer",
+        "title": "Ändring av hemadress"
+      },
+      "iban": "IBAN",
+      "none": "Inget bankkonto registrerat",
+      "note": "Medarbetarens anteckning",
+      "requested": "Begärd",
+      "subtitle": "Från {validFrom}",
+      "title": "Ändring av bankkonto",
+      "validFrom": "Giltig från"
     },
     "reasonRequired": "En anledning krävs",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Frånvaroansökningar",
       "compliance_exception": "Efterlevnadsundantag",
       "period_submission": "Periodinlämningar",
+      "personal_details_change_request": "Personuppgifter",
       "time_entry": "Tidskorrigeringar",
       "travel_expense_claim": "Resekostnader",
       "travel_expense_report": "Utläggsrapporter"
@@ -646,6 +697,7 @@
       "absenceEntry": "Frånvaroansökan",
       "complianceException": "Efterlevnadsundantag",
       "periodSubmission": "Periodinlämning",
+      "personalDetailsChangeRequest": "Begäran om ändring av personuppgifter",
       "timeEntry": "Tidsregistrering",
       "travelExpenseClaim": "Reseräkning",
       "travelExpenseReport": "Utläggsrapport"

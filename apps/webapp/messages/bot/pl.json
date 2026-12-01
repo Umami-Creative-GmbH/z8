@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Możesz również otrzymywać prośby o zatwierdzenie i codzienne podsumowania bezpośrednio w {platform}.",
+        "manageLinks": "Zarządzaj powiązaniami czatu i preferencjami powiadomień w Z8 w menu Ustawienia → Powiadomienia.",
         "title": "Polecenia bota Z8"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "To konto Discord jest już połączone z kontem Z8 w tej organizacji.",
       "linkAlreadyLinkedSlack": "To konto Slack jest już połączone z kontem Z8 w tym obszarze roboczym.",
       "linkExpired": "Ten kod łączenia wygasł. Wygeneruj nowy w ustawieniach Z8.",
+      "linkIneligible": "Twoje konto Z8 nie kwalifikuje się do powiązania w tej organizacji. Skontaktuj się z administratorem.",
       "linkInvalid": "Nieprawidłowy kod łączenia. Sprawdź kod i spróbuj ponownie.",
+      "linkRateLimited": "Zbyt wiele prób powiązania. Odczekaj kilka minut i wygeneruj nowy kod w sekcji Ustawienia → Powiadomienia.",
       "linkSuccess": "Twoje konto Telegram zostało powiązane z Z8! Wpisz /help, aby zobaczyć dostępne polecenia.",
       "linkSuccessDiscord": "Twoje konto Discord zostało połączone z Z8! Możesz teraz używać poleceń z ukośnikiem, takich jak `/clockedin` i `/pending`.",
       "linkSuccessSlack": "Twoje konto Slack zostało połączone z Z8! Użyj `/z8 help`, aby zobaczyć dostępne polecenia.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Twoje konto Slack nie jest połączone z Z8. Przejdź do Ustawienia > Integracje > Slack w panelu Z8, aby wygenerować kod powiązania, a następnie użyj: /z8 link TWÓJ_KOD",
       "notLinkedSlackDm": "Twoje konto Slack nie jest połączone z Z8. Przejdź do Ustawienia > Integracje > Slack w panelu Z8, aby wygenerować kod powiązania, a następnie wyślij: link TWÓJ_KOD",
       "notLinkedTeams": "Nie udało się znaleźć Twojego konta Z8. Upewnij się, że Twój adres e-mail w Teams jest zgodny z adresem e-mail Twojego konta Z8.",
+      "notLinkedTeamsLinkCode": "Twoje konto Microsoft Teams nie jest jeszcze połączone z Z8. Otwórz Ustawienia → Powiadomienia w Z8, aby wygenerować kod powiązania, a następnie wyślij tutaj „link <CODE>”.",
       "noUser": "Nie można zidentyfikować Twojego konta użytkownika.",
       "replyUndelivered": "Polecenie zostało przetworzone, ale nie można wyświetlić odpowiedzi. Sprawdź swój status przed ponowieniem próby.",
+      "retiringTeamsNotice": "Ta starsza wersja aplikacji Z8 Teams jest wycofywana. Istniejące karty zatwierdzeń nadal pozostają tutaj aktywne, natomiast nowe polecenia i powiadomienia będą korzystać z aktywnej aplikacji Z8 Teams Twojej organizacji.",
       "setupBody": "Twoja organizacja musi zostać połączona z Z8. Kliknij poniżej, aby rozpocząć proces konfiguracji.",
       "setupButton": "Zakończ konfigurację",
       "setupNote": "Tylko administratorzy organizacji mogą ukończyć tę konfigurację.",

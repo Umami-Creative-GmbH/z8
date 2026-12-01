@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Konfiguracja kandydująca",
+          "ready": "Wszystko gotowe do przejrzenia przełączenia"
+        },
+        "copiedAnnouncement": "Skopiowano {label}.",
+        "copyFailed": "Nie udało się skopiować automatycznie. Zaznacz tekst i skopiuj go ręcznie.",
+        "credentials": {
+          "botToken": "Bot User OAuth Token",
+          "botTokenHelp": "Dostępne w sekcji OAuth & Permissions po zainstalowaniu aplikacji Slack.",
+          "description": "Dane uwierzytelniające są przechowywane w niezmiennej wersji o zakresie organizacji i nigdy nie zostaną ponownie wyświetlone po zapisaniu.",
+          "heading": "2. Wprowadź dane uwierzytelniające (tylko do zapisu)",
+          "saveButton": "Zweryfikuj i zapisz dane uwierzytelniające",
+          "signingSecret": "Sekret podpisywania",
+          "signingSecretHelp": "Dostępne w sekcji Basic Information → App Credentials w Slacku.",
+          "storedBadge": "Zapisano (wersja v{revision})",
+          "updateButton": "Zweryfikuj i zapisz nową wersję danych uwierzytelniających"
+        },
+        "credentialsSavedAnnouncement": "Tożsamość bota Slack została zweryfikowana, a dane uwierzytelniające zapisano w wersji {revision}.",
+        "description": "Utwórz i zweryfikuj własną aplikację Slack dla organizacji bez przerywania aktywnego dostarczania wiadomości. Przełączenie następuje osobno po pomyślnej weryfikacji.",
+        "emptyPrompt": "Wygeneruj dedykowany manifest aplikacji Slack z adresami URL weryfikacji o zakresie organizacji. Twoje bieżące połączenie ze Slackiem będzie nadal działać podczas konfiguracji.",
+        "errors": {
+          "appClaimed": "Ta aplikacja Slack została już przejęta przez inną organizację Z8.",
+          "candidateNotFound": "Nie znaleziono kandydującej konfiguracji Slacka. Odśwież i przygotuj aplikację ponownie.",
+          "credentialsMissing": "Nie znaleziono zapisanych danych uwierzytelniających. Wprowadź ponownie i zweryfikuj token bota oraz sekret podpisywania.",
+          "credentialsNotConfigured": "Zapisz i zweryfikuj dane uwierzytelniające Slack przed wysłaniem wiadomości testowej.",
+          "identityMismatch": "Slack zwrócił niekompletne lub niespójne metadane aplikacji i bota. Zweryfikuj dane uwierzytelniające aplikacji i spróbuj ponownie.",
+          "invalidBotToken": "Slack odrzucił token bota. Sprawdź swój Bot User OAuth Token i spróbuj ponownie.",
+          "invalidBotTokenFormat": "Token bota musi zaczynać się od xoxb-.",
+          "invalidSigningSecretFormat": "Sekret podpisywania musi mieć co najmniej 16 znaków i nie może zawierać spacji.",
+          "invalidSlackUserId": "Wprowadź prawidłowy identyfikator członka Slack (na przykład U01234567).",
+          "missingScope": "W tokenie bota brakuje wymaganych uprawnień Slack (w tym users:read). Zainstaluj ponownie aplikację z wygenerowanego manifestu.",
+          "prepareFailed": "Nie udało się przygotować aplikacji Slack należącej do organizacji.",
+          "privateTestFailed": "Nie udało się wysłać syntetycznej prywatnej wiadomości testowej.",
+          "refreshFailed": "Nie udało się odświeżyć statusu weryfikacji Slack.",
+          "saveCredentialsFailed": "Nie udało się zweryfikować i zapisać danych uwierzytelniających Slack.",
+          "workspaceClaimed": "Ten obszar roboczy Slack jest już połączony z inną organizacją Z8."
+        },
+        "manifestDownloaded": "Pobrano manifest aplikacji Slack.",
+        "prepareButton": "Wygeneruj manifest aplikacji Slack",
+        "prepare": {
+          "commandsUrl": "Adres URL polecenia z ukośnikiem",
+          "copyManifest": "Kopiuj manifest",
+          "copyUrl": "Kopiuj",
+          "downloadManifest": "Pobierz",
+          "eventsUrl": "Adres URL subskrypcji zdarzeń",
+          "heading": "1. Przygotuj swoją aplikację Slack",
+          "instructions": "W Slack API (api.slack.com/apps) wybierz Create New App → From an app manifest, wklej ten manifest i zainstaluj aplikację w swoim obszarze roboczym.",
+          "interactionsUrl": "Adres URL żądań interaktywności",
+          "manifestLabel": "Manifest aplikacji Slack"
+        },
+        "preparedAnnouncement": "Wygenerowano manifest aplikacji Slack należącej do organizacji.",
+        "privateTestSentAnnouncement": "Wysłano syntetyczną prywatną wiadomość testową do Slacka.",
+        "readyAnnouncement": "Weryfikacja aplikacji Slack zakończona. Gotowe do przeglądu przełączenia.",
+        "readyBanner": "Aplikacja Slack należąca do Twojej organizacji pomyślnie przeszła testy tożsamości, podpisanego zdarzenia przychodzącego oraz doręczenia prywatnego testu. Dotychczasowy ruch w Slacku pozostanie na bieżącym połączeniu do momentu sprawdzenia i potwierdzenia przełączenia.",
+        "refreshedAnnouncement": "Odświeżono status weryfikacji Slack.",
+        "status": {
+          "expired": "Wygasło",
+          "failed": "Wymagane działanie",
+          "passed": "Zaliczone",
+          "pending": "Oczekujące"
+        },
+        "stepExpiredAt": "Poprzednio zweryfikowano: {timestamp}. Potwierdzenie wygasło i musi zostać odświeżone.",
+        "stepFailureCode": "Ostatnia kontrola weryfikacyjna nie powiodła się ({code}). Popraw ten krok i spróbuj ponownie.",
+        "steps": {
+          "identity": {
+            "description": "Potwierdzono na podstawie metadanych bota Slack (auth.test i bots.info) oraz powiązano z Twoją organizacją.",
+            "title": "Tożsamość aplikacji i obszaru roboczego"
+          },
+          "privateTest": {
+            "description": "Wyślij prywatną wiadomość weryfikacyjną DM na swój identyfikator członka Slack (znajdziesz go w: Profil Slack → Kopiuj identyfikator członka).",
+            "title": "Syntetyczna prywatna wiadomość testowa"
+          },
+          "signedEvent": {
+            "description": "Po zapisaniu danych uwierzytelniających włącz Event Subscriptions w Slacku i wyślij wiadomość bezpośrednią lub @wzmiankę do aplikacji kandydackiej, a następnie odśwież status.",
+            "retry": "Sprawdź ponownie podpisane zdarzenie",
+            "title": "Nowe podpisane zdarzenie aplikacji i obszaru roboczego"
+          }
+        },
+        "stepVerifiedAt": "Zweryfikowano: {timestamp}",
+        "test": {
+          "description": "Testowanie aplikacji kandydackiej nigdy nie wykonuje poleceń produkcyjnych, akcji zatwierdzania ani rzeczywistych powiadomień.",
+          "heading": "3. Przetestuj i zweryfikuj aplikację kandydacką",
+          "refreshStatus": "Odśwież status",
+          "retryPrivateTest": "Ponów prywatny test",
+          "sendPrivateTest": "Wyślij testową wiadomość DM",
+          "slackUserIdLabel": "Twój identyfikator członka Slack"
+        },
+        "title": "Przygotuj i przetestuj aplikację Slack należącą do organizacji",
+        "validation": {
+          "botTokenRequired": "Token OAuth użytkownika bota jest wymagany.",
+          "signingSecretRequired": "Signing Secret jest wymagany.",
+          "slackUserIdRequired": "Identyfikator członka Slack jest wymagany."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

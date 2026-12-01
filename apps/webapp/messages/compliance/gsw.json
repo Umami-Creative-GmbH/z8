@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Compliance-Ausnahmen überprüfen",
         "reviewPolicyViolations": "Richtlinienverstösse überprüfen",
         "statutoryDomain": {
+          "arbzg_working_time": "Arbetszit-Durchschnitt: {count} offe",
+          "maternity_protection": "Mueterschutz: {count} offe",
           "minijob": "Minijob: {count} offen",
           "on_call": "Pikett: {count} offen",
           "short_term": "Kurzfristig: {count} offen",
+          "sunday_holiday_rest": "Sunntigs- & Fyyrtigsrueh: {count} offe",
           "working_student": "Werkstudenten: {count} offen",
           "youth_apprentice": "Jugendliche & Lernende: {count} offen"
         }

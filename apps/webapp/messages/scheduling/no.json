@@ -75,17 +75,17 @@
       "open": "Åpen vakt",
       "publish": {
         "failed": "Kunne ikke publisere vakter",
-        "published": "Publiserte {count} vakt(er)",
-        "statutoryBlocked": "Noen vakter bryter grensene for ungdomsvern (JArbSchG). Endre vaktene eller bekreft et lovbestemt bransjeunntak før publisering."
+        "limitsBlocked": "Noen vakter bryter en lovfestet grense eller er i konflikt med en arbeidsbegrensning. Endre eller tildel vaktene på nytt før publisering; enkelte lovfestede grenser tillater et bekreftet bransjeunntak.",
+        "published": "Publiserte {count} vakt(er)"
       },
       "retry": "Prøv på nytt",
       "shiftList": "Vaktliste",
       "shiftUpdate": {
         "failed": "Kunne ikke oppdatere vakt",
+        "limitsBlocked": "Denne endringen i en publisert vakt bryter en lovfestet grense eller er i konflikt med en arbeidsbegrensning utover det som allerede var publisert. Endre vakten eller tildel den til noen andre. Der en grense tillater et bransjeunntak, planlegg den som et vaktutkast, bekreft unntaket, og publiser den deretter.",
         "overlapDescription": "Denne vakten overlapper med {count} annen/andre vakt(er)",
         "overlapWarning": "Vakt lagret med overlappsvarsel",
         "skillOverrideReasonRequired": "Den ansatte mangler en nødvendig ferdighet denne dagen. Åpne vakten for å oppgi en årsak.",
-        "statutoryBlocked": "Denne endringen i en publisert vakt bryter grensene for ungdomsvern (JArbSchG) utover det som allerede var publisert. Endre vakten slik at den ikke bryter noen grense på nytt eller ytterligere. Et bransjeunntak kan bare bekreftes for en lagret vakt: Hvis du vil planlegge med et unntak, legger du den til som en utkastvakt, bekrefter unntaket og publiserer den deretter.",
         "updated": "Vakt oppdatert"
       },
       "supportFailed": "Maler eller samsvarsinformasjon kunne ikke oppdateres. Kontroller på nytt før publisering.",
@@ -146,6 +146,7 @@
       "confirmReject": "Bekreft avvisning",
       "description": "Godkjenn eller avvis ventende forespørsler om vaktbytte og overtagelse",
       "empty": "Ingen ventende forespørsler",
+      "limitsBlocked": "Godkjenning av denne forespørselen vil bryte en lovfestet grense eller være i konflikt med en arbeidsbegrensning for den ansatte som tar vakten. Avslå forespørselen eller be noen andre om å ta vakten.",
       "loadFailed": "Kunne ikke laste inn forespørsler",
       "loading": "Laster inn forespørsler…",
       "notes": "Notater: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Kunne ikke avvise forespørselen",
       "rejectReason": "Årsak til avvisning (valgfritt)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Godkjenning av denne forespørselen vil bryte grensene for ungdomsvern (JArbSchG) for den ansatte som tar vakten. Avslå forespørselen eller be noen andre om å ta vakten.",
       "swapSummary": "{requester} ønsker å gi denne vakten til {target}",
       "swapWithoutTarget": "{requester} ønsker å gi fra seg denne vakten, men har ikke oppgitt en kollega",
       "title": "Vaktforespørsler",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Lærlingfritak (BBiG)",
+        "arbzgWorkingTime": "Gjennomsnittlig arbeidstid (§ 3 ArbZG)",
         "minijob": "Minijobb-grense",
         "onCall": "Tilkallingsarbeid (§ 12 TzBfG)",
         "shortTerm": "Grense for kortsiktig ansettelse",
+        "sundayHolidayRest": "Hvile på søn- og helligdager (§ 11 ArbZG)",
         "workingStudent": "Grense for studentarbeid",
+        "workRestriction": "Arbeidsbegrensning",
         "youthProtection": "Ungdomsvern (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Tilkalling: uken er på {used}, nærmer seg tilkallingsrammens grense på {limit}",
+        "outsideFrame": "Beredskap: {duration} utenfor tidsrammen. Den ansatte kan avslå denne innkallingen; utføring krever frivillig samtykke (§ 12 avsn. 3 TzBfG)",
+        "outsideFrameAgreed": "Beredskap: {duration} utenfor tidsrammen. Den ansattes frivillige samtykke er registrert (§ 12 avsn. 3 TzBfG)",
+        "outsideFrameDraft": "Beredskap: Hvis innkalt som planlagt, kan den ansatte avslå denne vakten: {duration} utenfor tidsrammen. Utføring vil kreve frivillig samtykke (§ 12 avsn. 3 TzBfG)",
         "overBand": "Tilkalling: uken er på {used}, over tilkallingsrammen på {limit}",
         "shortCall": "Tilkalling: innkalling på {duration} er under minimumskravet på {minimum}",
         "shortNotice": "{days, plural, one {Tilkalling: # hel dags varsel, {required} påkrevd (§ 12 Abs. 3 TzBfG)} other {Tilkalling: # hele dagers varsel, {required} påkrevd (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "3-månedersgrensen for korttidsarbeid er overskredet: {used} av {limit} kalenderdager i år",
         "calendarDaysRemaining": "Korttidsarbeid (3-månedersgrense): {remaining} av {limit} kalenderdager igjen i år",
         "daysExceeded": "Dagsgrensen for korttidsarbeid er overskredet: {used} av {limit} arbeidsdager i år",
-        "daysRemaining": "Korttidsarbeid: {remaining} av {limit} arbeidsdager igjen i år"
+        "daysRemaining": "Korttidsarbeid: {remaining} av {limit} arbeidsdager igjen i år",
+        "weeksExceeded": "Korttidsgrense for landbruk overskredet: {used} av {limit} kalenderdager",
+        "weeksRemaining": "Korttidsarbeid i landbruket: {remaining} av {limit} kalenderdager igjen"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Arbeidsfrie søndager {year}: {worked} av {workable} mulige søndager er arbeidet eller planlagt",
+        "annualUnreachable": "Arbeidsfrie søndager {year}: {worked} søndager arbeidet eller planlagt, maksimalt {workable} tillater det årlige minimumskravet til arbeidsfrie søndager ({reference})",
+        "holidayReplacementMissing": "Offentlig høytidsdag {date} arbeidet: ingen ledig mandag–lørdag gjenstår som erstatningshviledag ({reference})",
+        "holidayReplacementRestMissing": "Offentlig høytidsdag {date} arbeidet: ingen erstatningshviledag med {hours} timer sammenhengende hvile rett før eller etter gjenstår ({reference})",
+        "holidayReplacementRestUnplanned": "Offentlig høytidsdag {date} arbeidet: ingen erstatningshviledag med {hours} timer sammenhengende hvile rett før eller etter er planlagt ennå",
+        "holidayReplacementUnplanned": "Offentlig høytidsdag {date} arbeidet: ingen erstatningshviledag er planlagt ennå",
+        "provisional": "{text} (foreløpig: ingen vaktplan fra {date})",
+        "replacementProvisional": "{text} (foreløpig: hvile på dager uten vaktplan, den første den {date})",
+        "sundayReplacementMissing": "Søndag {date} arbeidet: ingen ledig mandag–lørdag gjenstår som erstatningshviledag ({reference})",
+        "sundayReplacementRestMissing": "Søndag {date} arbeidet: ingen erstatningshviledag med {hours} timer sammenhengende hvile rett før eller etter gjenstår ({reference})",
+        "sundayReplacementRestUnplanned": "Søndag {date} arbeidet: ingen erstatningshviledag med {hours} timer sammenhengende hvile rett før eller etter er planlagt ennå",
+        "sundayReplacementUnplanned": "Søndag {date} arbeidet: ingen erstatningshviledag er planlagt ennå"
       },
       "warning": "{area}: lovbestemt grense i fare",
       "warningApproaching": "{area}: nærmer seg lovbestemt grense",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Arbeidende student: {used} av {limit} uker over 20 t i løpet av 12 måneder",
         "lectureWeek": "Arbeidende student > 20 t i undervisningsuke: {hours} t dagtidsarbeid på hverdager (grense {limit} t)"
+      },
+      "workRestriction": {
+        "generic": "Er i konflikt med en arbeidsbegrensning",
+        "limit": "Er i konflikt med en arbeidsbegrensning: {limit}"
       }
     },
     "templates": {

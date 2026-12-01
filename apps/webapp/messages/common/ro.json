@@ -374,9 +374,13 @@
     "onCall": {
       "agreementDocumented": "Acord documentat",
       "agreementStale": "Tura s-a modificat de la încheierea acordului",
+      "agreementStaleFrame": "Tura sau intervalul orar s-au modificat de la exprimarea acordului",
       "finding": {
+        "frameUnrecorded": "Z8 nu are înregistrat niciun interval orar (zile și ore de referință) pentru aceste condiții de disponibilitate, așa că nu poate verifica solicitările în raport cu acesta. Înregistrați intervalul stabilit de angajator.",
         "nearBand": "Săptămâna a solicitat {used}, apropiindu-se de limita intervalului de solicitare de {limit}",
         "other": "Regulă privind munca la cerere în pericol",
+        "outsideFrame": "{duration} din această solicitare este în afara intervalului orar de disponibilitate. Angajatul o poate refuza; efectuarea acesteia necesită acordul său voluntar.",
+        "outsideFrameDraft": "Dacă este chemat conform planificării, angajatul poate refuza această tură: {duration} este în afara intervalului orar de disponibilitate. Efectuarea acesteia ar necesita acordul său voluntar.",
         "overBand": "Săptămâna a solicitat {used}, depășind intervalul de solicitare de {limit}",
         "shortCall": "Tura de {duration} este mai scurtă decât solicitarea minimă de {minimum}",
         "shortNotice": "{days, plural, one {Chemat cu un preaviz de # zi întreagă; sunt necesare {required}} few {Chemat cu un preaviz de # zile întregi; sunt necesare {required}} other {Chemat cu un preaviz de # de zile întregi; sunt necesare {required}}}",
@@ -384,6 +388,12 @@
         "underBand": "Săptămâna a solicitat {used}, sub intervalul de solicitare de {limit}"
       },
       "findingsTitle": "Verificări ale ultimelor și următoarelor patru săptămâni",
+      "frameNotChecked": "Nu este înregistrat niciun interval orar (zile și ore de referință) în Z8 pentru întreaga perioadă sau o parte din aceasta, așa că Z8 nu poate verifica solicitările în raport cu acesta.",
+      "frame": {
+        "notRecorded": "Neînregistrat în Z8",
+        "timezone": "Orele în {timezone}",
+        "title": "Interval orar pentru solicitări (zile și ore de referință)"
+      },
       "hoursKind": {
         "exact": "Ore săptămânale convenite exact",
         "maximum": "Ore săptămânale maxime (până la −20 %)",
@@ -443,16 +453,28 @@
       "reviews": {
         "acknowledge": "Documentează acordul",
         "acknowledged": "Acord documentat",
+        "callTimes": "Solicitare {start} – {end} ({timezone})",
         "changed": "Tura s-a modificat de la încărcarea acestei liste. Revizuiți-o din nou înainte de a documenta acordul.",
-        "description": "Solicitări cu preaviz scurt, solicitări sub durata minimă și săptămâni în afara intervalului stabilit în ultimele și următoarele patru săptămâni. Pontajul nu este niciodată blocat.",
         "documented": "Acord documentat: {reason}",
         "draft": "Nu este încă publicată. Publicați tura înainte de a documenta acordul angajatului.",
         "empty": "Nu există constatări privind munca la cerere de revizuit.",
+        "frameAcknowledge": "Înregistrează acordul angajatului",
+        "frameAcknowledged": "Acordul angajatului a fost înregistrat",
+        "frameChanged": "Tura sau intervalul orar s-au modificat de la încărcarea acestei liste. Verificați-o din nou înainte de a înregistra acordul.",
+        "frameDocumented": "Acordul angajatului a fost înregistrat: {reason}",
+        "frameHint": "Înregistrează faptul că angajatul a fost de acord cu această solicitare publicată. Confirmarea avertismentului la publicare nu înregistrează acest acord.",
+        "frameNotOpen": "Tura nu mai este în afara intervalului orar.",
+        "frameReason": "Acordul voluntar al angajatului de a lucra în afara intervalului orar (§ 12 Abs. 3 TzBfG)",
+        "frameReasonRequired": "Descrieți modul în care angajatul a fost de acord să lucreze în afara intervalului orar.",
+        "frameStale": "Tura, anunțarea acesteia sau intervalul orar s-au modificat după înregistrarea acordului. Înregistrați-l din nou dacă angajatul este de acord cu solicitarea în forma actuală.",
         "notOpen": "Tura nu mai are o constatare privind preavizul scurt.",
         "notPublished": "Tura nu este încă publicată. Publicați-o înainte de a documenta acordul angajatului.",
         "reason": "Acordul voluntar al angajatului (§ 12 alin. 3 TzBfG)",
         "reasonRequired": "Descrieți modul în care angajatul a fost de acord cu preavizul scurt.",
+        "scope": "Chemări din scurt, solicitări în afara intervalului de disponibilitate, solicitări sub pragul minim, săptămâni în afara benzii de alocare și condiții de disponibilitate fără interval orar înregistrat în Z8, în ultimele și următoarele patru săptămâni. Pontarea nu este blocată niciodată.",
         "stale": "Tura s-a modificat după ce acordul a fost documentat. Documentați-l din nou dacă este încă valabil.",
+        "termsFrom": "Condiții de la {from}",
+        "termsPeriod": "Condiții {period}",
         "title": "Muncă la cerere (§ 12 TzBfG)"
       },
       "statutoryMinimumCall": "Se aplică durata minimă legală de solicitare",
@@ -563,19 +585,46 @@
     "updating": "Se actualizează...",
     "uploading": "Se încarcă...",
     "vacationAllowance": {
+      "accrualFloor": "{days} zile în loc de cele {accrued} zile acumulate: {minimum}",
+      "accrualFloorEmploymentPeriods": "minimul angajării de la {start} până la {end}: {periods}",
+      "accrualFloorEmploymentPolicy": "minimul legal al politicii (§ 3 BUrlG) pentru angajarea de la {start} până la {end}: {days} zile",
+      "accrualFloorEmploymentYouth": "minimul pentru tineri (§ 19 Abs. 2 JArbSchG) pentru angajarea de la {start} până la {end}: {werktage} Werktage în {weeks} = {days} zile",
+      "accrualFloorPolicyMinimum": "minimul legal al politicii (§ 3 BUrlG): {days} zile",
+      "accrualFloorShare": "{days} zile în loc de cele {accrued} zile acumulate: cota pentru lunile complete de angajare din {minimum}",
       "cappedAtFullAllowance": "plafonat la dreptul integral",
       "convertedSummary": "{allowance} zile: {conversion}",
+      "customAllowanceRaised": "alocarea personalizată de {custom} zile a fost majorată la {minimum}",
+      "customBelowMinimum": "Sub pragul {minimum} de {floor} zile. Puteți salva, dar soldul utilizează {floor} zile.",
+      "customBelowMinimumAccrual": "Sub pragul {minimum} de {floor} zile. Puteți salva, dar angajatul are în continuare dreptul la {floor} zile.",
+      "datePeriod": "{start} până la {end}",
       "employmentMonths": "{months, plural, one {# lună întreagă de angajare} other {# luni întregi de angajare}}",
+      "floorCheckedOnSave": "Pragul minim legal va fi verificat la salvare.",
       "lastWorkingDay": "ultima zi lucrătoare {date}",
+      "minimumProrated": "calculat proporțional {annual} × {months}/12 = {result}",
+      "minimumProratedEmployments": "calculat proporțional pentru {employments} angajări = {result}",
+      "minimumProratedHalfDay": "{exact}, rotunjit în plus la {days} zile (§ 5 Abs. 2 BUrlG)",
+      "minimumProratedResult": "{days} zile",
+      "minimumRetained": "{minimum}, anul păstrează minimul complet de {days} zile",
       "notEmployed": "{allowance} din {fullAllowance} zile: neangajat în {year}",
       "overdrawn": "{days, plural, one {# zi depășită} other {# zile depășite}}",
       "overdrawnHint": "Concediu efectuat peste dreptul cuvenit. Afișat doar în scop informativ: nu se deduce nimic.",
+      "policyMinimumPeriod": "minimul legal conform politicii (§ 3 BUrlG) de la {start} până la {end}: {days} zile pe an",
+      "policyStatutoryMinimum": "minim legal (§ 3 BUrlG, politica de concediu) = {days} zile",
+      "policyStatutoryMinimumDated": "minimul legal conform politicii (§ 3 BUrlG) la datele desemnate pentru Germania {periods}: {days} zile",
       "proratedSummary": "{allowance} din {fullAllowance} zile, calculat proporțional: {details}",
+      "savedBelowMinimum": "Alocarea personalizată salvată este sub minimul legal; soldul aplică minimul.",
       "started": "început la {date}",
       "statutoryMinimumApplies": "se aplică minimul legal",
+      "statutoryMinimumName": "minimul legal (§ 3 BUrlG)",
+      "weightedMinimum": "{periods}; ponderat pe parcursul anului = {days} zile",
+      "weightedMinimumEmployment": "{periods}; ponderat pe durata angajării = {days} zile",
       "workingDaysPerWeek": "{days, plural, one {# zi lucrătoare pe săptămână} few {# zile lucrătoare pe săptămână} other {# de zile lucrătoare pe săptămână}}",
       "workingWeekConversion": "{reference} zile de referință convertite în {weeks}",
-      "workingWeekPeriod": "{week} de la {start} la {end}"
+      "workingWeekPeriod": "{week} de la {start} la {end}",
+      "youthMinimum": "minimul pentru tineri (§ 19 alin. 2 JArbSchG): {werktage} Werktage în {weeks} = {days} zile",
+      "youthMinimumName": "minimul pentru tineri (§ 19 alin. 2 JArbSchG)",
+      "youthMinimumNotAssessed": "Minimul pentru tineri (§ 19 alin. 2 JArbSchG) nu a fost evaluat: data nașterii nu este înregistrată. Adaugă-o dacă angajatul ar putea avea sub 18 ani.",
+      "youthMinimumPeriod": "minimul pentru tineri (§ 19 alin. 2 JArbSchG) de la {start} până la {end}: {werktage} Werktage în {week} = {days} zile pe an"
     },
     "validate": "Validează",
     "validationError": "Eroare de validare",
@@ -594,6 +643,16 @@
       "tue": "Mar",
       "we": "Mi",
       "wed": "Mie"
+    },
+    "workRestriction": {
+      "max14DayHours": "cel mult {hours} ore în 14 zile consecutive",
+      "maxDailyHours": "cel mult {hours} ore pe zi",
+      "minRest": "cel puțin {hours} ore de odihnă neîntreruptă",
+      "monthlyAverage": "nu mai mult decât numărul contractual de ore săptămânale ca medie lunară",
+      "noEveningWork": "fără muncă după ora 20:00",
+      "noNightWork": "fără muncă între orele 22:00 și 06:00",
+      "noSundayHolidayWork": "fără muncă în zilele de duminică și sărbători legale",
+      "noWork": "nu poate fi planificată muncă în această perioadă"
     },
     "worksCouncil": {
       "changeLogDescription": "Modificări cu impact asupra forței de muncă limitate la această organizație și perioadă.",
@@ -1743,6 +1802,10 @@
         "message": "Organizați o verificare a permisului de conducere în original pentru {employeeName}, categoria {classes}, până la {deadline}.",
         "title": "Verificare a permisului de conducere scadentă"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Persoanele tale de contact în caz de urgență au fost modificate de altcineva. Le poți vedea în profilul tău.} phone {Numărul tău de telefon personal a fost modificat de altcineva. Îl poți vedea în profilul tău.} other {Persoanele tale de contact în caz de urgență și numărul tău de telefon personal au fost modificate de altcineva. Le poți vedea în profilul tău.}} Dacă nu te așteptai la această schimbare, contactează echipa de HR.",
+        "title": "Persoanele tale de contact în caz de urgență s-au modificat"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} a fost dezactivat. # tură viitoare este deschisă acum.} other {{employeeName} a fost dezactivat. # ture viitoare sunt deschise acum.}}",
         "title": "Turele au nevoie de cineva"
@@ -1759,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Munca înregistrată după data plecării necesită revizuire (plecare efectivă la {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} mai are accesorii nereturnate pentru {equipment} ({accessories}) cu termen limită la {deadline}. Deschide Echipamente pentru a organiza returnarea acestora.",
         "message": "{employeeName} are echipamente nereturnate ({quantity}) cu termen limită la {deadline}. Deschideți Echipamente pentru a organiza returnarea.",
-        "title": "Returnarea echipamentului a depășit termenul"
+        "title": "Returnarea echipamentului a depășit termenul",
+        "withAccessoriesMessage": "{employeeName} are echipamentul nereturnat {equipment} împreună cu accesoriile sale ({accessories}) cu termen limită la {deadline}. Deschide Echipamente pentru a organiza returnarea acestuia."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Te rugăm să returnezi accesoriile nereturnate pentru {equipment} ({accessories}) până la {deadline}. Deschide Echipamentul meu pentru detalii.",
         "message": "Vă rugăm să returnați echipamentul restant ({quantity}) până la {deadline}. Deschideți Echipamentele mele pentru detalii.",
-        "title": "Termen de returnare a echipamentului"
+        "title": "Termen de returnare a echipamentului",
+        "withAccessoriesMessage": "Te rugăm să returnezi {equipment} împreună cu accesoriile sale ({accessories}) până la {deadline}. Deschide Echipamentul meu pentru detalii."
       },
       "forgottenClockOutReminder": {
         "message": "Tura dvs. s-a încheiat la {endTime} ({timezone}). Înregistrați ieșirea dacă ați terminat programul de lucru.",
@@ -1882,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Descărcați datele dvs. cu caracter personal de la Datele mele înainte de {untilDate}. După această dată, doar un administrator le va mai putea exporta pentru dvs.",
         "title": "Descărcați datele dvs. cu caracter personal înainte de a pleca"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Contul tău bancar a fost modificat începând cu {validFrom}. IBAN-ul înregistrat acum se termină în {lastFour}. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "bankAccountEnded": "Contul tău bancar a fost închis începând cu {validFrom}. Începând din acea zi, nu mai există niciun cont bancar înregistrat pentru tine. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "childAdded": "A fost adăugat un copil la datele tale personale. Îl poți vedea în profilul tău. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "childCorrected": "Datele unui copil din datele tale personale au fost corectate. Le poți vedea în profilul tău. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "childRemoved": "Un copil a fost eliminat din datele tale personale. Îți poți vedea copiii în profilul tău. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "healthInsuranceChanged": "Asigurarea ta de sănătate a fost modificată începând cu {validFrom}. O poți vedea în profilul tău. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "healthInsuranceEnded": "Asigurarea ta de sănătate a fost încheiată începând cu {validFrom}. Începând din acea zi, nu mai există nicio asigurare de sănătate înregistrată pentru tine. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "homeAddressChanged": "Adresa ta de domiciliu a fost modificată începând cu {validFrom}. O poți vedea în profilul tău. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "homeAddressEnded": "Adresa ta de domiciliu a fost eliminată începând cu {validFrom}. Începând din acea zi, nu mai există nicio adresă de domiciliu înregistrată pentru tine. Dacă nu te așteptai la această schimbare, contactează imediat echipa de HR.",
+        "title": "Datele tale personale s-au modificat"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Cererea ta de adăugare a unui copil a fost aprobată.",
+          "title": "Adăugarea copilului a fost aprobată"
+        },
+        "childCorrect": {
+          "message": "Cererea ta de corectare a datelor copilului a fost aprobată.",
+          "title": "Corectarea datelor copilului a fost aprobată"
+        },
+        "childRemove": {
+          "message": "Cererea ta de eliminare a unui copil a fost aprobată.",
+          "title": "Eliminarea copilului a fost aprobată"
+        },
+        "healthInsurance": {
+          "message": "Modificarea asigurării tale de sănătate din {validFrom} a fost aprobată.",
+          "title": "Modificarea asigurării de sănătate a fost aprobată"
+        },
+        "homeAddress": {
+          "message": "Modificarea adresei tale de domiciliu din {validFrom} a fost aprobată.",
+          "title": "Modificarea adresei de domiciliu a fost aprobată"
+        },
+        "message": "Modificarea contului tău bancar din {validFrom} a fost aprobată.",
+        "title": "Modificarea contului bancar a fost aprobată"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Cererea ta de adăugare a unui copil a fost respinsă. Deschide cererea pentru a vedea motivul.",
+          "title": "Adăugare copil respinsă"
+        },
+        "childCorrect": {
+          "message": "Cererea dvs. de corectare a datelor copilului a fost respinsă. Deschideți cererea pentru a vedea motivul.",
+          "title": "Corectare copil respinsă"
+        },
+        "childRemove": {
+          "message": "Cererea dvs. de eliminare a copilului a fost respinsă. Deschideți cererea pentru a vedea motivul.",
+          "title": "Eliminare copil respinsă"
+        },
+        "healthInsurance": {
+          "message": "Modificarea asigurării dvs. de sănătate din {validFrom} a fost respinsă. Deschideți cererea pentru a vedea motivul.",
+          "title": "Modificare asigurare de sănătate respinsă"
+        },
+        "homeAddress": {
+          "message": "Modificarea adresei dvs. de domiciliu din {validFrom} a fost respinsă. Deschideți cererea pentru a vedea motivul.",
+          "title": "Modificare adresă de domiciliu respinsă"
+        },
+        "message": "Modificarea contului dvs. bancar din {validFrom} a fost respinsă. Deschideți cererea pentru a vedea motivul.",
+        "title": "Modificare cont bancar respinsă"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "Un angajat solicită adăugarea unui copil la datele personale.",
+          "title": "Adăugare copil în așteptarea aprobării"
+        },
+        "childCorrect": {
+          "message": "Un angajat solicită corectarea unui copil în datele personale.",
+          "title": "Corectare copil în așteptarea aprobării"
+        },
+        "childRemove": {
+          "message": "Un angajat solicită eliminarea unui copil din datele personale.",
+          "title": "Eliminare copil în așteptarea aprobării"
+        },
+        "healthInsurance": {
+          "message": "Un angajat solicită modificarea asigurării de sănătate începând cu {validFrom}.",
+          "title": "Modificare asigurare de sănătate în așteptarea aprobării"
+        },
+        "homeAddress": {
+          "message": "Un angajat solicită modificarea adresei de domiciliu începând cu {validFrom}.",
+          "title": "Modificare adresă de domiciliu în așteptarea aprobării"
+        },
+        "message": "Un angajat solicită modificarea contului bancar începând cu {validFrom}.",
+        "title": "Modificare cont bancar în așteptarea aprobării"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Documentele dvs. pentru \"{title}\" au fost acceptate.",
@@ -2219,8 +2370,23 @@
           "title": "Cheltuieli de deplasare"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Notificare dezactivată",
       "enabled": "Notificare activată",
+      "mandatoryEmail": "Se trimite întotdeauna prin e-mail",
       "mandatoryInbox": "Livrat întotdeauna în căsuța de primire",
       "permissionModal": {
         "benefits": {
@@ -2259,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Autorizație de conducere suspendată sau încetată",
         "driving_details_missing_reminder": "Lipsesc detaliile de conducere",
         "driving_licence_reminder": "Verificare a permisului de conducere scadentă",
+        "emergency_contacts_changed": "Contacte de urgență modificate",
         "employee_deactivation_shifts_opened": "Ture deschise în urma unei dezactivări",
         "equipment_return_reminder": "Mementouri pentru returnarea echipamentelor",
         "forgotten_clock_out_reminder": "Pontare de ieșire omisă",
@@ -2273,6 +2440,7 @@
         "personal_data_export_admin_exported": "Date cu caracter personal exportate de un administrator",
         "personal_data_export_ready": "Exportul datelor cu caracter personal este gata",
         "personal_data_export_reminder": "Descarcă-ți datele înainte de a pleca",
+        "personal_details_changed": "Date personale modificate",
         "personnel_file_document_request_decided": "Solicitare de document acceptată, returnată sau anulată",
         "personnel_file_document_requested": "Document solicitat de la dvs.",
         "personnel_file_document_request_overdue": "Solicitare de document restantă",
@@ -2384,6 +2552,7 @@
       "accessPayrollOfficers": "Acces la salarizare (timpul dumneavoastră de lucru și absențele, exportate pentru salarizare):",
       "accessPayrollTeam": "echipa dumneavoastră",
       "accessPersonnelFileOfficers": "Responsabili cu dosarele de personal (documentele din dosarul dumneavoastră de personal din aceste categorii):",
+      "accessSevereDisabilityStatus": "Statutul de dizabilitate gravă, în afară de proprietari și administratori (perioadele de dizabilitate gravă recunoscută, dacă există vreuna înregistrată pentru dvs.):",
       "accessTitle": "Cine vă poate accesa datele",
       "category": {
         "absences": "Absențele dumneavoastră, drepturile de concediu și ajustările de concediu.",
@@ -2433,6 +2602,29 @@
             "status": "Dacă absența este în așteptare, aprobată sau respinsă.",
             "summary": "Absențele dumneavoastră, cum ar fi concediul de odihnă, concediul medical sau telemunca, împreună cu aprobarea acestora."
           },
+          "severeDisabilityAlreadyGranted": {
+            "days": "Zilele deja acordate în acel an.",
+            "leaveYear": "Anul de concediu (anul calendaristic) pentru care este extrasul.",
+            "summary": "Zilele de concediu suplimentar pentru dizabilitate gravă despre care departamentul de resurse umane a specificat că sunt deja incluse în alocarea dvs. personalizată sau în ajustările manuale ale unui an de concediu. Acestea se scad din concediul suplimentar al acelui an, pentru a nu fi acordate de două ori."
+          },
+          "severeDisabilityLeaveReviews": {
+            "committedDays": "Zilele de concediu suplimentar deja luate în calcul pentru acel an, inclusiv deciziile anterioare.",
+            "decidedAt": "Când a decis departamentul de resurse umane (UTC).",
+            "decidedBy": "Cine a decis.",
+            "decision": "restored: zilele au fost adăugate la concediul dvs.; not_restored: departamentul de resurse umane a documentat motivul pentru care nu s-au adăugat.",
+            "derivedDays": "Zilele de concediu suplimentar pe care statutul înregistrat le oferă pentru acel an.",
+            "differenceDays": "Zilele asupra cărora a decis departamentul de resurse umane.",
+            "earningYear": "Anul de concediu încheiat căruia îi aparține concediul suplimentar.",
+            "reasonCode": "De ce nu au fost restabilite zile: granted_outside_z8 (deja acordate sau compensate în afara Z8), status_not_confirmed (statutul nu a fost confirmat pentru această perioadă) sau earlier_entry_corrected (corectarea unei înregistrări anterioare); necompletat în caz de restabilire.",
+            "restoredDays": "Zilele restabilite; 0 când nu a fost restabilită niciuna.",
+            "restoredIntoYear": "Anul de concediu în care pot fi efectuate zilele restabilite; necompletat când nu a fost restabilită niciuna.",
+            "summary": "Deciziile departamentului de resurse umane privind concediul suplimentar (§ 208 SGB IX) pentru un an de concediu deja încheiat la momentul înregistrării statutului dvs.: dacă zilele suplimentare au fost restabilite pentru acel an de concediu."
+          },
+          "severeDisabilityPeriods": {
+            "summary": "Perioadele în care departamentul de resurse umane a înregistrat dizabilitatea dvs. gravă recunoscută (§ 208 SGB IX), care vă dă dreptul la concediu suplimentar. Se păstrează doar datele: fără grad de dizabilitate, diagnostic sau document.",
+            "validFrom": "Prima zi în care se aplică statutul (AAAA-LL-ZZ).",
+            "validUntil": "Ultima zi în care se aplică statutul (AAAA-LL-ZZ); necompletat cât timp nu are un sfârșit cunoscut."
+          },
           "shared": {
             "year": "Anul de concediu."
           },
@@ -2448,6 +2640,125 @@
             "customAnnualDays": "Zilele dumneavoastră de concediu pentru anul respectiv; necompletat atunci când se aplică numărul din politica dumneavoastră.",
             "customCarryoverDays": "Zilele reportate în acest an din anul precedent; necompletat dacă nu a fost setată niciuna pentru dumneavoastră.",
             "summary": "Alocările de concediu stabilite personal pentru dumneavoastră, în locul politicii de concediu, pe an."
+          },
+          "vacationCarryoverTransfers": {
+            "createdAt": "Când s-a efectuat transferul la sfârșitul de an (UTC).",
+            "days": "Zilele reportate în anul următor, după orice corecție revizuită.",
+            "expiredAt": "Când a expirat restul neutilizat al zilelor reportate (UTC).",
+            "expiryDate": "Termenul-limită aplicat zilelor reportate (UTC, ultimul moment valid); necompletat dacă nu s-a aplicat niciunul.",
+            "originalDays": "Zilele reportate inițial la sfârșitul de an.",
+            "outcome": "generated: sfârșitul de an a calculat zilele; legacy_preserved: o valoare stabilită anterior a fost păstrată așa cum era.",
+            "reviewedAt": "Când o corecție revizuită a modificat zilele (UTC).",
+            "sourceYear": "Anul din care au fost reportate zilele.",
+            "summary": "Concediul neutilizat pe care sfârșitul de an l-a mutat din fiecare an în următorul."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "Termenul-limită din politică pentru zile (UTC, ultimul moment valid); se aplică numai dacă termenii politicii îl stabilesc.",
+            "createdAt": "Când au fost reportate zilele la sfârșitul de an (UTC).",
+            "days": "Zilele reportate.",
+            "earningPolicy": "Politica de concediu în baza căreia ați acumulat zilele.",
+            "earningYear": "Anul în care ați acumulat zilele.",
+            "expiredAt": "Când s-a aplicat expirarea termenului-limită din politică (UTC).",
+            "expiredDays": "Zile care au expirat neutilizate.",
+            "forfeitedDays": "Zile eliminate la sfârșitul de an de limita de reportare din politică sau de o reportare nepermisă.",
+            "portion": "all sau statutory și extra atunci când politica menține termeni distincți pentru zilele contractuale suplimentare.",
+            "receivingYear": "Anul în care au fost reportate zilele.",
+            "summary": "Concediul dumneavoastră reportat defalcat pe anii în care a fost acumulat, împreună cu politica de concediu aplicabilă.",
+            "undatedDays": "Dintre zilele reportate, cele cărora nu li se aplică niciun termen-limită din politică, precum zilele restabilite."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "Când a fost înregistrat (UTC).",
+            "attestedBy": "Cine a înregistrat notificarea.",
+            "days": "Zilele pe care notificarea v-a solicitat să le efectuați.",
+            "deadline": "Termenul-limită specificat (UTC, ultimul moment valid).",
+            "deliveredOn": "Data la care a fost transmisă notificarea (AAAA-LL-ZZ).",
+            "deliveryDetails": "Mai multe detalii despre modul în care a fost transmisă.",
+            "deliveryMethod": "Modul de transmitere: in_person, letter, email sau other.",
+            "id": "Identificatorul notificării, la care fac referire evaluările și corecțiile.",
+            "leaveYear": "Anul de concediu acoperit de notificare.",
+            "requestedToTakeLeave": "Dacă v-a solicitat să efectuați zilele.",
+            "summary": "Notificările de concediu transmise în afara aplicației, așa cum au fost înregistrate.",
+            "supportingDocuments": "Unde sunt păstrate documentele justificative pentru notificare.",
+            "warnedOfLapse": "Dacă a avertizat că zilele neutilizate pot expira."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "Probele pe care se bazează constatarea.",
+            "deadline": "Termenul-limită de 15 luni (UTC, ultimul moment valid).",
+            "finding": "continuous, partly_worked sau evidence_gap.",
+            "incapableThroughDeadline": "Dacă a continuat până la termenul-limită.",
+            "incapableThroughoutLeaveYear": "Dacă incapacitatea a durat pe întreg anul de concediu.",
+            "leaveYear": "Anul de concediu revizuit.",
+            "reviewedAt": "Când a fost înregistrat (UTC).",
+            "reviewedBy": "Cine a înregistrat constatarea.",
+            "summary": "Constatări privind incapacitatea de muncă pe tot parcursul unui an de concediu și până la termenul-limită de 15 luni al acestuia."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "Când s-a decis (UTC).",
+            "decidedBy": "Cine a decis.",
+            "decision": "restored sau expiry_stands.",
+            "decisionReason": "Motivul pentru care expirarea rămâne valabilă, dacă este cazul.",
+            "earningPolicy": "Politica de concediu în baza căreia ați acumulat zilele.",
+            "earningYear": "Anul în care ați acumulat zilele.",
+            "lossReason": "expired, carryover_not_allowed sau carryover_capped.",
+            "lostDays": "Zilele pierdute.",
+            "portion": "all, statutory sau extra.",
+            "restoredDays": "Zilele restabilite.",
+            "restoredIntoYear": "Anul în care se contorizează zilele restabilite.",
+            "summary": "Concediul pierdut înainte de stabilirea regulilor de expirare ale politicii și decizia aferentă."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Motivul pentru care termenul-limită inițial a fost incorect.",
+            "confirmedAt": "Când a fost confirmat (UTC).",
+            "confirmedBy": "Cine a confirmat corecția.",
+            "correctedDeadline": "Termenul-limită corect (UTC, ultimul moment valid).",
+            "leaveYear": "Anul de concediu acoperit de notificare.",
+            "noticeId": "Notificarea corectată.",
+            "originalDeadline": "Termenul-limită menționat în notificare (UTC, ultimul moment valid).",
+            "summary": "Corecții ale unei notificări de concediu care menționa un termen-limită incorect."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "Zilele acoperite de notificare.",
+            "deadline": "Termenul-limită al notificării (UTC, ultimul moment valid).",
+            "earningYear": "Anul în care ați acumulat zilele.",
+            "expiredAt": "Când au expirat zilele (UTC).",
+            "expiredBy": "Cine a executat expirarea sau sistemul pentru rularea automată.",
+            "expiredDays": "Zilele acoperite care au expirat neutilizate.",
+            "id": "Identificatorul expirării, la care fac referire revocările.",
+            "noticeId": "Notificarea al cărei termen-limită s-a aplicat.",
+            "portion": "toate, legale sau suplimentare.",
+            "summary": "Zile care au expirat după depășirea termenului-limită dintr-o notificare de concediu."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "Anul în care ați acumulat zilele.",
+            "expiryId": "Expirarea anulată.",
+            "portion": "toate, legale sau suplimentare.",
+            "restoredDays": "Zilele restabilite.",
+            "restoredInPlace": "Dacă zilele au fost readăugate la concediul reportat.",
+            "restoredIntoYear": "Anul în care se contorizează zilele restabilite.",
+            "reversedAt": "Când au fost restabilite zilele (UTC).",
+            "reversedBy": "Cine a confirmat corecția.",
+            "summary": "Expirări anulate deoarece termenul-limită al notificării a fost corectat."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "Când a fost înregistrat (UTC).",
+            "assessedBy": "Cine a înregistrat constatarea.",
+            "basis": "De ce ați putut efectua zilele până la termenul-limită.",
+            "noticeId": "Notificarea la care se referă constatarea.",
+            "summary": "Constatări conform cărora ați avut o oportunitate reală de a efectua zilele acoperite de o notificare de concediu."
+          },
+          "vacationLeaveReviews": {
+            "days": "Zilele retrimise spre revizuire.",
+            "decidedAt": "Când s-a decis (UTC).",
+            "decidedBy": "Cine a decis.",
+            "decision": "păstrat sau expirat; necompletat cât timp este nedecis.",
+            "decisionBasis": "De ce rămâne valabilă expirarea, atunci când zilele au expirat.",
+            "earningYear": "Anul în care ați acumulat zilele.",
+            "expiredDays": "Zilele expirate prin decizie.",
+            "heldInYear": "Anul în care zilele sunt reținute pentru revizuire atunci când anul lor s-a încheiat deja; necompletat în caz contrar.",
+            "reason": "denied_after_deadline sau cancelled_after_deadline.",
+            "receivingYear": "Anul în care au fost reportate zilele.",
+            "returnedAt": "Când au fost retrimise zilele spre revizuire (UTC).",
+            "summary": "Zile reținute peste termenul-limită de o cerere de concediu depusă la timp, care au fost retrimise spre revizuire atunci când cererea a fost respinsă sau anulată."
           },
           "vacationPolicies": {
             "accrualStartMonth": "Luna (de la 1 la 12) din care începe acumularea zilelor de concediu.",
@@ -2466,6 +2777,29 @@
             "summary": "Politicile de concediu care vi se aplică: atribuite dumneavoastră, echipelor dumneavoastră sau cea prestabilită a organizației.",
             "validFrom": "Prima zi în care se aplică politica (YYYY-MM-DD).",
             "validUntil": "Ultima zi în care se aplică politica (YYYY-MM-DD); necompletat cât timp se aplică."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "Când ați confirmat luarea la cunoștință (UTC).",
+            "bodyHtml": "Mesajul așa cum a fost trimis (HTML).",
+            "bodyText": "Mesajul ca text simplu.",
+            "days": "Zilele pe care notificarea v-a cerut să le efectuați.",
+            "deadline": "Termenul limită specificat (UTC, ultimul moment valid).",
+            "deadlineBasis": "Motivul pentru care se aplică termenul limită.",
+            "deliveredAt": "Când a fost acceptat de serviciul de e-mail (UTC).",
+            "deliveryFailure": "Motivul pentru care livrarea a eșuat, dacă a fost cazul.",
+            "deliveryState": "prepared, discarded, queued, delivered, failed sau unknown.",
+            "discardedAt": "Când a fost abandonat (UTC).",
+            "discardedBy": "Cine a renunțat la acesta, dacă nu a fost trimis niciodată.",
+            "id": "Identificatorul notificării, la care fac referire evaluările și corecțiile.",
+            "leaveYear": "Anul de concediu acoperit de notificare.",
+            "locale": "Limba în care a fost redactat.",
+            "preparedAt": "Când a fost pregătit (UTC).",
+            "preparedBy": "Cine l-a pregătit.",
+            "queuedAt": "Când a început trimiterea (UTC).",
+            "recipientEmail": "Adresa la care a fost trimis.",
+            "sentBy": "Cine l-a trimis.",
+            "subject": "Subiectul e-mailului.",
+            "summary": "Notificări de concediu pregătite în aplicație, cu mesajul exact și livrarea acestuia."
           }
         },
         "account": {
@@ -2874,11 +3208,47 @@
             "summary": "Vehiculele organizației atribuite dumneavoastră sau echipelor dumneavoastră, pe care aplicația le sugerează mai întâi când înregistrați un vehicul pentru activitatea dumneavoastră.",
             "vehicle": "Numele vehiculului."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "Titularul contului bancar aplicabil la data valid_from când ați solicitat; necompletat dacă nu a existat niciunul.",
+            "originalBic": "Codul BIC al contului bancar aplicabil la data valid_from când ați solicitat.",
+            "originalIban": "Codul IBAN al contului bancar aplicabil la data valid_from când ați solicitat.",
+            "requestedAccountHolder": "Titularul de cont pe care l-ați solicitat.",
+            "requestedBic": "Codul BIC pe care l-ați solicitat, dacă există.",
+            "requestedIban": "Codul IBAN pe care l-ați solicitat.",
+            "summary": "Fiecare modificare a contului bancar pe care ați solicitat-o, împreună cu decizia aferentă."
+          },
+          "bankAccounts": {
+            "accountHolder": "Numele titularului de cont.",
+            "bic": "Codul BIC al băncii, dacă a fost înregistrat.",
+            "iban": "Codul IBAN al contului, complet, fără spații.",
+            "summary": "Contul bancar în care vă este plătit salariul, așa cum a fost înregistrat de organizație de-a lungul timpului: fiecare înregistrare, inclusiv cele încheiate și cele viitoare."
+          },
           "billableRates": {
             "hourlyRate": "Tariful orar facturat.",
             "level": "Dacă tariful se aplică pentru întreaga dumneavoastră activitate sau pentru un singur proiect.",
             "project": "Proiectul căruia i se aplică tariful; necompletat pentru întreaga dumneavoastră activitate.",
             "summary": "Tarifele pe care organizația le facturează clienților pentru munca dumneavoastră."
+          },
+          "childChangeRequests": {
+            "action": "Ce ați solicitat: adăugarea unui copil, corectarea unui copil înregistrat sau eliminarea unuia.",
+            "childId": "Copilul la care se referă o corecție sau o eliminare, sau copilul creat printr-o adăugare aprobată (id-ul său în children, cât timp este înregistrat); necompletat pentru o adăugare neaprobată.",
+            "originalDateOfBirth": "Data de naștere a copilului așa cum a fost înregistrată când ați solicitat (YYYY-MM-DD).",
+            "originalFirstName": "Prenumele copilului așa cum a fost înregistrat când ați solicitat; necompletat pentru o adăugare.",
+            "originalGender": "Genul copilului așa cum a fost înregistrat când ați solicitat, dacă a fost specificat.",
+            "originalLastName": "Numele de familie al copilului așa cum a fost înregistrat când ați solicitat, dacă a fost specificat.",
+            "requestedDateOfBirth": "Data de naștere pe care ați solicitat-o (YYYY-MM-DD); necompletat pentru o eliminare.",
+            "requestedFirstName": "Prenumele pe care l-ați solicitat; necompletat pentru o eliminare.",
+            "requestedGender": "Genul pe care l-ați solicitat, dacă există.",
+            "requestedLastName": "Numele de familie pe care l-ați solicitat, dacă există.",
+            "summary": "Fiecare copil pe care ați solicitat să îl adăugați, să îl corectați sau să îl eliminați, împreună cu decizia aferentă. O astfel de solicitare nu are un termen valid-from: una aprobată se aplică imediat."
+          },
+          "children": {
+            "dateOfBirth": "Data de naștere a copilului (YYYY-MM-DD).",
+            "firstName": "Prenumele copilului.",
+            "gender": "Genul copilului (male, female sau other), dacă a fost înregistrat.",
+            "id": "Identificatorul copilului; child_change_requests îl denumește în child_id.",
+            "lastName": "Numele de familie al copilului, dacă a fost înregistrat.",
+            "summary": "Copiii dumneavoastră așa cum îi înregistrează organizația în prezent. Un copil eliminat nu mai este listat aici; solicitările dumneavoastră de mai jos păstrează informațiile la care s-au referit. Aceștia sunt păstrați cât timp lucrați ca External Contractor, deși nu sunt afișați în aplicație în acea perioadă."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Dacă o zi se consideră cel mult o zi, indiferent de durata activității.",
@@ -2960,6 +3330,13 @@
             "status": "Stadiul sarcinii.",
             "summary": "Sarcinile pe care aplicația le-a rulat pentru plecarea dvs."
           },
+          "emergencyContacts": {
+            "name": "Numele persoanei de contact.",
+            "phoneNumber": "Numărul de telefon al persoanei de contact.",
+            "position": "1 sau 2: ordinea în care ați introdus persoanele de contact în caz de urgență.",
+            "relationship": "Relația persoanei de contact cu dumneavoastră, de exemplu partener sau mamă.",
+            "summary": "Persoanele de contactat în cazul în care vi se întâmplă ceva la locul de muncă, cel mult două, așa cum le-ați introdus dumneavoastră sau un administrator. Acestea sunt șterse la încetarea contractului de muncă."
+          },
           "employee": {
             "birthday": "Data dvs. de naștere (AAAA-LL-ZZ).",
             "contractType": "Tipul dvs. de contract.",
@@ -3021,6 +3398,42 @@
             "group": "Numele grupului.",
             "summary": "Grupurile de angajați din care faci parte."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "Numărul Betriebsnummer al acelui asigurător, dacă a fost selectat din listă.",
+            "originalInsurerName": "Asigurătorul aplicabil la data valid_from la momentul solicitării dumneavoastră.",
+            "originalKind": "Tipul (de stat sau privat) asigurării de sănătate aplicabile la data valid_from la momentul solicitării dumneavoastră; necompletat dacă nu se aplica niciunul.",
+            "requestedBetriebsnummer": "Numărul Betriebsnummer al asigurătorului selectat din listă; necompletat pentru un asigurător introdus manual sau privat.",
+            "requestedInsurerName": "Asigurătorul solicitat de dumneavoastră.",
+            "requestedKind": "Tipul de asigurare de sănătate solicitat de dumneavoastră: de stat sau privată.",
+            "summary": "Fiecare modificare a asigurării dumneavoastră de sănătate pe care ați solicitat-o, împreună cu decizia aferentă."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "Numărul Betriebsnummer (numărul de companie) al asigurătorului de stat, preluat din lista asigurătorilor legali de sănătate a GKV-Spitzenverband la selectarea asigurătorului; necompletat pentru un asigurător privat sau un asigurător al cărui nume a fost introdus manual.",
+            "insurerName": "Numele asigurătorului.",
+            "kind": "Dacă sunteți asigurat în sistemul public (statutory) sau privat (private).",
+            "summary": "Asigurarea dumneavoastră de sănătate, așa cum a fost înregistrată de organizație de-a lungul timpului: fiecare înregistrare, inclusiv cele încheiate și cele viitoare. Este păstrată în timp ce lucrați ca Contractant extern, dar în această perioadă nu se aplică niciuna."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "Rândul suplimentar al acelei adrese de domiciliu, dacă a existat.",
+            "originalCity": "Orașul acelei adrese de domiciliu.",
+            "originalCountry": "Țara acelei adrese de domiciliu, ca un cod ISO 3166-1 din două litere.",
+            "originalPostalCode": "Codul poștal al acelei adrese de domiciliu.",
+            "originalStreet": "Strada și numărul adresei de domiciliu aplicabile la data valid_from la momentul solicitării dumneavoastră; necompletat dacă nu se aplica niciunul.",
+            "requestedAdditionalLine": "Rândul suplimentar solicitat de dumneavoastră, dacă există.",
+            "requestedCity": "Orașul solicitat de dumneavoastră.",
+            "requestedCountry": "Țara solicitată de dumneavoastră, ca un cod ISO 3166-1 din două litere.",
+            "requestedPostalCode": "Codul poștal solicitat de dumneavoastră.",
+            "requestedStreet": "Strada și numărul solicitate de dumneavoastră, dacă există.",
+            "summary": "Fiecare modificare a adresei dumneavoastră de domiciliu pe care ați solicitat-o, împreună cu decizia aferentă."
+          },
+          "homeAddresses": {
+            "additionalLine": "O linie suplimentară de adresă, cum ar fi c/o sau o clădire, dacă este înregistrată.",
+            "city": "Orașul.",
+            "country": "Țara, ca un cod ISO 3166-1 din două litere (de exemplu DE).",
+            "postalCode": "Codul poștal.",
+            "street": "Strada și numărul, dacă sunt înregistrate.",
+            "summary": "Adresa dumneavoastră de domiciliu, așa cum a fost înregistrată de organizație de-a lungul timpului: fiecare înregistrare, inclusiv cele încheiate și cele viitoare."
+          },
           "locationSupervision": {
             "location": "Numele locației.",
             "subarea": "Zona din cadrul locației; necompletat pentru întreaga locație.",
@@ -3029,6 +3442,80 @@
           "managers": {
             "manager": "Numele managerului.",
             "summary": "Managerii tăi."
+          },
+          "maternityAuthorizations": {
+            "authority": "Autoritatea care a decis.",
+            "coversNightWork": "Dacă permite lucrul între orele 22:00 și 06:00.",
+            "coversOvertime": "Dacă permite ore suplimentare.",
+            "createdAt": "Când a fost înregistrat.",
+            "createdBy": "Cine l-a înregistrat.",
+            "decidedOn": "Data deciziei sale.",
+            "summary": "Autorizațiile limitate în timp ale autorității pentru ore suplimentare sau muncă de noapte, înregistrate pentru dumneavoastră de un administrator al organizației.",
+            "validFrom": "Prima zi de valabilitate.",
+            "validUntil": "Ultima zi de valabilitate.",
+            "voidedAt": "Când a fost anulat, dacă a fost cazul. Nu se mai aplică.",
+            "voidedBy": "Cine l-a anulat."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refuz sau interdicție provizorie (provisional_prohibition).",
+            "recordedAt": "Când a fost înregistrat. Se aplică de la acea dată.",
+            "recordedBy": "Cine l-a înregistrat.",
+            "summary": "Deciziile autorității înregistrate pentru dumneavoastră care pun capăt acestor excepții.",
+            "withdrawnAt": "Când a fost retras, dacă a fost cazul. Nu se mai aplică de la acea dată.",
+            "withdrawnBy": "Cine l-a retras."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "Când a fost înregistrat.",
+            "acknowledgedBy": "Cine l-a înregistrat.",
+            "applicationReceivedOn": "Data la care autoritatea a primit cererea completă.",
+            "loneWork": "Dacă administratorul a confirmat că munca de unul singur nu reprezintă un risc inacceptabil pentru dumneavoastră.",
+            "medicalClearance": "Dacă administratorul a confirmat că un certificat medical nu contraindică munca.",
+            "summary": "Excepțiile de la limita muncii de seară pe care un administrator al organizației le-a înregistrat pentru dvs., fiecare pentru o sarcină de lucru.",
+            "willingness": "Dacă administratorul a confirmat că v-ați declarat în mod expres disponibilitatea.",
+            "workDay": "Ziua de lucru."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "Ultima zi a perioadei.",
+            "recordKind": "work_ban: nu vi se poate planifica nicio activitate. limits_period: se aplică limitele timpului de lucru.",
+            "startsOn": "Prima zi a perioadei.",
+            "summary": "Perioadele de protecție a maternității înregistrate pentru dvs., inclusiv cele anulate. Organizația înregistrează doar datele de intrare în vigoare, fără motive sau informații medicale.",
+            "voidedAt": "Când a fost anulată înregistrarea, dacă a fost cazul. O înregistrare anulată nu se mai aplică.",
+            "voidedBy": "Cine a anulat înregistrarea.",
+            "workBanKind": "mandatory sau waivable, pentru o interdicție de muncă."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "Când a fost înregistrată.",
+            "acknowledgedBy": "Cine a înregistrat-o.",
+            "arbzgGround": "Alineatul și numărul din § 10 ArbZG care permite munca.",
+            "loneWork": "Dacă administratorul a confirmat că lucrul de unul singur nu reprezintă un risc inacceptabil pentru dvs.",
+            "summary": "Excepțiile de la limita muncii în zilele de duminică și de sărbători legale pe care un administrator al organizației le-a înregistrat pentru dvs., fiecare pentru o sarcină de lucru.",
+            "willingness": "Dacă administratorul a confirmat că v-ați declarat în mod expres disponibilitatea.",
+            "workDay": "Ziua de lucru."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "De când se aplică.",
+            "eventKind": "declarație sau revocare.",
+            "periodEndsOn": "Ultima zi a perioadei pentru care este valabilă.",
+            "periodStartsOn": "Prima zi a perioadei pentru care este valabilă.",
+            "provenance": "employee_declaration: ați introdus-o în Z8. org_admin_attestation: un administrator al organizației a atestat-o.",
+            "recordedAt": "Când a fost înregistrată.",
+            "recordedBy": "Cine a înregistrat-o.",
+            "summary": "Declarațiile dvs. privind disponibilitatea de a lucra într-o perioadă de interdicție de muncă la care se poate renunța și revocările dvs."
+          },
+          "personalDetails": {
+            "ended": "Dacă această intrare a încheiat-o pe cea anterioară: de la valid_from nu se aplică nicio valoare, așa că celelalte câmpuri ale sale sunt goale.",
+            "inForce": "Dacă această intrare s-a aplicat în ziua în care a fost efectuat exportul.",
+            "validFrom": "Prima zi în care se aplică această intrare (AAAA-LL-ZZ). Se aplică până la valoarea valid_from a următoarei intrări."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "Aprobarea prin care a trecut cererea (id-ul acesteia în approvals.json, fluxuri de lucru).",
+            "decidedAt": "Când a fost aprobată, respinsă, retrasă sau anulată cererea; necompletat cât timp este deschisă.",
+            "decidedBy": "Cine a aprobat, a respins sau a retras cererea; necompletat cât timp este deschisă sau când a fost anulată de aplicație.",
+            "decisionReason": "Motivul furnizat de persoana care a soluționat cererea; o respingere are întotdeauna unul.",
+            "reason": "Nota pe care ați adăugat-o la cerere.",
+            "selfApproved": "Dacă cererea a fost aprobată pe loc deoarece nimeni altcineva nu o putea soluționa.",
+            "status": "Stadiul în care se află cererea: deschisă, aprobată, respinsă, retrasă (de dvs.) sau anulată (de aplicație, de exemplu la încetarea contractului de muncă).",
+            "validFrom": "Prima zi de la care ați solicitat să se aplice modificarea (AAAA-LL-ZZ)."
           },
           "policyAssignments": {
             "captureEnabled": "Doar pentru înregistrarea poziției: dacă poziția ta este înregistrată la pontajul de intrare sau ieșire.",
@@ -3039,6 +3526,10 @@
             "policyKind": "Tipul de politică: lucru, concediu de odihnă, sărbătoare legală (o presetare de sărbătoare), alocare de sărbătoare legală (o singură sărbătoare), categorie de sărbătoare, modificare, spor, set de categorii de lucru sau înregistrare a poziției.",
             "priority": "Care alocare are prioritate când se aplică mai multe: numărul mai mare are prioritate.",
             "summary": "Fiecare politică ce ți se aplică: alocată ție, echipelor tale sau implicită pentru organizație."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "Numărul de telefon.",
+            "summary": "Numărul de telefon personal pe care ați ales să îl furnizați organizației, dacă este cazul. Acesta este șters la încetarea contractului de muncă."
           },
           "projectAssignmentHistory": {
             "summary": "Alocările anterioare și actuale pe proiecte și perioada în care s-au aplicat."
@@ -3082,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Primiri fizice pentru cantitățile pierdute sau la care s-a renunțat (recuperare); această suprapunere este contorizată o singură dată la calcularea a ceea ce se mai datorează.",
+            "issuedQuantity": "Câte accesorii de acest tip au fost înregistrate inițial ca fiind predate.",
+            "lostQuantity": "Câte au fost închise ca fiind pierdute, inclusiv cele recuperate ulterior; decizia de pierdere se păstrează.",
+            "name": "Denumirea accesoriului așa cum a fost predat; modificările ulterioare ale listei de accesorii a articolului nu o schimbă.",
+            "outstandingQuantity": "Câte mai sunt datorate: predate minus primite și pierdute sau la care s-a renunțat, readăugând recuperarea pentru a evita decontarea dublă; zero pentru echipamentele acordate definitiv.",
+            "physicallyReceivedQuantity": "Câte au fost primite fizic înapoi, inclusiv recuperarea după o pierdere sau o renunțare. Deciziile de pierdere sau de renunțare singure nu cresc niciodată acest număr.",
+            "quantity": "Câte accesorii de acest tip sunt considerate ca fiind predate după corecții.",
+            "summary": "Accesoriile predate împreună cu echipamentul individual identificat păstrat, cum ar fi un încărcător sau controllere, și modul în care este decontat fiecare. Accesoriile urmează cerința și termenul de returnare ale alocării lor; un accesoriu încă datorat menține alocarea deschisă după ce articolul propriu-zis este returnat. Acestea sunt eliminate odată cu alocarea lor.",
+            "waivedQuantity": "Câte nu a mai fost nevoie să fie returnate deoarece s-a renunțat la returnare; renunțarea nu atestă primirea."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "Linia de accesoriu a alocării pe care această decizie a închis-o.",
+            "decidedBy": "Numele afișat al proprietarului sau administratorului care a luat decizia, atunci când identitatea acestuia în cadrul organizației rămâne disponibilă.",
+            "kind": "Dacă accesoriul a fost închis ca pierdut sau s-a renunțat la returnarea acestuia; niciuna dintre opțiuni nu înseamnă că a fost returnat fizic.",
+            "name": "Numele accesoriului așa cum a fost predat.",
+            "quantity": "Câte bucăți din accesoriu a închis decizia.",
+            "reason": "Motivul obligatoriu înregistrat de proprietarul sau administratorul care a luat decizia.",
+            "receivedQuantity": "Câte au fost primite fizic în baza acestei decizii de atunci (recuperare); nu se numără niciodată de două ori la calcularea a ceea ce se mai datorează.",
+            "summary": "Decizii motivate prin care accesoriile pe care încă le datorați, cum ar fi un încărcător, au fost închise ca pierdute sau cu returnare scutită. Acestea sting obligația fără a pretinde că accesoriul a fost returnat; o recuperare ulterioară este contorizată o singură dată. Ele sunt eliminate odată cu atribuirea lor."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "Linia de accesoriu din secțiunea accesorii pe care o reglementează această confirmare de primire.",
+            "actualDate": "Data calendaristică la care a fost primit accesoriul, în fusul orar al organizației; separată de marcajul temporal UTC al înregistrării.",
+            "condition": "Starea înregistrată a accesoriului primit: bună, uzată, deteriorată sau necunoscută.",
+            "handoverId": "Confirmarea de primire a articolului din secțiunea predări în cazul în care accesoriul a revenit împreună cu articolul; necompletat dacă a fost primit ulterior separat.",
+            "notes": "Note opționale înregistrate la primire.",
+            "quantity": "Câte bucăți din accesoriu au fost primite.",
+            "summary": "Fiecare primire fizică de accesorii, fie împreună cu articolul, fie ulterior, separat."
+          },
           "actualDate": "Data calendaristică reală inițială a predării, așa cum a fost înregistrată în fusul orar al organizației. Câmpul gol indică o dată istorică de atribuire necunoscută în mod explicit, nu data introducerii.",
           "after": "JSON cu valorile de după această modificare, utilizând aceleași semnificații ale câmpurilor de probă ca înainte. Valorile acordului de atribuire includ returnRequired, explicitDeadline și employmentPeriodId. Datele calendaristice sunt distincte de timestampul UTC recorded_at al modificării.",
           "assignmentId": "Alocarea păstrată căreia îi aparține această dovadă; sunt incluse doar alocările dvs. din această organizație.",
@@ -3091,6 +3612,7 @@
           },
           "before": "JSON cu valorile efective dinaintea acestei modificări: cantitatea predată, actualDate (null pentru atribuirile istorice necunoscute), starea și notele, sau tipul excepției, cantitatea și motivul. Modificările de atribuire păstrează, de asemenea, valorile anterioare pentru returnRequired, explicitDeadline și istoricul inițial de angajare/plecare/dezactivare.",
           "condition": "Starea înregistrată inițial: bună, uzată, deteriorată sau necunoscută; starea necunoscută nu implică o dată necunoscută.",
+          "correctionAccessoryReceiptId": "Confirmarea de primire modificată a accesoriului care a fost înregistrată separat, dacă această corecție a modificat una; este posibil să nu mai fie afișată dacă corecția a redus-o la zero. Numărul de accesorii modificat de orice corecție apare în «înainte» și «după» la secțiunea accesorii, câte o intrare pentru fiecare linie de accesoriu (identificată prin ID-ul său) sau pentru fiecare recuperare (identificată prin ID-ul liniei și ID-ul deciziei), fiecare conținând numele accesoriului, numărul acestuia, decizia în baza căreia a fost recuperat (dacă există) și, pentru o primire eliminată, cine a înregistrat-o și când.",
           "correctionReason": "Explicația obligatorie privind motivul pentru care a fost efectuată corecția.",
           "corrections": {
             "summary": "Modificări justificate de tip înainte/după aduse predărilor și deciziilor dvs. păstrate, inclusiv modificările acordului. Dovada inițială rămâne separată; un transfer include doar propria predare și modificare, niciodată istoricul personal al celuilalt deținător."
@@ -3122,6 +3644,21 @@
             "summary": "Deciziile inițiale motivate de pierdere și renunțare și valorile lor actuale corectate. Acestea închid obligațiile de returnare fără a pretinde recepția fizică; dovezile de recepție asociate înregistrează separat recuperarea sau returnarea ulterioară."
           },
           "explicitDeadline": "Data de returnare convenită separat ca zi calendaristică în fusul orar al organizației, sau necompletat.",
+          "handedOverDepartureDeadline": "Data de returnare derivată dintr-o plecare sau o dezactivare care era deja în vigoare la momentul predării echipamentului către dvs., sau necompletat. O plecare începută ulterior apare doar în departure_deadline.",
+          "handedOverExplicitDeadline": "Data de returnare convenită separat la momentul predării echipamentului către dvs., ca zi calendaristică în fusul orar al organizației, sau necompletat.",
+          "handedOverIdentifier": "Identificatorul articolului la momentul predării către dvs.; o corecție ulterioară a articolului nu îl modifică. Necompletat pentru echipamente cantitative.",
+          "handedOverReturnRequired": "Dacă returnarea era obligatorie la momentul predării echipamentului către dvs.; o modificare ulterioară a acordului nu schimbă acest lucru.",
+          "handedOverSerialNumber": "Numărul de serie al articolului la momentul predării către dvs. sau necompletat dacă nu avea niciunul.",
+          "handedOverType": "Denumirea tipului de echipament la momentul predării către dvs., așa cum apare în documentul de predare; o redenumire ulterioară nu o modifică.",
+          "handoutId": "Predarea care a emis această atribuire, listată în secțiunea predări.",
+          "handouts": {
+            "employmentPeriodId": "Perioada de angajare în care ați primit echipamentul sau necompletat dacă nu a fost înregistrată niciuna.",
+            "handoutDate": "Ziua calendaristică a predării în fusul orar al organizației sau necompletat pentru o înregistrare istorică cu dată necunoscută.",
+            "issuedBy": "Numele afișat al membrului personalului care a eliberat echipamentul, atunci când identitatea sa din cadrul organizației rămâne disponibilă.",
+            "lineCount": "Câte atribuiri a emis predarea; apar mai puține dacă păstrarea înregistrărilor a eliminat o parte dintre ele.",
+            "recordedAt": "Marcajul temporal UTC la care a fost înregistrată predarea, separat de data predării.",
+            "summary": "Predările prin care ați primit echipamentul păstrat: un schimb fizic la o singură dată. O predare este eliminată odată cu ultima sa atribuire păstrată."
+          },
           "handoverId": "ID-ul predării modificate, sau necompletat pentru modificarea unei excepții.",
           "handoverKind": "Eliberarea înregistrează emiterea; recepția înregistrează primirea fizică, inclusiv o recuperare asociată. Nici închiderea prin pierdere, nici cea prin renunțare nu constituie în sine o predare.",
           "handoverQuantity": "Cantitatea de predare înregistrată inițial, păstrată chiar și după corectare.",
@@ -3686,7 +4223,7 @@
       "fieldsTitle": "Câmpuri",
       "filesTitle": "Fișiere",
       "formatJson": "Fișierele JSON reprezintă copia completă a datelor dvs., prelucrabilă automat. Fișierele CSV reproduc tabelele acestora pentru aplicațiile de foi de calcul.",
-      "formatOtherPeople": "Persoanele care au efectuat acțiuni asupra înregistrărilor dvs. sunt numite. Persoanele asupra cărora ați efectuat acțiuni apar doar ca ID anonim.",
+      "formatOtherPeopleNameOnly": "Persoanele care au efectuat acțiuni asupra înregistrărilor dvs. sunt menționate doar prin nume, niciodată prin adresa de e-mail. Numele este necompletat dacă nu există nicio înregistrare sau dacă persoana nu a aparținut niciodată organizației {organization}. Persoanele asupra cărora ați efectuat dvs. acțiuni apar doar ca ID anonim.",
       "formatsTitle": "Formate",
       "formatTimes": "Marcajele temporale sunt scrise în format UTC (ISO 8601, terminându-se cu Z). Înregistrările de timp includ și decalajul UTC valabil în locul în care au fost înregistrate. Zilele calendaristice sunt scrise sub forma YYYY-MM-DD.",
       "intro": "Această arhivă conține datele cu caracter personal pe care {organization} le păstrează despre {employee}, conform stării de la data de {exportedAt} (UTC).",
@@ -3697,6 +4234,7 @@
       "retentionCategoryNone": "{category}: nu este setată nicio perioadă de păstrare",
       "retentionCategoryYears": "{years, plural, one {{category}: # an} few {{category}: # ani} other {{category}: # de ani}}",
       "retentionDocuments": "Documentele din dosarul dvs. de personal sunt păstrate pe perioada stabilită de {organization} pentru categoria respectivă. Perioada se calculează de la data de 1 ianuarie de după cel mai recent dintre anul în care a încetat contractul dvs. de muncă și anul documentului. Documentele dintr-o categorie fără o perioadă definită sunt păstrate până când sunt șterse manual.",
+      "retentionOnCallFrame": "Excepție: înregistrările privind o modificare a intervalului dvs. de permanență sunt păstrate atâta timp cât există dosarul dvs. de angajat. După {days} zile, acestea nu mai conțin zilele și orele intervalului, ci doar cine a efectuat modificarea, când și pentru ce date.",
       "retentionOther": "Cu excepția celor menționate mai sus, celelalte date ale dvs. sunt păstrate până când {organization} le șterge sau până când înregistrarea dvs. de angajat este ștearsă.",
       "retentionTitle": "Perioada de păstrare a datelor dvs.",
       "rightsAccess": "să obțineți acces la datele dvs. cu caracter personal și o copie a acestora (Art. 15 GDPR)",
@@ -3789,6 +4327,9 @@
     "alt": "Avatar utilizator"
   },
   "vacationBalance": {
+    "additionalLeave": "Concediu suplimentar (§ 208 SGB IX): {days} zile incluse",
+    "additionalLeaveAlreadyGranted": "Concediu suplimentar (§ 208 SGB IX): {days} zile incluse; {granted} zile dintre acestea fac deja parte din alocare sau ajustări",
+    "additionalLeavePartlyGranted": "Concediu suplimentar (§ 208 SGB IX): {days} zile incluse. O parte din acest concediu suplimentar este deja inclusă în alocarea sau ajustările dvs.",
     "conflictingPolicies": "Politici de concediu conflictuale",
     "missingPolicy": "Politică de concediu lipsă",
     "previouslyTaken": "Include {days} zile efectuate anterior înainte de monitorizare",

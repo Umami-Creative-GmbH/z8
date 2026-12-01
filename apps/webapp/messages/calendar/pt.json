@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Você tem {count} dias acumulados. Eles expiram em {date}.",
       "carryoverFrom": "Transitado de {year}",
       "daysRemaining": "Dias restantes",
+      "earningYearExpired": "De {year}: expirou em {date}",
+      "earningYearExpiring": "{count, plural, one {De {year}: resta # dia, disponível até {date}} other {De {year}: restam # dias, disponíveis até {date}}}",
+      "earningYearOutstanding": "{count, plural, one {De {year}: resta # dia, mantido enquanto seu empregador revisa as regras de licença} other {De {year}: restam # dias, mantidos enquanto seu empregador revisa as regras de licença}}",
+      "earningYearProtected": "{count, plural, one {De {year}: resta # dia, sem data de expiração definida} other {De {year}: restam # dias, sem data de expiração definida}}",
+      "earningYearUnderReview": "{count, plural, one {De {year}: resta # dia, mantido enquanto seu empregador revisa uma solicitação decidida após o prazo} other {De {year}: restam # dias, mantidos enquanto seu empregador revisa uma solicitação decidida após o prazo}}",
       "outOfTotalDays": "de um total de {totalDays} dias",
       "pending": "Pendente",
       "title": "Saldo de férias {year}",
@@ -176,6 +181,18 @@
       "startTime": "Hora de início",
       "submitRequest": "Submeter pedido",
       "title": "Pedir ausência"
+    },
+    "leaveNotices": {
+      "acknowledge": "Confirmar recebimento",
+      "acknowledged": "Confirmado em {date}",
+      "acknowledgedToast": "Aviso confirmado",
+      "acknowledgeFailed": "Falha ao confirmar o recebimento do aviso",
+      "alreadyAcknowledged": "Este aviso já foi confirmado.",
+      "deadline": "Usufruir até {deadline}",
+      "delivered": "Entregue em {date}",
+      "description": "Seu empregador solicitou que você usufrua desses dias antes que expirem. Confirmar o recebimento de um aviso é opcional.",
+      "showText": "Exibir o aviso",
+      "title": "Avisos sobre suas férias pendentes"
     },
     "period": {
       "am": "AM",

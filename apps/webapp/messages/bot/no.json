@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Du kan også motta godkjenningsforespørsler og daglige sammendrag direkte i {platform}.",
+        "manageLinks": "Administrer chatkoblinger og varslingsinnstillinger i Z8 under Innstillinger → Varsler.",
         "title": "Z8 Bot-kommandoer"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Denne Discord-kontoen er allerede koblet til en Z8-konto i denne organisasjonen.",
       "linkAlreadyLinkedSlack": "Denne Slack-kontoen er allerede koblet til en Z8-konto i dette arbeidsområdet.",
       "linkExpired": "Denne koblingskoden har utløpt. Vennligst generer en ny fra Z8-innstillingene dine.",
+      "linkIneligible": "Z8-kontoen din er ikke kvalifisert til å kobles til i denne organisasjonen. Ta kontakt med administratoren din.",
       "linkInvalid": "Ugyldig koblingskode. Vennligst sjekk koden din og prøv igjen.",
+      "linkRateLimited": "For mange tilkoblingsforsøk. Vent noen minutter og generer en ny kode i Innstillinger → Varsler.",
       "linkSuccess": "Telegram-kontoen din har blitt koblet til Z8! Skriv /help for å se tilgjengelige kommandoer.",
       "linkSuccessDiscord": "Discord-kontoen din er nå koblet til Z8! Du kan nå bruke skråstrekkommandoer som `/clockedin` og `/pending`.",
       "linkSuccessSlack": "Slack-kontoen din er nå koblet til Z8! Bruk `/z8 help` for å se tilgjengelige kommandoer.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Slack-kontoen din er ikke koblet til Z8. Gå til Innstillinger > Integrasjoner > Slack i Z8-dashbordet ditt for å generere en koblingskode, og bruk deretter: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Slack-kontoen din er ikke koblet til Z8. Gå til Innstillinger > Integrasjoner > Slack i Z8-dashbordet ditt for å generere en koblingskode, og send deretter: link YOUR_CODE",
       "notLinkedTeams": "Jeg fant ikke Z8-kontoen din. Sørg for at Teams-e-postadressen din samsvarer med e-postadressen til Z8-kontoen din.",
+      "notLinkedTeamsLinkCode": "Microsoft Teams-kontoen din er ikke koblet til Z8 ennå. Åpne Innstillinger → Varsler i Z8 for å generere en tilkoblingskode, og send deretter «link <CODE>» her.",
       "noUser": "Kunne ikke identifisere brukerkontoen din.",
       "replyUndelivered": "Kommandoen din ble behandlet, men svaret kunne ikke vises. Sjekk statusen din før du gjentar den.",
+      "retiringTeamsNotice": "Denne eldre Z8 Teams-appen fases ut. Eksisterende godkjenningskort kan fortsatt behandles her, mens nye kommandoer og varsler vil bruke organisasjonens aktive Z8 Teams-app.",
       "setupBody": "Organisasjonen din må kobles til Z8. Klikk nedenfor for å starte oppsettsprosessen.",
       "setupButton": "Fullfør oppsett",
       "setupNote": "Bare organisasjonsadministratorer kan fullføre dette oppsettet.",

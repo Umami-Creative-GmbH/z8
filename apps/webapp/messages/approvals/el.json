@@ -389,6 +389,7 @@
       "violations": "Παραβιάσεις συμμόρφωσης",
       "violationType": {
         "breakRequired": "Λείπει το απαιτούμενο διάλειμμα",
+        "companyWeeklyLimit": "Υπέρβαση εβδομαδιαίου ορίου εταιρείας",
         "jarbschgBreak": "Λείπει το διάλειμμα ανηλίκου (JArbSchG)",
         "jarbschgDailyMax": "Υπέρβαση ημερήσιου ανώτατου ορίου ανηλίκου (JArbSchG)",
         "jarbschgDaysPerWeek": "Περισσότερες από πέντε ημέρες εργασίας την εβδομάδα για ανήλικο (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Υπέρβαση εβδομαδιαίου ανώτατου ορίου ανηλίκου (JArbSchG)",
         "maxDaily": "Υπέρβαση μέγιστων ημερήσιων ωρών",
         "maxUninterrupted": "Υπέρβαση μέγιστης αδιάλειπτης εργασίας",
-        "maxWeekly": "Υπέρβαση μέγιστων εβδομαδιαίων ωρών",
         "overtimeDaily": "Υπέρβαση ημερήσιου ορίου υπερωριών",
         "overtimeMonthly": "Υπέρβαση μηνιαίου ορίου υπερωριών",
         "overtimeWeekly": "Υπέρβαση εβδομαδιαίου ορίου υπερωριών",
         "restPeriod": "Πολύ σύντομη περίοδος ανάπαυσης"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Δικαιούχος λογαριασμού",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Προσθήκη τέκνου",
+        "after": "Μετά",
+        "before": "Πριν",
+        "child": "Τέκνο",
+        "correctTitle": "Διόρθωση τέκνου",
+        "dateOfBirth": "Ημερομηνία γέννησης",
+        "externalContractor": "Πλέον Εξωτερικός Συνεργάτης, ο οποίος δεν έχει καταχωρισμένα τέκνα στο αρχείο: αυτό το αίτημα μπορεί μόνο να απορριφθεί",
+        "female": "Γυναίκα",
+        "firstName": "Όνομα",
+        "gender": "Φύλο",
+        "lastName": "Επώνυμο",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Άνδρας",
+        "other": "Άλλο",
+        "reason": "Αιτιολογία εργαζομένου",
+        "removed": "Αυτό το τέκνο αφαιρέθηκε μετά την υποβολή του αιτήματος: μπορεί μόνο να απορριφθεί",
+        "removeTitle": "Αφαίρεση τέκνου"
+      },
+      "current": "Τρέχον",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Betriebsnummer",
+        "externalContractor": "Πλέον Εξωτερικός Συνεργάτης, ο οποίος δεν έχει ασφάλιση υγείας: αυτό το αίτημα μπορεί μόνο να απορριφθεί",
+        "kind": "Ασφάλιση",
+        "none": "Δεν υπάρχει καταχωρισμένη ασφάλιση υγείας",
+        "private": "Ιδιωτική",
+        "statutory": "Δημόσια",
+        "title": "Αλλαγή ασφάλισης υγείας"
+      },
+      "homeAddress": {
+        "additionalLine": "Πρόσθετη γραμμή",
+        "city": "Πόλη",
+        "country": "Χώρα",
+        "none": "Δεν υπάρχει καταχωρισμένη διεύθυνση κατοικίας",
+        "postalCode": "Ταχυδρομικός κώδικας",
+        "street": "Οδός και αριθμός",
+        "title": "Αλλαγή διεύθυνσης κατοικίας"
+      },
+      "iban": "IBAN",
+      "none": "Δεν υπάρχει καταχωρισμένος τραπεζικός λογαριασμός",
+      "note": "Σημείωση εργαζομένου",
+      "requested": "Αιτούμενο",
+      "subtitle": "Από {validFrom}",
+      "title": "Αλλαγή τραπεζικού λογαριασμού",
+      "validFrom": "Σε ισχύ από"
     },
     "reasonRequired": "Απαιτείται αιτιολογία",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Αιτήματα απουσίας",
       "compliance_exception": "Εξαιρέσεις συμμόρφωσης",
       "period_submission": "Υποβολές περιόδου",
+      "personal_details_change_request": "Προσωπικά στοιχεία",
       "time_entry": "Διορθώσεις χρόνου",
       "travel_expense_claim": "Έξοδα ταξιδιού",
       "travel_expense_report": "Αναφορές εξόδων"
@@ -646,6 +697,7 @@
       "absenceEntry": "Αίτημα απουσίας",
       "complianceException": "Εξαίρεση συμμόρφωσης",
       "periodSubmission": "Υποβολή περιόδου",
+      "personalDetailsChangeRequest": "Αίτημα αλλαγής προσωπικών στοιχείων",
       "timeEntry": "Καταχώρηση χρόνου",
       "travelExpenseClaim": "Αξίωση εξόδων ταξιδιού",
       "travelExpenseReport": "Αναφορά εξόδων"

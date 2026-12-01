@@ -282,6 +282,9 @@
           "descriptionAt": "{name} becomes a former employee when you confirm (previewed for {time}, {timeZone}). Access to this organization ends, their sessions are signed out, and their history is kept. Review what else changes before you confirm.",
           "documentRequests": "{count, plural, one {# open document request is cancelled} other {# open document requests are cancelled}}",
           "drivingAuthorizations": "{count, plural, one {# driving authorization ends, including suspended ones} other {# driving authorizations end, including suspended ones}}",
+          "emergencyContacts": "{count, plural, one {# emergency contact is deleted} other {# emergency contacts are deleted}}",
+          "equipmentAccessoriesDue": "{identifier} ({type}): accessories outstanding, due {date}",
+          "equipmentAccessoriesUndated": "{identifier} ({type}): accessories outstanding, no recorded deadline",
           "equipmentDescription": "Employment and access end even while equipment is missing. Authorized staff can follow up in Equipment, including former employees. Returning a physical key or fob does not restore its credential.",
           "equipmentDue": "{identifier} ({type}): {count} outstanding, due {date}",
           "equipmentSwitchedOff": "Employment and access end even while equipment is missing. Equipment is switched off for this organization, so these returns stay recorded but cannot be followed up until it is switched back on.",
@@ -303,6 +306,8 @@
           "nothingElse": "Nothing else changes.",
           "ownManagers": "Their own managers",
           "ownPrimaryManager": "{name} (primary manager)",
+          "personalDetailsRequests": "{count, plural, one {# open personal details change request is cancelled} other {# open personal details change requests are cancelled}}",
+          "privatePhoneNumber": "The private phone number is deleted",
           "projectManager": "Project manager: {name}",
           "projectMember": "Project member: {name}",
           "recordsTitle": "Records and billing",
@@ -349,8 +354,10 @@
             "absences": "Cancelled absences",
             "access": "Kiosk badges and driving authorizations",
             "documentRequests": "Cancelled document requests",
+            "emergencyContacts": "Deleted emergency contacts",
             "grants": "Held grants",
             "managers": "Manager links",
+            "personalDetailsRequests": "Cancelled personal details change requests",
             "shareLinks": "Report share links",
             "shifts": "Shifts that were opened",
             "teams": "Teams and projects"
@@ -360,8 +367,11 @@
             "absenceUnnamed": "An absence (dates not recorded)",
             "documentRequests": "{count, plural, one {# open document request was cancelled; request it again in the personnel file} other {# open document requests were cancelled; request them again in the personnel file}}",
             "drivingAuthorizations": "{count, plural, one {# driving authorization ended; a new check is needed} other {# driving authorizations ended; a new check is needed}}",
+            "emergencyContacts": "{count, plural, one {# emergency contact was deleted; the employee can enter it again} other {# emergency contacts were deleted; the employee can enter them again}}",
             "kioskBadges": "{count, plural, one {# kiosk badge was revoked} other {# kiosk badges were revoked}}",
             "ownManager": "Managed by {name}",
+            "personalDetailsRequests": "{count, plural, one {# open personal details change request was cancelled; the employee can request the change again} other {# open personal details change requests were cancelled; the employee can request the changes again}}",
+            "privatePhoneNumber": "The private phone number was deleted; the employee can enter it again",
             "projectAssignment": "Assigned to project {name}",
             "projectManager": "Manager of project {name}",
             "reportLinkEnded": "{name} kept another manager",
@@ -520,6 +530,7 @@
           "futureTerms": "Confirmed terms start after the departure.",
           "legacyAuthority": "This approval cannot be transferred automatically. Reassign it in approvals.",
           "noReplacement": "No replacement was chosen.",
+          "noReviewer": "No one else may decide this personal details request. Make another org admin an employee or grant payroll access, then retry the failed task.",
           "targetAlreadyPending": "The replacement already reviews this approval.",
           "targetIneligible": "The chosen replacement cannot decide these approvals.",
           "targetIsRequester": "The replacement requested this approval and cannot decide it.",
@@ -569,6 +580,7 @@
         "statusOpen": "Open",
         "tasks": {
           "approvalHandover": "Approval handover",
+          "approvalRelease": "Personal details request routing",
           "billingSync": "Billing seat update",
           "clockPostprocess": "Break and surcharge processing",
           "clockRepair": "Timer repair",
@@ -981,14 +993,10 @@
       },
       "allTeams": "All Teams (Organization-wide)",
       "allTeamsHelp": "Permissions apply to all teams in the organization",
-      "approveTeamRequests": "Approve Team Requests",
-      "approveTeamRequestsDescription": "Allow approving vacation and time-off requests",
       "badge": {
         "allPermissions": "All Permissions",
         "permissionCount": "{count} permission(s)"
       },
-      "createTeams": "Create Teams",
-      "createTeamsDescription": "Allow creating new teams within the organization",
       "description": "Manage employee permissions for team operations",
       "editor": {
         "description": "Configure permissions for {employeeName}. Admins automatically have all permissions.",
@@ -1001,10 +1009,6 @@
       "emptyState": "No employees found",
       "loadFailed": "Employee permissions could not be loaded.",
       "loading": "Loading employee permissions",
-      "manageTeamMembers": "Manage Team Members",
-      "manageTeamMembersDescription": "Allow adding and removing team members",
-      "manageTeamSettings": "Manage Team Settings",
-      "manageTeamSettingsDescription": "Allow editing team information and settings",
       "noPermissions": "No permissions",
       "permissions": "Permissions",
       "refresh": "Refresh",
@@ -1694,14 +1698,6 @@
       "permissionCategories": {
         "time_tracking": "Time Tracking",
         "works_council": "Works Council"
-      },
-      "permissions": {
-        "manage": {
-          "SevereDisabilityStatus": {
-            "description": "See, record, change and delete the periods of an employee's recognised severe disability (§ 208 SGB IX) and their history. Nobody without it learns that such a record exists.",
-            "label": "Manage Severe Disability Status"
-          }
-        }
       },
       "table": {
         "actions": "Actions",

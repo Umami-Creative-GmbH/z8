@@ -96,6 +96,16 @@
         "untitledReceipt": "Namnlöst kvitto",
         "untitledTrip": "Namnlös resa"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Begäran om ändring av bankkonto",
+        "childAddTitle": "Begäran om att lägga till ett barn",
+        "childCorrectTitle": "Begäran om att korrigera ett barn",
+        "childRemoveTitle": "Begäran om att ta bort ett barn",
+        "childSubtitle": "Barn",
+        "healthInsuranceTitle": "Begäran om ändring av sjukförsäkring",
+        "homeAddressTitle": "Begäran om ändring av hemadress",
+        "subtitle": "Från {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korrigering för en tidsregistrering",
         "title": "Begäran om tidskorrigering"
@@ -108,6 +118,7 @@
       "complianceException": "Efterlevnadsundantag kunde inte läsas in.",
       "earlierClaim": "Tidigare anspråk kunde inte läsas in.",
       "expenseReport": "Utläggsrapporter kunde inte läsas in.",
+      "personalDetails": "Det gick inte att läsa in begäranden om personuppgifter.",
       "timeCorrection": "Begäranden om tidskorrigering kunde inte läsas in.",
       "title": "Vissa ansökningar kunde inte läsas in."
     },
@@ -117,7 +128,8 @@
       "expired": "Utgången",
       "inReview": "Granskas",
       "rejected": "Avvisad",
-      "returned": "Returnerad"
+      "returned": "Returnerad",
+      "withdrawn": "Återkallad"
     },
     "summary": {
       "ariaLabel": "Sammanfattning av ansökningar",
@@ -132,6 +144,7 @@
       "complianceException": "Efterlevnadsundantag",
       "earlierClaim": "Tidigare anspråk",
       "expenseReport": "Utläggsrapport",
+      "personalDetails": "Personuppgifter",
       "timeCorrection": "Tidskorrigering"
     },
     "unavailableTitle": "Förfrågningar är inte tillgängliga"

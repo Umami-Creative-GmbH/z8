@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Poți primi, de asemenea, cereri de aprobare și rezumate zilnice direct în {platform}.",
+        "manageLinks": "Gestionează legăturile de chat și preferințele de notificare în Z8 la Setări → Notificări.",
         "title": "Comenzi Z8 Bot"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Acest cont Discord este deja asociat cu un cont Z8 din această organizație.",
       "linkAlreadyLinkedSlack": "Acest cont Slack este deja asociat cu un cont Z8 din acest spațiu de lucru.",
       "linkExpired": "Acest cod de asociere a expirat. Vă rugăm să generați unul nou din setările Z8.",
+      "linkIneligible": "Contul tău Z8 nu este eligibil pentru conectare în această organizație. Contactează administratorul.",
       "linkInvalid": "Cod de asociere nevalid. Vă rugăm să verificați codul și să încercați din nou.",
+      "linkRateLimited": "Prea multe încercări de conectare. Așteaptă câteva minute și generează un cod nou în Setări → Notificări.",
       "linkSuccess": "Contul dumneavoastră de Telegram a fost asociat cu Z8! Tastați /help pentru a vedea comenzile disponibile.",
       "linkSuccessDiscord": "Contul dvs. Discord a fost asociat cu Z8! Acum puteți folosi comenzi cu bară oblică precum `/clockedin` și `/pending`.",
       "linkSuccessSlack": "Contul dvs. Slack a fost asociat cu Z8! Folosiți `/z8 help` pentru a vedea comenzile disponibile.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Contul dvs. Slack nu este asociat cu Z8. Accesați Setări > Integrări > Slack în tabloul de bord Z8 pentru a genera un cod de asociere, apoi folosiți: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Contul dvs. Slack nu este asociat cu Z8. Accesați Setări > Integrări > Slack în tabloul de bord Z8 pentru a genera un cod de asociere, apoi trimiteți: link YOUR_CODE",
       "notLinkedTeams": "Nu am putut găsi contul dumneavoastră Z8. Asigurați-vă că adresa de e-mail din Teams coincide cu adresa de e-mail a contului Z8.",
+      "notLinkedTeamsLinkCode": "Contul tău Microsoft Teams nu este încă conectat la Z8. Deschide Setări → Notificări în Z8 pentru a genera un cod de asociere, apoi trimite 'link <CODE>' aici.",
       "noUser": "Contul dumneavoastră de utilizator nu a putut fi identificat.",
       "replyUndelivered": "Comanda dvs. a fost procesată, dar răspunsul nu a putut fi afișat. Verificați-vă starea înainte de a o repeta.",
+      "retiringTeamsNotice": "Această versiune veche a aplicației Z8 Teams este retrasă. Cardurile de aprobare existente rămân active aici, în timp ce noile comenzi și notificări utilizează aplicația Z8 Teams activă a organizației tale.",
       "setupBody": "Organizația dumneavoastră trebuie conectată la Z8. Faceți clic mai jos pentru a începe procesul de configurare.",
       "setupButton": "Finalizează configurarea",
       "setupNote": "Doar administratorii organizației pot finaliza această configurare.",

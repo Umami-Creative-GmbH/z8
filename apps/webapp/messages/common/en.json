@@ -388,12 +388,12 @@
         "underBand": "Week called for {used}, below the call-off band of {limit}"
       },
       "findingsTitle": "Checks of the last and next four weeks",
+      "frameNotChecked": "No time frame (reference days and hours) is recorded in Z8 for all or part of this period, so Z8 cannot check calls against it there.",
       "frame": {
         "notRecorded": "Not recorded in Z8",
         "timezone": "Times in {timezone}",
         "title": "Time frame for calls (reference days and hours)"
       },
-      "frameNotChecked": "No time frame (reference days and hours) is recorded in Z8 for all or part of this period, so Z8 cannot check calls against it there.",
       "hoursKind": {
         "exact": "Exactly agreed weekly hours",
         "maximum": "Maximum weekly hours (down to −20 %)",
@@ -455,7 +455,6 @@
         "acknowledged": "Agreement documented",
         "callTimes": "Call {start} – {end} ({timezone})",
         "changed": "The shift changed since this list was loaded. Review it again before documenting the agreement.",
-        "description": "Short-notice call-ins, calls below the minimum and weeks outside the call-off band in the last and next four weeks. Clocking is never blocked.",
         "documented": "Agreement documented: {reason}",
         "draft": "Not published yet. Publish the shift before documenting the employee's agreement.",
         "empty": "No on-call findings to review.",
@@ -644,6 +643,16 @@
       "tue": "Tue",
       "we": "We",
       "wed": "Wed"
+    },
+    "workRestriction": {
+      "max14DayHours": "at most {hours} hours in 14 consecutive days",
+      "maxDailyHours": "at most {hours} hours on a day",
+      "minRest": "at least {hours} hours of uninterrupted rest",
+      "monthlyAverage": "no more than the contractual weekly hours on monthly average",
+      "noEveningWork": "no work after 20:00",
+      "noNightWork": "no work between 22:00 and 06:00",
+      "noSundayHolidayWork": "no work on Sundays and public holidays",
+      "noWork": "no work may be planned in this period"
     },
     "worksCouncil": {
       "changeLogDescription": "Workforce-impacting changes scoped to this organization and period.",
@@ -1793,6 +1802,10 @@
         "message": "Arrange an original driving licence check for {employeeName}, class {classes}, by {deadline}.",
         "title": "Driving licence check due"
       },
+      "emergencyContactsChanged": {
+        "message": "{changed, select, contacts {Your emergency contacts were changed by someone else. You can see them in your profile.} phone {Your private phone number was changed by someone else. You can see it in your profile.} other {Your emergency contacts and private phone number were changed by someone else. You can see them in your profile.}} If you didn't expect this change, contact your HR team.",
+        "title": "Your emergency contacts changed"
+      },
       "employeeDeactivationShiftsOpened": {
         "message": "{shiftCount, plural, one {{employeeName} was deactivated. # upcoming shift is open now.} other {{employeeName} was deactivated. # upcoming shifts are open now.}}",
         "title": "Shifts need someone"
@@ -1809,12 +1822,16 @@
         "work_after_cutoff": "{employeeName}: Work recorded after leaving date needs review (departure effective {cutoff}, {timezone})."
       },
       "equipmentReturnOverdue": {
+        "accessoriesMessage": "{employeeName} still has outstanding accessories of {equipment} ({accessories}) due on {deadline}. Open Equipment to arrange their return.",
         "message": "{employeeName} has outstanding equipment ({quantity}) due on {deadline}. Open Equipment to arrange its return.",
-        "title": "Equipment return overdue"
+        "title": "Equipment return overdue",
+        "withAccessoriesMessage": "{employeeName} has outstanding equipment {equipment} with its accessories ({accessories}) due on {deadline}. Open Equipment to arrange its return."
       },
       "equipmentReturnReminder": {
+        "accessoriesMessage": "Please return the outstanding accessories of {equipment} ({accessories}) by {deadline}. Open My equipment for the details.",
         "message": "Please return your outstanding equipment ({quantity}) by {deadline}. Open My equipment for the details.",
-        "title": "Equipment return due"
+        "title": "Equipment return due",
+        "withAccessoriesMessage": "Please return {equipment} with its accessories ({accessories}) by {deadline}. Open My equipment for the details."
       },
       "forgottenClockOutReminder": {
         "message": "Your shift ended at {endTime} ({timezone}). Clock out if you have finished working.",
@@ -1932,6 +1949,90 @@
       "personalDataExportReminder": {
         "message": "Download your personal data on My data before {untilDate}. After that, only an administrator can export it for you.",
         "title": "Download your personal data before you leave"
+      },
+      "personalDetailsChanged": {
+        "bankAccountChanged": "Your bank account was changed from {validFrom}. The IBAN now on file ends in {lastFour}. If you didn't expect this change, contact your HR team right away.",
+        "bankAccountEnded": "Your bank account was ended from {validFrom}. No bank account is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
+        "childAdded": "A child was added to your personal details. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+        "childCorrected": "A child in your personal details was corrected. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+        "childRemoved": "A child was removed from your personal details. You can see your children in your profile. If you didn't expect this change, contact your HR team right away.",
+        "healthInsuranceChanged": "Your health insurance was changed from {validFrom}. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+        "healthInsuranceEnded": "Your health insurance was ended from {validFrom}. No health insurance is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
+        "homeAddressChanged": "Your home address was changed from {validFrom}. You can see it in your profile. If you didn't expect this change, contact your HR team right away.",
+        "homeAddressEnded": "Your home address was ended from {validFrom}. No home address is on file for you from that day. If you didn't expect this change, contact your HR team right away.",
+        "title": "Your personal details changed"
+      },
+      "personalDetailsRequestApproved": {
+        "childAdd": {
+          "message": "Your request to add a child was approved.",
+          "title": "Child addition approved"
+        },
+        "childCorrect": {
+          "message": "Your request to correct a child was approved.",
+          "title": "Child correction approved"
+        },
+        "childRemove": {
+          "message": "Your request to remove a child was approved.",
+          "title": "Child removal approved"
+        },
+        "healthInsurance": {
+          "message": "Your health insurance change from {validFrom} was approved.",
+          "title": "Health insurance change approved"
+        },
+        "homeAddress": {
+          "message": "Your home address change from {validFrom} was approved.",
+          "title": "Home address change approved"
+        },
+        "message": "Your bank account change from {validFrom} was approved.",
+        "title": "Bank account change approved"
+      },
+      "personalDetailsRequestRejected": {
+        "childAdd": {
+          "message": "Your request to add a child was rejected. Open the request to see why.",
+          "title": "Child addition rejected"
+        },
+        "childCorrect": {
+          "message": "Your request to correct a child was rejected. Open the request to see why.",
+          "title": "Child correction rejected"
+        },
+        "childRemove": {
+          "message": "Your request to remove a child was rejected. Open the request to see why.",
+          "title": "Child removal rejected"
+        },
+        "healthInsurance": {
+          "message": "Your health insurance change from {validFrom} was rejected. Open the request to see why.",
+          "title": "Health insurance change rejected"
+        },
+        "homeAddress": {
+          "message": "Your home address change from {validFrom} was rejected. Open the request to see why.",
+          "title": "Home address change rejected"
+        },
+        "message": "Your bank account change from {validFrom} was rejected. Open the request to see why.",
+        "title": "Bank account change rejected"
+      },
+      "personalDetailsRequestSubmitted": {
+        "childAdd": {
+          "message": "An employee asks to add a child to their personal details.",
+          "title": "Child addition awaiting approval"
+        },
+        "childCorrect": {
+          "message": "An employee asks to correct a child in their personal details.",
+          "title": "Child correction awaiting approval"
+        },
+        "childRemove": {
+          "message": "An employee asks to remove a child from their personal details.",
+          "title": "Child removal awaiting approval"
+        },
+        "healthInsurance": {
+          "message": "An employee asks to change their health insurance from {validFrom}.",
+          "title": "Health insurance change awaiting approval"
+        },
+        "homeAddress": {
+          "message": "An employee asks to change their home address from {validFrom}.",
+          "title": "Home address change awaiting approval"
+        },
+        "message": "An employee asks to change their bank account from {validFrom}.",
+        "title": "Bank account change awaiting approval"
       },
       "personnelFileDocumentRequestAccepted": {
         "message": "Your documents for \"{title}\" were accepted.",
@@ -2269,8 +2370,23 @@
           "title": "Travel Expenses"
         }
       },
+      "channels": {
+        "discord": {
+          "label": "Discord"
+        },
+        "slack": {
+          "label": "Slack"
+        },
+        "teams": {
+          "label": "Microsoft Teams"
+        },
+        "telegram": {
+          "label": "Telegram"
+        }
+      },
       "disabled": "Notification disabled",
       "enabled": "Notification enabled",
+      "mandatoryEmail": "Always sent by email",
       "mandatoryInbox": "Always delivered to your inbox",
       "permissionModal": {
         "benefits": {
@@ -2309,6 +2425,7 @@
         "driving_authorization_suspended_or_ended": "Driving authorization suspended or ended",
         "driving_details_missing_reminder": "Driving details missing",
         "driving_licence_reminder": "Driving licence check due",
+        "emergency_contacts_changed": "Emergency contacts changed",
         "employee_deactivation_shifts_opened": "Shifts opened by a deactivation",
         "equipment_return_reminder": "Equipment return reminders",
         "forgotten_clock_out_reminder": "Forgotten clock-out",
@@ -2323,6 +2440,7 @@
         "personal_data_export_admin_exported": "Personal data exported by an administrator",
         "personal_data_export_ready": "Personal data export ready",
         "personal_data_export_reminder": "Download your data before you leave",
+        "personal_details_changed": "Personal details changed",
         "personnel_file_document_request_decided": "Document request accepted, returned or cancelled",
         "personnel_file_document_requested": "Document requested from you",
         "personnel_file_document_request_overdue": "Document request overdue",
@@ -2523,6 +2641,125 @@
             "customCarryoverDays": "The days carried over into this year from the year before; empty when none were set for you.",
             "summary": "Vacation allowances set for you personally, in place of your vacation policy, per year."
           },
+          "vacationCarryoverTransfers": {
+            "createdAt": "When the year-end committed the transfer (UTC).",
+            "days": "The days carried into the next year, after any reviewed correction.",
+            "expiredAt": "When the carried days' unused remainder expired (UTC).",
+            "expiryDate": "The deadline that applied to the carried days (UTC, last valid instant); empty when none applied.",
+            "originalDays": "The days the year-end first carried.",
+            "outcome": "generated: the year-end calculated the days; legacy_preserved: an amount set before was kept as it was.",
+            "reviewedAt": "When a reviewed correction changed the days (UTC).",
+            "sourceYear": "The year the days were carried out of.",
+            "summary": "The unused vacation the year-end moved from each year into the next."
+          },
+          "vacationEarningYearLeave": {
+            "configuredExpiry": "The policy's deadline for the days (UTC, last valid instant); it applies only where the policy's terms establish it.",
+            "createdAt": "When the year-end carried the days (UTC).",
+            "days": "The days carried.",
+            "earningPolicy": "The vacation policy you earned the days under.",
+            "earningYear": "The year you earned the days in.",
+            "expiredAt": "When the policy deadline's expiry was applied (UTC).",
+            "expiredDays": "Days that expired unused.",
+            "forfeitedDays": "Days the policy's carryover cap or a disallowed carryover removed at the year-end.",
+            "portion": "all, or statutory and extra when the policy keeps separate terms for extra contractual days.",
+            "receivingYear": "The year the days were carried into.",
+            "summary": "Your carried vacation per year you earned it in, with the vacation policy you earned it under.",
+            "undatedDays": "Of the days carried, those no policy deadline applies to, such as restored days."
+          },
+          "vacationExternalLeaveNotices": {
+            "attestedAt": "When it was recorded (UTC).",
+            "attestedBy": "Who recorded the notice.",
+            "days": "The days the notice asked you to take.",
+            "deadline": "The deadline it stated (UTC, last valid instant).",
+            "deliveredOn": "The day the notice was given (YYYY-MM-DD).",
+            "deliveryDetails": "More detail on how it was given.",
+            "deliveryMethod": "How it was given: in_person, letter, email or other.",
+            "id": "The notice's identifier, which assessments and corrections refer to.",
+            "leaveYear": "The leave year the notice covers.",
+            "requestedToTakeLeave": "Whether it asked you to take the days.",
+            "summary": "Leave notices given to you outside the app, as recorded.",
+            "supportingDocuments": "Where documents supporting the notice are kept.",
+            "warnedOfLapse": "Whether it warned that unused days can lapse."
+          },
+          "vacationIncapacityReviews": {
+            "basis": "The evidence the finding relies on.",
+            "deadline": "The 15-month deadline (UTC, last valid instant).",
+            "finding": "continuous, partly_worked or evidence_gap.",
+            "incapableThroughDeadline": "Whether it lasted through the deadline.",
+            "incapableThroughoutLeaveYear": "Whether the incapacity lasted the whole leave year.",
+            "leaveYear": "The leave year reviewed.",
+            "reviewedAt": "When it was recorded (UTC).",
+            "reviewedBy": "Who recorded the finding.",
+            "summary": "Findings on whether you were unable to work throughout a leave year and through its 15-month deadline."
+          },
+          "vacationLeaveLossReviews": {
+            "decidedAt": "When it was decided (UTC).",
+            "decidedBy": "Who decided.",
+            "decision": "restored or expiry_stands.",
+            "decisionReason": "Why the expiry stands, when it does.",
+            "earningPolicy": "The vacation policy you earned the days under.",
+            "earningYear": "The year you earned the days in.",
+            "lossReason": "expired, carryover_not_allowed or carryover_capped.",
+            "lostDays": "The days lost.",
+            "portion": "all, statutory or extra.",
+            "restoredDays": "The days restored.",
+            "restoredIntoYear": "The year the restored days count in.",
+            "summary": "Vacation lost before its policy's expiry rules were designated, and the decision on it."
+          },
+          "vacationLeaveNoticeCorrections": {
+            "basis": "Why the original deadline was wrong.",
+            "confirmedAt": "When it was confirmed (UTC).",
+            "confirmedBy": "Who confirmed the correction.",
+            "correctedDeadline": "The correct deadline (UTC, last valid instant).",
+            "leaveYear": "The leave year the notice covers.",
+            "noticeId": "The notice corrected.",
+            "originalDeadline": "The deadline the notice stated (UTC, last valid instant).",
+            "summary": "Corrections of a leave notice that stated the wrong deadline."
+          },
+          "vacationLeaveNoticeExpiries": {
+            "coveredDays": "The days the notice covered.",
+            "deadline": "The notice's deadline (UTC, last valid instant).",
+            "earningYear": "The year you earned the days in.",
+            "expiredAt": "When the days expired (UTC).",
+            "expiredBy": "Who ran the expiry, or system for the automatic run.",
+            "expiredDays": "The covered days that expired unused.",
+            "id": "The expiry's identifier, which reversals refer to.",
+            "noticeId": "The notice whose deadline applied.",
+            "portion": "all, statutory or extra.",
+            "summary": "Days that expired after a leave notice's deadline passed."
+          },
+          "vacationLeaveNoticeExpiryReversals": {
+            "earningYear": "The year you earned the days in.",
+            "expiryId": "The expiry undone.",
+            "portion": "all, statutory or extra.",
+            "restoredDays": "The days restored.",
+            "restoredInPlace": "Whether the days went back onto your carried leave.",
+            "restoredIntoYear": "The year the restored days count in.",
+            "reversedAt": "When the days were restored (UTC).",
+            "reversedBy": "Who confirmed the correction.",
+            "summary": "Expiries undone because the notice's deadline was corrected."
+          },
+          "vacationLeaveOpportunityAssessments": {
+            "assessedAt": "When it was recorded (UTC).",
+            "assessedBy": "Who recorded the finding.",
+            "basis": "Why you could take the days by the deadline.",
+            "noticeId": "The notice the finding is about.",
+            "summary": "Findings that you had a real opportunity to take the days a leave notice covers."
+          },
+          "vacationLeaveReviews": {
+            "days": "The days returned to review.",
+            "decidedAt": "When it was decided (UTC).",
+            "decidedBy": "Who decided.",
+            "decision": "kept or expired; empty while undecided.",
+            "decisionBasis": "Why the expiry stands, when the days were expired.",
+            "earningYear": "The year you earned the days in.",
+            "expiredDays": "Days the decision expired.",
+            "heldInYear": "The year the days are held in for review when their own year had already closed; empty otherwise.",
+            "reason": "denied_after_deadline or cancelled_after_deadline.",
+            "receivingYear": "The year the days were carried into.",
+            "returnedAt": "When the days returned to review (UTC).",
+            "summary": "Days a timely vacation request held past a deadline that returned to review when the request was denied or cancelled."
+          },
           "vacationPolicies": {
             "accrualStartMonth": "The month (1 to 12) the accrual of vacation days starts from.",
             "accrualType": "How the days are granted: all at once per year (annual), monthly or every two weeks (biweekly).",
@@ -2540,6 +2777,29 @@
             "summary": "The vacation policies that apply to you: assigned to you, to your teams, or the organization's default.",
             "validFrom": "The first day the policy applies (YYYY-MM-DD).",
             "validUntil": "The last day the policy applies (YYYY-MM-DD); empty while it applies."
+          },
+          "vacationZ8LeaveNotices": {
+            "acknowledgedAt": "When you acknowledged it (UTC).",
+            "bodyHtml": "The message as sent (HTML).",
+            "bodyText": "The message as plain text.",
+            "days": "The days the notice asked you to take.",
+            "deadline": "The deadline it states (UTC, last valid instant).",
+            "deadlineBasis": "Why the deadline applies.",
+            "deliveredAt": "When the email service accepted it (UTC).",
+            "deliveryFailure": "Why delivery failed, when it did.",
+            "deliveryState": "prepared, discarded, queued, delivered, failed or unknown.",
+            "discardedAt": "When it was discarded (UTC).",
+            "discardedBy": "Who discarded it, if it was never sent.",
+            "id": "The notice's identifier, which assessments and corrections refer to.",
+            "leaveYear": "The leave year the notice covers.",
+            "locale": "The language it was written in.",
+            "preparedAt": "When it was prepared (UTC).",
+            "preparedBy": "Who prepared it.",
+            "queuedAt": "When sending started (UTC).",
+            "recipientEmail": "The address it was sent to.",
+            "sentBy": "Who sent it.",
+            "subject": "The email subject.",
+            "summary": "Leave notices prepared in the app, with the exact message and its delivery."
           }
         },
         "account": {
@@ -2948,11 +3208,47 @@
             "summary": "The organization vehicles assigned to you or your teams, which the app suggests first when you record a vehicle on your work.",
             "vehicle": "The vehicle's name."
           },
+          "bankAccountChangeRequests": {
+            "originalAccountHolder": "The account holder of the bank account that applied on valid_from when you asked; empty when none did.",
+            "originalBic": "The BIC of the bank account that applied on valid_from when you asked.",
+            "originalIban": "The IBAN of the bank account that applied on valid_from when you asked.",
+            "requestedAccountHolder": "The account holder you asked for.",
+            "requestedBic": "The BIC you asked for, if any.",
+            "requestedIban": "The IBAN you asked for.",
+            "summary": "Every change to your bank account you asked for, with its decision."
+          },
+          "bankAccounts": {
+            "accountHolder": "The account holder's name.",
+            "bic": "The bank's BIC, if one was recorded.",
+            "iban": "The account's IBAN, in full, without spaces.",
+            "summary": "The bank account your salary is paid to, as recorded by the organization over time: every entry, ended and future ones included."
+          },
           "billableRates": {
             "hourlyRate": "The billed rate per hour.",
             "level": "Whether the rate applies to all your work or to one project.",
             "project": "The project the rate applies to; empty for all your work.",
             "summary": "The rates the organization bills to customers for your work."
+          },
+          "childChangeRequests": {
+            "action": "What you asked for: add a child, correct a recorded child, or remove one.",
+            "childId": "The child a correction or removal is about, or the child an approved addition created (its id in children, while it is recorded); empty for an addition not approved.",
+            "originalDateOfBirth": "The child's date of birth as recorded when you asked (YYYY-MM-DD).",
+            "originalFirstName": "The child's first name as recorded when you asked; empty for an addition.",
+            "originalGender": "The child's gender as recorded when you asked, if one was.",
+            "originalLastName": "The child's last name as recorded when you asked, if one was.",
+            "requestedDateOfBirth": "The date of birth you asked for (YYYY-MM-DD); empty for a removal.",
+            "requestedFirstName": "The first name you asked for; empty for a removal.",
+            "requestedGender": "The gender you asked for, if any.",
+            "requestedLastName": "The last name you asked for, if any.",
+            "summary": "Every child you asked to add, correct or remove, with its decision. Such a request has no valid-from: an approved one applies at once."
+          },
+          "children": {
+            "dateOfBirth": "The child's date of birth (YYYY-MM-DD).",
+            "firstName": "The child's first name.",
+            "gender": "The child's gender (male, female or other), if recorded.",
+            "id": "The child's identifier; child_change_requests names it in child_id.",
+            "lastName": "The child's last name, if recorded.",
+            "summary": "Your children as the organization records them now. A removed child is no longer listed here; your requests below keep what they asked about. They are kept while you work as an External Contractor, though not shown in the app then."
           },
           "contractorCompensationTerms": {
             "capAtOneDay": "Whether a day counts as at most one day, however long the work.",
@@ -3034,6 +3330,13 @@
             "status": "Where the task stands.",
             "summary": "The tasks the app ran for your departure."
           },
+          "emergencyContacts": {
+            "name": "The contact's name.",
+            "phoneNumber": "The contact's phone number.",
+            "position": "1 or 2: the order you gave your emergency contacts in.",
+            "relationship": "How the contact relates to you, for example partner or mother.",
+            "summary": "The people to call if something happens to you at work, at most two, as you or an administrator entered them. They are deleted when your employment ends."
+          },
           "employee": {
             "birthday": "Your birthday (YYYY-MM-DD).",
             "contractType": "Your contract type.",
@@ -3095,6 +3398,42 @@
             "group": "The group's name.",
             "summary": "The employee groups you belong to."
           },
+          "healthInsuranceChangeRequests": {
+            "originalBetriebsnummer": "That insurer's Betriebsnummer, if it was picked from the list.",
+            "originalInsurerName": "The insurer that applied on valid_from when you asked.",
+            "originalKind": "The kind (statutory or private) of the health insurance that applied on valid_from when you asked; empty when none did.",
+            "requestedBetriebsnummer": "The Betriebsnummer of the insurer you picked from the list; empty for a typed or private insurer.",
+            "requestedInsurerName": "The insurer you asked for.",
+            "requestedKind": "The kind of health insurance you asked for: statutory or private.",
+            "summary": "Every change to your health insurance you asked for, with its decision."
+          },
+          "healthInsurances": {
+            "betriebsnummer": "The statutory insurer's Betriebsnummer (company number), copied from the statutory health insurers list of the GKV-Spitzenverband when the insurer was picked; empty for a private insurer or an insurer whose name was typed.",
+            "insurerName": "The insurer's name.",
+            "kind": "Whether you are insured statutorily (statutory) or privately (private).",
+            "summary": "Your health insurance as recorded by the organization over time: every entry, ended and future ones included. It is kept while you work as an External Contractor, but none applies then."
+          },
+          "homeAddressChangeRequests": {
+            "originalAdditionalLine": "The additional line of that home address, if it had one.",
+            "originalCity": "The city of that home address.",
+            "originalCountry": "The country of that home address, as a two-letter ISO 3166-1 code.",
+            "originalPostalCode": "The postal code of that home address.",
+            "originalStreet": "The street and house number of the home address that applied on valid_from when you asked; empty when none did.",
+            "requestedAdditionalLine": "The additional line you asked for, if any.",
+            "requestedCity": "The city you asked for.",
+            "requestedCountry": "The country you asked for, as a two-letter ISO 3166-1 code.",
+            "requestedPostalCode": "The postal code you asked for.",
+            "requestedStreet": "The street and house number you asked for, if any.",
+            "summary": "Every change to your home address you asked for, with its decision."
+          },
+          "homeAddresses": {
+            "additionalLine": "An additional address line, such as c/o or a building, if recorded.",
+            "city": "The city.",
+            "country": "The country, as a two-letter ISO 3166-1 code (for example DE).",
+            "postalCode": "The postal code.",
+            "street": "The street and house number, if recorded.",
+            "summary": "Your home address as recorded by the organization over time: every entry, ended and future ones included."
+          },
           "locationSupervision": {
             "location": "The location's name.",
             "subarea": "The area within the location; empty for the whole location.",
@@ -3103,6 +3442,80 @@
           "managers": {
             "manager": "The manager's name.",
             "summary": "Your managers."
+          },
+          "maternityAuthorizations": {
+            "authority": "The authority that decided.",
+            "coversNightWork": "Whether it allows work between 22:00 and 06:00.",
+            "coversOvertime": "Whether it allows overtime.",
+            "createdAt": "When it was recorded.",
+            "createdBy": "Who recorded it.",
+            "decidedOn": "The day of its decision.",
+            "summary": "The authority's time-limited authorizations for overtime or night work that an organization admin recorded for you.",
+            "validFrom": "The first day it is valid.",
+            "validUntil": "The last day it is valid.",
+            "voidedAt": "When it was voided, if it was. It no longer applies.",
+            "voidedBy": "Who voided it."
+          },
+          "maternityEveningEndings": {
+            "endingKind": "refusal or provisional_prohibition.",
+            "recordedAt": "When it was recorded. It applies from then on.",
+            "recordedBy": "Who recorded it.",
+            "summary": "The authority's decisions recorded for you that end such exceptions.",
+            "withdrawnAt": "When it was withdrawn, if it was. It no longer applies from then on.",
+            "withdrawnBy": "Who withdrew it."
+          },
+          "maternityEveningExceptions": {
+            "acknowledgedAt": "When it was recorded.",
+            "acknowledgedBy": "Who recorded it.",
+            "applicationReceivedOn": "The day the authority received the complete application.",
+            "loneWork": "Whether the admin confirmed that working alone is no unacceptable risk for you.",
+            "medicalClearance": "Whether the admin confirmed that a medical certificate does not speak against the work.",
+            "summary": "The exceptions from the limit on evening work that an organization admin recorded for you, each for one piece of work.",
+            "willingness": "Whether the admin confirmed that you expressly declared your willingness.",
+            "workDay": "The day of the work."
+          },
+          "maternityProtectionRecords": {
+            "endsOn": "The last day of the period.",
+            "recordKind": "work_ban: no work may be planned for you. limits_period: working-time limits apply.",
+            "startsOn": "The first day of the period.",
+            "summary": "The maternity protection periods recorded for you, voided ones included. The organization records effective dates only, no reason and no health information.",
+            "voidedAt": "When the record was voided, if it was. A voided record no longer applies.",
+            "voidedBy": "Who voided the record.",
+            "workBanKind": "mandatory or waivable, for a work ban."
+          },
+          "maternitySundayHolidayExceptions": {
+            "acknowledgedAt": "When it was recorded.",
+            "acknowledgedBy": "Who recorded it.",
+            "arbzgGround": "The paragraph and number of § 10 ArbZG that allows the work.",
+            "loneWork": "Whether the admin confirmed that working alone is no unacceptable risk for you.",
+            "summary": "The exceptions from the limit on Sunday and public-holiday work that an organization admin recorded for you, each for one piece of work.",
+            "willingness": "Whether the admin confirmed that you expressly declared your willingness.",
+            "workDay": "The day of the work."
+          },
+          "maternityWillingnessEvents": {
+            "effectiveAt": "From when it applies.",
+            "eventKind": "declaration or revocation.",
+            "periodEndsOn": "The last day of the period it is for.",
+            "periodStartsOn": "The first day of the period it is for.",
+            "provenance": "employee_declaration: you entered it in Z8. org_admin_attestation: an organization admin attested it.",
+            "recordedAt": "When it was recorded.",
+            "recordedBy": "Who recorded it.",
+            "summary": "Your declarations that you are willing to work in a waivable work-ban period, and your revocations."
+          },
+          "personalDetails": {
+            "ended": "Whether this entry ended the previous one: from valid_from no value applies, so its other fields are empty.",
+            "inForce": "Whether this entry applied on the day the export was made.",
+            "validFrom": "The first day this entry applies (YYYY-MM-DD). It applies until the valid_from of the next entry."
+          },
+          "personalDetailsRequests": {
+            "approvalWorkflowId": "The approval the request went through (its id in approvals.json, workflows).",
+            "decidedAt": "When the request was approved, rejected, withdrawn or cancelled; empty while it is open.",
+            "decidedBy": "Who approved, rejected or withdrew the request; empty while it is open or when the app cancelled it.",
+            "decisionReason": "The reason the person who decided the request gave; a rejection always has one.",
+            "reason": "The note you added to the request.",
+            "selfApproved": "Whether the request was approved at once because no one else could decide it.",
+            "status": "Where the request stands: open, approved, rejected, withdrawn (by you) or cancelled (by the app, for example when your employment ended).",
+            "validFrom": "The first day you asked the change to apply from (YYYY-MM-DD)."
           },
           "policyAssignments": {
             "captureEnabled": "For position capture only: whether your position is captured when you clock in or out.",
@@ -3113,6 +3526,10 @@
             "policyKind": "The kind of policy: work, vacation, holiday (a holiday preset), holiday assignment (a single holiday), holiday category, change, surcharge, work category set or position capture.",
             "priority": "Which assignment wins when several apply: the higher number wins.",
             "summary": "Every policy that applies to you: assigned to you, to your teams, or the organization's default."
+          },
+          "privatePhoneNumber": {
+            "phoneNumber": "The phone number.",
+            "summary": "The private phone number you chose to give the organization, if any. It is deleted when your employment ends."
           },
           "projectAssignmentHistory": {
             "summary": "Earlier and current project assignments, and when they applied."
@@ -3156,6 +3573,36 @@
           }
         },
         "equipment": {
+          "accessories": {
+            "exceptionReceivedQuantity": "Physical receipts against lost or waived quantities (recovery); this overlap is counted once when computing what is still owed.",
+            "issuedQuantity": "How many of this accessory were originally recorded as handed out.",
+            "lostQuantity": "How many were closed as lost, including any later recovered; the loss decision is preserved.",
+            "name": "The accessory's name as it was handed out; later changes to the item's accessory list do not change it.",
+            "outstandingQuantity": "How many are still owed: handed out minus received and lost or waived, adding back recovery to avoid double settlement; zero for equipment issued to keep.",
+            "physicallyReceivedQuantity": "How many were physically received back, including recovery after a loss or waiver. Lost and waived decisions alone never increase this count.",
+            "quantity": "How many of this accessory count as handed out after corrections.",
+            "summary": "The accessories handed out with your retained individually identified equipment, such as a charger or controllers, and how each is settled. Accessories follow their assignment's return requirement and deadline; one still owed keeps the assignment outstanding after the item itself is back. They are removed with their assignment.",
+            "waivedQuantity": "How many no longer had to be returned because the return was waived; waiver does not claim receipt."
+          },
+          "accessoryExceptions": {
+            "accessoryId": "The accessory line of the assignment that this decision closed.",
+            "decidedBy": "The display name of the owner or admin who made the decision, when their organization identity remains available.",
+            "kind": "Whether the accessory was closed as lost or its return was waived; neither means it was physically returned.",
+            "name": "The accessory's name as it was handed out.",
+            "quantity": "How many of the accessory the decision closed.",
+            "reason": "The mandatory reason recorded by the owner or admin who made the decision.",
+            "receivedQuantity": "How many were physically received against this decision since (recovery); never counted twice when computing what is still owed.",
+            "summary": "Reasoned decisions that closed accessories you still owed, such as a charger, as lost or return waived. They end the obligation without claiming the accessory came back; a later recovery is counted once. They are removed with their assignment."
+          },
+          "accessoryReceipts": {
+            "accessoryId": "The accessory line in the accessories part that this receipt settles.",
+            "actualDate": "The calendar date the accessory was received, in the organization's timezone; separate from the UTC entry timestamp.",
+            "condition": "The recorded good, worn, damaged or unknown condition of the received accessory.",
+            "handoverId": "The item receipt in the handovers part when the accessory came back with the item; empty when it was received later on its own.",
+            "notes": "Optional notes recorded with the receipt.",
+            "quantity": "How many of the accessory were received.",
+            "summary": "Each physical receipt of accessories, either together with the item or later on its own."
+          },
           "actualDate": "The original actual handover calendar date as recorded in the organization's timezone. Empty means explicitly unknown historical issue date, not the entry date.",
           "after": "JSON of values after this amendment, using the same evidence field meanings as before. Issuance agreement values include returnRequired, explicitDeadline and employmentPeriodId. Calendar dates are distinct from the amendment's UTC recorded_at.",
           "assignmentId": "The retained assignment this evidence belongs to; only your assignments in this organization are included.",
@@ -3165,6 +3612,7 @@
           },
           "before": "JSON of effective values before this amendment: handover quantity, actualDate (null for unknown historical issuance), condition and notes, or exception kind, quantity and reason. Issuance amendments also retain prior returnRequired, explicitDeadline and original employment/departure/deactivation lineage.",
           "condition": "The originally recorded good, worn, damaged or unknown condition; unknown condition does not imply an unknown date.",
+          "correctionAccessoryReceiptId": "The amended accessory receipt that was recorded on its own, if this correction amended one; it may no longer be listed when the correction brought it to zero. Accessory counts amended by any correction appear in before and after under accessories, one entry per accessory line (keyed by its ID) or per recovery (keyed by line ID and decision ID), each with the accessory name, its count, the decision it was recovered against if any, and for a removed receipt who recorded it and when.",
           "correctionReason": "The mandatory explanation of why the correction was made.",
           "corrections": {
             "summary": "Reasoned before/after amendments to your retained handovers and decisions, including agreement changes. Original evidence remains separate; a transfer includes only your own handover and amendment, never the other holder's personal history."
@@ -3196,6 +3644,21 @@
             "summary": "Original reasoned lost and waived decisions and their current corrected values. These close return obligations without claiming physical receipt; linked receipt evidence records recovery or later return separately."
           },
           "explicitDeadline": "The separately agreed return date as a calendar day in the organization's timezone, or empty.",
+          "handedOverDepartureDeadline": "The return date derived from a departure or deactivation that was already in force when the equipment was handed to you, or empty. A departure that started later appears in departure_deadline only.",
+          "handedOverExplicitDeadline": "The separately agreed return date when the equipment was handed to you, as a calendar day in the organization's timezone, or empty.",
+          "handedOverIdentifier": "The item's identifier when it was handed to you; a later correction of the item does not change it. Empty for quantity equipment.",
+          "handedOverReturnRequired": "Whether return was required when the equipment was handed to you; a later amendment of the agreement does not change it.",
+          "handedOverSerialNumber": "The item's serial number when it was handed to you, or empty when it had none.",
+          "handedOverType": "The equipment type's name when it was handed to you, as the handout document shows it; a later renaming does not change it.",
+          "handoutId": "The handout that issued this assignment, listed in the handouts part.",
+          "handouts": {
+            "employmentPeriodId": "The employment period you received the equipment in, or empty when none was recorded.",
+            "handoutDate": "The calendar day of the handout in the organization's timezone, or empty for a historical entry with an unknown date.",
+            "issuedBy": "The display name of the staff member who issued the equipment, when their organization identity remains available.",
+            "lineCount": "How many assignments the handout issued; fewer appear when record retention removed some of them.",
+            "recordedAt": "The UTC timestamp at which the handout was recorded, separate from the handout date.",
+            "summary": "The handouts in which you received your retained equipment: one physical exchange on one date. A handout is removed with its last retained assignment."
+          },
           "handoverId": "The amended handover's ID, or empty for an exception amendment.",
           "handoverKind": "Issue records issuance; receipt records physical receipt, including a linked recovery. Neither lost nor waived closure is itself a handover.",
           "handoverQuantity": "The originally recorded handover quantity, preserved even after correction.",

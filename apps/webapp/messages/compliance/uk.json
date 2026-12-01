@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Переглянути винятки з правил відповідності",
         "reviewPolicyViolations": "Переглянути порушення політик",
         "statutoryDomain": {
+          "arbzg_working_time": "Середня тривалість робочого часу: {count} відкрито",
+          "maternity_protection": "Захист материнства: {count} відкрито",
           "minijob": "Minijob: відкрито {count}",
           "on_call": "Робота за викликом: відкрито {count}",
           "short_term": "Короткострокова зайнятість: відкрито {count}",
+          "sunday_holiday_rest": "Відпочинок у неділю та святкові дні: {count} відкрито",
           "working_student": "Працюючі студенти: відкрито {count}",
           "youth_apprentice": "Неповнолітні та стажисти: відкрито {count}"
         }

@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Aveți {count} zile reportate. Acestea expiră la {date}.",
       "carryoverFrom": "Report din {year}",
       "daysRemaining": "Zile rămase",
+      "earningYearExpired": "Din {year}: expirat la {date}",
+      "earningYearExpiring": "{count, plural, one {Din {year}: # zi rămasă, disponibilă până la {date}} few {Din {year}: # zile rămase, disponibile până la {date}} other {Din {year}: # de zile rămase, disponibile până la {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Din {year}: # zi rămasă, păstrată în timp ce angajatorul dvs. revizuiește regulile de concediu} few {Din {year}: # zile rămase, păstrate în timp ce angajatorul dvs. revizuiește regulile de concediu} other {Din {year}: # de zile rămase, păstrate în timp ce angajatorul dvs. revizuiește regulile de concediu}}",
+      "earningYearProtected": "{count, plural, one {Din {year}: # zi rămasă, fără dată de expirare stabilită} few {Din {year}: # zile rămase, fără dată de expirare stabilită} other {Din {year}: # de zile rămase, fără dată de expirare stabilită}}",
+      "earningYearUnderReview": "{count, plural, one {Din {year}: # zi rămasă, păstrată în timp ce angajatorul dvs. revizuiește o cerere soluționată după termenul limită} few {Din {year}: # zile rămase, păstrate în timp ce angajatorul dvs. revizuiește o cerere soluționată după termenul limită} other {Din {year}: # de zile rămase, păstrate în timp ce angajatorul dvs. revizuiește o cerere soluționată după termenul limită}}",
       "outOfTotalDays": "din totalul de {totalDays} zile",
       "pending": "În așteptare",
       "title": "Sold concediu {year}",
@@ -176,6 +181,18 @@
       "startTime": "Ora de început",
       "submitRequest": "Trimite cererea",
       "title": "Solicită absență"
+    },
+    "leaveNotices": {
+      "acknowledge": "Ia la cunoștință",
+      "acknowledged": "Luat la cunoștință la {date}",
+      "acknowledgedToast": "Notificare luată la cunoștință",
+      "acknowledgeFailed": "Nu s-a putut confirma luarea la cunoștință a notificării",
+      "alreadyAcknowledged": "Această notificare a fost deja luată la cunoștință.",
+      "deadline": "De efectuat până la {deadline}",
+      "delivered": "Livrat la {date}",
+      "description": "Angajatorul dvs. v-a solicitat să efectuați aceste zile înainte ca ele să expire. Luarea la cunoștință a notificării este opțională.",
+      "showText": "Afișează notificarea",
+      "title": "Notificări privind concediul dvs. rămas"
     },
     "period": {
       "am": "AM",

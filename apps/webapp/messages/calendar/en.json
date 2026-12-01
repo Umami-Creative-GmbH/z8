@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "You have {count} days carried over. They expire on {date}.",
       "carryoverFrom": "Carryover from {year}",
       "daysRemaining": "Days Remaining",
+      "earningYearExpired": "From {year}: expired on {date}",
+      "earningYearExpiring": "{count, plural, one {From {year}: # day left, available until {date}} other {From {year}: # days left, available until {date}}}",
+      "earningYearOutstanding": "{count, plural, one {From {year}: # day left, kept while your employer reviews the leave rules} other {From {year}: # days left, kept while your employer reviews the leave rules}}",
+      "earningYearProtected": "{count, plural, one {From {year}: # day left, with no set expiry date} other {From {year}: # days left, with no set expiry date}}",
+      "earningYearUnderReview": "{count, plural, one {From {year}: # day left, kept while your employer reviews a request decided after its deadline} other {From {year}: # days left, kept while your employer reviews a request decided after its deadline}}",
       "outOfTotalDays": "out of {totalDays} total days",
       "pending": "Pending",
       "title": "Vacation Balance {year}",
@@ -176,6 +181,18 @@
       "startTime": "Start time",
       "submitRequest": "Submit Request",
       "title": "Request Absence"
+    },
+    "leaveNotices": {
+      "acknowledge": "Acknowledge",
+      "acknowledged": "Acknowledged on {date}",
+      "acknowledgedToast": "Notice acknowledged",
+      "acknowledgeFailed": "Failed to acknowledge the notice",
+      "alreadyAcknowledged": "This notice is already acknowledged.",
+      "deadline": "Take by {deadline}",
+      "delivered": "Delivered on {date}",
+      "description": "Your employer asked you to take these days before they can lapse. Acknowledging a notice is optional.",
+      "showText": "Show the notice",
+      "title": "Notices about your outstanding vacation"
     },
     "period": {
       "am": "AM",

@@ -75,17 +75,17 @@
       "open": "Open Shift",
       "publish": {
         "failed": "Failed to publish shifts",
-        "published": "Published {count} shift(s)",
-        "statutoryBlocked": "Some shifts break youth protection limits (JArbSchG). Change the shifts or acknowledge a statutory sector exception before publishing."
+        "limitsBlocked": "Some shifts break a statutory limit or conflict with a work restriction. Change or reassign the shifts before publishing; some statutory limits allow an acknowledged sector exception.",
+        "published": "Published {count} shift(s)"
       },
       "retry": "Retry",
       "shiftList": "Shift list",
       "shiftUpdate": {
         "failed": "Failed to update shift",
+        "limitsBlocked": "This change to a published shift breaks a statutory limit or conflicts with a work restriction beyond what was already published. Change the shift or assign it to someone else. Where a limit allows a sector exception, plan it as a draft shift, acknowledge the exception, then publish it.",
         "overlapDescription": "This shift overlaps with {count} other shift(s)",
         "overlapWarning": "Shift saved with overlap warning",
         "skillOverrideReasonRequired": "The employee lacks a required skill on this day. Open the shift to give a reason.",
-        "statutoryBlocked": "This change to a published shift breaks youth protection limits (JArbSchG) beyond what was already published. Change the shift so it breaks no limit anew or further. A sector exception can only be acknowledged for a saved shift: to plan this with one, add it as a draft shift, acknowledge the exception, then publish it.",
         "updated": "Shift updated"
       },
       "supportFailed": "Templates or compliance information could not be refreshed. Check again before publishing.",
@@ -146,6 +146,7 @@
       "confirmReject": "Confirm rejection",
       "description": "Approve or reject pending pickup and swap requests",
       "empty": "No pending requests",
+      "limitsBlocked": "Approving this request would break a statutory limit or conflict with a work restriction for the employee taking the shift. Reject the request or ask someone else to take the shift.",
       "loadFailed": "Failed to load requests",
       "loading": "Loading requests…",
       "notes": "Notes: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Failed to reject the request",
       "rejectReason": "Reason for rejecting (optional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Approving this request would break youth protection limits (JArbSchG) for the employee taking the shift. Reject the request or ask someone else to take the shift.",
       "swapSummary": "{requester} wants to hand this shift to {target}",
       "swapWithoutTarget": "{requester} wants to hand this shift on, but has not named a colleague",
       "title": "Shift requests",
@@ -230,7 +230,9 @@
         "minijob": "Minijob limit",
         "onCall": "On-call work (§ 12 TzBfG)",
         "shortTerm": "Short-term employment limit",
+        "sundayHolidayRest": "Sunday and holiday rest (§ 11 ArbZG)",
         "workingStudent": "Working student limit",
+        "workRestriction": "Work restriction",
         "youthProtection": "Youth protection (JArbSchG)"
       },
       "findings": {
@@ -300,6 +302,20 @@
         "weeksExceeded": "Agricultural short-term limit exceeded: {used} of {limit} calendar days",
         "weeksRemaining": "Agricultural short-term employment: {remaining} of {limit} calendar days left"
       },
+      "sundayRest": {
+        "annualAtRisk": "Free Sundays {year}: {worked} of {workable} Sundays that can be worked are worked or planned",
+        "annualUnreachable": "Free Sundays {year}: {worked} Sundays worked or planned, at most {workable} allow the annual minimum of free Sundays ({reference})",
+        "holidayReplacementMissing": "Public holiday {date} worked: no free Monday–Saturday is left as its replacement rest day ({reference})",
+        "holidayReplacementRestMissing": "Public holiday {date} worked: no replacement rest day with {hours} hours of uninterrupted rest directly before or after it is left ({reference})",
+        "holidayReplacementRestUnplanned": "Public holiday {date} worked: no replacement rest day with {hours} hours of uninterrupted rest directly before or after it is planned yet",
+        "holidayReplacementUnplanned": "Public holiday {date} worked: no replacement rest day planned yet",
+        "provisional": "{text} (provisional: no roster from {date})",
+        "replacementProvisional": "{text} (provisional: rests on days without a roster, the first on {date})",
+        "sundayReplacementMissing": "Sunday {date} worked: no free Monday–Saturday is left as its replacement rest day ({reference})",
+        "sundayReplacementRestMissing": "Sunday {date} worked: no replacement rest day with {hours} hours of uninterrupted rest directly before or after it is left ({reference})",
+        "sundayReplacementRestUnplanned": "Sunday {date} worked: no replacement rest day with {hours} hours of uninterrupted rest directly before or after it is planned yet",
+        "sundayReplacementUnplanned": "Sunday {date} worked: no replacement rest day planned yet"
+      },
       "warning": "{area}: statutory limit at risk",
       "warningApproaching": "{area}: approaching the statutory limit",
       "warningExceeded": "{area}: statutory limit exceeded",
@@ -307,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Working student: {used} of {limit} weeks above 20 h in 12 months",
         "lectureWeek": "Working student >20 h in lecture week: {hours} h of weekday daytime work (limit {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Conflicts with a work restriction",
+        "limit": "Conflicts with a work restriction: {limit}"
       }
     },
     "templates": {

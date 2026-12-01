@@ -96,6 +96,16 @@
         "untitledReceipt": "Recibo sem título",
         "untitledTrip": "Viagem sem título"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Solicitação de alteração de conta bancária",
+        "childAddTitle": "Solicitação para adicionar filho",
+        "childCorrectTitle": "Solicitação para corrigir dados de filho",
+        "childRemoveTitle": "Solicitação para remover filho",
+        "childSubtitle": "Filhos",
+        "healthInsuranceTitle": "Solicitação de alteração do plano de saúde",
+        "homeAddressTitle": "Solicitação de alteração de endereço residencial",
+        "subtitle": "A partir de {date}"
+      },
       "timeCorrection": {
         "subtitle": "Correção de lançamento de horas",
         "title": "Solicitação de correção de horas"
@@ -108,6 +118,7 @@
       "complianceException": "Não foi possível carregar as exceções de conformidade.",
       "earlierClaim": "Não foi possível carregar as solicitações anteriores.",
       "expenseReport": "Não foi possível carregar os relatórios de despesas.",
+      "personalDetails": "Não foi possível carregar as solicitações de dados pessoais.",
       "timeCorrection": "Não foi possível carregar as solicitações de correção de horas.",
       "title": "Não foi possível carregar algumas solicitações."
     },
@@ -117,7 +128,8 @@
       "expired": "Expirado",
       "inReview": "Em análise",
       "rejected": "Rejeitado",
-      "returned": "Devolvido"
+      "returned": "Devolvido",
+      "withdrawn": "Retirada"
     },
     "summary": {
       "ariaLabel": "Resumo da solicitação",
@@ -132,6 +144,7 @@
       "complianceException": "Exceção de conformidade",
       "earlierClaim": "Solicitação anterior",
       "expenseReport": "Relatório de despesas",
+      "personalDetails": "Dados pessoais",
       "timeCorrection": "Ajuste de ponto"
     },
     "unavailableTitle": "Solicitações indisponíveis"

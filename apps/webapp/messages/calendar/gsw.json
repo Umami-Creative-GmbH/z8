@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Sie haben {count} übertragene Tage. Diese verfallen am {date}.",
       "carryoverFrom": "Übertrag us em {year}",
       "daysRemaining": "Verblibendi Täg",
+      "earningYearExpired": "Aus {year}: abgelaufen am {date}",
+      "earningYearExpiring": "{count, plural, one {Aus {year}: noch # Tag übrig, verfügbar bis {date}} other {Aus {year}: noch # Tage übrig, verfügbar bis {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Aus {year}: noch # Tag übrig, beibehalten, während Ihr Arbeitgeber die Ferienregeln prüft} other {Aus {year}: noch # Tage übrig, beibehalten, während Ihr Arbeitgeber die Ferienregeln prüft}}",
+      "earningYearProtected": "{count, plural, one {Aus {year}: noch # Tag übrig, ohne festgelegtes Ablaufdatum} other {Aus {year}: noch # Tage übrig, ohne festgelegtes Ablaufdatum}}",
+      "earningYearUnderReview": "{count, plural, one {Aus {year}: noch # Tag übrig, beibehalten, während Ihr Arbeitgeber einen nach Fristablauf entschiedenen Antrag prüft} other {Aus {year}: noch # Tage übrig, beibehalten, während Ihr Arbeitgeber einen nach Fristablauf entschiedenen Antrag prüft}}",
       "outOfTotalDays": "vo {totalDays} Gsamttäg",
       "pending": "Hängig",
       "title": "Ferieguthabe {year}",
@@ -176,6 +181,18 @@
       "startTime": "Startziit",
       "submitRequest": "Antrag iireiche",
       "title": "Abweseheit beantrage"
+    },
+    "leaveNotices": {
+      "acknowledge": "Bestätigen",
+      "acknowledged": "Bestätigt am {date}",
+      "acknowledgedToast": "Mitteilung bestätigt",
+      "acknowledgeFailed": "Mitteilung konnte nicht bestätigt werden",
+      "alreadyAcknowledged": "Diese Mitteilung ist bereits bestätigt.",
+      "deadline": "Beziehen bis {deadline}",
+      "delivered": "Zugestellt am {date}",
+      "description": "Ihr Arbeitgeber hat Sie gebeten, diese Tage zu beziehen, bevor sie verfallen. Das Bestätigen einer Mitteilung ist freiwillig.",
+      "showText": "Mitteilung anzeigen",
+      "title": "Mitteilungen über Ihre Restferien"
     },
     "period": {
       "am": "AM",

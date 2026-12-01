@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Alerte de sécurité : authentification à deux facteurs activée",
       "verifyEmail": "Vérifiez votre adresse e-mail"
     },
+    "vacationLeaveNotice": {
+      "action": "Demander des congés dans Z8",
+      "contact": "Si un imprévu vous empêche de poser ces jours à temps, veuillez en informer {organization} avant la date limite.",
+      "correction": "Cet avis corrige une notification antérieure qui indiquait le {previousDeadline} comme date limite. Cette date était erronée ; la date limite est le {deadline}.",
+      "daysValue": "{days, plural, one {# jour} other {# jours}}",
+      "deadline": "À prendre avant le",
+      "greeting": "Bonjour {name},",
+      "leaveYear": "Année de référence",
+      "outstandingDays": "Jours restants",
+      "request": "{days, plural, one {Il vous reste # jour de congé au titre de l'année {year}. {organization} vous prie de demander et de prendre {days, plural, one {ce jour} other {ces jours}} avant le {deadline}.} other {Il vous reste # jours de congés au titre de l'année {year}. {organization} vous prie de demander et de prendre {days, plural, one {ce jour} other {ces jours}} avant le {deadline}.}}",
+      "subject": "Veuillez solder vos congés restants de l'année {year}",
+      "warning": "Les congés au titre de l'année {year} que vous n'aurez pas pris avant la fin du {deadline} risquent d'être perdus."
+    },
     "variables": {
       "noReason": "Aucun motif fourni",
       "noTime": "-",

@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Konfigurimi i kandidatit",
+          "ready": "Gati për të rishikuar kalimin"
+        },
+        "copiedAnnouncement": "{label} u kopjua.",
+        "copyFailed": "Nuk mund të kopjohej automatikisht. Zgjidhni tekstin dhe kopjojeni manualisht.",
+        "credentials": {
+          "botToken": "Bot User OAuth Token",
+          "botTokenHelp": "Gjendet nën OAuth & Permissions pasi të keni instaluar aplikacionin tuaj Slack.",
+          "description": "Kredencialet ruhen në një rishikim të pandryshueshëm me fushëveprim organizate dhe nuk shfaqen më kurrë pas ruajtjes.",
+          "heading": "2. Futni kredencialet (vetëm për shkrim)",
+          "saveButton": "Verifikoni dhe ruani kredencialet",
+          "signingSecret": "Sekreti i nënshkrimit (Signing Secret)",
+          "signingSecretHelp": "Gjendet nën Basic Information → App Credentials në Slack.",
+          "storedBadge": "Ruajtur (rishikimi v{revision})",
+          "updateButton": "Verifikoni dhe ruani rishikimin e ri të kredencialeve"
+        },
+        "credentialsSavedAnnouncement": "Identiteti i bot-it të Slack-ut u verifikua dhe kredencialet u ruajtën në rishikimin {revision}.",
+        "description": "Krijoni dhe verifikoni aplikacionin Slack të vetë organizatës suaj pa ndërprerë dërgimin e drejtpërdrejtë në Slack. Kalimi bëhet veçmas pasi të kalojë verifikimi.",
+        "emptyPrompt": "Gjeneroni një manifest të dedikuar të aplikacionit Slack me URL verifikimi me fushëveprim organizate. Lidhja juaj aktuale me Slack vazhdon dërgimin gjatë gjithë konfigurimit.",
+        "errors": {
+          "appClaimed": "Ky aplikacion Slack është përvetësuar tashmë nga një organizatë tjetër Z8.",
+          "candidateNotFound": "Konfigurimi i kandidatit për Slack nuk u gjet. Ringarkoni dhe përgatitni sërish aplikacionin.",
+          "credentialsMissing": "Kredencialet e ruajtura nuk mund të gjendeshin. Futni sërish dhe verifikoni token-in e bot-it dhe sekretin e nënshkrimit.",
+          "credentialsNotConfigured": "Ruani dhe verifikoni kredencialet tuaja të Slack-ut përpara se të dërgoni një mesazh testues.",
+          "identityMismatch": "Slack ktheu meta të dhëna jo të plota ose jokonsistente të aplikacionit dhe bot-it. Verifikoni kredencialet e aplikacionit dhe provoni përsëri.",
+          "invalidBotToken": "Slack e refuzoi token-in e bot-it. Kontrolloni Bot User OAuth Token tuaj dhe provoni përsëri.",
+          "invalidBotTokenFormat": "Token-i i bot-it duhet të fillojë me xoxb-.",
+          "invalidSigningSecretFormat": "Sekreti i nënshkrimit duhet të ketë të paktën 16 karaktere pa hapësira.",
+          "invalidSlackUserId": "Futni një ID të vlefshme anëtari të Slack-ut (për shembull, U01234567).",
+          "missingScope": "Token-it të bot-it i mungojnë shtrirjet (scopes) e kërkuara të Slack-ut (përfshirë users:read). Riinstaloni aplikacionin nga manifesti i gjeneruar.",
+          "prepareFailed": "Nuk mund të përgatitej aplikacioni i Slack në pronësi të organizatës.",
+          "privateTestFailed": "Nuk mund të dërgohej mesazhi sintetik i provës private.",
+          "refreshFailed": "Nuk mund të rifreskohej statusi i verifikimit të Slack.",
+          "saveCredentialsFailed": "Verifikimi dhe ruajtja e kredencialeve të Slack dështoi.",
+          "workspaceClaimed": "Kjo hapësirë pune e Slack është e lidhur tashmë me një organizatë tjetër Z8."
+        },
+        "manifestDownloaded": "Manifesti i aplikacionit Slack u shkarkua.",
+        "prepareButton": "Gjenero manifestin e aplikacionit Slack",
+        "prepare": {
+          "commandsUrl": "URL-ja e Slash Command",
+          "copyManifest": "Kopjo manifestin",
+          "copyUrl": "Kopjo",
+          "downloadManifest": "Shkarko",
+          "eventsUrl": "URL-ja e Event Subscriptions",
+          "heading": "1. Përgatitni aplikacionin tuaj Slack",
+          "instructions": "Në Slack API (api.slack.com/apps), zgjidhni Create New App → From an app manifest, ngjisni këtë manifest dhe instaloni aplikacionin në hapësirën tuaj të punës.",
+          "interactionsUrl": "URL-ja e kërkesës së ndërveprimit",
+          "manifestLabel": "Manifesti i aplikacionit Slack"
+        },
+        "preparedAnnouncement": "U gjenerua manifesti i aplikacionit Slack në pronësi të organizatës.",
+        "privateTestSentAnnouncement": "Mesazhi sintetik i provës private u dërgua në Slack.",
+        "readyAnnouncement": "Verifikimi i aplikacionit Slack përfundoi. Gati për shqyrtimin e kalimit.",
+        "readyBanner": "Aplikacioni juaj Slack në pronësi të organizatës kaloi kontrollet e identitetit, ngjarjes hyrëse të nënshkruar dhe dërgimit të provës private. Trafiku ekzistues i Slack mbetet në lidhjen tuaj aktuale derisa të shqyrtoni dhe konfirmoni kalimin.",
+        "refreshedAnnouncement": "Statusi i verifikimit të Slack u rifreskua.",
+        "status": {
+          "expired": "I skaduar",
+          "failed": "Kërkohet veprim",
+          "passed": "Kaloi",
+          "pending": "Në pritje"
+        },
+        "stepExpiredAt": "Verifikuar më parë më {timestamp}. Vërtetimi ka skaduar dhe duhet të rifreskohet.",
+        "stepFailureCode": "Kontrolli i fundit i verifikimit dështoi ({code}). Rregulloni hapin dhe provoni përsëri.",
+        "steps": {
+          "identity": {
+            "description": "Konfirmuar nga meta-të-dhënat e bot-it të Slack (auth.test dhe bots.info) dhe lidhur me organizatën tuaj.",
+            "title": "Identiteti i aplikacionit dhe hapësirës së punës"
+          },
+          "privateTest": {
+            "description": "Dërgoni një mesazh të drejtpërdrejtë privat verifikimi te ID-ja e anëtarit tuaj në Slack (gjendet te Profili në Slack → Kopjo ID-në e anëtarit).",
+            "title": "Mesazh sintetik i provës private"
+          },
+          "signedEvent": {
+            "description": "Pasi të ruani kredencialet, aktivizoni Event Subscriptions në Slack dhe dërgoni një mesazh të drejtpërdrejtë ose @mention aplikacionit tuaj kandidat, pastaj rifreskoni statusin.",
+            "retry": "Rikontrollo ngjarjen e nënshkruar",
+            "title": "Ngjarje e re e nënshkruar e aplikacionit dhe hapësirës së punës"
+          }
+        },
+        "stepVerifiedAt": "Verifikuar: {timestamp}",
+        "test": {
+          "description": "Testimi i kandidatit nuk ekzekuton kurrë komanda prodhimi, veprime miratimi ose njoftime të drejtpërdrejta.",
+          "heading": "3. Testoni dhe verifikoni aplikacionin kandidat",
+          "refreshStatus": "Rifresko statusin",
+          "retryPrivateTest": "Riprovo provën private",
+          "sendPrivateTest": "Dërgo DM prove",
+          "slackUserIdLabel": "ID-ja juaj e anëtarit në Slack"
+        },
+        "title": "Përgatitni dhe testoni aplikacionin Slack në pronësi të organizatës",
+        "validation": {
+          "botTokenRequired": "Kërkohet Bot User OAuth Token.",
+          "signingSecretRequired": "Kërkohet Signing Secret.",
+          "slackUserIdRequired": "Kërkohet ID-ja e anëtarit në Slack."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

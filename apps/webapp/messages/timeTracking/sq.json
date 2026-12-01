@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Shkelje e përputhshmërisë",
-      "warning": "Njoftim përputhshmërie"
+      "warning": "Njoftim përputhshmërie",
+      "workRestrictionLimit": "Kjo punë bie në konflikt me një kufizim pune: {limit}."
     },
     "correction": {
       "clockIn": "Regjistro hyrjen",

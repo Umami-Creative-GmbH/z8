@@ -75,17 +75,17 @@
       "open": "Turno aberto",
       "publish": {
         "failed": "Falha ao publicar turnos",
-        "published": "Publicado {count} turno(s)",
-        "statutoryBlocked": "Alguns turnos violam os limites de proteção ao jovem trabalhador (JArbSchG). Altere os turnos ou confirme uma exceção setorial legal antes de publicar."
+        "limitsBlocked": "Alguns turnos violam um limite legal ou entram em conflito com uma restrição de trabalho. Altere ou reatribua os turnos antes de publicar; alguns limites legais permitem uma exceção setorial confirmada.",
+        "published": "Publicado {count} turno(s)"
       },
       "retry": "Tentar novamente",
       "shiftList": "Lista de turnos",
       "shiftUpdate": {
         "failed": "Falha ao atualizar turno",
+        "limitsBlocked": "Esta alteração em um turno publicado viola um limite legal ou entra em conflito com uma restrição de trabalho além do que já foi publicado. Altere o turno ou atribua-o a outra pessoa. Quando um limite permitir uma exceção setorial, planeje-o como rascunho de turno, confirme a exceção e publique-o.",
         "overlapDescription": "Este turno se sobrepõe a {count} outro(s) turno(s)",
         "overlapWarning": "Turno salvo com aviso de sobreposição",
         "skillOverrideReasonRequired": "O funcionário não possui uma habilidade necessária neste dia. Abra o turno para informar um motivo.",
-        "statutoryBlocked": "Esta alteração em um turno publicado viola os limites de proteção ao jovem trabalhador (JArbSchG) além do que já havia sido publicado. Altere o turno para que ele não viole nenhum limite de forma nova ou adicional. Uma exceção setorial só pode ser confirmada para um turno salvo: para planejar com ela, adicione-o como um turno de rascunho, confirme a exceção e depois publique-o.",
         "updated": "Turno atualizado"
       },
       "supportFailed": "Não foi possível atualizar os modelos ou as informações de conformidade. Verifique novamente antes de publicar.",
@@ -146,6 +146,7 @@
       "confirmReject": "Confirmar rejeição",
       "description": "Aprovar ou rejeitar solicitações pendentes de assunção e troca",
       "empty": "Nenhuma solicitação pendente",
+      "limitsBlocked": "Aprovar esta solicitação violaria um limite legal ou entraria em conflito com uma restrição de trabalho para o funcionário que assumirá o turno. Rejeite a solicitação ou peça a outra pessoa para assumir o turno.",
       "loadFailed": "Falha ao carregar as solicitações",
       "loading": "Carregando solicitações…",
       "notes": "Observações: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Falha ao rejeitar a solicitação",
       "rejectReason": "Motivo da rejeição (opcional)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Aprovar esta solicitação violaria os limites de proteção ao jovem trabalhador (JArbSchG) para o funcionário que assumir o turno. Rejeite a solicitação ou peça a outra pessoa para assumir o turno.",
       "swapSummary": "{requester} deseja passar este turno para {target}",
       "swapWithoutTarget": "{requester} deseja passar este turno adiante, mas não indicou um colega",
       "title": "Solicitações de turno",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Liberação de aprendiz (BBiG)",
+        "arbzgWorkingTime": "Média de tempo de trabalho (§ 3 ArbZG)",
         "minijob": "Limite de minijob",
         "onCall": "Trabalho de sobreaviso (§ 12 TzBfG)",
         "shortTerm": "Limite de emprego de curto prazo",
+        "sundayHolidayRest": "Descanso aos domingos e feriados (§ 11 ArbZG)",
         "workingStudent": "Limite de estudante trabalhador",
+        "workRestriction": "Restrição de trabalho",
         "youthProtection": "Proteção ao jovem trabalhador (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Sobreaviso: semana em {used}, aproximando-se do limite da faixa de convocação de {limit}",
+        "outsideFrame": "Sobreaviso: {duration} fora do período estipulado. O funcionário pode recusar esta chamada; o trabalho exige seu consentimento voluntário (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Sobreaviso: {duration} fora do período estipulado. O consentimento voluntário do funcionário foi registrado (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Sobreaviso: Se chamado conforme planejado, o funcionário pode recusar este turno: {duration} fora do período estipulado. Trabalhar nele exigiria seu consentimento voluntário (§ 12 Abs. 3 TzBfG)",
         "overBand": "Sobreaviso: semana em {used}, acima da faixa de convocação de {limit}",
         "shortCall": "Sobreaviso: chamada de {duration} está abaixo do mínimo de {minimum}",
         "shortNotice": "{days, plural, one {Sobreaviso: aviso prévio de # dia completo, {required} obrigatório (§ 12 Abs. 3 TzBfG)} other {Sobreaviso: aviso prévio de # dias completos, {required} obrigatório (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Limite de 3 meses para emprego de curta duração excedido: {used} de {limit} dias corridos este ano",
         "calendarDaysRemaining": "Emprego de curta duração (limite de 3 meses): restam {remaining} de {limit} dias corridos este ano",
         "daysExceeded": "Limite de dias para emprego de curta duração excedido: {used} de {limit} dias úteis este ano",
-        "daysRemaining": "Emprego de curta duração: restam {remaining} de {limit} dias úteis este ano"
+        "daysRemaining": "Emprego de curta duração: restam {remaining} de {limit} dias úteis este ano",
+        "weeksExceeded": "Limite de trabalho de curto prazo agrícola excedido: {used} de {limit} dias corridos",
+        "weeksRemaining": "Trabalho de curto prazo agrícola: restam {remaining} de {limit} dias corridos"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Domingos livres em {year}: {worked} de {workable} domingos possíveis de trabalhar foram trabalhados ou planejados",
+        "annualUnreachable": "Domingos livres em {year}: {worked} domingos trabalhados ou planejados; no máximo {workable} permitem o mínimo anual de domingos livres ({reference})",
+        "holidayReplacementMissing": "Feriado {date} trabalhado: não há nenhuma segunda-feira a sábado livre restante como dia de descanso compensatório ({reference})",
+        "holidayReplacementRestMissing": "Feriado {date} trabalhado: não resta nenhum dia de descanso compensatório com {hours} horas de descanso ininterrupto imediatamente antes ou depois ({reference})",
+        "holidayReplacementRestUnplanned": "Feriado {date} trabalhado: ainda não há dia de descanso compensatório planejado com {hours} horas de descanso ininterrupto imediatamente antes ou depois",
+        "holidayReplacementUnplanned": "Feriado {date} trabalhado: nenhum dia de descanso compensatório planejado ainda",
+        "provisional": "{text} (provisório: sem escala a partir de {date})",
+        "replacementProvisional": "{text} (provisório: descansos em dias sem escala, o primeiro em {date})",
+        "sundayReplacementMissing": "Domingo {date} trabalhado: não há nenhuma segunda-feira a sábado livre restante como dia de descanso compensatório ({reference})",
+        "sundayReplacementRestMissing": "Domingo {date} trabalhado: não resta nenhum dia de descanso compensatório com {hours} horas de descanso ininterrupto imediatamente antes ou depois ({reference})",
+        "sundayReplacementRestUnplanned": "Domingo {date} trabalhado: ainda não há dia de descanso compensatório planejado com {hours} horas de descanso ininterrupto imediatamente antes ou depois",
+        "sundayReplacementUnplanned": "Domingo {date} trabalhado: nenhum dia de descanso compensatório planejado ainda"
       },
       "warning": "{area}: limite legal em risco",
       "warningApproaching": "{area}: aproximando-se do limite legal",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Estudante trabalhador: {used} de {limit} semanas acima de 20 h em 12 meses",
         "lectureWeek": "Estudante trabalhador >20 h em semana de aulas: {hours} h de trabalho diurno em dias úteis (limite {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Entra em conflito com uma restrição de trabalho",
+        "limit": "Entra em conflito com uma restrição de trabalho: {limit}"
       }
     },
     "templates": {

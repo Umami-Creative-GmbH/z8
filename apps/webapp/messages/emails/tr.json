@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Güvenlik Uyarısı: İki Adımlı Doğrulama Etkinleştirildi",
       "verifyEmail": "E-posta adresinizi doğrulayın"
     },
+    "vacationLeaveNotice": {
+      "action": "Z8'de tatil talep edin",
+      "contact": "Bu günleri zamanında kullanmanıza engel olan bir durum varsa lütfen son tarihten önce {organization} ile görüşün.",
+      "correction": "Bu bildirim, son tarih olarak {previousDeadline} tarihini belirten önceki bildirimi düzeltmektedir. O tarih yanlıştı; son tarih: {deadline}.",
+      "daysValue": "{days, plural, other {# gün} }",
+      "deadline": "Son kullanım tarihi",
+      "greeting": "Merhaba {name},",
+      "leaveYear": "İzin yılı",
+      "outstandingDays": "Kalan günler",
+      "request": "{days, plural, other {{year} izin yılından kalan # gün tatiliniz var. {organization}, {days, plural, one {bu günü} other {bu günleri}} en geç {deadline} tarihine kadar talep etmenizi ve kullanmanızı rica ediyor.} }",
+      "subject": "Lütfen {year} yılından kalan tatilinizi kullanın",
+      "warning": "{year} izin yılına ait olup {deadline} sonuna kadar kullanmadığınız tatiller yanabilir."
+    },
     "variables": {
       "noReason": "Neden belirtilmedi",
       "noTime": "-",

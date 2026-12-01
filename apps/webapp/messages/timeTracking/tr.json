@@ -72,7 +72,8 @@
     },
     "compliance": {
       "violation": "Uyumluluk İhlali",
-      "warning": "Uyumluluk Bildirimi"
+      "warning": "Uyumluluk Bildirimi",
+      "workRestrictionLimit": "Bu çalışma, bir çalışma kısıtlamasıyla çakışıyor: {limit}."
     },
     "correction": {
       "clockIn": "İşe Giriş",

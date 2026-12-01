@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Granska efterlevnadsundantag",
         "reviewPolicyViolations": "Granska policyöverträdelser",
         "statutoryDomain": {
+          "arbzg_working_time": "Genomsnittlig arbetstid: {count} öppna",
+          "maternity_protection": "Moderskapsskydd: {count} öppna",
           "minijob": "Minijobb: {count} öppna",
           "on_call": "Jour: {count} öppna",
           "short_term": "Korttidsanställning: {count} öppna",
+          "sunday_holiday_rest": "Söndags- och helgvila: {count} öppna",
           "working_student": "Arbetande studenter: {count} öppna",
           "youth_apprentice": "Ungdomar och lärlingar: {count} öppna"
         }

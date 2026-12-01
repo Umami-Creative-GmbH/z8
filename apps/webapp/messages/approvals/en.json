@@ -410,6 +410,56 @@
         "restPeriod": "Rest period too short"
       }
     },
+    "personalDetailsChange": {
+      "accountHolder": "Account holder",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Add a child",
+        "after": "After",
+        "before": "Before",
+        "child": "Child",
+        "correctTitle": "Correct a child",
+        "dateOfBirth": "Date of birth",
+        "externalContractor": "Now an External Contractor, who has no children on file: this request can only be rejected",
+        "female": "Female",
+        "firstName": "First name",
+        "gender": "Gender",
+        "lastName": "Last name",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Male",
+        "other": "Other",
+        "reason": "Employee's reason",
+        "removed": "This child was removed since the request was made: it can only be rejected",
+        "removeTitle": "Remove a child"
+      },
+      "current": "Current",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Employer number",
+        "externalContractor": "Now an External Contractor, who has no health insurance: this request can only be rejected",
+        "kind": "Insurance",
+        "none": "No health insurance on file",
+        "private": "Private",
+        "statutory": "Statutory",
+        "title": "Health insurance change"
+      },
+      "homeAddress": {
+        "additionalLine": "Additional line",
+        "city": "City",
+        "country": "Country",
+        "none": "No home address on file",
+        "postalCode": "Postal code",
+        "street": "Street and house number",
+        "title": "Home address change"
+      },
+      "iban": "IBAN",
+      "none": "No bank account on file",
+      "note": "Employee's note",
+      "requested": "Requested",
+      "subtitle": "From {validFrom}",
+      "title": "Bank account change",
+      "validFrom": "Valid from"
+    },
     "reasonRequired": "A reason is required",
     "receiptExceptions": {
       "accept": "Accept missing receipt for {label}",
@@ -535,6 +585,7 @@
       "absence_entry": "Absence Requests",
       "compliance_exception": "Compliance Exceptions",
       "period_submission": "Period Submissions",
+      "personal_details_change_request": "Personal Details",
       "time_entry": "Time Corrections",
       "travel_expense_claim": "Travel Expenses",
       "travel_expense_report": "Expense Reports"
@@ -646,6 +697,7 @@
       "absenceEntry": "Absence request",
       "complianceException": "Compliance exception",
       "periodSubmission": "Period submission",
+      "personalDetailsChangeRequest": "Personal details change request",
       "timeEntry": "Time entry",
       "travelExpenseClaim": "Travel expense claim",
       "travelExpenseReport": "Expense report"

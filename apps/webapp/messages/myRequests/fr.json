@@ -96,6 +96,16 @@
         "untitledReceipt": "Justificatif sans titre",
         "untitledTrip": "Déplacement sans titre"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Demande de modification de coordonnées bancaires",
+        "childAddTitle": "Demande d'ajout d'un enfant",
+        "childCorrectTitle": "Demande de correction concernant un enfant",
+        "childRemoveTitle": "Demande de suppression d'un enfant",
+        "childSubtitle": "Enfants",
+        "healthInsuranceTitle": "Demande de changement d'assurance maladie",
+        "homeAddressTitle": "Demande de changement d'adresse de domicile",
+        "subtitle": "À partir du {date}"
+      },
       "timeCorrection": {
         "subtitle": "Correction d'une saisie de temps",
         "title": "Demande de correction de temps"
@@ -108,6 +118,7 @@
       "complianceException": "Impossible de charger les exceptions de conformité.",
       "earlierClaim": "Impossible de charger les demandes antérieures.",
       "expenseReport": "Impossible de charger les notes de frais.",
+      "personalDetails": "Impossible de charger les demandes de coordonnées personnelles.",
       "timeCorrection": "Les demandes de correction de temps n'ont pas pu être chargées.",
       "title": "Certaines demandes n'ont pas pu être chargées."
     },
@@ -117,7 +128,8 @@
       "expired": "Expiré",
       "inReview": "En cours d'examen",
       "rejected": "Rejeté",
-      "returned": "Renvoyé"
+      "returned": "Renvoyé",
+      "withdrawn": "Retirée"
     },
     "summary": {
       "ariaLabel": "Résumé des demandes",
@@ -132,6 +144,7 @@
       "complianceException": "Exception de conformité",
       "earlierClaim": "Demande antérieure",
       "expenseReport": "Note de frais",
+      "personalDetails": "Coordonnées personnelles",
       "timeCorrection": "Correction de temps"
     },
     "unavailableTitle": "Demandes indisponibles"

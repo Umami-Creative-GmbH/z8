@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Alert bezpieczeństwa: Uwierzytelnianie dwuskładnikowe włączone",
       "verifyEmail": "Zweryfikuj swój adres e-mail"
     },
+    "vacationLeaveNotice": {
+      "action": "Wnioskuj o urlop w Z8",
+      "contact": "Jeśli coś uniemożliwi Ci wykorzystanie tych dni na czas, skontaktuj się z {organization} przed upływem terminu.",
+      "correction": "Niniejsze powiadomienie koryguje wcześniejszą informację, w której jako termin wskazano {previousDeadline}. Ta data była błędna; właściwy termin to {deadline}.",
+      "daysValue": "{days, plural, one {# dzień} other {# dni}}",
+      "deadline": "Wykorzystaj do",
+      "greeting": "Witaj {name},",
+      "leaveYear": "Rok urlopowy",
+      "outstandingDays": "Niewykorzystane dni",
+      "request": "{days, plural, one {Masz jeszcze # dzień urlopu z roku urlopowego {year}. {organization} prosi o złożenie wniosku i wykorzystanie {days, plural, one {tego dnia} other {tych dni}} do {deadline}.} other {Masz jeszcze # dni urlopu z roku urlopowego {year}. {organization} prosi o złożenie wniosku i wykorzystanie {days, plural, one {tego dnia} other {tych dni}} do {deadline}.}}",
+      "subject": "Wykorzystaj zaległy urlop za rok {year}",
+      "warning": "Urlop z roku urlopowego {year}, który nie zostanie wykorzystany do końca dnia {deadline}, może przepaść."
+    },
     "variables": {
       "noReason": "Nie podano powodu",
       "noTime": "-",

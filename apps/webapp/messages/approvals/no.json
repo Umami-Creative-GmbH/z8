@@ -389,6 +389,7 @@
       "violations": "Brudd på regelverk",
       "violationType": {
         "breakRequired": "Påkrevd pause mangler",
+        "companyWeeklyLimit": "Selskapets ukentlige grense er overskredet",
         "jarbschgBreak": "Pause for ungdom mangler (JArbSchG)",
         "jarbschgDailyMax": "Daglig maksimum for ungdom overskredet (JArbSchG)",
         "jarbschgDaysPerWeek": "Mer enn fem arbeidsdager i uken for en mindreårig (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Ukentlig maksimum for ungdom overskredet (JArbSchG)",
         "maxDaily": "Maksimal daglig arbeidstid overskredet",
         "maxUninterrupted": "Maksimal sammenhengende arbeidstid overskredet",
-        "maxWeekly": "Maksimalt ukentlig timeantall overskredet",
         "overtimeDaily": "Daglig overtidsterskel overskredet",
         "overtimeMonthly": "Månedlig overtidsterskel overskredet",
         "overtimeWeekly": "Ukentlig overtidsterskel overskredet",
         "restPeriod": "Hvileperioden er for kort"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Kontoinnehaver",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Legg til et barn",
+        "after": "Etter",
+        "before": "Før",
+        "child": "Barn",
+        "correctTitle": "Korriger et barn",
+        "dateOfBirth": "Fødselsdato",
+        "externalContractor": "Er nå en ekstern oppdragstaker uten registrerte barn: denne forespørselen kan bare avvises",
+        "female": "Kvinne",
+        "firstName": "Fornavn",
+        "gender": "Kjønn",
+        "lastName": "Etternavn",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Mann",
+        "other": "Annet",
+        "reason": "Ansattes begrunnelse",
+        "removed": "Dette barnet ble fjernet etter at forespørselen ble opprettet: den kan bare avvises",
+        "removeTitle": "Fjern et barn"
+      },
+      "current": "Nåværende",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Arbeidsgivernummer",
+        "externalContractor": "Er nå en ekstern oppdragstaker uten helseforsikring: denne forespørselen kan bare avvises",
+        "kind": "Forsikring",
+        "none": "Ingen helseforsikring registrert",
+        "private": "Privat",
+        "statutory": "Lovpålagt",
+        "title": "Endring av helseforsikring"
+      },
+      "homeAddress": {
+        "additionalLine": "Tilleggslinje",
+        "city": "By",
+        "country": "Land",
+        "none": "Ingen bostedsadresse registrert",
+        "postalCode": "Postnummer",
+        "street": "Gate og husnummer",
+        "title": "Endring av bostedsadresse"
+      },
+      "iban": "IBAN",
+      "none": "Ingen bankkonto registrert",
+      "note": "Ansattes notat",
+      "requested": "Forespurt",
+      "subtitle": "Fra {validFrom}",
+      "title": "Endring av bankkonto",
+      "validFrom": "Gyldig fra"
     },
     "reasonRequired": "En begrunnelse er påkrevd",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Fraværsforespørsler",
       "compliance_exception": "Samsvarsavvik",
       "period_submission": "Periodeinnsendinger",
+      "personal_details_change_request": "Personopplysninger",
       "time_entry": "Tidskorrigeringer",
       "travel_expense_claim": "Reiseutgifter",
       "travel_expense_report": "Utgiftsrapporter"
@@ -646,6 +697,7 @@
       "absenceEntry": "Fraværsforespørsel",
       "complianceException": "Samsvarsavvik",
       "periodSubmission": "Periodeinnsending",
+      "personalDetailsChangeRequest": "Forespørsel om endring av personopplysninger",
       "timeEntry": "Timeregistrering",
       "travelExpenseClaim": "Reiseregning",
       "travelExpenseReport": "Utgiftsrapport"

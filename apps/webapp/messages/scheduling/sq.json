@@ -75,17 +75,17 @@
       "open": "Turn i hapur",
       "publish": {
         "failed": "Publikimi i turneve dështoi",
-        "published": "U publikua(n) {count} turn(e)",
-        "statutoryBlocked": "Disa turne shkelin kufijtë e mbrojtjes së të rinjve (JArbSchG). Ndryshoni turnet ose konfirmoni një përjashtim ligjor sektorial përpara publikimit."
+        "limitsBlocked": "Disa turne shkelin një kufi ligjor ose bien në konflikt me një kufizim pune. Ndryshoni ose ricaktoni turnet para publikimit; disa kufij ligjorë lejojnë një përjashtim sektorial të pranuar.",
+        "published": "U publikua(n) {count} turn(e)"
       },
       "retry": "Riprovo",
       "shiftList": "Lista e turneve",
       "shiftUpdate": {
         "failed": "Përditësimi i turnit dështoi",
+        "limitsBlocked": "Ky ndryshim në një turn të publikuar shkel një kufi ligjor ose bie në konflikt me një kufizim pune përtej asaj që ishte publikuar tashmë. Ndryshoni turnin ose caktojani dikujt tjetër. Kur një kufi lejon një përjashtim sektorial, planifikojeni si draft turni, pranoni përjashtimin dhe më pas publikojeni.",
         "overlapDescription": "Ky turn mbivendoset me {count} turn(e) tjetër(tëra)",
         "overlapWarning": "Turni u ruajt me paralajmërim mbivendosjeje",
         "skillOverrideReasonRequired": "Punonjësit i mungon një aftësi e kërkuar në këtë ditë. Hapni turnin për të dhënë një arsye.",
-        "statutoryBlocked": "Ky ndryshim në një turn të publikuar shkel kufijtë e mbrojtjes së të rinjve (JArbSchG) përtej asaj që ishte publikuar tashmë. Ndryshoni turnin në mënyrë që të mos shkelë asnjë kufi rishtazi ose më tej. Një përjashtim sektorial mund të konfirmohet vetëm për një turn të ruajtur: për ta planifikuar me një të tillë, shtojeni si turn draft, konfirmoni përjashtimin dhe më pas publikojeni.",
         "updated": "Turni u përditësua"
       },
       "supportFailed": "Shabllonet ose informacioni i përputhshmërisë nuk mund të rifreskoheshin. Kontrolloni përsëri përpara se të publikoni.",
@@ -146,6 +146,7 @@
       "confirmReject": "Konfirmo refuzimin",
       "description": "Miratoni ose refuzoni kërkesat pezull për marrje dhe ndërrim turni",
       "empty": "Nuk ka kërkesa pezull",
+      "limitsBlocked": "Miratimi i kësaj kërkese do të shkelte një kufi ligjor ose do të binte në konflikt me një kufizim pune për punonjësin që merr turnin. Refuzoni kërkesën ose kërkojini dikujt tjetër të marrë turnin.",
       "loadFailed": "Ngarkimi i kërkesave dështoi",
       "loading": "Po ngarkohen kërkesat…",
       "notes": "Shënime: {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Refuzimi i kërkesës dështoi",
       "rejectReason": "Arsyeja e refuzimit (opsionale)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "Miratimi i kësaj kërkese do të shkelte kufijtë e mbrojtjes së të rinjve (JArbSchG) për punonjësin që merr turnin. Refuzoni kërkesën ose kërkojini dikujt tjetër të marrë turnin.",
       "swapSummary": "{requester} dëshiron t'ia kalojë këtë turn {target}",
       "swapWithoutTarget": "{requester} dëshiron ta kalojë këtë turn, por nuk ka caktuar një koleg",
       "title": "Kërkesat për turne",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Lirim për praktikantin (BBiG)",
+        "arbzgWorkingTime": "Mesatarja e kohës së punës (§ 3 ArbZG)",
         "minijob": "Kufiri i Minijob-it",
         "onCall": "Punë me thirrje (§ 12 TzBfG)",
         "shortTerm": "Kufiri i punësimit afatshkurtër",
+        "sundayHolidayRest": "Pushimi i së dielës dhe i ditëve të festave (§ 11 ArbZG)",
         "workingStudent": "Kufiri për studentët punonjës",
+        "workRestriction": "Kufizim pune",
         "youthProtection": "Mbrojtja e të rinjve (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Në gatishmëri: java në {used}, po afrohet kufiri i intervalit të thirrjes prej {limit}",
+        "outsideFrame": "Në gatishmëri: {duration} jashtë kornizës kohore. Punonjësi mund ta refuzojë këtë thirrje; kryerja e saj kërkon pëlqimin e tij vullnetar (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameAgreed": "Në gatishmëri: {duration} jashtë kornizës kohore. Pëlqimi vullnetar i punonjësit është regjistruar (§ 12 Abs. 3 TzBfG)",
+        "outsideFrameDraft": "Në gatishmëri: Nëse thirret siç është planifikuar, punonjësi mund ta refuzojë këtë turn: {duration} jashtë kornizës kohore. Kryerja e tij do të kërkonte pëlqimin e tij vullnetar (§ 12 Abs. 3 TzBfG)",
         "overBand": "Në gatishmëri: java në {used}, mbi intervalin e thirrjes prej {limit}",
         "shortCall": "Në gatishmëri: thirrja prej {duration} është nën minimumin prej {minimum}",
         "shortNotice": "{days, plural, one {Në gatishmëri: # ditë e plotë njoftim paraprak, kërkohen {required} (§ 12 Abs. 3 TzBfG)} other {Në gatishmëri: # ditë të plota njoftim paraprak, kërkohen {required} (§ 12 Abs. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Kufiri 3-mujor për punësim afatshkurtër u tejkalua: {used} nga {limit} ditë kalendarike këtë vit",
         "calendarDaysRemaining": "Punësim afatshkurtër (kufiri 3-mujor): kanë mbetur {remaining} nga {limit} ditë kalendarike këtë vit",
         "daysExceeded": "Kufiri i ditëve për punësim afatshkurtër u tejkalua: {used} nga {limit} ditë pune këtë vit",
-        "daysRemaining": "Punësim afatshkurtër: kanë mbetur {remaining} nga {limit} ditë pune këtë vit"
+        "daysRemaining": "Punësim afatshkurtër: kanë mbetur {remaining} nga {limit} ditë pune këtë vit",
+        "weeksExceeded": "U tejkalua kufiri afatshkurtër bujqësor: {used} nga {limit} ditë kalendarike",
+        "weeksRemaining": "Punësim afatshkurtër bujqësor: kanë mbetur {remaining} nga {limit} ditë kalendarike"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Të dielat e lira {year}: {worked} nga {workable} të diela që mund të punohen janë punuar ose planifikuar",
+        "annualUnreachable": "Të dielat e lira {year}: {worked} të diela të punuara ose të planifikuara, maksimumi {workable} lejojnë minimumin vjetor të të dielave të lira ({reference})",
+        "holidayReplacementMissing": "Festa zyrtare {date} e punuar: nuk ka mbetur asnjë e hënë–e shtunë e lirë si ditë pushimi zëvendësuese ({reference})",
+        "holidayReplacementRestMissing": "Festa zyrtare {date} e punuar: nuk ka mbetur asnjë ditë pushimi zëvendësuese me {hours} orë pushim të pandërprerë menjëherë para ose pas saj ({reference})",
+        "holidayReplacementRestUnplanned": "Festa zyrtare {date} e punuar: ende nuk është planifikuar asnjë ditë pushimi zëvendësuese me {hours} orë pushim të pandërprerë menjëherë para ose pas saj",
+        "holidayReplacementUnplanned": "Festa zyrtare {date} e punuar: ende nuk është planifikuar asnjë ditë pushimi zëvendësuese",
+        "provisional": "{text} (e përkohshme: nuk ka grafik pune nga {date})",
+        "replacementProvisional": "{text} (e përkohshme: pushon në ditët pa grafik pune, e para më {date})",
+        "sundayReplacementMissing": "E diela {date} e punuar: nuk ka mbetur asnjë e hënë–e shtunë e lirë si ditë pushimi zëvendësuese ({reference})",
+        "sundayReplacementRestMissing": "E diela {date} e punuar: nuk ka mbetur asnjë ditë pushimi zëvendësuese me {hours} orë pushim të pandërprerë menjëherë para ose pas saj ({reference})",
+        "sundayReplacementRestUnplanned": "E diela {date} e punuar: ende nuk është planifikuar asnjë ditë pushimi zëvendësuese me {hours} orë pushim të pandërprerë menjëherë para ose pas saj",
+        "sundayReplacementUnplanned": "E diela {date} e punuar: ende nuk është planifikuar asnjë ditë pushimi zëvendësuese"
       },
       "warning": "{area}: kufiri ligjor në rrezik",
       "warningApproaching": "{area}: po afrohet kufiri ligjor",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Student në marrëdhënie pune: {used} nga {limit} javë mbi 20 orë në 12 muaj",
         "lectureWeek": "Student në marrëdhënie pune >20 orë në javë leksionesh: {hours} orë pune ditore gjatë ditëve të javës (kufiri {limit} orë)"
+      },
+      "workRestriction": {
+        "generic": "Bie në konflikt me një kufizim pune",
+        "limit": "Bie në konflikt me një kufizim pune: {limit}"
       }
     },
     "templates": {

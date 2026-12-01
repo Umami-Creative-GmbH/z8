@@ -389,6 +389,7 @@
       "violations": "Uyumluluk ihlalleri",
       "violationType": {
         "breakRequired": "Zorunlu mola eksik",
+        "companyWeeklyLimit": "Şirket haftalık limiti aşıldı",
         "jarbschgBreak": "Genç çalışan molası eksik (JArbSchG)",
         "jarbschgDailyMax": "Genç çalışan günlük azami süre aşıldı (JArbSchG)",
         "jarbschgDaysPerWeek": "Reşit olmayan çalışan için haftada beş iş gününden fazla (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Genç çalışan haftalık azami süre aşıldı (JArbSchG)",
         "maxDaily": "Maksimum günlük çalışma süresi aşıldı",
         "maxUninterrupted": "Maksimum kesintisiz çalışma süresi aşıldı",
-        "maxWeekly": "Maksimum haftalık saat aşıldı",
         "overtimeDaily": "Günlük fazla mesai eşiği aşıldı",
         "overtimeMonthly": "Aylık fazla mesai eşiği aşıldı",
         "overtimeWeekly": "Haftalık fazla mesai eşiği aşıldı",
         "restPeriod": "Dinlenme süresi çok kısa"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Hesap sahibi",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Çocuk ekle",
+        "after": "Sonra",
+        "before": "Önce",
+        "child": "Çocuk",
+        "correctTitle": "Çocuk bilgilerini düzelt",
+        "dateOfBirth": "Doğum tarihi",
+        "externalContractor": "Artık kayıtlı çocuğu bulunmayan bir Harici Yüklenici: Bu talep yalnızca reddedilebilir",
+        "female": "Kadın",
+        "firstName": "Ad",
+        "gender": "Cinsiyet",
+        "lastName": "Soyad",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Erkek",
+        "other": "Diğer",
+        "reason": "Çalışanın gerekçesi",
+        "removed": "Bu çocuk talep oluşturulduktan sonra kaldırıldı: Yalnızca reddedilebilir",
+        "removeTitle": "Çocuk kaldır"
+      },
+      "current": "Mevcut",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "İşveren numarası",
+        "externalContractor": "Artık sağlık sigortası bulunmayan bir Harici Yüklenici: Bu talep yalnızca reddedilebilir",
+        "kind": "Sigorta",
+        "none": "Kayıtlı sağlık sigortası yok",
+        "private": "Özel",
+        "statutory": "Yasal",
+        "title": "Sağlık sigortası değişikliği"
+      },
+      "homeAddress": {
+        "additionalLine": "Ek satır",
+        "city": "Şehir",
+        "country": "Ülke",
+        "none": "Kayıtlı ev adresi yok",
+        "postalCode": "Posta kodu",
+        "street": "Sokak ve bina numarası",
+        "title": "Ev adresi değişikliği"
+      },
+      "iban": "IBAN",
+      "none": "Kayıtlı banka hesabı yok",
+      "note": "Çalışanın notu",
+      "requested": "Talep edilen",
+      "subtitle": "{validFrom} tarihinden itibaren",
+      "title": "Banka hesabı değişikliği",
+      "validFrom": "Geçerlilik başlangıcı"
     },
     "reasonRequired": "Gerekçe gereklidir",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "İzin Talepleri",
       "compliance_exception": "Uyumluluk İstisnaları",
       "period_submission": "Dönem Gönderimleri",
+      "personal_details_change_request": "Kişisel Bilgiler",
       "time_entry": "Zaman Düzeltmeleri",
       "travel_expense_claim": "Seyahat Masrafları",
       "travel_expense_report": "Harcama Raporları"
@@ -646,6 +697,7 @@
       "absenceEntry": "İzin talebi",
       "complianceException": "Uyumluluk istisnası",
       "periodSubmission": "Dönem gönderimi",
+      "personalDetailsChangeRequest": "Kişisel bilgi değişikliği talebi",
       "timeEntry": "Zaman girişi",
       "travelExpenseClaim": "Seyahat masrafı talebi",
       "travelExpenseReport": "Harcama raporu"

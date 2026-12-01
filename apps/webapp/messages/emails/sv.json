@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Säkerhetsvarning: Tvåfaktorsautentisering aktiverad",
       "verifyEmail": "Verifiera din e-postadress"
     },
+    "vacationLeaveNotice": {
+      "action": "Ansök om semester i Z8",
+      "contact": "Om något hindrar dig från att ta ut dessa dagar i tid, vänligen prata med {organization} före sista datum.",
+      "correction": "Detta meddelande korrigerar ett tidigare meddelande som angav {previousDeadline} som sista datum. Det datumet var felaktigt; sista datum är {deadline}.",
+      "daysValue": "{days, plural, one {# dag} other {# dagar}}",
+      "deadline": "Ta ut senast",
+      "greeting": "Hej {name},",
+      "leaveYear": "Semesterår",
+      "outstandingDays": "Kvarvarande dagar",
+      "request": "{days, plural, one {Du har fortfarande # semesterdag från semesterår {year}. {organization} ber dig att ansöka om och ta ut {days, plural, one {denna dag} other {dessa dagar}} senast {deadline}.} other {Du har fortfarande # semesterdagar från semesterår {year}. {organization} ber dig att ansöka om och ta ut {days, plural, one {denna dag} other {dessa dagar}} senast {deadline}.}}",
+      "subject": "Vänligen ta ut din kvarvarande semester från {year}",
+      "warning": "Semester från semesterår {year} som du inte har tagit ut vid utgången av {deadline} kan förfalla."
+    },
     "variables": {
       "noReason": "Ingen orsak angiven",
       "noTime": "-",

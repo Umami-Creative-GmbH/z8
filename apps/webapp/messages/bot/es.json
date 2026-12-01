@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "También puedes recibir solicitudes de aprobación y resúmenes diarios directamente en {platform}.",
+        "manageLinks": "Gestiona tus enlaces de chat y preferencias de notificación en Z8 en Configuración → Notificaciones.",
         "title": "Comandos del Bot Z8"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Esta cuenta de Discord ya está vinculada a una cuenta de Z8 en esta organización.",
       "linkAlreadyLinkedSlack": "Esta cuenta de Slack ya está vinculada a una cuenta de Z8 en este espacio de trabajo.",
       "linkExpired": "Este código de vinculación ha caducado. Por favor, genera uno nuevo desde tus ajustes de Z8.",
+      "linkIneligible": "Tu cuenta de Z8 no cumple los requisitos para vincularse a esta organización. Ponte en contacto con tu administrador.",
       "linkInvalid": "Código de vinculación inválido. Por favor, comprueba tu código e inténtalo de nuevo.",
+      "linkRateLimited": "Demasiados intentos de vinculación. Espera unos minutos y genera un nuevo código en Configuración → Notificaciones.",
       "linkSuccess": "¡Tu cuenta de Telegram ha sido vinculada a Z8! Escribe /help para ver los comandos disponibles.",
       "linkSuccessDiscord": "¡Su cuenta de Discord ha sido vinculada a Z8! Ahora puede usar comandos de barra diagonal como `/clockedin` y `/pending`.",
       "linkSuccessSlack": "¡Su cuenta de Slack ha sido vinculada a Z8! Use `/z8 help` para ver los comandos disponibles.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Su cuenta de Slack no está vinculada a Z8. Vaya a Configuración > Integraciones > Slack en su panel de Z8 para generar un código de vinculación y luego use: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Su cuenta de Slack no está vinculada a Z8. Vaya a Configuración > Integraciones > Slack en su panel de Z8 para generar un código de vinculación y luego envíe: link YOUR_CODE",
       "notLinkedTeams": "No pude encontrar tu cuenta de Z8. Asegúrate de que tu correo electrónico de Teams coincida con el correo de tu cuenta de Z8.",
+      "notLinkedTeamsLinkCode": "Tu cuenta de Microsoft Teams aún no está vinculada a Z8. Abre Configuración → Notificaciones en Z8 para generar un código de vinculación y, a continuación, envía 'link <CODE>' aquí.",
       "noUser": "No se pudo identificar tu cuenta de usuario.",
       "replyUndelivered": "Se procesó tu comando, pero no se pudo mostrar la respuesta. Comprueba tu estado antes de repetirlo.",
+      "retiringTeamsNotice": "Esta versión anterior de la aplicación Z8 para Teams se va a retirar. Las tarjetas de aprobación existentes seguirán estando activas aquí, mientras que los nuevos comandos y notificaciones utilizarán la aplicación Z8 para Teams activa de tu organización.",
       "setupBody": "Tu organización debe estar conectada a Z8. Haz clic abajo para iniciar el proceso de configuración.",
       "setupButton": "Completar configuración",
       "setupNote": "Solo los administradores de la organización pueden completar esta configuración.",

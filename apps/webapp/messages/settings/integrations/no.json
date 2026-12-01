@@ -242,6 +242,101 @@
       }
     },
     "slack": {
+      "orgOwned": {
+        "badge": {
+          "candidate": "Kandidatoppsett",
+          "ready": "Klar til å gjennomgå bytte"
+        },
+        "copiedAnnouncement": "{label} kopiert.",
+        "copyFailed": "Kunne ikke kopiere automatisk. Merk teksten og kopier den manuelt.",
+        "credentials": {
+          "botToken": "Bot User OAuth Token",
+          "botTokenHelp": "Finnes under OAuth & Permissions etter at du har installert Slack-appen din.",
+          "description": "Legitimasjon lagres i en uforanderlig organisasjonsomfattende revisjon og vises aldri igjen etter lagring.",
+          "heading": "2. Angi legitimasjon (kun skriving)",
+          "saveButton": "Verifiser og lagre legitimasjon",
+          "signingSecret": "Signing Secret",
+          "signingSecretHelp": "Finnes under Basic Information → App Credentials i Slack.",
+          "storedBadge": "Lagret (revisjon v{revision})",
+          "updateButton": "Verifiser og lagre ny legitimasjonsrevisjon"
+        },
+        "credentialsSavedAnnouncement": "Slack-botidentitet verifisert og legitimasjon lagret i revisjon {revision}.",
+        "description": "Opprett og verifiser organisasjonens egen Slack-app uten å avbryte aktiv Slack-levering. Bytte skjer separat etter at verifiseringen er bestått.",
+        "emptyPrompt": "Generer et dedikert Slack-appmanifest med organisasjonsomfattende verifiseringsadresser. Den nåværende Slack-tilkoblingen fortsetter å levere gjennom hele oppsettet.",
+        "errors": {
+          "appClaimed": "Denne Slack-appen er allerede krevd av en annen Z8-organisasjon.",
+          "candidateNotFound": "Kandidat-Slack-oppsett ble ikke funnet. Last inn på nytt og klargjør appen igjen.",
+          "credentialsMissing": "Fant ikke lagret legitimasjon. Skriv inn på nytt og verifiser bot-tokenet og signeringshemmeligheten.",
+          "credentialsNotConfigured": "Lagre og verifiser Slack-legitimasjonen din før du sender en testmelding.",
+          "identityMismatch": "Slack returnerte ufullstendige eller inkonsekvente app- og bot-metadata. Verifiser app-legitimasjonen og prøv på nytt.",
+          "invalidBotToken": "Slack avviste bot-tokenet. Kontroller Bot User OAuth Token og prøv på nytt.",
+          "invalidBotTokenFormat": "Bot-token må starte med xoxb-.",
+          "invalidSigningSecretFormat": "Signeringshemmeligheten må være på minst 16 tegn uten mellomrom.",
+          "invalidSlackUserId": "Oppgi en gyldig Slack-medlems-ID (for eksempel U01234567).",
+          "missingScope": "Bot-tokenet mangler påkrevde Slack-omfang (inkludert users:read). Installer appen på nytt fra det genererte manifestet.",
+          "prepareFailed": "Kunne ikke klargjøre organisasjonseid Slack-app.",
+          "privateTestFailed": "Kunne ikke sende den syntetiske private testmeldingen.",
+          "refreshFailed": "Kunne ikke oppdatere Slack-verifiseringsstatus.",
+          "saveCredentialsFailed": "Kunne ikke verifisere og lagre Slack-påloggingsinformasjon.",
+          "workspaceClaimed": "Dette Slack-arbeidsområdet er allerede koblet til en annen Z8-organisasjon."
+        },
+        "manifestDownloaded": "Slack-appmanifest er lastet ned.",
+        "prepareButton": "Generer Slack-appmanifest",
+        "prepare": {
+          "commandsUrl": "URL for skråstrekkommando",
+          "copyManifest": "Kopier manifest",
+          "copyUrl": "Kopier",
+          "downloadManifest": "Last ned",
+          "eventsUrl": "URL for hendelsesabonnementer",
+          "heading": "1. Klargjør Slack-appen din",
+          "instructions": "I Slack API (api.slack.com/apps) velger du Create New App → From an app manifest, limer inn dette manifestet og installerer appen i arbeidsområdet ditt.",
+          "interactionsUrl": "URL for interaktivitetsforespørsler",
+          "manifestLabel": "Slack-appmanifest"
+        },
+        "preparedAnnouncement": "Manifest for organisasjonseid Slack-app er generert.",
+        "privateTestSentAnnouncement": "Syntetisk privat testmelding er sendt til Slack.",
+        "readyAnnouncement": "Verifisering av Slack-app fullført. Klar for gjennomgang av bytte.",
+        "readyBanner": "Den organisasjonseide Slack-appen besto kontrollene for identitet, signert innkommende hendelse og privat testlevering. Eksisterende Slack-trafikk forblir på den gjeldende tilkoblingen til du har vurdert og bekreftet et bytte.",
+        "refreshedAnnouncement": "Slack-verifiseringsstatus er oppdatert.",
+        "status": {
+          "expired": "Utløpt",
+          "failed": "Handling kreves",
+          "passed": "Bestått",
+          "pending": "Venter"
+        },
+        "stepExpiredAt": "Tidligere verifisert {timestamp}. Beviset er utløpt og må oppdateres.",
+        "stepFailureCode": "Siste verifiseringskontroll mislyktes ({code}). Løs problemet i trinnet og prøv igjen.",
+        "steps": {
+          "identity": {
+            "description": "Bekreftet fra Slack-botmetadata (auth.test og bots.info) og knyttet til organisasjonen din.",
+            "title": "App- og arbeidsområdeidentitet"
+          },
+          "privateTest": {
+            "description": "Send en privat verifiserings-DM til din Slack-medlems-ID (finnes under Slack-profil → Copy member ID).",
+            "title": "Syntetisk privat testmelding"
+          },
+          "signedEvent": {
+            "description": "Etter at du har lagret påloggingsinformasjonen, aktiverer du Event Subscriptions i Slack og sender en direktemelding eller @omtale til kandidatappen din, og oppdaterer deretter statusen.",
+            "retry": "Kontroller signert hendelse på nytt",
+            "title": "Nylig signert app- og arbeidsområdehendelse"
+          }
+        },
+        "stepVerifiedAt": "Verifisert: {timestamp}",
+        "test": {
+          "description": "Testing av kandidatappen utfører aldri produksjonskommandoer, godkjenningshandlinger eller faktiske varsler.",
+          "heading": "3. Test og verifiser kandidatapp",
+          "refreshStatus": "Oppdater status",
+          "retryPrivateTest": "Prøv privat test på nytt",
+          "sendPrivateTest": "Send test-DM",
+          "slackUserIdLabel": "Din Slack-medlems-ID"
+        },
+        "title": "Klargjør og test organisasjonseid Slack-app",
+        "validation": {
+          "botTokenRequired": "Bot User OAuth Token er påkrevd.",
+          "signingSecretRequired": "Signing Secret er påkrevd.",
+          "slackUserIdRequired": "Slack-medlems-ID er påkrevd."
+        }
+      },
       "title": "Slack"
     },
     "teamsNotifications": {

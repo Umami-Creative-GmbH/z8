@@ -5,6 +5,11 @@
       "carryoverDaysExpiring": "Hai {count} giorni riportati. Scadono il {date}.",
       "carryoverFrom": "Riporto dal {year}",
       "daysRemaining": "Giorni rimanenti",
+      "earningYearExpired": "Dal {year}: scaduto il {date}",
+      "earningYearExpiring": "{count, plural, one {Dal {year}: # giorno rimanente, disponibile fino al {date}} other {Dal {year}: # giorni rimanenti, disponibili fino al {date}}}",
+      "earningYearOutstanding": "{count, plural, one {Dal {year}: # giorno rimanente, conservato mentre il datore di lavoro esamina le regole sui congedi} other {Dal {year}: # giorni rimanenti, conservati mentre il datore di lavoro esamina le regole sui congedi}}",
+      "earningYearProtected": "{count, plural, one {Dal {year}: # giorno rimanente, senza data di scadenza definita} other {Dal {year}: # giorni rimanenti, senza data di scadenza definita}}",
+      "earningYearUnderReview": "{count, plural, one {Dal {year}: # giorno rimanente, conservato mentre il datore di lavoro esamina una richiesta decisa oltre la scadenza} other {Dal {year}: # giorni rimanenti, conservati mentre il datore di lavoro esamina una richiesta decisa oltre la scadenza}}",
       "outOfTotalDays": "su un totale di {totalDays} giorni",
       "pending": "In attesa",
       "title": "Saldo ferie {year}",
@@ -176,6 +181,18 @@
       "startTime": "Ora di inizio",
       "submitRequest": "Invia richiesta",
       "title": "Richiedi assenza"
+    },
+    "leaveNotices": {
+      "acknowledge": "Conferma presa visione",
+      "acknowledged": "Presa visione confermata il {date}",
+      "acknowledgedToast": "Presa visione dell'avviso confermata",
+      "acknowledgeFailed": "Impossibile confermare la presa visione dell'avviso",
+      "alreadyAcknowledged": "La presa visione di questo avviso è già stata confermata.",
+      "deadline": "Da fruire entro il {deadline}",
+      "delivered": "Consegnato il {date}",
+      "description": "Il tuo datore di lavoro ti ha chiesto di usufruire di questi giorni prima che scadano. Confermare la presa visione dell'avviso è facoltativo.",
+      "showText": "Mostra l'avviso",
+      "title": "Avvisi relativi alle ferie residue"
     },
     "period": {
       "am": "AM",

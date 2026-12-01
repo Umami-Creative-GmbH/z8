@@ -389,6 +389,7 @@
       "violations": "Naruszenia zasad zgodności",
       "violationType": {
         "breakRequired": "Brak wymaganej przerwy",
+        "companyWeeklyLimit": "Przekroczono tygodniowy limit firmy",
         "jarbschgBreak": "Brak przerwy młodocianego (JArbSchG)",
         "jarbschgDailyMax": "Przekroczono dobowy limit dla młodocianego (JArbSchG)",
         "jarbschgDaysPerWeek": "Więcej niż pięć dni roboczych w tygodniu dla młodocianego (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Przekroczono tygodniowy limit dla młodocianego (JArbSchG)",
         "maxDaily": "Przekroczono maksymalną dzienną liczbę godzin",
         "maxUninterrupted": "Przekroczono maksymalny czas nieprzerwanej pracy",
-        "maxWeekly": "Przekroczono maksymalną tygodniową liczbę godzin",
         "overtimeDaily": "Przekroczono dzienny limit nadgodzin",
         "overtimeMonthly": "Przekroczono miesięczny limit nadgodzin",
         "overtimeWeekly": "Przekroczono tygodniowy limit nadgodzin",
         "restPeriod": "Zbyt krótki okres odpoczynku"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Posiadacz rachunku",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Dodaj dziecko",
+        "after": "Po",
+        "before": "Przed",
+        "child": "Dziecko",
+        "correctTitle": "Popraw dane dziecka",
+        "dateOfBirth": "Data urodzenia",
+        "externalContractor": "Obecnie zewnętrzny wykonawca, który nie ma zarejestrowanych dzieci: ten wniosek można tylko odrzucić",
+        "female": "Kobieta",
+        "firstName": "Imię",
+        "gender": "Płeć",
+        "lastName": "Nazwisko",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Mężczyzna",
+        "other": "Inna",
+        "reason": "Powód podany przez pracownika",
+        "removed": "To dziecko zostało usunięte po złożeniu wniosku: można go tylko odrzucić",
+        "removeTitle": "Usuń dziecko"
+      },
+      "current": "Aktualne",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Numer pracodawcy",
+        "externalContractor": "Obecnie zewnętrzny wykonawca, który nie ma ubezpieczenia zdrowotnego: ten wniosek można tylko odrzucić",
+        "kind": "Ubezpieczenie",
+        "none": "Brak zarejestrowanego ubezpieczenia zdrowotnego",
+        "private": "Prywatne",
+        "statutory": "Ustawowe",
+        "title": "Zmiana ubezpieczenia zdrowotnego"
+      },
+      "homeAddress": {
+        "additionalLine": "Dodatkowa linia",
+        "city": "Miasto",
+        "country": "Kraj",
+        "none": "Brak zarejestrowanego adresu zamieszkania",
+        "postalCode": "Kod pocztowy",
+        "street": "Ulica i numer domu",
+        "title": "Zmiana adresu zamieszkania"
+      },
+      "iban": "IBAN",
+      "none": "Brak zarejestrowanego rachunku bankowego",
+      "note": "Notatka pracownika",
+      "requested": "Wnioskowane",
+      "subtitle": "Od {validFrom}",
+      "title": "Zmiana rachunku bankowego",
+      "validFrom": "Ważne od"
     },
     "reasonRequired": "Powód jest wymagany",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Wnioski o nieobecność",
       "compliance_exception": "Wyjątki od zasad zgodności",
       "period_submission": "Zgłoszenia okresów",
+      "personal_details_change_request": "Dane osobowe",
       "time_entry": "Korekty czasu pracy",
       "travel_expense_claim": "Koszty podróży",
       "travel_expense_report": "Raporty wydatków"
@@ -646,6 +697,7 @@
       "absenceEntry": "Wniosek o nieobecność",
       "complianceException": "Wyjątek od zasad zgodności",
       "periodSubmission": "Przesłanie okresu",
+      "personalDetailsChangeRequest": "Wniosek o zmianę danych osobowych",
       "timeEntry": "Rejestracja czasu pracy",
       "travelExpenseClaim": "Wniosek o zwrot kosztów podróży",
       "travelExpenseReport": "Raport wydatków"

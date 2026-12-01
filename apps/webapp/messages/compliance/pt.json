@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Revisar exceções de conformidade",
         "reviewPolicyViolations": "Revisar violações de políticas",
         "statutoryDomain": {
+          "arbzg_working_time": "Média de horas trabalhadas: {count} em aberto",
+          "maternity_protection": "Proteção à maternidade: {count} em aberto",
           "minijob": "Minijob: {count} em aberto",
           "on_call": "Sobreaviso: {count} em aberto",
           "short_term": "Curto prazo: {count} em aberto",
+          "sunday_holiday_rest": "Descanso aos domingos e feriados: {count} em aberto",
           "working_student": "Estudantes trabalhadores: {count} em aberto",
           "youth_apprentice": "Jovens e aprendizes: {count} em aberto"
         }

@@ -96,6 +96,16 @@
         "untitledReceipt": "Ricevuta senza titolo",
         "untitledTrip": "Viaggio senza titolo"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Richiesta di modifica del conto bancario",
+        "childAddTitle": "Richiesta di aggiunta di un figlio",
+        "childCorrectTitle": "Richiesta di correzione dei dati di un figlio",
+        "childRemoveTitle": "Richiesta di rimozione di un figlio",
+        "childSubtitle": "Figli",
+        "healthInsuranceTitle": "Richiesta di modifica dell'assicurazione sanitaria",
+        "homeAddressTitle": "Richiesta di modifica dell'indirizzo di residenza",
+        "subtitle": "Dal {date}"
+      },
       "timeCorrection": {
         "subtitle": "Correzione per una registrazione oraria",
         "title": "Richiesta di correzione oraria"
@@ -108,6 +118,7 @@
       "complianceException": "Impossibile caricare le deroghe di conformità.",
       "earlierClaim": "Impossibile caricare le richieste precedenti.",
       "expenseReport": "Impossibile caricare le note spese.",
+      "personalDetails": "Impossibile caricare le richieste di dati personali.",
       "timeCorrection": "Impossibile caricare le richieste di correzione oraria.",
       "title": "Impossibile caricare alcune richieste."
     },
@@ -117,7 +128,8 @@
       "expired": "Scaduto",
       "inReview": "In revisione",
       "rejected": "Respinto",
-      "returned": "Restituito"
+      "returned": "Restituito",
+      "withdrawn": "Ritirata"
     },
     "summary": {
       "ariaLabel": "Riepilogo richieste",
@@ -132,6 +144,7 @@
       "complianceException": "Deroga di conformità",
       "earlierClaim": "Richiesta precedente",
       "expenseReport": "Nota spese",
+      "personalDetails": "Dati personali",
       "timeCorrection": "Correzione orario"
     },
     "unavailableTitle": "Richieste non disponibili"

@@ -96,6 +96,16 @@
         "untitledReceipt": "Kvittering uten tittel",
         "untitledTrip": "Reise uten tittel"
       },
+      "personalDetails": {
+        "bankAccountTitle": "Forespørsel om endring av bankkonto",
+        "childAddTitle": "Forespørsel om å legge til barn",
+        "childCorrectTitle": "Forespørsel om korrigering av barn",
+        "childRemoveTitle": "Forespørsel om å fjerne et barn",
+        "childSubtitle": "Barn",
+        "healthInsuranceTitle": "Forespørsel om endring av helseforsikring",
+        "homeAddressTitle": "Forespørsel om endring av bostedsadresse",
+        "subtitle": "Fra {date}"
+      },
       "timeCorrection": {
         "subtitle": "Korrigering av en tidsregistrering",
         "title": "Forespørsel om tidskorrigering"
@@ -108,6 +118,7 @@
       "complianceException": "Kunne ikke laste inn samsvarsunntak.",
       "earlierClaim": "Kunne ikke laste inn tidligere krav.",
       "expenseReport": "Kunne ikke laste inn utgiftsrapporter.",
+      "personalDetails": "Kunne ikke laste inn forespørsler om personopplysninger.",
       "timeCorrection": "Kunne ikke laste inn forespørsler om tidskorrigering.",
       "title": "Kunne ikke laste inn enkelte forespørsler."
     },
@@ -117,7 +128,8 @@
       "expired": "Utløpt",
       "inReview": "Til vurdering",
       "rejected": "Avvist",
-      "returned": "Returnert"
+      "returned": "Returnert",
+      "withdrawn": "Trukket tilbake"
     },
     "summary": {
       "ariaLabel": "Forespørselssammendrag",
@@ -132,6 +144,7 @@
       "complianceException": "Samsvarsunntak",
       "earlierClaim": "Tidligere krav",
       "expenseReport": "Utgiftsrapport",
+      "personalDetails": "Personopplysninger",
       "timeCorrection": "Tidskorrigering"
     },
     "unavailableTitle": "Forespørsler utilgjengelig"

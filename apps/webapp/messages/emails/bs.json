@@ -214,6 +214,19 @@
       "twoFactorEnabled": "Sigurnosno upozorenje: Dvofaktorska autentifikacija omogućena",
       "verifyEmail": "Potvrdite svoju email adresu"
     },
+    "vacationLeaveNotice": {
+      "action": "Zatražite godišnji odmor u Z8",
+      "contact": "Ako vas nešto spriječi da iskoristite ove dane na vrijeme, obratite se organizaciji {organization} prije isteka roka.",
+      "correction": "Ova obavijest ispravlja prethodnu obavijest u kojoj je kao rok naveden {previousDeadline}. Taj datum je bio netačan; rok je {deadline}.",
+      "daysValue": "{days, plural, one {# dan} other {# dana}}",
+      "deadline": "Iskoristiti do",
+      "greeting": "Pozdrav {name},",
+      "leaveYear": "Godina godišnjeg odmora",
+      "outstandingDays": "Preostali dani",
+      "request": "{days, plural, one {Još uvijek imate # dan godišnjeg odmora iz godine odmora {year}. {organization} vas moli da zatražite i iskoristite {days, plural, one {ovaj dan} other {ove dane}} do {deadline}.} other {Još uvijek imate # dana godišnjeg odmora iz godine odmora {year}. {organization} vas moli da zatražite i iskoristite {days, plural, one {ovaj dan} other {ove dane}} do {deadline}.}}",
+      "subject": "Molimo iskoristite svoj preostali godišnji odmor iz {year}.",
+      "warning": "Godišnji odmor iz godine odmora {year} koji ne iskoristite do kraja {deadline} može propasti."
+    },
     "variables": {
       "noReason": "Razlog nije naveden",
       "noTime": "-",

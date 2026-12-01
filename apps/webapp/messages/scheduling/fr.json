@@ -75,17 +75,17 @@
       "open": "Quart ouvert",
       "publish": {
         "failed": "Échec de la publication des quarts",
-        "published": "{count} quart(s) publié(s)",
-        "statutoryBlocked": "Certains créneaux enfreignent les limites de la protection des mineurs au travail (JArbSchG). Modifiez les créneaux ou confirmez une dérogation sectorielle légale avant de publier."
+        "limitsBlocked": "Certains créneaux dépassent une limite légale ou sont en conflit avec une restriction de travail. Modifiez ou réattribuez les créneaux avant de publier ; certaines limites légales autorisent une exception sectorielle reconnue.",
+        "published": "{count} quart(s) publié(s)"
       },
       "retry": "Réessayer",
       "shiftList": "Liste des quarts",
       "shiftUpdate": {
         "failed": "Échec de la mise à jour du quart",
+        "limitsBlocked": "Cette modification apportée à un créneau publié enfreint une limite légale ou entre en conflit avec une restriction de travail au-delà de ce qui a déjà été publié. Modifiez le créneau ou attribuez-le à quelqu'un d'autre. Lorsqu'une limite autorise une exception sectorielle, planifiez-la sous forme de créneau brouillon, acceptez l'exception, puis publiez-la.",
         "overlapDescription": "Ce quart chevauche {count} autre(s) quart(s)",
         "overlapWarning": "Quart enregistré avec avertissement de chevauchement",
         "skillOverrideReasonRequired": "L'employé ne dispose pas d'une compétence requise ce jour-là. Ouvrez le quart de travail pour indiquer un motif.",
-        "statutoryBlocked": "Cette modification apportée à un créneau publié enfreint les limites de protection des mineurs (JArbSchG) au-delà de ce qui avait déjà été publié. Modifiez le créneau afin qu'il n'enfreigne aucune limite à nouveau ou de manière supplémentaire. Une dérogation sectorielle ne peut être confirmée que pour un créneau enregistré : pour planifier avec une dérogation, ajoutez le créneau sous forme de brouillon, confirmez la dérogation, puis publiez-le.",
         "updated": "Quart mis à jour"
       },
       "supportFailed": "Impossible d'actualiser les modèles ou les informations de conformité. Vérifiez à nouveau avant de publier.",
@@ -146,6 +146,7 @@
       "confirmReject": "Confirmer le refus",
       "description": "Approuver ou refuser les demandes de reprise et d'échange en attente",
       "empty": "Aucune demande en attente",
+      "limitsBlocked": "L'approbation de cette demande enfreindrait une limite légale ou entrerait en conflit avec une restriction de travail pour l'employé reprenant le créneau. Rejetez la demande ou demandez à quelqu'un d'autre de prendre le créneau.",
       "loadFailed": "Échec du chargement des demandes",
       "loading": "Chargement des demandes…",
       "notes": "Notes : {notes}",
@@ -158,7 +159,6 @@
       "rejectFailed": "Échec du refus de la demande",
       "rejectReason": "Motif du refus (facultatif)",
       "shiftWhen": "{date}, {start}–{end}",
-      "statutoryBlocked": "L'approbation de cette demande enfreindrait les limites de protection des mineurs (JArbSchG) pour l'employé reprenant le créneau. Refusez la demande ou demandez à quelqu'un d'autre de reprendre le créneau.",
       "swapSummary": "{requester} souhaite céder ce quart à {target}",
       "swapWithoutTarget": "{requester} souhaite céder ce quart, mais n'a pas désigné de collègue",
       "title": "Demandes de quart",
@@ -226,10 +226,13 @@
       },
       "domain": {
         "apprenticeship": "Dispense pour apprenti (BBiG)",
+        "arbzgWorkingTime": "Temps de travail moyen (§ 3 ArbZG)",
         "minijob": "Limite de Minijob",
         "onCall": "Travail sur appel (§ 12 TzBfG)",
         "shortTerm": "Limite d'emploi de courte durée",
+        "sundayHolidayRest": "Repos le dimanche et les jours fériés (§ 11 ArbZG)",
         "workingStudent": "Limite pour étudiant salarié",
+        "workRestriction": "Restriction de travail",
         "youthProtection": "Protection des mineurs au travail (JArbSchG)"
       },
       "findings": {
@@ -282,6 +285,9 @@
       },
       "onCall": {
         "nearBand": "Travail sur appel : semaine à {used}, approche de la limite de la plage d'appel de {limit}",
+        "outsideFrame": "Astreinte : {duration} hors plage horaire. L'employé peut refuser cet appel ; l'effectuer nécessite son accord volontaire (§ 12 al. 3 TzBfG)",
+        "outsideFrameAgreed": "Astreinte : {duration} hors plage horaire. L'accord volontaire de l'employé est enregistré (§ 12 al. 3 TzBfG)",
+        "outsideFrameDraft": "Astreinte : S'il est appelé comme prévu, l'employé peut refuser ce créneau : {duration} hors plage horaire. L'effectuer nécessiterait son accord volontaire (§ 12 al. 3 TzBfG)",
         "overBand": "Travail sur appel : semaine à {used}, supérieure à la plage d'appel de {limit}",
         "shortCall": "Travail sur appel : l'appel de {duration} est inférieur au minimum de {minimum}",
         "shortNotice": "{days, plural, one {Travail sur appel : # jour complet de préavis, {required} requis (§ 12 al. 3 TzBfG)} other {Travail sur appel : # jours complets de préavis, {required} requis (§ 12 al. 3 TzBfG)}}",
@@ -292,7 +298,23 @@
         "calendarDaysExceeded": "Limite de 3 mois pour emploi de courte durée dépassée : {used} sur {limit} jours calendaires cette année",
         "calendarDaysRemaining": "Emploi de courte durée (limite de 3 mois) : {remaining} sur {limit} jours calendaires restants cette année",
         "daysExceeded": "Limite de jours pour emploi de courte durée dépassée : {used} sur {limit} jours ouvrés cette année",
-        "daysRemaining": "Emploi de courte durée : {remaining} sur {limit} jours ouvrés restants cette année"
+        "daysRemaining": "Emploi de courte durée : {remaining} sur {limit} jours ouvrés restants cette année",
+        "weeksExceeded": "Limite de travail agricole de courte durée dépassée : {used} sur {limit} jours calendaires",
+        "weeksRemaining": "Emploi agricole de courte durée : {remaining} sur {limit} jours calendaires restants"
+      },
+      "sundayRest": {
+        "annualAtRisk": "Dimanches chômés {year} : {worked} sur {workable} dimanches travaillables sont travaillés ou planifiés",
+        "annualUnreachable": "Dimanches chômés {year} : {worked} dimanches travaillés ou planifiés, au maximum {workable} permettent d'atteindre le minimum annuel de dimanches chômés ({reference})",
+        "holidayReplacementMissing": "Jour férié du {date} travaillé : aucun jour ouvré libre du lundi au samedi ne reste comme jour de repos compensateur ({reference})",
+        "holidayReplacementRestMissing": "Jour férié du {date} travaillé : aucun jour de repos compensateur avec {hours} heures de repos ininterrompu directement avant ou après n'est disponible ({reference})",
+        "holidayReplacementRestUnplanned": "Jour férié du {date} travaillé : aucun jour de repos compensateur avec {hours} heures de repos ininterrompu directement avant ou après n'est encore planifié",
+        "holidayReplacementUnplanned": "Jour férié du {date} travaillé : aucun jour de repos compensateur n'est encore planifié",
+        "provisional": "{text} (provisoire : aucun planning à partir du {date})",
+        "replacementProvisional": "{text} (provisoire : repose sur des jours sans planning, le premier le {date})",
+        "sundayReplacementMissing": "Dimanche {date} travaillé : aucun jour libre du lundi au samedi ne reste comme jour de repos compensateur ({reference})",
+        "sundayReplacementRestMissing": "Dimanche {date} travaillé : aucun jour de repos compensateur avec {hours} heures de repos ininterrompu directement avant ou après n'est disponible ({reference})",
+        "sundayReplacementRestUnplanned": "Dimanche {date} travaillé : aucun jour de repos compensateur avec {hours} heures de repos ininterrompu directement avant ou après n'est encore planifié",
+        "sundayReplacementUnplanned": "Dimanche {date} travaillé : aucun jour de repos compensateur n'est encore planifié"
       },
       "warning": "{area} : limite légale à risque",
       "warningApproaching": "{area} : approche de la limite légale",
@@ -301,6 +323,10 @@
       "workingStudent": {
         "ceiling": "Étudiant salarié : {used} sur {limit} semaines à plus de 20 h sur 12 mois",
         "lectureWeek": "Étudiant salarié > 20 h en semaine de cours : {hours} h de travail en journée en semaine (limite {limit} h)"
+      },
+      "workRestriction": {
+        "generic": "Conflit avec une restriction de travail",
+        "limit": "Conflit avec une restriction de travail : {limit}"
       }
     },
     "templates": {

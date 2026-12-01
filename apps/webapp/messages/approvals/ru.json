@@ -389,6 +389,7 @@
       "violations": "Нарушения нормативных требований",
       "violationType": {
         "breakRequired": "Отсутствует обязательный перерыв",
+        "companyWeeklyLimit": "Превышен недельный лимит компании",
         "jarbschgBreak": "Отсутствует перерыв для несовершеннолетнего (JArbSchG)",
         "jarbschgDailyMax": "Превышен дневной максимум для несовершеннолетнего (JArbSchG)",
         "jarbschgDaysPerWeek": "Более пяти рабочих дней в неделю для несовершеннолетнего (JArbSchG)",
@@ -403,12 +404,61 @@
         "jarbschgWeeklyMax": "Превышен недельный максимум для несовершеннолетнего (JArbSchG)",
         "maxDaily": "Превышен максимум дневных часов",
         "maxUninterrupted": "Превышен максимум непрерывной работы",
-        "maxWeekly": "Превышен максимум недельных часов",
         "overtimeDaily": "Превышен дневной порог переработок",
         "overtimeMonthly": "Превышен месячный порог переработок",
         "overtimeWeekly": "Превышен недельный порог переработок",
         "restPeriod": "Слишком короткий период отдыха"
       }
+    },
+    "personalDetailsChange": {
+      "accountHolder": "Владелец счета",
+      "bic": "BIC",
+      "child": {
+        "addTitle": "Добавить ребенка",
+        "after": "После",
+        "before": "До",
+        "child": "Ребенок",
+        "correctTitle": "Изменить данные ребенка",
+        "dateOfBirth": "Дата рождения",
+        "externalContractor": "В настоящее время является внешним подрядчиком без зарегистрированных детей в системе: этот запрос можно только отклонить",
+        "female": "Женский",
+        "firstName": "Имя",
+        "gender": "Пол",
+        "lastName": "Фамилия",
+        "line": "{name} · {dateOfBirth}",
+        "male": "Мужской",
+        "other": "Другой",
+        "reason": "Причина сотрудника",
+        "removed": "Этот ребенок был удален после подачи запроса: его можно только отклонить",
+        "removeTitle": "Удалить ребенка"
+      },
+      "current": "Текущее",
+      "detail": "{current} → {requested}",
+      "healthInsurance": {
+        "betriebsnummer": "Номер работодателя",
+        "externalContractor": "В настоящее время является внешним подрядчиком без медицинской страховки: этот запрос можно только отклонить",
+        "kind": "Страхование",
+        "none": "Нет данных о медицинской страховке",
+        "private": "Частная",
+        "statutory": "Государственная",
+        "title": "Изменение медицинской страховки"
+      },
+      "homeAddress": {
+        "additionalLine": "Дополнительная строка",
+        "city": "Город",
+        "country": "Страна",
+        "none": "Нет данных о домашнем адресе",
+        "postalCode": "Почтовый индекс",
+        "street": "Улица и номер дома",
+        "title": "Изменение домашнего адреса"
+      },
+      "iban": "IBAN",
+      "none": "Нет данных о банковском счете",
+      "note": "Примечание сотрудника",
+      "requested": "Запрошенное",
+      "subtitle": "С {validFrom}",
+      "title": "Изменение банковского счета",
+      "validFrom": "Действует с"
     },
     "reasonRequired": "Укажите причину",
     "receiptExceptions": {
@@ -535,6 +585,7 @@
       "absence_entry": "Запросы на отсутствие",
       "compliance_exception": "Исключения комплаенса",
       "period_submission": "Отправки за период",
+      "personal_details_change_request": "Личные данные",
       "time_entry": "Корректировки времени",
       "travel_expense_claim": "Командировочные расходы",
       "travel_expense_report": "Отчеты о расходах"
@@ -646,6 +697,7 @@
       "absenceEntry": "Запрос на отсутствие",
       "complianceException": "Исключение комплаенса",
       "periodSubmission": "Отправка за период",
+      "personalDetailsChangeRequest": "Запрос на изменение личных данных",
       "timeEntry": "Запись времени",
       "travelExpenseClaim": "Авансовый отчет",
       "travelExpenseReport": "Отчет о расходах"

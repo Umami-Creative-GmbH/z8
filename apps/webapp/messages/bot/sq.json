@@ -192,6 +192,7 @@
       },
       "help": {
         "footer": "Ju gjithashtu mund të merrni kërkesa miratimi dhe përmbledhje ditore drejtpërdrejt në {platform}.",
+        "manageLinks": "Menaxhoni lidhjet tuaja të bisedës dhe preferencat e njoftimeve në Z8 te Cilësimet → Njoftimet.",
         "title": "Komandat e Z8 Bot"
       },
       "language": {
@@ -264,7 +265,9 @@
       "linkAlreadyLinkedDiscord": "Kjo llogari Discord është tashmë e lidhur me një llogari Z8 në këtë organizatë.",
       "linkAlreadyLinkedSlack": "Kjo llogari Slack është tashmë e lidhur me një llogari Z8 në këtë hapësirë pune.",
       "linkExpired": "Ky kod lidhjeje ka skaduar. Ju lutemi gjeneroni një të ri nga cilësimet tuaja në Z8.",
+      "linkIneligible": "Llogaria juaj Z8 nuk kualifikohet për t'u lidhur në këtë organizatë. Ju lutemi kontaktoni administratorin tuaj.",
       "linkInvalid": "Kod i pavlefshëm lidhjeje. Ju lutemi kontrolloni kodin tuaj dhe provoni përsëri.",
+      "linkRateLimited": "Shumë përpjekje për lidhje. Ju lutemi prisni disa minuta dhe gjeneroni një kod të ri te Cilësimet → Njoftimet.",
       "linkSuccess": "Llogaria juaj e Telegram-it u lidh me Z8! Shkruani /help për të parë komandat e disponueshme.",
       "linkSuccessDiscord": "Llogaria juaj e Discord është lidhur me Z8! Tani mund të përdorni komandat me vizë të pjerrët si `/clockedin` dhe `/pending`.",
       "linkSuccessSlack": "Llogaria juaj e Slack është lidhur me Z8! Përdorni `/z8 help` për të parë komandat e disponueshme.",
@@ -279,8 +282,10 @@
       "notLinkedSlack": "Llogaria juaj e Slack nuk është e lidhur me Z8. Shkoni te Parametrat > Integrimet > Slack në panelin tuaj të Z8 për të gjeneruar një kod lidhjeje, pastaj përdorni: /z8 link YOUR_CODE",
       "notLinkedSlackDm": "Llogaria juaj e Slack nuk është e lidhur me Z8. Shkoni te Parametrat > Integrimet > Slack në panelin tuaj të Z8 për të gjeneruar një kod lidhjeje, pastaj dërgoni: link YOUR_CODE",
       "notLinkedTeams": "Nuk munda të gjej llogarinë tuaj në Z8. Sigurohuni që emaili juaj i Teams të përputhet me emailin e llogarisë tuaj në Z8.",
+      "notLinkedTeamsLinkCode": "Llogaria juaj Microsoft Teams nuk është lidhur ende me Z8. Hapni Cilësimet → Njoftimet në Z8 për të gjeneruar një kod lidhjeje, pastaj dërgoni 'link <CODE>' këtu.",
       "noUser": "Nuk mund të identifikohet llogaria juaj e përdoruesit.",
       "replyUndelivered": "Komanda juaj u përpunua, por përgjigjja e saj nuk mund të shfaqej. Kontrolloni statusin tuaj përpara se ta përsëritni.",
+      "retiringTeamsNotice": "Ky aplikacion i vjetëruar Z8 Teams po tërhiqet nga përdorimi. Kartat ekzistuese të miratimit mbeten të veprueshme këtu, ndërsa komandat dhe njoftimet e reja përdorin aplikacionin aktiv Z8 Teams të organizatës suaj.",
       "setupBody": "Organizata juaj duhet të lidhet me Z8. Klikoni më poshtë për të filluar procesin e konfigurimit.",
       "setupButton": "Përfundo konfigurimin",
       "setupNote": "Vetëm administratorët e organizatës mund ta përfundojnë këtë konfigurim.",

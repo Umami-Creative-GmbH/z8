@@ -75,9 +75,12 @@
         "reviewComplianceExceptions": "Проверить комплаенс-исключения",
         "reviewPolicyViolations": "Проверить нарушения политик",
         "statutoryDomain": {
+          "arbzg_working_time": "Средняя продолжительность рабочего времени: открыто: {count}",
+          "maternity_protection": "Охрана материнства: открыто: {count}",
           "minijob": "Minijob: {count} открыто",
           "on_call": "Дежурство: {count} открыто",
           "short_term": "Краткосрочная занятость: {count} открыто",
+          "sunday_holiday_rest": "Отдых в воскресные и праздничные дни: открыто: {count}",
           "working_student": "Работающие студенты: {count} открыто",
           "youth_apprentice": "Несовершеннолетние и стажеры: {count} открыто"
         }

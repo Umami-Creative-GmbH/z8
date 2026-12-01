@@ -223,7 +223,7 @@
       "greeting": "Hello {name},",
       "leaveYear": "Leave year",
       "outstandingDays": "Outstanding days",
-      "request": "You still have {days, plural, one {# day} other {# days}} of vacation from leave year {year}. {organization} asks you to request and take {days, plural, one {this day} other {these days}} by {deadline}.",
+      "request": "{days, plural, one {You still have # day of vacation from leave year {year}. {organization} asks you to request and take {days, plural, one {this day} other {these days}} by {deadline}.} other {You still have # days of vacation from leave year {year}. {organization} asks you to request and take {days, plural, one {this day} other {these days}} by {deadline}.}}",
       "subject": "Please take your outstanding vacation from {year}",
       "warning": "Vacation from leave year {year} that you have not taken by the end of {deadline} can lapse."
     },
