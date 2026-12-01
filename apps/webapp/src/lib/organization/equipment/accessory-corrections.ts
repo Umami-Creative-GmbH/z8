@@ -11,16 +11,13 @@ import {
 	equipmentCorrection,
 	equipmentHandover,
 } from "@/db/schema/equipment";
-import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import type { EquipmentActor } from "./access";
 import type { EquipmentChange, EquipmentOutcome } from "./contracts";
 import { accessorySnapshotKey } from "./accessory-handovers";
-import { effectiveHandover } from "./corrections";
+import { earlier, effectiveHandover } from "./corrections";
 import { accessorySettlementColumns, settle } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
-
-const earlier = (a: string, b: string) =>
-	Temporal.PlainDate.compare(parsePlainDate(a), parsePlainDate(b)) < 0;
 
 /**
  * Corrects accessories received on their own (#2171): after their item, or against their
