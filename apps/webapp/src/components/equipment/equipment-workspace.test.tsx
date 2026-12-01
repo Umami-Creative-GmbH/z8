@@ -23,6 +23,7 @@ import {
 
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
+	assignment: vi.fn(async () => ({ success: false, code: "AuthorizationError" })),
 	refresh: vi.fn(),
 	replace: vi.fn(),
 	push: vi.fn(),
@@ -30,6 +31,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
+	getEquipmentAssignment: api.assignment,
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({
@@ -535,10 +537,23 @@ describe("Issuing equipment", () => {
 		expect(api.change.mock.calls[0][0]).not.toHaveProperty("itemId");
 	});
 
-	it("offers the new handout's PDF right after a single issue (#2168)", async () => {
+	it("offers the new handout's PDF right after a single issue, whatever the overview filters (#2168)", async () => {
 		api.change.mockResolvedValue({
 			success: true,
 			data: { ok: true, id: ids.assignment, revision: 1 },
+		});
+		api.assignment.mockResolvedValue({
+			success: true,
+			data: {
+				...view,
+				assignments: [
+					{
+						...heldAssignment,
+						handoutId: "21680000-0000-4000-8000-000000000021",
+						handoutLanguage: "de",
+					},
+				],
+			},
 		});
 		const user = userEvent.setup();
 		const { rerender } = overview(view);
@@ -550,27 +565,18 @@ describe("Issuing equipment", () => {
 
 		expect(await screen.findByRole("dialog", { name: "Equipment issued" })).toBeTruthy();
 		expect(api.refresh).toHaveBeenCalled();
-		// The refreshed read brings the new assignment and its handout.
+		// A filtered overview (here: someone else's equipment) never lists the new assignment.
 		rerender(
 			<EquipmentOverview
-				data={{
-					...view,
-					availableItems: [],
-					assignments: [
-						{
-							...heldAssignment,
-							handoutId: "21680000-0000-4000-8000-000000000021",
-							handoutLanguage: "de",
-						},
-					],
-				}}
-				query={query}
+				data={{ ...view, availableItems: [], assignments: [] }}
+				query={{ ...query, holderId: ids.robin }}
 			/>,
 		);
 		const issued = within(screen.getByRole("dialog", { name: "Equipment issued" }));
-		expect(issued.getByRole("radio", { name: "Deutsch" }).getAttribute("aria-checked")).toBe(
-			"true",
-		);
+		expect(
+			(await issued.findByRole("radio", { name: "Deutsch" })).getAttribute("aria-checked"),
+		).toBe("true");
+		expect(api.assignment).toHaveBeenCalledWith(ids.assignment);
 		expect(issued.getByRole("button", { name: "Create PDF" })).toBeTruthy();
 		await user.click(issued.getByRole("button", { name: "Done" }));
 		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());

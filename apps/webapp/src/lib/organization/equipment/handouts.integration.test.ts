@@ -401,21 +401,103 @@ it("refuses a name the PDF fonts cannot draw, naming the character", async () =>
 	});
 });
 
-it("backfills one handout per assignment that existed before handouts, from its original issue", async () => {
-	const { items } = await register(["LAP-01"]);
-	const issued = await issue(items[0] as string);
-	// An assignment from before this feature: no handout at all.
+/** Assignments from before this feature: no handout and no recorded handout line. */
+async function forgetHandouts() {
 	await pool.query(
-		"update equipment_assignment set handout_id=null where organization_id='t2168i-org'",
+		"update equipment_assignment set handout_id=null, handout_line=null where organization_id='t2168i-org'",
 	);
 	await pool.query("delete from equipment_handout where organization_id='t2168i-org'");
-	expect((await assignment(issued.id)).handoutId).toBeNull();
-
+}
+/** Applies migration 0381 twice: a replay creates nothing more. */
+async function backfill() {
 	const migration = readFileSync(join(process.cwd(), "drizzle/0381_equipment_handout.sql"), "utf8");
-	// Applying it twice shows a replay creates nothing more.
 	for (let run = 0; run < 2; run++)
 		for (const statement of migration.split("--> statement-breakpoint"))
 			await pool.query(statement);
+}
+
+it("reprints what was handed over after the type is renamed and the item is corrected", async () => {
+	const { items, laptopTypeId } = await register(["LAP-01"]);
+	const handoutId = await handoutOf((await issue(items[0] as string)).id);
+	const {
+		rows: [type],
+	} = await pool.query("select revision from equipment_type where id=$1", [laptopTypeId]);
+	await setup({
+		kind: "update_type",
+		id: laptopTypeId,
+		expectedRevision: type.revision,
+		name: "Workstation",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	// An identifier and serial number correction (#2167) changes the item itself.
+	await pool.query(
+		"update equipment_item set identifier='LAP-99', serial_number='SN-NEW' where id=$1",
+		[items[0]],
+	);
+
+	const { text } = await printed(handoutId);
+	for (const shown of ["Notebook Größe M", "LAP-01", "SN-LAP-01"]) expect(text).toContain(shown);
+	for (const hidden of ["Workstation", "LAP-99", "SN-NEW"]) expect(text).not.toContain(hidden);
+});
+
+it("prints the registered address under the display name when no legal name is set", async () => {
+	await pool.query(
+		"update organization_profile set legal_company_name='' where organization_id='t2168i-org'",
+	);
+	try {
+		const { items } = await register(["LAP-01"]);
+		const { text } = await printed(await handoutOf((await issue(items[0] as string)).id));
+		for (const shown of ["Müller", "Hauptstraße 5", "10115 Berlin", "DE"])
+			expect(text).toContain(shown);
+		expect(text).not.toContain("Bäckerei");
+	} finally {
+		await pool.query(
+			"update organization_profile set legal_company_name='Bäckerei Müller GmbH' where organization_id='t2168i-org'",
+		);
+	}
+});
+
+it("backfills a line's original terms from its earliest correction, even when the clock recorded them out of order", async () => {
+	const { items } = await register(["LAP-01"]);
+	const issued = await issue(items[0] as string);
+	const correct = (expectedRevision: number, explicitDeadline: string) =>
+		change({
+			kind: "correct_issue",
+			assignmentId: issued.id,
+			expectedRevision,
+			reason: "Return date agreed again",
+			quantity: 1,
+			actualDate: "2026-11-02",
+			condition: "good",
+			notes: "",
+			returnRequired: true,
+			explicitDeadline,
+			employmentPeriodId: null,
+		});
+	const first = await correct(issued.revision, "2027-04-30");
+	await correct(first.revision, "2027-05-31");
+	// Clock skew: the later correction carries the earlier timestamp.
+	await pool.query(
+		"update equipment_correction set recorded_at = recorded_at - expected_revision * interval '1 hour' where organization_id='t2168i-org'",
+	);
+	await forgetHandouts();
+
+	await backfill();
+
+	const { text } = await printed(await handoutOf(issued.id));
+	expect(text).toContain("Mar 31, 2027");
+	for (const later of ["Apr 30, 2027", "May 31, 2027"]) expect(text).not.toContain(later);
+	expect(text).toContain("corrected later, see Z8");
+});
+
+it("backfills one handout per assignment that existed before handouts, from its original issue", async () => {
+	const { items } = await register(["LAP-01"]);
+	const issued = await issue(items[0] as string);
+	await forgetHandouts();
+	expect((await assignment(issued.id)).handoutId).toBeNull();
+
+	await backfill();
 
 	const handoutId = await handoutOf(issued.id);
 	const { text } = await printed(handoutId);

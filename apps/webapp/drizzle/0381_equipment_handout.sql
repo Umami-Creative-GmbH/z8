@@ -76,3 +76,52 @@ UPDATE "equipment_assignment" a
 SET "handout_id" = p."handout_id"
 FROM "pending" p
 WHERE a."id" = p."assignment_id" AND EXISTS (SELECT 1 FROM "created" c WHERE c."id" = p."handout_id");
+--> statement-breakpoint
+-- What each line handed over, as issued (`EquipmentHandoutLine`): the handout PDF prints this, so a later
+-- type rename, item correction, issue correction or departure-derived deadline never rewrites a signed receipt.
+ALTER TABLE "equipment_assignment" ADD COLUMN IF NOT EXISTS "handout_line" jsonb;
+--> statement-breakpoint
+-- Existing assignments: type name, identifier and serial number as they are now (their earlier values were
+-- never recorded); the return terms from the earliest issue correction's `before`, ordered by the assignment
+-- revision it amended rather than by its clock time, else the current terms. A departure-derived deadline
+-- counts only when its departure or deactivation already existed when the issue was recorded: one that
+-- arrived later was never part of the handout.
+WITH "original" AS (
+	SELECT
+		a."id",
+		a."organization_id",
+		t."name" AS "type_name",
+		i."identifier",
+		i."serial_number",
+		c."before",
+		CASE WHEN c."before" IS NULL THEN a."return_required" ELSE (c."before"->>'returnRequired')::boolean END AS "return_required",
+		CASE WHEN c."before" IS NULL THEN a."explicit_deadline"::text ELSE c."before"->>'explicitDeadline' END AS "explicit_deadline",
+		coalesce(c."before"->>'departureDeadline', a."departure_deadline"::text) AS "departure_deadline",
+		(
+			EXISTS (SELECT 1 FROM "employee_departure" d WHERE d."organization_id" = a."organization_id" AND d."id" = a."departure_id" AND d."created_at" <= h."recorded_at")
+			OR EXISTS (SELECT 1 FROM "employee_deactivation" x WHERE x."organization_id" = a."organization_id" AND x."id" = a."deactivation_id" AND x."deactivated_at" <= h."recorded_at")
+		) AS "ending_at_issue"
+	FROM "equipment_assignment" a
+	JOIN "equipment_type" t ON t."id" = a."type_id" AND t."organization_id" = a."organization_id"
+	LEFT JOIN "equipment_item" i ON i."id" = a."item_id" AND i."organization_id" = a."organization_id"
+	LEFT JOIN "equipment_handover" h ON h."organization_id" = a."organization_id" AND h."assignment_id" = a."id" AND h."kind" = 'issue'
+	LEFT JOIN LATERAL (
+		SELECT k."before" FROM "equipment_correction" k
+		WHERE k."organization_id" = a."organization_id" AND k."assignment_id" = a."id" AND k."handover_id" = h."id"
+			AND k."before" ? 'returnRequired'
+		ORDER BY k."expected_revision", k."recorded_at", k."id"
+		LIMIT 1
+	) c ON true
+	WHERE a."handout_line" IS NULL
+)
+UPDATE "equipment_assignment" a
+SET "handout_line" = jsonb_build_object(
+	'typeName', o."type_name",
+	'identifier', o."identifier",
+	'serialNumber', o."serial_number",
+	'returnRequired', o."return_required",
+	'explicitDeadline', CASE WHEN o."return_required" THEN o."explicit_deadline" END,
+	'departureDeadline', CASE WHEN o."return_required" AND o."ending_at_issue" THEN o."departure_deadline" END
+)
+FROM "original" o
+WHERE a."id" = o."id" AND a."organization_id" = o."organization_id";

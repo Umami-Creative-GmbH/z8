@@ -834,6 +834,14 @@ async function performHandover(
 			.values({
 				organizationId: actor.organizationId,
 				handoutId: handout.id,
+				handoutLine: {
+					typeName: type.name,
+					identifier: item?.identifier ?? null,
+					serialNumber: item?.serialNumber ?? null,
+					returnRequired: change.returnRequired,
+					explicitDeadline: change.explicitDeadline ?? null,
+					departureDeadline: change.returnRequired ? (ending?.deadline ?? null) : null,
+				},
 				itemId: item?.id ?? null,
 				typeId,
 				quantity,

@@ -5,11 +5,11 @@ import { organization, user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import {
 	equipmentAssignment,
-	equipmentCorrection,
 	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
 	equipmentType,
+	type EquipmentHandoutLine,
 } from "@/db/schema/equipment";
 import { organizationProfile } from "@/db/schema/organization-profile";
 import { buildAuthUserName } from "@/lib/auth/derived-user-name";
@@ -45,26 +45,6 @@ const refused = () =>
 
 /** The short document reference printed on a handout and in its file name. */
 const handoutReference = (handoutId: string) => handoutId.slice(0, 8).toUpperCase();
-
-type ReturnTerms = { returnRequired: boolean; explicitDeadline: string | null };
-
-/**
- * The return terms an assignment was issued with: those the first issue
- * correction recorded as its `before`, or the current ones when none changed them.
- */
-function originalReturnTerms(
-	current: ReturnTerms,
-	firstCorrection: Record<string, string | number | boolean | null> | undefined,
-): ReturnTerms {
-	if (!firstCorrection || !("returnRequired" in firstCorrection)) return current;
-	return {
-		returnRequired: firstCorrection.returnRequired === true,
-		explicitDeadline:
-			typeof firstCorrection.explicitDeadline === "string"
-				? firstCorrection.explicitDeadline
-				: null,
-	};
-}
 
 /**
  * One handout as its PDF shows it (#2168, spec #2165): the organization's legal
@@ -154,26 +134,6 @@ export async function readEquipmentHandout(
 				),
 			);
 		const issueOf = new Map(issues.map((issue) => [issue.assignmentId, issue]));
-		const corrections = await tx
-			.select({
-				handoverId: equipmentCorrection.handoverId,
-				before: equipmentCorrection.before,
-			})
-			.from(equipmentCorrection)
-			.where(
-				and(
-					eq(equipmentCorrection.organizationId, actor.organizationId),
-					inArray(equipmentCorrection.assignmentId, assignmentIds),
-				),
-			)
-			.orderBy(asc(equipmentCorrection.recordedAt), asc(equipmentCorrection.id));
-		const firstIssueCorrection = new Map<
-			string,
-			Record<string, string | number | boolean | null>
-		>();
-		for (const correction of corrections)
-			if (correction.handoverId && !firstIssueCorrection.has(correction.handoverId))
-				firstIssueCorrection.set(correction.handoverId, correction.before);
 		const [subject] = await tx
 			.select({
 				personnelNumber: employee.employeeNumber,
@@ -207,16 +167,17 @@ export async function readEquipmentHandout(
 			.from(organization)
 			.leftJoin(organizationProfile, eq(organizationProfile.organizationId, organization.id))
 			.where(eq(organization.id, actor.organizationId));
-		const pdfLines: EquipmentHandoutPdfLine[] = lines.map(({ assignment, ...line }) => {
+		const pdfLines: EquipmentHandoutPdfLine[] = lines.map(({ assignment, ...current }) => {
 			const issue = issueOf.get(assignment.id);
-			const current = {
+			// What was handed over; a row from before the snapshot existed falls back to current values.
+			const line: EquipmentHandoutLine = assignment.handoutLine ?? {
+				typeName: current.typeName,
+				identifier: current.identifier,
+				serialNumber: current.serialNumber,
 				returnRequired: assignment.returnRequired,
 				explicitDeadline: assignment.explicitDeadline,
+				departureDeadline: null,
 			};
-			const original = originalReturnTerms(
-				current,
-				issue ? firstIssueCorrection.get(issue.id) : undefined,
-			);
 			const effective = issue?.effective;
 			const corrected =
 				(!!issue &&
@@ -225,22 +186,23 @@ export async function readEquipmentHandout(
 						effective.actualDate !== issue.actualDate ||
 						effective.condition !== issue.condition ||
 						effective.notes !== issue.notes)) ||
-				original.returnRequired !== current.returnRequired ||
-				original.explicitDeadline !== current.explicitDeadline;
+				line.returnRequired !== assignment.returnRequired ||
+				line.explicitDeadline !== assignment.explicitDeadline;
 			return {
 				typeName: line.typeName,
 				identifier: line.identifier,
 				serialNumber: line.serialNumber,
 				quantity: issue?.quantity ?? assignment.quantity,
 				condition: issue?.condition ?? "unknown",
-				returnRequired: original.returnRequired,
-				returnDeadline: original.returnRequired
-					? effectiveEquipmentDeadline(original.explicitDeadline, assignment.departureDeadline)
+				returnRequired: line.returnRequired,
+				returnDeadline: line.returnRequired
+					? effectiveEquipmentDeadline(line.explicitDeadline, line.departureDeadline)
 					: null,
 				corrected,
 			};
 		});
-		const address = owner?.legalName
+		// The display name stands in for a missing legal name only; the registered address prints regardless.
+		const address = owner
 			? [
 					owner.addressLine1,
 					owner.addressLine2,

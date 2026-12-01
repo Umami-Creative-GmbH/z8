@@ -177,6 +177,21 @@ export const equipmentSetupCommand = pgTable(
 );
 
 /**
+ * One handout line as it was handed over (#2168): the type, identity and return
+ * terms at issue. A later type rename, item correction, issue correction or
+ * departure-derived deadline never rewrites it, so a reprint matches the signed copy.
+ */
+export type EquipmentHandoutLine = {
+	typeName: string;
+	identifier: string | null;
+	serialNumber: string | null;
+	returnRequired: boolean;
+	explicitDeadline: string | null;
+	/** The departure-derived deadline already in force at issue, else null. */
+	departureDeadline: string | null;
+};
+
+/**
  * One physical exchange in which one employee receives equipment on one date
  * (#2168, spec #2165). Each assignment it issued references it. Like its
  * assignments it is personal history: retention deletes it with its last one.
@@ -255,6 +270,8 @@ export const equipmentAssignment = pgTable(
 		revision: integer("revision").notNull().default(1),
 		/** The handout that issued it. Every issue command sets it; migration 0381 backfilled older rows. */
 		handoutId: uuid("handout_id"),
+		/** What this line handed over, as issued; its handout PDF prints this, never current master data. */
+		handoutLine: jsonb("handout_line").$type<EquipmentHandoutLine>(),
 	},
 	(t) => [
 		unique("equipment_assignment_id_org_unique").on(t.id, t.organizationId),

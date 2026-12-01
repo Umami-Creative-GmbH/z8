@@ -1,6 +1,6 @@
 "use client";
 import { useTranslate } from "@tolgee/react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { EQUIPMENT_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
 import {
@@ -13,12 +13,13 @@ import {
 	ActionPanelTitle,
 } from "@/components/ui/action-panel";
 import { Button } from "@/components/ui/button";
-import { changeEquipment } from "@/lib/organization/equipment/actions";
+import { changeEquipment, getEquipmentAssignment } from "@/lib/organization/equipment/actions";
 import type {
 	EquipmentAssignmentView,
 	EquipmentChange,
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
+import type { EquipmentHandoutPdfLanguage } from "@/lib/organization/equipment/handout-contracts";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { useRouter } from "@/navigation";
 import {
@@ -252,21 +253,43 @@ type AssignmentSelection = Exclude<
 	IssuanceSelection | { kind: "issued" }
 >;
 
+type IssuedHandout = { handoutId: string; language: EquipmentHandoutPdfLanguage };
+
 /**
- * After a single issue: the handout PDF for the employee to sign, as soon as the
- * refreshed read shows the new assignment and its handout.
+ * The new assignment's handout. The page's own read may not list it, since
+ * overview filters apply there, so it is read by its assignment, which no
+ * filter narrows. `null` while loading, `false` when it cannot be read.
  */
-function IssuedPanel({
-	data,
-	assignmentId,
-	onDone,
-}: {
-	data: EquipmentView;
-	assignmentId: string;
-	onDone: () => void;
-}) {
+function useIssuedHandout(assignmentId: string): IssuedHandout | null | false {
+	const [handout, setHandout] = useState<IssuedHandout | null | false>(null);
+	useEffect(() => {
+		let current = true;
+		getEquipmentAssignment(assignmentId)
+			.then((result) => {
+				const assignment = result.success
+					? result.data.assignments.find((candidate) => candidate.id === assignmentId)
+					: undefined;
+				if (current)
+					setHandout(
+						assignment?.handoutId
+							? { handoutId: assignment.handoutId, language: assignment.handoutLanguage }
+							: false,
+					);
+			})
+			.catch(() => {
+				if (current) setHandout(false);
+			});
+		return () => {
+			current = false;
+		};
+	}, [assignmentId]);
+	return handout;
+}
+
+/** After a single issue: the new handout's PDF for the employee to sign. */
+function IssuedPanel({ assignmentId, onDone }: { assignmentId: string; onDone: () => void }) {
 	const { t } = useTranslate();
-	const assignment = data.assignments.find((candidate) => candidate.id === assignmentId);
+	const handout = useIssuedHandout(assignmentId);
 	return (
 		<>
 			<ActionPanelHeader>
@@ -278,10 +301,10 @@ function IssuedPanel({
 					)}
 				</ActionPanelDescription>
 			</ActionPanelHeader>
-			{assignment?.handoutId ? (
+			{handout ? (
 				<HandoutPdfPrint
-					handoutId={assignment.handoutId}
-					defaultLanguage={assignment.handoutLanguage}
+					handoutId={handout.handoutId}
+					defaultLanguage={handout.language}
 					onDone={onDone}
 					cancelLabel={t("settings.equipment.handoutPdf.done", "Done")}
 				/>
@@ -289,10 +312,12 @@ function IssuedPanel({
 				<>
 					<ActionPanelBody>
 						<p className="text-sm text-muted-foreground" role="status">
-							{t(
-								"settings.equipment.handoutPdf.loading",
-								"Loading the handout. You can also print it later from the assignment.",
-							)}
+							{handout === null
+								? t("settings.equipment.handoutPdf.loading", "Loading the handout…")
+								: t(
+										"settings.equipment.handoutPdf.later",
+										"The handout PDF can be printed later from the assignment.",
+									)}
 						</p>
 					</ActionPanelBody>
 					<ActionPanelFooter>
@@ -318,7 +343,7 @@ function PanelForm({
 }) {
 	const actions = { submit, pending, onCancel };
 	if (selection.kind === "issued")
-		return <IssuedPanel data={data} assignmentId={selection.assignmentId} onDone={onCancel} />;
+		return <IssuedPanel assignmentId={selection.assignmentId} onDone={onCancel} />;
 	if (selection.kind === "issue" || selection.kind === "historical")
 		return (
 			<IssuancePanelForm data={data} selection={selection} actions={actions} />
