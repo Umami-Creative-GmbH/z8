@@ -59,6 +59,51 @@ export function OwedAccessoriesText({
 	);
 }
 
+/** Each accessory line with how many were handed out and received, and how many are owed. */
+export function AccessoryLines({
+	accessories,
+	label,
+}: {
+	accessories: EquipmentAssignmentView["accessories"];
+	/** Names the list when no heading does, such as on the item page. */
+	label?: string;
+}) {
+	const { t } = useTranslate();
+	const locale = useLocale();
+	const count = (value: number) => value.toLocaleString(locale);
+	if (!accessories.length) return null;
+	return (
+		<ul aria-label={label} className="divide-y rounded-md border text-sm">
+			{accessories.map((line) => (
+				<li
+					key={line.id}
+					className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2"
+				>
+					<span className="min-w-0 break-words font-medium">{line.name}</span>
+					<span className="flex flex-wrap gap-x-3 text-muted-foreground tabular-nums">
+						<span>
+							{t("settings.equipment.accessories.issued", "{count} handed out", {
+								count: count(line.issuedQuantity),
+							})}
+						</span>
+						<span>
+							{t("settings.equipment.accessories.received", "{count} received", {
+								count: count(line.receivedQuantity),
+							})}
+						</span>
+						{line.outstandingQuantity > 0 ? (
+							<span className="font-medium text-foreground">
+								{t("settings.equipment.accessories.owed", "{count} owed", {
+									count: count(line.outstandingQuantity),
+								})}
+							</span>
+						) : null}
+					</span>
+				</li>
+			))}
+		</ul>
+	);
+}
 /** Each accessory handed out with the item, with how many came back and how many are owed. */
 export function AssignmentAccessories({
 	assignment,
@@ -78,35 +123,7 @@ export function AssignmentAccessories({
 			<h3 id={headingId} className="text-sm font-medium">
 				{t("settings.equipment.accessories.handedOut", "Accessories handed out")}
 			</h3>
-			<ul className="divide-y rounded-md border text-sm">
-				{assignment.accessories.map((line) => (
-					<li
-						key={line.id}
-						className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-3 py-2"
-					>
-						<span className="min-w-0 break-words font-medium">{line.name}</span>
-						<span className="flex flex-wrap gap-x-3 text-muted-foreground tabular-nums">
-							<span>
-								{t("settings.equipment.accessories.issued", "{count} handed out", {
-									count: count(line.issuedQuantity),
-								})}
-							</span>
-							<span>
-								{t("settings.equipment.accessories.received", "{count} received", {
-									count: count(line.receivedQuantity),
-								})}
-							</span>
-							{line.outstandingQuantity > 0 ? (
-								<span className="font-medium text-foreground">
-									{t("settings.equipment.accessories.owed", "{count} owed", {
-										count: count(line.outstandingQuantity),
-									})}
-								</span>
-							) : null}
-						</span>
-					</li>
-				))}
-			</ul>
+			<AccessoryLines accessories={assignment.accessories} />
 			{!assignment.returnRequired ? (
 				<p className="text-sm text-muted-foreground">
 					{t(
@@ -220,6 +237,7 @@ export function ReceiveAccessoriesForm({
 						onChange={field.handleChange}
 						disabled={pending}
 						error={firstError(field.state.meta.errors)}
+						returnRequired={assignment.returnRequired}
 					/>
 				)}
 			</form.Field>

@@ -958,11 +958,20 @@ export function ReceiveEquipmentForm({
 						onChange={field.handleChange}
 						disabled={pending}
 						error={firstError(field.state.meta.errors)}
-						help={t(
-							"settings.equipment.accessories.receiptHelp",
-							"Tick what came back with the item. The item is received either way; unticked accessories stay owed by {holder}.",
-							{ holder: assignment.holderName },
-						)}
+						returnRequired={assignment.returnRequired}
+						help={
+							assignment.returnRequired
+								? t(
+										"settings.equipment.accessories.receiptHelp",
+										"Tick what came back with the item. The item is received either way; unticked accessories stay owed by {holder}.",
+										{ holder: assignment.holderName },
+									)
+								: t(
+										"settings.equipment.accessories.receiptKeepHelp",
+										"Issued to keep: tick what came back with the item. Unticked accessories stay with {holder}.",
+										{ holder: assignment.holderName },
+									)
+						}
 					/>
 				)}
 			</form.Field>
@@ -1039,10 +1048,21 @@ function EquipmentChoiceFields({
 										form.setFieldValue("explicitDeadline", "");
 									}
 									// A new choice starts from its own list, unticked; quantity equipment has none.
+									// Back to registration, the still-selected type's defaults apply again.
+									const registering =
+										e.target.value === "new"
+											? data.registrationTypes.find(
+													(type) => type.id === form.getFieldValue("typeId"),
+												)
+											: undefined;
 									form.setFieldValue(
 										"accessories",
 										issueAccessoryDrafts(
-											selected && "accessories" in selected ? selected.accessories : [],
+											registering
+												? registering.accessories
+												: selected && "accessories" in selected
+													? selected.accessories
+													: [],
 										),
 									);
 								}}

@@ -8,7 +8,11 @@ import type {
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
 import { DEFAULT_EQUIPMENT_LIST_QUERY } from "./equipment-list-state";
-import { EquipmentAssignmentDetail, EquipmentOverview } from "./equipment-workspace";
+import {
+	EquipmentAssignmentDetail,
+	EquipmentItemDetail,
+	EquipmentOverview,
+} from "./equipment-workspace";
 import {
 	heldAssignment,
 	ids,
@@ -28,6 +32,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
 	getEquipmentAssignment: api.assignment,
+	updateEquipmentItem: vi.fn(),
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({ refresh: api.refresh, replace: api.replace, push: api.push }),
@@ -176,13 +181,24 @@ describe("Accessory checklist at issue", () => {
 });
 
 describe("Accessory checklist at receipt", () => {
-	it("lists only accessories still to come back and records the ticked ones with the item", async () => {
+	it("lists every accessory with its counts and records the ticked ones with the item", async () => {
 		api.change.mockResolvedValue(recorded);
 		const user = userEvent.setup();
 		overview({ ...view, assignments: [withAccessories] });
 		const panel = await openRowAction(user, "Record receipt");
 		const checklist = within(panel.getByRole("group", { name: "Accessories received" }));
-		expect(checklist.getAllByRole("checkbox")).toHaveLength(1);
+		expect(checklist.getAllByRole("checkbox")).toHaveLength(2);
+		// The charger is already back: shown with its counts, but nothing left to tick.
+		expect(
+			(checklist.getByRole("checkbox", { name: "Charger" }) as HTMLInputElement).disabled,
+		).toBe(true);
+		const lines = checklist.getAllByRole("listitem");
+		expect(lines[0].textContent).toContain("2 handed out");
+		expect(lines[0].textContent).toContain("0 received");
+		expect(lines[0].textContent).toContain("2 owed");
+		expect(lines[1].textContent).toContain("1 handed out");
+		expect(lines[1].textContent).toContain("1 received");
+		expect(lines[1].textContent).not.toContain("owed");
 		expect(
 			(checklist.getByRole("checkbox", { name: "Controller" }) as HTMLInputElement).checked,
 		).toBe(false);
@@ -221,6 +237,75 @@ describe("Accessory checklist at receipt", () => {
 			accessories: [{ accessoryId: controller, quantity: 1 }],
 		});
 	});
+
+	it("words an issued-to-keep receipt without anything owed", async () => {
+		const user = userEvent.setup();
+		const kept = (line: EquipmentAssignmentView["accessories"][number]) => ({
+			...line,
+			outstandingQuantity: 0,
+			receivableQuantity: line.issuedQuantity - line.receivedQuantity,
+		});
+		render(
+			<EquipmentAssignmentDetail
+				data={{
+					...view,
+					assignments: [
+						{
+							...withAccessories,
+							returnRequired: false,
+							outstanding: false,
+							overdue: false,
+							explicitDeadline: null,
+							effectiveDeadline: null,
+							accessories: withAccessories.accessories.map(kept),
+						},
+					],
+				}}
+				back="/equipment"
+			/>,
+		);
+		await user.click(screen.getByRole("button", { name: "Record receipt" }));
+		const panel = within(await screen.findByRole("dialog"));
+		expect(panel.queryByText(/owed/)).toBeNull();
+		expect(panel.queryByText(/outstanding/)).toBeNull();
+		expect(panel.getByText(/Issued to keep/)).toBeTruthy();
+		const checklist = within(panel.getByRole("group", { name: "Accessories received" }));
+		expect(checklist.getAllByRole("listitem")[0].textContent).toContain("2 kept");
+	});
+});
+
+describe("Accessory checklist when registering during issue", () => {
+	it("restores the chosen type's accessories when returning to registration", async () => {
+		const user = userEvent.setup();
+		const consoleType = "21700000-0000-4000-8000-0000000000c1";
+		overview({
+			...withConsole,
+			availableItems: [
+				{ ...withConsole.availableItems[0], accessories: [{ name: "Charger", quantity: 1 }] },
+			],
+			registrationTypes: [
+				{
+					id: consoleType,
+					name: "Console",
+					defaultReturnRequired: true,
+					accessories: [{ name: "Controller", quantity: 2 }],
+				},
+			],
+		});
+		await user.click(screen.getAllByRole("button", { name: "Issue equipment" })[0]);
+		const panel = within(await screen.findByRole("dialog"));
+		const choice = panel.getByLabelText(/^Equipment item/);
+		const checklist = () => within(panel.getByRole("group", { name: "Accessories handed out" }));
+		await user.selectOptions(choice, "new");
+		await user.selectOptions(panel.getByLabelText(/^Equipment type/), consoleType);
+		expect(checklist().getByRole("checkbox", { name: "Controller" })).toBeTruthy();
+		await user.selectOptions(choice, ids.laptop);
+		expect(checklist().getByRole("checkbox", { name: "Charger" })).toBeTruthy();
+		await user.selectOptions(choice, "new");
+		expect((panel.getByLabelText(/^Equipment type/) as HTMLSelectElement).value).toBe(consoleType);
+		expect(checklist().getByRole("checkbox", { name: "Controller" })).toBeTruthy();
+		expect(checklist().queryByRole("checkbox", { name: "Charger" })).toBeNull();
+	});
 });
 
 describe("Owed accessories on the assignment page", () => {
@@ -243,5 +328,74 @@ describe("Owed accessories on the assignment page", () => {
 		expect(chargerLine.textContent).not.toContain("owed");
 		expect(screen.getByRole("button", { name: "Receive accessories" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
+	});
+});
+
+describe("Accessory status and the item page", () => {
+	it("labels a returned item with an overdue accessory as overdue, not received", () => {
+		render(
+			<EquipmentAssignmentDetail
+				data={{ ...view, assignments: [{ ...owingOnly, overdue: true }] }}
+				back="/equipment"
+			/>,
+		);
+		expect(screen.getAllByText("Overdue").length).toBeGreaterThan(0);
+		expect(screen.queryByText("Physically received")).toBeNull();
+	});
+
+	it("lists each earlier assignment's accessories with their counts, also once all are back", () => {
+		const earlier = (
+			id: string,
+			holderName: string,
+			accessories: EquipmentAssignmentView["accessories"],
+		) => ({
+			...owingOnly,
+			id,
+			holderName,
+			itemId: ids.laptop,
+			identifier: "L-01",
+			outstanding: accessories.some((line) => line.outstandingQuantity > 0),
+			overdue: false,
+			canReceiveAccessories: false,
+			accessories,
+		});
+		render(
+			<EquipmentItemDetail
+				item={{
+					id: ids.laptop,
+					typeId: ids.laptopType,
+					typeName: "Laptop",
+					identifier: "L-01",
+					serialNumber: null,
+					accessories: [],
+					status: "available",
+					inCustody: false,
+					archived: false,
+					typeArchived: false,
+					typeFixed: true,
+					revision: 4,
+					canClear: false,
+					canMarkUnavailable: false,
+					canRetire: false,
+					history: [],
+				}}
+				data={{
+					...view,
+					assignments: [
+						earlier("21700000-0000-4000-8000-0000000000e1", "Robin Former", owingOnly.accessories),
+						earlier("21700000-0000-4000-8000-0000000000e2", "Sam Earlier", [
+							{ ...withAccessories.accessories[1] },
+						]),
+					],
+				}}
+			/>,
+		);
+		const region = within(screen.getByRole("region", { name: "Earlier assignments" }));
+		const robin = within(region.getByRole("list", { name: "Accessories with Robin Former" }));
+		expect(robin.getAllByRole("listitem")[0].textContent).toContain("Controller");
+		expect(robin.getAllByRole("listitem")[0].textContent).toContain("1 owed");
+		const sam = within(region.getByRole("list", { name: "Accessories with Sam Earlier" }));
+		expect(sam.getByRole("listitem").textContent).toContain("Charger");
+		expect(sam.getByRole("listitem").textContent).toContain("1 received");
 	});
 });

@@ -27,7 +27,7 @@ import type {
 } from "@/lib/organization/equipment/contracts";
 import { Link, useRouter } from "@/navigation";
 import { EquipmentAccessoryList, EquipmentItemAccessoriesPanel } from "./equipment-accessories";
-import { AssignmentAccessories, OwedAccessoriesText } from "./equipment-assignment-accessories";
+import { AccessoryLines, AssignmentAccessories, OwedAccessoriesText } from "./equipment-assignment-accessories";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
 import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
@@ -258,6 +258,18 @@ function EarlierAssignments({
 								</span>
 								<AssignmentStatusBadge assignment={assignment} />
 							</Link>
+							{assignment.accessories.length ? (
+								<div className="px-6 pb-4">
+									<AccessoryLines
+										accessories={assignment.accessories}
+										label={t(
+											"settings.equipment.item.accessoriesWith",
+											"Accessories with {holder}",
+											{ holder: assignment.holderName },
+										)}
+									/>
+								</div>
+							) : null}
 						</li>
 					))}
 				</ul>

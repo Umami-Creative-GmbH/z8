@@ -17,6 +17,8 @@ export interface AccessoryDraft {
 	maximum: number;
 	checked: boolean;
 	quantity: string;
+	/** Receipt checklists only: the line as settled so far, shown beside it. */
+	counts?: { issued: number; received: number; outstanding: number };
 }
 
 /** An item's accessory list as an unticked handout checklist. */
@@ -30,19 +32,25 @@ export function issueAccessoryDrafts(list: readonly EquipmentAccessory[]): Acces
 	}));
 }
 
-/** An assignment's receivable accessories as an unticked receipt checklist. */
+/**
+ * An assignment's accessories as an unticked receipt checklist: every line with its
+ * handed-out, received and owed counts; a line with nothing left to receive cannot be ticked.
+ */
 export function receiptAccessoryDrafts(
 	assignment: Pick<EquipmentAssignmentView, "accessories">,
 ): AccessoryDraft[] {
-	return assignment.accessories
-		.filter((line) => line.receivableQuantity > 0)
-		.map((line) => ({
-			key: line.id,
-			name: line.name,
-			maximum: line.receivableQuantity,
-			checked: false,
-			quantity: String(line.receivableQuantity),
-		}));
+	return assignment.accessories.map((line) => ({
+		key: line.id,
+		name: line.name,
+		maximum: line.receivableQuantity,
+		checked: false,
+		quantity: String(line.receivableQuantity),
+		counts: {
+			issued: line.issuedQuantity,
+			received: line.receivedQuantity,
+			outstanding: line.outstandingQuantity,
+		},
+	}));
 }
 
 export function accessoryChecklistError(
@@ -121,6 +129,7 @@ export function AccessoryChecklist({
 								type="checkbox"
 								name={`accessories.${index}.checked`}
 								checked={draft.checked}
+								disabled={disabled || draft.maximum < 1}
 								onChange={(event) => update(index, { checked: event.target.checked })}
 							/>
 							<span className="min-w-0 break-words">{draft.name}</span>
@@ -136,7 +145,7 @@ export function AccessoryChecklist({
 								aria-invalid={draft.checked && !!error ? true : undefined}
 								className="h-8 w-16 tabular-nums"
 								value={draft.quantity}
-								disabled={disabled || !draft.checked}
+								disabled={disabled || !draft.checked || draft.maximum < 1}
 								onChange={(event) => update(index, { quantity: event.target.value })}
 							/>
 							<span className="tabular-nums">{limitLabel(draft)}</span>
@@ -179,8 +188,15 @@ export function IssueAccessoryChecklist(props: {
 	);
 }
 
-/** The receipt checklist, shared by the item receipt and the later accessory receipt. */
-export function ReceiptAccessoryChecklist(props: {
+/**
+ * The receipt checklist, shared by the item receipt and the later accessory receipt.
+ * Its wording follows the assignment's return terms: issued to keep owes nothing.
+ */
+export function ReceiptAccessoryChecklist({
+	returnRequired,
+	...props
+}: {
+	returnRequired: boolean;
 	drafts: readonly AccessoryDraft[];
 	onChange: (drafts: AccessoryDraft[]) => void;
 	disabled: boolean;
@@ -189,14 +205,35 @@ export function ReceiptAccessoryChecklist(props: {
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
+	const count = (value: number) => value.toLocaleString(locale);
 	return (
 		<AccessoryChecklist
 			legend={t("settings.equipment.accessories.receivedLegend", "Accessories received")}
-			limitLabel={(draft) =>
-				t("settings.equipment.accessories.receivable", "of {count} outstanding", {
-					count: draft.maximum.toLocaleString(locale),
-				})
-			}
+			limitLabel={(draft) => {
+				const counts = draft.counts;
+				if (!counts) return "";
+				const parts = [
+					t("settings.equipment.accessories.issued", "{count} handed out", {
+						count: count(counts.issued),
+					}),
+					t("settings.equipment.accessories.received", "{count} received", {
+						count: count(counts.received),
+					}),
+				];
+				if (!returnRequired && counts.issued > counts.received)
+					parts.push(
+						t("settings.equipment.accessories.kept", "{count} kept", {
+							count: count(counts.issued - counts.received),
+						}),
+					);
+				if (returnRequired && counts.outstanding > 0)
+					parts.push(
+						t("settings.equipment.accessories.owed", "{count} owed", {
+							count: count(counts.outstanding),
+						}),
+					);
+				return parts.join(" · ");
+			}}
 			{...props}
 		/>
 	);
