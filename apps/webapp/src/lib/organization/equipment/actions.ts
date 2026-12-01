@@ -11,6 +11,7 @@ import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { resolveEmployeeOrganizationAccess } from "@/lib/employee-lifecycle/access";
 import { getTranslate } from "@/tolgee/server";
+import { loadNamespaces, TolgeeBase } from "@/tolgee/shared";
 import { withEquipmentAdministration } from "./access";
 import {
 	equipmentFiltersSchema,
@@ -22,6 +23,9 @@ import {
 	readEquipmentItem,
 } from "./custody";
 import { equipmentActor, surfaceAuthorization } from "./equipment-actor";
+import { type EquipmentHandoutPdfLanguage, equipmentHandoutPrintSchema } from "./handout-contracts";
+import { equipmentHandoutPdfDefaultText, equipmentHandoutPdfText } from "./handout-pdf-text";
+import { readEquipmentHandout, renderEquipmentHandout } from "./handouts";
 import { correctEquipmentItem } from "./item-correction";
 import { equipmentLabelPrintSchema } from "./label-contracts";
 import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
@@ -320,6 +324,49 @@ export async function printEquipmentLabels(input: unknown) {
 					origin: getDefaultAppBaseUrl(),
 					title: t("settings.equipment.labels.pdfTitle", "Equipment labels"),
 				}),
+			);
+			if (printed instanceof ValidationError) return yield* Effect.fail(printed);
+			return printed;
+		}),
+	);
+}
+
+/** The handout PDF's wording in `language`: the catalog's translation, else the static default. */
+async function handoutPdfText(language: EquipmentHandoutPdfLanguage) {
+	try {
+		const staticData = await loadNamespaces(language, ["settings/generic"]);
+		const tolgee = TolgeeBase().init({ language, staticData });
+		await tolgee.run();
+		return equipmentHandoutPdfText(language, (key, fallback) =>
+			tolgee.t({ key, defaultValue: fallback }),
+		);
+	} catch {
+		return equipmentHandoutPdfDefaultText(language);
+	}
+}
+
+/**
+ * One equipment handout as a printable receipt PDF (#2168), in German or English.
+ * Refused as `AuthorizationError` unless the reader is an owner or admin, an
+ * officer whose scope covers every retained line, or the handout's employee, and
+ * while equipment tracking is off.
+ */
+export async function printEquipmentHandout(input: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const parsed = equipmentHandoutPrintSchema.safeParse(input);
+			if (!parsed.success)
+				return yield* Effect.fail(new ValidationError({ message: "Invalid handout print request." }));
+			const database = yield* DatabaseService;
+			const handout = yield* database
+				.query("equipment.handout", () =>
+					readEquipmentHandout(database.db, actor, parsed.data.handoutId),
+				)
+				.pipe(Effect.mapError(surfaceAuthorization));
+			const text = yield* Effect.promise(() => handoutPdfText(parsed.data.language));
+			const printed = yield* Effect.promise(() =>
+				renderEquipmentHandout(handout, parsed.data.language, text),
 			);
 			if (printed instanceof ValidationError) return yield* Effect.fail(printed);
 			return printed;

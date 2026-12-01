@@ -21,6 +21,7 @@ import type {
 } from "@/lib/organization/equipment/contracts";
 import { CorrectionHistory } from "./equipment-corrections";
 import { EquipmentExceptionTotals } from "./equipment-exceptions";
+import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentHistory } from "./equipment-history";
 import { groupPersonalAssignments } from "./equipment-list";
 import { EquipmentPersonalHeader } from "./equipment-personal-header";
@@ -126,6 +127,13 @@ function PersonalRow({
 					</div>
 				</dl>
 				<EquipmentExceptionTotals assignment={assignment} />
+				{assignment.handoutId ? (
+					<PrintHandoutButton
+						handoutId={assignment.handoutId}
+						defaultLanguage={assignment.handoutLanguage}
+						size="sm"
+					/>
+				) : null}
 				<section
 					aria-label={t(
 						"settings.equipment.custody.history",

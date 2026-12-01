@@ -895,3 +895,92 @@ it("does not reconstruct erased holder exports from a later anonymous custody re
 	expect(own.files).not.toHaveProperty("equipment.json");
 	expect(admin.files).not.toHaveProperty("equipment.json");
 });
+
+it("exports the handout that issued each retained assignment, and no one else's (#2168)", async () => {
+	harness.userId = "t1548-owner";
+	const equipmentActions = await import("@/lib/organization/equipment/actions");
+	const setup = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipmentSetup({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	const change = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipment({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Handout laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	const issued: string[] = [];
+	const itemIds: string[] = [];
+	for (const [identifier, subject] of [
+		["HANDOUT-ADA", 1],
+		["HANDOUT-BOB", 3],
+	] as const) {
+		const item = await setup({ kind: "register_item", typeId: type.id, identifier });
+		itemIds.push(item.id);
+		issued.push(
+			(
+				await change({
+					kind: "issue_individual",
+					itemId: item.id,
+					employeeId: id(subject),
+					expectedRevision: 1,
+					actualDate: "2026-11-04",
+					condition: "good",
+					returnRequired: true,
+				})
+			).id,
+		);
+	}
+	// A later identifier correction (#2167) changes the item, not what was handed over.
+	const corrected = await equipmentActions.updateEquipmentItem({
+		kind: "update_item",
+		requestId: crypto.randomUUID(),
+		itemId: itemIds[0],
+		expectedRevision: 2,
+		typeId: type.id,
+		identifier: "HANDOUT-ADA-2",
+		serialNumber: "",
+	});
+	if (!corrected.success || !corrected.data.ok) throw new Error(JSON.stringify(corrected));
+	harness.userId = "t1548-ada";
+
+	const own = await build("employee");
+
+	const assignment = own.equipment.assignments.find(
+		(a: { id: string }) => a.id === issued[0],
+	);
+	expect(assignment.handout_id).toEqual(expect.any(String));
+	expect(assignment).toMatchObject({
+		identifier: "HANDOUT-ADA-2",
+		handed_over_type: "Handout laptop",
+		handed_over_identifier: "HANDOUT-ADA",
+		handed_over_serial_number: null,
+		handed_over_return_required: true,
+		handed_over_explicit_deadline: null,
+		handed_over_departure_deadline: null,
+	});
+	expect(own.equipment.handouts).toEqual([
+		{
+			id: assignment.handout_id,
+			employment_period_id: null,
+			handout_date: "2026-11-04",
+			line_count: 1,
+			issued_by: "Recorder owner",
+			recorded_at: expect.any(String),
+		},
+	]);
+	expect(own.files["equipment.json"]).not.toContain("HANDOUT-BOB");
+});

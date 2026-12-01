@@ -21,6 +21,35 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 		),
 	};
 	return {
+		handouts: {
+			summary: t(
+				"personalDataExport.readme.fields.equipment.handouts.summary",
+				"The handouts in which you received your retained equipment: one physical exchange on one date. A handout is removed with its last retained assignment.",
+			),
+			fields: {
+				...commonFieldExplanations(t, ["id"]),
+				employment_period_id: t(
+					"personalDataExport.readme.fields.equipment.handouts.employmentPeriodId",
+					"The employment period you received the equipment in, or empty when none was recorded.",
+				),
+				handout_date: t(
+					"personalDataExport.readme.fields.equipment.handouts.handoutDate",
+					"The calendar day of the handout in the organization's timezone, or empty for a historical entry with an unknown date.",
+				),
+				line_count: t(
+					"personalDataExport.readme.fields.equipment.handouts.lineCount",
+					"How many assignments the handout issued; fewer appear when record retention removed some of them.",
+				),
+				issued_by: t(
+					"personalDataExport.readme.fields.equipment.handouts.issuedBy",
+					"The display name of the staff member who issued the equipment, when their organization identity remains available.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.equipment.handouts.recordedAt",
+					"The UTC timestamp at which the handout was recorded, separate from the handout date.",
+				),
+			},
+		},
 		assignments: {
 			summary: t(
 				"personalDataExport.readme.fields.equipment.assignments.summary",
@@ -28,6 +57,10 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 			),
 			fields: {
 				...commonFieldExplanations(t, ["id"]),
+				handout_id: t(
+					"personalDataExport.readme.fields.equipment.handoutId",
+					"The handout that issued this assignment, listed in the handouts part.",
+				),
 				type: t("personalDataExport.readme.fields.equipment.type", "The equipment type's name."),
 				tracking_mode: t(
 					"personalDataExport.readme.fields.equipment.trackingMode",
@@ -136,6 +169,30 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 				reactivated_at: t(
 					"personalDataExport.readme.fields.equipment.reactivatedAt",
 					"When that deactivation was later reactivated, as a UTC instant, or empty; reactivation does not erase old equipment obligations or deadlines.",
+				),
+				handed_over_type: t(
+					"personalDataExport.readme.fields.equipment.handedOverType",
+					"The equipment type's name when it was handed to you, as the handout document shows it; a later renaming does not change it.",
+				),
+				handed_over_identifier: t(
+					"personalDataExport.readme.fields.equipment.handedOverIdentifier",
+					"The item's identifier when it was handed to you; a later correction of the item does not change it. Empty for quantity equipment.",
+				),
+				handed_over_serial_number: t(
+					"personalDataExport.readme.fields.equipment.handedOverSerialNumber",
+					"The item's serial number when it was handed to you, or empty when it had none.",
+				),
+				handed_over_return_required: t(
+					"personalDataExport.readme.fields.equipment.handedOverReturnRequired",
+					"Whether return was required when the equipment was handed to you; a later amendment of the agreement does not change it.",
+				),
+				handed_over_explicit_deadline: t(
+					"personalDataExport.readme.fields.equipment.handedOverExplicitDeadline",
+					"The separately agreed return date when the equipment was handed to you, as a calendar day in the organization's timezone, or empty.",
+				),
+				handed_over_departure_deadline: t(
+					"personalDataExport.readme.fields.equipment.handedOverDepartureDeadline",
+					"The return date derived from a departure or deactivation that was already in force when the equipment was handed to you, or empty. A departure that started later appears in departure_deadline only.",
 				),
 			},
 		},

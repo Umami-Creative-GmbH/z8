@@ -5,6 +5,7 @@ import {
 	check,
 	date,
 	foreignKey,
+	index,
 	integer,
 	jsonb,
 	pgTable,
@@ -193,6 +194,66 @@ export const equipmentSetupCommand = pgTable(
 	(t) => [primaryKey({ columns: [t.organizationId, t.requestId] })],
 );
 
+/**
+ * One handout line as it was handed over (#2168): the type, identity and return
+ * terms at issue. A later type rename, item correction, issue correction or
+ * departure-derived deadline never rewrites it, so a reprint matches the signed copy.
+ */
+export type EquipmentHandoutLine = {
+	typeName: string;
+	identifier: string | null;
+	serialNumber: string | null;
+	returnRequired: boolean;
+	explicitDeadline: string | null;
+	/** The departure-derived deadline already in force at issue, else null. */
+	departureDeadline: string | null;
+};
+
+/**
+ * One physical exchange in which one employee receives equipment on one date
+ * (#2168, spec #2165). Each assignment it issued references it. Like its
+ * assignments it is personal history: retention deletes it with its last one.
+ */
+export const equipmentHandout = pgTable(
+	"equipment_handout",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		employeeId: uuid("employee_id"),
+		employmentPeriodId: uuid("employment_period_id"),
+		/** Organization-local calendar date; null only for a historical entry with an unknown date. */
+		handoutDate: date("handout_date"),
+		issuedBy: text("issued_by").references(() => user.id, {
+			onDelete: "set null",
+		}),
+		createdAt: timestamp("created_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+		/** How many lines it issued, so its PDF can say when retention removed some. */
+		lineCount: integer("line_count").notNull().default(1),
+	},
+	(t) => [
+		unique("equipment_handout_id_org_unique").on(t.id, t.organizationId),
+		check("equipment_handout_line_count_positive", sql`${t.lineCount} > 0`),
+		foreignKey({
+			name: "equipment_handout_employee_org_fk",
+			columns: [t.employeeId, t.organizationId],
+			foreignColumns: [employee.id, employee.organizationId],
+		}).onDelete("cascade"),
+		foreignKey({
+			name: "equipment_handout_period_org_employee_fk",
+			columns: [t.employmentPeriodId, t.organizationId, t.employeeId],
+			foreignColumns: [
+				employeeEmploymentPeriod.id,
+				employeeEmploymentPeriod.organizationId,
+				employeeEmploymentPeriod.employeeId,
+			],
+		}).onDelete("cascade"),
+	],
+);
+
 /** An agreement is personal history; it is never the source of item availability. */
 export const equipmentAssignment = pgTable(
 	"equipment_assignment",
@@ -225,9 +286,19 @@ export const equipmentAssignment = pgTable(
 			.defaultNow(),
 		caseHeld: boolean("case_held").notNull().default(false),
 		revision: integer("revision").notNull().default(1),
+		/** The handout that issued it. Every issue command sets it; migration 0381 backfilled older rows. */
+		handoutId: uuid("handout_id"),
+		/** What this line handed over, as issued; its handout PDF prints this, never current master data. */
+		handoutLine: jsonb("handout_line").$type<EquipmentHandoutLine>(),
 	},
 	(t) => [
 		unique("equipment_assignment_id_org_unique").on(t.id, t.organizationId),
+		foreignKey({
+			name: "equipment_assignment_handout_org_fk",
+			columns: [t.handoutId, t.organizationId],
+			foreignColumns: [equipmentHandout.id, equipmentHandout.organizationId],
+		}),
+		index("equipment_assignment_handout_idx").on(t.organizationId, t.handoutId),
 		foreignKey({
 			name: "equipment_assignment_deactivation_org_employee_fk",
 			columns: [t.deactivationId, t.organizationId, t.employeeId],

@@ -6,6 +6,7 @@ import {
 	registerKioskFob,
 	resolveActiveKioskFob,
 } from "@/lib/time-tracking/kiosk/fob-store";
+import { pdfPageTexts } from "@/lib/organization/equipment/label-pdf.test.fixture";
 import { resolveEmployeeOrganizationAccess } from "./access";
 import { createDepartureCommands } from "./commands";
 import { previewEmployeeDeparture } from "./queries";
@@ -138,6 +139,29 @@ async function equipment(employeeId: string) {
 	if (!result.success) throw new Error(JSON.stringify(result));
 	return result.data.assignments;
 }
+it("reprints a handout with the return deadline it was issued with after offboarding starts (#2168)", async () => {
+	const target = await fixture.seedEmployee();
+	const before = await issue(target.employeeId);
+	// Late enough that no other test in this organization crosses it.
+	await schedule(target.employeeId, "2026-12-15");
+	const during = await issue(target.employeeId);
+	const handoutText = async (assignmentId: string) => {
+		const assignment = (await equipment(target.employeeId)).find((a) => a.id === assignmentId);
+		if (!assignment?.handoutId) throw new Error(`No handout for ${assignmentId}`);
+		const result = await actions.printEquipmentHandout({
+			handoutId: assignment.handoutId,
+			language: "en",
+		});
+		if (!result.success) throw new Error(JSON.stringify(result));
+		return (await pdfPageTexts(Buffer.from(result.data.pdf, "base64"))).join("");
+	};
+
+	// Signed without a deadline, the departure's later deadline never appears on a reprint.
+	expect(await handoutText(before.id)).not.toContain("Dec 15, 2026");
+	// Issued during the departure, the departure-derived deadline was part of the handout.
+	expect(await handoutText(during.id)).toContain("Dec 15, 2026");
+});
+
 it("previews current required returns, recomputes on schedule, and preserves explicit dates and receipts when moving or cancelling", async () => {
 	const target = await fixture.seedEmployee();
 	const early = await issue(target.employeeId, "2026-10-23");

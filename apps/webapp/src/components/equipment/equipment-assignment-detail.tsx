@@ -25,6 +25,7 @@ import type {
 import { conditionLabel } from "./equipment-copy";
 import { CorrectionHistory, CorrectionMenu } from "./equipment-corrections";
 import { EquipmentExceptionTotals } from "./equipment-exceptions";
+import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { EquipmentHistory } from "./equipment-history";
 import {
@@ -362,6 +363,12 @@ export function EquipmentAssignmentDetail({
 								})
 							}
 						/>
+						{assignment.handoutId ? (
+							<PrintHandoutButton
+								handoutId={assignment.handoutId}
+								defaultLanguage={assignment.handoutLanguage}
+							/>
+						) : null}
 					</AssignmentActions>
 					<Card className="gap-4">
 						<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">

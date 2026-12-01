@@ -12,6 +12,7 @@ import {
 	equipmentCaseHoldEvent,
 	equipmentCorrection,
 	equipmentException,
+	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
 	equipmentType,
@@ -188,6 +189,21 @@ export const equipmentCollector: PersonalDataCollector = {
 					.leftJoin(user, actorJoin(equipmentCorrection.actorId))
 					.where(and(subject, eq(equipmentCorrection.organizationId, organizationId)))
 					.orderBy(asc(equipmentCorrection.recordedAt), asc(equipmentCorrection.id));
+				// Only handouts that issued one of the subject's retained assignments.
+				const handouts = await tx
+					.selectDistinct({ record: equipmentHandout, actor })
+					.from(equipmentHandout)
+					.innerJoin(
+						equipmentAssignment,
+						and(
+							eq(equipmentAssignment.handoutId, equipmentHandout.id),
+							eq(equipmentAssignment.organizationId, equipmentHandout.organizationId),
+							subject,
+						),
+					)
+					.leftJoin(user, actorJoin(equipmentHandout.issuedBy))
+					.where(eq(equipmentHandout.organizationId, organizationId))
+					.orderBy(asc(equipmentHandout.createdAt), asc(equipmentHandout.id));
 				const holds = await tx
 					.select({ record: equipmentCaseHoldEvent, actor })
 					.from(equipmentCaseHoldEvent)
@@ -218,9 +234,29 @@ export const equipmentCollector: PersonalDataCollector = {
 							})),
 						),
 						tablePart(
+							"handouts",
+							[
+								"id",
+								"employment_period_id",
+								"handout_date",
+								"line_count",
+								"issued_by",
+								"recorded_at",
+							],
+							handouts.map(({ record: r, actor }) => ({
+								id: r.id,
+								employment_period_id: r.employmentPeriodId,
+								handout_date: r.handoutDate,
+								line_count: r.lineCount,
+								issued_by: by(actor),
+								recorded_at: instantText(r.createdAt),
+							})),
+						),
+						tablePart(
 							"assignments",
 							[
 								"id",
+								"handout_id",
 								"type",
 								"tracking_mode",
 								"identifier",
@@ -249,9 +285,16 @@ export const equipmentCollector: PersonalDataCollector = {
 								"deactivated_at",
 								"deactivation_timezone",
 								"reactivated_at",
+								"handed_over_type",
+								"handed_over_identifier",
+								"handed_over_serial_number",
+								"handed_over_return_required",
+								"handed_over_explicit_deadline",
+								"handed_over_departure_deadline",
 							],
 							assignments.map(({ assignment: a, type, item, period, departure, ending }) => ({
 								id: a.id,
+								handout_id: a.handoutId,
 								type: type.name,
 								tracking_mode: type.mode,
 								identifier: item?.identifier ?? null,
@@ -283,6 +326,13 @@ export const equipmentCollector: PersonalDataCollector = {
 								deactivated_at: instantText(ending?.at),
 								deactivation_timezone: ending?.timezone ?? null,
 								reactivated_at: instantText(ending?.reactivatedAt),
+								// What the handout line handed over, as recorded at issue (#2168).
+								handed_over_type: a.handoutLine?.typeName ?? null,
+								handed_over_identifier: a.handoutLine?.identifier ?? null,
+								handed_over_serial_number: a.handoutLine?.serialNumber ?? null,
+								handed_over_return_required: a.handoutLine?.returnRequired ?? null,
+								handed_over_explicit_deadline: a.handoutLine?.explicitDeadline ?? null,
+								handed_over_departure_deadline: a.handoutLine?.departureDeadline ?? null,
 							})),
 						),
 						tablePart(

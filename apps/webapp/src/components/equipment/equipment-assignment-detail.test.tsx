@@ -104,6 +104,20 @@ describe("Assignment page", () => {
 		}
 		expect(screen.getByText(/As of .*Europe\/Berlin/)).toBeTruthy();
 	});
+	it("offers the handout PDF of the handout that issued the assignment (#2168)", () => {
+		const { rerender } = detail({
+			...heldAssignment,
+			handoutId: "21680000-0000-4000-8000-000000000021",
+		});
+		expect(screen.getByRole("button", { name: "Print handout PDF" })).toBeTruthy();
+		rerender(
+			<EquipmentAssignmentDetail
+				data={{ ...view, assignments: [heldAssignment] }}
+				back="/equipment"
+			/>,
+		);
+		expect(screen.queryByRole("button", { name: "Print handout PDF" })).toBeNull();
+	});
 	it("heads the page with the item and its status, and leads back to the list it came from", () => {
 		detail(
 			{ ...heldAssignment, serialNumber: "C02XK1" },

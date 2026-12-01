@@ -23,6 +23,7 @@ import {
 
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
+	assignment: vi.fn(async () => ({ success: false, code: "AuthorizationError" })),
 	refresh: vi.fn(),
 	replace: vi.fn(),
 	push: vi.fn(),
@@ -30,6 +31,7 @@ const api = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
+	getEquipmentAssignment: api.assignment,
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({
@@ -426,7 +428,9 @@ describe("Issuing equipment", () => {
 		);
 		expect(api.toast.success).toHaveBeenCalledWith("Handover recorded.");
 		expect(api.refresh).toHaveBeenCalled();
-		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+		// The issue form gives way to the new handout's PDF offer (#2168).
+		expect(await screen.findByRole("dialog", { name: "Equipment issued" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Record issuance" })).toBeNull();
 	});
 
 	it("requires an actual handover date, snapshots the selected type default, and retries the same handover identity", async () => {
@@ -531,6 +535,51 @@ describe("Issuing equipment", () => {
 			returnRequired: true,
 		});
 		expect(api.change.mock.calls[0][0]).not.toHaveProperty("itemId");
+	});
+
+	it("offers the new handout's PDF right after a single issue, whatever the overview filters (#2168)", async () => {
+		api.change.mockResolvedValue({
+			success: true,
+			data: { ok: true, id: ids.assignment, revision: 1 },
+		});
+		api.assignment.mockResolvedValue({
+			success: true,
+			data: {
+				...view,
+				assignments: [
+					{
+						...heldAssignment,
+						handoutId: "21680000-0000-4000-8000-000000000021",
+						handoutLanguage: "de",
+					},
+				],
+			},
+		});
+		const user = userEvent.setup();
+		const { rerender } = overview(view);
+		const panel = await openPanel(user, "Issue equipment");
+		await user.selectOptions(panel.getByLabelText(/^Equipment item/), ids.laptop);
+		await pickEmployee(user, panel, /^Current employee/, /Alex Current/);
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-04");
+		await user.click(panel.getByRole("button", { name: "Record issuance" }));
+
+		expect(await screen.findByRole("dialog", { name: "Equipment issued" })).toBeTruthy();
+		expect(api.refresh).toHaveBeenCalled();
+		// A filtered overview (here: someone else's equipment) never lists the new assignment.
+		rerender(
+			<EquipmentOverview
+				data={{ ...view, availableItems: [], assignments: [] }}
+				query={{ ...query, holderId: ids.robin }}
+			/>,
+		);
+		const issued = within(screen.getByRole("dialog", { name: "Equipment issued" }));
+		expect(
+			(await issued.findByRole("radio", { name: "Deutsch" })).getAttribute("aria-checked"),
+		).toBe("true");
+		expect(api.assignment).toHaveBeenCalledWith(ids.assignment);
+		expect(issued.getByRole("button", { name: "Create PDF" })).toBeTruthy();
+		await user.click(issued.getByRole("button", { name: "Done" }));
+		await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 	});
 
 	it("keeps individual issuance usable after correcting an invalid quantity by selecting an individual item", async () => {

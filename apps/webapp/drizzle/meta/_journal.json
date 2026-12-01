@@ -2670,6 +2670,13 @@
       "breakpoints": true
     },
     {
+      "idx": 381,
+      "version": "7",
+      "when": 1817740800000,
+      "tag": "0381_equipment_handout",
+      "breakpoints": true
+    },
+    {
       "idx": 382,
       "version": "7",
       "when": 1817827200000,
