@@ -170,6 +170,8 @@ export const heldAssignment: EquipmentAssignmentView = {
 	employmentPeriodId: null,
 	departureId: null,
 	deactivationId: null,
+	handoutId: null,
+	handoutLanguage: "en",
 	outstanding: true,
 	overdue: true,
 	held: true,

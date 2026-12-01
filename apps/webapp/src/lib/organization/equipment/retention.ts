@@ -230,6 +230,12 @@ export async function cleanupEquipmentHistory(
 						eq(equipmentAssignment.id, assignment.id),
 					),
 				);
+			// A handout is personal history too: it goes with its last retained line.
+			if (assignment.handoutId)
+				await tx.execute(
+					sql`DELETE FROM equipment_handout h WHERE h.organization_id=${organizationId} AND h.id=${assignment.handoutId}::uuid
+ AND NOT EXISTS (SELECT 1 FROM equipment_assignment a WHERE a.organization_id=h.organization_id AND a.handout_id=h.id)`,
+				);
 			deletedCount++;
 		}
 		// Readiness has its own actor evidence. Its state stays on the identity; old

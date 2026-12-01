@@ -3,7 +3,16 @@ import { useTranslate } from "@tolgee/react";
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
 import { EQUIPMENT_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
-import { ActionPanel, ActionPanelContent } from "@/components/ui/action-panel";
+import {
+	ActionPanel,
+	ActionPanelBody,
+	ActionPanelContent,
+	ActionPanelDescription,
+	ActionPanelFooter,
+	ActionPanelHeader,
+	ActionPanelTitle,
+} from "@/components/ui/action-panel";
+import { Button } from "@/components/ui/button";
 import { changeEquipment } from "@/lib/organization/equipment/actions";
 import type {
 	EquipmentAssignmentView,
@@ -18,6 +27,7 @@ import {
 } from "./equipment-corrections";
 import { CloseReturnForm, ReceiveExceptionForm } from "./equipment-exceptions";
 import { EquipmentFormErrorContext } from "./equipment-form-error-context";
+import { HandoutPdfPrint } from "./equipment-handout-print";
 import {
 	HistoricalEquipmentForm,
 	IssueEquipmentForm,
@@ -110,7 +120,16 @@ export type EquipmentPanelSelection =
 	| { kind: "transfer"; assignmentId: string }
 	| { kind: "closure"; assignmentId: string }
 	| { kind: "exception_receipt"; assignmentId: string; exceptionId: string }
-	| { kind: "correction"; assignmentId: string; target: CorrectionTarget };
+	| { kind: "correction"; assignmentId: string; target: CorrectionTarget }
+	/** A single issue was just recorded: offer its handout PDF (#2168). */
+	| { kind: "issued"; assignmentId: string };
+
+/** The single issues whose new handout the panel offers to print right away. */
+const ISSUE_KINDS: ReadonlySet<EquipmentChange["kind"]> = new Set([
+	"issue_individual",
+	"issue_quantity",
+	"register_and_issue_individual",
+]);
 
 /** Whether the reader may transfer this assignment to someone else in scope. */
 export function canTransfer(
@@ -173,7 +192,10 @@ export function useEquipmentPanels(data: EquipmentView) {
 		async (change) => {
 			setError(null);
 			const saved = await submit(change, setError);
-			if (saved) setSelection(null);
+			if (saved)
+				setSelection(
+					ISSUE_KINDS.has(change.kind) ? { kind: "issued", assignmentId: saved.id } : null,
+				);
 			return saved;
 		},
 		[submit],
@@ -208,6 +230,7 @@ function panelSize(selection: EquipmentPanelSelection) {
 		case "receipt":
 		case "closure":
 		case "exception_receipt":
+		case "issued":
 			return "compact" as const;
 		default:
 			return "default" as const;
@@ -224,7 +247,64 @@ type IssuanceSelection = Extract<
 	EquipmentPanelSelection,
 	{ kind: "issue" | "historical" }
 >;
-type AssignmentSelection = Exclude<EquipmentPanelSelection, IssuanceSelection>;
+type AssignmentSelection = Exclude<
+	EquipmentPanelSelection,
+	IssuanceSelection | { kind: "issued" }
+>;
+
+/**
+ * After a single issue: the handout PDF for the employee to sign, as soon as the
+ * refreshed read shows the new assignment and its handout.
+ */
+function IssuedPanel({
+	data,
+	assignmentId,
+	onDone,
+}: {
+	data: EquipmentView;
+	assignmentId: string;
+	onDone: () => void;
+}) {
+	const { t } = useTranslate();
+	const assignment = data.assignments.find((candidate) => candidate.id === assignmentId);
+	return (
+		<>
+			<ActionPanelHeader>
+				<ActionPanelTitle>{t("settings.equipment.handoutPdf.issued", "Equipment issued")}</ActionPanelTitle>
+				<ActionPanelDescription>
+					{t(
+						"settings.equipment.handoutPdf.issuedHelp",
+						"Print the handout PDF for the employee to sign.",
+					)}
+				</ActionPanelDescription>
+			</ActionPanelHeader>
+			{assignment?.handoutId ? (
+				<HandoutPdfPrint
+					handoutId={assignment.handoutId}
+					defaultLanguage={assignment.handoutLanguage}
+					onDone={onDone}
+					cancelLabel={t("settings.equipment.handoutPdf.done", "Done")}
+				/>
+			) : (
+				<>
+					<ActionPanelBody>
+						<p className="text-sm text-muted-foreground" role="status">
+							{t(
+								"settings.equipment.handoutPdf.loading",
+								"Loading the handout. You can also print it later from the assignment.",
+							)}
+						</p>
+					</ActionPanelBody>
+					<ActionPanelFooter>
+						<Button variant="outline" onClick={onDone}>
+							{t("settings.equipment.handoutPdf.done", "Done")}
+						</Button>
+					</ActionPanelFooter>
+				</>
+			)}
+		</>
+	);
+}
 
 function PanelForm({
 	data,
@@ -237,6 +317,8 @@ function PanelForm({
 	selection: EquipmentPanelSelection;
 }) {
 	const actions = { submit, pending, onCancel };
+	if (selection.kind === "issued")
+		return <IssuedPanel data={data} assignmentId={selection.assignmentId} onDone={onCancel} />;
 	if (selection.kind === "issue" || selection.kind === "historical")
 		return (
 			<IssuancePanelForm data={data} selection={selection} actions={actions} />

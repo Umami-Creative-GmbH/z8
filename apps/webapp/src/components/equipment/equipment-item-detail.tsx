@@ -26,6 +26,7 @@ import type {
 } from "@/lib/organization/equipment/contracts";
 import { Link } from "@/navigation";
 import { EquipmentAnonymousReceipt } from "./equipment-anonymous-receipt";
+import { PrintHandoutButton } from "./equipment-handout-print";
 import { EquipmentRefreshButton } from "./equipment-header-actions";
 import { ExceptionReceiptButton } from "./equipment-history";
 import { assignmentHref, equipmentItemHref } from "./equipment-list-state";
@@ -124,6 +125,15 @@ function CurrentHolder({
 							{t("settings.equipment.item.openAssignment", "Open assignment")}
 							<IconChevronRight className="size-4" aria-hidden="true" />
 						</Link>
+						{assignment.handoutId ? (
+							<div>
+								<PrintHandoutButton
+									handoutId={assignment.handoutId}
+									defaultLanguage={assignment.handoutLanguage}
+									size="sm"
+								/>
+							</div>
+						) : null}
 					</>
 				) : item.inCustody ? (
 					<p className="text-muted-foreground">

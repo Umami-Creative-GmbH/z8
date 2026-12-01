@@ -2668,6 +2668,13 @@
       "when": 1817654400000,
       "tag": "0380_maternity_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 381,
+      "version": "7",
+      "when": 1817740800000,
+      "tag": "0381_equipment_handout",
+      "breakpoints": true
     }
   ]
 }

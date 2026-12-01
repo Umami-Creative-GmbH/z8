@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
 import type { EquipmentItemPhotos, EquipmentPhotoRef } from "./photo-types";
 
 /** The photo a type or item shows (#2104): its cover, else its type's, else none (an icon). */
@@ -452,6 +453,10 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 	employmentPeriodId: string | null;
 	departureId: string | null;
 	deactivationId: string | null;
+	/** The handout that issued this assignment, printable as a handout PDF (#2168). */
+	handoutId: string | null;
+	/** The holder's own language, which the handout PDF is preselected in. */
+	handoutLanguage: EquipmentHandoutPdfLanguage;
 	outstanding: boolean;
 	overdue: boolean;
 	held: boolean;

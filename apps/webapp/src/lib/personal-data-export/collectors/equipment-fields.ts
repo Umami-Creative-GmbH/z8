@@ -21,6 +21,35 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 		),
 	};
 	return {
+		handouts: {
+			summary: t(
+				"personalDataExport.readme.fields.equipment.handouts.summary",
+				"The handouts in which you received your retained equipment: one physical exchange on one date. A handout is removed with its last retained assignment.",
+			),
+			fields: {
+				...commonFieldExplanations(t, ["id"]),
+				employment_period_id: t(
+					"personalDataExport.readme.fields.equipment.handouts.employmentPeriodId",
+					"The employment period you received the equipment in, or empty when none was recorded.",
+				),
+				handout_date: t(
+					"personalDataExport.readme.fields.equipment.handouts.handoutDate",
+					"The calendar day of the handout in the organization's timezone, or empty for a historical entry with an unknown date.",
+				),
+				line_count: t(
+					"personalDataExport.readme.fields.equipment.handouts.lineCount",
+					"How many assignments the handout issued; fewer appear when record retention removed some of them.",
+				),
+				issued_by: t(
+					"personalDataExport.readme.fields.equipment.handouts.issuedBy",
+					"The display name of the staff member who issued the equipment, when their organization identity remains available.",
+				),
+				recorded_at: t(
+					"personalDataExport.readme.fields.equipment.handouts.recordedAt",
+					"The UTC timestamp at which the handout was recorded, separate from the handout date.",
+				),
+			},
+		},
 		assignments: {
 			summary: t(
 				"personalDataExport.readme.fields.equipment.assignments.summary",
@@ -28,6 +57,10 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 			),
 			fields: {
 				...commonFieldExplanations(t, ["id"]),
+				handout_id: t(
+					"personalDataExport.readme.fields.equipment.handoutId",
+					"The handout that issued this assignment, listed in the handouts part.",
+				),
 				type: t("personalDataExport.readme.fields.equipment.type", "The equipment type's name."),
 				tracking_mode: t(
 					"personalDataExport.readme.fields.equipment.trackingMode",

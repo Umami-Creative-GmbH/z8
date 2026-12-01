@@ -4,13 +4,14 @@ import { and, asc, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization, user } from "@/db/auth-schema";
-import { employee, employeeEmploymentPeriod, team } from "@/db/schema";
+import { employee, employeeEmploymentPeriod, team, userSettings } from "@/db/schema";
 import {
 	equipmentAssignment,
 	equipmentCaseHoldEvent,
 	equipmentCommand,
 	equipmentCorrection,
 	equipmentException,
+	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
 	equipmentPolicy,
@@ -55,6 +56,7 @@ import {
 	effectiveHandover,
 } from "./corrections";
 import { effectiveEquipmentDeadline } from "./deadlines";
+import { equipmentHandoutPdfLanguage } from "./handout-contracts";
 import {
 	equipmentPickerColumns,
 	equipmentPickerPerson,
@@ -815,10 +817,23 @@ async function performHandover(
 				})
 				.returning();
 		}
+		// Every issue, a single one included, is one handout: one employee, one date (#2168).
+		const [handout] = await tx
+			.insert(equipmentHandout)
+			.values({
+				organizationId: actor.organizationId,
+				employeeId: change.employeeId,
+				employmentPeriodId: period?.id ?? null,
+				handoutDate: change.actualDate,
+				issuedBy: actor.userId,
+				createdAt: recordedAt,
+			})
+			.returning({ id: equipmentHandout.id });
 		const [assignment] = await tx
 			.insert(equipmentAssignment)
 			.values({
 				organizationId: actor.organizationId,
+				handoutId: handout.id,
 				itemId: item?.id ?? null,
 				typeId,
 				quantity,
@@ -1245,9 +1260,11 @@ export async function readEquipment(
 				current: employeeHasOrganizationAccess(calendar.now),
 				currentScope: equipmentSubjectScope(access, calendar.now, false),
 				deactivatedAt: employee.deactivatedAt,
+				locale: userSettings.locale,
 			})
 			.from(employee)
 			.innerJoin(user, eq(user.id, employee.userId))
+			.leftJoin(userSettings, eq(userSettings.userId, employee.userId))
 			.leftJoin(team, equipmentPickerTeamJoin)
 			.where(
 				and(
@@ -1261,6 +1278,10 @@ export async function readEquipment(
 				),
 			)
 			.orderBy(asc(user.name), asc(employee.id));
+		// The language a handout PDF is preselected in: the employee's own UI language.
+		const handoutLanguageOf = new Map(
+			employees.map((e) => [e.id, equipmentHandoutPdfLanguage(e.locale)]),
+		);
 		const employeeMap = new Map(
 			employees.map((e) => [
 				e.id,
@@ -1622,6 +1643,8 @@ export async function readEquipment(
 				employmentPeriodId: assignment.employmentPeriodId,
 				departureId: assignment.departureId,
 				deactivationId: assignment.deactivationId,
+				handoutId: assignment.handoutId,
+				handoutLanguage: handoutLanguageOf.get(holder.id) ?? "en",
 				outstanding,
 				overdue,
 				held: !isFullyReceived(settlement),

@@ -12,6 +12,7 @@ import {
 	equipmentCaseHoldEvent,
 	equipmentCorrection,
 	equipmentException,
+	equipmentHandout,
 	equipmentHandover,
 	equipmentItem,
 	equipmentType,
@@ -188,6 +189,21 @@ export const equipmentCollector: PersonalDataCollector = {
 					.leftJoin(user, actorJoin(equipmentCorrection.actorId))
 					.where(and(subject, eq(equipmentCorrection.organizationId, organizationId)))
 					.orderBy(asc(equipmentCorrection.recordedAt), asc(equipmentCorrection.id));
+				// Only handouts that issued one of the subject's retained assignments.
+				const handouts = await tx
+					.selectDistinct({ record: equipmentHandout, actor })
+					.from(equipmentHandout)
+					.innerJoin(
+						equipmentAssignment,
+						and(
+							eq(equipmentAssignment.handoutId, equipmentHandout.id),
+							eq(equipmentAssignment.organizationId, equipmentHandout.organizationId),
+							subject,
+						),
+					)
+					.leftJoin(user, actorJoin(equipmentHandout.issuedBy))
+					.where(eq(equipmentHandout.organizationId, organizationId))
+					.orderBy(asc(equipmentHandout.createdAt), asc(equipmentHandout.id));
 				const holds = await tx
 					.select({ record: equipmentCaseHoldEvent, actor })
 					.from(equipmentCaseHoldEvent)
@@ -218,9 +234,29 @@ export const equipmentCollector: PersonalDataCollector = {
 							})),
 						),
 						tablePart(
+							"handouts",
+							[
+								"id",
+								"employment_period_id",
+								"handout_date",
+								"line_count",
+								"issued_by",
+								"recorded_at",
+							],
+							handouts.map(({ record: r, actor }) => ({
+								id: r.id,
+								employment_period_id: r.employmentPeriodId,
+								handout_date: r.handoutDate,
+								line_count: r.lineCount,
+								issued_by: by(actor),
+								recorded_at: instantText(r.createdAt),
+							})),
+						),
+						tablePart(
 							"assignments",
 							[
 								"id",
+								"handout_id",
 								"type",
 								"tracking_mode",
 								"identifier",
@@ -252,6 +288,7 @@ export const equipmentCollector: PersonalDataCollector = {
 							],
 							assignments.map(({ assignment: a, type, item, period, departure, ending }) => ({
 								id: a.id,
+								handout_id: a.handoutId,
 								type: type.name,
 								tracking_mode: type.mode,
 								identifier: item?.identifier ?? null,
