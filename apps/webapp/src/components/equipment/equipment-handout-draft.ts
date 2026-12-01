@@ -35,10 +35,11 @@ export interface HandoutLineDraft {
 	/** The item's, registration type's, or quantity type's id. Revisions are read when confirming. */
 	equipmentId: string;
 	quantity: string;
-	/** Inline new-item lines (#2181): opt-in server-generated identifier vs. manual entry. */
+	/** Inline new-item lines (#2181, #2182): opt-in server-generated identifier vs. manual entry. */
 	generateIdentifier?: boolean;
 	identifier?: string;
 	serialNumber?: string;
+	usableUntilDate?: string;
 	accessories: AccessoryDraft[];
 	useDefaults: boolean;
 	own: HandoutLineTerms;
@@ -160,7 +161,12 @@ export function newHandoutLine(
 		equipmentId: candidateId(candidate),
 		quantity: "1",
 		...(candidate.kind === "new_individual"
-			? { generateIdentifier: false, identifier: "", serialNumber: "" }
+			? {
+					generateIdentifier: false,
+					identifier: "",
+					serialNumber: "",
+					usableUntilDate: "",
+				}
 			: {}),
 		accessories: issueAccessoryDrafts(candidateAccessories(candidate)),
 		useDefaults: true,
@@ -180,6 +186,7 @@ export function newInlineHandoutLine(defaults: HandoutDefaults, key: string): Ha
 		generateIdentifier: false,
 		identifier: "",
 		serialNumber: "",
+		usableUntilDate: "",
 		accessories: [],
 		useDefaults: true,
 		own: {
@@ -225,6 +232,7 @@ export function resolveHandoutLines(
 			});
 		} else if (candidate.kind === "new_individual") {
 			const serialNumber = line.serialNumber?.trim();
+			const usableUntilDate = line.usableUntilDate?.trim();
 			const accessories = checkedAccessories(line.accessories).map(({ key, quantity }) => ({
 				name: key,
 				quantity,
@@ -236,6 +244,7 @@ export function resolveHandoutLines(
 					? { identifierMode: "generate" as const }
 					: { identifier: (line.identifier ?? "").trim() }),
 				...(serialNumber ? { serialNumber } : {}),
+				...(usableUntilDate ? { usableUntilDate } : {}),
 				...common,
 				...(accessories.length ? { accessories } : {}),
 			});

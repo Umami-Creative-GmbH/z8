@@ -311,6 +311,7 @@ export function EquipmentItemsCard({
 					<EquipmentItemList
 						items={visibleItems}
 						types={data.types}
+						timezone={data.timezone}
 						pending={pending}
 						onEditDetails={onEditDetails}
 						onArchive={(item) =>
@@ -397,6 +398,8 @@ export function EquipmentSetupPanels({
 				open={open && panel?.kind === "item"}
 				onOpenChange={onOpenChange}
 				types={data.selectableTypes}
+				today={data.today}
+				timezone={data.timezone}
 				submit={submit}
 				pending={pending}
 				onPhotosSaved={onPhotosSaved}

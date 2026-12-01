@@ -524,3 +524,55 @@ it("shows distinct provisional previews for multiple generated lines sharing a c
 	expect(reviewList.getByText("EQ-0003")).toBeTruthy();
 	expect(reviewList.getByText("EQ-0004")).toBeTruthy();
 });
+
+it("prefills usable-until date from default lifespan on inline handout registration and submits it (#2182)", async () => {
+	const helmetTypeId = "21820000-0000-4000-8000-000000000030";
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			handoutId: "21820000-0000-4000-8000-000000000031",
+			assignments: [{ lineIndex: 0, assignmentId: "a1", revision: 1 }],
+		},
+	});
+	const { user, panel } = await startHandout({
+		...handoutView,
+		registrationTypes: [
+			{
+				id: helmetTypeId,
+				name: "Safety Helmet",
+				defaultReturnRequired: true,
+				identifierPrefix: "HLM",
+				nextIdentifierPreview: "HLM-0001",
+				defaultLifespan: { value: 6, unit: "months" },
+				accessories: [],
+			},
+		],
+	});
+	await user.click(panel.getByRole("button", { name: "Register new item" }));
+	const line = within(panel.getByRole("group", { name: /^Line 1:/ }));
+	await user.selectOptions(line.getByLabelText(/Equipment type/), helmetTypeId);
+	expect(line.getByLabelText("Usable until (optional)")).toHaveProperty(
+		"value",
+		"2027-05-05",
+	);
+	await user.click(line.getByRole("switch", { name: "Generate equipment identifier" }));
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	expect(panel.getByText(/Usable until May 5, 2027/)).toBeTruthy();
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: "issue_handout",
+				lines: [
+					expect.objectContaining({
+						kind: "new_individual",
+						typeId: helmetTypeId,
+						identifierMode: "generate",
+						usableUntilDate: "2027-05-05",
+					}),
+				],
+			}),
+		),
+	);
+});

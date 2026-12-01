@@ -5,6 +5,7 @@ import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
 import { equipmentItemHref } from "@/components/equipment/equipment-list-state";
 import { EquipmentPhotoThumbnail } from "@/components/equipment/equipment-photo";
+import { useEquipmentDates } from "@/components/equipment/equipment-status";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -118,6 +119,9 @@ export function EquipmentTypeList({
 							{t("settings.equipment.types.prefixColumn", "Identifier prefix")}
 						</TableHead>
 						<TableHead>
+							{t("settings.equipment.types.lifespanColumn", "Default lifespan")}
+						</TableHead>
+						<TableHead>
 							{t("settings.equipment.types.returnColumn", "Return default")}
 						</TableHead>
 						<TableHead className="w-12 px-4">
@@ -160,6 +164,27 @@ export function EquipmentTypeList({
 											</span>{" "}
 											{t("settings.equipment.types.prefixDefault", "(default)")}
 										</span>
+									)
+								) : (
+									<span className="text-muted-foreground" aria-hidden="true">
+										—
+									</span>
+								)}
+							</TableCell>
+							<TableCell className="tabular-nums">
+								{type.trackingMode === "individual" && type.defaultLifespan ? (
+									type.defaultLifespan.unit === "days" ? (
+										t(
+											"settings.equipment.types.lifespanDays",
+											"{count, plural, one {# day} other {# days}}",
+											{ count: type.defaultLifespan.value },
+										)
+									) : (
+										t(
+											"settings.equipment.types.lifespanMonths",
+											"{count, plural, one {# month} other {# months}}",
+											{ count: type.defaultLifespan.value },
+										)
 									)
 								) : (
 									<span className="text-muted-foreground" aria-hidden="true">
@@ -237,18 +262,21 @@ function availabilityLabel(
 export function EquipmentItemList({
 	items,
 	types,
+	timezone,
 	pending,
 	onEditDetails,
 	onArchive,
 }: {
 	items: EquipmentItemView[];
 	types: EquipmentTypeView[];
+	timezone?: string;
 	pending: boolean;
 	/** Correct the item's identifier, serial number or type (#2167). */
 	onEditDetails: (item: EquipmentItemView) => void;
 	onArchive: (item: EquipmentItemView) => void;
 }) {
 	const { t } = useTranslate();
+	const dates = useEquipmentDates(timezone ?? "UTC");
 	const typeNames = new Map(types.map((type) => [type.id, type.name]));
 	return (
 		<div className="rounded-lg border">
@@ -263,6 +291,9 @@ export function EquipmentItemList({
 						</TableHead>
 						<TableHead>
 							{t("settings.equipment.items.serialColumn", "Serial number")}
+						</TableHead>
+						<TableHead>
+							{t("settings.equipment.items.usableUntil", "Usable until")}
 						</TableHead>
 						<TableHead>
 							{t("settings.equipment.items.status", "Availability")}
@@ -297,6 +328,27 @@ export function EquipmentItemList({
 								{item.serialNumber ?? (
 									<span className="text-muted-foreground">
 										{t("settings.equipment.notRecorded", "Not recorded")}
+									</span>
+								)}
+							</TableCell>
+							<TableCell className="whitespace-normal tabular-nums">
+								{item.usableUntilDate ? (
+									<span className="flex flex-wrap items-center gap-1.5">
+										<time dateTime={item.usableUntilDate}>
+											{dates.date(item.usableUntilDate)}
+										</time>
+										{item.pastUsableUntil ? (
+											<Badge variant="destructive">
+												{t(
+													"settings.equipment.items.pastUsableUntil",
+													"Past usable-until date",
+												)}
+											</Badge>
+										) : null}
+									</span>
+								) : (
+									<span className="text-muted-foreground" aria-hidden="true">
+										—
 									</span>
 								)}
 							</TableCell>

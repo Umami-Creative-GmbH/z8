@@ -34,6 +34,10 @@ import {
 	type EquipmentView,
 	equipmentConditionSchema,
 } from "@/lib/organization/equipment/contracts";
+import {
+	isPastUsableUntil,
+	prefillUsableUntilDate,
+} from "@/lib/organization/equipment/usable-until";
 import { useRouter } from "@/navigation";
 import {
 	accessoryChecklistError,
@@ -320,7 +324,11 @@ function useIssueEquipmentForm({
 }) {
 	const identity = useCommandIdentity();
 	const element = useRef<HTMLFormElement>(null);
-	const preselected = data.availableItems.find((item) => item.id === itemId);
+	const selectableItems =
+		mode === "historical"
+			? (data.historicalItems ?? data.availableItems)
+			: data.availableItems;
+	const preselected = selectableItems.find((item) => item.id === itemId);
 	const form = useForm({
 		defaultValues: {
 			...handoverDefaults,
@@ -332,6 +340,7 @@ function useIssueEquipmentForm({
 			generateIdentifier: false,
 			identifier: "",
 			serialNumber: "",
+			usableUntilDate: "",
 			quantity: "1",
 			employeeId: employeeId ?? "",
 			returnRequired: preselected?.defaultReturnRequired ?? true,
@@ -344,7 +353,7 @@ function useIssueEquipmentForm({
 				?.querySelector<HTMLElement>('[aria-invalid="true"]')
 				?.focus(),
 		onSubmit: async ({ value }) => {
-			const item = data.availableItems.find(
+			const item = selectableItems.find(
 				(candidate) => candidate.id === value.itemId,
 			);
 			const type = data.availableQuantityTypes.find(
@@ -367,6 +376,9 @@ function useIssueEquipmentForm({
 				quantity,
 			}));
 			const accessories = ticked.length ? { accessories: ticked } : {};
+			const usableUntil = value.usableUntilDate
+				? { usableUntilDate: value.usableUntilDate }
+				: {};
 			if (mode === "historical") {
 				const evidence = {
 					...common,
@@ -386,6 +398,7 @@ function useIssueEquipmentForm({
 								typeId: value.typeId,
 								identifierMode: "generate" as const,
 								serialNumber: value.serialNumber,
+								...usableUntil,
 								expectedRevision: 0 as const,
 							}
 						: {
@@ -394,6 +407,7 @@ function useIssueEquipmentForm({
 								typeId: value.typeId,
 								identifier: value.identifier,
 								serialNumber: value.serialNumber,
+								...usableUntil,
 								expectedRevision: 0 as const,
 							};
 					const saved = await submit({ ...payload, requestId: identity(payload) });
@@ -426,6 +440,7 @@ function useIssueEquipmentForm({
 							typeId: value.typeId,
 							identifierMode: "generate" as const,
 							serialNumber: value.serialNumber,
+							...usableUntil,
 							expectedRevision: 0 as const,
 							...accessories,
 						}
@@ -435,6 +450,7 @@ function useIssueEquipmentForm({
 							typeId: value.typeId,
 							identifier: value.identifier,
 							serialNumber: value.serialNumber,
+							...usableUntil,
 							expectedRevision: 0 as const,
 							...accessories,
 						};
@@ -533,7 +549,12 @@ function EquipmentIssueForm({
 				disabled={pending}
 				className="grid min-w-0 gap-4 sm:grid-cols-2"
 			>
-				<EquipmentChoiceFields form={form} data={data} pending={pending} />
+				<EquipmentChoiceFields
+					form={form}
+					data={data}
+					mode={mode}
+					pending={pending}
+				/>
 				<IssueSubjectField
 					form={form}
 					data={data}
@@ -560,7 +581,12 @@ function EquipmentIssueForm({
 			<form.Subscribe selector={(state) => state.values.itemId}>
 				{(itemId) =>
 					itemId === "new" ? (
-						<RegistrationFields form={form} data={data} pending={pending}>
+						<RegistrationFields
+							form={form}
+							data={data}
+							mode={mode}
+							pending={pending}
+						>
 							<RegistrationPhotoField photos={photos} disabled={pending} />
 						</RegistrationFields>
 					) : null
@@ -591,11 +617,13 @@ function EquipmentIssueForm({
 function RegistrationFields({
 	form,
 	data,
+	mode,
 	pending,
 	children,
 }: {
 	form: ReturnType<typeof useIssueEquipmentForm>["form"];
 	data: EquipmentView;
+	mode: IssueMode;
 	pending: boolean;
 	/** Further fields of the new item, such as its photos. */
 	children?: ReactNode;
@@ -650,6 +678,10 @@ function RegistrationFields({
 									form.setFieldValue(
 										"accessories",
 										issueAccessoryDrafts(type?.accessories ?? []),
+									);
+									form.setFieldValue(
+										"usableUntilDate",
+										prefillUsableUntilDate(data.today, type?.defaultLifespan),
 									);
 								}}
 							>
@@ -820,6 +852,67 @@ function RegistrationFields({
 					</TFormItem>
 				)}
 			</form.Field>
+			<form.Field
+				name="usableUntilDate"
+				validators={{
+					onSubmit: ({ value, fieldApi }) => {
+						if (!value) return undefined;
+						try {
+							parsePlainDate(value);
+						} catch {
+							return t(
+								"settings.equipment.handover.dateInvalid",
+								"Enter a valid calendar date.",
+							);
+						}
+						if (mode === "new") {
+							if (isPastUsableUntil(value, data.today)) {
+								return t(
+									"settings.equipment.errors.usableUntilInPast",
+									"The usable-until date cannot be before today in the organization’s timezone.",
+								);
+							}
+							return undefined;
+						}
+						const actual = fieldApi.form.state.values.unknownDate
+							? ""
+							: fieldApi.form.state.values.actualDate;
+						if (
+							actual &&
+							comparePlainDates(parsePlainDate(value), parsePlainDate(actual)) < 0
+						) {
+							return t(
+								"settings.equipment.handover.usableUntilBeforeIssue",
+								"The usable-until date cannot be earlier than the handover date.",
+							);
+						}
+						return undefined;
+					},
+				}}
+			>
+				{(field) => (
+					<TFormItem>
+						<TFormLabel hasError={field.state.meta.errors.length > 0}>
+							{t(
+								"settings.equipment.items.usableUntilOptional",
+								"Usable until (optional)",
+							)}
+						</TFormLabel>
+						<TFormControl hasError={field.state.meta.errors.length > 0}>
+							<Input
+								type="date"
+								name={field.name}
+								min={mode === "new" ? data.today : undefined}
+								value={field.state.value}
+								autoComplete="off"
+								onBlur={field.handleBlur}
+								onChange={(e) => field.handleChange(e.target.value)}
+							/>
+						</TFormControl>
+						<TFormMessage field={field} />
+					</TFormItem>
+				)}
+			</form.Field>
 			{children}
 		</fieldset>
 	);
@@ -827,12 +920,18 @@ function RegistrationFields({
 /** The chosen item's or quantity type's photo, so staff can check they picked the right one. */
 function SelectedEquipmentPhoto({
 	data,
+	mode,
 	selectedId,
 }: {
 	data: EquipmentView;
+	mode: IssueMode;
 	selectedId: string;
 }) {
-	const item = data.availableItems.find((candidate) => candidate.id === selectedId);
+	const selectableItems =
+		mode === "historical"
+			? (data.historicalItems ?? data.availableItems)
+			: data.availableItems;
+	const item = selectableItems.find((candidate) => candidate.id === selectedId);
 	const type = data.availableQuantityTypes.find((candidate) => candidate.id === selectedId);
 	const chosen = item ?? type;
 	if (!chosen) return null;
@@ -1115,9 +1214,14 @@ type IssueFieldsProps = {
 function EquipmentChoiceFields({
 	form,
 	data,
+	mode,
 	pending,
-}: Pick<IssueFieldsProps, "form" | "data" | "pending">) {
+}: Pick<IssueFieldsProps, "form" | "data" | "mode" | "pending">) {
 	const { t } = useTranslate();
+	const selectableItems =
+		mode === "historical"
+			? (data.historicalItems ?? data.availableItems)
+			: data.availableItems;
 	return (
 		<>
 			{" "}
@@ -1151,7 +1255,7 @@ function EquipmentChoiceFields({
 								onChange={(e) => {
 									field.handleChange(e.target.value);
 									const selected =
-										data.availableItems.find(
+										selectableItems.find(
 											(item) => item.id === e.target.value,
 										) ??
 										data.availableQuantityTypes.find(
@@ -1209,14 +1313,18 @@ function EquipmentChoiceFields({
 										{t("settings.equipment.handover.quantityType", "Quantity")}
 									</option>
 								))}
-								{data.availableItems.map((item) => (
+								{selectableItems.map((item) => (
 									<option key={item.id} value={item.id}>
 										{item.identifier} · {item.typeName}
 									</option>
 								))}
 							</select>
 						</TFormControl>
-						<SelectedEquipmentPhoto data={data} selectedId={field.state.value} />
+						<SelectedEquipmentPhoto
+							data={data}
+							mode={mode}
+							selectedId={field.state.value}
+						/>
 						<TFormMessage field={field} />
 					</TFormItem>
 				)}

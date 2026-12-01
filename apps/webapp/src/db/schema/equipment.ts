@@ -66,6 +66,11 @@ export const equipmentType = pgTable(
 		defaultReturnRequired: boolean("default_return_required").notNull(),
 		/** Optional custom prefix for server-generated equipment identifiers (#2180); individual types only. */
 		identifierPrefix: text("identifier_prefix"),
+		/** Optional default equipment lifespan (#2182, ADR 0017): prefills usable-until date at registration only. */
+		defaultLifespanValue: integer("default_lifespan_value"),
+		defaultLifespanUnit: text("default_lifespan_unit", {
+			enum: ["days", "months"],
+		}),
 		/** Default equipment accessories of an individually tracked type (#2169), copied onto each new item. */
 		accessoryDefaults: jsonb("accessory_defaults")
 			.$type<EquipmentAccessoryLine[]>()
@@ -105,6 +110,10 @@ export const equipmentType = pgTable(
 		check(
 			"equipment_type_identifier_prefix_check",
 			sql`${t.identifierPrefix} is null or (${t.trackingMode} = 'individual' and ${t.identifierPrefix} collate "C" ~ '^[A-Z0-9]([A-Z0-9-]{0,18}[A-Z0-9])?$')`,
+		),
+		check(
+			"equipment_type_default_lifespan_check",
+			sql`(${t.defaultLifespanValue} is null and ${t.defaultLifespanUnit} is null) or (${t.trackingMode} = 'individual' and ${t.defaultLifespanValue} > 0 and ${t.defaultLifespanUnit} in ('days', 'months'))`,
 		),
 	],
 );
@@ -156,6 +165,8 @@ export const equipmentItem = pgTable(
 					sql`lower(regexp_replace(${equipmentItem.identifier}, '^[[:space:]]+|[[:space:]]+$', '', 'g'))`,
 			),
 		serialNumber: text("serial_number"),
+		/** Optional organization-local calendar date marking the last day this item may be issued (#2182, ADR 0017). */
+		usableUntilDate: date("usable_until_date"),
 		/** The item's own equipment accessories (#2169); changes affect only future handouts. */
 		accessories: jsonb("accessories").$type<EquipmentAccessoryLine[]>().notNull().default([]),
 		/** Nonpersonal custody survives deletion of retained employee history. */
@@ -190,6 +201,9 @@ export const equipmentItem = pgTable(
 			t.organizationId,
 			t.identifierKey,
 		),
+		index("equipment_item_usable_until_idx")
+			.on(t.organizationId, t.usableUntilDate)
+			.where(sql`${t.usableUntilDate} is not null`),
 		foreignKey({
 			name: "equipment_item_type_org_fk",
 			columns: [t.typeId, t.organizationId],

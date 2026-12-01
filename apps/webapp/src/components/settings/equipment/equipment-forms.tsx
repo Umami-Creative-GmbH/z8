@@ -34,14 +34,21 @@ import {
 	TFormLabel,
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX,
 	EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH,
+	type EquipmentLifespanUnit,
 	type EquipmentSetupChange,
 	type EquipmentSetupView,
 	type EquipmentTypeView,
 	isValidEquipmentIdentifierPrefix,
 } from "@/lib/organization/equipment/contracts";
+import {
+	EQUIPMENT_LIFESPAN_MAX,
+	isPastUsableUntil,
+	prefillUsableUntilDate,
+} from "@/lib/organization/equipment/usable-until";
 
 /** Resolves with the saved record's id (truthy), or `false`. */
 export type SubmitEquipment = (
@@ -288,9 +295,9 @@ function TypeForm({
 	const element = useRef<HTMLFormElement>(null);
 	const form = useForm({
 		onSubmitInvalid: ({ formApi }) => {
-			const name = (["name", "identifierPrefix"] as const).find(
-				(field) => formApi.getFieldMeta(field)?.errors.length,
-			);
+			const name = (
+				["name", "identifierPrefix", "defaultLifespanValue"] as const
+			).find((field) => formApi.getFieldMeta(field)?.errors.length);
 			if (name)
 				element.current
 					?.querySelector<HTMLInputElement>(`[name="${name}"]`)
@@ -301,12 +308,25 @@ function TypeForm({
 			trackingMode: type?.trackingMode ?? "individual",
 			defaultReturnRequired: type?.defaultReturnRequired ?? true,
 			identifierPrefix: type?.identifierPrefix ?? "",
+			defaultLifespanValue: type?.defaultLifespan
+				? String(type.defaultLifespan.value)
+				: "",
+			defaultLifespanUnit: (type?.defaultLifespan?.unit ??
+				"months") as EquipmentLifespanUnit,
 		},
 		onSubmit: async ({ value }) => {
 			const trimmedPrefix = value.identifierPrefix.trim().toUpperCase();
 			const identifierPrefix =
 				value.trackingMode === "individual" && trimmedPrefix
 					? trimmedPrefix
+					: null;
+			const trimmedLifespan = value.defaultLifespanValue.trim();
+			const defaultLifespan =
+				value.trackingMode === "individual" && trimmedLifespan
+					? {
+							value: Number(trimmedLifespan),
+							unit: value.defaultLifespanUnit,
+						}
 					: null;
 			const saved = await submit(
 				type
@@ -319,6 +339,7 @@ function TypeForm({
 							trackingMode: value.trackingMode,
 							defaultReturnRequired: value.defaultReturnRequired,
 							identifierPrefix,
+							defaultLifespan,
 						}
 					: {
 							kind: "create_type",
@@ -327,6 +348,7 @@ function TypeForm({
 							trackingMode: value.trackingMode,
 							defaultReturnRequired: value.defaultReturnRequired,
 							...(identifierPrefix !== null ? { identifierPrefix } : {}),
+							...(defaultLifespan !== null ? { defaultLifespan } : {}),
 						},
 			);
 			if (saved) onOpenChange(false);
@@ -395,6 +417,12 @@ function TypeForm({
 									if (nextMode === "quantity") {
 										form.setFieldValue("identifierPrefix", "");
 										form.setFieldMeta("identifierPrefix", (prev) => ({
+											...prev,
+											errors: [],
+											errorMap: {},
+										}));
+										form.setFieldValue("defaultLifespanValue", "");
+										form.setFieldMeta("defaultLifespanValue", (prev) => ({
 											...prev,
 											errors: [],
 											errorMap: {},
@@ -487,6 +515,121 @@ function TypeForm({
 						) : null
 					}
 				</form.Subscribe>
+				<form.Subscribe selector={(state) => state.values.trackingMode}>
+					{(trackingMode) =>
+						trackingMode === "individual" ? (
+							<div className="space-y-2">
+								<div className="grid gap-3 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)]">
+									<form.Field
+										name="defaultLifespanValue"
+										validators={{
+											onSubmit: ({ value, fieldApi }) => {
+												if (
+													fieldApi.form.state.values.trackingMode !==
+													"individual"
+												)
+													return undefined;
+												const trimmed = value.trim();
+												if (!trimmed) return undefined;
+												const unit =
+													fieldApi.form.state.values.defaultLifespanUnit;
+												const parsed = Number(trimmed);
+												if (
+													!/^\d+$/.test(trimmed) ||
+													parsed < 1 ||
+													parsed > EQUIPMENT_LIFESPAN_MAX[unit]
+												) {
+													return t(
+														"settings.equipment.validation.defaultLifespan",
+														"Enter a positive whole number within 100 years.",
+													);
+												}
+												return undefined;
+											},
+										}}
+									>
+										{(field) => (
+											<TFormItem>
+												<TFormLabel
+													hasError={field.state.meta.errors.length > 0}
+												>
+													{t(
+														"settings.equipment.types.defaultLifespan",
+														"Default lifespan (optional)",
+													)}
+												</TFormLabel>
+												<TFormControl
+													hasError={field.state.meta.errors.length > 0}
+												>
+													<Input
+														name={field.name}
+														type="number"
+														inputMode="numeric"
+														autoComplete="off"
+														min={1}
+														step={1}
+														value={field.state.value}
+														onChange={(e) => field.handleChange(e.target.value)}
+														onBlur={field.handleBlur}
+														disabled={pending}
+													/>
+												</TFormControl>
+												<TFormMessage field={field} />
+											</TFormItem>
+										)}
+									</form.Field>
+									<form.Field name="defaultLifespanUnit">
+										{(field) => (
+											<TFormItem>
+												<TFormLabel>
+													{t(
+														"settings.equipment.types.defaultLifespanUnit",
+														"Lifespan unit",
+													)}
+												</TFormLabel>
+												<Select
+													value={field.state.value}
+													onValueChange={(value) =>
+														field.handleChange(
+															value === "days" ? "days" : "months",
+														)
+													}
+													disabled={pending}
+												>
+													<TFormControl>
+														<SelectTrigger
+															className="w-full"
+															onBlur={field.handleBlur}
+														>
+															<SelectValue />
+														</SelectTrigger>
+													</TFormControl>
+													<SelectContent>
+														<SelectItem value="days">
+															{t("settings.equipment.types.unitDays", "Days")}
+														</SelectItem>
+														<SelectItem value="months">
+															{t(
+																"settings.equipment.types.unitMonths",
+																"Months",
+															)}
+														</SelectItem>
+													</SelectContent>
+												</Select>
+											</TFormItem>
+										)}
+									</form.Field>
+								</div>
+								<p className="text-sm text-muted-foreground">
+									{t(
+										"settings.equipment.types.defaultLifespanHelp",
+										"Prefills the usable-until date when registering new items of this type. Changing or clearing it never alters existing items.",
+									)}
+								</p>
+							</div>
+						) : null
+					}
+				</form.Subscribe>
 				<form.Field name="defaultReturnRequired">
 					{(field) => (
 						<TFormItem className="flex items-start justify-between gap-4 rounded-lg border p-4">
@@ -526,11 +669,20 @@ function TypeForm({
 
 type ItemPanelProps = PanelProps & {
 	types: EquipmentTypeView[];
+	/** Organization-local today (`YYYY-MM-DD`) for prefilling and validating usable-until dates (#2182). */
+	today?: string;
+	/** Organization timezone label (#2182). */
+	timezone?: string;
 	/** Photos chosen during registration saved after the item was registered. */
 	onPhotosSaved?: () => void;
 };
 
-export function EquipmentItemPanel({ types, ...panel }: ItemPanelProps) {
+export function EquipmentItemPanel({
+	types,
+	today,
+	timezone,
+	...panel
+}: ItemPanelProps) {
 	const { t } = useTranslate();
 	return (
 		<EquipmentPanel
@@ -544,13 +696,15 @@ export function EquipmentItemPanel({ types, ...panel }: ItemPanelProps) {
 				"Register physical equipment by its organization identifier. Manufacturer serial numbers are optional and separate.",
 			)}
 		>
-			<ItemForm types={types} {...panel} />
+			<ItemForm types={types} today={today} timezone={timezone} {...panel} />
 		</EquipmentPanel>
 	);
 }
 
 function ItemForm({
 	types,
+	today,
+	timezone,
 	submit,
 	pending,
 	onOpenChange,
@@ -569,9 +723,10 @@ function ItemForm({
 			generateIdentifier: false,
 			identifier: "",
 			serialNumber: "",
+			usableUntilDate: "",
 		},
 		onSubmitInvalid: ({ formApi }) => {
-			const name = (["typeId", "identifier"] as const).find(
+			const name = (["typeId", "identifier", "usableUntilDate"] as const).find(
 				(field) => formApi.getFieldMeta(field)?.errors.length,
 			);
 			if (name)
@@ -580,6 +735,9 @@ function ItemForm({
 					?.focus();
 		},
 		onSubmit: async ({ value }) => {
+			const usableUntil = value.usableUntilDate
+				? { usableUntilDate: value.usableUntilDate }
+				: {};
 			const saved = await submit(
 				value.generateIdentifier
 					? {
@@ -588,6 +746,7 @@ function ItemForm({
 							typeId: value.typeId,
 							identifierMode: "generate",
 							serialNumber: value.serialNumber,
+							...usableUntil,
 						}
 					: {
 							kind: "register_item",
@@ -595,6 +754,7 @@ function ItemForm({
 							typeId: value.typeId,
 							identifier: value.identifier,
 							serialNumber: value.serialNumber,
+							...usableUntil,
 						},
 			);
 			if (saved) {
@@ -635,7 +795,22 @@ function ItemForm({
 							</TFormLabel>
 							<Select
 								value={field.state.value || null}
-								onValueChange={(value) => field.handleChange(value ?? "")}
+								onValueChange={(value) => {
+									const nextTypeId = value ?? "";
+									field.handleChange(nextTypeId);
+									if (today) {
+										const selectedType = individualTypes.find(
+											(type) => type.id === nextTypeId,
+										);
+										form.setFieldValue(
+											"usableUntilDate",
+											prefillUsableUntilDate(
+												today,
+												selectedType?.defaultLifespan,
+											),
+										);
+									}
+								}}
 								disabled={pending}
 							>
 								<TFormControl hasError={field.state.meta.errors.length > 0}>
@@ -820,6 +995,67 @@ function ItemForm({
 									disabled={pending}
 								/>
 							</TFormControl>
+						</TFormItem>
+					)}
+				</form.Field>
+				<form.Field
+					name="usableUntilDate"
+					validators={{
+						onSubmit: ({ value }) => {
+							if (!value) return undefined;
+							try {
+								parsePlainDate(value);
+							} catch {
+								return t(
+									"settings.equipment.handover.dateInvalid",
+									"Enter a valid calendar date.",
+								);
+							}
+							if (today && isPastUsableUntil(value, today)) {
+								return t(
+									"settings.equipment.errors.usableUntilInPast",
+									"The usable-until date cannot be before today in the organization’s timezone.",
+								);
+							}
+							return undefined;
+						},
+					}}
+				>
+					{(field) => (
+						<TFormItem>
+							<TFormLabel hasError={field.state.meta.errors.length > 0}>
+								{t(
+									"settings.equipment.items.usableUntilOptional",
+									"Usable until (optional)",
+								)}
+							</TFormLabel>
+							<TFormControl hasError={field.state.meta.errors.length > 0}>
+								<Input
+									type="date"
+									name={field.name}
+									data-focus-field="usableUntilDate"
+									autoComplete="off"
+									min={today}
+									value={field.state.value}
+									onChange={(e) => field.handleChange(e.target.value)}
+									onBlur={field.handleBlur}
+									disabled={pending}
+									className="max-w-56"
+								/>
+							</TFormControl>
+							<TFormDescription>
+								{t(
+									"settings.equipment.items.usableUntilHelp",
+									"Last calendar day inclusive that this item may be issued. Leave empty if this item has no expiry date.",
+								)}
+								{timezone ? (
+									<>
+										{" "}
+										<span translate="no">({timezone})</span>
+									</>
+								) : null}
+							</TFormDescription>
+							<TFormMessage field={field} />
 						</TFormItem>
 					)}
 				</form.Field>

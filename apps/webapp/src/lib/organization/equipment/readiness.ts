@@ -1,5 +1,6 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, type SQL, sql } from "drizzle-orm";
+import type { Temporal } from "temporal-polyfill";
 import { user } from "@/db/auth-schema";
 import {
 	equipmentCustodyReceipt,
@@ -14,6 +15,7 @@ import type {
 	EquipmentReadinessItemView,
 } from "./contracts";
 import { type EquipmentTransaction, equipmentItemTypeFixed } from "./setup";
+import { isExpiringSoon, isPastUsableUntil } from "./usable-until";
 
 type ReadinessChange = Extract<
 	EquipmentChange,
@@ -72,6 +74,7 @@ export async function applyItemReadiness(
 export async function readItemReadiness(
 	tx: EquipmentTransaction,
 	organizationId: string,
+	today: Temporal.PlainDate,
 	itemScope?: SQL<boolean>,
 	actorUserId?: string,
 	wholeOrganization = false,
@@ -206,6 +209,12 @@ export async function readItemReadiness(
 				typeArchived: typeArchivedAt !== null,
 				identifier: item.identifier,
 				serialNumber: item.serialNumber,
+				usableUntilDate: item.usableUntilDate,
+				pastUsableUntil: isPastUsableUntil(item.usableUntilDate, today),
+				expiringSoon:
+					!item.archivedAt &&
+					item.status !== "retired" &&
+					isExpiringSoon(item.usableUntilDate, today),
 				accessories: item.accessories,
 				status: item.status,
 				inCustody: item.inCustody,

@@ -95,7 +95,13 @@ export function isDueSoon(
 
 type ListItem = Pick<
 	EquipmentReadinessItemView,
-	"status" | "inCustody" | "archived" | "canProposeCustodyReceipt"
+	| "status"
+	| "inCustody"
+	| "archived"
+	| "canProposeCustodyReceipt"
+	| "usableUntilDate"
+	| "pastUsableUntil"
+	| "expiringSoon"
 > & {
 	custodyReceipt?: Pick<
 		NonNullable<EquipmentReadinessItemView["custodyReceipt"]>,
@@ -103,9 +109,24 @@ type ListItem = Pick<
 	>;
 };
 
-/** Ready to issue: available, not held and not archived. */
+/** Ready to issue: available, not held, not archived, and not past its usable-until date. */
 export function isItemAvailable(item: ListItem) {
-	return item.status === "available" && !item.inCustody && !item.archived;
+	return (
+		item.status === "available" &&
+		!item.inCustody &&
+		!item.archived &&
+		!item.pastUsableUntil
+	);
+}
+
+/** Active non-archived, non-retired item whose usable-until date is within 30 days (#2182). */
+export function isItemExpiringSoon(item: ListItem) {
+	return !item.archived && item.status !== "retired" && !!item.expiringSoon;
+}
+
+/** Active non-archived, non-retired item past its usable-until date (#2182). */
+export function isItemPastUsableUntil(item: ListItem) {
+	return !item.archived && item.status !== "retired" && !!item.pastUsableUntil;
 }
 
 export function hasPendingCustodyReceipt(item: ListItem) {
@@ -122,11 +143,19 @@ export function itemNeedsAttention(item: ListItem) {
 	);
 }
 
-export type ItemView = "attention" | "available" | "held" | "all";
+export type ItemView =
+	| "attention"
+	| "available"
+	| "held"
+	| "expiringSoon"
+	| "pastUsableUntil"
+	| "all";
 export const ITEM_VIEWS: readonly ItemView[] = [
 	"attention",
 	"available",
 	"held",
+	"expiringSoon",
+	"pastUsableUntil",
 	"all",
 ];
 
@@ -138,6 +167,10 @@ export function itemMatchesView(item: ListItem, view: ItemView) {
 			return isItemAvailable(item);
 		case "held":
 			return item.inCustody;
+		case "expiringSoon":
+			return isItemExpiringSoon(item);
+		case "pastUsableUntil":
+			return isItemPastUsableUntil(item);
 		case "all":
 			return true;
 	}

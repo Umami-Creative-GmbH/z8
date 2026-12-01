@@ -177,6 +177,8 @@ describe("key figures", () => {
 			attention: 2,
 			available: 1,
 			held: 1,
+			expiringSoon: 0,
+			pastUsableUntil: 0,
 			all: 4,
 		});
 		expect(itemMatchesView(item({ status: "retired" }), "attention")).toBe(
@@ -184,6 +186,58 @@ describe("key figures", () => {
 		);
 		expect(defaultItemView(items)).toBe("attention");
 		expect(defaultItemView([confirmed])).toBe("all");
+	});
+
+	it("excludes past usable-until items from available and separates expiringSoon and pastUsableUntil views (#2182)", () => {
+		const fresh = item({ usableUntilDate: "2027-01-01" });
+		const expiring = item({
+			usableUntilDate: "2026-11-20",
+			expiringSoon: true,
+			pastUsableUntil: false,
+		});
+		const expiredStock = item({
+			usableUntilDate: "2026-11-04",
+			pastUsableUntil: true,
+			expiringSoon: false,
+		});
+		const expiredHeld = item({
+			inCustody: true,
+			usableUntilDate: "2026-11-01",
+			pastUsableUntil: true,
+			expiringSoon: false,
+		});
+		const expiredRetired = item({
+			status: "retired",
+			usableUntilDate: "2026-10-01",
+			pastUsableUntil: true,
+			expiringSoon: false,
+		});
+		const expiredArchived = item({
+			archived: true,
+			usableUntilDate: "2026-10-01",
+			pastUsableUntil: true,
+			expiringSoon: false,
+		});
+		const items = [
+			fresh,
+			expiring,
+			expiredStock,
+			expiredHeld,
+			expiredRetired,
+			expiredArchived,
+		];
+		expect(itemViewCounts(items)).toEqual({
+			attention: 0,
+			available: 2,
+			held: 1,
+			expiringSoon: 1,
+			pastUsableUntil: 2,
+			all: 6,
+		});
+		expect(equipmentKpis([], items, today)).toMatchObject({
+			readyToIssue: 2,
+			identifiedItems: 4,
+		});
 	});
 });
 

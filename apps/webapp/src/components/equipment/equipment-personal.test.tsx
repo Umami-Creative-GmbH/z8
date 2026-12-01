@@ -283,3 +283,13 @@ it("opens a newly targeted assignment when the scan target changes while mounted
 		"true",
 	);
 });
+
+it("displays usable-until date read-only on personal equipment (#2182)", async () => {
+	const user = userEvent.setup();
+	renderPersonal([
+		own({ usableUntilDate: "2027-03-15", pastUsableUntil: false }),
+	]);
+	await user.click(screen.getByRole("button", { name: /L-02/ }));
+	expect(await screen.findByText("Usable until")).toBeTruthy();
+	expect(screen.getByText("Mar 15, 2027")).toBeTruthy();
+});

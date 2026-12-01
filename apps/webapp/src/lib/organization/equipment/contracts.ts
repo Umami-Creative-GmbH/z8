@@ -6,12 +6,18 @@ import type {
 } from "@/db/schema/equipment";
 import { EQUIPMENT_CONDITIONS, type EquipmentCondition } from "@/db/schema/equipment-conditions";
 import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
+import {
+	EQUIPMENT_LIFESPAN_MAX,
+	EQUIPMENT_LIFESPAN_UNITS,
+	type EquipmentDefaultLifespan,
+} from "./usable-until";
 
 export type { EquipmentCondition } from "@/db/schema/equipment-conditions";
 export type {
 	EquipmentCorrectionAccessory,
 	EquipmentCorrectionValues,
 } from "@/db/schema/equipment";
+export type { EquipmentDefaultLifespan, EquipmentLifespanUnit } from "./usable-until";
 
 /** A correction snapshot's accessory entries (#2171), keyed by line id or `<line id>:<decision id>`. */
 export function accessorySnapshots(
@@ -64,11 +70,33 @@ export const equipmentIdentifierPrefixSchema = z
 	.transform((value) => (value.length === 0 ? null : value.toUpperCase()))
 	.nullable()
 	.optional();
+const calendarDate = z.string().refine((value) => {
+	try {
+		parsePlainDate(value);
+		return true;
+	} catch {
+		return false;
+	}
+}, "Enter a valid calendar date.");
+/** Optional default equipment lifespan on an individually tracked type (#2182, ADR 0017). */
+export const equipmentDefaultLifespanSchema = z
+	.strictObject({
+		value: z.number().int().positive(),
+		unit: z.enum(EQUIPMENT_LIFESPAN_UNITS),
+	})
+	.refine(
+		(lifespan) =>
+			lifespan.value <= EQUIPMENT_LIFESPAN_MAX[lifespan.unit],
+		"Enter a default lifespan within 100 years.",
+	)
+	.nullable()
+	.optional();
 const typeFields = {
 	name: z.string().trim().min(1).max(100),
 	trackingMode: z.enum(["individual", "quantity"]),
 	defaultReturnRequired: z.boolean(),
 	identifierPrefix: equipmentIdentifierPrefixSchema,
+	defaultLifespan: equipmentDefaultLifespanSchema,
 };
 /** The most accessories one type or item lists, and the most of one accessory. */
 export const EQUIPMENT_ACCESSORY_LIMITS = { lines: 50, name: 100, quantity: 999 } as const;
@@ -120,6 +148,8 @@ const registrationIdentifierFields = {
 	identifierMode: z.enum(["manual", "generate"]).optional(),
 	identifier: z.string().trim().max(100).optional(),
 	serialNumber: z.string().trim().max(200).optional(),
+	/** Optional organization-local last usable day inclusive (#2182, ADR 0017). */
+	usableUntilDate: calendarDate.nullable().optional(),
 };
 export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -226,6 +256,7 @@ export type EquipmentSetupRefusal =
 	| "tracking_mode_fixed"
 	| "individual_required"
 	| "identifier_taken"
+	| "usable_until_in_past"
 	| "stale_revision"
 	| "request_conflict";
 export type EquipmentSetupOutcome =
@@ -240,6 +271,8 @@ export interface EquipmentTypeView extends DisplayPhoto {
 	identifierPrefix: string | null;
 	/** Provisional next generated identifier for active individual types (#2180); null otherwise. */
 	nextIdentifierPreview: string | null;
+	/** Optional default equipment lifespan used only to prefill registration (#2182). */
+	defaultLifespan?: EquipmentDefaultLifespan | null;
 	/** Default equipment accessories copied onto new items; always empty for quantity types. */
 	accessories: EquipmentAccessory[];
 	used: boolean;
@@ -251,6 +284,10 @@ export interface EquipmentItemView extends DisplayPhoto {
 	typeId: string;
 	identifier: string;
 	serialNumber: string | null;
+	/** Optional organization-local calendar date marking the last day this item may be issued (#2182). */
+	usableUntilDate?: string | null;
+	/** Derived live against organization-local today (`today > usableUntilDate`, ADR 0017). */
+	pastUsableUntil?: boolean;
 	/** The item's own equipment accessories (#2169), offered at future handouts. */
 	accessories: EquipmentAccessory[];
 	status: "available" | "unavailable" | "retired";
@@ -262,20 +299,15 @@ export interface EquipmentItemView extends DisplayPhoto {
 }
 export interface EquipmentSetupView {
 	policy: { retentionMonths: number; revision: number } | null;
+	/** Organization timezone and local calendar today used for default-lifespan prefills (#2182). */
+	timezone?: string;
+	today?: string;
 	types: EquipmentTypeView[];
 	/** Only these types can be selected for registration or future issuance. */
 	selectableTypes: EquipmentTypeView[];
 	items: EquipmentItemView[];
 }
 
-const calendarDate = z.string().refine((value) => {
-	try {
-		parsePlainDate(value);
-		return true;
-	} catch {
-		return false;
-	}
-}, "Enter a valid calendar date.");
 export const equipmentConditionSchema = z.enum(EQUIPMENT_CONDITIONS);
 const handoverFields = {
 	...request,
@@ -690,6 +722,7 @@ export type EquipmentRefusal =
 	| "forbidden"
 	| "employee_not_current"
 	| "item_unavailable"
+	| "item_past_usable_until"
 	| "item_in_custody"
 	| "item_retired"
 	| "readiness_unchanged"
@@ -863,6 +896,10 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 	holderImage: string | null;
 	/** Manufacturer serial number of an individually identified item. */
 	serialNumber: string | null;
+	/** Optional organization-local usable-until date of an individually identified item (#2182). */
+	usableUntilDate?: string | null;
+	/** Live expiry flag (`today > usableUntilDate`), informational while held (ADR 0017). */
+	pastUsableUntil?: boolean;
 	/**
 	 * Staff views only: transfers this assignment took part in. `in` marks an issue
 	 * that a transfer created, `out` a receipt that started one. The counterpart name
@@ -945,6 +982,8 @@ export interface EquipmentReadinessItemView extends EquipmentItemView {
 	typeName: string;
 	/** The item's type is archived, so the item's accessory list is read-only (#2169). */
 	typeArchived: boolean;
+	/** Active non-archived, non-retired item whose usable-until date falls within 30 days (#2182). */
+	expiringSoon?: boolean;
 	canClear: boolean;
 	canMarkUnavailable: boolean;
 	canRetire: boolean;
@@ -977,6 +1016,8 @@ export interface EquipmentView {
 		identifierPrefix: string | null;
 		/** Provisional next generated identifier for this type (#2181). */
 		nextIdentifierPreview: string | null;
+		/** Optional default equipment lifespan for prefilling registration (#2182). */
+		defaultLifespan?: EquipmentDefaultLifespan | null;
 		/** The defaults a new item starts with, offered as its handout checklist. */
 		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
@@ -997,7 +1038,20 @@ export interface EquipmentView {
 		typeName: string;
 		defaultReturnRequired: boolean;
 		revision: number;
+		/** Optional organization-local last usable day inclusive (#2182). */
+		usableUntilDate?: string | null;
 		/** The item's own accessory list, offered unticked as its handout checklist. */
+		accessories: EquipmentAccessory[];
+	} & DisplayPhoto)[];
+	/** Unheld available items eligible for historical holding entry, including past-usable-until items (#2182). */
+	historicalItems?: ({
+		id: string;
+		identifier: string;
+		typeId: string;
+		typeName: string;
+		defaultReturnRequired: boolean;
+		revision: number;
+		usableUntilDate?: string | null;
 		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];
 	employees: (EquipmentPickerPerson & {

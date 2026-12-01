@@ -43,6 +43,10 @@ import {
 	equipmentConditionSchema,
 } from "@/lib/organization/equipment/contracts";
 import {
+	isPastUsableUntil,
+	prefillUsableUntilDate,
+} from "@/lib/organization/equipment/usable-until";
+import {
 	actionErrorMessage,
 	type RefusalOverrides,
 } from "@/lib/organization-action/action-error-message";
@@ -88,6 +92,14 @@ const LINE_REFUSALS = {
 	item_unavailable: [
 		"settings.equipment.handout.lineUnavailable",
 		"This item is no longer available. Remove it from the handout.",
+	],
+	item_past_usable_until: [
+		"settings.equipment.handout.linePastUsableUntil",
+		"This item is past its usable-until date. Remove it from the handout.",
+	],
+	usable_until_in_past: [
+		"settings.equipment.errors.usableUntilInPast",
+		"The usable-until date cannot be before today in the organization’s timezone.",
 	],
 	stale_revision: [
 		"settings.equipment.handout.lineStale",
@@ -986,6 +998,13 @@ function HandoutLineFields({
 												`lines[${index}].accessories`,
 												issueAccessoryDrafts(selectedType?.accessories ?? []),
 											);
+											form.setFieldValue(
+												`lines[${index}].usableUntilDate`,
+												prefillUsableUntilDate(
+													data.today,
+													selectedType?.defaultLifespan,
+												),
+											);
 										}}
 									>
 										<option value="">
@@ -1152,6 +1171,51 @@ function HandoutLineFields({
 										onChange={(event) => field.handleChange(event.target.value)}
 									/>
 								</TFormControl>
+							</TFormItem>
+						)}
+					</form.Field>
+					<form.Field
+						name={`lines[${index}].usableUntilDate`}
+						validators={{
+							onSubmit: ({ value }) => {
+								if (!value) return undefined;
+								try {
+									parsePlainDate(value);
+								} catch {
+									return t(
+										"settings.equipment.handover.dateInvalid",
+										"Enter a valid calendar date.",
+									);
+								}
+								if (isPastUsableUntil(value, data.today)) {
+									return t(
+										"settings.equipment.errors.usableUntilInPast",
+										"The usable-until date cannot be before today in the organization’s timezone.",
+									);
+								}
+								return undefined;
+							},
+						}}
+					>
+						{(field) => (
+							<TFormItem>
+								<TFormLabel hasError={field.state.meta.errors.length > 0}>
+									{t(
+										"settings.equipment.items.usableUntilOptional",
+										"Usable until (optional)",
+									)}
+								</TFormLabel>
+								<TFormControl hasError={field.state.meta.errors.length > 0}>
+									<Input
+										type="date"
+										min={data.today}
+										autoComplete="off"
+										value={field.state.value ?? ""}
+										onBlur={field.handleBlur}
+										onChange={(event) => field.handleChange(event.target.value)}
+									/>
+								</TFormControl>
+								<TFormMessage field={field} />
 							</TFormItem>
 						)}
 					</form.Field>
@@ -1389,6 +1453,15 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 													{t("settings.equipment.detail.serial", "Serial {serial}", {
 														serial: line.serialNumber.trim(),
 													})}
+												</p>
+											) : null}
+											{candidate.kind === "new_individual" && line.usableUntilDate?.trim() ? (
+												<p className="text-muted-foreground tabular-nums">
+													{t(
+														"settings.equipment.handout.reviewUsableUntil",
+														"Usable until {date}",
+														{ date: date(line.usableUntilDate.trim()) },
+													)}
 												</p>
 											) : null}
 											<p className="text-muted-foreground">

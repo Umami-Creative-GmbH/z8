@@ -106,6 +106,7 @@ import {
 	type EquipmentTransaction,
 	prepareEquipmentTypeForIssuance,
 } from "./setup";
+import { defaultLifespanFromColumns, isPastUsableUntil } from "./usable-until";
 
 const scoped = (organizationId: string, id: string) =>
 	and(
@@ -188,16 +189,25 @@ export async function applyEquipmentChange<const Input>(
 }
 
 /**
- * Canonical fingerprint payload for equipment commands (#2181): omits
- * `identifierMode` in manual mode so pre-deployment manual registrations replay
- * identically and omitted vs. explicit `"manual"` share one fingerprint; hashes
- * `"generate"` mode without ever hashing server-generated identifier values.
+ * Canonical fingerprint payload for equipment commands (#2181, #2182): omits
+ * `identifierMode` in manual mode and omits `usableUntilDate` when null/omitted
+ * so pre-deployment registrations replay identically and omitted vs. explicit
+ * defaults share one fingerprint; hashes `"generate"` mode without ever hashing
+ * server-generated identifier values.
  */
-function omitIdentifierMode<T extends { identifierMode?: "manual" | "generate" }>(
-	value: T,
-): Omit<T, "identifierMode"> {
-	const copy = { ...value };
-	delete copy.identifierMode;
+function canonicalRegistrationPayload<
+	T extends {
+		identifierMode?: "manual" | "generate";
+		usableUntilDate?: string | null;
+	},
+>(value: T): Partial<T> {
+	const copy: Partial<T> = { ...value };
+	if (copy.identifierMode !== "generate") {
+		delete copy.identifierMode;
+	}
+	if (copy.usableUntilDate == null) {
+		delete copy.usableUntilDate;
+	}
 	return copy;
 }
 
@@ -206,16 +216,14 @@ function equipmentFingerprintPayload(change: EquipmentChange) {
 		change.kind === "register_and_issue_individual" ||
 		change.kind === "register_historical_individual"
 	) {
-		return change.identifierMode === "generate" ? change : omitIdentifierMode(change);
+		return canonicalRegistrationPayload(change);
 	}
 	if (change.kind === "issue_handout") {
 		if (!change.lines.some((line) => line.kind === "new_individual")) return change;
 		return {
 			...change,
 			lines: change.lines.map((line) =>
-				line.kind !== "new_individual" || line.identifierMode === "generate"
-					? line
-					: omitIdentifierMode(line),
+				line.kind !== "new_individual" ? line : canonicalRegistrationPayload(line),
 			),
 		};
 	}
@@ -755,6 +763,9 @@ async function issueEquipmentHandout(
 								...(line.serialNumber !== undefined
 									? { serialNumber: line.serialNumber }
 									: {}),
+								...(line.usableUntilDate !== undefined
+									? { usableUntilDate: line.usableUntilDate }
+									: {}),
 								accessories: line.accessories,
 							}
 						: {
@@ -835,6 +846,8 @@ async function transferEquipment(
 		return { ok: false, reason: "not_found" };
 	if ((item?.revision ?? type.revision) !== change.expectedIssuanceRevision)
 		return { ok: false, reason: "stale_revision" };
+	if (item && isPastUsableUntil(item.usableUntilDate, today))
+		return { ok: false, reason: "item_past_usable_until" };
 	const priorReceipts = await tx
 		.select({ id: equipmentHandover.id })
 		.from(equipmentHandover)
@@ -1059,6 +1072,18 @@ async function performHandover(
 				return { ok: false, reason: "stale_revision" };
 			if (item.archivedAt || item.inCustody || item.status !== "available")
 				return { ok: false, reason: "item_unavailable" };
+			if (!historical && isPastUsableUntil(item.usableUntilDate, today))
+				return { ok: false, reason: "item_past_usable_until" };
+			if (
+				historical &&
+				item.usableUntilDate &&
+				actualDate &&
+				Temporal.PlainDate.compare(
+					actualDate,
+					parsePlainDate(item.usableUntilDate),
+				) > 0
+			)
+				return { ok: false, reason: "conflicting_history" };
 			if (
 				item.lastHandoverDate &&
 				(!actualDate ||
@@ -1088,6 +1113,24 @@ async function performHandover(
 				ok: false,
 				reason: quantityIssue ? "quantity_required" : "individual_required",
 			};
+		if (registration) {
+			if (
+				!historical &&
+				change.usableUntilDate &&
+				isPastUsableUntil(change.usableUntilDate, today)
+			)
+				return { ok: false, reason: "usable_until_in_past" };
+			if (
+				historical &&
+				change.usableUntilDate &&
+				actualDate &&
+				Temporal.PlainDate.compare(
+					actualDate,
+					parsePlainDate(change.usableUntilDate),
+				) > 0
+			)
+				return { ok: false, reason: "conflicting_history" };
+		}
 		if (registration && change.identifierMode !== "generate") {
 			const [duplicate] = await tx
 				.select({ id: equipmentItem.id })
@@ -1172,6 +1215,7 @@ async function performHandover(
 					typeId,
 					identifier,
 					serialNumber: change.serialNumber || null,
+					usableUntilDate: change.usableUntilDate ?? null,
 					accessories: prepared.accessoryDefaults,
 					createdBy: actor.userId,
 					updatedBy: actor.userId,
@@ -2090,6 +2134,8 @@ export async function readEquipment(
 				holderName: holder.name,
 				holderImage: holder.image,
 				serialNumber: item?.serialNumber ?? null,
+				usableUntilDate: item?.usableUntilDate ?? null,
+				pastUsableUntil: isPastUsableUntil(item?.usableUntilDate, today),
 				...(staffView ? { transfers: transfers.get(assignment.id) ?? [] } : {}),
 				former: holder.former,
 				returnRequired: assignment.returnRequired,
@@ -2114,7 +2160,10 @@ export async function readEquipment(
 					holder.userId !== actor.userId &&
 					!type.archivedAt &&
 					(!item ||
-						(!item.archivedAt && item.inCustody && item.status === "available"))
+						(!item.archivedAt &&
+							item.inCustody &&
+							item.status === "available" &&
+							!isPastUsableUntil(item.usableUntilDate, today)))
 						? {
 								expectedIssuanceRevision: item?.revision ?? type.revision,
 								defaultReturnRequired: type.defaultReturnRequired,
@@ -2133,7 +2182,7 @@ export async function readEquipment(
 					.where(eq(equipmentType.organizationId, actor.organizationId))
 					.orderBy(asc(equipmentType.name))
 			: [];
-		const availableItems =
+		const unheldItems =
 			staffView && policyConfigured && !detail
 				? await tx
 						.select({
@@ -2143,6 +2192,7 @@ export async function readEquipment(
 							typeName: equipmentType.name,
 							defaultReturnRequired: equipmentType.defaultReturnRequired,
 							revision: equipmentItem.revision,
+							usableUntilDate: equipmentItem.usableUntilDate,
 							accessories: equipmentItem.accessories,
 						})
 						.from(equipmentItem)
@@ -2166,6 +2216,10 @@ export async function readEquipment(
 						)
 						.orderBy(asc(equipmentItem.identifier))
 				: [];
+		const availableItems = unheldItems.filter(
+			(item) => !isPastUsableUntil(item.usableUntilDate, today),
+		);
+		const historicalItems = lists ? unheldItems : undefined;
 		const availableQuantityTypes =
 			staffView && policyConfigured && lists
 				? await tx
@@ -2257,6 +2311,8 @@ export async function readEquipment(
 							name: equipmentType.name,
 							defaultReturnRequired: equipmentType.defaultReturnRequired,
 							identifierPrefix: equipmentType.identifierPrefix,
+							defaultLifespanValue: equipmentType.defaultLifespanValue,
+							defaultLifespanUnit: equipmentType.defaultLifespanUnit,
 							accessories: equipmentType.accessoryDefaults,
 						})
 						.from(equipmentType)
@@ -2279,13 +2335,19 @@ export async function readEquipment(
 						),
 					)
 				: new Map<string, string>();
-		const registrationTypes = rawRegistrationTypes.map((type) => ({
-			...type,
-			nextIdentifierPreview:
-				registrationPreviews.get(
-					resolveEquipmentIdentifierPrefix(type.identifierPrefix),
-				) ?? null,
-		}));
+		const registrationTypes = rawRegistrationTypes.map(
+			({ defaultLifespanValue, defaultLifespanUnit, ...type }) => ({
+				...type,
+				defaultLifespan: defaultLifespanFromColumns(
+					defaultLifespanValue,
+					defaultLifespanUnit,
+				),
+				nextIdentifierPreview:
+					registrationPreviews.get(
+						resolveEquipmentIdentifierPrefix(type.identifierPrefix),
+					) ?? null,
+			}),
+		);
 		return withEquipmentPhotos(tx, actor.organizationId, access, {
 			historicalContexts: historicalContexts.map(
 				({ id, employeeId, employmentPeriodId, startedOn, endedOn }) => ({
@@ -2316,6 +2378,7 @@ export async function readEquipment(
 					? await readItemReadiness(
 							tx,
 							actor.organizationId,
+							today,
 							itemId
 								? sql<boolean>`(${equipmentItemScope(access)}) and ${equipmentItem.id} = ${itemId}`
 								: equipmentItemScope(access),
@@ -2332,6 +2395,7 @@ export async function readEquipment(
 			today: today.toString(),
 			assignments,
 			availableItems,
+			...(historicalItems ? { historicalItems } : {}),
 			employees: staffView ? [...employeeMap.values()] : [],
 			types,
 		}, itemId);

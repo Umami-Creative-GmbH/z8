@@ -44,6 +44,7 @@ vi.mock("@tolgee/react", () => ({
 			),
 	}),
 }));
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
 beforeAll(() => {
 	vi.stubGlobal(
 		"ResizeObserver",
@@ -317,6 +318,7 @@ it("loads current type detail before editing and preserves the mode of a used ty
 			trackingMode: "individual",
 			defaultReturnRequired: false,
 			identifierPrefix: null,
+			defaultLifespan: null,
 		}),
 	);
 	expect(api.toastSuccess).toHaveBeenCalledWith("Equipment type saved.");
@@ -698,6 +700,7 @@ it("configures, validates, renames, and clears custom identifier prefixes on ind
 			trackingMode: "individual",
 			defaultReturnRequired: true,
 			identifierPrefix: null,
+			defaultLifespan: null,
 		}),
 	);
 });
@@ -781,4 +784,85 @@ it("supports opting into generated identifiers with provisional preview while ke
 		"Equipment item registered as TONER-0005.",
 	);
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("configures default lifespan on individual types, prefills usable-until date at registration, and rejects past dates (#2182)", async () => {
+	const user = userEvent.setup();
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "type-helmet", revision: 1 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(<EquipmentSettings initialData={empty} />);
+
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	await user.type(within(panel).getByLabelText("Type name"), "Safety Helmet");
+	await user.type(within(panel).getByLabelText("Default lifespan (optional)"), "18");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "create_type",
+			requestId: expect.any(String),
+			name: "Safety Helmet",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			defaultLifespan: { value: 18, unit: "months" },
+		}),
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	cleanup();
+
+	// Prefills usable-until date from today + default lifespan, allows override, and rejects past dates.
+	const helmetType = {
+		...laptopType,
+		id: "21820000-0000-4000-8000-000000000011",
+		name: "Safety Helmet",
+		defaultLifespan: { value: 30, unit: "days" as const },
+	};
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [helmetType],
+		selectableTypes: [helmetType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "21820000-0000-4000-8000-000000000099", revision: 1, identifier: "HLM-1" },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await user.click(screen.getByRole("button", { name: "Register item" }));
+	const itemPanel = await screen.findByRole("dialog", { name: "Register equipment item" });
+	await user.click(within(itemPanel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Safety Helmet" }));
+
+	const usableUntil = within(itemPanel).getByLabelText("Usable until (optional)");
+	expect(usableUntil).toHaveProperty("value", "2026-12-05");
+
+	await user.type(within(itemPanel).getByLabelText("Equipment identifier"), "HLM-1");
+	await user.clear(usableUntil);
+	await user.type(usableUntil, "2026-11-04");
+	await user.click(within(itemPanel).getByRole("button", { name: "Register item" }));
+	expect(
+		await within(itemPanel).findByText(
+			"The usable-until date cannot be before today in the organization’s timezone.",
+		),
+	).toBeTruthy();
+
+	await user.clear(usableUntil);
+	await user.type(usableUntil, "2027-06-15");
+	await user.click(within(itemPanel).getByRole("button", { name: "Register item" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "register_item",
+			requestId: expect.any(String),
+			typeId: helmetType.id,
+			identifier: "HLM-1",
+			serialNumber: "",
+			usableUntilDate: "2027-06-15",
+		}),
+	);
 });
