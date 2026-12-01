@@ -89,6 +89,7 @@ const NOTIFICATION_EMAIL_ROUTES: {
 	// The employee's My driving licence, the verifiers' check page (#1937).
 	driving_licence_reminder: layout("/driving-licence", "/team/driving-licence/"),
 	equipment_return_reminder: layout("/equipment", "/my-equipment"),
+	equipment_usable_until_reminder: layout("/equipment/items/"),
 	driving_authorization_suspended: layout("/driving-licence", "/team/driving-licence/"),
 	// Record the refused kiosk clocking again (#1290).
 	kiosk_command_refused: layout("/time-tracking"),

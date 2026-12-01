@@ -2710,6 +2710,13 @@
       "when": 1818172800000,
       "tag": "0386_equipment_usable_until",
       "breakpoints": true
+    },
+    {
+      "idx": 387,
+      "version": "7",
+      "when": 1818259200000,
+      "tag": "0387_equipment_usable_until_reminders",
+      "breakpoints": true
     }
   ]
 }

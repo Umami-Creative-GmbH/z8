@@ -1336,3 +1336,106 @@ it("receives retired anonymous custody without restoring readiness", async () =>
 	});
 	await pool.query("update member set role='member' where id='t1549-manager'");
 });
+
+it("never erases equipment_item.usable_until_date or item-expiry reminder ledger rows during assignment retention cleanup (#2186)", async () => {
+	const { runEquipmentRemindersJob } = await import(
+		"@/lib/jobs/equipment-reminders"
+	);
+	const { runEquipmentRetentionJob } = await import(
+		"@/lib/jobs/equipment-retention"
+	);
+	const { getUserNotifications } = await import(
+		"@/lib/notifications/notification-service"
+	);
+
+	await setup({
+		kind: "configure_policy",
+		retentionMonths: 1,
+		expectedRevision: 0,
+	});
+	const helmetType = await setup({
+		kind: "create_type",
+		name: "Retention Helmet",
+		trackingMode: "individual",
+		defaultReturnRequired: false,
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: helmetType.id,
+		identifier: "RET-HLM-01",
+		usableUntilDate: "2026-04-28",
+	});
+	await command({
+		kind: "issue_individual",
+		itemId: item.id,
+		employeeId: holderId,
+		expectedRevision: 1,
+		actualDate: "2026-01-31",
+		condition: "good",
+		returnRequired: false,
+	});
+
+	// Fire 30_days_before reminder while the personal assignment is still retained.
+	clock.now = "2026-03-29T12:00:00Z";
+	await runEquipmentRemindersJob();
+	const ledgerBefore = (
+		await pool.query(
+			"select count(*)::int as n from equipment_usable_until_reminder_delivery where organization_id='t1549-org' and item_id=$1",
+			[item.id],
+		)
+	).rows[0].n;
+	expect(ledgerBefore).toBeGreaterThan(0);
+	const staffInboxBefore = (
+		await getUserNotifications("t1549-owner", "t1549-org", { limit: 100 })
+	).notifications.filter((n) => n.type === "equipment_usable_until_reminder");
+	expect(staffInboxBefore).toHaveLength(1);
+	expect(
+		(
+			await getUserNotifications("t1549-holder", "t1549-org", { limit: 100 })
+		).notifications.filter((n) => n.type === "equipment_usable_until_reminder"),
+	).toHaveLength(0);
+
+	// Retention purges the issued-to-keep personal assignment (older than 1 month).
+	expect(await runEquipmentRetentionJob()).toMatchObject({
+		deletedCount: 1,
+		errors: [],
+	});
+
+	// Nonpersonal item usable_until_date, reminder ledger rows, and item notification survive cleanup.
+	const itemAfter = (
+		await pool.query(
+			"select usable_until_date::text as usable_until_date, in_custody from equipment_item where id=$1",
+			[item.id],
+		)
+	).rows[0];
+	expect(itemAfter).toEqual({
+		usable_until_date: "2026-04-28",
+		in_custody: true,
+	});
+	const ledgerAfter = (
+		await pool.query(
+			"select count(*)::int as n from equipment_usable_until_reminder_delivery where organization_id='t1549-org' and item_id=$1",
+			[item.id],
+		)
+	).rows[0].n;
+	expect(ledgerAfter).toBe(ledgerBefore);
+	const staffInboxAfter = (
+		await getUserNotifications("t1549-owner", "t1549-org", { limit: 100 })
+	).notifications.filter((n) => n.type === "equipment_usable_until_reminder");
+	expect(staffInboxAfter).toHaveLength(1);
+
+	// Re-running reminders on the same day does not duplicate (dedup ledger survived).
+	const sentBefore = transport.mail.mock.calls.length;
+	await runEquipmentRemindersJob();
+	expect(transport.mail).toHaveBeenCalledTimes(sentBefore);
+
+	// On usable_until_date (anonymous custody with no retained assignment), owner fallback still receives on_date.
+	clock.now = "2026-04-28T12:00:00Z";
+	await runEquipmentRemindersJob();
+	expect(
+		(
+			await getUserNotifications("t1549-owner", "t1549-org", { limit: 100 })
+		).notifications.filter((n) => n.type === "equipment_usable_until_reminder"),
+	).toHaveLength(2);
+	expect(transport.mail).toHaveBeenCalledTimes(sentBefore + 1);
+});

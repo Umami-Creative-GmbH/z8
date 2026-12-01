@@ -127,6 +127,7 @@ export const NOTIFICATION_TYPES = [
 	"driving_details_missing_reminder",
 	"driving_licence_reminder",
 	"equipment_return_reminder",
+	"equipment_usable_until_reminder",
 	"driving_authorization_suspended",
 	// A clocking queued on an offline kiosk was refused on arrival (#1290)
 	"kiosk_command_refused",
@@ -222,6 +223,7 @@ export function isChannelEnabledByDefault(
 	if (channel === "in_app") return true;
 	if (
 		type === "equipment_return_reminder" ||
+		type === "equipment_usable_until_reminder" ||
 		type === "driving_licence_reminder" ||
 		type === "driving_authorization_suspended"
 	)

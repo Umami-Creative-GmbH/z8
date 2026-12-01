@@ -3,7 +3,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { NOTIFICATION_CHANNELS, NOTIFICATION_TYPES } from "../types";
+import {
+	hasMandatoryEmail,
+	hasMandatoryInbox,
+	isChannelEnabledByDefault,
+	NOTIFICATION_CHANNELS,
+	NOTIFICATION_TYPES,
+} from "../types";
 
 describe("Notification Types", () => {
 	describe("NOTIFICATION_TYPES", () => {
@@ -39,6 +45,17 @@ describe("Notification Types", () => {
 		it("contains all expected reminder types", () => {
 			expect(NOTIFICATION_TYPES).toContain("birthday_reminder");
 			expect(NOTIFICATION_TYPES).toContain("vacation_balance_alert");
+			expect(NOTIFICATION_TYPES).toContain("equipment_return_reminder");
+			expect(NOTIFICATION_TYPES).toContain("equipment_usable_until_reminder");
+		});
+
+		it("defaults equipment_usable_until_reminder to optional in-app and email (#2186)", () => {
+			expect(hasMandatoryInbox("equipment_usable_until_reminder")).toBe(false);
+			expect(hasMandatoryEmail("equipment_usable_until_reminder")).toBe(false);
+			expect(isChannelEnabledByDefault("equipment_usable_until_reminder", "in_app")).toBe(true);
+			expect(isChannelEnabledByDefault("equipment_usable_until_reminder", "email")).toBe(true);
+			for (const channel of ["push", "teams", "telegram", "discord", "slack"] as const)
+				expect(isChannelEnabledByDefault("equipment_usable_until_reminder", channel)).toBe(false);
 		});
 
 		it("has expected total count of notification types", () => {

@@ -78,5 +78,9 @@ describe("notification email routes", () => {
 			kind: "layout",
 			linkPrefixes: ["/settings/security", "/settings/employees/"],
 		});
+		expect(notificationEmailRoute("equipment_usable_until_reminder")).toEqual({
+			kind: "layout",
+			linkPrefixes: ["/equipment/items/"],
+		});
 	});
 });
