@@ -808,6 +808,7 @@ async function performHandover(
 					typeId,
 					identifier: change.identifier,
 					serialNumber: change.serialNumber || null,
+					accessories: prepared.accessoryDefaults,
 					createdBy: actor.userId,
 					updatedBy: actor.userId,
 					createdAt: recordedAt,

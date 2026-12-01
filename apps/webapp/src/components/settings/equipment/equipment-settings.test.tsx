@@ -539,3 +539,56 @@ it("corrects an item's details from its row menu and reloads the list (#2167)", 
 	expect(api.read).toHaveBeenCalled();
 	expect(screen.getByText("L-01")).toBeTruthy();
 });
+
+it("maintains an individual type's default accessories from its menu, and offers none for quantity types (#2169)", async () => {
+	const user = userEvent.setup();
+	const consoleType = {
+		...laptopType,
+		id: "21690000-0000-4000-8000-000000000010",
+		name: "Console",
+		revision: 4,
+		accessories: [{ name: "Controller", quantity: 2 }],
+	};
+	const shirts = {
+		...laptopType,
+		id: "21690000-0000-4000-8000-000000000011",
+		name: "Shirt",
+		trackingMode: "quantity",
+		accessories: [],
+	} as const;
+	const data = {
+		...configured,
+		types: [consoleType, shirts],
+		selectableTypes: [consoleType, shirts],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: consoleType.id, revision: 5 },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
+	expect(screen.queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
+	await user.keyboard("{Escape}");
+
+	await openRowAction(user, "Actions for type Console", "Default accessories");
+	const panel = await screen.findByRole("dialog", { name: "Default accessories" });
+	expect(within(panel).getByLabelText("Name of accessory 1")).toHaveProperty("value", "Controller");
+	await user.click(within(panel).getByRole("button", { name: "Add accessory" }));
+	await user.type(within(panel).getByLabelText("Name of accessory 2"), "HDMI cable");
+	await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
+
+	expect(api.change).toHaveBeenCalledWith({
+		kind: "set_type_accessories",
+		requestId: expect.any(String),
+		id: consoleType.id,
+		expectedRevision: 4,
+		accessories: [
+			{ name: "Controller", quantity: 2 },
+			{ name: "HDMI cable", quantity: 1 },
+		],
+	});
+	await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Default accessories saved."));
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});

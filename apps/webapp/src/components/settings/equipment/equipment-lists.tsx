@@ -1,6 +1,6 @@
 "use client";
 
-import { IconArchive, IconDots, IconPencil, IconPhoto } from "@tabler/icons-react";
+import { IconArchive, IconDots, IconListDetails, IconPencil, IconPhoto } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import type { ReactNode } from "react";
 import { equipmentItemHref } from "@/components/equipment/equipment-list-state";
@@ -89,6 +89,7 @@ export function EquipmentTypeList({
 	pending,
 	onEdit,
 	onPhoto,
+	onAccessories,
 	onArchive,
 }: {
 	types: EquipmentTypeView[];
@@ -96,6 +97,8 @@ export function EquipmentTypeList({
 	onEdit: (type: EquipmentTypeView) => void;
 	/** Add, replace or remove the type's photo (#2104). */
 	onPhoto: (type: EquipmentTypeView) => void;
+	/** Maintain an individually tracked type's default accessories (#2169). */
+	onAccessories: (type: EquipmentTypeView) => void;
 	onArchive: (type: EquipmentTypeView) => void;
 }) {
 	const { t } = useTranslate();
@@ -168,6 +171,12 @@ export function EquipmentTypeList({
 												? t("settings.equipment.photos.typeChange", "Change photo")
 												: t("settings.equipment.photos.addOne", "Add photo")}
 										</DropdownMenuItem>
+										{type.trackingMode === "individual" ? (
+											<DropdownMenuItem onClick={() => onAccessories(type)}>
+												<IconListDetails className="size-4" aria-hidden="true" />
+												{t("settings.equipment.accessories.typeMenu", "Default accessories")}
+											</DropdownMenuItem>
+										) : null}
 										<ArchiveMenuItem onClick={() => onArchive(type)} />
 									</EquipmentRowMenu>
 								) : null}

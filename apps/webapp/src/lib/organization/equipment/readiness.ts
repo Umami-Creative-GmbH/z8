@@ -197,6 +197,7 @@ export async function readItemReadiness(
 				typeName,
 				identifier: item.identifier,
 				serialNumber: item.serialNumber,
+				accessories: item.accessories,
 				status: item.status,
 				inCustody: item.inCustody,
 				archived: !!item.archivedAt,
