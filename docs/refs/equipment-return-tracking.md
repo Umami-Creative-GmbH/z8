@@ -342,6 +342,15 @@ A damaged item needs an officer's explicit clearance before it can be issued aga
 
 Equipment identifiers remain unique within the organization even after retirement. Identifier equality ignores surrounding spaces and letter case. Type default changes affect only future assignments. Once a type has been used, changing between individual and quantity tracking requires a new type.
 
+### Item correction (#2167)
+
+- `updateEquipmentItem` (`item-correction.ts`) takes the strict `update_item` command: `requestId`, `expectedRevision`, `itemId`, and the item's full `typeId`, `identifier` and `serialNumber` (empty clears it). It replays an accepted result for the same actor and payload through `equipment_command`, like the availability commands, and refuses a stale revision.
+- Authority is the item's availability authority (`equipmentCoversItem`), decided under the equipment lock: owners, admins, and officers whose scope covers the item. Anyone else, another organization's or a missing item, and equipment switched off get `AuthorizationError`. It is not the owner/admin setup gate.
+- Identifier and serial number can be corrected on any non-archived item, including issued and retired ones. A deliberate identifier correction updates the item's row, so it **releases the old normalized identifier** for other items. Reservation otherwise stays unconditional: archival, retirement and retention never free an identifier.
+- The type can change only to another active, individually tracked type, and only while the item was never issued: no retained assignment, no `equipment_item_custody_history`, no `last_handover_date` and not in custody (`equipmentItemTypeFixed`, also exposed as `typeFixed` on item views). These survive retention cleanup, and keeping the type keeps the assignment-to-item composite foreign key intact. The target type's tracking mode becomes fixed, as on registration.
+- Every accepted correction writes one `equipment.item_updated` audit entry on the `equipment_item` with `{ before, after }` identifier, serial number and type. No reason is required.
+- Labels encode the permanent item ID, so they keep resolving; after an identifier change the UI says printed labels show the old identifier until reprinted. *Edit details* is offered in the equipment settings item list and on the item page.
+
 ## Staff's own equipment (Q27)
 
 An employee cannot confirm their own physical return, including when acting as an owner or admin. Another authorized person must receive it. Another owner or admin must close that person's own obligation as lost or return waived. Corrections cannot bypass these restrictions. Staff may record equipment issued to themselves.

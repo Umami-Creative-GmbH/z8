@@ -205,11 +205,14 @@ export function EquipmentItemList({
 	items,
 	types,
 	pending,
+	onEditDetails,
 	onArchive,
 }: {
 	items: EquipmentItemView[];
 	types: EquipmentTypeView[];
 	pending: boolean;
+	/** Correct the item's identifier, serial number or type (#2167). */
+	onEditDetails: (item: EquipmentItemView) => void;
 	onArchive: (item: EquipmentItemView) => void;
 }) {
 	const { t } = useTranslate();
@@ -277,6 +280,10 @@ export function EquipmentItemList({
 											{ identifier: item.identifier },
 										)}
 									>
+										<DropdownMenuItem onClick={() => onEditDetails(item)}>
+											<IconPencil className="size-4" aria-hidden="true" />
+											{t("settings.equipment.itemEdit.menu", "Edit details")}
+										</DropdownMenuItem>
 										{/* The item page's gallery (#2166): its authority and limits apply. */}
 										<DropdownMenuItem asChild>
 											<Link href={`${equipmentItemHref(item.id)}#photos`}>

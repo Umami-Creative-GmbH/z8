@@ -1,4 +1,5 @@
 import type {
+	EquipmentItemUpdateRefusal,
 	EquipmentRefusal,
 	EquipmentSetupRefusal,
 } from "@/lib/organization/equipment/contracts";
@@ -40,6 +41,31 @@ export const EQUIPMENT_SETUP_REFUSALS = {
 		"This submission changed after it was saved. Reload the setup and try again.",
 	],
 } satisfies RefusalMessages<EquipmentSetupRefusal>;
+
+/** Why an item correction was refused (#2167). */
+export const EQUIPMENT_ITEM_UPDATE_REFUSALS = {
+	...EQUIPMENT_SETUP_REFUSALS,
+	archived: [
+		"settings.equipment.itemEdit.archived",
+		"Archived items and types cannot be chosen. Reload the item and select an active type.",
+	],
+	type_fixed: [
+		"settings.equipment.itemEdit.typeFixed",
+		"This item has been issued, so its type is fixed. Archive it and register a new item to use another type.",
+	],
+	stale_revision: [
+		"settings.equipment.itemEdit.stale",
+		"This item changed. Reload it before saving again.",
+	],
+	request_conflict: [
+		"settings.equipment.itemEdit.requestConflict",
+		"This submission was already saved with different values. Reload the item before editing again.",
+	],
+	history_removed: [
+		"settings.equipment.itemEdit.removed",
+		"This request expired under retention. Reload the item and save again.",
+	],
+} satisfies RefusalMessages<EquipmentItemUpdateRefusal>;
 
 /**
  * Why a handover, correction, readiness or retention change was refused. Its

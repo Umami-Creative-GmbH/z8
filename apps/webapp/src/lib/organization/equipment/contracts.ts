@@ -57,6 +57,34 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	}),
 ]);
 export type EquipmentSetupChange = z.infer<typeof equipmentSetupChangeSchema>;
+/**
+ * Item correction (#2167): the item's full identity as it should now read. The
+ * type may differ only while the item has never been issued.
+ */
+export const equipmentItemUpdateSchema = z.strictObject({
+	kind: z.literal("update_item"),
+	...request,
+	...revision,
+	itemId: z.uuid(),
+	typeId: z.uuid(),
+	identifier: z.string().trim().min(1).max(100),
+	/** Empty clears the serial number. */
+	serialNumber: z.string().trim().max(200),
+});
+export type EquipmentItemUpdate = z.infer<typeof equipmentItemUpdateSchema>;
+export type EquipmentItemUpdateRefusal =
+	| "invalid_input"
+	| "not_found"
+	| "archived"
+	| "individual_required"
+	| "identifier_taken"
+	| "type_fixed"
+	| "stale_revision"
+	| "request_conflict"
+	| "history_removed";
+export type EquipmentItemUpdateOutcome =
+	| { ok: true; id: string; revision: number }
+	| { ok: false; reason: EquipmentItemUpdateRefusal };
 export const equipmentSetupDetailSchema = z.strictObject({
 	kind: z.enum(["type", "item"]),
 	id: z.uuid(),
@@ -97,6 +125,8 @@ export interface EquipmentItemView extends DisplayPhoto {
 	status: "available" | "unavailable" | "retired";
 	inCustody: boolean;
 	archived: boolean;
+	/** The item was issued at least once, so its type can no longer be corrected (#2167). */
+	typeFixed: boolean;
 	revision: number;
 }
 export interface EquipmentSetupView {
@@ -567,7 +597,13 @@ export interface EquipmentView {
  * without that authority is pointed to their own assignment instead.
  */
 export type EquipmentItemRead =
-	| { kind: "item"; item: EquipmentReadinessItemView; view: EquipmentView }
+	| {
+			kind: "item";
+			item: EquipmentReadinessItemView;
+			view: EquipmentView;
+			/** Active individually tracked types the item may be corrected to; empty once its type is fixed. */
+			typeOptions: { id: string; name: string }[];
+	  }
 	| { kind: "holder"; assignmentId: string };
 
 /**

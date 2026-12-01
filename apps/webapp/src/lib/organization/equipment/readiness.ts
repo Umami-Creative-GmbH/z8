@@ -13,7 +13,7 @@ import type {
 	EquipmentOutcome,
 	EquipmentReadinessItemView,
 } from "./contracts";
-import type { EquipmentTransaction } from "./setup";
+import { type EquipmentTransaction, equipmentItemTypeFixed } from "./setup";
 
 type ReadinessChange = Extract<
 	EquipmentChange,
@@ -80,6 +80,7 @@ export async function readItemReadiness(
 		.select({
 			item: equipmentItem,
 			typeName: equipmentType.name,
+			typeFixed: equipmentItemTypeFixed,
 			anonymousHeld: sql<boolean>`not exists(select 1 from equipment_assignment a where a.organization_id=${equipmentItem.organizationId} and a.item_id=${equipmentItem.id} and not a.received)`,
 			personalHistoryCleaned: sql<boolean>`exists (select 1 from equipment_item_custody_history h where h.organization_id=${equipmentItem.organizationId} and h.item_id=${equipmentItem.id})`,
 		})
@@ -154,7 +155,7 @@ export async function readItemReadiness(
 		receiptActors.map((actor) => [actor.id, actor.name]),
 	);
 	return items.map(
-		({ item, typeName, personalHistoryCleaned, anonymousHeld }) => {
+		({ item, typeName, typeFixed, personalHistoryCleaned, anonymousHeld }) => {
 			const receipt = receipts.find(
 				(r) =>
 					r.itemId === item.id &&
@@ -199,6 +200,7 @@ export async function readItemReadiness(
 				status: item.status,
 				inCustody: item.inCustody,
 				archived: !!item.archivedAt,
+				typeFixed,
 				revision: item.revision,
 				canClear:
 					!item.archivedAt && !item.inCustody && item.status === "unavailable",
