@@ -8,6 +8,7 @@ import {
 } from "@/db/schema/equipment";
 import { dateFromInstant } from "@/lib/datetime/temporal-core";
 import {
+	accessorySnapshotKey,
 	type IssuedAccessoryLine,
 	removedReceiptEvidence,
 	withAccessorySnapshots,
@@ -257,11 +258,12 @@ export async function amendTransferAccessories(
 		const before: Record<string, EquipmentCorrectionAccessory> = {};
 		const after: Record<string, EquipmentCorrectionAccessory> = {};
 		for (const change of changes) {
-			before[change.line.id] = { name: change.line.name, quantity: change.before };
-			after[change.line.id] = { name: change.line.name, quantity: change.after };
+			const key = accessorySnapshotKey(change.line.id);
+			before[key] = { name: change.line.name, quantity: change.before };
+			after[key] = { name: change.line.name, quantity: change.after };
 			// A removed hand-back keeps who recorded it and when.
 			const gone = removed.get(change.line.id);
-			if (assignment === source && gone) Object.assign(before[change.line.id], gone);
+			if (assignment === source && gone) Object.assign(before[key], gone);
 		}
 		await tx
 			.update(equipmentCorrection)

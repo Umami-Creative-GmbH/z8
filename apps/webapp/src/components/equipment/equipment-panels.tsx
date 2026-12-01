@@ -480,6 +480,7 @@ function AssignmentPanelForm({
 					}}
 					selection={selection.target}
 					today={data.today}
+					timezone={data.timezone}
 					{...actions}
 				/>
 			);

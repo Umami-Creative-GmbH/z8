@@ -498,14 +498,16 @@ describe("Review follow-ups (#2171)", () => {
 		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
 		// Only the recovered charger, named after and bounded by its decision.
 		expect(counts.queryByRole("textbox", { name: "Controller" })).toBeNull();
-		const chargerCount = counts.getByRole("textbox", { name: "Charger (recovered after loss)" });
+		const chargerCount = counts.getByRole("textbox", {
+			name: /^Charger \(recovered after loss, .+: Lost on a business trip\)$/,
+		});
 		expect((chargerCount as HTMLInputElement).value).toBe("1");
 		await user.clear(chargerCount);
 		await user.type(chargerCount, "2");
 		await user.type(panel.getByLabelText(/^Amendment reason/), "Charger was not in the bag");
 		await user.click(panel.getByRole("button", { name: "Save amendment" }));
 		expect(
-			await panel.findByText("Enter a whole number from 0 to 1 for Charger (recovered after loss)."),
+			await panel.findByText(/^Enter a whole number from 0 to 1 for Charger \(recovered after loss/),
 		).toBeTruthy();
 		await user.clear(chargerCount);
 		await user.type(chargerCount, "0");
@@ -612,8 +614,10 @@ describe("Two recoveries of one accessory line (#2171 re-review)", () => {
 		const panel = within(await screen.findByRole("dialog"));
 		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
 		expect(counts.getAllByRole("textbox")).toHaveLength(2);
-		const waived = counts.getByRole("textbox", { name: "Controller (recovered after waiver)" });
-		expect(counts.getByRole("textbox", { name: "Controller (recovered after loss)" })).toBeTruthy();
+		const waived = counts.getByRole("textbox", { name: /^Controller \(recovered after waiver, .+: Spare\)$/ });
+		expect(
+			counts.getByRole("textbox", { name: /^Controller \(recovered after loss, .+: Bag stolen\)$/ }),
+		).toBeTruthy();
 		await user.clear(waived);
 		await user.type(waived, "0");
 		await user.type(panel.getByLabelText(/^Amendment reason/), "The spare was not in the bag");
@@ -623,5 +627,71 @@ describe("Two recoveries of one accessory line (#2171 re-review)", () => {
 			kind: "correct_receipt",
 			accessories: [{ accessoryId: controller, exceptionId: controllerWaiver, quantity: 0 }],
 		});
+	});
+});
+
+describe("Two losses of one accessory line (#2171 re-review 2)", () => {
+	it("tells the recoveries apart by decision date and reason", async () => {
+		const user = userEvent.setup();
+		const recoveryId = "21710000-0000-4000-8000-0000000000b4";
+		const itemLoss = "21710000-0000-4000-8000-0000000000c6";
+		const first = "21710000-0000-4000-8000-0000000000c7";
+		const second = "21710000-0000-4000-8000-0000000000c8";
+		const decision = {
+			accessoryId: controller,
+			name: "Controller",
+			kind: "lost" as const,
+			quantity: 1,
+			receivedQuantity: 1,
+			receivableQuantity: 0,
+			actorId: "admin",
+			actorName: "Sam Admin",
+			canReceive: false,
+		};
+		const recovered = {
+			...owing.accessoryReceipts[0],
+			accessoryId: controller,
+			name: "Controller",
+			handoverId: recoveryId,
+			actualDate: "2026-11-05",
+		};
+		detail({
+			...owing,
+			exceptions: [
+				{
+					id: itemLoss,
+					kind: "lost",
+					quantity: 1,
+					receivedQuantity: 1,
+					receivableQuantity: 0,
+					reason: "Bag stolen",
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-03T09:00:00Z",
+					canReceive: false,
+				},
+			],
+			receipts: [
+				{ ...owing.receipts[0], id: recoveryId, exceptionId: itemLoss, actualDate: "2026-11-05" },
+			],
+			accessoryExceptions: [
+				{ ...decision, id: first, reason: "Left at the client", recordedAt: "2026-11-03T09:00:00Z" },
+				{ ...decision, id: second, reason: "Fell out of the bag", recordedAt: "2026-11-04T09:00:00Z" },
+			],
+			accessoryReceipts: [
+				{ ...recovered, id: "21710000-0000-4000-8000-0000000000d7", exceptionId: first },
+				{ ...recovered, id: "21710000-0000-4000-8000-0000000000d8", exceptionId: second },
+			],
+		});
+		await user.click(screen.getByRole("button", { name: "Correct a record" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Correct receipt 1" }));
+		const panel = within(await screen.findByRole("dialog"));
+		const names = within(panel.getByRole("group", { name: "Accessories received" }))
+			.getAllByRole("textbox")
+			.map((input) => input.getAttribute("id"))
+			.map((id) => panel.getByText((_, element) => element?.getAttribute("for") === id).textContent);
+		expect(new Set(names).size).toBe(2);
+		expect(names[0]).toMatch(/Nov 3, 2026: Left at the client/);
+		expect(names[1]).toMatch(/Nov 4, 2026: Fell out of the bag/);
 	});
 });

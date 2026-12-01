@@ -298,6 +298,13 @@ type AccessoryCounts = readonly { accessoryId: string; quantity: number }[];
 type AccessorySnapshots = Record<string, EquipmentCorrectionAccessory>;
 
 /**
+ * The key of an accessory entry in a correction snapshot (#2171): the line id, or
+ * `<line id>:<decision id>` for a recovery. Every correction writer uses it.
+ */
+export const accessorySnapshotKey = (lineId: string, exceptionId?: string | null) =>
+	exceptionId ? `${lineId}:${exceptionId}` : lineId;
+
+/**
  * Adds accessory entries to a correction's before or after values under `accessories`
  * (#2171, #2173). Entries are keyed by line id (or `<line id>:<decision id>`), never by
  * the free-text accessory name.
@@ -412,8 +419,8 @@ export async function prepareAccessoryAmendment(
 	for (const { accessoryId, quantity } of amendment.issued ?? []) {
 		const line = lines.get(accessoryId);
 		if (!line || line.quantity === quantity) continue;
-		before[accessoryId] = { name: line.name, quantity: line.quantity };
-		after[accessoryId] = { name: line.name, quantity };
+		before[accessorySnapshotKey(accessoryId)] = { name: line.name, quantity: line.quantity };
+		after[accessorySnapshotKey(accessoryId)] = { name: line.name, quantity };
 		lowered ||= quantity < line.quantity;
 		line.quantity = quantity;
 	}
@@ -435,7 +442,7 @@ export async function prepareAccessoryAmendment(
 				return { ok: false, reason: "recovery_conflict" };
 			const current = row?.quantity ?? 0;
 			if (current === quantity) continue;
-			const key = exceptionId ? `${accessoryId}:${exceptionId}` : accessoryId;
+			const key = accessorySnapshotKey(accessoryId, exceptionId);
 			const decision = exceptionId ? { exceptionId } : {};
 			before[key] = { name: nameOf(accessoryId), quantity: current, ...decision };
 			after[key] = { name: nameOf(accessoryId), quantity, ...decision };

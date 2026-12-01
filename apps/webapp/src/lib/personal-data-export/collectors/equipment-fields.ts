@@ -428,7 +428,7 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 				accessory_receipt_id: t(
 					"personalDataExport.readme.fields.equipment.correctionAccessoryReceiptId",
-					"The amended accessory receipt that was recorded on its own, if this correction amended one; it may no longer be listed when the correction brought it to zero. Accessory counts appear in before and after as accessory:<name>.",
+					"The amended accessory receipt that was recorded on its own, if this correction amended one; it may no longer be listed when the correction brought it to zero. Accessory counts amended by any correction appear in before and after under accessories, one entry per accessory line (keyed by its ID) or per recovery (keyed by line ID and decision ID), each with the accessory name, its count, the decision it was recovered against if any, and for a removed receipt who recorded it and when.",
 				),
 				reason: t(
 					"personalDataExport.readme.fields.equipment.correctionReason",

@@ -898,6 +898,15 @@ it("corrects an accessory recovery against its decision, never before the decisi
 		lostQuantity: 1,
 		outstandingQuantity: 0,
 	});
+	// A recovery's snapshot entry is keyed like an item-recovery correction's: line and decision.
+	const decisionId = view.accessoryExceptions[0].id;
+	const correction = view.corrections?.find((c) => c.accessoryReceiptId === recovery.id);
+	expect(Object.keys(correction?.before.accessories ?? {})).toEqual([
+		`${recovery.accessoryId}:${decisionId}`,
+	]);
+	expect(Object.values(correction?.after.accessories ?? {})).toEqual([
+		{ name: "Charger", quantity: 0, exceptionId: decisionId },
+	]);
 });
 
 it("refuses the actor's own accessory receipt corrections", async () => {

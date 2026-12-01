@@ -19,7 +19,7 @@ import {
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
 import { Textarea } from "@/components/ui/textarea";
-import { parseInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import { parseInstant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import {
 	accessorySnapshots,
 	EQUIPMENT_ACCESSORY_LIMITS,
@@ -212,6 +212,8 @@ function correctionAccessoryDrafts(
 	handover: EquipmentHandoverView,
 	kind: "issue" | "receipt",
 	t: ReturnType<typeof useTranslate>["t"],
+	/** A decision's recording instant as an organization calendar date. */
+	organizationDate: (instant: string) => string,
 ): AccessoryCountDraft[] {
 	if (kind === "issue")
 		return assignment.accessories.map((line) => ({
@@ -229,14 +231,19 @@ function correctionAccessoryDrafts(
 			return {
 				key: r.accessoryId,
 				exceptionId: r.exceptionId ?? undefined,
+				// The decision's organization date and reason tell two recoveries of a line apart.
 				name:
 					decision?.kind === "waived"
-						? t("settings.equipment.accessories.recoveredAfterWaiver", "{name} (recovered after waiver)", {
-								name: r.name,
-							})
-						: t("settings.equipment.accessories.recoveredAfterLoss", "{name} (recovered after loss)", {
-								name: r.name,
-							}),
+						? t(
+								"settings.equipment.accessories.recoveredAfterWaiver",
+								"{name} (recovered after waiver, {date}: {reason})",
+								{ name: r.name, ...decisionLabel(decision, organizationDate) },
+							)
+						: t(
+								"settings.equipment.accessories.recoveredAfterLoss",
+								"{name} (recovered after loss, {date}: {reason})",
+								{ name: r.name, ...decisionLabel(decision, organizationDate) },
+							),
 				maximum: r.quantity + (decision?.receivableQuantity ?? 0),
 				quantity: String(r.quantity),
 			};
@@ -252,22 +259,39 @@ function correctionAccessoryDrafts(
 			quantity: String(current),
 		};
 	});
+}/** A decision's organization date and a short reason, naming the recovery it covers. */
+function decisionLabel(
+	decision: { recordedAt: string; reason: string } | undefined,
+	organizationDate: (instant: string) => string,
+) {
+	if (!decision) return { date: "", reason: "" };
+	const reason = decision.reason.trim();
+	return {
+		date: organizationDate(decision.recordedAt),
+		reason: reason.length > 40 ? `${reason.slice(0, 39)}…` : reason,
+	};
 }export function HandoverCorrectionForm({
 	assignment,
 	handover,
 	kind,
 	today,
+	timezone,
 	...actions
 }: {
 	assignment: EquipmentAssignmentView;
 	handover: EquipmentHandoverView;
 	kind: "issue" | "receipt";
 	today: string;
+	/** The organization's zone, for the dates of accessory decisions (#2171). */
+	timezone: string;
 } & Actions) {
 	const { t } = useTranslate();
 	const identity = useCommandIdentity();
 	const { element, onSubmitInvalid } = useInvalidFocus();
-	const initialAccessories = correctionAccessoryDrafts(assignment, handover, kind, t);
+	const locale = useLocale();
+	const initialAccessories = correctionAccessoryDrafts(assignment, handover, kind, t, (at) =>
+		plainDateAt(parseInstant(at), timezone).toLocaleString(locale, { dateStyle: "medium" }),
+	);
 	const form = useForm({
 		defaultValues: {
 			quantity: String(handover.quantity),
@@ -955,11 +979,13 @@ export function CorrectionEditor({
 	assignment,
 	selection,
 	today,
+	timezone,
 	...actions
 }: {
 	assignment: EquipmentAssignmentView;
 	selection: Selection;
 	today: string;
+	timezone: string;
 } & Actions) {
 	if (!selection) return null;
 	switch (selection.kind) {
@@ -971,6 +997,7 @@ export function CorrectionEditor({
 					handover={assignment.issue}
 					kind="issue"
 					today={today}
+					timezone={timezone}
 					{...actions}
 				/>
 			) : null;
@@ -983,6 +1010,7 @@ export function CorrectionEditor({
 					handover={receipt}
 					kind="receipt"
 					today={today}
+					timezone={timezone}
 					{...actions}
 				/>
 			) : null;
@@ -1175,7 +1203,6 @@ function CorrectionEvidence({
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
-	// Accessory counts amended by a correction are keyed `accessory:<name>` (#2171, #2173).
 	type Cell = string | number | boolean | null | undefined;
 	// Accessory counts sit under `accessories`, one entry per line or recovery (#2171, #2173);
 	// a removed accessory receipt keeps who recorded it and when.
@@ -1279,7 +1306,7 @@ function CorrectionEvidence({
 			return t("settings.equipment.correction.unknown", "Unknown / none");
 		if (typeof v === "boolean")
 			return v ? t("common.yes", "Yes") : t("common.no", "No");
-		if (field === "recordedAt" || field.endsWith(":recordedAt"))
+		if (field === "recordedAt")
 			return `${parseInstant(String(v))
 				.toZonedDateTimeISO(timezone)
 				.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })} (${timezone})`;

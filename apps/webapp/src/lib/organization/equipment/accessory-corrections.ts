@@ -14,6 +14,7 @@ import {
 import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { EquipmentActor } from "./access";
 import type { EquipmentChange, EquipmentOutcome } from "./contracts";
+import { accessorySnapshotKey } from "./accessory-handovers";
 import { effectiveHandover } from "./corrections";
 import { accessorySettlementColumns, settle } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
@@ -182,6 +183,7 @@ export async function correctAccessoryReceipt(
 		);
 	// Keyed by line id: accessory names are free text (#2171 re-review).
 	const recovery = record.exceptionId ? { exceptionId: record.exceptionId } : {};
+	const key = accessorySnapshotKey(line.id, record.exceptionId);
 	await tx.insert(equipmentCorrection).values({
 		organizationId: actor.organizationId,
 		assignmentId: assignment.id,
@@ -189,7 +191,7 @@ export async function correctAccessoryReceipt(
 		expectedRevision: change.expectedRevision,
 		reason: change.reason,
 		before: {
-			accessories: { [line.id]: { name: line.name, quantity: record.quantity, ...recovery } },
+			accessories: { [key]: { name: line.name, quantity: record.quantity, ...recovery } },
 			actualDate: record.actualDate,
 			condition: record.condition,
 			notes: record.notes,
@@ -198,7 +200,7 @@ export async function correctAccessoryReceipt(
 			recordedAt: instantFromDate(record.recordedAt).toString(),
 		},
 		after: {
-			accessories: { [line.id]: { name: line.name, quantity: change.quantity, ...recovery } },
+			accessories: { [key]: { name: line.name, quantity: change.quantity, ...recovery } },
 			actualDate: change.actualDate,
 			condition: change.condition,
 			notes,
