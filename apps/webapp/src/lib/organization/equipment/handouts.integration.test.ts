@@ -347,6 +347,50 @@ it("prints the original issue values and marks a line corrected later", async ()
 	expect(text).toContain("corrected later, see Z8");
 });
 
+it("marks a line corrected later when only an accessory's handed-out count was corrected", async () => {
+	const { laptopTypeId } = await register([]);
+	const {
+		rows: [type],
+	} = await pool.query("select revision from equipment_type where id=$1", [laptopTypeId]);
+	await setup({
+		kind: "set_type_accessories",
+		id: laptopTypeId,
+		expectedRevision: type.revision,
+		accessories: [{ name: "Charger", quantity: 2 }],
+	});
+	const item = await setup({
+		kind: "register_item",
+		typeId: laptopTypeId,
+		identifier: "LAP-01",
+		serialNumber: "SN-LAP-01",
+	});
+	const issued = await issue(item.id, ids.holder, {
+		accessories: [{ name: "Charger", quantity: 2 }],
+	});
+	const handoutId = await handoutOf(issued.id);
+	const view = await assignment(issued.id);
+	const charger = view.accessories[0];
+	if (!charger) throw new Error("The charger was not handed out");
+	expect((await printed(handoutId)).text).not.toContain("corrected later");
+
+	await change({
+		kind: "correct_issue",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		reason: "Only one charger was in the box",
+		quantity: 1,
+		actualDate: "2026-11-02",
+		condition: "good",
+		notes: "",
+		returnRequired: true,
+		explicitDeadline: "2027-03-31",
+		employmentPeriodId: null,
+		accessories: [{ accessoryId: charger.id, quantity: 1 }],
+	});
+
+	expect((await printed(handoutId)).text).toContain("corrected later, see Z8");
+});
+
 it("lets owners, covering officers and the employee themselves print, and refuses everyone else", async () => {
 	const { items } = await register(["LAP-01", "LAP-02"]);
 	const mine = await handoutOf((await issue(items[0] as string, ids.holder)).id);

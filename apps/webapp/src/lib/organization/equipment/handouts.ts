@@ -145,6 +145,7 @@ export async function readEquipmentHandout(
 				assignmentId: equipmentAssignmentAccessory.assignmentId,
 				name: equipmentAssignmentAccessory.name,
 				quantity: equipmentAssignmentAccessory.issuedQuantity,
+				settledQuantity: equipmentAssignmentAccessory.quantity,
 			})
 			.from(equipmentAssignmentAccessory)
 			.where(
@@ -155,8 +156,12 @@ export async function readEquipmentHandout(
 			)
 			.orderBy(asc(equipmentAssignmentAccessory.position));
 		const accessoriesOf = new Map<string, { name: string; quantity: number }[]>();
-		for (const { assignmentId, ...accessory } of handedOver)
+		// A correction that amended only an accessory's handed-out count still marks its line.
+		const accessoryCorrected = new Set<string>();
+		for (const { assignmentId, settledQuantity, ...accessory } of handedOver) {
 			accessoriesOf.set(assignmentId, [...(accessoriesOf.get(assignmentId) ?? []), accessory]);
+			if (settledQuantity !== accessory.quantity) accessoryCorrected.add(assignmentId);
+		}
 		const [subject] = await tx
 			.select({
 				personnelNumber: employee.employeeNumber,
@@ -210,7 +215,8 @@ export async function readEquipmentHandout(
 						effective.condition !== issue.condition ||
 						effective.notes !== issue.notes)) ||
 				line.returnRequired !== assignment.returnRequired ||
-				line.explicitDeadline !== assignment.explicitDeadline;
+				line.explicitDeadline !== assignment.explicitDeadline ||
+				accessoryCorrected.has(assignment.id);
 			return {
 				typeName: line.typeName,
 				identifier: line.identifier,
