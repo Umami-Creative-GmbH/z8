@@ -64,6 +64,8 @@ const laptopType = {
 	id: "15360000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
+	identifierPrefix: null as string | null,
+	nextIdentifierPreview: "EQ-0001" as string | null,
 	accessories: [] as EquipmentAccessory[],
 	defaultReturnRequired: true,
 	used: true,
@@ -314,6 +316,7 @@ it("loads current type detail before editing and preserves the mode of a used ty
 			name: "Laptop",
 			trackingMode: "individual",
 			defaultReturnRequired: false,
+			identifierPrefix: null,
 		}),
 	);
 	expect(api.toastSuccess).toHaveBeenCalledWith("Equipment type saved.");
@@ -602,4 +605,170 @@ it("does not offer default accessories for quantity types (#2169)", async () => 
 	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
 	const menu = await screen.findByRole("menu");
 	expect(within(menu).queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
+});
+
+it("configures, validates, renames, and clears custom identifier prefixes on individual types (#2180)", async () => {
+	const user = userEvent.setup();
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "type-toner", revision: 1 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(<EquipmentSettings initialData={empty} />);
+
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	await user.type(within(panel).getByLabelText("Type name"), "Toner");
+	const prefixInput = within(panel).getByLabelText("Identifier prefix (optional)");
+	await user.type(prefixInput, "-bad-");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	expect(
+		await within(panel).findByText(
+			"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+		),
+	).toBeTruthy();
+	expect(document.activeElement).toBe(prefixInput);
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(prefixInput);
+	await user.type(prefixInput, "  toner-1  ");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "create_type",
+			requestId: expect.any(String),
+			name: "Toner",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			identifierPrefix: "TONER-1",
+		}),
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	cleanup();
+
+	// Editing a type with a prefix can clear it back to null (EQ fallback).
+	const prefixedType = {
+		...laptopType,
+		name: "Toner",
+		identifierPrefix: "TONER-1",
+		nextIdentifierPreview: "TONER-1-0003",
+	};
+	api.detail.mockResolvedValue({
+		success: true,
+		data: { kind: "type", record: prefixedType },
+	});
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: prefixedType.id, revision: 3 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(
+		<EquipmentSettings
+			initialData={{
+				...configured,
+				types: [prefixedType],
+				selectableTypes: [prefixedType],
+			}}
+		/>,
+	);
+	expect(screen.getByText("TONER-1")).toBeTruthy();
+	await openRowAction(user, "Actions for type Toner", "Edit");
+	const editPanel = await screen.findByRole("dialog", { name: "Edit equipment type" });
+	const editPrefix = within(editPanel).getByLabelText("Identifier prefix (optional)");
+	expect(editPrefix).toHaveProperty("value", "TONER-1");
+	await user.clear(editPrefix);
+	await user.click(within(editPanel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "update_type",
+			requestId: expect.any(String),
+			id: prefixedType.id,
+			expectedRevision: 2,
+			name: "Toner",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			identifierPrefix: null,
+		}),
+	);
+});
+
+it("hides identifier prefix input when creating a quantity type (#2180)", async () => {
+	const user = userEvent.setup();
+	render(<EquipmentSettings initialData={empty} />);
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	expect(within(panel).getByLabelText("Identifier prefix (optional)")).toBeTruthy();
+	await user.click(within(panel).getByRole("combobox", { name: "Tracking mode" }));
+	await user.click(await screen.findByRole("option", { name: "Quantity" }));
+	expect(within(panel).queryByLabelText("Identifier prefix (optional)")).toBeNull();
+});
+
+it("supports opting into generated identifiers with provisional preview while keeping serial number manual (#2180)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21800000-0000-4000-8000-000000000011",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0005",
+	};
+	const data: EquipmentSetupView = {
+		...configured,
+		types: [laptopType, tonerType],
+		selectableTypes: [laptopType, tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			id: "21800000-0000-4000-8000-000000000099",
+			revision: 1,
+			identifier: "TONER-0005",
+		},
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await user.click(screen.getByRole("button", { name: "Register item" }));
+	const panel = await screen.findByRole("dialog", { name: "Register equipment item" });
+	// Manual mode is default; opt into generation.
+	expect(within(panel).getByLabelText("Equipment identifier")).toBeTruthy();
+	await user.click(
+		within(panel).getByRole("switch", { name: "Generate equipment identifier" }),
+	);
+	expect(within(panel).queryByLabelText("Equipment identifier")).toBeNull();
+	expect(
+		within(panel).getByText(
+			"Select an equipment type to preview the next provisional identifier.",
+		),
+	).toBeTruthy();
+
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Laptop" }));
+	expect(within(panel).getByText("EQ-0001")).toBeTruthy();
+	expect(within(panel).getByText(/Provisional preview only/)).toBeTruthy();
+
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Toner" }));
+	expect(within(panel).getByText("TONER-0005")).toBeTruthy();
+
+	await user.type(
+		within(panel).getByLabelText("Manufacturer serial number (optional)"),
+		"MFG-88",
+	);
+	await user.click(within(panel).getByRole("button", { name: "Register item" }));
+
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "register_item",
+			requestId: expect.any(String),
+			typeId: tonerType.id,
+			identifierMode: "generate",
+			serialNumber: "MFG-88",
+		}),
+	);
+	expect(api.toastSuccess).toHaveBeenCalledWith(
+		"Equipment item registered as TONER-0005.",
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

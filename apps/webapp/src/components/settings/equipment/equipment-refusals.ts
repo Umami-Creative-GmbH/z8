@@ -26,7 +26,7 @@ export const EQUIPMENT_SETUP_REFUSALS = {
 	],
 	individual_required: [
 		"settings.equipment.errors.individual",
-		"Only individually tracked types can have item identities and accessories.",
+		"Only individually tracked types can have item identities, identifier prefixes, and accessories.",
 	],
 	identifier_taken: [
 		"settings.equipment.errors.identifier",

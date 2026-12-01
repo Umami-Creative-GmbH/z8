@@ -39,10 +39,36 @@ export type EquipmentDepartureReturn = DisplayPhoto & {
 
 const request = { requestId: z.uuid() };
 const revision = { expectedRevision: z.number().int().nonnegative() };
+/** Fallback prefix for generated equipment identifiers when a type has no custom prefix (#2180). */
+export const DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX = "EQ";
+export const EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH = 20;
+const EQUIPMENT_IDENTIFIER_PREFIX_PATTERN = /^[A-Z0-9](?:[A-Z0-9-]{0,18}[A-Z0-9])?$/;
+/** Whether a trimmed, uppercased string is a valid custom equipment identifier prefix. */
+export function isValidEquipmentIdentifierPrefix(value: string): boolean {
+	return EQUIPMENT_IDENTIFIER_PREFIX_PATTERN.test(value);
+}
+/**
+ * Optional custom prefix on an individually tracked type (#2180): trimmed and
+ * uppercased, 1–20 ASCII letters, digits, or internal hyphens; empty/whitespace
+ * clears to `null`.
+ */
+export const equipmentIdentifierPrefixSchema = z
+	.string()
+	.transform((value) => {
+		const normalized = value.trim().toUpperCase();
+		return normalized.length === 0 ? null : normalized;
+	})
+	.refine(
+		(value) => value === null || EQUIPMENT_IDENTIFIER_PREFIX_PATTERN.test(value),
+		"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+	)
+	.nullable()
+	.optional();
 const typeFields = {
 	name: z.string().trim().min(1).max(100),
 	trackingMode: z.enum(["individual", "quantity"]),
 	defaultReturnRequired: z.boolean(),
+	identifierPrefix: equipmentIdentifierPrefixSchema,
 };
 /** The most accessories one type or item lists, and the most of one accessory. */
 export const EQUIPMENT_ACCESSORY_LIMITS = { lines: 50, name: 100, quantity: 999 } as const;
@@ -92,13 +118,34 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 		id: z.uuid(),
 		accessories: equipmentAccessoryListSchema,
 	}),
-	z.strictObject({
-		kind: z.literal("register_item"),
-		...request,
-		typeId: z.uuid(),
-		identifier: z.string().trim().min(1).max(100),
-		serialNumber: z.string().trim().max(200).optional(),
-	}),
+	z
+		.strictObject({
+			kind: z.literal("register_item"),
+			...request,
+			typeId: z.uuid(),
+			/** Opt-in server-side identifier generation (#2180); defaults to manual entry. */
+			identifierMode: z.enum(["manual", "generate"]).optional(),
+			identifier: z.string().trim().max(100).optional(),
+			serialNumber: z.string().trim().max(200).optional(),
+		})
+		.superRefine((value, ctx) => {
+			const mode = value.identifierMode ?? "manual";
+			if (mode === "manual") {
+				if (!value.identifier || value.identifier.length < 1) {
+					ctx.addIssue({
+						code: "custom",
+						path: ["identifier"],
+						message: "Enter an equipment identifier of up to 100 characters.",
+					});
+				}
+			} else if (value.identifier !== undefined) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["identifier"],
+					message: "Do not provide a manual identifier when generating one.",
+				});
+			}
+		}),
 	z.strictObject({
 		kind: z.literal("archive_item"),
 		...request,
@@ -170,13 +217,17 @@ export type EquipmentSetupRefusal =
 	| "stale_revision"
 	| "request_conflict";
 export type EquipmentSetupOutcome =
-	| { ok: true; id: string; revision: number }
+	| { ok: true; id: string; revision: number; identifier?: string }
 	| { ok: false; reason: EquipmentSetupRefusal };
 export interface EquipmentTypeView extends DisplayPhoto {
 	id: string;
 	name: string;
 	trackingMode: "individual" | "quantity";
 	defaultReturnRequired: boolean;
+	/** Optional custom prefix for generated identifiers (#2180); null uses `EQ` on individual types. */
+	identifierPrefix: string | null;
+	/** Provisional next generated identifier for active individual types (#2180); null otherwise. */
+	nextIdentifierPreview: string | null;
 	/** Default equipment accessories copied onto new items; always empty for quantity types. */
 	accessories: EquipmentAccessory[];
 	used: boolean;

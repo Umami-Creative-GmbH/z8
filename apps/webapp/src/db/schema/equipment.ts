@@ -64,6 +64,8 @@ export const equipmentType = pgTable(
 			enum: ["individual", "quantity"],
 		}).notNull(),
 		defaultReturnRequired: boolean("default_return_required").notNull(),
+		/** Optional custom prefix for server-generated equipment identifiers (#2180); individual types only. */
+		identifierPrefix: text("identifier_prefix"),
 		/** Default equipment accessories of an individually tracked type (#2169), copied onto each new item. */
 		accessoryDefaults: jsonb("accessory_defaults")
 			.$type<EquipmentAccessoryLine[]>()
@@ -99,6 +101,40 @@ export const equipmentType = pgTable(
 		check(
 			"equipment_type_accessory_defaults_array",
 			sql`jsonb_typeof(${t.accessoryDefaults}) = 'array'`,
+		),
+		check(
+			"equipment_type_identifier_prefix_check",
+			sql`${t.identifierPrefix} is null or (${t.trackingMode} = 'individual' and ${t.identifierPrefix} collate "C" ~ '^[A-Z0-9]([A-Z0-9-]{0,18}[A-Z0-9])?$')`,
+		),
+	],
+);
+
+/**
+ * Per-prefix equipment identifier sequence counter (#2180, spec #2179). Stored
+ * separately from `equipment_policy` so generating identifiers never bumps policy
+ * revision. Nonpersonal organization configuration; cascades with the organization.
+ */
+export const equipmentIdentifierSequence = pgTable(
+	"equipment_identifier_sequence",
+	{
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		prefix: text("prefix").notNull(),
+		lastValue: integer("last_value").notNull().default(0),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.organizationId, t.prefix] }),
+		check(
+			"equipment_identifier_sequence_prefix_check",
+			sql`${t.prefix} collate "C" ~ '^[A-Z0-9]([A-Z0-9-]{0,18}[A-Z0-9])?$'`,
+		),
+		check(
+			"equipment_identifier_sequence_last_value_nonnegative",
+			sql`${t.lastValue} >= 0`,
 		),
 	],
 );
@@ -186,7 +222,7 @@ export const equipmentSetupCommand = pgTable(
 		requestId: uuid("request_id").notNull(),
 		fingerprint: text("fingerprint").notNull(),
 		result: jsonb("result")
-			.$type<{ ok: true; id: string; revision: number }>()
+			.$type<{ ok: true; id: string; revision: number; identifier?: string }>()
 			.notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()

@@ -21,9 +21,10 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
-import type {
-	EquipmentItemView,
-	EquipmentTypeView,
+import {
+	DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX,
+	type EquipmentItemView,
+	type EquipmentTypeView,
 } from "@/lib/organization/equipment/contracts";
 import { Link } from "@/navigation";
 
@@ -114,6 +115,9 @@ export function EquipmentTypeList({
 							{t("settings.equipment.types.mode", "Tracking mode")}
 						</TableHead>
 						<TableHead>
+							{t("settings.equipment.types.prefixColumn", "Identifier prefix")}
+						</TableHead>
+						<TableHead>
 							{t("settings.equipment.types.returnColumn", "Return default")}
 						</TableHead>
 						<TableHead className="w-12 px-4">
@@ -142,6 +146,26 @@ export function EquipmentTypeList({
 											)
 										: t("settings.equipment.types.quantity", "Quantity")}
 								</Badge>
+							</TableCell>
+							<TableCell>
+								{type.trackingMode === "individual" ? (
+									type.identifierPrefix ? (
+										<Badge variant="outline" className="font-mono" translate="no">
+											{type.identifierPrefix}
+										</Badge>
+									) : (
+										<span className="text-sm text-muted-foreground">
+											<span className="font-mono" translate="no">
+												{DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX}
+											</span>{" "}
+											{t("settings.equipment.types.prefixDefault", "(default)")}
+										</span>
+									)
+								) : (
+									<span className="text-muted-foreground" aria-hidden="true">
+										—
+									</span>
+								)}
 							</TableCell>
 							<TableCell>
 								{type.defaultReturnRequired ? (

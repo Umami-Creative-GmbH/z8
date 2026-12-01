@@ -34,16 +34,19 @@ import {
 	TFormLabel,
 	TFormMessage,
 } from "@/components/ui/tanstack-form";
-import type {
-	EquipmentSetupChange,
-	EquipmentSetupView,
-	EquipmentTypeView,
+import {
+	DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX,
+	EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH,
+	type EquipmentSetupChange,
+	type EquipmentSetupView,
+	type EquipmentTypeView,
+	isValidEquipmentIdentifierPrefix,
 } from "@/lib/organization/equipment/contracts";
 
 /** Resolves with the saved record's id (truthy), or `false`. */
 export type SubmitEquipment = (
 	change: EquipmentSetupChange,
-) => Promise<false | { id: string }>;
+) => Promise<false | { id: string; identifier?: string }>;
 
 interface PanelProps {
 	open: boolean;
@@ -284,27 +287,47 @@ function TypeForm({
 	const [requestId] = useState(() => crypto.randomUUID());
 	const element = useRef<HTMLFormElement>(null);
 	const form = useForm({
-		onSubmitInvalid: () => {
-			element.current
-				?.querySelector<HTMLInputElement>('[name="name"]')
-				?.focus();
+		onSubmitInvalid: ({ formApi }) => {
+			const name = (["name", "identifierPrefix"] as const).find(
+				(field) => formApi.getFieldMeta(field)?.errors.length,
+			);
+			if (name)
+				element.current
+					?.querySelector<HTMLInputElement>(`[name="${name}"]`)
+					?.focus();
 		},
 		defaultValues: {
 			name: type?.name ?? "",
 			trackingMode: type?.trackingMode ?? "individual",
 			defaultReturnRequired: type?.defaultReturnRequired ?? true,
+			identifierPrefix: type?.identifierPrefix ?? "",
 		},
 		onSubmit: async ({ value }) => {
+			const trimmedPrefix = value.identifierPrefix.trim().toUpperCase();
+			const identifierPrefix =
+				value.trackingMode === "individual" && trimmedPrefix
+					? trimmedPrefix
+					: null;
 			const saved = await submit(
 				type
 					? {
-							...value,
 							kind: "update_type",
 							id: type.id,
 							expectedRevision: type.revision,
 							requestId,
+							name: value.name,
+							trackingMode: value.trackingMode,
+							defaultReturnRequired: value.defaultReturnRequired,
+							identifierPrefix,
 						}
-					: { ...value, kind: "create_type", requestId },
+					: {
+							kind: "create_type",
+							requestId,
+							name: value.name,
+							trackingMode: value.trackingMode,
+							defaultReturnRequired: value.defaultReturnRequired,
+							...(identifierPrefix !== null ? { identifierPrefix } : {}),
+						},
 			);
 			if (saved) onOpenChange(false);
 		},
@@ -366,11 +389,18 @@ function TypeForm({
 							</TFormLabel>
 							<Select
 								value={field.state.value}
-								onValueChange={(value) =>
-									field.handleChange(
-										value === "quantity" ? "quantity" : "individual",
-									)
-								}
+								onValueChange={(value) => {
+									const nextMode = value === "quantity" ? "quantity" : "individual";
+									field.handleChange(nextMode);
+									if (nextMode === "quantity") {
+										form.setFieldValue("identifierPrefix", "");
+										form.setFieldMeta("identifierPrefix", (prev) => ({
+											...prev,
+											errors: [],
+											errorMap: {},
+										}));
+									}
+								}}
 								disabled={pending || type?.used}
 							>
 								<TFormControl>
@@ -401,6 +431,62 @@ function TypeForm({
 						</TFormItem>
 					)}
 				</form.Field>
+				<form.Subscribe selector={(state) => state.values.trackingMode}>
+					{(trackingMode) =>
+						trackingMode === "individual" ? (
+							<form.Field
+								name="identifierPrefix"
+								validators={{
+									onSubmit: ({ value, fieldApi }) => {
+										if (fieldApi.form.state.values.trackingMode !== "individual")
+											return undefined;
+										const normalized = value.trim().toUpperCase();
+										if (!normalized) return undefined;
+										return isValidEquipmentIdentifierPrefix(normalized)
+											? undefined
+											: t(
+													"settings.equipment.validation.identifierPrefix",
+													"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+												);
+									},
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
+											{t(
+												"settings.equipment.types.identifierPrefix",
+												"Identifier prefix (optional)",
+											)}
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												name={field.name}
+												autoComplete="off"
+												spellCheck={false}
+												placeholder={DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX}
+												value={field.state.value}
+												maxLength={EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH}
+												onChange={(e) => field.handleChange(e.target.value)}
+												onBlur={field.handleBlur}
+												disabled={pending}
+												className="max-w-56 font-mono uppercase"
+											/>
+										</TFormControl>
+										<TFormDescription>
+											{t(
+												"settings.equipment.types.identifierPrefixHelp",
+												"Optional 1–20 uppercase letters, digits, or internal hyphens for generated identifiers. Leave empty to use {fallback}. Existing item identifiers stay unchanged if you rename or clear it.",
+												{ fallback: DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX },
+											)}
+										</TFormDescription>
+										<TFormMessage field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+						) : null
+					}
+				</form.Subscribe>
 				<form.Field name="defaultReturnRequired">
 					{(field) => (
 						<TFormItem className="flex items-start justify-between gap-4 rounded-lg border p-4">
@@ -478,7 +564,12 @@ function ItemForm({
 	);
 	const photos = useRegistrationPhotos(() => onPhotosSaved?.());
 	const form = useForm({
-		defaultValues: { typeId: "", identifier: "", serialNumber: "" },
+		defaultValues: {
+			typeId: "",
+			generateIdentifier: false,
+			identifier: "",
+			serialNumber: "",
+		},
 		onSubmitInvalid: ({ formApi }) => {
 			const name = (["typeId", "identifier"] as const).find(
 				(field) => formApi.getFieldMeta(field)?.errors.length,
@@ -489,7 +580,23 @@ function ItemForm({
 					?.focus();
 		},
 		onSubmit: async ({ value }) => {
-			const saved = await submit({ ...value, kind: "register_item", requestId });
+			const saved = await submit(
+				value.generateIdentifier
+					? {
+							kind: "register_item",
+							requestId,
+							typeId: value.typeId,
+							identifierMode: "generate",
+							serialNumber: value.serialNumber,
+						}
+					: {
+							kind: "register_item",
+							requestId,
+							typeId: value.typeId,
+							identifier: value.identifier,
+							serialNumber: value.serialNumber,
+						},
+			);
 			if (saved) {
 				onOpenChange(false);
 				void photos.upload(saved.id);
@@ -557,49 +664,140 @@ function ItemForm({
 						</TFormItem>
 					)}
 				</form.Field>
-				<form.Field
-					name="identifier"
-					validators={{
-						onSubmit: ({ value }) =>
-							!value.trim() || value.trim().length > 100
-								? t(
-										"settings.equipment.validation.identifier",
-										"Enter an equipment identifier of up to 100 characters.",
-									)
-								: undefined,
-					}}
-				>
+				<form.Field name="generateIdentifier">
 					{(field) => (
-						<TFormItem>
-							<TFormLabel hasError={field.state.meta.errors.length > 0}>
-								{t(
-									"settings.equipment.items.identifier",
-									"Equipment identifier",
-								)}
-							</TFormLabel>
-							<TFormControl hasError={field.state.meta.errors.length > 0}>
-								<Input
-									name={field.name}
-									data-focus-field="identifier"
-									autoComplete="off"
-									spellCheck={false}
-									value={field.state.value}
-									maxLength={100}
-									onChange={(e) => field.handleChange(e.target.value)}
-									onBlur={field.handleBlur}
+						<TFormItem className="flex items-start justify-between gap-4 rounded-lg border p-4">
+							<div className="min-w-0 space-y-1">
+								<TFormLabel>
+									{t(
+										"settings.equipment.items.generateIdentifier",
+										"Generate equipment identifier",
+									)}
+								</TFormLabel>
+								<TFormDescription>
+									{t(
+										"settings.equipment.items.generateIdentifierHelp",
+										"Let Z8 assign the next free identifier for this type’s prefix when you save.",
+									)}
+								</TFormDescription>
+							</div>
+							<TFormControl>
+								<Switch
+									checked={field.state.value}
+									onCheckedChange={(checked) => {
+										field.handleChange(checked);
+										if (checked) {
+											form.setFieldMeta("identifier", (prev) => ({
+												...prev,
+												errors: [],
+												errorMap: {},
+											}));
+										}
+									}}
 									disabled={pending}
 								/>
 							</TFormControl>
-							<TFormDescription>
-								{t(
-									"settings.equipment.items.identifierHelp",
-									"Unique in your organization, ignoring surrounding spaces and letter case. Kept reserved after archival or retirement.",
-								)}
-							</TFormDescription>
-							<TFormMessage field={field} />
 						</TFormItem>
 					)}
 				</form.Field>
+				<form.Subscribe
+					selector={(state) => ({
+						generateIdentifier: state.values.generateIdentifier,
+						typeId: state.values.typeId,
+					})}
+				>
+					{({ generateIdentifier, typeId }) => {
+						if (generateIdentifier) {
+							const selectedType = individualTypes.find(
+								(type) => type.id === typeId,
+							);
+							const preview = selectedType?.nextIdentifierPreview ?? null;
+							return (
+								<div
+									role="status"
+									className="space-y-1 rounded-lg border bg-muted/40 p-4 text-sm"
+								>
+									<p className="font-medium">
+										{t(
+											"settings.equipment.items.provisionalPreviewLabel",
+											"Provisional next identifier",
+										)}
+									</p>
+									{preview ? (
+										<>
+											<p
+												className="font-mono text-base font-semibold"
+												translate="no"
+											>
+												{preview}
+											</p>
+											<p className="text-muted-foreground">
+												{t(
+													"settings.equipment.items.provisionalPreviewHelp",
+													"Provisional preview only — the final identifier is assigned on save and skips any identifier already taken.",
+												)}
+											</p>
+										</>
+									) : (
+										<p className="text-muted-foreground">
+											{t(
+												"settings.equipment.items.provisionalPreviewSelectType",
+												"Select an equipment type to preview the next provisional identifier.",
+											)}
+										</p>
+									)}
+								</div>
+							);
+						}
+						return (
+							<form.Field
+								name="identifier"
+								validators={{
+									onSubmit: ({ value, fieldApi }) =>
+										fieldApi.form.state.values.generateIdentifier
+											? undefined
+											: !value.trim() || value.trim().length > 100
+												? t(
+														"settings.equipment.validation.identifier",
+														"Enter an equipment identifier of up to 100 characters.",
+													)
+												: undefined,
+								}}
+							>
+								{(field) => (
+									<TFormItem>
+										<TFormLabel hasError={field.state.meta.errors.length > 0}>
+											{t(
+												"settings.equipment.items.identifier",
+												"Equipment identifier",
+											)}
+										</TFormLabel>
+										<TFormControl hasError={field.state.meta.errors.length > 0}>
+											<Input
+												name={field.name}
+												data-focus-field="identifier"
+												autoComplete="off"
+												spellCheck={false}
+												value={field.state.value}
+												maxLength={100}
+												onChange={(e) => field.handleChange(e.target.value)}
+												onBlur={field.handleBlur}
+												disabled={pending}
+											/>
+										</TFormControl>
+										<TFormDescription>
+											{t(
+												"settings.equipment.items.identifierHelp",
+												"Unique in your organization, ignoring surrounding spaces and letter case. Kept reserved after archival or retirement.",
+											)}
+										</TFormDescription>
+										<TFormMessage field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+						);
+					}}
+				</form.Subscribe>
 				<form.Field name="serialNumber">
 					{(field) => (
 						<TFormItem>

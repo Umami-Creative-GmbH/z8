@@ -2696,6 +2696,13 @@
       "when": 1818000000000,
       "tag": "0384_equipment_accessory_closures",
       "breakpoints": true
+    },
+    {
+      "idx": 385,
+      "version": "7",
+      "when": 1818086400000,
+      "tag": "0385_equipment_identifier_sequences",
+      "breakpoints": true
     }
   ]
 }

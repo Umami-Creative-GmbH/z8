@@ -18,6 +18,7 @@ import {
 import { type EquipmentActor, equipmentAccess } from "./access";
 import {
 	type EquipmentItemView,
+	type EquipmentSetupChange,
 	type EquipmentSetupDetail,
 	type EquipmentSetupDetailInput,
 	type EquipmentSetupOutcome,
@@ -25,13 +26,23 @@ import {
 	type EquipmentTypeView,
 	equipmentSetupChangeSchema,
 } from "./contracts";
+import {
+	allocateEquipmentIdentifiers,
+	peekEquipmentIdentifierPreviews,
+	resolveEquipmentIdentifierPrefix,
+} from "./identifier-sequence";
 
-function typeView(type: typeof equipmentType.$inferSelect): EquipmentTypeView {
+function typeView(
+	type: typeof equipmentType.$inferSelect,
+	nextIdentifierPreview: string | null,
+): EquipmentTypeView {
 	return {
 		id: type.id,
 		name: type.name,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		identifierPrefix: type.identifierPrefix,
+		nextIdentifierPreview,
 		accessories: type.accessoryDefaults,
 		revision: type.revision,
 		used: type.usedAt !== null,
@@ -87,7 +98,14 @@ export async function readEquipmentSetupDetail(
 					eq(equipmentType.id, input.id),
 				),
 			);
-		return type ? { kind: "type", record: typeView(type) } : null;
+		if (!type) return null;
+		let nextIdentifierPreview: string | null = null;
+		if (type.trackingMode === "individual" && type.archivedAt === null) {
+			const prefix = resolveEquipmentIdentifierPrefix(type.identifierPrefix);
+			const previews = await peekEquipmentIdentifierPreviews(db, organizationId, [prefix]);
+			nextIdentifierPreview = previews.get(prefix) ?? null;
+		}
+		return { kind: "type", record: typeView(type, nextIdentifierPreview) };
 	}
 	const [item] = await db
 		.select({ item: equipmentItem, typeFixed: equipmentItemTypeFixed })
@@ -137,7 +155,22 @@ export async function readEquipmentSetup(
 		.from(equipmentItem)
 		.where(eq(equipmentItem.organizationId, organizationId))
 		.orderBy(asc(equipmentItem.identifier), asc(equipmentItem.id));
-	const views = types.map(typeView);
+	const activeIndividualPrefixes = types
+		.filter((type) => type.trackingMode === "individual" && type.archivedAt === null)
+		.map((type) => resolveEquipmentIdentifierPrefix(type.identifierPrefix));
+	const previews = await peekEquipmentIdentifierPreviews(
+		db,
+		organizationId,
+		activeIndividualPrefixes,
+	);
+	const views = types.map((type) =>
+		typeView(
+			type,
+			type.trackingMode === "individual" && type.archivedAt === null
+				? (previews.get(resolveEquipmentIdentifierPrefix(type.identifierPrefix)) ?? null)
+				: null,
+		),
+	);
 	return {
 		policy: policies[0] ?? null,
 		types: views,
@@ -191,9 +224,21 @@ export async function prepareEquipmentTypeForIssuance(
 		typeId: type.id,
 		trackingMode: type.trackingMode,
 		defaultReturnRequired: type.defaultReturnRequired,
+		/** Optional custom prefix for server-generated identifiers (#2180). */
+		identifierPrefix: type.identifierPrefix,
 		/** Copied onto an item registered under this type (#2169). */
 		accessoryDefaults: type.accessoryDefaults,
 	} as const;
+}
+
+function setupFingerprintPayload(change: EquipmentSetupChange) {
+	if (change.kind === "register_item") {
+		return {
+			...change,
+			identifierMode: change.identifierMode ?? "manual",
+		};
+	}
+	return change;
 }
 
 export async function applyEquipmentSetupChange(
@@ -205,7 +250,7 @@ export async function applyEquipmentSetupChange(
 	if (!parsed.success) return { ok: false, reason: "invalid_input" };
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
-		.update(JSON.stringify({ actor: actor.userId, change }))
+		.update(JSON.stringify({ actor: actor.userId, change: setupFingerprintPayload(change) }))
 		.digest("hex");
 	try {
 		return await db.transaction(async (tx): Promise<EquipmentSetupOutcome> => {
@@ -234,7 +279,7 @@ export async function applyEquipmentSetupChange(
 					: { ok: false, reason: "request_conflict" };
 			const now = dateFromInstant(systemClock.nowInstant());
 			const audit = { updatedAt: now, updatedBy: actor.userId };
-			let result: { id: string; revision: number };
+			let result: { id: string; revision: number; identifier?: string };
 			if (change.kind === "configure_policy") {
 				const [policy] = await tx
 					.select()
@@ -261,6 +306,9 @@ export async function applyEquipmentSetupChange(
 					});
 				result = { id: actor.organizationId, revision };
 			} else if (change.kind === "create_type") {
+				const identifierPrefix = change.identifierPrefix ?? null;
+				if (change.trackingMode !== "individual" && identifierPrefix !== null)
+					return { ok: false, reason: "individual_required" };
 				const [type] = await tx
 					.insert(equipmentType)
 					.values({
@@ -268,12 +316,13 @@ export async function applyEquipmentSetupChange(
 						name: change.name,
 						trackingMode: change.trackingMode,
 						defaultReturnRequired: change.defaultReturnRequired,
+						identifierPrefix,
 						createdBy: actor.userId,
 						createdAt: now,
 						...audit,
 					})
 					.returning();
-				result = type;
+				result = { id: type.id, revision: type.revision };
 			} else if (
 				change.kind === "update_type" ||
 				change.kind === "archive_type" ||
@@ -294,14 +343,20 @@ export async function applyEquipmentSetupChange(
 					type.trackingMode !== change.trackingMode
 				)
 					return { ok: false, reason: "tracking_mode_fixed" };
-				// Accessories belong with individually identified items only (ADR 0016).
-				const accessoriesRefused =
+				const nextIdentifierPrefix =
+					change.kind === "update_type"
+						? change.identifierPrefix === undefined
+							? type.identifierPrefix
+							: change.identifierPrefix
+						: type.identifierPrefix;
+				// Accessories and identifier prefixes belong with individually tracked types only.
+				const individualOnlyRefused =
 					change.kind === "set_type_accessories"
 						? type.trackingMode !== "individual"
 						: change.kind === "update_type" &&
 							change.trackingMode !== "individual" &&
-							type.accessoryDefaults.length > 0;
-				if (accessoriesRefused)
+							(type.accessoryDefaults.length > 0 || nextIdentifierPrefix !== null);
+				if (individualOnlyRefused)
 					return { ok: false, reason: "individual_required" };
 				const [updated] = await tx
 					.update(equipmentType)
@@ -314,13 +369,14 @@ export async function applyEquipmentSetupChange(
 										name: change.name,
 										trackingMode: change.trackingMode,
 										defaultReturnRequired: change.defaultReturnRequired,
+										identifierPrefix: nextIdentifierPrefix,
 									}),
 						revision: type.revision + 1,
 						...audit,
 					})
 					.where(where)
 					.returning();
-				result = updated;
+				result = { id: updated.id, revision: updated.revision };
 			} else if (change.kind === "register_item") {
 				const [type] = await tx
 					.select()
@@ -340,12 +396,23 @@ export async function applyEquipmentSetupChange(
 				if (!used.ok) return used;
 				if (used.trackingMode !== "individual")
 					return { ok: false, reason: "individual_required" };
+				const identifier =
+					change.identifierMode === "generate"
+						? (
+								await allocateEquipmentIdentifiers(tx, {
+									organizationId: actor.organizationId,
+									prefix: resolveEquipmentIdentifierPrefix(used.identifierPrefix),
+									count: 1,
+									now,
+								})
+							)[0]
+						: change.identifier!;
 				const [item] = await tx
 					.insert(equipmentItem)
 					.values({
 						organizationId: actor.organizationId,
 						typeId: change.typeId,
-						identifier: change.identifier,
+						identifier,
 						serialNumber: change.serialNumber || null,
 						accessories: used.accessoryDefaults,
 						createdBy: actor.userId,
@@ -353,7 +420,11 @@ export async function applyEquipmentSetupChange(
 						...audit,
 					})
 					.returning();
-				result = item;
+				result = {
+					id: item.id,
+					revision: item.revision,
+					identifier: item.identifier,
+				};
 			} else {
 				const where = and(
 					eq(equipmentItem.organizationId, actor.organizationId),
@@ -369,12 +440,13 @@ export async function applyEquipmentSetupChange(
 					.set({ archivedAt: now, revision: item.revision + 1, ...audit })
 					.where(where)
 					.returning();
-				result = updated;
+				result = { id: updated.id, revision: updated.revision };
 			}
 			const outcome = {
 				ok: true,
 				id: result.id,
 				revision: result.revision,
+				...(result.identifier !== undefined ? { identifier: result.identifier } : {}),
 			} as const;
 			await tx.insert(equipmentSetupCommand).values({
 				organizationId: actor.organizationId,

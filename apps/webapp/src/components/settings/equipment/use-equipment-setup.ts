@@ -15,10 +15,11 @@ import type { EquipmentArchiveTarget } from "./equipment-archive-dialog";
 import { EQUIPMENT_SETUP_REFUSALS } from "./equipment-refusals";
 
 function successMessage(
-	kind: EquipmentSetupChange["kind"],
-	t: (key: string, fallback: string) => string,
+	change: EquipmentSetupChange,
+	identifier: string | undefined,
+	t: ReturnType<typeof useTranslate>["t"],
 ) {
-	switch (kind) {
+	switch (change.kind) {
 		case "configure_policy":
 			return t("settings.equipment.retention.saved", "Retention policy saved.");
 		case "create_type":
@@ -35,6 +36,13 @@ function successMessage(
 				"Default accessories saved.",
 			);
 		case "register_item":
+			if (change.identifierMode === "generate" && identifier) {
+				return t(
+					"settings.equipment.items.registeredGenerated",
+					"Equipment item registered as {identifier}.",
+					{ identifier },
+				);
+			}
 			return t(
 				"settings.equipment.items.registered",
 				"Equipment item registered.",
@@ -72,7 +80,9 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 	}
 
 	/** Resolves with the saved record's id once the refreshed setup loaded, else `false`. */
-	async function submit(change: EquipmentSetupChange): Promise<false | { id: string }> {
+	async function submit(
+		change: EquipmentSetupChange,
+	): Promise<false | { id: string; identifier?: string }> {
 		setPending(true);
 		const result = await changeEquipmentSetup(change).catch(() => null);
 		if (!result?.success) {
@@ -101,8 +111,13 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 			);
 			return false;
 		}
-		toast.success(successMessage(change.kind, t));
-		return { id: result.data.id };
+		toast.success(successMessage(change, result.data.identifier, t));
+		return {
+			id: result.data.id,
+			...(result.data.identifier !== undefined
+				? { identifier: result.data.identifier }
+				: {}),
+		};
 	}
 
 	/** The current active type for editing; `null` once a load failure is reported. */
