@@ -30,10 +30,11 @@ import {
 } from "./access";
 import type {
 	EquipmentChange,
+	EquipmentCorrectionValues,
 	EquipmentOutcome,
 	EquipmentRefusal,
 } from "./contracts";
-import { prepareAccessoryAmendment } from "./accessory-handovers";
+import { prepareAccessoryAmendment, withAccessorySnapshots } from "./accessory-handovers";
 import { amendTransferAccessories } from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
@@ -146,8 +147,8 @@ export async function correctEquipment(
 	if (!issue) return refused("conflicting_history");
 	let handoverId: string | null = null;
 	let exceptionId: string | null = null;
-	let before: Record<string, string | number | boolean | null>;
-	let after: Record<string, string | number | boolean | null>;
+	let before: EquipmentCorrectionValues;
+	let after: EquipmentCorrectionValues;
 	const proposed = { ...assignment };
 	let amendedHandover: Handover | undefined;
 	if (change.kind === "correct_exception") {
@@ -407,8 +408,8 @@ export async function correctEquipment(
 	if (!accessories.ok) return refused(accessories.reason);
 	if (own && accessories.lowered) return refused("self_exception");
 	if (change.kind !== "correct_exception") {
-		before = { ...before, ...accessories.before };
-		after = { ...after, ...accessories.after };
+		before = withAccessorySnapshots(before, accessories.before);
+		after = withAccessorySnapshots(after, accessories.after);
 	}
 	for (const e of exceptions)
 		e.receivedQuantity = settled.recoveredByException.get(e.id) ?? 0;

@@ -21,10 +21,12 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { parseInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
+	accessorySnapshots,
 	EQUIPMENT_ACCESSORY_LIMITS,
 	type EquipmentAccessoryReceiptView,
 	type EquipmentAssignmentView,
 	type EquipmentCondition,
+	type EquipmentCorrectionValues,
 	type EquipmentCorrectionView,
 	type EquipmentExceptionView,
 	type EquipmentHandoverView,
@@ -209,6 +211,7 @@ function correctionAccessoryDrafts(
 	assignment: EquipmentAssignmentView,
 	handover: EquipmentHandoverView,
 	kind: "issue" | "receipt",
+	t: ReturnType<typeof useTranslate>["t"],
 ): AccessoryCountDraft[] {
 	if (kind === "issue")
 		return assignment.accessories.map((line) => ({
@@ -219,15 +222,25 @@ function correctionAccessoryDrafts(
 		}));
 	const withReceipt = assignment.accessoryReceipts.filter((r) => r.handoverId === handover.id);
 	if (handover.exceptionId)
-		return withReceipt.map((r) => ({
-			key: r.accessoryId,
-			name: r.name,
-			maximum:
-				r.quantity +
-				(assignment.accessoryExceptions.find((e) => e.id === r.exceptionId)?.receivableQuantity ??
-					0),
-			quantity: String(r.quantity),
-		}));
+		// One count per recovered row: a line recovered against two decisions shows twice,
+		// each named after its decision and bounded by it.
+		return withReceipt.map((r) => {
+			const decision = assignment.accessoryExceptions.find((e) => e.id === r.exceptionId);
+			return {
+				key: r.accessoryId,
+				exceptionId: r.exceptionId ?? undefined,
+				name:
+					decision?.kind === "waived"
+						? t("settings.equipment.accessories.recoveredAfterWaiver", "{name} (recovered after waiver)", {
+								name: r.name,
+							})
+						: t("settings.equipment.accessories.recoveredAfterLoss", "{name} (recovered after loss)", {
+								name: r.name,
+							}),
+				maximum: r.quantity + (decision?.receivableQuantity ?? 0),
+				quantity: String(r.quantity),
+			};
+		});
 	return assignment.accessories.map((line) => {
 		const current = withReceipt
 			.filter((r) => r.accessoryId === line.id)
@@ -254,7 +267,7 @@ function correctionAccessoryDrafts(
 	const { t } = useTranslate();
 	const identity = useCommandIdentity();
 	const { element, onSubmitInvalid } = useInvalidFocus();
-	const initialAccessories = correctionAccessoryDrafts(assignment, handover, kind);
+	const initialAccessories = correctionAccessoryDrafts(assignment, handover, kind, t);
 	const form = useForm({
 		defaultValues: {
 			quantity: String(handover.quantity),
@@ -274,7 +287,11 @@ function correctionAccessoryDrafts(
 				.filter(
 					(draft, index) => Number(draft.quantity) !== Number(initialAccessories[index]?.quantity),
 				)
-				.map((draft) => ({ accessoryId: draft.key, quantity: Number(draft.quantity) }));
+				.map((draft) => ({
+					accessoryId: draft.key,
+					...(draft.exceptionId ? { exceptionId: draft.exceptionId } : {}),
+					quantity: Number(draft.quantity),
+				}));
 			const evidence = {
 				assignmentId: assignment.id,
 				expectedRevision: assignment.revision,
@@ -1159,21 +1176,60 @@ function CorrectionEvidence({
 	const { t } = useTranslate();
 	const locale = useLocale();
 	// Accessory counts amended by a correction are keyed `accessory:<name>` (#2171, #2173).
-	// A removed accessory receipt keeps who recorded it and when (`…:recordedBy`, `…:recordedAt`).
-	const label = (field: string) => {
-		if (!field.startsWith("accessory:")) return labels[field] ?? field;
-		const rest = field.slice("accessory:".length);
-		if (rest.endsWith(":recordedBy"))
-			return t("settings.equipment.correction.accessoryRecordedBy", "{name}: originally recorded by", {
-				name: rest.slice(0, -":recordedBy".length),
+	type Cell = string | number | boolean | null | undefined;
+	// Accessory counts sit under `accessories`, one entry per line or recovery (#2171, #2173);
+	// a removed accessory receipt keeps who recorded it and when.
+	const rows = (): { key: string; label: string; field: string; before: Cell; after: Cell }[] => {
+		const plain = (v: EquipmentCorrectionValues[string] | undefined): Cell =>
+			v !== null && typeof v === "object" ? undefined : v;
+		const result = Object.keys(correction.before)
+			.filter((field) => field !== "accessories")
+			.map((field) => ({
+				key: field,
+				label: labels[field] ?? field,
+				field,
+				before: plain(correction.before[field]),
+				after: plain(correction.after[field]),
+			}));
+		const before = accessorySnapshots(correction.before);
+		const after = accessorySnapshots(correction.after);
+		for (const id of new Set([...Object.keys(before), ...Object.keys(after)])) {
+			const was = before[id];
+			const now = after[id];
+			const name = was?.name ?? now?.name ?? "";
+			result.push({
+				key: `accessories.${id}`,
+				label: (was ?? now)?.exceptionId
+					? t("settings.equipment.correction.accessoryRecovery", "{name} (recovered accessory count)", {
+							name,
+						})
+					: t("settings.equipment.correction.accessoryCount", "{name} (accessory count)", { name }),
+				field: "quantity",
+				before: was?.quantity,
+				after: now?.quantity,
 			});
-		if (rest.endsWith(":recordedAt"))
-			return t("settings.equipment.correction.accessoryRecordedAt", "{name}: originally entered at", {
-				name: rest.slice(0, -":recordedAt".length),
-			});
-		return t("settings.equipment.correction.accessoryCount", "{name} (accessory count)", {
-			name: rest,
-		});
+			if (was?.recordedBy !== undefined)
+				result.push({
+					key: `accessories.${id}.recordedBy`,
+					label: t("settings.equipment.correction.accessoryRecordedBy", "{name}: originally recorded by", {
+						name,
+					}),
+					field: "recordedBy",
+					before: was.recordedBy,
+					after: undefined,
+				});
+			if (was?.recordedAt !== undefined)
+				result.push({
+					key: `accessories.${id}.recordedAt`,
+					label: t("settings.equipment.correction.accessoryRecordedAt", "{name}: originally entered at", {
+						name,
+					}),
+					field: "recordedAt",
+					before: was.recordedAt,
+					after: undefined,
+				});
+		}
+		return result;
 	};
 	const labels: Record<string, string> = {
 		quantity: t("settings.equipment.handover.quantity", "Quantity"),
@@ -1296,17 +1352,13 @@ function CorrectionEvidence({
 						</tr>
 					</thead>
 					<tbody>
-						{Object.keys(correction.before).map((field) => (
-							<tr key={field} className="border-t">
+						{rows().map((row) => (
+							<tr key={row.key} className="border-t">
 								<th scope="row" className="p-2 font-medium">
-									{label(field)}
+									{row.label}
 								</th>
-								<td className="p-2 whitespace-pre-wrap">
-									{value(field, correction.before[field])}
-								</td>
-								<td className="p-2 whitespace-pre-wrap">
-									{value(field, correction.after[field])}
-								</td>
+								<td className="p-2 whitespace-pre-wrap">{value(row.field, row.before)}</td>
+								<td className="p-2 whitespace-pre-wrap">{value(row.field, row.after)}</td>
 							</tr>
 						))}
 					</tbody>

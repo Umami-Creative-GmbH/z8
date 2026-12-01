@@ -926,7 +926,25 @@ export const equipmentItemReadinessEvent = pgTable(
 		check("equipment_readiness_revision_positive", sql`${t.itemRevision} > 0`),
 	],
 );
-/** Personal amendment evidence follows the assignment's finite retention lifecycle. */
+/**
+ * One accessory count in a correction snapshot (#2171, #2173). Entries live under
+ * `accessories`, keyed by the accessory line id (or `<line id>:<decision id>` for a
+ * recovery), so free-text accessory names never become keys.
+ */
+export interface EquipmentCorrectionAccessory {
+	name: string;
+	quantity: number;
+	/** The loss or return waiver this count was recovered against, if any. */
+	exceptionId?: string;
+	/** Who entered a receipt a correction removed, and when (UTC). */
+	recordedBy?: string | null;
+	recordedAt?: string;
+}
+/** A correction's before or after values. */
+export type EquipmentCorrectionValues = Record<
+	string,
+	string | number | boolean | null | Record<string, EquipmentCorrectionAccessory>
+>;/** Personal amendment evidence follows the assignment's finite retention lifecycle. */
 export const equipmentCorrection = pgTable(
 	"equipment_correction",
 	{
@@ -945,10 +963,10 @@ export const equipmentCorrection = pgTable(
 		expectedRevision: integer("expected_revision").notNull(),
 		reason: text("reason").notNull(),
 		before: jsonb("before")
-			.$type<Record<string, string | number | boolean | null>>()
+			.$type<EquipmentCorrectionValues>()
 			.notNull(),
 		after: jsonb("after")
-			.$type<Record<string, string | number | boolean | null>>()
+			.$type<EquipmentCorrectionValues>()
 			.notNull(),
 		actorId: text("actor_id").references(() => user.id, {
 			onDelete: "set null",

@@ -276,8 +276,8 @@ describe("Accessory history", () => {
 					exceptionId: null,
 					expectedRevision: 3,
 					reason: "Only one controller was in the box",
-					before: { quantity: 1, "accessory:Controller": 2 },
-					after: { quantity: 1, "accessory:Controller": 1 },
+					before: { quantity: 1, accessories: { [controller]: { name: "Controller", quantity: 2 } } },
+					after: { quantity: 1, accessories: { [controller]: { name: "Controller", quantity: 1 } } },
 					actorId: "owner",
 					actorName: "Sam Owner",
 					recordedAt: "2026-11-12T12:00:00Z",
@@ -386,8 +386,8 @@ describe("Correcting accessories received on their own", () => {
 				accessoryReceiptId: laterId,
 				expectedRevision: 5,
 				reason: "Wrong day",
-				before: { "accessory:Controller": 1, actualDate: "2026-11-03" },
-				after: { "accessory:Controller": 1, actualDate: "2026-11-04" },
+				before: { accessories: { [controller]: { name: "Controller", quantity: 1 } }, actualDate: "2026-11-03" },
+				after: { accessories: { [controller]: { name: "Controller", quantity: 1 } }, actualDate: "2026-11-04" },
 				actorId: "owner",
 				actorName: "Sam Owner",
 				recordedAt: "2026-11-04T12:00:00Z",
@@ -496,15 +496,17 @@ describe("Review follow-ups (#2171)", () => {
 		await user.click(await screen.findByRole("menuitem", { name: "Correct receipt 1" }));
 		const panel = within(await screen.findByRole("dialog"));
 		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
-		// Only the recovered charger, bounded by its decision.
+		// Only the recovered charger, named after and bounded by its decision.
 		expect(counts.queryByRole("textbox", { name: "Controller" })).toBeNull();
-		const chargerCount = counts.getByRole("textbox", { name: "Charger" });
+		const chargerCount = counts.getByRole("textbox", { name: "Charger (recovered after loss)" });
 		expect((chargerCount as HTMLInputElement).value).toBe("1");
 		await user.clear(chargerCount);
 		await user.type(chargerCount, "2");
 		await user.type(panel.getByLabelText(/^Amendment reason/), "Charger was not in the bag");
 		await user.click(panel.getByRole("button", { name: "Save amendment" }));
-		expect(await panel.findByText("Enter a whole number from 0 to 1 for Charger.")).toBeTruthy();
+		expect(
+			await panel.findByText("Enter a whole number from 0 to 1 for Charger (recovered after loss)."),
+		).toBeTruthy();
 		await user.clear(chargerCount);
 		await user.type(chargerCount, "0");
 		await user.click(panel.getByRole("button", { name: "Save amendment" }));
@@ -512,7 +514,7 @@ describe("Review follow-ups (#2171)", () => {
 		expect(api.change.mock.calls[0][0]).toMatchObject({
 			kind: "correct_receipt",
 			handoverId: recoveryId,
-			accessories: [{ accessoryId: charger, quantity: 0 }],
+			accessories: [{ accessoryId: charger, exceptionId: chargerLoss, quantity: 0 }],
 		});
 	});
 });
@@ -531,11 +533,11 @@ describe("Removed accessory receipts in correction history", () => {
 					expectedRevision: 6,
 					reason: "Another console's controller",
 					before: {
-						"accessory:Controller": 1,
+						accessories: { [controller]: { name: "Controller", quantity: 1 } },
 						recordedBy: "Robin Receiver",
 						recordedAt: "2026-11-04T09:00:00Z",
 					},
-					after: { "accessory:Controller": 0 },
+					after: { accessories: { [controller]: { name: "Controller", quantity: 0 } } },
 					actorId: "owner",
 					actorName: "Sam Owner",
 					recordedAt: "2026-11-05T09:00:00Z",
@@ -548,5 +550,78 @@ describe("Removed accessory receipts in correction history", () => {
 		) as HTMLElement;
 		expect(within(row).getByText("Robin Receiver")).toBeTruthy();
 		expect(screen.getByRole("rowheader", { name: "Originally entered at" })).toBeTruthy();
+	});
+});
+
+describe("Two recoveries of one accessory line (#2171 re-review)", () => {
+	it("shows one count per recovery, named after its decision, and sends the decision", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		const recoveryId = "21710000-0000-4000-8000-0000000000b3";
+		const itemLoss = "21710000-0000-4000-8000-0000000000c3";
+		const controllerLoss = "21710000-0000-4000-8000-0000000000c4";
+		const controllerWaiver = "21710000-0000-4000-8000-0000000000c5";
+		const decision = {
+			accessoryId: controller,
+			name: "Controller",
+			quantity: 1,
+			receivedQuantity: 1,
+			receivableQuantity: 0,
+			actorId: "admin",
+			actorName: "Sam Admin",
+			recordedAt: "2026-11-04T09:00:00Z",
+			canReceive: false,
+		};
+		const recovered = {
+			...owing.accessoryReceipts[0],
+			accessoryId: controller,
+			name: "Controller",
+			handoverId: recoveryId,
+			actualDate: "2026-11-05",
+		};
+		detail({
+			...owing,
+			exceptions: [
+				{
+					id: itemLoss,
+					kind: "lost",
+					quantity: 1,
+					receivedQuantity: 1,
+					receivableQuantity: 0,
+					reason: "Bag stolen",
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-04T09:00:00Z",
+					canReceive: false,
+				},
+			],
+			receipts: [
+				{ ...owing.receipts[0], id: recoveryId, exceptionId: itemLoss, actualDate: "2026-11-05" },
+			],
+			accessoryExceptions: [
+				{ ...decision, id: controllerLoss, kind: "lost", reason: "Bag stolen" },
+				{ ...decision, id: controllerWaiver, kind: "waived", reason: "Spare" },
+			],
+			accessoryReceipts: [
+				{ ...recovered, id: "21710000-0000-4000-8000-0000000000d5", exceptionId: controllerLoss },
+				{ ...recovered, id: "21710000-0000-4000-8000-0000000000d6", exceptionId: controllerWaiver },
+			],
+		});
+		await user.click(screen.getByRole("button", { name: "Correct a record" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Correct receipt 1" }));
+		const panel = within(await screen.findByRole("dialog"));
+		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
+		expect(counts.getAllByRole("textbox")).toHaveLength(2);
+		const waived = counts.getByRole("textbox", { name: "Controller (recovered after waiver)" });
+		expect(counts.getByRole("textbox", { name: "Controller (recovered after loss)" })).toBeTruthy();
+		await user.clear(waived);
+		await user.type(waived, "0");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "The spare was not in the bag");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "correct_receipt",
+			accessories: [{ accessoryId: controller, exceptionId: controllerWaiver, quantity: 0 }],
+		});
 	});
 });

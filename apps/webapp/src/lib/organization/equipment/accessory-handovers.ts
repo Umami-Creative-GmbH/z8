@@ -8,12 +8,15 @@ import {
 	equipmentAssignmentAccessory,
 } from "@/db/schema/equipment";
 import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
-import type {
-	EquipmentAccessory,
-	EquipmentAccessoryExceptionView,
-	EquipmentAccessoryReceiptView,
-	EquipmentAssignmentAccessoryView,
-	EquipmentCondition,
+import {
+	accessorySnapshots,
+	type EquipmentAccessory,
+	type EquipmentAccessoryExceptionView,
+	type EquipmentAccessoryReceiptView,
+	type EquipmentAssignmentAccessoryView,
+	type EquipmentCondition,
+	type EquipmentCorrectionAccessory,
+	type EquipmentCorrectionValues,
 } from "./contracts";
 import {
 	accessorySettlement,
@@ -292,18 +295,43 @@ export async function recordAccessoryClosure(
 }
 
 type AccessoryCounts = readonly { accessoryId: string; quantity: number }[];
+type AccessorySnapshots = Record<string, EquipmentCorrectionAccessory>;
 
-/** A correction snapshot field for an accessory line's count, shared with transfer corrections (#2173). */
-export const accessoryCorrectionField = (name: string) => `accessory:${name}`;
+/**
+ * Adds accessory entries to a correction's before or after values under `accessories`
+ * (#2171, #2173). Entries are keyed by line id (or `<line id>:<decision id>`), never by
+ * the free-text accessory name.
+ */
+export function withAccessorySnapshots(
+	values: EquipmentCorrectionValues,
+	entries: AccessorySnapshots,
+): EquipmentCorrectionValues {
+	if (!Object.keys(entries).length) return values;
+	return { ...values, accessories: { ...accessorySnapshots(values), ...entries } };
+}
+
+/** Who entered an accessory receipt a correction removes, and when (#2171 review). */
+export async function removedReceiptEvidence(
+	tx: Pick<EquipmentTransaction, "select">,
+	row: { actorId: string | null; recordedAt: Date },
+) {
+	const [recorder] = row.actorId
+		? await tx.select({ name: user.name }).from(user).where(eq(user.id, row.actorId))
+		: [];
+	return {
+		recordedBy: recorder?.name ?? null,
+		recordedAt: instantFromDate(row.recordedAt).toString(),
+	};
+}
 
 export type PreparedAccessoryAmendment =
 	| {
 			ok: true;
 			/** Whether an issue correction lowers what the holder owes. */
 			lowered: boolean;
-			/** Changed counts only, keyed `accessory:<name>`, for the correction's snapshots. */
-			before: Record<string, number | string | null>;
-			after: Record<string, number>;
+			/** Changed counts only, for the correction's `accessories` snapshots. */
+			before: AccessorySnapshots;
+			after: AccessorySnapshots;
 			write: (actorId: string, recordedAt: Temporal.Instant) => Promise<void>;
 	  }
 	| {
@@ -317,7 +345,8 @@ export type PreparedAccessoryAmendment =
  * stays as handed out: an issue correction amends the line's settlement `quantity`. A
  * receipt correction rewrites the accessory receipt rows of that item receipt in place
  * (inserting a row for a line it adds, deleting one it brings to zero), and they follow
- * the receipt's corrected date and condition. The correction record keeps every previous
+ * the receipt's corrected date and condition. On an item recovery, each accessory row is
+ * named by its decision and stays within it. The correction record keeps every previous
  * count in its before/after snapshots. Nothing is written until `write`, so a refusal
  * leaves no trace.
  */
@@ -339,7 +368,7 @@ export async function prepareAccessoryAmendment(
 				actualDate: string | null;
 				condition: EquipmentCondition;
 			};
-			lines: AccessoryCounts;
+			lines: readonly { accessoryId: string; exceptionId?: string; quantity: number }[];
 		};
 	},
 ): Promise<PreparedAccessoryAmendment> {
@@ -376,15 +405,15 @@ export async function prepareAccessoryAmendment(
 				eq(equipmentAccessoryException.assignmentId, assignment.id),
 			),
 		);
-	const before: Record<string, number | string | null> = {};
-	const after: Record<string, number> = {};
-	const field = (accessoryId: string) => accessoryCorrectionField(lines.get(accessoryId)?.name ?? "");
+	const before: AccessorySnapshots = {};
+	const after: AccessorySnapshots = {};
+	const nameOf = (accessoryId: string) => lines.get(accessoryId)?.name ?? "";
 	let lowered = false;
 	for (const { accessoryId, quantity } of amendment.issued ?? []) {
 		const line = lines.get(accessoryId);
 		if (!line || line.quantity === quantity) continue;
-		before[field(accessoryId)] = line.quantity;
-		after[field(accessoryId)] = quantity;
+		before[accessoryId] = { name: line.name, quantity: line.quantity };
+		after[accessoryId] = { name: line.name, quantity };
 		lowered ||= quantity < line.quantity;
 		line.quantity = quantity;
 	}
@@ -393,27 +422,26 @@ export async function prepareAccessoryAmendment(
 	const receivedOn = receipt?.handover.actualDate ?? null;
 	if (receipt) {
 		if (!receivedOn) return { ok: false, reason: "conflicting_history" };
-		for (const { accessoryId, quantity } of receipt.lines) {
-			const linked = receipts.filter(
-				(r) => r.handoverId === receipt.handover.id && r.accessoryId === accessoryId,
+		for (const { accessoryId, exceptionId, quantity } of receipt.lines) {
+			// One row per line, or per line and decision on an item recovery.
+			const row = receipts.find(
+				(r) =>
+					r.handoverId === receipt.handover.id &&
+					r.accessoryId === accessoryId &&
+					r.exceptionId === (exceptionId ?? null),
 			);
-			// On an item recovery, each accessory was recovered against its own decision: it
-			// can be amended within that decision, but not added or split across decisions.
-			if (receipt.handover.exceptionId && linked.length !== 1)
+			// A recovery is amended within its decision, never added or left unnamed.
+			if (!row && (receipt.handover.exceptionId || exceptionId))
 				return { ok: false, reason: "recovery_conflict" };
-			const [row] = linked;
 			const current = row?.quantity ?? 0;
 			if (current === quantity) continue;
-			before[field(accessoryId)] = current;
-			after[field(accessoryId)] = quantity;
-			if (row && quantity === 0) {
-				// The row goes; who recorded it and when stays in the correction (#2171 review).
-				const [recorder] = row.actorId
-					? await tx.select({ name: user.name }).from(user).where(eq(user.id, row.actorId))
-					: [];
-				before[`${field(accessoryId)}:recordedBy`] = recorder?.name ?? null;
-				before[`${field(accessoryId)}:recordedAt`] = instantFromDate(row.recordedAt).toString();
-			}
+			const key = exceptionId ? `${accessoryId}:${exceptionId}` : accessoryId;
+			const decision = exceptionId ? { exceptionId } : {};
+			before[key] = { name: nameOf(accessoryId), quantity: current, ...decision };
+			after[key] = { name: nameOf(accessoryId), quantity, ...decision };
+			// The row goes; who recorded it and when stays in the correction (#2171 review).
+			if (row && quantity === 0)
+				Object.assign(before[key], await removedReceiptEvidence(tx, row));
 			if (row) Object.assign(row, { quantity, changed: true });
 			else added.push({ accessoryId, quantity });
 		}

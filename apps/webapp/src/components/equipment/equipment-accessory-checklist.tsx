@@ -237,6 +237,8 @@ export function IssueAccessoryChecklist(props: {
 export interface AccessoryCountDraft {
 	/** The accessory line's id. */
 	key: string;
+	/** On an item recovery, the decision this row was recovered against (#2171). */
+	exceptionId?: string;
 	name: string;
 	maximum: number;
 	quantity: string;
@@ -288,7 +290,7 @@ export function AccessoryCountFields({
 			{help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
 			<ul className="space-y-2">
 				{drafts.map((draft, index) => (
-					<li key={draft.key} className="flex items-center gap-3">
+					<li key={`${draft.key}:${draft.exceptionId ?? ""}`} className="flex items-center gap-3">
 						<label htmlFor={`${inputId}-${index}`} className="min-w-0 flex-1 break-words text-sm">
 							{draft.name}
 						</label>

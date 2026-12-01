@@ -1,6 +1,20 @@
 import { z } from "zod";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
+import type {
+	EquipmentCorrectionAccessory,
+	EquipmentCorrectionValues,
+} from "@/db/schema/equipment";
 import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
+
+export type { EquipmentCorrectionAccessory, EquipmentCorrectionValues } from "@/db/schema/equipment";
+
+/** A correction snapshot's accessory entries (#2171), keyed by line id or `<line id>:<decision id>`. */
+export function accessorySnapshots(
+	values: EquipmentCorrectionValues,
+): Record<string, EquipmentCorrectionAccessory> {
+	const entries = values.accessories;
+	return entries !== null && typeof entries === "object" ? entries : {};
+}
 import type { EquipmentItemPhotos, EquipmentPhotoRef } from "./photo-types";
 
 /** The photo a type or item shows (#2104): its cover, else its type's, else none (an icon). */
@@ -308,6 +322,25 @@ export type EquipmentHandoutLineInput = z.infer<typeof equipmentHandoutLineSchem
  * included, on an issue, a receipt or a transfer leg. Lines not named keep theirs.
  */
 const amendedAccessoriesSchema = accessoryCountSchema(0);
+/**
+ * A receipt correction's amended accessory counts (#2171). Accessories recovered with an
+ * item recovery name their decision, so two recoveries of one line stay distinct.
+ */
+const receiptAmendmentsSchema = z
+	.array(
+		z.strictObject({
+			accessoryId: z.uuid(),
+			exceptionId: z.uuid().optional(),
+			quantity: z.number().int().min(0).max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+		}),
+	)
+	.max(EQUIPMENT_ACCESSORY_LIMITS.lines * 2)
+	.refine(
+		(lines) =>
+			new Set(lines.map((line) => `${line.accessoryId}:${line.exceptionId ?? ""}`)).size ===
+			lines.length,
+		"Each accessory receipt can be amended once.",
+	);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 	/** Several lines for one employee on one date, all or nothing (#2174). */
 	z.strictObject({
@@ -391,8 +424,11 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		reason: z.string().trim().min(1).max(4000),
 		quantity: z.number().int().nonnegative().max(2147483647),
 		...transferEvidence,
-		/** Amended counts received with this item receipt per accessory line (#2171). */
-		accessories: amendedAccessoriesSchema.optional(),
+		/**
+		 * Amended counts received with this item receipt per accessory line (#2171). On an
+		 * item recovery, `exceptionId` names the decision each accessory was recovered against.
+		 */
+		accessories: receiptAmendmentsSchema.optional(),
 	}),
 	/**
 	 * Corrects accessories received on their own, after their item or against their
@@ -804,8 +840,8 @@ export interface EquipmentCorrectionView {
 	accessoryReceiptId: string | null;
 	expectedRevision: number;
 	reason: string;
-	before: Record<string, string | number | boolean | null>;
-	after: Record<string, string | number | boolean | null>;
+	before: EquipmentCorrectionValues;
+	after: EquipmentCorrectionValues;
 	actorId: string | null;
 	actorName: string | null;
 	recordedAt: string;

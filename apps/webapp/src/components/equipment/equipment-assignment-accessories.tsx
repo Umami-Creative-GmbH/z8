@@ -3,9 +3,10 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
 import { useId, useRef } from "react";
-import type {
-	EquipmentAssignmentView,
-	EquipmentCondition,
+import {
+	accessorySnapshots,
+	type EquipmentAssignmentView,
+	type EquipmentCondition,
 } from "@/lib/organization/equipment/contracts";
 import {
 	accessoryChecklistError,
@@ -143,12 +144,17 @@ export function AssignmentAccessories({
 	const count = (value: number) => value.toLocaleString(locale);
 	const recorded = (actorName: string | null, recordedAt: string) =>
 		` · ${actorName ?? t("settings.equipment.custody.removedActor", "Removed account")} · ${dates.instant(recordedAt)}`;
-	// Accessory counts amended by corrections (#2171), keyed `accessory:<name>`, with who and when.
-	const amendments = (assignment.corrections ?? []).flatMap((correction) =>
-		Object.keys(correction.after)
-			.filter((field) => field.startsWith("accessory:"))
-			.map((field) => ({ correction, field, name: field.slice("accessory:".length) })),
-	);
+	// Accessory counts amended by corrections (#2171, #2173), with who and when.
+	const amendments = (assignment.corrections ?? []).flatMap((correction) => {
+		const before = accessorySnapshots(correction.before);
+		return Object.entries(accessorySnapshots(correction.after)).map(([field, entry]) => ({
+			correction,
+			field,
+			name: entry.name,
+			before: before[field]?.quantity ?? 0,
+			after: entry.quantity,
+		}));
+	});
 	return (
 		<section aria-labelledby={headingId} className="space-y-3">
 			<h3 id={headingId} className="text-sm font-medium">
@@ -196,15 +202,15 @@ export function AssignmentAccessories({
 					aria-label={t("settings.equipment.accessories.amendments", "Accessory corrections")}
 					className="space-y-1 text-sm text-muted-foreground"
 				>
-					{amendments.map(({ correction, field, name }) => (
+					{amendments.map(({ correction, field, name, before, after }) => (
 						<li key={`${correction.id}:${field}`} className="break-words">
 							{t(
 								"settings.equipment.accessories.amendmentLine",
 								"{name}: {before} → {after} corrected: {reason}",
 								{
 									name,
-									before: String(correction.before[field] ?? 0),
-									after: String(correction.after[field] ?? 0),
+									before: String(before),
+									after: String(after),
 									reason: correction.reason,
 								},
 							)}

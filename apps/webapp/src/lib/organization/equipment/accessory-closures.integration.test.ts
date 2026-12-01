@@ -536,9 +536,8 @@ it("amends the accessory counts handed out with a reason, keeping the original i
 		handoverId: view.issue.id,
 	});
 	// Unchanged lines are not part of the snapshot.
-	expect(correction.before).toMatchObject({ "accessory:Controller": 2 });
-	expect(correction.after).toMatchObject({ "accessory:Controller": 1 });
-	expect(correction.before).not.toHaveProperty("accessory:Charger");
+	expect(byName(correction.before)).toEqual({ Controller: { name: "Controller", quantity: 2 } });
+	expect(byName(correction.after)).toEqual({ Controller: { name: "Controller", quantity: 1 } });
 
 	// Raising it again later replays the settlement: the controller is owed once more.
 	await change({
@@ -651,13 +650,13 @@ it("amends the accessories received with an item receipt, keeping the recorded c
 	);
 	if (!correction) throw new Error("accessory correction missing");
 	expect(correction.handoverId).toBe(receipt.id);
-	expect(correction.before).toMatchObject({
-		"accessory:Controller": 1,
-		"accessory:Charger": 0,
+	expect(byName(correction.before)).toMatchObject({
+		Controller: { quantity: 1 },
+		Charger: { quantity: 0 },
 	});
-	expect(correction.after).toMatchObject({
-		"accessory:Controller": 2,
-		"accessory:Charger": 1,
+	expect(byName(correction.after)).toMatchObject({
+		Controller: { quantity: 2 },
+		Charger: { quantity: 1 },
 	});
 
 	// Back to none: everything is owed again; the snapshots keep what was recorded.
@@ -676,10 +675,10 @@ it("amends the accessories received with an item receipt, keeping the recorded c
 	expect(lines(view).map((line) => line.outstandingQuantity)).toEqual([2, 1]);
 	expect(view.accessoryReceipts).toEqual([]);
 	expect(
-		view.corrections?.find((c) => c.reason === "Mixed up with another return")?.before,
+		byName(view.corrections?.find((c) => c.reason === "Mixed up with another return")?.before),
 	).toMatchObject({
-		"accessory:Controller": 2,
-		"accessory:Charger": 1,
+		Controller: { quantity: 2 },
+		Charger: { quantity: 1 },
 	});
 });
 
@@ -827,13 +826,13 @@ it("corrects accessories received on their own, keeping before and after and rep
 		exceptionId: null,
 		actorName: "Person owner",
 		before: {
-			"accessory:Controller": 1,
+			accessories: { [later.accessoryId]: { name: "Controller", quantity: 1 } },
 			actualDate: "2026-11-15",
 			condition: "worn",
 			notes: "Came by post",
 		},
 		after: {
-			"accessory:Controller": 1,
+			accessories: { [later.accessoryId]: { name: "Controller", quantity: 1 } },
 			actualDate: "2026-11-16",
 			condition: "good",
 			notes: null,
@@ -854,12 +853,12 @@ it("corrects accessories received on their own, keeping before and after and rep
 		view.corrections?.find((c) => c.reason === "It was another console's controller"),
 	).toMatchObject({
 		before: {
-			"accessory:Controller": 1,
+			accessories: { [later.accessoryId]: { name: "Controller", quantity: 1 } },
 			// The removed receipt's original recorder and entry time stay in the history.
 			recordedBy: "Person owner",
 			recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
 		},
-		after: { "accessory:Controller": 0 },
+		after: { accessories: { [later.accessoryId]: { name: "Controller", quantity: 0 } } },
 	});
 });
 
@@ -1031,29 +1030,46 @@ it("corrects the accessories recovered with an item, within each decision, and n
 			...extra,
 		});
 	// Beyond its decision, or a line it did not recover.
-	expect(await correctRecovery({ accessories: [{ accessoryId: charger, quantity: 2 }] })).toEqual(
-		refused("recovery_conflict"),
-	);
+	expect(
+		await correctRecovery({
+			accessories: [
+				{ accessoryId: charger, exceptionId: view.accessoryExceptions[0].id, quantity: 2 },
+			],
+		}),
+	).toEqual(refused("recovery_conflict"));
 	expect(
 		await correctRecovery({
 			accessories: [{ accessoryId: view.accessories[0].id, quantity: 1 }],
 		}),
 	).toEqual(refused("recovery_conflict"));
 
-	await ok(correctRecovery({ accessories: [{ accessoryId: charger, quantity: 0 }] }));
+	await ok(
+		correctRecovery({
+			accessories: [
+				{ accessoryId: charger, exceptionId: view.accessoryExceptions[0].id, quantity: 0 },
+			],
+		}),
+	);
 	view = await assignment(id);
 	expect(view.accessoryReceipts).toEqual([]);
 	expect(view.accessoryExceptions[0]).toMatchObject({ receivedQuantity: 0, canReceive: true });
 	expect(
 		view.corrections?.find((c) => c.reason === "The charger was not in the bag"),
-	).toMatchObject({
-		before: {
-			"accessory:Charger": 1,
-			// The removed recovery's original recorder and entry time stay in the history.
-			"accessory:Charger:recordedBy": "Person owner",
-			"accessory:Charger:recordedAt": expect.stringMatching(/^2026-11-20T10:00:00/),
-		},
-		after: { "accessory:Charger": 0 },
+	).toSatisfy((c: { before: Record<string, unknown>; after: Record<string, unknown> }) => {
+		expect(byName(c.before)).toEqual({
+			Charger: {
+				name: "Charger",
+				quantity: 1,
+				exceptionId: view.accessoryExceptions[0].id,
+				// The removed recovery's original recorder and entry time stay in the history.
+				recordedBy: "Person owner",
+				recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
+			},
+		});
+		expect(byName(c.after)).toEqual({
+			Charger: { name: "Charger", quantity: 0, exceptionId: view.accessoryExceptions[0].id },
+		});
+		return true;
 	});
 });
 
@@ -1109,4 +1125,186 @@ it("refuses moving an item recovery before the decision of an accessory recovere
 	await ok(attempt({ ...correction, actualDate: "2026-11-19" }));
 	view = await assignment(id);
 	expect(view.accessoryReceipts[0].actualDate).toBe("2026-11-19");
+});
+
+/** A correction snapshot's accessory entries by name (names are unique per assignment). */
+const byName = (values: Record<string, unknown> | undefined) =>
+	Object.fromEntries(
+		Object.values((values?.accessories ?? {}) as Record<string, { name: string }>).map((entry) => [
+			entry.name,
+			entry,
+		]),
+	);
+
+it("corrects each recovery of one accessory line against its own decision (#2171 re-review)", async () => {
+	const { id, controller } = await consoleIssued();
+	let view = await assignment(id);
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Bag stolen",
+		quantity: 1,
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	view = await assignment(id);
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "waived",
+		reason: "Spare controller",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	view = await assignment(id);
+	const loss = view.accessoryExceptions.find((e) => e.kind === "lost");
+	const waiver = view.accessoryExceptions.find((e) => e.kind === "waived");
+	if (!loss || !waiver) throw new Error("decisions missing");
+	await change({
+		kind: "receive_exception",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-20",
+		condition: "good",
+		exceptionId: view.exceptions[0].id,
+		quantity: 1,
+		accessories: [
+			{ exceptionId: loss.id, quantity: 1 },
+			{ exceptionId: waiver.id, quantity: 1 },
+		],
+	});
+	view = await assignment(id);
+	expect(view.accessoryReceipts).toHaveLength(2);
+	const correct = (accessories: unknown[]) =>
+		attempt({
+			kind: "correct_receipt",
+			assignmentId: id,
+			handoverId: view.receipts[0].id,
+			expectedRevision: view.revision,
+			reason: "The spare controller was not in the bag",
+			quantity: 1,
+			actualDate: "2026-11-20",
+			condition: "good",
+			accessories,
+		});
+	// Which recovery: the line alone is ambiguous.
+	expect(await correct([{ accessoryId: controller, quantity: 0 }])).toEqual(
+		refused("recovery_conflict"),
+	);
+	expect(
+		await correct([
+			{ accessoryId: controller, exceptionId: waiver.id, quantity: 0 },
+			{ accessoryId: controller, exceptionId: waiver.id, quantity: 1 },
+		]),
+	).toEqual(refused("invalid_input"));
+	// Each recovery is bounded by its own decision.
+	expect(await correct([{ accessoryId: controller, exceptionId: loss.id, quantity: 2 }])).toEqual(
+		refused("recovery_conflict"),
+	);
+
+	await ok(correct([{ accessoryId: controller, exceptionId: waiver.id, quantity: 0 }]));
+	view = await assignment(id);
+	expect(view.accessoryReceipts).toMatchObject([{ exceptionId: loss.id, quantity: 1 }]);
+	expect(
+		Object.fromEntries(view.accessoryExceptions.map((e) => [e.kind, e.receivedQuantity])),
+	).toEqual({ lost: 1, waived: 0 });
+	const correction = view.corrections?.find(
+		(c) => c.reason === "The spare controller was not in the bag",
+	);
+	expect(Object.values(correction?.before.accessories ?? {})).toEqual([
+		{
+			name: "Controller",
+			quantity: 1,
+			exceptionId: waiver.id,
+			recordedBy: "Person owner",
+			recordedAt: expect.stringMatching(/^2026-11-20T10:00:00/),
+		},
+	]);
+	expect(Object.values(correction?.after.accessories ?? {})).toEqual([
+		{ name: "Controller", quantity: 0, exceptionId: waiver.id },
+	]);
+});
+
+it("keeps accessory snapshots apart whatever the accessory names (#2171 re-review)", async () => {
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Kit",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Cable", quantity: 1 },
+			{ name: "Cable:recordedBy", quantity: 2 },
+		],
+	});
+	const item = await setup({ kind: "register_item", typeId: type.id, identifier: "KIT-01" });
+	const issued = await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: ids.holder,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+		accessories: [
+			{ name: "Cable", quantity: 1 },
+			{ name: "Cable:recordedBy", quantity: 2 },
+		],
+	});
+	let view = await assignment(issued.id);
+	const [cable, tricky] = view.accessories.map((line) => line.id);
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-10",
+		condition: "good",
+		accessories: [
+			{ accessoryId: cable, quantity: 1 },
+			{ accessoryId: tricky, quantity: 2 },
+		],
+	});
+	view = await assignment(issued.id);
+	await ok(
+		attempt({
+			kind: "correct_receipt",
+			assignmentId: issued.id,
+			handoverId: view.receipts[0].id,
+			expectedRevision: view.revision,
+			reason: "Neither came back",
+			quantity: 1,
+			actualDate: "2026-11-10",
+			condition: "good",
+			accessories: [
+				{ accessoryId: cable, quantity: 0 },
+				{ accessoryId: tricky, quantity: 0 },
+			],
+		}),
+	);
+	view = await assignment(issued.id);
+	const correction = view.corrections?.find((c) => c.reason === "Neither came back");
+	expect(byName(correction?.before)).toEqual({
+		Cable: {
+			name: "Cable",
+			quantity: 1,
+			recordedBy: "Person owner",
+			recordedAt: expect.any(String),
+		},
+		"Cable:recordedBy": {
+			name: "Cable:recordedBy",
+			quantity: 2,
+			recordedBy: "Person owner",
+			recordedAt: expect.any(String),
+		},
+	});
+	expect(byName(correction?.after)).toEqual({
+		Cable: { name: "Cable", quantity: 0 },
+		"Cable:recordedBy": { name: "Cable:recordedBy", quantity: 0 },
+	});
 });
