@@ -1,4 +1,5 @@
 import { db } from "@/db";
+import { isSameOriginRequest } from "@/lib/domain/same-origin";
 import { AuthorizationError } from "@/lib/effect/errors";
 import { runServerActionSafe } from "@/lib/effect/result";
 import { equipmentActor } from "@/lib/organization/equipment/equipment-actor";
@@ -77,8 +78,7 @@ export async function GET(_request: Request, context: Context) {
 }
 
 export async function POST(request: Request, context: Context) {
-	if (request.headers.get("origin") !== new URL(request.url).origin)
-		return failure("Upload origin denied", 403);
+	if (!(await isSameOriginRequest(request))) return failure("Upload origin denied", 403);
 	const actor = await resolveActor();
 	if (!actor.success) return denied(actor.code);
 	const { photoId } = await context.params;
