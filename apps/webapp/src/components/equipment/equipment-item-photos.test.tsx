@@ -55,6 +55,11 @@ const show = (photos: Partial<Photos> = {}) =>
 const image = (name = "laptop.png") => new File(["png"], name, { type: "image/png" });
 
 describe("EquipmentItemPhotos", () => {
+	it("is the #photos target that Manage photos in equipment settings opens (#2166)", () => {
+		show();
+		expect(screen.getByRole("region", { name: "Photos" }).id).toBe("photos");
+	});
+
 	it("marks the cover and makes another photo the cover", async () => {
 		api.cover.mockResolvedValue({ success: true, data: { photoId: photo(2).id } });
 		show();
