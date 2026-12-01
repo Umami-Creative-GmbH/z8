@@ -92,7 +92,9 @@ beforeEach(async () => {
 
 async function ok<T>(
 	result: Promise<
-		{ success: true; data: { ok: true } & T } | { success: true; data: { ok: false } } | { success: false }
+		| { success: true; data: { ok: true } & T }
+		| { success: true; data: { ok: false } }
+		| { success: false }
 	>,
 ) {
 	const outcome = await result;
@@ -131,13 +133,24 @@ async function register(identifiers: string[]) {
 	const items: string[] = [];
 	for (const identifier of identifiers)
 		items.push(
-			(await setup({ kind: "register_item", typeId: laptop.id, identifier, serialNumber: `SN-${identifier}` }))
-				.id,
+			(
+				await setup({
+					kind: "register_item",
+					typeId: laptop.id,
+					identifier,
+					serialNumber: `SN-${identifier}`,
+				})
+			).id,
 		);
 	const {
 		rows: [shirt],
 	} = await pool.query("select revision from equipment_type where id=$1", [shirts.id]);
-	return { items, laptopTypeId: laptop.id, shirtTypeId: shirts.id, shirtRevision: shirt.revision as number };
+	return {
+		items,
+		laptopTypeId: laptop.id,
+		shirtTypeId: shirts.id,
+		shirtRevision: shirt.revision as number,
+	};
 }
 
 const individual = (itemId: string, extra: Record<string, unknown> = {}) => ({
@@ -148,7 +161,11 @@ const individual = (itemId: string, extra: Record<string, unknown> = {}) => ({
 	returnRequired: true,
 	...extra,
 });
-const quantity = (typeId: string, expectedTypeRevision: number, extra: Record<string, unknown> = {}) => ({
+const quantity = (
+	typeId: string,
+	expectedTypeRevision: number,
+	extra: Record<string, unknown> = {},
+) => ({
 	kind: "quantity",
 	typeId,
 	expectedTypeRevision,
@@ -205,7 +222,10 @@ it("refuses the whole handout when one line is stale or unavailable, naming that
 		]),
 	).toEqual({ success: true, data: { ok: false, reason: "item_unavailable", lineIndex: 2 } });
 	expect(
-		await handout([individual(items[0] as string), individual(items[2] as string, { expectedRevision: 7 })]),
+		await handout([
+			individual(items[0] as string),
+			individual(items[2] as string, { expectedRevision: 7 }),
+		]),
 	).toEqual({ success: true, data: { ok: false, reason: "stale_revision", lineIndex: 1 } });
 	// An accessory the item does not list.
 	expect(
@@ -220,6 +240,25 @@ it("refuses the whole handout when one line is stale or unavailable, naming that
 		data: { ok: false, reason: "duplicate_item", lineIndex: 1 },
 	});
 
+	// An item's id in another letter case is still the same item.
+	expect(
+		await handout([individual(items[0] as string), individual((items[0] as string).toUpperCase())]),
+	).toEqual({ success: true, data: { ok: false, reason: "duplicate_item", lineIndex: 1 } });
+	// Invalid input in one line names that line; in the handout's own fields, none.
+	expect(
+		await handout([
+			individual(items[0] as string),
+			quantity(shirtTypeId, shirtsUsed, { quantity: 0 }),
+		]),
+	).toEqual({ success: true, data: { ok: false, reason: "invalid_input", lineIndex: 1 } });
+	expect(await handout([individual(items[0] as string)], { handoutDate: "2026-02-30" })).toEqual({
+		success: true,
+		data: { ok: false, reason: "invalid_input" },
+	});
+	expect(await handout([])).toEqual({
+		success: true,
+		data: { ok: false, reason: "invalid_input" },
+	});
 	// A line's own deadline before the handout date is that line's refusal.
 	expect(
 		await handout([
@@ -228,9 +267,10 @@ it("refuses the whole handout when one line is stale or unavailable, naming that
 		]),
 	).toEqual({ success: true, data: { ok: false, reason: "conflicting_history", lineIndex: 1 } });
 	// Refusals concerning the whole handout name no line: a future handout date…
-	expect(
-		await handout([individual(items[0] as string)], { handoutDate: "2099-01-01" }),
-	).toEqual({ success: true, data: { ok: false, reason: "future_date" } });
+	expect(await handout([individual(items[0] as string)], { handoutDate: "2099-01-01" })).toEqual({
+		success: true,
+		data: { ok: false, reason: "future_date" },
+	});
 	// …and an organization without a retention policy.
 	await pool.query("delete from equipment_policy where organization_id='t2174i-org'");
 	expect(await handout([individual(items[0] as string)])).toEqual({
@@ -279,7 +319,10 @@ it("replays the same handout for the same request, and only a request tombstone 
 		data: { ok: false, reason: "history_removed" },
 	});
 	// The handout keeps its retained line and its PDF says lines were removed.
-	const printed = await actions.printEquipmentHandout({ handoutId: first.handoutId, language: "en" });
+	const printed = await actions.printEquipmentHandout({
+		handoutId: first.handoutId,
+		language: "en",
+	});
 	if (!printed.success) throw new Error(JSON.stringify(printed));
 	const text = (await pdfPageTexts(Buffer.from(printed.data.pdf, "base64"))).join("");
 	expect(text).toContain("LAP-01");
@@ -379,8 +422,8 @@ it("issues individual and quantity lines as one handout, each its own assignment
 				accessories: [{ name: "Charger", quantity: 1 }],
 			}),
 			quantity(shirtTypeId, shirtRevision, { quantity: 3 }),
-			// Several quantity lines of one type are allowed.
-			quantity(shirtTypeId, shirtRevision, { quantity: 1, condition: "worn" }),
+			// Several quantity lines of one type are allowed, whatever the letter case of its id.
+			quantity(shirtTypeId.toUpperCase(), shirtRevision, { quantity: 1, condition: "worn" }),
 			individual(items[1] as string),
 		]),
 	);
@@ -392,14 +435,21 @@ it("issues individual and quantity lines as one handout, each its own assignment
 	for (const { assignmentId } of issued.assignments)
 		expect(byId.get(assignmentId)?.handoutId).toBe(issued.handoutId);
 	const [laptop, shirts, worn, second] = issued.assignments.map((a) => byId.get(a.assignmentId));
-	expect(laptop).toMatchObject({ quantity: 1, returnRequired: true, explicitDeadline: "2027-03-31" });
+	expect(laptop).toMatchObject({
+		quantity: 1,
+		returnRequired: true,
+		explicitDeadline: "2027-03-31",
+	});
 	expect(laptop?.accessories.map((a) => [a.name, a.issuedQuantity])).toEqual([["Charger", 1]]);
 	expect(shirts).toMatchObject({ quantity: 3, returnRequired: false });
 	expect(worn).toMatchObject({ quantity: 1 });
 	expect(second?.accessories).toEqual([]);
 
 	// The PDF lists every line in handout order, with the accessories that went out.
-	const printed = await actions.printEquipmentHandout({ handoutId: issued.handoutId, language: "en" });
+	const printed = await actions.printEquipmentHandout({
+		handoutId: issued.handoutId,
+		language: "en",
+	});
 	if (!printed.success) throw new Error(JSON.stringify(printed));
 	const text = (await pdfPageTexts(Buffer.from(printed.data.pdf, "base64"))).join("");
 	const first = text.indexOf("LAP-01");

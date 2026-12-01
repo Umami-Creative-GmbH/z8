@@ -150,6 +150,22 @@ async function organizationCalendar(
 }
 
 /**
+ * Invalid input. When every problem lies inside handout lines (#2174), the first such
+ * line is named so the draft can mark it; a problem with the command's own fields,
+ * or with the list of lines as a whole, names none.
+ */
+function invalidInput(
+	issues: readonly { path: readonly PropertyKey[] }[],
+): EquipmentOutcome | EquipmentHandoutOutcome {
+	const lines = issues.map(({ path }) =>
+		path[0] === "lines" && typeof path[1] === "number" ? path[1] : undefined,
+	);
+	if (!lines.length || lines.some((line) => line === undefined))
+		return { ok: false, reason: "invalid_input" };
+	return { ok: false, reason: "invalid_input", lineIndex: Math.min(...(lines as number[])) };
+}
+
+/**
  * The command boundary owns authorization, replay, chronology and all writes together.
  * `issue_handout` returns the handout's outcome; every other command its record's.
  */
@@ -167,7 +183,7 @@ async function applyAnyEquipmentChange(
 	input: unknown,
 ): Promise<EquipmentOutcome | EquipmentHandoutOutcome> {
 	const parsed = equipmentChangeSchema.safeParse(input);
-	if (!parsed.success) return { ok: false, reason: "invalid_input" };
+	if (!parsed.success) return invalidInput(parsed.error.issues);
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
 		.update(JSON.stringify({ actor: actor.userId, change }))
@@ -587,8 +603,10 @@ async function issueEquipmentHandout(
 	const items = new Set<string>();
 	for (const [lineIndex, line] of change.lines.entries()) {
 		if (line.kind !== "individual") continue;
-		if (items.has(line.itemId)) return { ok: false, reason: "duplicate_item", lineIndex };
-		items.add(line.itemId);
+		// UUIDs compare without regard to letter case, as PostgreSQL does.
+		const itemId = line.itemId.toLowerCase();
+		if (items.has(itemId)) return { ok: false, reason: "duplicate_item", lineIndex };
+		items.add(itemId);
 	}
 	const slot: HandoutSlot = { id: null, position: 0 };
 	// A type's first issue marks it used, which advances its revision; later lines of
@@ -608,8 +626,9 @@ async function issueEquipmentHandout(
 		};
 		let expectedRevision = line.kind === "individual" ? line.expectedRevision : line.expectedTypeRevision;
 		if (line.kind === "quantity") {
-			const expected = typeRevisions.get(line.typeId);
-			if (expected === undefined) typeRevisions.set(line.typeId, line.expectedTypeRevision);
+			const typeKey = line.typeId.toLowerCase();
+			const expected = typeRevisions.get(typeKey);
+			if (expected === undefined) typeRevisions.set(typeKey, line.expectedTypeRevision);
 			else if (expected !== line.expectedTypeRevision)
 				throw new TransferRefusal({ ok: false, reason: "stale_revision", lineIndex });
 			else {

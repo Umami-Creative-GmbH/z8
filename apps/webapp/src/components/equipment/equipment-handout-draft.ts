@@ -1,4 +1,5 @@
 import type {
+	EquipmentAccessory,
 	EquipmentCondition,
 	EquipmentHandoutLineInput,
 	EquipmentView,
@@ -171,25 +172,88 @@ export function resolveHandoutLines(
 	return lines;
 }
 
-/** Available equipment matching `query`, leaving out items already on the draft. */
+/** 0 an exact identifier or name, 1 a prefix, 2 anywhere in the label, else no match. */
+function matchRank(candidate: HandoutCandidate, needle: string) {
+	const name = (
+		candidate.kind === "individual" ? candidate.item.identifier : candidate.type.name
+	).toLocaleLowerCase();
+	const label = candidateLabel(candidate).toLocaleLowerCase();
+	if (name === needle) return 0;
+	if (name.startsWith(needle) || label.startsWith(needle)) return 1;
+	return label.includes(needle) ? 2 : undefined;
+}
+
+function ranked<Candidate extends HandoutCandidate>(candidates: Candidate[], needle: string) {
+	return candidates
+		.map((candidate, order) => ({ candidate, order, rank: matchRank(candidate, needle) }))
+		.filter((match) => match.rank !== undefined)
+		.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0) || a.order - b.order)
+		.map((match) => match.candidate);
+}
+
+/**
+ * Available equipment matching `query`, best matches first, in two groups so a
+ * quantity type is never crowded out by many matching items. Items already on the
+ * draft are left out; a quantity type may be added again.
+ */
 export function searchHandoutCandidates(
 	data: EquipmentView,
 	query: string,
 	lines: readonly HandoutLineDraft[],
-): HandoutCandidate[] {
+) {
 	const needle = query.trim().toLocaleLowerCase();
 	const taken = new Set(
 		lines.filter((line) => line.kind === "individual").map((line) => line.equipmentId),
 	);
-	const candidates: HandoutCandidate[] = [
-		...data.availableItems
-			.filter((item) => !taken.has(item.id))
-			.map((item) => ({ kind: "individual", item }) as const),
-		...data.availableQuantityTypes.map((type) => ({ kind: "quantity", type }) as const),
-	];
-	return needle
-		? candidates.filter((candidate) =>
-				candidateLabel(candidate).toLocaleLowerCase().includes(needle),
-			)
-		: candidates;
+	return {
+		quantities: ranked(
+			data.availableQuantityTypes.map((type) => ({ kind: "quantity", type }) as const),
+			needle,
+		),
+		items: ranked(
+			data.availableItems
+				.filter((item) => !taken.has(item.id))
+				.map((item) => ({ kind: "individual", item }) as const),
+			needle,
+		),
+	};
+}
+
+/**
+ * A line's accessory checklist brought in line with the item's current list (a
+ * refreshed read): accessories no longer listed are dropped, counts are capped at
+ * the listed quantity, newly listed ones are added unticked, and the list's order
+ * and spelling apply. `undefined` when nothing changed.
+ */
+export function reconcileAccessories(
+	drafts: readonly AccessoryDraft[],
+	list: readonly EquipmentAccessory[],
+): AccessoryDraft[] | undefined {
+	const byName = new Map(drafts.map((draft) => [draft.key.toLocaleLowerCase(), draft]));
+	const next = list.map((accessory): AccessoryDraft => {
+		const draft = byName.get(accessory.name.toLocaleLowerCase());
+		if (!draft) return issueAccessoryDrafts([accessory])[0] as AccessoryDraft;
+		const count = Number(draft.quantity);
+		return {
+			...draft,
+			key: accessory.name,
+			name: accessory.name,
+			maximum: accessory.quantity,
+			quantity:
+				/^\d+$/.test(draft.quantity.trim()) && count > accessory.quantity
+					? String(accessory.quantity)
+					: draft.quantity,
+		};
+	});
+	const same =
+		next.length === drafts.length &&
+		next.every((draft, index) => {
+			const before = drafts[index];
+			return (
+				before?.key === draft.key &&
+				before.maximum === draft.maximum &&
+				before.quantity === draft.quantity
+			);
+		});
+	return same ? undefined : next;
 }

@@ -188,6 +188,27 @@ describe("renderEquipmentHandoutPdf", () => {
 		expect(text).toContain(serialNumber);
 	});
 
+	it("prints every one of 50 long accessories, continuing the line on the next page with the column headings", async () => {
+		const accessories = Array.from({ length: 50 }, (_, index) => ({
+			name: `Accessory ${String(index).padStart(2, "0")} ${"Z".repeat(86)}`,
+			quantity: 99,
+		}));
+		const pdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "en",
+			text: equipmentHandoutPdfDefaultText("en"),
+			lines: [{ ...handout.lines[0], accessories }],
+		});
+
+		const pages = await pdfPageTexts(pdf);
+		expect(pages.length).toBeGreaterThan(1);
+		const text = pages.join("").replace(/\s/g, "");
+		for (const accessory of accessories)
+			expect(text).toContain(`99×${accessory.name}`.replace(/\s/g, ""));
+		// The column headings repeat above the continued line.
+		for (const page of pages) expect(page).toContain("Accessories");
+	});
+
 	it("refuses a name no PDF font can draw instead of printing missing glyphs", async () => {
 		await expect(
 			renderEquipmentHandoutPdf({

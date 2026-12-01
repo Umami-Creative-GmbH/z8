@@ -10,7 +10,7 @@ import {
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { EmployeeSingleSelect } from "@/components/employee-select";
 import { EQUIPMENT_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
@@ -29,6 +29,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { comparePlainDates, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { changeEquipment } from "@/lib/organization/equipment/actions";
 import {
+	EQUIPMENT_HANDOUT_MAX_LINES,
 	type EquipmentCondition,
 	type EquipmentHandoutOutcome,
 	type EquipmentView,
@@ -57,6 +58,7 @@ import {
 	handoutCandidate,
 	handoutDefaults,
 	newHandoutLine,
+	reconcileAccessories,
 	resolvedLineTerms,
 	resolveHandoutLines,
 	searchHandoutCandidates,
@@ -234,6 +236,16 @@ export function EquipmentHandoutForm({
 		employeeId,
 		onIssued,
 	});
+	// A refreshed read may list an item's accessories differently: each line's
+	// checklist follows the item's current list, keeping what is still ticked.
+	useEffect(() => {
+		form.getFieldValue("lines").forEach((line, index) => {
+			const candidate = handoutCandidate(data, line);
+			if (candidate?.kind !== "individual") return;
+			const next = reconcileAccessories(line.accessories, candidate.item.accessories);
+			if (next) form.setFieldValue(`lines[${index}].accessories`, next);
+		});
+	}, [data, form]);
 	const keys = useRef(0);
 	const preset = employeeId
 		? data.employees.find((employee) => employee.id === employeeId)
@@ -355,12 +367,14 @@ export function EquipmentHandoutForm({
 												data={data}
 												lines={lines}
 												disabled={pending}
-												onAdd={(candidate) =>
+												onAdd={(candidate) => {
+													if (form.getFieldValue("lines").length >= EQUIPMENT_HANDOUT_MAX_LINES)
+														return;
 													form.pushFieldValue(
 														"lines",
 														newHandoutLine(candidate, defaults, `line-${++keys.current}`),
-													)
-												}
+													);
+												}}
 											/>
 										)}
 									</form.Subscribe>
@@ -630,9 +644,40 @@ function EquipmentSearch({
 	onAdd: (candidate: HandoutCandidate) => void;
 }) {
 	const { t } = useTranslate();
+	const locale = useLocale();
 	const [query, setQuery] = useState("");
-	const results = query.trim() ? searchHandoutCandidates(data, query, lines) : [];
+	const results = query.trim() ? searchHandoutCandidates(data, query, lines) : undefined;
 	const label = t("settings.equipment.handout.search", "Search available equipment");
+	// A handout holds at most this many lines; the server refuses more.
+	const full = lines.length >= EQUIPMENT_HANDOUT_MAX_LINES;
+	const group = (candidates: HandoutCandidate[]) =>
+		candidates.length ? (
+			<>
+				<ul className="divide-y rounded-md border">
+					{candidates.slice(0, MAX_RESULTS).map((candidate) => (
+						<SearchResult
+							key={
+								candidate.kind === "individual"
+									? `item:${candidate.item.id}`
+									: `type:${candidate.type.id}`
+							}
+							candidate={candidate}
+							disabled={disabled || full}
+							onAdd={onAdd}
+						/>
+					))}
+				</ul>
+				{candidates.length > MAX_RESULTS ? (
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"settings.equipment.handout.more",
+							"{count} more match. Narrow the search to find them.",
+							{ count: (candidates.length - MAX_RESULTS).toLocaleString(locale) },
+						)}
+					</p>
+				) : null}
+			</>
+		) : null;
 	return (
 		<section
 			className="min-w-0 space-y-2"
@@ -658,43 +703,19 @@ function EquipmentSearch({
 					onChange={(event) => setQuery(event.target.value)}
 				/>
 			</div>
-			{query.trim() ? (
-				results.length ? (
-					<ul className="divide-y rounded-md border">
-						{results.slice(0, MAX_RESULTS).map((candidate) => {
-							const name = candidateLabel(candidate);
-							const photo =
-								candidate.kind === "individual" ? candidate.item.photo : candidate.type.photo;
-							return (
-								<li key={`${candidate.kind}:${name}`}>
-									<button
-										type="button"
-										aria-label={t("settings.equipment.handout.addLine", "Add {name}", { name })}
-										disabled={disabled}
-										onClick={() => onAdd(candidate)}
-										className="flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-									>
-										<EquipmentPhotoThumbnail photo={photo} size="sm" />
-										<span
-											className="min-w-0 flex-1 truncate"
-											translate={candidate.kind === "individual" ? "no" : undefined}
-										>
-											{name}
-										</span>
-										{candidate.kind === "quantity" ? (
-											<span className="text-xs text-muted-foreground">
-												{t("settings.equipment.handover.quantityType", "Quantity")}
-											</span>
-										) : null}
-										<IconPlus
-											className="size-4 shrink-0 text-muted-foreground"
-											aria-hidden="true"
-										/>
-									</button>
-								</li>
-							);
-						})}
-					</ul>
+			{full ? (
+				<p className="text-sm text-muted-foreground" role="status">
+					{t("settings.equipment.handout.full", "A handout holds at most {max} lines.", {
+						max: EQUIPMENT_HANDOUT_MAX_LINES.toLocaleString(locale),
+					})}
+				</p>
+			) : null}
+			{results ? (
+				results.quantities.length || results.items.length ? (
+					<div className="space-y-2">
+						{group(results.quantities)}
+						{group(results.items)}
+					</div>
 				) : (
 					<p className="text-sm text-muted-foreground" role="status">
 						{t("settings.equipment.handout.noResults", "No available equipment matches.")}
@@ -702,6 +723,45 @@ function EquipmentSearch({
 				)
 			) : null}
 		</section>
+	);
+}
+
+function SearchResult({
+	candidate,
+	disabled,
+	onAdd,
+}: {
+	candidate: HandoutCandidate;
+	disabled: boolean;
+	onAdd: (candidate: HandoutCandidate) => void;
+}) {
+	const { t } = useTranslate();
+	const name = candidateLabel(candidate);
+	const photo = candidate.kind === "individual" ? candidate.item.photo : candidate.type.photo;
+	return (
+		<li>
+			<button
+				type="button"
+				aria-label={t("settings.equipment.handout.addLine", "Add {name}", { name })}
+				disabled={disabled}
+				onClick={() => onAdd(candidate)}
+				className="flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+			>
+				<EquipmentPhotoThumbnail photo={photo} size="sm" />
+				<span
+					className="min-w-0 flex-1 truncate"
+					translate={candidate.kind === "individual" ? "no" : undefined}
+				>
+					{name}
+				</span>
+				{candidate.kind === "quantity" ? (
+					<span className="text-xs text-muted-foreground">
+						{t("settings.equipment.handover.quantityType", "Quantity")}
+					</span>
+				) : null}
+				<IconPlus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+			</button>
+		</li>
 	);
 }
 
@@ -725,13 +785,24 @@ function HandoutLines({
 			name="lines"
 			mode="array"
 			validators={{
-				onSubmit: ({ value }) =>
-					!value.length
-						? t(
-								"settings.equipment.handout.linesRequired",
-								"Add at least one item or quantity equipment.",
-							)
-						: undefined,
+				onSubmit: ({ value }) => {
+					if (!value.length)
+						return t(
+							"settings.equipment.handout.linesRequired",
+							"Add at least one item or quantity equipment.",
+						);
+					// Never review a line the current read no longer offers: it would be left out silently.
+					if (value.some((line) => !handoutCandidate(data, line)))
+						return t(
+							"settings.equipment.handout.linesUnavailable",
+							"Remove the equipment that is no longer available before reviewing.",
+						);
+					if (value.length > EQUIPMENT_HANDOUT_MAX_LINES)
+						return t("settings.equipment.handout.full", "A handout holds at most {max} lines.", {
+							max: String(EQUIPMENT_HANDOUT_MAX_LINES),
+						});
+					return undefined;
+				},
 			}}
 		>
 			{(field) => (

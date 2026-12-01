@@ -61,6 +61,8 @@ const CELL_FONT_SIZE = 9;
 const TABLE_WIDTH = 595.28 - 2 * PAGE_PADDING;
 /** Kerning and rounding can set a line slightly wider than its glyph advances add up to. */
 const WIDTH_SLACK = 0.96;
+/** Accessory text lines up to which a row is kept together on one page. */
+const UNBREAKABLE_ROW_LINES = 30;
 /** Each column's share of the table; a cell's text wraps to its share less its padding. */
 const COLUMNS = (
 	[
@@ -150,14 +152,14 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 	const accessoryLines = input.lines.map((line) =>
 		line.accessories.map((accessory) => `${accessory.quantity} × ${accessory.name}`),
 	);
-	const rows = input.lines.map((line, index) => ({
+	const rows = input.lines.map((line) => ({
 		type: line.typeName,
 		identifier: line.identifier ?? "",
 		serialNumber: line.serialNumber ?? "",
 		quantity: String(line.quantity),
 		condition: condition[line.condition],
-		// One accessory per line within the cell.
-		accessories: (accessoryLines[index] ?? []).join("\n"),
+		// Drawn one accessory per line; see the accessories cell below.
+		accessories: "",
 		returnRequirement: line.returnRequired ? text.returnRequired : text.keep,
 		returnDeadline: line.returnRequired && line.returnDeadline ? date(line.returnDeadline) : "",
 		corrected: line.corrected,
@@ -182,6 +184,21 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 		input.timezone,
 	]);
 	const styles = handoutStyles(fonts.families);
+	const accessoryWidth =
+		COLUMNS.find((column) => column.field === "accessories")?.textWidth ?? TABLE_WIDTH;
+	/**
+	 * A row normally stays on one page. One whose accessories alone would fill much of
+	 * a page may break across pages instead of being cut off; the column headings
+	 * repeat above its continuation.
+	 */
+	const breakable = accessoryLines.map(
+		(lines) =>
+			lines.reduce(
+				(count, line) =>
+					count + Math.ceil(fonts.widthOf(line, CELL_FONT_SIZE) / accessoryWidth) + 1,
+				0,
+			) > UNBREAKABLE_ROW_LINES,
+	);
 	/** Words that fit stay whole for react-pdf to wrap between; a longer one is broken into lines that fit. */
 	const breakLongWords = (value: string, width: number) =>
 		value
@@ -227,14 +244,23 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 							// oxlint-disable-next-line react/no-array-index-key
 							key={index}
 							style={styles.row}
-							wrap={false}
+							wrap={breakable[index] ?? false}
 						>
 							{COLUMNS.map((column) => (
 								<View key={column.field} style={[styles.cell, { width: column.width }]}>
-									{/* A word too wide for its column, such as a long identifier, breaks inside it instead of overflowing. */}
-									<Text hyphenationCallback={keepWords}>
-										{breakLongWords(row[column.field], column.textWidth)}
-									</Text>
+									{column.field === "accessories" ? (
+										(accessoryLines[index] ?? []).map((accessory) => (
+											// Names are unique within one item's list. One accessory never splits across pages.
+											<Text key={accessory} hyphenationCallback={keepWords} wrap={false}>
+												{breakLongWords(accessory, column.textWidth)}
+											</Text>
+										))
+									) : (
+										// A word too wide for its column, such as a long identifier, breaks inside it instead of overflowing.
+										<Text hyphenationCallback={keepWords}>
+											{breakLongWords(row[column.field], column.textWidth)}
+										</Text>
+									)}
 									{column.field === "type" && row.corrected ? (
 										<Text style={styles.corrected}>{text.corrected}</Text>
 									) : null}

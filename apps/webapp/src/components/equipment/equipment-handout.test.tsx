@@ -4,7 +4,7 @@
  * overridden per line, accessory checklists, a review, then confirm. The draft
  * is client state only; a refused handout keeps it with the failing line marked.
  */
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { EquipmentView } from "@/lib/organization/equipment/contracts";
@@ -240,4 +240,127 @@ it("keeps a refused draft and marks the failing line", async () => {
 	).toBeNull();
 	// The draft is kept for another attempt.
 	expect(panel.getByRole("button", { name: "Review handout" })).toBeTruthy();
+});
+
+/** An employee page with Alex preset and a handout date entered. */
+async function startHandout(data: EquipmentView) {
+	const user = userEvent.setup();
+	const view = render(<EmployeeEquipment data={data} employeeId={ids.alex} variant="page" />);
+	const panel = await openHandout(user);
+	await user.type(panel.getByLabelText(/^Handout date/), "2026-11-04");
+	return { user, panel, view };
+}
+
+it("always offers matching quantity equipment, however many items match first", async () => {
+	const items = Array.from({ length: 12 }, (_, index) => ({
+		...handoutView.availableItems[1],
+		id: `15370000-0000-4000-8000-0000000001${String(index).padStart(2, "0")}`,
+		identifier: `SH-${String(index).padStart(2, "0")}`,
+		typeName: "Shirt holder",
+	})) as EquipmentView["availableItems"];
+	const { user, panel } = await startHandout({ ...handoutView, availableItems: items });
+
+	await user.type(panel.getByRole("searchbox", { name: "Search available equipment" }), "sh");
+
+	expect(panel.getByRole("button", { name: "Add Shirt size M" })).toBeTruthy();
+	// Items are capped, with a hint to narrow the search.
+	expect(panel.getAllByRole("button", { name: /^Add SH-/ }).length).toBeLessThan(12);
+	expect(panel.getByText(/more match/)).toBeTruthy();
+	// An exact identifier comes first.
+	await user.clear(panel.getByRole("searchbox", { name: "Search available equipment" }));
+	await user.type(panel.getByRole("searchbox", { name: "Search available equipment" }), "SH-11");
+	expect(panel.getAllByRole("button", { name: /^Add SH-/ })[0]?.getAttribute("aria-label")).toBe(
+		"Add SH-11 · Shirt holder",
+	);
+});
+
+it("stops adding lines at the 100 a handout can hold", async () => {
+	const { user, panel } = await startHandout(handoutView);
+	await user.type(panel.getByRole("searchbox", { name: "Search available equipment" }), "shirt");
+	const addShirts = panel.getByRole("button", { name: "Add Shirt size M" });
+	for (let line = 0; line < 100; line++) fireEvent.click(addShirts);
+
+	expect(panel.getAllByRole("group", { name: /^Line \d+: Shirt size M/ })).toHaveLength(100);
+	expect(
+		(panel.getByRole("button", { name: "Add Shirt size M" }) as HTMLButtonElement).disabled,
+	).toBe(true);
+	expect(panel.getByText("A handout holds at most 100 lines.")).toBeTruthy();
+});
+
+it("brings a line's accessory checklist in line with the item's list after a refresh", async () => {
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: false, reason: "accessory_mismatch", lineIndex: 0 },
+	});
+	const withAccessories = (accessories: { name: string; quantity: number }[]): EquipmentView => ({
+		...handoutView,
+		availableItems: handoutView.availableItems.map((item) =>
+			item.id === ids.laptop ? { ...item, accessories } : item,
+		),
+	});
+	const { user, panel, view } = await startHandout(
+		withAccessories([
+			{ name: "Charger", quantity: 2 },
+			{ name: "Bag", quantity: 1 },
+		]),
+	);
+	await add(user, panel, "L-01", "L-01 · Laptop");
+	const laptop = line(panel, "L-01");
+	await user.click(laptop.getByRole("checkbox", { name: "Charger" }));
+	await user.click(laptop.getByRole("checkbox", { name: "Bag" }));
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() => expect(api.refresh).toHaveBeenCalled());
+
+	// The refreshed read: Charger now listed once, Bag gone, a mouse added.
+	view.rerender(
+		<EmployeeEquipment
+			data={withAccessories([
+				{ name: "charger", quantity: 1 },
+				{ name: "Mouse", quantity: 1 },
+			])}
+			employeeId={ids.alex}
+			variant="page"
+		/>,
+	);
+
+	const refreshed = line(panel, "L-01");
+	await waitFor(() => expect(refreshed.queryByRole("checkbox", { name: "Bag" })).toBeNull());
+	const charger = refreshed.getByRole("checkbox", { name: "charger" }) as HTMLInputElement;
+	expect(charger.checked).toBe(true);
+	expect((refreshed.getByLabelText("Count of charger") as HTMLInputElement).value).toBe("1");
+	expect((refreshed.getByRole("checkbox", { name: "Mouse" }) as HTMLInputElement).checked).toBe(
+		false,
+	);
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(2));
+	expect(api.change.mock.calls[1]?.[0].lines[0].accessories).toEqual([
+		{ name: "charger", quantity: 1 },
+	]);
+});
+
+it("does not review a draft whose equipment is no longer available", async () => {
+	const { user, panel, view } = await startHandout(handoutView);
+	await add(user, panel, "L-01", "L-01 · Laptop");
+	await add(user, panel, "T-07", "T-07 · Tablet");
+	// Someone else issued the tablet meanwhile.
+	view.rerender(
+		<EmployeeEquipment
+			data={{
+				...handoutView,
+				availableItems: handoutView.availableItems.filter((item) => item.id !== tablet),
+			}}
+			employeeId={ids.alex}
+			variant="page"
+		/>,
+	);
+
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+
+	expect(panel.queryByRole("button", { name: "Confirm handout" })).toBeNull();
+	expect(
+		panel.getByText("Remove the equipment that is no longer available before reviewing."),
+	).toBeTruthy();
+	expect(api.change).not.toHaveBeenCalled();
 });
