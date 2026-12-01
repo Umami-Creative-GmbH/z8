@@ -33,6 +33,10 @@ import type {
 	EquipmentOutcome,
 	EquipmentRefusal,
 } from "./contracts";
+import {
+	amendTransferAccessories,
+	followReceiptEvidence,
+} from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
 import { settle, settlementColumns } from "./settlement";
@@ -630,6 +634,12 @@ export async function correctEquipment(
 					eq(equipmentHandover.id, h.id),
 				),
 			);
+		// Accessories that came back with an item receipt share its date and condition.
+		if (h.kind === "receipt" && h.actualDate)
+			await followReceiptEvidence(tx, actor.organizationId, h.id, {
+				actualDate: h.actualDate,
+				condition: h.condition,
+			});
 	}
 	for (const e of exceptions)
 		await tx
@@ -753,8 +763,35 @@ export async function correctEquipmentTransfer(
 		.where(
 			assignmentWhere(actor.organizationId, change.destinationAssignmentId),
 		);
-	if (!destination || !issue || !receipt) return refused("transfer_conflict");
+	const [source] = await tx
+		.select()
+		.from(equipmentAssignment)
+		.where(assignmentWhere(actor.organizationId, change.assignmentId));
+	if (!source || !destination || !issue || !receipt)
+		return refused("transfer_conflict");
+	// Accessories go with individually identified items only, as on the transfer itself.
+	if (
+		!source.itemId &&
+		(change.receipt.accessories !== undefined ||
+			change.issue.accessories !== undefined)
+	)
+		return refused("invalid_input");
+	const [destinationHolder] = await tx
+		.select({ userId: employee.userId })
+		.from(employee)
+		.where(
+			and(
+				eq(employee.organizationId, actor.organizationId),
+				eq(
+					employee.id,
+					destination.employeeId ?? "00000000-0000-0000-0000-000000000000",
+				),
+			),
+		);
 	const current = effectiveHandover(issue);
+	const { accessories: receiptAccessories = [], ...receiptEvidence } =
+		change.receipt;
+	const { accessories: issueAccessories = [], ...issueEvidence } = change.issue;
 	const common = {
 		requestId: change.requestId,
 		reason: change.reason,
@@ -765,7 +802,7 @@ export async function correctEquipmentTransfer(
 		actor,
 		{
 			...common,
-			...change.receipt,
+			...receiptEvidence,
 			kind: "correct_receipt",
 			assignmentId: change.assignmentId,
 			handoverId: receipt.id,
@@ -774,7 +811,7 @@ export async function correctEquipmentTransfer(
 		today,
 		now,
 		timezone,
-		{ ...change.issue, id: issue.id, quantity: change.quantity },
+		{ ...issueEvidence, id: issue.id, quantity: change.quantity },
 	);
 	if (!first.ok) throw new CorrectionRefusal(first);
 	const second = await correctEquipment(
@@ -782,7 +819,7 @@ export async function correctEquipmentTransfer(
 		actor,
 		{
 			...common,
-			...change.issue,
+			...issueEvidence,
 			kind: "correct_issue",
 			assignmentId: destination.id,
 			expectedRevision: change.expectedDestinationRevision,
@@ -796,6 +833,27 @@ export async function correctEquipmentTransfer(
 		timezone,
 	);
 	if (!second.ok) throw new CorrectionRefusal(second);
+	// Accessories handed back and passed on, with before and after on both legs (#2173).
+	const accessories = await amendTransferAccessories(tx, actor.organizationId, {
+		receiptId: receipt.id,
+		source: { ...source, correctionRevision: change.expectedRevision },
+		destination: {
+			...destination,
+			correctionRevision: change.expectedDestinationRevision,
+			// Lowering one's own accessories is a closure, as for correct_issue.
+			own: destinationHolder?.userId === actor.userId,
+		},
+		receipt: receiptAccessories,
+		issue: issueAccessories,
+		evidence: {
+			actualDate: change.receipt.actualDate,
+			condition: change.receipt.condition,
+			notes: change.receipt.notes || null,
+			actorId: actor.userId,
+			recordedAt: now,
+		},
+	});
+	if (!accessories.ok) throw new CorrectionRefusal(accessories);
 	return first;
 }
 

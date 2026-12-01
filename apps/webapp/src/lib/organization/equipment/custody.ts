@@ -38,6 +38,7 @@ import {
 	recordIssuedAccessories,
 	resolveIssuedAccessories,
 } from "./accessory-handovers";
+import { handedBackAccessories, passedOnAccessories } from "./accessory-transfers";
 import {
 	authorizeCustodyConfirmation,
 	receiptProposer,
@@ -745,16 +746,20 @@ async function transferEquipment(
 				eq(equipmentHandover.kind, "receipt"),
 			),
 		);
+	// Accessories go with individually identified items only (ADR 0016).
+	const { accessories: handedBack, ...receiptEvidence } = change.receipt;
+	const { accessories: passedOn, ...issueEvidence } = change.issue;
+	if (!source.itemId && (handedBack || passedOn)) return { ok: false, reason: "invalid_input" };
 	const receipt = await performHandover(
 		tx,
 		actor,
 		{
-			...change.receipt,
+			...receiptEvidence,
 			requestId: change.requestId,
 			expectedRevision: change.expectedRevision,
 			assignmentId: source.id,
 			...(source.itemId
-				? { kind: "receive_individual" }
+				? { kind: "receive_individual", accessories: handedBack }
 				: { kind: "receive_quantity", quantity: change.quantity }),
 		},
 		target,
@@ -763,7 +768,7 @@ async function transferEquipment(
 	);
 	if (!receipt.ok) throw new TransferRefusal(receipt);
 	const common = {
-		...change.issue,
+		...issueEvidence,
 		requestId: change.requestId,
 		employeeId: change.employeeId,
 	};
@@ -813,16 +818,23 @@ async function transferEquipment(
 	// The receipt just written has the transaction timestamp. Obtain its identity
 	// from this command rather than inferring linkage from equal handover dates.
 	const priorReceiptIds = new Set(priorReceipts.map((h) => h.id));
-	const receiptEvidence = sourceEvidence.find(
+	const transferReceipt = sourceEvidence.find(
 		(h) => !priorReceiptIds.has(h.id),
 	);
-	if (!issuedEvidence || !receiptEvidence)
+	if (!issuedEvidence || !transferReceipt)
 		throw new Error("Missing transfer evidence");
 	await tx.insert(equipmentTransfer).values({
 		organizationId: actor.organizationId,
-		receiptId: receiptEvidence.id,
+		receiptId: transferReceipt.id,
 		issueId: issuedEvidence.id,
 	});
+	// The new holder starts with what was handed back, or less (#2173).
+	const accessories = passedOnAccessories(
+		await handedBackAccessories(tx, actor.organizationId, transferReceipt.id),
+		passedOn,
+	);
+	if (!accessories.ok) throw new TransferRefusal(accessories);
+	await recordIssuedAccessories(tx, actor.organizationId, issued.id, accessories.lines);
 	return issued;
 }
 
@@ -1852,10 +1864,18 @@ export async function readEquipment(
 						);
 					if (peer) {
 						const h = effectiveHandover(peer.handover);
+						const peerAccessories = await readAssignmentAccessories(
+							tx,
+							actor.organizationId,
+							[peer.assignment],
+						);
 						correctionTransfers.push({
 							destinationAssignmentId: peer.assignment.id,
 							expectedDestinationRevision: peer.assignment.revision,
 							receiptId: link.receiptId,
+							accessories: (
+								peerAccessories.lines.get(peer.assignment.id) ?? []
+							).map((line) => line.view),
 							issue: {
 								id: h.id,
 								exceptionId: h.exceptionId,
