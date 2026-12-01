@@ -305,7 +305,7 @@ describe("Correcting accessory counts", () => {
 		detail(owing);
 		const panel = await correct(user, "Correct issuance");
 		const counts = within(panel.getByRole("group", { name: "Accessories handed out" }));
-		const count = counts.getByRole("textbox", { name: "Count of Controller" });
+		const count = counts.getByRole("textbox", { name: "Controller" });
 		expect((count as HTMLInputElement).value).toBe("2");
 		await user.clear(count);
 		await user.type(count, "1");
@@ -325,9 +325,9 @@ describe("Correcting accessory counts", () => {
 		const panel = await correct(user, "Correct receipt 1");
 		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
 		expect(
-			(counts.getByRole("textbox", { name: "Count of Controller" }) as HTMLInputElement).value,
+			(counts.getByRole("textbox", { name: "Controller" }) as HTMLInputElement).value,
 		).toBe("1");
-		const chargerCount = counts.getByRole("textbox", { name: "Count of Charger" });
+		const chargerCount = counts.getByRole("textbox", { name: "Charger" });
 		expect((chargerCount as HTMLInputElement).value).toBe("0");
 		await user.clear(chargerCount);
 		await user.type(chargerCount, "x");
@@ -431,5 +431,122 @@ describe("Correcting accessories received on their own", () => {
 			notes: "Came by post",
 			reason: "Only one came back",
 		});
+	});
+});
+
+describe("Review follow-ups (#2171)", () => {
+	it("offers no item toggle when no accessory is owed", async () => {
+		const user = userEvent.setup();
+		detail({
+			...heldAssignment,
+			canCloseException: true,
+			accessories: owing.accessories.map((line) => ({
+				...line,
+				receivedQuantity: line.quantity,
+				outstandingQuantity: 0,
+				receivableQuantity: 0,
+			})),
+		});
+		await user.click(screen.getByRole("button", { name: "Close return" }));
+		const panel = within(await screen.findByRole("dialog"));
+		expect(panel.queryByRole("checkbox", { name: /Close the item/ })).toBeNull();
+		expect(panel.queryByRole("group", { name: "Owed accessories to close" })).toBeNull();
+	});
+
+	it("corrects the accessories recovered with an item within their decision", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		const recoveryId = "21710000-0000-4000-8000-0000000000b2";
+		const itemLoss = "21710000-0000-4000-8000-0000000000c2";
+		detail({
+			...chargerLost,
+			exceptions: [
+				{
+					id: itemLoss,
+					kind: "lost",
+					quantity: 1,
+					receivedQuantity: 1,
+					receivableQuantity: 0,
+					reason: "Left on the train",
+					actorId: "admin",
+					actorName: "Sam Admin",
+					recordedAt: "2026-11-04T09:00:00Z",
+					canReceive: false,
+				},
+			],
+			receipts: [
+				{ ...owing.receipts[0], id: recoveryId, exceptionId: itemLoss, actualDate: "2026-11-05" },
+			],
+			accessoryExceptions: [
+				{ ...chargerLost.accessoryExceptions[0], receivedQuantity: 1, receivableQuantity: 0, canReceive: false },
+			],
+			accessoryReceipts: [
+				{
+					...owing.accessoryReceipts[0],
+					id: "21710000-0000-4000-8000-0000000000d4",
+					accessoryId: charger,
+					name: "Charger",
+					handoverId: recoveryId,
+					exceptionId: chargerLoss,
+					actualDate: "2026-11-05",
+				},
+			],
+		});
+		await user.click(screen.getByRole("button", { name: "Correct a record" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Correct receipt 1" }));
+		const panel = within(await screen.findByRole("dialog"));
+		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
+		// Only the recovered charger, bounded by its decision.
+		expect(counts.queryByRole("textbox", { name: "Controller" })).toBeNull();
+		const chargerCount = counts.getByRole("textbox", { name: "Charger" });
+		expect((chargerCount as HTMLInputElement).value).toBe("1");
+		await user.clear(chargerCount);
+		await user.type(chargerCount, "2");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Charger was not in the bag");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(await panel.findByText("Enter a whole number from 0 to 1 for Charger.")).toBeTruthy();
+		await user.clear(chargerCount);
+		await user.type(chargerCount, "0");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "correct_receipt",
+			handoverId: recoveryId,
+			accessories: [{ accessoryId: charger, quantity: 0 }],
+		});
+	});
+});
+
+describe("Removed accessory receipts in correction history", () => {
+	it("still names who originally recorded a receipt a correction brought to zero", async () => {
+		const user = userEvent.setup();
+		detail({
+			...owing,
+			corrections: [
+				{
+					id: "c3",
+					handoverId: null,
+					exceptionId: null,
+					accessoryReceiptId: "21710000-0000-4000-8000-0000000000d9",
+					expectedRevision: 6,
+					reason: "Another console's controller",
+					before: {
+						"accessory:Controller": 1,
+						recordedBy: "Robin Receiver",
+						recordedAt: "2026-11-04T09:00:00Z",
+					},
+					after: { "accessory:Controller": 0 },
+					actorId: "owner",
+					actorName: "Sam Owner",
+					recordedAt: "2026-11-05T09:00:00Z",
+				},
+			],
+		});
+		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
+		const row = (await screen.findByRole("rowheader", { name: "Originally recorded by" })).closest(
+			"tr",
+		) as HTMLElement;
+		expect(within(row).getByText("Robin Receiver")).toBeTruthy();
+		expect(screen.getByRole("rowheader", { name: "Originally entered at" })).toBeTruthy();
 	});
 });

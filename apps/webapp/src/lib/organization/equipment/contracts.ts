@@ -270,7 +270,10 @@ const recoveredAccessoriesSchema = z
 		(lines) => new Set(lines.map((line) => line.exceptionId)).size === lines.length,
 		"Each accessory decision can be named once.",
 	);
-/** A correction's amended accessory counts (#2171): zero is a valid correction. */
+/**
+ * Corrected accessory counts (#2171, #2173): each named line's amended count, zero
+ * included, on an issue, a receipt or a transfer leg. Lines not named keep theirs.
+ */
 const amendedAccessoriesSchema = accessoryCountSchema(0);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -310,8 +313,16 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		destinationAssignmentId: z.uuid(),
 		expectedDestinationRevision: z.number().int().positive(),
 		quantity: equipmentQuantitySchema,
-		receipt: z.strictObject(transferEvidence),
-		issue: z.strictObject(transferEvidence),
+		receipt: z.strictObject({
+			...transferEvidence,
+			/** Source accessory lines and how many came back with this receipt (#2173). */
+			accessories: amendedAccessoriesSchema.optional(),
+		}),
+		issue: z.strictObject({
+			...transferEvidence,
+			/** Destination accessory lines and how many the new holder got (#2173). */
+			accessories: amendedAccessoriesSchema.optional(),
+		}),
 		reason: z.string().trim().min(1).max(4000),
 	}),
 	z.strictObject({
@@ -433,11 +444,17 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		employeeId: z.uuid(),
 		quantity: equipmentQuantitySchema,
 		expectedIssuanceRevision: z.number().int().positive(),
-		receipt: z.strictObject(transferEvidence),
+		receipt: z.strictObject({
+			...transferEvidence,
+			/** Accessories the first employee handed back (#2173); any not named stay owed by them. */
+			accessories: receivedAccessoriesSchema.optional(),
+		}),
 		issue: z.strictObject({
 			...transferEvidence,
 			returnRequired: z.boolean(),
 			explicitDeadline: calendarDate.nullable().optional(),
+			/** Accessories passed on, each at most what was handed back; omitted means all of them. */
+			accessories: issuedAccessoriesSchema.optional(),
 		}),
 	}),
 	z.strictObject({
@@ -644,6 +661,8 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 		expectedDestinationRevision: number;
 		receiptId: string;
 		issue: EquipmentHandoverView;
+		/** The new holder's accessory lines, amendable with the transfer (#2173). */
+		accessories: EquipmentAssignmentAccessoryView[];
 	}[];
 	canCorrect?: boolean;
 	canCorrectReceipt?: boolean;

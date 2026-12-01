@@ -192,7 +192,7 @@ export function CloseReturnForm({
 					}
 				</form.Subscribe>
 			</fieldset>
-			{itemOwed && assignment.accessories.length ? (
+			{itemOwed && assignment.accessories.some((line) => line.outstandingQuantity > 0) ? (
 				<form.Field name="closeItem">
 					{(field) => (
 						<label className="flex items-center gap-2 text-sm">

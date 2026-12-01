@@ -302,7 +302,7 @@ export type PreparedAccessoryAmendment =
 			/** Whether an issue correction lowers what the holder owes. */
 			lowered: boolean;
 			/** Changed counts only, keyed `accessory:<name>`, for the correction's snapshots. */
-			before: Record<string, number>;
+			before: Record<string, number | string | null>;
 			after: Record<string, number>;
 			write: (actorId: string, recordedAt: Temporal.Instant) => Promise<void>;
 	  }
@@ -326,6 +326,8 @@ export async function prepareAccessoryAmendment(
 	organizationId: string,
 	assignment: { id: string; returnRequired: boolean },
 	amendment: {
+		/** The organization's zone, for the day an accessory decision was made. */
+		timezone: string;
 		/** The effective issue date the corrected record will have. */
 		issueDate: string | null;
 		issued?: AccessoryCounts;
@@ -374,7 +376,7 @@ export async function prepareAccessoryAmendment(
 				eq(equipmentAccessoryException.assignmentId, assignment.id),
 			),
 		);
-	const before: Record<string, number> = {};
+	const before: Record<string, number | string | null> = {};
 	const after: Record<string, number> = {};
 	const field = (accessoryId: string) => accessoryCorrectionField(lines.get(accessoryId)?.name ?? "");
 	let lowered = false;
@@ -390,21 +392,28 @@ export async function prepareAccessoryAmendment(
 	const receipt = amendment.receipt;
 	const receivedOn = receipt?.handover.actualDate ?? null;
 	if (receipt) {
-		if (receipt.lines.length && receipt.handover.exceptionId)
-			// A recovery's accessories belong to their decisions, not to this receipt's counts.
-			return { ok: false, reason: "recovery_conflict" };
 		if (!receivedOn) return { ok: false, reason: "conflicting_history" };
 		for (const { accessoryId, quantity } of receipt.lines) {
-			const row = receipts.find(
-				(r) =>
-					r.handoverId === receipt.handover.id &&
-					r.accessoryId === accessoryId &&
-					r.exceptionId === null,
+			const linked = receipts.filter(
+				(r) => r.handoverId === receipt.handover.id && r.accessoryId === accessoryId,
 			);
+			// On an item recovery, each accessory was recovered against its own decision: it
+			// can be amended within that decision, but not added or split across decisions.
+			if (receipt.handover.exceptionId && linked.length !== 1)
+				return { ok: false, reason: "recovery_conflict" };
+			const [row] = linked;
 			const current = row?.quantity ?? 0;
 			if (current === quantity) continue;
 			before[field(accessoryId)] = current;
 			after[field(accessoryId)] = quantity;
+			if (row && quantity === 0) {
+				// The row goes; who recorded it and when stays in the correction (#2171 review).
+				const [recorder] = row.actorId
+					? await tx.select({ name: user.name }).from(user).where(eq(user.id, row.actorId))
+					: [];
+				before[`${field(accessoryId)}:recordedBy`] = recorder?.name ?? null;
+				before[`${field(accessoryId)}:recordedAt`] = instantFromDate(row.recordedAt).toString();
+			}
 			if (row) Object.assign(row, { quantity, changed: true });
 			else added.push({ accessoryId, quantity });
 		}
@@ -419,6 +428,16 @@ export async function prepareAccessoryAmendment(
 					condition: receipt.handover.condition,
 					changed: true,
 				});
+		// A recovery cannot predate the organization day its decision was made.
+		for (const row of receipts)
+			if (row.handoverId === receipt.handover.id && row.exceptionId) {
+				const decision = decisions.find((d) => d.id === row.exceptionId);
+				const decidedOn =
+					decision &&
+					instantFromDate(decision.recordedAt).toZonedDateTimeISO(amendment.timezone).toPlainDate();
+				if (decidedOn && Temporal.PlainDate.compare(parsePlainDate(receivedOn), decidedOn) < 0)
+					return { ok: false, reason: "conflicting_history" };
+			}
 	}
 	// Accessories received on their own cannot predate the corrected issue.
 	const { issueDate } = amendment;
@@ -583,6 +602,7 @@ export async function readAssignmentAccessories(
 				id: row.id,
 				name: row.name,
 				issuedQuantity: row.issuedQuantity,
+				// Effective count: a correction may have amended it; the original stays in its before values.
 				quantity: row.quantity,
 				receivedQuantity: settlement.received,
 				lostQuantity: settlement.lost,

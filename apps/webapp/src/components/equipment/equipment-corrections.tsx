@@ -29,6 +29,12 @@ import {
 	type EquipmentExceptionView,
 	type EquipmentHandoverView,
 } from "@/lib/organization/equipment/contracts";
+import {
+	type AccessoryCountDraft,
+	AccessoryCountFields,
+	accessoryCountError,
+	firstError,
+} from "./equipment-accessory-checklist";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import {
 	type CorrectionTarget,
@@ -193,108 +199,47 @@ function useInvalidFocus() {
 				?.focus(),
 	};
 }
-type Translate = ReturnType<typeof useTranslate>["t"];
-/** One accessory line's count in an issue or receipt correction (#2171). */
-interface CorrectionCountDraft {
-	id: string;
-	name: string;
-	/** The effective count now; unchanged lines are not sent. */
-	current: number;
-	maximum: number;
-	value: string;
-}
 /**
  * The accessory counts a correction can amend: on the issue, each line's count handed
- * out; on an item receipt, what came back with it. A recovery's accessories belong to
- * their decisions and are not amended here.
+ * out; on an item receipt, what came back with it, each at most its count plus what is
+ * still owed. On an item recovery, the accessories recovered with it, each within its
+ * own decision.
  */
 function correctionAccessoryDrafts(
 	assignment: EquipmentAssignmentView,
 	handover: EquipmentHandoverView,
 	kind: "issue" | "receipt",
-): CorrectionCountDraft[] {
-	if (kind === "receipt" && handover.exceptionId) return [];
-	return assignment.accessories.map((line) => {
-		const current =
-			kind === "issue"
-				? line.quantity
-				: assignment.accessoryReceipts
-						.filter(
-							(r) =>
-								r.handoverId === handover.id && r.accessoryId === line.id && r.exceptionId === null,
-						)
-						.reduce((sum, r) => sum + r.quantity, 0);
-		return {
-			id: line.id,
+): AccessoryCountDraft[] {
+	if (kind === "issue")
+		return assignment.accessories.map((line) => ({
+			key: line.id,
 			name: line.name,
-			current,
+			maximum: EQUIPMENT_ACCESSORY_LIMITS.quantity,
+			quantity: String(line.quantity),
+		}));
+	const withReceipt = assignment.accessoryReceipts.filter((r) => r.handoverId === handover.id);
+	if (handover.exceptionId)
+		return withReceipt.map((r) => ({
+			key: r.accessoryId,
+			name: r.name,
 			maximum:
-				kind === "issue" ? EQUIPMENT_ACCESSORY_LIMITS.quantity : current + line.receivableQuantity,
-			value: String(current),
+				r.quantity +
+				(assignment.accessoryExceptions.find((e) => e.id === r.exceptionId)?.receivableQuantity ??
+					0),
+			quantity: String(r.quantity),
+		}));
+	return assignment.accessories.map((line) => {
+		const current = withReceipt
+			.filter((r) => r.accessoryId === line.id)
+			.reduce((sum, r) => sum + r.quantity, 0);
+		return {
+			key: line.id,
+			name: line.name,
+			maximum: current + line.receivableQuantity,
+			quantity: String(current),
 		};
 	});
-}
-function correctionCountsError(drafts: readonly CorrectionCountDraft[], t: Translate) {
-	const invalid = drafts.find(
-		(draft) => !/^\d+$/.test(draft.value.trim()) || Number(draft.value) > draft.maximum,
-	);
-	return invalid
-		? t(
-				"settings.equipment.accessories.correctionCountInvalid",
-				"Enter a whole number from 0 to {maximum} for {name}.",
-				{ maximum: invalid.maximum, name: invalid.name },
-			)
-		: undefined;
-}
-function CorrectionAccessoryCounts({
-	legend,
-	drafts,
-	onChange,
-	error,
-	t,
-}: {
-	legend: string;
-	drafts: CorrectionCountDraft[];
-	onChange: (drafts: CorrectionCountDraft[]) => void;
-	error?: string;
-	t: Translate;
-}) {
-	if (!drafts.length) return null;
-	return (
-		<fieldset className="min-w-0 space-y-2 rounded-md border p-3">
-			<legend className="px-1 text-sm font-medium">{legend}</legend>
-			<ul className="space-y-2">
-				{drafts.map((draft, index) => (
-					<li key={draft.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-						<span className="min-w-0 break-words text-sm">{draft.name}</span>
-						<Input
-							name={`accessories.${index}.value`}
-							inputMode="numeric"
-							autoComplete="off"
-							aria-label={t("settings.equipment.accessories.countOf", "Count of {name}", {
-								name: draft.name,
-							})}
-							aria-invalid={error ? true : undefined}
-							className="h-8 w-16 tabular-nums"
-							value={draft.value}
-							onChange={(e) =>
-								onChange(
-									drafts.map((d, at) => (at === index ? { ...d, value: e.target.value } : d)),
-								)
-							}
-						/>
-					</li>
-				))}
-			</ul>
-			{error ? (
-				<p role="alert" className="text-sm text-destructive">
-					{error}
-				</p>
-			) : null}
-		</fieldset>
-	);
-}
-export function HandoverCorrectionForm({
+}export function HandoverCorrectionForm({
 	assignment,
 	handover,
 	kind,
@@ -309,6 +254,7 @@ export function HandoverCorrectionForm({
 	const { t } = useTranslate();
 	const identity = useCommandIdentity();
 	const { element, onSubmitInvalid } = useInvalidFocus();
+	const initialAccessories = correctionAccessoryDrafts(assignment, handover, kind);
 	const form = useForm({
 		defaultValues: {
 			quantity: String(handover.quantity),
@@ -318,14 +264,17 @@ export function HandoverCorrectionForm({
 			notes: handover.notes ?? "",
 			returnRequired: assignment.returnRequired,
 			explicitDeadline: assignment.explicitDeadline ?? "",
-			accessories: correctionAccessoryDrafts(assignment, handover, kind),
+			accessories: initialAccessories,
 			reason: "",
 		},
 		onSubmitInvalid,
 		onSubmit: async ({ value }) => {
+			// Only the lines whose count changed are sent.
 			const accessories = value.accessories
-				.filter((draft) => Number(draft.value) !== draft.current)
-				.map((draft) => ({ accessoryId: draft.id, quantity: Number(draft.value) }));
+				.filter(
+					(draft, index) => Number(draft.quantity) !== Number(initialAccessories[index]?.quantity),
+				)
+				.map((draft) => ({ accessoryId: draft.key, quantity: Number(draft.quantity) }));
 			const evidence = {
 				assignmentId: assignment.id,
 				expectedRevision: assignment.revision,
@@ -447,10 +396,10 @@ export function HandoverCorrectionForm({
 			</form.Field>
 			<form.Field
 				name="accessories"
-				validators={{ onSubmit: ({ value }) => correctionCountsError(value, t) }}
+				validators={{ onSubmit: ({ value }) => accessoryCountError(value, t) }}
 			>
 				{(field) => (
-					<CorrectionAccessoryCounts
+					<AccessoryCountFields
 						legend={
 							kind === "issue"
 								? t("settings.equipment.accessories.issueLegend", "Accessories handed out")
@@ -458,12 +407,8 @@ export function HandoverCorrectionForm({
 						}
 						drafts={field.state.value}
 						onChange={field.handleChange}
-						error={
-							typeof field.state.meta.errors[0] === "string"
-								? field.state.meta.errors[0]
-								: undefined
-						}
-						t={t}
+						disabled={actions.pending}
+						error={firstError(field.state.meta.errors)}
 					/>
 				)}
 			</form.Field>
@@ -665,6 +610,20 @@ function ExceptionCorrectionForm({
 		</FormFrame>
 	);
 }
+/** The new holder never holds more of an accessory than came back with the receipt (#2173). */
+function withinHandedBack(
+	passedOn: readonly AccessoryCountDraft[],
+	handedBack: readonly AccessoryCountDraft[],
+): AccessoryCountDraft[] {
+	return passedOn.map((line) => {
+		const back = handedBack.find(
+			(b) => b.name.toLowerCase() === line.name.toLowerCase(),
+		);
+		const count =
+			back && /^\d+$/.test(back.quantity.trim()) ? Number(back.quantity) : 0;
+		return { ...line, maximum: count };
+	});
+}
 function TransferCorrectionForm({
 	assignment,
 	receipt,
@@ -689,10 +648,42 @@ function TransferCorrectionForm({
 			issueCondition: transfer.issue.condition,
 			receiptNotes: receipt.notes ?? "",
 			issueNotes: transfer.issue.notes ?? "",
+			/** What came back with this receipt per source line, and what the new holder got (#2173). */
+			receiptAccessories: assignment.accessories.map(
+				(line): AccessoryCountDraft => ({
+					key: line.id,
+					name: line.name,
+					maximum: line.quantity,
+					quantity: String(
+						assignment.accessoryReceipts
+							.filter(
+								(r) => r.accessoryId === line.id && r.handoverId === receipt.id,
+							)
+							.reduce((sum, r) => sum + r.quantity, 0),
+					),
+				}),
+			),
+			issueAccessories: transfer.accessories.map(
+				(line): AccessoryCountDraft => ({
+					key: line.id,
+					name: line.name,
+					maximum: line.quantity,
+					quantity: String(line.quantity),
+				}),
+			),
 			reason: "",
 		},
 		onSubmitInvalid,
 		onSubmit: async ({ value }) => {
+			const amended = (drafts: AccessoryCountDraft[]) =>
+				drafts.length
+					? {
+							accessories: drafts.map((line) => ({
+								accessoryId: line.key,
+								quantity: Number(line.quantity),
+							})),
+						}
+					: {};
 			const payload = {
 				kind: "correct_transfer" as const,
 				assignmentId: assignment.id,
@@ -704,11 +695,13 @@ function TransferCorrectionForm({
 					actualDate: value.receiptDate,
 					condition: value.receiptCondition,
 					notes: value.receiptNotes,
+					...amended(value.receiptAccessories),
 				},
 				issue: {
 					actualDate: value.issueDate,
 					condition: value.issueCondition,
 					notes: value.issueNotes,
+					...amended(value.issueAccessories),
 				},
 				reason: value.reason.trim(),
 			};
@@ -779,6 +772,30 @@ function TransferCorrectionForm({
 						<NotesField field={field} pending={actions.pending} t={t} />
 					)}
 				</form.Field>
+				<form.Field
+					name="receiptAccessories"
+					validators={{
+						onSubmit: ({ value }) => accessoryCountError(value, t),
+					}}
+				>
+					{(field) => (
+						<AccessoryCountFields
+							legend={t(
+								"settings.equipment.accessories.handedBackLegend",
+								"Accessories handed back",
+							)}
+							help={t(
+								"settings.equipment.accessories.handedBackHelp",
+								"How many of each came back with this receipt. Any not handed back stay owed by {holder}.",
+								{ holder: assignment.holderName },
+							)}
+							drafts={field.state.value}
+							onChange={field.handleChange}
+							disabled={actions.pending}
+							error={firstError(field.state.meta.errors)}
+						/>
+					)}
+				</form.Field>
 			</fieldset>
 			<fieldset className="space-y-3">
 				<legend className="text-sm font-medium">
@@ -817,6 +834,37 @@ function TransferCorrectionForm({
 						<NotesField field={field} pending={actions.pending} t={t} />
 					)}
 				</form.Field>
+				<form.Subscribe selector={(state) => state.values.receiptAccessories}>
+					{(handedBack) => (
+						<form.Field
+							name="issueAccessories"
+							validators={{
+								onSubmit: ({ value }) =>
+									accessoryCountError(
+										withinHandedBack(value, form.getFieldValue("receiptAccessories")),
+										t,
+									),
+							}}
+						>
+							{(field) => (
+								<AccessoryCountFields
+									legend={t(
+										"settings.equipment.accessories.passOnLegend",
+										"Accessories passed on",
+									)}
+									help={t(
+										"settings.equipment.accessories.passedOnHelp",
+										"How many of each the new holder got, at most what was handed back.",
+									)}
+									drafts={withinHandedBack(field.state.value, handedBack)}
+									onChange={field.handleChange}
+									disabled={actions.pending}
+									error={firstError(field.state.meta.errors)}
+								/>
+							)}
+						</form.Field>
+					)}
+				</form.Subscribe>
 			</fieldset>
 			<form.Field
 				name="reason"
@@ -1111,12 +1159,22 @@ function CorrectionEvidence({
 	const { t } = useTranslate();
 	const locale = useLocale();
 	// Accessory counts amended by a correction are keyed `accessory:<name>` (#2171, #2173).
-	const label = (field: string) =>
-		field.startsWith("accessory:")
-			? t("settings.equipment.correction.accessoryCount", "{name} (accessory count)", {
-					name: field.slice("accessory:".length),
-				})
-			: (labels[field] ?? field);
+	// A removed accessory receipt keeps who recorded it and when (`…:recordedBy`, `…:recordedAt`).
+	const label = (field: string) => {
+		if (!field.startsWith("accessory:")) return labels[field] ?? field;
+		const rest = field.slice("accessory:".length);
+		if (rest.endsWith(":recordedBy"))
+			return t("settings.equipment.correction.accessoryRecordedBy", "{name}: originally recorded by", {
+				name: rest.slice(0, -":recordedBy".length),
+			});
+		if (rest.endsWith(":recordedAt"))
+			return t("settings.equipment.correction.accessoryRecordedAt", "{name}: originally entered at", {
+				name: rest.slice(0, -":recordedAt".length),
+			});
+		return t("settings.equipment.correction.accessoryCount", "{name} (accessory count)", {
+			name: rest,
+		});
+	};
 	const labels: Record<string, string> = {
 		quantity: t("settings.equipment.handover.quantity", "Quantity"),
 		actualDate: t(
@@ -1154,6 +1212,8 @@ function CorrectionEvidence({
 			"settings.equipment.correction.decisionReason",
 			"Effective decision reason",
 		),
+		recordedBy: t("settings.equipment.correction.recordedBy", "Originally recorded by"),
+		recordedAt: t("settings.equipment.correction.recordedAt", "Originally entered at"),
 	};
 	function value(
 		field: string,
@@ -1163,6 +1223,10 @@ function CorrectionEvidence({
 			return t("settings.equipment.correction.unknown", "Unknown / none");
 		if (typeof v === "boolean")
 			return v ? t("common.yes", "Yes") : t("common.no", "No");
+		if (field === "recordedAt" || field.endsWith(":recordedAt"))
+			return `${parseInstant(String(v))
+				.toZonedDateTimeISO(timezone)
+				.toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })} (${timezone})`;
 		if (field === "condition")
 			return conditionLabel(v as EquipmentCondition, t);
 		if (field === "kind")

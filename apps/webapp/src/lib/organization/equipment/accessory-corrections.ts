@@ -1,6 +1,7 @@
 import "server-only";
 import { and, eq } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
+import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import {
 	equipmentAccessoryException,
@@ -63,8 +64,13 @@ export async function correctAccessoryReceipt(
 	if (assignment.revision !== change.expectedRevision)
 		return { ok: false, reason: "stale_revision" };
 	const [receipt] = await tx
-		.select({ record: equipmentAccessoryReceipt, line: equipmentAssignmentAccessory })
+		.select({
+			record: equipmentAccessoryReceipt,
+			line: equipmentAssignmentAccessory,
+			recordedBy: user.name,
+		})
 		.from(equipmentAccessoryReceipt)
+		.leftJoin(user, eq(user.id, equipmentAccessoryReceipt.actorId))
 		.innerJoin(
 			equipmentAssignmentAccessory,
 			and(
@@ -80,7 +86,7 @@ export async function correctAccessoryReceipt(
 			),
 		);
 	if (!receipt || receipt.record.handoverId !== null) return { ok: false, reason: "not_found" };
-	const { record, line } = receipt;
+	const { record, line, recordedBy } = receipt;
 	if (earlier(today.toString(), change.actualDate)) return { ok: false, reason: "future_date" };
 	const [originalIssue] = await tx
 		.select()
@@ -187,6 +193,9 @@ export async function correctAccessoryReceipt(
 			actualDate: record.actualDate,
 			condition: record.condition,
 			notes: record.notes,
+			// Who received it and when it was entered: the receipt itself is gone at zero.
+			recordedBy,
+			recordedAt: instantFromDate(record.recordedAt).toString(),
 		},
 		after: {
 			[field]: change.quantity,

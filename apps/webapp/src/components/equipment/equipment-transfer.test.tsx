@@ -247,6 +247,138 @@ it("validates a partial quantity and date order before submitting the new return
 	);
 });
 
+it("ticks the accessories handed back and passes on at most those to the new holder", async () => {
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "new-assignment", revision: 1 },
+	});
+	const line = {
+		receivedQuantity: 0,
+		lostQuantity: 0,
+		waivedQuantity: 0,
+	};
+	const source = {
+		...transferView.assignments[0],
+		accessories: [
+			{
+				...line,
+				id: "21730000-0000-4000-8000-0000000000c1",
+				name: "Controller",
+				issuedQuantity: 2, quantity: 2,
+				outstandingQuantity: 2,
+				receivableQuantity: 2,
+			},
+			{
+				...line,
+				id: "21730000-0000-4000-8000-0000000000c2",
+				name: "Charger",
+				issuedQuantity: 1, quantity: 1,
+				outstandingQuantity: 1,
+				receivableQuantity: 1,
+			},
+		],
+	};
+	const user = userEvent.setup();
+	render(
+		<EquipmentOverview
+			data={{ ...transferView, assignments: [source] }}
+			query={query}
+		/>,
+	);
+	const { panel, receipt, issuance } = await openTransfer(user);
+	await user.type(
+		receipt.getByLabelText(/^Actual handover date/),
+		"2026-11-03",
+	);
+	await pickEmployee(user, issuance, /Jamie New/);
+	await user.type(
+		issuance.getByLabelText(/^Actual handover date/),
+		"2026-11-04",
+	);
+	const handedBack = within(
+		receipt.getByRole("group", { name: "Accessories received" }),
+	);
+	// Nothing handed back yet: nothing to pass on.
+	expect(issuance.queryByRole("group", { name: "Accessories passed on" })).toBeNull();
+	await user.click(handedBack.getByLabelText("Controller"));
+	const passedOn = within(
+		issuance.getByRole("group", { name: "Accessories passed on" }),
+	);
+	expect(
+		(passedOn.getByLabelText("Controller") as HTMLInputElement).checked,
+	).toBe(true);
+	expect(
+		(passedOn.getByLabelText("Count of Controller") as HTMLInputElement).value,
+	).toBe("2");
+	expect(passedOn.queryByLabelText("Charger")).toBeNull();
+
+	await user.clear(passedOn.getByLabelText("Count of Controller"));
+	await user.type(passedOn.getByLabelText("Count of Controller"), "3");
+	await user.click(
+		panel.getByRole("button", { name: "Confirm receipt and issuance" }),
+	);
+	expect(
+		await passedOn.findByText("Enter a whole number from 1 to 2 for Controller."),
+	).toBeTruthy();
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(passedOn.getByLabelText("Count of Controller"));
+	await user.type(passedOn.getByLabelText("Count of Controller"), "1");
+	await user.click(
+		panel.getByRole("button", { name: "Confirm receipt and issuance" }),
+	);
+	await waitFor(() => expect(api.change).toHaveBeenCalledOnce());
+	expect(api.change.mock.calls[0][0]).toMatchObject({
+		receipt: {
+			accessories: [{ accessoryId: source.accessories[0].id, quantity: 2 }],
+		},
+		issue: { accessories: [{ name: "Controller", quantity: 1 }] },
+	});
+});
+
+it("keeps unedited passed-on lines following the handed-back counts", async () => {
+	const line = { receivedQuantity: 0, lostQuantity: 0, waivedQuantity: 0 };
+	const source = {
+		...transferView.assignments[0],
+		accessories: [
+			{
+				...line,
+				id: "21730000-0000-4000-8000-0000000000c1",
+				name: "Controller",
+				issuedQuantity: 2, quantity: 2,
+				outstandingQuantity: 2,
+				receivableQuantity: 2,
+			},
+			{
+				...line,
+				id: "21730000-0000-4000-8000-0000000000c2",
+				name: "Charger",
+				issuedQuantity: 1, quantity: 1,
+				outstandingQuantity: 1,
+				receivableQuantity: 1,
+			},
+		],
+	};
+	const user = userEvent.setup();
+	render(<EquipmentOverview data={{ ...transferView, assignments: [source] }} query={query} />);
+	const { receipt, issuance } = await openTransfer(user);
+	const handedBack = within(receipt.getByRole("group", { name: "Accessories received" }));
+	await user.click(handedBack.getByLabelText("Controller"));
+	await user.click(handedBack.getByLabelText("Charger"));
+	await user.clear(handedBack.getByLabelText("Count of Controller"));
+	await user.type(handedBack.getByLabelText("Count of Controller"), "1");
+	const passedOn = () =>
+		within(issuance.getByRole("group", { name: "Accessories passed on" }));
+	// Staff keep the charger: only that line is theirs now.
+	await user.click(passedOn().getByLabelText("Charger"));
+	await user.clear(handedBack.getByLabelText("Count of Controller"));
+	await user.type(handedBack.getByLabelText("Count of Controller"), "2");
+	expect((passedOn().getByLabelText("Count of Controller") as HTMLInputElement).value).toBe(
+		"2",
+	);
+	expect((passedOn().getByLabelText("Charger") as HTMLInputElement).checked).toBe(false);
+});
+
 it("keeps a stale transfer reviewable and uses a new identity after editing the refused payload", async () => {
 	api.change.mockResolvedValue({
 		success: true,
