@@ -546,7 +546,7 @@ it("corrects an item's details from its row menu and reloads the list (#2167)", 
 	expect(screen.getByText("L-01")).toBeTruthy();
 });
 
-it("maintains an individual type's default accessories from its menu, and offers none for quantity types (#2169)", async () => {
+it("maintains an individual type's default accessories from its menu (#2169)", async () => {
 	const user = userEvent.setup();
 	const consoleType = {
 		...laptopType,
@@ -555,17 +555,10 @@ it("maintains an individual type's default accessories from its menu, and offers
 		revision: 4,
 		accessories: [{ name: "Controller", quantity: 2 }],
 	};
-	const shirts = {
-		...laptopType,
-		id: "21690000-0000-4000-8000-000000000011",
-		name: "Shirt",
-		trackingMode: "quantity",
-		accessories: [] as EquipmentAccessory[],
-	} as const;
 	const data = {
 		...configured,
-		types: [consoleType, shirts],
-		selectableTypes: [consoleType, shirts],
+		types: [consoleType],
+		selectableTypes: [consoleType],
 	};
 	api.change.mockResolvedValue({
 		success: true,
@@ -573,10 +566,6 @@ it("maintains an individual type's default accessories from its menu, and offers
 	});
 	api.read.mockResolvedValue({ success: true, data });
 	render(<EquipmentSettings initialData={data} />);
-
-	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
-	expect(screen.queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
-	await user.keyboard("{Escape}");
 
 	await openRowAction(user, "Actions for type Console", "Default accessories");
 	const panel = await screen.findByRole("dialog", { name: "Default accessories" });
@@ -597,4 +586,20 @@ it("maintains an individual type's default accessories from its menu, and offers
 	});
 	await waitFor(() => expect(api.toastSuccess).toHaveBeenCalledWith("Default accessories saved."));
 	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("does not offer default accessories for quantity types (#2169)", async () => {
+	const user = userEvent.setup();
+	const shirts = {
+		...laptopType,
+		id: "21690000-0000-4000-8000-000000000011",
+		name: "Shirt",
+		trackingMode: "quantity",
+		accessories: [] as EquipmentAccessory[],
+	} as const;
+	render(<EquipmentSettings initialData={{ ...configured, types: [shirts], selectableTypes: [shirts] }} />);
+
+	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
+	const menu = await screen.findByRole("menu");
+	expect(within(menu).queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
 });
