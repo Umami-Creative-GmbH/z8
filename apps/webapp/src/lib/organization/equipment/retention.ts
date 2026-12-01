@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, getTableName, inArray, not, or, sql } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import type { db as database } from "@/db";
 import { organization } from "@/db/auth-schema";
@@ -32,9 +32,13 @@ import type {
 	EquipmentOutcome,
 	EquipmentRetentionView,
 } from "./contracts";
-import { readAccessorySettlements } from "./accessory-handovers";
 import { effectiveHandover } from "./corrections";
-import { assignmentSettlement, owesReturn, type ReturnSettlement } from "./settlement";
+import {
+	assignmentSettlement,
+	owesReturn,
+	owesReturnSql,
+	type ReturnSettlement,
+} from "./settlement";
 import { type EquipmentTransaction, lockEquipmentOrganization } from "./setup";
 
 /** Keep the whole anniversary day. Calendar months clamp month ends; DST follows the org zone. */
@@ -158,18 +162,23 @@ export async function cleanupEquipmentHistory(
 		const candidates = await tx
 			.select()
 			.from(equipmentAssignment)
-			.where(eq(equipmentAssignment.organizationId, organizationId))
+			.where(
+				and(
+					eq(equipmentAssignment.organizationId, organizationId),
+					// An owed return, item or accessory, is never eligible (ADR 0016). Deciding it
+					// here, under the same locks, keeps the scan to one statement.
+					not(owesReturnSql(getTableName(equipmentAssignment))),
+				),
+			)
 			.orderBy(asc(equipmentAssignment.id));
 		let deletedCount = 0;
 		for (const assignment of candidates) {
-			const due = (accessories: readonly ReturnSettlement[]) =>
-				equipmentRetentionStatus(assignment, accessories, config.months, timezone, now)
-					.status === "due";
-			if (!due([])) continue;
-			// An owed accessory keeps the assignment, read under the same locks. Accessory
-			// history itself goes with its assignment (FK cascade).
-			const accessories = await readAccessorySettlements(tx, organizationId, [assignment]);
-			if (!due((accessories.get(assignment.id) ?? []).map((line) => line.settlement))) continue;
+			// The candidate query already excluded owed accessories; accessory history
+			// itself goes with its assignment (FK cascade).
+			if (
+				equipmentRetentionStatus(assignment, [], config.months, timezone, now).status !== "due"
+			)
+				continue;
 			const evidence = await tx
 				.select()
 				.from(equipmentHandover)

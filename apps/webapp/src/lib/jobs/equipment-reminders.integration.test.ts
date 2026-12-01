@@ -794,6 +794,43 @@ it("reminds about accessories still owed after the item came back and names them
 	expect(await inbox(fixture.ownerUserId)).toHaveLength(1);
 });
 
+it("names the item with its accessories while both are still out, for employee and staff (#2172)", async () => {
+	const laptop = await setup({
+		kind: "create_type",
+		name: "Laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: laptop.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	const item = await setup({ kind: "register_item", typeId: laptop.id, identifier: "LAP-09" });
+	await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: fixture.employeeId,
+		actualDate: "2026-03-01",
+		condition: "good",
+		returnRequired: true,
+		explicitDeadline: "2026-03-30",
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	harness.now = "2026-03-26T23:00:00Z"; // March 27 in Berlin, three calendar days before March 30.
+	await runEquipmentRemindersJob();
+	const [employeeNotice] = await inbox();
+	expect(employeeNotice.message).toContain(
+		"Please return LAP-09 with its accessories (Charger × 1) by",
+	);
+	harness.now = "2026-03-31T12:00:00Z";
+	await runEquipmentRemindersJob();
+	const [staffNotice] = await inbox(fixture.ownerUserId);
+	expect(staffNotice.message).toContain("has outstanding equipment LAP-09 with its accessories (Charger × 1)");
+});
+
 it("never reminds about accessories of equipment issued to keep (#2172)", async () => {
 	const laptop = await setup({
 		kind: "create_type",
