@@ -3,6 +3,7 @@
  * and the issuing staff member read on the paper they sign.
  */
 import { describe, expect, it, vi } from "vitest";
+import { pdfPageTextRuns } from "@/lib/pdf/pdf-text.test.fixture";
 import { pdfPageTexts } from "./label-pdf.test.fixture";
 
 vi.mock("server-only", () => ({}));
@@ -139,6 +140,41 @@ describe("renderEquipmentHandoutPdf", () => {
 		const text = await textOf(pdf);
 		expect(text).toContain("corrected later, see Z8");
 		expect(text).toContain("removed under the record retention policy");
+	});
+
+	it("wraps a 100-character identifier and serial number inside their own columns", async () => {
+		const identifier = `LAP-${"X".repeat(96)}`;
+		const serialNumber = `SN-${"Y".repeat(97)}`;
+		const pdf = await renderEquipmentHandoutPdf({
+			...handout,
+			language: "en",
+			text: equipmentHandoutPdfDefaultText("en"),
+			lines: [{ ...handout.lines[0], identifier, serialNumber }],
+		});
+
+		const [runs = []] = await pdfPageTextRuns(pdf);
+		const startOf = (heading: string) => {
+			const run = runs.find((candidate) => candidate.text === heading);
+			if (!run) throw new Error(`No ${heading} heading`);
+			return run.x;
+		};
+		const parts = (marker: string) => runs.filter((run) => run.text.includes(marker));
+		const columns = [
+			{ parts: parts("XXX"), from: startOf("Identifier"), to: startOf("Serial number") },
+			{ parts: parts("YYY"), from: startOf("Serial number"), to: startOf("Qty") },
+		];
+		for (const column of columns) {
+			// Broken onto several lines, each drawn within its own column.
+			expect(column.parts.length).toBeGreaterThan(1);
+			for (const part of column.parts) {
+				expect(part.x).toBeGreaterThanOrEqual(column.from - 0.5);
+				expect(part.x + part.width).toBeLessThanOrEqual(column.to + 0.5);
+			}
+		}
+		// Every character is still printed.
+		const text = (await textOf(pdf)).replace(/\s/g, "");
+		expect(text).toContain(identifier);
+		expect(text).toContain(serialNumber);
 	});
 
 	it("refuses a name no PDF font can draw instead of printing missing glyphs", async () => {

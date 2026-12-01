@@ -90,6 +90,11 @@ describe("Equipment handout PDF (#2168)", () => {
 		await user.click(screen.getByRole("button", { name: "Create PDF" }));
 
 		expect(api.toast.error).toHaveBeenCalledWith(expect.stringContaining("😀 (U+1F600)"));
+		// The PDF prints the handout as recorded, so editing the item or type cannot help.
+		const [message] = api.toast.error.mock.calls[0] as unknown as [string];
+		expect(message).toContain("recorded handout");
+		expect(message).toContain("support");
+		expect(message).not.toMatch(/change|try again/i);
 		expect(screen.queryByRole("link", { name: "Download PDF" })).toBeNull();
 	});
 });

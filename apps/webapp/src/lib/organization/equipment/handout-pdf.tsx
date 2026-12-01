@@ -8,6 +8,7 @@ import {
 	localeDefaultTimeFormat,
 } from "@/lib/datetime/temporal-format";
 import { loadPdfTextFonts } from "@/lib/pdf/pdf-fonts";
+import { wrapPdfLines } from "@/lib/pdf/pdf-wrap";
 import type { EquipmentHandoutPdfLanguage } from "./handout-contracts";
 import type { EquipmentHandoutPdfText } from "./handout-pdf-text";
 
@@ -51,23 +52,37 @@ const keepWords = (word: string) => [word];
 const INK = "#172033";
 const MUTED = "#475569";
 const RULE = "#cbd5e1";
-const COLUMNS = [
-	{ field: "type", width: "22%" },
-	{ field: "identifier", width: "16%" },
-	{ field: "serialNumber", width: "16%" },
-	{ field: "quantity", width: "7%" },
-	{ field: "condition", width: "11%" },
-	{ field: "returnRequirement", width: "14%" },
-	{ field: "returnDeadline", width: "14%" },
-] as const;
+const PAGE_PADDING = 42;
+const CELL_PADDING = 4;
+const CELL_FONT_SIZE = 9;
+/** The table spans the A4 page between its side paddings. */
+const TABLE_WIDTH = 595.28 - 2 * PAGE_PADDING;
+/** Kerning and rounding can set a line slightly wider than its glyph advances add up to. */
+const WIDTH_SLACK = 0.96;
+/** Each column's share of the table; a cell's text wraps to its share less its padding. */
+const COLUMNS = (
+	[
+		{ field: "type", share: 0.22 },
+		{ field: "identifier", share: 0.16 },
+		{ field: "serialNumber", share: 0.16 },
+		{ field: "quantity", share: 0.07 },
+		{ field: "condition", share: 0.11 },
+		{ field: "returnRequirement", share: 0.14 },
+		{ field: "returnDeadline", share: 0.14 },
+	] as const
+).map((column) => ({
+	...column,
+	width: column.share * TABLE_WIDTH,
+	textWidth: (column.share * TABLE_WIDTH - CELL_PADDING) * WIDTH_SLACK,
+}));
 
 function handoutStyles(families: string[]) {
 	return StyleSheet.create({
 		page: {
-			padding: 42,
+			padding: PAGE_PADDING,
 			paddingBottom: 64,
 			fontFamily: families,
-			fontSize: 9,
+			fontSize: CELL_FONT_SIZE,
 			lineHeight: 1.3,
 			color: INK,
 		},
@@ -83,7 +98,7 @@ function handoutStyles(families: string[]) {
 			borderColor: RULE,
 			paddingVertical: 4,
 		},
-		cell: { paddingRight: 4 },
+		cell: { paddingRight: CELL_PADDING },
 		heading: { fontSize: 7.5, color: MUTED },
 		corrected: { fontSize: 7, color: "#b45309", marginTop: 2 },
 		note: { marginTop: 8, color: MUTED },
@@ -93,8 +108,8 @@ function handoutStyles(families: string[]) {
 		signatureLine: { borderTopWidth: 1, borderColor: INK, paddingTop: 3, marginBottom: 28 },
 		footer: {
 			position: "absolute",
-			left: 42,
-			right: 42,
+			left: PAGE_PADDING,
+			right: PAGE_PADDING,
 			bottom: 28,
 			fontSize: 7.5,
 			color: MUTED,
@@ -158,6 +173,16 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 		input.timezone,
 	]);
 	const styles = handoutStyles(fonts.families);
+	/** Words that fit stay whole for react-pdf to wrap between; a longer one is broken into lines that fit. */
+	const breakLongWords = (value: string, width: number) =>
+		value
+			.split(/(\s+)/)
+			.map((part) =>
+				/\s/.test(part) || fonts.widthOf(part, CELL_FONT_SIZE) <= width
+					? part
+					: wrapPdfLines(fonts, part, width, CELL_FONT_SIZE).join("\n"),
+			)
+			.join("");
 	return renderToBuffer(
 		<Document title={`${text.title} ${input.reference}`} author="Z8" language={language}>
 			<Page size="A4" style={styles.page}>
@@ -197,7 +222,10 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 						>
 							{COLUMNS.map((column) => (
 								<View key={column.field} style={[styles.cell, { width: column.width }]}>
-									<Text hyphenationCallback={keepWords}>{row[column.field]}</Text>
+									{/* A word too wide for its column, such as a long identifier, breaks inside it instead of overflowing. */}
+									<Text hyphenationCallback={keepWords}>
+										{breakLongWords(row[column.field], column.textWidth)}
+									</Text>
 									{column.field === "type" && row.corrected ? (
 										<Text style={styles.corrected}>{text.corrected}</Text>
 									) : null}

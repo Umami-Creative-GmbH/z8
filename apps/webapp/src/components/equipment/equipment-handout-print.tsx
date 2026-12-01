@@ -37,7 +37,7 @@ const HANDOUT_REFUSALS = {
 	unprintable_characters: (t, failure) =>
 		t(
 			"settings.equipment.handoutPdf.unprintable",
-			"The handout PDF could not be created. The PDF font cannot print {characters}. Change the name, identifier or type and try again.",
+			"The handout PDF could not be created. The recorded handout contains {characters}, which the PDF font cannot print. Contact support.",
 			{ characters: unprintableCharacters(failure.details?.characters) },
 		),
 	ValidationError: [
