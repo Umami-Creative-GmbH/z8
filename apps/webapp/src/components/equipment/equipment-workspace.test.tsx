@@ -1150,4 +1150,92 @@ describe("Employee equipment", () => {
 		expect(screen.queryByRole("heading", { level: 1 })).toBeNull();
 		expect(screen.getByText("1 outstanding return · 1 overdue")).toBeTruthy();
 	});
+
+	it("supports opt-in identifier generation with provisional preview in register-and-issue and historical registration (#2181)", async () => {
+		const user = userEvent.setup();
+		api.change.mockResolvedValue({ success: true, data: { ok: true, id: ids.assignment, revision: 1 } });
+		const withRegistration: EquipmentView = {
+			...view,
+			registrationTypes: [
+				{
+					id: ids.laptopType,
+					name: "Toner",
+					defaultReturnRequired: false,
+					identifierPrefix: "TONER",
+					nextIdentifierPreview: "TONER-0004",
+					accessories: [],
+				},
+			],
+		};
+		// 1. Register-and-issue flow
+		overview(withRegistration);
+		const issuePanel = await openPanel(user, "Issue equipment");
+		await user.selectOptions(issuePanel.getByLabelText(/Equipment item/), "new");
+		await user.click(
+			issuePanel.getByRole("switch", { name: "Generate equipment identifier" }),
+		);
+		expect(issuePanel.queryByLabelText(/Equipment identifier/)).toBeNull();
+		expect(
+			issuePanel.getByText(
+				"Select an equipment type to preview the next provisional identifier.",
+			),
+		).toBeTruthy();
+		await user.selectOptions(
+			issuePanel.getByLabelText(/Equipment type/),
+			ids.laptopType,
+		);
+		expect(issuePanel.getByText("TONER-0004")).toBeTruthy();
+		expect(issuePanel.getByText(/Provisional preview only/)).toBeTruthy();
+		await user.type(
+			issuePanel.getByLabelText("Manufacturer serial number (optional)"),
+			"MFG-4",
+		);
+		await pickEmployee(user, issuePanel, "Current employee", /Alex Current/);
+		await user.type(issuePanel.getByLabelText(/Actual handover date/), "2026-11-04");
+		await user.click(issuePanel.getByRole("button", { name: "Record issuance" }));
+		await waitFor(() =>
+			expect(api.change).toHaveBeenCalledWith(
+				expect.objectContaining({
+					kind: "register_and_issue_individual",
+					typeId: ids.laptopType,
+					identifierMode: "generate",
+					serialNumber: "MFG-4",
+					employeeId: ids.alex,
+					expectedRevision: 0,
+				}),
+			),
+		);
+		expect(api.change.mock.calls[0]?.[0]).not.toHaveProperty("identifier");
+		cleanup();
+		api.change.mockClear();
+
+		// 2. Historical individual registration flow
+		employee(withRegistration, ids.alex);
+		const histPanel = await openHistorical(user);
+		await user.selectOptions(histPanel.getByLabelText(/Equipment item/), "new");
+		await user.selectOptions(
+			histPanel.getByLabelText(/Equipment type/),
+			ids.laptopType,
+		);
+		await user.click(
+			histPanel.getByRole("switch", { name: "Generate equipment identifier" }),
+		);
+		expect(histPanel.getByText("TONER-0004")).toBeTruthy();
+		await user.type(histPanel.getByLabelText(/Actual handover date/), "2026-11-01");
+		await user.click(
+			histPanel.getByRole("button", { name: "Save historical holding" }),
+		);
+		await waitFor(() =>
+			expect(api.change).toHaveBeenCalledWith(
+				expect.objectContaining({
+					kind: "register_historical_individual",
+					typeId: ids.laptopType,
+					identifierMode: "generate",
+					employeeId: ids.alex,
+					expectedRevision: 0,
+				}),
+			),
+		);
+		expect(api.change.mock.calls[0]?.[0]).not.toHaveProperty("identifier");
+	});
 });

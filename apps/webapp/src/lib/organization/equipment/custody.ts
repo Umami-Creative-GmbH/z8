@@ -73,6 +73,11 @@ import {
 import { effectiveEquipmentDeadline } from "./deadlines";
 import { equipmentHandoutPdfLanguage } from "./handout-contracts";
 import {
+	allocateEquipmentIdentifiers,
+	peekEquipmentIdentifierPreviews,
+	resolveEquipmentIdentifierPrefix,
+} from "./identifier-sequence";
+import {
 	equipmentPickerColumns,
 	equipmentPickerPerson,
 	equipmentPickerTeamJoin,
@@ -182,6 +187,41 @@ export async function applyEquipmentChange<const Input>(
 	return (await applyAnyEquipmentChange(db, actor, input)) as EquipmentCommandOutcome<Input>;
 }
 
+/**
+ * Canonical fingerprint payload for equipment commands (#2181): omits
+ * `identifierMode` in manual mode so pre-deployment manual registrations replay
+ * identically and omitted vs. explicit `"manual"` share one fingerprint; hashes
+ * `"generate"` mode without ever hashing server-generated identifier values.
+ */
+function omitIdentifierMode<T extends { identifierMode?: "manual" | "generate" }>(
+	value: T,
+): Omit<T, "identifierMode"> {
+	const copy = { ...value };
+	delete copy.identifierMode;
+	return copy;
+}
+
+function equipmentFingerprintPayload(change: EquipmentChange) {
+	if (
+		change.kind === "register_and_issue_individual" ||
+		change.kind === "register_historical_individual"
+	) {
+		return change.identifierMode === "generate" ? change : omitIdentifierMode(change);
+	}
+	if (change.kind === "issue_handout") {
+		if (!change.lines.some((line) => line.kind === "new_individual")) return change;
+		return {
+			...change,
+			lines: change.lines.map((line) =>
+				line.kind !== "new_individual" || line.identifierMode === "generate"
+					? line
+					: omitIdentifierMode(line),
+			),
+		};
+	}
+	return change;
+}
+
 async function applyAnyEquipmentChange(
 	db: typeof database,
 	actor: EquipmentActor,
@@ -191,7 +231,12 @@ async function applyAnyEquipmentChange(
 	if (!parsed.success) return invalidInput(parsed.error.issues);
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
-		.update(JSON.stringify({ actor: actor.userId, change }))
+		.update(
+			JSON.stringify({
+				actor: actor.userId,
+				change: equipmentFingerprintPayload(change),
+			}),
+		)
 		.digest("hex");
 	return db
 		.transaction(async (tx): Promise<EquipmentOutcome | EquipmentHandoutOutcome> => {
@@ -659,7 +704,12 @@ async function issueEquipmentHandout(
 			returnRequired: line.returnRequired,
 			explicitDeadline: line.explicitDeadline,
 		};
-		let expectedRevision = line.kind === "individual" ? line.expectedRevision : line.expectedTypeRevision;
+		let expectedRevision =
+			line.kind === "individual"
+				? line.expectedRevision
+				: line.kind === "quantity"
+					? line.expectedTypeRevision
+					: 0;
 		if (line.kind === "quantity") {
 			const typeKey = line.typeId.toLowerCase();
 			const expected = typeRevisions.get(typeKey);
@@ -692,13 +742,28 @@ async function issueEquipmentHandout(
 							expectedRevision,
 							accessories: line.accessories,
 						}
-					: {
-							...terms,
-							kind: "issue_quantity",
-							typeId: line.typeId,
-							quantity: line.quantity,
-							expectedRevision,
-						},
+					: line.kind === "new_individual"
+						? {
+								...terms,
+								kind: "register_and_issue_individual",
+								expectedRevision: 0 as const,
+								typeId: line.typeId,
+								...(line.identifierMode !== undefined
+									? { identifierMode: line.identifierMode }
+									: {}),
+								...(line.identifier !== undefined ? { identifier: line.identifier } : {}),
+								...(line.serialNumber !== undefined
+									? { serialNumber: line.serialNumber }
+									: {}),
+								accessories: line.accessories,
+							}
+						: {
+								...terms,
+								kind: "issue_quantity",
+								typeId: line.typeId,
+								quantity: line.quantity,
+								expectedRevision,
+							},
 				target,
 				today,
 				now,
@@ -1023,7 +1088,7 @@ async function performHandover(
 				ok: false,
 				reason: quantityIssue ? "quantity_required" : "individual_required",
 			};
-		if (registration) {
+		if (registration && change.identifierMode !== "generate") {
 			const [duplicate] = await tx
 				.select({ id: equipmentItem.id })
 				.from(equipmentItem)
@@ -1089,12 +1154,23 @@ async function performHandover(
 		// Preparing the type may already have written; roll back rather than return.
 		if (!accessories.ok) throw new TransferRefusal(accessories);
 		if (registration) {
+			const identifier =
+				change.identifierMode === "generate"
+					? (
+							await allocateEquipmentIdentifiers(tx, {
+								organizationId: actor.organizationId,
+								prefix: resolveEquipmentIdentifierPrefix(prepared.identifierPrefix),
+								count: 1,
+								now: recordedAt,
+							})
+						)[0]
+					: change.identifier!;
 			[item] = await tx
 				.insert(equipmentItem)
 				.values({
 					organizationId: actor.organizationId,
 					typeId,
-					identifier: change.identifier,
+					identifier,
 					serialNumber: change.serialNumber || null,
 					accessories: prepared.accessoryDefaults,
 					createdBy: actor.userId,
@@ -2173,6 +2249,43 @@ export async function readEquipment(
 				}
 			}
 
+		const rawRegistrationTypes =
+			staffView && policyConfigured && lists
+				? await tx
+						.select({
+							id: equipmentType.id,
+							name: equipmentType.name,
+							defaultReturnRequired: equipmentType.defaultReturnRequired,
+							identifierPrefix: equipmentType.identifierPrefix,
+							accessories: equipmentType.accessoryDefaults,
+						})
+						.from(equipmentType)
+						.where(
+							and(
+								eq(equipmentType.organizationId, actor.organizationId),
+								eq(equipmentType.trackingMode, "individual"),
+								sql`${equipmentType.archivedAt} is null`,
+							),
+						)
+						.orderBy(asc(equipmentType.name))
+				: [];
+		const registrationPreviews =
+			rawRegistrationTypes.length > 0
+				? await peekEquipmentIdentifierPreviews(
+						tx,
+						actor.organizationId,
+						rawRegistrationTypes.map((type) =>
+							resolveEquipmentIdentifierPrefix(type.identifierPrefix),
+						),
+					)
+				: new Map<string, string>();
+		const registrationTypes = rawRegistrationTypes.map((type) => ({
+			...type,
+			nextIdentifierPreview:
+				registrationPreviews.get(
+					resolveEquipmentIdentifierPrefix(type.identifierPrefix),
+				) ?? null,
+		}));
 		return withEquipmentPhotos(tx, actor.organizationId, access, {
 			historicalContexts: historicalContexts.map(
 				({ id, employeeId, employmentPeriodId, startedOn, endedOn }) => ({
@@ -2213,25 +2326,7 @@ export async function readEquipment(
 			availableQuantityTypes,
 			canManage: staffView,
 			canAdminister: access.canAdminister && scope.kind !== "personal",
-			registrationTypes:
-				staffView && policyConfigured && lists
-					? await tx
-							.select({
-								id: equipmentType.id,
-								name: equipmentType.name,
-								defaultReturnRequired: equipmentType.defaultReturnRequired,
-								accessories: equipmentType.accessoryDefaults,
-							})
-							.from(equipmentType)
-							.where(
-								and(
-									eq(equipmentType.organizationId, actor.organizationId),
-									eq(equipmentType.trackingMode, "individual"),
-									sql`${equipmentType.archivedAt} is null`,
-								),
-							)
-							.orderBy(asc(equipmentType.name))
-					: [],
+			registrationTypes,
 			policyConfigured,
 			timezone,
 			today: today.toString(),

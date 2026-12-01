@@ -89,6 +89,38 @@ export const equipmentAccessoryListSchema = z
 		"Accessory names must be unique.",
 	);
 export type EquipmentAccessory = z.infer<typeof equipmentAccessoryListSchema>[number];
+/**
+ * Shared validation for registration commands supporting opt-in server-side
+ * identifier generation (#2180, #2181): manual mode requires a non-empty
+ * identifier; generate mode forbids supplying a manual identifier.
+ */
+function validateRegistrationIdentifier(
+	value: { identifierMode?: "manual" | "generate"; identifier?: string },
+	ctx: z.RefinementCtx,
+) {
+	const mode = value.identifierMode ?? "manual";
+	if (mode === "manual") {
+		if (!value.identifier || value.identifier.length < 1) {
+			ctx.addIssue({
+				code: "custom",
+				path: ["identifier"],
+				message: "Enter an equipment identifier of up to 100 characters.",
+			});
+		}
+	} else if (value.identifier !== undefined) {
+		ctx.addIssue({
+			code: "custom",
+			path: ["identifier"],
+			message: "Do not provide a manual identifier when generating one.",
+		});
+	}
+}
+const registrationIdentifierFields = {
+	/** Opt-in server-side identifier generation (#2180, #2181); defaults to manual entry. */
+	identifierMode: z.enum(["manual", "generate"]).optional(),
+	identifier: z.string().trim().max(100).optional(),
+	serialNumber: z.string().trim().max(200).optional(),
+};
 export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("configure_policy"),
@@ -123,29 +155,9 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 			kind: z.literal("register_item"),
 			...request,
 			typeId: z.uuid(),
-			/** Opt-in server-side identifier generation (#2180); defaults to manual entry. */
-			identifierMode: z.enum(["manual", "generate"]).optional(),
-			identifier: z.string().trim().max(100).optional(),
-			serialNumber: z.string().trim().max(200).optional(),
+			...registrationIdentifierFields,
 		})
-		.superRefine((value, ctx) => {
-			const mode = value.identifierMode ?? "manual";
-			if (mode === "manual") {
-				if (!value.identifier || value.identifier.length < 1) {
-					ctx.addIssue({
-						code: "custom",
-						path: ["identifier"],
-						message: "Enter an equipment identifier of up to 100 characters.",
-					});
-				}
-			} else if (value.identifier !== undefined) {
-				ctx.addIssue({
-					code: "custom",
-					path: ["identifier"],
-					message: "Do not provide a manual identifier when generating one.",
-				});
-			}
-		}),
+		.superRefine(validateRegistrationIdentifier),
 	z.strictObject({
 		kind: z.literal("archive_item"),
 		...request,
@@ -346,9 +358,10 @@ const handoutLineTerms = {
 	notes: z.string().trim().max(4000).optional(),
 };
 /**
- * One line of an equipment handout (#2174) with every default already resolved
- * by the client: an individually identified item with the accessories handed
- * over, or a quantity of a quantity type.
+ * One line of an equipment handout (#2174, #2181) with every default already
+ * resolved by the client: an existing individually identified item, an inline
+ * new individually identified item (manual or generated identifier), or a
+ * quantity of a quantity type.
  */
 export const equipmentHandoutLineSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
@@ -358,6 +371,15 @@ export const equipmentHandoutLineSchema = z.discriminatedUnion("kind", [
 		...handoutLineTerms,
 		accessories: issuedAccessoriesSchema.optional(),
 	}),
+	z
+		.strictObject({
+			kind: z.literal("new_individual"),
+			typeId: z.uuid(),
+			...registrationIdentifierFields,
+			...handoutLineTerms,
+			accessories: issuedAccessoriesSchema.optional(),
+		})
+		.superRefine(validateRegistrationIdentifier),
 	z.strictObject({
 		kind: z.literal("quantity"),
 		typeId: z.uuid(),
@@ -517,14 +539,15 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		typeId: z.uuid(),
 		quantity: equipmentQuantitySchema,
 	}),
-	z.strictObject({
-		kind: z.literal("register_historical_individual"),
-		...historicalFields,
-		expectedRevision: z.literal(0),
-		typeId: z.uuid(),
-		identifier: z.string().trim().min(1).max(100),
-		serialNumber: z.string().trim().max(200).optional(),
-	}),
+	z
+		.strictObject({
+			kind: z.literal("register_historical_individual"),
+			...historicalFields,
+			expectedRevision: z.literal(0),
+			typeId: z.uuid(),
+			...registrationIdentifierFields,
+		})
+		.superRefine(validateRegistrationIdentifier),
 	/**
 	 * Physical receipt against a loss or return waiver: of the item or quantity
 	 * (`exceptionId` with `quantity`), of accessories against their own decisions
@@ -584,19 +607,20 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 			accessories: issuedAccessoriesSchema.optional(),
 		}),
 	}),
-	z.strictObject({
-		kind: z.literal("register_and_issue_individual"),
-		...handoverFields,
-		expectedRevision: z.literal(0),
-		typeId: z.uuid(),
-		identifier: z.string().trim().min(1).max(100),
-		serialNumber: z.string().trim().max(200).optional(),
-		employeeId: z.uuid(),
-		returnRequired: z.boolean(),
-		explicitDeadline: calendarDate.nullable().optional(),
-		/** Accessories handed over, from the type's defaults the new item starts with. */
-		accessories: issuedAccessoriesSchema.optional(),
-	}),
+	z
+		.strictObject({
+			kind: z.literal("register_and_issue_individual"),
+			...handoverFields,
+			expectedRevision: z.literal(0),
+			typeId: z.uuid(),
+			...registrationIdentifierFields,
+			employeeId: z.uuid(),
+			returnRequired: z.boolean(),
+			explicitDeadline: calendarDate.nullable().optional(),
+			/** Accessories handed over, from the type's defaults the new item starts with. */
+			accessories: issuedAccessoriesSchema.optional(),
+		})
+		.superRefine(validateRegistrationIdentifier),
 	z.strictObject({
 		kind: z.literal("clear_item"),
 		...request,
@@ -949,6 +973,10 @@ export interface EquipmentView {
 		id: string;
 		name: string;
 		defaultReturnRequired: boolean;
+		/** Optional custom prefix for generated identifiers (#2181); null uses `EQ`. */
+		identifierPrefix?: string | null;
+		/** Provisional next generated identifier for this type (#2181). */
+		nextIdentifierPreview?: string | null;
 		/** The defaults a new item starts with, offered as its handout checklist. */
 		accessories: EquipmentAccessory[];
 	} & DisplayPhoto)[];

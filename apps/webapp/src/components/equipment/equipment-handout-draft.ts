@@ -11,8 +11,9 @@ import {
 } from "./equipment-accessory-checklist";
 
 /**
- * The equipment handout draft (#2174): client state only. It reserves nothing and
- * is never saved; the server checks every line again when it is confirmed.
+ * The equipment handout draft (#2174, #2181): client state only. It reserves
+ * nothing and is never saved; the server checks every line again when it is
+ * confirmed.
  */
 
 /** "type" follows each line's type default. */
@@ -27,12 +28,16 @@ export interface HandoutLineTerms {
 }
 
 export interface HandoutLineDraft {
-	/** Stable within the draft; several quantity lines may share a type. */
+	/** Stable within the draft; several quantity or inline new-item lines may share a type. */
 	key: string;
-	kind: "individual" | "quantity";
-	/** The item's or the quantity type's id. Revisions are read when confirming. */
+	kind: "individual" | "new_individual" | "quantity";
+	/** The item's, registration type's, or quantity type's id. Revisions are read when confirming. */
 	equipmentId: string;
 	quantity: string;
+	/** Inline new-item lines (#2181): opt-in server-generated identifier vs. manual entry. */
+	generateIdentifier?: boolean;
+	identifier?: string;
+	serialNumber?: string;
 	accessories: AccessoryDraft[];
 	useDefaults: boolean;
 	own: HandoutLineTerms;
@@ -61,6 +66,7 @@ export const handoutDefaults: HandoutDefaults = {
 
 export type HandoutCandidate =
 	| { kind: "individual"; item: EquipmentView["availableItems"][number] }
+	| { kind: "new_individual"; type: EquipmentView["registrationTypes"][number] }
 	| { kind: "quantity"; type: EquipmentView["availableQuantityTypes"][number] };
 
 /** The draft line's equipment as the current read offers it, if it is still available. */
@@ -72,30 +78,42 @@ export function handoutCandidate(
 		const item = data.availableItems.find((candidate) => candidate.id === line.equipmentId);
 		return item ? ({ kind: "individual", item } as const) : undefined;
 	}
+	if (line.kind === "new_individual") {
+		const type = data.registrationTypes.find((candidate) => candidate.id === line.equipmentId);
+		return type ? ({ kind: "new_individual", type } as const) : undefined;
+	}
 	const type = data.availableQuantityTypes.find((candidate) => candidate.id === line.equipmentId);
 	return type ? ({ kind: "quantity", type } as const) : undefined;
 }
 
-/** The item's or the quantity type's own record. */
+/** The item's or the type's own record. */
 const candidateRecord = (candidate: HandoutCandidate) =>
 	candidate.kind === "individual" ? candidate.item : candidate.type;
 
-/** The item's or the quantity type's id. */
+/** The item's or the type's id. */
 export const candidateId = (candidate: HandoutCandidate) => candidateRecord(candidate).id;
 
-/** A key unique across items and quantity types. */
+/** A key unique across items and types. */
 export const candidateKey = (candidate: HandoutCandidate) =>
-	candidate.kind === "individual" ? `item:${candidate.item.id}` : `type:${candidate.type.id}`;
+	candidate.kind === "individual"
+		? `item:${candidate.item.id}`
+		: candidate.kind === "new_individual"
+			? `new:${candidate.type.id}`
+			: `type:${candidate.type.id}`;
 
-/** The item's identifier or the quantity type's name. */
+/** The item's identifier or the type's name. */
 export const candidateName = (candidate: HandoutCandidate) =>
 	candidate.kind === "individual" ? candidate.item.identifier : candidate.type.name;
 
 export const candidatePhoto = (candidate: HandoutCandidate) => candidateRecord(candidate).photo;
 
-/** The accessories an item lists; a quantity type has none. */
+/** The accessories an item or individual registration type lists; a quantity type has none. */
 export const candidateAccessories = (candidate: HandoutCandidate) =>
-	candidate.kind === "individual" ? candidate.item.accessories : [];
+	candidate.kind === "individual"
+		? candidate.item.accessories
+		: candidate.kind === "new_individual"
+			? candidate.type.accessories
+			: [];
 
 /** An item identifier is a code, never translated by the browser; a type name may be. */
 export const candidateTranslate = (candidate: HandoutCandidate | undefined) =>
@@ -140,11 +158,36 @@ export function newHandoutLine(
 		kind: candidate.kind,
 		equipmentId: candidateId(candidate),
 		quantity: "1",
+		...(candidate.kind === "new_individual"
+			? { generateIdentifier: false, identifier: "", serialNumber: "" }
+			: {}),
 		accessories: issueAccessoryDrafts(candidateAccessories(candidate)),
 		useDefaults: true,
 		own: { condition: "good", returnRequired: true, explicitDeadline: "", notes: "" },
 	};
 	return { ...line, own: resolvedLineTerms(defaults, line, candidate) };
+}
+
+/** A blank inline new-item line (#2181) ready for the officer to pick an individual type. */
+export function newInlineHandoutLine(defaults: HandoutDefaults, key: string): HandoutLineDraft {
+	const returnRequired = defaults.returnChoice !== "keep";
+	return {
+		key,
+		kind: "new_individual",
+		equipmentId: "",
+		quantity: "1",
+		generateIdentifier: false,
+		identifier: "",
+		serialNumber: "",
+		accessories: [],
+		useDefaults: true,
+		own: {
+			condition: defaults.condition,
+			returnRequired,
+			explicitDeadline: returnRequired ? defaults.explicitDeadline : "",
+			notes: defaults.notes,
+		},
+	};
 }
 
 /**
@@ -168,26 +211,42 @@ export function resolveHandoutLines(
 				terms.returnRequired && terms.explicitDeadline ? terms.explicitDeadline : null,
 			notes: terms.notes,
 		};
-		lines.push(
-			candidate.kind === "individual"
-				? {
-						kind: "individual",
-						itemId: candidate.item.id,
-						expectedRevision: candidate.item.revision,
-						...common,
-						accessories: checkedAccessories(line.accessories).map(({ key, quantity }) => ({
-							name: key,
-							quantity,
-						})),
-					}
-				: {
-						kind: "quantity",
-						typeId: candidate.type.id,
-						expectedTypeRevision: candidate.type.revision,
-						quantity: Number(line.quantity),
-						...common,
-					},
-		);
+		if (candidate.kind === "individual") {
+			lines.push({
+				kind: "individual",
+				itemId: candidate.item.id,
+				expectedRevision: candidate.item.revision,
+				...common,
+				accessories: checkedAccessories(line.accessories).map(({ key, quantity }) => ({
+					name: key,
+					quantity,
+				})),
+			});
+		} else if (candidate.kind === "new_individual") {
+			const serialNumber = line.serialNumber?.trim();
+			const accessories = checkedAccessories(line.accessories).map(({ key, quantity }) => ({
+				name: key,
+				quantity,
+			}));
+			lines.push({
+				kind: "new_individual",
+				typeId: candidate.type.id,
+				...(line.generateIdentifier
+					? { identifierMode: "generate" as const }
+					: { identifier: (line.identifier ?? "").trim() }),
+				...(serialNumber ? { serialNumber } : {}),
+				...common,
+				...(accessories.length ? { accessories } : {}),
+			});
+		} else {
+			lines.push({
+				kind: "quantity",
+				typeId: candidate.type.id,
+				expectedTypeRevision: candidate.type.revision,
+				quantity: Number(line.quantity),
+				...common,
+			});
+		}
 	}
 	return lines;
 }

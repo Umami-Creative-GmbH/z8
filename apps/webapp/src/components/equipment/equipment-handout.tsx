@@ -24,7 +24,14 @@ import {
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { Switch } from "@/components/ui/switch";
+import {
+	TFormControl,
+	TFormDescription,
+	TFormItem,
+	TFormLabel,
+	TFormMessage,
+} from "@/components/ui/tanstack-form";
 import { Textarea } from "@/components/ui/textarea";
 import { comparePlainDates, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { changeEquipment } from "@/lib/organization/equipment/actions";
@@ -45,6 +52,7 @@ import {
 	accessoryChecklistError,
 	firstError,
 	IssueAccessoryChecklist,
+	issueAccessoryDrafts,
 } from "./equipment-accessory-checklist";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import {
@@ -63,6 +71,7 @@ import {
 	handoutCandidate,
 	handoutDefaults,
 	newHandoutLine,
+	newInlineHandoutLine,
 	reconcileAccessories,
 	resolvedLineTerms,
 	resolveHandoutLines,
@@ -102,6 +111,14 @@ const LINE_REFUSALS = {
 	conflicting_history: [
 		"settings.equipment.handout.lineHistory",
 		"This line conflicts with recorded history, such as an earlier handover date or a deadline before the handout date.",
+	],
+	identifier_taken: [
+		"settings.equipment.errors.identifier",
+		"This equipment identifier is already reserved, including archived and retired items.",
+	],
+	individual_required: [
+		"settings.equipment.errors.individual",
+		"Only individually tracked types can have item identities, identifier prefixes, and accessories.",
 	],
 } satisfies RefusalOverrides;
 
@@ -246,7 +263,7 @@ export function EquipmentHandoutForm({
 	useEffect(() => {
 		form.getFieldValue("lines").forEach((line, index) => {
 			const candidate = handoutCandidate(data, line);
-			if (candidate?.kind !== "individual") return;
+			if (candidate?.kind !== "individual" && candidate?.kind !== "new_individual") return;
 			const next = reconcileAccessories(line.accessories, candidateAccessories(candidate));
 			if (next) form.setFieldValue(`lines[${index}].accessories`, next);
 		});
@@ -378,6 +395,14 @@ export function EquipmentHandoutForm({
 													form.pushFieldValue(
 														"lines",
 														newHandoutLine(candidate, defaults, `line-${++keys.current}`),
+													);
+												}}
+												onAddNew={() => {
+													if (form.getFieldValue("lines").length >= EQUIPMENT_HANDOUT_MAX_LINES)
+														return;
+													form.pushFieldValue(
+														"lines",
+														newInlineHandoutLine(defaults, `line-${++keys.current}`),
 													);
 												}}
 											/>
@@ -642,11 +667,13 @@ function EquipmentSearch({
 	lines,
 	disabled,
 	onAdd,
+	onAddNew,
 }: {
 	data: EquipmentView;
 	lines: readonly HandoutLineDraft[];
 	disabled: boolean;
 	onAdd: (candidate: HandoutCandidate) => void;
+	onAddNew: () => void;
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
@@ -684,25 +711,40 @@ function EquipmentSearch({
 			className="min-w-0 space-y-2"
 			aria-label={t("settings.equipment.handout.add", "Add equipment")}
 		>
-			<div className="relative">
-				<IconSearch
-					className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
-					aria-hidden="true"
-				/>
-				<Input
-					type="search"
-					aria-label={label}
-					placeholder={t(
-						"settings.equipment.handout.searchPlaceholder",
-						"Identifier or type, for example L-01 or T-Shirt",
-					)}
-					autoComplete="off"
-					spellCheck={false}
-					className="h-11 pl-9 sm:h-9"
-					value={query}
-					disabled={disabled}
-					onChange={(event) => setQuery(event.target.value)}
-				/>
+			<div className="flex flex-wrap items-center gap-2">
+				<div className="relative min-w-0 flex-1">
+					<IconSearch
+						className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground"
+						aria-hidden="true"
+					/>
+					<Input
+						type="search"
+						aria-label={label}
+						placeholder={t(
+							"settings.equipment.handout.searchPlaceholder",
+							"Identifier or type, for example L-01 or T-Shirt",
+						)}
+						autoComplete="off"
+						spellCheck={false}
+						className="h-11 pl-9 sm:h-9"
+						value={query}
+						disabled={disabled}
+						onChange={(event) => setQuery(event.target.value)}
+					/>
+				</div>
+				{data.registrationTypes.length > 0 ? (
+					<Button
+						type="button"
+						variant="outline"
+						size="sm"
+						className="h-11 shrink-0 sm:h-9"
+						disabled={disabled || full}
+						onClick={onAddNew}
+					>
+						<IconPlus className="size-4" aria-hidden="true" />
+						{t("settings.equipment.handout.registerNewItem", "Register new item")}
+					</Button>
+				) : null}
 			</div>
 			{full ? (
 				<p className="text-sm text-muted-foreground" role="status">
@@ -790,7 +832,13 @@ function HandoutLines({
 							"Add at least one item or quantity equipment.",
 						);
 					// Never review a line the current read no longer offers: it would be left out silently.
-					if (value.some((line) => !handoutCandidate(data, line)))
+					if (
+						value.some(
+							(line) =>
+								(line.kind !== "new_individual" || line.equipmentId) &&
+								!handoutCandidate(data, line),
+						)
+					)
 						return t(
 							"settings.equipment.handout.linesUnavailable",
 							"Remove the equipment that is no longer available before reviewing.",
@@ -847,14 +895,26 @@ function HandoutLineFields({
 }) {
 	const { t } = useTranslate();
 	const candidate = handoutCandidate(data, line);
-	const name = candidate
-		? candidateLabel(candidate)
-		: t("settings.equipment.handout.unavailableLine", "Equipment no longer available");
+	const isPendingNewLine = line.kind === "new_individual" && !line.equipmentId;
+	const name =
+		line.kind === "new_individual"
+			? candidate
+				? t("settings.equipment.handout.newItemLine", "New {name}", {
+						name: candidateLabel(candidate),
+					})
+				: isPendingNewLine
+					? t("settings.equipment.handout.newItemTitle", "New equipment item")
+					: t("settings.equipment.handout.unavailableLine", "Equipment no longer available")
+			: candidate
+				? candidateLabel(candidate)
+				: t("settings.equipment.handout.unavailableLine", "Equipment no longer available");
 	const short = candidate ? candidateName(candidate) : name;
 	const photo = candidate ? candidatePhoto(candidate) : null;
 	const message =
 		failure ??
-		(candidate ? undefined : actionErrorMessage(t, { refusal: "item_unavailable" }, LINE_REFUSALS));
+		(candidate || isPendingNewLine
+			? undefined
+			: actionErrorMessage(t, { refusal: "item_unavailable" }, LINE_REFUSALS));
 	return (
 		<fieldset
 			disabled={pending}
@@ -886,6 +946,210 @@ function HandoutLineFields({
 				<p role="alert" className="text-sm text-destructive">
 					{message}
 				</p>
+			) : null}
+			{line.kind === "new_individual" ? (
+				<div className="grid min-w-0 gap-4 sm:grid-cols-2">
+					<form.Field
+						name={`lines[${index}].equipmentId`}
+						validators={{
+							onSubmit: ({ value }) =>
+								!value || !data.registrationTypes.some((type) => type.id === value)
+									? t("settings.equipment.handover.typeRequired", "Select an equipment type.")
+									: undefined,
+						}}
+					>
+						{(field) => (
+							<TFormItem className="sm:col-span-2">
+								<TFormLabel required>
+									{t("settings.equipment.handover.type", "Equipment type")}
+								</TFormLabel>
+								<TFormControl hasError={field.state.meta.errors.length > 0}>
+									<select
+										aria-label={t("settings.equipment.handover.type", "Equipment type")}
+										className={equipmentSelectClass}
+										value={field.state.value}
+										onBlur={field.handleBlur}
+										onChange={(event) => {
+											const nextTypeId = event.target.value;
+											field.handleChange(nextTypeId);
+											const selectedType = data.registrationTypes.find(
+												(type) => type.id === nextTypeId,
+											);
+											form.setFieldValue(
+												`lines[${index}].accessories`,
+												issueAccessoryDrafts(selectedType?.accessories ?? []),
+											);
+										}}
+									>
+										<option value="">
+											{t(
+												"settings.equipment.handover.selectType",
+												"Select an equipment type…",
+											)}
+										</option>
+										{data.registrationTypes.map((type) => (
+											<option key={type.id} value={type.id}>
+												{type.name}
+											</option>
+										))}
+									</select>
+								</TFormControl>
+								<TFormMessage field={field} />
+							</TFormItem>
+						)}
+					</form.Field>
+					<form.Field name={`lines[${index}].generateIdentifier`}>
+						{(field) => (
+							<TFormItem className="flex items-start justify-between gap-4 rounded-lg border p-3 sm:col-span-2">
+								<div className="min-w-0 space-y-1">
+									<TFormLabel>
+										{t(
+											"settings.equipment.items.generateIdentifier",
+											"Generate equipment identifier",
+										)}
+									</TFormLabel>
+									<TFormDescription>
+										{t(
+											"settings.equipment.items.generateIdentifierHelp",
+											"Let Z8 assign the next free identifier for this type’s prefix when you save.",
+										)}
+									</TFormDescription>
+								</div>
+								<TFormControl>
+									<Switch
+										checked={Boolean(field.state.value)}
+										onCheckedChange={(checked) => {
+											field.handleChange(checked);
+											if (checked) {
+												form.setFieldMeta(`lines[${index}].identifier`, (prev) => ({
+													...prev,
+													errors: [],
+													errorMap: {},
+												}));
+											}
+										}}
+										disabled={pending}
+									/>
+								</TFormControl>
+							</TFormItem>
+						)}
+					</form.Field>
+					<form.Subscribe
+						selector={(state) => ({
+							generateIdentifier: Boolean(state.values.lines[index]?.generateIdentifier),
+							equipmentId: state.values.lines[index]?.equipmentId ?? "",
+						})}
+					>
+						{({ generateIdentifier, equipmentId }) => {
+							const selectedType = generateIdentifier
+								? data.registrationTypes.find((type) => type.id === equipmentId)
+								: undefined;
+							const preview = selectedType?.nextIdentifierPreview ?? null;
+							return (
+								<>
+									<div
+										role="status"
+										className={generateIdentifier ? "sm:col-span-2" : "sr-only"}
+									>
+										{generateIdentifier ? (
+											<div className="space-y-1 rounded-lg border bg-muted/40 p-3 text-sm">
+												<p className="font-medium">
+													{t(
+														"settings.equipment.items.provisionalPreviewLabel",
+														"Provisional next identifier",
+													)}
+												</p>
+												{preview ? (
+													<>
+														<p
+															className="font-mono text-base font-semibold"
+															translate="no"
+														>
+															{preview}
+														</p>
+														<p className="text-muted-foreground">
+															{t(
+																"settings.equipment.items.provisionalPreviewHelp",
+																"Provisional preview only — the final identifier is assigned on save and skips any identifier already taken.",
+															)}
+														</p>
+													</>
+												) : (
+													<p className="text-muted-foreground">
+														{t(
+															"settings.equipment.items.provisionalPreviewSelectType",
+															"Select an equipment type to preview the next provisional identifier.",
+														)}
+													</p>
+												)}
+											</div>
+										) : null}
+									</div>
+									{!generateIdentifier ? (
+										<form.Field
+											name={`lines[${index}].identifier`}
+											validators={{
+												onSubmit: ({ value, fieldApi }) =>
+													fieldApi.form.state.values.lines[index]?.generateIdentifier
+														? undefined
+														: !(value ?? "").trim() || (value ?? "").trim().length > 100
+															? t(
+																	"settings.equipment.handover.identifierRequired",
+																	"Enter an equipment identifier.",
+																)
+															: undefined,
+											}}
+										>
+											{(field) => (
+												<TFormItem>
+													<TFormLabel required>
+														{t(
+															"settings.equipment.handover.identifier",
+															"Equipment identifier",
+														)}
+													</TFormLabel>
+													<TFormControl hasError={field.state.meta.errors.length > 0}>
+														<Input
+															spellCheck={false}
+															autoComplete="off"
+															maxLength={100}
+															value={field.state.value ?? ""}
+															onBlur={field.handleBlur}
+															onChange={(event) => field.handleChange(event.target.value)}
+														/>
+													</TFormControl>
+													<TFormMessage field={field} />
+												</TFormItem>
+											)}
+										</form.Field>
+									) : null}
+								</>
+							);
+						}}
+					</form.Subscribe>
+					<form.Field name={`lines[${index}].serialNumber`}>
+						{(field) => (
+							<TFormItem>
+								<TFormLabel>
+									{t(
+										"settings.equipment.handover.serial",
+										"Manufacturer serial number (optional)",
+									)}
+								</TFormLabel>
+								<TFormControl>
+									<Input
+										spellCheck={false}
+										autoComplete="off"
+										maxLength={200}
+										value={field.state.value ?? ""}
+										onBlur={field.handleBlur}
+										onChange={(event) => field.handleChange(event.target.value)}
+									/>
+								</TFormControl>
+							</TFormItem>
+						)}
+					</form.Field>
+				</div>
 			) : null}
 			{line.kind === "quantity" ? (
 				<form.Field
@@ -1077,8 +1341,34 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 										<div className="min-w-0 flex-1 space-y-0.5">
 											<p className="font-medium" translate={candidateTranslate(candidate)}>
 												{candidate.kind === "quantity" ? `${line.quantity} × ` : null}
-												{candidateLabel(candidate)}
+												{candidate.kind === "new_individual"
+													? line.generateIdentifier
+														? t(
+																"settings.equipment.handout.reviewNewGenerated",
+																"New {type} · Generated identifier",
+																{ type: candidate.type.name },
+															)
+														: `${(line.identifier ?? "").trim()} · ${candidate.type.name}`
+													: candidateLabel(candidate)}
 											</p>
+											{candidate.kind === "new_individual" &&
+											line.generateIdentifier &&
+											candidate.type.nextIdentifierPreview ? (
+												<p className="text-muted-foreground">
+													{t(
+														"settings.equipment.handout.reviewProvisionalPreview",
+														"Provisional preview: {preview} (assigned on confirm)",
+														{ preview: candidate.type.nextIdentifierPreview },
+													)}
+												</p>
+											) : null}
+											{candidate.kind === "new_individual" && line.serialNumber?.trim() ? (
+												<p className="text-muted-foreground">
+													{t("settings.equipment.detail.serial", "Serial {serial}", {
+														serial: line.serialNumber.trim(),
+													})}
+												</p>
+											) : null}
 											<p className="text-muted-foreground">
 												{[
 													conditionLabel(terms.condition, t),
