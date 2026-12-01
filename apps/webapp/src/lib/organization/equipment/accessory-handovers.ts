@@ -182,7 +182,8 @@ export async function readAssignmentAccessories(
 			view: {
 				id: row.id,
 				name: row.name,
-				issuedQuantity: row.issuedQuantity,
+				// Effective count: a correction may have amended it; the original stays in its before values.
+				issuedQuantity: row.quantity,
 				receivedQuantity: settlement.received,
 				lostQuantity: settlement.lost,
 				waivedQuantity: settlement.waived,

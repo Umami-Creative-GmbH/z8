@@ -53,6 +53,31 @@ export function receiptAccessoryDrafts(
 	}));
 }
 
+/**
+ * A transfer's issue checklist (#2173): one line per accessory ticked as handed back,
+ * capped by its handed-back count. Lines start ticked with that count; staff may lower
+ * them. `previous` keeps what staff already changed while the receipt is edited.
+ */
+export function passOnAccessoryDrafts(
+	handedBack: readonly AccessoryDraft[],
+	previous: readonly AccessoryDraft[],
+): AccessoryDraft[] {
+	return handedBack
+		.filter((draft) => draft.checked)
+		.map((draft) => {
+			const count = /^\d+$/.test(draft.quantity.trim()) ? Number(draft.quantity) : 0;
+			const maximum = Math.min(count, draft.maximum);
+			const edited = previous.find((line) => line.key === draft.name);
+			return {
+				key: draft.name,
+				name: draft.name,
+				maximum,
+				checked: edited?.checked ?? true,
+				quantity: edited?.quantity ?? String(maximum),
+			};
+		});
+}
+
 export function accessoryChecklistError(
 	drafts: readonly AccessoryDraft[],
 	t: ReturnType<typeof useTranslate>["t"],
@@ -180,6 +205,119 @@ export function IssueAccessoryChecklist(props: {
 			)}
 			limitLabel={(draft) =>
 				t("settings.equipment.accessories.listed", "of {count} listed", {
+					count: draft.maximum.toLocaleString(locale),
+				})
+			}
+			{...props}
+		/>
+	);
+}
+
+/** One accessory line's amended count in a correction form (#2173), zero included. */
+export interface AccessoryCountDraft {
+	/** The accessory line's id. */
+	key: string;
+	name: string;
+	maximum: number;
+	quantity: string;
+}
+
+const countInvalid = (draft: AccessoryCountDraft) =>
+	!/^\d+$/.test(draft.quantity.trim()) || Number(draft.quantity) > draft.maximum;
+
+export function accessoryCountError(
+	drafts: readonly AccessoryCountDraft[],
+	t: ReturnType<typeof useTranslate>["t"],
+) {
+	const invalid = drafts.find(countInvalid);
+	return invalid
+		? t(
+				"settings.equipment.accessories.amendedCountInvalid",
+				"Enter a whole number from 0 to {maximum} for {name}.",
+				{ maximum: invalid.maximum, name: invalid.name },
+			)
+		: undefined;
+}
+
+/** Amended accessory counts, one number per line, for a correction form. */
+export function AccessoryCountFields({
+	legend,
+	help,
+	drafts,
+	onChange,
+	disabled,
+	error,
+}: {
+	legend: string;
+	help?: string;
+	drafts: readonly AccessoryCountDraft[];
+	onChange: (drafts: AccessoryCountDraft[]) => void;
+	disabled: boolean;
+	error?: string;
+}) {
+	const errorId = useId();
+	const inputId = useId();
+	if (!drafts.length) return null;
+	return (
+		<fieldset
+			disabled={disabled}
+			aria-describedby={error ? errorId : undefined}
+			className="min-w-0 space-y-2 rounded-md border p-3"
+		>
+			<legend className="px-1 text-sm font-medium">{legend}</legend>
+			{help ? <p className="text-sm text-muted-foreground">{help}</p> : null}
+			<ul className="space-y-2">
+				{drafts.map((draft, index) => (
+					<li key={draft.key} className="flex items-center gap-3">
+						<label htmlFor={`${inputId}-${index}`} className="min-w-0 flex-1 break-words text-sm">
+							{draft.name}
+						</label>
+						<Input
+							id={`${inputId}-${index}`}
+							name={`accessories.${index}.quantity`}
+							inputMode="numeric"
+							autoComplete="off"
+							aria-invalid={error && countInvalid(draft) ? true : undefined}
+							className="h-8 w-16 tabular-nums"
+							value={draft.quantity}
+							onChange={(event) =>
+								onChange(
+									drafts.map((line, at) =>
+										at === index ? { ...line, quantity: event.target.value } : line,
+									),
+								)
+							}
+						/>
+					</li>
+				))}
+			</ul>
+			{error ? (
+				<p id={errorId} role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+		</fieldset>
+	);
+}
+
+/** A transfer's issue checklist: what was handed back, ticked, at most that many each. */
+export function PassOnAccessoryChecklist(props: {
+	drafts: readonly AccessoryDraft[];
+	onChange: (drafts: AccessoryDraft[]) => void;
+	disabled: boolean;
+	error?: string;
+}) {
+	const { t } = useTranslate();
+	const locale = useLocale();
+	return (
+		<AccessoryChecklist
+			legend={t("settings.equipment.accessories.passOnLegend", "Accessories passed on")}
+			help={t(
+				"settings.equipment.accessories.passOnHelp",
+				"The new holder gets what was handed back. Untick or lower what stays with the organization.",
+			)}
+			limitLabel={(draft) =>
+				t("settings.equipment.accessories.handedBack", "of {count} handed back", {
 					count: draft.maximum.toLocaleString(locale),
 				})
 			}

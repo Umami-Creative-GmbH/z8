@@ -21,6 +21,16 @@ import type {
 	EquipmentView,
 } from "@/lib/organization/equipment/contracts";
 import {
+	type AccessoryDraft,
+	accessoryChecklistError,
+	checkedAccessories,
+	firstError,
+	PassOnAccessoryChecklist,
+	passOnAccessoryDrafts,
+	ReceiptAccessoryChecklist,
+	receiptAccessoryDrafts,
+} from "./equipment-accessory-checklist";
+import {
 	actualDateError,
 	quantityError,
 } from "./equipment-handover-validation";
@@ -53,6 +63,8 @@ function useTransferEquipmentForm({
 				actualDate: "",
 				condition: "unknown" as EquipmentCondition,
 				notes: "",
+				/** Accessories still to come back, unticked (#2173, ADR 0016). */
+				accessories: receiptAccessoryDrafts(assignment),
 			},
 			issue: {
 				actualDate: "",
@@ -60,6 +72,8 @@ function useTransferEquipmentForm({
 				notes: "",
 				returnRequired: assignment.transfer?.defaultReturnRequired ?? true,
 				explicitDeadline: "",
+				/** Staff changes to the passed-on lines; see `passOnAccessoryDrafts`. */
+				accessories: [] as AccessoryDraft[],
 			},
 		},
 		onSubmitInvalid: () =>
@@ -68,6 +82,15 @@ function useTransferEquipmentForm({
 				?.focus(),
 		onSubmit: async ({ value }) => {
 			if (!assignment.transfer) return;
+			const { accessories: receiptDrafts, ...receiptEvidence } = value.receipt;
+			const { accessories: issueDrafts, ...issueEvidence } = value.issue;
+			const handedBack = checkedAccessories(receiptDrafts).map((line) => ({
+				accessoryId: line.key,
+				quantity: line.quantity,
+			}));
+			const passedOn = checkedAccessories(
+				passOnAccessoryDrafts(receiptDrafts, issueDrafts),
+			).map((line) => ({ name: line.key, quantity: line.quantity }));
 			const payload = {
 				kind: "transfer_equipment" as const,
 				assignmentId: assignment.id,
@@ -75,9 +98,14 @@ function useTransferEquipmentForm({
 				expectedIssuanceRevision: assignment.transfer.expectedIssuanceRevision,
 				employeeId: value.employeeId,
 				quantity: Number(value.quantity),
-				receipt: value.receipt,
+				receipt: {
+					...receiptEvidence,
+					...(handedBack.length ? { accessories: handedBack } : {}),
+				},
 				issue: {
-					...value.issue,
+					...issueEvidence,
+					// Sent explicitly: the new holder gets exactly the lines still ticked.
+					...(handedBack.length ? { accessories: passedOn } : {}),
 					explicitDeadline:
 						value.issue.returnRequired && value.issue.explicitDeadline
 							? value.issue.explicitDeadline
@@ -199,6 +227,35 @@ export function TransferEquipmentForm({
 						)}
 					</form.Field>
 				</div>
+				<form.Field
+					name="receipt.accessories"
+					validators={{
+						onSubmit: ({ value }) => accessoryChecklistError(value, t),
+					}}
+				>
+					{(field) => (
+						<ReceiptAccessoryChecklist
+							drafts={field.state.value}
+							onChange={field.handleChange}
+							disabled={pending}
+							error={firstError(field.state.meta.errors)}
+							returnRequired={assignment.returnRequired}
+							help={
+								assignment.returnRequired
+									? t(
+											"settings.equipment.accessories.transferReceiptHelp",
+											"Tick what {holder} handed back. Any accessory still to come back that you leave unticked stays owed by {holder}.",
+											{ holder: assignment.holderName },
+										)
+									: t(
+											"settings.equipment.accessories.receiptKeepHelp",
+											"Issued to keep: tick what came back with the item. Any accessory still to come back that you leave unticked stays with {holder}.",
+											{ holder: assignment.holderName },
+										)
+							}
+						/>
+					)}
+				</form.Field>
 				<form.Field name="receipt.notes">
 					{(field) => <NotesField field={field} pending={pending} t={t} />}
 				</form.Field>
@@ -309,6 +366,32 @@ export function TransferEquipmentForm({
 					</form.Field>
 				</div>
 				<TransferReturnTerms form={form} />
+				<form.Subscribe selector={(state) => state.values.receipt.accessories}>
+					{(handedBack) => (
+						<form.Field
+							name="issue.accessories"
+							validators={{
+								onSubmit: ({ value }) =>
+									accessoryChecklistError(
+										passOnAccessoryDrafts(
+											form.getFieldValue("receipt.accessories"),
+											value,
+										),
+										t,
+									),
+							}}
+						>
+							{(field) => (
+								<PassOnAccessoryChecklist
+									drafts={passOnAccessoryDrafts(handedBack, field.state.value)}
+									onChange={field.handleChange}
+									disabled={pending}
+									error={firstError(field.state.meta.errors)}
+								/>
+							)}
+						</form.Field>
+					)}
+				</form.Subscribe>
 				<form.Field name="issue.notes">
 					{(field) => <NotesField field={field} pending={pending} t={t} />}
 				</form.Field>
