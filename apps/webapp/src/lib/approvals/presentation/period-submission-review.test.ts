@@ -255,9 +255,7 @@ describe("company weekly limit in a period submission (#2131)", () => {
 					catalog,
 				);
 		expect(lookup(approvalsEn)).toBe("Company weekly limit exceeded");
-		expect(lookup(approvalsDe)).toBe(
-			"Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
-		);
+		expect(lookup(approvalsDe)).toBe("Wöchentliches Unternehmenslimit überschritten");
 	});
 });
 

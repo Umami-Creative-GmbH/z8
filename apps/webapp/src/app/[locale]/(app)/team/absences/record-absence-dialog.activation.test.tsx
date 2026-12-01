@@ -188,13 +188,7 @@ async function fillDialog() {
 	await user.click(screen.getByRole("combobox", { name: /Category/i }));
 	await user.click(await screen.findByRole("option", { name: "Review home office" }));
 	await user.click(screen.getByRole("button", { name: /Start date/i }));
-	const today = String(new Date().getDate());
-	const dateButtons = screen
-		.getAllByRole("button")
-		.filter((b) => b.textContent === today && b.closest('[role="grid"]'));
-	if (dateButtons.length !== 1)
-		throw Error(`Expected unique current calendar day, got ${dateButtons.length}`);
-	await user.click(dateButtons[0]);
+	await user.click(screen.getByRole("button", { name: /^Today,/ }));
 	await user.type(screen.getByRole("textbox", { name: /Notes/i }), "Retain review input");
 }
 
