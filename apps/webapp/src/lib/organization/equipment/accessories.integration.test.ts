@@ -454,7 +454,9 @@ it("keeps archived items and items of archived types read-only", async () => {
 		await setItemAccessories({ itemId: archived.id, expectedRevision: 2, accessories: [] }),
 	).toEqual({ success: true, data: { ok: false, reason: "archived" } });
 	const type = await typeOf(consoleId);
+	expect((await item(ofArchivedType.id)).typeArchived).toBe(false);
 	await setup({ kind: "archive_type", id: consoleId, expectedRevision: type.revision });
+	expect((await item(ofArchivedType.id)).typeArchived).toBe(true);
 	expect(
 		await setDefaults({ id: consoleId, expectedRevision: type.revision + 1, accessories: [] }),
 	).toEqual({ success: true, data: { ok: false, reason: "archived" } });

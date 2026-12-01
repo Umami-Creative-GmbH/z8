@@ -357,7 +357,7 @@ Equipment identifiers remain unique within the organization even after retiremen
 - **Type defaults:** the setup action's `set_type_accessories` command replaces an individually tracked type's defaults, under the owner/admin setup gate, with `expectedRevision` and replay through `equipment_setup_command`. Quantity types, and an `update_type` that would make a type with defaults quantity-tracked, are refused as `individual_required`. Archived types are read-only.
 - **Item lists:** registration copies the type's current defaults onto the item (`register_item`, `register_and_issue_individual` and `register_historical_individual`, through `prepareEquipmentTypeForIssuance`). Existing items started with empty lists, as every type did. `updateEquipmentItem` takes `set_item_accessories` with the item-correction authority, revision, replay and `equipment.item_updated` audit rules above (`{ before, after }` accessories). Archived items and items of archived types are read-only.
 - A type's defaults never change existing items, and neither list changes what an assignment recorded: accessories handed out are fixed on the assignment (#2170). Type views and item views carry `accessories`.
-- UI: *Default accessories* in an individual type's menu in equipment settings, and an *Accessories* card with *Edit accessories* on the item page.
+- UI: *Default accessories* in an individual type's menu in equipment settings, and an *Accessories* card with *Edit accessories* on the item page. Item views carry `typeArchived`, so the item page hides *Edit accessories* once the item or its type is archived.
 
 ## Staff's own equipment (Q27)
 

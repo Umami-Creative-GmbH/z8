@@ -133,4 +133,10 @@ it("reports refusals and keeps the request for a retry", async () => {
 	await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
 	const [first, second] = api.update.mock.calls.map(([input]) => input.requestId);
 	expect(second).toBe(first);
+
+	api.update.mockResolvedValue({ success: true, data: { ok: false, reason: "archived" } });
+	await user.click(within(panel).getByRole("button", { name: "Save accessories" }));
+	expect(api.toast.error).toHaveBeenLastCalledWith(
+		"This item or its type was archived, so its accessories can no longer change. Reload the item.",
+	);
 });

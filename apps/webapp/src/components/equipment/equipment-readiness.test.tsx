@@ -68,6 +68,8 @@ const damaged: EquipmentReadinessItemView = {
 	inCustody: false,
 	archived: false,
 	typeFixed: false,
+	accessories: [],
+	typeArchived: false,
 	revision: 3,
 	canClear: true,
 	canMarkUnavailable: false,

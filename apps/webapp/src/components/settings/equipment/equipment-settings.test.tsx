@@ -61,6 +61,7 @@ const laptopType = {
 	id: "15360000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
+	accessories: [],
 	defaultReturnRequired: true,
 	used: true,
 	archived: false,
@@ -103,6 +104,7 @@ it("does not label a held identity as available for another assignment", () => {
 						inCustody: true,
 						archived: false,
 						typeFixed: true,
+						accessories: [],
 						revision: 2,
 					},
 				],
@@ -506,6 +508,7 @@ it("corrects an item's details from its row menu and reloads the list (#2167)", 
 		inCustody: false,
 		archived: false,
 		typeFixed: false,
+		accessories: [],
 		revision: 2,
 	} as const;
 	const data: EquipmentSetupView = {

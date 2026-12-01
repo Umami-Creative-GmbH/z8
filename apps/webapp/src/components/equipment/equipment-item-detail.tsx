@@ -92,7 +92,7 @@ function ItemFacts({ item }: { item: EquipmentReadinessItemView }) {
 	);
 }
 
-/** What the item comes with (#2169); editable until it is archived. */
+/** What the item comes with (#2169); read-only once the item or its type is archived. */
 function ItemAccessories({
 	item,
 	pending,
@@ -108,15 +108,23 @@ function ItemAccessories({
 		<Card className="gap-4" role="region" aria-label={title}>
 			<CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2">
 				<h2 className="font-semibold leading-none">{title}</h2>
-				{!item.archived ? (
+				{!item.archived && !item.typeArchived ? (
 					<Button variant="outline" size="sm" disabled={pending} onClick={onEdit}>
 						<IconPencil className="size-4" aria-hidden="true" />
 						{t("settings.equipment.accessories.edit", "Edit accessories")}
 					</Button>
 				) : null}
 			</CardHeader>
-			<CardContent>
+			<CardContent className="space-y-2">
 				<EquipmentAccessoryList accessories={item.accessories} />
+				{!item.archived && item.typeArchived ? (
+					<p className="text-sm text-muted-foreground">
+						{t(
+							"settings.equipment.accessories.typeArchived",
+							"This item's type is archived, so its accessories can no longer change.",
+						)}
+					</p>
+				) : null}
 			</CardContent>
 		</Card>
 	);

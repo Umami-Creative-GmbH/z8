@@ -59,6 +59,7 @@ const item: EquipmentReadinessItemView = {
 	status: "available",
 	inCustody: false,
 	archived: false,
+	typeArchived: false,
 	typeFixed: false,
 	revision: 3,
 	canClear: false,
@@ -435,6 +436,16 @@ describe("Item accessories (#2169)", () => {
 			}),
 		);
 		expect(api.refresh).toHaveBeenCalled();
+	});
+
+	it("shows an active item's list read-only while its type is archived", () => {
+		page({ typeArchived: true });
+		const accessories = within(screen.getByRole("region", { name: "Accessories" }));
+		expect(accessories.getByText("Charger × 1")).toBeTruthy();
+		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
+		expect(
+			accessories.getByText("This item's type is archived, so its accessories can no longer change."),
+		).toBeTruthy();
 	});
 
 	it("shows an archived item's list read-only", () => {

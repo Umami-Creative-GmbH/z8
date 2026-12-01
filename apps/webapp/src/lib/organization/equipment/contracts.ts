@@ -583,6 +583,8 @@ export interface EquipmentReadinessItemView extends EquipmentItemView {
 		canConfirm: boolean;
 	};
 	typeName: string;
+	/** The item's type is archived, so the item's accessory list is read-only (#2169). */
+	typeArchived: boolean;
 	canClear: boolean;
 	canMarkUnavailable: boolean;
 	canRetire: boolean;

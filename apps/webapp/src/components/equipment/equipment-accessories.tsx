@@ -5,7 +5,7 @@ import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import { EQUIPMENT_ITEM_UPDATE_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
+import { EQUIPMENT_ITEM_ACCESSORY_REFUSALS } from "@/components/settings/equipment/equipment-refusals";
 import {
 	ActionPanel,
 	ActionPanelBody,
@@ -343,7 +343,7 @@ export function EquipmentItemAccessoriesPanel({
 				}
 				if (!result.data.ok) {
 					toast.error(
-						actionErrorMessage(t, { refusal: result.data.reason }, EQUIPMENT_ITEM_UPDATE_REFUSALS),
+						actionErrorMessage(t, { refusal: result.data.reason }, EQUIPMENT_ITEM_ACCESSORY_REFUSALS),
 					);
 					return false;
 				}
