@@ -330,6 +330,73 @@ it("replays the same handout for the same request, and only a request tombstone 
 	expect(text).toMatch(/removed/i);
 });
 
+it("keeps a handout whose other line still owes an accessory when retention cleans one line", async () => {
+	const { items } = await register(["LAP-01", "LAP-02"]);
+	const requestId = crypto.randomUUID();
+	const lines = [
+		individual(items[0] as string, { accessories: [{ name: "Charger", quantity: 1 }] }),
+		individual(items[1] as string),
+	];
+	const issued = await ok<{
+		handoutId: string;
+		assignments: { lineIndex: number; assignmentId: string; revision: number }[];
+	}>(handout(lines, { requestId }));
+	const [owing, returned] = issued.assignments as [
+		(typeof issued.assignments)[number],
+		(typeof issued.assignments)[number],
+	];
+	// LAP-01 comes back without its charger; LAP-02 comes back complete.
+	for (const { assignmentId, revision } of [owing, returned])
+		await ok(
+			actions.changeEquipment({
+				kind: "receive_individual",
+				requestId: crypto.randomUUID(),
+				assignmentId,
+				expectedRevision: revision,
+				actualDate: "2026-11-03",
+				condition: "good",
+			}),
+		);
+	await pool.query(
+		"update equipment_assignment set last_activity_at=now() - interval '5 years' where organization_id='t2174i-org'",
+	);
+
+	expect(await cleanupEquipmentHistory(db, "t2174i-org")).toEqual({ deletedCount: 1 });
+
+	expect(await handout(lines, { requestId })).toEqual({
+		success: true,
+		data: { ok: false, reason: "history_removed" },
+	});
+	// The PDF lists only the retained line and says lines were removed.
+	const print = async () => {
+		const printed = await actions.printEquipmentHandout({
+			handoutId: issued.handoutId,
+			language: "en",
+		});
+		if (!printed.success) throw new Error(JSON.stringify(printed));
+		return (await pdfPageTexts(Buffer.from(printed.data.pdf, "base64"))).join("");
+	};
+	const text = await print();
+	expect(text).toContain("LAP-01");
+	expect(text).toContain("Charger");
+	expect(text).not.toContain("LAP-02");
+	expect(text).toMatch(/removed/i);
+	// An officer covering the remaining line's holder prints it.
+	await ok(
+		actions.changeEquipmentOfficerGrant({
+			kind: "set_officer_grant",
+			requestId: crypto.randomUUID(),
+			employeeId: ids.officer,
+			expectedRevision: 0,
+			scope: "selected",
+			teamIds: [],
+			employeeIds: [ids.holder],
+		}),
+	);
+	session.userId = "t2174i-officer";
+	expect(await print()).toContain("LAP-01");
+});
+
 it("lets an officer hand out only to employees in their scope", async () => {
 	const { items, shirtTypeId, shirtRevision } = await register(["LAP-01", "LAP-02"]);
 	await ok(

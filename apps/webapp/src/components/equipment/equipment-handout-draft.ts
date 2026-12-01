@@ -76,17 +76,39 @@ export function handoutCandidate(
 	return type ? ({ kind: "quantity", type } as const) : undefined;
 }
 
+/** The item's or the quantity type's own record. */
+const candidateRecord = (candidate: HandoutCandidate) =>
+	candidate.kind === "individual" ? candidate.item : candidate.type;
+
+/** The item's or the quantity type's id. */
+export const candidateId = (candidate: HandoutCandidate) => candidateRecord(candidate).id;
+
+/** A key unique across items and quantity types. */
+export const candidateKey = (candidate: HandoutCandidate) =>
+	candidate.kind === "individual" ? `item:${candidate.item.id}` : `type:${candidate.type.id}`;
+
+/** The item's identifier or the quantity type's name. */
+export const candidateName = (candidate: HandoutCandidate) =>
+	candidate.kind === "individual" ? candidate.item.identifier : candidate.type.name;
+
+export const candidatePhoto = (candidate: HandoutCandidate) => candidateRecord(candidate).photo;
+
+/** The accessories an item lists; a quantity type has none. */
+export const candidateAccessories = (candidate: HandoutCandidate) =>
+	candidate.kind === "individual" ? candidate.item.accessories : [];
+
+/** An item identifier is a code, never translated by the browser; a type name may be. */
+export const candidateTranslate = (candidate: HandoutCandidate | undefined) =>
+	candidate?.kind === "individual" ? ("no" as const) : undefined;
+
 export function candidateLabel(candidate: HandoutCandidate) {
 	return candidate.kind === "individual"
 		? `${candidate.item.identifier} · ${candidate.item.typeName}`
 		: candidate.type.name;
 }
 
-function defaultReturnRequired(candidate: HandoutCandidate) {
-	return candidate.kind === "individual"
-		? candidate.item.defaultReturnRequired
-		: candidate.type.defaultReturnRequired;
-}
+const defaultReturnRequired = (candidate: HandoutCandidate) =>
+	candidateRecord(candidate).defaultReturnRequired;
 
 /** The terms a line hands over with: its own, or the handout defaults resolved for its type. */
 export function resolvedLineTerms(
@@ -116,11 +138,9 @@ export function newHandoutLine(
 	const line: HandoutLineDraft = {
 		key,
 		kind: candidate.kind,
-		equipmentId: candidate.kind === "individual" ? candidate.item.id : candidate.type.id,
+		equipmentId: candidateId(candidate),
 		quantity: "1",
-		accessories: issueAccessoryDrafts(
-			candidate.kind === "individual" ? candidate.item.accessories : [],
-		),
+		accessories: issueAccessoryDrafts(candidateAccessories(candidate)),
 		useDefaults: true,
 		own: { condition: "good", returnRequired: true, explicitDeadline: "", notes: "" },
 	};
@@ -174,9 +194,7 @@ export function resolveHandoutLines(
 
 /** 0 an exact identifier or name, 1 a prefix, 2 anywhere in the label, else no match. */
 function matchRank(candidate: HandoutCandidate, needle: string) {
-	const name = (
-		candidate.kind === "individual" ? candidate.item.identifier : candidate.type.name
-	).toLowerCase();
+	const name = candidateName(candidate).toLowerCase();
 	const label = candidateLabel(candidate).toLowerCase();
 	if (name === needle) return 0;
 	if (name.startsWith(needle) || label.startsWith(needle)) return 1;

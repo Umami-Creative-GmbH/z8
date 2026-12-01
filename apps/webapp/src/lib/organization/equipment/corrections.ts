@@ -30,6 +30,7 @@ import {
 } from "./access";
 import type {
 	EquipmentChange,
+	EquipmentCondition,
 	EquipmentCorrectionValues,
 	EquipmentOutcome,
 	EquipmentRefusal,
@@ -64,7 +65,8 @@ const assignmentWhere = (organizationId: string, id: string) =>
 		eq(equipmentAssignment.organizationId, organizationId),
 		eq(equipmentAssignment.id, id),
 	);
-const earlier = (a: string, b: string) =>
+/** Whether calendar date `a` falls before `b`. */
+export const earlier = (a: string, b: string) =>
 	Temporal.PlainDate.compare(parsePlainDate(a), parsePlainDate(b)) < 0;
 function handoverValues(h: Handover) {
 	return {
@@ -87,7 +89,7 @@ export async function correctEquipment(
 		id: string;
 		quantity: number;
 		actualDate: string;
-		condition: "good" | "worn" | "damaged" | "unknown";
+		condition: EquipmentCondition;
 		notes?: string;
 	},
 ): Promise<EquipmentOutcome> {

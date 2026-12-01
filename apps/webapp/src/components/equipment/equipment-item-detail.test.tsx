@@ -19,12 +19,14 @@ import {
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
 	update: vi.fn(),
+	print: vi.fn(),
 	refresh: vi.fn(),
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
 	updateEquipmentItem: api.update,
+	printEquipmentHandout: api.print,
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({ refresh: api.refresh, replace: vi.fn(), push: vi.fn() }),
@@ -247,6 +249,36 @@ describe("Item page (#2103)", () => {
 				"https://z8.test",
 			).pathname,
 		).toBe(`/equipment/assignments/${earlier.id}`);
+	});
+
+	it("prints the handout of an earlier assignment from the item page", async () => {
+		const user = userEvent.setup();
+		const handoutId = "21680000-0000-4000-8000-000000000031";
+		api.print.mockResolvedValue({ success: false, code: "AuthorizationError" });
+		page(
+			{ inCustody: true },
+			{
+				availableItems: [],
+				assignments: [
+					held,
+					{ ...earlier, handoutId, handoutLanguage: "de" },
+					{
+						...earlier,
+						id: "15370000-0000-4000-8000-000000000032",
+						holderName: "No Handout",
+						handoutId: null,
+					},
+				],
+			},
+		);
+		const history = within(screen.getByRole("region", { name: "Earlier assignments" }));
+		expect(history.queryByRole("button", { name: "Print handout PDF for No Handout" })).toBeNull();
+
+		await user.click(history.getByRole("button", { name: "Print handout PDF for Robin Former" }));
+		const panel = within(await screen.findByRole("dialog", { name: "Print handout PDF" }));
+		expect(panel.getByRole("radio", { name: "Deutsch" }).getAttribute("aria-checked")).toBe("true");
+		await user.click(panel.getByRole("button", { name: "Create PDF" }));
+		expect(api.print).toHaveBeenCalledWith({ handoutId, language: "de" });
 	});
 
 	it("orders earlier assignments newest first by date, not by assignment ID", () => {

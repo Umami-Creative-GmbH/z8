@@ -48,7 +48,12 @@ import {
 } from "./equipment-accessory-checklist";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import {
+	candidateAccessories,
+	candidateKey,
 	candidateLabel,
+	candidateName,
+	candidatePhoto,
+	candidateTranslate,
 	type HandoutCandidate,
 	type HandoutDefaults,
 	type HandoutDraft,
@@ -242,7 +247,7 @@ export function EquipmentHandoutForm({
 		form.getFieldValue("lines").forEach((line, index) => {
 			const candidate = handoutCandidate(data, line);
 			if (candidate?.kind !== "individual") return;
-			const next = reconcileAccessories(line.accessories, candidate.item.accessories);
+			const next = reconcileAccessories(line.accessories, candidateAccessories(candidate));
 			if (next) form.setFieldValue(`lines[${index}].accessories`, next);
 		});
 	}, [data, form]);
@@ -656,11 +661,7 @@ function EquipmentSearch({
 				<ul className="divide-y rounded-md border">
 					{candidates.slice(0, MAX_RESULTS).map((candidate) => (
 						<SearchResult
-							key={
-								candidate.kind === "individual"
-									? `item:${candidate.item.id}`
-									: `type:${candidate.type.id}`
-							}
+							key={candidateKey(candidate)}
 							candidate={candidate}
 							disabled={disabled || full}
 							onAdd={onAdd}
@@ -737,7 +738,7 @@ function SearchResult({
 }) {
 	const { t } = useTranslate();
 	const name = candidateLabel(candidate);
-	const photo = candidate.kind === "individual" ? candidate.item.photo : candidate.type.photo;
+	const photo = candidatePhoto(candidate);
 	return (
 		<li>
 			<button
@@ -748,10 +749,7 @@ function SearchResult({
 				className="flex min-h-11 w-full min-w-0 items-center gap-3 px-3 py-2 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
 			>
 				<EquipmentPhotoThumbnail photo={photo} size="sm" />
-				<span
-					className="min-w-0 flex-1 truncate"
-					translate={candidate.kind === "individual" ? "no" : undefined}
-				>
+				<span className="min-w-0 flex-1 truncate" translate={candidateTranslate(candidate)}>
 					{name}
 				</span>
 				{candidate.kind === "quantity" ? (
@@ -852,12 +850,8 @@ function HandoutLineFields({
 	const name = candidate
 		? candidateLabel(candidate)
 		: t("settings.equipment.handout.unavailableLine", "Equipment no longer available");
-	const short = candidate?.kind === "individual" ? candidate.item.identifier : name;
-	const photo = candidate
-		? candidate.kind === "individual"
-			? candidate.item.photo
-			: candidate.type.photo
-		: null;
+	const short = candidate ? candidateName(candidate) : name;
+	const photo = candidate ? candidatePhoto(candidate) : null;
 	const message =
 		failure ??
 		(candidate ? undefined : actionErrorMessage(t, { refusal: "item_unavailable" }, LINE_REFUSALS));
@@ -875,10 +869,7 @@ function HandoutLineFields({
 			</legend>
 			<div className="flex min-w-0 items-center gap-3">
 				<EquipmentPhotoThumbnail photo={photo} size="md" />
-				<p
-					className="min-w-0 flex-1 text-sm font-medium"
-					translate={candidate?.kind === "individual" ? "no" : undefined}
-				>
+				<p className="min-w-0 flex-1 text-sm font-medium" translate={candidateTranslate(candidate)}>
 					{name}
 				</p>
 				<Button
@@ -1082,19 +1073,9 @@ function HandoutReview({ form, data }: { form: HandoutForm; data: EquipmentView 
 									.map((accessory) => `${accessory.quantity} × ${accessory.name}`);
 								return (
 									<li key={line.key} className="flex min-w-0 gap-3 p-3 text-sm">
-										<EquipmentPhotoThumbnail
-											photo={
-												candidate.kind === "individual"
-													? candidate.item.photo
-													: candidate.type.photo
-											}
-											size="sm"
-										/>
+										<EquipmentPhotoThumbnail photo={candidatePhoto(candidate)} size="sm" />
 										<div className="min-w-0 flex-1 space-y-0.5">
-											<p
-												className="font-medium"
-												translate={candidate.kind === "individual" ? "no" : undefined}
-											>
+											<p className="font-medium" translate={candidateTranslate(candidate)}>
 												{candidate.kind === "quantity" ? `${line.quantity} × ` : null}
 												{candidateLabel(candidate)}
 											</p>
