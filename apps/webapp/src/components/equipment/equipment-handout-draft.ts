@@ -176,8 +176,8 @@ export function resolveHandoutLines(
 function matchRank(candidate: HandoutCandidate, needle: string) {
 	const name = (
 		candidate.kind === "individual" ? candidate.item.identifier : candidate.type.name
-	).toLocaleLowerCase();
-	const label = candidateLabel(candidate).toLocaleLowerCase();
+	).toLowerCase();
+	const label = candidateLabel(candidate).toLowerCase();
 	if (name === needle) return 0;
 	if (name.startsWith(needle) || label.startsWith(needle)) return 1;
 	return label.includes(needle) ? 2 : undefined;
@@ -201,7 +201,7 @@ export function searchHandoutCandidates(
 	query: string,
 	lines: readonly HandoutLineDraft[],
 ) {
-	const needle = query.trim().toLocaleLowerCase();
+	const needle = query.trim().toLowerCase();
 	const taken = new Set(
 		lines.filter((line) => line.kind === "individual").map((line) => line.equipmentId),
 	);
@@ -229,9 +229,10 @@ export function reconcileAccessories(
 	drafts: readonly AccessoryDraft[],
 	list: readonly EquipmentAccessory[],
 ): AccessoryDraft[] | undefined {
-	const byName = new Map(drafts.map((draft) => [draft.key.toLocaleLowerCase(), draft]));
+	// Case folding as the server compares accessory names, never the browser's locale.
+	const byName = new Map(drafts.map((draft) => [draft.key.toLowerCase(), draft]));
 	const next = list.map((accessory): AccessoryDraft => {
-		const draft = byName.get(accessory.name.toLocaleLowerCase());
+		const draft = byName.get(accessory.name.toLowerCase());
 		if (!draft) return issueAccessoryDrafts([accessory])[0] as AccessoryDraft;
 		const count = Number(draft.quantity);
 		return {
