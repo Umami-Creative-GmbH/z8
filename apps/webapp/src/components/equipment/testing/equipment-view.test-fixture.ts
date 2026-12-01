@@ -145,6 +145,7 @@ export const issue: EquipmentHandoverView = {
 export const heldAssignment: EquipmentAssignmentView = {
 	accessories: [],
 	accessoryReceipts: [],
+	accessoryExceptions: [],
 	canReceiveAccessories: false,
 	lostQuantity: 0,
 	waivedQuantity: 0,

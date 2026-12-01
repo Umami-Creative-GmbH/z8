@@ -20,12 +20,13 @@ import {
 } from "@/components/ui/tanstack-form";
 import { Textarea } from "@/components/ui/textarea";
 import { parseInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
-import type {
-	EquipmentAssignmentView,
-	EquipmentCondition,
-	EquipmentCorrectionView,
-	EquipmentExceptionView,
-	EquipmentHandoverView,
+import {
+	EQUIPMENT_ACCESSORY_LIMITS,
+	type EquipmentAssignmentView,
+	type EquipmentCondition,
+	type EquipmentCorrectionView,
+	type EquipmentExceptionView,
+	type EquipmentHandoverView,
 } from "@/lib/organization/equipment/contracts";
 import { conditionLabel, type EquipmentTranslate } from "./equipment-copy";
 import {
@@ -191,6 +192,107 @@ function useInvalidFocus() {
 				?.focus(),
 	};
 }
+type Translate = ReturnType<typeof useTranslate>["t"];
+/** One accessory line's count in an issue or receipt correction (#2171). */
+interface CorrectionCountDraft {
+	id: string;
+	name: string;
+	/** The effective count now; unchanged lines are not sent. */
+	current: number;
+	maximum: number;
+	value: string;
+}
+/**
+ * The accessory counts a correction can amend: on the issue, each line's count handed
+ * out; on an item receipt, what came back with it. A recovery's accessories belong to
+ * their decisions and are not amended here.
+ */
+function correctionAccessoryDrafts(
+	assignment: EquipmentAssignmentView,
+	handover: EquipmentHandoverView,
+	kind: "issue" | "receipt",
+): CorrectionCountDraft[] {
+	if (kind === "receipt" && handover.exceptionId) return [];
+	return assignment.accessories.map((line) => {
+		const current =
+			kind === "issue"
+				? line.quantity
+				: assignment.accessoryReceipts
+						.filter(
+							(r) =>
+								r.handoverId === handover.id && r.accessoryId === line.id && r.exceptionId === null,
+						)
+						.reduce((sum, r) => sum + r.quantity, 0);
+		return {
+			id: line.id,
+			name: line.name,
+			current,
+			maximum:
+				kind === "issue" ? EQUIPMENT_ACCESSORY_LIMITS.quantity : current + line.receivableQuantity,
+			value: String(current),
+		};
+	});
+}
+function correctionCountsError(drafts: readonly CorrectionCountDraft[], t: Translate) {
+	const invalid = drafts.find(
+		(draft) => !/^\d+$/.test(draft.value.trim()) || Number(draft.value) > draft.maximum,
+	);
+	return invalid
+		? t(
+				"settings.equipment.accessories.correctionCountInvalid",
+				"Enter a whole number from 0 to {maximum} for {name}.",
+				{ maximum: invalid.maximum, name: invalid.name },
+			)
+		: undefined;
+}
+function CorrectionAccessoryCounts({
+	legend,
+	drafts,
+	onChange,
+	error,
+	t,
+}: {
+	legend: string;
+	drafts: CorrectionCountDraft[];
+	onChange: (drafts: CorrectionCountDraft[]) => void;
+	error?: string;
+	t: Translate;
+}) {
+	if (!drafts.length) return null;
+	return (
+		<fieldset className="min-w-0 space-y-2 rounded-md border p-3">
+			<legend className="px-1 text-sm font-medium">{legend}</legend>
+			<ul className="space-y-2">
+				{drafts.map((draft, index) => (
+					<li key={draft.id} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+						<span className="min-w-0 break-words text-sm">{draft.name}</span>
+						<Input
+							name={`accessories.${index}.value`}
+							inputMode="numeric"
+							autoComplete="off"
+							aria-label={t("settings.equipment.accessories.countOf", "Count of {name}", {
+								name: draft.name,
+							})}
+							aria-invalid={error ? true : undefined}
+							className="h-8 w-16 tabular-nums"
+							value={draft.value}
+							onChange={(e) =>
+								onChange(
+									drafts.map((d, at) => (at === index ? { ...d, value: e.target.value } : d)),
+								)
+							}
+						/>
+					</li>
+				))}
+			</ul>
+			{error ? (
+				<p role="alert" className="text-sm text-destructive">
+					{error}
+				</p>
+			) : null}
+		</fieldset>
+	);
+}
 export function HandoverCorrectionForm({
 	assignment,
 	handover,
@@ -215,10 +317,14 @@ export function HandoverCorrectionForm({
 			notes: handover.notes ?? "",
 			returnRequired: assignment.returnRequired,
 			explicitDeadline: assignment.explicitDeadline ?? "",
+			accessories: correctionAccessoryDrafts(assignment, handover, kind),
 			reason: "",
 		},
 		onSubmitInvalid,
 		onSubmit: async ({ value }) => {
+			const accessories = value.accessories
+				.filter((draft) => Number(draft.value) !== draft.current)
+				.map((draft) => ({ accessoryId: draft.id, quantity: Number(draft.value) }));
 			const evidence = {
 				assignmentId: assignment.id,
 				expectedRevision: assignment.revision,
@@ -226,6 +332,7 @@ export function HandoverCorrectionForm({
 				condition: value.condition,
 				notes: value.notes,
 				reason: value.reason.trim(),
+				...(accessories.length ? { accessories } : {}),
 			};
 			const payload =
 				kind === "issue"
@@ -335,6 +442,28 @@ export function HandoverCorrectionForm({
 			<form.Field name="notes">
 				{(field) => (
 					<NotesField field={field} pending={actions.pending} t={t} />
+				)}
+			</form.Field>
+			<form.Field
+				name="accessories"
+				validators={{ onSubmit: ({ value }) => correctionCountsError(value, t) }}
+			>
+				{(field) => (
+					<CorrectionAccessoryCounts
+						legend={
+							kind === "issue"
+								? t("settings.equipment.accessories.issueLegend", "Accessories handed out")
+								: t("settings.equipment.accessories.receivedLegend", "Accessories received")
+						}
+						drafts={field.state.value}
+						onChange={field.handleChange}
+						error={
+							typeof field.state.meta.errors[0] === "string"
+								? field.state.meta.errors[0]
+								: undefined
+						}
+						t={t}
+					/>
 				)}
 			</form.Field>
 			{kind === "issue" ? (
@@ -849,6 +978,13 @@ function CorrectionEvidence({
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
+	// Accessory counts amended by a correction are keyed `accessory:<name>` (#2171, #2173).
+	const label = (field: string) =>
+		field.startsWith("accessory:")
+			? t("settings.equipment.correction.accessoryCount", "{name} (accessory count)", {
+					name: field.slice("accessory:".length),
+				})
+			: (labels[field] ?? field);
 	const labels: Record<string, string> = {
 		quantity: t("settings.equipment.handover.quantity", "Quantity"),
 		actualDate: t(
@@ -967,7 +1103,7 @@ function CorrectionEvidence({
 						{Object.keys(correction.before).map((field) => (
 							<tr key={field} className="border-t">
 								<th scope="row" className="p-2 font-medium">
-									{labels[field] ?? field}
+									{label(field)}
 								</th>
 								<td className="p-2 whitespace-pre-wrap">
 									{value(field, correction.before[field])}

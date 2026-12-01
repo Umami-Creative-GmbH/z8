@@ -32,8 +32,11 @@ import {
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import {
+	prepareAccessoryClosure,
 	prepareAccessoryReceipt,
+	prepareAccessoryRecovery,
 	readAssignmentAccessories,
+	recordAccessoryClosure,
 	recordAccessoryReceipt,
 	recordIssuedAccessories,
 	resolveIssuedAccessories,
@@ -361,8 +364,9 @@ export async function applyEquipmentChange(
 							? await correctEquipment(tx, actor, change, today, now, timezone)
 							: change.kind === "close_return"
 								? await closeEquipmentReturn(tx, actor, change, now)
-								: change.kind === "receive_accessories"
-									? await receiveOwedAccessories(tx, actor, change, today, now)
+								: change.kind === "receive_accessories" ||
+										(change.kind === "receive_exception" && !change.exceptionId)
+									? await receiveOwedAccessories(tx, actor, change, today, now, timezone)
 									: change.kind === "transfer_equipment"
 										? await transferEquipment(tx, actor, change, target, today, now)
 										: await performHandover(tx, actor, change, target, today, now);
@@ -435,25 +439,40 @@ async function closeEquipmentReturn(
 		return { ok: false, reason: "self_exception" };
 	if (assignment.revision !== change.expectedRevision)
 		return { ok: false, reason: "stale_revision" };
-	const settled = applyClosure(
-		assignmentSettlement(assignment),
+	const settled =
+		change.quantity === undefined
+			? undefined
+			: applyClosure(assignmentSettlement(assignment), change.outcome, change.quantity);
+	if (settled && !settled.ok) return settled;
+	// Owed accessories close like the item, line by line (#2171, ADR 0016).
+	const accessories = await prepareAccessoryClosure(
+		tx,
+		actor.organizationId,
+		assignment,
 		change.outcome,
-		change.quantity,
+		change.accessories ?? [],
 	);
-	if (!settled.ok) return settled;
-	await tx.insert(equipmentException).values({
-		organizationId: actor.organizationId,
-		assignmentId: assignment.id,
+	if (!accessories.ok) return accessories;
+	if (change.quantity !== undefined)
+		await tx.insert(equipmentException).values({
+			organizationId: actor.organizationId,
+			assignmentId: assignment.id,
+			kind: change.outcome,
+			quantity: change.quantity,
+			reason: change.reason,
+			actorId: actor.userId,
+			recordedAt: dateFromInstant(now),
+		});
+	await recordAccessoryClosure(tx, actor.organizationId, assignment.id, accessories, {
 		kind: change.outcome,
-		quantity: change.quantity,
 		reason: change.reason,
 		actorId: actor.userId,
-		recordedAt: dateFromInstant(now),
+		recordedAt: now,
 	});
 	const revision = assignment.revision + 1;
 	await tx
 		.update(equipmentAssignment)
-		.set({ ...settlementColumns(settled.settlement), revision })
+		.set({ ...(settled ? settlementColumns(settled.settlement) : {}), revision })
 		.where(assignmentScope(actor.organizationId, assignment.id));
 	const outcome = { ok: true, id: assignment.id, revision } as const;
 	return outcome;
@@ -461,15 +480,17 @@ async function closeEquipmentReturn(
 
 /**
  * Owed accessories received on their own (#2170, ADR 0016), usually after the item came
- * back without them. Same rules as an item receipt: no self-receipt, current revision,
- * a date neither in the future nor before the issue, at most what each line can receive.
+ * back without them, or received against their loss or return waiver (#2171). Same rules
+ * as an item receipt: no self-receipt, current revision, a date neither in the future nor
+ * before the issue, at most what each line (or decision) can receive.
  */
 async function receiveOwedAccessories(
 	tx: EquipmentTransaction,
 	actor: EquipmentActor,
-	change: Extract<EquipmentChange, { kind: "receive_accessories" }>,
+	change: Extract<EquipmentChange, { kind: "receive_accessories" | "receive_exception" }>,
 	today: Temporal.PlainDate,
 	now: Temporal.Instant,
+	timezone: string,
 ): Promise<EquipmentOutcome> {
 	const [assignment] = await tx
 		.select()
@@ -508,12 +529,17 @@ async function receiveOwedAccessories(
 			Temporal.PlainDate.compare(actualDate, parsePlainDate(issue.actualDate)) < 0)
 	)
 		return { ok: false, reason: "conflicting_history" };
-	const accessories = await prepareAccessoryReceipt(
-		tx,
-		actor.organizationId,
-		assignment,
-		change.accessories,
-	);
+	const accessories =
+		change.kind === "receive_accessories"
+			? await prepareAccessoryReceipt(tx, actor.organizationId, assignment, change.accessories)
+			: await prepareAccessoryRecovery(
+					tx,
+					actor.organizationId,
+					assignment,
+					change.accessories ?? [],
+					actualDate,
+					timezone,
+				);
 	if (!accessories.ok) return accessories;
 	await recordAccessoryReceipt(tx, actor.organizationId, assignment.id, accessories, {
 		handoverId: null,
@@ -996,20 +1022,21 @@ async function performHandover(
 		const settlement = assignmentSettlement(assignment);
 		if (isFullyReceived(settlement))
 			return { ok: false, reason: "already_received" };
-		const quantity = change.kind === "receive_individual" ? 1 : change.quantity;
-		const [originalException] =
-			change.kind === "receive_exception"
-				? await tx
-						.select()
-						.from(equipmentException)
-						.where(
-							and(
-								eq(equipmentException.organizationId, actor.organizationId),
-								eq(equipmentException.assignmentId, assignment.id),
-								eq(equipmentException.id, change.exceptionId),
-							),
-						)
-				: [];
+		// Routing sends a receive_exception without an item decision to the accessory path.
+		const quantity = change.kind === "receive_individual" ? 1 : (change.quantity ?? 0);
+		const exceptionId = change.kind === "receive_exception" ? change.exceptionId : undefined;
+		const [originalException] = exceptionId
+			? await tx
+					.select()
+					.from(equipmentException)
+					.where(
+						and(
+							eq(equipmentException.organizationId, actor.organizationId),
+							eq(equipmentException.assignmentId, assignment.id),
+							eq(equipmentException.id, exceptionId),
+						),
+					)
+			: [];
 		const exception = originalException
 			? effectiveException(originalException)
 			: undefined;
@@ -1061,13 +1088,24 @@ async function performHandover(
 			: [];
 		if (assignment.itemId && !item?.inCustody)
 			return { ok: false, reason: "item_unavailable" };
-		// Accessories received with the item; any not named stay owed (ADR 0016).
-		const accessories = await prepareAccessoryReceipt(
-			tx,
-			actor.organizationId,
-			assignment,
-			change.kind === "receive_individual" ? (change.accessories ?? []) : [],
-		);
+		// Accessories received with the item; any not named stay owed (ADR 0016). A recovery
+		// of the item may bring accessories recovered against their own decisions (#2171).
+		const accessories =
+			change.kind === "receive_exception"
+				? await prepareAccessoryRecovery(
+						tx,
+						actor.organizationId,
+						assignment,
+						change.accessories ?? [],
+						parsePlainDate(change.actualDate),
+						(await organizationCalendar(tx, actor.organizationId)).timezone,
+					)
+				: await prepareAccessoryReceipt(
+						tx,
+						actor.organizationId,
+						assignment,
+						change.kind === "receive_individual" ? (change.accessories ?? []) : [],
+					);
 		if (!accessories.ok) return accessories;
 		const [receipt] = await tx
 			.insert(equipmentHandover)
@@ -1751,16 +1789,20 @@ export async function readEquipment(
 				}),
 				accessories: accessoryLines.map((line) => line.view),
 				accessoryReceipts: accessoryRecords.receipts.get(assignment.id) ?? [],
+				accessoryExceptions: (accessoryRecords.exceptions.get(assignment.id) ?? []).map(
+					(decision) => ({
+						...decision,
+						canReceive:
+							staffView && holder.userId !== actor.userId && decision.receivableQuantity > 0,
+					}),
+				),
 				canReceiveAccessories:
 					staffView &&
 					holder.userId !== actor.userId &&
 					accessoryLines.some((line) => line.view.receivableQuantity > 0),
-				// Closing covers the item or quantity, not accessories.
+				// Closing covers the item or quantity and owed accessories (#2171).
 				canCloseException:
-					staffView &&
-					access.canAdminister &&
-					outstandingReturn > 0 &&
-					holder.userId !== actor.userId,
+					staffView && access.canAdminister && outstanding && holder.userId !== actor.userId,
 				id: assignment.id,
 				itemId: item?.id ?? null,
 				trackingMode: type.trackingMode,

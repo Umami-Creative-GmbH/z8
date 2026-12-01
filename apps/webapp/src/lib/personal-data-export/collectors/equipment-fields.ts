@@ -282,6 +282,43 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 				),
 			},
 		},
+		accessory_exceptions: {
+			summary: t(
+				"personalDataExport.readme.fields.equipment.accessoryExceptions.summary",
+				"Reasoned decisions that closed accessories you still owed, such as a charger, as lost or return waived. They end the obligation without claiming the accessory came back; a later recovery is counted once. They are removed with their assignment.",
+			),
+			fields: {
+				...evidence,
+				accessory_id: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.accessoryId",
+					"The accessory line of the assignment that this decision closed.",
+				),
+				name: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.name",
+					"The accessory's name as it was handed out.",
+				),
+				kind: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.kind",
+					"Whether the accessory was closed as lost or its return was waived; neither means it was physically returned.",
+				),
+				quantity: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.quantity",
+					"How many of the accessory the decision closed.",
+				),
+				reason: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.reason",
+					"The mandatory reason recorded by the owner or admin who made the decision.",
+				),
+				received_quantity: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.receivedQuantity",
+					"How many were physically received against this decision since (recovery); never counted twice when computing what is still owed.",
+				),
+				decided_by: t(
+					"personalDataExport.readme.fields.equipment.accessoryExceptions.decidedBy",
+					"The display name of the owner or admin who made the decision, when their organization identity remains available.",
+				),
+			},
+		},
 		case_holds: {
 			summary: t(
 				"personalDataExport.readme.fields.equipment.holds.summary",

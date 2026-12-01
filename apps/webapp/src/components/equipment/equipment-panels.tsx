@@ -482,7 +482,8 @@ function ExceptionReceiptPanelForm({
 	exceptionId: string;
 	actions: PanelActions;
 }) {
-	const exception = assignment.exceptions.find(
+	// The decision on the item or quantity, or on an accessory line (#2171).
+	const exception = [...assignment.exceptions, ...assignment.accessoryExceptions].find(
 		(candidate) => candidate.id === exceptionId && candidate.canReceive,
 	);
 	return exception ? (

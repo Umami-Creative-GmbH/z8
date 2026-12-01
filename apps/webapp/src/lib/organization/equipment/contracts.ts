@@ -238,19 +238,40 @@ const issuedAccessoriesSchema = z
 		(lines) => new Set(lines.map((line) => line.name.toLowerCase())).size === lines.length,
 		"Accessory names must be unique.",
 	);
+/** Per accessory line of an assignment, a count of at least `min`; each line named once. */
+const accessoryCountSchema = (min: 0 | 1) =>
+	z
+		.array(
+			z.strictObject({
+				accessoryId: z.uuid(),
+				quantity: z.number().int().min(min).max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
+			}),
+		)
+		.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
+		.refine(
+			(lines) => new Set(lines.map((line) => line.accessoryId)).size === lines.length,
+			"Each accessory line can be named once.",
+		);
 /** Accessory lines of an assignment physically received back, each at most its receivable quantity. */
-const receivedAccessoriesSchema = z
+const receivedAccessoriesSchema = accessoryCountSchema(1);
+/** Accessory lines and how many of each to close as lost or return waived (#2171). */
+const accessoryCountsSchema = accessoryCountSchema(1);
+/** Accessories received against their loss or return waiver (#2171), one count per decision. */
+const recoveredAccessoriesSchema = z
 	.array(
 		z.strictObject({
-			accessoryId: z.uuid(),
+			exceptionId: z.uuid(),
 			quantity: z.number().int().positive().max(EQUIPMENT_ACCESSORY_LIMITS.quantity),
 		}),
 	)
+	.min(1)
 	.max(EQUIPMENT_ACCESSORY_LIMITS.lines)
 	.refine(
-		(lines) => new Set(lines.map((line) => line.accessoryId)).size === lines.length,
-		"Each accessory can be received once per receipt.",
+		(lines) => new Set(lines.map((line) => line.exceptionId)).size === lines.length,
+		"Each accessory decision can be named once.",
 	);
+/** A correction's amended accessory counts (#2171): zero is a valid correction. */
+const amendedAccessoriesSchema = accessoryCountSchema(0);
 export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("propose_custody_receipt"),
@@ -306,6 +327,8 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		returnRequired: z.boolean(),
 		explicitDeadline: calendarDate.nullable(),
 		employmentPeriodId: z.uuid().nullable(),
+		/** Amended counts handed out per accessory line (#2171); lines not named keep theirs. */
+		accessories: amendedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("correct_receipt"),
@@ -316,6 +339,8 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		reason: z.string().trim().min(1).max(4000),
 		quantity: z.number().int().nonnegative().max(2147483647),
 		...transferEvidence,
+		/** Amended counts received with this item receipt per accessory line (#2171). */
+		accessories: amendedAccessoriesSchema.optional(),
 	}),
 	z.strictObject({
 		kind: z.literal("correct_exception"),
@@ -347,22 +372,44 @@ export const equipmentChangeSchema = z.discriminatedUnion("kind", [
 		identifier: z.string().trim().min(1).max(100),
 		serialNumber: z.string().trim().max(200).optional(),
 	}),
-	z.strictObject({
-		kind: z.literal("receive_exception"),
-		...handoverFields,
-		assignmentId: z.uuid(),
-		exceptionId: z.uuid(),
-		quantity: equipmentQuantitySchema,
-	}),
-	z.strictObject({
-		kind: z.literal("close_return"),
-		...request,
-		...revision,
-		assignmentId: z.uuid(),
-		outcome: z.enum(["lost", "waived"]),
-		quantity: equipmentQuantitySchema,
-		reason: z.string().trim().min(1).max(4000),
-	}),
+	/**
+	 * Physical receipt against a loss or return waiver: of the item or quantity
+	 * (`exceptionId` with `quantity`), of accessories against their own decisions
+	 * (#2171), or both at once.
+	 */
+	z
+		.strictObject({
+			kind: z.literal("receive_exception"),
+			...handoverFields,
+			assignmentId: z.uuid(),
+			exceptionId: z.uuid().optional(),
+			quantity: equipmentQuantitySchema.optional(),
+			accessories: recoveredAccessoriesSchema.optional(),
+		})
+		.refine(
+			(change) =>
+				(change.exceptionId === undefined) === (change.quantity === undefined) &&
+				(change.exceptionId !== undefined || change.accessories !== undefined),
+			{ message: "Name an item decision with its quantity, accessory decisions, or both." },
+		),
+	/**
+	 * Closes the item or quantity, owed accessory lines (#2171), or both, as lost or
+	 * return waived. At least one of `quantity` and `accessories` is named.
+	 */
+	z
+		.strictObject({
+			kind: z.literal("close_return"),
+			...request,
+			...revision,
+			assignmentId: z.uuid(),
+			outcome: z.enum(["lost", "waived"]),
+			quantity: equipmentQuantitySchema.optional(),
+			accessories: accessoryCountsSchema.min(1).optional(),
+			reason: z.string().trim().min(1).max(4000),
+		})
+		.refine((change) => change.quantity !== undefined || change.accessories !== undefined, {
+			message: "Name a quantity or accessories to close.",
+		}),
 	z.strictObject({
 		kind: z.literal("transfer_equipment"),
 		...request,
@@ -514,8 +561,10 @@ export interface EquipmentExceptionView {
 export interface EquipmentAssignmentAccessoryView {
 	id: string;
 	name: string;
-	/** How many were handed over. */
+	/** How many were handed over, as originally recorded. */
 	issuedQuantity: number;
+	/** How many the settlement accounts for: `issuedQuantity` unless an issue correction amended it (#2171). */
+	quantity: number;
 	/** Physically received back, recoveries included. */
 	receivedQuantity: number;
 	lostQuantity: number;
@@ -525,14 +574,33 @@ export interface EquipmentAssignmentAccessoryView {
 	/** The most a receipt may take now. */
 	receivableQuantity: number;
 }
+/** An owed accessory closed as lost or return waived (#2171), and what was recovered since. */
+export interface EquipmentAccessoryExceptionView {
+	id: string;
+	accessoryId: string;
+	name: string;
+	kind: "lost" | "waived";
+	quantity: number;
+	receivedQuantity: number;
+	/** What can still be physically received against this decision. */
+	receivableQuantity: number;
+	reason: string;
+	actorId: string | null;
+	actorName: string | null;
+	recordedAt: string;
+	canReceive: boolean;
+}
 /** Accessories received back, with their item or later on their own. */
 export interface EquipmentAccessoryReceiptView {
 	id: string;
 	accessoryId: string;
 	name: string;
+	/** As received, or as a receipt correction amended it; the correction keeps the previous count (#2171). */
 	quantity: number;
 	/** The item receipt they came back with, else null. */
 	handoverId: string | null;
+	/** The accessory loss or return waiver they were recovered against (#2171), else null. */
+	exceptionId: string | null;
 	actualDate: string;
 	condition: EquipmentCondition;
 	notes: string | null;
@@ -544,6 +612,8 @@ export interface EquipmentAssignmentView extends DisplayPhoto {
 	/** Accessories handed out with the item, in list order; always empty for quantity equipment. */
 	accessories: EquipmentAssignmentAccessoryView[];
 	accessoryReceipts: EquipmentAccessoryReceiptView[];
+	/** Owed accessories closed as lost or return waived (#2171), oldest first. */
+	accessoryExceptions: EquipmentAccessoryExceptionView[];
 	/** Staff may receive owed accessories on their own: the item is back and something is still receivable. */
 	canReceiveAccessories: boolean;
 	retention?: EquipmentRetentionView;

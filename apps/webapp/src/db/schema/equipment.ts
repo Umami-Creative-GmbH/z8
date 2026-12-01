@@ -580,6 +580,58 @@ export const equipmentAssignmentAccessory = pgTable(
 );
 
 /**
+ * An owed accessory closed as lost or return waived by an owner or admin (#2171, ADR 0016).
+ * Kept apart from `equipmentException` so the item's settlement never counts accessories.
+ * Recoveries are accessory receipts that name it. Personal history, deleted with the assignment.
+ */
+export const equipmentAccessoryException = pgTable(
+	"equipment_accessory_exception",
+	{
+		id: uuid("id").primaryKey().defaultRandom(),
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		assignmentId: uuid("assignment_id").notNull(),
+		accessoryId: uuid("accessory_id").notNull(),
+		kind: text("kind", { enum: ["lost", "waived"] }).notNull(),
+		quantity: integer("quantity").notNull(),
+		/** Physically received against this decision since. */
+		receivedQuantity: integer("received_quantity").notNull().default(0),
+		reason: text("reason").notNull(),
+		actorId: text("actor_id").references(() => user.id, {
+			onDelete: "set null",
+		}),
+		recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+	},
+	(t) => [
+		unique("equipment_accessory_exception_id_org_accessory_unique").on(
+			t.id,
+			t.organizationId,
+			t.accessoryId,
+		),
+		foreignKey({
+			name: "equipment_accessory_exception_accessory_fk",
+			columns: [t.accessoryId, t.organizationId, t.assignmentId],
+			foreignColumns: [
+				equipmentAssignmentAccessory.id,
+				equipmentAssignmentAccessory.organizationId,
+				equipmentAssignmentAccessory.assignmentId,
+			],
+		}).onDelete("cascade"),
+		index("equipment_accessory_exception_assignment_idx").on(t.organizationId, t.assignmentId),
+		check("equipment_accessory_exception_kind_check", sql`${t.kind} in ('lost', 'waived')`),
+		check(
+			"equipment_accessory_exception_quantity_check",
+			sql`${t.quantity} > 0 and ${t.receivedQuantity} >= 0 and ${t.receivedQuantity} <= ${t.quantity}`,
+		),
+		check(
+			"equipment_accessory_exception_reason_check",
+			sql`length(btrim(${t.reason})) between 1 and 4000`,
+		),
+	],
+);
+
+/**
  * Accessories physically received back (#2170): with the item, linked to its receipt
  * handover and sharing its date and condition, or later on their own. Personal history.
  */
@@ -594,6 +646,9 @@ export const equipmentAccessoryReceipt = pgTable(
 		accessoryId: uuid("accessory_id").notNull(),
 		/** The item receipt these came back with, else null for a later accessory receipt. */
 		handoverId: uuid("handover_id"),
+		/** The loss or return waiver this was recovered against (#2171), else null. */
+		exceptionId: uuid("exception_id"),
+		/** Receipt corrections rewrite it in place; the correction keeps the previous count (#2171). */
 		quantity: integer("quantity").notNull(),
 		actualDate: date("actual_date").notNull(),
 		condition: text("condition", {
@@ -630,6 +685,15 @@ export const equipmentAccessoryReceipt = pgTable(
 			],
 		}).onDelete("cascade"),
 		index("equipment_accessory_receipt_assignment_idx").on(t.organizationId, t.assignmentId),
+		foreignKey({
+			name: "equipment_accessory_receipt_exception_fk",
+			columns: [t.exceptionId, t.organizationId, t.accessoryId],
+			foreignColumns: [
+				equipmentAccessoryException.id,
+				equipmentAccessoryException.organizationId,
+				equipmentAccessoryException.accessoryId,
+			],
+		}).onDelete("cascade"),
 		check("equipment_accessory_receipt_quantity_positive", sql`${t.quantity} > 0`),
 		check(
 			"equipment_accessory_receipt_condition_check",

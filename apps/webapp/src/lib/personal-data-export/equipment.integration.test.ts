@@ -984,3 +984,118 @@ it("exports the handout that issued each retained assignment, and no one else's 
 	]);
 	expect(own.files["equipment.json"]).not.toContain("HANDOUT-BOB");
 });
+
+it("exports accessory losses and waivers with their reason, decider and recovery (#2171)", async () => {
+	harness.userId = "t1548-owner";
+	const equipmentActions = await import("@/lib/organization/equipment/actions");
+	const run = async (
+		action: (input: Record<string, unknown>) => Promise<unknown>,
+		input: Record<string, unknown>,
+	) => {
+		const r = (await action({ requestId: crypto.randomUUID(), ...input })) as {
+			success: boolean;
+			data: { ok: boolean; id: string };
+		};
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	const setup = (input: Record<string, unknown>) =>
+		run(equipmentActions.changeEquipmentSetup, input);
+	const change = (input: Record<string, unknown>) => run(equipmentActions.changeEquipment, input);
+	const read = async (assignmentId: string) => {
+		const r = await equipmentActions.getEquipmentAssignment(assignmentId);
+		if (!r.success) throw new Error(JSON.stringify(r));
+		return r.data.assignments[0];
+	};
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Console",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Controller", quantity: 2 },
+			{ name: "Charger", quantity: 1 },
+		],
+	});
+	const item = await setup({ kind: "register_item", typeId: type.id, identifier: "CON-ADA" });
+	const issued = await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		employeeId: id(1),
+		expectedRevision: 1,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+		accessories: [
+			{ name: "Controller", quantity: 2 },
+			{ name: "Charger", quantity: 1 },
+		],
+	});
+	let view = await read(issued.id);
+	const [controller, charger] = view.accessories.map((line: { id: string }) => line.id);
+	await change({
+		kind: "close_return",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Charger lost on a trip",
+		accessories: [{ accessoryId: charger, quantity: 1 }],
+	});
+	view = await read(issued.id);
+	await change({
+		kind: "close_return",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		outcome: "waived",
+		reason: "Spare controller",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	view = await read(issued.id);
+	const loss = view.accessoryExceptions.find((e: { kind: string }) => e.kind === "lost");
+	await change({
+		kind: "receive_exception",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-05",
+		condition: "good",
+		accessories: [{ exceptionId: loss.id, quantity: 1 }],
+	});
+	harness.userId = "t1548-ada";
+
+	const own = await build("employee");
+
+	const decisions = own.equipment.accessory_exceptions.filter(
+		(row: { assignment_id: string }) => row.assignment_id === issued.id,
+	);
+	expect(decisions).toEqual(
+		expect.arrayContaining([
+			{
+				id: loss.id,
+				assignment_id: issued.id,
+				accessory_id: charger,
+				name: "Charger",
+				kind: "lost",
+				quantity: 1,
+				reason: "Charger lost on a trip",
+				received_quantity: 1,
+				decided_by: "Recorder owner",
+				recorded_at: expect.any(String),
+			},
+			expect.objectContaining({
+				accessory_id: controller,
+				name: "Controller",
+				kind: "waived",
+				reason: "Spare controller",
+				received_quantity: 0,
+			}),
+		]),
+	);
+	expect(decisions).toHaveLength(2);
+	expect(own.files["equipment.json"]).not.toContain("Bob secret equipment");
+});

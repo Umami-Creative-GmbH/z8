@@ -46,7 +46,8 @@ export function receiptAccessoryDrafts(
 		checked: false,
 		quantity: String(line.receivableQuantity),
 		counts: {
-			issued: line.issuedQuantity,
+			// As corrected (#2171): what the settlement accounts for.
+			issued: line.quantity,
 			received: line.receivedQuantity,
 			outstanding: line.outstandingQuantity,
 		},

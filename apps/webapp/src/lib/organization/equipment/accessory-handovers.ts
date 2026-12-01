@@ -1,11 +1,16 @@
 import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
-import type { Temporal } from "temporal-polyfill";
+import { Temporal } from "temporal-polyfill";
 import { user } from "@/db/auth-schema";
-import { equipmentAccessoryReceipt, equipmentAssignmentAccessory } from "@/db/schema/equipment";
-import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
+import {
+	equipmentAccessoryException,
+	equipmentAccessoryReceipt,
+	equipmentAssignmentAccessory,
+} from "@/db/schema/equipment";
+import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type {
 	EquipmentAccessory,
+	EquipmentAccessoryExceptionView,
 	EquipmentAccessoryReceiptView,
 	EquipmentAssignmentAccessoryView,
 	EquipmentCondition,
@@ -13,10 +18,14 @@ import type {
 import {
 	accessorySettlement,
 	accessorySettlementColumns,
+	applyClosure,
 	applyReceipt,
+	exceptionRecovery,
 	outstandingQuantity,
 	type ReturnSettlement,
 	receivableQuantity,
+	recoverableQuantity,
+	settle,
 } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
 
@@ -70,8 +79,82 @@ export async function recordIssuedAccessories(
 type AccessoryRow = typeof equipmentAssignmentAccessory.$inferSelect;
 
 export type PreparedAccessoryReceipt =
-	| { ok: true; settled: { line: AccessoryRow; quantity: number; settlement: ReturnSettlement }[] }
-	| { ok: false; reason: "not_found" | "excess_quantity" };
+	| {
+			ok: true;
+			settled: {
+				line: AccessoryRow;
+				quantity: number;
+				settlement: ReturnSettlement;
+				/** The loss or return waiver received against (#2171), and its recovery after. */
+				recovery?: { exceptionId: string; recovered: number };
+			}[];
+	  }
+	| { ok: false; reason: "not_found" | "excess_quantity" | "conflicting_history" };
+
+/**
+ * Settles accessories received against their loss or return waiver (#2171) without
+ * writing anything. A recovery counts once: it is a physical receipt that also lifts
+ * the decision, so the outstanding return does not drop a second time. It cannot
+ * predate the decision's organization day.
+ */
+export async function prepareAccessoryRecovery(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignment: { id: string; returnRequired: boolean },
+	requested: readonly { exceptionId: string; quantity: number }[],
+	actualDate: Temporal.PlainDate,
+	timezone: string,
+): Promise<PreparedAccessoryReceipt> {
+	if (!requested.length) return { ok: true, settled: [] };
+	const decisions = await tx
+		.select()
+		.from(equipmentAccessoryException)
+		.where(
+			and(
+				eq(equipmentAccessoryException.organizationId, organizationId),
+				eq(equipmentAccessoryException.assignmentId, assignment.id),
+				inArray(
+					equipmentAccessoryException.id,
+					requested.map((line) => line.exceptionId),
+				),
+			),
+		);
+	const byId = new Map(decisions.map((decision) => [decision.id, decision]));
+	const rows = await accessoryLines(
+		tx,
+		organizationId,
+		assignment.id,
+		decisions.map((decision) => decision.accessoryId),
+	);
+	const lines = new Map(rows.map((row) => [row.id, row]));
+	// Two decisions on one line settle in turn.
+	const current = new Map<string, ReturnSettlement>();
+	const settled: Extract<PreparedAccessoryReceipt, { ok: true }>["settled"] = [];
+	for (const { exceptionId, quantity } of requested) {
+		const decision = byId.get(exceptionId);
+		const line = decision && lines.get(decision.accessoryId);
+		if (!decision || !line) return { ok: false, reason: "not_found" };
+		const decidedOn = instantFromDate(decision.recordedAt)
+			.toZonedDateTimeISO(timezone)
+			.toPlainDate();
+		if (Temporal.PlainDate.compare(actualDate, decidedOn) < 0)
+			return { ok: false, reason: "conflicting_history" };
+		const outcome = applyReceipt(
+			current.get(line.id) ?? accessorySettlement(line, assignment),
+			quantity,
+			exceptionRecovery(decision),
+		);
+		if (!outcome.ok || !outcome.recovery) return { ok: false, reason: "excess_quantity" };
+		current.set(line.id, outcome.settlement);
+		settled.push({
+			line,
+			quantity,
+			settlement: outcome.settlement,
+			recovery: { exceptionId, recovered: outcome.recovery.recovered },
+		});
+	}
+	return { ok: true, settled };
+}
 
 /**
  * Settles accessories physically received against the assignment's lines without
@@ -125,25 +208,341 @@ export async function recordAccessoryReceipt(
 		recordedAt: Temporal.Instant;
 	},
 ) {
-	for (const { line, quantity, settlement } of prepared.settled) {
+	for (const { line, quantity, settlement, recovery } of prepared.settled) {
 		await tx.insert(equipmentAccessoryReceipt).values({
 			organizationId,
 			assignmentId,
 			accessoryId: line.id,
+			exceptionId: recovery?.exceptionId ?? null,
 			quantity,
 			...evidence,
 			recordedAt: dateFromInstant(evidence.recordedAt),
 		});
+		await writeLineSettlement(tx, organizationId, line.id, settlement);
+		if (recovery)
+			await tx
+				.update(equipmentAccessoryException)
+				.set({ receivedQuantity: recovery.recovered })
+				.where(
+					and(
+						eq(equipmentAccessoryException.organizationId, organizationId),
+						eq(equipmentAccessoryException.id, recovery.exceptionId),
+					),
+				);
+	}
+}
+
+export type PreparedAccessoryClosure =
+	| { ok: true; settled: { line: AccessoryRow; quantity: number; settlement: ReturnSettlement }[] }
+	| { ok: false; reason: "not_found" | "excess_quantity" | "return_not_required" };
+
+/**
+ * Closes owed accessories as lost or return waived (#2171) without writing anything:
+ * each count at most what the line still owes.
+ */
+export async function prepareAccessoryClosure(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignment: { id: string; returnRequired: boolean },
+	outcome: "lost" | "waived",
+	requested: readonly { accessoryId: string; quantity: number }[],
+): Promise<PreparedAccessoryClosure> {
+	const rows = await accessoryLines(
+		tx,
+		organizationId,
+		assignment.id,
+		requested.map((line) => line.accessoryId),
+	);
+	const byId = new Map(rows.map((row) => [row.id, row]));
+	const settled: Extract<PreparedAccessoryClosure, { ok: true }>["settled"] = [];
+	for (const { accessoryId, quantity } of requested) {
+		const line = byId.get(accessoryId);
+		if (!line) return { ok: false, reason: "not_found" };
+		const closed = applyClosure(accessorySettlement(line, assignment), outcome, quantity);
+		if (!closed.ok) return closed;
+		settled.push({ line, quantity, settlement: closed.settlement });
+	}
+	return { ok: true, settled };
+}
+
+/** Writes a prepared accessory closure: one decision per line and the line's new counters. */
+export async function recordAccessoryClosure(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignmentId: string,
+	prepared: Extract<PreparedAccessoryClosure, { ok: true }>,
+	decision: {
+		kind: "lost" | "waived";
+		reason: string;
+		actorId: string;
+		recordedAt: Temporal.Instant;
+	},
+) {
+	for (const { line, quantity, settlement } of prepared.settled) {
+		await tx.insert(equipmentAccessoryException).values({
+			organizationId,
+			assignmentId,
+			accessoryId: line.id,
+			quantity,
+			...decision,
+			recordedAt: dateFromInstant(decision.recordedAt),
+		});
+		await writeLineSettlement(tx, organizationId, line.id, settlement);
+	}
+}
+
+type AccessoryCounts = readonly { accessoryId: string; quantity: number }[];
+
+/** A correction snapshot field for an accessory line's count, shared with transfer corrections (#2173). */
+export const accessoryCorrectionField = (name: string) => `accessory:${name}`;
+
+export type PreparedAccessoryAmendment =
+	| {
+			ok: true;
+			/** Whether an issue correction lowers what the holder owes. */
+			lowered: boolean;
+			/** Changed counts only, keyed `accessory:<name>`, for the correction's snapshots. */
+			before: Record<string, number>;
+			after: Record<string, number>;
+			write: (actorId: string, recordedAt: Temporal.Instant) => Promise<void>;
+	  }
+	| {
+			ok: false;
+			reason: "not_found" | "excess_quantity" | "recovery_conflict" | "conflicting_history";
+	  };
+
+/**
+ * An issue or receipt correction's accessory counts (#2171), replayed through the shared
+ * settlement invariant for every line of the assignment. The immutable `issued_quantity`
+ * stays as handed out: an issue correction amends the line's settlement `quantity`. A
+ * receipt correction rewrites the accessory receipt rows of that item receipt in place
+ * (inserting a row for a line it adds, deleting one it brings to zero), and they follow
+ * the receipt's corrected date and condition. The correction record keeps every previous
+ * count in its before/after snapshots. Nothing is written until `write`, so a refusal
+ * leaves no trace.
+ */
+export async function prepareAccessoryAmendment(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignment: { id: string; returnRequired: boolean },
+	amendment: {
+		/** The effective issue date the corrected record will have. */
+		issueDate: string | null;
+		issued?: AccessoryCounts;
+		receipt?: {
+			/** The item receipt with its corrected values. */
+			handover: {
+				id: string;
+				exceptionId: string | null;
+				actualDate: string | null;
+				condition: EquipmentCondition;
+			};
+			lines: AccessoryCounts;
+		};
+	},
+): Promise<PreparedAccessoryAmendment> {
+	const rows = await tx
+		.select()
+		.from(equipmentAssignmentAccessory)
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				eq(equipmentAssignmentAccessory.assignmentId, assignment.id),
+			),
+		);
+	const named = [...(amendment.issued ?? []), ...(amendment.receipt?.lines ?? [])];
+	if (!rows.length && !named.length) return noAmendment;
+	const lines = new Map(rows.map((row) => [row.id, { ...row }]));
+	if (named.some((line) => !lines.has(line.accessoryId))) return { ok: false, reason: "not_found" };
+	const receipts = (
 		await tx
-			.update(equipmentAssignmentAccessory)
-			.set(accessorySettlementColumns(settlement))
+			.select()
+			.from(equipmentAccessoryReceipt)
 			.where(
 				and(
-					eq(equipmentAssignmentAccessory.organizationId, organizationId),
-					eq(equipmentAssignmentAccessory.id, line.id),
+					eq(equipmentAccessoryReceipt.organizationId, organizationId),
+					eq(equipmentAccessoryReceipt.assignmentId, assignment.id),
 				),
-			);
+			)
+	).map((row) => ({ ...row, changed: false }));
+	const decisions = await tx
+		.select()
+		.from(equipmentAccessoryException)
+		.where(
+			and(
+				eq(equipmentAccessoryException.organizationId, organizationId),
+				eq(equipmentAccessoryException.assignmentId, assignment.id),
+			),
+		);
+	const before: Record<string, number> = {};
+	const after: Record<string, number> = {};
+	const field = (accessoryId: string) => accessoryCorrectionField(lines.get(accessoryId)?.name ?? "");
+	let lowered = false;
+	for (const { accessoryId, quantity } of amendment.issued ?? []) {
+		const line = lines.get(accessoryId);
+		if (!line || line.quantity === quantity) continue;
+		before[field(accessoryId)] = line.quantity;
+		after[field(accessoryId)] = quantity;
+		lowered ||= quantity < line.quantity;
+		line.quantity = quantity;
 	}
+	const added: { accessoryId: string; quantity: number }[] = [];
+	const receipt = amendment.receipt;
+	const receivedOn = receipt?.handover.actualDate ?? null;
+	if (receipt) {
+		if (receipt.lines.length && receipt.handover.exceptionId)
+			// A recovery's accessories belong to their decisions, not to this receipt's counts.
+			return { ok: false, reason: "recovery_conflict" };
+		if (!receivedOn) return { ok: false, reason: "conflicting_history" };
+		for (const { accessoryId, quantity } of receipt.lines) {
+			const row = receipts.find(
+				(r) =>
+					r.handoverId === receipt.handover.id &&
+					r.accessoryId === accessoryId &&
+					r.exceptionId === null,
+			);
+			const current = row?.quantity ?? 0;
+			if (current === quantity) continue;
+			before[field(accessoryId)] = current;
+			after[field(accessoryId)] = quantity;
+			if (row) Object.assign(row, { quantity, changed: true });
+			else added.push({ accessoryId, quantity });
+		}
+		// Accessories that came back with the item share its receipt's date and condition.
+		for (const row of receipts)
+			if (
+				row.handoverId === receipt.handover.id &&
+				(row.actualDate !== receivedOn || row.condition !== receipt.handover.condition)
+			)
+				Object.assign(row, {
+					actualDate: receivedOn,
+					condition: receipt.handover.condition,
+					changed: true,
+				});
+	}
+	// Accessories received on their own cannot predate the corrected issue.
+	const { issueDate } = amendment;
+	if (
+		issueDate &&
+		receipts.some(
+			(r) =>
+				r.handoverId === null &&
+				Temporal.PlainDate.compare(parsePlainDate(r.actualDate), parsePlainDate(issueDate)) < 0,
+		)
+	)
+		return { ok: false, reason: "conflicting_history" };
+	const replayed: { id: string; quantity: number; settlement: ReturnSettlement }[] = [];
+	const recovered = new Map<string, number>();
+	for (const line of lines.values()) {
+		const outcome = settle(
+			{ quantity: line.quantity, returnRequired: assignment.returnRequired },
+			[...receipts, ...added.map((r) => ({ ...r, exceptionId: null }))].filter(
+				(r) => r.accessoryId === line.id,
+			),
+			decisions.filter((d) => d.accessoryId === line.id),
+		);
+		if (!outcome.ok) return outcome;
+		replayed.push({ id: line.id, quantity: line.quantity, settlement: outcome.settlement });
+		for (const [id, count] of outcome.recoveredByException) recovered.set(id, count);
+	}
+	return {
+		ok: true,
+		lowered,
+		before,
+		after,
+		write: async (actorId, recordedAt) => {
+			for (const { id, quantity, settlement } of replayed)
+				await tx
+					.update(equipmentAssignmentAccessory)
+					.set({ quantity, ...accessorySettlementColumns(settlement) })
+					.where(
+						and(
+							eq(equipmentAssignmentAccessory.organizationId, organizationId),
+							eq(equipmentAssignmentAccessory.id, id),
+						),
+					);
+			for (const row of receipts.filter((r) => r.changed)) {
+				const where = and(
+					eq(equipmentAccessoryReceipt.organizationId, organizationId),
+					eq(equipmentAccessoryReceipt.id, row.id),
+				);
+				if (row.quantity === 0) await tx.delete(equipmentAccessoryReceipt).where(where);
+				else
+					await tx
+						.update(equipmentAccessoryReceipt)
+						.set({ quantity: row.quantity, actualDate: row.actualDate, condition: row.condition })
+						.where(where);
+			}
+			const inserted = added.filter((r) => r.quantity > 0);
+			if (receipt && receivedOn && inserted.length)
+				await tx.insert(equipmentAccessoryReceipt).values(
+					inserted.map((r) => ({
+						organizationId,
+						assignmentId: assignment.id,
+						accessoryId: r.accessoryId,
+						handoverId: receipt.handover.id,
+						quantity: r.quantity,
+						actualDate: receivedOn,
+						condition: receipt.handover.condition,
+						notes: null,
+						actorId,
+						recordedAt: dateFromInstant(recordedAt),
+					})),
+				);
+			for (const decision of decisions)
+				await tx
+					.update(equipmentAccessoryException)
+					.set({ receivedQuantity: recovered.get(decision.id) ?? 0 })
+					.where(
+						and(
+							eq(equipmentAccessoryException.organizationId, organizationId),
+							eq(equipmentAccessoryException.id, decision.id),
+						),
+					);
+		},
+	};
+}
+const noAmendment: PreparedAccessoryAmendment = {
+	ok: true,
+	lowered: false,
+	before: {},
+	after: {},
+	write: async () => {},
+};
+
+function accessoryLines(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignmentId: string,
+	accessoryIds: readonly string[],
+) {
+	return tx
+		.select()
+		.from(equipmentAssignmentAccessory)
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				eq(equipmentAssignmentAccessory.assignmentId, assignmentId),
+				inArray(equipmentAssignmentAccessory.id, [...accessoryIds]),
+			),
+		);
+}
+
+function writeLineSettlement(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	accessoryId: string,
+	settlement: ReturnSettlement,
+) {
+	return tx
+		.update(equipmentAssignmentAccessory)
+		.set(accessorySettlementColumns(settlement))
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				eq(equipmentAssignmentAccessory.id, accessoryId),
+			),
+		);
 }
 
 /** Each assignment's accessory lines with their settlement, and the accessories received back. */
@@ -157,7 +556,8 @@ export async function readAssignmentAccessories(
 		{ view: EquipmentAssignmentAccessoryView; settlement: ReturnSettlement }[]
 	>();
 	const receipts = new Map<string, EquipmentAccessoryReceiptView[]>();
-	if (!assignments.length) return { lines, receipts };
+	const exceptions = new Map<string, Omit<EquipmentAccessoryExceptionView, "canReceive">[]>();
+	if (!assignments.length) return { lines, receipts, exceptions };
 	const terms = new Map(assignments.map((a) => [a.id, a]));
 	const ids = [...terms.keys()];
 	const rows = await tx
@@ -183,6 +583,7 @@ export async function readAssignmentAccessories(
 				id: row.id,
 				name: row.name,
 				issuedQuantity: row.issuedQuantity,
+				quantity: row.quantity,
 				receivedQuantity: settlement.received,
 				lostQuantity: settlement.lost,
 				waivedQuantity: settlement.waived,
@@ -192,7 +593,47 @@ export async function readAssignmentAccessories(
 		});
 		lines.set(row.assignmentId, list);
 	}
-	if (!rows.length) return { lines, receipts };
+	if (!rows.length) return { lines, receipts, exceptions };
+	const decisions = await tx
+		.select({ record: equipmentAccessoryException, actorName: user.name })
+		.from(equipmentAccessoryException)
+		.innerJoin(
+			equipmentAssignmentAccessory,
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, equipmentAccessoryException.organizationId),
+				eq(equipmentAssignmentAccessory.id, equipmentAccessoryException.accessoryId),
+			),
+		)
+		.leftJoin(user, eq(user.id, equipmentAccessoryException.actorId))
+		.where(
+			and(
+				eq(equipmentAccessoryException.organizationId, organizationId),
+				inArray(equipmentAccessoryException.assignmentId, ids),
+			),
+		)
+		// One closure decides several lines at once; they keep the list order.
+		.orderBy(
+			asc(equipmentAccessoryException.recordedAt),
+			asc(equipmentAssignmentAccessory.position),
+			asc(equipmentAccessoryException.id),
+		);
+	for (const { record, actorName } of decisions) {
+		const list = exceptions.get(record.assignmentId) ?? [];
+		list.push({
+			id: record.id,
+			accessoryId: record.accessoryId,
+			name: names.get(record.accessoryId) ?? "",
+			kind: record.kind,
+			quantity: record.quantity,
+			receivedQuantity: record.receivedQuantity,
+			receivableQuantity: recoverableQuantity(exceptionRecovery(record)),
+			reason: record.reason,
+			actorId: record.actorId,
+			actorName,
+			recordedAt: instantFromDate(record.recordedAt).toString(),
+		});
+		exceptions.set(record.assignmentId, list);
+	}
 	const received = await tx
 		.select({ record: equipmentAccessoryReceipt, actorName: user.name })
 		.from(equipmentAccessoryReceipt)
@@ -216,6 +657,7 @@ export async function readAssignmentAccessories(
 			name: names.get(record.accessoryId) ?? "",
 			quantity: record.quantity,
 			handoverId: record.handoverId,
+			exceptionId: record.exceptionId,
 			actualDate: record.actualDate,
 			condition: record.condition,
 			notes: record.notes,
@@ -225,5 +667,5 @@ export async function readAssignmentAccessories(
 		});
 		receipts.set(record.assignmentId, list);
 	}
-	return { lines, receipts };
+	return { lines, receipts, exceptions };
 }

@@ -2689,6 +2689,13 @@
       "when": 1817913600000,
       "tag": "0383_equipment_assignment_accessories",
       "breakpoints": true
+    },
+    {
+      "idx": 384,
+      "version": "7",
+      "when": 1818000000000,
+      "tag": "0384_equipment_accessory_closures",
+      "breakpoints": true
     }
   ]
 }

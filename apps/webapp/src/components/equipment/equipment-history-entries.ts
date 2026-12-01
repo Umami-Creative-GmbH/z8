@@ -5,6 +5,8 @@ import {
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import type {
+	EquipmentAccessoryExceptionView,
+	EquipmentAccessoryReceiptView,
 	EquipmentAssignmentView,
 	EquipmentExceptionView,
 	EquipmentHandoverView,
@@ -22,6 +24,8 @@ export type HistoryEntry =
 			handover: EquipmentHandoverView;
 			exception?: EquipmentExceptionView;
 			transfer?: Transfer;
+			/** Accessories received with this item receipt (#2171), at their effective counts. */
+			accessories: EquipmentAccessoryReceiptView[];
 			amended: boolean;
 	  }
 	| {
@@ -31,6 +35,23 @@ export type HistoryEntry =
 			recordedAt: string;
 			exception: EquipmentExceptionView;
 			amended: boolean;
+	  }
+	/** Accessories received on their own, after their item or against their decision (#2171). */
+	| {
+			kind: "accessory_receipt";
+			key: string;
+			date: string;
+			recordedAt: string;
+			receipt: EquipmentAccessoryReceiptView;
+			exception?: EquipmentAccessoryExceptionView;
+	  }
+	/** An owed accessory closed as lost or return waived (#2171). */
+	| {
+			kind: "accessory_exception";
+			key: string;
+			date: string;
+			recordedAt: string;
+			exception: EquipmentAccessoryExceptionView;
 	  }
 	| { kind: "departure_deadline"; key: string; date: string }
 	| { kind: "deadline_passed"; key: string; date: string };
@@ -45,11 +66,14 @@ export type HistoryAssignment = Pick<
 	| "departureDeadline"
 	| "effectiveDeadline"
 	| "overdue"
->;
+> &
+	Partial<Pick<EquipmentAssignmentView, "accessoryReceipts" | "accessoryExceptions">>;
 
 /**
  * The assignment's history, newest first: handovers by their actual date,
- * exception decisions by the organization date they were recorded, and the
+ * exception decisions by the organization date they were recorded, accessories
+ * received or closed on their own (accessories received with the item stay on its
+ * receipt), and the
  * calendar milestones the record itself states (the departure deadline, and the
  * effective deadline once a return is overdue). Nothing gets a time it lacks; an
  * unknown historical issue date sorts as the oldest entry.
@@ -63,6 +87,10 @@ export function historyEntries(
 		corrections.some((c) => c.handoverId === id);
 	const transferOf = (id: string) =>
 		assignment.transfers?.find((transfer) => transfer.handoverId === id);
+	const accessoryReceipts = assignment.accessoryReceipts ?? [];
+	const accessoryExceptions = assignment.accessoryExceptions ?? [];
+	const organizationDate = (recordedAt: string) =>
+		plainDateAt(parseInstant(recordedAt), timezone).toString();
 	const entries: HistoryEntry[] = [
 		{
 			kind: "issue",
@@ -71,8 +99,30 @@ export function historyEntries(
 			recordedAt: assignment.issue.recordedAt,
 			handover: assignment.issue,
 			transfer: transferOf(assignment.issue.id),
+			accessories: [],
 			amended: amendedHandover(assignment.issue.id),
 		},
+		...accessoryReceipts
+			.filter((receipt) => receipt.handoverId === null)
+			.map(
+				(receipt): HistoryEntry => ({
+					kind: "accessory_receipt",
+					key: `accessory_receipt:${receipt.id}`,
+					date: receipt.actualDate,
+					recordedAt: receipt.recordedAt,
+					receipt,
+					exception: accessoryExceptions.find((e) => e.id === receipt.exceptionId),
+				}),
+			),
+		...accessoryExceptions.map(
+			(exception): HistoryEntry => ({
+				kind: "accessory_exception",
+				key: `accessory_exception:${exception.id}`,
+				date: organizationDate(exception.recordedAt),
+				recordedAt: exception.recordedAt,
+				exception,
+			}),
+		),
 		...assignment.receipts.map(
 			(receipt): HistoryEntry => ({
 				kind: "receipt",
@@ -84,6 +134,9 @@ export function historyEntries(
 					(e) => e.id === receipt.exceptionId,
 				),
 				transfer: transferOf(receipt.id),
+				accessories: accessoryReceipts.filter(
+					(accessory) => accessory.handoverId === receipt.id && accessory.quantity > 0,
+				),
 				amended: amendedHandover(receipt.id),
 			}),
 		),
@@ -91,10 +144,7 @@ export function historyEntries(
 			(exception): HistoryEntry => ({
 				kind: "exception",
 				key: `exception:${exception.id}`,
-				date: plainDateAt(
-					parseInstant(exception.recordedAt),
-					timezone,
-				).toString(),
+				date: organizationDate(exception.recordedAt),
 				recordedAt: exception.recordedAt,
 				exception,
 				amended: corrections.some((c) => c.exceptionId === exception.id),

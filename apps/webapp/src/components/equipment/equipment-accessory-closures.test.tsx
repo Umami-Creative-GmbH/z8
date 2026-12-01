@@ -1,0 +1,348 @@
+// @vitest-environment jsdom
+/**
+ * #2171 (ADR 0016): closing owed accessories as lost or return waived, recovering them,
+ * correcting accessory counts, and the accessory history on the assignment page.
+ */
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { EquipmentAssignmentView } from "@/lib/organization/equipment/contracts";
+import { historyEntries } from "./equipment-history-entries";
+import { EquipmentAssignmentDetail } from "./equipment-workspace";
+import { heldAssignment, stubLayoutApis, view } from "./testing/equipment-view.test-fixture";
+
+const api = vi.hoisted(() => ({
+	change: vi.fn(),
+	refresh: vi.fn(),
+	replace: vi.fn(),
+	push: vi.fn(),
+	toast: { success: vi.fn(), error: vi.fn() },
+}));
+vi.mock("@/lib/organization/equipment/actions", () => ({ changeEquipment: api.change }));
+vi.mock("@/navigation", () => ({
+	useRouter: () => ({ refresh: api.refresh, replace: api.replace, push: api.push }),
+	Link: ({ children, ...props }: React.ComponentProps<"a">) => <a {...props}>{children}</a>,
+}));
+vi.mock("@tolgee/react", async () => {
+	const { translate } = await import("./testing/equipment-view.test-fixture");
+	return {
+		useTranslate: () => ({ t: translate }),
+		useTolgee: () => ({ getLanguage: () => "en" }),
+	};
+});
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
+vi.mock("sonner", () => ({ toast: api.toast }));
+vi.mock("@/components/user-avatar", () => ({ UserAvatar: () => <span aria-hidden="true" /> }));
+beforeAll(stubLayoutApis);
+afterEach(() => {
+	cleanup();
+	vi.clearAllMocks();
+});
+
+const recorded = { success: true, data: { ok: true, id: heldAssignment.id, revision: 8 } };
+const controller = "21710000-0000-4000-8000-0000000000a1";
+const charger = "21710000-0000-4000-8000-0000000000a2";
+const receiptId = "21710000-0000-4000-8000-0000000000b1";
+const chargerLoss = "21710000-0000-4000-8000-0000000000c1";
+/** The console came back with one controller: a controller and the charger stay owed. */
+const owing: EquipmentAssignmentView = {
+	...heldAssignment,
+	held: false,
+	canReceive: false,
+	outstanding: true,
+	outstandingQuantity: 0,
+	receivableQuantity: 0,
+	physicallyReceivedQuantity: 1,
+	canCloseException: true,
+	canReceiveAccessories: true,
+	canCorrect: true,
+	canCorrectReceipt: true,
+	receipts: [
+		{
+			...heldAssignment.issue,
+			id: receiptId,
+			actualDate: "2026-11-03",
+			recordedAt: "2026-11-03T09:00:00Z",
+		},
+	],
+	accessories: [
+		{
+			id: controller,
+			name: "Controller",
+			issuedQuantity: 2,
+			quantity: 2,
+			receivedQuantity: 1,
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+		},
+		{
+			id: charger,
+			name: "Charger",
+			issuedQuantity: 1,
+			quantity: 1,
+			receivedQuantity: 0,
+			lostQuantity: 0,
+			waivedQuantity: 0,
+			outstandingQuantity: 1,
+			receivableQuantity: 1,
+		},
+	],
+	accessoryReceipts: [
+		{
+			id: "21710000-0000-4000-8000-0000000000d1",
+			accessoryId: controller,
+			name: "Controller",
+			quantity: 1,
+			handoverId: receiptId,
+			exceptionId: null,
+			actualDate: "2026-11-03",
+			condition: "good",
+			notes: null,
+			actorId: "owner",
+			actorName: "Sam Owner",
+			recordedAt: "2026-11-03T09:00:00Z",
+		},
+	],
+};
+/** The charger was then lost, and can be recovered. */
+const chargerLost: EquipmentAssignmentView = {
+	...owing,
+	accessories: [
+		owing.accessories[0],
+		{ ...owing.accessories[1], lostQuantity: 1, outstandingQuantity: 0, receivableQuantity: 0 },
+	],
+	accessoryExceptions: [
+		{
+			id: chargerLoss,
+			accessoryId: charger,
+			name: "Charger",
+			kind: "lost",
+			quantity: 1,
+			receivedQuantity: 0,
+			receivableQuantity: 1,
+			reason: "Lost on a business trip",
+			actorId: "admin",
+			actorName: "Sam Admin",
+			recordedAt: "2026-11-04T09:00:00Z",
+			canReceive: true,
+		},
+	],
+};
+
+function detail(assignment: EquipmentAssignmentView) {
+	return render(
+		<EquipmentAssignmentDetail
+			data={{ ...view, canAdminister: true, assignments: [assignment] }}
+			back="/equipment"
+		/>,
+	);
+}
+
+describe("Closing owed accessories", () => {
+	it("closes only the ticked owed accessories when the item itself is settled", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail(owing);
+		await user.click(screen.getByRole("button", { name: "Close return" }));
+		const panel = within(await screen.findByRole("dialog"));
+		// The item is back: only accessories can be closed.
+		expect(panel.queryByRole("checkbox", { name: /Close the item/ })).toBeNull();
+		const checklist = within(panel.getByRole("group", { name: "Owed accessories to close" }));
+		expect(checklist.getAllByRole("listitem")[0].textContent).toContain("1 owed");
+		await user.type(panel.getByLabelText(/^Reason/), "Not worth chasing");
+		await user.click(panel.getByRole("button", { name: "Record closure" }));
+		expect(
+			await panel.findByText("Tick the item or at least one owed accessory to close."),
+		).toBeTruthy();
+		expect(api.change).not.toHaveBeenCalled();
+
+		await user.click(checklist.getByRole("checkbox", { name: "Charger" }));
+		await user.selectOptions(panel.getByRole("combobox", { name: "Outcome" }), "waived");
+		await user.click(panel.getByRole("button", { name: "Record closure" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		const payload = api.change.mock.calls[0][0];
+		expect(payload).toMatchObject({
+			kind: "close_return",
+			outcome: "waived",
+			reason: "Not worth chasing",
+			accessories: [{ accessoryId: charger, quantity: 1 }],
+		});
+		expect(payload).not.toHaveProperty("quantity");
+	});
+
+	it("closes the item with its owed accessories while it is still held", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail({
+			...heldAssignment,
+			canCloseException: true,
+			accessories: owing.accessories.map((line) => ({
+				...line,
+				receivedQuantity: 0,
+				outstandingQuantity: line.quantity,
+				receivableQuantity: line.quantity,
+			})),
+		});
+		await user.click(screen.getByRole("button", { name: "Close return" }));
+		const panel = within(await screen.findByRole("dialog"));
+		expect(
+			(panel.getByRole("checkbox", { name: /Close the item/ }) as HTMLInputElement).checked,
+		).toBe(true);
+		const checklist = within(panel.getByRole("group", { name: "Owed accessories to close" }));
+		await user.click(checklist.getByRole("checkbox", { name: "Controller" }));
+		await user.type(panel.getByLabelText(/^Reason/), "Bag stolen");
+		await user.click(panel.getByRole("button", { name: "Record closure" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			quantity: 1,
+			accessories: [{ accessoryId: controller, quantity: 2 }],
+		});
+	});
+});
+
+describe("Accessory history", () => {
+	it("merges accessory receipts and decisions into the handover history", () => {
+		const later = {
+			...owing.accessoryReceipts[0],
+			id: "21710000-0000-4000-8000-0000000000d2",
+			accessoryId: charger,
+			name: "Charger",
+			handoverId: null,
+			exceptionId: chargerLoss,
+			actualDate: "2026-11-05",
+			recordedAt: "2026-11-05T09:00:00Z",
+		};
+		const entries = historyEntries(
+			{ ...chargerLost, overdue: false, accessoryReceipts: [...owing.accessoryReceipts, later] },
+			"Europe/Berlin",
+		);
+		expect(entries.map((entry) => [entry.kind, entry.date])).toEqual([
+			["accessory_receipt", "2026-11-05"],
+			["accessory_exception", "2026-11-04"],
+			["receipt", "2026-11-03"],
+			["issue", heldAssignment.issue.actualDate],
+		]);
+		// Accessories received with the item belong to its receipt.
+		expect(entries[2]).toMatchObject({ accessories: [{ name: "Controller", quantity: 1 }] });
+		expect(entries[0]).toMatchObject({
+			receipt: { name: "Charger" },
+			exception: { reason: "Lost on a business trip" },
+		});
+	});
+
+	it("shows an accessory loss with its actor and records its recovery", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail(chargerLost);
+		const history = within(
+			screen
+				.getByRole("heading", { name: "Handover history" })
+				.closest("[data-slot=card]") as HTMLElement,
+		);
+		expect(history.getByText("Charger lost · Quantity: 1")).toBeTruthy();
+		expect(history.getByText("Lost on a business trip")).toBeTruthy();
+		expect(history.getAllByText(/Sam Admin/).length).toBeGreaterThan(0);
+		expect(history.getByText(/Accessories received: Controller × 1/)).toBeTruthy();
+
+		await user.click(history.getByRole("button", { name: "Record recovery" }));
+		const panel = within(await screen.findByRole("dialog"));
+		expect(panel.getByText(/Charger/)).toBeTruthy();
+		await user.type(panel.getByLabelText(/^Actual handover date/), "2026-11-05");
+		await user.click(panel.getByRole("button", { name: "Confirm recovery" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		const payload = api.change.mock.calls[0][0];
+		expect(payload).toMatchObject({
+			kind: "receive_exception",
+			actualDate: "2026-11-05",
+			accessories: [{ exceptionId: chargerLoss, quantity: 1 }],
+		});
+		expect(payload).not.toHaveProperty("exceptionId");
+	});
+
+	it("names accessory counts in correction history and shows corrected counts", async () => {
+		const user = userEvent.setup();
+		detail({
+			...owing,
+			accessories: [
+				{ ...owing.accessories[0], quantity: 1, outstandingQuantity: 0 },
+				owing.accessories[1],
+			],
+			corrections: [
+				{
+					id: "c",
+					handoverId: owing.issue.id,
+					exceptionId: null,
+					expectedRevision: 3,
+					reason: "Only one controller was in the box",
+					before: { quantity: 1, "accessory:Controller": 2 },
+					after: { quantity: 1, "accessory:Controller": 1 },
+					actorId: "owner",
+					actorName: "Sam Owner",
+					recordedAt: "2026-11-12T12:00:00Z",
+				},
+			],
+		});
+		expect(screen.getByText("1 handed out (2 recorded at issue)")).toBeTruthy();
+		await user.click(screen.getByRole("button", { name: /Original records and amendments/ }));
+		expect(
+			await screen.findByRole("rowheader", { name: "Controller (accessory count)" }),
+		).toBeTruthy();
+	});
+});
+
+describe("Correcting accessory counts", () => {
+	async function correct(user: ReturnType<typeof userEvent.setup>, target: string) {
+		await user.click(screen.getByRole("button", { name: "Correct a record" }));
+		await user.click(await screen.findByRole("menuitem", { name: target }));
+		return within(await screen.findByRole("dialog"));
+	}
+
+	it("sends only the accessory counts changed on the issue", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail(owing);
+		const panel = await correct(user, "Correct issuance");
+		const counts = within(panel.getByRole("group", { name: "Accessories handed out" }));
+		const count = counts.getByRole("textbox", { name: "Count of Controller" });
+		expect((count as HTMLInputElement).value).toBe("2");
+		await user.clear(count);
+		await user.type(count, "1");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "One controller only");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		expect(api.change.mock.calls[0][0]).toMatchObject({
+			kind: "correct_issue",
+			accessories: [{ accessoryId: controller, quantity: 1 }],
+		});
+	});
+
+	it("starts a receipt correction from the accessories received with it", async () => {
+		api.change.mockResolvedValue(recorded);
+		const user = userEvent.setup();
+		detail(owing);
+		const panel = await correct(user, "Correct receipt 1");
+		const counts = within(panel.getByRole("group", { name: "Accessories received" }));
+		expect(
+			(counts.getByRole("textbox", { name: "Count of Controller" }) as HTMLInputElement).value,
+		).toBe("1");
+		const chargerCount = counts.getByRole("textbox", { name: "Count of Charger" });
+		expect((chargerCount as HTMLInputElement).value).toBe("0");
+		await user.clear(chargerCount);
+		await user.type(chargerCount, "x");
+		await user.type(panel.getByLabelText(/^Amendment reason/), "Charger was in the bag");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		expect(await panel.findByText("Enter a whole number from 0 to 1 for Charger.")).toBeTruthy();
+		await user.clear(chargerCount);
+		await user.type(chargerCount, "1");
+		await user.click(panel.getByRole("button", { name: "Save amendment" }));
+		await waitFor(() => expect(api.change).toHaveBeenCalled());
+		const payload = api.change.mock.calls[0][0];
+		expect(payload).toMatchObject({
+			kind: "correct_receipt",
+			handoverId: receiptId,
+			accessories: [{ accessoryId: charger, quantity: 1 }],
+		});
+	});
+});
