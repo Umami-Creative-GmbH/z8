@@ -18,11 +18,13 @@ import {
 
 const api = vi.hoisted(() => ({
 	change: vi.fn(),
+	update: vi.fn(),
 	refresh: vi.fn(),
 	toast: { success: vi.fn(), error: vi.fn() },
 }));
 vi.mock("@/lib/organization/equipment/actions", () => ({
 	changeEquipment: api.change,
+	updateEquipmentItem: api.update,
 }));
 vi.mock("@/navigation", () => ({
 	useRouter: () => ({ refresh: api.refresh, replace: vi.fn(), push: vi.fn() }),
@@ -56,6 +58,7 @@ const item: EquipmentReadinessItemView = {
 	status: "available",
 	inCustody: false,
 	archived: false,
+	typeFixed: false,
 	revision: 3,
 	canClear: false,
 	canMarkUnavailable: true,
@@ -90,7 +93,11 @@ const earlier: EquipmentAssignmentView = {
 function page(
 	current: Partial<EquipmentReadinessItemView> = {},
 	data: Partial<EquipmentView> = {},
-	slots: { photos?: React.ReactNode; labelAction?: React.ReactNode } = {},
+	slots: {
+		photos?: React.ReactNode;
+		labelAction?: React.ReactNode;
+		typeOptions?: { id: string; name: string }[];
+	} = {},
 ) {
 	const shown = { ...item, ...current };
 	return render(
@@ -377,5 +384,28 @@ describe("Item page (#2103)", () => {
 		);
 		expect(screen.getByText("Photos go here")).toBeTruthy();
 		expect(screen.getByRole("button", { name: "Print label" })).toBeTruthy();
+	});
+});
+
+describe("Item correction (#2167)", () => {
+	it("edits the item's details from its page and refreshes it", async () => {
+		const user = userEvent.setup();
+		api.update.mockResolvedValue({ success: true, data: { ok: true, id: ids.laptop, revision: 4 } });
+		page({}, {}, { typeOptions: [{ id: ids.laptopType, name: "Laptop" }] });
+
+		await user.click(screen.getByRole("button", { name: "Edit details" }));
+		const panel = await screen.findByRole("dialog", { name: "Edit item details" });
+		expect(within(panel).getByLabelText("Equipment identifier")).toHaveProperty("value", "L-01");
+		await user.click(within(panel).getByRole("button", { name: "Save details" }));
+
+		expect(api.update).toHaveBeenCalledWith(
+			expect.objectContaining({ kind: "update_item", itemId: ids.laptop, expectedRevision: 3 }),
+		);
+		expect(api.refresh).toHaveBeenCalled();
+	});
+
+	it("offers no edit for an archived item", () => {
+		page({ archived: true, canMarkUnavailable: false, canRetire: false });
+		expect(screen.queryByRole("button", { name: "Edit details" })).toBeNull();
 	});
 });

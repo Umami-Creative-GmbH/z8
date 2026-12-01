@@ -54,6 +54,7 @@ const item = (overrides: Partial<EquipmentItemView> = {}): EquipmentItemView => 
 	status: "available",
 	inCustody: false,
 	archived: false,
+	typeFixed: false,
 	revision: 1,
 	photo: null,
 	...overrides,

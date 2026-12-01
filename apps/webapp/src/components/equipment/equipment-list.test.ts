@@ -105,6 +105,7 @@ describe("key figures", () => {
 		status: "available",
 		inCustody: false,
 		archived: false,
+		typeFixed: false,
 		revision: 1,
 		canClear: false,
 		canMarkUnavailable: true,

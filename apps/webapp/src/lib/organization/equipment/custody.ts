@@ -1150,7 +1150,21 @@ export async function readEquipmentItem(
 		const view = await readEquipment(db, actor, { kind: "item", itemId });
 		const [item] = view.readinessItems;
 		if (!item) throw unreadable();
-		return { kind: "item", item, view };
+		const typeOptions =
+			item.typeFixed || item.archived
+				? []
+				: await db
+						.select({ id: equipmentType.id, name: equipmentType.name })
+						.from(equipmentType)
+						.where(
+							and(
+								eq(equipmentType.organizationId, actor.organizationId),
+								eq(equipmentType.trackingMode, "individual"),
+								sql`${equipmentType.archivedAt} is null`,
+							),
+						)
+						.orderBy(asc(equipmentType.name), asc(equipmentType.id));
+		return { kind: "item", item, view, typeOptions };
 	} catch (error) {
 		if (error instanceof HeldByReader)
 			return { kind: "holder", assignmentId: error.assignmentId };

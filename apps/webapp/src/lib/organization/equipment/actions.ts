@@ -26,6 +26,7 @@ import { equipmentActor, surfaceAuthorization } from "./equipment-actor";
 import { type EquipmentHandoutPdfLanguage, equipmentHandoutPrintSchema } from "./handout-contracts";
 import { equipmentHandoutPdfDefaultText, equipmentHandoutPdfText } from "./handout-pdf-text";
 import { readEquipmentHandout, renderEquipmentHandout } from "./handouts";
+import { correctEquipmentItem } from "./item-correction";
 import { equipmentLabelPrintSchema } from "./label-contracts";
 import { labelRequestRefusal, readEquipmentLabels, renderEquipmentLabels } from "./labels";
 import { withSetupPhotos } from "./photo-reads";
@@ -158,6 +159,30 @@ export async function changeEquipment(input: unknown) {
 				);
 			if (result.ok) {
 				// Includes the employee and assignment pages below the overview.
+				revalidatePath("/equipment", "layout");
+				revalidatePath("/my-equipment");
+				revalidatePath("/settings/employees", "layout");
+				revalidatePath("/settings/equipment");
+			}
+			return result;
+		}),
+	);
+}
+
+/**
+ * Correct an item's identifier, serial number and, while it was never issued, its
+ * type (#2167). Missing authority over the item, another organization's or a
+ * missing item, and equipment switched off are an `AuthorizationError`.
+ */
+export async function updateEquipmentItem(input: unknown) {
+	return runServerActionSafe(
+		Effect.gen(function* () {
+			const actor = yield* equipmentActor;
+			const database = yield* DatabaseService;
+			const result = yield* database
+				.query("equipment.item.update", () => correctEquipmentItem(database.db, actor, input))
+				.pipe(Effect.mapError(surfaceAuthorization));
+			if (result.ok) {
 				revalidatePath("/equipment", "layout");
 				revalidatePath("/my-equipment");
 				revalidatePath("/settings/employees", "layout");
