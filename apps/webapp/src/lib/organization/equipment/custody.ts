@@ -1710,6 +1710,7 @@ export async function readEquipment(
 			assignments.push({
 				retention: equipmentRetentionStatus(
 					assignment,
+					accessoryLines.map((line) => line.settlement),
 					calendar.retentionMonths,
 					timezone,
 					calendar.now,

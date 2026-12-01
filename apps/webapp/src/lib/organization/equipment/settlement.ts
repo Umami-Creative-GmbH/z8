@@ -108,6 +108,16 @@ export function outstandingSql(alias: string): SQL {
 	return sql`(CASE WHEN ${a}.return_required THEN ${a}.quantity::bigint - ${a}.received_quantity - ${a}.lost_quantity - ${a}.waived_quantity + ${a}.exception_received_quantity ELSE 0 END)`;
 }
 
+/**
+ * `owesReturn` for an equipment_assignment row in raw SQL: its item or quantity, or any
+ * accessory line handed out with it, still has an outstanding return (ADR 0016). Accessory
+ * lines follow the assignment's return requirement, so issued-to-keep owes nothing.
+ */
+export function owesReturnSql(alias: string): SQL {
+	const a = sql.identifier(alias);
+	return sql`(${outstandingSql(alias)} > 0 OR (${a}.return_required AND EXISTS (SELECT 1 FROM equipment_assignment_accessory x WHERE x.organization_id=${a}.organization_id AND x.assignment_id=${a}.id AND x.quantity::bigint - x.received_quantity - x.lost_quantity - x.waived_quantity + x.exception_received_quantity > 0)))`;
+}
+
 export function outstandingQuantity(s: ReturnSettlement) {
 	return s.returnRequired ? s.quantity - s.received - s.lost - s.waived + s.recovered : 0;
 }

@@ -984,3 +984,167 @@ it("exports the handout that issued each retained assignment, and no one else's 
 	]);
 	expect(own.files["equipment.json"]).not.toContain("HANDOUT-BOB");
 });
+
+it("exports accessories handed out with each retained assignment, their receipts and settlement, and no one else's (#2172)", async () => {
+	harness.userId = "t1548-owner";
+	const equipmentActions = await import("@/lib/organization/equipment/actions");
+	const setup = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipmentSetup({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	const change = async (input: Record<string, unknown>) => {
+		const r = await equipmentActions.changeEquipment({
+			requestId: crypto.randomUUID(),
+			...input,
+		});
+		if (!r.success || !r.data.ok) throw new Error(JSON.stringify(r));
+		return r.data;
+	};
+	const held = async (subject: string, assignmentId: string) => {
+		const r = await equipmentActions.getEmployeeEquipment(subject);
+		if (!r.success) throw new Error(JSON.stringify(r));
+		const found = r.data.assignments.find((a) => a.id === assignmentId);
+		if (!found) throw new Error(`assignment ${assignmentId} missing`);
+		return found;
+	};
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+	const type = await setup({
+		kind: "create_type",
+		name: "Accessory laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	const ada = await setup({ kind: "register_item", typeId: type.id, identifier: "ACC-ADA" });
+	const laptop = await change({
+		kind: "issue_individual",
+		itemId: ada.id,
+		employeeId: id(1),
+		expectedRevision: 1,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	let view = await held(id(1), laptop.id);
+	const [charger, mouse] = view.accessories;
+	await change({
+		kind: "receive_individual",
+		assignmentId: laptop.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-03",
+		condition: "good",
+		notes: "Laptop back with one mouse",
+		accessories: [{ accessoryId: mouse.id, quantity: 1 }],
+	});
+	view = await held(id(1), laptop.id);
+	await change({
+		kind: "receive_accessories",
+		assignmentId: laptop.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-04",
+		condition: "worn",
+		notes: "Charger came by post",
+		accessories: [{ accessoryId: charger.id, quantity: 1 }],
+	});
+	// Bob's accessories are his personal history only.
+	const bob = await setup({ kind: "register_item", typeId: type.id, identifier: "ACC-BOB" });
+	const dock = await equipmentActions.updateEquipmentItem({
+		kind: "set_item_accessories",
+		requestId: crypto.randomUUID(),
+		itemId: bob.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Bob secret dock", quantity: 1 }],
+	});
+	if (!dock.success || !dock.data.ok) throw new Error(JSON.stringify(dock));
+	await change({
+		kind: "issue_individual",
+		itemId: bob.id,
+		employeeId: id(3),
+		expectedRevision: 2,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+		accessories: [{ name: "Bob secret dock", quantity: 1 }],
+	});
+	harness.userId = "t1548-ada";
+
+	const own = await build("employee");
+
+	expect(own.equipment.accessories).toEqual([
+		{
+			id: charger.id,
+			assignment_id: laptop.id,
+			name: "Charger",
+			issued_quantity: 1,
+			quantity: 1,
+			physically_received_quantity: 1,
+			lost_quantity: 0,
+			waived_quantity: 0,
+			exception_received_quantity: 0,
+			outstanding_quantity: 0,
+		},
+		{
+			id: mouse.id,
+			assignment_id: laptop.id,
+			name: "Mouse",
+			issued_quantity: 2,
+			quantity: 2,
+			physically_received_quantity: 1,
+			lost_quantity: 0,
+			waived_quantity: 0,
+			exception_received_quantity: 0,
+			outstanding_quantity: 1,
+		},
+	]);
+	const itemReceipt = own.equipment.handovers.find(
+		(h: { assignment_id: string; kind: string }) =>
+			h.assignment_id === laptop.id && h.kind === "receipt",
+	);
+	expect(own.equipment.accessory_receipts).toEqual([
+		expect.objectContaining({
+			assignment_id: laptop.id,
+			accessory_id: mouse.id,
+			handover_id: itemReceipt.id,
+			quantity: 1,
+			actual_date: "2026-11-03",
+			condition: "good",
+			recorded_by: "Recorder owner",
+		}),
+		expect.objectContaining({
+			assignment_id: laptop.id,
+			accessory_id: charger.id,
+			handover_id: null,
+			quantity: 1,
+			actual_date: "2026-11-04",
+			condition: "worn",
+			notes: "Charger came by post",
+			recorded_by: "Recorder owner",
+		}),
+	]);
+	expect(own.files["equipment/accessories.csv"]).toContain("Mouse");
+	const readme = own.files["README.txt"];
+	for (const phrase of ["accessories", "accessory_receipts"]) expect(readme).toContain(phrase);
+	const categories = await Promise.all(
+		PERSONAL_DATA_COLLECTORS.map((c) =>
+			c.collect(db, { organizationId: ORG, employeeId: id(1), userId: "t1548-ada", kind: "employee" }),
+		),
+	);
+	expect(findUnexplainedFields(readmeContentsOf(categories, PERSONAL_DATA_COLLECTORS))).toEqual([]);
+	expect(Object.values(own.files).join("\n")).not.toContain("Bob secret dock");
+});

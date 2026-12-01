@@ -32,8 +32,9 @@ import type {
 	EquipmentOutcome,
 	EquipmentRetentionView,
 } from "./contracts";
+import { readAccessorySettlements } from "./accessory-handovers";
 import { effectiveHandover } from "./corrections";
-import { assignmentSettlement, outstandingQuantity } from "./settlement";
+import { assignmentSettlement, owesReturn, type ReturnSettlement } from "./settlement";
 import { type EquipmentTransaction, lockEquipmentOrganization } from "./setup";
 
 /** Keep the whole anniversary day. Calendar months clamp month ends; DST follows the org zone. */
@@ -60,8 +61,13 @@ function expiry(
 	}
 }
 
+/**
+ * `accessories` are the assignment's accessory line settlements: an owed accessory keeps
+ * the assignment outstanding, so it is never eligible for cleanup (ADR 0016).
+ */
 export function equipmentRetentionStatus(
 	assignment: typeof equipmentAssignment.$inferSelect,
+	accessories: readonly ReturnSettlement[],
 	months: number | null,
 	timezone: string,
 	now: Instant,
@@ -75,7 +81,7 @@ export function equipmentRetentionStatus(
 		expiresAt: end?.toString() ?? null,
 		caseHeld: assignment.caseHeld,
 		status:
-			outstandingQuantity(assignmentSettlement(assignment)) > 0
+			owesReturn(assignmentSettlement(assignment), accessories)
 				? "outstanding"
 				: assignment.caseHeld
 					? "case_hold"
@@ -156,11 +162,14 @@ export async function cleanupEquipmentHistory(
 			.orderBy(asc(equipmentAssignment.id));
 		let deletedCount = 0;
 		for (const assignment of candidates) {
-			if (
-				equipmentRetentionStatus(assignment, config.months, timezone, now)
-					.status !== "due"
-			)
-				continue;
+			const due = (accessories: readonly ReturnSettlement[]) =>
+				equipmentRetentionStatus(assignment, accessories, config.months, timezone, now)
+					.status === "due";
+			if (!due([])) continue;
+			// An owed accessory keeps the assignment, read under the same locks. Accessory
+			// history itself goes with its assignment (FK cascade).
+			const accessories = await readAccessorySettlements(tx, organizationId, [assignment]);
+			if (!due((accessories.get(assignment.id) ?? []).map((line) => line.settlement))) continue;
 			const evidence = await tx
 				.select()
 				.from(equipmentHandover)

@@ -93,3 +93,65 @@ it("refuses every equipment read and command while switched off, and keeps the r
 		data: { policy: { retentionMonths: 24 } },
 	});
 });
+
+it("counts an assignment whose only outstanding return is an accessory for the switch-off warning (#2172)", async () => {
+	const holderId = "21720000-0000-4000-8000-000000000001";
+	await pool.query(
+		`insert into "user"(id,name,email,created_at,updated_at) values('t1572-holder','t1572-holder','holder@t1572.example.test',now(),now())`,
+	);
+	await pool.query(
+		"insert into member(id,user_id,organization_id,role,status,created_at) values('t1572-holder','t1572-holder','t1572-org','member','approved',now())",
+	);
+	await pool.query(
+		"insert into employee(id,user_id,organization_id,role,is_active,updated_at) values($1,'t1572-holder','t1572-org','employee',true,now())",
+		[holderId],
+	);
+	const ok = async (result: Promise<unknown>) => {
+		const outcome = (await result) as { success: boolean; data?: { ok: boolean; id: string } };
+		if (!outcome.success || !outcome.data?.ok) throw new Error(JSON.stringify(outcome));
+		return outcome.data;
+	};
+	const setup = (input: Record<string, unknown>) =>
+		ok(actions.changeEquipmentSetup({ requestId: crypto.randomUUID(), ...input }));
+	const change = (input: Record<string, unknown>) =>
+		ok(actions.changeEquipment({ requestId: crypto.randomUUID(), ...input }));
+	const { countOutstandingEquipmentReturns } = await import("./lifecycle");
+	const { db } = await import("@/db");
+	const before = await countOutstandingEquipmentReturns(db, "t1572-org");
+
+	const type = await setup({
+		kind: "create_type",
+		name: "Tablet",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: type.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Pen", quantity: 1 }],
+	});
+	const item = await setup({ kind: "register_item", typeId: type.id, identifier: "TAB-01" });
+	const issued = await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: holderId,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+		accessories: [{ name: "Pen", quantity: 1 }],
+	});
+	expect(await countOutstandingEquipmentReturns(db, "t1572-org")).toBe(before + 1);
+	const view = await actions.getEquipmentAssignment(issued.id);
+	if (!view.success) throw new Error(JSON.stringify(view));
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: view.data.assignments[0].revision,
+		actualDate: "2026-11-02",
+		condition: "good",
+	});
+	// The tablet is back, the pen is still owed.
+	expect(await countOutstandingEquipmentReturns(db, "t1572-org")).toBe(before + 1);
+});

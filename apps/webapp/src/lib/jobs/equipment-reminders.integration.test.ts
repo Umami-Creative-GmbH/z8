@@ -708,6 +708,122 @@ it("honors channel availability without sending through an unavailable email tra
 	expect(await inbox()).toHaveLength(1);
 });
 
+/** A laptop handed out with a charger and a mouse, then received back without either (#2172). */
+async function laptopWithOwedAccessories() {
+	const laptop = await setup({
+		kind: "create_type",
+		name: "Laptop",
+		trackingMode: "individual",
+		defaultReturnRequired: true,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: laptop.id,
+		expectedRevision: 1,
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	const item = await setup({ kind: "register_item", typeId: laptop.id, identifier: "LAP-07" });
+	const issued = await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: fixture.employeeId,
+		actualDate: "2026-03-01",
+		condition: "good",
+		returnRequired: true,
+		explicitDeadline: "2026-03-30",
+		accessories: [
+			{ name: "Charger", quantity: 1 },
+			{ name: "Mouse", quantity: 2 },
+		],
+	});
+	const held = await assignment(issued.id);
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: held.revision,
+		actualDate: "2026-03-01",
+		condition: "good",
+		accessories: [{ accessoryId: held.accessories[1].id, quantity: 1 }],
+	});
+	return issued;
+}
+
+it("reminds about accessories still owed after the item came back and names them (#2172)", async () => {
+	const issued = await laptopWithOwedAccessories();
+	const { listEquipmentReminderCandidates } = await import(
+		"@/lib/organization/equipment/reminders"
+	);
+	expect((await listEquipmentReminderCandidates()).map((row) => row.id)).toEqual([issued.id]);
+
+	harness.now = "2026-03-26T23:00:00Z"; // March 27 in Berlin, three calendar days before March 30.
+	await runEquipmentRemindersJob();
+	const [employeeNotice] = await inbox();
+	expect(employeeNotice).toMatchObject({ entityId: issued.id, actionUrl: "/my-equipment" });
+	expect(employeeNotice.message).toContain("LAP-07");
+	expect(employeeNotice.message).toContain("Charger × 1, Mouse × 1");
+	// Occasions and dedup stay per assignment.
+	await runEquipmentRemindersJob();
+	expect(await inbox()).toHaveLength(1);
+
+	harness.now = "2026-03-31T12:00:00Z";
+	await runEquipmentRemindersJob();
+	const [staffNotice] = await inbox(fixture.ownerUserId);
+	expect(staffNotice.entityId).toBe(issued.id);
+	expect(staffNotice.message).toContain("LAP-07");
+	expect(staffNotice.message).toContain("Charger × 1, Mouse × 1");
+
+	// Receiving the rest ends the obligation and its reminders.
+	const current = await assignment(issued.id);
+	await change({
+		kind: "receive_accessories",
+		assignmentId: issued.id,
+		expectedRevision: current.revision,
+		actualDate: "2026-03-31",
+		condition: "good",
+		accessories: current.accessories
+			.filter((line) => line.outstandingQuantity > 0)
+			.map((line) => ({ accessoryId: line.id, quantity: line.outstandingQuantity })),
+	});
+	expect(await listEquipmentReminderCandidates()).toEqual([]);
+	harness.now = "2026-04-07T12:00:00Z";
+	await runEquipmentRemindersJob();
+	expect(await inbox(fixture.ownerUserId)).toHaveLength(1);
+});
+
+it("never reminds about accessories of equipment issued to keep (#2172)", async () => {
+	const laptop = await setup({
+		kind: "create_type",
+		name: "Phone",
+		trackingMode: "individual",
+		defaultReturnRequired: false,
+	});
+	await setup({
+		kind: "set_type_accessories",
+		id: laptop.id,
+		expectedRevision: 1,
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	const item = await setup({ kind: "register_item", typeId: laptop.id, identifier: "PH-01" });
+	await change({
+		kind: "issue_individual",
+		itemId: item.id,
+		expectedRevision: 1,
+		employeeId: fixture.employeeId,
+		actualDate: "2026-03-01",
+		condition: "good",
+		returnRequired: false,
+		accessories: [{ name: "Charger", quantity: 1 }],
+	});
+	const { listEquipmentReminderCandidates } = await import(
+		"@/lib/organization/equipment/reminders"
+	);
+	expect(await listEquipmentReminderCandidates()).toEqual([]);
+});
+
 it("dispatches queued former-team reminders only for their own employment ending after rehire", async () => {
 	const officer = await fixture.seedEmployee();
 	const teamA = crypto.randomUUID(),
