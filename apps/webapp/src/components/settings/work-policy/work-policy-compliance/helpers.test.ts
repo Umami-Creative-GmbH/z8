@@ -50,7 +50,7 @@ describe("company weekly limit label (#2131)", () => {
 		expect(label).toBe("Company weekly limit exceeded");
 		expect(catalogText(enCatalog, keys[0])).toBe("Company weekly limit exceeded");
 		expect(catalogText(deCatalog, keys[0])).toBe(
-			"Wöchentliche Höchstarbeitszeit des Unternehmens überschritten",
+			"Betriebliches Wochenlimit überschritten",
 		);
 	});
 });

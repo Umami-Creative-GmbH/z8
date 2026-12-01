@@ -117,9 +117,9 @@ function ItemEditForm({
 		onSubmitInvalid: () => {
 			element.current?.querySelector<HTMLInputElement>('[name="identifier"]')?.focus();
 		},
-		onSubmit: async ({ value }) => {
+		onSubmit: ({ value }) => {
 			setPending(true);
-			try {
+			const saveItem = async () => {
 				const result = await updateEquipmentItem({
 					kind: "update_item",
 					requestId,
@@ -152,9 +152,8 @@ function ItemEditForm({
 							}
 						: undefined,
 				);
-			} finally {
-				setPending(false);
-			}
+			};
+			return saveItem().finally(() => setPending(false));
 		},
 	});
 	// The current type stays selectable even when it was archived since or is fixed.

@@ -129,9 +129,9 @@ function AccessoriesForm({
 		onSubmitInvalid: () => {
 			element.current?.querySelector<HTMLInputElement>('[aria-invalid="true"]')?.focus();
 		},
-		onSubmit: async ({ value }) => {
+		onSubmit: ({ value }) => {
 			setPending(true);
-			try {
+			const saveAccessories = async () => {
 				const saved = await save(
 					value.accessories.map((draft) => ({
 						name: draft.name.trim(),
@@ -140,9 +140,8 @@ function AccessoriesForm({
 					requestId,
 				);
 				if (saved) onOpenChange(false);
-			} finally {
-				setPending(false);
-			}
+			};
+			return saveAccessories().finally(() => setPending(false));
 		},
 	});
 	const nameError = (value: string, index: number) => {
