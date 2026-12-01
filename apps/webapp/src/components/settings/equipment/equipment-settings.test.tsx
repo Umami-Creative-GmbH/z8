@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 	read: vi.fn(),
 	detail: vi.fn(),
 	update: vi.fn(),
+	printLabels: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 }));
@@ -27,6 +28,7 @@ vi.mock("@/lib/organization/equipment/actions", () => ({
 	getEquipmentSetup: api.read,
 	getEquipmentSetupDetail: api.detail,
 	updateEquipmentItem: api.update,
+	printEquipmentLabels: api.printLabels,
 }));
 vi.mock("sonner", () => ({
 	toast: { success: api.toastSuccess, error: api.toastError },
@@ -863,6 +865,92 @@ it("configures default lifespan on individual types, prefills usable-until date 
 			identifier: "HLM-1",
 			serialNumber: "",
 			usableUntilDate: "2027-06-15",
+		}),
+	);
+});
+
+it("registers items in bulk with default-lifespan prefill, shows generated range, and hands exact IDs to Print labels (#2184)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21840000-0000-4000-8000-000000000011",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0001",
+		defaultLifespan: { value: 12, unit: "months" as const },
+	};
+	const createdItems = [
+		{ id: "21840000-0000-4000-8000-000000000101", identifier: "TONER-0001", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000102", identifier: "TONER-0002", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000103", identifier: "TONER-0003", revision: 1 },
+	];
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [tonerType],
+		selectableTypes: [tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, items: createdItems },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	api.printLabels.mockResolvedValue({
+		success: true,
+		data: { filename: "labels.pdf", pdf: btoa("%PDF-1.4") },
+	});
+	const createObjectURL = vi.fn(() => "blob:labels");
+	const revokeObjectURL = vi.fn();
+	vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+
+	render(<EquipmentSettings initialData={data} />);
+	await user.click(screen.getByRole("button", { name: "Register in bulk" }));
+	const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
+
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Toner" }));
+	expect(within(panel).getByText("TONER-0001")).toBeTruthy();
+	expect(within(panel).getByLabelText("Usable until (optional)")).toHaveProperty(
+		"value",
+		"2027-11-05",
+	);
+
+	// Validates count cap (1..100).
+	const countInput = within(panel).getByLabelText("Number of items");
+	await user.clear(countInput);
+	await user.type(countInput, "101");
+	await user.click(within(panel).getByRole("button", { name: "Register items" }));
+	expect(
+		await within(panel).findByText("Enter a whole number between 1 and 100."),
+	).toBeTruthy();
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(countInput);
+	await user.type(countInput, "3");
+	await user.click(within(panel).getByRole("button", { name: "Register items" }));
+
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "register_items_bulk",
+			requestId: expect.any(String),
+			typeId: tonerType.id,
+			count: 3,
+			usableUntilDate: "2027-11-05",
+		}),
+	);
+
+	// Post-save view stays open showing generated identifier range and Print labels button.
+	expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
+	expect(within(panel).getByText("TONER-0003")).toBeTruthy();
+	await user.click(within(panel).getByRole("button", { name: "Print labels (3)" }));
+	const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
+	await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
+	await waitFor(() =>
+		expect(api.printLabels).toHaveBeenCalledWith({
+			itemIds: createdItems.map((item) => item.id),
+			layout: "sheet",
+			startPosition: 1,
 		}),
 	);
 });

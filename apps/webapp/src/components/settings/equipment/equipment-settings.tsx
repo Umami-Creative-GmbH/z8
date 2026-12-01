@@ -124,6 +124,7 @@ export function EquipmentSettings({
 				visibleItems={items}
 				pending={pending}
 				onRegister={() => openPanel({ kind: "item" })}
+				onBulkRegister={() => openPanel({ kind: "bulk_items" })}
 				onEditDetails={(item) => setEditItemId(item.id)}
 				onArchive={setArchiveTarget}
 			/>

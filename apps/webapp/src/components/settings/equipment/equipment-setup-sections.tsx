@@ -7,6 +7,7 @@ import {
 	IconCategory,
 	IconPencil,
 	IconPlus,
+	IconStack2,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { type ReactNode, useId } from "react";
@@ -33,6 +34,7 @@ import type {
 	EquipmentTypeView,
 } from "@/lib/organization/equipment/contracts";
 import type { EquipmentArchiveTarget } from "./equipment-archive-dialog";
+import { EquipmentBulkItemsPanel } from "./equipment-bulk-form";
 import {
 	EquipmentItemPanel,
 	EquipmentRetentionPanel,
@@ -44,7 +46,8 @@ import { EquipmentItemList, EquipmentTypeList } from "./equipment-lists";
 export type EquipmentSetupPanel =
 	| { kind: "retention" }
 	| { kind: "type"; type?: EquipmentTypeView }
-	| { kind: "item" };
+	| { kind: "item" }
+	| { kind: "bulk_items" };
 
 export function EquipmentRetentionCard({
 	policy,
@@ -241,6 +244,7 @@ export function EquipmentItemsCard({
 	visibleItems,
 	pending,
 	onRegister,
+	onBulkRegister,
 	onEditDetails,
 	onArchive,
 }: {
@@ -248,6 +252,7 @@ export function EquipmentItemsCard({
 	visibleItems: EquipmentItemView[];
 	pending: boolean;
 	onRegister: () => void;
+	onBulkRegister: () => void;
 	onEditDetails: (item: EquipmentItemView) => void;
 	onArchive: (target: EquipmentArchiveTarget) => void;
 }) {
@@ -268,17 +273,29 @@ export function EquipmentItemsCard({
 						"Add an active individually tracked type to register an item. Quantity types do not need item identities.",
 					)
 				: null;
-	const registerButton = (variant: "default" | "outline") => (
-		<Button
-			variant={variant}
-			size={variant === "outline" ? "sm" : "default"}
-			onClick={onRegister}
-			disabled={pending || registerBlocked !== null}
-			aria-describedby={registerBlocked ? registerBlockedId : undefined}
-		>
-			<IconPlus className="size-4" aria-hidden="true" />
-			{t("settings.equipment.items.register", "Register item")}
-		</Button>
+	const registerButtons = (variant: "default" | "outline") => (
+		<div className="flex flex-wrap items-center gap-2">
+			<Button
+				variant="outline"
+				size={variant === "outline" ? "sm" : "default"}
+				onClick={onBulkRegister}
+				disabled={pending || registerBlocked !== null}
+				aria-describedby={registerBlocked ? registerBlockedId : undefined}
+			>
+				<IconStack2 className="size-4" aria-hidden="true" />
+				{t("settings.equipment.bulk.action", "Register in bulk")}
+			</Button>
+			<Button
+				variant={variant}
+				size={variant === "outline" ? "sm" : "default"}
+				onClick={onRegister}
+				disabled={pending || registerBlocked !== null}
+				aria-describedby={registerBlocked ? registerBlockedId : undefined}
+			>
+				<IconPlus className="size-4" aria-hidden="true" />
+				{t("settings.equipment.items.register", "Register item")}
+			</Button>
+		</div>
 	);
 	return (
 		<Card>
@@ -298,7 +315,7 @@ export function EquipmentItemsCard({
 					)}
 				</CardDescription>
 				{data.items.length > 0 ? (
-					<CardAction>{registerButton("outline")}</CardAction>
+					<CardAction>{registerButtons("outline")}</CardAction>
 				) : null}
 			</CardHeader>
 			<CardContent className="space-y-4">
@@ -335,7 +352,7 @@ export function EquipmentItemsCard({
 							"Register laptops, phones, keys and other equipment that needs its own identifier.",
 						)}
 					>
-						{registerButton("default")}
+						{registerButtons("default")}
 						{registerBlocked ? (
 							<p id={registerBlockedId} className="text-muted-foreground">
 								{registerBlocked}
@@ -403,6 +420,15 @@ export function EquipmentSetupPanels({
 				submit={submit}
 				pending={pending}
 				onPhotosSaved={onPhotosSaved}
+			/>
+			<EquipmentBulkItemsPanel
+				open={open && panel?.kind === "bulk_items"}
+				onOpenChange={onOpenChange}
+				types={data.selectableTypes}
+				today={data.today}
+				timezone={data.timezone}
+				submit={submit}
+				pending={pending}
 			/>
 		</>
 	);

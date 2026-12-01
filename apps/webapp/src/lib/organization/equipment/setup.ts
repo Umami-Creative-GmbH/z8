@@ -22,6 +22,7 @@ import { type EquipmentActor, equipmentAccess } from "./access";
 import {
 	type EquipmentItemView,
 	type EquipmentSetupChange,
+	type EquipmentSetupCommandOutcome,
 	type EquipmentSetupDetail,
 	type EquipmentSetupDetailInput,
 	type EquipmentSetupOutcome,
@@ -299,10 +300,33 @@ function setupFingerprintPayload(change: EquipmentSetupChange) {
 			...usableUntil,
 		};
 	}
+	if (change.kind === "register_items_bulk") {
+		return {
+			kind: "register_items_bulk" as const,
+			requestId: change.requestId,
+			typeId: change.typeId,
+			count: change.count,
+			...(change.usableUntilDate != null
+				? { usableUntilDate: change.usableUntilDate }
+				: {}),
+		};
+	}
 	return change;
 }
 
-export async function applyEquipmentSetupChange(
+export async function applyEquipmentSetupChange<const Input>(
+	db: typeof database,
+	actor: EquipmentActor,
+	input: Input,
+): Promise<EquipmentSetupCommandOutcome<Input>> {
+	return (await applyAnyEquipmentSetupChange(
+		db,
+		actor,
+		input,
+	)) as EquipmentSetupCommandOutcome<Input>;
+}
+
+async function applyAnyEquipmentSetupChange(
 	db: typeof database,
 	actor: EquipmentActor,
 	input: unknown,
@@ -341,7 +365,7 @@ export async function applyEquipmentSetupChange(
 			const { nowInstant, today } = await setupCalendar(tx, actor.organizationId);
 			const now = dateFromInstant(nowInstant);
 			const audit = { updatedAt: now, updatedBy: actor.userId };
-			let result: { id: string; revision: number; identifier?: string };
+			let outcome: Extract<EquipmentSetupOutcome, { ok: true }>;
 			if (change.kind === "configure_policy") {
 				const [policy] = await tx
 					.select()
@@ -366,7 +390,7 @@ export async function applyEquipmentSetupChange(
 							...audit,
 						},
 					});
-				result = { id: actor.organizationId, revision };
+				outcome = { ok: true, id: actor.organizationId, revision };
 			} else if (change.kind === "create_type") {
 				const identifierPrefix = change.identifierPrefix ?? null;
 				const defaultLifespan = change.defaultLifespan ?? null;
@@ -390,7 +414,7 @@ export async function applyEquipmentSetupChange(
 						...audit,
 					})
 					.returning();
-				result = { id: type.id, revision: type.revision };
+				outcome = { ok: true, id: type.id, revision: type.revision };
 			} else if (
 				change.kind === "update_type" ||
 				change.kind === "archive_type" ||
@@ -458,7 +482,7 @@ export async function applyEquipmentSetupChange(
 					})
 					.where(where)
 					.returning();
-				result = { id: updated.id, revision: updated.revision };
+				outcome = { ok: true, id: updated.id, revision: updated.revision };
 			} else if (change.kind === "register_item") {
 				const [type] = await tx
 					.select()
@@ -508,11 +532,71 @@ export async function applyEquipmentSetupChange(
 						...audit,
 					})
 					.returning();
-				result = {
+				outcome = {
+					ok: true,
 					id: item.id,
 					revision: item.revision,
 					identifier: item.identifier,
 				};
+			} else if (change.kind === "register_items_bulk") {
+				const [type] = await tx
+					.select()
+					.from(equipmentType)
+					.where(
+						and(
+							eq(equipmentType.organizationId, actor.organizationId),
+							eq(equipmentType.id, change.typeId),
+						),
+					);
+				if (type && type.trackingMode !== "individual")
+					return { ok: false, reason: "individual_required" };
+				if (
+					change.usableUntilDate &&
+					isPastUsableUntil(change.usableUntilDate, today)
+				)
+					return { ok: false, reason: "usable_until_in_past" };
+				const used = await prepareEquipmentTypeForIssuance(tx, {
+					organizationId: actor.organizationId,
+					typeId: change.typeId,
+				});
+				if (!used.ok) return used;
+				if (used.trackingMode !== "individual")
+					return { ok: false, reason: "individual_required" };
+				const identifiers = await allocateEquipmentIdentifiers(tx, {
+					organizationId: actor.organizationId,
+					prefix: resolveEquipmentIdentifierPrefix(used.identifierPrefix),
+					count: change.count,
+					now,
+				});
+				const inserted = await tx
+					.insert(equipmentItem)
+					.values(
+						identifiers.map((identifier) => ({
+							organizationId: actor.organizationId,
+							typeId: change.typeId,
+							identifier,
+							serialNumber: null,
+							usableUntilDate: change.usableUntilDate ?? null,
+							accessories: used.accessoryDefaults,
+							createdBy: actor.userId,
+							createdAt: now,
+							...audit,
+						})),
+					)
+					.returning({
+						id: equipmentItem.id,
+						identifier: equipmentItem.identifier,
+						revision: equipmentItem.revision,
+					});
+				const byIdentifier = new Map(
+					inserted.map((row) => [row.identifier, row]),
+				);
+				const items = identifiers.map((identifier) => {
+					const row = byIdentifier.get(identifier);
+					if (!row) throw new Error(`Missing inserted item ${identifier}`);
+					return row;
+				});
+				outcome = { ok: true, items };
 			} else {
 				const where = and(
 					eq(equipmentItem.organizationId, actor.organizationId),
@@ -528,14 +612,8 @@ export async function applyEquipmentSetupChange(
 					.set({ archivedAt: now, revision: item.revision + 1, ...audit })
 					.where(where)
 					.returning();
-				result = { id: updated.id, revision: updated.revision };
+				outcome = { ok: true, id: updated.id, revision: updated.revision };
 			}
-			const outcome = {
-				ok: true,
-				id: result.id,
-				revision: result.revision,
-				...(result.identifier !== undefined ? { identifier: result.identifier } : {}),
-			} as const;
 			await tx.insert(equipmentSetupCommand).values({
 				organizationId: actor.organizationId,
 				requestId: change.requestId,

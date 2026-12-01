@@ -151,6 +151,8 @@ const registrationIdentifierFields = {
 	/** Optional organization-local last usable day inclusive (#2182, ADR 0017). */
 	usableUntilDate: calendarDate.nullable().optional(),
 };
+/** Maximum items registered in a single settings bulk registration batch (#2184). */
+export const EQUIPMENT_BULK_REGISTRATION_MAX = 100;
 export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 	z.strictObject({
 		kind: z.literal("configure_policy"),
@@ -188,6 +190,14 @@ export const equipmentSetupChangeSchema = z.discriminatedUnion("kind", [
 			...registrationIdentifierFields,
 		})
 		.superRefine(validateRegistrationIdentifier),
+	/** Atomic settings-only bulk item registration with generated identifiers (#2184). */
+	z.strictObject({
+		kind: z.literal("register_items_bulk"),
+		...request,
+		typeId: z.uuid(),
+		count: z.number().int().min(1).max(EQUIPMENT_BULK_REGISTRATION_MAX),
+		usableUntilDate: calendarDate.nullable().optional(),
+	}),
 	z.strictObject({
 		kind: z.literal("archive_item"),
 		...request,
@@ -266,9 +276,27 @@ export type EquipmentSetupRefusal =
 	| "usable_until_in_past"
 	| "stale_revision"
 	| "request_conflict";
-export type EquipmentSetupOutcome =
+export type EquipmentSetupSingleOutcome =
 	| { ok: true; id: string; revision: number; identifier?: string }
 	| { ok: false; reason: EquipmentSetupRefusal };
+export type EquipmentSetupBulkItemResult = {
+	id: string;
+	identifier: string;
+	revision: number;
+};
+export type EquipmentSetupBulkOutcome =
+	| { ok: true; items: EquipmentSetupBulkItemResult[] }
+	| { ok: false; reason: EquipmentSetupRefusal };
+export type EquipmentSetupOutcome =
+	| EquipmentSetupSingleOutcome
+	| EquipmentSetupBulkOutcome;
+/** What a setup command returns: a batch result for `register_items_bulk`, else the single-record one. */
+export type EquipmentSetupCommandOutcome<Input = EquipmentSetupChange> =
+	unknown extends Input
+		? EquipmentSetupOutcome
+		: Input extends { kind: "register_items_bulk" }
+			? EquipmentSetupBulkOutcome
+			: EquipmentSetupSingleOutcome;
 export interface EquipmentTypeView extends DisplayPhoto {
 	id: string;
 	name: string;

@@ -226,6 +226,14 @@ export const equipmentItem = pgTable(
 	],
 );
 
+/** Nonpersonal replay result stored on `equipment_setup_command` (#2180, #2184). */
+export type EquipmentSetupCommandResult =
+	| { ok: true; id: string; revision: number; identifier?: string }
+	| {
+			ok: true;
+			items: { id: string; identifier: string; revision: number }[];
+	  };
+
 /** Stores only a command digest and nonpersonal result, never the submitted free text. */
 export const equipmentSetupCommand = pgTable(
 	"equipment_setup_command",
@@ -235,9 +243,7 @@ export const equipmentSetupCommand = pgTable(
 			.references(() => organization.id, { onDelete: "cascade" }),
 		requestId: uuid("request_id").notNull(),
 		fingerprint: text("fingerprint").notNull(),
-		result: jsonb("result")
-			.$type<{ ok: true; id: string; revision: number; identifier?: string }>()
-			.notNull(),
+		result: jsonb("result").$type<EquipmentSetupCommandResult>().notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),

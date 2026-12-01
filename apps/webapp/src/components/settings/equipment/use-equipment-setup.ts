@@ -7,6 +7,7 @@ import {
 	getEquipmentSetupDetail,
 } from "@/lib/organization/equipment/actions";
 import type {
+	EquipmentSetupBulkItemResult,
 	EquipmentSetupChange,
 	EquipmentSetupView,
 } from "@/lib/organization/equipment/contracts";
@@ -16,7 +17,9 @@ import { EQUIPMENT_SETUP_REFUSALS } from "./equipment-refusals";
 
 function successMessage(
 	change: EquipmentSetupChange,
-	identifier: string | undefined,
+	outcome:
+		| { id: string; identifier?: string }
+		| { items: EquipmentSetupBulkItemResult[] },
 	t: ReturnType<typeof useTranslate>["t"],
 ) {
 	switch (change.kind) {
@@ -36,16 +39,26 @@ function successMessage(
 				"Default accessories saved.",
 			);
 		case "register_item":
-			if (change.identifierMode === "generate" && identifier) {
+			if (
+				change.identifierMode === "generate" &&
+				"identifier" in outcome &&
+				outcome.identifier
+			) {
 				return t(
 					"settings.equipment.items.registeredGenerated",
 					"Equipment item registered as {identifier}.",
-					{ identifier },
+					{ identifier: outcome.identifier },
 				);
 			}
 			return t(
 				"settings.equipment.items.registered",
 				"Equipment item registered.",
+			);
+		case "register_items_bulk":
+			return t(
+				"settings.equipment.items.registeredBulk",
+				"{count, plural, one {# equipment item registered.} other {# equipment items registered.}}",
+				{ count: "items" in outcome ? outcome.items.length : change.count },
 			);
 		case "archive_item":
 			return t(
@@ -79,10 +92,14 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		return true;
 	}
 
-	/** Resolves with the saved record's id once the refreshed setup loaded, else `false`. */
+	/** Resolves with the saved record(s) once the refreshed setup loaded, else `false`. */
 	async function submit(
 		change: EquipmentSetupChange,
-	): Promise<false | { id: string; identifier?: string }> {
+	): Promise<
+		| false
+		| { id: string; identifier?: string }
+		| { items: EquipmentSetupBulkItemResult[] }
+	> {
 		setPending(true);
 		const result = await changeEquipmentSetup(change).catch(() => null);
 		if (!result?.success) {
@@ -111,13 +128,17 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 			);
 			return false;
 		}
-		toast.success(successMessage(change, result.data.identifier, t));
-		return {
-			id: result.data.id,
-			...(result.data.identifier !== undefined
-				? { identifier: result.data.identifier }
-				: {}),
-		};
+		const saved =
+			"items" in result.data
+				? { items: result.data.items }
+				: {
+						id: result.data.id,
+						...(result.data.identifier !== undefined
+							? { identifier: result.data.identifier }
+							: {}),
+					};
+		toast.success(successMessage(change, saved, t));
+		return saved;
 	}
 
 	/** The current active type for editing; `null` once a load failure is reported. */

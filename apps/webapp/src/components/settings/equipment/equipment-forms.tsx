@@ -39,6 +39,7 @@ import {
 	DEFAULT_EQUIPMENT_IDENTIFIER_PREFIX,
 	EQUIPMENT_IDENTIFIER_PREFIX_MAX_LENGTH,
 	type EquipmentLifespanUnit,
+	type EquipmentSetupBulkItemResult,
 	type EquipmentSetupChange,
 	type EquipmentSetupView,
 	type EquipmentTypeView,
@@ -50,10 +51,14 @@ import {
 	prefillUsableUntilDate,
 } from "@/lib/organization/equipment/usable-until";
 
-/** Resolves with the saved record's id (truthy), or `false`. */
+/** Resolves with the saved record(s) (truthy), or `false`. */
 export type SubmitEquipment = (
 	change: EquipmentSetupChange,
-) => Promise<false | { id: string; identifier?: string }>;
+) => Promise<
+	| false
+	| { id: string; identifier?: string }
+	| { items: EquipmentSetupBulkItemResult[] }
+>;
 
 interface PanelProps {
 	open: boolean;
@@ -757,7 +762,7 @@ function ItemForm({
 							...usableUntil,
 						},
 			);
-			if (saved) {
+			if (saved && "id" in saved) {
 				onOpenChange(false);
 				void photos.upload(saved.id);
 			}
