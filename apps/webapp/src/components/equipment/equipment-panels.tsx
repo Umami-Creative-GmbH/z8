@@ -74,7 +74,7 @@ export function useEquipmentSubmit() {
 	const [pending, setPending] = useState(false);
 	const submit = useCallback(
 		async (
-			change: EquipmentChange,
+			change: Exclude<EquipmentChange, { kind: "issue_handout" }>,
 			onError: (message: string) => void = toast.error,
 		) => {
 			const failed = () =>

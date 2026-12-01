@@ -83,7 +83,7 @@ export async function correctEquipmentItem(
 			if (replay)
 				return !replay.result
 					? { ok: false, reason: "history_removed" }
-					: replay.fingerprint === fingerprint
+					: replay.fingerprint === fingerprint && "id" in replay.result
 						? replay.result
 						: { ok: false, reason: "request_conflict" };
 			const current = item.row;

@@ -162,6 +162,63 @@ it("reprints a handout with the return deadline it was issued with after offboar
 	expect(await handoutText(during.id)).toContain("Dec 15, 2026");
 });
 
+it("gives every line of a handout issued during a departure its deadline, and refuses one after the cutoff (#2174)", async () => {
+	const target = await fixture.seedEmployee();
+	const departure = await schedule(target.employeeId, "2026-12-15");
+	const shirts = await setup({
+		kind: "create_type",
+		name: "Handout shirt",
+		trackingMode: "quantity",
+		defaultReturnRequired: true,
+	});
+	const line = (extra: Record<string, unknown>) => ({
+		kind: "quantity",
+		typeId: shirts.id,
+		expectedTypeRevision: 1,
+		quantity: 1,
+		condition: "good",
+		returnRequired: true,
+		...extra,
+	});
+	const handout = () =>
+		actions.changeEquipment({
+			kind: "issue_handout",
+			requestId: randomUUID(),
+			employeeId: target.employeeId,
+			handoutDate: context.now.slice(0, 10),
+			lines: [line({}), line({ explicitDeadline: "2026-11-30" }), line({ returnRequired: false })],
+		});
+
+	const issued = await handout();
+	if (!issued.success || !issued.data.ok) throw new Error(JSON.stringify(issued));
+	const held = new Map((await equipment(target.employeeId)).map((a) => [a.id, a]));
+	expect(
+		issued.data.assignments.map(({ assignmentId }) => {
+			const assignment = held.get(assignmentId);
+			return [assignment?.departureDeadline, assignment?.effectiveDeadline, assignment?.departureId];
+		}),
+	).toEqual([
+		["2026-12-15", "2026-12-15", departure.departureId],
+		["2026-12-15", "2026-11-30", departure.departureId],
+		// Kept equipment owes nothing, so it inherits no deadline.
+		[null, null, departure.departureId],
+	]);
+
+	context.now = "2026-12-15T23:00:00Z";
+	expect(
+		await commands().executeDeparture({
+			...actor(),
+			employeeId: target.employeeId,
+			employmentPeriodId: target.employmentPeriodId,
+			...departure,
+		}),
+	).toMatchObject({ status: "effective" });
+	expect(await handout()).toEqual({
+		success: true,
+		data: { ok: false, reason: "employee_not_current", lineIndex: 0 },
+	});
+});
+
 it("previews current required returns, recomputes on schedule, and preserves explicit dates and receipts when moving or cancelling", async () => {
 	const target = await fixture.seedEmployee();
 	const early = await issue(target.employeeId, "2026-10-23");

@@ -142,8 +142,11 @@ export async function getEquipmentSetupDetail(input: unknown) {
 	);
 }
 
-/** Execute a handover. Authorization and employment are rechecked inside its transaction. */
-export async function changeEquipment(input: unknown) {
+/**
+ * Execute a handover or an equipment handout (`issue_handout`, #2174). Authorization
+ * and employment are rechecked inside its transaction.
+ */
+export async function changeEquipment<const Input>(input: Input) {
 	return runServerActionSafe(
 		Effect.gen(function* () {
 			const actor = yield* equipmentActor;

@@ -46,7 +46,10 @@ import {
 import {
 	type EquipmentAssignmentView,
 	type EquipmentChange,
+	type EquipmentCommandOutcome,
 	type EquipmentExceptionView,
+	type EquipmentHandoutIssued,
+	type EquipmentHandoutOutcome,
 	type EquipmentFilters,
 	type EquipmentHandoverView,
 	type EquipmentItemRead,
@@ -146,12 +149,23 @@ async function organizationCalendar(
 	};
 }
 
-/** The command boundary owns authorization, replay, chronology and all writes together. */
-export async function applyEquipmentChange(
+/**
+ * The command boundary owns authorization, replay, chronology and all writes together.
+ * `issue_handout` returns the handout's outcome; every other command its record's.
+ */
+export async function applyEquipmentChange<const Input>(
+	db: typeof database,
+	actor: EquipmentActor,
+	input: Input,
+): Promise<EquipmentCommandOutcome<Input>> {
+	return (await applyAnyEquipmentChange(db, actor, input)) as EquipmentCommandOutcome<Input>;
+}
+
+async function applyAnyEquipmentChange(
 	db: typeof database,
 	actor: EquipmentActor,
 	input: unknown,
-): Promise<EquipmentOutcome> {
+): Promise<EquipmentOutcome | EquipmentHandoutOutcome> {
 	const parsed = equipmentChangeSchema.safeParse(input);
 	if (!parsed.success) return { ok: false, reason: "invalid_input" };
 	const change = parsed.data;
@@ -159,9 +173,10 @@ export async function applyEquipmentChange(
 		.update(JSON.stringify({ actor: actor.userId, change }))
 		.digest("hex");
 	return db
-		.transaction(async (tx): Promise<EquipmentOutcome> => {
+		.transaction(async (tx): Promise<EquipmentOutcome | EquipmentHandoutOutcome> => {
 			// Route before locks, then confirm under them. Employee user identity must not drift.
 			const [target] =
+				change.kind === "issue_handout" ||
 				change.kind === "record_historical_individual" ||
 				change.kind === "record_historical_quantity" ||
 				change.kind === "register_historical_individual" ||
@@ -234,6 +249,7 @@ export async function applyEquipmentChange(
 					return { ok: false, reason: access.all ? "not_found" : "forbidden" };
 			} else {
 				const subjectId =
+					change.kind === "issue_handout" ||
 					change.kind === "record_historical_individual" ||
 					change.kind === "record_historical_quantity" ||
 					change.kind === "register_historical_individual" ||
@@ -305,12 +321,12 @@ export async function applyEquipmentChange(
 						eq(equipmentCommand.requestId, change.requestId),
 					),
 				);
-			if (
-				replay?.result &&
-				"employeeId" in change &&
-				!(await equipmentCoversAssignment(tx, actor, access, replay.result.id))
-			)
-				return { ok: false, reason: "forbidden" };
+			if (replay?.result && "employeeId" in change)
+				for (const id of "assignments" in replay.result
+					? replay.result.assignments.map((line) => line.assignmentId)
+					: [replay.result.id])
+					if (!(await equipmentCoversAssignment(tx, actor, access, id)))
+						return { ok: false, reason: "forbidden" };
 			if (replay)
 				return !replay.result
 					? { ok: false, reason: "history_removed" }
@@ -344,7 +360,9 @@ export async function applyEquipmentChange(
 				return outcome;
 			}
 			const outcome =
-				change.kind === "place_case_hold" || change.kind === "release_case_hold"
+				change.kind === "issue_handout"
+					? await issueEquipmentHandout(tx, actor, change, target, today, now)
+					: change.kind === "place_case_hold" || change.kind === "release_case_hold"
 					? await changeEquipmentCaseHold(tx, actor, change, now)
 					: change.kind === "correct_transfer"
 						? await correctEquipmentTransfer(
@@ -531,10 +549,114 @@ async function receiveOwedAccessories(
 	return { ok: true, id: assignment.id, revision };
 }
 
+/** A refusal after writes began: thrown so the whole command's transaction rolls back. */
 class TransferRefusal extends Error {
-	constructor(readonly outcome: Extract<EquipmentOutcome, { ok: false }>) {
+	constructor(readonly outcome: Extract<EquipmentOutcome | EquipmentHandoutOutcome, { ok: false }>) {
 		super("Equipment transfer refused");
 	}
+}
+
+/** The handout a handover's issue joins, and the line's index on it (#2174). */
+type HandoutSlot = { id: string | null; position: number };
+
+/**
+ * One equipment handout (#2174, spec #2165): every line is issued through the same
+ * handover path as its single issue command, under this command's locks, onto one
+ * handout. The first refused line rolls everything back and is named by its index.
+ */
+async function issueEquipmentHandout(
+	tx: EquipmentTransaction,
+	actor: EquipmentActor,
+	change: Extract<EquipmentChange, { kind: "issue_handout" }>,
+	target: HandoverTarget,
+	today: Temporal.PlainDate,
+	now: Temporal.Instant,
+): Promise<EquipmentHandoutOutcome> {
+	const items = new Set<string>();
+	for (const [lineIndex, line] of change.lines.entries()) {
+		if (line.kind !== "individual") continue;
+		if (items.has(line.itemId)) return { ok: false, reason: "duplicate_item", lineIndex };
+		items.add(line.itemId);
+	}
+	const slot: HandoutSlot = { id: null, position: 0 };
+	// A type's first issue marks it used, which advances its revision; later lines of
+	// the same type were read from the same state as the first.
+	const typeRevisions = new Map<string, number>();
+	const assignments: EquipmentHandoutIssued["assignments"] = [];
+	for (const [lineIndex, line] of change.lines.entries()) {
+		slot.position = lineIndex;
+		const terms = {
+			requestId: change.requestId,
+			employeeId: change.employeeId,
+			actualDate: change.handoutDate,
+			condition: line.condition,
+			notes: line.notes,
+			returnRequired: line.returnRequired,
+			explicitDeadline: line.explicitDeadline,
+		};
+		let expectedRevision = line.kind === "individual" ? line.expectedRevision : line.expectedTypeRevision;
+		if (line.kind === "quantity") {
+			const expected = typeRevisions.get(line.typeId);
+			if (expected === undefined) typeRevisions.set(line.typeId, line.expectedTypeRevision);
+			else if (expected !== line.expectedTypeRevision)
+				throw new TransferRefusal({ ok: false, reason: "stale_revision", lineIndex });
+			else {
+				const [type] = await tx
+					.select({ revision: equipmentType.revision })
+					.from(equipmentType)
+					.where(
+						and(
+							eq(equipmentType.organizationId, actor.organizationId),
+							eq(equipmentType.id, line.typeId),
+						),
+					);
+				expectedRevision = type?.revision ?? expectedRevision;
+			}
+		}
+		let issued: EquipmentOutcome;
+		try {
+			issued = await performHandover(
+				tx,
+				actor,
+				line.kind === "individual"
+					? {
+							...terms,
+							kind: "issue_individual",
+							itemId: line.itemId,
+							expectedRevision,
+							accessories: line.accessories,
+						}
+					: {
+							...terms,
+							kind: "issue_quantity",
+							typeId: line.typeId,
+							quantity: line.quantity,
+							expectedRevision,
+						},
+				target,
+				today,
+				now,
+				slot,
+			);
+		} catch (error) {
+			if (error instanceof TransferRefusal)
+				throw new TransferRefusal({ ...error.outcome, lineIndex });
+			throw error;
+		}
+		if (!issued.ok) throw new TransferRefusal({ ...issued, lineIndex });
+		assignments.push({ lineIndex, assignmentId: issued.id, revision: issued.revision });
+	}
+	if (!slot.id) throw new Error("Missing equipment handout");
+	await tx
+		.update(equipmentHandout)
+		.set({ lineCount: change.lines.length })
+		.where(
+			and(
+				eq(equipmentHandout.organizationId, actor.organizationId),
+				eq(equipmentHandout.id, slot.id),
+			),
+		);
+	return { ok: true, handoutId: slot.id, assignments };
 }
 
 /** No second public writer: both legs use the normal rules under one lock/replay boundary. */
@@ -672,7 +794,11 @@ async function transferEquipment(
 	return issued;
 }
 
-/** Transaction primitive shared by ordinary handovers and both transfer legs. */
+/**
+ * Transaction primitive shared by ordinary handovers, both transfer legs and every
+ * handout line. An issue opens its own one-line handout unless `handout` names the
+ * handout it joins; the first line of a handout opens it there.
+ */
 async function performHandover(
 	tx: EquipmentTransaction,
 	actor: EquipmentActor,
@@ -680,6 +806,7 @@ async function performHandover(
 	target: HandoverTarget,
 	today: Temporal.PlainDate,
 	now: Temporal.Instant,
+	handout?: HandoutSlot,
 ): Promise<EquipmentOutcome> {
 	const historical =
 		change.kind === "record_historical_individual" ||
@@ -900,23 +1027,29 @@ async function performHandover(
 				.returning();
 		}
 		// Every issue, a single one included, is one handout: one employee, one date (#2168).
-		const [handout] = await tx
-			.insert(equipmentHandout)
-			.values({
-				organizationId: actor.organizationId,
-				employeeId: change.employeeId,
-				employmentPeriodId: period?.id ?? null,
-				handoutDate: change.actualDate,
-				issuedBy: actor.userId,
-				createdAt: recordedAt,
-			})
-			.returning({ id: equipmentHandout.id });
+		const handoutId =
+			handout?.id ??
+			(
+				await tx
+					.insert(equipmentHandout)
+					.values({
+						organizationId: actor.organizationId,
+						employeeId: change.employeeId,
+						employmentPeriodId: period?.id ?? null,
+						handoutDate: change.actualDate,
+						issuedBy: actor.userId,
+						createdAt: recordedAt,
+					})
+					.returning({ id: equipmentHandout.id })
+			)[0].id;
+		if (handout) handout.id = handoutId;
 		const [assignment] = await tx
 			.insert(equipmentAssignment)
 			.values({
 				organizationId: actor.organizationId,
-				handoutId: handout.id,
+				handoutId,
 				handoutLine: {
+					...(handout ? { position: handout.position } : {}),
 					typeName: type.name,
 					identifier: item?.identifier ?? null,
 					serialNumber: item?.serialNumber ?? null,

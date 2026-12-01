@@ -15,6 +15,7 @@ export type EquipmentHandoutPdfText = {
 	serialNumber: string;
 	quantity: string;
 	condition: string;
+	accessories: string;
 	returnRequirement: string;
 	returnDeadline: string;
 	conditionGood: string;
@@ -53,6 +54,7 @@ const GERMAN: EquipmentHandoutPdfText = {
 	serialNumber: "Seriennummer",
 	quantity: "Menge",
 	condition: "Zustand",
+	accessories: "Zubehör",
 	returnRequirement: "Rückgabe",
 	returnDeadline: "Rückgabefrist",
 	conditionGood: "Gut",
@@ -96,6 +98,7 @@ export function equipmentHandoutPdfText(
 		serialNumber: t("settings.equipment.handoutPdf.serialNumber", "Serial number"),
 		quantity: t("settings.equipment.handoutPdf.quantity", "Qty"),
 		condition: t("settings.equipment.handoutPdf.condition", "Condition"),
+		accessories: t("settings.equipment.handoutPdf.accessories", "Accessories"),
 		returnRequirement: t("settings.equipment.handoutPdf.returnRequirement", "Return"),
 		returnDeadline: t("settings.equipment.handoutPdf.returnDeadline", "Return deadline"),
 		conditionGood: t("settings.equipment.handoutPdf.conditionGood", "Good"),

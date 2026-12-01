@@ -60,7 +60,10 @@ export const equipmentSelectClass =
  * Records a command; resolves with what it saved (truthy) once recorded, or
  * `false`: a refusal keeps the form open for review.
  */
-export type SubmitHandover = (change: EquipmentChange) => Promise<false | { id: string }>;
+/** A single-record command; an equipment handout has its own flow (#2174). */
+export type SubmitHandover = (
+	change: Exclude<EquipmentChange, { kind: "issue_handout" }>,
+) => Promise<false | { id: string }>;
 interface HandoverActions {
 	submit: SubmitHandover;
 	pending: boolean;
