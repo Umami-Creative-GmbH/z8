@@ -5,6 +5,8 @@ export type RouteCatalogScope = {
 	route: string;
 	namespaces: readonly Namespace[];
 	keys: readonly string[];
+	/** Complete namespaces already loaded by an ancestor boundary. */
+	inheritedNamespaces?: readonly Namespace[];
 	/** Top-level `common` subtrees the route never renders; left out of its slice. */
 	omittedCommonSubtrees?: readonly string[];
 };
@@ -97,6 +99,9 @@ export const ROUTE_CATALOG_SCOPES: readonly RouteCatalogScope[] = Object.entries
 			"organization.createDialog.title",
 			...(AUDITED_KEYS[route] ?? []),
 		],
+		...(route === "/settings/contracts"
+			? { inheritedNamespaces: ROUTE_NAMESPACES["/settings"] }
+			: {}),
 		...(route === "/sign-in" ? { omittedCommonSubtrees: AUTH_OMITTED_COMMON_SUBTREES } : {}),
 	}));
 

@@ -30,11 +30,7 @@ import type {
 	EquipmentHandoutPdfLanguage,
 	EquipmentHandoutRefusal,
 } from "./handout-contracts";
-import {
-	type EquipmentHandoutPdfInput,
-	type EquipmentHandoutPdfLine,
-	renderEquipmentHandoutPdf,
-} from "./handout-pdf";
+import type { EquipmentHandoutPdfInput, EquipmentHandoutPdfLine } from "./handout-pdf";
 import type { EquipmentHandoutPdfText } from "./handout-pdf-text";
 
 const refused = () =>
@@ -269,6 +265,7 @@ export async function renderEquipmentHandout(
 	text: EquipmentHandoutPdfText,
 ): Promise<EquipmentHandoutPdf | ValidationError> {
 	try {
+		const { renderEquipmentHandoutPdf } = await import("./handout-pdf");
 		const pdf = await renderEquipmentHandoutPdf({ ...handout, language, text });
 		return {
 			filename: `equipment-handout-${handout.reference.toLowerCase()}.pdf`,

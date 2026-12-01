@@ -41,12 +41,14 @@ export async function loadCatalogSlice(
 	);
 }
 
-/** A route boundary's catalog: its scope's namespaces minus subtrees it never renders. */
+/** A route boundary's catalog, excluding inherited namespaces and unused subtrees. */
 export async function loadRouteCatalogSlice(
 	locale: string,
 	scope: RouteCatalogScope,
 ): Promise<CatalogSlice> {
-	return projectRouteCatalog(scope, await loadCatalogSlice(locale, scope.namespaces));
+	const inherited = new Set(scope.inheritedNamespaces);
+	const namespaces = scope.namespaces.filter((namespace) => !inherited.has(namespace));
+	return projectRouteCatalog(scope, await loadCatalogSlice(locale, namespaces));
 }
 
 async function loadCanonicalSlice(

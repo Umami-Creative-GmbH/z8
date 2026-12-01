@@ -18,7 +18,6 @@ import {
 	type EquipmentLabelPrint,
 	type EquipmentLabelRefusal,
 } from "./label-contracts";
-import { renderEquipmentLabelPdf } from "./label-pdf";
 
 /** The permanent, locale-free URL an item's label opens (Q36, Organization ADR 0014). */
 export function equipmentItemLabelUrl(origin: string, itemId: string) {
@@ -128,6 +127,7 @@ export async function renderEquipmentLabels(
 	options: { origin: string; title: string },
 ): Promise<EquipmentLabelPdf | ValidationError> {
 	try {
+		const { renderEquipmentLabelPdf } = await import("./label-pdf");
 		const pdf = await renderEquipmentLabelPdf({
 			layout: request.layout,
 			startPosition: request.startPosition,
