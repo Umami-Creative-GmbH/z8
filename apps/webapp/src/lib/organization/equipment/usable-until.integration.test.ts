@@ -265,6 +265,36 @@ it("manages default equipment lifespan on individual types, refuses it on quanti
 			},
 		},
 	});
+
+	// Direct database CHECK constraint rejects half-null, out-of-range, invalid-unit, and quantity lifespans.
+	for (const [mode, val, unit] of [
+		["individual", 30, null],
+		["individual", null, "days"],
+		["individual", 0, "days"],
+		["individual", 36501, "days"],
+		["individual", 1201, "months"],
+		["individual", 10, "years"],
+		["quantity", 30, "days"],
+	] as const) {
+		await expect(
+			pool.query(
+				"insert into equipment_type(id,organization_id,name,tracking_mode,default_return_required,default_lifespan_value,default_lifespan_unit,created_by,updated_by) values($1,'t2182-org','Check Test',$2,true,$3,$4,'t2182-owner','t2182-owner')",
+				[crypto.randomUUID(), mode, val, unit],
+			),
+		).rejects.toThrow(/equipment_type_default_lifespan_check/);
+	}
+	// Exact upper bounds (36,500 days and 1,200 months) are accepted on individual types.
+	for (const [val, unit] of [
+		[36500, "days"],
+		[1200, "months"],
+	] as const) {
+		await expect(
+			pool.query(
+				"insert into equipment_type(id,organization_id,name,tracking_mode,default_return_required,default_lifespan_value,default_lifespan_unit,created_by,updated_by) values($1,'t2182-org','Bound OK','individual',true,$2,$3,'t2182-owner','t2182-owner')",
+				[crypto.randomUUID(), val, unit],
+			),
+		).resolves.toBeDefined();
+	}
 });
 
 it("refuses past usable-until dates on non-historical registration without consuming sequences and preserves legacy replay compatibility", async () => {

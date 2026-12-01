@@ -10,8 +10,13 @@ DO $$ BEGIN
 			("default_lifespan_value" IS NULL AND "default_lifespan_unit" IS NULL)
 			OR (
 				"tracking_mode" = 'individual'
+				AND "default_lifespan_value" IS NOT NULL
+				AND "default_lifespan_unit" IS NOT NULL
 				AND "default_lifespan_value" > 0
-				AND "default_lifespan_unit" IN ('days', 'months')
+				AND (
+					("default_lifespan_unit" = 'days' AND "default_lifespan_value" <= 36500)
+					OR ("default_lifespan_unit" = 'months' AND "default_lifespan_value" <= 1200)
+				)
 			)
 		);
 EXCEPTION WHEN duplicate_object THEN NULL;

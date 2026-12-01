@@ -113,7 +113,7 @@ export const equipmentType = pgTable(
 		),
 		check(
 			"equipment_type_default_lifespan_check",
-			sql`(${t.defaultLifespanValue} is null and ${t.defaultLifespanUnit} is null) or (${t.trackingMode} = 'individual' and ${t.defaultLifespanValue} > 0 and ${t.defaultLifespanUnit} in ('days', 'months'))`,
+			sql`(${t.defaultLifespanValue} is null and ${t.defaultLifespanUnit} is null) or (${t.trackingMode} = 'individual' and ${t.defaultLifespanValue} is not null and ${t.defaultLifespanUnit} is not null and ${t.defaultLifespanValue} > 0 and ((${t.defaultLifespanUnit} = 'days' and ${t.defaultLifespanValue} <= 36500) or (${t.defaultLifespanUnit} = 'months' and ${t.defaultLifespanValue} <= 1200)))`,
 		),
 	],
 );
