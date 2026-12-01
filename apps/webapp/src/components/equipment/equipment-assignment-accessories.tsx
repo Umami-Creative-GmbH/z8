@@ -34,7 +34,7 @@ import { useEquipmentDates } from "./equipment-status";
  */
 
 /** How many accessory units an assignment still owes. */
-export function owedAccessoryCount(assignment: Pick<EquipmentAssignmentView, "accessories">) {
+function owedAccessoryCount(assignment: Pick<EquipmentAssignmentView, "accessories">) {
 	return assignment.accessories.reduce((sum, line) => sum + line.outstandingQuantity, 0);
 }
 

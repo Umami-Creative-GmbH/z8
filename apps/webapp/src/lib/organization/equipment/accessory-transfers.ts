@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Temporal } from "temporal-polyfill";
 import {
 	equipmentAccessoryReceipt,
@@ -80,6 +80,7 @@ export function passedOnAccessories(
 // in `prepareAccessoryAmendment`, which the transfer's receipt-leg correction runs.
 
 type AmendedCount = { accessoryId: string; quantity: number };
+type AccessoryChange = { line: AccessoryRow; before: number; after: number };
 
 /**
  * Amends the accessory counts of a transfer's two legs (#2173) after both legs' own
@@ -119,19 +120,22 @@ export async function amendTransferAccessories(
 	  }
 > {
 	const { source, destination } = transfer;
-	const linesOf = (assignmentId: string) =>
-		tx
-			.select()
-			.from(equipmentAssignmentAccessory)
-			.where(
-				and(
-					eq(equipmentAssignmentAccessory.organizationId, organizationId),
-					eq(equipmentAssignmentAccessory.assignmentId, assignmentId),
-				),
-			)
-			.orderBy(asc(equipmentAssignmentAccessory.position));
-	const sourceLines = await linesOf(source.id);
-	const destinationLines = await linesOf(destination.id);
+	const lines = await tx
+		.select()
+		.from(equipmentAssignmentAccessory)
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				inArray(equipmentAssignmentAccessory.assignmentId, [source.id, destination.id]),
+			),
+		)
+		.orderBy(asc(equipmentAssignmentAccessory.position));
+	const linesByAssignment = (assignmentId: string) =>
+		new Map(
+			lines.filter((line) => line.assignmentId === assignmentId).map((line) => [line.id, line]),
+		);
+	const sourceLines = linesByAssignment(source.id);
+	const destinationLines = linesByAssignment(destination.id);
 	const receipts = await tx
 		.select()
 		.from(equipmentAccessoryReceipt)
@@ -143,9 +147,9 @@ export async function amendTransferAccessories(
 		);
 	const handedBack = new Map(receipts.map((r) => [r.accessoryId, r]));
 
-	const receiptChanges: { line: AccessoryRow; before: number; after: number }[] = [];
+	const receiptChanges = new Map<string, AccessoryChange>();
 	for (const { accessoryId, quantity } of transfer.receipt) {
-		const line = sourceLines.find((l) => l.id === accessoryId);
+		const line = sourceLines.get(accessoryId);
 		if (!line) return { ok: false, reason: "not_found" };
 		const before = handedBack.get(accessoryId)?.quantity ?? 0;
 		if (before === quantity) continue;
@@ -154,43 +158,42 @@ export async function amendTransferAccessories(
 			source,
 		);
 		if (settlementViolation(settlement)) return { ok: false, reason: "excess_quantity" };
-		receiptChanges.push({ line, before, after: quantity });
+		receiptChanges.set(accessoryId, { line, before, after: quantity });
 	}
-	const issueChanges: { line: AccessoryRow; before: number; after: number }[] = [];
+	const issueChanges = new Map<string, AccessoryChange>();
 	for (const { accessoryId, quantity } of transfer.issue) {
-		const line = destinationLines.find((l) => l.id === accessoryId);
+		const line = destinationLines.get(accessoryId);
 		if (!line) return { ok: false, reason: "not_found" };
 		if (line.quantity === quantity) continue;
 		if (destination.own && quantity < line.quantity) return { ok: false, reason: "self_exception" };
 		if (settlementViolation(accessorySettlement({ ...line, quantity }, destination)))
 			return { ok: false, reason: "excess_quantity" };
-		issueChanges.push({ line, before: line.quantity, after: quantity });
+		issueChanges.set(accessoryId, { line, before: line.quantity, after: quantity });
 	}
-	if (!receiptChanges.length && !issueChanges.length) return { ok: true };
+	if (!receiptChanges.size && !issueChanges.size) return { ok: true };
 
 	// The new holder never holds more of an accessory than came back with the receipt.
 	const backByName = new Map<string, number>();
-	for (const line of sourceLines) {
-		const amended = receiptChanges.find((c) => c.line.id === line.id);
+	for (const line of sourceLines.values()) {
 		backByName.set(
 			line.name.toLowerCase(),
-			amended ? amended.after : (handedBack.get(line.id)?.quantity ?? 0),
+			receiptChanges.get(line.id)?.after ?? handedBack.get(line.id)?.quantity ?? 0,
 		);
 	}
-	for (const line of destinationLines) {
-		const amended = issueChanges.find((c) => c.line.id === line.id);
-		if ((amended ? amended.after : line.quantity) > (backByName.get(line.name.toLowerCase()) ?? 0))
+	for (const line of destinationLines.values()) {
+		const quantity = issueChanges.get(line.id)?.after ?? line.quantity;
+		if (quantity > (backByName.get(line.name.toLowerCase()) ?? 0))
 			return { ok: false, reason: "accessory_mismatch" };
 	}
 
 	// Rows brought to zero are deleted: keep who recorded them and when for the snapshot.
 	const removed = new Map<string, { recordedBy: string | null; recordedAt: string }>();
-	for (const { line, after } of receiptChanges) {
+	for (const { line, after } of receiptChanges.values()) {
 		const row = handedBack.get(line.id);
 		if (row && after === 0) removed.set(line.id, await removedReceiptEvidence(tx, row));
 	}
 
-	for (const { line, before, after } of receiptChanges) {
+	for (const { line, before, after } of receiptChanges.values()) {
 		const row = handedBack.get(line.id);
 		if (row && after === 0)
 			await tx
@@ -231,7 +234,7 @@ export async function amendTransferAccessories(
 				),
 			);
 	}
-	for (const { line, after } of issueChanges)
+	for (const { line, after } of issueChanges.values())
 		await tx
 			.update(equipmentAssignmentAccessory)
 			.set({ quantity: after })
@@ -246,7 +249,7 @@ export async function amendTransferAccessories(
 		[source, receiptChanges],
 		[destination, issueChanges],
 	] as const) {
-		if (!changes.length) continue;
+		if (!changes.size) continue;
 		const where = and(
 			eq(equipmentCorrection.organizationId, organizationId),
 			eq(equipmentCorrection.assignmentId, assignment.id),
@@ -257,7 +260,7 @@ export async function amendTransferAccessories(
 		// Keyed by line id under `accessories`, as for `correct_issue` and `correct_receipt` (#2171).
 		const before: Record<string, EquipmentCorrectionAccessory> = {};
 		const after: Record<string, EquipmentCorrectionAccessory> = {};
-		for (const change of changes) {
+		for (const change of changes.values()) {
 			const key = accessorySnapshotKey(change.line.id);
 			before[key] = { name: change.line.name, quantity: change.before };
 			after[key] = { name: change.line.name, quantity: change.after };

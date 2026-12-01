@@ -27,7 +27,7 @@ import {
 	actionErrorMessage,
 	type RefusalOverrides,
 } from "@/lib/organization-action/action-error-message";
-import { unprintableCharacters } from "./equipment-labels";
+import { unprintableCharacters } from "./equipment-pdf-errors";
 
 const HANDOUT_REFUSALS = {
 	AuthorizationError: [

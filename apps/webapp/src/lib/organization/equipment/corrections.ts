@@ -780,16 +780,19 @@ export async function correctEquipmentTransfer(
 			h.assignmentId === change.assignmentId &&
 			links.some((l) => l.receiptId === h.id),
 	);
-	const [destination] = await tx
+	const assignments = await tx
 		.select()
 		.from(equipmentAssignment)
 		.where(
-			assignmentWhere(actor.organizationId, change.destinationAssignmentId),
+			and(
+				eq(equipmentAssignment.organizationId, actor.organizationId),
+				inArray(equipmentAssignment.id, [change.assignmentId, change.destinationAssignmentId]),
+			),
 		);
-	const [source] = await tx
-		.select()
-		.from(equipmentAssignment)
-		.where(assignmentWhere(actor.organizationId, change.assignmentId));
+	const source = assignments.find((assignment) => assignment.id === change.assignmentId);
+	const destination = assignments.find(
+		(assignment) => assignment.id === change.destinationAssignmentId,
+	);
 	if (!source || !destination || !issue || !receipt)
 		return refused("transfer_conflict");
 	// Accessories go with individually identified items only, as on the transfer itself.
