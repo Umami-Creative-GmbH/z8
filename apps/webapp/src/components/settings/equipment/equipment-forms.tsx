@@ -57,7 +57,7 @@ export type SubmitEquipment = (
 ) => Promise<
 	| false
 	| { id: string; identifier?: string }
-	| { items: EquipmentSetupBulkItemResult[] }
+	| { items: EquipmentSetupBulkItemResult[]; refreshFailed?: boolean }
 >;
 
 interface PanelProps {

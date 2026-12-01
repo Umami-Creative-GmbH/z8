@@ -146,6 +146,7 @@ export function EquipmentSettings({
 				submit={submit}
 				pending={pending}
 				onPhotosSaved={() => void reload()}
+				onReload={reload}
 			/>
 			<EquipmentArchiveDialog
 				target={archiveTarget}

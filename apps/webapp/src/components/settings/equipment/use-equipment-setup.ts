@@ -92,13 +92,13 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		return true;
 	}
 
-	/** Resolves with the saved record(s) once the refreshed setup loaded, else `false`. */
+	/** Resolves with the saved record(s) once the refreshed setup loaded, else `false`. Bulk batches are always returned once confirmed so labels remain printable even if the list refresh fails. */
 	async function submit(
 		change: EquipmentSetupChange,
 	): Promise<
 		| false
 		| { id: string; identifier?: string }
-		| { items: EquipmentSetupBulkItemResult[] }
+		| { items: EquipmentSetupBulkItemResult[]; refreshFailed?: boolean }
 	> {
 		setPending(true);
 		const result = await changeEquipmentSetup(change).catch(() => null);
@@ -120,6 +120,15 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		const refreshed = await reload();
 		setPending(false);
 		if (!refreshed) {
+			if ("items" in result.data) {
+				toast.error(
+					t(
+						"settings.equipment.bulk.refreshFailed",
+						"Items were registered, but the setup list could not be refreshed. You can print their labels now or retry loading the list.",
+					),
+				);
+				return { items: result.data.items, refreshFailed: true };
+			}
 			toast.error(
 				t(
 					"settings.equipment.errors.retry",

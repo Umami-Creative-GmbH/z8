@@ -900,57 +900,152 @@ it("registers items in bulk with default-lifespan prefill, shows generated range
 		success: true,
 		data: { filename: "labels.pdf", pdf: btoa("%PDF-1.4") },
 	});
-	const createObjectURL = vi.fn(() => "blob:labels");
-	const revokeObjectURL = vi.fn();
-	vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL });
+	const createObjectURL = vi
+		.spyOn(URL, "createObjectURL")
+		.mockReturnValue("blob:labels");
+	const revokeObjectURL = vi
+		.spyOn(URL, "revokeObjectURL")
+		.mockImplementation(() => {});
 
-	render(<EquipmentSettings initialData={data} />);
-	await user.click(screen.getByRole("button", { name: "Register in bulk" }));
-	const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
+	try {
+		render(<EquipmentSettings initialData={data} />);
+		await user.click(screen.getByRole("button", { name: "Register in bulk" }));
+		const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
 
-	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
-	await user.click(await screen.findByRole("option", { name: "Toner" }));
-	expect(within(panel).getByText("TONER-0001")).toBeTruthy();
-	expect(within(panel).getByLabelText("Usable until (optional)")).toHaveProperty(
-		"value",
-		"2027-11-05",
-	);
+		await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+		await user.click(await screen.findByRole("option", { name: "Toner" }));
+		expect(within(panel).getByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByLabelText("Usable until (optional)")).toHaveProperty(
+			"value",
+			"2027-11-05",
+		);
 
-	// Validates count cap (1..100).
-	const countInput = within(panel).getByLabelText("Number of items");
-	await user.clear(countInput);
-	await user.type(countInput, "101");
-	await user.click(within(panel).getByRole("button", { name: "Register items" }));
-	expect(
-		await within(panel).findByText("Enter a whole number between 1 and 100."),
-	).toBeTruthy();
-	expect(api.change).not.toHaveBeenCalled();
+		// Validates count cap (1..100).
+		const countInput = within(panel).getByLabelText("Number of items");
+		await user.clear(countInput);
+		await user.type(countInput, "101");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
+		expect(
+			await within(panel).findByText("Enter a whole number between 1 and 100."),
+		).toBeTruthy();
+		expect(api.change).not.toHaveBeenCalled();
 
-	await user.clear(countInput);
-	await user.type(countInput, "3");
-	await user.click(within(panel).getByRole("button", { name: "Register items" }));
+		await user.clear(countInput);
+		await user.type(countInput, "3");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
 
-	await waitFor(() =>
-		expect(api.change).toHaveBeenCalledWith({
-			kind: "register_items_bulk",
-			requestId: expect.any(String),
-			typeId: tonerType.id,
-			count: 3,
-			usableUntilDate: "2027-11-05",
-		}),
-	);
+		await waitFor(() =>
+			expect(api.change).toHaveBeenCalledWith({
+				kind: "register_items_bulk",
+				requestId: expect.any(String),
+				typeId: tonerType.id,
+				count: 3,
+				usableUntilDate: "2027-11-05",
+			}),
+		);
 
-	// Post-save view stays open showing generated identifier range and Print labels button.
-	expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
-	expect(within(panel).getByText("TONER-0003")).toBeTruthy();
-	await user.click(within(panel).getByRole("button", { name: "Print labels (3)" }));
-	const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
-	await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
-	await waitFor(() =>
-		expect(api.printLabels).toHaveBeenCalledWith({
-			itemIds: createdItems.map((item) => item.id),
-			layout: "sheet",
-			startPosition: 1,
-		}),
-	);
+		// Post-save view stays open showing generated identifier range and Print labels button.
+		expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByText("TONER-0003")).toBeTruthy();
+		await user.click(within(panel).getByRole("button", { name: "Print labels (3)" }));
+		const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
+		await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
+		await waitFor(() =>
+			expect(api.printLabels).toHaveBeenCalledWith({
+				itemIds: createdItems.map((item) => item.id),
+				layout: "sheet",
+				startPosition: 1,
+			}),
+		);
+	} finally {
+		createObjectURL.mockRestore();
+		revokeObjectURL.mockRestore();
+	}
+});
+
+it("keeps confirmed bulk batch printable and offers setup reload when post-save refresh fails (#2184)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21840000-0000-4000-8000-000000000012",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0001",
+	};
+	const createdItems = [
+		{ id: "21840000-0000-4000-8000-000000000201", identifier: "TONER-0001", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000202", identifier: "TONER-0003", revision: 1 },
+	];
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [tonerType],
+		selectableTypes: [tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, items: createdItems },
+	});
+	api.read
+		.mockResolvedValueOnce({ success: false })
+		.mockResolvedValueOnce({ success: true, data });
+	api.printLabels.mockResolvedValue({
+		success: true,
+		data: { filename: "labels.pdf", pdf: btoa("%PDF-1.4") },
+	});
+	const createObjectURL = vi
+		.spyOn(URL, "createObjectURL")
+		.mockReturnValue("blob:labels-retry");
+	const revokeObjectURL = vi
+		.spyOn(URL, "revokeObjectURL")
+		.mockImplementation(() => {});
+
+	try {
+		render(<EquipmentSettings initialData={data} />);
+		await user.click(screen.getByRole("button", { name: "Register in bulk" }));
+		const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
+		await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+		await user.click(await screen.findByRole("option", { name: "Toner" }));
+		const countInput = within(panel).getByLabelText("Number of items");
+		await user.clear(countInput);
+		await user.type(countInput, "2");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
+
+		// Batch range, skipped-identifier note, reload retry, and Print labels are all shown.
+		expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByText("TONER-0003")).toBeTruthy();
+		expect(
+			within(panel).getByText("Identifiers already reserved in this range were skipped."),
+		).toBeTruthy();
+		expect(
+			within(panel).getByRole("button", { name: "Reload setup" }),
+		).toBeTruthy();
+
+		// Label printing receives the exact original IDs even before refresh succeeds.
+		await user.click(within(panel).getByRole("button", { name: "Print labels (2)" }));
+		const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
+		await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
+		await waitFor(() =>
+			expect(api.printLabels).toHaveBeenCalledWith({
+				itemIds: createdItems.map((item) => item.id),
+				layout: "sheet",
+				startPosition: 1,
+			}),
+		);
+		await user.click(within(printPanel).getByRole("button", { name: "Done" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Print equipment labels" })).toBeNull(),
+		);
+
+		// Retrying reload clears the refresh warning.
+		await user.click(await within(panel).findByRole("button", { name: "Reload setup" }));
+		await waitFor(() =>
+			expect(within(panel).queryByRole("button", { name: "Reload setup" })).toBeNull(),
+		);
+		expect(api.read).toHaveBeenCalledTimes(2);
+	} finally {
+		createObjectURL.mockRestore();
+		revokeObjectURL.mockRestore();
+	}
 });

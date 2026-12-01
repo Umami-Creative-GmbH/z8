@@ -1,6 +1,6 @@
 "use client";
 
-import { IconCheck, IconLoader2 } from "@tabler/icons-react";
+import { IconAlertCircle, IconCheck, IconLoader2, IconRefresh } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
 import { useTranslate } from "@tolgee/react";
 import { useRef, useState } from "react";
@@ -15,6 +15,7 @@ import {
 	ActionPanelHeader,
 	ActionPanelTitle,
 } from "@/components/ui/action-panel";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -50,8 +51,14 @@ interface BulkItemsPanelProps {
 	today?: string;
 	timezone?: string;
 	submit: SubmitEquipment;
+	onReload?: () => Promise<boolean>;
 	pending: boolean;
 }
+
+type CreatedBatch = {
+	items: EquipmentSetupBulkItemResult[];
+	refreshFailed: boolean;
+};
 
 /**
  * Settings-only bulk item registration (#2184): creates 1..100 individually
@@ -65,13 +72,12 @@ export function EquipmentBulkItemsPanel({
 	today,
 	timezone,
 	submit,
+	onReload,
 	pending,
 }: BulkItemsPanelProps) {
 	const { t } = useTranslate();
 	const [sessionKey, setSessionKey] = useState(0);
-	const [created, setCreated] = useState<EquipmentSetupBulkItemResult[] | null>(
-		null,
-	);
+	const [created, setCreated] = useState<CreatedBatch | null>(null);
 	const close = () => {
 		if (pending) return;
 		onOpenChange(false);
@@ -100,7 +106,23 @@ export function EquipmentBulkItemsPanel({
 					</ActionPanelDescription>
 				</ActionPanelHeader>
 				{created ? (
-					<BulkItemsCreated items={created} onDone={close} />
+					<BulkItemsCreated
+						items={created.items}
+						refreshFailed={created.refreshFailed}
+						onReload={
+							onReload
+								? async () => {
+										const ok = await onReload();
+										if (ok) {
+											setCreated((prev) =>
+												prev ? { ...prev, refreshFailed: false } : null,
+											);
+										}
+									}
+								: undefined
+						}
+						onDone={close}
+					/>
 				) : (
 					<BulkItemsForm
 						key={sessionKey}
@@ -133,7 +155,7 @@ function BulkItemsForm({
 	submit: SubmitEquipment;
 	pending: boolean;
 	onCancel: () => void;
-	onCreated: (items: EquipmentSetupBulkItemResult[]) => void;
+	onCreated: (batch: CreatedBatch) => void;
 }) {
 	const { t } = useTranslate();
 	const identity = useCommandIdentity();
@@ -170,7 +192,10 @@ function BulkItemsForm({
 				requestId: identity(payload),
 			});
 			if (saved && "items" in saved) {
-				onCreated(saved.items);
+				onCreated({
+					items: saved.items,
+					refreshFailed: Boolean(saved.refreshFailed),
+				});
 			}
 		},
 	});
@@ -431,16 +456,30 @@ function BulkItemsForm({
 	);
 }
 
+function hasSkippedIdentifiers(items: EquipmentSetupBulkItemResult[]): boolean {
+	if (items.length <= 1) return false;
+	const firstMatch = items[0]?.identifier.match(/-(\d+)$/);
+	const lastMatch = items.at(-1)?.identifier.match(/-(\d+)$/);
+	if (!firstMatch || !lastMatch) return false;
+	return Number(lastMatch[1]) - Number(firstMatch[1]) + 1 !== items.length;
+}
+
 function BulkItemsCreated({
 	items,
+	refreshFailed,
+	onReload,
 	onDone,
 }: {
 	items: EquipmentSetupBulkItemResult[];
+	refreshFailed: boolean;
+	onReload?: () => Promise<void>;
 	onDone: () => void;
 }) {
 	const { t } = useTranslate();
+	const [reloading, setReloading] = useState(false);
 	const first = items[0];
 	const last = items.at(-1);
+	const skipped = hasSkippedIdentifiers(items);
 	return (
 		<>
 			<ActionPanelBody className="space-y-4">
@@ -469,6 +508,14 @@ function BulkItemsCreated({
 							)}
 						</p>
 					) : null}
+					{skipped ? (
+						<p className="text-muted-foreground">
+							{t(
+								"settings.equipment.bulk.skippedNote",
+								"Identifiers already reserved in this range were skipped.",
+							)}
+						</p>
+					) : null}
 					<p className="text-muted-foreground">
 						{t(
 							"settings.equipment.bulk.printHelp",
@@ -476,6 +523,37 @@ function BulkItemsCreated({
 						)}
 					</p>
 				</div>
+				{refreshFailed ? (
+					<Alert>
+						<IconAlertCircle aria-hidden="true" />
+						<AlertDescription className="space-y-2">
+							<p>
+								{t(
+									"settings.equipment.bulk.refreshFailed",
+									"Items were registered, but the setup list could not be refreshed. You can print their labels now or retry loading the list.",
+								)}
+							</p>
+							{onReload ? (
+								<Button
+									type="button"
+									variant="outline"
+									size="sm"
+									disabled={reloading}
+									onClick={() => {
+										setReloading(true);
+										void onReload().finally(() => setReloading(false));
+									}}
+								>
+									<IconRefresh
+										className={`size-4${reloading ? " motion-safe:animate-spin" : ""}`}
+										aria-hidden="true"
+									/>
+									{t("settings.equipment.bulk.retryReload", "Reload setup")}
+								</Button>
+							) : null}
+						</AlertDescription>
+					</Alert>
+				) : null}
 				<div>
 					<PrintLabelsButton
 						items={items.map(({ id, identifier }) => ({ id, identifier }))}

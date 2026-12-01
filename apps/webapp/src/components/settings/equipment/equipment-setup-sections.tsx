@@ -386,6 +386,7 @@ export function EquipmentSetupPanels({
 	submit,
 	pending,
 	onPhotosSaved,
+	onReload,
 }: {
 	panel: EquipmentSetupPanel | null;
 	open: boolean;
@@ -394,6 +395,7 @@ export function EquipmentSetupPanels({
 	submit: SubmitEquipment;
 	pending: boolean;
 	onPhotosSaved?: () => void;
+	onReload?: () => Promise<boolean>;
 }) {
 	return (
 		<>
@@ -428,6 +430,7 @@ export function EquipmentSetupPanels({
 				today={data.today}
 				timezone={data.timezone}
 				submit={submit}
+				onReload={onReload}
 				pending={pending}
 			/>
 		</>

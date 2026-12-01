@@ -290,13 +290,19 @@ export type EquipmentSetupBulkOutcome =
 export type EquipmentSetupOutcome =
 	| EquipmentSetupSingleOutcome
 	| EquipmentSetupBulkOutcome;
-/** What a setup command returns: a batch result for `register_items_bulk`, else the single-record one. */
+type EquipmentSetupSingleKind = Exclude<
+	EquipmentSetupChange["kind"],
+	"register_items_bulk"
+>;
+/** What a setup command returns: narrowed only for known literal command kinds; wider inputs receive the full outcome union. */
 export type EquipmentSetupCommandOutcome<Input = EquipmentSetupChange> =
 	unknown extends Input
 		? EquipmentSetupOutcome
 		: Input extends { kind: "register_items_bulk" }
 			? EquipmentSetupBulkOutcome
-			: EquipmentSetupSingleOutcome;
+			: Input extends { kind: EquipmentSetupSingleKind }
+				? EquipmentSetupSingleOutcome
+				: EquipmentSetupOutcome;
 export interface EquipmentTypeView extends DisplayPhoto {
 	id: string;
 	name: string;
