@@ -220,6 +220,25 @@ it("refuses the whole handout when one line is stale or unavailable, naming that
 		data: { ok: false, reason: "duplicate_item", lineIndex: 1 },
 	});
 
+	// A line's own deadline before the handout date is that line's refusal.
+	expect(
+		await handout([
+			individual(items[0] as string),
+			quantity(shirtTypeId, shirtsUsed, { returnRequired: true, explicitDeadline: "2026-11-01" }),
+		]),
+	).toEqual({ success: true, data: { ok: false, reason: "conflicting_history", lineIndex: 1 } });
+	// Refusals concerning the whole handout name no line: a future handout date…
+	expect(
+		await handout([individual(items[0] as string)], { handoutDate: "2099-01-01" }),
+	).toEqual({ success: true, data: { ok: false, reason: "future_date" } });
+	// …and an organization without a retention policy.
+	await pool.query("delete from equipment_policy where organization_id='t2174i-org'");
+	expect(await handout([individual(items[0] as string)])).toEqual({
+		success: true,
+		data: { ok: false, reason: "policy_required" },
+	});
+	await setup({ kind: "configure_policy", retentionMonths: 24, expectedRevision: 0 });
+
 	// Nothing was issued: only the earlier single issue exists, and LAP-01 is still free.
 	expect(await issuedState()).toEqual({ assignments: 1, handouts: 1 });
 	await ok(handout([individual(items[0] as string)]));

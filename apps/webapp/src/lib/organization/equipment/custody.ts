@@ -560,6 +560,18 @@ class TransferRefusal extends Error {
 type HandoutSlot = { id: string | null; position: number };
 
 /**
+ * Refusals of an issue that concern the employee or the whole handout rather than
+ * the line's equipment: the date, the employee and their employment, departure
+ * context, scope over the employee and the policy. A handout reports them without
+ * a line index. Marked by identity, so single commands return them unchanged.
+ */
+const handoutRefusals = new WeakSet<object>();
+function concernsHandout<const Refusal extends { ok: false }>(refusal: Refusal): Refusal {
+	handoutRefusals.add(refusal);
+	return refusal;
+}
+
+/**
  * One equipment handout (#2174, spec #2165): every line is issued through the same
  * handover path as its single issue command, under this command's locks, onto one
  * handout. The first refused line rolls everything back and is named by its index.
@@ -643,7 +655,8 @@ async function issueEquipmentHandout(
 				throw new TransferRefusal({ ...error.outcome, lineIndex });
 			throw error;
 		}
-		if (!issued.ok) throw new TransferRefusal({ ...issued, lineIndex });
+		if (!issued.ok)
+			throw new TransferRefusal(handoutRefusals.has(issued) ? issued : { ...issued, lineIndex });
 		assignments.push({ lineIndex, assignmentId: issued.id, revision: issued.revision });
 	}
 	if (!slot.id) throw new Error("Missing equipment handout");
@@ -824,7 +837,7 @@ async function performHandover(
 	const actualDate =
 		change.actualDate === null ? null : parsePlainDate(change.actualDate);
 	if (actualDate && Temporal.PlainDate.compare(actualDate, today) > 0)
-		return { ok: false, reason: "future_date" };
+		return concernsHandout({ ok: false, reason: "future_date" });
 	const recordedAt = dateFromInstant(now);
 	let result: { id: string; revision: number };
 	if (individual || quantityIssue || registration) {
@@ -853,14 +866,14 @@ async function performHandover(
 				),
 			);
 		if (!current || !target || current.userId !== target.userId)
-			return { ok: false, reason: "not_found" };
+			return concernsHandout({ ok: false, reason: "not_found" });
 		const employeeAccess = await resolveEmployeeOrganizationAccess(tx, {
 			organizationId: actor.organizationId,
 			userId: current.userId,
 			now,
 		});
 		if (!historical && (!current.current || !employeeAccess.allowed))
-			return { ok: false, reason: "employee_not_current" };
+			return concernsHandout({ ok: false, reason: "employee_not_current" });
 		const periods = await tx
 			.select()
 			.from(employeeEmploymentPeriod)
@@ -902,7 +915,7 @@ async function performHandover(
 				(periods.length > 0 && candidates.length === 0) ||
 				(change.employmentPeriodId && candidates.length === 0))
 		)
-			return { ok: false, reason: "conflicting_history" };
+			return concernsHandout({ ok: false, reason: "conflicting_history" });
 		const period = candidates[0];
 		let [item] = individual
 			? await tx
@@ -982,7 +995,7 @@ async function performHandover(
 				? eligible[0]
 				: null
 			: eligible.find((c) => !c.deactivationId);
-		if (!ending) return { ok: false, reason: "conflicting_history" };
+		if (!ending) return concernsHandout({ ok: false, reason: "conflicting_history" });
 		if (
 			!(await equipmentCoversContext(
 				tx,
@@ -991,7 +1004,7 @@ async function performHandover(
 				ending,
 			))
 		)
-			return { ok: false, reason: "forbidden" };
+			return concernsHandout({ ok: false, reason: "forbidden" });
 		// Accessories go out with individually identified items only, from the item's list (ADR 0016).
 		const handedOver =
 			change.kind === "issue_individual" || change.kind === "register_and_issue_individual"
@@ -1003,7 +1016,7 @@ async function performHandover(
 			organizationId: actor.organizationId,
 			typeId,
 		});
-		if (!prepared.ok) return prepared;
+		if (!prepared.ok) return prepared.reason === "policy_required" ? concernsHandout(prepared) : prepared;
 		const accessories = resolveIssuedAccessories(
 			item ? item.accessories : registration ? prepared.accessoryDefaults : [],
 			handedOver,

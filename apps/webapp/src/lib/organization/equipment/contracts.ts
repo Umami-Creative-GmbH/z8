@@ -522,8 +522,11 @@ export type EquipmentHandoutIssued = {
 	assignments: { lineIndex: number; assignmentId: string; revision: number }[];
 };
 /**
- * The outcome of `issue_handout`. A refusal caused by one line names its index,
- * so the draft can mark it; `duplicate_item` names the line repeating an item.
+ * The outcome of `issue_handout`. A refusal caused by one line's equipment or terms
+ * names its index, so the draft can mark it; `duplicate_item` names the line
+ * repeating an item. A refusal concerning the whole handout (the date, the
+ * employee, their employment or departure, scope over them, the policy, a
+ * request conflict) has no `lineIndex`.
  */
 export type EquipmentHandoutOutcome =
 	| EquipmentHandoutIssued

@@ -225,8 +225,19 @@ it("keeps a refused draft and marks the failing line", async () => {
 	// Removing the failing line clears its mark and the draft can be submitted again.
 	await user.click(tabletLine.getByRole("button", { name: "Remove T-07" }));
 	expect(panel.queryByText(/no longer available/i)).toBeNull();
+	// A refusal concerning the whole handout names no line: it is shown for the handout.
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: false, reason: "employee_not_current" },
+	});
 	await user.click(panel.getByRole("button", { name: "Review handout" }));
 	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
 	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(2));
 	expect(api.change.mock.calls[1]?.[0].lines).toHaveLength(1);
+	expect(await panel.findByText(/Only a current employee can receive/)).toBeTruthy();
+	expect(
+		panel.getByRole("group", { name: /^Line 1: L-01/ }).getAttribute("aria-invalid"),
+	).toBeNull();
+	// The draft is kept for another attempt.
+	expect(panel.getByRole("button", { name: "Review handout" })).toBeTruthy();
 });

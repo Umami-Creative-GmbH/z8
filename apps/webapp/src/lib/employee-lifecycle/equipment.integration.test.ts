@@ -213,9 +213,10 @@ it("gives every line of a handout issued during a departure its deadline, and re
 			...departure,
 		}),
 	).toMatchObject({ status: "effective" });
+	// The employee's employment concerns the whole handout, not one line.
 	expect(await handout()).toEqual({
 		success: true,
-		data: { ok: false, reason: "employee_not_current", lineIndex: 0 },
+		data: { ok: false, reason: "employee_not_current" },
 	});
 });
 

@@ -147,14 +147,14 @@ function useHandoutForm({
 		outcome: Extract<EquipmentHandoutOutcome, { ok: false }>,
 		lines: HandoutLineDraft[],
 	) => {
+		// Only a refusal of one line names it; the rest concern the whole handout.
 		const line = outcome.lineIndex === undefined ? undefined : lines[outcome.lineIndex];
-		const lineMessage = Object.hasOwn(LINE_REFUSALS, outcome.reason);
 		setFailure({
-			lineKey: line && lineMessage ? line.key : undefined,
+			lineKey: line?.key,
 			message: actionErrorMessage(
 				t,
 				{ refusal: outcome.reason },
-				line && lineMessage ? LINE_REFUSALS : EQUIPMENT_REFUSALS,
+				line ? { ...EQUIPMENT_REFUSALS, ...LINE_REFUSALS } : EQUIPMENT_REFUSALS,
 			),
 		});
 	};
