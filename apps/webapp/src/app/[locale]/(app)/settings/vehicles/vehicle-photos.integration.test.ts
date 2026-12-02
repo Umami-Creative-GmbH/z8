@@ -68,6 +68,9 @@ vi.mock("next/headers", async () =>
 vi.mock("next/cache", async (original) =>
 	(await import("@/test/integration-harness")).nextCache(original),
 );
+vi.mock("@/lib/domain/request-origin", () => ({
+	resolvePublicRequestOrigin: async () => "https://z8.example.test",
+}));
 vi.mock("@/lib/auth", () => ({
 	auth: {
 		api: {

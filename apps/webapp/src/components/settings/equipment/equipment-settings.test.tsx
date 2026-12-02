@@ -19,6 +19,7 @@ const api = vi.hoisted(() => ({
 	read: vi.fn(),
 	detail: vi.fn(),
 	update: vi.fn(),
+	printLabels: vi.fn(),
 	toastSuccess: vi.fn(),
 	toastError: vi.fn(),
 }));
@@ -27,6 +28,7 @@ vi.mock("@/lib/organization/equipment/actions", () => ({
 	getEquipmentSetup: api.read,
 	getEquipmentSetupDetail: api.detail,
 	updateEquipmentItem: api.update,
+	printEquipmentLabels: api.printLabels,
 }));
 vi.mock("sonner", () => ({
 	toast: { success: api.toastSuccess, error: api.toastError },
@@ -44,6 +46,7 @@ vi.mock("@tolgee/react", () => ({
 			),
 	}),
 }));
+vi.mock("next-intl", () => ({ useLocale: () => "en" }));
 beforeAll(() => {
 	vi.stubGlobal(
 		"ResizeObserver",
@@ -64,6 +67,8 @@ const laptopType = {
 	id: "15360000-0000-4000-8000-000000000010",
 	name: "Laptop",
 	trackingMode: "individual",
+	identifierPrefix: null as string | null,
+	nextIdentifierPreview: "EQ-0001" as string | null,
 	accessories: [] as EquipmentAccessory[],
 	defaultReturnRequired: true,
 	used: true,
@@ -314,6 +319,8 @@ it("loads current type detail before editing and preserves the mode of a used ty
 			name: "Laptop",
 			trackingMode: "individual",
 			defaultReturnRequired: false,
+			identifierPrefix: null,
+			defaultLifespan: null,
 		}),
 	);
 	expect(api.toastSuccess).toHaveBeenCalledWith("Equipment type saved.");
@@ -602,4 +609,443 @@ it("does not offer default accessories for quantity types (#2169)", async () => 
 	await user.click(screen.getByRole("button", { name: "Actions for type Shirt" }));
 	const menu = await screen.findByRole("menu");
 	expect(within(menu).queryByRole("menuitem", { name: "Default accessories" })).toBeNull();
+});
+
+it("configures, validates, renames, and clears custom identifier prefixes on individual types (#2180)", async () => {
+	const user = userEvent.setup();
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "type-toner", revision: 1 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(<EquipmentSettings initialData={empty} />);
+
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	await user.type(within(panel).getByLabelText("Type name"), "Toner");
+	const prefixInput = within(panel).getByLabelText("Identifier prefix (optional)");
+	await user.type(prefixInput, "ß");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	expect(
+		await within(panel).findByText(
+			"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+		),
+	).toBeTruthy();
+	expect(document.activeElement).toBe(prefixInput);
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(prefixInput);
+	await user.type(prefixInput, "-bad-");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	expect(
+		await within(panel).findByText(
+			"Use 1 to 20 letters, digits, or internal hyphens (no leading or trailing hyphens or spaces).",
+		),
+	).toBeTruthy();
+	expect(api.change).not.toHaveBeenCalled();
+
+	await user.clear(prefixInput);
+	await user.type(prefixInput, "  toner-1  ");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "create_type",
+			requestId: expect.any(String),
+			name: "Toner",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			identifierPrefix: "TONER-1",
+		}),
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	cleanup();
+
+	// Editing a type with a prefix can clear it back to null (EQ fallback).
+	const prefixedType = {
+		...laptopType,
+		name: "Toner",
+		identifierPrefix: "TONER-1",
+		nextIdentifierPreview: "TONER-1-0003",
+	};
+	api.detail.mockResolvedValue({
+		success: true,
+		data: { kind: "type", record: prefixedType },
+	});
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: prefixedType.id, revision: 3 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(
+		<EquipmentSettings
+			initialData={{
+				...configured,
+				types: [prefixedType],
+				selectableTypes: [prefixedType],
+			}}
+		/>,
+	);
+	expect(screen.getByText("TONER-1")).toBeTruthy();
+	await openRowAction(user, "Actions for type Toner", "Edit");
+	const editPanel = await screen.findByRole("dialog", { name: "Edit equipment type" });
+	const editPrefix = within(editPanel).getByLabelText("Identifier prefix (optional)");
+	expect(editPrefix).toHaveProperty("value", "TONER-1");
+	await user.clear(editPrefix);
+	await user.click(within(editPanel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "update_type",
+			requestId: expect.any(String),
+			id: prefixedType.id,
+			expectedRevision: 2,
+			name: "Toner",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			identifierPrefix: null,
+			defaultLifespan: null,
+		}),
+	);
+});
+
+it("hides identifier prefix input when creating a quantity type (#2180)", async () => {
+	const user = userEvent.setup();
+	render(<EquipmentSettings initialData={empty} />);
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	expect(within(panel).getByLabelText("Identifier prefix (optional)")).toBeTruthy();
+	await user.click(within(panel).getByRole("combobox", { name: "Tracking mode" }));
+	await user.click(await screen.findByRole("option", { name: "Quantity" }));
+	expect(within(panel).queryByLabelText("Identifier prefix (optional)")).toBeNull();
+});
+
+it("supports opting into generated identifiers with provisional preview while keeping serial number manual (#2180)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21800000-0000-4000-8000-000000000011",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0005",
+	};
+	const data: EquipmentSetupView = {
+		...configured,
+		types: [laptopType, tonerType],
+		selectableTypes: [laptopType, tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			id: "21800000-0000-4000-8000-000000000099",
+			revision: 1,
+			identifier: "TONER-0005",
+		},
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await user.click(screen.getByRole("button", { name: "Register item" }));
+	const panel = await screen.findByRole("dialog", { name: "Register equipment item" });
+	// Manual mode is default; opt into generation.
+	expect(within(panel).getByLabelText("Equipment identifier")).toBeTruthy();
+	await user.click(
+		within(panel).getByRole("switch", { name: "Generate equipment identifier" }),
+	);
+	expect(within(panel).queryByLabelText("Equipment identifier")).toBeNull();
+	expect(
+		within(panel).getByText(
+			"Select an equipment type to preview the next provisional identifier.",
+		),
+	).toBeTruthy();
+
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Laptop" }));
+	expect(within(panel).getByText("EQ-0001")).toBeTruthy();
+	expect(within(panel).getByText(/Provisional preview only/)).toBeTruthy();
+
+	await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Toner" }));
+	expect(within(panel).getByText("TONER-0005")).toBeTruthy();
+
+	await user.type(
+		within(panel).getByLabelText("Manufacturer serial number (optional)"),
+		"MFG-88",
+	);
+	await user.click(within(panel).getByRole("button", { name: "Register item" }));
+
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "register_item",
+			requestId: expect.any(String),
+			typeId: tonerType.id,
+			identifierMode: "generate",
+			serialNumber: "MFG-88",
+		}),
+	);
+	expect(api.toastSuccess).toHaveBeenCalledWith(
+		"Equipment item registered as TONER-0005.",
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("configures default lifespan on individual types, prefills usable-until date at registration, and rejects past dates (#2182)", async () => {
+	const user = userEvent.setup();
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "type-helmet", revision: 1 },
+	});
+	api.read.mockResolvedValue({ success: true, data: configured });
+	render(<EquipmentSettings initialData={empty} />);
+
+	await user.click(screen.getByRole("button", { name: "Add type" }));
+	const panel = await screen.findByRole("dialog", { name: "New equipment type" });
+	await user.type(within(panel).getByLabelText("Type name"), "Safety Helmet");
+	await user.type(within(panel).getByLabelText("Default lifespan (optional)"), "18");
+	await user.click(within(panel).getByRole("button", { name: "Save type" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "create_type",
+			requestId: expect.any(String),
+			name: "Safety Helmet",
+			trackingMode: "individual",
+			defaultReturnRequired: true,
+			defaultLifespan: { value: 18, unit: "months" },
+		}),
+	);
+	await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+	cleanup();
+
+	// Prefills usable-until date from today + default lifespan, allows override, and rejects past dates.
+	const helmetType = {
+		...laptopType,
+		id: "21820000-0000-4000-8000-000000000011",
+		name: "Safety Helmet",
+		defaultLifespan: { value: 30, unit: "days" as const },
+	};
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [helmetType],
+		selectableTypes: [helmetType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, id: "21820000-0000-4000-8000-000000000099", revision: 1, identifier: "HLM-1" },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	render(<EquipmentSettings initialData={data} />);
+
+	await user.click(screen.getByRole("button", { name: "Register item" }));
+	const itemPanel = await screen.findByRole("dialog", { name: "Register equipment item" });
+	await user.click(within(itemPanel).getByRole("combobox", { name: "Equipment type" }));
+	await user.click(await screen.findByRole("option", { name: "Safety Helmet" }));
+
+	const usableUntil = within(itemPanel).getByLabelText("Usable until (optional)");
+	expect(usableUntil).toHaveProperty("value", "2026-12-05");
+
+	await user.type(within(itemPanel).getByLabelText("Equipment identifier"), "HLM-1");
+	await user.clear(usableUntil);
+	await user.type(usableUntil, "2026-11-04");
+	await user.click(within(itemPanel).getByRole("button", { name: "Register item" }));
+	expect(
+		await within(itemPanel).findByText(
+			"The usable-until date cannot be before today in the organization’s timezone.",
+		),
+	).toBeTruthy();
+
+	await user.clear(usableUntil);
+	await user.type(usableUntil, "2027-06-15");
+	await user.click(within(itemPanel).getByRole("button", { name: "Register item" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith({
+			kind: "register_item",
+			requestId: expect.any(String),
+			typeId: helmetType.id,
+			identifier: "HLM-1",
+			serialNumber: "",
+			usableUntilDate: "2027-06-15",
+		}),
+	);
+});
+
+it("registers items in bulk with default-lifespan prefill, shows generated range, and hands exact IDs to Print labels (#2184)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21840000-0000-4000-8000-000000000011",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0001",
+		defaultLifespan: { value: 12, unit: "months" as const },
+	};
+	const createdItems = [
+		{ id: "21840000-0000-4000-8000-000000000101", identifier: "TONER-0001", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000102", identifier: "TONER-0002", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000103", identifier: "TONER-0003", revision: 1 },
+	];
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [tonerType],
+		selectableTypes: [tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, items: createdItems },
+	});
+	api.read.mockResolvedValue({ success: true, data });
+	api.printLabels.mockResolvedValue({
+		success: true,
+		data: { filename: "labels.pdf", pdf: btoa("%PDF-1.4") },
+	});
+	const createObjectURL = vi
+		.spyOn(URL, "createObjectURL")
+		.mockReturnValue("blob:labels");
+	const revokeObjectURL = vi
+		.spyOn(URL, "revokeObjectURL")
+		.mockImplementation(() => {});
+
+	try {
+		render(<EquipmentSettings initialData={data} />);
+		await user.click(screen.getByRole("button", { name: "Register in bulk" }));
+		const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
+
+		await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+		await user.click(await screen.findByRole("option", { name: "Toner" }));
+		expect(within(panel).getByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByLabelText("Usable until (optional)")).toHaveProperty(
+			"value",
+			"2027-11-05",
+		);
+
+		// Validates count cap (1..100).
+		const countInput = within(panel).getByLabelText("Number of items");
+		await user.clear(countInput);
+		await user.type(countInput, "101");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
+		expect(
+			await within(panel).findByText("Enter a whole number between 1 and 100."),
+		).toBeTruthy();
+		expect(api.change).not.toHaveBeenCalled();
+
+		await user.clear(countInput);
+		await user.type(countInput, "3");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
+
+		await waitFor(() =>
+			expect(api.change).toHaveBeenCalledWith({
+				kind: "register_items_bulk",
+				requestId: expect.any(String),
+				typeId: tonerType.id,
+				count: 3,
+				usableUntilDate: "2027-11-05",
+			}),
+		);
+
+		// Post-save view stays open showing generated identifier range and Print labels button.
+		expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByText("TONER-0003")).toBeTruthy();
+		await user.click(within(panel).getByRole("button", { name: "Print labels (3)" }));
+		const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
+		await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
+		await waitFor(() =>
+			expect(api.printLabels).toHaveBeenCalledWith({
+				itemIds: createdItems.map((item) => item.id),
+				layout: "sheet",
+				startPosition: 1,
+			}),
+		);
+	} finally {
+		createObjectURL.mockRestore();
+		revokeObjectURL.mockRestore();
+	}
+});
+
+it("keeps confirmed bulk batch printable and offers setup reload when post-save refresh fails (#2184)", async () => {
+	const user = userEvent.setup();
+	const tonerType = {
+		...laptopType,
+		id: "21840000-0000-4000-8000-000000000012",
+		name: "Toner",
+		identifierPrefix: "TONER",
+		nextIdentifierPreview: "TONER-0001",
+	};
+	const createdItems = [
+		{ id: "21840000-0000-4000-8000-000000000201", identifier: "TONER-0001", revision: 1 },
+		{ id: "21840000-0000-4000-8000-000000000202", identifier: "TONER-0003", revision: 1 },
+	];
+	const data: EquipmentSetupView = {
+		...configured,
+		timezone: "Europe/Berlin",
+		today: "2026-11-05",
+		types: [tonerType],
+		selectableTypes: [tonerType],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: { ok: true, items: createdItems },
+	});
+	api.read
+		.mockResolvedValueOnce({ success: false })
+		.mockResolvedValueOnce({ success: true, data });
+	api.printLabels.mockResolvedValue({
+		success: true,
+		data: { filename: "labels.pdf", pdf: btoa("%PDF-1.4") },
+	});
+	const createObjectURL = vi
+		.spyOn(URL, "createObjectURL")
+		.mockReturnValue("blob:labels-retry");
+	const revokeObjectURL = vi
+		.spyOn(URL, "revokeObjectURL")
+		.mockImplementation(() => {});
+
+	try {
+		render(<EquipmentSettings initialData={data} />);
+		await user.click(screen.getByRole("button", { name: "Register in bulk" }));
+		const panel = await screen.findByRole("dialog", { name: "Bulk register items" });
+		await user.click(within(panel).getByRole("combobox", { name: "Equipment type" }));
+		await user.click(await screen.findByRole("option", { name: "Toner" }));
+		const countInput = within(panel).getByLabelText("Number of items");
+		await user.clear(countInput);
+		await user.type(countInput, "2");
+		await user.click(within(panel).getByRole("button", { name: "Register items" }));
+
+		// Batch range, skipped-identifier note, reload retry, and Print labels are all shown.
+		expect(await within(panel).findByText("TONER-0001")).toBeTruthy();
+		expect(within(panel).getByText("TONER-0003")).toBeTruthy();
+		expect(
+			within(panel).getByText("Identifiers already reserved in this range were skipped."),
+		).toBeTruthy();
+		expect(
+			within(panel).getByRole("button", { name: "Reload setup" }),
+		).toBeTruthy();
+
+		// Label printing receives the exact original IDs even before refresh succeeds.
+		await user.click(within(panel).getByRole("button", { name: "Print labels (2)" }));
+		const printPanel = await screen.findByRole("dialog", { name: "Print equipment labels" });
+		await user.click(within(printPanel).getByRole("button", { name: "Create PDF" }));
+		await waitFor(() =>
+			expect(api.printLabels).toHaveBeenCalledWith({
+				itemIds: createdItems.map((item) => item.id),
+				layout: "sheet",
+				startPosition: 1,
+			}),
+		);
+		await user.click(within(printPanel).getByRole("button", { name: "Done" }));
+		await waitFor(() =>
+			expect(screen.queryByRole("dialog", { name: "Print equipment labels" })).toBeNull(),
+		);
+
+		// Retrying reload clears the refresh warning.
+		await user.click(await within(panel).findByRole("button", { name: "Reload setup" }));
+		await waitFor(() =>
+			expect(within(panel).queryByRole("button", { name: "Reload setup" })).toBeNull(),
+		);
+		expect(api.read).toHaveBeenCalledTimes(2);
+	} finally {
+		createObjectURL.mockRestore();
+		revokeObjectURL.mockRestore();
+	}
 });

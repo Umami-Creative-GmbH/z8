@@ -73,6 +73,11 @@ import {
 import { effectiveEquipmentDeadline } from "./deadlines";
 import { equipmentHandoutPdfLanguage } from "./handout-contracts";
 import {
+	allocateEquipmentIdentifiers,
+	peekEquipmentIdentifierPreviews,
+	resolveEquipmentIdentifierPrefix,
+} from "./identifier-sequence";
+import {
 	equipmentPickerColumns,
 	equipmentPickerPerson,
 	equipmentPickerTeamJoin,
@@ -101,6 +106,7 @@ import {
 	type EquipmentTransaction,
 	prepareEquipmentTypeForIssuance,
 } from "./setup";
+import { defaultLifespanFromColumns, isPastUsableUntil } from "./usable-until";
 
 const scoped = (organizationId: string, id: string) =>
 	and(
@@ -182,6 +188,48 @@ export async function applyEquipmentChange<const Input>(
 	return (await applyAnyEquipmentChange(db, actor, input)) as EquipmentCommandOutcome<Input>;
 }
 
+/**
+ * Canonical fingerprint payload for equipment commands (#2181, #2182): omits
+ * `identifierMode` in manual mode and omits `usableUntilDate` when null/omitted
+ * so pre-deployment registrations replay identically and omitted vs. explicit
+ * defaults share one fingerprint; hashes `"generate"` mode without ever hashing
+ * server-generated identifier values.
+ */
+function canonicalRegistrationPayload<
+	T extends {
+		identifierMode?: "manual" | "generate";
+		usableUntilDate?: string | null;
+	},
+>(value: T): Partial<T> {
+	const copy: Partial<T> = { ...value };
+	if (copy.identifierMode !== "generate") {
+		delete copy.identifierMode;
+	}
+	if (copy.usableUntilDate == null) {
+		delete copy.usableUntilDate;
+	}
+	return copy;
+}
+
+function equipmentFingerprintPayload(change: EquipmentChange) {
+	if (
+		change.kind === "register_and_issue_individual" ||
+		change.kind === "register_historical_individual"
+	) {
+		return canonicalRegistrationPayload(change);
+	}
+	if (change.kind === "issue_handout") {
+		if (!change.lines.some((line) => line.kind === "new_individual")) return change;
+		return {
+			...change,
+			lines: change.lines.map((line) =>
+				line.kind !== "new_individual" ? line : canonicalRegistrationPayload(line),
+			),
+		};
+	}
+	return change;
+}
+
 async function applyAnyEquipmentChange(
 	db: typeof database,
 	actor: EquipmentActor,
@@ -191,7 +239,12 @@ async function applyAnyEquipmentChange(
 	if (!parsed.success) return invalidInput(parsed.error.issues);
 	const change = parsed.data;
 	const fingerprint = createHash("sha256")
-		.update(JSON.stringify({ actor: actor.userId, change }))
+		.update(
+			JSON.stringify({
+				actor: actor.userId,
+				change: equipmentFingerprintPayload(change),
+			}),
+		)
 		.digest("hex");
 	return db
 		.transaction(async (tx): Promise<EquipmentOutcome | EquipmentHandoutOutcome> => {
@@ -659,7 +712,12 @@ async function issueEquipmentHandout(
 			returnRequired: line.returnRequired,
 			explicitDeadline: line.explicitDeadline,
 		};
-		let expectedRevision = line.kind === "individual" ? line.expectedRevision : line.expectedTypeRevision;
+		let expectedRevision =
+			line.kind === "individual"
+				? line.expectedRevision
+				: line.kind === "quantity"
+					? line.expectedTypeRevision
+					: 0;
 		if (line.kind === "quantity") {
 			const typeKey = line.typeId.toLowerCase();
 			const expected = typeRevisions.get(typeKey);
@@ -692,13 +750,31 @@ async function issueEquipmentHandout(
 							expectedRevision,
 							accessories: line.accessories,
 						}
-					: {
-							...terms,
-							kind: "issue_quantity",
-							typeId: line.typeId,
-							quantity: line.quantity,
-							expectedRevision,
-						},
+					: line.kind === "new_individual"
+						? {
+								...terms,
+								kind: "register_and_issue_individual",
+								expectedRevision: 0 as const,
+								typeId: line.typeId,
+								...(line.identifierMode !== undefined
+									? { identifierMode: line.identifierMode }
+									: {}),
+								...(line.identifier !== undefined ? { identifier: line.identifier } : {}),
+								...(line.serialNumber !== undefined
+									? { serialNumber: line.serialNumber }
+									: {}),
+								...(line.usableUntilDate !== undefined
+									? { usableUntilDate: line.usableUntilDate }
+									: {}),
+								accessories: line.accessories,
+							}
+						: {
+								...terms,
+								kind: "issue_quantity",
+								typeId: line.typeId,
+								quantity: line.quantity,
+								expectedRevision,
+							},
 				target,
 				today,
 				now,
@@ -770,6 +846,8 @@ async function transferEquipment(
 		return { ok: false, reason: "not_found" };
 	if ((item?.revision ?? type.revision) !== change.expectedIssuanceRevision)
 		return { ok: false, reason: "stale_revision" };
+	if (item && isPastUsableUntil(item.usableUntilDate, today))
+		return { ok: false, reason: "item_past_usable_until" };
 	const priorReceipts = await tx
 		.select({ id: equipmentHandover.id })
 		.from(equipmentHandover)
@@ -994,6 +1072,18 @@ async function performHandover(
 				return { ok: false, reason: "stale_revision" };
 			if (item.archivedAt || item.inCustody || item.status !== "available")
 				return { ok: false, reason: "item_unavailable" };
+			if (!historical && isPastUsableUntil(item.usableUntilDate, today))
+				return { ok: false, reason: "item_past_usable_until" };
+			if (
+				historical &&
+				item.usableUntilDate &&
+				actualDate &&
+				Temporal.PlainDate.compare(
+					actualDate,
+					parsePlainDate(item.usableUntilDate),
+				) > 0
+			)
+				return { ok: false, reason: "conflicting_history" };
 			if (
 				item.lastHandoverDate &&
 				(!actualDate ||
@@ -1024,6 +1114,24 @@ async function performHandover(
 				reason: quantityIssue ? "quantity_required" : "individual_required",
 			};
 		if (registration) {
+			if (
+				!historical &&
+				change.usableUntilDate &&
+				isPastUsableUntil(change.usableUntilDate, today)
+			)
+				return { ok: false, reason: "usable_until_in_past" };
+			if (
+				historical &&
+				change.usableUntilDate &&
+				actualDate &&
+				Temporal.PlainDate.compare(
+					actualDate,
+					parsePlainDate(change.usableUntilDate),
+				) > 0
+			)
+				return { ok: false, reason: "conflicting_history" };
+		}
+		if (registration && change.identifierMode !== "generate") {
 			const [duplicate] = await tx
 				.select({ id: equipmentItem.id })
 				.from(equipmentItem)
@@ -1089,13 +1197,25 @@ async function performHandover(
 		// Preparing the type may already have written; roll back rather than return.
 		if (!accessories.ok) throw new TransferRefusal(accessories);
 		if (registration) {
+			const identifier =
+				change.identifierMode === "generate"
+					? (
+							await allocateEquipmentIdentifiers(tx, {
+								organizationId: actor.organizationId,
+								prefix: resolveEquipmentIdentifierPrefix(prepared.identifierPrefix),
+								count: 1,
+								now: recordedAt,
+							})
+						)[0]
+					: change.identifier!;
 			[item] = await tx
 				.insert(equipmentItem)
 				.values({
 					organizationId: actor.organizationId,
 					typeId,
-					identifier: change.identifier,
+					identifier,
 					serialNumber: change.serialNumber || null,
+					usableUntilDate: change.usableUntilDate ?? null,
 					accessories: prepared.accessoryDefaults,
 					createdBy: actor.userId,
 					updatedBy: actor.userId,
@@ -1131,6 +1251,7 @@ async function performHandover(
 					typeName: type.name,
 					identifier: item?.identifier ?? null,
 					serialNumber: item?.serialNumber ?? null,
+					...(item ? { usableUntilDate: item.usableUntilDate ?? null } : {}),
 					returnRequired: change.returnRequired,
 					explicitDeadline: change.explicitDeadline ?? null,
 					departureDeadline: change.returnRequired ? (ending?.deadline ?? null) : null,
@@ -2014,6 +2135,8 @@ export async function readEquipment(
 				holderName: holder.name,
 				holderImage: holder.image,
 				serialNumber: item?.serialNumber ?? null,
+				usableUntilDate: item?.usableUntilDate ?? null,
+				pastUsableUntil: isPastUsableUntil(item?.usableUntilDate, today),
 				...(staffView ? { transfers: transfers.get(assignment.id) ?? [] } : {}),
 				former: holder.former,
 				returnRequired: assignment.returnRequired,
@@ -2038,7 +2161,10 @@ export async function readEquipment(
 					holder.userId !== actor.userId &&
 					!type.archivedAt &&
 					(!item ||
-						(!item.archivedAt && item.inCustody && item.status === "available"))
+						(!item.archivedAt &&
+							item.inCustody &&
+							item.status === "available" &&
+							!isPastUsableUntil(item.usableUntilDate, today)))
 						? {
 								expectedIssuanceRevision: item?.revision ?? type.revision,
 								defaultReturnRequired: type.defaultReturnRequired,
@@ -2057,7 +2183,7 @@ export async function readEquipment(
 					.where(eq(equipmentType.organizationId, actor.organizationId))
 					.orderBy(asc(equipmentType.name))
 			: [];
-		const availableItems =
+		const unheldItems =
 			staffView && policyConfigured && !detail
 				? await tx
 						.select({
@@ -2067,6 +2193,7 @@ export async function readEquipment(
 							typeName: equipmentType.name,
 							defaultReturnRequired: equipmentType.defaultReturnRequired,
 							revision: equipmentItem.revision,
+							usableUntilDate: equipmentItem.usableUntilDate,
 							accessories: equipmentItem.accessories,
 						})
 						.from(equipmentItem)
@@ -2090,6 +2217,10 @@ export async function readEquipment(
 						)
 						.orderBy(asc(equipmentItem.identifier))
 				: [];
+		const availableItems = unheldItems.filter(
+			(item) => !isPastUsableUntil(item.usableUntilDate, today),
+		);
+		const historicalItems = lists ? unheldItems : undefined;
 		const availableQuantityTypes =
 			staffView && policyConfigured && lists
 				? await tx
@@ -2173,6 +2304,51 @@ export async function readEquipment(
 				}
 			}
 
+		const rawRegistrationTypes =
+			staffView && policyConfigured && lists
+				? await tx
+						.select({
+							id: equipmentType.id,
+							name: equipmentType.name,
+							defaultReturnRequired: equipmentType.defaultReturnRequired,
+							identifierPrefix: equipmentType.identifierPrefix,
+							defaultLifespanValue: equipmentType.defaultLifespanValue,
+							defaultLifespanUnit: equipmentType.defaultLifespanUnit,
+							accessories: equipmentType.accessoryDefaults,
+						})
+						.from(equipmentType)
+						.where(
+							and(
+								eq(equipmentType.organizationId, actor.organizationId),
+								eq(equipmentType.trackingMode, "individual"),
+								sql`${equipmentType.archivedAt} is null`,
+							),
+						)
+						.orderBy(asc(equipmentType.name))
+				: [];
+		const registrationPreviews =
+			rawRegistrationTypes.length > 0
+				? await peekEquipmentIdentifierPreviews(
+						tx,
+						actor.organizationId,
+						rawRegistrationTypes.map((type) =>
+							resolveEquipmentIdentifierPrefix(type.identifierPrefix),
+						),
+					)
+				: new Map<string, string>();
+		const registrationTypes = rawRegistrationTypes.map(
+			({ defaultLifespanValue, defaultLifespanUnit, ...type }) => ({
+				...type,
+				defaultLifespan: defaultLifespanFromColumns(
+					defaultLifespanValue,
+					defaultLifespanUnit,
+				),
+				nextIdentifierPreview:
+					registrationPreviews.get(
+						resolveEquipmentIdentifierPrefix(type.identifierPrefix),
+					) ?? null,
+			}),
+		);
 		return withEquipmentPhotos(tx, actor.organizationId, access, {
 			historicalContexts: historicalContexts.map(
 				({ id, employeeId, employmentPeriodId, startedOn, endedOn }) => ({
@@ -2203,6 +2379,7 @@ export async function readEquipment(
 					? await readItemReadiness(
 							tx,
 							actor.organizationId,
+							today,
 							itemId
 								? sql<boolean>`(${equipmentItemScope(access)}) and ${equipmentItem.id} = ${itemId}`
 								: equipmentItemScope(access),
@@ -2213,30 +2390,13 @@ export async function readEquipment(
 			availableQuantityTypes,
 			canManage: staffView,
 			canAdminister: access.canAdminister && scope.kind !== "personal",
-			registrationTypes:
-				staffView && policyConfigured && lists
-					? await tx
-							.select({
-								id: equipmentType.id,
-								name: equipmentType.name,
-								defaultReturnRequired: equipmentType.defaultReturnRequired,
-								accessories: equipmentType.accessoryDefaults,
-							})
-							.from(equipmentType)
-							.where(
-								and(
-									eq(equipmentType.organizationId, actor.organizationId),
-									eq(equipmentType.trackingMode, "individual"),
-									sql`${equipmentType.archivedAt} is null`,
-								),
-							)
-							.orderBy(asc(equipmentType.name))
-					: [],
+			registrationTypes,
 			policyConfigured,
 			timezone,
 			today: today.toString(),
 			assignments,
 			availableItems,
+			...(historicalItems ? { historicalItems } : {}),
 			employees: staffView ? [...employeeMap.values()] : [],
 			types,
 		}, itemId);

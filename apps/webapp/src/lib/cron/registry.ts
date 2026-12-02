@@ -306,7 +306,7 @@ export const CRON_JOBS = {
 	"cron:equipment-reminders": {
 		schedule: "*/15 * * * *",
 		description:
-			"Remind employees of equipment deadlines and authorized staff of outstanding overdue returns",
+			"Remind employees of equipment deadlines and authorized staff of overdue returns and approaching item usable-until dates",
 		processor: async () => {
 			const { runEquipmentRemindersJob } = await import("@/lib/jobs/equipment-reminders");
 			return runEquipmentRemindersJob();

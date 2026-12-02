@@ -229,6 +229,7 @@ const NOTIFICATION_CATEGORIES = [
 			"driving_details_missing_reminder",
 			"driving_licence_reminder",
 			"equipment_return_reminder",
+			"equipment_usable_until_reminder",
 			"driving_authorization_suspended",
 			"period_submission_sent_back",
 			"personal_data_export_reminder",
@@ -274,6 +275,7 @@ type StaticallyLabelledType =
 	| "skill_expired_today"
 	| "driving_licence_reminder"
 	| "equipment_return_reminder"
+	| "equipment_usable_until_reminder"
 	| "driving_authorization_suspended"
 	| "kiosk_command_refused"
 	| "kiosk_fob_registered"
@@ -586,6 +588,11 @@ function useNotificationSettingsViewModel() {
 				return t(
 					"common:notifications.preferences.types.equipment_return_reminder",
 					"Equipment return reminders",
+				);
+			case "equipment_usable_until_reminder":
+				return t(
+					"common:notifications.preferences.types.equipment_usable_until_reminder",
+					"Equipment usable-until reminders",
 				);
 			// Also carries the notice that an authorization ended (no longer an intended driver, #1425).
 			case "driving_authorization_suspended":

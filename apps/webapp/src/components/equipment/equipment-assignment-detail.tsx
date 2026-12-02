@@ -10,6 +10,7 @@ import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
 import type { ReactNode } from "react";
 import { BackLink } from "@/components/travel-expenses/back-link";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
@@ -139,6 +140,22 @@ function AssignmentFacts({
 							<time dateTime={assignment.explicitDeadline}>
 								{dates.date(assignment.explicitDeadline)}
 							</time>
+						</Fact>
+					) : null}
+					{assignment.trackingMode === "individual" ? (
+						<Fact
+							label={t("settings.equipment.items.usableUntil", "Usable until")}
+						>
+							{assignment.usableUntilDate ? (
+								<time
+									dateTime={assignment.usableUntilDate}
+									className="tabular-nums"
+								>
+									{dates.date(assignment.usableUntilDate)}
+								</time>
+							) : (
+								"—"
+							)}
 						</Fact>
 					) : null}
 					<Fact
@@ -336,6 +353,14 @@ export function EquipmentAssignmentDetail({
 							}
 						/>
 						<AssignmentStatusBadge assignment={assignment} />
+						{data.canManage && assignment.pastUsableUntil ? (
+							<Badge variant="destructive">
+								{t(
+									"settings.equipment.items.pastUsableUntil",
+									"Past usable-until date",
+								)}
+							</Badge>
+						) : null}
 					</div>
 				}
 				description={

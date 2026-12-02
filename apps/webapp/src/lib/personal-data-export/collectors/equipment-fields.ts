@@ -182,6 +182,10 @@ export const equipmentFieldGuide: PersonalDataFieldGuide = (t) => {
 					"personalDataExport.readme.fields.equipment.handedOverSerialNumber",
 					"The item's serial number when it was handed to you, or empty when it had none.",
 				),
+				handed_over_usable_until_date: t(
+					"personalDataExport.readme.fields.equipment.handedOverUsableUntilDate",
+					"The item's usable-until calendar date in the organization's timezone when it was handed to you, as recorded on the handout; a later correction of the item does not change it. Empty for quantity equipment, items without one, or handouts recorded before this field existed.",
+				),
 				handed_over_return_required: t(
 					"personalDataExport.readme.fields.equipment.handedOverReturnRequired",
 					"Whether return was required when the equipment was handed to you; a later amendment of the agreement does not change it.",

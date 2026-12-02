@@ -160,15 +160,19 @@ export function issuanceAvailability(data: EquipmentView, employeeId?: string) {
 	const employee = employeeId
 		? data.employees.find((candidate) => candidate.id === employeeId)
 		: undefined;
+	const hasIssuableEquipment =
+		data.availableItems.length > 0 ||
+		data.availableQuantityTypes.length > 0 ||
+		data.registrationTypes.length > 0;
 	const canRecordHistorical =
 		data.canManage &&
 		data.policyConfigured &&
-		(data.availableItems.length > 0 ||
-			data.availableQuantityTypes.length > 0 ||
-			data.registrationTypes.length > 0) &&
+		(hasIssuableEquipment || (data.historicalItems?.length ?? 0) > 0) &&
 		(!employeeId || !!employee);
 	const canIssue =
-		canRecordHistorical &&
+		data.canManage &&
+		data.policyConfigured &&
+		hasIssuableEquipment &&
 		(!employeeId ||
 			(employee?.former === false && employee.canIssue !== false));
 	return { canIssue, canRecordHistorical, employee };

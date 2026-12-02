@@ -22,6 +22,9 @@ vi.mock("next/headers", async () => (await import("@/test/integration-harness"))
 vi.mock("next/cache", async (original) =>
 	(await import("@/test/integration-harness")).nextCache(original),
 );
+vi.mock("@/lib/domain/request-origin", () => ({
+	resolvePublicRequestOrigin: async () => "https://z8.example.test",
+}));
 vi.mock("@/lib/auth", () => ({
 	auth: {
 		api: {
@@ -199,11 +202,12 @@ const issue = (itemId: string, employeeId: string, expectedRevision: number) =>
 type Subject = { kind: "item"; itemId: string } | { kind: "type"; typeId: string };
 const initiate = (subject: Subject, uploadIds = [crypto.randomUUID()]) =>
 	photoActions.initiateEquipmentPhotoUpload({ subject, uploadIds });
-async function upload(id: string, bytes?: Uint8Array, type = "image/png") {
+async function upload(id: string, bytes?: Uint8Array, type = "image/png", from: string = origin) {
+	// Behind the reverse proxy Next sees its listening address, not the public origin.
 	return route.POST(
-		new Request(`${origin}/api/organization/equipment/photos/${id}`, {
+		new Request(`http://localhost:3000/api/organization/equipment/photos/${id}`, {
 			method: "POST",
-			headers: { origin, "content-type": type },
+			headers: { origin: from, host: "z8.example.test", "content-type": type },
 			body: bytes ?? (await image()),
 		}),
 		{ params: Promise.resolve({ photoId: id }) },
@@ -274,6 +278,15 @@ describe("item photos", () => {
 		expect(await audits("equipment.photo_added")).toEqual([
 			{ performed_by: "t2104p-owner", changes: expect.stringContaining(id) },
 		]);
+	});
+
+	it("refuses a binary sent from another site, and from the listening address, before reading it", async () => {
+		const { itemId } = await registerLaptop();
+		const [id] = ((await ok(initiate({ kind: "item", itemId }))) as { uploadIds: string[] })
+			.uploadIds;
+		expect((await upload(id, undefined, "image/png", "https://attacker.test")).status).toBe(403);
+		expect((await upload(id, undefined, "image/png", "http://localhost:3000")).status).toBe(403);
+		expect((await upload(id)).status).toBe(200);
 	});
 
 	it("keeps an item to ten photos, lets staff choose the cover and promotes the oldest when the cover goes", async () => {

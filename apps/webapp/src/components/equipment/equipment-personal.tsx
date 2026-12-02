@@ -30,6 +30,7 @@ import {
 	AssignmentStatusBadge,
 	DeadlineText,
 	ItemIdentity,
+	useEquipmentDates,
 } from "./equipment-status";
 
 function PersonalRow({
@@ -43,6 +44,7 @@ function PersonalRow({
 }) {
 	const { t } = useTranslate();
 	const locale = useLocale();
+	const dates = useEquipmentDates(data.timezone);
 	const corrections = assignment.corrections ?? [];
 	return (
 		<Collapsible
@@ -127,6 +129,18 @@ function PersonalRow({
 							{assignment.outstandingQuantity.toLocaleString(locale)}
 						</dd>
 					</div>
+					{assignment.usableUntilDate ? (
+						<div>
+							<dt className="text-muted-foreground">
+								{t("settings.equipment.items.usableUntil", "Usable until")}
+							</dt>
+							<dd className="tabular-nums">
+								<time dateTime={assignment.usableUntilDate}>
+									{dates.date(assignment.usableUntilDate)}
+								</time>
+							</dd>
+						</div>
+					) : null}
 				</dl>
 				<AssignmentAccessories assignment={assignment} timezone={data.timezone} />
 				<EquipmentExceptionTotals assignment={assignment} />

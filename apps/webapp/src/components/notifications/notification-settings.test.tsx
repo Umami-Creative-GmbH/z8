@@ -83,6 +83,16 @@ describe("NotificationSettings", () => {
 			screen.queryByLabelText("Slack notifications for Equipment return reminders"),
 		).toBeNull();
 	});
+	it("offers optional equipment usable-until reminders with independent available channel switches (#2186)", () => {
+		render(<NotificationSettings />);
+		for (const channel of ["In-App", "Email", "Push"])
+			expect(
+				screen.getByLabelText(`${channel} notifications for Equipment usable-until reminders`),
+			).toBeTruthy();
+		expect(
+			screen.queryByLabelText("Slack notifications for Equipment usable-until reminders"),
+		).toBeNull();
+	});
 	it("explains mandatory automatic clock-out inbox delivery without a disable switch", () => {
 		render(<NotificationSettings />);
 		const row = screen.getByText("Automatic clock-out").parentElement as HTMLElement;

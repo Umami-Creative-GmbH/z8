@@ -64,6 +64,13 @@ export const equipmentType = pgTable(
 			enum: ["individual", "quantity"],
 		}).notNull(),
 		defaultReturnRequired: boolean("default_return_required").notNull(),
+		/** Optional custom prefix for server-generated equipment identifiers (#2180); individual types only. */
+		identifierPrefix: text("identifier_prefix"),
+		/** Optional default equipment lifespan (#2182, ADR 0017): prefills usable-until date at registration only. */
+		defaultLifespanValue: integer("default_lifespan_value"),
+		defaultLifespanUnit: text("default_lifespan_unit", {
+			enum: ["days", "months"],
+		}),
 		/** Default equipment accessories of an individually tracked type (#2169), copied onto each new item. */
 		accessoryDefaults: jsonb("accessory_defaults")
 			.$type<EquipmentAccessoryLine[]>()
@@ -100,6 +107,44 @@ export const equipmentType = pgTable(
 			"equipment_type_accessory_defaults_array",
 			sql`jsonb_typeof(${t.accessoryDefaults}) = 'array'`,
 		),
+		check(
+			"equipment_type_identifier_prefix_check",
+			sql`${t.identifierPrefix} is null or (${t.trackingMode} = 'individual' and ${t.identifierPrefix} collate "C" ~ '^[A-Z0-9]([A-Z0-9-]{0,18}[A-Z0-9])?$')`,
+		),
+		check(
+			"equipment_type_default_lifespan_check",
+			sql`(${t.defaultLifespanValue} is null and ${t.defaultLifespanUnit} is null) or (${t.trackingMode} = 'individual' and ${t.defaultLifespanValue} is not null and ${t.defaultLifespanUnit} is not null and ${t.defaultLifespanValue} > 0 and ((${t.defaultLifespanUnit} = 'days' and ${t.defaultLifespanValue} <= 36500) or (${t.defaultLifespanUnit} = 'months' and ${t.defaultLifespanValue} <= 1200)))`,
+		),
+	],
+);
+
+/**
+ * Per-prefix equipment identifier sequence counter (#2180, spec #2179). Stored
+ * separately from `equipment_policy` so generating identifiers never bumps policy
+ * revision. Nonpersonal organization configuration; cascades with the organization.
+ */
+export const equipmentIdentifierSequence = pgTable(
+	"equipment_identifier_sequence",
+	{
+		organizationId: text("organization_id")
+			.notNull()
+			.references(() => organization.id, { onDelete: "cascade" }),
+		prefix: text("prefix").notNull(),
+		lastValue: integer("last_value").notNull().default(0),
+		updatedAt: timestamp("updated_at", { withTimezone: true })
+			.notNull()
+			.defaultNow(),
+	},
+	(t) => [
+		primaryKey({ columns: [t.organizationId, t.prefix] }),
+		check(
+			"equipment_identifier_sequence_prefix_check",
+			sql`${t.prefix} collate "C" ~ '^[A-Z0-9]([A-Z0-9-]{0,18}[A-Z0-9])?$'`,
+		),
+		check(
+			"equipment_identifier_sequence_last_value_nonnegative",
+			sql`${t.lastValue} >= 0`,
+		),
 	],
 );
 
@@ -120,6 +165,8 @@ export const equipmentItem = pgTable(
 					sql`lower(regexp_replace(${equipmentItem.identifier}, '^[[:space:]]+|[[:space:]]+$', '', 'g'))`,
 			),
 		serialNumber: text("serial_number"),
+		/** Optional organization-local calendar date marking the last day this item may be issued (#2182, ADR 0017). */
+		usableUntilDate: date("usable_until_date"),
 		/** The item's own equipment accessories (#2169); changes affect only future handouts. */
 		accessories: jsonb("accessories").$type<EquipmentAccessoryLine[]>().notNull().default([]),
 		/** Nonpersonal custody survives deletion of retained employee history. */
@@ -154,6 +201,9 @@ export const equipmentItem = pgTable(
 			t.organizationId,
 			t.identifierKey,
 		),
+		index("equipment_item_usable_until_idx")
+			.on(t.organizationId, t.usableUntilDate)
+			.where(sql`${t.usableUntilDate} is not null`),
 		foreignKey({
 			name: "equipment_item_type_org_fk",
 			columns: [t.typeId, t.organizationId],
@@ -176,6 +226,14 @@ export const equipmentItem = pgTable(
 	],
 );
 
+/** Nonpersonal replay result stored on `equipment_setup_command` (#2180, #2184). */
+export type EquipmentSetupCommandResult =
+	| { ok: true; id: string; revision: number; identifier?: string }
+	| {
+			ok: true;
+			items: { id: string; identifier: string; revision: number }[];
+	  };
+
 /** Stores only a command digest and nonpersonal result, never the submitted free text. */
 export const equipmentSetupCommand = pgTable(
 	"equipment_setup_command",
@@ -185,9 +243,7 @@ export const equipmentSetupCommand = pgTable(
 			.references(() => organization.id, { onDelete: "cascade" }),
 		requestId: uuid("request_id").notNull(),
 		fingerprint: text("fingerprint").notNull(),
-		result: jsonb("result")
-			.$type<{ ok: true; id: string; revision: number }>()
-			.notNull(),
+		result: jsonb("result").$type<EquipmentSetupCommandResult>().notNull(),
 		createdAt: timestamp("created_at", { withTimezone: true })
 			.notNull()
 			.defaultNow(),
@@ -204,6 +260,8 @@ export type EquipmentHandoutLine = {
 	typeName: string;
 	identifier: string | null;
 	serialNumber: string | null;
+	/** The item's usable-until date at issue (#2185, ADR 0017); absent on legacy or quantity lines. */
+	usableUntilDate?: string | null;
 	returnRequired: boolean;
 	explicitDeadline: string | null;
 	/** The departure-derived deadline already in force at issue, else null. */

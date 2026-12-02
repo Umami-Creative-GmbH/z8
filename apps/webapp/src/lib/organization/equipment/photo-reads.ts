@@ -202,11 +202,13 @@ export async function withEquipmentPhotos(
 			...view.assignments.map((a) => a.itemId),
 			...view.readinessItems.map((i) => i.id),
 			...view.availableItems.map((i) => i.id),
+			...(view.historicalItems ?? []).map((i) => i.id),
 		],
 		[
 			...view.assignments.map((a) => a.typeId),
 			...view.readinessItems.map((i) => i.typeId),
 			...view.availableItems.map((i) => i.typeId),
+			...(view.historicalItems ?? []).map((i) => i.typeId),
 			...view.availableQuantityTypes.map((t) => t.id),
 			...view.registrationTypes.map((t) => t.id),
 		],
@@ -217,6 +219,14 @@ export async function withEquipmentPhotos(
 		assignments: view.assignments.map((a) => ({ ...a, photo: photos.item(a.itemId, a.typeId) })),
 		readinessItems: view.readinessItems.map((i) => ({ ...i, photo: photos.item(i.id, i.typeId) })),
 		availableItems: view.availableItems.map((i) => ({ ...i, photo: photos.item(i.id, i.typeId) })),
+		...(view.historicalItems
+			? {
+					historicalItems: view.historicalItems.map((i) => ({
+						...i,
+						photo: photos.item(i.id, i.typeId),
+					})),
+				}
+			: {}),
 		availableQuantityTypes: view.availableQuantityTypes.map((t) => ({
 			...t,
 			photo: photos.type(t.id),

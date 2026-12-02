@@ -43,6 +43,7 @@ import { owedAccessoryText, readOwedAccessories } from "./accessory-handovers";
 import { effectiveEquipmentDeadline } from "./deadlines";
 import { assignmentSettlement, outstandingQuantity, owesReturnSql } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
+import { runEquipmentUsableUntilReminders } from "./usable-until-reminders";
 
 type Delivery = typeof equipmentReminderDelivery.$inferSelect;
 type Subject = { id: string; userId: string };
@@ -570,5 +571,10 @@ export async function runEquipmentReminders(clock: Clock) {
 			}
 		});
 	}
-	return result;
+	const usableUntil = await runEquipmentUsableUntilReminders(clock);
+	return {
+		inAppCreated: result.inAppCreated + usableUntil.inAppCreated,
+		externalSent: result.externalSent + usableUntil.externalSent,
+		externalFailed: result.externalFailed + usableUntil.externalFailed,
+	};
 }
