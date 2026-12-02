@@ -54,8 +54,15 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
 	);
 }
 
-function ItemFacts({ item }: { item: EquipmentReadinessItemView }) {
+function ItemFacts({
+	item,
+	timezone,
+}: {
+	item: EquipmentReadinessItemView;
+	timezone: string;
+}) {
 	const { t } = useTranslate();
+	const dates = useEquipmentDates(timezone);
 	const title = t("settings.equipment.item.details", "Item details");
 	return (
 		<Card className="gap-4" role="region" aria-label={title}>
@@ -72,6 +79,15 @@ function ItemFacts({ item }: { item: EquipmentReadinessItemView }) {
 					</Fact>
 					<Fact label={t("settings.equipment.handover.type", "Equipment type")}>
 						{item.typeName}
+					</Fact>
+					<Fact label={t("settings.equipment.items.usableUntil", "Usable until")}>
+						{item.usableUntilDate ? (
+							<time dateTime={item.usableUntilDate} className="tabular-nums">
+								{dates.date(item.usableUntilDate)}
+							</time>
+						) : (
+							"—"
+						)}
 					</Fact>
 					<Fact label={t("settings.equipment.items.availability", "Availability")}>
 						{item.status === "available"
@@ -371,7 +387,7 @@ export function EquipmentItemDetail({
 			<div className="grid items-start gap-6 @5xl/main:grid-cols-[minmax(0,1fr)_20rem]">
 				<div className="flex min-w-0 flex-col gap-6">
 					{photos}
-					<ItemFacts item={item} />
+					<ItemFacts item={item} timezone={data.timezone} />
 					<div className="flex flex-wrap items-center gap-2">
 						{!item.archived ? (
 							<Button variant="outline" disabled={pending} onClick={() => setEditing(true)}>

@@ -486,4 +486,16 @@ describe("Item accessories (#2169)", () => {
 		expect(accessories.getByText("Charger × 1")).toBeTruthy();
 		expect(accessories.queryByRole("button", { name: "Edit accessories" })).toBeNull();
 	});
+
+	it("displays usable-until date read-only and flags past usable-until items (#2182)", () => {
+		page(
+			{ usableUntilDate: "2026-11-01", pastUsableUntil: true },
+			{ availableItems: [] },
+		);
+		const facts = within(screen.getByRole("region", { name: "Item details" }));
+		expect(facts.getByText("Usable until")).toBeTruthy();
+		expect(facts.getByText("Nov 1, 2026")).toBeTruthy();
+		expect(screen.getByText("Past usable-until date")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Issue equipment" })).toBeNull();
+	});
 });

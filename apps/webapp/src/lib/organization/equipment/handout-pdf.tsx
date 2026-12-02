@@ -19,6 +19,8 @@ export type EquipmentHandoutPdfLine = {
 	/** Individually identified items only. */
 	identifier: string | null;
 	serialNumber: string | null;
+	/** The item's usable-until date at issue (#2185), as an organization-local calendar date. */
+	usableUntilDate?: string | null;
 	quantity: number;
 	condition: EquipmentCondition;
 	/** The equipment accessories handed over with the item, as counted at issue. */
@@ -106,6 +108,7 @@ function handoutStyles(families: string[]) {
 		},
 		cell: { paddingRight: CELL_PADDING },
 		heading: { fontSize: 7.5, color: MUTED },
+		usableUntil: { fontSize: 7.5, color: MUTED, marginTop: 2 },
 		corrected: { fontSize: 7, color: "#b45309", marginTop: 2 },
 		note: { marginTop: 8, color: MUTED },
 		confirmation: { marginTop: 22, marginBottom: 40 },
@@ -157,6 +160,7 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 		type: line.typeName,
 		identifier: line.identifier ?? "",
 		serialNumber: line.serialNumber ?? "",
+		usableUntil: line.usableUntilDate ? date(line.usableUntilDate) : "",
 		quantity: String(line.quantity),
 		condition: condition[line.condition],
 		// Drawn one accessory per line; see the accessories cell below.
@@ -180,7 +184,13 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 		input.organization.name,
 		...input.organization.address,
 		...facts.flat(),
-		...rows.flatMap((row) => [row.type, row.identifier, row.serialNumber, row.returnDeadline]),
+		...rows.flatMap((row) => [
+			row.type,
+			row.identifier,
+			row.serialNumber,
+			row.usableUntil,
+			row.returnDeadline,
+		]),
 		...accessoryLines.flat(),
 		input.timezone,
 	]);
@@ -262,6 +272,11 @@ export async function renderEquipmentHandoutPdf(input: EquipmentHandoutPdfInput)
 											{breakLongWords(row[column.field], column.textWidth)}
 										</Text>
 									)}
+									{column.field === "type" && row.usableUntil ? (
+										<Text style={styles.usableUntil} hyphenationCallback={keepWords}>
+											{`${breakLongWords(`${text.usableUntil}:`, column.textWidth)}\n${breakLongWords(row.usableUntil, column.textWidth)}`}
+										</Text>
+									) : null}
 									{column.field === "type" && row.corrected ? (
 										<Text style={styles.corrected}>{text.corrected}</Text>
 									) : null}

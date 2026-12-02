@@ -7,6 +7,7 @@ import {
 	getEquipmentSetupDetail,
 } from "@/lib/organization/equipment/actions";
 import type {
+	EquipmentSetupBulkItemResult,
 	EquipmentSetupChange,
 	EquipmentSetupView,
 } from "@/lib/organization/equipment/contracts";
@@ -15,10 +16,13 @@ import type { EquipmentArchiveTarget } from "./equipment-archive-dialog";
 import { EQUIPMENT_SETUP_REFUSALS } from "./equipment-refusals";
 
 function successMessage(
-	kind: EquipmentSetupChange["kind"],
-	t: (key: string, fallback: string) => string,
+	change: EquipmentSetupChange,
+	outcome:
+		| { id: string; identifier?: string }
+		| { items: EquipmentSetupBulkItemResult[] },
+	t: ReturnType<typeof useTranslate>["t"],
 ) {
-	switch (kind) {
+	switch (change.kind) {
 		case "configure_policy":
 			return t("settings.equipment.retention.saved", "Retention policy saved.");
 		case "create_type":
@@ -35,9 +39,26 @@ function successMessage(
 				"Default accessories saved.",
 			);
 		case "register_item":
+			if (
+				change.identifierMode === "generate" &&
+				"identifier" in outcome &&
+				outcome.identifier
+			) {
+				return t(
+					"settings.equipment.items.registeredGenerated",
+					"Equipment item registered as {identifier}.",
+					{ identifier: outcome.identifier },
+				);
+			}
 			return t(
 				"settings.equipment.items.registered",
 				"Equipment item registered.",
+			);
+		case "register_items_bulk":
+			return t(
+				"settings.equipment.items.registeredBulk",
+				"{count, plural, one {# equipment item registered.} other {# equipment items registered.}}",
+				{ count: "items" in outcome ? outcome.items.length : change.count },
 			);
 		case "archive_item":
 			return t(
@@ -71,8 +92,14 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		return true;
 	}
 
-	/** Resolves with the saved record's id once the refreshed setup loaded, else `false`. */
-	async function submit(change: EquipmentSetupChange): Promise<false | { id: string }> {
+	/** Resolves with the saved record(s) once the refreshed setup loaded, else `false`. Bulk batches are always returned once confirmed so labels remain printable even if the list refresh fails. */
+	async function submit(
+		change: EquipmentSetupChange,
+	): Promise<
+		| false
+		| { id: string; identifier?: string }
+		| { items: EquipmentSetupBulkItemResult[]; refreshFailed?: boolean }
+	> {
 		setPending(true);
 		const result = await changeEquipmentSetup(change).catch(() => null);
 		if (!result?.success) {
@@ -93,6 +120,15 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 		const refreshed = await reload();
 		setPending(false);
 		if (!refreshed) {
+			if ("items" in result.data) {
+				toast.error(
+					t(
+						"settings.equipment.bulk.refreshFailed",
+						"Items were registered, but the setup list could not be refreshed. You can print their labels now or retry loading the list.",
+					),
+				);
+				return { items: result.data.items, refreshFailed: true };
+			}
 			toast.error(
 				t(
 					"settings.equipment.errors.retry",
@@ -101,8 +137,17 @@ export function useEquipmentSetup(initialData: EquipmentSetupView) {
 			);
 			return false;
 		}
-		toast.success(successMessage(change.kind, t));
-		return { id: result.data.id };
+		const saved =
+			"items" in result.data
+				? { items: result.data.items }
+				: {
+						id: result.data.id,
+						...(result.data.identifier !== undefined
+							? { identifier: result.data.identifier }
+							: {}),
+					};
+		toast.success(successMessage(change, saved, t));
+		return saved;
 	}
 
 	/** The current active type for editing; `null` once a load failure is reported. */

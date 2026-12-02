@@ -831,4 +831,19 @@ describe("Corrections", () => {
 		).toBeTruthy();
 		expect(screen.queryByRole("link", { name: "Alex Current" })).toBeNull();
 	});
+
+	it("shows read-only usable-until date and flags expired held items for staff (#2182)", () => {
+		detail({
+			...heldAssignment,
+			usableUntilDate: "2026-11-01",
+			pastUsableUntil: true,
+			transfer: undefined,
+		});
+		const facts = screen.getByText("Usable until").closest("dl");
+		if (!facts) throw new Error("Expected facts list");
+		expect(within(facts).getByText("Nov 1, 2026")).toBeTruthy();
+		expect(screen.getByText("Past usable-until date")).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Transfer" })).toBeNull();
+		expect(screen.getByRole("button", { name: "Record receipt" })).toBeTruthy();
+	});
 });

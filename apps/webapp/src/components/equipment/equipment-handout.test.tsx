@@ -364,3 +364,215 @@ it("does not review a draft whose equipment is no longer available", async () =>
 	).toBeTruthy();
 	expect(api.change).not.toHaveBeenCalled();
 });
+
+it("adds inline new-item lines to a handout with opt-in identifier generation, provisional preview, and manual entry (#2181)", async () => {
+	const tonerTypeId = "21810000-0000-4000-8000-000000000091";
+	const withRegTypes: EquipmentView = {
+		...handoutView,
+		registrationTypes: [
+			{
+				id: tonerTypeId,
+				name: "Toner",
+				defaultReturnRequired: false,
+				identifierPrefix: "TONER",
+				nextIdentifierPreview: "TONER-0007",
+				accessories: [{ name: "Cap", quantity: 1 }],
+			},
+		],
+	};
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			handoutId: "handout-new",
+			assignments: [
+				{ lineIndex: 0, assignmentId: "a1", revision: 1 },
+				{ lineIndex: 1, assignmentId: "a2", revision: 1 },
+			],
+		},
+	});
+	api.assignment.mockResolvedValue({
+		success: true,
+		data: { ...withRegTypes, assignments: [{ ...heldAssignment, handoutId: "handout-new" }] },
+	});
+
+	const { user, panel } = await startHandout(withRegTypes);
+	// Add two inline new-item lines: first generated, second manual.
+	await user.click(panel.getByRole("button", { name: "Register new item" }));
+	await user.click(panel.getByRole("button", { name: "Register new item" }));
+
+	const firstLine = within(panel.getByRole("group", { name: /^Line 1:/ }));
+	await user.selectOptions(firstLine.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.click(
+		firstLine.getByRole("switch", { name: "Generate equipment identifier" }),
+	);
+	expect(firstLine.queryByLabelText(/Equipment identifier/)).toBeNull();
+	expect(firstLine.getByText("TONER-0007")).toBeTruthy();
+	expect(firstLine.getByText(/Provisional preview only/)).toBeTruthy();
+	await user.type(
+		firstLine.getByLabelText("Manufacturer serial number (optional)"),
+		"SN-G1",
+	);
+	await user.click(firstLine.getByRole("checkbox", { name: "Cap" }));
+
+	const secondLine = within(panel.getByRole("group", { name: /^Line 2:/ }));
+	await user.selectOptions(secondLine.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.type(secondLine.getByLabelText(/Equipment identifier/), "TONER-MANUAL");
+
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	const reviewList = within(panel.getByRole("list", { name: "Handout lines" }));
+	expect(reviewList.getByText("New Toner · Generated identifier")).toBeTruthy();
+	expect(reviewList.getByText("TONER-0007")).toBeTruthy();
+	expect(reviewList.getByText("TONER-MANUAL")).toBeTruthy();
+
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() => expect(api.change).toHaveBeenCalledTimes(1));
+	expect(api.change.mock.calls[0]?.[0]).toMatchObject({
+		kind: "issue_handout",
+		employeeId: ids.alex,
+		handoutDate: "2026-11-04",
+		lines: [
+			{
+				kind: "new_individual",
+				typeId: tonerTypeId,
+				identifierMode: "generate",
+				serialNumber: "SN-G1",
+				condition: "good",
+				returnRequired: false,
+				explicitDeadline: null,
+				accessories: [{ name: "Cap", quantity: 1 }],
+			},
+			{
+				kind: "new_individual",
+				typeId: tonerTypeId,
+				identifier: "TONER-MANUAL",
+				condition: "good",
+				returnRequired: false,
+				explicitDeadline: null,
+			},
+		],
+	});
+	expect(api.change.mock.calls[0]?.[0].lines[0]).not.toHaveProperty("identifier");
+});
+
+it("shows distinct provisional previews for multiple generated lines sharing a custom prefix or the EQ fallback (#2181)", async () => {
+	const tonerTypeId = "21810000-0000-4000-8000-000000000091";
+	const laptopTypeId = "21810000-0000-4000-8000-000000000092";
+	const phoneTypeId = "21810000-0000-4000-8000-000000000093";
+	const multiTypes: EquipmentView = {
+		...handoutView,
+		registrationTypes: [
+			{
+				id: tonerTypeId,
+				name: "Toner",
+				defaultReturnRequired: false,
+				identifierPrefix: "TONER",
+				nextIdentifierPreview: "TONER-0007",
+				accessories: [],
+			},
+			{
+				id: laptopTypeId,
+				name: "Laptop",
+				defaultReturnRequired: true,
+				identifierPrefix: null,
+				nextIdentifierPreview: "EQ-0003",
+				accessories: [],
+			},
+			{
+				id: phoneTypeId,
+				name: "Phone",
+				defaultReturnRequired: true,
+				identifierPrefix: null,
+				nextIdentifierPreview: "EQ-0003",
+				accessories: [],
+			},
+		],
+	};
+
+	const { user, panel } = await startHandout(multiTypes);
+	for (let i = 0; i < 4; i++) {
+		await user.click(panel.getByRole("button", { name: "Register new item" }));
+	}
+
+	const line1 = within(panel.getByRole("group", { name: /^Line 1:/ }));
+	await user.selectOptions(line1.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.click(line1.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line2 = within(panel.getByRole("group", { name: /^Line 2:/ }));
+	await user.selectOptions(line2.getByLabelText(/Equipment type/), tonerTypeId);
+	await user.click(line2.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line3 = within(panel.getByRole("group", { name: /^Line 3:/ }));
+	await user.selectOptions(line3.getByLabelText(/Equipment type/), laptopTypeId);
+	await user.click(line3.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	const line4 = within(panel.getByRole("group", { name: /^Line 4:/ }));
+	await user.selectOptions(line4.getByLabelText(/Equipment type/), phoneTypeId);
+	await user.click(line4.getByRole("switch", { name: "Generate equipment identifier" }));
+
+	// Distinct provisional previews in the line editor:
+	expect(line1.getByText("TONER-0007")).toBeTruthy();
+	expect(line2.getByText("TONER-0008")).toBeTruthy();
+	expect(line3.getByText("EQ-0003")).toBeTruthy();
+	expect(line4.getByText("EQ-0004")).toBeTruthy();
+
+	// Distinct provisional previews carry through to the confirmation review step:
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	const reviewList = within(panel.getByRole("list", { name: "Handout lines" }));
+	expect(reviewList.getByText("TONER-0007")).toBeTruthy();
+	expect(reviewList.getByText("TONER-0008")).toBeTruthy();
+	expect(reviewList.getByText("EQ-0003")).toBeTruthy();
+	expect(reviewList.getByText("EQ-0004")).toBeTruthy();
+});
+
+it("prefills usable-until date from default lifespan on inline handout registration and submits it (#2182)", async () => {
+	const helmetTypeId = "21820000-0000-4000-8000-000000000030";
+	api.change.mockResolvedValue({
+		success: true,
+		data: {
+			ok: true,
+			handoutId: "21820000-0000-4000-8000-000000000031",
+			assignments: [{ lineIndex: 0, assignmentId: "a1", revision: 1 }],
+		},
+	});
+	const { user, panel } = await startHandout({
+		...handoutView,
+		registrationTypes: [
+			{
+				id: helmetTypeId,
+				name: "Safety Helmet",
+				defaultReturnRequired: true,
+				identifierPrefix: "HLM",
+				nextIdentifierPreview: "HLM-0001",
+				defaultLifespan: { value: 6, unit: "months" },
+				accessories: [],
+			},
+		],
+	});
+	await user.click(panel.getByRole("button", { name: "Register new item" }));
+	const line = within(panel.getByRole("group", { name: /^Line 1:/ }));
+	await user.selectOptions(line.getByLabelText(/Equipment type/), helmetTypeId);
+	expect(line.getByLabelText("Usable until (optional)")).toHaveProperty(
+		"value",
+		"2027-05-05",
+	);
+	await user.click(line.getByRole("switch", { name: "Generate equipment identifier" }));
+	await user.click(panel.getByRole("button", { name: "Review handout" }));
+	expect(panel.getByText(/Usable until May 5, 2027/)).toBeTruthy();
+	await user.click(panel.getByRole("button", { name: "Confirm handout" }));
+	await waitFor(() =>
+		expect(api.change).toHaveBeenCalledWith(
+			expect.objectContaining({
+				kind: "issue_handout",
+				lines: [
+					expect.objectContaining({
+						kind: "new_individual",
+						typeId: helmetTypeId,
+						identifierMode: "generate",
+						usableUntilDate: "2027-05-05",
+					}),
+				],
+			}),
+		),
+	);
+});

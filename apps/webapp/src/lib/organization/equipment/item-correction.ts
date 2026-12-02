@@ -43,8 +43,25 @@ export async function correctEquipmentItem(
 	const parsed = equipmentItemMaintenanceSchema.safeParse(input);
 	if (!parsed.success) return { ok: false, reason: "invalid_input" };
 	const change = parsed.data;
+	// Preserve pre-deployment fingerprint shape when optional #2183 fields are omitted or empty.
+	const fingerprintChange =
+		change.kind === "update_item"
+			? {
+					kind: change.kind,
+					requestId: change.requestId,
+					expectedRevision: change.expectedRevision,
+					itemId: change.itemId,
+					typeId: change.typeId,
+					identifier: change.identifier,
+					serialNumber: change.serialNumber,
+					...(change.usableUntilDate !== undefined
+						? { usableUntilDate: change.usableUntilDate }
+						: {}),
+					...(change.reason ? { reason: change.reason } : {}),
+				}
+			: change;
 	const fingerprint = createHash("sha256")
-		.update(JSON.stringify({ actor: actor.userId, change }))
+		.update(JSON.stringify({ actor: actor.userId, change: fingerprintChange }))
 		.digest("hex");
 	try {
 		return await db.transaction(async (tx): Promise<EquipmentItemUpdateOutcome> => {
@@ -92,12 +109,27 @@ export async function correctEquipmentItem(
 			if (current.archivedAt) return { ok: false, reason: "archived" };
 			let before: Record<string, unknown>;
 			let after: Record<string, unknown>;
+			let auditReason: string | undefined;
 			if (change.kind === "set_item_accessories") {
 				// An archived type is read-only, and so are its items' accessory lists.
 				if (item.typeArchivedAt) return { ok: false, reason: "archived" };
 				before = { accessories: current.accessories };
 				after = { accessories: change.accessories };
 			} else {
+				const nextUsableUntilDate =
+					change.usableUntilDate === undefined
+						? current.usableUntilDate
+						: change.usableUntilDate;
+				const usableUntilChanged = nextUsableUntilDate !== current.usableUntilDate;
+				if (usableUntilChanged && current.status === "retired")
+					return { ok: false, reason: "item_retired" };
+				const trimmedReason = change.reason?.trim() ?? "";
+				if (
+					usableUntilChanged &&
+					current.usableUntilDate !== null &&
+					!trimmedReason
+				)
+					return { ok: false, reason: "reason_required" };
 				if (change.typeId !== current.typeId) {
 					if (item.typeFixed) return { ok: false, reason: "type_fixed" };
 					const refusal = await changeableTo(tx, actor.organizationId, change.typeId);
@@ -107,12 +139,19 @@ export async function correctEquipmentItem(
 					identifier: current.identifier,
 					serialNumber: current.serialNumber,
 					typeId: current.typeId,
+					...(usableUntilChanged
+						? { usableUntilDate: current.usableUntilDate }
+						: {}),
 				};
 				after = {
 					identifier: change.identifier,
 					serialNumber: change.serialNumber || null,
 					typeId: change.typeId,
+					...(usableUntilChanged
+						? { usableUntilDate: nextUsableUntilDate }
+						: {}),
 				};
+				if (trimmedReason) auditReason = trimmedReason;
 			}
 			const now = systemClock.nowInstant();
 			const revision = current.revision + 1;
@@ -126,7 +165,11 @@ export async function correctEquipmentItem(
 				entityId: current.id,
 				performedBy: actor.userId,
 				action: AuditAction.EQUIPMENT_ITEM_UPDATED,
-				changes: JSON.stringify({ before, after }),
+				changes: JSON.stringify({
+					before,
+					after,
+					...(auditReason ? { reason: auditReason } : {}),
+				}),
 			});
 			const outcome = { ok: true, id: current.id, revision } as const;
 			await tx.insert(equipmentCommand).values({

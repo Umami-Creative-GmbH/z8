@@ -26,11 +26,15 @@ export const EQUIPMENT_SETUP_REFUSALS = {
 	],
 	individual_required: [
 		"settings.equipment.errors.individual",
-		"Only individually tracked types can have item identities and accessories.",
+		"Only individually tracked types can have item identities, identifier prefixes, default lifespans, and accessories.",
 	],
 	identifier_taken: [
 		"settings.equipment.errors.identifier",
 		"This equipment identifier is already reserved, including archived and retired items.",
+	],
+	usable_until_in_past: [
+		"settings.equipment.errors.usableUntilInPast",
+		"The usable-until date cannot be before today in the organization’s timezone.",
 	],
 	stale_revision: [
 		"settings.equipment.errors.stale",
@@ -48,6 +52,14 @@ export const EQUIPMENT_ITEM_UPDATE_REFUSALS = {
 	archived: [
 		"settings.equipment.itemEdit.archived",
 		"Archived items and types cannot be chosen. Reload the item and select an active type.",
+	],
+	item_retired: [
+		"settings.equipment.itemEdit.retiredUsableUntil",
+		"Retired items cannot have their usable-until date changed.",
+	],
+	reason_required: [
+		"settings.equipment.itemEdit.reasonRequired",
+		"Enter a reason for changing or clearing the usable-until date.",
 	],
 	type_fixed: [
 		"settings.equipment.itemEdit.typeFixed",
@@ -137,6 +149,10 @@ export const EQUIPMENT_REFUSALS = {
 	item_unavailable: [
 		"settings.equipment.handover.unavailable",
 		"This item is held, archived or unavailable. Reload and select an available item.",
+	],
+	item_past_usable_until: [
+		"settings.equipment.handover.pastUsableUntil",
+		"This item is past its usable-until date and cannot be issued or transferred.",
 	],
 	self_receipt: [
 		"settings.equipment.handover.selfReceipt",

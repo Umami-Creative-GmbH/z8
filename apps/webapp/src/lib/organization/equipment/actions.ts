@@ -95,7 +95,7 @@ export async function getEquipmentSetup() {
 	);
 }
 
-export async function changeEquipmentSetup(input: unknown) {
+export async function changeEquipmentSetup<const Input>(input: Input) {
 	return runServerActionSafe(
 		Effect.gen(function* () {
 			const actor = yield* administrator;

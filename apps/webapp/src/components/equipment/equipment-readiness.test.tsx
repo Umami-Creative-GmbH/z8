@@ -498,3 +498,44 @@ it("opens each item's own page from its row (#2103)", async () => {
 		within(itemRow("L-DAMAGED")).getByRole("link", { name: "L-DAMAGED" }).getAttribute("href"),
 	).toBe(`/equipment/items/${damaged.id}`);
 });
+
+it("filters items by Expiring soon and Past usable-until date while preserving stored status (#2182)", async () => {
+	const user = userEvent.setup();
+	const soonItem: EquipmentReadinessItemView = {
+		...damaged,
+		id: "21820000-0000-4000-8000-000000000010",
+		identifier: "KIT-SOON",
+		status: "available",
+		canClear: false,
+		canMarkUnavailable: true,
+		usableUntilDate: "2026-11-20",
+		pastUsableUntil: false,
+		expiringSoon: true,
+	};
+	const expiredHeld: EquipmentReadinessItemView = {
+		...damaged,
+		id: "21820000-0000-4000-8000-000000000011",
+		identifier: "KIT-PAST",
+		status: "available",
+		inCustody: true,
+		canClear: false,
+		canMarkUnavailable: true,
+		usableUntilDate: "2026-11-01",
+		pastUsableUntil: true,
+		expiringSoon: false,
+	};
+	await openItems(user, {
+		...view,
+		readinessItems: [soonItem, expiredHeld],
+	});
+	await user.click(screen.getByRole("radio", { name: /Expiring soon/ }));
+	expect(screen.getByText("KIT-SOON")).toBeTruthy();
+	expect(screen.queryByText("KIT-PAST")).toBeNull();
+
+	await user.click(screen.getByRole("radio", { name: /Past usable-until date/ }));
+	const row = itemRow("KIT-PAST");
+	expect(within(row).getByText("Available")).toBeTruthy();
+	expect(within(row).getByText("Held by employee")).toBeTruthy();
+	expect(within(row).getByText("Past usable-until date")).toBeTruthy();
+	expect(screen.queryByText("KIT-SOON")).toBeNull();
+});

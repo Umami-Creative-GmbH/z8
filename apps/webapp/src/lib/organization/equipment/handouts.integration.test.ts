@@ -214,7 +214,10 @@ it("prints a single issue's handout with the organization's legal identity, the 
 		expect(text).toContain(shown);
 	expect(text).not.toContain("corrected later");
 	// German on request, whatever the printer's own language.
-	expect((await printed(handoutId, "de")).text).toContain("Übergabeprotokoll");
+	const german = (await printed(handoutId, "de")).text;
+	expect(german).toContain("Übergabedatum");
+	expect(german).toContain("2. Nov. 2026");
+	expect(german).not.toContain("Equipment handout");
 });
 
 it("falls back to the organization's display name without a legal profile", async () => {
@@ -584,4 +587,209 @@ it("deletes a handout with its last retained assignment", async () => {
 		[handoutId],
 	);
 	expect(rows[0].n).toBe(0);
+});
+
+it("snapshots usableUntilDate across all individual issuance paths, keeps reprints immutable after item edits, and omits it on legacy handouts (#2185)", async () => {
+	const { laptopTypeId, shirtTypeId } = await register([]);
+	const dated = (identifier: string, usableUntilDate: string | null) =>
+		setup({
+			kind: "register_item",
+			typeId: laptopTypeId,
+			identifier,
+			serialNumber: `SN-${identifier}`,
+			...(usableUntilDate ? { usableUntilDate } : {}),
+		});
+	const singleItem = await dated("UU-SINGLE", "2099-06-30");
+	const undatedItem = await dated("UU-UNDATED", null);
+	const handoutExistingItem = await dated("UU-HANDOUT", "2099-07-15");
+	const transferItem = await dated("UU-TRANSFER", "2099-08-20");
+	const historicalItem = await dated("UU-HIST", "2099-05-10");
+
+	const singleIssued = await issue(singleItem.id);
+	const undatedIssued = await issue(undatedItem.id);
+	const regAndIssue = await change({
+		kind: "register_and_issue_individual",
+		typeId: laptopTypeId,
+		identifier: "UU-REG",
+		usableUntilDate: "2099-06-15",
+		expectedRevision: 0,
+		employeeId: ids.holder,
+		actualDate: "2026-11-02",
+		condition: "good",
+		returnRequired: true,
+	});
+	const multiHandoutOutcome = await actions.changeEquipment({
+		requestId: crypto.randomUUID(),
+		kind: "issue_handout",
+		employeeId: ids.holder,
+		handoutDate: "2026-11-02",
+		lines: [
+			{
+				kind: "individual",
+				itemId: handoutExistingItem.id,
+				expectedRevision: 1,
+				condition: "good",
+				returnRequired: true,
+			},
+			{
+				kind: "new_individual",
+				typeId: laptopTypeId,
+				identifier: "UU-HANDOUT-NEW",
+				usableUntilDate: "2099-07-25",
+				condition: "good",
+				returnRequired: true,
+			},
+			{
+				kind: "quantity",
+				typeId: shirtTypeId,
+				expectedTypeRevision: 1,
+				quantity: 2,
+				condition: "good",
+				returnRequired: false,
+			},
+		],
+	});
+	if (!multiHandoutOutcome.success || !multiHandoutOutcome.data.ok)
+		throw new Error(JSON.stringify(multiHandoutOutcome));
+	const [handoutExistingAssignment, handoutNewAssignment, handoutQuantityAssignment] =
+		multiHandoutOutcome.data.assignments;
+	if (!handoutExistingAssignment || !handoutNewAssignment || !handoutQuantityAssignment)
+		throw new Error("Missing multi-line handout assignments");
+	const transferBefore = await issue(transferItem.id, ids.other);
+	const transferred = await change({
+		kind: "transfer_equipment",
+		assignmentId: transferBefore.id,
+		expectedRevision: transferBefore.revision,
+		employeeId: ids.holder,
+		quantity: 1,
+		expectedIssuanceRevision: 2,
+		receipt: { actualDate: "2026-11-03", condition: "good" },
+		issue: { actualDate: "2026-11-03", condition: "good", returnRequired: true },
+	});
+	const histExisting = await change({
+		kind: "record_historical_individual",
+		itemId: historicalItem.id,
+		expectedRevision: 1,
+		employeeId: ids.holder,
+		actualDate: "2026-11-01",
+		condition: "unknown",
+		returnRequired: true,
+	});
+	const histReg = await change({
+		kind: "register_historical_individual",
+		typeId: laptopTypeId,
+		identifier: "UU-HIST-NEW",
+		usableUntilDate: "2099-05-20",
+		expectedRevision: 0,
+		employeeId: ids.holder,
+		actualDate: null,
+		condition: "unknown",
+		returnRequired: true,
+	});
+
+	const snapshotOf = async (assignmentId: string) => {
+		const {
+			rows: [row],
+		} = await pool.query("select handout_line from equipment_assignment where id=$1", [assignmentId]);
+		return row.handout_line as Record<string, unknown>;
+	};
+	expect(await snapshotOf(singleIssued.id)).toMatchObject({ usableUntilDate: "2099-06-30" });
+	expect(await snapshotOf(undatedIssued.id)).toMatchObject({ usableUntilDate: null });
+	expect("usableUntilDate" in (await snapshotOf(undatedIssued.id))).toBe(true);
+	expect(await snapshotOf(regAndIssue.id)).toMatchObject({ usableUntilDate: "2099-06-15" });
+	expect(await snapshotOf(handoutExistingAssignment.assignmentId)).toMatchObject({
+		usableUntilDate: "2099-07-15",
+	});
+	expect(await snapshotOf(handoutNewAssignment.assignmentId)).toMatchObject({
+		usableUntilDate: "2099-07-25",
+	});
+	expect("usableUntilDate" in (await snapshotOf(handoutQuantityAssignment.assignmentId))).toBe(
+		false,
+	);
+	expect(await snapshotOf(transferred.id)).toMatchObject({ usableUntilDate: "2099-08-20" });
+	expect(await snapshotOf(histExisting.id)).toMatchObject({ usableUntilDate: "2099-05-10" });
+	expect(await snapshotOf(histReg.id)).toMatchObject({ usableUntilDate: "2099-05-20" });
+
+	const singleHandoutId = await handoutOf(singleIssued.id);
+	const englishBefore = (await printed(singleHandoutId, "en")).text;
+	expect(englishBefore).toContain("Usable until:");
+	expect(englishBefore).toContain("Jun 30, 2099");
+	const germanBefore = (await printed(singleHandoutId, "de")).text;
+	expect(germanBefore).toContain("Nutzbar bis:");
+	expect(germanBefore).toContain("30. Juni 2099");
+
+	const multiText = (await printed(multiHandoutOutcome.data.handoutId, "en")).text;
+	expect(multiText).toContain("Jul 15, 2099");
+	expect(multiText).toContain("Jul 25, 2099");
+
+	// Later item usable-until corrections never alter the handout reprint or mark it corrected.
+	expect(
+		await actions.updateEquipmentItem({
+			kind: "update_item",
+			requestId: crypto.randomUUID(),
+			itemId: singleItem.id,
+			expectedRevision: 2,
+			typeId: laptopTypeId,
+			identifier: "UU-SINGLE",
+			serialNumber: "SN-UU-SINGLE",
+			usableUntilDate: "2099-09-15",
+			reason: "Manufacturer extended certification",
+		}),
+	).toMatchObject({ success: true, data: { ok: true } });
+	const afterEdit = (await printed(singleHandoutId, "en")).text;
+	expect(afterEdit).toContain("Jun 30, 2099");
+	expect(afterEdit).not.toContain("Sep 15, 2099");
+	expect(afterEdit).not.toContain("corrected later");
+
+	// Clearing the item's live usable-until date also leaves the reprint unchanged.
+	expect(
+		await actions.updateEquipmentItem({
+			kind: "update_item",
+			requestId: crypto.randomUUID(),
+			itemId: singleItem.id,
+			expectedRevision: 3,
+			typeId: laptopTypeId,
+			identifier: "UU-SINGLE",
+			serialNumber: "SN-UU-SINGLE",
+			usableUntilDate: null,
+			reason: "No longer subject to expiry",
+		}),
+	).toMatchObject({ success: true, data: { ok: true } });
+	expect((await printed(singleHandoutId, "en")).text).toContain("Jun 30, 2099");
+
+	// Undated items omit the usable-until field cleanly, even if a live date is set later.
+	expect(
+		await actions.updateEquipmentItem({
+			kind: "update_item",
+			requestId: crypto.randomUUID(),
+			itemId: undatedItem.id,
+			expectedRevision: 2,
+			typeId: laptopTypeId,
+			identifier: "UU-UNDATED",
+			serialNumber: "SN-UU-UNDATED",
+			usableUntilDate: "2099-10-01",
+		}),
+	).toMatchObject({ success: true, data: { ok: true } });
+	const undatedText = (await printed(await handoutOf(undatedIssued.id), "en")).text;
+	expect(undatedText).not.toContain("Usable until");
+	expect(undatedText).not.toContain("Oct 1, 2099");
+
+	// Pre-feature legacy handouts (without usableUntilDate in handout_line, or without handout_line at all)
+	// omit it cleanly even when the live item has a usable-until date.
+	await pool.query(
+		"update equipment_assignment set handout_line = handout_line - 'usableUntilDate' where id=$1",
+		[histExisting.id],
+	);
+	const legacyText = (await printed(await handoutOf(histExisting.id), "en")).text;
+	expect(legacyText).toContain("UU-HIST");
+	expect(legacyText).not.toContain("Usable until");
+	expect(legacyText).not.toContain("May 10, 2099");
+
+	await pool.query("update equipment_assignment set handout_line = null where id=$1", [
+		histReg.id,
+	]);
+	const preSnapshotText = (await printed(await handoutOf(histReg.id), "en")).text;
+	expect(preSnapshotText).toContain("UU-HIST-NEW");
+	expect(preSnapshotText).not.toContain("Usable until");
+	expect(preSnapshotText).not.toContain("May 20, 2099");
 });

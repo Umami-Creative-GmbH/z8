@@ -303,6 +303,8 @@ describe("Accessory checklist when registering during issue", () => {
 					id: consoleType,
 					name: "Console",
 					defaultReturnRequired: true,
+					identifierPrefix: null,
+					nextIdentifierPreview: "EQ-0001",
 					accessories: [{ name: "Controller", quantity: 2 }],
 				},
 			],

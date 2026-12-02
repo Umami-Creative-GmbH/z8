@@ -124,6 +124,7 @@ export function EquipmentSettings({
 				visibleItems={items}
 				pending={pending}
 				onRegister={() => openPanel({ kind: "item" })}
+				onBulkRegister={() => openPanel({ kind: "bulk_items" })}
 				onEditDetails={(item) => setEditItemId(item.id)}
 				onArchive={setArchiveTarget}
 			/>
@@ -145,6 +146,7 @@ export function EquipmentSettings({
 				submit={submit}
 				pending={pending}
 				onPhotosSaved={() => void reload()}
+				onReload={reload}
 			/>
 			<EquipmentArchiveDialog
 				target={archiveTarget}

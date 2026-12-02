@@ -156,6 +156,11 @@ export function EquipmentReadiness({
 		attention: t("settings.equipment.items.attention", "Needs attention"),
 		available: t("settings.equipment.readiness.available", "Available"),
 		held: t("settings.equipment.items.held", "Held"),
+		expiringSoon: t("settings.equipment.items.expiringSoon", "Expiring soon"),
+		pastUsableUntil: t(
+			"settings.equipment.items.pastUsableUntil",
+			"Past usable-until date",
+		),
 		all: t("settings.equipment.items.all", "All"),
 	};
 	return (
@@ -230,6 +235,9 @@ export function EquipmentReadiness({
 									{t("settings.equipment.items.availability", "Availability")}
 								</TableHead>
 								<TableHead>
+									{t("settings.equipment.items.usableUntil", "Usable until")}
+								</TableHead>
+								<TableHead>
 									{t("settings.equipment.items.lastChange", "Last change")}
 								</TableHead>
 								<TableHead className="w-12 pr-4">
@@ -291,6 +299,15 @@ export function EquipmentReadiness({
 										<TableCell>{item.typeName}</TableCell>
 										<TableCell>
 											<ItemAvailability item={item} />
+										</TableCell>
+										<TableCell className="text-muted-foreground tabular-nums">
+											{item.usableUntilDate ? (
+												<time dateTime={item.usableUntilDate}>
+													{dates.date(item.usableUntilDate)}
+												</time>
+											) : (
+												"—"
+											)}
 										</TableCell>
 										<TableCell className="text-muted-foreground tabular-nums">
 											{last ? (
@@ -455,6 +472,14 @@ export function ItemAvailability({
 			{item.inCustody ? (
 				<Badge variant="outline">
 					{t("settings.equipment.custody.held", "Held by employee")}
+				</Badge>
+			) : null}
+			{item.pastUsableUntil ? (
+				<Badge variant="destructive">
+					{t(
+						"settings.equipment.items.pastUsableUntil",
+						"Past usable-until date",
+					)}
 				</Badge>
 			) : null}
 			{item.archived ? (
