@@ -115,6 +115,10 @@ vi.mock("@/components/posthog-provider", () => ({
 	),
 }));
 
+vi.mock("@/components/providers/avatar-directory-provider", () => ({
+	AvatarDirectoryProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+}));
+
 vi.mock("@/components/providers/organization-settings-provider", () => ({
 	OrganizationSettingsProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));

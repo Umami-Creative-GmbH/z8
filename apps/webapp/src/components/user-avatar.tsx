@@ -5,6 +5,8 @@ import { useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { generateAvatarDataUri, getInitials } from "@/lib/avatar";
+import { isEmployeeIdShaped } from "@/lib/avatar/avatar-directory";
+import { useAvatarIdentity } from "@/lib/avatar/use-avatar-identity";
 import { cn } from "@/lib/utils";
 
 const sizeConfig = {
@@ -54,9 +56,15 @@ function getClockStatusBadge(
 }
 
 export interface UserAvatarProps {
-	/** User's uploaded image URL */
+	/**
+	 * The person's uploaded picture, when the view already loaded it. Optional:
+	 * without one the avatar looks the person up by `seed`.
+	 */
 	image?: string | null;
-	/** Seed for DiceBear fallback (use user.id for determinism) */
+	/**
+	 * Who the avatar shows: the person's user id or their employee id. Both
+	 * resolve to the same picture and the same generated fallback.
+	 */
 	seed: string;
 	/** User's display name for alt text */
 	name?: string | null;
@@ -75,12 +83,18 @@ export interface UserAvatarProps {
 }
 
 /**
- * Universal user avatar component with DiceBear Lorelei fallback
+ * The one avatar of a person, and the one rule for what it shows:
  *
- * Fallback chain:
- * 1. User-uploaded image (user.image)
- * 2. DiceBear generated avatar (deterministic based on seed/user.id)
- * 3. Loading spinner (shown briefly during image load)
+ * 1. The picture the view passed, while it loads.
+ * 2. Else the person's uploaded picture from the organization's avatar
+ *    directory, looked up by `seed`. Views that loaded no picture, or a stale
+ *    one, show the same picture as every other view.
+ * 3. Else their generated DiceBear avatar, seeded by their user id whichever id
+ *    the view passed, so it is the same face everywhere.
+ * 4. A spinner while any of these loads, then initials if nothing can be drawn.
+ *
+ * Outside the app shell there is no directory, and the avatar shows the passed
+ * picture or the generated avatar of `seed`.
  */
 export function UserAvatar({
 	image,
@@ -94,35 +108,56 @@ export function UserAvatar({
 	showClockStatus = true,
 }: UserAvatarProps) {
 	const { t } = useTranslate();
-	const [isLoading, setIsLoading] = useState(true);
+	const [brokenSources, setBrokenSources] = useState<readonly string[]>([]);
+	const [settledSrc, setSettledSrc] = useState<string | null>(null);
 	const { class: sizeClass, pixels, spinner: spinnerClass, badge: badgeClass } = sizeConfig[size];
 	const shapeClass = shapeConfig[shape];
 	const clockStatusBadge = showClockStatus ? getClockStatusBadge(clockStatus, t) : null;
 
-	// Generate DiceBear fallback - memoized for performance
-	// Using 2x pixels for retina displays
-	const dicebearAvatar = generateAvatarDataUri({
-		seed,
-		size: pixels * 2,
-	});
+	const passedImage = image && !brokenSources.includes(image) ? image : null;
+	const { identity, isResolving } = useAvatarIdentity(seed, passedImage === null);
+	const directoryImage =
+		identity?.image && !brokenSources.includes(identity.image) ? identity.image : null;
+	const picture = passedImage ?? directoryImage;
+
+	// A user id already seeds the person's generated face, so it is drawn at
+	// once. An employee id waits for the lookup: its own face would turn into
+	// another one a moment later.
+	const generatedSeed = identity?.userId ?? (isResolving && isEmployeeIdShaped(seed) ? null : seed);
+	// Using 2x pixels for retina displays.
+	const src =
+		picture ??
+		(generatedSeed === null
+			? null
+			: generateAvatarDataUri({ seed: generatedSeed, size: pixels * 2 }));
+	const isLoading = src === null || settledSrc !== src;
 
 	const initials = getInitials(name);
 	const alt = name || t("common:userAvatar.alt", "User avatar");
 
-	// Use uploaded image if available, otherwise DiceBear
-	const primarySrc = image || dicebearAvatar;
+	const handleLoadingStatusChange = (status: "idle" | "loading" | "loaded" | "error") => {
+		if (src === null || status === "idle" || status === "loading") return;
+		setSettledSrc(src);
+		// A picture that does not load gives way to the next source.
+		if (status === "error" && src === picture) {
+			setBrokenSources((broken) => (broken.includes(src) ? broken : [...broken, src]));
+		}
+	};
 
 	return (
 		<span className="relative inline-flex shrink-0">
 			<Avatar
 				className={cn(sizeClass, shapeClass, bordered && "border-2 border-background", className)}
 			>
-				<AvatarImage
-					src={primarySrc}
-					alt={alt}
-					onLoad={() => setIsLoading(false)}
-					onError={() => setIsLoading(false)}
-				/>
+				{src === null ? null : (
+					<AvatarImage
+						// A new picture starts a new load, so its outcome is always reported.
+						key={picture ?? "generated"}
+						src={src}
+						alt={alt}
+						onLoadingStatusChange={handleLoadingStatusChange}
+					/>
+				)}
 				<AvatarFallback className={cn(shapeClass, "bg-muted")}>
 					{isLoading ? (
 						<IconLoader2 className={cn(spinnerClass, "animate-spin text-muted-foreground")} />

@@ -55,3 +55,16 @@ Components decide which settings controls to show by the viewer's settings acces
 ## Icons
 
 Use `@tabler/icons-react` exclusively. All icon components are prefixed with `Icon`, for example `IconCheck` or `IconLoader2`. Do not use `lucide-react`.
+
+## Avatars
+
+Draw a person with `UserAvatar` (`components/user-avatar.tsx`) only. Pass the person's user id or employee id as `seed`; `image` is optional.
+
+Inside the app shell, `UserAvatar` resolves the person through the organization's avatar directory (`lib/avatar/avatar-directory.ts`, mounted by `AvatarDirectoryProvider`), so every view shows the same uploaded picture and the same generated fallback:
+
+- A view whose read carries no picture still shows the uploaded one. Do not add `user.image` to a read only to feed an avatar.
+- A passed `image` is drawn at once and skips the lookup. Pass it when the read already has it.
+- The generated fallback is seeded by the person's user id, whichever id the view passed.
+- After changing a person's picture, call `useAvatarDirectory()?.refreshPerson(userId)`.
+
+The lookup (`resolveAvatarIdentities` in `lib/avatar/actions.ts`) answers any member, for people of the active organization only. Outside the app shell there is no directory, and `UserAvatar` shows the passed picture or the generated avatar of `seed`.

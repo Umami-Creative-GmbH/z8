@@ -64,6 +64,7 @@ import {
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { UserAvatar } from "@/components/user-avatar";
 import { useImageUpload } from "@/hooks/use-image-upload";
+import { useAvatarDirectory } from "@/lib/avatar/use-avatar-identity";
 import {
 	birthdayValueToCalendarDate,
 	calendarDateToBirthdayString,
@@ -136,6 +137,7 @@ function useProfileEditor({ user }: ProfileFormProps) {
 	const { t } = useTranslate();
 	const { refresh } = useRouter();
 	const queryClient = useQueryClient();
+	const avatarDirectory = useAvatarDirectory();
 	const [isInitialLoading, setIsInitialLoading] = useState(true);
 	const [currentEmployeeId, setCurrentEmployeeId] = useState<string | null>(
 		null,
@@ -243,6 +245,7 @@ function useProfileEditor({ user }: ProfileFormProps) {
 				toast.success(
 					t("settings.profile.avatarUploaded", "Avatar uploaded successfully"),
 				);
+				avatarDirectory?.refreshPerson(user.id);
 				void Promise.all([
 					queryClient.invalidateQueries({
 						queryKey: queryKeys.profile.current(),
@@ -370,6 +373,7 @@ function useProfileEditor({ user }: ProfileFormProps) {
 				toast.success(
 					t("settings.profile.avatarRemoved", "Avatar removed successfully"),
 				);
+				avatarDirectory?.refreshPerson(user.id);
 				queryClient.invalidateQueries({
 					queryKey: queryKeys.profile.current(),
 				});

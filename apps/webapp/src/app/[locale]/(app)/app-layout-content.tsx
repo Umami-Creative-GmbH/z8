@@ -13,6 +13,7 @@ import { OrganizationDeletionBanner } from "@/components/organization/organizati
 import { MfaDeadlineBanner } from "@/components/organization-mfa/deadline-banner";
 import { PositionConsentDialogHost } from "@/components/position-capture/position-consent-dialog";
 import { PostHogProvider } from "@/components/posthog-provider";
+import { AvatarDirectoryProvider } from "@/components/providers/avatar-directory-provider";
 import { OrganizationSettingsProvider } from "@/components/providers/organization-settings-provider";
 import { UserPreferencesProvider } from "@/components/providers/user-preferences-provider";
 import { ServerSidebarRegion } from "@/components/server-sidebar-region";
@@ -182,76 +183,79 @@ export async function AuthenticatedAppContent({ children, params }: Authenticate
 					timezone={timezone}
 				>
 					<OrganizationSettingsProvider initialContext={organizationContext}>
-						{recoveryChrome ? (
-							<div className="flex min-h-svh flex-1 flex-col bg-background">
-								<AppSkipLink />
-								<BillingRecoveryHeader
-									organizations={recoveryChrome.organizations}
-									currentOrganization={recoveryChrome.currentOrganization}
-									canCreateOrganizations={recoveryChrome.canCreateOrganizations}
-									canAccessBilling={recoveryChrome.canAccessBilling}
-								/>
-								<div
-									className="flex min-h-0 flex-1 flex-col overflow-y-auto"
-									id="app-page-content"
-									tabIndex={-1}
-								>
-									{children}
-								</div>
-							</div>
-						) : (
-							<SidebarProvider
-								style={
-									{
-										"--sidebar-width": "16rem",
-										"--sidebar-width-icon": "3.5rem",
-										"--header-height": "4rem",
-									} as React.CSSProperties
-								}
-							>
-								<AppSkipLink />
-								<ServerSidebarRegion
-									variant="sidebar"
-									showWorksCouncilNav={Boolean(activeOrganizationId)}
-								/>
-								<SidebarInset>
-									<Suspense fallback={<SiteHeaderLoading />}>
-										<SiteHeader />
-									</Suspense>
-									{/* In flow so recovery status never covers header clock controls. */}
-									<OfflineBanner />
-									<Suspense fallback={null}>
-										<MfaDeadlineBanner
-											userId={session.user.id}
-											organizationId={activeOrganizationId}
-										/>
-									</Suspense>
-									<AppTrialBanner
-										showTrialBanner={showTrialBanner}
-										trialDaysRemaining={trialDaysRemaining}
-										canManageBilling={canManageBilling}
+						{/* Every avatar in the app resolves the person's picture the same way. */}
+						<AvatarDirectoryProvider organizationId={activeOrganizationId}>
+							{recoveryChrome ? (
+								<div className="flex min-h-svh flex-1 flex-col bg-background">
+									<AppSkipLink />
+									<BillingRecoveryHeader
+										organizations={recoveryChrome.organizations}
+										currentOrganization={recoveryChrome.currentOrganization}
+										canCreateOrganizations={recoveryChrome.canCreateOrganizations}
+										canAccessBilling={recoveryChrome.canAccessBilling}
 									/>
-									<OrganizationDeletionBanner />
-									{/* Asked on the next clock action when position capture needs consent (#826). */}
-									<PositionConsentDialogHost />
-									{/* Keeps the end of each page above the home indicator when drawn edge to edge, and above the get-the-app banner while it shows (#847). */}
 									<div
-										className={`flex flex-1 flex-col min-h-0 overflow-y-auto ${appBannerScrollPaddingClassName}`}
+										className="flex min-h-0 flex-1 flex-col overflow-y-auto"
 										id="app-page-content"
 										tabIndex={-1}
 									>
 										{children}
 									</div>
-									{/* Floats over the page on phone browsers, so it never shifts the layout (#847). */}
-									<GetTheAppBanner
-										storeUrls={{
-											ios: env.STORE_APP_IOS_URL ?? null,
-											android: env.STORE_APP_ANDROID_URL ?? null,
-										}}
+								</div>
+							) : (
+								<SidebarProvider
+									style={
+										{
+											"--sidebar-width": "16rem",
+											"--sidebar-width-icon": "3.5rem",
+											"--header-height": "4rem",
+										} as React.CSSProperties
+									}
+								>
+									<AppSkipLink />
+									<ServerSidebarRegion
+										variant="sidebar"
+										showWorksCouncilNav={Boolean(activeOrganizationId)}
 									/>
-								</SidebarInset>
-							</SidebarProvider>
-						)}
+									<SidebarInset>
+										<Suspense fallback={<SiteHeaderLoading />}>
+											<SiteHeader />
+										</Suspense>
+										{/* In flow so recovery status never covers header clock controls. */}
+										<OfflineBanner />
+										<Suspense fallback={null}>
+											<MfaDeadlineBanner
+												userId={session.user.id}
+												organizationId={activeOrganizationId}
+											/>
+										</Suspense>
+										<AppTrialBanner
+											showTrialBanner={showTrialBanner}
+											trialDaysRemaining={trialDaysRemaining}
+											canManageBilling={canManageBilling}
+										/>
+										<OrganizationDeletionBanner />
+										{/* Asked on the next clock action when position capture needs consent (#826). */}
+										<PositionConsentDialogHost />
+										{/* Keeps the end of each page above the home indicator when drawn edge to edge, and above the get-the-app banner while it shows (#847). */}
+										<div
+											className={`flex flex-1 flex-col min-h-0 overflow-y-auto ${appBannerScrollPaddingClassName}`}
+											id="app-page-content"
+											tabIndex={-1}
+										>
+											{children}
+										</div>
+										{/* Floats over the page on phone browsers, so it never shifts the layout (#847). */}
+										<GetTheAppBanner
+											storeUrls={{
+												ios: env.STORE_APP_IOS_URL ?? null,
+												android: env.STORE_APP_ANDROID_URL ?? null,
+											}}
+										/>
+									</SidebarInset>
+								</SidebarProvider>
+							)}
+						</AvatarDirectoryProvider>
 					</OrganizationSettingsProvider>
 				</UserPreferencesProvider>
 			</PushPermissionProvider>

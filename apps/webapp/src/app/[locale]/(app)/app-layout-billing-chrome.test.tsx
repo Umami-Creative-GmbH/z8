@@ -101,6 +101,9 @@ vi.mock("@/components/notifications/push-permission-provider", () => ({
 vi.mock("@/components/providers/user-preferences-provider", () => ({
 	UserPreferencesProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
+vi.mock("@/components/providers/avatar-directory-provider", () => ({
+	AvatarDirectoryProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+}));
 vi.mock("@/components/providers/organization-settings-provider", () => ({
 	OrganizationSettingsProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
