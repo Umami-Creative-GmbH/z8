@@ -51,12 +51,17 @@ export const minijobExceedanceReviewProjection: StatutoryReviewProjection<
 > = {
 	reviewDomain: "minijob",
 	async rejudge(ctx, target) {
+		// Independent reads on the action's pool-backed client.
+		const [timezone, preferences] = await Promise.all([
+			ctx.timezone(),
+			loadOrganizationStatutoryPreferences(ctx.db, ctx.organizationId),
+		]);
 		const { findings, employees } = await evaluateMinijobEarnings(ctx.db, {
 			organizationId: ctx.organizationId,
-			timezone: await ctx.timezone(),
+			timezone,
 			employeeIds: [target.employeeId],
 			months: { from: target.month, until: addMonths(target.month, 1) },
-			preferences: await loadOrganizationStatutoryPreferences(ctx.db, ctx.organizationId),
+			preferences,
 			now: ctx.now,
 		});
 		const finding = findings.find(

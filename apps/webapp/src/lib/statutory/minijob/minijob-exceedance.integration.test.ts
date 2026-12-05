@@ -113,7 +113,7 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		expect(await acknowledgementRows(s, "2026-02")).toBe(0);
 	});
 
-	it("records nothing new for a retry and a new revision for a changed total", async () => {
+	it("records nothing new for a retry of the same figures", async () => {
 		const s = await setup();
 		await mj.monthWork(s.org, s.worker, "2026-01", 4200);
 		const first = await acknowledge(s, "2026-01");
@@ -121,16 +121,9 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 		// A double click: the same figures, the same acknowledgement.
 		expect((await acknowledge(s, "2026-01")).id).toBe(first.id);
 		expect(await acknowledgementRows(s, "2026-01")).toBe(1);
-
-		// More work, documented again: a second row for the new total.
-		await mj.work(s.org, s.worker, "2026-01-28", 60);
-		const second = await acknowledge(s, "2026-01");
-		expect(second.id).not.toBe(first.id);
-		expect(second.metadata).toMatchObject({ documentedTotalCents: 71_000 });
-		expect(await acknowledgementRows(s, "2026-01")).toBe(2);
 	});
 
-	it("refuses a malformed month before reading anything", async () => {
+	it("refuses a malformed month as an invalid subject", async () => {
 		const s = await setup();
 
 		await expect(
@@ -567,10 +560,10 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 			scheduling: ["critical", "stale"],
 		};
 
-		it("turns the acknowledgement stale when a forgotten entry is added for a lapsed shift", async () => {
+		it("turns the acknowledgement stale when a forgotten entry is added for a lapsed shift, and records the new total as a new revision", async () => {
 			const s = await december();
 			// The 1 December shift lapsed unworked: 52 hours, 676 €, documented as such.
-			await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			const first = await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
 			expect(await decemberEverywhere(s, AFTER_FIRST_SHIFT)).toEqual({
 				totalCents: 67_600,
 				...documented,
@@ -583,8 +576,16 @@ describe("Minijob unforeseeable exceedances (PostgreSQL)", () => {
 				...outdated,
 			});
 
-			// Documenting the new figures makes the month current again.
-			await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			// Documenting the new figures makes the month current again: a second row under the same
+			// fingerprint, told apart by the total it documents.
+			const second = await acknowledgeDecember(s, AFTER_FIRST_SHIFT);
+			expect(second.inputFingerprint).toBe(first.inputFingerprint);
+			expect(second.id).not.toBe(first.id);
+			expect([first.metadata, second.metadata]).toMatchObject([
+				{ documentedTotalCents: 67_600 },
+				{ documentedTotalCents: 78_000 },
+			]);
+			expect(await acknowledgementRows(s, "2026-12")).toBe(2);
 			expect(await decemberEverywhere(s, AFTER_FIRST_SHIFT)).toEqual({
 				totalCents: 78_000,
 				...documented,
