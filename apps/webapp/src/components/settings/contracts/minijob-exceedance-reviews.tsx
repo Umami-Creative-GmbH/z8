@@ -140,7 +140,8 @@ function AcknowledgeForm({
 				name="reason"
 				validators={{
 					onChange: ({ value }) => reasonRequired(value),
-					onSubmit: ({ value }) => reasonRequired(value) ?? statutoryFreeTextTooLong(t, value),
+					// Submitting runs onChange too, which asks for the reason: asking again would show it twice.
+					onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value),
 				}}
 			>
 				{(field) => (

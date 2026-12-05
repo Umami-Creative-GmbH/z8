@@ -172,6 +172,32 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 		});
 	});
 
+	it.each([
+		["left untouched", null],
+		["cleared to whitespace", "   "],
+	])("asks once for a reason %s on submit", async (_case, typed) => {
+		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
+			</QueryClientProvider>,
+		);
+
+		const reason = await screen.findByRole("textbox", { name: "Why was it unforeseeable?" });
+		if (typed !== null) {
+			fireEvent.change(reason, { target: { value: "Covered a sick colleague" } });
+			fireEvent.change(reason, { target: { value: typed } });
+		}
+		fireEvent.click(screen.getByRole("button", { name: /Document as unforeseeable/ }));
+
+		const messages = await screen.findAllByText(/Explain why the exceedance was unforeseeable\./);
+		expect(messages.map((message) => message.textContent)).toEqual([
+			"Explain why the exceedance was unforeseeable.",
+		]);
+		expect(mocks.acknowledgeMinijobExceedanceAction).not.toHaveBeenCalled();
+	});
+
 	it("flags a month whose acknowledgement no longer applies, without offering to acknowledge it again", async () => {
 		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({
 			success: true,
