@@ -52,15 +52,15 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_invalid_week: [
+	statutory_invalid_subject: [
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_finding_not_found: [
+	statutory_finding_not_found: [
 		"settings.contracts.workingStudent.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	working_student_finding_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.workingStudent.reviews.changed",
 		"This week's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
 	],

@@ -82,8 +82,14 @@ export const acknowledgeWorkingStudentFindingAction = organizationAction(
 			acknowledgeWorkingStudentFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				...input,
 				now: systemClock.nowInstant(),
+				target: {
+					employeeId: input.employeeId,
+					findingKind: input.findingKind,
+					weekStart: input.weekStart,
+				},
+				expectedFingerprint: input.expectedInputFingerprint,
+				evidence: { reason: input.reason, legalNote: input.legalNote },
 			}),
 		),
 );

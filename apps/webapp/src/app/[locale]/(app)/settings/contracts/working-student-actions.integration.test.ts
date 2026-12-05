@@ -244,7 +244,7 @@ describe("working-student actions (PostgreSQL)", () => {
 				expectedInputFingerprint: shown,
 				reason: "Nothing to acknowledge",
 			}),
-		).toMatchObject({ success: false, refusal: "working_student_finding_not_found" });
+		).toMatchObject({ success: false, refusal: "statutory_finding_not_found" });
 		const acknowledged = await acknowledgeWorkingStudentFindingAction({
 			employeeId: student.employeeId,
 			findingKind: "working_student_lecture_week",
@@ -301,7 +301,7 @@ describe("working-student actions (PostgreSQL)", () => {
 		};
 		expect(await acknowledgeWorkingStudentFindingAction(outdated)).toMatchObject({
 			success: false,
-			refusal: "working_student_finding_changed",
+			refusal: "statutory_finding_changed",
 		});
 		const after = await listWorkingStudentReviewsAction();
 		expect(
