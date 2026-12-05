@@ -68,6 +68,22 @@ const agreementSchema = z.strictObject({
 	legalNote: z.string().trim().max(2000).optional(),
 });
 
+/** The documenting command's request for an agreement as the admin submitted it. */
+function agreementRequest(
+	actor: OrganizationActor,
+	organizationId: string,
+	input: z.infer<typeof agreementSchema>,
+) {
+	return {
+		organizationId,
+		actorUserId: actor.userId,
+		now: systemClock.nowInstant(),
+		target: { shiftId: input.shiftId },
+		expectedFingerprint: input.expectedFingerprint,
+		evidence: { reason: input.reason, legalNote: input.legalNote ?? null },
+	};
+}
+
 export const acknowledgeOnCallShortNoticeAction = organizationAction(
 	{
 		name: "contracts.onCall.acknowledgeShortNotice",
@@ -76,15 +92,9 @@ export const acknowledgeOnCallShortNoticeAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("contracts.onCall.acknowledgeShortNotice", (db) =>
-			acknowledgeOnCallShortNotice(db, {
-				organizationId,
-				actorUserId: actor.userId,
-				shiftId: input.shiftId,
-				expectedFingerprint: input.expectedFingerprint,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				now: systemClock.nowInstant(),
-			}).then((record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt })),
+			acknowledgeOnCallShortNotice(db, agreementRequest(actor, organizationId, input)).then(
+				(record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt }),
+			),
 		),
 );
 
@@ -100,15 +110,9 @@ export const acknowledgeOnCallOutsideFrameAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("contracts.onCall.acknowledgeOutsideFrame", (db) =>
-			acknowledgeOnCallOutsideFrame(db, {
-				organizationId,
-				actorUserId: actor.userId,
-				shiftId: input.shiftId,
-				expectedFingerprint: input.expectedFingerprint,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				now: systemClock.nowInstant(),
-			}).then((record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt })),
+			acknowledgeOnCallOutsideFrame(db, agreementRequest(actor, organizationId, input)).then(
+				(record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt }),
+			),
 		),
 );
 
