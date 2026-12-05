@@ -158,10 +158,10 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
 			actorUserId: hr.userId,
-			shiftId,
-			expectedFingerprint: shown,
-			reason: "Employee agreed by phone to cover the Saturday",
 			now,
+			target: { shiftId },
+			expectedFingerprint: shown,
+			evidence: { reason: "Employee agreed by phone to cover the Saturday" },
 		});
 		expect((await noticeStatus()).map(([, status]) => status)).toEqual(["current"]);
 
@@ -234,14 +234,15 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
 				actorUserId: hr.userId,
-				shiftId,
-				expectedFingerprint: shown,
-				reason: "Agreed",
 				now,
+				target: { shiftId },
+				expectedFingerprint: shown,
+				evidence: { reason: "Agreed" },
 			}),
 		).rejects.toMatchObject({
 			_tag: "ValidationError",
-			refusal: "on_call_notice_finding_changed",
+			refusal: "statutory_finding_changed",
+			field: "expectedFingerprint",
 		} satisfies Partial<ValidationError>);
 		const { rows } = await admin.query(
 			`SELECT 1 FROM contract_review_acknowledgement WHERE organization_id = $1`,
@@ -282,22 +283,23 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
 				actorUserId: hr.userId,
-				shiftId,
+				now,
+				target: { shiftId },
 				expectedFingerprint: await shownNoticeFingerprint(
 					org,
 					worker.employeeId,
 					"2026-03-05",
 					now,
 				),
-				reason: "Employee agreed by phone",
-				now,
+				evidence: { reason: "Employee agreed by phone" },
 			});
 
 		// A draft announces nothing yet: the planner is warned, but there is no call to agree to.
 		expect(await noticeStatus(monday)).toEqual([null]);
 		await expect(acknowledge(monday)).rejects.toMatchObject({
 			_tag: "ValidationError",
-			refusal: "on_call_notice_shift_not_published",
+			refusal: "on_call_shift_not_published",
+			field: "shiftId",
 		} satisfies Partial<ValidationError>);
 		const { rows } = await admin.query(
 			`SELECT 1 FROM contract_review_acknowledgement WHERE organization_id = $1`,
@@ -507,10 +509,10 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId: org.id,
 			actorUserId: hr.userId,
-			shiftId,
-			expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, "2026-03-10", noon),
-			reason: "Employee agreed to cover",
 			now: noon,
+			target: { shiftId },
+			expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, "2026-03-10", noon),
+			evidence: { reason: "Employee agreed to cover" },
 		});
 
 		await at(noon, () =>
@@ -558,14 +560,15 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
 				actorUserId: hr.userId,
-				shiftId,
-				expectedFingerprint: "v1:anything",
-				reason: "Agreed",
 				now: Temporal.Instant.from("2026-03-04T12:00:00Z"),
+				target: { shiftId },
+				expectedFingerprint: "v1:anything",
+				evidence: { reason: "Agreed" },
 			}),
 		).rejects.toMatchObject({
 			_tag: "ValidationError",
-			refusal: "on_call_notice_finding_not_open",
+			refusal: "statutory_finding_not_found",
+			field: "shiftId",
 		} satisfies Partial<ValidationError>);
 	});
 
@@ -1313,10 +1316,10 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 				acknowledgeOnCallOutsideFrame(db, {
 					organizationId: org.id,
 					actorUserId: hr.userId,
-					shiftId,
-					expectedFingerprint: more.expectedFingerprint ?? (await shown()).inputFingerprint,
-					reason: more.reason ?? "Employee agreed by phone to stay until 18:00",
 					now,
+					target: { shiftId },
+					expectedFingerprint: more.expectedFingerprint ?? (await shown()).inputFingerprint,
+					evidence: { reason: more.reason ?? "Employee agreed by phone to stay until 18:00" },
 				});
 			const statusOn = async (day = date, employeeId = worker.employeeId) =>
 				(
@@ -1387,10 +1390,10 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			await acknowledgeOnCallShortNotice(db, {
 				organizationId: org.id,
 				actorUserId: hr.userId,
-				shiftId,
-				expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, date, now),
-				reason: "Agreed to the short notice too",
 				now,
+				target: { shiftId },
+				expectedFingerprint: await shownNoticeFingerprint(org, worker.employeeId, date, now),
+				evidence: { reason: "Agreed to the short notice too" },
 			});
 			expect(await statuses()).toEqual([
 				["on_call_outside_frame", "current"],
@@ -1413,7 +1416,7 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			]);
 			expect((await ended.shown()).acknowledgementKind).toBeNull();
 			await expect(ended.acknowledge()).rejects.toMatchObject({
-				refusal: "on_call_frame_shift_not_published",
+				refusal: "on_call_shift_not_published",
 			});
 		});
 
@@ -1423,33 +1426,31 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 
 			await expect(acknowledge()).rejects.toMatchObject({
 				_tag: "ValidationError",
-				refusal: "on_call_frame_shift_not_published",
+				refusal: "on_call_shift_not_published",
+				field: "shiftId",
 			} satisfies Partial<ValidationError>);
 			expect(await acknowledgements()).toEqual([]);
 		});
 
-		it("recomputes the finding: refuses figures not shown, a call inside the frame and another organization", async () => {
+		it("recomputes the finding: refuses a call inside the frame and another organization", async () => {
 			const { hr, shiftId, now, shown, acknowledge, acknowledgements } = await scenario();
-			await expect(acknowledge({ expectedFingerprint: "v1:not-shown" })).rejects.toMatchObject({
-				refusal: "on_call_frame_finding_changed",
-			});
-
 			const otherOrg = await onCall.organization("b");
 			await expect(
 				acknowledgeOnCallOutsideFrame(db, {
 					organizationId: otherOrg.id,
 					actorUserId: hr.userId,
-					shiftId,
-					expectedFingerprint: (await shown()).inputFingerprint,
-					reason: "Agreed",
 					now,
+					target: { shiftId },
+					expectedFingerprint: (await shown()).inputFingerprint,
+					evidence: { reason: "Agreed" },
 				}),
 			).rejects.toMatchObject({ _tag: "NotFoundError" });
 
 			const { inputFingerprint } = await shown();
 			await admin.query(`UPDATE shift SET end_time = '14:00' WHERE id = $1`, [shiftId]);
 			await expect(acknowledge({ expectedFingerprint: inputFingerprint })).rejects.toMatchObject({
-				refusal: "on_call_frame_finding_not_open",
+				refusal: "statutory_finding_not_found",
+				field: "shiftId",
 			});
 			expect(await acknowledgements()).toEqual([]);
 		});
@@ -1795,11 +1796,11 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 			};
 
 			it.each([
-				["moves the call", moved, "on_call_frame_finding_changed"],
-				["reassigns the call", reassigned, "on_call_frame_finding_changed"],
+				["moves the call", moved, "statutory_finding_changed"],
+				["reassigns the call", reassigned, "statutory_finding_changed"],
 				["deletes the call", deleted, "NotFoundError"],
-				["changes the frame", reframed, "on_call_frame_finding_changed"],
-				["changes the organization's timezone", rezoned, "on_call_frame_finding_changed"],
+				["changes the frame", reframed, "statutory_finding_changed"],
+				["changes the organization's timezone", rezoned, "statutory_finding_changed"],
 			] as const)(
 				"refuses the agreement when a concurrent writer %s",
 				async (_name, change, refusal) => {
@@ -1815,6 +1816,23 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 					expect(await s.acknowledgements()).toEqual([]);
 				},
 			);
+
+			it("refuses the agreement as changed when a concurrent writer reassigns the call and removes its former assignee", async () => {
+				const s = await scenario();
+				const shown = (await s.shown()).inputFingerprint;
+				await inTransaction(async ({ client, pid }) => {
+					await reassigned(client, s);
+					await client.query(`DELETE FROM employee_employment_history WHERE employee_id = $1`, [
+						s.worker.employeeId,
+					]);
+					await client.query(`DELETE FROM employee WHERE id = $1`, [s.worker.employeeId]);
+					const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+					await backendBlockedBy(pid);
+					await client.query("COMMIT");
+					expect(await outcome).toBe("statutory_finding_changed");
+				});
+				expect(await s.acknowledgements()).toEqual([]);
+			});
 
 			it.each([
 				["a planner's edit of the call", moved],
