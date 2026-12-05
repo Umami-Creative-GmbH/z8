@@ -486,6 +486,26 @@ describe("documenting a finding (PostgreSQL)", () => {
 				[first.id, false],
 			]);
 		});
+
+		it("audits a deduplicated retry, even a concurrent one, never a second time", async () => {
+			const audited: string[] = [];
+			const document = defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+				write: transactional(async (_ctx, record, created) => {
+					if (created) audited.push(record.id);
+				}),
+			});
+
+			// A double click: the second waits for the first's row, then finds it.
+			const [first, second] = await Promise.all([document(db, request()), document(db, request())]);
+			const retry = await document(db, request());
+
+			expect(second).toEqual(first);
+			expect(retry).toEqual(first);
+			expect(audited).toEqual([first.id]);
+			expect(await recorded()).toEqual([first]);
+		});
 	});
 
 	it("keeps two finding kinds on one subject apart", async () => {

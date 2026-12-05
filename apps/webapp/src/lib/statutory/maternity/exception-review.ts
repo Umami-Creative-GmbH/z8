@@ -9,8 +9,10 @@ import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import { type Instant, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
+import { findingNotFound } from "../documenting/refusals";
 import type { StatutoryFinding } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
+import type { StatutoryReviewReadContext } from "../review-projection";
 import { maternityScheduleContributor } from "./maternity-contributor";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
@@ -78,4 +80,40 @@ export function isDay(value: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/** One exception finding, as the admin was shown it. */
+export interface MaternityExceptionTarget {
+	readonly employeeId: string;
+	readonly subjectKey: string;
+	/** The finding's local day, `YYYY-MM-DD`: it is judged again on that day alone. */
+	readonly periodStart: string;
+}
+
+/**
+ * Refuses a request whose day is no day (`2027-02-31`) as a finding that does not exist, as
+ * nothing is judged on it.
+ */
+export function checkExceptionDay(target: MaternityExceptionTarget): void {
+	if (!isDay(target.periodStart)) throw findingNotFound();
+}
+
+/** Judges the employee's findings of one exception again, on the target's day alone. */
+export async function rejudgeExceptionFinding(
+	ctx: StatutoryReviewReadContext,
+	target: MaternityExceptionTarget,
+	isOfException: (finding: StatutoryFinding) => boolean,
+): Promise<{ readonly finding: StatutoryFinding } | null> {
+	const day = parsePlainDate(target.periodStart);
+	const findings = await evaluateMaternityFindings(ctx.db, {
+		organizationId: ctx.organizationId,
+		timezone: await ctx.timezone(),
+		now: ctx.now,
+		employeeIds: [target.employeeId],
+		window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
+	});
+	const finding = findings.find(
+		(candidate) => isOfException(candidate) && candidate.subjectKey === target.subjectKey,
+	);
+	return finding ? { finding } : null;
 }

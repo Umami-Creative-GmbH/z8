@@ -320,14 +320,21 @@ describe("entering a work-ban period while shifts go live (PostgreSQL)", () => {
 			]);
 			const { items } = await listEveningExceptions(db, { organizationId: org.id, now: NOW });
 			await acknowledgeEveningException(db, {
-				...scope,
-				subjectKey: `shift:${id}`,
-				periodStart: "2027-03-05",
+				organizationId: org.id,
+				actorUserId: owner.userId,
+				now: NOW,
+				target: {
+					employeeId: employee.employeeId,
+					subjectKey: `shift:${id}`,
+					periodStart: "2027-03-05",
+				},
 				expectedFingerprint: items[0].inputFingerprint,
-				willingness: true,
-				medicalClearance: true,
-				loneWorkRiskRuledOut: true,
-				applicationReceivedOn: "2027-01-20",
+				evidence: {
+					willingness: true,
+					medicalClearance: true,
+					loneWorkRiskRuledOut: true,
+					applicationReceivedOn: "2027-01-20",
+				},
 			});
 			const end = () => recordEveningEnding(db, { ...scope, endingKind: "refusal" });
 			return { id, end };

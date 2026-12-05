@@ -985,7 +985,8 @@ contributor attaches the state itself (`maternity/evening-exception.ts`), becaus
 the fingerprint; `evening-exception-review.ts` lists and acknowledges for Reviews & Conflicts,
 `evening-exception-endings.ts` records and withdraws on the employee's page. Both write through
 `record-write.ts` (lock, audit with an opaque id, value-free failure), so a publication sees an ending
-whole or comes before it.
+whole or comes before it; documenting an exception, evening or Sunday and holiday, does so as the
+documenting command's maternity write policy (`maternity-write-policy.ts`), auditing only a row it created.
 **Sunday and holiday work** (#2120): the pure rule is `maternity/sunday-holiday-work.ts`, holidays are read by
 `loadPublicHolidayDateKeys` (`holiday-days.ts`). The kind `maternity_sunday_holiday_exception` is stored like
 the evening one; no table and no ending. `sunday-holiday-exception.ts` attaches its state: work outside the
