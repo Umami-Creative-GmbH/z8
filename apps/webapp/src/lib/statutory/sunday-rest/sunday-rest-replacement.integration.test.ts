@@ -273,14 +273,15 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 
 		await acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
-			employeeId: worker.employeeId,
-			findingKind: "arbzg_sunday_replacement_missing",
-			subjectKey: "2026-11-08",
-			expectedFingerprint: shown.finding.inputFingerprint,
-			reason: "Replacement day agreed for December with the employee",
 			now: NOW,
+			target: {
+				employeeId: worker.employeeId,
+				findingKind: "arbzg_sunday_replacement_missing",
+				subjectKey: "2026-11-08",
+			},
+			expectedFingerprint: shown.finding.inputFingerprint,
+			evidence: { reason: "Replacement day agreed for December with the employee" },
 		});
 		const [documented] = await reviewItems(org);
 		expect(documented?.finding).toMatchObject({
@@ -313,14 +314,15 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 		if (!provisional) return;
 		await acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
-			employeeId: worker.employeeId,
-			findingKind: "arbzg_sunday_replacement_missing",
-			subjectKey: "2026-11-15",
-			expectedFingerprint: provisional.finding.inputFingerprint,
-			reason: "The roster of the coming week will hold the replacement day",
 			now: NOW,
+			target: {
+				employeeId: worker.employeeId,
+				findingKind: "arbzg_sunday_replacement_missing",
+				subjectKey: "2026-11-15",
+			},
+			expectedFingerprint: provisional.finding.inputFingerprint,
+			evidence: { reason: "The roster of the coming week will hold the replacement day" },
 		});
 		const publish = async (dates: readonly string[]) => {
 			for (const date of dates) {
