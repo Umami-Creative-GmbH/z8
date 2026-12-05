@@ -1528,12 +1528,12 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 				acknowledgeOnCallShortNotice(db, {
 					organizationId: org.id,
 					actorUserId: org.plannerUserId,
-					shiftId,
-					expectedFingerprint: notice.inputFingerprint,
-					reason: "Dismiss the notice",
 					now: NOW,
+					target: { shiftId },
+					expectedFingerprint: notice.inputFingerprint,
+					evidence: { reason: "Dismiss the notice" },
 				}),
-			).rejects.toMatchObject({ refusal: "on_call_notice_finding_not_open" });
+			).rejects.toMatchObject({ refusal: "statutory_finding_not_found" });
 			const { rows } = await admin.query(
 				`SELECT id FROM contract_review_acknowledgement WHERE employee_id = $1`,
 				[worker.employeeId],
