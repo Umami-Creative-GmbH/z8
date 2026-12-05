@@ -546,25 +546,13 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		).filter((item) => item.finding.subjectKey === W48_KEY);
 		if (!before) throw new Error("expected the W48 finding");
 
-		await expect(
-			acknowledgeArbzgWorkingTimeFinding(db, {
-				organizationId: other.id,
-				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: before.finding.inputFingerprint,
-				reason: "Seasonal peak agreed with the works council",
-				now: NOW,
-			}),
-		).rejects.toThrow();
 		const record = await acknowledgeArbzgWorkingTimeFinding(db, {
 			organizationId: org.id,
 			actorUserId: adminUser.userId,
-			employeeId: long.employeeId,
-			weekStart: W48,
-			expectedInputFingerprint: before.finding.inputFingerprint,
-			reason: "Seasonal peak agreed with the works council",
 			now: NOW,
+			target: { employeeId: long.employeeId, weekStart: W48 },
+			expectedFingerprint: before.finding.inputFingerprint,
+			evidence: { reason: "Seasonal peak agreed with the works council" },
 		});
 		expect(record).toMatchObject({
 			kind: "arbzg_working_time_average_review",
@@ -609,13 +597,15 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: before.finding.inputFingerprint,
-				reason: "Seasonal peak agreed with the works council",
 				now: NOW,
+				target: { employeeId: long.employeeId, weekStart: W48 },
+				expectedFingerprint: before.finding.inputFingerprint,
+				evidence: { reason: "Seasonal peak agreed with the works council" },
 			}),
-		).rejects.toMatchObject({ refusal: "arbzg_working_time_finding_changed" });
+		).rejects.toMatchObject({
+			refusal: "statutory_finding_changed",
+			field: "expectedInputFingerprint",
+		});
 
 		inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
 		expect(inbox.domains).toEqual(
@@ -626,6 +616,41 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		const summary = inbox.domains.find((domain) => domain.domain === "arbzg_working_time");
 		expect(summary?.staleAcknowledgements).toBeGreaterThanOrEqual(1);
 		expect(summary?.critical).toBeGreaterThanOrEqual(1);
+	});
+
+	it("refuses a week that does not start on Monday before reading anything, and a week without the finding", async () => {
+		const org = await onCall.organization("m");
+		const adminUser = await fx.user("m-admin");
+		const long = await employee(org, "long");
+		await tenHourWeekdays(org, long);
+		const request = {
+			organizationId: org.id,
+			actorUserId: adminUser.userId,
+			now: NOW,
+			expectedFingerprint: "v1:shown",
+			evidence: { reason: "Seasonal peak agreed with the works council" },
+		};
+		const unreadable = new Proxy({} as typeof db, {
+			get() {
+				throw new Error("read the database");
+			},
+		});
+
+		for (const weekStart of ["2026-11-24", "2026-11-31"]) {
+			await expect(
+				acknowledgeArbzgWorkingTimeFinding(unreadable, {
+					...request,
+					target: { employeeId: long.employeeId, weekStart },
+				}),
+			).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "weekStart" });
+		}
+		// The window of a week before any recorded work is not exceeded.
+		await expect(
+			acknowledgeArbzgWorkingTimeFinding(db, {
+				...request,
+				target: { employeeId: long.employeeId, weekStart: "2026-06-01" },
+			}),
+		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "weekStart" });
 	});
 
 	describe("night workers (§ 6 Abs. 2 ArbZG, #2129)", () => {
@@ -719,11 +744,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: day.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: before.finding.inputFingerprint,
-				reason: "Seasonal peak agreed with the works council",
 				now: NOW,
+				target: { employeeId: day.employeeId, weekStart: W48 },
+				expectedFingerprint: before.finding.inputFingerprint,
+				evidence: { reason: "Seasonal peak agreed with the works council" },
 			});
 
 			// Confirmed a night worker afterwards: no night work, so the standard rule still judges
@@ -1015,11 +1039,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			const record = await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: finding.inputFingerprint,
-				reason: "Reviewed under the agreement",
 				now: NOW,
+				target: { employeeId: long.employeeId, weekStart: W48 },
+				expectedFingerprint: finding.inputFingerprint,
+				evidence: { reason: "Reviewed under the agreement" },
 			});
 
 			expect(record.inputFingerprint).toBe(finding.inputFingerprint);
@@ -1111,11 +1134,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				acknowledgeArbzgWorkingTimeFinding(db, {
 					organizationId: org.id,
 					actorUserId: adminUser.userId,
-					employeeId: nightWorker.employeeId,
-					weekStart: W48,
-					expectedInputFingerprint: listed.finding.inputFingerprint,
-					reason: "Reviewed under the agreement",
 					now: NOW,
+					target: { employeeId: nightWorker.employeeId, weekStart: W48 },
+					expectedFingerprint: listed.finding.inputFingerprint,
+					evidence: { reason: "Reviewed under the agreement" },
 				}),
 			).resolves.toMatchObject({ subjectKey: W48_KEY });
 		});
@@ -1134,11 +1156,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: before.finding.inputFingerprint,
-				reason: "Seasonal peak agreed with the works council",
 				now: NOW,
+				target: { employeeId: long.employeeId, weekStart: W48 },
+				expectedFingerprint: before.finding.inputFingerprint,
+				evidence: { reason: "Seasonal peak agreed with the works council" },
 			});
 
 			// Recording an agreement with the statutory lengths still changes the judged inputs.
@@ -1152,11 +1173,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: recorded.finding.inputFingerprint,
-				reason: "Reviewed under the agreement",
 				now: NOW,
+				target: { employeeId: long.employeeId, weekStart: W48 },
+				expectedFingerprint: recorded.finding.inputFingerprint,
+				evidence: { reason: "Reviewed under the agreement" },
 			});
 			expect(
 				w48Of(
@@ -1180,13 +1200,15 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 				acknowledgeArbzgWorkingTimeFinding(db, {
 					organizationId: org.id,
 					actorUserId: adminUser.userId,
-					employeeId: long.employeeId,
-					weekStart: W48,
-					expectedInputFingerprint: recorded.finding.inputFingerprint,
-					reason: "Reviewed again",
 					now: NOW,
+					target: { employeeId: long.employeeId, weekStart: W48 },
+					expectedFingerprint: recorded.finding.inputFingerprint,
+					evidence: { reason: "Reviewed again" },
 				}),
-			).rejects.toMatchObject({ refusal: "arbzg_working_time_finding_changed" });
+			).rejects.toMatchObject({
+				refusal: "statutory_finding_changed",
+				field: "expectedInputFingerprint",
+			});
 		});
 
 		it("makes an acknowledgement stale when an agreement with the statutory lengths is removed", async () => {
@@ -1205,11 +1227,10 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId: org.id,
 				actorUserId: adminUser.userId,
-				employeeId: long.employeeId,
-				weekStart: W48,
-				expectedInputFingerprint: agreed.finding.inputFingerprint,
-				reason: "Reviewed under the agreement",
 				now: NOW,
+				target: { employeeId: long.employeeId, weekStart: W48 },
+				expectedFingerprint: agreed.finding.inputFingerprint,
+				evidence: { reason: "Reviewed under the agreement" },
 			});
 			expect((await w48())?.finding.acknowledgement?.status).toBe("current");
 

@@ -420,6 +420,58 @@ describe("working-student monitor (PostgreSQL)", () => {
 		expect(await totalAt("2026-03-04T17:00:00Z")).toBe(240 + 330);
 	});
 
+	it("documents a lecture week only as shown: no other week, no other figures", async () => {
+		const org = await fx.organization("a");
+		const admin = await fx.user("admin");
+		const student = await fx.workingStudent(org, "student");
+		await fx.work(org, student, weekdays(W10, "09:00", "13:30")); // 22.5 h daytime
+		const [shown] = findingsOf(
+			await evaluate(org.id, [student.employeeId]),
+			student.employeeId,
+			"working_student_lecture_week",
+		);
+		if (!shown) throw new Error("expected the W10 lecture week");
+		const request = {
+			organizationId: org.id,
+			actorUserId: admin.userId,
+			now: LATER,
+			target: {
+				employeeId: student.employeeId,
+				findingKind: "working_student_lecture_week" as const,
+				weekStart: W10,
+			},
+			expectedFingerprint: shown.inputFingerprint,
+			evidence: { reason: "Exam period ends this week" },
+		};
+		const unreadable = new Proxy({} as typeof db, {
+			get() {
+				throw new Error("read the database");
+			},
+		});
+
+		for (const weekStart of ["2026-03-03", "2026-02-30"]) {
+			await expect(
+				acknowledgeWorkingStudentFinding(unreadable, {
+					...request,
+					target: { ...request.target, weekStart },
+				}),
+			).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "weekStart" });
+		}
+		await expect(
+			acknowledgeWorkingStudentFinding(db, {
+				...request,
+				target: { ...request.target, weekStart: AFTER_W10 },
+			}),
+		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "weekStart" });
+
+		// More work after the admin looked: the week's figures changed.
+		await fx.work(org, student, weekdays(W10, "13:30", "14:42"));
+		await expect(acknowledgeWorkingStudentFinding(db, request)).rejects.toMatchObject({
+			refusal: "statutory_finding_changed",
+			field: "expectedInputFingerprint",
+		});
+	});
+
 	describe("keeps lecture-week figures and acknowledgements steady while work is in progress", () => {
 		const lectureWeekAt = async (organizationId: string, employeeId: string, now: string) => {
 			const evaluations = await evaluate(organizationId, [employeeId], {
@@ -448,12 +500,10 @@ describe("working-student monitor (PostgreSQL)", () => {
 			await acknowledgeWorkingStudentFinding(db, {
 				organizationId: org.id,
 				actorUserId: admin.userId,
-				employeeId,
-				findingKind: "working_student_lecture_week",
-				weekStart: W10,
-				expectedInputFingerprint: seen.fingerprint ?? "",
-				reason: "Exam period ends this week",
 				now: Temporal.Instant.from(times.acknowledgedAt),
+				target: { employeeId, findingKind: "working_student_lecture_week", weekStart: W10 },
+				expectedFingerprint: seen.fingerprint ?? "",
+				evidence: { reason: "Exam period ends this week" },
 			});
 			const card = await loadWorkingStudentMonitor(db, {
 				organizationId: org.id,
@@ -538,12 +588,14 @@ describe("working-student monitor (PostgreSQL)", () => {
 			await acknowledgeWorkingStudentFinding(db, {
 				organizationId: org.id,
 				actorUserId: admin.userId,
-				employeeId: student.employeeId,
-				findingKind: "working_student_lecture_week",
-				weekStart: W10,
-				expectedInputFingerprint: planned.fingerprint ?? "",
-				reason: "Exam period ends this week",
 				now: Temporal.Instant.from("2026-03-04T06:51:00Z"),
+				target: {
+					employeeId: student.employeeId,
+					findingKind: "working_student_lecture_week",
+					weekStart: W10,
+				},
+				expectedFingerprint: planned.fingerprint ?? "",
+				evidence: { reason: "Exam period ends this week" },
 			});
 
 			// Clocked in at 08:00:42 on that shift: worked as planned.

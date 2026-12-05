@@ -40,8 +40,10 @@ export const acknowledgeArbzgWorkingTimeFindingAction = organizationAction(
 			acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				...input,
 				now: systemClock.nowInstant(),
+				target: { employeeId: input.employeeId, weekStart: input.weekStart },
+				expectedFingerprint: input.expectedInputFingerprint,
+				evidence: { reason: input.reason, legalNote: input.legalNote },
 			}),
 		),
 );
