@@ -66,6 +66,10 @@ const {
 	recordOwnWillingnessAction,
 	voidMaternityProtectionRecordAction,
 } = await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
+const { acknowledgeEveningExceptionAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions");
+const { acknowledgeSundayHolidayExceptionAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/maternity-sunday-holiday-exception-actions");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
 const { checkWorkRestrictionsAfterClockOut } =
@@ -682,7 +686,10 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 	});
 
 	describe("documenting an exception (#2217)", () => {
-		/** A Sunday and an evening finding to document, each as the admin was shown it. */
+		/**
+		 * A Sunday and an evening finding to document, each as the admin was shown it: by the command,
+		 * or by its action as the owner. Either may name another employee instead.
+		 */
 		async function documentingBoth() {
 			clock.now = "2027-02-25T09:00:00Z";
 			await recordMaternityLimitsPeriod(db, {
@@ -698,43 +705,67 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			const [sunday] = (await listSundayHolidayExceptions(db, { organizationId: org.id, now }))
 				.items;
 			const [evening] = (await listEveningExceptions(db, { organizationId: org.id, now })).items;
-			const request = (item: typeof sunday | typeof evening) => ({
+			const target = (item: typeof sunday | typeof evening, employeeId: string) => ({
+				employeeId,
+				subjectKey: item.subjectKey,
+				periodStart: item.periodStart,
+			});
+			const request = (item: typeof sunday | typeof evening, employeeId: string) => ({
 				organizationId: org.id,
 				actorUserId: owner.userId,
 				now,
-				target: {
-					employeeId: employee.employeeId,
-					subjectKey: item.subjectKey,
-					periodStart: item.periodStart,
-				},
+				target: target(item, employeeId),
 				expectedFingerprint: item.inputFingerprint,
 			});
+			const sundayConditions = {
+				willingness: true,
+				loneWorkRiskRuledOut: true,
+				arbzgGround: "abs_1_nr_3",
+			} as const;
+			const eveningConditions = {
+				willingness: true,
+				medicalClearance: true,
+				loneWorkRiskRuledOut: true,
+				applicationReceivedOn: "2027-02-20",
+			};
 			return [
-				(database: typeof db) =>
-					acknowledgeSundayHolidayException(database, {
-						...request(sunday),
-						evidence: { willingness: true, loneWorkRiskRuledOut: true, arbzgGround: "abs_1_nr_3" },
-					}),
-				(database: typeof db) =>
-					acknowledgeEveningException(database, {
-						...request(evening),
-						evidence: {
-							willingness: true,
-							medicalClearance: true,
-							loneWorkRiskRuledOut: true,
-							applicationReceivedOn: "2027-02-20",
-						},
-					}),
+				{
+					direct: (database: typeof db, employeeId = employee.employeeId) =>
+						acknowledgeSundayHolidayException(database, {
+							...request(sunday, employeeId),
+							evidence: sundayConditions,
+						}),
+					viaAction: (employeeId: string) =>
+						acknowledgeSundayHolidayExceptionAction({
+							...target(sunday, employeeId),
+							expectedFingerprint: sunday.inputFingerprint,
+							...sundayConditions,
+						}),
+				},
+				{
+					direct: (database: typeof db, employeeId = employee.employeeId) =>
+						acknowledgeEveningException(database, {
+							...request(evening, employeeId),
+							evidence: eveningConditions,
+						}),
+					viaAction: (employeeId: string) =>
+						acknowledgeEveningExceptionAction({
+							...target(evening, employeeId),
+							expectedFingerprint: evening.inputFingerprint,
+							...eveningConditions,
+						}),
+				},
 			];
 		}
 
-		async function expectNothingRecorded() {
+		async function expectNothingRecorded(organizationIds = [org.id]) {
 			const { rows } = await admin.query(
 				`select
-					(select count(*) from contract_review_acknowledgement where organization_id = $1)::int as acknowledgements,
-					(select count(*) from audit_log where organization_id = $1
+					(select count(*) from contract_review_acknowledgement
+						where organization_id = any($1))::int as acknowledgements,
+					(select count(*) from audit_log where organization_id = any($1)
 						and action = 'statutory.protection_exception_recorded')::int as audited`,
-				[org.id],
+				[organizationIds],
 			);
 			expect(rows).toEqual([{ acknowledgements: 0, audited: 0 }]);
 		}
@@ -745,7 +776,7 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 
 		it("names nothing when it cannot read whether the employee is the organization's", async () => {
 			for (const document of await documentingBoth()) {
-				const error = await rejectionOf(() => document(whileEmployeeUnreadable(db)));
+				const error = await rejectionOf(() => document.direct(whileEmployeeUnreadable(db)));
 				expect(error).toMatchObject({ name: "MaternityProtectionFailure", code: "42883" });
 			}
 			expectSanitizedOutput("42883");
@@ -757,11 +788,34 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			const documenting = await documentingBoth();
 			await whileWritesFail(async () => {
 				for (const document of documenting) {
-					expect(await rejectionOf(() => document(db))).toMatchObject({ code: "23514" });
+					expect(await rejectionOf(() => document.direct(db))).toMatchObject({ code: "23514" });
 				}
 			}, "audit_log");
 			expectSanitizedOutput("23514");
 			await expectNothingRecorded();
+		});
+
+		it("refuses an employee of another organization as not found, naming no employee", async () => {
+			const other = await fx.organization("b");
+			const foreign = await fx.employee(other, "foreign");
+			const documenting = await documentingBoth();
+			for (const document of documenting) {
+				const rejected = await document.direct(db, foreign.employeeId).then(
+					() => null,
+					(error: unknown) => error,
+				);
+				expect(rejected).toMatchObject({
+					_tag: "NotFoundError",
+					message: "Employee not found",
+					entityType: "employee",
+				});
+				expect(printed([rejected])).not.toContain(foreign.employeeId);
+				const result = await document.viaAction(foreign.employeeId);
+				expect(result).toMatchObject({ success: false, code: "NotFoundError" });
+				expect(printed([result])).not.toContain(foreign.employeeId);
+			}
+			expect(printed(harness.output)).not.toContain(foreign.employeeId);
+			await expectNothingRecorded([org.id, other.id]);
 		});
 	});
 

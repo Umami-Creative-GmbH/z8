@@ -4,13 +4,14 @@
  * every other one. In its own transaction, under the advisory lock a shift going live waits for, it
  * checks that the employee is the organization's, then reads the timezone and takes "now": after the
  * lock, so every publication and ending before it is judged. A failed query names no value it bound
- * (`value-free-failure.ts`). The opaque audit entry is written in the same transaction, only for a
+ * (`value-free-failure.ts`), and the refusal of an employee outside the organization names none. The opaque audit entry is written in the same transaction, only for a
  * row the acknowledgement created: a retry records nothing new and audits nothing, and a failed audit
  * write takes the acknowledgement back.
  */
 import { AuditAction } from "@/lib/audit-logger";
 import type { AuditTrail } from "@/lib/audit-trail";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
+import { NotFoundError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type {
@@ -35,6 +36,22 @@ export type MaternityDocumentationWritePolicy<Target extends EmployeeTarget> =
 	>;
 
 /**
+ * `loadEmployeeInOrganization`, its refusal naming no employee: that an exception was documented for
+ * someone is itself confidential, and the refusal passes `withoutBoundValues` as it is.
+ */
+async function loadEmployeeNamingNone(
+	tx: Pick<DatabaseClient, "select">,
+	scope: { readonly organizationId: string; readonly employeeId: string },
+): Promise<void> {
+	try {
+		await loadEmployeeInOrganization(tx, scope);
+	} catch (error) {
+		if (!(error instanceof NotFoundError)) throw error;
+		throw new NotFoundError({ message: error.message, entityType: error.entityType });
+	}
+}
+
+/**
  * `operation` names the write in the value-free failure's log line. The request's "now" is not
  * used: the policy takes its own after the lock.
  */
@@ -50,7 +67,7 @@ export function maternityWritePolicy<Target extends EmployeeTarget>(
 				db,
 				{ organizationId, employeeId, actorUserId },
 				async (tx, audit) => {
-					await loadEmployeeInOrganization(tx, { organizationId, employeeId });
+					await loadEmployeeNamingNone(tx, { organizationId, employeeId });
 					const timezone = await loadOrganizationTimezone(tx, organizationId);
 					// After the lock: later than every publication and ending before it.
 					const now = instantFromDate(dateFromInstant(systemClock.nowInstant()));
