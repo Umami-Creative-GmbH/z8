@@ -10,6 +10,12 @@ describe("the free text of a statutory acknowledgement", () => {
 		expect(statutoryReasonSchema.safeParse("a".repeat(2001)).success).toBe(false);
 	});
 
+	it("counts the 2000 characters after trimming", () => {
+		const padded = ` ${"a".repeat(2000)} `;
+		expect(statutoryReasonSchema.parse(padded)).toBe("a".repeat(2000));
+		expect(statutoryLegalNoteSchema.parse(padded)).toBe("a".repeat(2000));
+	});
+
 	it("leaves a blank reason to the documenting command", () => {
 		expect(statutoryReasonSchema.parse("")).toBe("");
 		expect(statutoryReasonSchema.parse("   ")).toBe("");
