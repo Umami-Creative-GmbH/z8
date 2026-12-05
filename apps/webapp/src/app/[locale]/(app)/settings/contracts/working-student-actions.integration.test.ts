@@ -208,7 +208,7 @@ describe("working-student actions (PostgreSQL)", () => {
 	});
 
 	it("records an audited acknowledgement in Reviews & Conflicts that goes stale when the week changes", async () => {
-		const { org, student, orgAdmin, asAdmin, asManager } = await setup();
+		const { org, student, asAdmin, asManager } = await setup();
 		const week = addWeeks(currentMonday(), -2);
 		await fx.work(org, student, weekdays(week, "09:00", "14:00"));
 
@@ -252,14 +252,10 @@ describe("working-student actions (PostgreSQL)", () => {
 			expectedInputFingerprint: shown,
 			reason: "Exam-free project week confirmed by the university",
 		});
-		expect(acknowledged).toMatchObject({
+		// The receipt carries only the acknowledgement's id and time, not the stored record.
+		expect(acknowledged).toEqual({
 			success: true,
-			data: {
-				kind: "working_student_over_20h_week",
-				findingKind: "working_student_lecture_week",
-				acknowledgedBy: orgAdmin.userId,
-				inputFingerprint: item?.finding.inputFingerprint,
-			},
+			data: { id: expect.any(String), acknowledgedAt: expect.any(Date) },
 		});
 		const current = await listWorkingStudentReviewsAction();
 		expect(
