@@ -49,12 +49,14 @@ export const acknowledgeSundayRestFindingAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("statutory.sundayRestReviews.acknowledge", async (db) => {
+			const { expectedFingerprint, reason, legalNote, ...target } = input;
 			const record = await acknowledgeSundayRestFinding(db, {
-				...input,
 				organizationId,
 				actorUserId: actor.userId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
 				now: systemClock.nowInstant(),
+				target,
+				expectedFingerprint,
+				evidence: { reason, legalNote },
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),
