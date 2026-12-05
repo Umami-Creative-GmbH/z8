@@ -145,12 +145,14 @@ describe("working-student daytime band per organization (PostgreSQL)", () => {
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId: org.id,
 			actorUserId: admin.userId,
-			employeeId: student.employeeId,
-			findingKind: "working_student_lecture_week",
-			weekStart: W10,
-			expectedInputFingerprint: before.finding?.inputFingerprint ?? "",
-			reason: "Exam preparation agreed with the university",
 			now: LATER,
+			target: {
+				employeeId: student.employeeId,
+				findingKind: "working_student_lecture_week",
+				weekStart: W10,
+			},
+			expectedFingerprint: before.finding?.inputFingerprint ?? "",
+			evidence: { reason: "Exam preparation agreed with the university" },
 		});
 		const status = async () => {
 			const card = await loadWorkingStudentMonitor(db, {
