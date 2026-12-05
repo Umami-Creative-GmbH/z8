@@ -102,7 +102,9 @@ function toRecord(row: ContractReviewAcknowledgement): StatutoryAcknowledgementR
  * Records an org admin's acknowledgement of an evaluated finding. The caller authorizes
  * (`organizationAction` with `requires: "orgAdmin"`) and must pass the subject and fingerprint of
  * its own server-side evaluation (`statutoryAcknowledgementSubjectOf(finding)`), never values sent
- * by the client.
+ * by the client. Outside tests and seeds, only the documenting command
+ * (`documenting/define-documentation.ts`) writes acknowledgement storage, through
+ * `insertStatutoryAcknowledgement`; `documenting/storage-guard.test.ts` enforces it.
  */
 export async function recordStatutoryAcknowledgement(
 	db: Pick<DatabaseClient, "select" | "insert">,
