@@ -1589,16 +1589,30 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						acknowledgeShortTermBerufsmaessigkeit(db, {
 							organizationId: org.id,
 							actorUserId: owner.userId,
-							employeeId: worker.employeeId,
-							timezone: org.timezone,
-							month: "2026-05",
-							reason: "Student, no other employment this year",
-							expectedFingerprint: shown?.inputFingerprint ?? "",
-							expectedTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
 							now: Temporal.Instant.from(at),
+							target: { employeeId: worker.employeeId, month: "2026-05" },
+							expectedFingerprint: shown?.inputFingerprint ?? "",
+							evidence: {
+								reason: "Student, no other employment this year",
+								shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+							},
 						});
 					return { org, worker, shownAt, acknowledgeAt };
 				}
+
+				it("records nothing new for a retry and a new revision for a risen total", async () => {
+					const { shownAt, acknowledgeAt } = await unplannedClockIn();
+					const shown = await shownAt("2026-05-20T08:00:00Z");
+					const first = await acknowledgeAt("2026-05-20T08:00:00Z", shown);
+
+					expect((await acknowledgeAt("2026-05-20T08:05:00Z", shown)).id).toBe(first.id);
+
+					// 10:30 in Berlin: 10 EUR more, shown and documented again.
+					const risen = await shownAt("2026-05-20T08:30:00Z");
+					const second = await acknowledgeAt("2026-05-20T08:30:00Z", risen);
+					expect(second.id).not.toBe(first.id);
+					expect(second.metadata).toMatchObject({ documentedTotalCents: 69_000 });
+				});
 
 				it("documents the total the admin was shown", async () => {
 					const { shownAt, acknowledgeAt } = await unplannedClockIn();
@@ -1657,7 +1671,8 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					const shown = await shownAt("2026-05-20T08:00:00Z");
 
 					await expect(acknowledgeAt("2026-05-20T08:30:00Z", shown)).rejects.toMatchObject({
-						refusal: "short_term_figures_changed",
+						refusal: "statutory_finding_changed",
+						field: "month",
 					});
 				});
 
@@ -1735,13 +1750,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					await acknowledgeShortTermBerufsmaessigkeit(db, {
 						organizationId: org.id,
 						actorUserId: owner.userId,
-						employeeId: worker.employeeId,
-						timezone: org.timezone,
-						month: "2026-05",
-						reason: "Student, no other employment this year",
-						expectedFingerprint: shown?.inputFingerprint ?? "",
-						expectedTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
 						now: Temporal.Instant.from(documentedAt),
+						target: { employeeId: worker.employeeId, month: "2026-05" },
+						expectedFingerprint: shown?.inputFingerprint ?? "",
+						evidence: {
+							reason: "Student, no other employment this year",
+							shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+						},
 					});
 					const statusAt = async (at: string) => (await shownAt(at))?.acknowledgement?.status;
 					return { org, worker, shown, shownAt, statusAt };
@@ -1877,13 +1892,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 						await acknowledgeShortTermBerufsmaessigkeit(db, {
 							organizationId: org.id,
 							actorUserId: owner.userId,
-							employeeId: worker.employeeId,
-							timezone: org.timezone,
-							month: "2026-05",
-							reason: "Student, no other employment this year",
-							expectedFingerprint: shown?.inputFingerprint ?? "",
-							expectedTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
 							now: Temporal.Instant.from(at),
+							target: { employeeId: worker.employeeId, month: "2026-05" },
+							expectedFingerprint: shown?.inputFingerprint ?? "",
+							evidence: {
+								reason: "Student, no other employment this year",
+								shownTotalCents: shown?.adminDetail?.amountsCents?.total ?? 0,
+							},
 						});
 						return shown;
 					};
@@ -2075,13 +2090,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					acknowledgeShortTermBerufsmaessigkeit(db, {
 						organizationId: org.id,
 						actorUserId: owner.userId,
-						employeeId: worker.employeeId,
-						timezone: org.timezone,
-						month: "2027-01",
-						reason: "Student, no other employment this year",
-						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
-						expectedTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
 						now: JANUARY_NOW,
+						target: { employeeId: worker.employeeId, month: "2027-01" },
+						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+						evidence: {
+							reason: "Student, no other employment this year",
+							shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+						},
 					}),
 				).resolves.toMatchObject({ inputFingerprint: shown?.finding.inputFingerprint });
 			});
@@ -2185,13 +2200,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 					acknowledgeShortTermBerufsmaessigkeit(db, {
 						organizationId: org.id,
 						actorUserId: owner.userId,
-						employeeId: worker.employeeId,
-						timezone: org.timezone,
-						month: "2026-12",
-						reason: "Student, no other employment this year",
-						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
-						expectedTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
 						now: JANUARY_NOW,
+						target: { employeeId: worker.employeeId, month: "2026-12" },
+						expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+						evidence: {
+							reason: "Student, no other employment this year",
+							shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+						},
 					}),
 				).resolves.toMatchObject({ inputFingerprint: shown?.finding.inputFingerprint });
 			});
@@ -2225,13 +2240,13 @@ describe("short-term employment evaluator (PostgreSQL)", () => {
 				acknowledgeShortTermBerufsmaessigkeit(db, {
 					organizationId: org.id,
 					actorUserId: owner.userId,
-					employeeId: worker.employeeId,
-					timezone: org.timezone,
-					month: "2027-01",
-					reason: "Student, no other employment next year",
-					expectedFingerprint: shown?.finding.inputFingerprint ?? "",
-					expectedTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
 					now,
+					target: { employeeId: worker.employeeId, month: "2027-01" },
+					expectedFingerprint: shown?.finding.inputFingerprint ?? "",
+					evidence: {
+						reason: "Student, no other employment next year",
+						shownTotalCents: shown?.finding.adminDetail?.amountsCents?.total ?? 0,
+					},
 				}),
 			).resolves.toMatchObject({ subjectKey: "2027-01" });
 		});

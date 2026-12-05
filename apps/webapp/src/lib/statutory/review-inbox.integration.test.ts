@@ -424,12 +424,10 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeMinijobExceedance(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			employeeId,
-			month: "2026-03",
-			reason: "Covered a sick colleague",
-			expectedFingerprint: shown?.inputFingerprint ?? "",
-			expectedTotalCents: shown?.totalCents ?? 0,
 			now,
+			target: { employeeId, month: "2026-03" },
+			expectedFingerprint: shown?.inputFingerprint ?? "",
+			evidence: { reason: "Covered a sick colleague", shownTotalCents: shown?.totalCents ?? 0 },
 		});
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
 		expect(documented.items.map((item) => item.subjectKey)).not.toContain("2026-03");

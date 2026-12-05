@@ -133,14 +133,14 @@ export const acknowledgeShortTermBerufsmaessigkeitAction = organizationAction(
 			const record = await acknowledgeShortTermBerufsmaessigkeit(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				employeeId: input.employeeId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				month: input.month,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				expectedFingerprint: input.expectedFingerprint,
-				expectedTotalCents: input.expectedTotalCents,
 				now: systemClock.nowInstant(),
+				target: { employeeId: input.employeeId, month: input.month },
+				expectedFingerprint: input.expectedFingerprint,
+				evidence: {
+					reason: input.reason,
+					legalNote: input.legalNote ?? null,
+					shownTotalCents: input.expectedTotalCents,
+				},
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),

@@ -15,27 +15,23 @@ import {
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import type { Instant } from "@/lib/datetime/temporal-core";
 import { instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
-import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import {
 	attachAcknowledgementStates,
 	loadStatutoryAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
 	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { loadEmployeeInOrganization } from "../employee-scope";
 import type { StatutoryFinding } from "../finding";
-import {
-	acknowledgedTotalCentsOf,
-	minijobAcknowledgementStatus,
-	minijobTotalCoveredBy,
-} from "../minijob/minijob-months";
+import { type DocumentedTotalEvidence, documentShownTotal } from "../minijob/documented-total";
+import { acknowledgedTotalCentsOf, minijobAcknowledgementStatus } from "../minijob/minijob-months";
 import {
 	type RedactedStatutoryFinding,
 	redactStatutoryFinding,
 	type StatutoryAudience,
 } from "../redaction";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { evaluateShortTermEmployment, type ShortTermAllowance } from "./evaluate";
 import type { ShortTermReader } from "./load-inputs";
 
@@ -75,8 +71,6 @@ export interface ShortTermMonitor {
 	/** Prior-employer entries of the year; null for restricted readers. */
 	readonly priorEmployment: readonly ShortTermPriorEmployment[] | null;
 }
-
-type Writer = Pick<DatabaseClient, "select" | "insert">;
 
 /**
  * A prompt's month total and one material step of it (15 minutes' pay at the month's highest
@@ -273,86 +267,59 @@ export async function loadShortTermMonitor(
 	};
 }
 
-export type ShortTermAcknowledgementRefusal =
-	| "short_term_no_verification_prompt"
-	| "short_term_figures_changed";
+export type ShortTermAcknowledgementRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_finding_not_found" | "statutory_finding_changed"
+>;
+
+/** One month's Berufsmäßigkeit prompt of one employee, as the admin was shown it. */
+export interface ShortTermBerufsmaessigkeitTarget {
+	readonly employeeId: string;
+	/** `YYYY-MM`. */
+	readonly month: string;
+}
+
+/** Judges the month's Berufsmäßigkeit prompt again, within its calendar year. */
+export const shortTermBerufsmaessigkeitReviewProjection: StatutoryReviewProjection<
+	ShortTermBerufsmaessigkeitTarget,
+	{ readonly finding: StatutoryFinding }
+> = {
+	reviewDomain: "short_term",
+	async rejudge(ctx, target) {
+		const evaluations = await evaluateShortTermEmployment(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			employeeIds: [target.employeeId],
+			years: [Number(target.month.slice(0, 4))],
+			now: ctx.now,
+		});
+		const finding = evaluations
+			.flatMap((evaluation) => evaluation.findings)
+			.find(
+				(candidate) =>
+					candidate.kind === BERUFSMAESSIGKEIT_FINDING_KIND &&
+					candidate.subjectKey === target.month,
+			);
+		return finding ? { finding } : null;
+	},
+};
 
 /**
- * Records an org admin's Berufsmäßigkeit verification for `month` (`YYYY-MM`). The month is
- * evaluated again here; `expectedFingerprint` and `expectedTotalCents` are the fingerprint and
- * total of the prompt the admin was looking at. A different fingerprint, or a total now more than
- * one material step above the shown one, is refused, so nobody acknowledges figures they never
- * saw. The re-evaluated fingerprint and exactly the shown total are recorded; the acknowledgement
- * goes stale when the month's work, shifts, wages or cap change, or its total rises more than a
- * step above the documented one. The caller authorizes (org admin).
+ * Records an org admin's Berufsmäßigkeit verification of a month through the documenting command
+ * (`documenting/`): the prompt is judged again, and the admin documents exactly the total they were
+ * shown, within one material step of the month's total now (`documented-total.ts`). The
+ * acknowledgement goes stale when the month's work, shifts, wages or cap change, or its total rises
+ * more than a step above the documented one. The caller authorizes (org admin).
  */
-export async function acknowledgeShortTermBerufsmaessigkeit(
-	db: Writer,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly employeeId: string;
-		readonly timezone: string;
-		readonly month: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-		/** The fingerprint of the prompt as shown to the admin. */
-		readonly expectedFingerprint: string;
-		/** The month's total in cents as shown to the admin. */
-		readonly expectedTotalCents: number;
-		readonly now: Instant;
-	},
-): Promise<StatutoryAcknowledgementRecord> {
-	await loadEmployeeInOrganization(db, input);
-	const year = Number(input.month.slice(0, 4));
-	const evaluations = await evaluateShortTermEmployment(db, {
-		organizationId: input.organizationId,
-		timezone: input.timezone,
-		employeeIds: [input.employeeId],
-		years: [year],
-		now: input.now,
-	});
-	const finding = evaluations
-		.flatMap((evaluation) => evaluation.findings)
-		.find(
-			(candidate) =>
-				candidate.kind === BERUFSMAESSIGKEIT_FINDING_KIND && candidate.subjectKey === input.month,
-		);
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw new ValidationError({
-			message: "This month's earnings do not exceed the Minijob limit",
-			field: "month",
-			refusal: "short_term_no_verification_prompt" satisfies ShortTermAcknowledgementRefusal,
-		});
-	}
-	if (
-		finding.inputFingerprint !== input.expectedFingerprint ||
-		!minijobTotalCoveredBy(promptTotalOf(finding), input.expectedTotalCents)
-	) {
-		throw new ValidationError({
-			message: "This month's earnings changed since they were shown",
-			field: "month",
-			refusal: "short_term_figures_changed" satisfies ShortTermAcknowledgementRefusal,
-		});
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote ?? null,
-		metadata: {
-			// What the admin verified (org admins only): a later rise beyond it makes it stale.
-			documentedTotalCents: input.expectedTotalCents,
-			// The evaluated breakdown as it is now, for the audit trail.
+export const acknowledgeShortTermBerufsmaessigkeit = defineDocumentation({
+	acknowledgementKind: "short_term_berufsmaessigkeit_verified",
+	projection: shortTermBerufsmaessigkeitReviewProjection,
+	fields: { findingNotFound: "month", findingChanged: "month" },
+	prepare: (_ctx, { finding }, evidence: DocumentedTotalEvidence) =>
+		documentShownTotal(promptTotalOf(finding), evidence, {
 			amountsCents: finding.adminDetail?.amountsCents ?? {},
-		},
-		// Documenting a risen total of an unchanged fingerprint records a new acknowledgement.
-		revision: `total:${input.expectedTotalCents}`,
-	});
-}
+		}),
+});
 
 /** A Berufsmäßigkeit prompt in the Reviews & Conflicts inbox (org admins only). */
 export interface ShortTermBerufsmaessigkeitReview {

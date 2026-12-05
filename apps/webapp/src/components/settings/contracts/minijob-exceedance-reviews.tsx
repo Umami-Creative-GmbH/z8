@@ -43,11 +43,11 @@ import {
 // Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989, org admins).
 
 const ACKNOWLEDGE_REFUSALS = {
-	minijob_invalid_month: [
+	statutory_invalid_subject: [
 		"settings.contracts.minijob.refusal.invalidMonth",
 		"Choose a calendar month.",
 	],
-	minijob_not_exceeded: [
+	statutory_finding_not_found: [
 		"settings.contracts.minijob.refusal.notExceeded",
 		"The month's earnings are within the limit again; nothing to document.",
 	],
@@ -55,7 +55,7 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.minijob.refusal.notAcknowledgeable",
 		"This month cannot count as an unforeseeable exceedance: it is above twice the limit or the third exceedance within 12 months.",
 	],
-	minijob_exceedance_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.minijob.refusal.changed",
 		"The month's earnings changed since you opened this list. Review the updated figures and document them again.",
 	],
