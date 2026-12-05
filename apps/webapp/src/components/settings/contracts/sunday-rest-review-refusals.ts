@@ -4,11 +4,11 @@ import type { SundayRestAcknowledgementRefusal } from "@/lib/statutory/sunday-re
 
 /** Every refusal documenting an ArbZG § 11 Sunday rest finding can return, as admins read it. */
 export const sundayRestReviewRefusals = {
-	sunday_rest_finding_not_open: [
+	statutory_finding_not_found: [
 		"settings.contracts.reviews.sundayRest.refusal.notOpen",
 		"This finding is no longer open. The list shows the current ones.",
 	],
-	sunday_rest_finding_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.reviews.sundayRest.refusal.changed",
 		"What this finding rests on changed since this list was loaded. Review it again.",
 	],

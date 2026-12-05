@@ -87,14 +87,15 @@ describe("ArbZG § 12 collective arrangements (PostgreSQL)", () => {
 	) =>
 		acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: hr.userId,
-			employeeId: finding.employeeId,
-			findingKind: finding.kind,
-			subjectKey: finding.subjectKey,
-			expectedFingerprint: finding.inputFingerprint,
-			reason: "Reviewed with the works council",
 			now: NOW,
+			target: {
+				employeeId: finding.employeeId,
+				findingKind: finding.kind,
+				subjectKey: finding.subjectKey,
+			},
+			expectedFingerprint: finding.inputFingerprint,
+			evidence: { reason: "Reviewed with the works council" },
 		});
 
 	it("judges a covered employee against 10 and another, also on a policy with regulations disabled, against 15", async () => {

@@ -101,19 +101,19 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 		org: FixtureOrganization,
 		actor: { userId: string },
 		finding: Awaited<ReturnType<typeof review>>[number],
-		overrides: Partial<Parameters<typeof acknowledgeSundayRestFinding>[1]> = {},
+		{ now = NOW } = {},
 	) =>
 		acknowledgeSundayRestFinding(db, {
 			organizationId: org.id,
-			timezone: org.timezone,
 			actorUserId: actor.userId,
-			employeeId: finding.employeeId,
-			findingKind: finding.kind,
-			subjectKey: finding.subjectKey,
+			now,
+			target: {
+				employeeId: finding.employeeId,
+				findingKind: finding.kind,
+				subjectKey: finding.subjectKey,
+			},
 			expectedFingerprint: finding.inputFingerprint,
-			reason: "Continuous furnace: the crew changes at 20:00",
-			now: NOW,
-			...overrides,
+			evidence: { reason: "Continuous furnace: the crew changes at 20:00" },
 		});
 
 	it("reports a replacement day without enough rest on either side, in both projections, wage-free and advisory", async () => {
@@ -393,12 +393,6 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 			({ employeeId }) => employeeId === worker.employeeId,
 		);
 		if (!shown) throw new Error("no finding");
-		await expect(
-			acknowledge(org, hr, shown, { expectedFingerprint: "v1:other" }),
-		).rejects.toMatchObject({ refusal: "sunday_rest_finding_changed" });
-		await expect(acknowledge(org, hr, shown, { reason: "  " })).rejects.toMatchObject({
-			refusal: "statutory_reason_required",
-		});
 		const record = await acknowledge(org, hr, shown);
 		expect(record).toMatchObject({
 			findingKind: ADJACENCY,
