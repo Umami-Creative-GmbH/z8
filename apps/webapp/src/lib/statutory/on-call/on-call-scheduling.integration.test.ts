@@ -1817,6 +1817,23 @@ describe("§ 12 TzBfG on-call in Scheduling and Staffing (PostgreSQL)", () => {
 				},
 			);
 
+			it("refuses the agreement as changed when a concurrent writer reassigns the call and removes its former assignee", async () => {
+				const s = await scenario();
+				const shown = (await s.shown()).inputFingerprint;
+				await inTransaction(async ({ client, pid }) => {
+					await reassigned(client, s);
+					await client.query(`DELETE FROM employee_employment_history WHERE employee_id = $1`, [
+						s.worker.employeeId,
+					]);
+					await client.query(`DELETE FROM employee WHERE id = $1`, [s.worker.employeeId]);
+					const outcome = settled(s.acknowledge({ expectedFingerprint: shown }));
+					await backendBlockedBy(pid);
+					await client.query("COMMIT");
+					expect(await outcome).toBe("statutory_finding_changed");
+				});
+				expect(await s.acknowledgements()).toEqual([]);
+			});
+
 			it.each([
 				["a planner's edit of the call", moved],
 				["a change of the frame", reframed],

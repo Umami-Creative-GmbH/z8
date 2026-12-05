@@ -71,13 +71,11 @@ async function lockOnCallCall(tx: OnCallDocumentationTx, organizationId: string,
 		.where(ofShift)
 		.limit(1);
 	if (!assigned?.employeeId) throw shiftNotFound(shiftId);
-	// The assignee within the organization: the target belongs to it before anything is judged.
 	const [assignee] = await tx
 		.select({ id: employee.id })
 		.from(employee)
 		.where(and(eq(employee.id, assigned.employeeId), eq(employee.organizationId, organizationId)))
 		.for("key share");
-	if (!assignee) throw shiftNotFound(shiftId);
 	const [row] = await tx
 		.select({ employeeId: shift.employeeId, date: shift.date, status: shift.status })
 		.from(shift)
@@ -85,6 +83,9 @@ async function lockOnCallCall(tx: OnCallDocumentationTx, organizationId: string,
 		.for("share");
 	if (!row?.employeeId) throw shiftNotFound(shiftId);
 	if (row.employeeId !== assigned.employeeId) return null;
+	// The assignee within the organization, judged only once the locked shift still names them: a
+	// former assignee removed by the reassigning writer leaves the call changed, not missing.
+	if (!assignee) throw shiftNotFound(shiftId);
 	return {
 		employeeId: row.employeeId,
 		date: row.date,
