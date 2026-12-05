@@ -559,12 +559,13 @@ describe("Minijob earnings monitor (PostgreSQL)", () => {
 		await acknowledgeMinijobExceedance(db, {
 			organizationId: org.id,
 			actorUserId: owner.userId,
-			employeeId: worker.employeeId,
-			month: "2026-01",
-			reason: "Covered a sick colleague",
-			expectedFingerprint: planned["2026-01"]?.fingerprint ?? "",
-			expectedTotalCents: planned["2026-01"]?.total ?? 0,
 			now: Temporal.Instant.from("2026-01-31T11:00:00Z"),
+			target: { employeeId: worker.employeeId, month: "2026-01" },
+			expectedFingerprint: planned["2026-01"]?.fingerprint ?? "",
+			evidence: {
+				reason: "Covered a sick colleague",
+				shownTotalCents: planned["2026-01"]?.total ?? 0,
+			},
 		});
 
 		const workId = await mj.openWork(org, worker, "2026-01-31", "18:00");

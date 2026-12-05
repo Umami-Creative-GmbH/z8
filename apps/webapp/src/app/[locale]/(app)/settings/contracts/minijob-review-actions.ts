@@ -48,13 +48,14 @@ export const acknowledgeMinijobExceedanceAction = organizationAction(
 			const record = await acknowledgeMinijobExceedance(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				employeeId: input.employeeId,
-				month: input.month,
-				reason: input.reason,
-				legalNote: input.legalNote,
-				expectedFingerprint: input.expectedFingerprint,
-				expectedTotalCents: input.expectedTotalCents,
 				now: systemClock.nowInstant(),
+				target: { employeeId: input.employeeId, month: input.month },
+				expectedFingerprint: input.expectedFingerprint,
+				evidence: {
+					reason: input.reason,
+					legalNote: input.legalNote,
+					shownTotalCents: input.expectedTotalCents,
+				},
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),

@@ -36,14 +36,15 @@ export const acknowledgeArbzgWorkingTimeFindingAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.acknowledgeArbzgWorkingTimeFinding", (db) =>
-			acknowledgeArbzgWorkingTimeFinding(db, {
+		storeStep("contracts.acknowledgeArbzgWorkingTimeFinding", async (db) => {
+			const record = await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
 				now: systemClock.nowInstant(),
 				target: { employeeId: input.employeeId, weekStart: input.weekStart },
 				expectedFingerprint: input.expectedInputFingerprint,
 				evidence: { reason: input.reason, legalNote: input.legalNote },
-			}),
-		),
+			});
+			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
+		}),
 );

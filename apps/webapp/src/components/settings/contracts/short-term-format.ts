@@ -9,11 +9,11 @@ import type { ShortTermAcknowledgementRefusal } from "@/lib/statutory/short-term
 
 /** Texts for every refusal the short-term actions can return (#1990). */
 export const SHORT_TERM_REFUSALS = {
-	short_term_no_verification_prompt: [
+	statutory_finding_not_found: [
 		"settings.contracts.shortTerm.refusal.noPrompt",
 		"This month's earnings no longer exceed the Minijob limit. Reload to see the current state.",
 	],
-	short_term_figures_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.shortTerm.refusal.figuresChanged",
 		"This month's work, shifts or earnings changed since you opened it. Review the current figures and verify again.",
 	],
