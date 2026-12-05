@@ -46,11 +46,16 @@ export const acknowledgeSundayHolidayExceptionAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("maternityProtection.sundayHolidayExceptions.acknowledge", (db) =>
-			acknowledgeSundayHolidayException(db, {
-				...input,
+		storeStep("maternityProtection.sundayHolidayExceptions.acknowledge", async (db) => {
+			const { employeeId, subjectKey, periodStart, expectedFingerprint, ...conditions } = input;
+			const record = await acknowledgeSundayHolidayException(db, {
 				organizationId,
 				actorUserId: actor.userId,
-			}),
-		),
+				now: systemClock.nowInstant(),
+				target: { employeeId, subjectKey, periodStart },
+				expectedFingerprint,
+				evidence: conditions,
+			});
+			return { id: record.id };
+		}),
 );

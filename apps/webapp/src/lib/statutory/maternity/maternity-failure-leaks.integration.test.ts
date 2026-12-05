@@ -5,8 +5,10 @@
  */
 import { inspect } from "node:util";
 import { trace } from "@opentelemetry/api";
+import { and, type SQL, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { employee as employeeTable } from "@/db/schema";
 import { NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -220,6 +222,43 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 		} finally {
 			await admin.query(`alter table t2115lk_away rename to ${table}`);
 		}
+	}
+
+	/**
+	 * `database`, but inside its transactions a read from the employee table fails: PostgreSQL
+	 * refuses its condition, which calls a function it does not know, and the error repeats what the
+	 * read bound. The protection lock takes the employee's row through `execute`, so it still succeeds.
+	 */
+	function whileEmployeeUnreadable(database: typeof db): typeof db {
+		type Query = { where(condition: SQL | undefined): unknown };
+		const unreadable = (tx: object) =>
+			new Proxy(tx, {
+				get(target, property) {
+					const value = Reflect.get(target, property);
+					if (typeof value !== "function") return value;
+					if (property !== "select") return value.bind(target);
+					return (...fields: unknown[]) => {
+						const builder = value.apply(target, fields) as { from(table: unknown): Query };
+						return {
+							from(table: unknown) {
+								const query = builder.from(table);
+								if (table !== employeeTable) return query;
+								const where = query.where.bind(query);
+								query.where = (condition) =>
+									where(and(condition, sql`t2217_unreadable_employee()`));
+								return query;
+							},
+						};
+					};
+				},
+			});
+		return new Proxy(database, {
+			get(target, property, receiver) {
+				if (property !== "transaction") return Reflect.get(target, property, receiver);
+				return (run: (tx: object) => Promise<unknown>, config?: unknown) =>
+					target.transaction((tx) => run(unreadable(tx)), config as never);
+			},
+		});
 	}
 
 	function expectNoBoundValues(values: readonly unknown[]) {
@@ -482,14 +521,21 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			const { items } = await listEveningExceptions(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeEveningException(db, {
-					...scope,
-					subjectKey: items[0].subjectKey,
-					periodStart: items[0].periodStart,
+					organizationId: org.id,
+					actorUserId: owner.userId,
+					now,
+					target: {
+						employeeId: employee.employeeId,
+						subjectKey: items[0].subjectKey,
+						periodStart: items[0].periodStart,
+					},
 					expectedFingerprint: items[0].inputFingerprint,
-					willingness: true,
-					medicalClearance: true,
-					loneWorkRiskRuledOut: true,
-					applicationReceivedOn: "2027-02-20",
+					evidence: {
+						willingness: true,
+						medicalClearance: true,
+						loneWorkRiskRuledOut: true,
+						applicationReceivedOn: "2027-02-20",
+					},
 				});
 			const end = () => recordEveningEnding(db, { ...scope, endingKind: "refusal" });
 			const refused = async (run: () => Promise<unknown>, code: string) => {
@@ -597,13 +643,16 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			const { items } = await listSundayHolidayExceptions(db, { organizationId: org.id, now });
 			const acknowledge = () =>
 				acknowledgeSundayHolidayException(db, {
-					...scope,
-					subjectKey: items[0].subjectKey,
-					periodStart: items[0].periodStart,
+					organizationId: org.id,
+					actorUserId: owner.userId,
+					now,
+					target: {
+						employeeId: employee.employeeId,
+						subjectKey: items[0].subjectKey,
+						periodStart: items[0].periodStart,
+					},
 					expectedFingerprint: items[0].inputFingerprint,
-					willingness: true,
-					loneWorkRiskRuledOut: true,
-					arbzgGround: "abs_1_nr_3",
+					evidence: { willingness: true, loneWorkRiskRuledOut: true, arbzgGround: "abs_1_nr_3" },
 				});
 			const refused = async (run: () => Promise<unknown>, code: string) => {
 				expect(await rejectionOf(run)).toMatchObject({ code });
@@ -630,6 +679,90 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 		} finally {
 			clock.now = null;
 		}
+	});
+
+	describe("documenting an exception (#2217)", () => {
+		/** A Sunday and an evening finding to document, each as the admin was shown it. */
+		async function documentingBoth() {
+			clock.now = "2027-02-25T09:00:00Z";
+			await recordMaternityLimitsPeriod(db, {
+				organizationId: org.id,
+				employeeId: employee.employeeId,
+				actorUserId: owner.userId,
+				startsOn: "2027-02-01",
+				endsOn: "2027-06-30",
+			});
+			await seed.work(org, employee, "2027-02-21", "09:00", 150);
+			await seed.work(org, employee, "2027-02-24", "18:00", 150);
+			const now = parseInstant(clock.now);
+			const [sunday] = (await listSundayHolidayExceptions(db, { organizationId: org.id, now }))
+				.items;
+			const [evening] = (await listEveningExceptions(db, { organizationId: org.id, now })).items;
+			const request = (item: typeof sunday | typeof evening) => ({
+				organizationId: org.id,
+				actorUserId: owner.userId,
+				now,
+				target: {
+					employeeId: employee.employeeId,
+					subjectKey: item.subjectKey,
+					periodStart: item.periodStart,
+				},
+				expectedFingerprint: item.inputFingerprint,
+			});
+			return [
+				(database: typeof db) =>
+					acknowledgeSundayHolidayException(database, {
+						...request(sunday),
+						evidence: { willingness: true, loneWorkRiskRuledOut: true, arbzgGround: "abs_1_nr_3" },
+					}),
+				(database: typeof db) =>
+					acknowledgeEveningException(database, {
+						...request(evening),
+						evidence: {
+							willingness: true,
+							medicalClearance: true,
+							loneWorkRiskRuledOut: true,
+							applicationReceivedOn: "2027-02-20",
+						},
+					}),
+			];
+		}
+
+		async function expectNothingRecorded() {
+			const { rows } = await admin.query(
+				`select
+					(select count(*) from contract_review_acknowledgement where organization_id = $1)::int as acknowledgements,
+					(select count(*) from audit_log where organization_id = $1
+						and action = 'statutory.protection_exception_recorded')::int as audited`,
+				[org.id],
+			);
+			expect(rows).toEqual([{ acknowledgements: 0, audited: 0 }]);
+		}
+
+		afterEach(() => {
+			clock.now = null;
+		});
+
+		it("names nothing when it cannot read whether the employee is the organization's", async () => {
+			for (const document of await documentingBoth()) {
+				const error = await rejectionOf(() => document(whileEmployeeUnreadable(db)));
+				expect(error).toMatchObject({ name: "MaternityProtectionFailure", code: "42883" });
+			}
+			expectSanitizedOutput("42883");
+			expect(printed(harness.output)).not.toMatch(/2027-02-2[014]|v1:|abs_1|shift:|work:/);
+			await expectNothingRecorded();
+		});
+
+		it("takes the acknowledgement back when its audit entry cannot be written", async () => {
+			const documenting = await documentingBoth();
+			await whileWritesFail(async () => {
+				for (const document of documenting) {
+					expect(await rejectionOf(() => document(db))).toMatchObject({ code: "23514" });
+				}
+			}, "audit_log");
+			expectSanitizedOutput("23514");
+			await expectNothingRecorded();
+		});
 	});
 
 	it("names no protected employee when the contributor's other reads fail", async () => {
