@@ -7,6 +7,10 @@ import { noInput, organizationAction } from "@/lib/organization-action/organizat
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	recordEmployeeStatutoryOffset,
 	recordEmployeeStudyPeriod,
 	voidEmployeeStatutoryOffset,
@@ -73,8 +77,8 @@ export const acknowledgeWorkingStudentFindingAction = organizationAction(
 			weekStart: isoDateSchema,
 			// The finding's fingerprint as the admin saw it: figures that changed since are refused.
 			expectedInputFingerprint: z.string().min(1).max(200),
-			reason: reasonSchema,
-			legalNote: z.string().max(500).nullish(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullish(),
 		}),
 	},
 	({ actor, organizationId, input }) =>

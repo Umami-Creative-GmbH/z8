@@ -8,6 +8,7 @@ import type { MinorContractorReview } from "@/lib/statutory/youth/minor-contract
 import { createTestTolgee } from "@/test/render-with-translations";
 import deCatalog from "../../../../messages/settings/workPolicies/de.json";
 import enCatalog from "../../../../messages/settings/workPolicies/en.json";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 // #2022: minor contractor engagements in Reviews & Conflicts (Youth & Apprentice).
 
@@ -219,6 +220,22 @@ describe("MinorContractorReviewsSection (#2022)", () => {
 			}),
 		);
 		await waitFor(() => expect(mocks.toastSuccess).toHaveBeenCalledWith("Assessment recorded"));
+	});
+
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.acknowledgeMinorContractorReviewAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack-1", acknowledgedAt: new Date() },
+		});
+		show();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Record assessment…" }));
+		await expectStatutoryFreeTextLimits({
+			reason: screen.getByLabelText("Your assessment of the engagement"),
+			legalNote: screen.getByLabelText("Legal note (optional)"),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Record assessment" })),
+			action: mocks.acknowledgeMinorContractorReviewAction,
+		});
 	});
 
 	it("shows nothing without engagements, unless its domain is selected", async () => {

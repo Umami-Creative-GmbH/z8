@@ -5,6 +5,7 @@
  * own.
  */
 import { eq } from "drizzle-orm";
+import { drizzle } from "drizzle-orm/node-postgres";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { employee } from "@/db/schema";
@@ -16,8 +17,19 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { insertStatutoryAcknowledgement, listStatutoryAcknowledgements } from "../acknowledgements";
+import { acknowledgeArbzgWorkingTimeFinding } from "../arbzg-working-time/monitor";
 import type { StatutoryFinding } from "../finding";
+import { acknowledgeMinijobExceedance } from "../minijob/acknowledge-minijob-exceedance";
+import {
+	acknowledgeOnCallOutsideFrame,
+	acknowledgeOnCallShortNotice,
+} from "../on-call/acknowledge";
 import type { Acknowledgeability, StatutoryReviewProjection } from "../review-projection";
+import { acknowledgeShortTermBerufsmaessigkeit } from "../short-term/monitor";
+import { acknowledgeSundayRestFinding } from "../sunday-rest/acknowledge";
+import { acknowledgeWorkingStudentFinding } from "../working-student/views";
+import { acknowledgeMinorContractorReview } from "../youth/minor-contractor-review";
+import { acknowledgeYouthSectorException } from "../youth/sector-exception-review";
 import { defineDocumentation, type FreeTextEvidence } from "./define-documentation";
 import { refuseDocumentation } from "./refusals";
 import {
@@ -88,6 +100,17 @@ describe("documenting a finding (PostgreSQL)", () => {
 	}
 
 	const recorded = () => listStatutoryAcknowledgements(db, { organizationId: org.id });
+
+	/** The database on its real connections, logging every statement it runs. */
+	function loggingDb() {
+		const statements: string[] = [];
+		const logged = drizzle({
+			client: db.$client,
+			schema: db._.fullSchema,
+			logger: { logQuery: (query) => statements.push(query) },
+		});
+		return { db: logged, statements };
+	}
 
 	const request = (overrides: { expectedFingerprint?: string; reason?: string } = {}) => ({
 		organizationId: org.id,
@@ -308,17 +331,135 @@ describe("documenting a finding (PostgreSQL)", () => {
 		expect(await recorded()).toEqual([]);
 	});
 
-	it("refuses a blank reason, writing nothing", async () => {
+	it("refuses a blank reason before reading anything, writing nothing", async () => {
+		const { projection, calls } = fakeProjection(() => ({ finding: findingOf() }));
 		const document = defineDocumentation({
 			acknowledgementKind: "jarbschg_sector_exception",
-			projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+			projection,
 		});
+		const logged = loggingDb();
 
-		await expect(document(db, request({ reason: "   " }))).rejects.toMatchObject({
-			refusal: "statutory_reason_required",
-			field: "reason",
-		});
+		for (const reason of ["", "   ", "\n\t "]) {
+			await expect(document(logged.db, request({ reason }))).rejects.toMatchObject({
+				_tag: "ValidationError",
+				refusal: "statutory_reason_required",
+				field: "reason",
+			});
+		}
+		// Even for an employee of no organization: the reason is checked first.
+		await expect(
+			document(logged.db, {
+				...request({ reason: " " }),
+				target: { employeeId: "00000000-0000-4000-8000-000000000000", lookup: "x" },
+			}),
+		).rejects.toMatchObject({ refusal: "statutory_reason_required" });
+
+		expect(logged.statements).toEqual([]);
+		expect(calls).toEqual([]);
 		expect(await recorded()).toEqual([]);
+	});
+
+	it("every free-text monitor refuses a blank reason before reading anything", async () => {
+		const employeeId = worker.employeeId;
+		const base = { organizationId: org.id, actorUserId: owner.userId, now };
+		const blank = { reason: "  ", legalNote: "§ 0" };
+		type Logged = ReturnType<typeof loggingDb>["db"];
+		const monitors: Record<string, (database: Logged) => Promise<unknown>> = {
+			arbzgWorkingTime: (database) =>
+				acknowledgeArbzgWorkingTimeFinding(database, {
+					...base,
+					target: { employeeId, weekStart: "2027-03-01" },
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			workingStudent: (database) =>
+				acknowledgeWorkingStudentFinding(database, {
+					...base,
+					target: {
+						employeeId,
+						findingKind: "working_student_lecture_week",
+						weekStart: "2027-03-01",
+					},
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			sundayRest: (database) =>
+				acknowledgeSundayRestFinding(database, {
+					...base,
+					target: { employeeId, findingKind: "arbzg_free_sundays_annual", subjectKey: "year:2027" },
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			minijob: (database) =>
+				acknowledgeMinijobExceedance(database, {
+					...base,
+					target: { employeeId, month: "2027-02" },
+					expectedFingerprint: "v1:shown",
+					evidence: { ...blank, shownTotalCents: 60_000 },
+				}),
+			shortTerm: (database) =>
+				acknowledgeShortTermBerufsmaessigkeit(database, {
+					...base,
+					target: { employeeId, month: "2027-02" },
+					expectedFingerprint: "v1:shown",
+					evidence: { ...blank, shownTotalCents: 60_000 },
+				}),
+			onCallShortNotice: (database) =>
+				acknowledgeOnCallShortNotice(database, {
+					...base,
+					target: { shiftId: "00000000-0000-4000-8000-000000000001" },
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			onCallOutsideFrame: (database) =>
+				acknowledgeOnCallOutsideFrame(database, {
+					...base,
+					target: { shiftId: "00000000-0000-4000-8000-000000000001" },
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			youthSectorException: (database) =>
+				acknowledgeYouthSectorException(database, {
+					...base,
+					target: {
+						employeeId,
+						findingKind: "jarbschg_saturday_work",
+						subjectKey: "shift:x",
+						periodStart: "2027-02-27",
+					},
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+			minorContractor: (database) =>
+				acknowledgeMinorContractorReview(database, {
+					...base,
+					target: { employeeId, subjectKey: "engagement:unrecorded" },
+					expectedFingerprint: "v1:shown",
+					evidence: blank,
+				}),
+		};
+
+		for (const [monitor, acknowledge] of Object.entries(monitors)) {
+			const logged = loggingDb();
+			await expect(acknowledge(logged.db), monitor).rejects.toMatchObject({
+				refusal: "statutory_reason_required",
+				field: "reason",
+			});
+			expect(logged.statements, monitor).toEqual([]);
+		}
+		expect(await recorded()).toEqual([]);
+	});
+
+	it("refuses a malformed request before a blank reason", async () => {
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+				checkRequest: () => {
+					throw refuseDocumentation("statutory_invalid_subject", "Choose a Monday", "weekStart");
+				},
+			})(db, request({ reason: " " })),
+		).rejects.toMatchObject({ refusal: "statutory_invalid_subject" });
 	});
 
 	it("refuses a judged finding without subject key, writing nothing", async () => {

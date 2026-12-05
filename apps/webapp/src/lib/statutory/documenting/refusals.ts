@@ -14,7 +14,10 @@ export type StatutoryDocumentationRefusal =
 	| "statutory_finding_changed"
 	/** The request names no valid subject (a week that does not start on Monday, a malformed month). */
 	| "statutory_invalid_subject"
-	/** Raised by acknowledgement storage: a blank reason, or a finding without subject. */
+	/**
+	 * A blank reason (refused by the command before any read, and again by storage), or a finding
+	 * without subject (refused by storage).
+	 */
 	| StatutoryAcknowledgementRefusal;
 
 /** A refusal of documenting a finding: a `ValidationError` carrying `refusal` and `field`. */
@@ -39,6 +42,15 @@ export function findingChanged(field?: string): ValidationError {
 		"statutory_finding_changed",
 		"The finding changed since it was shown. Review it again.",
 		field,
+	);
+}
+
+/** Free-text evidence whose reason is blank: refused before anything is read. */
+export function reasonRequired(): ValidationError {
+	return refuseDocumentation(
+		"statutory_reason_required",
+		"Explain why the finding is acknowledged",
+		"reason",
 	);
 }
 

@@ -41,6 +41,7 @@ import {
 import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -192,7 +193,8 @@ function EmployeeAgreementForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
+					onSubmit: ({ value }) =>
+						value.trim() ? statutoryFreeTextTooLong(t, value) : agreement.reasonRequired,
 				}}
 			>
 				{(field) => (
@@ -200,7 +202,6 @@ function EmployeeAgreementForm({
 						field={field}
 						name={field.name}
 						rows={2}
-						maxLength={2000}
 						required
 						label={agreement.label}
 					/>

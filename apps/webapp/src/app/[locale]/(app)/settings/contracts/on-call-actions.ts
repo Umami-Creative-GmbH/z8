@@ -11,6 +11,10 @@ import { storeStep } from "@/lib/organization-action/store-step";
 import { getActivePayrollAccessGrantScope } from "@/lib/payroll-access/permissions";
 import { resolvePeriodEmployeeIds } from "@/lib/payroll-period/read-period";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	acknowledgeOnCallOutsideFrame,
 	acknowledgeOnCallShortNotice,
 } from "@/lib/statutory/on-call/acknowledge";
@@ -64,8 +68,8 @@ const agreementSchema = z.strictObject({
 	shiftId: z.uuid(),
 	/** The finding's fingerprint as shown: a precondition, never recorded from the client. */
 	expectedFingerprint: z.string().min(1).max(200),
-	reason: z.string().trim().min(1).max(2000),
-	legalNote: z.string().trim().max(2000).optional(),
+	reason: statutoryReasonSchema,
+	legalNote: statutoryLegalNoteSchema.optional(),
 });
 
 /** The documenting command's request for an agreement as the admin submitted it. */

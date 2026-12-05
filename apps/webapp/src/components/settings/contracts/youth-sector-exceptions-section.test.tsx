@@ -8,6 +8,7 @@ import type { OpenYouthSectorException } from "@/lib/statutory/youth/sector-exce
 import { createTestTolgee } from "@/test/render-with-translations";
 import deCatalog from "../../../../messages/settings/workPolicies/de.json";
 import enCatalog from "../../../../messages/settings/workPolicies/en.json";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	listYouthSectorExceptionsAction: vi.fn(),
@@ -152,6 +153,23 @@ describe("YouthSectorExceptionsSection (#1993)", () => {
 		expect(en[key]).toBe("{minutes} min shift span");
 		expect(de[key]).toBeTruthy();
 		expect(de[key]).not.toBe(en[key]);
+	});
+
+	it("takes 2000 characters of reason and legal basis once trimmed, refusing more inline (#2219)", async () => {
+		mocks.acknowledgeYouthSectorExceptionAction.mockResolvedValue({
+			success: true,
+			data: { id: "a1", acknowledgedAt: new Date() },
+		});
+		show("en");
+
+		fireEvent.click(await screen.findByRole("button", { name: "Record sector exception…" }));
+		await expectStatutoryFreeTextLimits({
+			reason: screen.getByLabelText("Why does a sector exception apply?"),
+			legalNote: screen.getByLabelText(/^Legal basis \(optional\)/),
+			submit: () =>
+				fireEvent.click(screen.getByRole("button", { name: "Record sector exception" })),
+			action: mocks.acknowledgeYouthSectorExceptionAction,
+		});
 	});
 
 	it("words a refused acknowledgement in German, not with the server's English text", async () => {

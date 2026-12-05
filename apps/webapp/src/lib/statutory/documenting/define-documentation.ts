@@ -12,7 +12,9 @@
  *
  * The engine owns the order of the checks; an adapter never repeats them:
  *
- * 1. `checkRequest`: pure, no database access.
+ * 1. `checkRequest`: pure, no database access. Then free-text evidence (evidence carrying a
+ *    `reason`): a blank reason → `statutory_reason_required`, also pure. Fixed-reason evidence
+ *    (maternity's confirmed conditions) carries none and is left to `checkRequest`.
  * 2. The write policy: the target's organization first (a `NotFoundError` before anything is
  *    judged), then every read.
  * 3. Re-judge with the projection: no evaluation, no acknowledgement subject, or a subject of
@@ -35,7 +37,7 @@ import {
 } from "../acknowledgements";
 import type { StatutoryFinding } from "../finding";
 import type { Acknowledgeability, StatutoryReviewProjection } from "../review-projection";
-import { findingChanged, findingNotFound, refuseDocumentation } from "./refusals";
+import { findingChanged, findingNotFound, reasonRequired, refuseDocumentation } from "./refusals";
 import {
 	type DocumentationContext,
 	type DocumentationScope,
@@ -173,6 +175,7 @@ export function defineDocumentation(
 	const prepare = spec.prepare ?? freeTextPreparation;
 	return async (db, request) => {
 		spec.checkRequest?.(request.target, request.evidence);
+		checkFreeTextEvidence(request.evidence);
 		const scope: DocumentationScope = {
 			organizationId: request.organizationId,
 			actorUserId: request.actorUserId,
@@ -241,6 +244,19 @@ function refusalOf(
 		acknowledgeability.message,
 		acknowledgeability.field,
 	);
+}
+
+/** Refuses free-text evidence with a blank reason; any other evidence passes. Pure. */
+function checkFreeTextEvidence(evidence: unknown): void {
+	if (
+		typeof evidence === "object" &&
+		evidence !== null &&
+		"reason" in evidence &&
+		typeof evidence.reason === "string" &&
+		!evidence.reason.trim()
+	) {
+		throw reasonRequired();
+	}
 }
 
 function freeTextPreparation(

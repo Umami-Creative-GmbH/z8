@@ -10,6 +10,10 @@ import { organizationAction } from "@/lib/organization-action/organization-actio
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	recordEmployeeStatutoryOffset,
 	voidEmployeeStatutoryOffset,
 } from "@/lib/statutory/employee-context";
@@ -120,8 +124,8 @@ export const acknowledgeShortTermBerufsmaessigkeitAction = organizationAction(
 		schema: z.strictObject({
 			employeeId: uuidSchema,
 			month: monthSchema,
-			reason: z.string().max(2000),
-			legalNote: z.string().max(1000).nullable().optional(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullable().optional(),
 			/** The prompt's fingerprint as the admin saw it: changed figures are refused. */
 			expectedFingerprint: z.string().min(1).max(200),
 			/** The month's total in EUR cents as the admin saw it: what the verification documents. */

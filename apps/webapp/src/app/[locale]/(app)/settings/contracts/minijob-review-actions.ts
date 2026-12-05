@@ -4,6 +4,10 @@ import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
+import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
 import { acknowledgeMinijobExceedance } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
 import { loadMinijobExceedanceReviews } from "@/lib/statutory/minijob/minijob-reviews";
 
@@ -33,8 +37,8 @@ export const acknowledgeMinijobExceedanceAction = organizationAction(
 		schema: z.strictObject({
 			employeeId: z.uuid(),
 			month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-			reason: z.string().trim().min(1, "Explain why the exceedance was unforeseeable").max(2000),
-			legalNote: z.string().trim().max(500).nullable(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullable(),
 			/** The month's fingerprint as listed: a precondition, never what is recorded. */
 			expectedFingerprint: z.string().min(1).max(200),
 			/** The month's total (EUR cents) as listed: a precondition too, never what is recorded. */

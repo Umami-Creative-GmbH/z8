@@ -26,6 +26,7 @@ import type { ShortTermBerufsmaessigkeitReview } from "@/lib/statutory/short-ter
 import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
 import { shortTermMonitorQueryKey, shortTermReviewsQueryKey } from "./short-term-query-keys";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -100,7 +101,7 @@ function AcknowledgeForm({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
+							? statutoryFreeTextTooLong(t, value)
 							: t(
 									"settings.contracts.shortTerm.refusal.reasonRequired",
 									"Explain how Berufsmäßigkeit was verified.",
@@ -129,13 +130,16 @@ function AcknowledgeForm({
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem>
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.shortTerm.verification.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
 								value={field.state.value}
@@ -143,6 +147,7 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
+						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
 					</TFormItem>
 				)}
 			</form.Field>

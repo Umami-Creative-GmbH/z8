@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	acknowledgeMinijobExceedanceAction: vi.fn(),
@@ -147,6 +148,28 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 			).toEqual([true, true]),
 		);
 		expect(client.getQueryState(otherOrganization)?.isInvalidated).toBe(false);
+	});
+
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.listMinijobExceedanceReviewsAction.mockResolvedValue({ success: true, data: [review] });
+		mocks.acknowledgeMinijobExceedanceAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack-1" },
+		});
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		render(
+			<QueryClientProvider client={client}>
+				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
+			</QueryClientProvider>,
+		);
+
+		await expectStatutoryFreeTextLimits({
+			reason: await screen.findByRole("textbox", { name: "Why was it unforeseeable?" }),
+			legalNote: screen.getByRole("textbox", { name: "Legal note (optional)" }),
+			submit: () =>
+				fireEvent.click(screen.getByRole("button", { name: /Document as unforeseeable/ })),
+			action: mocks.acknowledgeMinijobExceedanceAction,
+		});
 	});
 
 	it("flags a month whose acknowledgement no longer applies, without offering to acknowledge it again", async () => {
