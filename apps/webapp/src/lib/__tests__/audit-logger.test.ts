@@ -1,7 +1,8 @@
 /**
  * Tests for Audit Logger
  *
- * Tests audit log entry creation and external service integration.
+ * Tests the audit action values and entry shape, the audit context
+ * middleware helpers, and the compliance report formatters.
  */
 
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
