@@ -100,6 +100,20 @@ current acknowledgement documents a finding only while the finding still qualifi
 never softens one that has turned critical.
 _Avoid_: dismissal, resolution
 
+**Documenting a finding**:
+An org admin recording a statutory acknowledgement for a finding they were shown. The finding is
+judged again at that moment, by its review projection, and the acknowledgement is refused when the
+finding no longer exists, is not acknowledgeable now, or its input fingerprint differs from the one
+shown; it records the finding and fingerprint as judged, never as the request describes them.
+_Avoid_: acknowledging the warning (the planner's publish acknowledgement), dismissing
+
+**Review projection**:
+How a monitor judges a subject for org-admin review: which work, shifts and window count, and
+whether the finding is acknowledgeable now. The review inbox lists findings by it and documenting a
+finding judges by it, so what the inbox offers to acknowledge is what an admin can document. Each
+monitor has one beside its Scheduling projection (see **Projections**).
+_Avoid_: review list (the review inbox itself), documentable (say acknowledgeable)
+
 **Breach depth**:
 How far a finding goes past its visible limit: `used` and `limit` in the same unit once past it
 (above a ceiling, below a floor), and the work it covers (`coveredMinutes`). Only what restricted
@@ -120,8 +134,8 @@ _Avoid_: input fingerprint (that one documents an org admin's acknowledgement)
 **Review inbox**:
 Settings → Contracts → Reviews & Conflicts and the Compliance Command Center's workforce card
 (`review-inbox.ts`), org admins only. Per **review domain** (Minijob, short-term, working student,
-on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, and the § 3 ArbZG
-working-time average, `arbzg_working_time`) it holds the **open** findings (not
+on-call, youth & apprentice: JArbSchG and BBiG share one, Sunday & holiday rest, maternity protection
+(MuSchG, `maternity_protection`), and the § 3 ArbZG working-time average, `arbzg_working_time`) it holds the **open** findings (not
 documented by an acknowledgement, as the monitor judges it: a Minijob month acknowledged before it
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
