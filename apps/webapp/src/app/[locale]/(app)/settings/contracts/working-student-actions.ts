@@ -78,8 +78,8 @@ export const acknowledgeWorkingStudentFindingAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.acknowledgeWorkingStudentFinding", (db) =>
-			acknowledgeWorkingStudentFinding(db, {
+		storeStep("contracts.acknowledgeWorkingStudentFinding", async (db) => {
+			const record = await acknowledgeWorkingStudentFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
 				now: systemClock.nowInstant(),
@@ -90,8 +90,9 @@ export const acknowledgeWorkingStudentFindingAction = organizationAction(
 				},
 				expectedFingerprint: input.expectedInputFingerprint,
 				evidence: { reason: input.reason, legalNote: input.legalNote },
-			}),
-		),
+			});
+			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
+		}),
 );
 
 export const recordWorkingStudentLectureFreePeriodAction = organizationAction(
