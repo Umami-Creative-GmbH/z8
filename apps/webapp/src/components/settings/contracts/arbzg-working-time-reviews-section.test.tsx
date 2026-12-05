@@ -1,8 +1,9 @@
 /* @vitest-environment jsdom */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	listArbzgWorkingTimeReviewsAction: vi.fn(),
@@ -115,6 +116,21 @@ describe("ArbzgWorkingTimeReviewsSection (#2128)", () => {
 
 		expect(await screen.findByText("Alice")).toBeTruthy();
 		expect(screen.queryByRole("status")).toBeNull();
+	});
+
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.acknowledgeArbzgWorkingTimeFindingAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack-1" },
+		});
+		renderSection({ items: [exceededWeek(480)], unjudged: [] });
+
+		await expectStatutoryFreeTextLimits({
+			reason: await screen.findByRole("textbox", { name: "Reason" }),
+			legalNote: screen.getByRole("textbox", { name: "Legal note (optional)" }),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Acknowledge" })),
+			action: mocks.acknowledgeArbzgWorkingTimeFindingAction,
+		});
 	});
 
 	it.each([

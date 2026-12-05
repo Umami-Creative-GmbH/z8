@@ -20,12 +20,12 @@ import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
-import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type {
 	JarbschgSectorExceptionKind,
 	OpenYouthSectorException,
 } from "@/lib/statutory/youth/sector-exception-review";
 import { cn } from "@/lib/utils";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	invalidateStatutoryReviewViews,
@@ -260,7 +260,7 @@ function YouthSectorExceptionItem({
 						validators={{
 							onSubmit: ({ value }) =>
 								value.trim()
-									? undefined
+									? statutoryFreeTextTooLong(t, value)
 									: t(
 											"settings.contracts.reviews.youth.reasonRequired",
 											"Explain which sector exception applies.",
@@ -279,7 +279,6 @@ function YouthSectorExceptionItem({
 									id={`youth-reason-${finding.findingId}`}
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 									aria-invalid={field.state.meta.errors.length > 0}
 								/>
 								{field.state.meta.errors.length > 0 ? (
@@ -288,7 +287,10 @@ function YouthSectorExceptionItem({
 							</div>
 						)}
 					</form.Field>
-					<form.Field name="legalNote">
+					<form.Field
+						name="legalNote"
+						validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+					>
 						{(field) => (
 							<div className="space-y-1.5 sm:col-span-2">
 								<Label htmlFor={`youth-legal-${finding.findingId}`}>
@@ -301,8 +303,11 @@ function YouthSectorExceptionItem({
 									id={`youth-legal-${finding.findingId}`}
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
+									aria-invalid={field.state.meta.errors.length > 0}
 								/>
+								{field.state.meta.errors.length > 0 ? (
+									<p className="text-destructive text-xs">{field.state.meta.errors.join(" ")}</p>
+								) : null}
 							</div>
 						)}
 					</form.Field>

@@ -27,13 +27,13 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
-import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { MinijobExceedanceRefusal } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
 import type { MinijobExceedanceReview } from "@/lib/statutory/minijob/minijob-reviews";
 import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
 import { formatEuroCents, formatMinijobMonth, minijobExceedanceLabel } from "./minijob-format";
 import { MINIJOB_REVIEWS_QUERY_KEY, minijobMonitorQueryPrefix } from "./minijob-query-keys";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -140,7 +140,7 @@ function AcknowledgeForm({
 				name="reason"
 				validators={{
 					onChange: ({ value }) => reasonRequired(value),
-					onSubmit: ({ value }) => reasonRequired(value),
+					onSubmit: ({ value }) => reasonRequired(value) ?? statutoryFreeTextTooLong(t, value),
 				}}
 			>
 				{(field) => (
@@ -151,7 +151,6 @@ function AcknowledgeForm({
 						<TFormControl hasError={fieldHasError(field)}>
 							<Textarea
 								name={field.name}
-								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								rows={2}
 								value={field.state.value}
 								onBlur={field.handleBlur}
@@ -166,21 +165,24 @@ function AcknowledgeForm({
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem>
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.minijob.review.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
-								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
+						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
 					</TFormItem>
 				)}
 			</form.Field>

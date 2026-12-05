@@ -19,10 +19,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { MinorContractorReview } from "@/lib/statutory/youth/minor-contractor-review";
 import { cn } from "@/lib/utils";
 import { minorContractorReviewRefusals } from "./minor-contractor-review-refusals";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	invalidateStatutoryReviewViews,
@@ -352,7 +352,7 @@ function MinorContractorAssessment({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
+							? statutoryFreeTextTooLong(t, value)
 							: t(
 									"settings.contracts.reviews.minorContractors.reasonRequired",
 									"Explain why the work does or does not fall under youth protection.",
@@ -371,7 +371,6 @@ function MinorContractorAssessment({
 							id={`minor-contractor-reason-${review.findingId}`}
 							value={field.state.value}
 							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 							aria-invalid={field.state.meta.errors.length > 0}
 						/>
 						{field.state.meta.errors.length > 0 ? (
@@ -380,7 +379,10 @@ function MinorContractorAssessment({
 					</div>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<div className="space-y-1.5 sm:col-span-2">
 						<Label htmlFor={`minor-contractor-legal-${review.findingId}`}>
@@ -393,8 +395,11 @@ function MinorContractorAssessment({
 							id={`minor-contractor-legal-${review.findingId}`}
 							value={field.state.value}
 							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
+							aria-invalid={field.state.meta.errors.length > 0}
 						/>
+						{field.state.meta.errors.length > 0 ? (
+							<p className="text-destructive text-xs">{field.state.meta.errors.join(" ")}</p>
+						) : null}
 					</div>
 				)}
 			</form.Field>

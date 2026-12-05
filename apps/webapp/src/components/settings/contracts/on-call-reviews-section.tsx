@@ -32,7 +32,6 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
-import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { OnCallAgreementRefusal } from "@/lib/statutory/on-call/acknowledge";
 import {
 	isOnCallAgreementFindingKind,
@@ -42,6 +41,7 @@ import {
 import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -193,7 +193,8 @@ function EmployeeAgreementForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
+					onSubmit: ({ value }) =>
+						value.trim() ? statutoryFreeTextTooLong(t, value) : agreement.reasonRequired,
 				}}
 			>
 				{(field) => (
@@ -201,7 +202,6 @@ function EmployeeAgreementForm({
 						field={field}
 						name={field.name}
 						rows={2}
-						maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 						required
 						label={agreement.label}
 					/>

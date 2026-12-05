@@ -6,6 +6,7 @@ import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
 import { createTestTolgee } from "@/test/render-with-translations";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 // #2123: adult ArbZG § 11 annual free-Sunday findings in Reviews & Conflicts.
 
@@ -204,6 +205,22 @@ describe("SundayRestReviewsSection (#2123)", () => {
 			}),
 		);
 		expect(mocks.toastSuccess).toHaveBeenCalledWith("Review documented");
+	});
+
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.acknowledgeSundayRestFindingAction.mockResolvedValue({
+			success: true,
+			data: { id: "a1", acknowledgedAt: new Date() },
+		});
+		show();
+
+		fireEvent.click(await screen.findByRole("button", { name: "Document review…" }));
+		await expectStatutoryFreeTextLimits({
+			reason: screen.getByLabelText("What you reviewed and why"),
+			legalNote: screen.getByLabelText("Legal note (optional)"),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Document review" })),
+			action: mocks.acknowledgeSundayRestFindingAction,
+		});
 	});
 
 	it("explains a refusal when what the finding rests on changed", async () => {
