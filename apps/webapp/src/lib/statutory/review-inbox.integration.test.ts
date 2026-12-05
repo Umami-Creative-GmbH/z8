@@ -167,10 +167,10 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			shiftId: seed.onCallShiftId,
-			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
-			reason: "The employee agreed by phone",
 			now,
+			target: { shiftId: seed.onCallShiftId },
+			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
+			evidence: { reason: "The employee agreed by phone" },
 		});
 
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
