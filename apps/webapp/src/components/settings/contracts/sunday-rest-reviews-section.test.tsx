@@ -211,7 +211,7 @@ describe("SundayRestReviewsSection (#2123)", () => {
 			success: false,
 			error: "changed",
 			code: "VALIDATION_ERROR",
-			refusal: "sunday_rest_finding_changed",
+			refusal: "statutory_finding_changed",
 		});
 		show();
 

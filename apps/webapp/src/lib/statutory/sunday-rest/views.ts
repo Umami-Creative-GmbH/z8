@@ -14,6 +14,7 @@ import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { employeeDisplayNames } from "../employee-display-names";
 import type { StatutoryEvidenceDates, StatutoryQuantity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import type { LocalDays } from "./days";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
@@ -64,6 +65,39 @@ export async function judgeSundayRestReviewFindings(
 	const request = await sundayRestReviewRequest(db, input);
 	return request ? judgeSundayRestFindings(db, request) : [];
 }
+
+/** One Sunday rest finding, as the admin was shown it. */
+export interface SundayRestReviewTarget {
+	readonly employeeId: string;
+	readonly findingKind: string;
+	readonly subjectKey: string;
+}
+
+/**
+ * Judges one employee's Sunday rest findings again as the review list does (the horizon, the
+ * published roster, through 31 March the previous year) and picks the one named; null when there
+ * is nothing to review.
+ */
+export const sundayRestReviewProjection: StatutoryReviewProjection<
+	SundayRestReviewTarget,
+	JudgedSundayRestFinding
+> = {
+	reviewDomain: "sunday_holiday_rest",
+	async rejudge(ctx, target) {
+		const judged = await judgeSundayRestReviewFindings(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			now: ctx.now,
+			employeeIds: [target.employeeId],
+		});
+		return (
+			judged.find(
+				({ finding }) =>
+					finding.kind === target.findingKind && finding.subjectKey === target.subjectKey,
+			) ?? null
+		);
+	},
+};
 
 async function sundayRestReviewRequest(
 	db: SundayRestReader,
