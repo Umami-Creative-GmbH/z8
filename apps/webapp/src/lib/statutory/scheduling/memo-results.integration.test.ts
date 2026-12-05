@@ -180,12 +180,14 @@ describe("memoized statutory runs find what unmemoized runs find (PostgreSQL)", 
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId: org.id,
 			actorUserId: owner.userId,
-			employeeId: student.employeeId,
-			findingKind: "working_student_lecture_week",
-			weekStart: MONDAY,
-			expectedInputFingerprint: lectureWeek?.inputFingerprint ?? "",
-			reason: "Exam period ends this week",
 			now,
+			target: {
+				employeeId: student.employeeId,
+				findingKind: "working_student_lecture_week",
+				weekStart: MONDAY,
+			},
+			expectedFingerprint: lectureWeek?.inputFingerprint ?? "",
+			evidence: { reason: "Exam period ends this week" },
 		});
 
 		return { org, now, request, drafts, openShiftId };
