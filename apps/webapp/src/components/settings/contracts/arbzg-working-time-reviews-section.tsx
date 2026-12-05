@@ -165,7 +165,7 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
@@ -190,7 +190,7 @@ function AcknowledgeForm({
 									onChange={(event) => field.handleChange(event.target.value)}
 								/>
 							</TFormControl>
-							<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+							<TFormMessage field={field} />
 						</TFormItem>
 					)}
 				</form.Field>

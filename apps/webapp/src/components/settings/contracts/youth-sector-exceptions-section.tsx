@@ -270,7 +270,7 @@ function YouthSectorExceptionItem({
 					>
 						{(field) => (
 							<TFormItem className="gap-1.5 sm:col-span-2">
-								<TFormLabel>
+								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.reason",
 										"Why does a sector exception apply?",
@@ -282,7 +282,7 @@ function YouthSectorExceptionItem({
 										onChange={(event) => field.handleChange(event.target.value)}
 									/>
 								</TFormControl>
-								<TFormMessage className="text-xs">{field.state.meta.errors.join(" ")}</TFormMessage>
+								<TFormMessage className="text-xs" field={field} />
 							</TFormItem>
 						)}
 					</form.Field>
@@ -292,7 +292,7 @@ function YouthSectorExceptionItem({
 					>
 						{(field) => (
 							<TFormItem className="gap-1.5 sm:col-span-2">
-								<TFormLabel>
+								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.legalNote",
 										"Legal basis (optional), e.g. § 14 Abs. 2 Nr. 1 JArbSchG",
@@ -304,7 +304,7 @@ function YouthSectorExceptionItem({
 										onChange={(event) => field.handleChange(event.target.value)}
 									/>
 								</TFormControl>
-								<TFormMessage className="text-xs">{field.state.meta.errors.join(" ")}</TFormMessage>
+								<TFormMessage className="text-xs" field={field} />
 							</TFormItem>
 						)}
 					</form.Field>

@@ -362,7 +362,7 @@ function MinorContractorAssessment({
 			>
 				{(field) => (
 					<TFormItem className="gap-1.5 sm:col-span-2">
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t(
 								"settings.contracts.reviews.minorContractors.reason",
 								"Your assessment of the engagement",
@@ -374,7 +374,7 @@ function MinorContractorAssessment({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage className="text-xs">{field.state.meta.errors.join(" ")}</TFormMessage>
+						<TFormMessage className="text-xs" field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
@@ -384,7 +384,7 @@ function MinorContractorAssessment({
 			>
 				{(field) => (
 					<TFormItem className="gap-1.5 sm:col-span-2">
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.reviews.minorContractors.legalNote", "Legal note (optional)")}
 						</TFormLabel>
 						<TFormControl hasError={fieldHasError(field)}>
@@ -393,7 +393,7 @@ function MinorContractorAssessment({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage className="text-xs">{field.state.meta.errors.join(" ")}</TFormMessage>
+						<TFormMessage className="text-xs" field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
