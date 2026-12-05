@@ -7,7 +7,11 @@
  * fingerprint alone cannot see it. Each total documented is its own revision: documenting a risen
  * total under an unchanged fingerprint records a new acknowledgement, a retry of the same one none.
  */
-import type { FreeTextEvidence, PreparedDocumentation } from "../documenting/define-documentation";
+import {
+	documentFreeText,
+	type FreeTextEvidence,
+	type PreparedDocumentation,
+} from "../documenting/define-documentation";
 import { findingChanged } from "../documenting/refusals";
 import { type MinijobMonth, minijobTotalCoveredBy } from "./minijob-months";
 
@@ -31,14 +35,12 @@ export function documentShownTotal(
 ): PreparedDocumentation {
 	if (!minijobTotalCoveredBy(month, evidence.shownTotalCents)) throw findingChanged("month");
 	return {
-		reason: evidence.reason,
-		legalNote: evidence.legalNote ?? null,
-		metadata: {
+		...documentFreeText(evidence, {
 			// What the acknowledgement documents: a later rise beyond it makes it stale.
 			documentedTotalCents: evidence.shownTotalCents,
 			amountsCents: details.amountsCents,
 			...details.metadata,
-		},
+		}),
 		revision: `total:${evidence.shownTotalCents}`,
 	};
 }

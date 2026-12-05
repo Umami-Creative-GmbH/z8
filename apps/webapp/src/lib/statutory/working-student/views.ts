@@ -7,12 +7,16 @@ import { and, eq, inArray } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
-import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { checkComplianceWeekStart } from "../compliance-week-request";
-import { defineDocumentation, type FreeTextEvidence } from "../documenting/define-documentation";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
 import { findingNotFound, type StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { listEmployeeStatutoryOffsets, listEmployeeStudyPeriods } from "../employee-context";
 import { loadEmployeeInOrganization } from "../employee-scope";
@@ -340,7 +344,7 @@ export const workingStudentReviewProjection: StatutoryReviewProjection<
 > = {
 	reviewDomain: "working_student",
 	async rejudge(ctx, target) {
-		const monday = parsePlainDate(target.weekStart);
+		const monday = checkComplianceWeekStart(target.weekStart);
 		const [evaluation] = await evaluateWorkingStudents(ctx.db, {
 			organizationId: ctx.organizationId,
 			timezone: await ctx.timezone(),
@@ -370,9 +374,6 @@ export const acknowledgeWorkingStudentFinding = defineDocumentation({
 		checkComplianceWeekStart(target.weekStart);
 	},
 	fields: { findingNotFound: "weekStart", findingChanged: "expectedInputFingerprint" },
-	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) => ({
-		reason: evidence.reason,
-		legalNote: evidence.legalNote ?? null,
-		metadata: { severity: finding.severity, summary: finding.summary },
-	}),
+	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
+		documentFreeText(evidence, { severity: finding.severity, summary: finding.summary }),
 });

@@ -28,7 +28,7 @@
  *
  * The caller authorizes (`organizationAction` with `requires: "orgAdmin"`).
  */
-import type { Instant } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, type Instant } from "@/lib/datetime/temporal-core";
 import type { StatutoryAcknowledgementKind } from "../acknowledgement-kinds";
 import {
 	insertStatutoryAcknowledgement,
@@ -67,7 +67,7 @@ export interface PreparedDocumentation {
 	/** Distinguishes documenting other figures under the same fingerprint (a shown total). */
 	readonly revision?: string;
 	/** Default: when the row is inserted. */
-	readonly acknowledgedAt?: Date;
+	readonly acknowledgedAt?: Instant;
 }
 
 export interface DocumentationRequest<Target, Evidence> {
@@ -209,7 +209,7 @@ export function defineDocumentation(
 				legalNote: prepared.legalNote ?? null,
 				metadata: prepared.metadata,
 				revision: prepared.revision,
-				acknowledgedAt: prepared.acknowledgedAt,
+				acknowledgedAt: prepared.acknowledgedAt && dateFromInstant(prepared.acknowledgedAt),
 			});
 			await policy.afterRecord?.(ctx, record, created);
 			return record;
@@ -259,11 +259,18 @@ function checkFreeTextEvidence(evidence: unknown): void {
 	}
 }
 
+/** Free-text evidence as recorded, with the admin-only `metadata` worth keeping beside it. */
+export function documentFreeText(
+	{ reason, legalNote }: FreeTextEvidence,
+	metadata?: Record<string, unknown>,
+): PreparedDocumentation {
+	return { reason, legalNote: legalNote ?? null, metadata };
+}
+
 function freeTextPreparation(
 	_ctx: unknown,
 	_evaluation: unknown,
 	evidence: unknown,
 ): PreparedDocumentation {
-	const { reason, legalNote } = evidence as FreeTextEvidence;
-	return { reason, legalNote: legalNote ?? null };
+	return documentFreeText(evidence as FreeTextEvidence);
 }

@@ -31,7 +31,7 @@ import { acknowledgeWorkingStudentFinding } from "../working-student/views";
 import { acknowledgeMinorContractorReview } from "../youth/minor-contractor-review";
 import { acknowledgeYouthSectorException } from "../youth/sector-exception-review";
 import { defineDocumentation, type FreeTextEvidence } from "./define-documentation";
-import { refuseDocumentation } from "./refusals";
+import { type DocumentationRefusalCode, refuseDocumentation } from "./refusals";
 import {
 	type DocumentationWritePolicy,
 	type DocumentationWriter,
@@ -222,11 +222,16 @@ describe("documenting a finding (PostgreSQL)", () => {
 	});
 
 	describe("a finding that is not acknowledgeable", () => {
+		// Monitor codes the engine never refuses with itself, so each refusal names its step.
+		const refusalWhen = {
+			before_fingerprint: "minijob_exceedance_not_acknowledgeable",
+			after_fingerprint: "maternity_sunday_holiday_substitute_day",
+		} as const satisfies Record<string, DocumentationRefusalCode>;
 		const notAcknowledgeable = (
 			appliesOnWrite: "before_fingerprint" | "after_fingerprint",
 		): Acknowledgeability => ({
 			status: "not_acknowledgeable",
-			refusal: `fake_${appliesOnWrite}`,
+			refusal: refusalWhen[appliesOnWrite],
 			message: "Cannot be acknowledged",
 			field: "month",
 			appliesOnWrite,
@@ -241,7 +246,7 @@ describe("documenting a finding (PostgreSQL)", () => {
 			for (const appliesOnWrite of ["before_fingerprint", "after_fingerprint"] as const) {
 				await expect(
 					documentWith(notAcknowledgeable(appliesOnWrite))(db, request()),
-				).rejects.toMatchObject({ refusal: `fake_${appliesOnWrite}`, field: "month" });
+				).rejects.toMatchObject({ refusal: refusalWhen[appliesOnWrite], field: "month" });
 			}
 			expect(await recorded()).toEqual([]);
 		});
@@ -252,7 +257,7 @@ describe("documenting a finding (PostgreSQL)", () => {
 					db,
 					request({ expectedFingerprint: "v1:x" }),
 				),
-			).rejects.toMatchObject({ refusal: "fake_before_fingerprint" });
+			).rejects.toMatchObject({ refusal: refusalWhen.before_fingerprint });
 			await expect(
 				documentWith(notAcknowledgeable("after_fingerprint"))(
 					db,
@@ -269,12 +274,13 @@ describe("documenting a finding (PostgreSQL)", () => {
 		const invalid = () => {
 			throw refuseDocumentation("statutory_invalid_subject", "Choose a Monday", "weekStart");
 		};
+		// Codes the engine never refuses with itself, one per step, so each refusal names its step.
 		const prepareRefuses = () => {
-			throw refuseDocumentation("fake_prepare", "The shown total moved");
+			throw refuseDocumentation("maternity_evening_ended", "The shown total moved");
 		};
 		const after: Acknowledgeability = {
 			status: "not_acknowledgeable",
-			refusal: "fake_after",
+			refusal: "maternity_sunday_holiday_substitute_day",
 			message: "No substitute day",
 			appliesOnWrite: "after_fingerprint",
 		};
@@ -310,7 +316,7 @@ describe("documenting a finding (PostgreSQL)", () => {
 					.projection,
 				prepare: prepareRefuses,
 			})(db, request()),
-		).rejects.toMatchObject({ refusal: "fake_after" });
+		).rejects.toMatchObject({ refusal: "maternity_sunday_holiday_substitute_day" });
 		// A changed fingerprint, before `prepare`.
 		await expect(
 			defineDocumentation({
@@ -326,7 +332,7 @@ describe("documenting a finding (PostgreSQL)", () => {
 				projection: anything,
 				prepare: prepareRefuses,
 			})(db, request()),
-		).rejects.toMatchObject({ refusal: "fake_prepare" });
+		).rejects.toMatchObject({ refusal: "maternity_evening_ended" });
 		expect(calls).toHaveLength(2);
 		expect(await recorded()).toEqual([]);
 	});

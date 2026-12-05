@@ -140,7 +140,8 @@ function AcknowledgeForm({
 				name="reason"
 				validators={{
 					onChange: ({ value }) => reasonRequired(value),
-					onSubmit: ({ value }) => reasonRequired(value) ?? statutoryFreeTextTooLong(t, value),
+					// Submitting runs onChange too, which asks for the reason: asking again would show it twice.
+					onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value),
 				}}
 			>
 				{(field) => (
@@ -161,7 +162,7 @@ function AcknowledgeForm({
 								)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
@@ -182,7 +183,7 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>

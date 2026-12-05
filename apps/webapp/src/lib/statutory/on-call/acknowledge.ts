@@ -14,20 +14,21 @@
  * agreement: a draft announces no call yet. Neither publishing nor clocking is ever blocked by these
  * findings.
  */
-import { defineDocumentation, type FreeTextEvidence } from "../documenting/define-documentation";
-import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
+import type { DocumentationRefusalCode } from "../documenting/refusals";
 import type { StatutoryReviewProjection } from "../review-projection";
 import { type OnCallAgreementFindingKind, shiftSubjectKey } from "./finding-subject";
 import { evaluateOnCallFindings, type OnCallFinding } from "./monitor";
 import { type LockedOnCallCall, onCallWritePolicy } from "./write-policy";
 
-export type OnCallAgreementRefusal =
-	| Extract<
-			StatutoryDocumentationRefusal,
-			"statutory_finding_not_found" | "statutory_finding_changed"
-	  >
-	/** The shift is a draft: it announces no call to agree to. */
-	| "on_call_shift_not_published";
+export type OnCallAgreementRefusal = Extract<
+	DocumentationRefusalCode,
+	"statutory_finding_not_found" | "statutory_finding_changed" | "on_call_shift_not_published"
+>;
 
 /** Judges one kind of per-shift finding again, on the locked call's day. */
 function onCallAgreementProjection(
@@ -55,13 +56,6 @@ function onCallAgreementProjection(
 /** The fields today's agreement form knows the shared refusals by. */
 const agreementFields = { findingNotFound: "shiftId", findingChanged: "expectedFingerprint" };
 
-function agreementOf(
-	{ reason, legalNote }: FreeTextEvidence,
-	metadata: Readonly<Record<string, string | number | boolean | null>>,
-) {
-	return { reason, legalNote: legalNote ?? null, metadata };
-}
-
 /** The employee agreed to work a call announced with less than four full days' notice. */
 export const acknowledgeOnCallShortNotice = defineDocumentation({
 	acknowledgementKind: "on_call_short_notice_agreement",
@@ -69,7 +63,7 @@ export const acknowledgeOnCallShortNotice = defineDocumentation({
 	write: onCallWritePolicy,
 	fields: agreementFields,
 	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
-		agreementOf(evidence, {
+		documentFreeText(evidence, {
 			shiftDate: finding.periodStart,
 			fullNoticeDays: finding.summary.used?.value ?? null,
 			requiredFullDays: finding.summary.limit?.value ?? null,
@@ -83,7 +77,7 @@ export const acknowledgeOnCallOutsideFrame = defineDocumentation({
 	write: onCallWritePolicy,
 	fields: agreementFields,
 	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
-		agreementOf(evidence, {
+		documentFreeText(evidence, {
 			shiftDate: finding.periodStart,
 			minutesOutsideFrame: finding.summary.used?.value ?? null,
 		}),

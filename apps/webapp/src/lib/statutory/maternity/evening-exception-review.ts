@@ -15,7 +15,7 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { listStatutoryAcknowledgements } from "../acknowledgements";
 import { defineDocumentation } from "../documenting/define-documentation";
-import { refuseDocumentation, type StatutoryDocumentationRefusal } from "../documenting/refusals";
+import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
 import type { StatutoryFinding } from "../finding";
 import type { StatutoryReviewProjection } from "../review-projection";
@@ -44,17 +44,14 @@ import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-export type MaternityEveningExceptionRefusal =
-	| Extract<
-			StatutoryDocumentationRefusal,
-			"statutory_finding_not_found" | "statutory_finding_changed"
-	  >
-	/** One of the conditions of § 28 is not confirmed. */
+export type MaternityEveningExceptionRefusal = Extract<
+	DocumentationRefusalCode,
+	| "statutory_finding_not_found"
+	| "statutory_finding_changed"
 	| "maternity_evening_conditions"
-	/** Not a day, after today, or after the day of the work. */
 	| "maternity_evening_application_date"
-	/** A refusal or provisional prohibition in force during the work decided on that application. */
-	| "maternity_evening_ended";
+	| "maternity_evening_ended"
+>;
 
 /** What the admin confirms (§ 28 Abs. 1 MuSchG). */
 export interface EveningExceptionConditions {
@@ -237,12 +234,10 @@ export const acknowledgeEveningException = defineDocumentation({
 			applicationReceivedOn,
 			workDay: finding.periodStart,
 		};
-		const acknowledgedAt = dateFromInstant(ctx.now);
 		// As coverage is judged: what would cover nothing is refused, and nothing else is.
 		const endings = facts?.endings ?? [];
-		if (
-			endings.some((ending) => isEndedBy(ending, { acknowledgedAt, metadata }, finding, timezone))
-		) {
+		const asRecorded = { acknowledgedAt: dateFromInstant(ctx.now), metadata };
+		if (endings.some((ending) => isEndedBy(ending, asRecorded, finding, timezone))) {
 			refuse("maternity_evening_ended", "The authority's decision on this application ends it");
 		}
 		return {
@@ -250,7 +245,7 @@ export const acknowledgeEveningException = defineDocumentation({
 			metadata,
 			// Another application, or one acknowledged after an ending, is another acknowledgement.
 			revision: JSON.stringify([applicationReceivedOn, endings.map((ending) => ending.id).sort()]),
-			acknowledgedAt,
+			acknowledgedAt: ctx.now,
 		};
 	},
 });

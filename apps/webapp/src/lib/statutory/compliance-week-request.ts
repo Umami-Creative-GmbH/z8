@@ -1,7 +1,7 @@
 /**
  * The request check of documenting a compliance-week finding (ArbZG working-time average, working
  * student): the week a request names must be a Monday. Pure, so the documenting command refuses a
- * malformed week before anything is read.
+ * malformed week before anything is read; the review projection re-judges the Monday it returns.
  */
 import { type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { invalidSubject } from "./documenting/refusals";

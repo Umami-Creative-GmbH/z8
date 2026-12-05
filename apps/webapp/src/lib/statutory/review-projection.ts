@@ -7,6 +7,7 @@
  */
 import type { Instant } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
+import type { DocumentationRefusalCode } from "./documenting/refusals";
 import type { StatutoryFinding } from "./finding";
 import type { StatutoryReviewDomain } from "./review-domains";
 
@@ -31,7 +32,7 @@ export type Acknowledgeability =
 	| { readonly status: "acknowledgeable" }
 	| {
 			readonly status: "not_acknowledgeable";
-			readonly refusal: string;
+			readonly refusal: DocumentationRefusalCode;
 			readonly message: string;
 			readonly field?: string;
 			readonly appliesOnWrite: "before_fingerprint" | "after_fingerprint";
