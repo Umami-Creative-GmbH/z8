@@ -9,6 +9,7 @@ import {
 	statutoryReasonSchema,
 } from "@/lib/statutory/documenting/free-text-schema";
 import { acknowledgeMinijobExceedance } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
+import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
 import { loadMinijobExceedanceReviews } from "@/lib/statutory/minijob/minijob-reviews";
 
 // Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989). Org admins
@@ -36,7 +37,7 @@ export const acknowledgeMinijobExceedanceAction = organizationAction(
 		requires: "orgAdmin",
 		schema: z.strictObject({
 			employeeId: z.uuid(),
-			month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
+			month: z.string().regex(MONTH_KEY_PATTERN),
 			reason: statutoryReasonSchema,
 			legalNote: statutoryLegalNoteSchema.nullable(),
 			/** The month's fingerprint as listed: a precondition, never what is recorded. */

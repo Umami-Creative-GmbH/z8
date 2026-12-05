@@ -40,7 +40,11 @@ import {
 import { attachAcknowledgementStates } from "../acknowledgements";
 import type { ArbzgAveragingDeviation } from "../arbzg-deviation";
 import { checkComplianceWeekStart } from "../compliance-week-request";
-import { defineDocumentation, type FreeTextEvidence } from "../documenting/define-documentation";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
 import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
 import { loadCurrentRosterIds } from "../employee-scope";
@@ -641,7 +645,7 @@ export const arbzgWorkingTimeReviewProjection: StatutoryReviewProjection<
 > = {
 	reviewDomain: "arbzg_working_time",
 	async rejudge(ctx, target) {
-		const monday = parsePlainDate(target.weekStart);
+		const monday = checkComplianceWeekStart(target.weekStart);
 		const [evaluation] = await evaluateArbzgWorkingTime(ctx.db, {
 			organizationId: ctx.organizationId,
 			employeeIds: [target.employeeId],
@@ -661,9 +665,10 @@ export const acknowledgeArbzgWorkingTimeFinding = defineDocumentation({
 	projection: arbzgWorkingTimeReviewProjection,
 	checkRequest: (target) => checkComplianceWeekStart(target.weekStart),
 	fields: { findingNotFound: "weekStart", findingChanged: "expectedInputFingerprint" },
-	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) => ({
-		reason: evidence.reason,
-		legalNote: evidence.legalNote ?? null,
-		metadata: { severity: finding.severity, summary: finding.summary, rule: finding.average.rule },
-	}),
+	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
+		documentFreeText(evidence, {
+			severity: finding.severity,
+			summary: finding.summary,
+			rule: finding.average.rule,
+		}),
 });

@@ -18,7 +18,7 @@ import {
 	type StatutoryAcknowledgementRecord,
 } from "../acknowledgements";
 import { defineDocumentation } from "../documenting/define-documentation";
-import { refuseDocumentation, type StatutoryDocumentationRefusal } from "../documenting/refusals";
+import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
 import type { StatutoryFinding } from "../finding";
 import type { StatutoryReviewProjection } from "../review-projection";
@@ -45,15 +45,13 @@ import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-export type MaternitySundayHolidayExceptionRefusal =
-	| Extract<
-			StatutoryDocumentationRefusal,
-			"statutory_finding_not_found" | "statutory_finding_changed"
-	  >
-	/** One of the conditions of § 6 Abs. 1 is not confirmed, or the ground is none of § 10 ArbZG. */
+export type MaternitySundayHolidayExceptionRefusal = Extract<
+	DocumentationRefusalCode,
+	| "statutory_finding_not_found"
+	| "statutory_finding_changed"
 	| "maternity_sunday_holiday_conditions"
-	/** The week of the work has no work-free substitute day. */
-	| "maternity_sunday_holiday_substitute_day";
+	| "maternity_sunday_holiday_substitute_day"
+>;
 
 /** What the admin confirms (§ 6 Abs. 1 Satz 2 MuSchG). */
 export interface SundayHolidayExceptionConditions {
@@ -236,7 +234,7 @@ export const acknowledgeSundayHolidayException = defineDocumentation({
 			},
 			// Another ground is another acknowledgement.
 			revision: arbzgGround,
-			acknowledgedAt: dateFromInstant(ctx.now),
+			acknowledgedAt: ctx.now,
 		};
 	},
 });

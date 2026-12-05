@@ -9,7 +9,11 @@
  * replacement day is the employer's technical or organizational one (§ 11 Abs. 4 ArbZG) and
  * documents that finding alone, with the free days and rest it saw.
  */
-import { defineDocumentation, type FreeTextEvidence } from "../documenting/define-documentation";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
 import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import {
 	type JudgedSundayRestFinding,
@@ -49,9 +53,6 @@ export const acknowledgeSundayRestFinding = defineDocumentation({
 	projection: sundayRestReviewProjection,
 	// The fields these refusals named before the documenting command.
 	fields: { findingNotFound: "subjectKey", findingChanged: "expectedFingerprint" },
-	prepare: (_ctx, judged, { reason, legalNote }: FreeTextEvidence) => ({
-		reason,
-		legalNote: legalNote ?? null,
-		metadata: documentedMetadata(judged),
-	}),
+	prepare: (_ctx, judged, evidence: FreeTextEvidence) =>
+		documentFreeText(evidence, documentedMetadata(judged)),
 });

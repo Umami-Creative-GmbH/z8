@@ -2,7 +2,8 @@
  * The refusals every documenting command shares (#2204): one code, and one message, per situation
  * in every monitor. The client maps the code to its translated text; an unknown code falls back to
  * the generic one. Monitor-specific refusals (a Minijob month that is not acknowledgeable, a draft
- * on-call shift, the maternity conditions) keep their own codes and go through `refuseDocumentation`.
+ * on-call shift, the maternity conditions) keep their own codes, listed in
+ * `DocumentationRefusalCode`, and go through `refuseDocumentation`.
  */
 import { ValidationError } from "@/lib/effect/errors";
 import type { StatutoryAcknowledgementRefusal } from "../acknowledgements";
@@ -20,9 +21,36 @@ export type StatutoryDocumentationRefusal =
 	 */
 	| StatutoryAcknowledgementRefusal;
 
+/**
+ * Every code a documenting command refuses with: the shared ones and the few a monitor keeps for
+ * itself. A monitor's refusal type picks its codes from here, so the client maps them all.
+ */
+export type DocumentationRefusalCode =
+	| StatutoryDocumentationRefusal
+	/** Minijob: above twice the cap, or the third exceedance within 12 months. */
+	| "minijob_exceedance_not_acknowledgeable"
+	/** On-call: the shift is a draft, so it announces no call to agree to. */
+	| "on_call_shift_not_published"
+	/** Maternity evening exception: one of the conditions of § 28 is not confirmed. */
+	| "maternity_evening_conditions"
+	/** Maternity evening exception: not a day, after today, or after the day of the work. */
+	| "maternity_evening_application_date"
+	/**
+	 * Maternity evening exception: a refusal or provisional prohibition in force during the work
+	 * decided on that application.
+	 */
+	| "maternity_evening_ended"
+	/**
+	 * Maternity Sunday and holiday exception: one of the conditions of § 6 Abs. 1 is not confirmed,
+	 * or the ground is none of § 10 ArbZG.
+	 */
+	| "maternity_sunday_holiday_conditions"
+	/** Maternity Sunday and holiday exception: the week of the work has no work-free substitute day. */
+	| "maternity_sunday_holiday_substitute_day";
+
 /** A refusal of documenting a finding: a `ValidationError` carrying `refusal` and `field`. */
 export function refuseDocumentation(
-	refusal: StatutoryDocumentationRefusal | (string & {}),
+	refusal: DocumentationRefusalCode,
 	message: string,
 	field?: string,
 ): ValidationError {

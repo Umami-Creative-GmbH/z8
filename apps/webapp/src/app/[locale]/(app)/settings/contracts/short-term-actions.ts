@@ -18,6 +18,7 @@ import {
 	voidEmployeeStatutoryOffset,
 } from "@/lib/statutory/employee-context";
 import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
+import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
 import {
 	acknowledgeShortTermBerufsmaessigkeit,
@@ -33,7 +34,7 @@ import { scopeReachesEmployee } from "../employees/managed-employee";
 
 const uuidSchema = z.uuid("Invalid identifier");
 const yearSchema = z.number().int().min(2000).max(2100);
-const monthSchema = z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Expected YYYY-MM month");
+const monthSchema = z.string().regex(MONTH_KEY_PATTERN, "Expected YYYY-MM month");
 
 export const getShortTermMonitorAction = organizationAction(
 	{
