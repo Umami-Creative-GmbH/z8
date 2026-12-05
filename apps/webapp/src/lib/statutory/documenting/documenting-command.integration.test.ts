@@ -1,0 +1,511 @@
+/**
+ * #2212: the documenting command (real PostgreSQL). A fake review projection, bound through
+ * `defineDocumentation`, proves the rules every monitor shares: what is recorded, the order of the
+ * checks, the refusals, and the write policy around them. Per-monitor suites test only what is their
+ * own.
+ */
+import { eq } from "drizzle-orm";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { employee } from "@/db/schema";
+import { parseInstant } from "@/lib/datetime/temporal-core";
+import { integrationAdminPool } from "@/test/integration-database";
+import {
+	type FixtureEmployee,
+	type FixtureOrganization,
+	statutoryFixture,
+} from "@/test/statutory-fixtures";
+import { listStatutoryAcknowledgements } from "../acknowledgements";
+import type { StatutoryFinding } from "../finding";
+import type { Acknowledgeability, StatutoryReviewProjection } from "../review-projection";
+import { defineDocumentation, type FreeTextEvidence } from "./define-documentation";
+import { refuseDocumentation } from "./refusals";
+import {
+	type DocumentationWritePolicy,
+	type DocumentationWriter,
+	ordinaryWritePolicy,
+} from "./write-policy";
+
+interface FakeTarget {
+	readonly employeeId: string;
+	/** What the request names; the projection decides the subject. */
+	readonly lookup: string;
+}
+
+interface FakeEvaluation {
+	readonly finding: StatutoryFinding;
+	readonly acknowledgeability?: Acknowledgeability;
+}
+
+describe("documenting a finding (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2212dc");
+	let org: FixtureOrganization;
+	let owner: FixtureEmployee;
+	let worker: FixtureEmployee;
+	const now = parseInstant("2027-03-02T11:00:00Z");
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		org = await fx.organization("a");
+		owner = await fx.employee(org, "owner", { role: "admin" });
+		worker = await fx.employee(org, "worker");
+	});
+	afterAll(fx.cleanup);
+
+	const findingOf = (overrides: Partial<StatutoryFinding> = {}): StatutoryFinding => ({
+		id: "fake-finding",
+		organizationId: org.id,
+		employeeId: worker.employeeId,
+		domain: "youth_protection",
+		kind: "fake_night_work",
+		severity: "warning",
+		subjectKey: "shift:server",
+		periodStart: "2027-03-01",
+		periodEnd: "2027-03-02",
+		legalReference: "§ 0 Test",
+		summary: {},
+		adminDetail: null,
+		inputFingerprint: "v1:server",
+		acknowledgementKind: "jarbschg_sector_exception",
+		...overrides,
+	});
+
+	/** A projection that judges whatever `judge` says, counting its calls. */
+	function fakeProjection(judge: (target: FakeTarget) => FakeEvaluation | null) {
+		const calls: FakeTarget[] = [];
+		const projection: StatutoryReviewProjection<FakeTarget, FakeEvaluation> = {
+			reviewDomain: "youth_apprentice",
+			rejudge: async (_ctx, target) => {
+				calls.push(target);
+				return judge(target);
+			},
+			acknowledgeable: (evaluation) =>
+				evaluation.acknowledgeability ?? { status: "acknowledgeable" },
+		};
+		return { projection, calls };
+	}
+
+	const recorded = () => listStatutoryAcknowledgements(db, { organizationId: org.id });
+
+	const request = (overrides: { expectedFingerprint?: string; reason?: string } = {}) => ({
+		organizationId: org.id,
+		actorUserId: owner.userId,
+		now,
+		target: { employeeId: worker.employeeId, lookup: "what-the-request-says" },
+		expectedFingerprint: overrides.expectedFingerprint ?? "v1:server",
+		evidence: { reason: overrides.reason ?? "Hospitality", legalNote: "§ 14 Abs. 2" },
+	});
+
+	it("records the subject and fingerprint the server judged, never the request's", async () => {
+		const { projection, calls } = fakeProjection(() => ({ finding: findingOf() }));
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection,
+		});
+
+		const record = await document(db, request());
+
+		expect(calls).toEqual([{ employeeId: worker.employeeId, lookup: "what-the-request-says" }]);
+		expect(record).toMatchObject({
+			employeeId: worker.employeeId,
+			kind: "jarbschg_sector_exception",
+			findingKind: "fake_night_work",
+			subjectKey: "shift:server",
+			inputFingerprint: "v1:server",
+			acknowledgedBy: owner.userId,
+			reason: "Hospitality",
+			legalNote: "§ 14 Abs. 2",
+		});
+		expect(await recorded()).toEqual([record]);
+	});
+
+	it("refuses a finding that is gone, has no acknowledgement subject or is of another kind as not found, writing nothing", async () => {
+		const judged: (FakeEvaluation | null)[] = [
+			null,
+			{ finding: findingOf({ acknowledgementKind: null }) },
+			{ finding: findingOf({ acknowledgementKind: "jarbschg_minor_contractor_review" }) },
+		];
+		for (const evaluation of judged) {
+			const { projection } = fakeProjection(() => evaluation);
+			const document = defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection,
+			});
+			await expect(document(db, request())).rejects.toMatchObject({
+				_tag: "ValidationError",
+				refusal: "statutory_finding_not_found",
+			});
+		}
+		expect(await recorded()).toEqual([]);
+	});
+
+	it("refuses an employee of another organization before anything is judged", async () => {
+		const other = await fx.organization("b");
+		const foreign = await fx.employee(other, "foreign");
+		const { projection, calls } = fakeProjection(() => ({
+			finding: findingOf({ organizationId: other.id, employeeId: foreign.employeeId }),
+		}));
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection,
+		});
+
+		await expect(
+			document(db, {
+				...request(),
+				target: { employeeId: foreign.employeeId, lookup: "x" },
+			}),
+		).rejects.toMatchObject({ _tag: "NotFoundError", entityType: "employee" });
+		expect(calls).toEqual([]);
+		expect(await recorded()).toEqual([]);
+		expect(await listStatutoryAcknowledgements(db, { organizationId: other.id })).toEqual([]);
+	});
+
+	it("refuses a fingerprint other than the one the admin was shown as changed, writing nothing", async () => {
+		const { projection } = fakeProjection(() => ({ finding: findingOf() }));
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection,
+		});
+
+		await expect(
+			document(db, request({ expectedFingerprint: "v1:what-was-shown" })),
+		).rejects.toMatchObject({ refusal: "statutory_finding_changed" });
+		expect(await recorded()).toEqual([]);
+	});
+
+	it("names the monitor's field on the shared refusals", async () => {
+		const gone = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => null).projection,
+			fields: { findingNotFound: "subjectKey", findingChanged: "expectedFingerprint" },
+		});
+		const changed = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+			fields: { findingNotFound: "subjectKey", findingChanged: "expectedFingerprint" },
+		});
+
+		await expect(gone(db, request())).rejects.toMatchObject({
+			refusal: "statutory_finding_not_found",
+			field: "subjectKey",
+		});
+		await expect(changed(db, request({ expectedFingerprint: "v1:x" }))).rejects.toMatchObject({
+			refusal: "statutory_finding_changed",
+			field: "expectedFingerprint",
+		});
+	});
+
+	describe("a finding that is not acknowledgeable", () => {
+		const notAcknowledgeable = (
+			appliesOnWrite: "before_fingerprint" | "after_fingerprint",
+		): Acknowledgeability => ({
+			status: "not_acknowledgeable",
+			refusal: `fake_${appliesOnWrite}`,
+			message: "Cannot be acknowledged",
+			field: "month",
+			appliesOnWrite,
+		});
+		const documentWith = (acknowledgeability: Acknowledgeability) =>
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf(), acknowledgeability })).projection,
+			});
+
+		it("is refused whatever fingerprint was shown, writing nothing", async () => {
+			for (const appliesOnWrite of ["before_fingerprint", "after_fingerprint"] as const) {
+				await expect(
+					documentWith(notAcknowledgeable(appliesOnWrite))(db, request()),
+				).rejects.toMatchObject({ refusal: `fake_${appliesOnWrite}`, field: "month" });
+			}
+			expect(await recorded()).toEqual([]);
+		});
+
+		it("wins over a changed fingerprint before it, and loses to it after it", async () => {
+			await expect(
+				documentWith(notAcknowledgeable("before_fingerprint"))(
+					db,
+					request({ expectedFingerprint: "v1:x" }),
+				),
+			).rejects.toMatchObject({ refusal: "fake_before_fingerprint" });
+			await expect(
+				documentWith(notAcknowledgeable("after_fingerprint"))(
+					db,
+					request({ expectedFingerprint: "v1:x" }),
+				),
+			).rejects.toMatchObject({ refusal: "statutory_finding_changed" });
+			expect(await recorded()).toEqual([]);
+		});
+	});
+
+	it("holds the order when several checks fail at once", async () => {
+		const other = await fx.organization("b");
+		const foreign = await fx.employee(other, "foreign");
+		const invalid = () => {
+			throw refuseDocumentation("statutory_invalid_subject", "Choose a Monday", "weekStart");
+		};
+		const prepareRefuses = () => {
+			throw refuseDocumentation("fake_prepare", "The shown total moved");
+		};
+		const after: Acknowledgeability = {
+			status: "not_acknowledgeable",
+			refusal: "fake_after",
+			message: "No substitute day",
+			appliesOnWrite: "after_fingerprint",
+		};
+
+		// The request check comes first, before the organization's.
+		const { projection: anything, calls } = fakeProjection(() => ({ finding: findingOf() }));
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: anything,
+				checkRequest: invalid,
+			})(db, { ...request(), target: { employeeId: foreign.employeeId, lookup: "x" } }),
+		).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "weekStart" });
+		// Then the organization, before a finding that is gone.
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => null).projection,
+			})(db, { ...request(), target: { employeeId: foreign.employeeId, lookup: "x" } }),
+		).rejects.toMatchObject({ _tag: "NotFoundError" });
+		// A finding that is gone, before a changed fingerprint.
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => null).projection,
+			})(db, request({ expectedFingerprint: "v1:x" })),
+		).rejects.toMatchObject({ refusal: "statutory_finding_not_found" });
+		// Not acknowledgeable after the fingerprint, before `prepare`.
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf(), acknowledgeability: after }))
+					.projection,
+				prepare: prepareRefuses,
+			})(db, request()),
+		).rejects.toMatchObject({ refusal: "fake_after" });
+		// A changed fingerprint, before `prepare`.
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: anything,
+				prepare: prepareRefuses,
+			})(db, request({ expectedFingerprint: "v1:x" })),
+		).rejects.toMatchObject({ refusal: "statutory_finding_changed" });
+		// And `prepare` last.
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: anything,
+				prepare: prepareRefuses,
+			})(db, request()),
+		).rejects.toMatchObject({ refusal: "fake_prepare" });
+		expect(calls).toHaveLength(2);
+		expect(await recorded()).toEqual([]);
+	});
+
+	it("refuses a blank reason, writing nothing", async () => {
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+		});
+
+		await expect(document(db, request({ reason: "   " }))).rejects.toMatchObject({
+			refusal: "statutory_reason_required",
+			field: "reason",
+		});
+		expect(await recorded()).toEqual([]);
+	});
+
+	it("records a retry of the same revision once, and a new revision as a new row", async () => {
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+			prepare: (_ctx, _evaluation, evidence: FreeTextEvidence & { shownTotal: string }) => ({
+				reason: evidence.reason,
+				metadata: { shownTotal: evidence.shownTotal },
+				revision: evidence.shownTotal,
+			}),
+		});
+		const withTotal = (shownTotal: string) => ({
+			...request(),
+			evidence: { reason: "Covered a sick colleague", shownTotal },
+		});
+
+		const first = await document(db, withTotal("60000"));
+		const retry = await document(db, withTotal("60000"));
+		const revised = await document(db, withTotal("61500"));
+
+		expect(retry).toEqual(first);
+		expect(revised.id).not.toBe(first.id);
+		expect(revised.metadata).toEqual({ shownTotal: "61500" });
+		expect((await recorded()).map((record) => record.id).sort()).toEqual(
+			[first.id, revised.id].sort(),
+		);
+	});
+
+	it("reads only inside the write policy", async () => {
+		const events: string[] = [];
+		let inside = false;
+		const recording = new Proxy(db, {
+			get(target, property, receiver) {
+				const value = Reflect.get(target, property, receiver);
+				if (typeof property !== "string" || !["select", "query", "insert"].includes(property)) {
+					return value;
+				}
+				events.push(`${property}:${inside ? "inside" : "outside"}`);
+				return value;
+			},
+		});
+		const ordinary = ordinaryWritePolicy<FakeTarget>();
+		const recordingPolicy: DocumentationWritePolicy<DocumentationWriter, FakeTarget, FakeTarget> = {
+			async run(database, scope, target, body) {
+				inside = true;
+				try {
+					return await ordinary.run(database, scope, target, body);
+				} finally {
+					inside = false;
+				}
+			},
+		};
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: {
+				reviewDomain: "youth_apprentice",
+				rejudge: async (ctx) => {
+					await ctx.timezone();
+					await ctx.db.select().from(employee).where(eq(employee.id, worker.employeeId));
+					return { finding: findingOf() };
+				},
+			},
+			write: recordingPolicy,
+		});
+
+		await document(recording, request());
+		await expect(
+			document(recording, {
+				...request(),
+				target: { employeeId: "00000000-0000-4000-8000-000000000000", lookup: "x" },
+			}),
+		).rejects.toMatchObject({ _tag: "NotFoundError" });
+
+		expect(events.length).toBeGreaterThan(3);
+		expect(events.filter((event) => event.endsWith(":outside"))).toEqual([]);
+
+		// A refused request reads nothing at all.
+		events.length = 0;
+		await expect(
+			defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+				checkRequest: () => {
+					throw refuseDocumentation("statutory_invalid_subject", "Choose a Monday", "weekStart");
+				},
+			})(recording, request()),
+		).rejects.toMatchObject({ refusal: "statutory_invalid_subject" });
+		expect(events).toEqual([]);
+	});
+
+	describe("under a transactional policy", () => {
+		function transactional(
+			afterRecord?: DocumentationWritePolicy<typeof db, FakeTarget, FakeTarget>["afterRecord"],
+		): DocumentationWritePolicy<typeof db, FakeTarget, FakeTarget> {
+			const ordinary = ordinaryWritePolicy<FakeTarget>();
+			return {
+				run: (database, scope, target, body) =>
+					database.transaction((tx) => ordinary.run(tx, scope, target, body)),
+				afterRecord,
+			};
+		}
+
+		it("rolls the acknowledgement back when prepare or afterRecord throws", async () => {
+			const projection = fakeProjection(() => ({ finding: findingOf() })).projection;
+			await expect(
+				defineDocumentation({
+					acknowledgementKind: "jarbschg_sector_exception",
+					projection,
+					write: transactional(),
+					prepare: () => {
+						throw new Error("prepare failed");
+					},
+				})(db, request()),
+			).rejects.toThrow("prepare failed");
+			await expect(
+				defineDocumentation({
+					acknowledgementKind: "jarbschg_sector_exception",
+					projection,
+					write: transactional(async () => {
+						throw new Error("audit failed");
+					}),
+				})(db, request()),
+			).rejects.toThrow("audit failed");
+			expect(await recorded()).toEqual([]);
+		});
+
+		it("tells afterRecord a row was created only the first time", async () => {
+			const afterRecord = vi.fn(async () => {});
+			const document = defineDocumentation({
+				acknowledgementKind: "jarbschg_sector_exception",
+				projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+				write: transactional(afterRecord),
+			});
+
+			const first = await document(db, request());
+			await document(db, request());
+
+			expect(afterRecord.mock.calls.map(([, record, created]) => [record.id, created])).toEqual([
+				[first.id, true],
+				[first.id, false],
+			]);
+		});
+	});
+
+	it("keeps two finding kinds on one subject apart", async () => {
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection((target) => ({
+				finding: findingOf({ kind: target.lookup }),
+			})).projection,
+		});
+
+		const night = await document(db, {
+			...request(),
+			target: { employeeId: worker.employeeId, lookup: "fake_night_work" },
+		});
+		const sunday = await document(db, {
+			...request(),
+			target: { employeeId: worker.employeeId, lookup: "fake_sunday_work" },
+		});
+
+		expect(night.id).not.toBe(sunday.id);
+		expect(
+			(await recorded()).map(({ findingKind, subjectKey }) => [findingKind, subjectKey]).sort(),
+		).toEqual([
+			["fake_night_work", "shift:server"],
+			["fake_sunday_work", "shift:server"],
+		]);
+	});
+
+	it("stores the constant reason of a fixed-reason evidence type", async () => {
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => ({ finding: findingOf() })).projection,
+			prepare: (_ctx, _evaluation, evidence: { readonly confirmed: true }) => ({
+				reason: "conditions_confirmed",
+				metadata: { confirmed: evidence.confirmed },
+			}),
+		});
+
+		const record = await document(db, { ...request(), evidence: { confirmed: true } });
+
+		expect(record).toMatchObject({
+			reason: "conditions_confirmed",
+			legalNote: null,
+			metadata: { confirmed: true },
+		});
+	});
+});

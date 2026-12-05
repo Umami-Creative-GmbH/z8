@@ -66,14 +66,15 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 	await acknowledgeYouthSectorException(db, {
 		organizationId,
 		actorUserId,
-		timezone,
 		now,
-		employeeId: seed.minor.employeeId,
-		findingKind: saturday.findingKind,
-		subjectKey: saturday.subjectKey,
-		periodStart: saturday.periodStart,
+		target: {
+			employeeId: seed.minor.employeeId,
+			findingKind: saturday.findingKind,
+			subjectKey: saturday.subjectKey,
+			periodStart: saturday.periodStart,
+		},
 		expectedFingerprint: saturday.inputFingerprint,
-		reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG",
+		evidence: { reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG" },
 	});
 	return { saturdayFindingId: saturday.findingId };
 }

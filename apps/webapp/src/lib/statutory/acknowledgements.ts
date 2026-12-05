@@ -106,24 +106,38 @@ function toRecord(row: ContractReviewAcknowledgement): StatutoryAcknowledgementR
  */
 export async function recordStatutoryAcknowledgement(
 	db: Pick<DatabaseClient, "select" | "insert">,
-	input: StatutoryAcknowledgementSubject & {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly inputFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-		/** Admin-only context worth keeping (e.g. evaluated amounts); never shown to scoped managers. */
-		readonly metadata?: Record<string, unknown>;
-		/**
-		 * Distinguishes acknowledgements of the same fingerprint that document different figures
-		 * (e.g. a Minijob month's total), so documenting the new figures records a new row instead
-		 * of deduplicating onto the old one.
-		 */
-		readonly revision?: string;
-		/** When it was acknowledged, when a caller compares it with other records; default now. */
-		readonly acknowledgedAt?: Date;
-	},
+	input: StatutoryAcknowledgementInput,
 ): Promise<StatutoryAcknowledgementRecord> {
+	return (await insertStatutoryAcknowledgement(db, input)).record;
+}
+
+export type StatutoryAcknowledgementInput = StatutoryAcknowledgementSubject & {
+	readonly organizationId: string;
+	readonly actorUserId: string;
+	readonly inputFingerprint: string;
+	readonly reason: string;
+	readonly legalNote?: string | null;
+	/** Admin-only context worth keeping (e.g. evaluated amounts); never shown to scoped managers. */
+	readonly metadata?: Record<string, unknown>;
+	/**
+	 * Distinguishes acknowledgements of the same fingerprint that document different figures
+	 * (e.g. a Minijob month's total), so documenting the new figures records a new row instead
+	 * of deduplicating onto the old one.
+	 */
+	readonly revision?: string;
+	/** When it was acknowledged, when a caller compares it with other records; default now. */
+	readonly acknowledgedAt?: Date;
+};
+
+/**
+ * `recordStatutoryAcknowledgement`, also telling whether this call created the row (false when an
+ * earlier one with the same dedupe key already had). For the documenting command
+ * (`documenting/define-documentation.ts`), whose write policy acts on a created row only.
+ */
+export async function insertStatutoryAcknowledgement(
+	db: Pick<DatabaseClient, "select" | "insert">,
+	input: StatutoryAcknowledgementInput,
+): Promise<{ readonly record: StatutoryAcknowledgementRecord; readonly created: boolean }> {
 	const reason = input.reason.trim();
 	if (!reason) {
 		throw new ValidationError({
@@ -157,7 +171,7 @@ export async function recordStatutoryAcknowledgement(
 		input.inputFingerprint,
 		...(input.revision ? [input.revision] : []),
 	])}`;
-	await db
+	const inserted = await db
 		.insert(contractReviewAcknowledgement)
 		.values({
 			organizationId: input.organizationId,
@@ -178,7 +192,8 @@ export async function recordStatutoryAcknowledgement(
 				contractReviewAcknowledgement.organizationId,
 				contractReviewAcknowledgement.dedupeKey,
 			],
-		});
+		})
+		.returning({ id: contractReviewAcknowledgement.id });
 
 	const [row] = await db
 		.select()
@@ -190,7 +205,7 @@ export async function recordStatutoryAcknowledgement(
 			),
 		)
 		.limit(1);
-	return toRecord(row);
+	return { record: toRecord(row), created: inserted.length > 0 };
 }
 
 /**
