@@ -31,6 +31,8 @@ export async function expectStatutoryFreeTextLimits({
 	submit();
 	expect(await screen.findByText(REFUSED)).toBeTruthy();
 	expect(reason.getAttribute("aria-invalid")).toBe("true");
+	// A screen reader hears why, not only that the field is invalid.
+	expect(screen.getByRole("textbox", { description: REFUSED })).toBe(reason);
 
 	if (legalNote) {
 		fireEvent.change(reason, { target: { value: ` ${LETTERS}` } });
@@ -39,6 +41,7 @@ export async function expectStatutoryFreeTextLimits({
 		await waitFor(() => expect(legalNote.getAttribute("aria-invalid")).toBe("true"));
 		expect(reason.getAttribute("aria-invalid")).not.toBe("true");
 		expect(screen.getAllByText(REFUSED)).toHaveLength(1);
+		expect(screen.getByRole("textbox", { description: REFUSED })).toBe(legalNote);
 		fireEvent.change(legalNote, { target: { value: ` ${NOTE} ` } });
 	} else {
 		fireEvent.change(reason, { target: { value: ` ${LETTERS}` } });
