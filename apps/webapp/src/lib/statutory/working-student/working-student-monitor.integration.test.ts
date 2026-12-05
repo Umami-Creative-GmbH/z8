@@ -3,6 +3,7 @@
  * lecture-free, evening and weekend exceptions, and the rolling 26-week ceiling with prior-employer
  * weeks aging out of the 52-week window.
  */
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -420,6 +421,17 @@ describe("working-student monitor (PostgreSQL)", () => {
 		expect(await totalAt("2026-03-04T17:00:00Z")).toBe(240 + 330);
 	});
 
+	/** The database on its real connections, logging every statement it runs. */
+	function loggingDb() {
+		const statements: string[] = [];
+		const logged = drizzle({
+			client: db.$client,
+			schema: db._.fullSchema,
+			logger: { logQuery: (query) => statements.push(query) },
+		});
+		return { db: logged, statements };
+	}
+
 	it("documents a lecture week only as shown: no other week, no other figures", async () => {
 		const org = await fx.organization("a");
 		const admin = await fx.user("admin");
@@ -443,26 +455,36 @@ describe("working-student monitor (PostgreSQL)", () => {
 			expectedFingerprint: shown.inputFingerprint,
 			evidence: { reason: "Exam period ends this week" },
 		};
-		const unreadable = new Proxy({} as typeof db, {
-			get() {
-				throw new Error("read the database");
-			},
-		});
+		const logged = loggingDb();
 
+		// A Tuesday, a date that does not exist, or an unknown finding: refused before any query.
 		for (const weekStart of ["2026-03-03", "2026-02-30"]) {
 			await expect(
-				acknowledgeWorkingStudentFinding(unreadable, {
+				acknowledgeWorkingStudentFinding(logged.db, {
 					...request,
 					target: { ...request.target, weekStart },
 				}),
 			).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "weekStart" });
 		}
 		await expect(
-			acknowledgeWorkingStudentFinding(db, {
+			acknowledgeWorkingStudentFinding(logged.db, {
+				...request,
+				target: {
+					...request.target,
+					findingKind: "working_student_unknown" as typeof request.target.findingKind,
+				},
+			}),
+		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "findingKind" });
+		expect(logged.statements).toEqual([]);
+
+		await expect(
+			acknowledgeWorkingStudentFinding(logged.db, {
 				...request,
 				target: { ...request.target, weekStart: AFTER_W10 },
 			}),
 		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "weekStart" });
+		// The logger sees the command's queries once the week is a Monday.
+		expect(logged.statements.length).toBeGreaterThan(0);
 
 		// More work after the admin looked: the week's figures changed.
 		await fx.work(org, student, weekdays(W10, "13:30", "14:42"));

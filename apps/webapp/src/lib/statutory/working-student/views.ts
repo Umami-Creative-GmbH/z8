@@ -13,7 +13,7 @@ import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timez
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { checkComplianceWeekStart } from "../compliance-week-request";
 import { defineDocumentation, type FreeTextEvidence } from "../documenting/define-documentation";
-import { invalidSubject, type StatutoryDocumentationRefusal } from "../documenting/refusals";
+import { findingNotFound, type StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { listEmployeeStatutoryOffsets, listEmployeeStudyPeriods } from "../employee-context";
 import { loadEmployeeInOrganization } from "../employee-scope";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
@@ -365,7 +365,7 @@ export const acknowledgeWorkingStudentFinding = defineDocumentation({
 	projection: workingStudentReviewProjection,
 	checkRequest: (target) => {
 		if (!workingStudentFindingKinds.includes(target.findingKind)) {
-			throw invalidSubject("findingKind", "Unknown finding");
+			throw findingNotFound("findingKind");
 		}
 		checkComplianceWeekStart(target.weekStart);
 	},

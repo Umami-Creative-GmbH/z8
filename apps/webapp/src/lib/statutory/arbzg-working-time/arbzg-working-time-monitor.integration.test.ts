@@ -4,6 +4,7 @@
  * standard-scope employees only, in the review inbox under its own domain, never across
  * organizations.
  */
+import { drizzle } from "drizzle-orm/node-postgres";
 import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
@@ -630,27 +631,32 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			expectedFingerprint: "v1:shown",
 			evidence: { reason: "Seasonal peak agreed with the works council" },
 		};
-		const unreadable = new Proxy({} as typeof db, {
-			get() {
-				throw new Error("read the database");
-			},
+		const statements: string[] = [];
+		const logged = drizzle({
+			client: db.$client,
+			schema: db._.fullSchema,
+			logger: { logQuery: (query) => statements.push(query) },
 		});
 
+		// A Tuesday and a date that does not exist: refused before any query.
 		for (const weekStart of ["2026-11-24", "2026-11-31"]) {
 			await expect(
-				acknowledgeArbzgWorkingTimeFinding(unreadable, {
+				acknowledgeArbzgWorkingTimeFinding(logged, {
 					...request,
 					target: { employeeId: long.employeeId, weekStart },
 				}),
 			).rejects.toMatchObject({ refusal: "statutory_invalid_subject", field: "weekStart" });
 		}
+		expect(statements).toEqual([]);
 		// The window of a week before any recorded work is not exceeded.
 		await expect(
-			acknowledgeArbzgWorkingTimeFinding(db, {
+			acknowledgeArbzgWorkingTimeFinding(logged, {
 				...request,
 				target: { employeeId: long.employeeId, weekStart: "2026-06-01" },
 			}),
 		).rejects.toMatchObject({ refusal: "statutory_finding_not_found", field: "weekStart" });
+		// The logger sees the command's queries once the week is a Monday.
+		expect(statements.length).toBeGreaterThan(0);
 	});
 
 	describe("night workers (§ 6 Abs. 2 ArbZG, #2129)", () => {
