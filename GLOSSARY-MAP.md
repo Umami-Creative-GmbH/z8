@@ -22,6 +22,7 @@
 ## Relationships
 
 - **Time Tracking → Approvals**: time corrections, work-period submissions and period submissions are approval kinds; Approvals decides them and Time Tracking applies the outcome to work records
+- **Clock compliance is Time Tracking's**: the ArbZG checks made while clocking and the compliance exceptions employees request before working past a limit (`apps/webapp/src/lib/compliance/`) belong to Time Tracking; Approvals decides the exceptions in the Approval inbox, and Statutory Compliance's monitors stay advisory and never block clocking
 - **Admission ≠ lifecycle mode**: a Time Tracking organization's admission (`legacy`/`append`) and an Approvals kind's lifecycle mode are independent rollouts
 - **Approvals → Time Tracking**: approval decisions, corrections and cancellations that change work records run inside a Time Tracking **work transaction**, taking their approval write gate at the rank the acquisition protocol reserves for it
 - **Travel Expenses → Approvals**: a submitted expense report is an approval kind; Approvals decides it and Travel Expenses reimburses what was approved
