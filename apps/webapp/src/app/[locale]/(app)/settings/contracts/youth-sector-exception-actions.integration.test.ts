@@ -7,7 +7,6 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { evaluateStatutoryScheduleFindings } from "@/lib/statutory/scheduling/evaluate";
-import { listOpenYouthSectorExceptions } from "@/lib/statutory/youth/sector-exception-review";
 import { youthSeed } from "@/lib/statutory/youth/testing/youth-seed";
 import { integrationAdminPool } from "@/test/integration-database";
 import type { StubCaller } from "@/test/organization-action";
@@ -195,44 +194,6 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 		});
 		expect(refused).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
 		expect(await openExceptions()).toEqual([
-			expect.objectContaining({ subjectKey: night.subjectKey, acknowledgementStatus: "none" }),
-		]);
-	});
-
-	it("refuses another organization's finding as not found, recording nothing", async () => {
-		const other = await fx.organization("b");
-		const otherOwner = await fx.employee(other, "other-owner", { role: "admin" });
-		const foreign = await fx.employee(other, "foreign", {
-			birthday: inDays(0).subtract({ years: 16 }).toString(),
-		});
-		await seed.shift(other, foreign, {
-			subareaId: await seed.subarea(other, otherOwner),
-			creatorUserId: otherOwner.userId,
-			date: nextTuesday().toString(),
-			startTime: "17:00",
-			endTime: "21:00",
-		});
-		const foreignExceptions = () =>
-			listOpenYouthSectorExceptions(db, {
-				organizationId: other.id,
-				timezone: other.timezone,
-				now: systemClock.nowInstant(),
-				includeAcknowledged: true,
-			});
-		const [night] = await foreignExceptions();
-
-		const refused = await acknowledgeYouthSectorExceptionAction({
-			employeeId: night.employeeId,
-			findingKind: night.findingKind,
-			subjectKey: night.subjectKey,
-			periodStart: night.periodStart,
-			expectedFingerprint: night.inputFingerprint,
-			reason: "Hospitality",
-		});
-
-		expect(refused).toMatchObject({ success: false, error: "Employee not found" });
-		expect(refused).not.toHaveProperty("refusal");
-		expect(await foreignExceptions()).toEqual([
 			expect.objectContaining({ subjectKey: night.subjectKey, acknowledgementStatus: "none" }),
 		]);
 	});

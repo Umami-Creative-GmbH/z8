@@ -38,6 +38,7 @@ import type { Acknowledgeability, StatutoryReviewProjection } from "../review-pr
 import { findingChanged, findingNotFound, refuseDocumentation } from "./refusals";
 import {
 	type DocumentationContext,
+	type DocumentationScope,
 	type DocumentationWritePolicy,
 	type DocumentationWriter,
 	type EmployeeTarget,
@@ -172,7 +173,12 @@ export function defineDocumentation(
 	const prepare = spec.prepare ?? freeTextPreparation;
 	return async (db, request) => {
 		spec.checkRequest?.(request.target, request.evidence);
-		return policy.run(db, request, request.target, async (ctx) => {
+		const scope: DocumentationScope = {
+			organizationId: request.organizationId,
+			actorUserId: request.actorUserId,
+			now: request.now,
+		};
+		return policy.run(db, scope, request.target, async (ctx) => {
 			const evaluation = await spec.projection.rejudge(ctx, ctx.target);
 			const subject = evaluation ? statutoryAcknowledgementSubjectOf(evaluation.finding) : null;
 			if (!evaluation || !subject || subject.kind !== spec.acknowledgementKind) {

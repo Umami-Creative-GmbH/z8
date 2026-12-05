@@ -15,7 +15,7 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
-import { listStatutoryAcknowledgements } from "../acknowledgements";
+import { insertStatutoryAcknowledgement, listStatutoryAcknowledgements } from "../acknowledgements";
 import type { StatutoryFinding } from "../finding";
 import type { Acknowledgeability, StatutoryReviewProjection } from "../review-projection";
 import { defineDocumentation, type FreeTextEvidence } from "./define-documentation";
@@ -321,6 +321,19 @@ describe("documenting a finding (PostgreSQL)", () => {
 		expect(await recorded()).toEqual([]);
 	});
 
+	it("refuses a judged finding without subject key, writing nothing", async () => {
+		const document = defineDocumentation({
+			acknowledgementKind: "jarbschg_sector_exception",
+			projection: fakeProjection(() => ({ finding: findingOf({ subjectKey: "  " }) })).projection,
+		});
+
+		await expect(document(db, request())).rejects.toMatchObject({
+			refusal: "statutory_subject_required",
+			field: "subjectKey",
+		});
+		expect(await recorded()).toEqual([]);
+	});
+
 	it("records a retry of the same revision once, and a new revision as a new row", async () => {
 		const document = defineDocumentation({
 			acknowledgementKind: "jarbschg_sector_exception",
@@ -422,14 +435,25 @@ describe("documenting a finding (PostgreSQL)", () => {
 			};
 		}
 
-		it("rolls the acknowledgement back when prepare or afterRecord throws", async () => {
+		it("rolls back what was written when prepare or afterRecord throws", async () => {
 			const projection = fakeProjection(() => ({ finding: findingOf() })).projection;
 			await expect(
 				defineDocumentation({
 					acknowledgementKind: "jarbschg_sector_exception",
 					projection,
 					write: transactional(),
-					prepare: () => {
+					prepare: async (ctx) => {
+						// A write of its own before it fails: the transaction must take it back.
+						await insertStatutoryAcknowledgement(ctx.db, {
+							employeeId: worker.employeeId,
+							kind: "jarbschg_sector_exception",
+							findingKind: "fake_written_by_prepare",
+							subjectKey: "shift:prepare",
+							organizationId: org.id,
+							actorUserId: owner.userId,
+							inputFingerprint: "v1:prepare",
+							reason: "Written before prepare failed",
+						});
 						throw new Error("prepare failed");
 					},
 				})(db, request()),
