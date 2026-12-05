@@ -20,6 +20,7 @@ import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type {
 	JarbschgSectorExceptionKind,
 	OpenYouthSectorException,
@@ -278,7 +279,7 @@ function YouthSectorExceptionItem({
 									id={`youth-reason-${finding.findingId}`}
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={1000}
+									maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 									aria-invalid={field.state.meta.errors.length > 0}
 								/>
 								{field.state.meta.errors.length > 0 ? (
@@ -300,7 +301,7 @@ function YouthSectorExceptionItem({
 									id={`youth-legal-${finding.findingId}`}
 									value={field.state.value}
 									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={500}
+									maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								/>
 							</div>
 						)}

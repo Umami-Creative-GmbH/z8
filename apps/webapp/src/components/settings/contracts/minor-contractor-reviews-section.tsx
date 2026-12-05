@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { MinorContractorReview } from "@/lib/statutory/youth/minor-contractor-review";
 import { cn } from "@/lib/utils";
 import { minorContractorReviewRefusals } from "./minor-contractor-review-refusals";
@@ -370,7 +371,7 @@ function MinorContractorAssessment({
 							id={`minor-contractor-reason-${review.findingId}`}
 							value={field.state.value}
 							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={1000}
+							maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 							aria-invalid={field.state.meta.errors.length > 0}
 						/>
 						{field.state.meta.errors.length > 0 ? (
@@ -392,7 +393,7 @@ function MinorContractorAssessment({
 							id={`minor-contractor-legal-${review.findingId}`}
 							value={field.state.value}
 							onChange={(event) => field.handleChange(event.target.value)}
-							maxLength={500}
+							maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 						/>
 					</div>
 				)}

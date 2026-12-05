@@ -24,6 +24,7 @@ import {
 	hasAdjacentRest,
 	type ReplacementRestDay,
 } from "@/lib/statutory/sunday-rest/replacement-rest-day";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
 import { cn } from "@/lib/utils";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";
@@ -534,7 +535,7 @@ function SundayRestAcknowledgement({
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={1000}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 							/>
 						</TFormControl>
 						<TFormMessage field={field} />
@@ -553,7 +554,7 @@ function SundayRestAcknowledgement({
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={500}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 							/>
 						</TFormControl>
 					</TFormItem>

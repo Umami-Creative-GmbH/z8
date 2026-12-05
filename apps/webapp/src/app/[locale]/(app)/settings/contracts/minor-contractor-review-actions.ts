@@ -5,6 +5,10 @@ import { systemClock } from "@/lib/datetime/temporal-core";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	acknowledgeMinorContractorReview,
 	listMinorContractorReviews,
 	type MinorContractorReview,
@@ -18,8 +22,8 @@ const acknowledgeSchema = z.strictObject({
 	employeeId: z.uuid("Invalid selection."),
 	subjectKey: z.string().min(1).max(200),
 	expectedFingerprint: z.string().min(1).max(200),
-	reason: z.string().max(1000),
-	legalNote: z.string().max(500).nullable().optional(),
+	reason: statutoryReasonSchema,
+	legalNote: statutoryLegalNoteSchema.nullable().optional(),
 });
 
 export type AcknowledgeMinorContractorReviewInput = z.input<typeof acknowledgeSchema>;

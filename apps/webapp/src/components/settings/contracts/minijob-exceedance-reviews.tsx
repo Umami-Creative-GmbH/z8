@@ -27,6 +27,7 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { MinijobExceedanceRefusal } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
 import type { MinijobExceedanceReview } from "@/lib/statutory/minijob/minijob-reviews";
 import { Link } from "@/navigation";
@@ -150,6 +151,7 @@ function AcknowledgeForm({
 						<TFormControl hasError={fieldHasError(field)}>
 							<Textarea
 								name={field.name}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								rows={2}
 								value={field.state.value}
 								onBlur={field.handleBlur}
@@ -173,6 +175,7 @@ function AcknowledgeForm({
 						<TFormControl>
 							<Input
 								name={field.name}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}

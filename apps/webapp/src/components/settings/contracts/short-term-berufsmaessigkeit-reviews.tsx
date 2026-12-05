@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { ShortTermBerufsmaessigkeitReview } from "@/lib/statutory/short-term/monitor";
 import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
@@ -116,6 +117,7 @@ function AcknowledgeForm({
 							<Textarea
 								rows={2}
 								name={field.name}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
@@ -138,6 +140,7 @@ function AcknowledgeForm({
 						<TFormControl>
 							<Input
 								name={field.name}
+								maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}

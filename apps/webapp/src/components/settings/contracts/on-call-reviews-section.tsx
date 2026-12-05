@@ -32,6 +32,7 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
+import { STATUTORY_FREE_TEXT_MAX_LENGTH } from "@/lib/statutory/documenting/free-text-schema";
 import type { OnCallAgreementRefusal } from "@/lib/statutory/on-call/acknowledge";
 import {
 	isOnCallAgreementFindingKind,
@@ -200,7 +201,7 @@ function EmployeeAgreementForm({
 						field={field}
 						name={field.name}
 						rows={2}
-						maxLength={2000}
+						maxLength={STATUTORY_FREE_TEXT_MAX_LENGTH}
 						required
 						label={agreement.label}
 					/>
