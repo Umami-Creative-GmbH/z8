@@ -602,8 +602,13 @@ export const getEmployeeAllowance = organizationAction(
 					with: {
 						user: true,
 						team: true,
+						// The canonical row first, as the balance reader and the writers pick it.
 						vacationAllowances: {
 							where: eq(employeeVacationAllowance.year, year),
+							orderBy: [
+								desc(employeeVacationAllowance.updatedAt),
+								desc(employeeVacationAllowance.id),
+							],
 						},
 					},
 				}),
