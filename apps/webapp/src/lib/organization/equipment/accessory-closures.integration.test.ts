@@ -472,6 +472,80 @@ it("recovers a lost item together with its lost accessories", async () => {
 	expect(view.accessories.map((line) => line.outstandingQuantity)).toEqual([2, 0]);
 });
 
+it("recovers accessories on their own only once the item is back, lost counting as back (#2192)", async () => {
+	const { id, controller, charger } = await consoleIssued();
+	let view = await assignment(id);
+	// A charger lost while the console is still with the employee can be closed.
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Charger lost on a business trip",
+		accessories: [{ accessoryId: charger, quantity: 1 }],
+	});
+	view = await assignment(id);
+	expect(view.accessoryExceptions[0]).toMatchObject({ receivableQuantity: 1, canReceive: false });
+	expect(view.canReceiveAccessories).toBe(false);
+	expect(
+		await attempt({
+			kind: "receive_exception",
+			assignmentId: id,
+			expectedRevision: view.revision,
+			actualDate: "2026-11-20",
+			condition: "good",
+			accessories: [{ exceptionId: view.accessoryExceptions[0].id, quantity: 1 }],
+		}),
+	).toEqual(refused("item_outstanding"));
+	expect((await assignment(id)).revision).toBe(view.revision);
+
+	// The console is lost five days later: it is no longer outstanding.
+	clock.now = "2026-11-25T10:00:00Z";
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Console lost",
+		quantity: 1,
+	});
+	view = await assignment(id);
+	expect(view.accessoryExceptions[0]).toMatchObject({ canReceive: true });
+	expect(view.canReceiveAccessories).toBe(true);
+	const recover = (actualDate: string) =>
+		attempt({
+			kind: "receive_exception",
+			assignmentId: id,
+			expectedRevision: view.revision,
+			actualDate,
+			condition: "good",
+			accessories: [{ exceptionId: view.accessoryExceptions[0].id, quantity: 1 }],
+		});
+	// The date follows the item: not before the organization day of its closure.
+	expect(await recover("2026-11-24")).toEqual(refused("conflicting_history"));
+	await ok(recover("2026-11-25"));
+	view = await assignment(id);
+	const receive = (actualDate: string) =>
+		attempt({
+			kind: "receive_accessories",
+			assignmentId: id,
+			expectedRevision: view.revision,
+			actualDate,
+			condition: "good",
+			accessories: [{ accessoryId: controller, quantity: 1 }],
+		});
+	expect(await receive("2026-11-24")).toEqual(refused("conflicting_history"));
+	await ok(receive("2026-11-25"));
+	view = await assignment(id);
+	const later = view.accessoryReceipts.find((r) => r.exceptionId === null);
+	if (!later) throw new Error("accessory receipt missing");
+	// A corrected date is held to the same bound.
+	expect(
+		await accessoryReceiptCorrection(view, later.id, { actualDate: "2026-11-24" }),
+	).toEqual(refused("conflicting_history"));
+	await ok(accessoryReceiptCorrection(view, later.id, { actualDate: "2026-11-25", notes: "Post" }));
+});
+
 const issueCorrection = (view: Awaited<ReturnType<typeof assignment>>) => ({
 	kind: "correct_issue",
 	assignmentId: view.id,
@@ -683,7 +757,8 @@ it("amends the accessories received with an item receipt, keeping the recorded c
 });
 
 it("refuses a correction that would leave an accessory recovery without its received units", async () => {
-	const { id, charger } = await consoleIssued();
+	// The console is back first: its accessories are recovered after it (#2192).
+	const { id, charger } = await consoleReturnedShort();
 	let view = await assignment(id);
 	await change({
 		kind: "close_return",

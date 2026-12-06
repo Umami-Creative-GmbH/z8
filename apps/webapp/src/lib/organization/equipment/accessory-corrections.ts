@@ -9,15 +9,72 @@ import {
 	equipmentAssignment,
 	equipmentAssignmentAccessory,
 	equipmentCorrection,
+	equipmentException,
 	equipmentHandover,
 } from "@/db/schema/equipment";
-import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { EquipmentActor } from "./access";
 import type { EquipmentChange, EquipmentOutcome } from "./contracts";
 import { accessorySnapshotKey } from "./accessory-handovers";
-import { earlier, effectiveHandover } from "./corrections";
-import { accessorySettlementColumns, settle } from "./settlement";
+import { earlier, effectiveException, effectiveHandover } from "./corrections";
+import {
+	accessorySettlementColumns,
+	assignmentSettlement,
+	outstandingQuantity,
+	type StoredSettlement,
+	settle,
+} from "./settlement";
 import type { EquipmentTransaction } from "./setup";
+
+/**
+ * Whether an assignment's item is back for its accessories (#2192): no longer an outstanding
+ * return, because it was received or closed as lost or return waived. `since` is the
+ * earliest day a standalone accessory receipt or recovery may carry: the latest of the
+ * item's receipt dates and the organization days of its closure decisions.
+ */
+export async function itemReturnForAccessories(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	assignment: StoredSettlement & { id: string },
+	timezone: string,
+): Promise<{ outstanding: true } | { outstanding: false; since: Temporal.PlainDate | null }> {
+	if (outstandingQuantity(assignmentSettlement(assignment)) > 0) return { outstanding: true };
+	const [handovers, exceptions] = await Promise.all([
+		tx
+			.select()
+			.from(equipmentHandover)
+			.where(
+				and(
+					eq(equipmentHandover.organizationId, organizationId),
+					eq(equipmentHandover.assignmentId, assignment.id),
+					eq(equipmentHandover.kind, "receipt"),
+				),
+			),
+		tx
+			.select()
+			.from(equipmentException)
+			.where(
+				and(
+					eq(equipmentException.organizationId, organizationId),
+					eq(equipmentException.assignmentId, assignment.id),
+				),
+			),
+	]);
+	const days = [
+		...handovers
+			.map(effectiveHandover)
+			.flatMap((h) => (h.quantity > 0 && h.actualDate ? [parsePlainDate(h.actualDate)] : [])),
+		...exceptions
+			.map(effectiveException)
+			.filter((e) => e.quantity > 0)
+			.map((e) => instantFromDate(e.recordedAt).toZonedDateTimeISO(timezone).toPlainDate()),
+	];
+	const since = days.reduce<Temporal.PlainDate | null>(
+		(latest, day) => (!latest || Temporal.PlainDate.compare(day, latest) > 0 ? day : latest),
+		null,
+	);
+	return { outstanding: false, since };
+}
 
 /**
  * Corrects accessories received on their own (#2171): after their item, or against their
@@ -25,7 +82,8 @@ import type { EquipmentTransaction } from "./setup";
  * correction keeps its previous count, date, condition and notes. The line's settlement
  * replays through `settle`, so a recovery stays within its decision and nothing exceeds
  * what was handed out. Same refusals as an item receipt correction: no self-receipt,
- * current revision, no future date, nothing before the issue or the decision.
+ * current revision, no future date, nothing before the issue or the decision. A moved date
+ * may not fall before the item's receipt or closure day once the item is back (#2192).
  * Accessories received with the item are corrected through `correct_receipt`.
  */
 export async function correctAccessoryReceipt(
@@ -98,6 +156,13 @@ export async function correctAccessoryReceipt(
 	const issue = originalIssue && effectiveHandover(originalIssue);
 	if (!issue || (issue.actualDate && earlier(change.actualDate, issue.actualDate)))
 		return { ok: false, reason: "conflicting_history" };
+	// The date follows the item (#2192), forward-only: a receipt recorded while the item was
+	// held is not re-validated, and only a moved date is held to the item's day.
+	if (change.actualDate !== record.actualDate) {
+		const item = await itemReturnForAccessories(tx, actor.organizationId, assignment, timezone);
+		if (!item.outstanding && item.since && earlier(change.actualDate, item.since.toString()))
+			return { ok: false, reason: "conflicting_history" };
+	}
 	const decisions = await tx
 		.select()
 		.from(equipmentAccessoryException)

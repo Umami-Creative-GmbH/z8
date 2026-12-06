@@ -352,6 +352,17 @@ describe("Owed accessories on the assignment page", () => {
 		expect(screen.getByRole("button", { name: "Receive accessories" })).toBeTruthy();
 		expect(screen.queryByRole("button", { name: "Record receipt" })).toBeNull();
 	});
+
+	it("offers only Record receipt while the item is still held, whose checklist covers accessories (#2192)", () => {
+		render(
+			<EquipmentAssignmentDetail
+				data={{ ...view, assignments: [{ ...withAccessories, canReceiveAccessories: false }] }}
+				back="/equipment"
+			/>,
+		);
+		expect(screen.getByRole("button", { name: "Record receipt" })).toBeTruthy();
+		expect(screen.queryByRole("button", { name: "Receive accessories" })).toBeNull();
+	});
 });
 
 describe("Accessory status and the item page", () => {

@@ -765,6 +765,11 @@ export type EquipmentRefusal =
 	| "item_unavailable"
 	| "item_past_usable_until"
 	| "item_in_custody"
+	/**
+	 * Owed accessories received or recovered on their own while their item is still an
+	 * outstanding return (#2192): they wait for the item, or come back with it.
+	 */
+	| "item_outstanding"
 	| "item_retired"
 	| "readiness_unchanged"
 	| "self_receipt"
