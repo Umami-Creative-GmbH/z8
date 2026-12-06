@@ -36,8 +36,11 @@ import {
 	minijobAcknowledgementReviewStatus,
 } from "./minijob/minijob-reviews";
 import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
+import { acknowledgeabilityOf } from "./documenting/define-documentation";
 import { isEveningExceptionFinding } from "./maternity/evening-exception";
+import { eveningExceptionReviewProjection } from "./maternity/evening-exception-review";
 import { isSundayHolidayExceptionFinding } from "./maternity/sunday-holiday-exception";
+import { sundayHolidayExceptionReviewProjection } from "./maternity/sunday-holiday-exception-review";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import { minijobScheduleContributor } from "./minijob/minijob-schedule-contributor";
@@ -48,6 +51,7 @@ import {
 	statutoryReviewDomainOf,
 	statutoryReviewDomains,
 } from "./review-domains";
+import type { StatutoryReviewProjection } from "./review-projection";
 import { isOpenStatutoryReviewItem, summarizeStatutoryReviewDomain } from "./review-summary";
 import { statutoryReviewWindow } from "./review-window";
 import type { StatutoryScheduleContributor } from "./scheduling/contributor";
@@ -121,7 +125,7 @@ export interface StatutoryReviewDomainSummary {
 	readonly warning: number;
 	/** Open findings an org admin can document and nobody has yet. */
 	readonly pendingAcknowledgements: number;
-	/** Acknowledgements invalidated by newer work, shifts or figures. */
+	/** Acknowledgements of open findings an org admin can document again, invalidated by newer work, shifts or figures. */
 	readonly staleAcknowledgements: number;
 }
 
@@ -167,6 +171,29 @@ function itemOf(
 		...(finding.evidence ? { evidence: finding.evidence } : {}),
 	};
 }
+
+/**
+ * A review list's finding, acknowledgeable as its review projection judges it: what the inbox
+ * offers to acknowledge is what documenting it accepts (#2196).
+ */
+function projectedItemOf(
+	projection: Pick<
+		StatutoryReviewProjection<never, { readonly finding: StatutoryFinding }>,
+		"acknowledgeable"
+	>,
+	finding: StatutoryFinding,
+): StatutoryReviewInboxItem {
+	return {
+		...itemOf(finding, "", "review"),
+		acknowledgeable: acknowledgeabilityOf(projection, { finding }).status === "acknowledgeable",
+	};
+}
+
+/** The maternity exceptions an org admin can document, each with its review projection. */
+const maternityExceptionReviews = [
+	{ is: isEveningExceptionFinding, projection: eveningExceptionReviewProjection },
+	{ is: isSundayHolidayExceptionFinding, projection: sundayHolidayExceptionReviewProjection },
+] as const;
 
 /** A Minijob exceedance month of the review list: documented only while it qualifies. */
 function minijobReviewItemOf(finding: StatutoryFinding): StatutoryReviewInboxItem {
@@ -376,12 +403,10 @@ const domainLoaders: Record<
 			missingWeeklyHoursItems(db, context),
 		]);
 		return [
-			...findings
-				.filter(
-					(finding) =>
-						isEveningExceptionFinding(finding) || isSundayHolidayExceptionFinding(finding),
-				)
-				.map((finding) => itemOf(finding, "", "review")),
+			...findings.flatMap((finding) => {
+				const review = maternityExceptionReviews.find(({ is }) => is(finding));
+				return review ? [projectedItemOf(review.projection, finding)] : [];
+			}),
 			...findings.filter(isMonitorOnlyFinding).map(monitorItemOf),
 			...missingHours,
 		];
