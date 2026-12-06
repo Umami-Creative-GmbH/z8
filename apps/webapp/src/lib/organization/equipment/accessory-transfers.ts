@@ -2,6 +2,7 @@ import "server-only";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import type { Temporal } from "temporal-polyfill";
 import {
+	equipmentAccessoryException,
 	equipmentAccessoryReceipt,
 	equipmentAssignmentAccessory,
 	equipmentCorrection,
@@ -18,7 +19,13 @@ import type {
 	EquipmentCondition,
 	EquipmentCorrectionAccessory,
 } from "./contracts";
-import { accessorySettlement, settlementViolation } from "./settlement";
+import {
+	accessorySettlement,
+	accessorySettlementColumns,
+	type ReturnSettlement,
+	settle,
+	settlementViolation,
+} from "./settlement";
 import type { EquipmentTransaction } from "./setup";
 
 type AccessoryRow = typeof equipmentAssignmentAccessory.$inferSelect;
@@ -81,11 +88,14 @@ export function passedOnAccessories(
 
 type AmendedCount = { accessoryId: string; quantity: number };
 type AccessoryChange = { line: AccessoryRow; before: number; after: number };
+/** A source line's hand-back change, with the line's settlement replayed through `settle`. */
+type ReceiptChange = AccessoryChange & { settled: ReturnSettlement };
 
 /**
  * Amends the accessory counts of a transfer's two legs (#2173) after both legs' own
  * corrections were written under `expectedRevision`s: the source's receipt counts and
- * the destination's handed-over counts. Each line stays within its settlement, the new
+ * the destination's handed-over counts. A changed source line's counters replay through
+ * `settle` from its receipts and decisions (#2193). Each line stays within its settlement, the new
  * holder never holds more of an accessory than came back, and both correction records
  * gain the before and after counts. A refusal is returned before anything is written.
  */
@@ -136,29 +146,48 @@ export async function amendTransferAccessories(
 		);
 	const sourceLines = linesByAssignment(source.id);
 	const destinationLines = linesByAssignment(destination.id);
-	const receipts = await tx
+	// Every receipt and decision of the source's lines: a changed line's settlement replays
+	// from them, as for `correct_receipt` and `correct_accessory_receipt` (#2193).
+	const sourceReceipts = await tx
 		.select()
 		.from(equipmentAccessoryReceipt)
 		.where(
 			and(
 				eq(equipmentAccessoryReceipt.organizationId, organizationId),
-				eq(equipmentAccessoryReceipt.handoverId, transfer.receiptId),
+				eq(equipmentAccessoryReceipt.assignmentId, source.id),
 			),
 		);
-	const handedBack = new Map(receipts.map((r) => [r.accessoryId, r]));
+	const sourceDecisions = await tx
+		.select()
+		.from(equipmentAccessoryException)
+		.where(
+			and(
+				eq(equipmentAccessoryException.organizationId, organizationId),
+				eq(equipmentAccessoryException.assignmentId, source.id),
+			),
+		);
+	const handedBack = new Map(
+		sourceReceipts
+			.filter((r) => r.handoverId === transfer.receiptId)
+			.map((r) => [r.accessoryId, r]),
+	);
 
-	const receiptChanges = new Map<string, AccessoryChange>();
+	const receiptChanges = new Map<string, ReceiptChange>();
 	for (const { accessoryId, quantity } of transfer.receipt) {
 		const line = sourceLines.get(accessoryId);
 		if (!line) return { ok: false, reason: "not_found" };
-		const before = handedBack.get(accessoryId)?.quantity ?? 0;
+		const row = handedBack.get(accessoryId);
+		const before = row?.quantity ?? 0;
 		if (before === quantity) continue;
-		const settlement = accessorySettlement(
-			{ ...line, receivedQuantity: line.receivedQuantity - before + quantity },
-			source,
+		// The line's other receipts as they are, this hand-back at its corrected count.
+		const receipts = sourceReceipts.filter((r) => r.accessoryId === accessoryId && r !== row);
+		const settled = settle(
+			{ quantity: line.quantity, returnRequired: source.returnRequired },
+			[...receipts, { quantity, exceptionId: null }],
+			sourceDecisions.filter((d) => d.accessoryId === accessoryId),
 		);
-		if (settlementViolation(settlement)) return { ok: false, reason: "excess_quantity" };
-		receiptChanges.set(accessoryId, { line, before, after: quantity });
+		if (!settled.ok) return { ok: false, reason: "excess_quantity" };
+		receiptChanges.set(accessoryId, { line, before, after: quantity, settled: settled.settlement });
 	}
 	const issueChanges = new Map<string, AccessoryChange>();
 	for (const { accessoryId, quantity } of transfer.issue) {
@@ -193,7 +222,7 @@ export async function amendTransferAccessories(
 		if (row && after === 0) removed.set(line.id, await removedReceiptEvidence(tx, row));
 	}
 
-	for (const { line, before, after } of receiptChanges.values()) {
+	for (const { line, after, settled } of receiptChanges.values()) {
 		const row = handedBack.get(line.id);
 		if (row && after === 0)
 			await tx
@@ -226,7 +255,7 @@ export async function amendTransferAccessories(
 			});
 		await tx
 			.update(equipmentAssignmentAccessory)
-			.set({ receivedQuantity: line.receivedQuantity - before + after })
+			.set(accessorySettlementColumns(settled))
 			.where(
 				and(
 					eq(equipmentAssignmentAccessory.organizationId, organizationId),
