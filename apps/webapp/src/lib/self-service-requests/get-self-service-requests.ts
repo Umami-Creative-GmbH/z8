@@ -78,7 +78,7 @@ export const LEGACY_REQUEST_LOADERS: Record<
 > = {
 	time_correction: (input) => loadTimeCorrections(input),
 	absence: (input) => loadAbsences(input),
-	travel_expense: (input) => loadTravelExpenses(input),
+	travel_expense_claim: (input) => loadTravelExpenses(input),
 	travel_expense_report: (input) => loadExpenseReports(input),
 	compliance_exception: (input) => loadComplianceExceptions(input),
 };
@@ -193,7 +193,7 @@ interface ComplianceExceptionRow {
 const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
-	travel_expense: "Earlier claims could not be loaded.",
+	travel_expense_claim: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
 	compliance_exception: "Compliance exceptions could not be loaded.",
 };
@@ -791,8 +791,8 @@ async function loadTravelExpenses(
 
 		return [
 			{
-				id: `travel_expense:${row.id}`,
-				sourceType: "travel_expense",
+				id: `travel_expense_claim:${row.id}`,
+				sourceType: "travel_expense_claim",
 				sourceId: row.id,
 				organizationId: row.organizationId,
 				employeeId: row.employeeId,

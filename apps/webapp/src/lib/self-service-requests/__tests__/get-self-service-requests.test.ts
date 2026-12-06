@@ -1126,7 +1126,7 @@ describe("getSelfServiceRequests", () => {
 		expect(result.items.map((item) => item.sourceType)).toEqual([
 			"absence",
 			"time_correction",
-			"travel_expense",
+			"travel_expense_claim",
 		]);
 		// The rejected absence needs a fix: it counts there, never again as a recent decision.
 		expect(result.counts).toEqual({
@@ -2023,7 +2023,7 @@ describe("getSelfServiceRequests", () => {
 				organizationId: "org-1",
 			});
 
-			expect(result.items.find((item) => item.sourceType === "travel_expense")?.sourceHref).toBe(
+			expect(result.items.find((item) => item.sourceType === "travel_expense_claim")?.sourceHref).toBe(
 				"/travel-expenses/claim-1",
 			);
 		});
@@ -2044,7 +2044,7 @@ describe("getSelfServiceRequests", () => {
 				employeeId: "employee-1",
 				organizationId: "org-1",
 				now: new Date("2026-04-28T12:00:00.000Z"),
-				sources: ["travel_expense"],
+				sources: ["travel_expense_claim"],
 			});
 
 			expect(result.items).toEqual([
@@ -2079,7 +2079,7 @@ describe("getSelfServiceRequests", () => {
 				employeeId: "employee-1",
 				organizationId: "org-1",
 				now: new Date("2026-04-28T12:00:00.000Z"),
-				sources: ["travel_expense"],
+				sources: ["travel_expense_claim"],
 			});
 
 			expect(result.items.map((item) => [item.sourceId, item.status])).toEqual([
@@ -2305,10 +2305,13 @@ describe("getSelfServiceRequests", () => {
 		const result = await getSelfServiceRequests({
 			employeeId: "employee-1",
 			organizationId: "org-1",
-			sources: ["absence", "travel_expense"],
+			sources: ["absence", "travel_expense_claim"],
 		});
 
-		expect(result.items.map((item) => item.sourceType)).toEqual(["absence", "travel_expense"]);
+		expect(result.items.map((item) => item.sourceType)).toEqual([
+			"absence",
+			"travel_expense_claim",
+		]);
 		expect(dbMocks.approvalRequests).not.toHaveBeenCalled();
 		expect(dbMocks.travelExpenseReports).not.toHaveBeenCalled();
 		expect(dbMocks.complianceExceptions).not.toHaveBeenCalled();
@@ -2326,7 +2329,7 @@ describe("getSelfServiceRequests", () => {
 		expect(result.items.map((item) => item.sourceType)).toEqual(["absence", "time_correction"]);
 		expect(result.sourceErrors).toEqual([
 			{
-				sourceType: "travel_expense",
+				sourceType: "travel_expense_claim",
 				message: "Earlier claims could not be loaded.",
 			},
 		]);

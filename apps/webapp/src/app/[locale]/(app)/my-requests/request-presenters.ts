@@ -105,7 +105,7 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 		},
 		cancel: null,
 	},
-	travel_expense: {
+	travel_expense_claim: {
 		label: { key: "myRequests:myRequests.types.earlierClaim", fallback: "Earlier claim" },
 		icon: IconReceipt,
 		failure: {

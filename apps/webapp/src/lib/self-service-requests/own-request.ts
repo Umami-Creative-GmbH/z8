@@ -71,7 +71,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
 export interface OwnRequestVariants {
 	time_correction: LegacyOwnRequest<"time_correction">;
 	absence: LegacyOwnRequest<"absence">;
-	travel_expense: LegacyOwnRequest<"travel_expense">;
+	travel_expense_claim: LegacyOwnRequest<"travel_expense_claim">;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
 	compliance_exception: LegacyOwnRequest<"compliance_exception">;
 	personal_details_change: PersonalDetailsChangeOwnRequest;
@@ -115,7 +115,7 @@ export function ownRequestSubject(
 			return { sourceType: item.sourceType, id: item.legacy.sourceId };
 		case "personal_details_change":
 			return { sourceType: item.sourceType, id: item.id };
-		case "travel_expense":
+		case "travel_expense_claim":
 		case "travel_expense_report":
 		case "compliance_exception":
 			return null;

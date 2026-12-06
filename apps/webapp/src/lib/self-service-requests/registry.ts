@@ -25,7 +25,7 @@ export const OWN_REQUEST_SOURCES = {
 	 * Earlier expense claims: with expense reports, the two halves of the
 	 * `travel_expense` approval workflow type.
 	 */
-	travel_expense: legacySource("travel_expense"),
+	travel_expense_claim: legacySource("travel_expense_claim"),
 	travel_expense_report: legacySource("travel_expense_report"),
 	compliance_exception: legacySource("compliance_exception"),
 	personal_details_change: listPersonalDetailsOwnRequests,

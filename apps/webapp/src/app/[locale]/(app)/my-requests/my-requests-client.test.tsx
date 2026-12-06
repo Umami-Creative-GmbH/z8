@@ -235,7 +235,7 @@ function defaultItems(): RequestItem[] {
 			},
 			{
 				id: "claim-1",
-				sourceType: "travel_expense",
+				sourceType: "travel_expense_claim",
 				sourceId: "claim-1",
 				organizationId: "org-1",
 				employeeId: "employee-1",
@@ -472,7 +472,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					failedKinds: ["travel_expense"],
+					failedKinds: ["travel_expense_claim"],
 				})}
 			/>,
 		);

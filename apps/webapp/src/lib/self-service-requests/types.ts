@@ -6,7 +6,7 @@ import type {
 export type SelfServiceRequestSourceType =
 	| "time_correction"
 	| "absence"
-	| "travel_expense"
+	| "travel_expense_claim"
 	| "travel_expense_report"
 	| "compliance_exception"
 	| "personal_details_change";
