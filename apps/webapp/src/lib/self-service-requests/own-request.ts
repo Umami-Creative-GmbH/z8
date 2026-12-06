@@ -35,6 +35,16 @@ export interface OwnRequest<Kind extends SelfServiceRequestSourceType, Facts> {
 }
 
 /**
+ * A time correction (#2237): the work period it is about. Several requests may
+ * be about one work period; each is listed by its own request or workflow.
+ */
+export interface TimeCorrectionFacts {
+	workPeriodId: string;
+}
+
+export type TimeCorrectionOwnRequest = OwnRequest<"time_correction", TimeCorrectionFacts>;
+
+/**
  * A personal details change request (#2072, #2109): the part it changes and the
  * day it takes effect, or for a child the action, which has no day (ADR 0015).
  * Never the asked values, and never which child.
@@ -89,7 +99,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
  * kind left out is a type error.
  */
 export interface OwnRequestVariants {
-	time_correction: LegacyOwnRequest<"time_correction">;
+	time_correction: TimeCorrectionOwnRequest;
 	absence: LegacyOwnRequest<"absence">;
 	travel_expense: LegacyOwnRequest<"travel_expense">;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
@@ -130,7 +140,7 @@ export function ownRequestSubject(
 ): { sourceType: OwnRequestSubjectKind; id: string } | null {
 	switch (item.sourceType) {
 		case "time_correction":
-			return { sourceType: item.sourceType, id: item.legacy.sourceId };
+			return { sourceType: item.sourceType, id: item.facts.workPeriodId };
 		case "absence":
 			return { sourceType: item.sourceType, id: item.legacy.sourceId };
 		case "personal_details_change":

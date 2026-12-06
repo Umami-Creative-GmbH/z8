@@ -1,5 +1,6 @@
 import "server-only";
 
+import { listOwnTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import { listComplianceExceptionOwnRequests } from "@/lib/compliance/own-request-source";
 import { listPersonalDetailsOwnRequests } from "@/lib/organization/personal-details/personal-details";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
@@ -20,7 +21,7 @@ import type { SelfServiceRequestItem } from "./types";
  * as a legacy case (spec #2233). A kind left out is a type error.
  */
 export const OWN_REQUEST_SOURCES = {
-	time_correction: legacySource("time_correction"),
+	time_correction: listOwnTimeCorrections,
 	absence: legacySource("absence"),
 	/**
 	 * Earlier expense claims: with expense reports, the two halves of the
