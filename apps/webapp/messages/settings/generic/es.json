@@ -2066,6 +2066,7 @@
         "issue": "Registrar asignación",
         "issueTitle": "Asignar equipo",
         "item": "Artículo de equipo",
+        "itemOutstanding": "Los accesorios se devuelven con su artículo o después de él. Registre primero la recepción del artículo; su lista de verificación incluye los accesorios.",
         "itemRequired": "Seleccione un artículo disponible o un tipo de cantidad.",
         "keepHelp": "Asignado de forma permanente: sin fecha límite ni obligación de devolución. El equipo permanece en posesión hasta que se reciba físicamente de vuelta.",
         "newIdentity": "Identidad del nuevo artículo",

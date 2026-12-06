@@ -2066,6 +2066,7 @@
         "issue": "Registrer utlevering",
         "issueTitle": "Utlever utstyr",
         "item": "Utstyrsenhet",
+        "itemOutstanding": "Tilbehør kommer tilbake sammen med gjenstanden sin eller etter den. Registrer mottak av gjenstanden først; sjekklisten dekker tilbehøret.",
         "itemRequired": "Velg en tilgjengelig enhet eller antallstype.",
         "keepHelp": "Utlevert til eie: ingen tidsfrist eller returplikt. Utstyret forblir disponert inntil det er fysisk mottatt i retur.",
         "newIdentity": "Ny enhetsidentitet",

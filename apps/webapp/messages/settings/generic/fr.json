@@ -2066,6 +2066,7 @@
         "issue": "Enregistrer l'attribution",
         "issueTitle": "Attribuer un équipement",
         "item": "Article d'équipement",
+        "itemOutstanding": "Les accessoires reviennent avec leur article ou après lui. Enregistrez d’abord la réception de l’article ; sa liste de contrôle couvre les accessoires.",
         "itemRequired": "Sélectionnez un article disponible ou un type géré en quantité.",
         "keepHelp": "Attribué à titre définitif : aucune date limite ni obligation de retour. L'équipement reste détenu jusqu'à sa réception physique en retour.",
         "newIdentity": "Identité du nouvel article",

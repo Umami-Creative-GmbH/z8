@@ -2066,6 +2066,7 @@
         "issue": "Registrar atribuição",
         "issueTitle": "Atribuir equipamento",
         "item": "Item de equipamento",
+        "itemOutstanding": "Os acessórios são devolvidos com o seu item ou depois dele. Registe primeiro o recebimento do item; a sua lista de verificação abrange os acessórios.",
         "itemRequired": "Selecione um item disponível ou tipo de quantidade.",
         "keepHelp": "Atribuído em definitivo: sem prazo ou obrigação de devolução. O equipamento permanece em posse até ser fisicamente recebido de volta.",
         "newIdentity": "Identificação do novo item",

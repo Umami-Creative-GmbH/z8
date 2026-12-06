@@ -2066,6 +2066,7 @@
         "issue": "Registrera utlämning",
         "issueTitle": "Lämna ut utrustning",
         "item": "Utrustningsartikel",
+        "itemOutstanding": "Tillbehör kommer tillbaka med sin artikel eller efter den. Registrera först mottagandet av artikeln; dess checklista omfattar tillbehören.",
         "itemRequired": "Välj en tillgänglig artikel eller kvantitetstyp.",
         "keepHelp": "Utlämnad för att behållas: ingen tidsfrist eller återlämningsskyldighet. Utrustningen förblir innehavd tills den tas emot fysiskt igen.",
         "newIdentity": "Ny artikelidentitet",

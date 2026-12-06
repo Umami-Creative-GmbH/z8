@@ -2066,6 +2066,7 @@
         "issue": "Regjistro lëshimin",
         "issueTitle": "Lësho pajisjen",
         "item": "Artikulli i pajisjes",
+        "itemOutstanding": "Aksesorët kthehen bashkë me artikullin e tyre ose pas tij. Regjistroni fillimisht pranimin e artikullit; lista e tij e kontrollit përfshin aksesorët.",
         "itemRequired": "Zgjidhni një artikull të disponueshëm ose një lloj sasie.",
         "keepHelp": "Lëshuar për mbajtje: pa afat ose detyrim kthimi. Pajisja mbetet e mbajtur derisa të merret fizikisht mbrapsht.",
         "newIdentity": "Identiteti i artikullit të ri",

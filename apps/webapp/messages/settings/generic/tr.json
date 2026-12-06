@@ -2066,6 +2066,7 @@
         "issue": "Zimmeti kaydet",
         "issueTitle": "Ekipman zimmetle",
         "item": "Ekipman ögesi",
+        "itemOutstanding": "Aksesuarlar kendi eşyalarıyla birlikte veya ondan sonra geri gelir. Önce eşyanın teslim alındığını kaydedin; eşyanın kontrol listesi aksesuarları kapsar.",
         "itemRequired": "Kullanılabilir bir öge veya miktar türü seçin.",
         "keepHelp": "Süresiz zimmetlendi: son tarih veya iade zorunluluğu yoktur. Ekipman fiziksel olarak geri alınana kadar zimmette kalır.",
         "newIdentity": "Yeni öge kimliği",

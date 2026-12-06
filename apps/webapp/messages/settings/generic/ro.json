@@ -2066,6 +2066,7 @@
         "issue": "Înregistrați alocarea",
         "issueTitle": "Alocați echipament",
         "item": "Articol de echipament",
+        "itemOutstanding": "Accesoriile revin împreună cu articolul lor sau după acesta. Înregistrați mai întâi primirea articolului; lista sa de verificare include accesoriile.",
         "itemRequired": "Selectați un articol disponibil sau un tip de cantitate.",
         "keepHelp": "Alocat definitiv: fără termen limită sau obligație de returnare. Echipamentul rămâne în posesie până la primirea fizică înapoi.",
         "newIdentity": "Identitate articol nou",

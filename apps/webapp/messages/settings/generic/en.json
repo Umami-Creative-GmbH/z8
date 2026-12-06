@@ -2066,6 +2066,7 @@
         "issue": "Record issuance",
         "issueTitle": "Issue equipment",
         "item": "Equipment item",
+        "itemOutstanding": "Accessories come back with their item or after it. Record the item’s receipt first; its checklist covers the accessories.",
         "itemRequired": "Select an available item or quantity type.",
         "keepHelp": "Issued to keep: no deadline or return obligation. Equipment remains held until physically received back.",
         "newIdentity": "New item identity",

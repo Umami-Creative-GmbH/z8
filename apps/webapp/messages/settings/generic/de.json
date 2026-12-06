@@ -2066,6 +2066,7 @@
         "issue": "Ausgabe erfassen",
         "issueTitle": "Ausrüstung ausgeben",
         "item": "Ausrüstungsgegenstand",
+        "itemOutstanding": "Zubehör kommt mit seinem Gegenstand oder danach zurück. Erfassen Sie zuerst den Empfang des Gegenstands; seine Checkliste umfasst das Zubehör.",
         "itemRequired": "Wählen Sie einen verfügbaren Gegenstand oder Mengentyp aus.",
         "keepHelp": "Zum Verbleib ausgegeben: keine Frist oder Rückgabepflicht. Die Ausrüstung bleibt im Besitz, bis sie physisch zurückerhalten wird.",
         "newIdentity": "Identität des neuen Gegenstands",

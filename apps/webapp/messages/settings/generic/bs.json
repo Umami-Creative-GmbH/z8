@@ -2066,6 +2066,7 @@
         "issue": "Evidentiraj izdavanje",
         "issueTitle": "Izdaj opremu",
         "item": "Stavka opreme",
+        "itemOutstanding": "Pribor se vraća zajedno sa svojim predmetom ili nakon njega. Prvo evidentirajte prijem predmeta; njegova kontrolna lista obuhvata pribor.",
         "itemRequired": "Odaberite dostupnu stavku ili tip koji se prati po količini.",
         "keepHelp": "Izdato na trajno korištenje: nema roka ni obaveze vraćanja. Oprema ostaje zadužena dok se fizički ne vrati.",
         "newIdentity": "Identitet nove stavke",
