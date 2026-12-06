@@ -317,7 +317,7 @@ export function withAccessorySnapshots(
 }
 
 /** Who entered an accessory receipt a correction removes, and when (#2171 review). */
-export async function removedReceiptEvidence(
+async function removedReceiptEvidence(
 	tx: Pick<EquipmentTransaction, "select">,
 	row: { actorId: string | null; recordedAt: Date },
 ) {
@@ -375,6 +375,8 @@ export async function prepareAccessoryAmendment(
 				condition: EquipmentCondition;
 			};
 			lines: readonly { accessoryId: string; exceptionId?: string; quantity: number }[];
+			/** Notes for the hand-back rows this amendment inserts; none when left out. */
+			notes?: string;
 		};
 	},
 ): Promise<PreparedAccessoryAmendment> {
@@ -446,8 +448,7 @@ export async function prepareAccessoryAmendment(
 			before[key] = { name: nameOf(accessoryId), quantity: current, ...decision };
 			after[key] = { name: nameOf(accessoryId), quantity, ...decision };
 			// The row goes; who recorded it and when stays in the correction (#2171 review).
-			if (row && quantity === 0)
-				Object.assign(before[key], await removedReceiptEvidence(tx, row));
+			if (row && quantity === 0) Object.assign(before[key], await removedReceiptEvidence(tx, row));
 			if (row) Object.assign(row, { quantity, changed: true });
 			else added.push({ accessoryId, quantity });
 		}
@@ -535,7 +536,7 @@ export async function prepareAccessoryAmendment(
 						quantity: r.quantity,
 						actualDate: receivedOn,
 						condition: receipt.handover.condition,
-						notes: null,
+						notes: receipt.notes ?? null,
 						actorId,
 						recordedAt: dateFromInstant(recordedAt),
 					})),
