@@ -32,14 +32,8 @@ import { classifyPersistedTimeApprovalRequest } from "./time-approval-classifica
  * the targeted read which of their work periods have a pending one.
  */
 
-type Database = typeof db;
-type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
-export type OwnTimeCorrectionDatabase = Database | Transaction;
-
-interface Scope {
-	organizationId: string;
-	employeeId: string;
-}
+export type OwnTimeCorrectionDatabase = NonNullable<OwnRequestSourceInput["database"]>;
+type Scope = Pick<OwnRequestSourceInput, "organizationId" | "employeeId">;
 
 /** Which corrections a read asks for: the newest, or the pending ones on given work periods. */
 type Selection = { read: "feed" } | { read: "pending"; workPeriodIds: readonly string[] };
