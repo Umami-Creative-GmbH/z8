@@ -123,13 +123,13 @@ export function ownTimeCorrectionFromWorkflow(
 	try {
 		const context = row.contextSnapshot;
 		if (
-			!record(context) ||
+			!isPlainRecord(context) ||
 			(Object.hasOwn(context, "organizationId") && context.organizationId !== row.organizationId) ||
 			(Object.hasOwn(context, "requesterEmployeeId") &&
 				context.requesterEmployeeId !== row.requesterEmployeeId) ||
 			(Object.hasOwn(context, "workflowType") && context.workflowType !== row.workflowType) ||
 			(Object.hasOwn(context, "source") &&
-				(!record(context.source) ||
+				(!isPlainRecord(context.source) ||
 					context.source.id !== row.sourceId ||
 					context.source.type !== row.sourceType))
 		) {
@@ -186,7 +186,7 @@ function parseLegacyTimeCorrectionMetadata(
 	row: LegacyTimeCorrectionRow,
 ): LegacyTimeCorrectionMetadata {
 	const value = row.metadata;
-	if (!record(value)) throw new Error();
+	if (!isPlainRecord(value)) throw new Error();
 	const correction = Object.getOwnPropertyDescriptor(value, "timeCorrection");
 	if (!correction?.enumerable || !("value" in correction)) throw new Error();
 	normalizeTimeCorrectionWorkflowPayload({ timeCorrection: correction.value });
@@ -194,7 +194,7 @@ function parseLegacyTimeCorrectionMetadata(
 	const workflow = Object.getOwnPropertyDescriptor(value, "workflow");
 	let workflowId: string | null = null;
 	if (workflow) {
-		if (!workflow.enumerable || !("value" in workflow) || !record(workflow.value)) {
+		if (!workflow.enumerable || !("value" in workflow) || !isPlainRecord(workflow.value)) {
 			throw new Error();
 		}
 		if (
@@ -253,7 +253,7 @@ function parseLegacyTimeCorrectionMetadata(
 	}
 }
 
-function record(value: unknown): value is Record<string, unknown> {
+function isPlainRecord(value: unknown): value is Record<string, unknown> {
 	return (
 		typeof value === "object" &&
 		value !== null &&
@@ -263,7 +263,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function parseCanonicalTimeCorrectionContext(value: unknown) {
-	if (!record(value) || !record(value.submission)) throw new Error();
+	if (!isPlainRecord(value) || !isPlainRecord(value.submission)) throw new Error();
 	const correction = normalizeTimeCorrectionWorkflowPayload({
 		timeCorrection: value.timeCorrection,
 	}).timeCorrection;
@@ -296,7 +296,7 @@ function assertCanonicalTimeCorrectionDisplay(
 	originalWorkMetadata: unknown,
 ): void {
 	const envelope = strictOwnDataRecord(value, ["displayPayload", "searchText"]);
-	if (!record(envelope.displayPayload)) throw new Error();
+	if (!isPlainRecord(envelope.displayPayload)) throw new Error();
 	const namedProjection =
 		Object.hasOwn(envelope.displayPayload, "requesterEmployeeId") ||
 		Object.hasOwn(envelope.displayPayload, "requesterName");
@@ -353,7 +353,7 @@ function strictOwnDataRecord(
 	value: unknown,
 	expectedKeys: readonly string[],
 ): Record<string, unknown> {
-	if (!record(value)) throw new Error();
+	if (!isPlainRecord(value)) throw new Error();
 	const keys = Reflect.ownKeys(value);
 	const expectedKeySet = new Set(expectedKeys);
 	if (
