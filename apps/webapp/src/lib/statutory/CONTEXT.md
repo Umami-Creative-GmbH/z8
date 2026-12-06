@@ -112,7 +112,7 @@ How a monitor judges a subject for org-admin review: which work, shifts and wind
 whether the finding is acknowledgeable now. The review inbox lists findings by it and documenting a
 finding judges by it, so what the inbox offers to acknowledge is what an admin can document. Each
 monitor has one beside its Scheduling projection (see **Projections**).
-_Avoid_: review list (the review inbox itself), documentable (say acknowledgeable)
+_Avoid_: review list (one review domain's part of the review inbox, which judges by the projection), documentable (say acknowledgeable)
 
 **Breach depth**:
 How far a finding goes past its visible limit: `used` and `limit` in the same unit once past it

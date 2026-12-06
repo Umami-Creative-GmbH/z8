@@ -141,7 +141,7 @@ export function reviewSubject<Target, Evaluation extends JudgedFinding>(input: {
 }
 
 /** No projection: nothing without an acknowledgement subject is acknowledgeable. */
-const unacknowledgeable: Pick<StatutoryReviewProjection<never, JudgedFinding>, "acknowledgeable"> =
+const noProjection: Pick<StatutoryReviewProjection<never, JudgedFinding>, "acknowledgeable"> =
 	{};
 
 /** A subject of the monitor's review list that has no acknowledgement (an on-call band week, a notice). */
@@ -150,7 +150,7 @@ export function unacknowledgeableReviewSubject(finding: StatutoryFinding): Judge
 		evaluation: { finding },
 		listed: "review",
 		acknowledgementStatus: attachedStatus(finding),
-		acknowledgeability: acknowledgeabilityOf(unacknowledgeable, { finding }),
+		acknowledgeability: acknowledgeabilityOf(noProjection, { finding }),
 		documenting: null,
 		scheduled: false,
 	};
@@ -168,7 +168,7 @@ export function monitorSubject(
 		evaluation: { finding },
 		listed: "monitor",
 		acknowledgementStatus: attachedStatus(finding),
-		acknowledgeability: acknowledgeabilityOf(unacknowledgeable, { finding }),
+		acknowledgeability: acknowledgeabilityOf(noProjection, { finding }),
 		documenting: null,
 		scheduled: options.scheduled ?? true,
 	};
