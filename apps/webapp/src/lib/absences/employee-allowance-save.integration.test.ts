@@ -60,12 +60,14 @@ const {
 	vacationPolicyAssignment,
 	vacationPolicyExpiryClassification,
 } = await import("@/db/schema");
+const { db } = await import("@/db");
 const { createLifecycleDatabaseFixture } =
 	await import("@/lib/employee-lifecycle/testing/database.test.fixture");
 const { holdEmployeeLock } =
 	await import("@/lib/employee-lifecycle/testing/employee-lock.test.fixture");
 const { saveEmployeeAllowanceAction } =
 	await import("@/app/[locale]/(app)/settings/vacation/employee-allowance-actions");
+const { saveEmployeeAllowance } = await import("./employee-allowance-save");
 const { updateEmployeeAllowance } = await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 
@@ -365,7 +367,7 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 		});
 
 		it("replays an adjustment-only save, whatever the stored scale of its days", async () => {
-			for (const days of ["2", "-1.5", "1.005"]) {
+			for (const days of ["2", "-1.5", "1.250"]) {
 				const given = { adjustment: adjustment({ days, reason: " Relocation" }) };
 				expect(await save(given)).toEqual({
 					success: true,
@@ -376,7 +378,7 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 			expect((await stored()).adjustments.map((row) => row.days)).toEqual([
 				"2.00",
 				"-1.50",
-				"1.01",
+				"1.25",
 			]);
 			expect(harness.balanceReads).toBe(0);
 		});
@@ -388,7 +390,15 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 			await lock.waitForWaiters(2, saves);
 			await lock.release();
 
-			expect(await Promise.all(saves)).toEqual(expect.arrayContaining([replayed]));
+			// Either request may win; the other replays it.
+			const results = await Promise.all(saves);
+			expect(results).toHaveLength(2);
+			expect(results).toEqual(
+				expect.arrayContaining([
+					{ success: true, data: { belowStatutoryMinimum: false } },
+					replayed,
+				]),
+			);
 			const after = await stored();
 			expect(after.adjustments).toHaveLength(1);
 			expect(after.audits).toHaveLength(2);
@@ -418,6 +428,32 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 
 			expect(await stored()).toEqual(before);
 			expect((await stored(colleague.employeeId)).allowances).toEqual([]);
+		});
+
+		it("is refused when its days differ by less than the column stores", async () => {
+			const given = adjustment({ days: "2" });
+			expect(await save({ adjustment: given })).toMatchObject({ success: true });
+			const before = await stored();
+
+			expect(
+				await save({
+					customAllowance: { annualDays: "28" },
+					adjustment: { ...given, days: "2.01" },
+				}),
+			).toMatchObject(mismatch);
+			// The action refuses a third decimal itself, so this one calls the store.
+			await expect(
+				saveEmployeeAllowance(db, {
+					organizationId: fixture.organizationId,
+					employeeId,
+					year: 2028,
+					actor: { userId: fixture.ownerUserId, employeeId: fixture.ownerEmployeeId },
+					customAllowance: { annualDays: "28" },
+					adjustment: { ...given, days: "2.004" },
+				}),
+			).rejects.toMatchObject({ code: "adjustment_replay_mismatch" });
+
+			expect(await stored()).toEqual(before);
 		});
 
 		it("is refused when another employee's save records the same id first", async () => {
@@ -572,6 +608,34 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 		const carryOver = () =>
 			calculateAnnualCarryover(fixture.organizationId, 2027, fixture.ownerUserId, "UTC");
 
+		// Both saves hold their own employee's lock before either records an adjustment, whose
+		// `adjusted_by` check then needs a key share lock on the other's row.
+		it("lets two people adjust each other at once", async () => {
+			const admin = await fixture.seedEmployee({ role: "admin" });
+			const people = [fixture.ownerEmployeeId, admin.employeeId];
+			await fixture.pool.query(
+				`insert into employee_vacation_allowance (employee_id, year, custom_annual_days, updated_at)
+				 select unnest($1::uuid[]), 2028, 25, now()`,
+				[people],
+			);
+			lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
+			await lock.client.query(
+				"select id from employee_vacation_allowance where employee_id = any($1::uuid[]) for update",
+				[people],
+			);
+			const given = () => ({ customAllowance: { annualDays: "28" }, adjustment: adjustment() });
+			const byOwner = save({ ...given(), employeeId: admin.employeeId });
+			await lock.waitForWaiters(1, [byOwner]);
+			harness.userId = admin.userId;
+			const byAdmin = save({ ...given(), employeeId: fixture.ownerEmployeeId });
+			await lock.waitForWaiters(2, [byOwner, byAdmin]);
+			await lock.release();
+
+			expect(await byOwner).toMatchObject({ success: true });
+			expect(await byAdmin).toMatchObject({ success: true });
+			for (const person of people) expect((await stored(person)).adjustments).toHaveLength(1);
+		});
+
 		// The save queues on the employee row first: had it not taken the policy lock before, the
 		// carryover would take that lock and wait behind it, and each would wait for the other.
 		it("does not deadlock with the year-end carryover", async () => {
@@ -689,7 +753,9 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 		it.each<[string, Partial<SaveInput>]>([
 			["an adjustment id that is no UUID", { adjustment: adjustment({ id: "draft-1" }) }],
 			["adjustment days that are no number", { adjustment: adjustment({ days: "two" }) }],
-			["more adjustment days than can be stored", { adjustment: adjustment({ days: "999.995" }) }],
+			["more adjustment days than can be stored", { adjustment: adjustment({ days: "1000" }) }],
+			["adjustment days with a third decimal", { adjustment: adjustment({ days: "2.004" }) }],
+			["adjustment days with an exponent", { adjustment: adjustment({ days: "2e0" }) }],
 			["an adjustment with a blank reason", { adjustment: adjustment({ reason: " " }) }],
 			["annual days that are no finite number", { customAllowance: { annualDays: "NaN" } }],
 			["carryover days that are no number", { customAllowance: { carryoverDays: "3 days" } }],

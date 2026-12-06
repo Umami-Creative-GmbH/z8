@@ -192,12 +192,17 @@ function recorder(
 		});
 }
 
+/**
+ * Serialises with every allowance writer, whose `for update` conflicts with this lock too. It leaves
+ * key share locks free: an adjustment's `adjusted_by` check takes one on the actor's row, so two
+ * people adjusting each other would deadlock under `for update`.
+ */
 async function lockEmployee(tx: Transaction, save: EmployeeAllowanceSave) {
 	const [locked] = await tx
 		.select({ id: employee.id })
 		.from(employee)
 		.where(and(eq(employee.id, save.employeeId), eq(employee.organizationId, save.organizationId)))
-		.for("update");
+		.for("no key update");
 	if (!locked)
 		throw new NotFoundError({
 			message: "Employee not found",
@@ -207,8 +212,9 @@ async function lockEmployee(tx: Transaction, save: EmployeeAllowanceSave) {
 }
 
 /**
- * Whether this adjustment was already recorded by the same save. Days compare as the column stores
- * them, so "2" matches "2.00". An id used for anything else is refused.
+ * Whether this adjustment was already recorded by the same save. Days compare as numbers, so "2"
+ * matches "2.00". An id used for anything else is refused; of another employee's or year's
+ * adjustment only its existence is read.
  */
 async function isReplay(
 	tx: Transaction,
@@ -217,26 +223,38 @@ async function isReplay(
 ) {
 	const [recorded] = await tx
 		.select({
-			employeeId: vacationAdjustment.employeeId,
-			year: vacationAdjustment.year,
-			kind: vacationAdjustment.kind,
-			sameDays: sql<boolean>`${vacationAdjustment.days} = round(${adjustment.days}::numeric, 2)`,
+			sameDays: sql<boolean>`${vacationAdjustment.days} = ${adjustment.days}::numeric`,
 			reason: vacationAdjustment.reason,
 			adjustedBy: vacationAdjustment.adjustedBy,
 		})
 		.from(vacationAdjustment)
-		.where(eq(vacationAdjustment.id, adjustment.id));
-	if (!recorded) return false;
+		.innerJoin(
+			employee,
+			and(
+				eq(employee.id, vacationAdjustment.employeeId),
+				eq(employee.organizationId, save.organizationId),
+			),
+		)
+		.where(
+			and(
+				eq(vacationAdjustment.id, adjustment.id),
+				eq(vacationAdjustment.employeeId, save.employeeId),
+				eq(vacationAdjustment.year, save.year),
+				eq(vacationAdjustment.kind, "manual"),
+			),
+		);
 	if (
-		recorded.employeeId === save.employeeId &&
-		recorded.year === save.year &&
-		recorded.kind === "manual" &&
-		recorded.sameDays &&
+		recorded?.sameDays &&
 		recorded.reason === adjustment.reason &&
 		recorded.adjustedBy === save.actor.employeeId
 	)
 		return true;
-	throw new EmployeeAllowanceSaveRefusal("adjustment_replay_mismatch");
+	const [taken] = await tx
+		.select({ exists: sql`1` })
+		.from(vacationAdjustment)
+		.where(eq(vacationAdjustment.id, adjustment.id));
+	if (taken) throw new EmployeeAllowanceSaveRefusal("adjustment_replay_mismatch");
+	return false;
 }
 
 /** Writes nothing when the employee's direct assignment today already is this one. */

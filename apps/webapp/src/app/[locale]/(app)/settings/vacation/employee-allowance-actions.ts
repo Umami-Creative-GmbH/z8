@@ -22,12 +22,13 @@ const customDaysSchema = z
 	.refine((value) => value === "" || isNumber(value), "Enter a number of days")
 	.optional();
 
+// Only what `vacation_adjustment.days` (numeric(5,2)) stores unrounded, so a resent save compares equal.
+const TWO_DECIMALS = /^[+-]?(\d+(\.\d{0,2}0*)?|\.\d{1,2}0*)$/;
 const adjustmentDaysSchema = z
 	.string()
 	.trim()
-	.refine(isNumber, "Enter a number of days")
-	// `vacation_adjustment.days` holds at most 999.99 after rounding.
-	.refine((value) => Math.abs(Number(value)) < 999.995, "Enter fewer than 1000 days");
+	.regex(TWO_DECIMALS, "Enter a number of days with at most two decimals")
+	.refine((value) => Math.abs(Number(value)) < 1000, "Enter fewer than 1000 days");
 
 const saveEmployeeAllowanceSchema = z.object({
 	employeeId: z.string().min(1),
