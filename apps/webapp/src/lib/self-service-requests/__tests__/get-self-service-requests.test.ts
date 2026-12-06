@@ -15,8 +15,6 @@ const dbMocks = vi.hoisted(() => ({
 	reportItems: vi.fn(),
 	reportCycleClosures: vi.fn(),
 	reportAdjustments: vi.fn(),
-	complianceExceptions: vi.fn(),
-	organizationReads: vi.fn(),
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -37,10 +35,7 @@ vi.mock("drizzle-orm", () => ({
 
 vi.mock("@/db", () => ({
 	db: {
-		// The two ways the organization (and its time zone) could be read; the loader must not.
-		select: dbMocks.organizationReads,
 		query: {
-			organization: { findFirst: dbMocks.organizationReads },
 			approvalRequest: { findMany: dbMocks.approvalRequests },
 			approvalWorkflow: { findMany: dbMocks.approvalWorkflows },
 			approvalWorkflowRollout: {
@@ -53,7 +48,6 @@ vi.mock("@/db", () => ({
 			travelExpenseReportItem: { findMany: dbMocks.reportItems },
 			travelExpenseReportCycleClosure: { findMany: dbMocks.reportCycleClosures },
 			travelExpenseReportAdjustment: { findMany: dbMocks.reportAdjustments },
-			complianceException: { findMany: dbMocks.complianceExceptions },
 		},
 	},
 }));
@@ -130,11 +124,6 @@ vi.mock("@/db/schema", () => ({
 	travelExpenseReportAdjustment: {
 		organizationId: "travelExpenseReportAdjustment.organizationId",
 		reportId: "travelExpenseReportAdjustment.reportId",
-	},
-	complianceException: {
-		createdAt: "complianceException.createdAt",
-		employeeId: "complianceException.employeeId",
-		organizationId: "complianceException.organizationId",
 	},
 }));
 
@@ -425,13 +414,10 @@ describe("getSelfServiceRequests", () => {
 		dbMocks.reportItems.mockReset();
 		dbMocks.reportCycleClosures.mockReset();
 		dbMocks.reportAdjustments.mockReset();
-		dbMocks.complianceExceptions.mockReset();
-		dbMocks.organizationReads.mockReset();
 		dbMocks.travelExpenseReports.mockResolvedValue([]);
 		dbMocks.reportItems.mockResolvedValue([]);
 		dbMocks.reportCycleClosures.mockResolvedValue([]);
 		dbMocks.reportAdjustments.mockResolvedValue([]);
-		dbMocks.complianceExceptions.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([timeCorrection()]);
 		dbMocks.approvalWorkflows.mockResolvedValue([]);
 		dbMocks.approvalWorkflowRollouts.mockResolvedValue({
@@ -2017,200 +2003,6 @@ describe("getSelfServiceRequests", () => {
 		});
 	});
 
-	describe("compliance exceptions (#1979)", () => {
-		function exception(overrides: Record<string, unknown> = {}) {
-			return {
-				id: "exception-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				exceptionType: "overtime_daily",
-				status: "pending",
-				reason: "Release night",
-				plannedDurationMinutes: 90,
-				validFrom: new Date("2026-04-28T06:00:00.000Z"),
-				validUntil: new Date("2026-04-29T06:00:00.000Z"),
-				approvedAt: null,
-				rejectedAt: null,
-				rejectionReason: null,
-				createdAt: new Date("2026-04-26T18:00:00.000Z"),
-				...overrides,
-			};
-		}
-
-		beforeEach(() => {
-			dbMocks.approvalRequests.mockResolvedValue([]);
-			dbMocks.travelExpenseClaims.mockResolvedValue([]);
-		});
-
-		it("lists the employee's exceptions as view-only requests with their window", async () => {
-			dbMocks.complianceExceptions.mockResolvedValue([
-				exception(),
-				exception({
-					id: "exception-approved",
-					exceptionType: "rest_period",
-					status: "approved",
-					plannedDurationMinutes: null,
-					approvedAt: new Date("2026-04-26T19:00:00.000Z"),
-				}),
-				exception({
-					id: "exception-used",
-					status: "used",
-					approvedAt: new Date("2026-04-25T19:00:00.000Z"),
-				}),
-				exception({
-					id: "exception-rejected",
-					status: "rejected",
-					rejectedAt: new Date("2026-04-26T20:00:00.000Z"),
-					rejectionReason: "Team is fully staffed",
-				}),
-				exception({ id: "exception-expired", status: "expired" }),
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				now: new Date("2026-04-28T12:00:00.000Z"),
-			});
-
-			expect(result.items.find((item) => item.sourceId === "exception-1")).toEqual({
-				id: "compliance_exception:exception-1",
-				sourceType: "compliance_exception",
-				sourceId: "exception-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "pending",
-				submittedAt: new Date("2026-04-26T18:00:00.000Z"),
-				resolvedAt: null,
-				title: "overtime_daily",
-				subtitle: "",
-				decisionReason: null,
-				availableActions: ["view"],
-				sourceHref: "/time-tracking",
-				details: {
-					kind: "compliance_exception",
-					exceptionType: "overtime_daily",
-					plannedDurationMinutes: 90,
-					validFrom: new Date("2026-04-28T06:00:00.000Z"),
-					validUntil: new Date("2026-04-29T06:00:00.000Z"),
-				},
-			});
-			expect(result.items.find((item) => item.sourceId === "exception-approved")).toMatchObject({
-				status: "approved",
-				resolvedAt: new Date("2026-04-26T19:00:00.000Z"),
-				availableActions: ["view"],
-			});
-			// A used exception was approved first: the employee sees that decision.
-			expect(result.items.find((item) => item.sourceId === "exception-used")).toMatchObject({
-				status: "approved",
-				resolvedAt: new Date("2026-04-25T19:00:00.000Z"),
-			});
-			expect(result.items.find((item) => item.sourceId === "exception-rejected")).toMatchObject({
-				status: "rejected",
-				resolvedAt: new Date("2026-04-26T20:00:00.000Z"),
-				decisionReason: "Team is fully staffed",
-				availableActions: ["view"],
-			});
-			expect(result.items.find((item) => item.sourceId === "exception-expired")).toMatchObject({
-				status: "expired",
-				resolvedAt: null,
-				availableActions: ["view"],
-			});
-			expect(result.counts).toEqual({
-				pending: 1,
-				requiredFixes: 0,
-				recentDecisions: 3,
-				total: 5,
-			});
-			expectWhereConditions(dbMocks.complianceExceptions, [
-				{ left: "complianceException.organizationId", right: "org-1" },
-				{ left: "complianceException.employeeId", right: "employee-1" },
-			]);
-		});
-
-		it("shows a pending exception whose window has passed as expired", async () => {
-			dbMocks.complianceExceptions.mockResolvedValue([
-				exception({ id: "exception-open", validUntil: new Date("2026-04-28T12:00:00.001Z") }),
-				exception({ id: "exception-lapsed", validUntil: new Date("2026-04-28T12:00:00.000Z") }),
-				exception({
-					id: "exception-approved-lapsed",
-					status: "approved",
-					approvedAt: new Date("2026-04-27T07:00:00.000Z"),
-					validUntil: new Date("2026-04-28T06:00:00.000Z"),
-				}),
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				now: new Date("2026-04-28T12:00:00.000Z"),
-			});
-
-			expect(result.items.find((item) => item.sourceId === "exception-open")?.status).toBe(
-				"pending",
-			);
-			expect(result.items.find((item) => item.sourceId === "exception-lapsed")).toMatchObject({
-				status: "expired",
-				resolvedAt: null,
-				availableActions: ["view"],
-			});
-			// A decided exception keeps its decision after its window.
-			expect(
-				result.items.find((item) => item.sourceId === "exception-approved-lapsed")?.status,
-			).toBe("approved");
-			expect(result.counts.pending).toBe(1);
-		});
-
-		it("files expired exceptions under the expired status filter", async () => {
-			dbMocks.complianceExceptions.mockResolvedValue([
-				exception(),
-				exception({ id: "exception-expired", status: "expired" }),
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				now: new Date("2026-04-28T12:00:00.000Z"),
-				filters: { status: "expired", sourceType: "compliance_exception" },
-			});
-
-			expect(result.items.map((item) => item.sourceId)).toEqual(["exception-expired"]);
-		});
-
-		it("gives the viewer's zone beside the requests, never reading the organization's", async () => {
-
-			dbMocks.complianceExceptions.mockResolvedValue([exception()]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				now: new Date("2026-04-28T12:00:00.000Z"),
-				timeZone: "America/New_York",
-			});
-
-			expect(result.sourceErrors).toEqual([]);
-			expect(result.timeZone).toBe("America/New_York");
-			expect(result.items.map((item) => item.details?.kind)).toEqual(["compliance_exception"]);
-
-			expect(dbMocks.organizationReads).not.toHaveBeenCalled();
-		});
-
-		it("reports a compliance exception source failure", async () => {
-			dbMocks.complianceExceptions.mockRejectedValue(new Error("database unavailable"));
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-			});
-
-			expect(result.sourceErrors).toEqual([
-				{
-					sourceType: "compliance_exception",
-					message: "Compliance exceptions could not be loaded.",
-				},
-			]);
-		});
-	});
-
 	it("reads only the sources a caller asks for", async () => {
 		const result = await getSelfServiceRequests({
 			employeeId: "employee-1",
@@ -2221,7 +2013,6 @@ describe("getSelfServiceRequests", () => {
 		expect(result.items.map((item) => item.sourceType)).toEqual(["travel_expense"]);
 		expect(dbMocks.approvalRequests).not.toHaveBeenCalled();
 		expect(dbMocks.travelExpenseReports).not.toHaveBeenCalled();
-		expect(dbMocks.complianceExceptions).not.toHaveBeenCalled();
 	});
 
 	it("returns partial data with a source error when one adapter fails", async () => {

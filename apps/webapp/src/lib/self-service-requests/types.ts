@@ -34,18 +34,6 @@ export type ComplianceExceptionKind =
 	| "overtime_monthly";
 
 /**
- * What a compliance exception asked for; its window is shown in the viewer's time zone, which
- * My Requests gives beside its requests.
- */
-export interface ComplianceExceptionRequestDetails {
-	kind: "compliance_exception";
-	exceptionType: ComplianceExceptionKind;
-	plannedDurationMinutes: number | null;
-	validFrom: Date;
-	validUntil: Date;
-}
-
-/**
  * What names an expense report, as `reportName` and `reportKindLabel` do: the item's title is the
  * trip purpose or the standalone expense's description or route ("" if none).
  */
@@ -76,7 +64,6 @@ export interface SelfServiceRequestItem {
 	availableActions: SelfServiceRequestAction[];
 	sourceHref: string;
 	details?:
-		| ComplianceExceptionRequestDetails
 		| ExpenseReportRequestDetails
 		| EarlierClaimRequestDetails
 		| PersonalDetailsChangeRequestDetails;
