@@ -68,7 +68,6 @@ const { holdEmployeeLock } =
 const { saveEmployeeAllowanceAction } =
 	await import("@/app/[locale]/(app)/settings/vacation/employee-allowance-actions");
 const { saveEmployeeAllowance } = await import("./employee-allowance-save");
-const { updateEmployeeAllowance } = await import("@/app/[locale]/(app)/settings/vacation/actions");
 const { calculateAnnualCarryover, expireCarryoverDays } = await import("./vacation.service");
 
 type SaveInput = Parameters<typeof saveEmployeeAllowanceAction>[0];
@@ -555,7 +554,7 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 			const saves = [
 				save({ customAllowance: { annualDays: "28" } }),
 				save({ customAllowance: { annualDays: "28" } }),
-				updateEmployeeAllowance({ employeeId, year: 2028, data: { customCarryoverDays: "4" } }),
+				save({ customAllowance: { carryoverDays: "4" } }),
 			];
 			await lock.waitForWaiters(3, saves);
 			await lock.release();
@@ -694,11 +693,20 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 			const given = { customAllowance: { annualDays: "28" }, adjustment: adjustment() };
 
 			expect(await save(given)).toMatchObject({ success: true });
-			expect(await save({ ...given, employeeId: stranger.employeeId })).toMatchObject({
-				success: false,
-				code: "AuthorizationError",
+			const after = await stored();
+			expect(after.adjustments).toMatchObject([
+				{ id: given.adjustment.id, adjustedBy: manager.employeeId },
+			]);
+			expect(after.audits.map((row) => row.performedBy)).toEqual([manager.userId, manager.userId]);
+
+			expect(
+				await save({ ...given, employeeId: stranger.employeeId, adjustment: adjustment() }),
+			).toMatchObject({ success: false, code: "AuthorizationError" });
+			expect(await stored(stranger.employeeId)).toMatchObject({
+				allowances: [],
+				adjustments: [],
+				audits: [],
 			});
-			expect(await stored(stranger.employeeId)).toMatchObject({ allowances: [], audits: [] });
 		});
 
 		it("does not find another organization's employee", async () => {

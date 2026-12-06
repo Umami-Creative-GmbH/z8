@@ -6,7 +6,6 @@ import { revalidateTag } from "next/cache";
 import { Temporal } from "temporal-polyfill";
 import { z } from "zod";
 import type { db } from "@/db";
-import { user } from "@/db/auth-schema";
 import {
 	absenceCategory,
 	absenceEntry,
@@ -15,7 +14,6 @@ import {
 	employeeVacationAllowance,
 	payrollWageTypeMapping,
 	timeRecordAbsence,
-	vacationAdjustment,
 	vacationAllowance,
 } from "@/db/schema";
 import type { LocaleTranslationMap } from "@/db/schema/absence";
@@ -27,7 +25,6 @@ import {
 } from "@/lib/absences/category-rules";
 import { canRequireDeputy } from "@/lib/absences/deputy";
 import { loadLeaveExpiryClassifications } from "@/lib/absences/earning-year-leave-store";
-import { saveEmployeeAllowance } from "@/lib/absences/employee-allowance-save";
 import type {
 	VacationBalance,
 	VacationBalanceConfiguration,
@@ -51,13 +48,11 @@ import {
 	defaultStatutoryMinimumDays,
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ConflictError, DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
-import { storeStep } from "@/lib/organization-action/store-step";
 import { acquireExclusiveOrganizationConfigurationGuard } from "@/lib/time-tracking/work-transaction";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { findManagedEmployee } from "./managed-employee";
@@ -621,124 +616,6 @@ export const getEmployeeAllowance = organizationAction(
 				);
 			}
 			return emp;
-		}),
-);
-
-/**
- * Update an employee's custom allowance for a year; blank amounts stay unchanged
- */
-export const updateEmployeeAllowance = organizationAction(
-	{
-		name: "vacation.updateEmployeeAllowance",
-		requires: "scopedManager",
-		schema: employeeYearSchema.extend({
-			data: z.object({
-				customAnnualDays: z.string().optional(),
-				customCarryoverDays: z.string().optional(),
-			}),
-		}),
-	},
-	({ actor, organizationId, input: { employeeId, year, data } }) =>
-		Effect.gen(function* () {
-			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "update");
-			return yield* storeStep(
-				"vacation.updateEmployeeAllowance",
-				(database) =>
-					saveEmployeeAllowance(database, {
-						organizationId,
-						employeeId,
-						year,
-						actor: { userId: actor.userId, employeeId: actor.employee?.id ?? null },
-						customAllowance: {
-							annualDays: data.customAnnualDays,
-							carryoverDays: data.customCarryoverDays,
-						},
-					}),
-				{ failure: "Failed to update employee allowance" },
-			);
-		}),
-); /**
- * Record a manual vacation adjustment for an employee; it names the acting
- * employee, so the actor needs an employee record.
- */
-export const createVacationAdjustmentAction = organizationAction(
-	{
-		name: "vacation.createAdjustment",
-		requires: "scopedManager",
-		schema: employeeYearSchema.extend({
-			data: z.object({ days: z.string().min(1), reason: z.string() }),
-		}),
-	},
-	({ actor, organizationId, input: { employeeId, year, data } }) =>
-		Effect.gen(function* () {
-			const adjustedBy = actor.employee?.id;
-			if (!adjustedBy) {
-				return yield* Effect.fail(
-					new NotFoundError({
-						message: "Employee profile not found for vacation adjustment",
-						entityType: "employee",
-						entityId: actor.userId,
-					}),
-				);
-			}
-			yield* findManagedEmployee(
-				actor,
-				organizationId,
-				employeeId,
-				"vacation_adjustment",
-				"create",
-			);
-			const dbService = yield* DatabaseService;
-
-			const adjustment = yield* dbService
-				.query("createVacationAdjustment", async () => {
-					const [created] = await dbService.db
-						.insert(vacationAdjustment)
-						.values({
-							employeeId,
-							year,
-							days: data.days,
-							reason: data.reason,
-							kind: "manual",
-							adjustedBy,
-						})
-						.returning();
-					return created;
-				})
-				.pipe(
-					Effect.mapError(
-						dbError("Failed to create vacation adjustment", "insert", "vacation_adjustment"),
-					),
-				);
-
-			const [actorUser] = yield* dbService.query("vacation.adjustmentActorEmail", () =>
-				dbService.db
-					.select({ email: user.email })
-					.from(user)
-					.where(eq(user.id, actor.userId))
-					.limit(1),
-			);
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-					actorId: actor.userId,
-					actorEmail: actorUser?.email,
-					targetId: employeeId,
-					targetType: "vacation",
-					organizationId,
-					employeeId,
-					timestamp: new Date(),
-					changes: { adjustmentDays: data.days },
-					metadata: {
-						year,
-						reason: data.reason,
-						employeeId,
-						adjustmentId: adjustment.id,
-					},
-				}),
-			);
-
-			return adjustment;
 		}),
 );
 

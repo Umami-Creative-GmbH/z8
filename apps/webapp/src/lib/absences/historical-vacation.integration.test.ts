@@ -522,14 +522,16 @@ describe("reviewed previously taken vacation", () => {
 			previouslyTakenDays: 8,
 			remainingDays: 20,
 		});
-		const { updateEmployeeAllowance } = await import(
-			"@/app/[locale]/(app)/settings/vacation/actions"
+		const { saveEmployeeAllowanceAction } = await import(
+			"@/app/[locale]/(app)/settings/vacation/employee-allowance-actions"
 		);
 		expect(
 			(
-				await updateEmployeeAllowance({ employeeId: employeeId, year: 2026, data: {
-					customAnnualDays: "35",
-				} })
+				await saveEmployeeAllowanceAction({
+					employeeId,
+					year: 2026,
+					customAllowance: { annualDays: "35" },
+				})
 			).success,
 		).toBe(true);
 		expect(await getVacationBalance(employeeId, 2026)).toMatchObject({
