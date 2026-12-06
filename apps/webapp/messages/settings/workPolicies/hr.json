@@ -767,7 +767,6 @@
           },
           "legalNote": "Pravna osnova (neobavezno), npr. § 14 Abs. 2 Nr. 1 JArbSchG",
           "loadFailed": "Nije bilo moguće učitati nalaze o zaštiti mladih.",
-          "nightConfirms": "Evidentiranjem ovoga potvrđuje se da se na ovaj rad primjenjuje jedno od dopuštenja iz § 14 JArbSchG: ugostiteljstvo ili sajmišta do 22:00 (od 16 godina, Abs. 2 Nr. 1); rad u više smjena do 23:00 (od 16 godina, Abs. 2 Nr. 2), ili od 05:30 ili do 23:30 nakon obavještavanja nadzornog tijela (Abs. 5 S. 2); poljoprivreda od 05:00 ili do 21:00 (od 16 godina, Abs. 2 Nr. 3); pekarnice i slastičarnice od 05:00 (od 16 godina, Abs. 2 Nr. 4), ili pekarnice od 04:00 (od 17 godina, Abs. 3); do 21:00 od 15 godina kada uobičajeno radno vrijeme završava nakon 20:00 zbog prijevoza, nakon obavještavanja nadzornog tijela (Abs. 5 S. 1); od 05:00 od 15 godina na radnom mjestu s iznimnom vrućinom u toploj sezoni (Abs. 6). Također potvrđuje da § 14 Abs. 4 to ne isključuje: nema rada nakon 20:00 prema Abs. 2 Nr. 1–3 na dan prije dana strukovne škole čija nastava počinje prije 09:00; te da maloljetnik više ne podliježe punom obveznom školovanju (§ 2 Abs. 3) ili radi tijekom školskih praznika, najviše četiri tjedna po kalendarskoj godini (§ 5 Abs. 4); u suprotnom se primjenjuju pravila za djecu i nijedna iznimka ne vrijedi.",
           "nightMinutes": "{minutes} min noću",
           "reason": "Zašto se primjenjuje sektorska iznimka?",
           "reasonRequired": "Objasnite koja se sektorska iznimka primjenjuje.",

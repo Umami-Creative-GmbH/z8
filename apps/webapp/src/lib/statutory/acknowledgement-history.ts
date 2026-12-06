@@ -1,8 +1,9 @@
 /**
  * The audited acknowledgement history of one statutory subject (#1994), for org admins in
  * Settings → Contracts → Reviews & Conflicts: every `contract_review_acknowledgement` row of the
- * subject, newest first, with who recorded it, when, why and the legal note, and whether it still
- * documents the finding.
+ * subject, newest first, with who recorded it, when, why and the legal note (and for a youth
+ * night-work sector exception the § 14 JArbSchG permission named), and whether it still documents
+ * the finding.
  *
  * Which row documents the finding is the monitor's decision (`StatutoryFinding.acknowledgement`),
  * judged against the finding's current input fingerprint: `current` marks the newest row recorded
@@ -20,6 +21,10 @@ import {
 	listStatutoryAcknowledgements,
 	type StatutoryAcknowledgementSubject,
 } from "./acknowledgements";
+import {
+	recordedSection14Permission,
+	type Section14Permission,
+} from "./youth/section-14-permissions";
 
 /**
  * Whether a finding's acknowledgement documents it, as its monitor judged: `current` documents it;
@@ -52,6 +57,11 @@ export interface StatutoryAcknowledgementHistoryEntry {
 	readonly acknowledgedByName: string;
 	readonly reason: string;
 	readonly legalNote: string | null;
+	/**
+	 * A youth night-work sector exception's permission of § 14 JArbSchG (#2221); null for other
+	 * kinds and for one recorded before it was asked.
+	 */
+	readonly section14Permission: Section14Permission | null;
 	readonly state: StatutoryAcknowledgementHistoryState;
 }
 
@@ -106,6 +116,8 @@ export async function loadStatutoryAcknowledgementHistory(
 		acknowledgedByName: nameOf.get(row.acknowledgedBy) || row.acknowledgedBy,
 		reason: row.reason,
 		legalNote: row.legalNote,
+		section14Permission:
+			row.kind === "jarbschg_sector_exception" ? recordedSection14Permission(row.metadata) : null,
 		state: row === documenting && status !== "none" ? status : "superseded",
 	}));
 }

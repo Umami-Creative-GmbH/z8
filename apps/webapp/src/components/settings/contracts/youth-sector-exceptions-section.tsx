@@ -14,6 +14,13 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
 import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
@@ -25,7 +32,12 @@ import type {
 	JarbschgSectorExceptionKind,
 	OpenYouthSectorException,
 } from "@/lib/statutory/youth/sector-exception-review";
+import {
+	type Section14Permission,
+	section14Permissions,
+} from "@/lib/statutory/youth/section-14-permissions";
 import { cn } from "@/lib/utils";
+import { section14PermissionLabel } from "./section-14-permission-labels";
 import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
@@ -39,6 +51,13 @@ import {
 import { youthSectorExceptionRefusals } from "./youth-sector-exception-refusals";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
+
+/** What is entered: night work's permission is chosen, never assumed. */
+interface SectorExceptionInput {
+	readonly reason: string;
+	readonly legalNote: string;
+	readonly section14Permission: Section14Permission | "";
+}
 
 const youthSectorExceptionsKey = youthReviewQueryKeys.sectorExceptions;
 
@@ -156,8 +175,10 @@ function YouthSectorExceptionItem({
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
+	// Night work rests on a permission of § 14 JArbSchG, which the admin names (#2221).
+	const night = finding.findingKind === "jarbschg_night_work";
 	const mutation = useMutation({
-		mutationFn: async (value: { reason: string; legalNote: string }) => {
+		mutationFn: async (value: SectorExceptionInput) => {
 			const result = await acknowledgeYouthSectorExceptionAction({
 				employeeId: finding.employeeId,
 				findingKind: finding.findingKind,
@@ -166,6 +187,7 @@ function YouthSectorExceptionItem({
 				expectedFingerprint: finding.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
+				section14Permission: night ? value.section14Permission || null : null,
 			});
 			if (!result.success) {
 				throw new Error(actionErrorMessage(t, result, youthSectorExceptionRefusals));
@@ -188,7 +210,7 @@ function YouthSectorExceptionItem({
 			]),
 	});
 	const form = useForm({
-		defaultValues: { reason: "", legalNote: "" },
+		defaultValues: { reason: "", legalNote: "", section14Permission: "" } as SectorExceptionInput,
 		onSubmit: async ({ value }) => {
 			// A refusal is shown by onError; the form keeps what was entered.
 			await mutation.mutateAsync(value).catch(() => undefined);
@@ -246,15 +268,67 @@ function YouthSectorExceptionItem({
 						void form.handleSubmit();
 					}}
 				>
-					{finding.findingKind === "jarbschg_night_work" ? (
-						// The acknowledgeable hours are the union of every § 14 permission for the minor's
-						// age; which one applies, and that Abs. 4 does not exclude it, the admin confirms.
-						<p className="text-muted-foreground text-sm sm:col-span-2">
-							{t(
-								"settings.contracts.reviews.youth.nightConfirms",
-								"Recording this confirms that one of these § 14 JArbSchG permissions applies to this work: hospitality or fairgrounds until 22:00 (from 16, Abs. 2 Nr. 1); multi-shift operations until 23:00 (from 16, Abs. 2 Nr. 2), or from 05:30 or until 23:30 after notifying the supervisory authority (Abs. 5 S. 2); agriculture from 05:00 or until 21:00 (from 16, Abs. 2 Nr. 3); bakeries and pastry shops from 05:00 (from 16, Abs. 2 Nr. 4), or bakeries from 04:00 (from 17, Abs. 3); until 21:00 from 15 where the usual working time ends after 20:00 for transport reasons, after notifying the supervisory authority (Abs. 5 S. 1); from 05:00 from 15 in a workplace with extraordinary heat in the warm season (Abs. 6). It also confirms that § 14 Abs. 4 does not exclude it: no work after 20:00 under Abs. 2 Nr. 1–3 on the day before a vocational school day whose lessons start before 09:00; and that the minor is no longer subject to full-time compulsory schooling (§ 2 Abs. 3) or works during school holidays, at most four weeks per calendar year (§ 5 Abs. 4); otherwise the rules for children apply and no exception does.",
-							)}
-						</p>
+					{night ? (
+						<>
+							<form.Field
+								name="section14Permission"
+								validators={{
+									onSubmit: ({ value }) =>
+										value
+											? undefined
+											: t(
+													"settings.contracts.reviews.youth.section14PermissionRequired",
+													"Choose the permission of § 14 JArbSchG the night work rests on.",
+												),
+								}}
+							>
+								{(field) => (
+									<TFormItem className="gap-1.5 sm:col-span-2">
+										<TFormLabel hasError={fieldHasError(field)}>
+											{t(
+												"settings.contracts.reviews.youth.section14PermissionLabel",
+												"Which permission of § 14 JArbSchG applies?",
+											)}
+										</TFormLabel>
+										<Select
+											name={field.name}
+											value={field.state.value || null}
+											onValueChange={(value) =>
+												field.handleChange((value ?? "") as Section14Permission | "")
+											}
+										>
+											<TFormControl hasError={fieldHasError(field)}>
+												<SelectTrigger className="w-full" onBlur={field.handleBlur}>
+													<SelectValue
+														placeholder={t(
+															"settings.contracts.reviews.youth.section14PermissionPlaceholder",
+															"Choose a permission",
+														)}
+													/>
+												</SelectTrigger>
+											</TFormControl>
+											<SelectContent>
+												{section14Permissions.map((permission) => (
+													<SelectItem key={permission} value={permission}>
+														{section14PermissionLabel(permission, t)}
+													</SelectItem>
+												))}
+											</SelectContent>
+										</Select>
+										<TFormMessage className="text-xs" field={field} />
+									</TFormItem>
+								)}
+							</form.Field>
+							{/* The acknowledgeable hours are the union of every § 14 permission for the
+							    minor's age; that the chosen one applies, Abs. 4 does not exclude it and
+							    the minor is past full-time schooling, the admin confirms. */}
+							<p className="text-muted-foreground text-sm sm:col-span-2">
+								{t(
+									"settings.contracts.reviews.youth.nightConfirmsPermission",
+									"Recording this confirms that the chosen permission applies to this work at the minor's age, and that § 14 Abs. 4 does not exclude it: no work after 20:00 under Abs. 2 Nr. 1–3 on the day before a vocational school day whose lessons start before 09:00. It also confirms that the minor is no longer subject to full-time compulsory schooling (§ 2 Abs. 3) or works during school holidays, at most four weeks per calendar year (§ 5 Abs. 4); otherwise the rules for children apply and no exception does.",
+								)}
+							</p>
+						</>
 					) : null}
 					<form.Field
 						name="reason"

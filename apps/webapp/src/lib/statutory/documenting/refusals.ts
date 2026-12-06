@@ -29,6 +29,11 @@ export type DocumentationRefusalCode =
 	| StatutoryDocumentationRefusal
 	/** Minijob: above twice the cap, or the third exceedance within 12 months. */
 	| "minijob_exceedance_not_acknowledgeable"
+	/**
+	 * Youth sector exception: night work names no permission of § 14 JArbSchG, or other work names
+	 * one.
+	 */
+	| "jarbschg_section_14_permission"
 	/** On-call: the shift is a draft, so it announces no call to agree to. */
 	| "on_call_shift_not_published"
 	/** Maternity evening exception: one of the conditions of § 28 is not confirmed. */
