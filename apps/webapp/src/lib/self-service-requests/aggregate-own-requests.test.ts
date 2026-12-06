@@ -82,7 +82,7 @@ function sources(overrides: Partial<OwnRequestSources> = {}): OwnRequestSources 
 	return {
 		time_correction: async () => [],
 		absence: async () => [],
-		travel_expense: async () => [],
+		travel_expense_claim: async () => [],
 		travel_expense_report: async () => [],
 		compliance_exception: async () => [],
 		personal_details_change: async () => [],

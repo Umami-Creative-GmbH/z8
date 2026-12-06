@@ -9,6 +9,7 @@ import {
 import { Temporal } from "temporal-polyfill";
 import type {
 	ComplianceExceptionFacts,
+	EarlierExpenseClaimFacts,
 	ExpenseReportFacts,
 	MyRequestsItem,
 	OwnRequestVariants,
@@ -17,6 +18,7 @@ import type {
 	ComplianceExceptionKind,
 	SelfServiceRequestSourceType,
 } from "@/lib/self-service-requests/types";
+import { formatMoney } from "@/lib/travel-expenses/format";
 import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions";
 
 /*
@@ -104,20 +106,24 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 				.join(" · "),
 		cancel: null,
 	},
-	travel_expense: {
+	travel_expense_claim: {
 		label: { key: "myRequests:myRequests.types.earlierClaim", fallback: "Earlier claim" },
 		icon: IconReceipt,
 		failure: {
 			key: "myRequests:myRequests.sourceError.earlierClaim",
 			fallback: "Earlier claims could not be loaded.",
 		},
-		title: ({ legacy }, { t }) => {
-			const claimType = legacy.details?.kind === "earlier_claim" ? legacy.details.claimType : null;
-			const named = claimType ? earlierClaimTitleKeys[claimType] : undefined;
-			if (named) return t(named.key, named.fallback);
-			return t("myRequests:myRequests.requests.earlierClaim.title", "Earlier claim");
+		title: ({ facts }, { t }) => {
+			const { key, fallback } = earlierClaimTitleKeys[facts.claimType];
+			return t(key, fallback);
 		},
-		subtitle: (item, { locale }) => formatTravelExpenseSubtitle(item.legacy.subtitle, locale),
+		subtitle: ({ facts }, { locale }) => {
+			const destination = [facts.destinationCity, facts.destinationCountry]
+				.filter(Boolean)
+				.join(", ");
+			const amount = formatMoney(locale, facts.amount, facts.currency);
+			return destination ? `${destination} · ${amount}` : amount;
+		},
 		cancel: null,
 	},
 	compliance_exception: {
@@ -261,7 +267,7 @@ const complianceExceptionTitleKeys: Record<ComplianceExceptionKind, CopyKey> = {
 };
 
 /** An earlier claim's title names its type, as the finance list's "Earlier {type} claim" does. */
-const earlierClaimTitleKeys: Partial<Record<string, CopyKey>> = {
+const earlierClaimTitleKeys: Record<EarlierExpenseClaimFacts["claimType"], CopyKey> = {
 	receipt: {
 		key: "myRequests:myRequests.requests.earlierClaim.receipt",
 		fallback: "Earlier receipt claim",
@@ -381,24 +387,8 @@ function formatComplianceExceptionSubtitle(
 	return `${planned} · ${validity}`;
 }
 
-const travelExpenseAmountFormatters = new Map<string, Intl.NumberFormat>();
 const dateFormatters = new Map<string, Intl.DateTimeFormat>();
 const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
-
-function getTravelExpenseAmountFormatter(locale: string, currency: string) {
-	const formatterKey = `${locale}:${currency}`;
-	const cachedFormatter = travelExpenseAmountFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = Intl.NumberFormat(locale, {
-		style: "currency",
-		currency,
-	});
-	travelExpenseAmountFormatters.set(formatterKey, formatter);
-	return formatter;
-}
 
 /**
  * Medium dates in an explicit zone: "UTC" for stored calendar dates (held as UTC midnights), the
@@ -479,22 +469,6 @@ function formatStoredDates(start: string | null, end: string | null, locale: str
 	if (first && last) return getDateFormatter(locale).formatRange(first, last);
 	const only = first ?? last;
 	return only ? getDateFormatter(locale).format(only) : null;
-}
-
-function formatTravelExpenseSubtitle(value: string, locale: string) {
-	const separator = " · ";
-	const [prefix, amountPart] = value.includes(separator) ? value.split(separator) : [null, value];
-	const amountMatch = /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(amountPart);
-
-	if (!amountMatch) {
-		return value;
-	}
-
-	const amount = Number(amountMatch[1]);
-	const currency = amountMatch[2];
-	const formattedAmount = getTravelExpenseAmountFormatter(locale, currency).format(amount);
-
-	return prefix ? `${prefix}${separator}${formattedAmount}` : formattedAmount;
 }
 
 /** A request instant's date in the viewer's effective time zone. */

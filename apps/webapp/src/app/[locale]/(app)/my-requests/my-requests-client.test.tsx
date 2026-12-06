@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
 	ComplianceExceptionOwnRequest,
+	EarlierExpenseClaimOwnRequest,
 	ExpenseReportOwnRequest,
 	MyRequestsFeed,
 	MyRequestsItem,
@@ -226,7 +227,7 @@ function timeCorrection(
 	};
 }
 
-function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, RequestItem] {
+function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, EarlierExpenseClaimOwnRequest] {
 	return [
 			{
 				id: "absence-1",
@@ -244,23 +245,31 @@ function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, RequestItem] {
 				sourceHref: "/absences",
 			},
 			timeCorrection(),
-			{
-				id: "claim-1",
-				sourceType: "travel_expense",
-				sourceId: "claim-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "approved",
-				submittedAt: new Date("2026-04-16T08:00:00.000Z"),
-				resolvedAt: new Date("2026-04-17T08:00:00.000Z"),
-				title: "Travel expense",
-				subtitle: "42.50 EUR",
-				decisionReason: null,
-				availableActions: ["view"],
-				sourceHref: "/travel-expenses",
-				details: { kind: "earlier_claim", claimType: "per_diem" },
-			},
+			earlierClaim(),
 	];
+}
+
+function earlierClaim(
+	overrides: Partial<EarlierExpenseClaimOwnRequest> = {},
+): EarlierExpenseClaimOwnRequest {
+	return {
+		sourceType: "travel_expense_claim",
+		id: "claim-1",
+		status: "approved",
+		submittedAt: "2026-04-16T08:00:00Z",
+		resolvedAt: "2026-04-17T08:00:00Z",
+		decisionReason: null,
+		actions: ["view"],
+		href: "/travel-expenses/claim-1",
+		facts: {
+			claimType: "per_diem",
+			destinationCity: "Hamburg",
+			destinationCountry: "DE",
+			amount: "42.50",
+			currency: "EUR",
+		},
+		...overrides,
+	};
 }
 
 describe("MyRequestsClient", () => {
@@ -356,6 +365,47 @@ describe("MyRequestsClient", () => {
 		expect(within(allRequests).getByText("Earlier claim")).toBeTruthy();
 		// An earlier claim is never named like the travel expense report that replaced it.
 		expect(document.body.textContent).not.toMatch(/Travel expense claim/);
+	});
+
+	it("shows an earlier claim's destination and its amount in the viewer's locale, and finds it by them", () => {
+		render(
+			<MyRequestsClient
+				initialResult={createResult({
+					items: [
+						earlierClaim({
+							id: "claim-zurich",
+							facts: {
+								claimType: "mileage",
+								destinationCity: "Zürich",
+								destinationCountry: "CH",
+								amount: "1234.05",
+								currency: "CHF",
+							},
+						}),
+						earlierClaim({
+							id: "claim-nowhere",
+							facts: {
+								claimType: "receipt",
+								destinationCity: null,
+								destinationCountry: null,
+								amount: "0.99",
+								currency: "EUR",
+							},
+						}),
+					],
+				})}
+			/>,
+		);
+
+		const history = screen.getByRole("region", { name: "All requests" });
+		const row = (title: string) => within(history).getByText(title).closest("tr") as HTMLElement;
+		// The "de" locale's currency format, from the stored decimal amount.
+		expect(within(row("Earlier mileage claim")).getByText("Zürich, CH · 1.234,05 CHF")).toBeTruthy();
+		expect(within(row("Earlier receipt claim")).getByText("0,99 €")).toBeTruthy();
+
+		fireEvent.change(screen.getByLabelText("Search"), { target: { value: "1.234,05" } });
+		expect(within(history).getByText("Earlier mileage claim")).toBeTruthy();
+		expect(within(history).queryByText("Earlier receipt claim")).toBeNull();
 	});
 
 	it("keeps a rejection without a fix out of the attention list, matching the fix count", () => {
@@ -483,7 +533,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					failedKinds: ["travel_expense"],
+					failedKinds: ["travel_expense_claim"],
 				})}
 			/>,
 		);

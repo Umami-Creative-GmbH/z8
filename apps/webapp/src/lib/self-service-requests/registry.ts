@@ -3,6 +3,7 @@ import "server-only";
 import { listOwnTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import { listComplianceExceptionOwnRequests } from "@/lib/compliance/own-request-source";
 import { listPersonalDetailsOwnRequests } from "@/lib/organization/personal-details/personal-details";
+import { listEarlierExpenseClaimOwnRequests } from "@/lib/travel-expenses/earlier-claim-own-request-source";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import { listExpenseReportOwnRequests } from "@/lib/travel-expenses/report-own-requests";
 import {
@@ -28,7 +29,7 @@ export const OWN_REQUEST_SOURCES = {
 	 * Earlier expense claims: with expense reports, the two halves of the
 	 * `travel_expense` approval workflow type.
 	 */
-	travel_expense: legacySource("travel_expense"),
+	travel_expense_claim: listEarlierExpenseClaimOwnRequests,
 	travel_expense_report: listExpenseReportOwnRequests,
 	compliance_exception: listComplianceExceptionOwnRequests,
 	personal_details_change: listPersonalDetailsOwnRequests,

@@ -1,11 +1,7 @@
-import { and, desc, eq, ne } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 
 import { db } from "@/db";
-import {
-	absenceEntry,
-	travelExpenseClaim,
-	travelExpenseDecisionLog,
-} from "@/db/schema";
+import { absenceEntry } from "@/db/schema";
 import {
 	findOwnPendingTimeCorrections,
 	listOwnTimeCorrections,
@@ -33,12 +29,17 @@ import type {
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
  * Personal details change requests are listed by the personal details module (#2235), time
- * corrections by Approvals (#2237), expense reports by Travel Expenses (#2240), compliance
- * exceptions by the compliance module (#2241); each later slice moves one more kind out.
+ * corrections by Approvals (#2237), earlier expense claims (#2239) and expense reports (#2240) by
+ * Travel Expenses, compliance exceptions by the compliance module (#2241); each later slice moves
+ * one more kind out.
  */
 export type LegacyRequestKind = Exclude<
 	SelfServiceRequestSourceType,
-	"personal_details_change" | "time_correction" | "travel_expense_report" | "compliance_exception"
+	| "personal_details_change"
+	| "time_correction"
+	| "travel_expense_claim"
+	| "travel_expense_report"
+	| "compliance_exception"
 >;
 
 /**
@@ -68,7 +69,6 @@ export const LEGACY_REQUEST_LOADERS: Record<
 	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
 > = {
 	absence: (input) => loadAbsences(input),
-	travel_expense: (input) => loadTravelExpenses(input),
 };
 
 const CENTRAL_REQUEST_LOADERS: Record<
@@ -94,32 +94,9 @@ interface AbsenceRow {
 	category?: { name: string; type: string; color: string | null } | null;
 }
 
-interface TravelExpenseRow {
-	id: string;
-	employeeId: string;
-	organizationId: string;
-	type: string;
-	status: "draft" | "submitted" | "approved" | "rejected";
-	tripStart: Date;
-	tripEnd: Date;
-	destinationCity: string | null;
-	destinationCountry: string | null;
-	calculatedAmount: string;
-	calculatedCurrency: string;
-	submittedAt: Date | null;
-	decidedAt: Date | null;
-	createdAt: Date;
-	decisionLogs?: Array<{
-		reason: string | null;
-		comment: string | null;
-		createdAt: Date;
-	}>;
-}
-
 const SOURCE_ERROR_MESSAGES: Record<CentralRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
-	travel_expense: "Earlier claims could not be loaded.",
 };
 
 const SOURCE_QUERY_LIMIT = 100;
@@ -227,53 +204,6 @@ async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServic
 	}));
 }
 
-async function loadTravelExpenses(
-	input: LegacyRequestLoaderInput,
-): Promise<SelfServiceRequestItem[]> {
-	const rows = (await db.query.travelExpenseClaim.findMany({
-		where: and(
-			eq(travelExpenseClaim.organizationId, input.organizationId),
-			eq(travelExpenseClaim.employeeId, input.employeeId),
-			ne(travelExpenseClaim.status, "draft"),
-		),
-		with: {
-			decisionLogs: {
-				orderBy: [desc(travelExpenseDecisionLog.createdAt)],
-				limit: 1,
-			},
-		},
-		orderBy: [desc(travelExpenseClaim.createdAt)],
-		limit: SOURCE_QUERY_LIMIT,
-	})) as TravelExpenseRow[];
-
-	return rows.flatMap((row) => {
-		if (row.status === "draft") return [];
-
-		const status = mapTravelExpenseStatus(row.status);
-		const latestDecisionLog = row.decisionLogs?.[0];
-
-		return [
-			{
-				id: `travel_expense:${row.id}`,
-				sourceType: "travel_expense",
-				sourceId: row.id,
-				organizationId: row.organizationId,
-				employeeId: row.employeeId,
-				status,
-				submittedAt: row.submittedAt ?? row.createdAt,
-				resolvedAt: row.decidedAt,
-				title: "travel_expense",
-				subtitle: travelExpenseSubtitle(row),
-				decisionReason: latestDecisionLog?.reason ?? latestDecisionLog?.comment ?? null,
-				// An earlier claim is read-only once decided: a rejection is final, never a fix.
-				availableActions: ["view"],
-				sourceHref: `/travel-expenses/${row.id}`,
-				details: { kind: "earlier_claim", claimType: row.type },
-			},
-		];
-	});
-}
-
 function absenceResolvedAt(row: AbsenceRow): Date | null {
 	if (row.status === "approved") {
 		return row.approvedAt;
@@ -284,17 +214,6 @@ function absenceResolvedAt(row: AbsenceRow): Date | null {
 	}
 
 	return null;
-}
-
-function mapTravelExpenseStatus(status: TravelExpenseRow["status"]): SelfServiceRequestStatus {
-	return status === "approved" || status === "rejected" ? status : "pending";
-}
-
-function travelExpenseSubtitle(row: TravelExpenseRow): string {
-	const destination = [row.destinationCity, row.destinationCountry].filter(Boolean).join(", ");
-	const amount = `${row.calculatedAmount} ${row.calculatedCurrency}`;
-
-	return destination ? `${destination} · ${amount}` : amount;
 }
 
 function actionsFor(

@@ -200,7 +200,7 @@ describe("getWorkdayTimelineData", () => {
 				createRequest({
 					...sameDay,
 					id: "claim-returned",
-					sourceType: "travel_expense",
+					sourceType: "travel_expense_claim",
 					status: "returned",
 				}),
 				createRequest({

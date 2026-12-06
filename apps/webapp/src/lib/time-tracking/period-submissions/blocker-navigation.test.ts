@@ -115,7 +115,7 @@ describe("focus parameters", () => {
 			sourceType: "personal_details_change",
 			sourceId: "r-1",
 		});
-		expect(parseMyRequestsFocus("travel_expense:t-1")).toBeNull();
+		expect(parseMyRequestsFocus("travel_expense_claim:t-1")).toBeNull();
 		expect(parseMyRequestsFocus("manual_work:w-1")).toBeNull();
 	});
 

@@ -67,6 +67,25 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 >;
 
 /**
+ * An earlier expense claim (the legacy travel expense claim, before expense
+ * reports, #621): its type, its destination, and the amount and currency it
+ * was calculated in. The amount is the stored decimal string, never a float.
+ */
+export interface EarlierExpenseClaimFacts {
+	claimType: "receipt" | "mileage" | "per_diem";
+	destinationCity: string | null;
+	/** As the employee entered it, as the claim's own page shows it. */
+	destinationCountry: string | null;
+	amount: string;
+	currency: string;
+}
+
+export type EarlierExpenseClaimOwnRequest = OwnRequest<
+	"travel_expense_claim",
+	EarlierExpenseClaimFacts
+>;
+
+/**
  * An expense report (#1979): what names it, its kind and travel days, and for
  * an adjustment (#615), which copies its original's name and days, the report
  * it adjusts.
@@ -126,7 +145,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
 export interface OwnRequestVariants {
 	time_correction: TimeCorrectionOwnRequest;
 	absence: LegacyOwnRequest<"absence">;
-	travel_expense: LegacyOwnRequest<"travel_expense">;
+	travel_expense_claim: EarlierExpenseClaimOwnRequest;
 	travel_expense_report: ExpenseReportOwnRequest;
 	compliance_exception: ComplianceExceptionOwnRequest;
 	personal_details_change: PersonalDetailsChangeOwnRequest;
@@ -170,7 +189,7 @@ export function ownRequestSubject(
 			return { sourceType: item.sourceType, id: item.legacy.sourceId };
 		case "personal_details_change":
 			return { sourceType: item.sourceType, id: item.id };
-		case "travel_expense":
+		case "travel_expense_claim":
 		case "travel_expense_report":
 		case "compliance_exception":
 			return null;
