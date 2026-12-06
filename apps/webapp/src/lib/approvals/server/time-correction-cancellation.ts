@@ -23,7 +23,10 @@ import {
 	createLegacyApprovalWriteCoordinator,
 	createObservedWorkflowReader,
 } from "../domain-adapters/legacy-write-coordinator";
-import { buildRequesterCancellationMarker } from "../domain-adapters/time-correction-cancellation-marker";
+import {
+	buildRequesterCancellationMarker,
+	REQUESTER_CANCELLED_REASON,
+} from "../domain-adapters/time-correction-cancellation-marker";
 import {
 	normalizeTimeCorrectionOriginalWorkMetadata,
 	normalizeTimeCorrectionWorkflowPayload,
@@ -412,7 +415,7 @@ export async function cancelPendingTimeCorrection(
 						expectedVersion: workflow.version,
 						idempotencyKey: cancellationKey(input, workflow.id),
 						principal: { kind: "employee", userId: input.requesterUserId },
-						command: { type: "cancel", reason: "requester_cancelled" },
+						command: { type: "cancel", reason: REQUESTER_CANCELLED_REASON },
 					},
 				);
 			return { replayed: execution.disposition === "replayed" };

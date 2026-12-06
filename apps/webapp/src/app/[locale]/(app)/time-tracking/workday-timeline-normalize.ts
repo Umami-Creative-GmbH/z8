@@ -1,4 +1,3 @@
-import { hasAttemptedOrdinaryTimeApprovalEvidence } from "@/lib/approvals/time-request-kind";
 import {
 	comparePlainDates,
 	dateFromInstant,
@@ -7,6 +6,7 @@ import {
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
 import { shiftInterval } from "@/lib/scheduling/shift-occasion";
+import { myRequestHref } from "@/lib/time-tracking/period-submissions/blocker-navigation";
 import { formatTimeInZone } from "@/lib/time-tracking/timezone-utils";
 import { formatTimeStringForPreference, type TimeFormat } from "@/lib/user-preferences/time-format";
 import type {
@@ -20,7 +20,7 @@ import type {
 
 type ApprovalStatus = "approved" | "pending" | "rejected";
 type PendingRequestStatus = ApprovalStatus | "cancelled";
-type PendingRequestSourceType = "time_correction" | "absence" | "travel_expense" | "shift";
+type PendingRequestSourceType = WorkdayTimelinePendingRequestItem["sourceType"];
 
 export interface WorkdayWorkPeriodSource {
 	id: string;
@@ -74,6 +74,12 @@ export interface NormalizeWorkdayTimelineInput {
 	shifts: WorkdayShiftSource[];
 	absences: WorkdayAbsenceSource[];
 	pendingRequests: WorkdayPendingRequestSource[];
+	/**
+	 * The work periods with a pending time correction that My Requests lists. Such a correction
+	 * has no timeline item of its own: its work period's "Pending edit request" warning is its
+	 * single signal, and links to it.
+	 */
+	workPeriodsWithListedCorrection: ReadonlySet<string>;
 }
 
 export function normalizeWorkdayTimeline({
@@ -85,6 +91,7 @@ export function normalizeWorkdayTimeline({
 	shifts,
 	absences,
 	pendingRequests,
+	workPeriodsWithListedCorrection,
 }: NormalizeWorkdayTimelineInput): WorkdayTimelineData {
 	const dayWarnings = workPeriods.flatMap((period) =>
 		getWorkPeriodWarnings(period, {
@@ -94,6 +101,7 @@ export function normalizeWorkdayTimeline({
 					plainDateAt(instantFromDate(period.startTime), timezone),
 					parsePlainDate(selectedDate.todayDateKey),
 				) < 0,
+			hasListedCorrection: workPeriodsWithListedCorrection.has(period.id),
 		}),
 	);
 	const absenceItems = absences.map<WorkdayTimelineItem>((absence) => ({
@@ -152,7 +160,7 @@ export function normalizeWorkdayTimeline({
 				period.autoAdjustmentReason as WorkdayTimelineWorkPeriodItem["autoAdjustmentReason"],
 		})),
 		...pendingRequests.flatMap<WorkdayTimelinePendingRequestItem>((request) =>
-			request.status === "pending" && request.sourceType !== "travel_expense"
+			request.status === "pending"
 				? [
 						{
 							id: `pending-request:${request.id}`,
@@ -186,11 +194,14 @@ export function normalizeWorkdayTimeline({
 
 function getWorkPeriodWarnings(
 	period: WorkdayWorkPeriodSource,
-	{ startedBeforeToday }: { startedBeforeToday: boolean },
+	{
+		startedBeforeToday,
+		hasListedCorrection,
+	}: { startedBeforeToday: boolean; hasListedCorrection: boolean },
 ): WorkdayTimelineWarningItem[] {
 	const warnings: WorkdayTimelineWarningItem[] = [];
 
-	if (period.approvalStatus === "pending" || period.pendingChanges) {
+	if (period.approvalStatus === "pending" || period.pendingChanges || hasListedCorrection) {
 		warnings.push({
 			id: `warning:pending-edit:${period.id}`,
 			type: "warning",
@@ -199,12 +210,14 @@ function getWorkPeriodWarnings(
 			subtitle: "This work period has changes awaiting approval.",
 			subtitleKey: "timeTracking.timeline.warning.pendingEdit.description",
 			severity: "info",
-			...(hasRequestInMyRequests(period)
+			// Only a pending correction My Requests lists has a request to open there. Work waiting
+			// as an ordinary submission (manual work, a policy clock-out) has none, so no link.
+			...(hasListedCorrection
 				? {
 						link: {
 							label: "Review request",
 							labelKey: "timeTracking.timeline.link.reviewRequest",
-							href: "/my-requests",
+							href: myRequestHref("time_correction", period.id),
 						},
 					}
 				: {}),
@@ -280,37 +293,24 @@ type ItemText = Pick<
 	"title" | "titleKey" | "subtitle" | "subtitleKey" | "subtitleParams"
 >;
 
-/** A pending request's copy: a fixed request kind is translated, a category name is not. */
+/** A pending absence request's copy: the fixed kind is translated, a category name is not. */
 function pendingRequestText(request: WorkdayPendingRequestSource): ItemText {
-	if (request.sourceType === "time_correction") {
-		return {
-			title: "Time correction request",
-			titleKey: "timeTracking.timeline.request.timeCorrection.title",
-			subtitle: "Correction for a time entry",
-			subtitleKey: "timeTracking.timeline.request.timeCorrection.subtitle",
-		};
-	}
-
-	if (request.sourceType === "absence") {
-		const range = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(request.subtitle);
-		const title =
-			request.title === "absence"
-				? {
-						title: "Absence request",
-						titleKey: "timeTracking.timeline.request.absence.title",
-					}
-				: { title: request.title };
-		return range
+	const range = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(request.subtitle);
+	const title =
+		request.title === "absence"
 			? {
-					...title,
-					subtitle: "{startDate} – {endDate}",
-					subtitleKey: "timeTracking.timeline.request.absence.dateRange",
-					subtitleParams: { startDate: range[1], endDate: range[2] },
+					title: "Absence request",
+					titleKey: "timeTracking.timeline.request.absence.title",
 				}
-			: { ...title, subtitle: request.subtitle };
-	}
-
-	return { title: request.title, subtitle: request.subtitle };
+			: { title: request.title };
+	return range
+		? {
+				...title,
+				subtitle: "{startDate} – {endDate}",
+				subtitleKey: "timeTracking.timeline.request.absence.dateRange",
+				subtitleParams: { startDate: range[1], endDate: range[2] },
+			}
+		: { ...title, subtitle: request.subtitle };
 }
 
 /** The part of the selected day an absence covers. */
@@ -338,37 +338,6 @@ function absenceDayPeriodSubtitle(period: string): Pick<ItemText, "subtitle" | "
 				subtitleKey: "timeTracking.timeline.absence.fullDay",
 			};
 	}
-}
-
-/**
- * Only a requested change to work that already counts has a request in My Requests. Pending
- * manual work and a pending policy clock-out wait as ordinary submissions with no request view
- * (their pending changes carry the ordinary submission's marker), so they get no link.
- */
-function hasRequestInMyRequests(period: WorkdayWorkPeriodSource): boolean {
-	if (!period.pendingChanges || period.approvalStatus === "pending") return false;
-	if (
-		hasAttemptedOrdinaryTimeApprovalEvidence({
-			pendingChanges: period.pendingChanges,
-		})
-	) {
-		return false;
-	}
-	const changes = parsePendingChanges(period.pendingChanges);
-	return changes !== null && !Object.hasOwn(changes, "ordinarySubmission");
-}
-
-/** Pending changes are stored as JSON text; null when they are not an object. */
-function parsePendingChanges(value: unknown): object | null {
-	let parsed: unknown = value;
-	if (typeof value === "string") {
-		try {
-			parsed = JSON.parse(value);
-		} catch {
-			return null;
-		}
-	}
-	return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed) ? parsed : null;
 }
 
 function getShiftDateTimes(

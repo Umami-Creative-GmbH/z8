@@ -4,16 +4,10 @@ import {
 	IconAlertTriangle,
 	IconArrowBackUp,
 	IconBan,
-	IconBuildingBank,
-	IconCalendarEvent,
 	IconCheck,
 	IconClock,
-	IconClockEdit,
-	IconFileDescription,
 	IconHourglassEmpty,
-	IconReceipt,
 	IconSearch,
-	IconShieldCheck,
 	IconX,
 } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
@@ -51,13 +45,14 @@ import {
 } from "@/components/ui/table";
 import { useInvalidatePeriodSubmissionReadiness } from "@/lib/query/period-submission-readiness";
 import { needsFix } from "@/lib/self-service-requests/needs-fix";
+import {
+	type MyRequestsFeed,
+	type MyRequestsItem,
+	ownRequestKey,
+	ownRequestSubject,
+} from "@/lib/self-service-requests/own-request";
 import type {
-	ComplianceExceptionKind,
-	ComplianceExceptionRequestDetails,
-	ExpenseReportRequestDetails,
 	SelfServiceRequestCounts,
-	SelfServiceRequestItem,
-	SelfServiceRequestResult,
 	SelfServiceRequestSourceType,
 	SelfServiceRequestStatus,
 } from "@/lib/self-service-requests/types";
@@ -67,10 +62,21 @@ import {
 } from "@/lib/time-tracking/period-submissions/blocker-navigation";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
-import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions";
+import {
+	formatRequestDate,
+	type PresenterContext,
+	REQUEST_KIND_ICONS,
+	REQUEST_KIND_OPTIONS,
+	requestCancelAction,
+	requestKindFailure,
+	requestKindLabel,
+	requestSubtitle,
+	requestTitle,
+	type Translate,
+} from "./request-presenters";
 
 interface MyRequestsClientProps {
-	initialResult: SelfServiceRequestResult;
+	initialResult: MyRequestsFeed;
 	/**
 	 * The `request` query parameter: the pending request a period blocker link opens (#1349), or
 	 * the personal details request a decision notification opens (#2072).
@@ -80,49 +86,6 @@ interface MyRequestsClientProps {
 
 type StatusFilter = SelfServiceRequestStatus | "all";
 type SourceTypeFilter = SelfServiceRequestSourceType | "all";
-type Translate = (
-	key: string,
-	fallback: string,
-	params?: Record<string, string | number>,
-) => string;
-
-const sourceTypeLabelKeys: Record<SelfServiceRequestSourceType, { key: string; fallback: string }> =
-	{
-		absence: {
-			key: "myRequests:myRequests.types.absence",
-			fallback: "Absence",
-		},
-		time_correction: {
-			key: "myRequests:myRequests.types.timeCorrection",
-			fallback: "Time correction",
-		},
-		travel_expense_report: {
-			key: "myRequests:myRequests.types.expenseReport",
-			fallback: "Expense report",
-		},
-		travel_expense: {
-			key: "myRequests:myRequests.types.earlierClaim",
-			fallback: "Earlier claim",
-		},
-		compliance_exception: {
-			key: "myRequests:myRequests.types.complianceException",
-			fallback: "Compliance exception",
-		},
-		personal_details_change: {
-			key: "myRequests:myRequests.types.personalDetails",
-			fallback: "Personal details",
-		},
-	};
-
-/** The type filter's options, in the order they are offered. */
-const SOURCE_TYPE_OPTIONS: SelfServiceRequestSourceType[] = [
-	"absence",
-	"time_correction",
-	"travel_expense_report",
-	"travel_expense",
-	"compliance_exception",
-	"personal_details_change",
-];
 
 /** The status filter's options, in the order they are offered. */
 const STATUS_OPTIONS: SelfServiceRequestStatus[] = [
@@ -136,37 +99,6 @@ const STATUS_OPTIONS: SelfServiceRequestStatus[] = [
 ];
 
 type TablerIcon = typeof IconClock;
-
-const sourceTypeIcons: Record<SelfServiceRequestSourceType, TablerIcon> = {
-	absence: IconCalendarEvent,
-	time_correction: IconClockEdit,
-	travel_expense_report: IconFileDescription,
-	travel_expense: IconReceipt,
-	compliance_exception: IconShieldCheck,
-	personal_details_change: IconBuildingBank,
-};
-
-const complianceExceptionTitleKeys: Record<
-	ComplianceExceptionKind,
-	{ key: string; fallback: string }
-> = {
-	rest_period: {
-		key: "myRequests:myRequests.requests.complianceException.restPeriod",
-		fallback: "Rest period exception",
-	},
-	overtime_daily: {
-		key: "myRequests:myRequests.requests.complianceException.overtimeDaily",
-		fallback: "Daily overtime exception",
-	},
-	overtime_weekly: {
-		key: "myRequests:myRequests.requests.complianceException.overtimeWeekly",
-		fallback: "Weekly overtime exception",
-	},
-	overtime_monthly: {
-		key: "myRequests:myRequests.requests.complianceException.overtimeMonthly",
-		fallback: "Monthly overtime exception",
-	},
-};
 
 /** Pending requests are called "In review" everywhere on this page: summary, filter, badge, section. */
 const statusLabelKeys: Record<SelfServiceRequestStatus, { key: string; fallback: string }> = {
@@ -198,402 +130,22 @@ const statusLabelKeys: Record<SelfServiceRequestStatus, { key: string; fallback:
 };
 
 const RECENT_DECISION_HOURS = 30 * 24;
-const travelExpenseAmountFormatters = new Map<string, Intl.NumberFormat>();
-const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
 
 const selectClassName =
 	"h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-foreground text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
-
-function getTravelExpenseAmountFormatter(locale: string, currency: string) {
-	const formatterKey = `${locale}:${currency}`;
-	const cachedFormatter = travelExpenseAmountFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = Intl.NumberFormat(locale, {
-		style: "currency",
-		currency,
-	});
-	travelExpenseAmountFormatters.set(formatterKey, formatter);
-	return formatter;
-}
-
-/**
- * Medium dates in an explicit zone: "UTC" for stored calendar dates (held as UTC midnights), the
- * viewer's own zone for request instants, so they read on the same day as a validity window.
- */
-function getDateFormatter(locale: string, timeZone = "UTC") {
-	const formatterKey = `${locale}:${timeZone}`;
-	const cachedFormatter = dateFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = new Intl.DateTimeFormat(locale, {
-		year: "numeric",
-		month: "short",
-		day: "numeric",
-		timeZone,
-	});
-	dateFormatters.set(formatterKey, formatter);
-	return formatter;
-}
-
-/** Medium dates with short times in an explicit zone: a compliance exception's validity window. */
-function getDateTimeFormatter(locale: string, timeZone: string) {
-	const formatterKey = `${locale}:${timeZone}`;
-	const cachedFormatter = dateTimeFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = new Intl.DateTimeFormat(locale, {
-		dateStyle: "medium",
-		timeStyle: "short",
-		timeZone,
-	});
-	dateTimeFormatters.set(formatterKey, formatter);
-	return formatter;
-}
-
-function sourceTypeLabel(sourceType: SelfServiceRequestSourceType, t: Translate) {
-	return t(sourceTypeLabelKeys[sourceType].key, sourceTypeLabelKeys[sourceType].fallback);
-}
 
 function statusLabel(status: SelfServiceRequestStatus, t: Translate) {
 	return t(statusLabelKeys[status].key, statusLabelKeys[status].fallback);
 }
 
-function sourceErrorMessage(sourceType: SelfServiceRequestSourceType, t: Translate) {
-	if (sourceType === "time_correction") {
-		return t(
-			"myRequests:myRequests.sourceError.timeCorrection",
-			"Time correction requests could not be loaded.",
-		);
-	}
-
-	if (sourceType === "travel_expense") {
-		return t(
-			"myRequests:myRequests.sourceError.earlierClaim",
-			"Earlier claims could not be loaded.",
-		);
-	}
-
-	if (sourceType === "travel_expense_report") {
-		return t(
-			"myRequests:myRequests.sourceError.expenseReport",
-			"Expense reports could not be loaded.",
-		);
-	}
-
-	if (sourceType === "compliance_exception") {
-		return t(
-			"myRequests:myRequests.sourceError.complianceException",
-			"Compliance exceptions could not be loaded.",
-		);
-	}
-
-	if (sourceType === "personal_details_change") {
-		return t(
-			"myRequests:myRequests.sourceError.personalDetails",
-			"Personal details requests could not be loaded.",
-		);
-	}
-
-	return t("myRequests:myRequests.sourceError.absence", "Absence requests could not be loaded.");
+/** How a request is worded on this page: in the viewer's locale and effective time zone. */
+function usePresenterContext(timeZone: string): PresenterContext {
+	const { t } = useTranslate();
+	const locale = useLocale();
+	return { t, locale, timeZone };
 }
 
-/** An earlier claim's title names its type, as the finance list's "Earlier {type} claim" does. */
-const earlierClaimTitleKeys: Partial<Record<string, { key: string; fallback: string }>> = {
-	receipt: {
-		key: "myRequests:myRequests.requests.earlierClaim.receipt",
-		fallback: "Earlier receipt claim",
-	},
-	mileage: {
-		key: "myRequests:myRequests.requests.earlierClaim.mileage",
-		fallback: "Earlier mileage claim",
-	},
-	per_diem: {
-		key: "myRequests:myRequests.requests.earlierClaim.perDiem",
-		fallback: "Earlier per diem claim",
-	},
-};
-
-function requestTitle(item: SelfServiceRequestItem, t: Translate) {
-	if (item.sourceType === "time_correction") {
-		return t("myRequests:myRequests.requests.timeCorrection.title", "Time correction request");
-	}
-
-	if (item.sourceType === "travel_expense") {
-		const claimType = item.details?.kind === "earlier_claim" ? item.details.claimType : null;
-		const named = claimType ? earlierClaimTitleKeys[claimType] : undefined;
-		if (named) return t(named.key, named.fallback);
-		return t("myRequests:myRequests.requests.earlierClaim.title", "Earlier claim");
-	}
-
-	if (item.details?.kind === "expense_report") {
-		return expenseReportName(item.title, item.details, t);
-	}
-
-	if (item.details?.kind === "personal_details_change") {
-		if (item.details.part === "child") {
-			switch (item.details.action) {
-				case "add":
-					return t(
-						"myRequests:myRequests.requests.personalDetails.childAddTitle",
-						"Request to add a child",
-					);
-				case "correct":
-					return t(
-						"myRequests:myRequests.requests.personalDetails.childCorrectTitle",
-						"Request to correct a child",
-					);
-				case "remove":
-					return t(
-						"myRequests:myRequests.requests.personalDetails.childRemoveTitle",
-						"Request to remove a child",
-					);
-			}
-		}
-		switch (item.details.part) {
-			case "health_insurance":
-				return t(
-					"myRequests:myRequests.requests.personalDetails.healthInsuranceTitle",
-					"Health insurance change request",
-				);
-			case "home_address":
-				return t(
-					"myRequests:myRequests.requests.personalDetails.homeAddressTitle",
-					"Home address change request",
-				);
-			case "bank_account":
-				return t(
-					"myRequests:myRequests.requests.personalDetails.bankAccountTitle",
-					"Bank account change request",
-				);
-		}
-	}
-
-	if (item.details?.kind === "compliance_exception") {
-		const label = complianceExceptionTitleKeys[item.details.exceptionType];
-		if (label) return t(label.key, label.fallback);
-		return t("myRequests:myRequests.requests.complianceException.title", "Compliance exception");
-	}
-
-	if (item.title === "absence") {
-		return t("myRequests:myRequests.requests.absence.title", "Absence request");
-	}
-
-	return item.title;
-}
-
-function requestSubtitle(item: SelfServiceRequestItem, locale: string, t: Translate) {
-	if (item.sourceType === "time_correction") {
-		return t(
-			"myRequests:myRequests.requests.timeCorrection.subtitle",
-			"Correction for a time entry",
-		);
-	}
-
-	if (item.sourceType === "absence") {
-		const dateRange = formatStoredDateRange(item.subtitle, locale);
-		return dateRange ?? item.subtitle;
-	}
-
-	if (item.sourceType === "travel_expense") {
-		return formatTravelExpenseSubtitle(item.subtitle, locale);
-	}
-
-	if (item.details?.kind === "expense_report") {
-		const adjustment = expenseReportAdjustmentLabel(item.details, t);
-		const kind = expenseReportKindLabel(item.details, t);
-		// A trip with only a start or end date arrives as one "YYYY-MM-DD".
-		const dates =
-			formatStoredDateRange(item.subtitle, locale) ?? formatStoredDate(item.subtitle, locale);
-		return [adjustment, kind, dates].filter(Boolean).join(" · ");
-	}
-
-	if (item.details?.kind === "compliance_exception") {
-		return formatComplianceExceptionSubtitle(item.details, locale, t);
-	}
-
-	if (item.details?.kind === "personal_details_change") {
-		// A child request has no day (ADR 0015): its title names the action.
-		if (item.details.part === "child") {
-			return t("myRequests:myRequests.requests.personalDetails.childSubtitle", "Children");
-		}
-		return t("myRequests:myRequests.requests.personalDetails.subtitle", "From {date}", {
-			date: formatStoredDate(item.details.validFrom, locale) ?? item.details.validFrom,
-		});
-	}
-
-	return item.subtitle;
-}
-
-/**
- * A report's name, as `reportName` in `components/travel-expenses/report-name.ts` gives it: the
- * trip purpose or the standalone expense's description or route, else an "Untitled …" fallback.
- * Its copy lives in this page's namespace, which is the one loaded here.
- */
-function expenseReportName(title: string, details: ExpenseReportRequestDetails, t: Translate) {
-	if (title.trim()) return title;
-	if (details.reportKind === "trip") {
-		return t("myRequests:myRequests.requests.expenseReport.untitledTrip", "Untitled trip");
-	}
-	if (details.itemType === "mileage") {
-		return t("myRequests:myRequests.requests.expenseReport.untitledMileage", "Untitled mileage");
-	}
-	return t("myRequests:myRequests.requests.expenseReport.untitledReceipt", "Untitled receipt");
-}
-
-/**
- * The report an adjustment adjusts, as the expense history names it. An adjustment copies its
- * original's name and dates, so without this the two would read the same.
- */
-function expenseReportAdjustmentLabel(details: ExpenseReportRequestDetails, t: Translate) {
-	if (!details.adjustmentOf) return null;
-	if (details.adjustmentOf.title) {
-		return t(
-			"myRequests:myRequests.requests.expenseReport.adjustmentOf",
-			"Adjustment of “{title}”",
-			{
-				title: details.adjustmentOf.title,
-			},
-		);
-	}
-	return t(
-		"myRequests:myRequests.requests.expenseReport.adjustmentOfUntitled",
-		"Adjustment of an earlier report",
-	);
-}
-
-/** A report's kind, as `reportKindLabel` gives it: trip report, standalone receipt or mileage. */
-function expenseReportKindLabel(details: ExpenseReportRequestDetails, t: Translate) {
-	if (details.reportKind === "trip") {
-		return t("myRequests:myRequests.requests.expenseReport.kind.trip", "Trip report");
-	}
-	if (details.itemType === "mileage") {
-		return t(
-			"myRequests:myRequests.requests.expenseReport.kind.standaloneMileage",
-			"Standalone mileage",
-		);
-	}
-	return t(
-		"myRequests:myRequests.requests.expenseReport.kind.standaloneReceipt",
-		"Standalone receipt",
-	);
-}
-
-function formatPlannedDuration(minutes: number, t: Translate) {
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	if (hours > 0 && rest > 0) {
-		return t(
-			"myRequests:myRequests.requests.complianceException.durationHoursMinutes",
-			"{hours} h {minutes} min",
-			{ hours, minutes: rest },
-		);
-	}
-
-	if (hours > 0) {
-		return t("myRequests:myRequests.requests.complianceException.durationHours", "{hours} h", {
-			hours,
-		});
-	}
-
-	return t("myRequests:myRequests.requests.complianceException.durationMinutes", "{minutes} min", {
-		minutes: rest,
-	});
-}
-
-/**
- * The planned duration and the 24-hour validity window, read in the viewer's effective time zone
- * (their own setting, else the organization's, else UTC).
- */
-function formatComplianceExceptionSubtitle(
-	details: ComplianceExceptionRequestDetails,
-	locale: string,
-	t: Translate,
-) {
-	const window = getDateTimeFormatter(locale, details.timeZone).formatRange(
-		details.validFrom,
-		details.validUntil,
-	);
-	const validity = t(
-		"myRequests:myRequests.requests.complianceException.validity",
-		"Valid: {window} ({timeZone})",
-		{ window, timeZone: details.timeZone },
-	);
-	if (details.plannedDurationMinutes === null || details.plannedDurationMinutes <= 0) {
-		return validity;
-	}
-
-	const planned = t(
-		"myRequests:myRequests.requests.complianceException.planned",
-		"Planned: {duration}",
-		{ duration: formatPlannedDuration(details.plannedDurationMinutes, t) },
-	);
-	return `${planned} · ${validity}`;
-}
-
-function plainDateToUtcDate(value: string) {
-	try {
-		const date = Temporal.PlainDate.from(value);
-		return new Date(Date.UTC(date.year, date.month - 1, date.day));
-	} catch {
-		return null;
-	}
-}
-
-/** An absence's stored calendar range ("YYYY-MM-DD to YYYY-MM-DD"), formatted as one locale range. */
-function formatStoredDateRange(value: string, locale: string) {
-	const match = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(value);
-	if (!match) {
-		return null;
-	}
-
-	const start = plainDateToUtcDate(match[1]);
-	const end = plainDateToUtcDate(match[2]);
-	if (!start || !end) {
-		return null;
-	}
-
-	return getDateFormatter(locale).formatRange(start, end);
-}
-
-/** One stored calendar date ("YYYY-MM-DD"), formatted in the locale. */
-function formatStoredDate(value: string, locale: string) {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-		return null;
-	}
-	const date = plainDateToUtcDate(value);
-	return date ? getDateFormatter(locale).format(date) : null;
-}
-
-function formatTravelExpenseSubtitle(value: string, locale: string) {
-	const separator = " · ";
-	const [prefix, amountPart] = value.includes(separator) ? value.split(separator) : [null, value];
-	const amountMatch = /^(\d+(?:\.\d+)?) ([A-Z]{3})$/.exec(amountPart);
-
-	if (!amountMatch) {
-		return value;
-	}
-
-	const amount = Number(amountMatch[1]);
-	const currency = amountMatch[2];
-	const formattedAmount = getTravelExpenseAmountFormatter(locale, currency).format(amount);
-
-	return prefix ? `${prefix}${separator}${formattedAmount}` : formattedAmount;
-}
-
-/** A request instant's date in the viewer's effective time zone. */
-function formatDate(date: Date, locale: string, timeZone: string) {
-	return getDateFormatter(locale, timeZone).format(date);
-}
-
-function isRecentlyDecided(item: SelfServiceRequestItem, now: Date) {
+function isRecentlyDecided(item: MyRequestsItem, now: Date) {
 	if ((item.status !== "approved" && item.status !== "rejected") || item.resolvedAt === null) {
 		return false;
 	}
@@ -601,27 +153,20 @@ function isRecentlyDecided(item: SelfServiceRequestItem, now: Date) {
 	const cutoff = Temporal.Instant.fromEpochMilliseconds(now.getTime()).subtract({
 		hours: RECENT_DECISION_HOURS,
 	});
-	return (
-		Temporal.Instant.compare(
-			Temporal.Instant.fromEpochMilliseconds(item.resolvedAt.getTime()),
-			cutoff,
-		) >= 0
-	);
+	return Temporal.Instant.compare(Temporal.Instant.from(item.resolvedAt), cutoff) >= 0;
 }
 
 /**
  * Each request appears once in the working sections (fix, review, recent decision) and once in the
  * history. A rejection that needs a fix is shown under "Needs attention", not again as a decision;
  * so is a returned expense report. Expired compliance exceptions appear in the history only.
- */
-/**
- * The card sections. A focused decided request is shown among the recent decisions whatever its
- * age, so the decision it was opened for, and its reason, can be read.
+ * A focused decided request is shown among the recent decisions whatever its age, so the decision
+ * it was opened for, and its reason, can be read.
  */
 function groupRequestItems(
-	items: SelfServiceRequestItem[],
+	items: MyRequestsItem[],
 	now: Date,
-	focusedItemId: string | null = null,
+	focusedItemKey: string | null = null,
 ) {
 	return {
 		needsAttention: items.filter(needsFix),
@@ -629,23 +174,24 @@ function groupRequestItems(
 		recentlyDecided: items.filter(
 			(item) =>
 				!needsFix(item) &&
-				(isRecentlyDecided(item, now) || (item.id === focusedItemId && isDecided(item))),
+				(isRecentlyDecided(item, now) ||
+					(ownRequestKey(item) === focusedItemKey && isDecided(item))),
 		),
 		all: items,
 	};
 }
 
-function isDecided(item: SelfServiceRequestItem) {
+function isDecided(item: MyRequestsItem) {
 	return (item.status === "approved" || item.status === "rejected") && item.resolvedAt !== null;
 }
 
-function matchesSearch(item: SelfServiceRequestItem, search: string, locale: string, t: Translate) {
+function matchesSearch(item: MyRequestsItem, search: string, context: PresenterContext) {
 	const searchableText = [
-		requestTitle(item, t),
-		requestSubtitle(item, locale, t),
+		requestTitle(item, context),
+		requestSubtitle(item, context),
 		item.decisionReason ?? "",
-		sourceTypeLabel(item.sourceType, t),
-		statusLabel(item.status, t),
+		requestKindLabel(item.sourceType, context.t),
+		statusLabel(item.status, context.t),
 	]
 		.join(" ")
 		.toLowerCase();
@@ -655,22 +201,24 @@ function matchesSearch(item: SelfServiceRequestItem, search: string, locale: str
 
 /**
  * The request a link asks to focus, picked from the requests this page already loaded for the
- * signed-in employee. The link's identity is never looked up anywhere else, so a forged, foreign
- * or unloaded identity finds nothing. A period blocker link (#1349) focuses a pending request
- * only, and says so when it finds none; a decision notification (#2072) opens its personal details
- * request whatever its status, to read the decision.
+ * signed-in employee by its subject. The link's identity is never looked up anywhere else, so a
+ * forged, foreign or unloaded identity finds nothing. A period blocker link (#1349) focuses a
+ * pending request only, and says so when it finds none; a decision notification (#2072) opens its
+ * personal details request whatever its status, to read the decision.
  */
-function findFocusedRequest(items: SelfServiceRequestItem[], focusRequest: string | undefined) {
+function findFocusedRequest(items: MyRequestsItem[], focusRequest: string | undefined) {
 	const focus = parseMyRequestsFocus(focusRequest);
 	if (!focus) return { requested: false, periodBlocker: false, item: null } as const;
 	const periodBlocker = focus.sourceType !== "personal_details_change";
 	const item =
-		items.find(
-			(candidate) =>
+		items.find((candidate) => {
+			const subject = ownRequestSubject(candidate);
+			return (
 				(!periodBlocker || candidate.status === "pending") &&
-				candidate.sourceType === focus.sourceType &&
-				candidate.sourceId === focus.sourceId,
-		) ?? null;
+				subject?.sourceType === focus.sourceType &&
+				subject.id === focus.sourceId
+			);
+		}) ?? null;
 	return { requested: true, periodBlocker, item } as const;
 }
 
@@ -679,10 +227,9 @@ function findFocusedRequest(items: SelfServiceRequestItem[], focusRequest: strin
  * resetting any filter hiding it, then takes focus once it renders.
  */
 function useMyRequestsFilters(
-	items: SelfServiceRequestItem[],
+	items: MyRequestsItem[],
 	focusRequest: string | undefined,
-	locale: string,
-	t: Translate,
+	context: PresenterContext,
 ) {
 	const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 	const [sourceTypeFilter, setSourceTypeFilter] = useState<SourceTypeFilter>("all");
@@ -700,15 +247,15 @@ function useMyRequestsFilters(
 		if (sourceTypeFilter !== "all" && sourceTypeFilter !== focusedItem.sourceType) {
 			setSourceTypeFilter(focusedItem.sourceType);
 		}
-		if (!matchesSearch(focusedItem, search, locale, t)) setSearch("");
+		if (!matchesSearch(focusedItem, search, context)) setSearch("");
 	}
 
-	const focusedItemId = focusedItem?.id ?? null;
+	const focusedItemKey = focusedItem ? ownRequestKey(focusedItem) : null;
 	useEffect(() => {
-		if (!focusedItemId || revealedFocus !== focusRequest) return;
-		const target = document.getElementById(myRequestFocusTargetId(focusedItemId));
+		if (!focusedItemKey || revealedFocus !== focusRequest) return;
+		const target = document.getElementById(myRequestFocusTargetId(focusedItemKey));
 		if (target) focusArrivalTarget(target);
-	}, [focusedItemId, focusRequest, revealedFocus]);
+	}, [focusedItemKey, focusRequest, revealedFocus]);
 	// The notice is for an arrival only: a focused request the employee then cancels (or that is
 	// decided) while they stay here leaves no notice and takes no focus.
 	// The notice speaks of period readiness: it is for period blocker links only.
@@ -719,7 +266,7 @@ function useMyRequestsFilters(
 		const matchesStatus = statusFilter === "all" || item.status === statusFilter;
 		const matchesSourceType = sourceTypeFilter === "all" || item.sourceType === sourceTypeFilter;
 
-		return matchesStatus && matchesSourceType && matchesSearch(item, search, locale, t);
+		return matchesStatus && matchesSourceType && matchesSearch(item, search, context);
 	});
 
 	const isFiltered = statusFilter !== "all" || sourceTypeFilter !== "all" || search.trim() !== "";
@@ -739,7 +286,7 @@ function useMyRequestsFilters(
 		isFiltered,
 		clearFilters,
 		arrivedUnavailable,
-		focusedItemId,
+		focusedItemKey,
 		filteredItems,
 		totalCount: items.length,
 	};
@@ -747,15 +294,24 @@ function useMyRequestsFilters(
 
 export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClientProps) {
 	const { t } = useTranslate();
-	const locale = useLocale();
+	const context = usePresenterContext(initialResult.timeZone);
 	const router = useRouter();
 	const [isRefreshing, startRefresh] = useTransition();
-	const filters = useMyRequestsFilters(initialResult.items, focusRequest, locale, t);
-	const { arrivedUnavailable, filteredItems, focusedItemId } = filters;
+	const filters = useMyRequestsFilters(initialResult.items, focusRequest, context);
+	const { arrivedUnavailable, filteredItems, focusedItemKey } = filters;
 	// The page's reading time: "recent" is a 30-day window, so it need not tick while the page is open.
 	const [now] = useState(() => new Date());
-	const groupedItems = groupRequestItems(filteredItems, now, focusedItemId);
-	const hasSourceErrors = initialResult.sourceErrors.length > 0;
+	const groupedItems = groupRequestItems(filteredItems, now, focusedItemKey);
+	// A focused request no card section shows (withdrawn, cancelled, expired, or decided without a
+	// decision time) takes focus in its history row instead, so a link focuses it in any status.
+	const historyFocusKey =
+		focusedItemKey !== null &&
+		![groupedItems.needsAttention, groupedItems.inReview, groupedItems.recentlyDecided].some(
+			(group) => group.some((item) => ownRequestKey(item) === focusedItemKey),
+		)
+			? focusedItemKey
+			: null;
+	const hasSourceErrors = initialResult.failedKinds.length > 0;
 
 	return (
 		<div className="@container/main page-frame flex flex-1 flex-col gap-6" aria-busy={isRefreshing}>
@@ -783,10 +339,8 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 						</AlertTitle>
 						<AlertDescription>
 							<ul className="list-disc space-y-1 pl-4">
-								{initialResult.sourceErrors.map((error) => (
-									<li key={`${error.sourceType}-${error.message}`}>
-										{sourceErrorMessage(error.sourceType, t)}
-									</li>
+								{initialResult.failedKinds.map((kind) => (
+									<li key={kind}>{requestKindFailure(kind, t)}</li>
 								))}
 							</ul>
 						</AlertDescription>
@@ -877,7 +431,11 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 								allowCancel={false}
 								focusTargets
 							/>
-							<RequestHistory items={groupedItems.all} timeZone={initialResult.timeZone} />
+							<RequestHistory
+								items={groupedItems.all}
+								timeZone={initialResult.timeZone}
+								focusTargetKey={historyFocusKey}
+							/>
 						</>
 					)}
 				</>
@@ -1019,9 +577,9 @@ function RequestFilters({ filters }: { filters: ReturnType<typeof useMyRequestsF
 						onChange={(event) => setSourceTypeFilter(event.target.value as SourceTypeFilter)}
 					>
 						<option value="all">{t("myRequests:myRequests.filters.allTypes", "All types")}</option>
-						{SOURCE_TYPE_OPTIONS.map((sourceType) => (
+						{REQUEST_KIND_OPTIONS.map((sourceType) => (
 							<option key={sourceType} value={sourceType}>
-								{sourceTypeLabel(sourceType, t)}
+								{requestKindLabel(sourceType, t)}
 							</option>
 						))}
 					</select>
@@ -1095,7 +653,7 @@ function RequestSection({
 }: {
 	title: string;
 	description?: string;
-	items: SelfServiceRequestItem[];
+	items: MyRequestsItem[];
 	/** The viewer's effective time zone, in which request instants are read. */
 	timeZone: string;
 	allowCancel?: boolean;
@@ -1130,12 +688,12 @@ function RequestSection({
 			>
 				{items.map((item) => (
 					<RequestCard
-						key={item.id}
+						key={ownRequestKey(item)}
 						item={item}
 						timeZone={timeZone}
 						allowCancel={allowCancel}
 						preferFix={preferFix}
-						targetId={focusTargets ? myRequestFocusTargetId(item.id) : undefined}
+						targetId={focusTargets ? myRequestFocusTargetId(ownRequestKey(item)) : undefined}
 					/>
 				))}
 			</div>
@@ -1144,7 +702,7 @@ function RequestSection({
 }
 
 function RequestTypeIcon({ sourceType }: { sourceType: SelfServiceRequestSourceType }) {
-	const Icon = sourceTypeIcons[sourceType];
+	const Icon = REQUEST_KIND_ICONS[sourceType];
 	return (
 		<span className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground sm:flex">
 			<Icon className="size-[1.125rem]" aria-hidden="true" />
@@ -1159,17 +717,17 @@ function RequestCard({
 	preferFix = false,
 	targetId,
 }: {
-	item: SelfServiceRequestItem;
+	item: MyRequestsItem;
 	timeZone: string;
 	allowCancel?: boolean;
 	preferFix?: boolean;
 	targetId?: string;
 }) {
 	const { t } = useTranslate();
-	const locale = useLocale();
+	const context = usePresenterContext(timeZone);
 	const titleId = useId();
-	const title = requestTitle(item, t);
-	const subtitle = requestSubtitle(item, locale, t);
+	const title = requestTitle(item, context);
+	const subtitle = requestSubtitle(item, context);
 
 	return (
 		<article
@@ -1190,14 +748,14 @@ function RequestCard({
 						</div>
 						<p className="break-words text-muted-foreground text-sm">{subtitle}</p>
 						<div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground text-sm tabular-nums">
-							<span>{sourceTypeLabel(item.sourceType, t)}</span>
+							<span>{requestKindLabel(item.sourceType, t)}</span>
 							<span>
 								{t("myRequests:myRequests.card.submitted", "Submitted")}:{" "}
-								{formatDate(item.submittedAt, locale, timeZone)}
+								{formatRequestDate(item.submittedAt, context.locale, timeZone)}
 							</span>
 							{item.resolvedAt ? (
 								<span>
-									<ResolvedAtLabel item={item} />: {formatDate(item.resolvedAt, locale, timeZone)}
+									<ResolvedAtLabel item={item} />: {formatRequestDate(item.resolvedAt, context.locale, timeZone)}
 								</span>
 							) : null}
 						</div>
@@ -1238,7 +796,7 @@ function RequestCard({
  * What a request's `resolvedAt` marks: a decision, or for a returned report the return, which
  * hands it back to the employee to fix rather than deciding it.
  */
-function ResolvedAtLabel({ item }: { item: SelfServiceRequestItem }) {
+function ResolvedAtLabel({ item }: { item: MyRequestsItem }) {
 	const { t } = useTranslate();
 	return item.status === "returned"
 		? t("myRequests:myRequests.card.returned", "Returned")
@@ -1249,12 +807,14 @@ function ResolvedAtLabel({ item }: { item: SelfServiceRequestItem }) {
 function RequestHistory({
 	items,
 	timeZone,
+	focusTargetKey,
 }: {
-	items: SelfServiceRequestItem[];
+	items: MyRequestsItem[];
 	timeZone: string;
+	/** The request whose row a link focuses: only one no card section shows, so ids stay unique. */
+	focusTargetKey: string | null;
 }) {
 	const { t } = useTranslate();
-	const locale = useLocale();
 	const titleId = useId();
 
 	return (
@@ -1282,7 +842,16 @@ function RequestHistory({
 					</TableHeader>
 					<TableBody>
 						{items.map((item) => (
-							<RequestHistoryRow key={item.id} item={item} locale={locale} timeZone={timeZone} />
+							<RequestHistoryRow
+								key={ownRequestKey(item)}
+								item={item}
+								timeZone={timeZone}
+								targetId={
+									ownRequestKey(item) === focusTargetKey
+										? myRequestFocusTargetId(focusTargetKey)
+										: undefined
+								}
+							/>
 						))}
 					</TableBody>
 				</Table>
@@ -1293,49 +862,57 @@ function RequestHistory({
 
 function RequestHistoryRow({
 	item,
-	locale,
 	timeZone,
+	targetId,
 }: {
-	item: SelfServiceRequestItem;
-	locale: string;
+	item: MyRequestsItem;
 	timeZone: string;
+	targetId?: string;
 }) {
 	const { t } = useTranslate();
+	const context = usePresenterContext(timeZone);
 	const titleId = useId();
 	const primaryAction = getPrimaryRequestAction(item, false);
 
 	return (
-		<TableRow>
+		<TableRow
+			id={targetId}
+			aria-labelledby={targetId ? titleId : undefined}
+			tabIndex={targetId ? -1 : undefined}
+			className={cn(
+				targetId && "scroll-mt-24 outline-none focus:ring-2 focus:ring-ring focus:ring-inset",
+			)}
+		>
 			<TableCell className="max-w-0 whitespace-normal py-3 pl-4 md:w-[40%] md:pl-5">
 				<div id={titleId} className="break-words font-medium">
-					{requestTitle(item, t)}
+					{requestTitle(item, context)}
 				</div>
 				<div className="break-words text-muted-foreground text-sm">
-					{requestSubtitle(item, locale, t)}
+					{requestSubtitle(item, context)}
 				</div>
 			</TableCell>
-			<TableCell className="text-muted-foreground">{sourceTypeLabel(item.sourceType, t)}</TableCell>
+			<TableCell className="text-muted-foreground">{requestKindLabel(item.sourceType, t)}</TableCell>
 			<TableCell>
 				<StatusBadge status={item.status} />
 			</TableCell>
 			<TableCell className="tabular-nums">
-				{formatDate(item.submittedAt, locale, timeZone)}
+				{formatRequestDate(item.submittedAt, context.locale, timeZone)}
 			</TableCell>
 			<TableCell className="text-muted-foreground tabular-nums">
 				{item.resolvedAt === null ? (
 					"—"
 				) : item.status === "returned" ? (
 					<>
-						<ResolvedAtLabel item={item} />: {formatDate(item.resolvedAt, locale, timeZone)}
+						<ResolvedAtLabel item={item} />: {formatRequestDate(item.resolvedAt, context.locale, timeZone)}
 					</>
 				) : (
-					formatDate(item.resolvedAt, locale, timeZone)
+					formatRequestDate(item.resolvedAt, context.locale, timeZone)
 				)}
 			</TableCell>
 			<TableCell className="pr-4 sm:text-right md:pr-5">
 				{primaryAction ? (
 					<Button asChild size="sm" variant={primaryAction === "fix" ? "default" : "ghost"}>
-						<Link href={item.sourceHref} aria-describedby={titleId}>
+						<Link href={item.href} aria-describedby={titleId}>
 							{primaryAction === "fix"
 								? t("myRequests:myRequests.actions.fix", "Fix")
 								: t("myRequests:myRequests.actions.view", "View")}
@@ -1394,10 +971,10 @@ function StatusBadge({ status }: { status: SelfServiceRequestStatus }) {
 	);
 }
 
-function getPrimaryRequestAction(item: SelfServiceRequestItem, preferFix: boolean) {
-	const canFix = item.availableActions.includes("fix");
+function getPrimaryRequestAction(item: MyRequestsItem, preferFix: boolean) {
+	const canFix = item.actions.includes("fix");
 	if (preferFix && canFix) return "fix";
-	if (item.availableActions.includes("view")) return "view";
+	if (item.actions.includes("view")) return "view";
 	return canFix ? "fix" : null;
 }
 
@@ -1409,7 +986,7 @@ function RequestAction({
 	allowCancel = true,
 	preferFix = false,
 }: {
-	item: SelfServiceRequestItem;
+	item: MyRequestsItem;
 	title: string;
 	subtitle: string;
 	titleId: string;
@@ -1420,10 +997,11 @@ function RequestAction({
 	const [isCancelPending, startCancelTransition] = useTransition();
 	const [cancelError, setCancelError] = useState<string | null>(null);
 	const invalidateReadiness = useInvalidatePeriodSubmissionReadiness();
+	const cancelAction = requestCancelAction(item.sourceType);
+	// Cancellation names the request's subject: a time correction's work period, an absence itself.
+	const cancelSubject = ownRequestSubject(item);
 	const canCancel =
-		allowCancel &&
-		(item.sourceType === "absence" || item.sourceType === "time_correction") &&
-		item.availableActions.includes("cancel");
+		allowCancel && cancelAction !== null && cancelSubject !== null && item.actions.includes("cancel");
 	const primaryAction = getPrimaryRequestAction(item, preferFix);
 	const primaryActionLabel =
 		primaryAction === "fix"
@@ -1437,13 +1015,11 @@ function RequestAction({
 	}
 
 	function handleCancel() {
+		if (!cancelAction || !cancelSubject) return;
 		setCancelError(null);
 		startCancelTransition(async () => {
 			try {
-				const result =
-					item.sourceType === "time_correction"
-						? await cancelMyTimeCorrectionRequest(item.sourceId)
-						: await cancelMyAbsenceRequest(item.sourceId);
+				const result = await cancelAction(cancelSubject.id);
 				if (result.success) {
 					setCancelError(null);
 					toast.success(t("myRequests:myRequests.actions.cancelled", "Request cancelled"));
@@ -1521,7 +1097,7 @@ function RequestAction({
 				) : null}
 				{primaryActionLabel ? (
 					<Button asChild size="sm" variant={primaryAction === "fix" ? "default" : "outline"}>
-						<Link href={item.sourceHref} aria-describedby={titleId}>
+						<Link href={item.href} aria-describedby={titleId}>
 							{primaryActionLabel}
 						</Link>
 					</Button>

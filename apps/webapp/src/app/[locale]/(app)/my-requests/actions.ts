@@ -6,20 +6,17 @@ import { cancelAbsenceRequestForExpectedEmployee } from "@/app/[locale]/(app)/ab
 import { absenceEntry, db } from "@/db";
 import { cancelPendingTimeCorrection } from "@/lib/approvals/server/time-correction-cancellation";
 import { getAuthContext } from "@/lib/auth-helpers";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
-import type {
-	SelfServiceRequestFilters,
-	SelfServiceRequestResult,
-} from "@/lib/self-service-requests/types";
+import type { MyRequestsFeed } from "@/lib/self-service-requests/own-request";
+import { listMyOwnRequests } from "@/lib/self-service-requests/registry";
 import { getEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const CANCELLATION_ERROR = "Request could not be cancelled.";
 
-export async function getMyRequests(filters?: SelfServiceRequestFilters): Promise<
+export async function getMyRequests(): Promise<
 	| {
 			success: true;
-			data: SelfServiceRequestResult;
+			data: MyRequestsFeed;
 	  }
 	| {
 			success: false;
@@ -38,15 +35,13 @@ export async function getMyRequests(filters?: SelfServiceRequestFilters): Promis
 			authContext.user.id,
 			authContext.employee.organizationId,
 		).catch(() => "UTC");
-		const data = await getSelfServiceRequests({
+		const feed = await listMyOwnRequests({
 			employeeId: authContext.employee.id,
 			organizationId: authContext.employee.organizationId,
 			userId: authContext.user.id,
-			filters,
-			timeZone,
 		});
 
-		return { success: true, data };
+		return { success: true, data: { ...feed, timeZone } };
 	} catch {
 		return { success: false, error: "Requests could not be loaded." };
 	}

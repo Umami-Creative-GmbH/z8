@@ -57,6 +57,7 @@ describe("normalizeWorkdayTimeline", () => {
 				},
 			],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items.map((item) => item.type)).toEqual(["absence", "shift", "work-period"]);
@@ -85,6 +86,7 @@ describe("normalizeWorkdayTimeline", () => {
 			shifts: [],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.dayWarnings).toEqual([]);
@@ -102,9 +104,8 @@ describe("normalizeWorkdayTimeline", () => {
 					startTime: new Date("2026-05-03T07:00:00.000Z"),
 					endTime: null,
 					durationMinutes: null,
-					// A requested change on work that already counts: My Requests holds its request.
 					approvalStatus: "approved",
-					pendingChanges: '{"reason":"corrected clock out"}',
+					pendingChanges: null,
 					wasAutoAdjusted: true,
 					autoAdjustmentReason: {
 						breakInsertedMinutes: 30,
@@ -116,6 +117,8 @@ describe("normalizeWorkdayTimeline", () => {
 			shifts: [],
 			absences: [],
 			pendingRequests: [],
+			// A requested change on work that already counts: My Requests lists its correction.
+			workPeriodsWithListedCorrection: new Set(["period-pending"]),
 		});
 
 		expect(result.dayWarnings.map((warning) => warning.id)).toEqual([
@@ -126,8 +129,36 @@ describe("normalizeWorkdayTimeline", () => {
 		expect(result.dayWarnings[0].link).toEqual({
 			label: "Review request",
 			labelKey: "timeTracking.timeline.link.reviewRequest",
-			href: "/my-requests",
+			href: "/my-requests?request=time_correction%3Aperiod-pending",
 		});
+	});
+
+	it("does not link a pending change that My Requests does not list", () => {
+		const result = normalizeWorkdayTimeline({
+			selectedDate,
+			timezone: "Europe/Berlin",
+			organizationTimezone: "Europe/Berlin",
+			workPeriods: [
+				{
+					id: "period-unlisted",
+					startTime: new Date("2026-05-03T07:00:00.000Z"),
+					endTime: new Date("2026-05-03T11:00:00.000Z"),
+					durationMinutes: 240,
+					approvalStatus: "approved",
+					pendingChanges: '{"reason":"corrected clock out"}',
+					wasAutoAdjusted: false,
+					autoAdjustmentReason: null,
+				},
+			],
+			shifts: [],
+			absences: [],
+			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
+		});
+
+		expect(result.dayWarnings.map(({ id, link }) => ({ id, link }))).toEqual([
+			{ id: "warning:pending-edit:period-unlisted", link: undefined },
+		]);
 	});
 
 	it("gives fixed copy translation keys and keeps user content unkeyed", () => {
@@ -181,6 +212,7 @@ describe("normalizeWorkdayTimeline", () => {
 					sourceHref: "/absences",
 				},
 			],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items).toEqual([
@@ -270,6 +302,7 @@ describe("normalizeWorkdayTimeline", () => {
 			shifts: [],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.dayWarnings.map((warning) => warning.id)).toEqual([
@@ -299,6 +332,7 @@ describe("normalizeWorkdayTimeline", () => {
 			shifts: [],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items).toMatchObject([{ type: "work-period", workPeriodId: "period-1" }]);
@@ -324,6 +358,7 @@ describe("normalizeWorkdayTimeline", () => {
 			shifts: [],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.dayWarnings.map((warning) => warning.id)).toEqual([
@@ -351,6 +386,7 @@ describe("normalizeWorkdayTimeline", () => {
 			],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items[0]).toMatchObject({
@@ -377,6 +413,7 @@ describe("normalizeWorkdayTimeline", () => {
 			],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items[0]).toMatchObject({
@@ -406,6 +443,7 @@ describe("normalizeWorkdayTimeline", () => {
 			],
 			absences: [],
 			pendingRequests: [],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items[0]).toMatchObject({
@@ -454,15 +492,16 @@ describe("normalizeWorkdayTimeline", () => {
 			absences: [],
 			pendingRequests: [
 				{
-					id: "time_correction:a-request",
-					sourceType: "time_correction",
+					id: "absence:a-request",
+					sourceType: "absence",
 					status: "pending",
-					title: "time_correction",
-					subtitle: "time_entry_correction",
+					title: "absence",
+					subtitle: "2026-05-03 to 2026-05-03",
 					submittedAt: sameStart,
-					sourceHref: "/time-tracking",
+					sourceHref: "/absences",
 				},
 			],
+			workPeriodsWithListedCorrection: new Set(),
 		};
 
 		const result = normalizeWorkdayTimeline(input);
@@ -471,11 +510,11 @@ describe("normalizeWorkdayTimeline", () => {
 			"shift:a-shift",
 			"shift:b-shift",
 			"work-period:z-period",
-			"pending-request:time_correction:a-request",
+			"pending-request:absence:a-request",
 		]);
 	});
 
-	it("keeps only pending requests and ignores travel expenses for the workday timeline", () => {
+	it("keeps only pending requests for the workday timeline", () => {
 		const result = normalizeWorkdayTimeline({
 			selectedDate,
 			timezone: "Europe/Berlin",
@@ -485,30 +524,32 @@ describe("normalizeWorkdayTimeline", () => {
 			absences: [],
 			pendingRequests: [
 				{
-					id: "time_correction:req-1",
-					sourceType: "time_correction",
+					id: "absence:req-1",
+					sourceType: "absence",
 					status: "pending",
-					title: "time_correction",
-					subtitle: "time_entry_correction",
+					title: "absence",
+					subtitle: "2026-05-03 to 2026-05-03",
 					submittedAt: new Date("2026-05-03T08:00:00.000Z"),
-					sourceHref: "/time-tracking",
+					sourceHref: "/absences",
 				},
 				{
-					id: "travel_expense:req-2",
-					sourceType: "travel_expense",
-					status: "pending",
-					title: "travel_expense",
-					subtitle: "Trip",
+					id: "absence:req-2",
+					sourceType: "absence",
+					status: "cancelled",
+					title: "absence",
+					subtitle: "2026-05-03 to 2026-05-03",
 					submittedAt: new Date("2026-05-03T08:00:00.000Z"),
-					sourceHref: "/travel-expenses",
+					sourceHref: "/absences",
 				},
 			],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items).toHaveLength(1);
 		expect(result.items[0]).toMatchObject({
+			id: "pending-request:absence:req-1",
 			type: "pending-request",
-			sourceType: "time_correction",
+			sourceType: "absence",
 		});
 	});
 
@@ -534,15 +575,16 @@ describe("normalizeWorkdayTimeline", () => {
 			absences: [],
 			pendingRequests: [
 				{
-					id: "time_correction:req-1",
-					sourceType: "time_correction",
+					id: "absence:req-1",
+					sourceType: "absence",
 					status: "pending",
-					title: "time_correction",
-					subtitle: "time_entry_correction",
+					title: "absence",
+					subtitle: "2026-05-03 to 2026-05-03",
 					submittedAt: new Date("2026-05-03T08:00:00.000Z"),
-					sourceHref: "/time-tracking",
+					sourceHref: "/absences",
 				},
 			],
+			workPeriodsWithListedCorrection: new Set(),
 		});
 
 		expect(result.items).toEqual(
@@ -553,7 +595,7 @@ describe("normalizeWorkdayTimeline", () => {
 					endLabel: "4:30 PM",
 				}),
 				expect.objectContaining({
-					id: "pending-request:time_correction:req-1",
+					id: "pending-request:absence:req-1",
 					startLabel: "10:00 AM",
 				}),
 			]),

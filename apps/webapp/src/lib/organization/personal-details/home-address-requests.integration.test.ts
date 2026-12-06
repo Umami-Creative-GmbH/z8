@@ -21,12 +21,12 @@ import {
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import type { HomeAddressInput } from "./home-address";
 import {
 	changePersonalDetails,
 	decidePersonalDetailsRequest,
 	listOwnPersonalDetailsRequests,
+	listPersonalDetailsOwnRequests,
 	readPersonalDetails,
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
@@ -566,42 +566,24 @@ describe("home address change requests", () => {
 		const open = await request(worker, "2027-01-01", STRASBOURG);
 		const bank = await requestBankAccount(worker, "2026-12-01");
 
-		const mine = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			timeZone: "Europe/Berlin",
-		});
+		const mine = await myRequests(worker);
 
-		expect(mine.sourceErrors).toEqual([]);
-		expect(mine.items.map((item) => [item.sourceId, item.status, item.details]).toSorted()).toEqual(
+		// My Requests words them by these facts, and searches the words it shows.
+		expect(mine.map((item) => [item.id, item.status, item.facts]).toSorted()).toEqual(
 			[
-				[
-					open.requestId,
-					"pending",
-					{ kind: "personal_details_change", part: "home_address", validFrom: "2027-01-01" },
-				],
-				[
-					bank.requestId,
-					"pending",
-					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
-				],
+				[open.requestId, "pending", { part: "home_address", validFrom: "2027-01-01" }],
+				[bank.requestId, "pending", { part: "bank_account", validFrom: "2026-12-01" }],
 			].toSorted(),
 		);
-		expect(mine.items.find((item) => item.sourceId === open.requestId)?.title).toBe(
-			"Home address change request",
-		);
 		expect(JSON.stringify(mine)).not.toContain("Strasbourg");
-
-		const searched = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			filters: { search: "home address" },
-			timeZone: "Europe/Berlin",
-		});
-		expect(searched.items.map((item) => item.sourceId)).toEqual([open.requestId]);
 	});
+	/** The employee's requests as My Requests lists them (#2235). */
+	function myRequests(employee: SeededEmployee) {
+		return listPersonalDetailsOwnRequests({
+			organizationId,
+			employeeId: employee.employeeId,
+			userId: employee.userId,
+			now: clock.nowInstant(),
+		});
+	}
 });

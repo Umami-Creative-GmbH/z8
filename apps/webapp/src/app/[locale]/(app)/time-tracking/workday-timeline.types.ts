@@ -67,7 +67,11 @@ export interface WorkdayTimelineAbsenceItem extends WorkdayTimelineBaseItem {
 
 export interface WorkdayTimelinePendingRequestItem extends WorkdayTimelineBaseItem {
 	type: "pending-request";
-	sourceType: "time_correction" | "absence" | "travel_expense" | "shift";
+	/**
+	 * Only absences: a pending time correction is signalled by its work period's "Pending edit
+	 * request" warning instead (#2234), and earlier expense claims are not tied to a working day.
+	 */
+	sourceType: "absence";
 	status: "pending" | "approved" | "rejected" | "cancelled";
 }
 

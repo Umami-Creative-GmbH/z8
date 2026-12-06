@@ -5,7 +5,14 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import type { SelfServiceRequestResult } from "@/lib/self-service-requests/types";
+import type {
+	ComplianceExceptionOwnRequest,
+	MyRequestsFeed,
+	MyRequestsItem,
+	PersonalDetailsChangeOwnRequest,
+	TimeCorrectionOwnRequest,
+} from "@/lib/self-service-requests/own-request";
+import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
 import {
 	MY_REQUESTS_FOCUS_PARAM,
 	myRequestHref,
@@ -110,7 +117,30 @@ function myRequestsCatalog(
 	);
 }
 
-type RequestItem = SelfServiceRequestResult["items"][number];
+/** A kind still listed by the central loader: fixtures keep its item shape. */
+type RequestItem = SelfServiceRequestItem;
+
+/** A legacy fixture as the registry wraps it, or a typed item as it is. */
+function feedItem(item: RequestItem | MyRequestsItem): MyRequestsItem {
+	if ("legacy" in item || "facts" in item) return item;
+	const prefix = `${item.sourceType}:`;
+	return {
+		sourceType: item.sourceType,
+		id: item.id.startsWith(prefix) ? item.id.slice(prefix.length) : item.id,
+		status: item.status,
+		submittedAt: item.submittedAt.toISOString(),
+		resolvedAt: item.resolvedAt?.toISOString() ?? null,
+		decisionReason: item.decisionReason,
+		actions: item.availableActions,
+		href: item.sourceHref,
+		legacy: {
+			sourceId: item.sourceId,
+			title: item.title,
+			subtitle: item.subtitle,
+			...(item.details ? { details: item.details } : {}),
+		},
+	} as MyRequestsItem;
+}
 
 function expenseReport(overrides: Partial<RequestItem> = {}): RequestItem {
 	return {
@@ -132,39 +162,63 @@ function expenseReport(overrides: Partial<RequestItem> = {}): RequestItem {
 	};
 }
 
-function complianceException(overrides: Partial<RequestItem> = {}): RequestItem {
+function complianceException(
+	overrides: Partial<ComplianceExceptionOwnRequest> = {},
+): ComplianceExceptionOwnRequest {
 	return {
-		id: "compliance_exception:exception-1",
 		sourceType: "compliance_exception",
-		sourceId: "exception-1",
-		organizationId: "org-1",
-		employeeId: "employee-1",
+		id: "exception-1",
 		status: "pending",
-		submittedAt: new Date("2026-04-26T18:00:00.000Z"),
+		submittedAt: "2026-04-26T18:00:00Z",
 		resolvedAt: null,
-		title: "overtime_daily",
-		subtitle: "",
 		decisionReason: null,
-		availableActions: ["view"],
-		sourceHref: "/time-tracking",
-		details: {
-			kind: "compliance_exception",
+		actions: ["view"],
+		href: "/time-tracking",
+		facts: {
 			exceptionType: "overtime_daily",
 			plannedDurationMinutes: 90,
-			validFrom: new Date("2026-04-27T06:00:00.000Z"),
-			validUntil: new Date("2026-04-28T06:00:00.000Z"),
-			timeZone: "Europe/Berlin",
+			validFrom: "2026-04-27T06:00:00Z",
+			validUntil: "2026-04-28T06:00:00Z",
 		},
 		...overrides,
 	};
 }
 
-function createResult(overrides: Partial<SelfServiceRequestResult> = {}): SelfServiceRequestResult {
+function createResult(
+	overrides: Partial<Omit<MyRequestsFeed, "items">> & {
+		items?: Array<RequestItem | MyRequestsItem>;
+	} = {},
+): MyRequestsFeed {
+	const { items = defaultItems(), ...rest } = overrides;
 	return {
 		counts: { pending: 1, requiredFixes: 1, recentDecisions: 2, total: 3 },
-		sourceErrors: [],
+		failedKinds: [],
 		timeZone: "UTC",
-		items: [
+		...rest,
+		items: items.map(feedItem),
+	};
+}
+
+/** A time correction as Approvals lists it (#2237): about its work period. */
+function timeCorrection(
+	overrides: Partial<TimeCorrectionOwnRequest> = {},
+): TimeCorrectionOwnRequest {
+	return {
+		sourceType: "time_correction",
+		id: "time-1",
+		status: "pending",
+		submittedAt: "2026-04-25T08:00:00Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["view"],
+		href: "/time-tracking",
+		facts: { workPeriodId: "period-1" },
+		...overrides,
+	};
+}
+
+function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, RequestItem] {
+	return [
 			{
 				id: "absence-1",
 				sourceType: "absence",
@@ -180,21 +234,7 @@ function createResult(overrides: Partial<SelfServiceRequestResult> = {}): SelfSe
 				availableActions: ["view", "fix"],
 				sourceHref: "/absences",
 			},
-			{
-				id: "time-1",
-				sourceType: "time_correction",
-				sourceId: "period-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "pending",
-				submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-				resolvedAt: null,
-				title: "Time correction",
-				subtitle: "Correction request for a work period",
-				decisionReason: null,
-				availableActions: ["view"],
-				sourceHref: "/time-tracking",
-			},
+			timeCorrection(),
 			{
 				id: "claim-1",
 				sourceType: "travel_expense",
@@ -211,15 +251,13 @@ function createResult(overrides: Partial<SelfServiceRequestResult> = {}): SelfSe
 				sourceHref: "/travel-expenses",
 				details: { kind: "earlier_claim", claimType: "per_diem" },
 			},
-		],
-		...overrides,
-	};
+	];
 }
 
 describe("MyRequestsClient", () => {
 	it("retries a partial source without losing the current filters or usable records", () => {
 		const result = createResult({
-			sourceErrors: [{ sourceType: "absence", message: "private" }],
+			failedKinds: ["absence"],
 		});
 		const view = render(<MyRequestsClient initialResult={result} />);
 		fireEvent.change(screen.getByLabelText("Search"), {
@@ -246,7 +284,7 @@ describe("MyRequestsClient", () => {
 			<MyRequestsClient
 				initialResult={createResult({
 					items: [],
-					sourceErrors: [{ sourceType: "absence", message: "private" }],
+					failedKinds: ["absence"],
 				})}
 			/>,
 		);
@@ -312,7 +350,7 @@ describe("MyRequestsClient", () => {
 	});
 
 	it("keeps a rejection without a fix out of the attention list, matching the fix count", () => {
-		const [rejected, ...rest] = createResult().items;
+		const [rejected, ...rest] = defaultItems();
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
@@ -353,7 +391,7 @@ describe("MyRequestsClient", () => {
 	});
 
 	it("reads submission and decision instants in the viewer's effective zone, like a validity window", () => {
-		const [rejected] = createResult().items;
+		const [rejected] = defaultItems();
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
@@ -436,12 +474,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					sourceErrors: [
-						{
-							sourceType: "travel_expense",
-							message: "Earlier claims could not be loaded.",
-						},
-					],
+					failedKinds: ["travel_expense"],
 				})}
 			/>,
 		);
@@ -449,6 +482,86 @@ describe("MyRequestsClient", () => {
 		expect(screen.getByText("Some requests could not be loaded.")).toBeTruthy();
 		// Says which list failed, so the employee knows their expense reports did load.
 		expect(screen.getByText("Earlier claims could not be loaded.")).toBeTruthy();
+	});
+
+	it("offers every kind in the type filter, in its order", () => {
+		render(<MyRequestsClient initialResult={createResult()} />);
+
+		expect(
+			within(screen.getByLabelText("Type"))
+				.getAllByRole("option")
+				.map((option) => option.textContent),
+		).toEqual([
+			"All types",
+			"Absence",
+			"Time correction",
+			"Expense report",
+			"Earlier claim",
+			"Compliance exception",
+			"Personal details",
+		]);
+	});
+
+	it("names every kind that failed by its own message, never another kind's", () => {
+		render(
+			<MyRequestsClient
+				initialResult={createResult({
+					failedKinds: ["personal_details_change", "compliance_exception", "time_correction"],
+				})}
+			/>,
+		);
+
+		const alert = screen.getByRole("alert");
+		expect(
+			within(alert)
+				.getAllByRole("listitem")
+				.map((item) => item.textContent),
+		).toEqual([
+			"Personal details requests could not be loaded.",
+			"Compliance exceptions could not be loaded.",
+			"Time correction requests could not be loaded.",
+		]);
+		expect(alert.textContent).not.toContain("Absence requests could not be loaded.");
+	});
+
+	it("words a personal details request from its facts, in the employee's locale", () => {
+		const request: PersonalDetailsChangeOwnRequest = {
+			sourceType: "personal_details_change",
+			id: "pd-bank",
+			status: "pending",
+			submittedAt: "2026-04-26T08:00:00Z",
+			resolvedAt: null,
+			decisionReason: null,
+			actions: ["view"],
+			href: "/settings/profile",
+			facts: { part: "bank_account", validFrom: "2026-05-01" },
+		};
+		render(
+			<MyRequestsClient
+				initialResult={createResult({
+					items: [
+						request,
+						{ ...request, id: "pd-child", facts: { part: "child", action: "add" } },
+					],
+				})}
+			/>,
+		);
+
+		const inReview = screen.getByRole("region", { name: "In review" });
+		const bank = within(inReview).getByText("Bank account change request").closest("article");
+		expect(bank?.textContent).toContain("From 1. Mai 2026");
+		expect(bank?.textContent).toContain("Personal details");
+		expect(within(bank as HTMLElement).getByRole("link", { name: "View" }).getAttribute("href")).toBe(
+			"/settings/profile",
+		);
+		const child = within(inReview).getByText("Request to add a child").closest("article");
+		expect(child?.textContent).toContain("Children");
+
+		// The employee searches by the text they see.
+		fireEvent.change(screen.getByLabelText("Search"), { target: { value: "1. Mai" } });
+		expect(
+			within(screen.getByRole("region", { name: "All requests" })).getAllByRole("row"),
+		).toHaveLength(2);
 	});
 
 	it("distinguishes empty and filtered-empty states", () => {
@@ -489,7 +602,7 @@ describe("MyRequestsClient", () => {
 				initialResult={createResult({
 					items: [
 						{
-							...createResult().items[2],
+							...defaultItems()[2],
 							status: "pending",
 							resolvedAt: null,
 							availableActions: ["cancel", "view"],
@@ -523,21 +636,7 @@ describe("MyRequestsClient", () => {
 							availableActions: ["view", "cancel"],
 							sourceHref: "/absences",
 						},
-						{
-							id: "time-1",
-							sourceType: "time_correction",
-							sourceId: "period-1",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Time correction",
-							subtitle: "Correction request for a work period",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/time-tracking",
-						},
+						timeCorrection({ actions: ["view", "cancel"] }),
 					],
 				})}
 			/>,
@@ -640,7 +739,7 @@ describe("MyRequestsClient", () => {
 		it("focuses the pending absence, with its existing cancel action", async () => {
 			renderFocused(
 				"absence:absence-pending",
-				createResult({ items: [...createResult().items, PENDING_ABSENCE] }),
+				createResult({ items: [...defaultItems(), PENDING_ABSENCE] }),
 			);
 
 			const inReview = screen.getByRole("region", { name: "In review" });
@@ -700,13 +799,13 @@ describe("MyRequestsClient", () => {
 
 		it("does not take focus to the notice when the employee cancels the focused request here", async () => {
 			const client = new QueryClient();
-			const page = (result: SelfServiceRequestResult) => (
+			const page = (result: MyRequestsFeed) => (
 				<QueryClientProvider client={client}>
 					<MyRequestsClient initialResult={result} focusRequest="absence:absence-pending" />
 				</QueryClientProvider>
 			);
 			const pending = createResult({
-				items: [...createResult().items, PENDING_ABSENCE],
+				items: [...defaultItems(), PENDING_ABSENCE],
 			});
 			const view = render(page(pending));
 			const card = within(screen.getByRole("region", { name: "In review" }))
@@ -719,7 +818,7 @@ describe("MyRequestsClient", () => {
 				page(
 					createResult({
 						items: [
-							...createResult().items,
+							...defaultItems(),
 							{
 								...PENDING_ABSENCE,
 								status: "cancelled" as const,
@@ -743,34 +842,25 @@ describe("MyRequestsClient", () => {
 
 	describe("a personal details request a decision notification opens (#2072)", () => {
 		const REQUEST_ID = "6f1c2a4e-8b3d-4c5e-9f7a-0b1c2d3e4f5a";
-		function rejectedRequest(resolvedAt: Date) {
+		function rejectedRequest(resolvedAt: Date): PersonalDetailsChangeOwnRequest {
 			return {
-				id: `personal_details_change:${REQUEST_ID}`,
-				sourceType: "personal_details_change" as const,
-				sourceId: REQUEST_ID,
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "rejected" as const,
-				submittedAt: new Date(resolvedAt.getTime() - 86_400_000),
-				resolvedAt,
-				title: "Bank account change request",
-				subtitle: "From 2026-05-01",
+				id: REQUEST_ID,
+				sourceType: "personal_details_change",
+				status: "rejected",
+				submittedAt: new Date(resolvedAt.getTime() - 86_400_000).toISOString(),
+				resolvedAt: resolvedAt.toISOString(),
 				decisionReason: "The account holder is someone else",
-				availableActions: ["view" as const],
-				sourceHref: "/settings/profile",
-				details: {
-					kind: "personal_details_change" as const,
-					part: "bank_account" as "bank_account" | "health_insurance" | "home_address",
-					validFrom: "2026-05-01",
-				},
+				actions: ["view"],
+				href: "/settings/profile",
+				facts: { part: "bank_account", validFrom: "2026-05-01" },
 			};
 		}
 
-		function renderFocused(item: ReturnType<typeof rejectedRequest>) {
+		function renderFocused(item: PersonalDetailsChangeOwnRequest) {
 			render(
 				<QueryClientProvider client={new QueryClient()}>
 					<MyRequestsClient
-						initialResult={createResult({ items: [...createResult().items, item] })}
+						initialResult={createResult({ items: [...defaultItems(), item] })}
 						// What the decision notification links to.
 						focusRequest={
 							new URL(
@@ -795,10 +885,7 @@ describe("MyRequestsClient", () => {
 
 		it("names a health insurance request by its part (#2073)", async () => {
 			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
-			renderFocused({
-				...request,
-				details: { ...request.details, part: "health_insurance" },
-			});
+			renderFocused({ ...request, facts: { part: "health_insurance", validFrom: "2026-05-01" } });
 
 			const decided = screen.getByRole("region", { name: "Recently decided" });
 			expect(within(decided).getByText("Health insurance change request")).toBeTruthy();
@@ -807,10 +894,7 @@ describe("MyRequestsClient", () => {
 
 		it("names a home address request by its part (#2108)", async () => {
 			const request = rejectedRequest(new Date("2026-04-27T10:00:00.000Z"));
-			renderFocused({
-				...request,
-				details: { ...request.details, part: "home_address" },
-			});
+			renderFocused({ ...request, facts: { part: "home_address", validFrom: "2026-05-01" } });
 
 			const decided = screen.getByRole("region", { name: "Recently decided" });
 			expect(within(decided).getByText("Home address change request")).toBeTruthy();
@@ -824,7 +908,7 @@ describe("MyRequestsClient", () => {
 					<MyRequestsClient
 						initialResult={createResult({
 							items: [
-								...createResult().items,
+								...defaultItems(),
 								{ ...request, status: "withdrawn", decisionReason: null },
 							],
 						})}
@@ -837,6 +921,24 @@ describe("MyRequestsClient", () => {
 				.closest("tr") as HTMLElement;
 			expect(within(row).getByText("Withdrawn")).toBeTruthy();
 			expect(within(row).queryByText("Cancelled")).toBeNull();
+		});
+
+		it.each([
+			["withdrawn", { status: "withdrawn" as const, decisionReason: null }],
+			["cancelled", { status: "cancelled" as const, decisionReason: null }],
+			["decided without a decision time", { resolvedAt: null }],
+		])("focuses a %s request, shown only in the history, in its row", async (_name, change) => {
+			renderFocused({ ...rejectedRequest(new Date("2026-04-27T10:00:00.000Z")), ...change });
+
+			const history = screen.getByRole("region", { name: "All requests" });
+			const row = within(history).getByText("Bank account change request").closest("tr");
+			await waitFor(() => expect(document.activeElement).toBe(row));
+			expect(screen.queryAllByRole("article")).toHaveLength(
+				// The default requests' cards only: the focused request has none.
+				3,
+			);
+			expect(document.querySelectorAll(`[id="${row?.id}"]`)).toHaveLength(1);
+			expect(screen.queryByRole("status")).toBeNull();
 		});
 
 		it("still shows the focused request with its reason once it is no longer recent", async () => {
@@ -971,36 +1073,30 @@ describe("MyRequestsClient", () => {
 				<MyRequestsClient
 					initialResult={createResult({
 						counts: { pending: 1, requiredFixes: 0, recentDecisions: 1, total: 3 },
+						// The viewer's effective zone, which the action gives beside the requests.
+						timeZone: "Europe/Berlin",
 						items: [
 							complianceException(),
 							complianceException({
-								id: "compliance_exception:exception-rejected",
-								sourceId: "exception-rejected",
-								title: "rest_period",
+								id: "exception-rejected",
 								status: "rejected",
-								resolvedAt: new Date("2026-04-26T20:00:00.000Z"),
+								resolvedAt: "2026-04-26T20:00:00Z",
 								decisionReason: "Team is fully staffed",
-								details: {
-									kind: "compliance_exception",
+								facts: {
 									exceptionType: "rest_period",
 									plannedDurationMinutes: null,
-									validFrom: new Date("2026-04-27T06:00:00.000Z"),
-									validUntil: new Date("2026-04-28T06:00:00.000Z"),
-									timeZone: "Europe/Berlin",
+									validFrom: "2026-04-27T06:00:00Z",
+									validUntil: "2026-04-28T06:00:00Z",
 								},
 							}),
 							complianceException({
-								id: "compliance_exception:exception-expired",
-								sourceId: "exception-expired",
-								title: "overtime_weekly",
+								id: "exception-expired",
 								status: "expired",
-								details: {
-									kind: "compliance_exception",
+								facts: {
 									exceptionType: "overtime_weekly",
 									plannedDurationMinutes: 120,
-									validFrom: new Date("2026-04-20T06:00:00.000Z"),
-									validUntil: new Date("2026-04-21T06:00:00.000Z"),
-									timeZone: "Europe/Berlin",
+									validFrom: "2026-04-20T06:00:00Z",
+									validUntil: "2026-04-21T06:00:00Z",
 								},
 							}),
 						],
@@ -1087,6 +1183,13 @@ describe("MyRequestsClient", () => {
 					name: "Fix",
 				}),
 			).toBeTruthy();
+
+			// Search finds an exception by the words it is shown with.
+			fireEvent.change(status, { target: { value: "all" } });
+			fireEvent.change(screen.getByLabelText("Search"), { target: { value: "daily overtime" } });
+			const found = screen.getByRole("region", { name: "All requests" });
+			expect(within(found).getByText("Daily overtime exception")).toBeTruthy();
+			expect(within(found).queryByText("Customer workshop")).toBeNull();
 		});
 
 		it("names expense reports as reportName and reportKindLabel do, under the Expense report type", () => {
@@ -1201,7 +1304,7 @@ describe("MyRequestsClient", () => {
 			render(
 				<MyRequestsClient
 					initialResult={createResult({
-						items: [...createResult().items, expenseReport(), complianceException()],
+						items: [...defaultItems(), expenseReport(), complianceException()],
 					})}
 				/>,
 			);
@@ -1247,10 +1350,7 @@ describe("MyRequestsClient", () => {
 
 	it("retains the request and permits retry after a cancellation transport failure", async () => {
 		cancelMyTimeCorrectionRequestMock.mockRejectedValueOnce(new Error("private transport"));
-		const item = {
-			...createResult().items[1],
-			availableActions: ["view", "cancel"] as ("view" | "cancel")[],
-		};
+		const item = timeCorrection({ actions: ["view", "cancel"] });
 		render(<MyRequestsClient initialResult={createResult({ items: [item] })} />);
 		const inReview = screen.getByRole("region", { name: "In review" });
 		await answerCancel(inReview, "Cancel request");
