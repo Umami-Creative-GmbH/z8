@@ -60,8 +60,13 @@ vi.mock("@/lib/logger", () => {
 
 const {
 	attestWillingnessAction,
+	listEveningEndingsAction,
+	listMaternityAuthorizationsAction,
 	listMaternityProtectionRecordsAction,
 	listOwnMaternityProtectionRecordsAction,
+	recordEveningEndingAction,
+	recordMaternityAuthorizationAction,
+	recordMaternityLimitsPeriodAction,
 	recordMaternityWorkBanAction,
 	recordOwnWillingnessAction,
 	voidMaternityProtectionRecordAction,
@@ -816,6 +821,99 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 			}
 			expect(printed(harness.output)).not.toContain(foreign.employeeId);
 			await expectNothingRecorded([org.id, other.id]);
+		});
+	});
+
+	describe("an employee of another organization (#2223)", () => {
+		afterEach(() => {
+			clock.now = null;
+		});
+
+		/** What anyone wrote or audited for the organizations, to compare before and after. */
+		async function recorded(organizationIds: readonly string[], employeeId: string) {
+			const { rows } = await admin.query(
+				`select
+					(select count(*) from employee_maternity_protection where employee_id = $2)::int as records,
+					(select count(*) from employee_maternity_authorization where employee_id = $2)::int
+						as authorizations,
+					(select count(*) from employee_maternity_evening_ending where employee_id = $2)::int
+						as endings,
+					(select count(*) from audit_log where organization_id = any($1))::int as audited`,
+				[organizationIds, employeeId],
+			);
+			return rows[0];
+		}
+
+		it("refuses every protection read and write as not found, naming no employee", async () => {
+			clock.now = "2027-02-25T09:00:00Z";
+			const other = await fx.organization("b");
+			const foreign = await fx.employee(other, "foreign");
+			const employeeId = foreign.employeeId;
+			const scope = { organizationId: org.id, employeeId, actorUserId: owner.userId };
+			const period = { startsOn: "2027-05-01", endsOn: "2027-05-31" };
+			const authorization = {
+				coversOvertime: true,
+				coversNightWork: false,
+				authority: "Bezirksregierung Teststadt",
+				decidedOn: "2027-02-20",
+				validFrom: "2027-02-21",
+				validUntil: "2027-02-27",
+			};
+			const before = await recorded([org.id, other.id], employeeId);
+			const attempts: {
+				readonly direct?: () => Promise<unknown>;
+				readonly viaAction: () => Promise<unknown>;
+			}[] = [
+				{
+					direct: () => recordMaternityWorkBan(db, { ...scope, ...period, banKind: "mandatory" }),
+					viaAction: () =>
+						recordMaternityWorkBanAction({ employeeId, ...period, banKind: "mandatory" }),
+				},
+				{
+					direct: () => recordMaternityLimitsPeriod(db, { ...scope, ...period }),
+					viaAction: () => recordMaternityLimitsPeriodAction({ employeeId, ...period }),
+				},
+				{ viaAction: () => listMaternityProtectionRecordsAction({ employeeId }) },
+				{
+					direct: () => recordMaternityAuthorization(db, { ...scope, ...authorization }),
+					viaAction: () => recordMaternityAuthorizationAction({ employeeId, ...authorization }),
+				},
+				{
+					direct: () => listMaternityAuthorizations(db, scope),
+					viaAction: () => listMaternityAuthorizationsAction({ employeeId }),
+				},
+				{
+					direct: () => recordEveningEnding(db, { ...scope, endingKind: "refusal" }),
+					viaAction: () => recordEveningEndingAction({ employeeId, endingKind: "refusal" }),
+				},
+				{
+					direct: () => listEveningEndings(db, scope),
+					viaAction: () => listEveningEndingsAction({ employeeId }),
+				},
+			];
+			for (const attempt of attempts) {
+				if (attempt.direct) {
+					const rejected = await attempt.direct().then(
+						() => null,
+						(error: unknown) => error,
+					);
+					expect(rejected).toBeInstanceOf(NotFoundError);
+					expect(rejected).toMatchObject({
+						message: "Employee not found",
+						entityType: "employee",
+					});
+					expect(printed([rejected])).not.toContain(employeeId);
+				}
+				const result = await attempt.viaAction();
+				expect(result).toMatchObject({
+					success: false,
+					code: "NotFoundError",
+					error: "Employee not found",
+				});
+				expect(printed([result])).not.toContain(employeeId);
+			}
+			expect(printed(harness.output)).not.toContain(employeeId);
+			expect(await recorded([org.id, other.id], employeeId)).toEqual(before);
 		});
 	});
 

@@ -19,7 +19,7 @@ import { currentTimestamp } from "@/lib/datetime/drizzle-adapter";
 import { comparePlainDates, parsePlainDate } from "@/lib/datetime/temporal-core";
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
-import { loadEmployeeInOrganization } from "../employee-scope";
+import { loadEmployeeNamingNone } from "./employee-scope";
 import {
 	MATERNITY_LIMITS_MAX_DAYS,
 	MATERNITY_RECORD_MAX_DAYS,
@@ -119,7 +119,7 @@ function recordPeriod(
 	kind: Pick<MaternityProtectionRecordView, "recordKind" | "workBanKind">,
 ): Promise<{ id: string }> {
 	return inRecordWriteTransaction(operation, db, input, async (tx, audit) => {
-		await loadEmployeeInOrganization(tx, input);
+		await loadEmployeeNamingNone(tx, input);
 		const [row] = await tx
 			.insert(employeeMaternityProtection)
 			.values({

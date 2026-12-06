@@ -5,12 +5,12 @@ import { z } from "zod";
 import { NotFoundError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
-import { loadEmployeeInOrganization } from "@/lib/statutory/employee-scope";
 import {
 	listMaternityAuthorizations,
 	recordMaternityAuthorization,
 	voidMaternityAuthorization,
 } from "@/lib/statutory/maternity/authorization-records";
+import { loadEmployeeNamingNone } from "@/lib/statutory/maternity/employee-scope";
 import {
 	listEveningEndings,
 	recordEveningEnding,
@@ -56,7 +56,7 @@ export const listMaternityProtectionRecordsAction = organizationAction(
 			withoutBoundValues("listMaternityProtectionRecords", async () => {
 				const scope = { organizationId, employeeId: input.employeeId };
 				// Another organization's employee is not found, not an empty list.
-				await loadEmployeeInOrganization(db, scope);
+				await loadEmployeeNamingNone(db, scope);
 				return listMaternityProtectionRecords(db, scope);
 			}),
 		),
