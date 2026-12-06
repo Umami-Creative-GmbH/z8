@@ -32,64 +32,9 @@ export type ComplianceExceptionKind =
 	| "overtime_weekly"
 	| "overtime_monthly";
 
-export interface SelfServiceRequestItem {
-	id: string;
-	sourceType: SelfServiceRequestSourceType;
-	sourceId: string;
-	organizationId: string;
-	employeeId: string;
-	status: SelfServiceRequestStatus;
-	submittedAt: Date;
-	resolvedAt: Date | null;
-	title: string;
-	subtitle: string;
-	decisionReason: string | null;
-	availableActions: SelfServiceRequestAction[];
-	sourceHref: string;
-	details?: PersonalDetailsChangeRequestDetails;
-}
-
-/**
- * A personal details change request (#2072, #2073): the part it changes and the day it takes effect,
- * or a child request's action (#2109), which has no day. Its values stay on the employee's own
- * settings page, never in this list.
- */
-export type PersonalDetailsChangeRequestDetails =
-	| {
-			kind: "personal_details_change";
-			part: "bank_account" | "health_insurance" | "home_address";
-			/** A plain calendar day, YYYY-MM-DD. */
-			validFrom: string;
-	  }
-	| {
-			kind: "personal_details_change";
-			part: "child";
-			validFrom: null;
-			action: "add" | "correct" | "remove";
-	  };
-
 export interface SelfServiceRequestCounts {
 	pending: number;
 	requiredFixes: number;
 	recentDecisions: number;
 	total: number;
-}
-
-export interface SelfServiceRequestFilters {
-	status?: SelfServiceRequestStatus | "all";
-	sourceType?: SelfServiceRequestSourceType | "all";
-	search?: string;
-}
-
-export interface SelfServiceRequestSourceError {
-	sourceType: SelfServiceRequestSourceType;
-	message: string;
-}
-
-export interface SelfServiceRequestResult {
-	items: SelfServiceRequestItem[];
-	counts: SelfServiceRequestCounts;
-	sourceErrors: SelfServiceRequestSourceError[];
-	/** The viewer's own time zone: request instants are read in it, as validity windows are. */
-	timeZone: string;
 }

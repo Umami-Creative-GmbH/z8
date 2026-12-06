@@ -6,7 +6,6 @@ import type {
 	ComplianceExceptionKind,
 	SelfServiceRequestAction,
 	SelfServiceRequestCounts,
-	SelfServiceRequestItem,
 	SelfServiceRequestSourceType,
 	SelfServiceRequestStatus,
 } from "./types";
@@ -136,19 +135,6 @@ export type ComplianceExceptionOwnRequest = OwnRequest<
 	"compliance_exception",
 	ComplianceExceptionFacts
 >;
-
-/**
- * Transitional (spec #2233, slices 1–6): a kind still listed by the central
- * loader. Its envelope fields come from the loader's item; its display text is
- * carried as it was, for today's presenter code. Each slice moves its kind to a
- * typed variant in `OwnRequestVariants`; slice 6 deletes this case.
- */
-export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> extends Omit<
-	OwnRequest<Kind, never>,
-	"facts"
-> {
-	legacy: Pick<SelfServiceRequestItem, "sourceId" | "title" | "subtitle" | "details">;
-}
 
 /**
  * The item each kind's source lists. Indexed by every source type below, so a

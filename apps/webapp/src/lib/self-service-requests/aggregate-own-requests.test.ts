@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import type { OwnRequestSources } from "./aggregate-own-requests";
-import type { LegacyRequestKind } from "./get-self-service-requests";
 import type {
 	AbsenceOwnRequest,
 	ExpenseReportOwnRequest,
-	LegacyOwnRequest,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
 } from "./own-request";
@@ -69,25 +67,6 @@ function expenseReport(overrides: Partial<ExpenseReportOwnRequest> = {}): Expens
 			startDate: "2026-11-02",
 			endDate: "2026-11-04",
 		},
-		...overrides,
-	};
-}
-
-/** A kind still listed by the central loader, in the envelope with its display text carried. */
-function legacy<Kind extends LegacyRequestKind>(
-	sourceType: Kind,
-	overrides: Partial<LegacyOwnRequest<Kind>> = {},
-): LegacyOwnRequest<Kind> {
-	return {
-		sourceType,
-		id: `${sourceType}-1`,
-		status: "pending",
-		submittedAt: "2026-12-01T09:00:00Z",
-		resolvedAt: null,
-		decisionReason: null,
-		actions: ["view"],
-		href: "/somewhere",
-		legacy: { sourceId: `${sourceType}-source-1`, title: "title", subtitle: "subtitle" },
 		...overrides,
 	};
 }
