@@ -212,6 +212,25 @@ function fieldValues() {
 	};
 }
 
+const storedAllowance = (customAnnualDays: string) => ({
+	success: true,
+	data: {
+		user: { name: "Mia Young", email: "mia@example.test", image: null },
+		team: null,
+		position: null,
+		role: "employee",
+		vacationAllowances: [{ customAnnualDays, customCarryoverDays: null }],
+	},
+});
+
+/** A view refresh that finds another stored custom allowance, as after someone else's save. */
+async function refreshViewWith(customAnnualDays: string) {
+	mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
+	mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance(customAnnualDays));
+	await act(async () => mocks.refreshView?.());
+	expect(mocks.getEmployeeAllowance).toHaveBeenCalledTimes(2);
+}
+
 /** The payloads sent so far, oldest first. */
 const sentSaves = () => mocks.saveEmployeeAllowanceAction.mock.calls.map(([payload]) => payload);
 
@@ -356,12 +375,52 @@ describe("saving the allowance as one operation (#2202)", () => {
 		expect(corrected).toEqual({ ...refused, policy: undefined });
 	});
 
+	it("names a refused adjustment", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.saveEmployeeAllowanceAction.mockResolvedValueOnce({
+			success: false,
+			code: "ValidationError",
+			refusal: "adjustment_needs_employee_profile",
+			details: { section: "adjustment" },
+			error: "raw",
+		});
+
+		await enterAdjustment(user, "2", "Bonus");
+		await save(user);
+
+		const alert = await screen.findByRole("alert");
+		expect(within(alert).getByText("The manual adjustment was refused")).toBeTruthy();
+		expect(
+			within(alert).getByText(
+				"Only someone with an employee profile in this organization can record an adjustment.",
+			),
+		).toBeTruthy();
+	});
+
+	it("keeps refused values through a view refresh, also in an untouched form", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance("18"));
+		mocks.saveEmployeeAllowanceAction.mockResolvedValueOnce({
+			success: false,
+			code: "AuthorizationError",
+			error: "raw",
+		});
+
+		await screen.findByDisplayValue("18");
+		await save(user);
+		await screen.findByText("The save was refused");
+		await refreshViewWith("30");
+
+		expect(fieldValues().annual).toBe("18");
+		expect(screen.getByText("The save was refused")).toBeTruthy();
+	});
+
 	it.each([
 		["ValidationError", "Check your input and try again."],
 		["AuthenticationError", "Sign in to continue."],
 		["AuthorizationError", "You do not have access to this setting."],
 		["NotFoundError", "This employee was not found in your organization."],
-	])("takes a %s as a definite refusal", async (code, message) => {
+	])("takes a %s of the first attempt as a definite refusal", async (code, message) => {
 		const user = arrange(totalsOnlyBalance);
 		mocks.saveEmployeeAllowanceAction.mockResolvedValueOnce({ success: false, code, error: "raw" });
 
@@ -378,16 +437,6 @@ describe("saving the allowance as one operation (#2202)", () => {
 
 describe("a save without a definite answer (#2202)", () => {
 	const lostResponse = () => Promise.reject(new TypeError("Failed to fetch"));
-	const storedAllowance = (customAnnualDays: string) => ({
-		success: true,
-		data: {
-			user: { name: "Mia Young", email: "mia@example.test", image: null },
-			team: null,
-			position: null,
-			role: "employee",
-			vacationAllowances: [{ customAnnualDays, customCarryoverDays: null }],
-		},
-	});
 
 	function expectReadOnly(readOnly: boolean) {
 		const controls = [
@@ -396,6 +445,7 @@ describe("a save without a definite answer (#2202)", () => {
 			screen.getByLabelText("Carryover Days (Optional)"),
 			screen.getByLabelText("Adjustment Days"),
 			screen.getByLabelText("Reason for Adjustment"),
+			screen.getByRole("button", { name: "Cancel" }),
 			screen.getByRole("button", { name: "Save Changes" }),
 		];
 		expect(controls.map((control) => control.matches(":disabled"))).toEqual(
@@ -478,40 +528,80 @@ describe("a save without a definite answer (#2202)", () => {
 		await save(user);
 		await unconfirmed();
 
-		// Someone else changed it; the untouched form would normally follow.
-		mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
-		mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance("30"));
-		await act(async () => mocks.refreshView?.());
-
-		expect(mocks.getEmployeeAllowance).toHaveBeenCalledTimes(2);
+		// The untouched form would normally follow.
+		await refreshViewWith("30");
 		expect(fieldValues().annual).toBe("18");
 	});
 
-	it("unlocks on a refused Retry, and the draft keeps its id", async () => {
+	// A refused Retry saved nothing itself; whether the original save did is still unknown. An edit
+	// sent with the recorded adjustment's id would be dropped as a replay, so none is possible.
+	it.each([
+		[{ code: "AuthenticationError" }, "The save was refused", "Sign in to continue."],
+		[
+			{ code: "AuthorizationError" },
+			"The save was refused",
+			"You do not have access to this setting.",
+		],
+		[
+			{
+				code: "ValidationError",
+				refusal: "adjustment_replay_mismatch",
+				details: { section: "adjustment" },
+			},
+			"The manual adjustment was refused",
+			"This adjustment was already recorded with different details. Reload the page and check the adjustment history.",
+		],
+	])("stays unconfirmed when Retry is refused with %o", async (refusal, title, message) => {
 		const user = arrange(totalsOnlyBalance);
-		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse).mockResolvedValueOnce({
-			success: false,
-			code: "AuthenticationError",
-			error: "raw server text",
-		});
+		mocks.saveEmployeeAllowanceAction
+			.mockImplementationOnce(lostResponse)
+			.mockResolvedValueOnce({ success: false, error: "raw server text", ...refusal });
 
+		await user.type(await screen.findByLabelText("Custom Annual Days (Optional)"), "18");
 		await enterAdjustment(user, "2", "Bonus");
 		await save(user);
 		await unconfirmed();
 		await retry(user);
 
-		await screen.findByText("Sign in to continue.");
-		expect(screen.queryByText("Save not confirmed")).toBeNull();
-		expectReadOnly(false);
+		await screen.findByText(message);
+		const alert = screen.getByRole("alert");
+		expect(within(alert).getByText("Save not confirmed")).toBeTruthy();
+		expect(within(alert).getByText(title)).toBeTruthy();
+		expect(
+			within(alert).getByText(
+				"The retry saved nothing, but the original save may have gone through.",
+			),
+		).toBeTruthy();
+		expect(alert.textContent).not.toContain("raw server text");
+		expectReadOnly(true);
+		await user.type(screen.getByLabelText("Custom Annual Days (Optional)"), "5");
+		expect(fieldValues()).toEqual({ annual: "18", days: "2", reason: "Bonus" });
+		expect(mocks.getEmployeeVacationBalance).toHaveBeenCalledTimes(1);
 
-		// The first attempt may have recorded it: with its id, the server refuses a second one.
-		await user.type(screen.getByLabelText("Adjustment Days"), "5");
-		await save(user);
-		await waitFor(() => expect(sentSaves()).toHaveLength(3));
-		const [first, , edited] = sentSaves();
-		expect(edited.adjustment).toEqual({ ...first.adjustment, days: "25" });
+		await retry(user);
+		await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+		const [first, second, third] = sentSaves();
+		expect(first.adjustment.id).toEqual(uuid);
+		expect(second).toEqual(first);
+		expect(third).toEqual(first);
 	});
 
+	it("sends one Retry for two clicks at once", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse);
+
+		await enterAdjustment(user, "2", "Bonus");
+		await save(user);
+		await unconfirmed();
+		const button = screen.getByRole("button", { name: "Retry" });
+		await act(async () => {
+			button.click();
+			button.click();
+		});
+
+		await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+		expect(sentSaves()).toHaveLength(2);
+	});
 	it("discards the draft and its id, and loads the stored values", async () => {
 		const user = arrange(totalsOnlyBalance);
 		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse);
@@ -551,5 +641,49 @@ describe("a save without a definite answer (#2202)", () => {
 
 		await screen.findByText("The employee's vacation allowance could not be loaded.");
 		expect(screen.queryByLabelText("Adjustment Days")).toBeNull();
+	});
+
+	it("takes no new adjustment after a discard until the adjustment history has loaded", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse);
+
+		await enterAdjustment(user, "2", "Bonus");
+		await save(user);
+		await unconfirmed();
+		mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce({ success: false, error: "raw" });
+		await discard(user);
+
+		await screen.findByText(
+			"The adjustment history could not be loaded. You can add an adjustment once it has.",
+		);
+		expect(screen.queryByText("No manual adjustments in 2026.")).toBeNull();
+		expect(screen.getByLabelText("Adjustment Days").matches(":disabled")).toBe(true);
+		expect(screen.getByLabelText("Reason for Adjustment").matches(":disabled")).toBe(true);
+		// The rest stays usable, and loading the history again keeps it.
+		await user.type(screen.getByLabelText("Custom Annual Days (Optional)"), "21");
+
+		mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce({
+			success: true,
+			data: {
+				manual: 2,
+				accrual: 0,
+				manualAdjustments: [
+					{
+						id: "recorded",
+						days: 2,
+						reason: "Recorded bonus",
+						adjustedByName: "Ada",
+						createdAt: "2026-12-06T10:00:00Z",
+					},
+				],
+			},
+		});
+		await user.click(screen.getByRole("button", { name: "Reload history" }));
+
+		await screen.findByText("Recorded bonus");
+		expectReadOnly(false);
+		expect(fieldValues()).toEqual({ annual: "21", days: "", reason: "" });
 	});
 });

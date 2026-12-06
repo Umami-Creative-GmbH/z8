@@ -34,33 +34,39 @@ const ALLOWANCE_SAVE_REFUSALS = {
 	],
 } satisfies RefusalMessages<EmployeeAllowanceSaveRefusalCode | "former_employee" | "NotFoundError">;
 
-/** A definite refusal: which section was refused and why. The form keeps the entered values. */
-export function SaveRefusedAlert({ failure }: { failure: ActionFailure }) {
+/** Which section was refused, or the whole save, and why. */
+function useRefusalText(failure: ActionFailure) {
 	const { t } = useTranslate();
 	const section = failure.details?.section;
+	const title =
+		section === "policy"
+			? t(
+					"settings.vacation.employees.detail.saveRefused.policyTitle",
+					"The policy assignment was refused",
+				)
+			: section === "adjustment"
+				? t(
+						"settings.vacation.employees.detail.saveRefused.adjustmentTitle",
+						"The manual adjustment was refused",
+					)
+				: t("settings.vacation.employees.detail.saveRefused.title", "The save was refused");
+	return { title, message: actionErrorMessage(t, failure, ALLOWANCE_SAVE_REFUSALS) };
+}
+
+/** A refused first attempt: nothing was saved, and the form keeps the entered values. */
+export function SaveRefusedAlert({ failure }: { failure: ActionFailure }) {
+	const { t } = useTranslate();
+	const { title, message } = useRefusalText(failure);
 	return (
 		<Alert variant="destructive">
 			<IconAlertCircle aria-hidden="true" />
-			<AlertTitle>
-				{section === "policy"
-					? t(
-							"settings.vacation.employees.detail.saveRefused.policyTitle",
-							"The policy assignment was refused",
-						)
-					: section === "adjustment"
-						? t(
-								"settings.vacation.employees.detail.saveRefused.adjustmentTitle",
-								"The manual adjustment was refused",
-							)
-						: t("settings.vacation.employees.detail.saveRefused.title", "The save was refused")}
-			</AlertTitle>
+			<AlertTitle>{title}</AlertTitle>
 			<AlertDescription>
-				<p>{actionErrorMessage(t, failure, ALLOWANCE_SAVE_REFUSALS)}</p>
-				{/* "This attempt": an earlier unconfirmed one may have been saved. */}
+				<p>{message}</p>
 				<p>
 					{t(
 						"settings.vacation.employees.detail.saveRefused.description",
-						"This attempt saved nothing. Your entries are kept.",
+						"Nothing was saved. Your entries are kept.",
 					)}
 				</p>
 			</AlertDescription>
@@ -68,12 +74,32 @@ export function SaveRefusedAlert({ failure }: { failure: ActionFailure }) {
 	);
 }
 
+/** A refused Retry leaves open whether the original save went through. */
+function RetryRefused({ failure }: { failure: ActionFailure }) {
+	const { t } = useTranslate();
+	const { title, message } = useRefusalText(failure);
+	return (
+		<>
+			<p className="font-medium text-foreground">{title}</p>
+			<p>{message}</p>
+			<p>
+				{t(
+					"settings.vacation.employees.detail.unconfirmedSave.retryRefused",
+					"The retry saved nothing, but the original save may have gone through.",
+				)}
+			</p>
+		</>
+	);
+}
 /** No definite answer: the save may have gone through, so it is resent as it was or dropped. */
 export function UnconfirmedSaveAlert({
+	retryRefusal,
 	isRetrying,
 	onRetry,
 	onDiscard,
 }: {
+	/** Set when the last Retry was refused. */
+	retryRefusal: ActionFailure | null;
 	isRetrying: boolean;
 	onRetry: () => void;
 	onDiscard: () => void;
@@ -86,12 +112,16 @@ export function UnconfirmedSaveAlert({
 				{t("settings.vacation.employees.detail.unconfirmedSave.title", "Save not confirmed")}
 			</AlertTitle>
 			<AlertDescription>
-				<p>
-					{t(
-						"settings.vacation.employees.detail.unconfirmedSave.retryDescription",
-						"Your changes may or may not have been saved. Retry sends the same changes again; an adjustment is never recorded twice.",
-					)}
-				</p>
+				{retryRefusal ? (
+					<RetryRefused failure={retryRefusal} />
+				) : (
+					<p>
+						{t(
+							"settings.vacation.employees.detail.unconfirmedSave.retryDescription",
+							"Your changes may or may not have been saved. Retry sends the same changes again; an adjustment is never recorded twice.",
+						)}
+					</p>
+				)}
 				<p>
 					{t(
 						"settings.vacation.employees.detail.unconfirmedSave.discardDescription",
