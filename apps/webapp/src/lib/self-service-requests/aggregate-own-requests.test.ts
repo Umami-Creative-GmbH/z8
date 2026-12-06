@@ -114,6 +114,29 @@ describe("aggregateOwnRequests", () => {
 		expect(selected.counts.total).toBe(1);
 	});
 
+	it("reads no source when an empty list of kinds is selected", async () => {
+		const source = vi.fn(async () => []);
+
+		const result = await aggregateOwnRequests(
+			{
+				time_correction: source,
+				absence: source,
+				travel_expense_claim: source,
+				travel_expense_report: source,
+				compliance_exception: source,
+				personal_details_change: source,
+			},
+			{ ...scope, now: NOW, kinds: [] },
+		);
+
+		expect(result).toEqual({
+			items: [],
+			counts: { pending: 0, requiredFixes: 0, recentDecisions: 0, total: 0 },
+			failedKinds: [],
+		});
+		expect(source).not.toHaveBeenCalled();
+	});
+
 	it("isolates a failing source: logs its kind and organization, and still returns the others", async () => {
 		const failure = new Error("connection reset");
 		const result = await aggregateOwnRequests(
