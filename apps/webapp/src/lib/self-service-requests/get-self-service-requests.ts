@@ -1,7 +1,3 @@
-import { and, desc, eq } from "drizzle-orm";
-
-import { db } from "@/db";
-import { absenceEntry } from "@/db/schema";
 import { listOwnTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import {
 	compareInstants,
@@ -12,26 +8,25 @@ import {
 
 import { needsFix } from "./needs-fix";
 import type {
-	SelfServiceRequestAction,
 	SelfServiceRequestCounts,
 	SelfServiceRequestFilters,
 	SelfServiceRequestItem,
 	SelfServiceRequestResult,
 	SelfServiceRequestSourceError,
 	SelfServiceRequestSourceType,
-	SelfServiceRequestStatus,
 } from "./types";
 
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
- * Personal details change requests are listed by the personal details module (#2235), time
- * corrections by Approvals (#2237), earlier expense claims (#2239) and expense reports (#2240) by
- * Travel Expenses, compliance exceptions by the compliance module (#2241); each later slice moves
- * one more kind out.
+ * Personal details change requests are listed by the personal details module (#2235), absence
+ * requests by Absences (#2236), time corrections by Approvals (#2237), earlier expense claims
+ * (#2239) and expense reports (#2240) by Travel Expenses, compliance exceptions by the compliance
+ * module (#2241): no kind is left.
  */
 export type LegacyRequestKind = Exclude<
 	SelfServiceRequestSourceType,
 	| "personal_details_change"
+	| "absence"
 	| "time_correction"
 	| "travel_expense_claim"
 	| "travel_expense_report"
@@ -63,9 +58,7 @@ interface GetSelfServiceRequestsInput extends LegacyRequestLoaderInput {
 export const LEGACY_REQUEST_LOADERS: Record<
 	LegacyRequestKind,
 	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
-> = {
-	absence: (input) => loadAbsences(input),
-};
+> = {};
 
 const CENTRAL_REQUEST_LOADERS: Record<
 	CentralRequestKind,
@@ -76,26 +69,9 @@ type SourceLoadResult =
 	| { items: SelfServiceRequestItem[]; sourceErrors: [] }
 	| { items: []; sourceErrors: [SelfServiceRequestSourceError] };
 
-interface AbsenceRow {
-	id: string;
-	employeeId: string;
-	organizationId: string;
-	status: "pending" | "approved" | "rejected";
-	startDate: string;
-	endDate: string;
-	rejectionReason: string | null;
-	approvedAt: Date | null;
-	createdAt: Date;
-	updatedAt: Date;
-	category?: { name: string; type: string; color: string | null } | null;
-}
-
 const SOURCE_ERROR_MESSAGES: Record<CentralRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
-	absence: "Absence requests could not be loaded.",
 };
-
-const SOURCE_QUERY_LIMIT = 100;
 
 export async function getSelfServiceRequests(
 	input: GetSelfServiceRequestsInput,
@@ -156,61 +132,6 @@ async function loadTimeCorrections(
 		availableActions: item.actions,
 		sourceHref: item.href,
 	}));
-}
-
-async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServiceRequestItem[]> {
-	const rows = (await db.query.absenceEntry.findMany({
-		where: and(
-			eq(absenceEntry.organizationId, input.organizationId),
-			eq(absenceEntry.employeeId, input.employeeId),
-		),
-		with: { category: true },
-		orderBy: [desc(absenceEntry.createdAt)],
-		limit: SOURCE_QUERY_LIMIT,
-	})) as AbsenceRow[];
-
-	return rows.map((row) => ({
-		id: `absence:${row.id}`,
-		sourceType: "absence",
-		sourceId: row.id,
-		organizationId: row.organizationId,
-		employeeId: row.employeeId,
-		status: row.status,
-		submittedAt: row.createdAt,
-		resolvedAt: absenceResolvedAt(row),
-		title: row.category?.name ?? "absence",
-		subtitle: `${row.startDate} to ${row.endDate}`,
-		decisionReason: row.rejectionReason,
-		availableActions: actionsFor(row.status, "absence"),
-		sourceHref: "/absences",
-	}));
-}
-
-function absenceResolvedAt(row: AbsenceRow): Date | null {
-	if (row.status === "approved") {
-		return row.approvedAt;
-	}
-
-	if (row.status === "rejected") {
-		return row.approvedAt ?? row.updatedAt;
-	}
-
-	return null;
-}
-
-function actionsFor(
-	status: SelfServiceRequestStatus,
-	sourceType?: SelfServiceRequestSourceType,
-): SelfServiceRequestAction[] {
-	if (status === "rejected") {
-		return ["fix", "view"];
-	}
-
-	if (status === "pending" && (sourceType === "absence" || sourceType === "time_correction")) {
-		return ["cancel", "view"];
-	}
-
-	return ["view"];
 }
 
 function countItems(items: SelfServiceRequestItem[], now: Date): SelfServiceRequestCounts {

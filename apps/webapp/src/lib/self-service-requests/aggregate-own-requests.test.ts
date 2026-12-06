@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import type { OwnRequestSources } from "./aggregate-own-requests";
+import type { LegacyRequestKind } from "./get-self-service-requests";
 import type {
+	AbsenceOwnRequest,
 	ExpenseReportOwnRequest,
 	LegacyOwnRequest,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
 } from "./own-request";
-import type { SelfServiceRequestSourceType } from "./types";
 
 const loggerError = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/logger", () => ({
@@ -36,6 +37,21 @@ function personalDetails(
 	};
 }
 
+function absence(overrides: Partial<AbsenceOwnRequest> = {}): AbsenceOwnRequest {
+	return {
+		sourceType: "absence",
+		id: "absence-1",
+		status: "pending",
+		submittedAt: "2026-12-01T09:00:00Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["cancel", "view"],
+		href: "/absences",
+		facts: { categoryName: "Vacation", startDate: "2026-12-21", endDate: "2026-12-24" },
+		...overrides,
+	};
+}
+
 function expenseReport(overrides: Partial<ExpenseReportOwnRequest> = {}): ExpenseReportOwnRequest {
 	return {
 		sourceType: "travel_expense_report",
@@ -57,12 +73,11 @@ function expenseReport(overrides: Partial<ExpenseReportOwnRequest> = {}): Expens
 	};
 }
 
-function legacy<
-	Kind extends Exclude<
-		SelfServiceRequestSourceType,
-		"personal_details_change" | "travel_expense_report"
-	>,
->(sourceType: Kind, overrides: Partial<LegacyOwnRequest<Kind>> = {}): LegacyOwnRequest<Kind> {
+/** A kind still listed by the central loader, in the envelope with its display text carried. */
+function legacy<Kind extends LegacyRequestKind>(
+	sourceType: Kind,
+	overrides: Partial<LegacyOwnRequest<Kind>> = {},
+): LegacyOwnRequest<Kind> {
 	return {
 		sourceType,
 		id: `${sourceType}-1`,
@@ -101,7 +116,7 @@ describe("aggregateOwnRequests", () => {
 
 	it("runs every source when no kinds are selected, and only the selected ones otherwise", async () => {
 		const all = sources({
-			absence: async () => [legacy("absence")],
+			absence: async () => [absence()],
 			personal_details_change: async () => [personalDetails()],
 		});
 
@@ -124,7 +139,7 @@ describe("aggregateOwnRequests", () => {
 		const failure = new Error("connection reset");
 		const result = await aggregateOwnRequests(
 			sources({
-				absence: async () => [legacy("absence")],
+				absence: async () => [absence()],
 				travel_expense_report: async () => {
 					throw failure;
 				},
@@ -164,9 +179,9 @@ describe("aggregateOwnRequests", () => {
 		const result = await aggregateOwnRequests(
 			sources({
 				absence: async () => [
-					legacy("absence", { id: "open" }),
+					absence({ id: "open" }),
 					// A rejection the employee can fix is a required fix, never also a recent decision.
-					legacy("absence", {
+					absence({
 						id: "fixable",
 						status: "rejected",
 						actions: ["fix", "view"],
@@ -243,14 +258,14 @@ describe("aggregateOwnRequests", () => {
 		const result = await aggregateOwnRequests(
 			sources({
 				absence: async () => [
-					legacy("absence", {
+					absence({
 						id: "decided-older",
 						status: "approved",
 						submittedAt: "2026-11-01T09:00:00Z",
 						resolvedAt: "2026-11-20T09:00:00Z",
 					}),
-					legacy("absence", { id: "pending-older", submittedAt: "2026-11-30T09:00:00Z" }),
-					legacy("absence", {
+					absence({ id: "pending-older", submittedAt: "2026-11-30T09:00:00Z" }),
+					absence({
 						id: "fix-older",
 						status: "rejected",
 						actions: ["fix", "view"],

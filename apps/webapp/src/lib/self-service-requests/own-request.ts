@@ -66,6 +66,18 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 	PersonalDetailsChangeFacts
 >;
 
+/** An absence request (#2236): its category's name and its inclusive range of plain dates. */
+export interface AbsenceFacts {
+	/** Null when the category is not the organization's own: the request is named by its kind. */
+	categoryName: string | null;
+	/** A plain calendar day, YYYY-MM-DD. */
+	startDate: string;
+	/** A plain calendar day, YYYY-MM-DD; the range includes it. */
+	endDate: string;
+}
+
+export type AbsenceOwnRequest = OwnRequest<"absence", AbsenceFacts>;
+
 /**
  * An earlier expense claim (the legacy travel expense claim, before expense
  * reports, #621): its type, its destination, and the amount and currency it
@@ -144,7 +156,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
  */
 export interface OwnRequestVariants {
 	time_correction: TimeCorrectionOwnRequest;
-	absence: LegacyOwnRequest<"absence">;
+	absence: AbsenceOwnRequest;
 	travel_expense_claim: EarlierExpenseClaimOwnRequest;
 	travel_expense_report: ExpenseReportOwnRequest;
 	compliance_exception: ComplianceExceptionOwnRequest;
@@ -186,7 +198,7 @@ export function ownRequestSubject(
 		case "time_correction":
 			return { sourceType: item.sourceType, id: item.facts.workPeriodId };
 		case "absence":
-			return { sourceType: item.sourceType, id: item.legacy.sourceId };
+			return { sourceType: item.sourceType, id: item.id };
 		case "personal_details_change":
 			return { sourceType: item.sourceType, id: item.id };
 		case "travel_expense_claim":

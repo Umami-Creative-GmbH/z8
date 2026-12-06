@@ -6,15 +6,14 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
+	AbsenceOwnRequest,
 	ComplianceExceptionOwnRequest,
 	EarlierExpenseClaimOwnRequest,
 	ExpenseReportOwnRequest,
 	MyRequestsFeed,
-	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
 	TimeCorrectionOwnRequest,
 } from "@/lib/self-service-requests/own-request";
-import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
 import {
 	MY_REQUESTS_FOCUS_PARAM,
 	myRequestHref,
@@ -119,29 +118,33 @@ function myRequestsCatalog(
 	);
 }
 
-/** A kind still listed by the central loader: fixtures keep its item shape. */
-type RequestItem = SelfServiceRequestItem;
-
-/** A legacy fixture as the registry wraps it, or a typed item as it is. */
-function feedItem(item: RequestItem | MyRequestsItem): MyRequestsItem {
-	if ("legacy" in item || "facts" in item) return item;
-	const prefix = `${item.sourceType}:`;
+/** An absence request as the Absences source lists it: the employee's rejected vacation by default. */
+function absenceRequest(overrides: Partial<AbsenceOwnRequest> = {}): AbsenceOwnRequest {
 	return {
-		sourceType: item.sourceType,
-		id: item.id.startsWith(prefix) ? item.id.slice(prefix.length) : item.id,
-		status: item.status,
-		submittedAt: item.submittedAt.toISOString(),
-		resolvedAt: item.resolvedAt?.toISOString() ?? null,
-		decisionReason: item.decisionReason,
-		actions: item.availableActions,
-		href: item.sourceHref,
-		legacy: {
-			sourceId: item.sourceId,
-			title: item.title,
-			subtitle: item.subtitle,
-			...(item.details ? { details: item.details } : {}),
-		},
-	} as MyRequestsItem;
+		sourceType: "absence",
+		id: "absence-1",
+		status: "rejected",
+		submittedAt: "2026-04-18T09:00:00Z",
+		resolvedAt: "2026-04-22T10:00:00Z",
+		decisionReason: "Coverage needed",
+		actions: ["view", "fix"],
+		href: "/absences",
+		facts: { categoryName: "Vacation", startDate: "2026-04-20", endDate: "2026-04-21" },
+		...overrides,
+	};
+}
+
+/** The employee's pending vacation, which they may cancel. */
+function pendingAbsence(): AbsenceOwnRequest {
+	return absenceRequest({
+		id: "absence-pending",
+		status: "pending",
+		submittedAt: "2026-04-25T08:00:00Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["view", "cancel"],
+		facts: { categoryName: "Pending vacation", startDate: "2026-05-01", endDate: "2026-05-02" },
+	});
 }
 
 function expenseReport(
@@ -195,17 +198,14 @@ function complianceException(
 }
 
 function createResult(
-	overrides: Partial<Omit<MyRequestsFeed, "items">> & {
-		items?: Array<RequestItem | MyRequestsItem>;
-	} = {},
+	overrides: Partial<MyRequestsFeed> = {},
 ): MyRequestsFeed {
-	const { items = defaultItems(), ...rest } = overrides;
 	return {
 		counts: { pending: 1, requiredFixes: 1, recentDecisions: 2, total: 3 },
 		failedKinds: [],
 		timeZone: "UTC",
-		...rest,
-		items: items.map(feedItem),
+		items: defaultItems(),
+		...overrides,
 	};
 }
 
@@ -227,23 +227,13 @@ function timeCorrection(
 	};
 }
 
-function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, EarlierExpenseClaimOwnRequest] {
+function defaultItems(): [
+	AbsenceOwnRequest,
+	TimeCorrectionOwnRequest,
+	EarlierExpenseClaimOwnRequest,
+] {
 	return [
-			{
-				id: "absence-1",
-				sourceType: "absence",
-				sourceId: "absence-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "rejected",
-				submittedAt: new Date("2026-04-18T09:00:00.000Z"),
-				resolvedAt: new Date("2026-04-22T10:00:00.000Z"),
-				title: "Vacation",
-				subtitle: "2026-04-20 - 2026-04-21",
-				decisionReason: "Coverage needed",
-				availableActions: ["view", "fix"],
-				sourceHref: "/absences",
-			},
+			absenceRequest(),
 			timeCorrection(),
 			earlierClaim(),
 	];
@@ -413,7 +403,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					items: [{ ...rejected, availableActions: ["view"] }, ...rest],
+					items: [{ ...rejected, actions: ["view"] }, ...rest],
 				})}
 			/>,
 		);
@@ -459,8 +449,8 @@ describe("MyRequestsClient", () => {
 						{
 							...rejected,
 							// Late evening in UTC is already the next day in Berlin.
-							submittedAt: new Date("2026-04-18T22:30:00.000Z"),
-							resolvedAt: new Date("2026-04-22T23:00:00.000Z"),
+							submittedAt: "2026-04-18T22:30:00Z",
+							resolvedAt: "2026-04-22T23:00:00Z",
 						},
 					],
 				})}
@@ -500,23 +490,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					items: [
-						{
-							id: "absence-pending",
-							sourceType: "absence",
-							sourceId: "absence-pending",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Pending vacation",
-							subtitle: "2026-05-01 - 2026-05-02",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/absences",
-						},
-					],
+					items: [pendingAbsence()],
 				})}
 			/>,
 		);
@@ -623,6 +597,55 @@ describe("MyRequestsClient", () => {
 		).toHaveLength(2);
 	});
 
+	it("words an absence request from its facts: its category and its date range in the employee's locale", () => {
+		render(
+			<MyRequestsClient
+				initialResult={createResult({
+					items: [
+						pendingAbsence(),
+						// A category that is not the organization's own names nothing: the kind names it.
+						absenceRequest({
+							id: "absence-unnamed",
+							status: "approved",
+							decisionReason: null,
+							actions: ["view"],
+							facts: { categoryName: null, startDate: "2026-03-02", endDate: "2026-03-03" },
+						}),
+						absenceRequest({
+							id: "absence-day",
+							status: "approved",
+							decisionReason: null,
+							actions: ["view"],
+							facts: { categoryName: "Sick leave", startDate: "2026-04-14", endDate: "2026-04-14" },
+						}),
+					],
+				})}
+			/>,
+		);
+
+		const card = within(screen.getByRole("region", { name: "In review" }))
+			.getByText("Pending vacation")
+			.closest("article") as HTMLElement;
+		expect(within(card).getByText("1.–2. Mai 2026")).toBeTruthy();
+		expect(card.textContent).toContain("Absence");
+		const row = within(screen.getByRole("region", { name: "All requests" }))
+			.getByText("Sick leave")
+			.closest("tr") as HTMLElement;
+		expect(within(row).getByText("14. Apr. 2026")).toBeTruthy();
+		const unnamed = within(screen.getByRole("region", { name: "All requests" }))
+			.getByText("Absence request")
+			.closest("tr") as HTMLElement;
+		expect(within(unnamed).getByText("2.–3. März 2026")).toBeTruthy();
+		// Never the stored ISO dates.
+		expect(document.body.textContent).not.toMatch(/2026-0[345]-/);
+
+		// The employee searches by the text they see.
+		fireEvent.change(screen.getByLabelText("Search"), { target: { value: "2. Mai" } });
+		expect(
+			within(screen.getByRole("region", { name: "All requests" })).getAllByRole("row"),
+		).toHaveLength(2);
+	});
+
 	it("distinguishes empty and filtered-empty states", () => {
 		const { rerender } = render(
 			<MyRequestsClient
@@ -664,7 +687,7 @@ describe("MyRequestsClient", () => {
 							...defaultItems()[2],
 							status: "pending",
 							resolvedAt: null,
-							availableActions: ["cancel", "view"],
+							actions: ["cancel", "view"],
 						},
 					],
 				})}
@@ -680,21 +703,7 @@ describe("MyRequestsClient", () => {
 			<MyRequestsClient
 				initialResult={createResult({
 					items: [
-						{
-							id: "absence-pending",
-							sourceType: "absence",
-							sourceId: "absence-pending",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Pending vacation",
-							subtitle: "2026-05-01 - 2026-05-02",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/absences",
-						},
+						pendingAbsence(),
 						timeCorrection({ actions: ["view", "cancel"] }),
 					],
 				})}
@@ -724,23 +733,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					items: [
-						{
-							id: "absence-pending",
-							sourceType: "absence",
-							sourceId: "absence-pending",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Pending vacation",
-							subtitle: "2026-05-01 - 2026-05-02",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/absences",
-						},
-					],
+					items: [pendingAbsence()],
 				})}
 			/>,
 		);
@@ -752,21 +745,7 @@ describe("MyRequestsClient", () => {
 	});
 
 	describe("focused request from a period blocker", () => {
-		const PENDING_ABSENCE = {
-			id: "absence:absence-pending",
-			sourceType: "absence" as const,
-			sourceId: "absence-pending",
-			organizationId: "org-1",
-			employeeId: "employee-1",
-			status: "pending" as const,
-			submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-			resolvedAt: null,
-			title: "Pending vacation",
-			subtitle: "2026-05-01 - 2026-05-02",
-			decisionReason: null,
-			availableActions: ["view" as const, "cancel" as const],
-			sourceHref: "/absences",
-		};
+		const PENDING_ABSENCE = pendingAbsence();
 
 		function renderFocused(focusRequest: string | undefined, result = createResult()) {
 			const client = new QueryClient();
@@ -880,8 +859,8 @@ describe("MyRequestsClient", () => {
 							...defaultItems(),
 							{
 								...PENDING_ABSENCE,
-								status: "cancelled" as const,
-								availableActions: ["view" as const],
+								status: "cancelled",
+								actions: ["view"],
 							},
 						],
 					}),
@@ -1373,23 +1352,7 @@ describe("MyRequestsClient", () => {
 		render(
 			<MyRequestsClient
 				initialResult={createResult({
-					items: [
-						{
-							id: "absence-pending",
-							sourceType: "absence",
-							sourceId: "absence-pending",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Pending vacation",
-							subtitle: "2026-05-01 - 2026-05-02",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/absences",
-						},
-					],
+					items: [pendingAbsence()],
 				})}
 			/>,
 		);
