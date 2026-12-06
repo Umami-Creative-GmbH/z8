@@ -169,7 +169,12 @@ describe("saveEmployeeAllowanceAction (PostgreSQL)", () => {
 				 from vacation_adjustment where employee_id = $1 order by created_at`,
 				[of],
 			),
-			fixture.pool.query<{ action: string; changes: string; metadata: string }>(
+			fixture.pool.query<{
+				action: string;
+				performedBy: string;
+				changes: string;
+				metadata: string;
+			}>(
 				`select action, performed_by as "performedBy", employee_id as "employeeId", changes, metadata
 				 from audit_log where organization_id = $1 and entity_id = $2 order by timestamp, id`,
 				[fixture.organizationId, of],
