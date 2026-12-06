@@ -31,7 +31,8 @@ import {
 	resolveEmployeeOrganizationAccess,
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
-import { correctAccessoryReceipt, itemReturnForAccessories } from "./accessory-corrections";
+import { correctAccessoryReceipt } from "./accessory-corrections";
+import { itemBackForAccessories, itemIsBack } from "./item-back";
 import {
 	prepareAccessoryClosure,
 	prepareAccessoryReceipt,
@@ -609,12 +610,12 @@ async function receiveOwedAccessories(
 	if (holder?.userId === actor.userId) return { ok: false, reason: "self_receipt" };
 	if (assignment.revision !== change.expectedRevision)
 		return { ok: false, reason: "stale_revision" };
-	const item = await itemReturnForAccessories(tx, actor.organizationId, assignment, timezone);
-	if (item.outstanding) return { ok: false, reason: "item_outstanding" };
+	const item = await itemBackForAccessories(tx, actor.organizationId, assignment, timezone);
+	if (!item.back) return { ok: false, reason: "item_outstanding" };
 	const actualDate = parsePlainDate(change.actualDate);
 	if (Temporal.PlainDate.compare(actualDate, today) > 0)
 		return { ok: false, reason: "future_date" };
-	if (item.since && Temporal.PlainDate.compare(actualDate, item.since) < 0)
+	if (item.backSince && Temporal.PlainDate.compare(actualDate, item.backSince) < 0)
 		return { ok: false, reason: "conflicting_history" };
 	const [originalIssue] = await tx
 		.select()
@@ -1967,6 +1968,9 @@ export async function readEquipment(
 			// Exception closure settles the obligation without pretending physical receipt.
 			const settlement = assignmentSettlement(assignment);
 			const outstandingReturn = outstandingQuantity(settlement);
+			// Accessories wait for their item (#2192): the same rule as the receive command.
+			const accessoriesReceivable =
+				staffView && holder.userId !== actor.userId && itemIsBack(settlement);
 			const accessoryLines = accessoryRecords.lines.get(assignment.id) ?? [];
 			// Owed accessories keep the assignment outstanding after the item is back (ADR 0016).
 			const outstanding = owesReturn(
@@ -2118,18 +2122,11 @@ export async function readEquipment(
 				accessoryExceptions: (accessoryRecords.exceptions.get(assignment.id) ?? []).map(
 					(decision) => ({
 						...decision,
-						// Accessories wait for their item (#2192).
-						canReceive:
-							staffView &&
-							holder.userId !== actor.userId &&
-							outstandingReturn === 0 &&
-							decision.receivableQuantity > 0,
+						canReceive: accessoriesReceivable && decision.receivableQuantity > 0,
 					}),
 				),
 				canReceiveAccessories:
-					staffView &&
-					holder.userId !== actor.userId &&
-					outstandingReturn === 0 &&
+					accessoriesReceivable &&
 					accessoryLines.some((line) => line.view.receivableQuantity > 0),
 				// Closing covers the item or quantity and owed accessories (#2171).
 				canCloseException:
