@@ -90,8 +90,9 @@ export function StatutoryMonitorFindingsSection({
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const domains = statutoryReviewPageDomains.filter((candidate) => !domain || candidate === domain);
 	const queries = useStatutoryLimitsToActOn({ organizationId, domains, includeResolved });
+	// A failed refresh keeps the last data: show its error, not rows that may no longer hold.
 	const items = queries.flatMap((query) =>
-		reviewItemsWith(query.data ?? [], "scheduling_limit", "maternity_limit"),
+		query.isError ? [] : reviewItemsWith(query.data ?? [], "scheduling_limit", "maternity_limit"),
 	);
 	const errors = new Set(queries.flatMap((query) => (query.isError ? [query.error.message] : [])));
 	const pending = queries.some((query) => query.isPending);

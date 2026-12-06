@@ -231,6 +231,21 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
+	it("hides a domain's rows once its refresh fails, keeping the others", async () => {
+		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([minijob, workBan]));
+		const { client } = renderPage();
+		await screen.findByText(BAN_TEXT);
+
+		mocks.listStatutoryReviewsAction.mockImplementation(
+			reviewInboxPage([], { unavailable: ["maternity_protection"] }),
+		);
+		await invalidateStatutoryReviewViews(client, "org", "maternity_protection");
+
+		expect((await screen.findByRole("alert")).textContent).toContain("Maternity Protection");
+		expect(screen.queryByText(BAN_TEXT)).toBeNull();
+		expect(screen.getByText("Mia Minijob")).toBeTruthy();
+	});
+
 	it("says once that the read failed", async () => {
 		mocks.listStatutoryReviewsAction.mockResolvedValue({ success: false, error: "No access" });
 		renderPage({ domain: null });
