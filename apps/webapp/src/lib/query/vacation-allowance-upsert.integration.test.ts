@@ -3,24 +3,24 @@
  * disabled, serialises on the organization-scoped employee row, re-reads the canonical row under
  * that lock and writes only the fields it was given.
  */
-import type { PoolClient } from "pg";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
 	createLifecycleDatabaseFixture,
 	type LifecycleDatabaseFixture,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
+import {
+	holdEmployeeLock,
+	type HeldEmployeeLock,
+} from "@/lib/employee-lifecycle/testing/employee-lock.test.fixture";
 import { upsertEmployeeVacationAllowance } from "./vacation.queries";
 
 describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 	let fixture: LifecycleDatabaseFixture;
-	let blocker: PoolClient | undefined;
+	let lock: HeldEmployeeLock | undefined;
 	afterEach(async () => {
-		if (blocker) {
-			await blocker.query("rollback").catch(() => undefined);
-			blocker.release();
-			blocker = undefined;
-		}
+		await lock?.abandon();
+		lock = undefined;
 		await fixture?.close();
 	});
 
@@ -37,43 +37,9 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 		return rows;
 	}
 
-	/** Holds the employee row lock, as every allowance writer takes it, until `release`. */
-	async function holdEmployeeLock(employeeId: string) {
-		blocker = await fixture.pool.connect();
-		const held = blocker;
-		await held.query("begin");
-		await held.query("select id from employee where id = $1 for update", [employeeId]);
-		return {
-			client: held,
-			/**
-			 * Resolves once `count` sessions of this database wait on a lock (a later waiter queues
-			 * behind the first, not behind the holder). Throws when a writer finishes first or the
-			 * waiters never appear: the writers did not serialise on the held lock.
-			 */
-			async waitForWaiters(count: number, writers: Promise<unknown>[]) {
-				let settled = false;
-				void Promise.allSettled(writers).then(() => {
-					settled = true;
-				});
-				for (let attempt = 0; attempt < 200 && !settled; attempt++) {
-					const waiting = await fixture.pool.query<{ count: number }>(
-						`select count(*)::int as count from pg_stat_activity
-						 where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`,
-					);
-					if (waiting.rows[0].count >= count) return;
-					await new Promise((resolve) => setTimeout(resolve, 25));
-				}
-				throw new Error(`expected ${count} writer(s) to wait on the held employee lock`);
-			},
-			async release() {
-				await held.query("commit");
-			},
-		};
-	}
-
 	it("leaves one row holding both amounts when carryover races a first annual-days write", async () => {
 		fixture = await createLifecycleDatabaseFixture();
-		const lock = await holdEmployeeLock(fixture.employeeId);
+		lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
 
 		const writers = [
 			upsertEmployeeVacationAllowance({
@@ -108,7 +74,7 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 		);
 		// An editor holds the employee lock; carryover starts, then the editor raises the annual
 		// amount and commits. Only the employee lock holds carryover back until then.
-		const lock = await holdEmployeeLock(fixture.employeeId);
+		lock = await holdEmployeeLock(fixture.pool, fixture.employeeId);
 		const carryover = upsertEmployeeVacationAllowance({
 			organizationId: fixture.organizationId,
 			employeeId: fixture.employeeId,

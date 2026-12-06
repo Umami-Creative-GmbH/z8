@@ -172,15 +172,14 @@ export async function endVacationPolicyAssignment(
 	});
 }
 
-/** Only recognized configuration refusals cross the database boundary as user-facing copy. */
-export function vacationPolicyWriteFailure(error: DatabaseError) {
-	let cause: unknown = error.cause;
+/**
+ * The text of a recognized configuration refusal, raised by the writer or by the database's
+ * `Vacation …` triggers; undefined for any other error. A trigger's text can name an employee.
+ */
+export function vacationPolicyRefusalText(error: unknown): string | undefined {
+	let cause = error;
 	while (cause && typeof cause === "object" && "cause" in cause && cause.cause) cause = cause.cause;
-	if (cause instanceof VacationPolicyConfigurationError)
-		return new ValidationError({
-			message: cause.message,
-			field: "effectiveFrom",
-		});
+	if (cause instanceof VacationPolicyConfigurationError) return cause.message;
 	if (
 		cause &&
 		typeof cause === "object" &&
@@ -188,9 +187,12 @@ export function vacationPolicyWriteFailure(error: DatabaseError) {
 		typeof cause.message === "string" &&
 		cause.message.startsWith("Vacation ")
 	)
-		return new ValidationError({
-			message: cause.message,
-			field: "effectiveFrom",
-		});
-	return error;
+		return cause.message;
+	return undefined;
+}
+
+/** Only recognized configuration refusals cross the database boundary as user-facing copy. */
+export function vacationPolicyWriteFailure(error: DatabaseError) {
+	const message = vacationPolicyRefusalText(error.cause);
+	return message === undefined ? error : new ValidationError({ message, field: "effectiveFrom" });
 }
