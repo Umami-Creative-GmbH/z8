@@ -1,14 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const dbMocks = vi.hoisted(() => ({
-	approvalRequests: vi.fn(),
 	ownTimeCorrections: vi.fn(),
 	absenceEntries: vi.fn(),
 	travelExpenseClaims: vi.fn(),
-	travelExpenseReports: vi.fn(),
-	reportItems: vi.fn(),
-	reportCycleClosures: vi.fn(),
-	reportAdjustments: vi.fn(),
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -30,13 +25,8 @@ vi.mock("drizzle-orm", () => ({
 vi.mock("@/db", () => ({
 	db: {
 		query: {
-			approvalRequest: { findMany: dbMocks.approvalRequests },
 			absenceEntry: { findMany: dbMocks.absenceEntries },
 			travelExpenseClaim: { findMany: dbMocks.travelExpenseClaims },
-			travelExpenseReport: { findMany: dbMocks.travelExpenseReports },
-			travelExpenseReportItem: { findMany: dbMocks.reportItems },
-			travelExpenseReportCycleClosure: { findMany: dbMocks.reportCycleClosures },
-			travelExpenseReportAdjustment: { findMany: dbMocks.reportAdjustments },
 		},
 	},
 }));
@@ -54,14 +44,6 @@ vi.mock("@/db/schema", () => ({
 		employeeId: "absenceEntry.employeeId",
 		organizationId: "absenceEntry.organizationId",
 	},
-	approvalRequest: {
-		createdAt: "approvalRequest.createdAt",
-		entityId: "approvalRequest.entityId",
-		status: "approvalRequest.status",
-		entityType: "approvalRequest.entityType",
-		organizationId: "approvalRequest.organizationId",
-		requestedBy: "approvalRequest.requestedBy",
-	},
 	travelExpenseClaim: {
 		createdAt: "travelExpenseClaim.createdAt",
 		employeeId: "travelExpenseClaim.employeeId",
@@ -70,27 +52,6 @@ vi.mock("@/db/schema", () => ({
 	},
 	travelExpenseDecisionLog: {
 		createdAt: "travelExpenseDecisionLog.createdAt",
-	},
-	travelExpenseReport: {
-		id: "travelExpenseReport.id",
-		createdAt: "travelExpenseReport.createdAt",
-		employeeId: "travelExpenseReport.employeeId",
-		organizationId: "travelExpenseReport.organizationId",
-		status: "travelExpenseReport.status",
-	},
-	travelExpenseReportItem: {
-		organizationId: "travelExpenseReportItem.organizationId",
-		reportId: "travelExpenseReportItem.reportId",
-		position: "travelExpenseReportItem.position",
-	},
-	travelExpenseReportCycleClosure: {
-		organizationId: "travelExpenseReportCycleClosure.organizationId",
-		reportId: "travelExpenseReportCycleClosure.reportId",
-		kind: "travelExpenseReportCycleClosure.kind",
-	},
-	travelExpenseReportAdjustment: {
-		organizationId: "travelExpenseReportAdjustment.organizationId",
-		reportId: "travelExpenseReportAdjustment.reportId",
 	},
 }));
 
@@ -141,37 +102,6 @@ function travelExpense(overrides: Record<string, unknown> = {}) {
 	};
 }
 
-function expenseReport(overrides: Record<string, unknown> = {}) {
-	return {
-		id: "report-1",
-		organizationId: "org-1",
-		employeeId: "employee-1",
-		kind: "trip",
-		status: "submitted",
-		reimbursementCurrency: "EUR",
-		tripPurpose: "Customer workshop",
-		tripStartDate: "2026-04-20",
-		tripEndDate: "2026-04-22",
-		submissionCount: 1,
-		submittedAt: new Date("2026-04-23T08:00:00.000Z"),
-		decidedAt: null,
-		createdAt: new Date("2026-04-19T08:00:00.000Z"),
-		...overrides,
-	};
-}
-
-/** Answers approval request reads by the entity type the query asks for. */
-function approvalRequestsByEntityType(rows: Record<string, unknown[]>) {
-	dbMocks.approvalRequests.mockImplementation(async (query: { where?: unknown }) => {
-		const conditions = (query.where as { conditions?: Array<{ left?: unknown; right?: unknown }> })
-			?.conditions;
-		const entityType = conditions?.find(
-			(condition) => condition?.left === "approvalRequest.entityType",
-		)?.right;
-		return rows[String(entityType)] ?? [];
-	});
-}
-
 function expectWhereConditions(
 	mock: ReturnType<typeof vi.fn>,
 	conditions: Array<{ left: unknown; right: unknown; op?: "eq" | "ne" }>,
@@ -190,19 +120,9 @@ function expectWhereConditions(
 
 describe("getSelfServiceRequests", () => {
 	beforeEach(() => {
-		dbMocks.approvalRequests.mockReset();
 		dbMocks.ownTimeCorrections.mockReset();
 		dbMocks.absenceEntries.mockReset();
 		dbMocks.travelExpenseClaims.mockReset();
-		dbMocks.travelExpenseReports.mockReset();
-		dbMocks.reportItems.mockReset();
-		dbMocks.reportCycleClosures.mockReset();
-		dbMocks.reportAdjustments.mockReset();
-		dbMocks.travelExpenseReports.mockResolvedValue([]);
-		dbMocks.reportItems.mockResolvedValue([]);
-		dbMocks.reportCycleClosures.mockResolvedValue([]);
-		dbMocks.reportAdjustments.mockResolvedValue([]);
-		dbMocks.approvalRequests.mockResolvedValue([]);
 		dbMocks.ownTimeCorrections.mockResolvedValue([
 			{
 				sourceType: "time_correction",
@@ -346,418 +266,10 @@ describe("getSelfServiceRequests", () => {
 		expect(result.counts.recentDecisions).toBe(1);
 	});
 
-	describe("expense reports (#1979)", () => {
+	describe("earlier expense claims", () => {
 		beforeEach(() => {
 			dbMocks.absenceEntries.mockResolvedValue([]);
 			dbMocks.travelExpenseClaims.mockResolvedValue([]);
-		});
-
-		it("lists the employee's submitted, returned, approved and rejected reports, never drafts", async () => {
-			approvalRequestsByEntityType({
-				travel_expense_report: [
-					{
-						id: "request-rejected",
-						organizationId: "org-1",
-						entityType: "travel_expense_report",
-						entityId: "report-rejected",
-						status: "rejected",
-						rejectionReason: "Not a business trip",
-						createdAt: new Date("2026-04-24T08:00:00.000Z"),
-					},
-				],
-			});
-			dbMocks.travelExpenseReports.mockResolvedValue([
-				expenseReport({
-					id: "report-draft",
-					status: "draft",
-					submittedAt: null,
-					submissionCount: 0,
-				}),
-				expenseReport({ id: "report-submitted" }),
-				expenseReport({
-					id: "report-returned",
-					status: "returned",
-					submissionCount: 2,
-					decidedAt: new Date("2026-04-25T08:00:00.000Z"),
-				}),
-				expenseReport({
-					id: "report-approved",
-					status: "approved",
-					kind: "standalone",
-					tripPurpose: null,
-					tripStartDate: null,
-					tripEndDate: null,
-					decidedAt: new Date("2026-04-26T08:00:00.000Z"),
-				}),
-				expenseReport({
-					id: "report-rejected",
-					status: "rejected",
-					decidedAt: new Date("2026-04-27T08:00:00.000Z"),
-				}),
-			]);
-			dbMocks.reportCycleClosures.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-returned",
-					submissionCycle: 1,
-					kind: "returned",
-					note: "Earlier return note",
-				},
-				{
-					organizationId: "org-1",
-					reportId: "report-returned",
-					submissionCycle: 2,
-					kind: "returned",
-					note: "Add the hotel receipt",
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				now: new Date("2026-04-28T12:00:00.000Z"),
-			});
-			const reports = result.items.filter((item) => item.sourceType === "travel_expense_report");
-
-			expect(reports.map((item) => item.sourceId).sort()).toEqual([
-				"report-approved",
-				"report-rejected",
-				"report-returned",
-				"report-submitted",
-			]);
-			expect(reports.find((item) => item.sourceId === "report-submitted")).toMatchObject({
-				id: "travel_expense_report:report-submitted",
-				status: "pending",
-				resolvedAt: null,
-				availableActions: ["view"],
-				sourceHref: "/travel-expenses/reports/report-submitted",
-				title: "Customer workshop",
-				subtitle: "2026-04-20 to 2026-04-22",
-			});
-			expect(reports.find((item) => item.sourceId === "report-returned")).toMatchObject({
-				status: "returned",
-				decisionReason: "Add the hotel receipt",
-				availableActions: ["fix", "view"],
-				sourceHref: "/travel-expenses/reports/report-returned",
-			});
-			expect(reports.find((item) => item.sourceId === "report-approved")).toMatchObject({
-				status: "approved",
-				decisionReason: null,
-				availableActions: ["view"],
-				subtitle: "",
-			});
-			expect(reports.find((item) => item.sourceId === "report-rejected")).toMatchObject({
-				status: "rejected",
-				decisionReason: "Not a business trip",
-				availableActions: ["view"],
-				sourceHref: "/travel-expenses/reports/report-rejected",
-			});
-			expect(result.counts).toEqual({
-				pending: 2,
-				requiredFixes: 1,
-				recentDecisions: 2,
-				total: 5,
-			});
-			expectWhereConditions(dbMocks.travelExpenseReports, [
-				{ left: "travelExpenseReport.organizationId", right: "org-1" },
-				{ left: "travelExpenseReport.employeeId", right: "employee-1" },
-				{ left: "travelExpenseReport.status", right: "draft", op: "ne" },
-			]);
-		});
-
-		it("names each report by its trip purpose, or its expense's description or route", async () => {
-			dbMocks.travelExpenseReports.mockResolvedValue([
-				expenseReport({ id: "report-trip" }),
-				...["report-receipt", "report-mileage", "report-empty"].map((id) =>
-					expenseReport({
-						id,
-						kind: "standalone",
-						tripPurpose: null,
-						tripStartDate: null,
-						tripEndDate: null,
-					}),
-				),
-			]);
-			dbMocks.reportItems.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-receipt",
-					position: 0,
-					type: "receipt",
-					description: "Hotel Hamburg",
-					mileageRoute: null,
-				},
-				{
-					organizationId: "org-1",
-					reportId: "report-mileage",
-					position: 0,
-					type: "mileage",
-					description: null,
-					mileageRoute: "Office – Customer",
-				},
-				// Another organization's item never names a report.
-				{
-					organizationId: "org-2",
-					reportId: "report-empty",
-					position: 0,
-					type: "receipt",
-					description: "Foreign",
-					mileageRoute: null,
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				sources: ["travel_expense_report"],
-			});
-			const bySource = new Map(result.items.map((item) => [item.sourceId, item]));
-
-			expect(bySource.get("report-trip")).toMatchObject({
-				title: "Customer workshop",
-				subtitle: "2026-04-20 to 2026-04-22",
-				details: { kind: "expense_report", reportKind: "trip", itemType: null },
-			});
-			expect(bySource.get("report-receipt")).toMatchObject({
-				title: "Hotel Hamburg",
-				subtitle: "",
-				details: { kind: "expense_report", reportKind: "standalone", itemType: "receipt" },
-			});
-			expect(bySource.get("report-mileage")).toMatchObject({
-				title: "Office – Customer",
-				details: { kind: "expense_report", reportKind: "standalone", itemType: "mileage" },
-			});
-			expect(bySource.get("report-empty")).toMatchObject({
-				title: "",
-				details: { kind: "expense_report", reportKind: "standalone", itemType: null },
-			});
-			expectWhereConditions(dbMocks.reportItems, [
-				{ left: "travelExpenseReportItem.organizationId", right: "org-1" },
-			]);
-		});
-
-		it("marks an adjustment report with the report it adjusts, named as that report is", async () => {
-			dbMocks.travelExpenseReports.mockImplementation(async (query: { where?: unknown }) => {
-				const conditions = (query.where as { conditions?: Array<{ op?: string; left?: unknown }> })
-					?.conditions;
-				// Originals beyond the listed reports are read by id, still the employee's own.
-				if (conditions?.some((condition) => condition?.left === "travelExpenseReport.id")) {
-					return [
-						expenseReport({
-							id: "report-older-original",
-							status: "approved",
-							kind: "standalone",
-							tripPurpose: null,
-							tripStartDate: null,
-							tripEndDate: null,
-						}),
-					];
-				}
-				return [
-					// Adjustments copy their original's purpose and dates.
-					expenseReport({ id: "report-adjustment" }),
-					expenseReport({ id: "report-original", status: "approved" }),
-					expenseReport({
-						id: "report-older-adjustment",
-						kind: "standalone",
-						tripPurpose: null,
-						tripStartDate: null,
-						tripEndDate: null,
-					}),
-				];
-			});
-			dbMocks.reportItems.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-older-original",
-					position: 0,
-					type: "receipt",
-					description: "Hotel Hamburg",
-					mileageRoute: null,
-				},
-			]);
-			dbMocks.reportAdjustments.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-adjustment",
-					originalReportId: "report-original",
-				},
-				{
-					organizationId: "org-1",
-					reportId: "report-older-adjustment",
-					originalReportId: "report-older-original",
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				sources: ["travel_expense_report"],
-			});
-			const byId = new Map(result.items.map((item) => [item.sourceId, item]));
-
-			expect(byId.get("report-adjustment")?.details).toEqual({
-				kind: "expense_report",
-				reportKind: "trip",
-				itemType: null,
-				adjustmentOf: { reportId: "report-original", title: "Customer workshop" },
-			});
-			expect(byId.get("report-older-adjustment")?.details).toMatchObject({
-				adjustmentOf: { reportId: "report-older-original", title: "Hotel Hamburg" },
-			});
-			expect(byId.get("report-original")?.details).toEqual({
-				kind: "expense_report",
-				reportKind: "trip",
-				itemType: null,
-			});
-			expect(result.items.map((item) => item.sourceId)).not.toContain("report-older-original");
-			expectWhereConditions(dbMocks.reportAdjustments, [
-				{ left: "travelExpenseReportAdjustment.organizationId", right: "org-1" },
-			]);
-		});
-
-		it("marks an adjustment whose original cannot be read as adjusting an untitled report", async () => {
-			dbMocks.travelExpenseReports.mockImplementation(async (query: { where?: unknown }) => {
-				const conditions = (query.where as { conditions?: Array<{ left?: unknown }> })?.conditions;
-				if (conditions?.some((condition) => condition?.left === "travelExpenseReport.id")) {
-					return [];
-				}
-				return [expenseReport({ id: "report-adjustment" })];
-			});
-			dbMocks.reportAdjustments.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-adjustment",
-					originalReportId: "report-gone",
-				},
-				// Another organization's link never marks a report.
-				{
-					organizationId: "org-2",
-					reportId: "report-adjustment",
-					originalReportId: "report-foreign",
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				sources: ["travel_expense_report"],
-			});
-
-			expect(result.items[0]?.details).toMatchObject({
-				adjustmentOf: { reportId: "report-gone", title: null },
-			});
-		});
-
-		it("shows the reopen reason on a report reopened from approved", async () => {
-			dbMocks.travelExpenseReports.mockResolvedValue([
-				expenseReport({
-					id: "report-reopened",
-					status: "returned",
-					decidedAt: new Date("2026-04-25T08:00:00.000Z"),
-				}),
-			]);
-			dbMocks.reportCycleClosures.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-reopened",
-					submissionCycle: 1,
-					kind: "reopened",
-					note: "The hotel invoice shows the wrong dates",
-					approvalRequestId: "request-reopened",
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				sources: ["travel_expense_report"],
-			});
-
-			expect(result.items).toEqual([
-				expect.objectContaining({
-					sourceId: "report-reopened",
-					status: "returned",
-					decisionReason: "The hotel invoice shows the wrong dates",
-					availableActions: ["fix", "view"],
-				}),
-			]);
-		});
-
-		it("never shows an earlier cycle's return note as the reason of a final rejection", async () => {
-			approvalRequestsByEntityType({
-				travel_expense_report: [
-					{
-						id: "request-final",
-						organizationId: "org-1",
-						entityType: "travel_expense_report",
-						entityId: "report-rejected",
-						status: "rejected",
-						rejectionReason: null,
-						createdAt: new Date("2026-04-26T08:00:00.000Z"),
-					},
-					{
-						id: "request-returned",
-						organizationId: "org-1",
-						entityType: "travel_expense_report",
-						entityId: "report-rejected",
-						status: "rejected",
-						rejectionReason: "Add the hotel receipt",
-						createdAt: new Date("2026-04-23T08:00:00.000Z"),
-					},
-				],
-			});
-			dbMocks.travelExpenseReports.mockResolvedValue([
-				expenseReport({
-					id: "report-rejected",
-					status: "rejected",
-					submissionCount: 2,
-					decidedAt: new Date("2026-04-27T08:00:00.000Z"),
-				}),
-			]);
-			dbMocks.reportCycleClosures.mockResolvedValue([
-				{
-					organizationId: "org-1",
-					reportId: "report-rejected",
-					submissionCycle: 1,
-					kind: "returned",
-					note: "Add the hotel receipt",
-					approvalRequestId: "request-returned",
-				},
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				sources: ["travel_expense_report"],
-			});
-
-			expect(result.items).toEqual([
-				expect.objectContaining({
-					sourceId: "report-rejected",
-					status: "rejected",
-					decisionReason: null,
-				}),
-			]);
-		});
-
-		it("files returned reports under the returned status filter", async () => {
-			dbMocks.travelExpenseReports.mockResolvedValue([
-				expenseReport({ id: "report-submitted" }),
-				expenseReport({
-					id: "report-returned",
-					status: "returned",
-					decidedAt: new Date("2026-04-25T08:00:00.000Z"),
-				}),
-			]);
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-				filters: { status: "returned" },
-			});
-
-			expect(result.items.map((item) => item.sourceId)).toEqual(["report-returned"]);
 		});
 
 		it("links earlier claims to their own detail page", async () => {
@@ -832,23 +344,6 @@ describe("getSelfServiceRequests", () => {
 				["claim-rejected", "rejected"],
 			]);
 		});
-
-		it("reports an expense report source failure without losing other requests", async () => {
-			dbMocks.travelExpenseReports.mockRejectedValue(new Error("database unavailable"));
-
-			const result = await getSelfServiceRequests({
-				employeeId: "employee-1",
-				organizationId: "org-1",
-			});
-
-			expect(result.items.map((item) => item.sourceType)).toEqual(["time_correction"]);
-			expect(result.sourceErrors).toEqual([
-				{
-					sourceType: "travel_expense_report",
-					message: "Expense reports could not be loaded.",
-				},
-			]);
-		});
 	});
 
 	it("reads only the sources a caller asks for", async () => {
@@ -860,7 +355,6 @@ describe("getSelfServiceRequests", () => {
 
 		expect(result.items.map((item) => item.sourceType)).toEqual(["absence", "travel_expense"]);
 		expect(dbMocks.ownTimeCorrections).not.toHaveBeenCalled();
-		expect(dbMocks.travelExpenseReports).not.toHaveBeenCalled();
 	});
 
 	it("returns partial data with a source error when one adapter fails", async () => {

@@ -1,4 +1,8 @@
 import type {
+	TravelExpenseReportItemType,
+	TravelExpenseReportKind,
+} from "@/db/schema/travel-expense";
+import type {
 	ComplianceExceptionKind,
 	SelfServiceRequestAction,
 	SelfServiceRequestCounts,
@@ -63,6 +67,27 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 >;
 
 /**
+ * An expense report (#1979): what names it, its kind and travel days, and for
+ * an adjustment (#615), which copies its original's name and days, the report
+ * it adjusts.
+ */
+export interface ExpenseReportFacts {
+	/** The trip purpose, or the standalone expense's description or route; null without one. */
+	title: string | null;
+	reportKind: TravelExpenseReportKind;
+	/** A standalone report's (only) expense type; null for a trip or before an expense exists. */
+	itemType: TravelExpenseReportItemType | null;
+	/** The first travel day, a plain calendar day (YYYY-MM-DD); null when not given. */
+	startDate: string | null;
+	/** The last travel day, a plain calendar day (YYYY-MM-DD); null when not given. */
+	endDate: string | null;
+	/** Only on an adjustment: the report it adjusts, named as that report is, or null. */
+	adjustmentOf?: { reportId: string; title: string | null };
+}
+
+export type ExpenseReportOwnRequest = OwnRequest<"travel_expense_report", ExpenseReportFacts>;
+
+/**
  * A compliance exception (#2241): the ArbZG limit it covers, how long the employee planned to
  * work past it, and its 24-hour validity window. Never the employee's own reason.
  */
@@ -102,7 +127,7 @@ export interface OwnRequestVariants {
 	time_correction: TimeCorrectionOwnRequest;
 	absence: LegacyOwnRequest<"absence">;
 	travel_expense: LegacyOwnRequest<"travel_expense">;
-	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
+	travel_expense_report: ExpenseReportOwnRequest;
 	compliance_exception: ComplianceExceptionOwnRequest;
 	personal_details_change: PersonalDetailsChangeOwnRequest;
 }
