@@ -6,7 +6,12 @@ import {
 	IconReceipt,
 	IconShieldCheck,
 } from "@tabler/icons-react";
-import { Temporal } from "temporal-polyfill";
+import { type PlainDate, parseInstant, parsePlainDate } from "@/lib/datetime/temporal-core";
+import {
+	formatInstantRange,
+	formatPlainDate,
+	formatPlainDateRange,
+} from "@/lib/datetime/temporal-format";
 import type {
 	ComplianceExceptionFacts,
 	EarlierExpenseClaimFacts,
@@ -69,7 +74,7 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			facts.categoryName?.trim() ||
 			t("myRequests:myRequests.requests.absence.title", "Absence request"),
 		subtitle: ({ facts }, { locale }) =>
-			formatPlainDateRange(facts.startDate, facts.endDate, locale) ??
+			formatStoredDateRange(facts.startDate, facts.endDate, locale) ??
 			`${facts.startDate} – ${facts.endDate}`,
 		cancel: cancelMyAbsenceRequest,
 	},
@@ -364,9 +369,10 @@ function formatComplianceExceptionSubtitle(
 	details: ComplianceExceptionFacts,
 	{ locale, timeZone, t }: PresenterContext,
 ) {
-	const window = getDateTimeFormatter(locale, timeZone).formatRange(
-		instantToDate(details.validFrom),
-		instantToDate(details.validUntil),
+	const window = formatInstantRange(
+		parseInstant(details.validFrom),
+		parseInstant(details.validUntil),
+		{ locale, timezone: timeZone },
 	);
 	const validity = t(
 		"myRequests:myRequests.requests.complianceException.validity",
@@ -385,91 +391,42 @@ function formatComplianceExceptionSubtitle(
 	return `${planned} · ${validity}`;
 }
 
-const dateFormatters = new Map<string, Intl.DateTimeFormat>();
-const dateTimeFormatters = new Map<string, Intl.DateTimeFormat>();
-
-/**
- * Medium dates in an explicit zone: "UTC" for stored calendar dates (held as UTC midnights), the
- * viewer's own zone for request instants, so they read on the same day as a validity window.
- */
-function getDateFormatter(locale: string, timeZone = "UTC") {
-	const formatterKey = `${locale}:${timeZone}`;
-	const cachedFormatter = dateFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = new Intl.DateTimeFormat(locale, {
-		year: "numeric",
-		month: "short",
-		day: "numeric",
-		timeZone,
-	});
-	dateFormatters.set(formatterKey, formatter);
-	return formatter;
-}
-
-/** Medium dates with short times in an explicit zone: a compliance exception's validity window. */
-function getDateTimeFormatter(locale: string, timeZone: string) {
-	const formatterKey = `${locale}:${timeZone}`;
-	const cachedFormatter = dateTimeFormatters.get(formatterKey);
-	if (cachedFormatter) {
-		return cachedFormatter;
-	}
-
-	const formatter = new Intl.DateTimeFormat(locale, {
-		dateStyle: "medium",
-		timeStyle: "short",
-		timeZone,
-	});
-	dateTimeFormatters.set(formatterKey, formatter);
-	return formatter;
-}
-
-function plainDateToUtcDate(value: string) {
+/** A stored calendar date ("YYYY-MM-DD"), or null when it cannot be read. */
+function readStoredDate(value: string): PlainDate | null {
 	try {
-		const date = Temporal.PlainDate.from(value);
-		return new Date(Date.UTC(date.year, date.month - 1, date.day));
+		return parsePlainDate(value);
 	} catch {
 		return null;
 	}
 }
 
-/** An inclusive range of plain dates (YYYY-MM-DD), formatted as one locale range. */
-function formatPlainDateRange(startDate: string, endDate: string, locale: string) {
-	const start = plainDateToUtcDate(startDate);
-	const end = plainDateToUtcDate(endDate);
-	if (!start || !end) {
-		return null;
-	}
-
-	return getDateFormatter(locale).formatRange(start, end);
+/** One stored calendar date, formatted in the locale. */
+function formatStoredDate(value: string, locale: string) {
+	const date = readStoredDate(value);
+	return date ? formatPlainDate(date, locale, "dateMedium") : null;
 }
 
-/** One stored calendar date ("YYYY-MM-DD"), formatted in the locale. */
-function formatStoredDate(value: string, locale: string) {
-	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-		return null;
-	}
-	const date = plainDateToUtcDate(value);
-	return date ? getDateFormatter(locale).format(date) : null;
+/** An inclusive range of stored calendar dates, formatted as one locale range. */
+function formatStoredDateRange(startDate: string, endDate: string, locale: string) {
+	const start = readStoredDate(startDate);
+	const end = readStoredDate(endDate);
+	return start && end ? formatPlainDateRange(start, end, locale, "dateMedium") : null;
 }
 
 /** A first and last stored calendar date as one locale range, or the one of them given. */
 function formatStoredDates(start: string | null, end: string | null, locale: string) {
-	const first = start ? plainDateToUtcDate(start) : null;
-	const last = end ? plainDateToUtcDate(end) : null;
-	if (first && last) return getDateFormatter(locale).formatRange(first, last);
+	const first = start ? readStoredDate(start) : null;
+	const last = end ? readStoredDate(end) : null;
+	if (first && last) return formatPlainDateRange(first, last, locale, "dateMedium");
 	const only = first ?? last;
-	return only ? getDateFormatter(locale).format(only) : null;
+	return only ? formatPlainDate(only, locale, "dateMedium") : null;
 }
 
-/** A request instant's date in the viewer's effective time zone. */
+/**
+ * The day a request instant falls on in the viewer's effective time zone, so it reads on the same
+ * day as a validity window.
+ */
 export function formatRequestDate(instant: string, locale: string, timeZone: string) {
-	return getDateFormatter(locale, timeZone).format(instantToDate(instant));
-}
-
-/** An ISO instant as the `Date` that `Intl.DateTimeFormat` formats. */
-function instantToDate(instant: string) {
-	return new Date(Temporal.Instant.from(instant).epochMilliseconds);
+	const day = parseInstant(instant).toZonedDateTimeISO(timeZone).toPlainDate();
+	return formatPlainDate(day, locale, "dateMedium");
 }

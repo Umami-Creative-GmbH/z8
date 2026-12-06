@@ -42,6 +42,7 @@ const TemporalDateTimeFormat = (
 			) => {
 				format(value: Instant | PlainDate): string;
 				formatRange(start: PlainDate, end: PlainDate): string;
+				formatRange(start: Instant, end: Instant): string;
 			};
 		};
 	}
@@ -114,6 +115,22 @@ export function formatInstant(
 	};
 
 	return new TemporalDateTimeFormat(context.locale, options).format(instant);
+}
+
+/**
+ * Two instants as one range in an explicit zone: the locale's own medium date and short time,
+ * with its own hour cycle, for readers without a time-format preference.
+ */
+export function formatInstantRange(
+	start: Instant,
+	end: Instant,
+	context: Pick<DisplayContext, "locale" | "timezone">,
+): string {
+	return new TemporalDateTimeFormat(context.locale, {
+		dateStyle: "medium",
+		timeStyle: "short",
+		timeZone: parseTimeZone(context.timezone),
+	}).formatRange(start, end);
 }
 
 export function getInstantLocalMinuteFields(instant: Instant, timezone: string): LocalMinuteFields {
