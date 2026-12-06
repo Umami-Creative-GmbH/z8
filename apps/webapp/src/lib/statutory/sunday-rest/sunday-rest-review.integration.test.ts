@@ -65,7 +65,7 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: NOW,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		return {
 			items: inbox.items.filter((item) => item.reviewDomain === "sunday_holiday_rest"),
@@ -115,7 +115,7 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 			acknowledgementKind: "arbzg_sunday_rest_review",
 			acknowledgementStatus: "none",
 			acknowledgeable: true,
-			source: "review",
+			listed: "review",
 			provisional: false,
 		});
 		// 37 of 37 workable Sundays: still reachable, but only if every Sunday after the published
@@ -371,7 +371,7 @@ describe("ArbZG § 11 free Sundays in the review inbox (PostgreSQL)", () => {
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: february,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		expect(
 			inbox.items

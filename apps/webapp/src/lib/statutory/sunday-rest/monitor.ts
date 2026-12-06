@@ -526,6 +526,14 @@ export async function evaluateSundayRestFindings(
 	db: SundayRestReader,
 	request: SundayRestEvaluationRequest,
 ): Promise<SundayRestFinding[]> {
+	return (await evaluateJudgedSundayRestFindings(db, request)).map(({ finding }) => finding);
+}
+
+/** As `evaluateSundayRestFindings`, each finding with what an acknowledgement of it documents. */
+export async function evaluateJudgedSundayRestFindings(
+	db: SundayRestReader,
+	request: SundayRestEvaluationRequest,
+): Promise<JudgedSundayRestFinding[]> {
 	const judged = await judgeSundayRestFindings(db, request);
 	const states = await loadStatutoryAcknowledgementStates(db, {
 		organizationId: request.organizationId,
@@ -536,7 +544,7 @@ export async function evaluateSundayRestFindings(
 	});
 	return judged.map(({ finding, review }) => {
 		const subject = statutoryAcknowledgementSubjectOf(finding);
-		if (!subject) return finding;
+		if (!subject) return { finding, review };
 		const state = states.get(subject);
 		const acknowledgement: StatutoryFindingAcknowledgement = {
 			status: sundayRestAcknowledgementStatus(review, state),
@@ -544,7 +552,7 @@ export async function evaluateSundayRestFindings(
 			acknowledgedBy: state.latest?.acknowledgedBy ?? null,
 			reason: state.latest?.reason ?? null,
 		};
-		return { ...finding, acknowledgement };
+		return { finding: { ...finding, acknowledgement }, review };
 	});
 }
 

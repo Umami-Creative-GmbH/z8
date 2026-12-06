@@ -14,12 +14,8 @@ import { statutoryFixture } from "@/test/statutory-fixtures";
 import { type OnCallOrganization, onCallFixture } from "../on-call/__tests__/on-call-fixture";
 import { saveOrganizationStatutoryPreferences } from "../preferences";
 import { loadStatutoryReviewInbox } from "../review-inbox";
-import {
-	acknowledgeArbzgWorkingTimeFinding,
-	evaluateArbzgWorkingTime,
-	listArbzgWorkingTimeReviewItems,
-	listArbzgWorkingTimeReviews,
-} from "./monitor";
+import { acknowledgeArbzgWorkingTimeFinding, evaluateArbzgWorkingTime } from "./monitor";
+import { listArbzgWorkingTimeReviewItems, listArbzgWorkingTimeReviews } from "./reviews";
 
 /** Monday of ISO week 2026-W49, at noon in Berlin. */
 const NOW = Temporal.Instant.from("2026-11-30T11:00:00Z");
@@ -414,7 +410,11 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			await listArbzgWorkingTimeReviewItems(db, { organizationId: org.id, now: NOW }),
 		);
 		expect(w48Of(reviews.items, long.employeeId)).toBeDefined();
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: {},
+		});
 		expect(
 			inbox.items.some(
 				(item) => item.employeeId === broken.employeeId && item.subjectKey === W48_KEY,
@@ -568,12 +568,12 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 		});
 		expect(w48Of(acknowledged, long.employeeId)?.finding.acknowledgement?.status).toBe("current");
 
-		let inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		let inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, read: {} });
 		expect(inbox.items.filter((item) => item.subjectKey === W48_KEY)).toEqual([]);
 		inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: NOW,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		expect(inbox.items).toEqual(
 			expect.arrayContaining([
@@ -584,7 +584,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 					severity: "critical",
 					acknowledgementStatus: "current",
 					acknowledgeable: true,
-					source: "review",
+					listed: "review",
 				}),
 			]),
 		);
@@ -608,7 +608,7 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			field: "expectedInputFingerprint",
 		});
 
-		inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, read: {} });
 		expect(inbox.domains).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({ domain: "arbzg_working_time", status: "loaded" }),
@@ -1029,7 +1029,11 @@ describe("ArbZG working-time average monitor (PostgreSQL)", () => {
 			});
 			const inboxItem = async (includeResolved: boolean) =>
 				(
-					await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, includeResolved })
+					await loadStatutoryReviewInbox(db, {
+						organizationId: org.id,
+						now: NOW,
+						read: { includeResolved },
+					})
 				).items.find(
 					(item) =>
 						item.reviewDomain === "arbzg_working_time" &&

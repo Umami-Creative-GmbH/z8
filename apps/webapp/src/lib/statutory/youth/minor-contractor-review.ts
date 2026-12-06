@@ -274,6 +274,8 @@ export async function evaluateMinorContractorReviewFindings(
 		/** Organization calendar timezone: engagement days are local to it, as for the monitor. */
 		readonly timezone: string;
 		readonly now: Instant;
+		/** Today in `timezone`, when the caller knows it (the review inbox): the horizon is around it. */
+		readonly today?: PlainDate;
 		readonly preferences?: Pick<StatutoryPreferences, "applyJarbschgToMinorContractors">;
 		/** Only these employees (still only those on the organization's current roster). */
 		readonly employeeIds?: readonly string[];
@@ -289,7 +291,7 @@ export async function evaluateMinorContractorReviewFindings(
 	if (preferences.applyJarbschgToMinorContractors) return [];
 	const roster = input.currentRoster ?? (await currentRosterOf(db, input));
 	if (roster.length === 0) return [];
-	const window = statutoryReviewWindow(plainDateAt(input.now, input.timezone));
+	const window = statutoryReviewWindow(input.today ?? plainDateAt(input.now, input.timezone));
 	const windowStart = parsePlainDate(window.start);
 	// The same reads as the youth protection monitor's (`jarbschg-contributor.ts`), so a
 	// request-scoped `memoizedReader` runs each once for both.

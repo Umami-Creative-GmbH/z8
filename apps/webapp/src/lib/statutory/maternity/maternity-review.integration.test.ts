@@ -75,7 +75,11 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 		});
 		const work = await seed.work(org, employee, "2027-02-26", "09:00", 60);
 
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: {},
+		});
 		expect(inbox.domains).toContainEqual(
 			expect.objectContaining({
 				domain: "maternity_protection",
@@ -167,7 +171,7 @@ describe("the Maternity protection review domain (PostgreSQL)", () => {
 			endsOn: "2027-04-02",
 		});
 		const items = async () =>
-			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW })).items
+			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW, read: {} })).items
 				.filter((item) => item.reviewDomain === "maternity_protection")
 				.map((item) => [item.subjectKey, item.legalReference, item.acknowledgeable]);
 		const write = (at: string, eventKind: "declaration" | "revocation") => {

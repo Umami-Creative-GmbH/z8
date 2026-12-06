@@ -361,6 +361,7 @@ describe("maternity working-time limits in Scheduling (PostgreSQL)", () => {
 		const inbox = await loadStatutoryReviewInbox(db, {
 			organizationId: org.id,
 			now: parseInstant("2027-03-01T09:00:00Z"),
+			read: {},
 		});
 		expect(inbox.items).toContainEqual(
 			expect.objectContaining({

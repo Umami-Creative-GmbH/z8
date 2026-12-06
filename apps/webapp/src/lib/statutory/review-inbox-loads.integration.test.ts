@@ -1,7 +1,8 @@
 /**
- * #1994: one inbox load evaluates each monitor once (real PostgreSQL). The Command Center reloads
- * the inbox every two minutes, so the review lists and the monitor findings share one evaluation
- * per monitor and one request-scoped reader, and the counts-only load skips the name lookups.
+ * #1994, #2225: one inbox read evaluates each monitor once (real PostgreSQL). The Command Center
+ * reloads the counts every two minutes, so every review list judges once per read through one
+ * request-scoped reader, and counts read no names. The memoized reader dedups SQL, not evaluation:
+ * the evaluator spies below are the only proof that each monitor is evaluated once per read.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, pool } from "@/db";
@@ -11,10 +12,19 @@ import {
 	STATUTORY_DOMAINS_NOW as now,
 	statutoryDomainsFixture,
 } from "./__tests__/statutory-domains-fixture";
+import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
+import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
+import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
 import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
+import { evaluateOnCallFindings } from "./on-call/monitor";
+import type { StatutoryReviewDomain } from "./review-domains";
 import { loadStatutoryReviewInbox } from "./review-inbox";
+import { evaluateShortTermEmployment } from "./short-term/evaluate";
+import { evaluateJudgedSundayRestFindings } from "./sunday-rest/monitor";
+import { evaluateWorkingStudents } from "./working-student/monitor";
 import { jarbschgScheduleContributor } from "./youth/jarbschg-contributor";
+import { evaluateMinorContractorReviewFindings } from "./youth/minor-contractor-review";
 import { listOpenYouthSectorExceptions } from "./youth/sector-exception-review";
 import { youthSeed } from "./youth/testing/youth-seed";
 
@@ -22,6 +32,63 @@ vi.mock("./minijob/evaluate-minijob", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./minijob/evaluate-minijob")>();
 	return { ...actual, evaluateMinijobEarnings: vi.fn(actual.evaluateMinijobEarnings) };
 });
+vi.mock("./short-term/evaluate", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./short-term/evaluate")>();
+	return { ...actual, evaluateShortTermEmployment: vi.fn(actual.evaluateShortTermEmployment) };
+});
+vi.mock("./working-student/monitor", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./working-student/monitor")>();
+	return { ...actual, evaluateWorkingStudents: vi.fn(actual.evaluateWorkingStudents) };
+});
+vi.mock("./on-call/monitor", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./on-call/monitor")>();
+	return { ...actual, evaluateOnCallFindings: vi.fn(actual.evaluateOnCallFindings) };
+});
+vi.mock("./youth/minor-contractor-review", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./youth/minor-contractor-review")>();
+	return {
+		...actual,
+		evaluateMinorContractorReviewFindings: vi.fn(actual.evaluateMinorContractorReviewFindings),
+	};
+});
+vi.mock("./sunday-rest/monitor", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./sunday-rest/monitor")>();
+	return {
+		...actual,
+		evaluateJudgedSundayRestFindings: vi.fn(actual.evaluateJudgedSundayRestFindings),
+	};
+});
+vi.mock("./arbzg-working-time/monitor", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./arbzg-working-time/monitor")>();
+	return { ...actual, evaluateArbzgWorkingTime: vi.fn(actual.evaluateArbzgWorkingTime) };
+});
+
+/** The monitor evaluations each review list judges by, per review domain. */
+const evaluators: Record<StatutoryReviewDomain, readonly (() => number)[]> = {
+	minijob: [() => vi.mocked(evaluateMinijobEarnings).mock.calls.length],
+	short_term: [() => vi.mocked(evaluateShortTermEmployment).mock.calls.length],
+	working_student: [() => vi.mocked(evaluateWorkingStudents).mock.calls.length],
+	on_call: [() => vi.mocked(evaluateOnCallFindings).mock.calls.length],
+	youth_apprentice: [
+		() => vi.mocked(jarbschgScheduleContributor.evaluate).mock.calls.length,
+		() => vi.mocked(apprenticeReleaseScheduleContributor.evaluate).mock.calls.length,
+		() => vi.mocked(evaluateMinorContractorReviewFindings).mock.calls.length,
+	],
+	maternity_protection: [() => vi.mocked(maternityScheduleContributor.evaluate).mock.calls.length],
+	sunday_holiday_rest: [() => vi.mocked(evaluateJudgedSundayRestFindings).mock.calls.length],
+	arbzg_working_time: [() => vi.mocked(evaluateArbzgWorkingTime).mock.calls.length],
+};
+
+/** How often each domain's monitors were evaluated: one count per evaluator. */
+const evaluations = () =>
+	Object.fromEntries(
+		Object.entries(evaluators).map(([domain, counts]) => [domain, counts.map((count) => count())]),
+	);
+
+/** Every evaluator evaluated exactly once. */
+const once = Object.fromEntries(
+	Object.entries(evaluators).map(([domain, counts]) => [domain, counts.map(() => 1)]),
+);
 
 const timezone = "Europe/Berlin";
 
@@ -63,22 +130,37 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 	beforeEach(async () => {
 		await fx.cleanup();
 		domains.reset();
-		vi.mocked(evaluateMinijobEarnings).mockClear();
+		vi.restoreAllMocks();
+		vi.clearAllMocks();
+		for (const contributor of [
+			jarbschgScheduleContributor,
+			apprenticeReleaseScheduleContributor,
+			maternityScheduleContributor,
+		]) {
+			vi.spyOn(contributor, "evaluate");
+		}
 	});
 	afterAll(fx.cleanup);
 
-	it("evaluates Minijob and JArbSchG once and runs no read twice per inbox load", async () => {
+	it("evaluates every review list's monitor once per counts read", async () => {
+		const seed = await domains.seed("a");
+
+		await loadStatutoryReviewInbox(db, { organizationId: seed.org.id, now, read: "counts" });
+
+		// Short-term too: its review years cover the horizon, so its allowance findings come from
+		// the same evaluation as its Berufsmäßigkeit prompts.
+		expect(evaluations()).toEqual(once);
+	});
+
+	it("evaluates every review list's monitor once and runs no read twice per items read", async () => {
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
-		const youth = vi.spyOn(jarbschgScheduleContributor, "evaluate");
 
 		const { result: inbox, statements } = await statementsOf(() =>
-			loadStatutoryReviewInbox(db, { organizationId, now, includeResolved: true }),
+			loadStatutoryReviewInbox(db, { organizationId, now, read: { includeResolved: true } }),
 		);
 
-		expect(vi.mocked(evaluateMinijobEarnings)).toHaveBeenCalledTimes(1);
-		expect(youth).toHaveBeenCalledTimes(1);
-		youth.mockRestore();
+		expect(evaluations()).toEqual(once);
 		const repeated = statements.filter(
 			(statement, index) => statements.indexOf(statement) !== index,
 		);
@@ -92,7 +174,7 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		});
 		expect(
 			inbox.items
-				.filter((item) => item.source === "review" && item.reviewDomain === "minijob")
+				.filter((item) => item.listed === "review" && item.reviewDomain === "minijob")
 				.map((item) => [item.id, item.employeeName, item.severity, item.acknowledgementStatus]),
 		).toEqual(
 			minijob.map((review) => [
@@ -111,7 +193,7 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		expect(sector.length).toBeGreaterThan(0);
 		expect(
 			inbox.items
-				.filter((item) => item.source === "review" && item.reviewDomain === "youth_apprentice")
+				.filter((item) => item.listed === "review" && item.reviewDomain === "youth_apprentice")
 				.map((item) => [item.id, item.employeeName, item.kind, item.acknowledgementStatus])
 				.sort(),
 		).toEqual(
@@ -142,7 +224,7 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		}
 
 		const { result: inbox, statements } = await statementsOf(() =>
-			loadStatutoryReviewInbox(db, { organizationId, now, includeResolved: true }),
+			loadStatutoryReviewInbox(db, { organizationId, now, read: { includeResolved: true } }),
 		);
 
 		expect(inbox.items.filter((item) => item.kind === "jarbschg_minor_contractor")).toHaveLength(2);
@@ -163,20 +245,19 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		}
 	});
 
-	it("counts the same without reading any employee's name", async () => {
+	it("counts without reading any employee's name, and lists nothing", async () => {
 		const seed = await domains.seed("a");
 		const organizationId = seed.org.id;
 
-		const full = await loadStatutoryReviewInbox(db, { organizationId, now });
 		const { result: counts, statements } = await statementsOf(() =>
-			loadStatutoryReviewInbox(db, { organizationId, now, countsOnly: true }),
+			loadStatutoryReviewInbox(db, { organizationId, now, read: "counts" }),
 		);
 
-		expect(counts.domains).toEqual(full.domains);
-		expect(counts.items.map((item) => item.id).sort()).toEqual(
-			full.items.map((item) => item.id).sort(),
+		expect(counts.domains.map((summary) => summary.status)).toEqual(
+			counts.domains.map(() => "loaded"),
 		);
-		expect(counts.items.every((item) => item.employeeName === "")).toBe(true);
+		expect(counts.items).toEqual([]);
+		expect(counts.notices).toEqual([]);
 		// Names come from the user's first and last name: no statement reads them.
 		expect(sqlTexts(statements).filter((text) => text.includes('"first_name"'))).toEqual([]);
 	});

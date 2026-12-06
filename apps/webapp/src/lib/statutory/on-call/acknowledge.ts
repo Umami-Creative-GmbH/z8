@@ -53,13 +53,19 @@ function onCallAgreementProjection(
 	};
 }
 
+/** A call announced with less than four full days' notice, judged again on its day. */
+export const onCallShortNoticeReviewProjection = onCallAgreementProjection("on_call_short_notice");
+/** A call outside the employer-defined frame, judged again on its day. */
+export const onCallOutsideFrameReviewProjection =
+	onCallAgreementProjection("on_call_outside_frame");
+
 /** The fields today's agreement form knows the shared refusals by. */
 const agreementFields = { findingNotFound: "shiftId", findingChanged: "expectedFingerprint" };
 
 /** The employee agreed to work a call announced with less than four full days' notice. */
 export const acknowledgeOnCallShortNotice = defineDocumentation({
 	acknowledgementKind: "on_call_short_notice_agreement",
-	projection: onCallAgreementProjection("on_call_short_notice"),
+	projection: onCallShortNoticeReviewProjection,
 	write: onCallWritePolicy,
 	fields: agreementFields,
 	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>
@@ -73,7 +79,7 @@ export const acknowledgeOnCallShortNotice = defineDocumentation({
 /** The employee agreed to work a call outside the employer-defined on-call frame. */
 export const acknowledgeOnCallOutsideFrame = defineDocumentation({
 	acknowledgementKind: "on_call_outside_frame_agreement",
-	projection: onCallAgreementProjection("on_call_outside_frame"),
+	projection: onCallOutsideFrameReviewProjection,
 	write: onCallWritePolicy,
 	fields: agreementFields,
 	prepare: (_ctx, { finding }, evidence: FreeTextEvidence) =>

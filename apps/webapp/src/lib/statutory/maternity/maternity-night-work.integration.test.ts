@@ -416,6 +416,7 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now: parseInstant(clock.now),
+				read: {},
 			});
 			expect(
 				inbox.domains.find((summary) => summary.domain === "maternity_protection"),
@@ -643,21 +644,21 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		const employee = await limited("review");
 		const id = await shift(employee, "19:00", "23:00");
 		const now = parseInstant(NOW);
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now });
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: {} });
 		const items = inbox.items.filter((item) => item.reviewDomain === "maternity_protection");
 		expect(items).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({
 					kind: "muschg_evening_work",
 					subjectKey: `shift:${id}`,
-					source: "review",
+					listed: "review",
 					acknowledgeable: true,
 					acknowledgementKind: "maternity_evening_exception",
 					legalReference: "§ 5 Abs. 1 MuSchG",
 				}),
 				expect.objectContaining({
 					kind: "muschg_night_work",
-					source: "monitor",
+					listed: "monitor",
 					acknowledgeable: false,
 				}),
 			]),
