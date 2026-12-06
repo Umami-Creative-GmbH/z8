@@ -364,8 +364,8 @@ function ReviewRow({
 
 /**
  * § 12 TzBfG on-call findings of the last four and the next eight weeks (the planning horizon,
- * #2195) in Settings → Contracts → Reviews & Conflicts (#1992), with the employee's agreements to short-notice calls and to calls outside the
- * on-call frame (#2134). Org admins only.
+ * #2195) in Settings → Contracts → Reviews & Conflicts (#1992), with the employee's agreements to
+ * short-notice calls and to calls outside the on-call frame (#2134). Org admins only.
  */
 export function OnCallReviewsSection({
 	organizationId,
