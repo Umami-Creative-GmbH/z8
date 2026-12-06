@@ -8,6 +8,7 @@ import {
 import { createLogger } from "@/lib/logger";
 import { needsFix } from "./needs-fix";
 import type { MyRequestsItem, OwnRequestFeed, OwnRequestVariants } from "./own-request";
+import { isRecentlyDecided } from "./recent-decision";
 import type { SelfServiceRequestCounts, SelfServiceRequestSourceType } from "./types";
 
 const logger = createLogger("MyRequests");
@@ -65,23 +66,12 @@ export async function aggregateOwnRequests(
 	};
 }
 
-/** The window of "recent" decisions, up to and including its first instant. */
-const RECENT_DECISION_HOURS = 30 * 24;
-
 /** Counts every loaded request, before any filter. */
 function countItems(items: readonly MyRequestsItem[], now: Instant): SelfServiceRequestCounts {
-	const recentCutoff = now.subtract({ hours: RECENT_DECISION_HOURS });
 	return {
 		pending: items.filter((item) => item.status === "pending").length,
 		requiredFixes: items.filter(needsFix).length,
-		// A rejection that needs a fix is counted, and shown, as a required fix only.
-		recentDecisions: items.filter(
-			(item) =>
-				(item.status === "approved" || item.status === "rejected") &&
-				item.resolvedAt !== null &&
-				!needsFix(item) &&
-				compareInstants(parseInstant(item.resolvedAt), recentCutoff) >= 0,
-		).length,
+		recentDecisions: items.filter((item) => isRecentlyDecided(item, now)).length,
 		total: items.length,
 	};
 }

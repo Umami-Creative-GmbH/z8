@@ -15,7 +15,6 @@ import { useRouter } from "next/navigation";
 import { useLocale } from "next-intl";
 import { type ReactNode, useEffect, useId, useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Temporal } from "temporal-polyfill";
 import { ArrivalNotice } from "@/components/time-tracking/arrival-focus";
 import { focusArrivalTarget } from "@/components/time-tracking/arrival-focus-target";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -43,6 +42,7 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { useInvalidatePeriodSubmissionReadiness } from "@/lib/query/period-submission-readiness";
 import { needsFix } from "@/lib/self-service-requests/needs-fix";
 import {
@@ -51,6 +51,7 @@ import {
 	ownRequestKey,
 	ownRequestSubject,
 } from "@/lib/self-service-requests/own-request";
+import { isDecided, isRecentlyDecided } from "@/lib/self-service-requests/recent-decision";
 import type {
 	SelfServiceRequestCounts,
 	SelfServiceRequestSourceType,
@@ -129,8 +130,6 @@ const statusLabelKeys: Record<SelfServiceRequestStatus, { key: string; fallback:
 	},
 };
 
-const RECENT_DECISION_HOURS = 30 * 24;
-
 const selectClassName =
 	"h-9 w-full min-w-0 rounded-md border border-input bg-background px-3 text-foreground text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 dark:bg-input/30";
 
@@ -145,17 +144,6 @@ function usePresenterContext(timeZone: string): PresenterContext {
 	return { t, locale, timeZone };
 }
 
-function isRecentlyDecided(item: MyRequestsItem, now: Date) {
-	if ((item.status !== "approved" && item.status !== "rejected") || item.resolvedAt === null) {
-		return false;
-	}
-
-	const cutoff = Temporal.Instant.fromEpochMilliseconds(now.getTime()).subtract({
-		hours: RECENT_DECISION_HOURS,
-	});
-	return Temporal.Instant.compare(Temporal.Instant.from(item.resolvedAt), cutoff) >= 0;
-}
-
 /**
  * Each request appears once in the working sections (fix, review, recent decision) and once in the
  * history. A rejection that needs a fix is shown under "Needs attention", not again as a decision;
@@ -165,7 +153,7 @@ function isRecentlyDecided(item: MyRequestsItem, now: Date) {
  */
 function groupRequestItems(
 	items: MyRequestsItem[],
-	now: Date,
+	now: Instant,
 	focusedItemKey: string | null = null,
 ) {
 	return {
@@ -173,16 +161,10 @@ function groupRequestItems(
 		inReview: items.filter((item) => item.status === "pending"),
 		recentlyDecided: items.filter(
 			(item) =>
-				!needsFix(item) &&
-				(isRecentlyDecided(item, now) ||
-					(ownRequestKey(item) === focusedItemKey && isDecided(item))),
+				isRecentlyDecided(item, now) || (ownRequestKey(item) === focusedItemKey && isDecided(item)),
 		),
 		all: items,
 	};
-}
-
-function isDecided(item: MyRequestsItem) {
-	return (item.status === "approved" || item.status === "rejected") && item.resolvedAt !== null;
 }
 
 function matchesSearch(item: MyRequestsItem, search: string, context: PresenterContext) {
@@ -300,7 +282,7 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 	const filters = useMyRequestsFilters(initialResult.items, focusRequest, context);
 	const { arrivedUnavailable, filteredItems, focusedItemKey } = filters;
 	// The page's reading time: "recent" is a 30-day window, so it need not tick while the page is open.
-	const [now] = useState(() => new Date());
+	const [now] = useState(() => systemClock.nowInstant());
 	const groupedItems = groupRequestItems(filteredItems, now, focusedItemKey);
 	// A focused request no card section shows (withdrawn, cancelled, expired, or decided without a
 	// decision time) takes focus in its history row instead, so a link focuses it in any status.
@@ -755,7 +737,8 @@ function RequestCard({
 							</span>
 							{item.resolvedAt ? (
 								<span>
-									<ResolvedAtLabel item={item} />: {formatRequestDate(item.resolvedAt, context.locale, timeZone)}
+									<ResolvedAtLabel item={item} />:{" "}
+									{formatRequestDate(item.resolvedAt, context.locale, timeZone)}
 								</span>
 							) : null}
 						</div>
@@ -891,7 +874,9 @@ function RequestHistoryRow({
 					{requestSubtitle(item, context)}
 				</div>
 			</TableCell>
-			<TableCell className="text-muted-foreground">{requestKindLabel(item.sourceType, t)}</TableCell>
+			<TableCell className="text-muted-foreground">
+				{requestKindLabel(item.sourceType, t)}
+			</TableCell>
 			<TableCell>
 				<StatusBadge status={item.status} />
 			</TableCell>
@@ -903,7 +888,8 @@ function RequestHistoryRow({
 					"—"
 				) : item.status === "returned" ? (
 					<>
-						<ResolvedAtLabel item={item} />: {formatRequestDate(item.resolvedAt, context.locale, timeZone)}
+						<ResolvedAtLabel item={item} />:{" "}
+						{formatRequestDate(item.resolvedAt, context.locale, timeZone)}
 					</>
 				) : (
 					formatRequestDate(item.resolvedAt, context.locale, timeZone)
@@ -1001,7 +987,10 @@ function RequestAction({
 	// Cancellation names the request's subject: a time correction's work period, an absence itself.
 	const cancelSubject = ownRequestSubject(item);
 	const canCancel =
-		allowCancel && cancelAction !== null && cancelSubject !== null && item.actions.includes("cancel");
+		allowCancel &&
+		cancelAction !== null &&
+		cancelSubject !== null &&
+		item.actions.includes("cancel");
 	const primaryAction = getPrimaryRequestAction(item, preferFix);
 	const primaryActionLabel =
 		primaryAction === "fix"
