@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseInstant } from "@/lib/datetime/temporal-core";
+import type { TimeCorrectionOwnRequest } from "@/lib/self-service-requests/own-request";
 
 const source = readFileSync(
 	fileURLToPath(new URL("./workday-timeline-data.ts", import.meta.url)),
@@ -13,9 +14,9 @@ const mocks = vi.hoisted(() => ({
 	shiftFindMany: vi.fn(),
 	absenceFindMany: vi.fn(),
 	getSelfServiceRequests: vi.fn(),
-	/** The work periods My Requests lists a pending time correction on: keyed by work period. */
-	workPeriodsWithListedCorrection: new Set<string>(),
-	findTimeCorrectionsListedInMyRequests: vi.fn(),
+	/** The work periods Approvals has a pending time correction on: keyed by work period. */
+	workPeriodsWithPendingCorrection: new Set<string>(),
+	findOwnPendingTimeCorrections: vi.fn(),
 	loggerWarn: vi.fn(),
 	loggerError: vi.fn(),
 	normalizeWorkdayTimeline: vi.fn(),
@@ -45,7 +46,11 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/self-service-requests/get-self-service-requests", () => ({
 	getSelfServiceRequests: mocks.getSelfServiceRequests,
-	findTimeCorrectionsListedInMyRequests: mocks.findTimeCorrectionsListedInMyRequests,
+}));
+
+// Approvals' targeted read of the employee's own pending time corrections (#2238).
+vi.mock("@/lib/approvals/server/own-time-corrections", () => ({
+	findOwnPendingTimeCorrections: mocks.findOwnPendingTimeCorrections,
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -67,16 +72,18 @@ describe("getWorkdayTimelineData", () => {
 		mocks.shiftFindMany.mockReset();
 		mocks.absenceFindMany.mockReset();
 		mocks.getSelfServiceRequests.mockReset();
-		mocks.findTimeCorrectionsListedInMyRequests.mockReset();
-		mocks.workPeriodsWithListedCorrection.clear();
+		mocks.findOwnPendingTimeCorrections.mockReset();
+		mocks.workPeriodsWithPendingCorrection.clear();
 		mocks.loggerWarn.mockReset();
 		mocks.loggerError.mockReset();
 
 		mocks.workPeriodFindMany.mockResolvedValue([]);
-		// As the real read: the asked work periods My Requests lists a pending correction on.
-		mocks.findTimeCorrectionsListedInMyRequests.mockImplementation(
+		// As the real read: the pending corrections on the asked work periods, as typed items.
+		mocks.findOwnPendingTimeCorrections.mockImplementation(
 			async (_database: unknown, input: { workPeriodIds: readonly string[] }) =>
-				new Set(input.workPeriodIds.filter((id) => mocks.workPeriodsWithListedCorrection.has(id))),
+				input.workPeriodIds
+					.filter((id) => mocks.workPeriodsWithPendingCorrection.has(id))
+					.map(createPendingCorrection),
 		);
 		mocks.shiftFindMany.mockResolvedValue([]);
 		mocks.absenceFindMany.mockResolvedValue([]);
@@ -231,7 +238,7 @@ describe("getWorkdayTimelineData", () => {
 		]);
 	});
 
-	it("links a work period's pending edit warning to the correction My Requests lists on it (#2234)", async () => {
+	it("links a work period's pending edit warning to the pending correction Approvals finds on it (#2234, #2238)", async () => {
 		mocks.workPeriodFindMany.mockResolvedValue([
 			createWorkPeriod({ id: "period-overlap" }),
 			createWorkPeriod({
@@ -241,8 +248,8 @@ describe("getWorkdayTimelineData", () => {
 				pendingChanges: '{"reason":"corrected clock out"}',
 			}),
 		]);
-		// My Requests names a correction by its work period, never by an approval request.
-		mocks.workPeriodsWithListedCorrection.add("period-overlap");
+		// A correction is found by its work period, never by an approval request.
+		mocks.workPeriodsWithPendingCorrection.add("period-overlap");
 
 		const result = await getWorkdayTimelineData({
 			employeeId: "employee-1",
@@ -272,8 +279,8 @@ describe("getWorkdayTimelineData", () => {
 				pendingChanges: '{"reason":"corrected clock out"}',
 			}),
 		]);
-		mocks.workPeriodsWithListedCorrection.add("period-pending");
-		mocks.findTimeCorrectionsListedInMyRequests.mockRejectedValue(error);
+		mocks.workPeriodsWithPendingCorrection.add("period-pending");
+		mocks.findOwnPendingTimeCorrections.mockRejectedValue(error);
 
 		const result = await getWorkdayTimelineData({
 			employeeId: "employee-1",
@@ -457,6 +464,22 @@ function createRequest(
 		availableActions: ["view" as const],
 		sourceHref: "/absences",
 		...overrides,
+	};
+}
+
+/** A pending time correction on a work period, as Approvals' targeted read returns it. */
+function createPendingCorrection(workPeriodId: string): TimeCorrectionOwnRequest {
+	return {
+		sourceType: "time_correction",
+		// The request's own identity, unlike the work period it is about.
+		id: `request-on-${workPeriodId}`,
+		status: "pending",
+		submittedAt: "2026-05-02T08:00:00.000Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["view", "cancel"],
+		href: "/time-tracking",
+		facts: { workPeriodId },
 	};
 }
 

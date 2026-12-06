@@ -116,19 +116,19 @@ vi.mock("./actions/shared", async (importOriginal) => {
 		},
 	};
 });
-// The pending correction read, made to fail on demand.
-vi.mock("@/lib/self-service-requests/get-self-service-requests", async (importOriginal) => {
+// Approvals' targeted pending correction read, made to fail on demand.
+vi.mock("@/lib/approvals/server/own-time-corrections", async (importOriginal) => {
 	const original =
-		await importOriginal<typeof import("@/lib/self-service-requests/get-self-service-requests")>();
+		await importOriginal<typeof import("@/lib/approvals/server/own-time-corrections")>();
 	return {
 		...original,
-		findTimeCorrectionsListedInMyRequests: (
-			...args: Parameters<typeof original.findTimeCorrectionsListedInMyRequests>
+		findOwnPendingTimeCorrections: (
+			...args: Parameters<typeof original.findOwnPendingTimeCorrections>
 		) => {
 			if (harness.failCorrectionRead) {
 				return Promise.reject(new Error("pending corrections unavailable"));
 			}
-			return original.findTimeCorrectionsListedInMyRequests(...args);
+			return original.findOwnPendingTimeCorrections(...args);
 		},
 	};
 });

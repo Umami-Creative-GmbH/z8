@@ -2,14 +2,12 @@ import { and, asc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { absenceEntry, shift, workPeriod } from "@/db/schema";
+import { findOwnPendingTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import { instantToDB } from "@/lib/datetime/drizzle-adapter";
 import { dateFromInstant, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { shiftCalendarDate, shiftDateBounds } from "@/lib/scheduling/shift-date";
-import {
-	findTimeCorrectionsListedInMyRequests,
-	getSelfServiceRequests,
-} from "@/lib/self-service-requests/get-self-service-requests";
+import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { isValidTimeZone, parseTimeZone } from "@/lib/timezone/validation";
@@ -248,9 +246,9 @@ async function loadAbsences({
 }
 
 /**
- * The shown work periods with a pending time correction that My Requests lists, by the read the
- * period submission blockers use. A failure is isolated and logged: the day still renders, with
- * the warnings its work periods carry themselves and no links.
+ * The shown work periods with a pending time correction, by Approvals' targeted read (#2238): the
+ * rule My Requests lists corrections by, without its limit. A failure is isolated and logged: the
+ * day still renders, with the warnings its work periods carry themselves and no links.
  */
 async function loadWorkPeriodsWithListedCorrection(input: {
 	employeeId: string;
@@ -258,7 +256,8 @@ async function loadWorkPeriodsWithListedCorrection(input: {
 	workPeriodIds: string[];
 }): Promise<ReadonlySet<string>> {
 	try {
-		return await findTimeCorrectionsListedInMyRequests(db, input);
+		const pending = await findOwnPendingTimeCorrections(db, input);
+		return new Set(pending.map((correction) => correction.facts.workPeriodId));
 	} catch (error) {
 		logger.warn(
 			{ error, organizationId: input.organizationId },
