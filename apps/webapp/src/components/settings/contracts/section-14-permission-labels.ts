@@ -34,12 +34,12 @@ export function section14PermissionLabel(permission: Section14Permission, t: Tra
 		case "abs_5_s_1":
 			return t(
 				"settings.contracts.reviews.youth.section14Permission.abs_5_s_1",
-				"Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority (Abs. 5 S. 1)",
+				"Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 1)",
 			);
 		case "abs_5_s_2":
 			return t(
 				"settings.contracts.reviews.youth.section14Permission.abs_5_s_2",
-				"Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority (Abs. 5 S. 2)",
+				"Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 2)",
 			);
 		case "abs_6":
 			return t(

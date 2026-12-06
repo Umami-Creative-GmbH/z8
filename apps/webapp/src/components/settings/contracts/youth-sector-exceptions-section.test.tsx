@@ -202,8 +202,8 @@ describe("YouthSectorExceptionsSection (#1993)", () => {
 			"Agriculture: from 05:00 or until 21:00, from 16 (Abs. 2 Nr. 3)",
 			"Bakeries and pastry shops: from 05:00, from 16 (Abs. 2 Nr. 4)",
 			"Bakeries: from 04:00, from 17 (Abs. 3)",
-			"Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority (Abs. 5 S. 1)",
-			"Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority (Abs. 5 S. 2)",
+			"Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 1)",
+			"Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 2)",
 			"Workplace with extraordinary heat, in the warm season: from 05:00, from 15 (Abs. 6)",
 		]);
 		fireEvent.click(screen.getByRole("option", { name: /\(Abs\. 2 Nr\. 1\)$/ }));

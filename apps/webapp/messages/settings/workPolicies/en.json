@@ -785,8 +785,8 @@
             "abs_2_nr_3": "Agriculture: from 05:00 or until 21:00, from 16 (Abs. 2 Nr. 3)",
             "abs_2_nr_4": "Bakeries and pastry shops: from 05:00, from 16 (Abs. 2 Nr. 4)",
             "abs_3": "Bakeries: from 04:00, from 17 (Abs. 3)",
-            "abs_5_s_1": "Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority (Abs. 5 S. 1)",
-            "abs_5_s_2": "Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority (Abs. 5 S. 2)",
+            "abs_5_s_1": "Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 1)",
+            "abs_5_s_2": "Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority, where it spares the minor unnecessary waiting (Abs. 5 S. 2)",
             "abs_6": "Workplace with extraordinary heat, in the warm season: from 05:00, from 15 (Abs. 6)"
           },
           "section14PermissionLabel": "Which permission of § 14 JArbSchG applies?",

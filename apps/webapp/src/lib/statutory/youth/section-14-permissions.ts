@@ -13,13 +13,13 @@ export const section14Permissions = [
 	"abs_2_nr_2",
 	/** Agriculture from 05:00 or until 21:00, from 16. */
 	"abs_2_nr_3",
-	/** Bakeries from 05:00, from 16. */
+	/** Bakeries and pastry shops from 05:00, from 16. */
 	"abs_2_nr_4",
 	/** Bakeries from 04:00, from 17. */
 	"abs_3",
-	/** Until 21:00 where the usual working time ends after 20:00 for transport reasons, after notice, from 15. */
+	/** Until 21:00 where the usual working time ends after 20:00 for transport reasons, after notice, sparing unnecessary waiting, from 15. */
 	"abs_5_s_1",
-	/** Multi-shift operations from 05:30 or until 23:30, after notice, from 16. */
+	/** Multi-shift operations from 05:30 or until 23:30, after notice, sparing unnecessary waiting, from 16. */
 	"abs_5_s_2",
 	/** From 05:00 in the warm season in workplaces with extraordinary heat, from 15. */
 	"abs_6",
