@@ -94,7 +94,14 @@ describe("earlier expense claims source of My Requests", () => {
 	/** An approver's decision as the legacy decision recorded it: a rejection's reason, an approval's note. */
 	async function decision(
 		claimId: string,
-		input: { action: "approved" | "rejected"; reason?: string; comment?: string; at: string },
+		input: {
+			action: "approved" | "rejected";
+			reason?: string;
+			comment?: string;
+			at: string;
+			/** The log's own organization; the claim's by default. */
+			organizationId?: string;
+		},
 	) {
 		await fixture.pool.query(
 			`insert into travel_expense_decision_log
@@ -102,7 +109,7 @@ describe("earlier expense claims source of My Requests", () => {
 			 values ($1, $2, $3, $3, $4, $5, $6, $7)`,
 			[
 				claimId,
-				organizationId,
+				input.organizationId ?? organizationId,
 				approver.employeeId,
 				input.action,
 				input.reason ?? null,
@@ -237,6 +244,26 @@ describe("earlier expense claims source of My Requests", () => {
 			[rejected]: "Missing the hotel receipt",
 			[approved]: "Fine",
 		});
+	});
+
+	it("never reads a decision recorded under another organization as the claim's reason", async () => {
+		const rejected = await claim(worker, { status: "rejected", decidedAt: "2026-04-06T11:00:00" });
+		await decision(rejected, {
+			action: "rejected",
+			reason: "Missing the hotel receipt",
+			at: "2026-04-06T11:00:00",
+		});
+		// A later log on the same claim, but filed under another tenant.
+		await decision(rejected, {
+			action: "rejected",
+			reason: "Another tenant's words",
+			at: "2026-04-07T11:00:00",
+			organizationId: await fixture.createOrganization(),
+		});
+
+		expect(await listed(worker)).toEqual([
+			expect.objectContaining({ id: rejected, decisionReason: "Missing the hotel receipt" }),
+		]);
 	});
 
 	it("never lists another employee's claims, or the employee's claims in another organization", async () => {

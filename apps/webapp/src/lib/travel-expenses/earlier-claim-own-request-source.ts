@@ -43,6 +43,7 @@ export async function listEarlierExpenseClaimOwnRequests(
 		with: {
 			decisionLogs: {
 				columns: { reason: true, comment: true },
+				where: eq(travelExpenseDecisionLog.organizationId, input.organizationId),
 				orderBy: [desc(travelExpenseDecisionLog.createdAt)],
 				limit: 1,
 			},
