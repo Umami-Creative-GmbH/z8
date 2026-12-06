@@ -471,7 +471,7 @@
         "notPublished": "Ta zmiana nie została jeszcze opublikowana. Opublikuj ją przed udokumentowaniem zgody pracownika.",
         "reason": "Dobrowolna zgoda pracownika (§ 12 ust. 3 TzBfG)",
         "reasonRequired": "Opisz, w jaki sposób pracownik wyraził zgodę na krótkie wyprzedzenie.",
-        "scope": "Wezwania z krótkim wyprzedzeniem, wezwania poza przedziałem czasu pracy na wezwanie, wezwania poniżej minimum, tygodnie poza zakresem wezwań oraz warunki pracy na wezwanie bez zarejestrowanego przedziału czasu w Z8, w ciągu ostatnich i kolejnych czterech tygodni. Rejestracja czasu pracy nigdy nie jest blokowana.",
+        "scope": "Wezwania z krótkim wyprzedzeniem, wezwania poza przedziałem czasu pracy na wezwanie, wezwania poniżej minimum, tygodnie poza zakresem wezwań oraz warunki pracy na wezwanie bez zarejestrowanego przedziału czasu w Z8, w ciągu ostatnich czterech i kolejnych ośmiu tygodni. Rejestracja czasu pracy nigdy nie jest blokowana.",
         "stale": "Zmiana została zmodyfikowana po udokumentowaniu zgody. Udokumentuj ją ponownie, jeśli nadal obowiązuje.",
         "termsFrom": "Warunki od {from}",
         "termsPeriod": "Warunki: {period}",

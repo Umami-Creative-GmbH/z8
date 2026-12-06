@@ -471,7 +471,7 @@
         "notPublished": "D Schicht isch no nöd veröffetlicht. Veröffentlich si, bevor d Zuestimmig vom Mitarbeiter dokumentiert wird.",
         "reason": "Freiwilligi Zuestimmig vom Mitarbeiter (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschriib, wie de Mitarbeiter de Churzfrischtigkeit zuegstimmt het.",
-        "scope": "Kurzfristige Abrufe, Abrufe ausserhalb des Abruf-Zeitrahmens, Abrufe unter dem Minimum, Wochen ausserhalb des Abrufbandes und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten und nächsten vier Wochen. Die Zeiterfassung wird nie blockiert.",
+        "scope": "Kurzfristige Abrufe, Abrufe ausserhalb des Abruf-Zeitrahmens, Abrufe unter dem Minimum, Wochen ausserhalb des Abrufbandes und Abrufbedingungen ohne in Z8 erfassten Zeitrahmen in den letzten vier und den nächsten acht Wochen. Die Zeiterfassung wird nie blockiert.",
         "stale": "D Schicht het sich gänderet, nochdem d Vereibarig dokumentiert worde isch. Dokumentier si nomal, wenn si immer no gilt.",
         "termsFrom": "Bedingungen ab {from}",
         "termsPeriod": "Bedingungen {period}",

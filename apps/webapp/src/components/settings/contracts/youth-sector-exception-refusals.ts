@@ -12,6 +12,10 @@ export const youthSectorExceptionRefusals = {
 		"settings.contracts.reviews.youth.refusal.changed",
 		"The shift changed since this list was loaded. Review it again before recording the exception.",
 	],
+	jarbschg_section_14_permission: [
+		"settings.contracts.reviews.youth.refusal.section14Permission",
+		"Night work needs the permission of § 14 JArbSchG it rests on; other work takes none. Reload the list and try again.",
+	],
 	statutory_reason_required: [
 		"settings.contracts.reviews.youth.refusal.reasonRequired",
 		"Explain which sector exception applies.",

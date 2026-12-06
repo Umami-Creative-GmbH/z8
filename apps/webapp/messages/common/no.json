@@ -471,7 +471,7 @@
         "notPublished": "Vakten er ikke publisert ennå. Publiser den før du dokumenterer den ansattes samtykke.",
         "reason": "Ansattes frivillige samtykke (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beskriv hvordan den ansatte samtykket til det korte varselet.",
-        "scope": "Tilkallinger på kort varsel, tilkallinger utenfor tidsrammen for tilkalling, tilkallinger under minimum, uker utenfor avropsbåndet og tilkallingsvilkår uten tidsramme registrert i Z8, de siste og neste fire ukene. Stempling blir aldri blokkert.",
+        "scope": "Tilkallinger på kort varsel, tilkallinger utenfor tidsrammen for tilkalling, tilkallinger under minimum, uker utenfor avropsbåndet og tilkallingsvilkår uten tidsramme registrert i Z8, de siste fire og de neste åtte ukene. Stempling blir aldri blokkert.",
         "stale": "Vakten ble endret etter at avtalen ble dokumentert. Dokumenter den på nytt hvis den fortsatt gjelder.",
         "termsFrom": "Vilkår fra {from}",
         "termsPeriod": "Vilkår {period}",

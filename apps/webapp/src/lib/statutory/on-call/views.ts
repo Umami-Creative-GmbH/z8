@@ -27,6 +27,7 @@ import {
 	redactStatutoryFindings,
 	type StatutoryAudience,
 } from "../redaction";
+import { statutoryReviewWindow } from "../review-window";
 import {
 	isOnCallAgreementFindingKind,
 	shiftIdOfSubject,
@@ -46,9 +47,11 @@ import {
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-/** Days before and after today the review and status surfaces judge. */
+/** Days before today the review list judges; ahead it judges the planning horizon. */
 export const ON_CALL_REVIEW_LOOKBACK_DAYS = 28;
-export const ON_CALL_REVIEW_LOOKAHEAD_DAYS = 28;
+/** Days before and after today the employee's status card judges. */
+export const ON_CALL_STATUS_LOOKBACK_DAYS = 28;
+export const ON_CALL_STATUS_LOOKAHEAD_DAYS = 28;
 /** Sick leave and holidays listed on the status card: the last ~3 months up to today. */
 export const ON_CALL_EVENT_LOOKBACK_DAYS = 92;
 
@@ -149,11 +152,24 @@ async function callsBySubject(
 	);
 }
 
+/**
+ * The review list's days: from {@link ON_CALL_REVIEW_LOOKBACK_DAYS} back (finished weeks under
+ * the band need them) to the end of the planning horizon, as every review list (#2195).
+ */
 function reviewWindow(now: Instant, timezone: string) {
 	const today = plainDateAt(now, timezone);
 	return {
 		start: today.subtract({ days: ON_CALL_REVIEW_LOOKBACK_DAYS }).toString(),
-		endExclusive: today.add({ days: ON_CALL_REVIEW_LOOKAHEAD_DAYS + 1 }).toString(),
+		endExclusive: statutoryReviewWindow(today).endExclusive,
+	};
+}
+
+/** The status card's days: the last and next four weeks, as the card says. */
+function statusWindow(now: Instant, timezone: string) {
+	const today = plainDateAt(now, timezone);
+	return {
+		start: today.subtract({ days: ON_CALL_STATUS_LOOKBACK_DAYS }).toString(),
+		endExclusive: today.add({ days: ON_CALL_STATUS_LOOKAHEAD_DAYS + 1 }).toString(),
 	};
 }
 
@@ -238,7 +254,7 @@ export interface OnCallEmployeeStatus {
 	readonly timezone: string;
 }
 
-/** The employee's on-call findings in the review window, with their acknowledgement states. */
+/** The employee's on-call findings in the status window, with their acknowledgement states. */
 async function loadOnCallStatusFindings(
 	db: Reader,
 	input: {
@@ -257,7 +273,7 @@ async function loadOnCallStatusFindings(
 		await evaluateOnCallFindings(db, {
 			organizationId: input.organizationId,
 			timezone: input.timezone,
-			window: reviewWindow(input.now, input.timezone),
+			window: statusWindow(input.now, input.timezone),
 			employeeIds: [input.employeeId],
 			publishedShiftsOnly: input.selfView && input.audience === "restricted",
 			preferences,

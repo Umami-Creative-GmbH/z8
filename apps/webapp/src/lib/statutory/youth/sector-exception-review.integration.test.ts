@@ -13,7 +13,8 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
-import { listStatutoryAcknowledgements } from "../acknowledgements";
+import { loadStatutoryAcknowledgementHistory } from "../acknowledgement-history";
+import { listStatutoryAcknowledgements, recordStatutoryAcknowledgement } from "../acknowledgements";
 import {
 	acknowledgeYouthSectorException,
 	listOpenYouthSectorExceptions,
@@ -84,7 +85,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 					periodStart: night.periodStart,
 				},
 				expectedFingerprint: night.inputFingerprint,
-				evidence: { reason: "Hospitality" },
+				evidence: { reason: "Hospitality", section14Permission: "abs_2_nr_1" },
 			}),
 		).rejects.toMatchObject({ _tag: "NotFoundError", entityType: "employee" });
 
@@ -93,5 +94,142 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 		]);
 		expect(await listStatutoryAcknowledgements(db, { organizationId: org.id })).toEqual([]);
 		expect(await listStatutoryAcknowledgements(db, { organizationId: other.id })).toEqual([]);
+	});
+
+	describe("the § 14 permission of a night-work exception (#2221)", () => {
+		const exceptions = () =>
+			listOpenYouthSectorExceptions(db, {
+				organizationId: org.id,
+				timezone: org.timezone,
+				now: now(),
+				includeAcknowledged: true,
+			});
+
+		const document = (
+			finding: Awaited<ReturnType<typeof exceptions>>[number],
+			evidence: Parameters<typeof acknowledgeYouthSectorException>[1]["evidence"],
+		) =>
+			acknowledgeYouthSectorException(db, {
+				organizationId: org.id,
+				actorUserId: owner.userId,
+				now: now(),
+				target: {
+					employeeId: finding.employeeId,
+					findingKind: finding.findingKind,
+					subjectKey: finding.subjectKey,
+					periodStart: finding.periodStart,
+				},
+				expectedFingerprint: finding.inputFingerprint,
+				evidence,
+			});
+
+		it("records the permission the admin names, and the finding is documented", async () => {
+			await lateShiftOf(org, owner);
+			const [night] = await exceptions();
+
+			const record = await document(night, {
+				reason: "Our restaurant kitchen",
+				section14Permission: "abs_2_nr_1",
+			});
+
+			expect(record.metadata).toEqual({ section14Permission: "abs_2_nr_1" });
+			expect(await exceptions()).toEqual([
+				expect.objectContaining({ subjectKey: night.subjectKey, acknowledgementStatus: "current" }),
+			]);
+		});
+
+		it("refuses night work without a permission, recording nothing", async () => {
+			await lateShiftOf(org, owner);
+			const [night] = await exceptions();
+
+			await expect(document(night, { reason: "Our restaurant kitchen" })).rejects.toMatchObject({
+				_tag: "ValidationError",
+				refusal: "jarbschg_section_14_permission",
+				field: "section14Permission",
+			});
+			expect(await listStatutoryAcknowledgements(db, { organizationId: org.id })).toEqual([]);
+		});
+
+		it("refuses a permission for work that is no night work, recording nothing", async () => {
+			const minor = await fx.employee(org, "minor-saturday", { birthday: "2011-01-01" });
+			await seed.shift(org, minor, {
+				subareaId: await seed.subarea(org, owner),
+				creatorUserId: owner.userId,
+				date: "2027-03-13",
+				startTime: "09:00",
+				endTime: "13:00",
+			});
+			const [saturday] = await exceptions();
+			expect(saturday).toMatchObject({ findingKind: "jarbschg_saturday_work" });
+
+			await expect(
+				document(saturday, { reason: "Retail", section14Permission: "abs_2_nr_1" }),
+			).rejects.toMatchObject({ refusal: "jarbschg_section_14_permission" });
+			expect(await listStatutoryAcknowledgements(db, { organizationId: org.id })).toEqual([]);
+
+			await document(saturday, { reason: "Retail: § 16 Abs. 2 JArbSchG" });
+			expect(await exceptions()).toEqual([
+				expect.objectContaining({
+					findingKind: "jarbschg_saturday_work",
+					acknowledgementStatus: "current",
+				}),
+			]);
+		});
+
+		it("keeps a night-work acknowledgement recorded before the permission was asked current", async () => {
+			await lateShiftOf(org, owner);
+			const [night] = await exceptions();
+			await recordStatutoryAcknowledgement(db, {
+				employeeId: night.employeeId,
+				kind: "jarbschg_sector_exception",
+				findingKind: night.findingKind,
+				subjectKey: night.subjectKey,
+				organizationId: org.id,
+				actorUserId: owner.userId,
+				inputFingerprint: night.inputFingerprint,
+				reason: "Hospitality: § 14 Abs. 2 Nr. 1 JArbSchG",
+			});
+
+			expect(await exceptions()).toEqual([
+				expect.objectContaining({ subjectKey: night.subjectKey, acknowledgementStatus: "current" }),
+			]);
+		});
+
+		it("names in the acknowledgement history the permission each acknowledgement recorded", async () => {
+			await lateShiftOf(org, owner);
+			const [night] = await exceptions();
+			await recordStatutoryAcknowledgement(db, {
+				employeeId: night.employeeId,
+				kind: "jarbschg_sector_exception",
+				findingKind: night.findingKind,
+				subjectKey: night.subjectKey,
+				organizationId: org.id,
+				actorUserId: owner.userId,
+				inputFingerprint: night.inputFingerprint,
+				reason: "Recorded before the permission was asked",
+				// Before the command's row, which storage dates with the database clock.
+				acknowledgedAt: new Date("2026-01-05T08:00:00Z"),
+			});
+			await document(night, { reason: "Bakery", section14Permission: "abs_2_nr_4" });
+
+			const history = await loadStatutoryAcknowledgementHistory(db, {
+				organizationId: org.id,
+				subject: {
+					employeeId: night.employeeId,
+					kind: "jarbschg_sector_exception",
+					findingKind: night.findingKind,
+					subjectKey: night.subjectKey,
+				},
+				currentInputFingerprint: night.inputFingerprint,
+				currentStatus: "current",
+			});
+			expect(history).toEqual([
+				expect.objectContaining({ reason: "Bakery", section14Permission: "abs_2_nr_4" }),
+				expect.objectContaining({
+					reason: "Recorded before the permission was asked",
+					section14Permission: null,
+				}),
+			]);
+		});
 	});
 });

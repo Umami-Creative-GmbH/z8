@@ -2,7 +2,7 @@
 import { IconPencil } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
 import { useLocale } from "next-intl";
-import type { ComponentProps } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Timeline, TimelineItem } from "@/components/ui/timeline";
@@ -72,6 +72,77 @@ export function ExceptionReceiptButton({
 						"Record waived receipt",
 					)}
 		</Button>
+	);
+}
+
+/** A lost or waived decision, the item's or an owed accessory's (#2194), offering its receipt when allowed. */
+function ExceptionEntry({
+	entry,
+	time,
+	recorded,
+	pending,
+	onReceiveException,
+}: {
+	entry: Extract<HistoryEntry, { kind: "exception" }>;
+	time: ReactNode;
+	recorded: ReactNode;
+	pending: boolean;
+	onReceiveException?: (exceptionId: string) => void;
+}) {
+	const { t } = useTranslate();
+	const locale = useLocale();
+	const { exception, accessory } = entry;
+	const quantity = t("settings.equipment.handover.quantity", "Quantity");
+	const count = exception.quantity.toLocaleString(locale);
+	// The decision's kind is decided once; the labels differ only between lost and waived.
+	const label =
+		exception.kind === "lost"
+			? {
+					accessoryTitle: (name: string) =>
+						t("settings.equipment.accessories.lostTitle", "{name} lost", { name }),
+					itemTitle: t("settings.equipment.exception.lost", "Lost"),
+					received: t("settings.equipment.exception.recoveredQuantity", "Recovered quantity"),
+				}
+			: {
+					accessoryTitle: (name: string) =>
+						t("settings.equipment.accessories.waivedTitle", "{name} return waived", { name }),
+					itemTitle: t("settings.equipment.exception.waived", "Return waived"),
+					received: t(
+						"settings.equipment.exception.waivedReceivedQuantity",
+						"Physically received after waiver",
+					),
+				};
+	return (
+		<TimelineItem
+			title={
+				accessory ? (
+					`${label.accessoryTitle(accessory.name)} · ${quantity}: ${count}`
+				) : (
+					<span className="inline-flex flex-wrap items-center gap-2">
+						{label.itemTitle}{" "}
+						· {quantity}: {count}
+						{entry.amended ? <AmendedBadge /> : null}
+					</span>
+				)
+			}
+			time={time}
+			dateTime={entry.date}
+		>
+			<p className="whitespace-pre-wrap text-foreground">{exception.reason}</p>
+			<p className="tabular-nums">
+				{label.received}: {exception.receivedQuantity.toLocaleString(locale)}
+			</p>
+			<p>{recorded}</p>
+			{exception.canReceive && onReceiveException ? (
+				<ExceptionReceiptButton
+					exception={exception}
+					size="sm"
+					className="mt-2"
+					disabled={pending}
+					onClick={() => onReceiveException(exception.id)}
+				/>
+			) : null}
+		</TimelineItem>
 	);
 }
 
@@ -150,46 +221,17 @@ export function EquipmentHistory({
 									)}
 						</TimelineItem>
 					);
-				if (entry.kind === "accessory_exception") {
-					const { exception } = entry;
-					const title =
-						exception.kind === "lost"
-							? t("settings.equipment.accessories.lostTitle", "{name} lost", {
-									name: exception.name,
-								})
-							: t("settings.equipment.accessories.waivedTitle", "{name} return waived", {
-									name: exception.name,
-								});
+				if (entry.kind === "exception")
 					return (
-						<TimelineItem
+						<ExceptionEntry
 							key={entry.key}
-							title={`${title} · ${t("settings.equipment.handover.quantity", "Quantity")}: ${exception.quantity.toLocaleString(locale)}`}
+							entry={entry}
 							time={dates.date(entry.date)}
-							dateTime={entry.date}
-						>
-							<p className="whitespace-pre-wrap text-foreground">{exception.reason}</p>
-							<p className="tabular-nums">
-								{exception.kind === "lost"
-									? t("settings.equipment.exception.recoveredQuantity", "Recovered quantity")
-									: t(
-											"settings.equipment.exception.waivedReceivedQuantity",
-											"Physically received after waiver",
-										)}
-								: {exception.receivedQuantity.toLocaleString(locale)}
-							</p>
-							<p>{recorded(exception.actorName, exception.recordedAt)}</p>
-							{exception.canReceive && onReceiveException ? (
-								<ExceptionReceiptButton
-									exception={exception}
-									size="sm"
-									className="mt-2"
-									disabled={pending}
-									onClick={() => onReceiveException(exception.id)}
-								/>
-							) : null}
-						</TimelineItem>
+							recorded={recorded(entry.exception.actorName, entry.exception.recordedAt)}
+							pending={pending}
+							onReceiveException={onReceiveException}
+						/>
 					);
-				}
 				if (entry.kind === "accessory_receipt") {
 					const { receipt, exception } = entry;
 					return (
@@ -227,55 +269,6 @@ export function EquipmentHistory({
 								<p className="whitespace-pre-wrap text-foreground">{receipt.notes}</p>
 							) : null}
 							<p>{recorded(receipt.actorName, receipt.recordedAt)}</p>
-						</TimelineItem>
-					);
-				}
-				if (entry.kind === "exception") {
-					const { exception } = entry;
-					return (
-						<TimelineItem
-							key={entry.key}
-							title={
-								<span className="inline-flex flex-wrap items-center gap-2">
-									{exception.kind === "lost"
-										? t("settings.equipment.exception.lost", "Lost")
-										: t(
-												"settings.equipment.exception.waived",
-												"Return waived",
-											)}{" "}
-									· {t("settings.equipment.handover.quantity", "Quantity")}:{" "}
-									{exception.quantity.toLocaleString(locale)}
-									{entry.amended ? <AmendedBadge /> : null}
-								</span>
-							}
-							time={dates.date(entry.date)}
-							dateTime={entry.date}
-						>
-							<p className="whitespace-pre-wrap text-foreground">
-								{exception.reason}
-							</p>
-							<p className="tabular-nums">
-								{exception.kind === "lost"
-									? t(
-											"settings.equipment.exception.recoveredQuantity",
-											"Recovered quantity",
-										)
-									: t(
-											"settings.equipment.exception.waivedReceivedQuantity",
-											"Physically received after waiver",
-										)}
-								: {exception.receivedQuantity.toLocaleString(locale)}
-							</p>
-							<p>{recorded(exception.actorName, exception.recordedAt)}</p>
-							{exception.canReceive && onReceiveException ? (
-								<ExceptionReceiptButton
-									exception={exception}
-									size="sm"
-									className="mt-2"
-									disabled={pending}
-									onClick={() => onReceiveException(exception.id)}
-								/>
-							) : null}
 						</TimelineItem>
 					);
 				}

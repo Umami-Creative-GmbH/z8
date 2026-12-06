@@ -179,6 +179,29 @@ describe("deriveWorkforceComplianceSection", () => {
 		});
 	});
 
+	it("counts a finding that cannot be acknowledged as open, never as pending or stale (#2196)", () => {
+		const unacknowledgeable = (
+			acknowledgementStatus: StatutoryReviewInboxItem["acknowledgementStatus"],
+		) => ({
+			...item("maternity_protection", "critical", acknowledgementStatus),
+			acknowledgeable: false,
+		});
+		const result = deriveWorkforceComplianceSection({
+			...quietPolicy,
+			statutory: [
+				domain("maternity_protection", [unacknowledgeable("none"), unacknowledgeable("stale")]),
+			],
+		});
+
+		expect(result.card.status).toBe("critical");
+		expect(result.card.facts.filter((fact) => fact.key.includes(".statutory"))).toEqual([
+			{
+				key: "compliance.commandCenter.facts.workforce.statutoryFindings",
+				params: { critical: 2, warning: 0 },
+			},
+		]);
+	});
+
 	it("links every domain with open findings, those awaiting an acknowledgement included", () => {
 		const result = deriveWorkforceComplianceSection({
 			...quietPolicy,

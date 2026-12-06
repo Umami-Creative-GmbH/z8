@@ -18,6 +18,7 @@ import {
 	type EquipmentCorrectionAccessory,
 	type EquipmentCorrectionValues,
 } from "./contracts";
+import { organizationDay } from "./organization-day";
 import {
 	accessorySettlement,
 	accessorySettlementColumns,
@@ -137,9 +138,7 @@ export async function prepareAccessoryRecovery(
 		const decision = byId.get(exceptionId);
 		const line = decision && lines.get(decision.accessoryId);
 		if (!decision || !line) return { ok: false, reason: "not_found" };
-		const decidedOn = instantFromDate(decision.recordedAt)
-			.toZonedDateTimeISO(timezone)
-			.toPlainDate();
+		const decidedOn = organizationDay(decision.recordedAt, timezone);
 		if (Temporal.PlainDate.compare(actualDate, decidedOn) < 0)
 			return { ok: false, reason: "conflicting_history" };
 		const outcome = applyReceipt(
@@ -318,7 +317,7 @@ export function withAccessorySnapshots(
 }
 
 /** Who entered an accessory receipt a correction removes, and when (#2171 review). */
-export async function removedReceiptEvidence(
+async function removedReceiptEvidence(
 	tx: Pick<EquipmentTransaction, "select">,
 	row: { actorId: string | null; recordedAt: Date },
 ) {
@@ -376,6 +375,8 @@ export async function prepareAccessoryAmendment(
 				condition: EquipmentCondition;
 			};
 			lines: readonly { accessoryId: string; exceptionId?: string; quantity: number }[];
+			/** Notes for the hand-back rows this amendment inserts; none when left out. */
+			notes?: string;
 		};
 	},
 ): Promise<PreparedAccessoryAmendment> {
@@ -447,8 +448,7 @@ export async function prepareAccessoryAmendment(
 			before[key] = { name: nameOf(accessoryId), quantity: current, ...decision };
 			after[key] = { name: nameOf(accessoryId), quantity, ...decision };
 			// The row goes; who recorded it and when stays in the correction (#2171 review).
-			if (row && quantity === 0)
-				Object.assign(before[key], await removedReceiptEvidence(tx, row));
+			if (row && quantity === 0) Object.assign(before[key], await removedReceiptEvidence(tx, row));
 			if (row) Object.assign(row, { quantity, changed: true });
 			else added.push({ accessoryId, quantity });
 		}
@@ -467,9 +467,7 @@ export async function prepareAccessoryAmendment(
 		for (const row of receipts)
 			if (row.handoverId === receipt.handover.id && row.exceptionId) {
 				const decision = decisions.find((d) => d.id === row.exceptionId);
-				const decidedOn =
-					decision &&
-					instantFromDate(decision.recordedAt).toZonedDateTimeISO(amendment.timezone).toPlainDate();
+				const decidedOn = decision && organizationDay(decision.recordedAt, amendment.timezone);
 				if (decidedOn && Temporal.PlainDate.compare(parsePlainDate(receivedOn), decidedOn) < 0)
 					return { ok: false, reason: "conflicting_history" };
 			}
@@ -538,7 +536,7 @@ export async function prepareAccessoryAmendment(
 						quantity: r.quantity,
 						actualDate: receivedOn,
 						condition: receipt.handover.condition,
-						notes: null,
+						notes: receipt.notes ?? null,
 						actorId,
 						recordedAt: dateFromInstant(recordedAt),
 					})),

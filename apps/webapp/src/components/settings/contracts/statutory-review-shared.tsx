@@ -15,6 +15,7 @@ import type {
 	StatutoryAcknowledgementReviewStatus,
 } from "@/lib/statutory/acknowledgement-history";
 import { cn } from "@/lib/utils";
+import { section14PermissionLabel } from "./section-14-permission-labels";
 import {
 	type StatutoryAcknowledgementHistorySubject,
 	statutoryAcknowledgementHistoryQueryKey,
@@ -69,8 +70,8 @@ function historyStateLabel(state: StatutoryAcknowledgementHistoryState, t: Trans
 }
 
 /**
- * The audited acknowledgements of one finding (who, when, reason, legal note, current or
- * invalidated), loaded when opened. Renders nothing for a finding nobody acknowledged yet.
+ * The audited acknowledgements of one finding (who, when, reason, a youth night-work exception's
+ * § 14 permission, legal note, current or invalidated), loaded when opened. Renders nothing for a finding nobody acknowledged yet.
  */
 export function StatutoryAcknowledgementHistory({
 	organizationId,
@@ -187,6 +188,15 @@ export function StatutoryAcknowledgementHistory({
 											reason: entry.reason,
 										})}
 									</p>
+									{entry.section14Permission ? (
+										<p className="break-words">
+											{t(
+												"settings.contracts.reviews.history.section14Permission",
+												"§ 14 JArbSchG permission: {permission}",
+												{ permission: section14PermissionLabel(entry.section14Permission, t) },
+											)}
+										</p>
+									) : null}
 									{entry.legalNote ? (
 										<p className="break-words text-muted-foreground">
 											{t("settings.contracts.reviews.history.legalNote", "Legal note: {note}", {

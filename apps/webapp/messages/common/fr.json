@@ -471,7 +471,7 @@
         "notPublished": "Le créneau n'est pas encore publié. Publiez-le avant de documenter l'accord du salarié.",
         "reason": "Accord volontaire du salarié (§ 12 al. 3 TzBfG)",
         "reasonRequired": "Décrivez comment le salarié a accepté le délai de prévenance court.",
-        "scope": "Interventions de dernière minute, interventions hors plage horaire d'astreinte, interventions inférieures au minimum, semaines hors plage d'appel et conditions d'astreinte sans plage horaire enregistrée dans Z8, au cours des quatre dernières et quatre prochaines semaines. Le pointage n'est jamais bloqué.",
+        "scope": "Interventions de dernière minute, interventions hors plage horaire d'astreinte, interventions inférieures au minimum, semaines hors plage d'appel et conditions d'astreinte sans plage horaire enregistrée dans Z8, au cours des quatre dernières et des huit prochaines semaines. Le pointage n'est jamais bloqué.",
         "stale": "Le créneau a été modifié après la documentation de l'accord. Documentez-le à nouveau s'il est toujours valable.",
         "termsFrom": "Conditions à compter du {from}",
         "termsPeriod": "Conditions {period}",

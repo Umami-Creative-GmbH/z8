@@ -471,7 +471,7 @@
         "notPublished": "Die Schicht ist noch nicht veröffentlicht. Veröffentlichen Sie sie, bevor Sie das Einverständnis des Mitarbeiters dokumentieren.",
         "reason": "Freiwilliges Einverständnis des Mitarbeiters (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Beschreiben Sie, wie der Mitarbeiter der kurzfristigen Ankündigung zugestimmt hat.",
-        "scope": "Kurzfristige Abrufe, Abrufe außerhalb des Zeitrahmens für Abrufarbeit, Abrufe unterhalb des Minimums, Wochen außerhalb der Abrufbandbreite und Abrufarbeitsbedingungen ohne in Z8 erfassten Zeitrahmen in den vergangenen und nächsten vier Wochen. Zeiterfassung wird niemals blockiert.",
+        "scope": "Kurzfristige Abrufe, Abrufe außerhalb des Zeitrahmens für Abrufarbeit, Abrufe unterhalb des Minimums, Wochen außerhalb der Abrufbandbreite und Abrufarbeitsbedingungen ohne in Z8 erfassten Zeitrahmen in den vergangenen vier und den nächsten acht Wochen. Zeiterfassung wird niemals blockiert.",
         "stale": "Die Schicht wurde nach der Dokumentation der Vereinbarung geändert. Dokumentieren Sie sie erneut, falls sie weiterhin gilt.",
         "termsFrom": "Bedingungen ab {from}",
         "termsPeriod": "Bedingungen {period}",
