@@ -497,9 +497,9 @@ it("settles a hand-back corrected down, then up, as a fresh replay of the line's
 			waivedQuantity: line.waived_quantity,
 			exceptionReceivedQuantity: line.exception_received_quantity,
 		}).toEqual(accessorySettlementColumns(replay.settlement));
-		expect(
-			Object.fromEntries(decisions.map((d) => [d.id, d.received_quantity])),
-		).toEqual(Object.fromEntries(replay.recoveredByException));
+		expect(Object.fromEntries(decisions.map((d) => [d.id, d.received_quantity]))).toEqual(
+			Object.fromEntries(replay.recoveredByException),
+		);
 	};
 	// Replayed: the recovery (1) and the hand-back (1) received, one lost, one recovered.
 	expect(controllerLine(first)).toEqual({
@@ -591,6 +591,106 @@ it("keeps accessories handed back with a transfer receipt on its date when corre
 	expect((await assignment(first.id)).accessoryReceipts).toMatchObject([
 		{ handoverId: receipt.id, actualDate: "2026-11-10", condition: "worn" },
 	]);
+});
+
+it("gives a hand-back a transfer correction adds the corrected receipt's notes, and none through correct_receipt (#2249)", async () => {
+	const { source, controller, charger } = await issuedConsole();
+	const moved = await ok(
+		transfer(source, { accessories: [{ accessoryId: controller, quantity: 1 }] }),
+	);
+	let first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	await ok(
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				notes: "Charger was in the side pocket",
+				accessories: [{ accessoryId: charger, quantity: 1 }],
+			},
+			issue: { actualDate: "2026-11-10", condition: "good" },
+			reason: "The charger came back too",
+		}),
+	);
+	first = await assignment(source.id);
+	expect(first.accessoryReceipts.find((r) => r.name === "Charger")).toMatchObject({
+		quantity: 1,
+		notes: "Charger was in the side pocket",
+		actorId: "t2173a-owner",
+	});
+
+	// correct_receipt adds a hand-back without notes, whatever the receipt says.
+	await ok(
+		attempt({
+			kind: "correct_receipt",
+			assignmentId: first.id,
+			handoverId: first.receipt?.id,
+			expectedRevision: first.revision,
+			quantity: 1,
+			actualDate: "2026-11-10",
+			condition: "good",
+			notes: "Second controller found in the bag",
+			accessories: [{ accessoryId: controller, quantity: 2 }],
+			reason: "Both controllers came back",
+		}),
+	);
+	const amended = await assignment(source.id);
+	expect(amended.accessoryReceipts.find((r) => r.name === "Controller")).toMatchObject({
+		quantity: 2,
+		notes: null,
+	});
+});
+
+it("refuses a transfer correction leg by leg: each leg's item before its accessories, the mismatch last (#2249)", async () => {
+	const { source, controller } = await issuedConsole();
+	const moved = await ok(
+		transfer(source, { accessories: [{ accessoryId: controller, quantity: 1 }] }),
+	);
+	const first = await assignment(source.id);
+	const second = await assignment(moved.id);
+	const [passedOn] = second.accessories;
+	const unknown = crypto.randomUUID();
+	const correct = (
+		revisions: { source?: number; destination?: number },
+		receipt: unknown[],
+		issue: unknown[],
+	) =>
+		attempt({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: revisions.source ?? first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: revisions.destination ?? second.revision,
+			quantity: 1,
+			receipt: { actualDate: "2026-11-10", condition: "good", accessories: receipt },
+			issue: { actualDate: "2026-11-10", condition: "good", accessories: issue },
+			reason: "Refusal order",
+		});
+	const staleDestination = { destination: second.revision + 5 };
+	const staleSource = { source: first.revision + 5 };
+
+	// Issue leg: its item refusal beats its accessory refusal.
+	expect(await correct(staleDestination, [], [{ accessoryId: unknown, quantity: 1 }])).toEqual(
+		refused("stale_revision"),
+	);
+	// The receipt leg's accessory refusal beats the issue leg's item refusal.
+	expect(await correct(staleDestination, [{ accessoryId: unknown, quantity: 1 }], [])).toEqual(
+		refused("not_found"),
+	);
+	// An item refusal on either leg beats the cross-leg mismatch.
+	const mismatch = [{ accessoryId: passedOn.id, quantity: 2 }];
+	expect(await correct({}, [], mismatch)).toEqual(refused("accessory_mismatch"));
+	expect(await correct(staleSource, [], mismatch)).toEqual(refused("stale_revision"));
+	expect(await correct(staleDestination, [], mismatch)).toEqual(refused("stale_revision"));
+	// Refused corrections leave no trace on either leg.
+	expect(await assignment(first.id)).toMatchObject({ revision: first.revision });
+	expect(await assignment(second.id)).toMatchObject({ revision: second.revision });
 });
 
 it("refuses lowering the actor's own accessories as the new holder", async () => {

@@ -8,6 +8,7 @@ import {
 } from "@/db/schema";
 import {
 	equipmentAssignment,
+	equipmentAssignmentAccessory,
 	equipmentCorrection,
 	equipmentException,
 	equipmentHandover,
@@ -36,7 +37,7 @@ import type {
 	EquipmentRefusal,
 } from "./contracts";
 import { prepareAccessoryAmendment, withAccessorySnapshots } from "./accessory-handovers";
-import { amendTransferAccessories } from "./accessory-transfers";
+import { handedBackAccessories } from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
 import { settle, settlementColumns } from "./settlement";
@@ -403,7 +404,13 @@ export async function correctEquipment(
 			issued: change.kind === "correct_issue" ? change.accessories : undefined,
 			receipt:
 				change.kind === "correct_receipt" && amendedHandover
-					? { handover: amendedHandover, lines: change.accessories ?? [] }
+					? {
+							handover: amendedHandover,
+							lines: change.accessories ?? [],
+							// A transfer's receipt leg (paired with its issue) hands back with the
+							// receipt's notes (#2249); a plain correct_receipt adds rows without notes.
+							notes: paired ? change.notes || null : undefined,
+						}
 					: undefined,
 		},
 	);
@@ -802,22 +809,12 @@ export async function correctEquipmentTransfer(
 			change.issue.accessories !== undefined)
 	)
 		return refused("invalid_input");
-	const [destinationHolder] = await tx
-		.select({ userId: employee.userId })
-		.from(employee)
-		.where(
-			and(
-				eq(employee.organizationId, actor.organizationId),
-				eq(
-					employee.id,
-					destination.employeeId ?? "00000000-0000-0000-0000-000000000000",
-				),
-			),
-		);
 	const current = effectiveHandover(issue);
-	const { accessories: receiptAccessories = [], ...receiptEvidence } =
+	// Each leg amends its own accessory lines, written once with its correction (#2249);
+	// the receipt leg's `paired` issue carries no accessories.
+	const { accessories: receiptAccessories, ...receiptEvidence } =
 		change.receipt;
-	const { accessories: issueAccessories = [], ...issueEvidence } = change.issue;
+	const { accessories: issueAccessories, ...issueEvidence } = change.issue;
 	const common = {
 		requestId: change.requestId,
 		reason: change.reason,
@@ -829,6 +826,7 @@ export async function correctEquipmentTransfer(
 		{
 			...common,
 			...receiptEvidence,
+			accessories: receiptAccessories,
 			kind: "correct_receipt",
 			assignmentId: change.assignmentId,
 			handoverId: receipt.id,
@@ -846,6 +844,7 @@ export async function correctEquipmentTransfer(
 		{
 			...common,
 			...issueEvidence,
+			accessories: issueAccessories,
 			kind: "correct_issue",
 			assignmentId: destination.id,
 			expectedRevision: change.expectedDestinationRevision,
@@ -859,27 +858,41 @@ export async function correctEquipmentTransfer(
 		timezone,
 	);
 	if (!second.ok) throw new CorrectionRefusal(second);
-	// Accessories handed back and passed on, with before and after on both legs (#2173).
-	const accessories = await amendTransferAccessories(tx, actor.organizationId, {
-		receiptId: receipt.id,
-		source: { ...source, correctionRevision: change.expectedRevision },
-		destination: {
-			...destination,
-			correctionRevision: change.expectedDestinationRevision,
-			// Lowering one's own accessories is a closure, as for correct_issue.
-			own: destinationHolder?.userId === actor.userId,
-		},
-		receipt: receiptAccessories,
-		issue: issueAccessories,
-		evidence: {
-			actualDate: change.receipt.actualDate,
-			condition: change.receipt.condition,
-			notes: change.receipt.notes || null,
-			actorId: actor.userId,
-			recordedAt: now,
-		},
-	});
-	if (!accessories.ok) throw new CorrectionRefusal(accessories);
+	// The new holder never holds more of an accessory than came back with the receipt
+	// (#2173), checked on both legs as written. Refusing rolls both legs back.
+	if (receiptAccessories?.length || issueAccessories?.length) {
+		const backByName = new Map<string, number>();
+		for (const line of await handedBackAccessories(
+			tx,
+			actor.organizationId,
+			receipt.id,
+		)) {
+			const name = line.name.toLowerCase();
+			backByName.set(name, (backByName.get(name) ?? 0) + line.quantity);
+		}
+		const passedOn = await tx
+			.select({
+				name: equipmentAssignmentAccessory.name,
+				quantity: equipmentAssignmentAccessory.quantity,
+			})
+			.from(equipmentAssignmentAccessory)
+			.where(
+				and(
+					eq(
+						equipmentAssignmentAccessory.organizationId,
+						actor.organizationId,
+					),
+					eq(equipmentAssignmentAccessory.assignmentId, destination.id),
+				),
+			);
+		if (
+			passedOn.some(
+				(line) =>
+					line.quantity > (backByName.get(line.name.toLowerCase()) ?? 0),
+			)
+		)
+			throw new CorrectionRefusal({ ok: false, reason: "accessory_mismatch" });
+	}
 	return first;
 }
 
