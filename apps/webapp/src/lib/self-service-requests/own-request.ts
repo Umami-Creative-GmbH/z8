@@ -34,6 +34,16 @@ export interface OwnRequest<Kind extends SelfServiceRequestSourceType, Facts> {
 }
 
 /**
+ * A time correction (#2237): the work period it is about. Several requests may
+ * be about one work period; each is listed by its own request or workflow.
+ */
+export interface TimeCorrectionFacts {
+	workPeriodId: string;
+}
+
+export type TimeCorrectionOwnRequest = OwnRequest<"time_correction", TimeCorrectionFacts>;
+
+/**
  * A personal details change request (#2072, #2109): the part it changes and the
  * day it takes effect, or for a child the action, which has no day (ADR 0015).
  * Never the asked values, and never which child.
