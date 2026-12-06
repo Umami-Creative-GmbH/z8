@@ -221,6 +221,11 @@ export interface ShortTermEmployeeInputs {
 export interface ShortTermInputs {
 	readonly employees: readonly ShortTermEmployeeInputs[];
 	readonly thresholds: StatutoryThresholdTable;
+	/**
+	 * With `allowanceScopeDates`: the loaded employees whose terms are short-term on one of those
+	 * days, as `scopeDates` would keep them.
+	 */
+	readonly allowanceScoped?: ReadonlySet<string>;
 }
 
 /** Real length of a shift in `timezone`, so a shift across a DST change is priced correctly. */
@@ -551,6 +556,8 @@ export async function loadShortTermInputs(
 		/** Shifts that have not ended by this instant are planned work; open clock-ins run to it. */
 		readonly now: Instant;
 		readonly scopeDates?: readonly string[];
+		/** Load everyone, but tell who is short-term on one of these days (`allowanceScoped`). */
+		readonly allowanceScopeDates?: readonly string[];
 		readonly proposedShifts: readonly StatutoryProposedShift[];
 		readonly replacesShiftId: string | null;
 	},
@@ -606,15 +613,25 @@ export async function loadShortTermInputs(
 			timezoneOverride: input.timezone,
 		});
 
-	if (input.scopeDates && input.scopeDates.length > 0) {
-		const scoped = await contractsOn(candidates, input.scopeDates);
-		candidates = candidates.filter((employeeId) =>
-			[...(scoped.get(employeeId)?.values() ?? [])].some(
-				(contract) => contract.employmentProfile === "short_term",
+	const shortTermOnAnyOf = async (dates: readonly string[]) => {
+		const scoped = await contractsOn(candidates, dates);
+		return new Set(
+			candidates.filter((employeeId) =>
+				[...(scoped.get(employeeId)?.values() ?? [])].some(
+					(contract) => contract.employmentProfile === "short_term",
+				),
 			),
 		);
+	};
+	if (input.scopeDates && input.scopeDates.length > 0) {
+		const scoped = await shortTermOnAnyOf(input.scopeDates);
+		candidates = candidates.filter((employeeId) => scoped.has(employeeId));
 		if (candidates.length === 0) return { employees: [], thresholds };
 	}
+	const allowanceScoped =
+		input.allowanceScopeDates && input.allowanceScopeDates.length > 0
+			? await shortTermOnAnyOf(input.allowanceScopeDates)
+			: undefined;
 
 	// The current link of each employment period's agreement chain says whether it is fixed-term.
 	// Only periods with short-term terms matter: a fixed-term regular period before them does not.
@@ -1270,5 +1287,5 @@ export async function loadShortTermInputs(
 			absenceDays: [...(absenceDaysByEmployee.get(employeeId) ?? [])].sort(),
 		});
 	}
-	return { employees, thresholds };
+	return { employees, thresholds, ...(allowanceScoped ? { allowanceScoped } : {}) };
 }

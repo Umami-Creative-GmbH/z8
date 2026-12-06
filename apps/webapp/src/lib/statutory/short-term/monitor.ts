@@ -135,6 +135,7 @@ async function evaluateYearWithAcknowledgements(
 		readonly employeeIds: readonly string[];
 		readonly years: readonly number[];
 		readonly now: Instant;
+		readonly allowanceScopeDates?: readonly string[];
 	},
 ) {
 	const evaluations = await evaluateShortTermEmployment(db, input);
@@ -342,6 +343,11 @@ export async function evaluateShortTermReviewYears(
 		readonly timezone: string;
 		readonly today: PlainDate;
 		readonly now: Instant;
+		/**
+		 * The days the allowance findings are judged for, as Scheduling judges a window: only
+		 * employees short-term on one of them, governed by them. Prompts are judged regardless.
+		 */
+		readonly allowanceScopeDates?: readonly string[];
 	},
 ): Promise<StatutoryFinding[]> {
 	const year = input.today.year;
@@ -377,6 +383,7 @@ export async function evaluateShortTermReviewYears(
 		employeeIds: [...new Set(rows.map((row) => row.employeeId))],
 		years,
 		now: input.now,
+		allowanceScopeDates: input.allowanceScopeDates,
 	});
 	return findings;
 }

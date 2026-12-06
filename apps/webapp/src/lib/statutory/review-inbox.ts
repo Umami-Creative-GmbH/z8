@@ -51,7 +51,11 @@ import {
 	type StatutoryReviewNotice,
 } from "./review-list";
 import { statutoryReviewLists } from "./review-lists";
-import { isOpenStatutoryReviewItem, summarizeStatutoryReviewDomain } from "./review-summary";
+import {
+	isCountedStatutoryReview,
+	isOpenStatutoryReviewItem,
+	summarizeStatutoryReviewDomain,
+} from "./review-summary";
 import { statutoryReviewWindow } from "./review-window";
 import { evaluateStatutoryFindings, toStatutoryComplianceFinding } from "./scheduling/evaluate";
 import { memoizedReader } from "./scheduling/read-memo";
@@ -341,14 +345,15 @@ export async function loadStatutoryReviewInbox(
 	if (read === "counts") return { ...base, items: [], notices: [] };
 
 	const notices = selected.flatMap((domain) => judgements.get(domain)?.notices ?? []);
-	const shown = subjects.filter(
-		({ subject }) =>
+	// Open findings, and what is shown but never counted (on-call terms without a frame, #2133).
+	const shown = subjects.filter((entry) => {
+		const counted = countedOf(entry);
+		return (
 			read.includeResolved ||
-			isOpenStatutoryReviewItem({
-				severity: subject.evaluation.finding.severity,
-				acknowledgementStatus: subject.acknowledgementStatus,
-			}),
-	);
+			isOpenStatutoryReviewItem(counted) ||
+			!isCountedStatutoryReview(counted)
+		);
+	});
 	const nameOf = await namesOf(reader, {
 		organizationId: input.organizationId,
 		employeeIds: [

@@ -31,7 +31,12 @@ import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
 import { statutoryReviewDomains } from "./review-domains";
-import { loadStatutoryReviewInbox } from "./review-inbox";
+import {
+	loadStatutoryMonitorFindings,
+	loadStatutoryReviewInbox,
+	type StatutoryReviewInboxItem,
+} from "./review-inbox";
+import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
 import { statutoryReviewLists } from "./review-lists";
 import {
 	acknowledgeWorkingStudentFinding,
@@ -235,6 +240,54 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			},
 		]);
 		expect(counts.notices).toEqual([]);
+	});
+
+	it("judges short-term allowances as Scheduling judges the horizon, from the one evaluation", async () => {
+		const org = await domains.onCall.organization("allowance");
+		const owner = await fx.employee(org, "allowance-owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+		const st = shortTermFixture(admin, async () => owner);
+		/** Short-term since January: 63 prior days and one worked day of the 70 allowed. */
+		const nearTheLimit = async (key: string) => {
+			const who = await fx.employee(org, key, { contractType: "hourly" });
+			await st.terms(who, { from: "2026-01-01" });
+			await st.priorShortTerm(who, "prior_short_term_work_days", 2026, 63);
+			await st.work(org, who, "2026-03-02");
+			return who;
+		};
+		const shortTerm = await nearTheLimit("allowance-short-term");
+		// Regular terms from July: no horizon day is short-term, so no allowance is judged.
+		const moved = await nearTheLimit("allowance-moved");
+		await st.terms(moved, { from: "2026-07-01", profile: "regular" });
+		// Agricultural from 20 November, after the last worked day: the horizon's 90 days govern.
+		const farm = await nearTheLimit("allowance-farm");
+		await admin.query(
+			`INSERT INTO agricultural_declaration (organization_id, employee_id, period_id, effective_from,
+				establishment_number, eligible)
+			 SELECT organization_id, employee_id, id, '2026-11-20', '12345678', true
+			 FROM employee_employment_period WHERE organization_id = $1 AND employee_id = $2`,
+			[org.id, farm.employeeId],
+		);
+
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: { domains: ["short_term"] },
+		});
+		const page = await loadStatutoryMonitorFindings(db, {
+			organizationId: org.id,
+			timezone,
+			now,
+		});
+
+		const allowances = (items: readonly StatutoryReviewInboxItem[]) =>
+			items
+				.filter((item) => item.reviewDomain === "short_term" && item.listed === "monitor")
+				.map((item) => [item.employeeId, item.kind, item.severity, item.subjectKey]);
+		expect(allowances(inbox.items)).toEqual([
+			[shortTerm.employeeId, "short_term_work_days", expect.any(String), "2026"],
+		]);
+		expect(allowances(inbox.items)).toEqual(allowances(page));
 	});
 
 	it("reads the chosen domains only", async () => {
@@ -899,28 +952,30 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
 		expect(reviews.map((item) => item.finding.subjectKey)).toEqual([`terms:${terms}`]);
 
-		for (const countsOnly of [false, true]) {
+		const nothingOpen = {
+			domain: "on_call",
+			status: "loaded",
+			critical: 0,
+			warning: 0,
+			pendingAcknowledgements: 0,
+			staleAcknowledgements: 0,
+		};
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: "counts",
+		});
+		expect(counts.domains).toContainEqual(nothingOpen);
+		// Shown on the page as Reviews & Conflicts shows it, resolved findings hidden or not.
+		for (const includeResolved of [false, true]) {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now,
-				read: countsOnly ? "counts" : {},
+				read: { includeResolved },
 			});
-			expect(inbox.items).toEqual([]);
-			expect(inbox.domains).toContainEqual({
-				domain: "on_call",
-				status: "loaded",
-				critical: 0,
-				warning: 0,
-				pendingAcknowledgements: 0,
-				staleAcknowledgements: 0,
-			});
+			expect(inbox.items).toEqual([notice]);
+			expect(inbox.domains).toContainEqual(nothingOpen);
 		}
-		const all = await loadStatutoryReviewInbox(db, {
-			organizationId: org.id,
-			now,
-			read: { includeResolved: true },
-		});
-		expect(all.items).toEqual([notice]);
 	});
 
 	it("never shows one organization's findings or acknowledgements in another's inbox", async () => {
