@@ -84,15 +84,9 @@ vi.mock("@/lib/auth-helpers", async (importOriginal) => ({
 vi.mock("@/lib/billing/guard", async () =>
 	(await import("@/test/integration-harness")).billingGuard(),
 );
-vi.mock("@/lib/notifications/triggers", async (importOriginal) => {
-	const original = await importOriginal<Record<string, unknown>>();
-	return Object.fromEntries(
-		Object.entries(original).map(([name, value]) => [
-			name,
-			typeof value === "function" ? async () => undefined : value,
-		]),
-	);
-});
+vi.mock("@/lib/notifications/triggers", async (importOriginal) =>
+	(await import("@/test/integration-harness")).notificationTriggers(importOriginal),
+);
 vi.mock("@/lib/time-tracking/change-policy/verdict", async (original) =>
 	(
 		await import("@/lib/time-tracking/change-policy/testing/verdict.test.fixture")
