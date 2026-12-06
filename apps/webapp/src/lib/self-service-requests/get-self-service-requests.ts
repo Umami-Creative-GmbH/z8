@@ -1264,13 +1264,13 @@ function countItems(items: SelfServiceRequestItem[], now: Date): SelfServiceRequ
 
 	return {
 		pending: items.filter((item) => item.status === "pending").length,
-		requiredFixes: items.filter(needsFix).length,
+		requiredFixes: items.filter(legacyNeedsFix).length,
 		// A rejection that needs a fix is counted, and shown, as a required fix only.
 		recentDecisions: items.filter((item) => {
 			if (
 				(item.status !== "approved" && item.status !== "rejected") ||
 				item.resolvedAt === null ||
-				needsFix(item)
+				legacyNeedsFix(item)
 			) {
 				return false;
 			}
@@ -1322,7 +1322,7 @@ function compareItems(a: SelfServiceRequestItem, b: SelfServiceRequestItem): num
 
 /** Work the employee must fix first, then requests in review, then every final decision. */
 function statusRank(item: SelfServiceRequestItem): number {
-	if (needsFix(item)) {
+	if (legacyNeedsFix(item)) {
 		return 0;
 	}
 
@@ -1331,6 +1331,10 @@ function statusRank(item: SelfServiceRequestItem): number {
 	}
 
 	return 2;
+}
+
+function legacyNeedsFix(item: SelfServiceRequestItem): boolean {
+	return needsFix({ status: item.status, actions: item.availableActions });
 }
 
 function relevantDate(item: SelfServiceRequestItem): Date {
