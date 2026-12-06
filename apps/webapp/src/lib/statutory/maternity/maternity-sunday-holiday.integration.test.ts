@@ -643,14 +643,15 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				await published(employee, 1, 2, 3, 4, 5);
 				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
 				const sunday = await shift(employee, "09:00", "12:00");
-				expect((await review()).items).toMatchObject([
+				const lost = await review();
+				expect(lost.items).toMatchObject([
 					{
 						subjectKey: `shift:${sunday}`,
 						acknowledgeable: false,
 						acknowledgementStatus: "none",
 					},
 				]);
-				expect((await review()).summary).toMatchObject({ pendingAcknowledgements: 0 });
+				expect(lost.summary).toMatchObject({ pendingAcknowledgements: 0 });
 				await remove(saturday);
 				const restored = await review();
 				expect(restored.items).toMatchObject([
