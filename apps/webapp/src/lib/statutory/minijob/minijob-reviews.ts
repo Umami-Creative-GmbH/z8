@@ -7,20 +7,24 @@
 import { and, eq, inArray } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import {
+	type Instant,
+	type PlainDate,
+	parsePlainDate,
+	plainDateAt,
+} from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import type { StatutoryAcknowledgementReviewStatus } from "../acknowledgement-history";
 import type { StatutoryFinding, StatutorySeverity } from "../finding";
 import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "../preferences";
 import { statutoryReviewWindow } from "../review-window";
-import { evaluateMinijobEarnings } from "./evaluate-minijob";
+import { evaluateMinijobEarnings, type MinijobEvaluation } from "./evaluate-minijob";
 import {
 	addMonths,
 	firstDayOf,
 	MINIJOB_MONTHLY_FINDING,
 	type MinijobExceedanceStatus,
-	type MinijobFindingKind,
 } from "./minijob-months";
 import { loadMinijobCandidates } from "./minijob-terms";
 
@@ -67,12 +71,14 @@ function personName(row: {
 	return full || row.userName || row.email || row.employeeId;
 }
 
-/** The months the review list covers around `now`, `[from, until)` as `YYYY-MM`. */
-export function minijobReviewMonths(
-	now: Instant,
-	timezone: string,
-): { readonly from: string; readonly until: string } {
-	const today = plainDateAt(now, timezone);
+/**
+ * The months the review list covers around `today`, `[from, until)` as `YYYY-MM`: the last 12
+ * months through every month the planning horizon touches.
+ */
+export function minijobReviewMonths(today: PlainDate): {
+	readonly from: string;
+	readonly until: string;
+} {
 	const lastDay = parsePlainDate(statutoryReviewWindow(today).endExclusive).subtract({ days: 1 });
 	return {
 		from: addMonths(today.toString().slice(0, 7), -11),
@@ -81,28 +87,30 @@ export function minijobReviewMonths(
 }
 
 /**
- * Every Minijob finding of the review list's months (`minijobReviewMonths`): exceedances with their
- * acknowledgement state, usage tiers and the rolling 12-month cap. The statutory review inbox reads
- * both its Minijob review items and its other Minijob findings from this one evaluation.
+ * Every Minijob finding of the review list's months (`minijobReviewMonths`), with each employee's
+ * judged months: exceedances with their acknowledgement state, usage tiers and the rolling 12-month
+ * cap. The statutory review inbox reads both its Minijob review subjects and its other Minijob
+ * findings from this one evaluation.
  */
-export async function evaluateMinijobReviewFindings(
+export async function evaluateMinijobReviewMonths(
 	db: Reader,
 	input: {
 		readonly organizationId: string;
 		readonly timezone: string;
+		readonly today: PlainDate;
 		readonly now: Instant;
 		readonly preferences: StatutoryPreferences;
 	},
-): Promise<StatutoryFinding<MinijobFindingKind>[]> {
-	const months = minijobReviewMonths(input.now, input.timezone);
+): Promise<MinijobEvaluation> {
+	const months = minijobReviewMonths(input.today);
 	// Findings only exist for months on Minijob terms: long-departed Minijobbers are not evaluated.
 	const employeeIds = await loadMinijobCandidates(db, {
 		organizationId: input.organizationId,
 		from: firstDayOf(months.from),
 		until: firstDayOf(months.until),
 	});
-	if (employeeIds.length === 0) return [];
-	const { findings } = await evaluateMinijobEarnings(db, {
+	if (employeeIds.length === 0) return { findings: [], employees: new Map() };
+	return evaluateMinijobEarnings(db, {
 		organizationId: input.organizationId,
 		timezone: input.timezone,
 		employeeIds,
@@ -110,7 +118,6 @@ export async function evaluateMinijobReviewFindings(
 		preferences: input.preferences,
 		now: input.now,
 	});
-	return findings;
 }
 
 /** Whether a Minijob finding is an exceedance month the review list carries. */
@@ -200,9 +207,10 @@ export async function loadMinijobExceedanceReviews(
 	},
 ): Promise<MinijobExceedanceReview[]> {
 	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const findings = await evaluateMinijobReviewFindings(db, {
+	const { findings } = await evaluateMinijobReviewMonths(db, {
 		organizationId: input.organizationId,
 		timezone,
+		today: plainDateAt(input.now, timezone),
 		now: input.now,
 		preferences: await loadOrganizationStatutoryPreferences(db, input.organizationId),
 	});

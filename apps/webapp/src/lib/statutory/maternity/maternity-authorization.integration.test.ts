@@ -365,7 +365,7 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		expect(await publish()).toMatchObject(PUBLISHED);
 		const now = parseInstant(NOW);
 		const inbox = async () =>
-			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now })).items
+			(await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: {} })).items
 				.filter((item) => item.reviewDomain === "maternity_protection")
 				.map((item) => [item.kind, item.subjectKey]);
 		const monitor = async () =>

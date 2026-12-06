@@ -1872,12 +1872,11 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const { org, who } = await worker(SATURDAY);
 			const morning = await shiftOf(org, who.employeeId, "2026-03-07", "05:00", "07:00");
 			const night = await shiftOf(org, who.employeeId, "2026-03-07", "22:00", "02:00");
-			const list = (withNames?: boolean) =>
+			const list = () =>
 				listOnCallReviewItems(db, {
 					organizationId: org.id,
 					timezone: org.timezone,
 					now: NOW,
-					withNames,
 				});
 
 			const items = (await list()).filter((item) => item.finding.kind === "on_call_outside_frame");
@@ -1910,7 +1909,6 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 					.filter((item) => item.finding.kind !== "on_call_outside_frame")
 					.every((item) => item.call === null),
 			).toBe(true);
-			expect((await list(false)).every((item) => item.call === null)).toBe(true);
 		});
 	});
 

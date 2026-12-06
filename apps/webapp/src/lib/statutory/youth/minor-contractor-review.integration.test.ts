@@ -51,7 +51,7 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 			await loadStatutoryReviewInbox(db, {
 				organizationId: organization.id,
 				now: now(),
-				countsOnly: true,
+				read: "counts",
 			})
 		).domains.find((domain) => domain.domain === "youth_apprentice");
 	const acknowledge = (

@@ -18,7 +18,6 @@ import { loadEffectiveContractsBatch } from "@/lib/contracts/resolve-contract";
 import type { EffectiveContractOnDay } from "@/lib/contracts/types";
 import {
 	dateFromInstant,
-	type Instant,
 	instantFromDate,
 	type PlainDate,
 	parsePlainDate,
@@ -32,12 +31,10 @@ import {
 } from "@/lib/engagement/engagement-stints";
 import { employeePayrollWindow } from "@/lib/payroll-allocation/protected-minutes";
 import { completedWorkPeriodCondition } from "@/lib/reports/completed-work";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	allocateTrackedDailyWorkMinutes,
 	IntervalReconciliationError,
 } from "@/lib/work-balance/tracked-work";
-import { attachAcknowledgementStates } from "../acknowledgements";
 import type { ArbzgAveragingDeviation } from "../arbzg-deviation";
 import { checkComplianceWeekStart } from "../compliance-week-request";
 import {
@@ -46,8 +43,6 @@ import {
 	type FreeTextEvidence,
 } from "../documenting/define-documentation";
 import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
-import { employeeDisplayNames } from "../employee-display-names";
-import { loadCurrentRosterIds } from "../employee-scope";
 import { employeeWorkRows } from "../employee-time";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
@@ -76,9 +71,6 @@ export const ARBZG_AVERAGE_WINDOW_KEY = "de_arbzg_average_window_weeks";
 export const ARBZG_NIGHT_WORKER_WINDOW_KEY = "de_arbzg_night_worker_window_weeks";
 export const ARBZG_WORKING_TIME_FINDING_KIND = "arbzg_working_time_average";
 export type ArbzgWorkingTimeFindingKind = typeof ARBZG_WORKING_TIME_FINDING_KIND;
-
-/** Weeks before the current one Reviews & Conflicts judges. */
-const REVIEW_PAST_WEEKS = 7;
 
 /** The judged window of an exceeded week, as an org admin reviews it. */
 export type ArbzgWorkingTimeAverage = Omit<
@@ -535,95 +527,6 @@ function findingOf(
 		acknowledgementKind: "arbzg_working_time_average_review",
 		average,
 	};
-}
-
-export interface ArbzgWorkingTimeReviewItem {
-	readonly employeeName: string;
-	readonly finding: ArbzgWorkingTimeFinding;
-}
-
-/** An employee with reviewed weeks left unjudged as `unresolvable_records`. */
-export interface ArbzgWorkingTimeUnjudgedEmployee {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	/** ISO weeks in date order, e.g. `2026-W48`. */
-	readonly weeks: readonly string[];
-}
-
-export interface ArbzgWorkingTimeReviews {
-	readonly items: readonly ArbzgWorkingTimeReviewItem[];
-	/** Not findings: what could not be judged until the recorded work is corrected. */
-	readonly unjudged: readonly ArbzgWorkingTimeUnjudgedEmployee[];
-}
-
-interface ArbzgWorkingTimeReviewRequest {
-	readonly organizationId: string;
-	readonly now: Instant;
-	/** False: leave names empty (counts only). */
-	readonly withNames?: boolean;
-	/** The organization's current roster, when the caller has read it already. */
-	readonly roster?: readonly string[];
-}
-
-/**
- * ArbZG working-time reviews for Settings → Contracts → Reviews & Conflicts (org admins): the
- * current roster's current compliance week and the seven before it. The findings come with
- * acknowledgement states, the most recent first; beside them the employees and weeks that could not
- * be judged because recorded work cannot be allocated to days, so no exceeded week vanishes silently.
- */
-export async function listArbzgWorkingTimeReviews(
-	db: Reader,
-	input: ArbzgWorkingTimeReviewRequest,
-): Promise<ArbzgWorkingTimeReviews> {
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const monday = mondayOf(plainDateAt(input.now, timezone));
-	const employeeIds =
-		input.roster ?? (await loadCurrentRosterIds(db, input.organizationId, input.now));
-	const evaluations = await evaluateArbzgWorkingTime(db, {
-		organizationId: input.organizationId,
-		employeeIds,
-		weeks: {
-			from: monday.subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
-			toExclusive: monday.add({ weeks: 1 }).toString(),
-		},
-	});
-	const findings = await attachAcknowledgementStates(
-		db,
-		input.organizationId,
-		evaluations.flatMap((evaluation) => evaluation.findings),
-	);
-	const unjudged = evaluations.flatMap(({ employeeId, results }) => {
-		const weeks = results
-			.filter((result) => result.status === "unresolvable_records")
-			.map((result) => result.subjectKey);
-		return weeks.length > 0 ? [{ employeeId, weeks }] : [];
-	});
-	const names =
-		input.withNames === false
-			? new Map<string, string>()
-			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set([...findings, ...unjudged].map(({ employeeId }) => employeeId)),
-				]);
-	return {
-		items: findings
-			.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-			.sort(
-				(a, b) =>
-					b.finding.subjectKey.localeCompare(a.finding.subjectKey) ||
-					a.employeeName.localeCompare(b.employeeName),
-			),
-		unjudged: unjudged
-			.map((entry) => ({ ...entry, employeeName: names.get(entry.employeeId) ?? "" }))
-			.sort((a, b) => a.employeeName.localeCompare(b.employeeName)),
-	};
-}
-
-/** The findings alone: the review inbox lists no unjudged weeks. */
-export async function listArbzgWorkingTimeReviewItems(
-	db: Reader,
-	input: ArbzgWorkingTimeReviewRequest,
-): Promise<readonly ArbzgWorkingTimeReviewItem[]> {
-	return (await listArbzgWorkingTimeReviews(db, input)).items;
 }
 
 export type ArbzgWorkingTimeAcknowledgementRefusal = Extract<

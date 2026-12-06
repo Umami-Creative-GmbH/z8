@@ -562,12 +562,16 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			const work = `work:${(await seed.work(org, employee, "2027-02-21", "09:00", 180)).id}`;
 			const inbox = async () =>
 				(
-					await loadStatutoryReviewInbox(db, { organizationId: org.id, now: parseInstant(NOW) })
+					await loadStatutoryReviewInbox(db, {
+						organizationId: org.id,
+						now: parseInstant(NOW),
+						read: {},
+					})
 				).items.filter((item) => item.kind === "muschg_sunday_holiday_work");
 			expect(await inbox()).toMatchObject([
 				{
 					subjectKey: work,
-					source: "review",
+					listed: "review",
 					acknowledgeable: true,
 					acknowledgementKind: "maternity_sunday_holiday_exception",
 					legalReference: "§ 6 Abs. 1 MuSchG",
@@ -631,6 +635,7 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 				const inbox = await loadStatutoryReviewInbox(db, {
 					organizationId: org.id,
 					now: parseInstant(NOW),
+					read: {},
 				});
 				return {
 					items: inbox.items.filter((item) => item.kind === "muschg_sunday_holiday_work"),

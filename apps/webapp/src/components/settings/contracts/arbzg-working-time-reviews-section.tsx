@@ -31,11 +31,11 @@ import {
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
 import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
+import type { ArbzgWorkingTimeAcknowledgementRefusal } from "@/lib/statutory/arbzg-working-time/monitor";
 import type {
-	ArbzgWorkingTimeAcknowledgementRefusal,
 	ArbzgWorkingTimeReviewItem,
 	ArbzgWorkingTimeUnjudgedEmployee,
-} from "@/lib/statutory/arbzg-working-time/monitor";
+} from "@/lib/statutory/arbzg-working-time/reviews";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";

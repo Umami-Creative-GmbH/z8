@@ -290,7 +290,11 @@ describe("ArbZG § 11 replacement rest days (PostgreSQL)", () => {
 			acknowledgement: { status: "current" },
 		});
 
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: {},
+		});
 		expect(inbox.items.filter((item) => item.kind === "arbzg_sunday_replacement_missing")).toEqual(
 			[],
 		);

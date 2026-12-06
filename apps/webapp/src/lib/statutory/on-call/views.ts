@@ -11,6 +11,7 @@ import { resolveEffectiveContractOnDay } from "@/lib/contracts/resolve-contract"
 import {
 	comparePlainDates,
 	type Instant,
+	type PlainDate,
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
@@ -156,12 +157,43 @@ async function callsBySubject(
  * The review list's days: from {@link ON_CALL_REVIEW_LOOKBACK_DAYS} back (finished weeks under
  * the band need them) to the end of the planning horizon, as every review list (#2195).
  */
-function reviewWindow(now: Instant, timezone: string) {
-	const today = plainDateAt(now, timezone);
+function reviewWindow(today: PlainDate) {
 	return {
 		start: today.subtract({ days: ON_CALL_REVIEW_LOOKBACK_DAYS }).toString(),
 		endExclusive: statutoryReviewWindow(today).endExclusive,
 	};
+}
+
+/**
+ * The organization's on-call findings in the review list's days (`reviewWindow`), with their
+ * acknowledgement states: informational under-band weeks still running are left out, the notice of
+ * terms with no on-call frame recorded is kept.
+ */
+export async function judgeOnCallReviewFindings(
+	db: Reader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly today: PlainDate;
+		readonly now: Instant;
+	},
+): Promise<OnCallFinding[]> {
+	const preferences = await loadOrganizationStatutoryPreferences(db, input.organizationId);
+	return attachAcknowledgementStates(
+		db,
+		input.organizationId,
+		(
+			await evaluateOnCallFindings(db, {
+				organizationId: input.organizationId,
+				timezone: input.timezone,
+				window: reviewWindow(input.today),
+				preferences,
+				now: input.now,
+			})
+		).filter(
+			(finding) => finding.severity !== "info" || finding.kind === "on_call_frame_unrecorded",
+		),
+	);
 }
 
 /** The status card's days: the last and next four weeks, as the card says. */
@@ -185,44 +217,21 @@ export async function listOnCallReviewItems(
 		readonly organizationId: string;
 		readonly timezone: string;
 		readonly now: Instant;
-		/** False: leave names, terms dates and call times out (counts only). */
-		readonly withNames?: boolean;
 	},
 ): Promise<OnCallReviewItem[]> {
-	const preferences = await loadOrganizationStatutoryPreferences(db, input.organizationId);
-	const findings = await attachAcknowledgementStates(
+	const findings = await judgeOnCallReviewFindings(db, {
+		...input,
+		today: plainDateAt(input.now, input.timezone),
+	});
+	const names = await employeeDisplayNames(db, input.organizationId, [
+		...new Set(findings.map((finding) => finding.employeeId)),
+	]);
+	const terms = await termsPeriodsBySubject(db, input.organizationId, findings);
+	const calls = await callsBySubject(
 		db,
-		input.organizationId,
-		(
-			await evaluateOnCallFindings(db, {
-				organizationId: input.organizationId,
-				timezone: input.timezone,
-				window: reviewWindow(input.now, input.timezone),
-				preferences,
-				now: input.now,
-			})
-		).filter(
-			(finding) => finding.severity !== "info" || finding.kind === "on_call_frame_unrecorded",
-		),
+		input,
+		findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
 	);
-	const names =
-		input.withNames === false
-			? new Map<string, string>()
-			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set(findings.map((finding) => finding.employeeId)),
-				]);
-	const terms =
-		input.withNames === false
-			? new Map<string, OnCallReviewItem["terms"]>()
-			: await termsPeriodsBySubject(db, input.organizationId, findings);
-	const calls =
-		input.withNames === false
-			? new Map<string, OnCallReviewCall>()
-			: await callsBySubject(
-					db,
-					input,
-					findings.filter((finding) => isOnCallAgreementFindingKind(finding.kind)),
-				);
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,

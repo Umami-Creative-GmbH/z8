@@ -1,0 +1,395 @@
+/**
+ * Registry-driven tests over every review list (spec #2224, real PostgreSQL): what holds for every
+ * review domain is tested through `statutoryReviewLists`, so a newly registered domain is covered by
+ * registering it.
+ *
+ * - The agreement test: every acknowledgeable subject a review list judges is judged alike by its
+ *   review projection's `rejudge` of the subject's target (same finding id, input fingerprint and
+ *   acknowledgeability), so what the inbox offers to acknowledge is what documenting it accepts.
+ * - The horizon: every `planning_horizon` list lists and counts a finding in the subject holding the
+ *   horizon's first day and its last day, and none in the first subject past its window.
+ */
+import { Temporal } from "temporal-polyfill";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { db } from "@/db";
+import { parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import { integrationAdminPool } from "@/test/integration-database";
+import { type FixtureEmployee, statutoryFixture } from "@/test/statutory-fixtures";
+import {
+	STATUTORY_DOMAINS_NOW as now,
+	statutoryDomainsFixture,
+} from "./__tests__/statutory-domains-fixture";
+import { acknowledgeabilityOf } from "./documenting/define-documentation";
+import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./maternity/protection-records";
+import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
+import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
+import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
+import {
+	loadStatutoryReviewInbox,
+	type StatutoryReviewInboxItem,
+	statutoryReviewListContext,
+} from "./review-inbox";
+import { statutoryReviewLists } from "./review-lists";
+import type { StatutoryReviewReadContext } from "./review-projection";
+import { statutoryReviewWindow } from "./review-window";
+import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
+import { youthSeed } from "./youth/testing/youth-seed";
+
+const timezone = "Europe/Berlin";
+const today = plainDateAt(now, timezone);
+const horizon = statutoryReviewWindow(today);
+const FIRST_DAY = horizon.start;
+const LAST_DAY = parsePlainDate(horizon.endExclusive).subtract({ days: 1 }).toString();
+
+/** Every date from `from` to `through` (inclusive) whose ISO weekday is in `weekdays`. */
+function datesOf(from: string, through: string, weekdays: readonly number[]): string[] {
+	const dates: string[] = [];
+	for (let day = parsePlainDate(from); day.toString() <= through; day = day.add({ days: 1 })) {
+		if (weekdays.includes(day.dayOfWeek)) dates.push(day.toString());
+	}
+	return dates;
+}
+
+describe("every review list (PostgreSQL)", () => {
+	vi.setConfig({ testTimeout: 300_000, hookTimeout: 60_000 });
+	const admin = integrationAdminPool();
+	const fx = statutoryFixture(admin, "t2225-lists");
+	const domains = statutoryDomainsFixture(admin, fx);
+	const youth = youthSeed(admin);
+
+	beforeEach(async () => {
+		await fx.cleanup();
+		domains.reset();
+	});
+	afterAll(fx.cleanup);
+
+	it("names the domain it is registered under", () => {
+		for (const domain of statutoryReviewDomains) {
+			expect(statutoryReviewLists[domain].reviewDomain).toBe(domain);
+		}
+		expect(
+			statutoryReviewDomains.filter(
+				(domain) => statutoryReviewLists[domain].coverage === "completed_work_only",
+			),
+		).toEqual(["arbzg_working_time"]);
+	});
+
+	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {
+		const seed = await domains.seed("a");
+		const org = seed.org;
+		// Maternity protection: evening work of a protected employee in a limits period (#2119).
+		const protectedEmployee = await fx.employee(org, "a-protected");
+		await fx.membership(org, protectedEmployee, "member");
+		await recordMaternityLimitsPeriod(db, {
+			organizationId: org.id,
+			employeeId: protectedEmployee.employeeId,
+			actorUserId: seed.owner.userId,
+			startsOn: "2026-11-01",
+			endsOn: "2027-03-31",
+		});
+		await domains.shift(org, {
+			employeeId: protectedEmployee.employeeId,
+			date: "2026-11-25",
+			startTime: "19:00",
+			endTime: "22:00",
+		});
+		// Youth: a minor contractor's engagement (#2022).
+		const contractor = await fx.employee(org, "a-contractor", { birthday: "2011-05-01" });
+		await youth.engagement(org, contractor, { kind: "contractor", from: "2026-09-01", until: null });
+		// ArbZG working-time average: a night worker's ten-hour nights over four weeks, through 2026-W46.
+		const nights = await fx.employee(org, "a-nights", { birthday: "1990-01-01" });
+		await domains.onCall.regularTerms(org, nights);
+		await admin.query(
+			`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+			[nights.employeeId],
+		);
+		for (const date of datesOf("2026-10-19", "2026-11-13", [1, 2, 3, 4, 5])) {
+			await domains.onCall.work(org, nights, { date, startTime: "21:00", endTime: "07:00" });
+		}
+
+		const ctx = statutoryReviewListContext(db, { organizationId: org.id, timezone, now });
+		const rejudgeContext: StatutoryReviewReadContext = {
+			db,
+			organizationId: org.id,
+			timezone: async () => timezone,
+			now,
+		};
+		for (const domain of statutoryReviewDomains) {
+			const { subjects } = await statutoryReviewLists[domain].judge(ctx);
+			const acknowledgeable = subjects.filter(
+				(subject) => subject.acknowledgeability.status === "acknowledgeable",
+			);
+			// Every domain is exercised: the fixture has a finding to document in each.
+			expect(acknowledgeable.length, domain).toBeGreaterThan(0);
+			for (const subject of acknowledgeable) {
+				const { finding } = subject.evaluation;
+				const documenting = subject.documenting;
+				expect(documenting, `${domain} ${finding.kind}`).not.toBeNull();
+				if (!documenting) continue;
+				expect(documenting.projection.reviewDomain).toBe(domain);
+				const rejudged = await documenting.projection.rejudge(rejudgeContext, documenting.target);
+				expect(
+					rejudged && {
+						id: rejudged.finding.id,
+						inputFingerprint: rejudged.finding.inputFingerprint,
+						acknowledgeability: acknowledgeabilityOf(documenting.projection, rejudged),
+					},
+					`${domain} ${finding.kind} ${finding.subjectKey}`,
+				).toEqual({
+					id: finding.id,
+					inputFingerprint: finding.inputFingerprint,
+					acknowledgeability: subject.acknowledgeability,
+				});
+			}
+		}
+	});
+
+	describe("covers the planning horizon", () => {
+		const minijob = minijobFixture(admin, fx);
+		let owner: FixtureEmployee | null = null;
+		const shortTerm = shortTermFixture(admin, async () => {
+			if (!owner) throw new Error("no owner yet");
+			return owner;
+		});
+
+		/** Before today: recorded work; from today on: a published shift. */
+		async function workOrShift(
+			org: OnCallOrganization,
+			who: FixtureEmployee,
+			date: string,
+			startTime: string,
+			endTime: string,
+		) {
+			if (date < today.toString()) {
+				await domains.onCall.work(org, who, { date, startTime, endTime });
+			} else {
+				await domains.shift(org, {
+					employeeId: who.employeeId,
+					date,
+					startTime,
+					endTime,
+					publishedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+					assignmentChangedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+				});
+			}
+		}
+
+		interface HorizonCase {
+			/** The days whose subject holds the horizon's first and last day: listed and counted. */
+			readonly inside: readonly string[];
+			/** Days of the first subjects past the list's window (a widening of the horizon). */
+			readonly outside: readonly string[];
+			/** Sets up the employee; `place` then puts a finding on `day`, matched by the predicate. */
+			setUp(org: OnCallOrganization, owner: FixtureEmployee): Promise<FixtureEmployee>;
+			place(
+				org: OnCallOrganization,
+				who: FixtureEmployee,
+				day: string,
+			): Promise<(item: StatutoryReviewInboxItem) => boolean>;
+		}
+
+		const EIGHT_HOURS_AT_100_EUR = { from: "2026-01-01", hourlyRate: 100 };
+		const monthOf = (day: string) => day.slice(0, 7);
+
+		// Every `planning_horizon` review list has a case: a domain registered later fails here
+		// until it gets one.
+		const cases: Record<Exclude<StatutoryReviewDomain, "arbzg_working_time">, HorizonCase> = {
+			// Months: the last 12 through every month the horizon touches.
+			minijob: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2027-02-01"],
+				async setUp(org, creator) {
+					const who = await fx.employee(org, "mini", { contractType: "hourly" });
+					await minijob.terms(who, creator, EIGHT_HOURS_AT_100_EUR);
+					return who;
+				},
+				async place(org, who, day) {
+					await workOrShift(org, who, day, "08:00", "16:00");
+					return (item) => item.kind === "minijob_monthly_cap" && item.subjectKey === monthOf(day);
+				},
+			},
+			// Months of the previous, the current and the next calendar year.
+			short_term: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2028-01-03"],
+				async setUp(_org, _creator) {
+					const who = await fx.employee(_org, "seasonal", { contractType: "hourly" });
+					await shortTerm.terms(who, EIGHT_HOURS_AT_100_EUR);
+					return who;
+				},
+				async place(org, who, day) {
+					await workOrShift(org, who, day, "08:00", "16:00");
+					return (item) =>
+						item.kind === "short_term_berufsmaessigkeit_check" && item.subjectKey === monthOf(day);
+				},
+			},
+			// Compliance weeks: 26 back through the week of the horizon's last day.
+			working_student: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2027-01-18"],
+				async setUp(org, creator) {
+					const who = await fx.employee(org, "student", { contractType: "hourly" });
+					await admin.query(
+						`INSERT INTO employee_employment_history (employee_id, organization_id, valid_from,
+							valid_from_date, contract_type, hourly_rate, currency, employment_profile, review_state,
+							created_by, updated_at)
+						 VALUES ($1, $2, '2026-01-01', '2026-01-01', 'hourly', 14.00, 'EUR', 'working_student',
+							'confirmed', $3, now())`,
+						[who.employeeId, org.id, creator.userId],
+					);
+					return who;
+				},
+				async place(org, who, day) {
+					const date = parsePlainDate(day);
+					const monday = date.subtract({ days: date.dayOfWeek - 1 }).toString();
+					const friday = parsePlainDate(monday).add({ days: 4 }).toString();
+					// 27.5 hours of weekday daytime work in the lecture period.
+					for (const weekday of datesOf(monday, friday, [1, 2, 3, 4, 5])) {
+						await workOrShift(org, who, weekday, "08:00", "13:30");
+					}
+					return (item) => item.reviewDomain === "working_student" && item.periodStart === monday;
+				},
+			},
+			// Days: 28 back (finished weeks under the band) to the horizon's end.
+			on_call: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2027-01-14"],
+				async setUp(org) {
+					const who = await fx.employee(org, "caller", { contractType: "hourly" });
+					// Mondays 08:00–12:00 only: an evening call is outside the frame.
+					await domains.onCall.onCallTerms(org, who, {
+						kind: "unspecified",
+						from: "2026-11-01",
+						frame: [{ weekday: 1, startMinute: 8 * 60, endMinute: 12 * 60 }],
+					});
+					return who;
+				},
+				async place(org, who, day) {
+					const shiftId = await domains.shift(org, {
+						employeeId: who.employeeId,
+						date: day,
+						startTime: "18:00",
+						endTime: "22:00",
+						publishedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+						assignmentChangedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+					});
+					return (item) =>
+						item.kind === "on_call_outside_frame" && item.subjectKey === `shift:${shiftId}`;
+				},
+			},
+			// Days: exactly the horizon.
+			youth_apprentice: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2026-11-10", "2027-01-14"],
+				setUp: (org) => fx.employee(org, "minor", { birthday: "2010-05-01" }),
+				async place(org, who, day) {
+					// Night work of a 16-year-old.
+					await workOrShift(org, who, day, "20:30", "22:30");
+					return (item) => item.reviewDomain === "youth_apprentice" && item.periodStart === day;
+				},
+			},
+			// Days: exactly the horizon.
+			maternity_protection: {
+				inside: [FIRST_DAY, LAST_DAY],
+				outside: ["2026-11-10", "2027-01-14"],
+				async setUp(org, creator) {
+					const who = await fx.employee(org, "protected");
+					await recordMaternityWorkBan(db, {
+						organizationId: org.id,
+						employeeId: who.employeeId,
+						actorUserId: creator.userId,
+						banKind: "mandatory",
+						startsOn: "2026-11-01",
+						endsOn: "2027-03-31",
+					});
+					return who;
+				},
+				async place(org, who, day) {
+					const shiftId = await domains.shift(org, {
+						employeeId: who.employeeId,
+						date: day,
+						startTime: "08:00",
+						endTime: "12:00",
+					});
+					return (item) => item.kind === "muschg_work_ban" && item.subjectKey === `shift:${shiftId}`;
+				},
+			},
+			// Sundays: the horizon's first and last Sunday. A missing replacement day is judged while its
+			// window (two weeks either side of the Sunday) touches the horizon: outside are the first
+			// Sundays whose window does not.
+			sunday_holiday_rest: {
+				inside: ["2026-11-15", "2027-01-10"],
+				outside: ["2026-10-25", "2027-01-31"],
+				setUp: (org) => fx.employee(org, "sundays"),
+				async place(org, who, sunday) {
+					// Work on the Sunday and every Werktag of its replacement window (the two weeks
+					// before and after it): no day replaces it. No other Sunday is worked.
+					const date = parsePlainDate(sunday);
+					const window = datesOf(
+						date.subtract({ days: 13 }).toString(),
+						date.add({ days: 13 }).toString(),
+						[1, 2, 3, 4, 5, 6],
+					);
+					for (const day of [sunday, ...window]) {
+						await workOrShift(org, who, day, "10:00", "14:00");
+					}
+					return (item) =>
+						item.kind === "arbzg_sunday_replacement_missing" && item.periodStart === sunday;
+				},
+			},
+		};
+
+		it("has a case for every planning-horizon review list", () => {
+			expect(
+				statutoryReviewDomains.filter(
+					(domain) => statutoryReviewLists[domain].coverage === "planning_horizon",
+				),
+			).toEqual(Object.keys(cases));
+			expect([FIRST_DAY, LAST_DAY]).toEqual(["2026-11-11", "2027-01-13"]);
+		});
+
+		for (const [domain, horizonCase] of Object.entries(cases) as [
+			keyof typeof cases,
+			HorizonCase,
+		][]) {
+			const days = [
+				...horizonCase.inside.map((day) => ({ day, listed: true })),
+				...horizonCase.outside.map((day) => ({ day, listed: false })),
+			];
+			it.each(days)(`${domain}: a finding on $day is listed and counted: $listed`, async ({
+				day,
+				listed,
+			}) => {
+				const key = `${domain.replaceAll("_", "-")}-${day}`;
+				const org = await domains.onCall.organization(key);
+				owner = await fx.employee(org, `${key}-owner`, { role: "admin" });
+				await fx.membership(org, owner, "owner");
+				const who = await horizonCase.setUp(org, owner);
+				const counts = async () =>
+					(
+						await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: "counts" })
+					).domains.find((summary) => summary.domain === domain);
+				const open = (summary: Awaited<ReturnType<typeof counts>>) =>
+					(summary?.critical ?? 0) + (summary?.warning ?? 0);
+				const before = await counts();
+
+				const isPlaced = await horizonCase.place(org, who, day);
+
+				const { items } = await loadStatutoryReviewInbox(db, {
+					organizationId: org.id,
+					now,
+					read: { domains: [domain], includeResolved: true },
+				});
+				const after = await counts();
+				expect(after?.status).toBe("loaded");
+				if (listed) {
+					expect(items.filter(isPlaced)).toHaveLength(1);
+					expect(open(after)).toBeGreaterThan(open(before));
+				} else {
+					expect(items.filter(isPlaced)).toEqual([]);
+					expect(after).toEqual(before);
+				}
+			});
+		}
+	});
+});

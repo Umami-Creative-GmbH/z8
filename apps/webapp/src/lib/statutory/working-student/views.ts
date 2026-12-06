@@ -7,7 +7,12 @@ import { and, eq, inArray } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
-import { type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
+import {
+	type Instant,
+	type PlainDate,
+	parsePlainDate,
+	plainDateAt,
+} from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { attachAcknowledgementStates } from "../acknowledgements";
@@ -27,6 +32,7 @@ import {
 	type StatutoryAudience,
 } from "../redaction";
 import type { StatutoryReviewProjection } from "../review-projection";
+import { statutoryReviewWindow } from "../review-window";
 import { evaluateWorkingStudents, loadWorkingStudentCandidates } from "./monitor";
 import {
 	mondayOf,
@@ -43,9 +49,8 @@ type Reader = Pick<DatabaseClient, "select">;
 /** Weeks the Employee Detail card shows around the current one. */
 const CARD_PAST_WEEKS = 7;
 const CARD_FUTURE_WEEKS = 4;
-/** Weeks Reviews & Conflicts judges around the current one. */
+/** Weeks Reviews & Conflicts judges before the current one; ahead it judges the planning horizon. */
 const REVIEW_PAST_WEEKS = 26;
-const REVIEW_FUTURE_WEEKS = 8;
 
 export interface WorkingStudentRollingStatus {
 	/** ISO week the balance is taken at (the current compliance week). */
@@ -258,61 +263,83 @@ export interface WorkingStudentReviewItem {
 }
 
 /**
+ * The compliance weeks the review list judges around `today`: from 26 weeks back through the week
+ * of the planning horizon's last day.
+ */
+function workingStudentReviewWindow(today: PlainDate) {
+	const lastDay = parsePlainDate(statutoryReviewWindow(today).endExclusive).subtract({ days: 1 });
+	return {
+		start: mondayOf(today).subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
+		endExclusive: mondayOf(lastDay).add({ weeks: 1 }).toString(),
+	};
+}
+
+/**
+ * Every working student's findings in the review list's weeks (`workingStudentReviewWindow`), with
+ * acknowledgement states.
+ */
+export async function judgeWorkingStudentReviewWeeks(
+	db: Reader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly today: PlainDate;
+		readonly now: Instant;
+	},
+): Promise<WorkingStudentFinding[]> {
+	const candidates = await loadWorkingStudentCandidates(db, {
+		organizationId: input.organizationId,
+		employeeIds: null,
+	});
+	if (candidates.length === 0) return [];
+	const evaluations = await evaluateWorkingStudents(db, {
+		organizationId: input.organizationId,
+		timezone: input.timezone,
+		window: workingStudentReviewWindow(input.today),
+		employeeIds: candidates,
+		now: input.now,
+	});
+	return attachAcknowledgementStates(
+		db,
+		input.organizationId,
+		evaluations.flatMap((evaluation) => evaluation.findings),
+	);
+}
+
+/**
  * Working-student findings for Settings → Contracts → Reviews & Conflicts (org admins): every
  * working student's weeks from 26 weeks ago to 8 weeks ahead, with acknowledgement states, the
  * most severe and most recent first.
  */
 export async function listWorkingStudentReviewItems(
 	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly now: Instant;
-		/** False: leave names empty (counts only). */
-		readonly withNames?: boolean;
-	},
+	input: { readonly organizationId: string; readonly now: Instant },
 ): Promise<WorkingStudentReviewItem[]> {
-	const candidates = await loadWorkingStudentCandidates(db, {
-		organizationId: input.organizationId,
-		employeeIds: null,
-	});
-	if (candidates.length === 0) return [];
-	const { timezone, monday } = await currentWeek(db, input.organizationId, input.now);
-	const evaluations = await evaluateWorkingStudents(db, {
+	const timezone = await loadOrganizationTimezone(db, input.organizationId);
+	const findings = await judgeWorkingStudentReviewWeeks(db, {
 		organizationId: input.organizationId,
 		timezone,
-		window: {
-			start: monday.subtract({ weeks: REVIEW_PAST_WEEKS }).toString(),
-			endExclusive: monday.add({ weeks: REVIEW_FUTURE_WEEKS + 1 }).toString(),
-		},
-		employeeIds: candidates,
+		today: plainDateAt(input.now, timezone),
 		now: input.now,
 	});
-	const findings = await attachAcknowledgementStates(
-		db,
-		input.organizationId,
-		evaluations.flatMap((evaluation) => evaluation.findings),
-	);
 	if (findings.length === 0) return [];
 	// The display name derives from the user, not the deprecated employee name columns.
-	const people =
-		input.withNames === false
-			? []
-			: await db
-					.select({
-						id: employee.id,
-						firstName: user.firstName,
-						lastName: user.lastName,
-						name: user.name,
-						email: user.email,
-					})
-					.from(employee)
-					.leftJoin(user, eq(user.id, employee.userId))
-					.where(
-						and(
-							eq(employee.organizationId, input.organizationId),
-							inArray(employee.id, [...new Set(findings.map((finding) => finding.employeeId))]),
-						),
-					);
+	const people = await db
+		.select({
+			id: employee.id,
+			firstName: user.firstName,
+			lastName: user.lastName,
+			name: user.name,
+			email: user.email,
+		})
+		.from(employee)
+		.leftJoin(user, eq(user.id, employee.userId))
+		.where(
+			and(
+				eq(employee.organizationId, input.organizationId),
+				inArray(employee.id, [...new Set(findings.map((finding) => finding.employeeId))]),
+			),
+		);
 	const names = new Map(people.map((person) => [person.id, buildAuthUserDisplayName(person)]));
 	const rank = { critical: 0, warning: 1, info: 2 } as const;
 	return findings

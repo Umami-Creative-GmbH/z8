@@ -404,7 +404,11 @@ describe("ArbZG § 11 Abs. 4 rest beside a replacement day (PostgreSQL)", () => 
 			},
 		});
 		expect(await status()).toEqual([[ADJACENCY, SUNDAY, "current"]]);
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: org.id, now: NOW });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now: NOW,
+			read: {},
+		});
 		expect(inbox.items.map(({ kind }) => kind)).not.toContain(ADJACENCY);
 		// Never a replacement day: the other employee's missing one, on the same Sunday, stays open.
 		expect(inbox.items.map(({ kind }) => kind)).toContain("arbzg_sunday_replacement_missing");
