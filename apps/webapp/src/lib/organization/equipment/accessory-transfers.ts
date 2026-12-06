@@ -129,6 +129,8 @@ export async function amendTransferAccessories(
 			reason: "not_found" | "excess_quantity" | "accessory_mismatch" | "self_exception";
 	  }
 > {
+	// A date- or condition-only correction amends no accessory: nothing to load or replay.
+	if (!transfer.receipt.length && !transfer.issue.length) return { ok: true };
 	const { source, destination } = transfer;
 	const lines = await tx
 		.select()
@@ -183,7 +185,7 @@ export async function amendTransferAccessories(
 		const receipts = sourceReceipts.filter((r) => r.accessoryId === accessoryId && r !== row);
 		const settled = settle(
 			{ quantity: line.quantity, returnRequired: source.returnRequired },
-			[...receipts, { quantity, exceptionId: null }],
+			[...receipts, row ? { ...row, quantity } : { quantity, exceptionId: null }],
 			sourceDecisions.filter((d) => d.accessoryId === accessoryId),
 		);
 		if (!settled.ok) return { ok: false, reason: "excess_quantity" };
