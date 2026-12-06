@@ -904,6 +904,8 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 					});
 					expect(printed([rejected])).not.toContain(employeeId);
 				}
+				// The action's result names no `entityId` either way: its log line holds the error itself.
+				harness.output.length = 0;
 				const result = await attempt.viaAction();
 				expect(result).toMatchObject({
 					success: false,
@@ -911,8 +913,11 @@ describe("failed queries on maternity protection records (PostgreSQL)", () => {
 					error: "Employee not found",
 				});
 				expect(printed([result])).not.toContain(employeeId);
+				const logged = printed(harness.output);
+				expect(logged).toContain("[ServerAction Error]");
+				expect(logged).toContain("NotFoundError");
+				expect(logged).not.toContain(employeeId);
 			}
-			expect(printed(harness.output)).not.toContain(employeeId);
 			expect(await recorded([org.id, other.id], employeeId)).toEqual(before);
 		});
 	});
