@@ -146,31 +146,78 @@ describe("workday timeline pending absence requests (PostgreSQL)", () => {
 		}
 	});
 
-	it("names a pending absence by its kind when its category is another organization's", async () => {
-		const otherOrganizationId = await fixture.createOrganization();
-		const foreignCategory = randomUUID();
+	/** A pending absence on 20 July in a category of the given organization, with a colour. */
+	async function absenceInCategory(categoryOrganizationId: string, name: string, color: string) {
+		const categoryId = randomUUID();
 		await fixture.pool.query(
-			`insert into absence_category (id, organization_id, type, name, updated_at)
-			 values ($1, $2, 'vacation', 'Foreign sabbatical', now())`,
-			[foreignCategory, otherOrganizationId],
+			`insert into absence_category (id, organization_id, type, name, color, updated_at)
+			 values ($1, $2, 'vacation', $3, $4, now())`,
+			[categoryId, categoryOrganizationId, name, color],
 		);
-		const pending = randomUUID();
+		const id = randomUUID();
 		await fixture.pool.query(
 			`insert into absence_entry
 			 (id, employee_id, organization_id, category_id, start_date, end_date, status, created_at, updated_at)
 			 values ($1, $2, $3, $4, '2026-07-20', '2026-07-20', 'pending', '2026-07-01T08:00:00Z', '2026-07-01T08:00:00Z')`,
-			[pending, worker.employeeId, organizationId, foreignCategory],
+			[id, worker.employeeId, organizationId, categoryId],
+		);
+		return id;
+	}
+
+	/** Every item of the day, as a viewer in Berlin sees it. */
+	async function itemsOn(day: string) {
+		const result = await getWorkdayTimelineData({
+			employeeId: worker.employeeId,
+			organizationId,
+			timezone: "Europe/Berlin",
+			dateParam: day,
+		});
+		if (!result.success) throw new Error(`Timeline unavailable: ${result.error}`);
+		return result.data.items;
+	}
+
+	it("names an absence and its pending request by their kind when the category is another organization's", async () => {
+		const foreign = await absenceInCategory(
+			await fixture.createOrganization(),
+			"Foreign sabbatical",
+			"#ff00aa",
 		);
 
-		const [item, ...rest] = await pendingRequestsOn("2026-07-20");
+		const items = await itemsOn("2026-07-20");
 
-		expect(rest).toEqual([]);
-		expect(item).toMatchObject({
-			id: `pending-request:absence:${pending}`,
-			title: "Absence request",
-			titleKey: "timeTracking.timeline.request.absence.title",
-		});
-		expect(JSON.stringify(item)).not.toContain("Foreign sabbatical");
+		expect(items).toEqual([
+			expect.objectContaining({
+				id: `absence:${foreign}`,
+				type: "absence",
+				title: "Absence",
+				color: null,
+			}),
+			expect.objectContaining({
+				id: `pending-request:absence:${foreign}`,
+				type: "pending-request",
+				title: "Absence request",
+				titleKey: "timeTracking.timeline.request.absence.title",
+			}),
+		]);
+		expect(JSON.stringify(items)).not.toMatch(/Foreign sabbatical|#ff00aa/);
+	});
+
+	it("names an absence and its pending request by the organization's own category, with its colour", async () => {
+		const own = await absenceInCategory(organizationId, "Sabbatical", "#00aaff");
+
+		expect(await itemsOn("2026-07-20")).toEqual([
+			expect.objectContaining({
+				id: `absence:${own}`,
+				type: "absence",
+				title: "Sabbatical",
+				color: "#00aaff",
+			}),
+			expect.objectContaining({
+				id: `pending-request:absence:${own}`,
+				type: "pending-request",
+				title: "Sabbatical",
+			}),
+		]);
 	});
 
 	it("still renders the day without pending absences when the absence read fails, and logs it", async () => {

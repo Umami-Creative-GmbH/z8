@@ -69,7 +69,7 @@ interface AbsenceRow {
 	startPeriod: string;
 	endPeriod: string;
 	status: "approved" | "pending" | "rejected";
-	category?: { name: string; color: string | null } | null;
+	category?: { organizationId: string; name: string; color: string | null } | null;
 }
 
 export async function getWorkdayTimelineData({
@@ -230,16 +230,20 @@ async function loadAbsences({
 		orderBy: [asc(absenceEntry.startDate)],
 	})) as unknown as AbsenceRow[];
 
-	return rows.map((row) => ({
-		id: row.id,
-		startDate: formatLogicalDate(row.startDate),
-		endDate: formatLogicalDate(row.endDate),
-		startPeriod: row.startPeriod,
-		endPeriod: row.endPeriod,
-		status: row.status,
-		categoryName: row.category?.name ?? "Absence",
-		categoryColor: row.category?.color ?? null,
-	}));
+	return rows.map((row) => {
+		// Only the organization's own category names and colours the absence (#2236 review).
+		const category = row.category?.organizationId === organizationId ? row.category : null;
+		return {
+			id: row.id,
+			startDate: formatLogicalDate(row.startDate),
+			endDate: formatLogicalDate(row.endDate),
+			startPeriod: row.startPeriod,
+			endPeriod: row.endPeriod,
+			status: row.status,
+			categoryName: category?.name ?? "Absence",
+			categoryColor: category?.color ?? null,
+		};
+	});
 }
 
 /**
