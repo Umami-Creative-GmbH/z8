@@ -4,7 +4,7 @@
  * wall times. It used to match `shift.date` against UTC midnight, which found
  * no shift for any organization outside UTC.
  */
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
 	createShiftDatabaseFixture,
 	SHIFT_DAY,
@@ -12,14 +12,6 @@ import {
 	type ShiftDatabaseFixture,
 	STORED_SHIFT_DATES,
 } from "@/lib/scheduling/testing/shift-database.test.fixture";
-
-vi.mock("@/lib/self-service-requests/get-self-service-requests", () => ({
-	getSelfServiceRequests: async () => ({
-		items: [],
-		counts: { pending: 0, requiredFixes: 0, recentDecisions: 0, total: 0 },
-		sourceErrors: [],
-	}),
-}));
 
 const { getWorkdayTimelineData } = await import("./workday-timeline-data");
 
