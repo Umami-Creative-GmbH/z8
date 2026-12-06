@@ -16,11 +16,7 @@ import type {
 	TravelExpenseReportKind,
 } from "@/db/schema/travel-expense";
 import { TRAVEL_EXPENSE_REPORT_SOURCE_TYPE } from "@/lib/approvals/evidence/travel-expense-report-store";
-import {
-	findOwnPendingTimeCorrections,
-	listOwnTimeCorrections,
-	type OwnTimeCorrectionDatabase,
-} from "@/lib/approvals/server/own-time-corrections";
+import { listOwnTimeCorrections } from "@/lib/approvals/server/own-time-corrections";
 import {
 	compareInstants,
 	dateFromInstant,
@@ -218,20 +214,6 @@ async function loadTimeCorrections(
 		availableActions: item.actions,
 		sourceHref: item.href,
 	}));
-}
-
-/**
- * The work periods, among `workPeriodIds`, with a pending time correction that My Requests lists
- * as pending, where the employee can cancel it: Approvals' targeted read, by the rule My Requests
- * lists corrections by, without the feed's limit. Period submission readiness uses it so a blocker
- * promises My Requests only where the request can be found (#1302).
- */
-export async function findTimeCorrectionsListedInMyRequests(
-	database: OwnTimeCorrectionDatabase,
-	input: { organizationId: string; employeeId: string; workPeriodIds: readonly string[] },
-): Promise<Set<string>> {
-	const pending = await findOwnPendingTimeCorrections(database, input);
-	return new Set(pending.map((item) => item.facts.workPeriodId));
 }
 
 async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServiceRequestItem[]> {

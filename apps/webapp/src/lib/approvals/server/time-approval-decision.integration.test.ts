@@ -23,12 +23,10 @@ import {
 	systemClock,
 } from "@/lib/datetime/temporal-core";
 import { ConflictError } from "@/lib/effect/errors";
-import {
-	findTimeCorrectionsListedInMyRequests,
-	getSelfServiceRequests,
-} from "@/lib/self-service-requests/get-self-service-requests";
+import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import { findPeriodSubmissionBlockers } from "@/lib/time-tracking/period-submissions/submission-blockers";
 import { integrationAdminPool } from "@/test/integration-database";
+import { findOwnPendingTimeCorrections } from "./own-time-corrections";
 import { cancelPendingTimeCorrection } from "./time-correction-cancellation";
 
 const harness = vi.hoisted(() => ({
@@ -767,11 +765,13 @@ describe("time approval decision (PostgreSQL)", () => {
 			return result.items;
 		}
 
-		function listedPeriods(workPeriodId: string) {
-			return findTimeCorrectionsListedInMyRequests(db, {
+		/** The work periods Approvals' targeted read finds a pending correction on (#2238). */
+		async function listedPeriods(workPeriodId: string) {
+			const pending = await findOwnPendingTimeCorrections(db, {
 				...scope,
 				workPeriodIds: [workPeriodId],
 			});
+			return new Set(pending.map((item) => item.facts.workPeriodId));
 		}
 
 		describe.each([...AUTHORITIES, "complete"] as const)("under %s mode", (mode) => {
