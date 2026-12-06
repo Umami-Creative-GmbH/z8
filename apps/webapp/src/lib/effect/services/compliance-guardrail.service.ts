@@ -11,8 +11,10 @@ import {
 	workPolicyViolation,
 } from "@/db/schema";
 import { localDayRange, localMonthRange, localWeekRange } from "@/lib/datetime/temporal-boundaries";
+import { awaitingComplianceExceptionDecision } from "@/lib/compliance/pending-compliance-exception";
 import {
 	dateFromInstant,
+	type Instant,
 	instantFromDate,
 	plainDateAt,
 	systemClock,
@@ -103,6 +105,8 @@ export class ComplianceGuardrailService extends Context.Service<
 			employeeId: string;
 			currentSessionMinutes: number;
 			timezone: string;
+			/** When pending exceptions are counted; the current instant when omitted. */
+			now?: Instant;
 		}) => Effect.Effect<ComplianceStatus, NotFoundError | DatabaseError>;
 
 		/**
@@ -577,7 +581,9 @@ export const ComplianceGuardrailServiceLive = Layer.effect(
 						}
 					}
 
-					// Get pending exceptions count
+					// The exceptions still awaiting a decision: one past its valid-until has expired, as
+					// My Requests and the Approval inbox show it (#2241).
+					const now = params.now ?? systemClock.nowInstant();
 					const pendingCount = yield* dbService.query("getPendingExceptionsCount", async () => {
 						const result = await dbService.db
 							.select({ count: sql<number>`COUNT(*)` })
@@ -585,7 +591,7 @@ export const ComplianceGuardrailServiceLive = Layer.effect(
 							.where(
 								and(
 									eq(complianceException.employeeId, params.employeeId),
-									eq(complianceException.status, "pending"),
+									awaitingComplianceExceptionDecision(now),
 								),
 							);
 

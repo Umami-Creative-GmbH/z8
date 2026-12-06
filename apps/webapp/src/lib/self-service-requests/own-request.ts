@@ -1,4 +1,5 @@
 import type {
+	ComplianceExceptionKind,
 	SelfServiceRequestAction,
 	SelfServiceRequestCounts,
 	SelfServiceRequestItem,
@@ -71,6 +72,25 @@ export type EarlierExpenseClaimOwnRequest = OwnRequest<
 >;
 
 /**
+ * A compliance exception (#2241): the ArbZG limit it covers, how long the employee planned to
+ * work past it, and its 24-hour validity window. Never the employee's own reason.
+ */
+export interface ComplianceExceptionFacts {
+	exceptionType: ComplianceExceptionKind;
+	/** Null when none was planned. */
+	plannedDurationMinutes: number | null;
+	/** An ISO instant. */
+	validFrom: string;
+	/** An ISO instant: undecided from then on, the exception has expired. */
+	validUntil: string;
+}
+
+export type ComplianceExceptionOwnRequest = OwnRequest<
+	"compliance_exception",
+	ComplianceExceptionFacts
+>;
+
+/**
  * Transitional (spec #2233, slices 1–6): a kind still listed by the central
  * loader. Its envelope fields come from the loader's item; its display text is
  * carried as it was, for today's presenter code. Each slice moves its kind to a
@@ -92,7 +112,7 @@ export interface OwnRequestVariants {
 	absence: LegacyOwnRequest<"absence">;
 	travel_expense_claim: EarlierExpenseClaimOwnRequest;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
-	compliance_exception: LegacyOwnRequest<"compliance_exception">;
+	compliance_exception: ComplianceExceptionOwnRequest;
 	personal_details_change: PersonalDetailsChangeOwnRequest;
 }
 
