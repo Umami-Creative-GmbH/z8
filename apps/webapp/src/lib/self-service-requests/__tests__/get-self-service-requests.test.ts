@@ -32,7 +32,6 @@ vi.mock("@/db", () => ({
 // Time corrections are listed by Approvals (#2237), tested there against PostgreSQL.
 vi.mock("@/lib/approvals/server/own-time-corrections", () => ({
 	listOwnTimeCorrections: dbMocks.ownTimeCorrections,
-	findOwnPendingTimeCorrections: vi.fn(),
 }));
 vi.mock("@/db/auth-schema", () => ({ member: {} }));
 
