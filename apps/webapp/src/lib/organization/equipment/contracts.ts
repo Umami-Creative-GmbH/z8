@@ -854,21 +854,10 @@ export interface EquipmentAssignmentAccessoryView {
 	receivableQuantity: number;
 }
 /** An owed accessory closed as lost or return waived (#2171), and what was recovered since. */
-export interface EquipmentAccessoryExceptionView {
-	id: string;
+export type EquipmentAccessoryExceptionView = EquipmentExceptionView & {
 	accessoryId: string;
 	name: string;
-	kind: "lost" | "waived";
-	quantity: number;
-	receivedQuantity: number;
-	/** What can still be physically received against this decision. */
-	receivableQuantity: number;
-	reason: string;
-	actorId: string | null;
-	actorName: string | null;
-	recordedAt: string;
-	canReceive: boolean;
-}
+};
 /** Accessories received back, with their item or later on their own. */
 export interface EquipmentAccessoryReceiptView {
 	id: string;
