@@ -223,14 +223,39 @@ const storedAllowance = (customAnnualDays: string) => ({
 	},
 });
 
-/** A view refresh that finds another stored custom allowance, as after someone else's save. */
-async function refreshViewWith(customAnnualDays: string) {
-	mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
-	mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance(customAnnualDays));
-	await act(async () => mocks.refreshView?.());
-	expect(mocks.getEmployeeAllowance).toHaveBeenCalledTimes(2);
+const adjustmentHistory = (reason: string) => ({
+	success: true,
+	data: {
+		manual: 2,
+		accrual: 0,
+		manualAdjustments: [
+			{
+				id: reason,
+				days: 2,
+				reason,
+				adjustedByName: "Ada",
+				createdAt: "2026-12-06T10:00:00Z",
+			},
+		],
+	},
+});
+
+/** Someone else's save: other stored values for every read from now on. */
+function storeElsewhere() {
+	const { data } = totalsOnlyBalance;
+	mocks.getEmployeeVacationBalance.mockResolvedValue({
+		success: true,
+		data: { ...data, balance: { ...data.balance, remainingDays: 12 } },
+	});
+	mocks.getEmployeeAllowance.mockResolvedValue(storedAllowance("30"));
+	mocks.getEmployeePolicyAssignment.mockResolvedValue({
+		success: true,
+		data: { policyId: "german", policy: { name: "German" } },
+	});
+	mocks.getEmployeeAdjustmentSummary.mockResolvedValue(adjustmentHistory("Elsewhere"));
 }
 
+const refreshView = () => act(async () => mocks.refreshView?.());
 /** The payloads sent so far, oldest first. */
 const sentSaves = () => mocks.saveEmployeeAllowanceAction.mock.calls.map(([payload]) => payload);
 
@@ -409,8 +434,10 @@ describe("saving the allowance as one operation (#2202)", () => {
 		await screen.findByDisplayValue("18");
 		await save(user);
 		await screen.findByText("The save was refused");
-		await refreshViewWith("30");
+		storeElsewhere();
+		await refreshView();
 
+		await screen.findByText("Elsewhere");
 		expect(fieldValues().annual).toBe("18");
 		expect(screen.getByText("The save was refused")).toBeTruthy();
 	});
@@ -519,7 +546,14 @@ describe("a save without a definite answer (#2202)", () => {
 		expectReadOnly(false);
 	});
 
-	it("shows what was sent, not what a view refresh reads meanwhile", async () => {
+	function expectFirstView() {
+		expect(fieldValues().annual).toBe("18");
+		expect(screen.getByText("Current balance: 20 days available")).toBeTruthy();
+		expect(screen.getByText("Currently assigned: Own terms")).toBeTruthy();
+		expect(screen.getByText("No manual adjustments in 2026.")).toBeTruthy();
+	}
+
+	it("freezes the view: a refresh reads nothing until the outcome is known", async () => {
 		const user = arrange(totalsOnlyBalance);
 		mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance("18"));
 		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse);
@@ -527,12 +561,36 @@ describe("a save without a definite answer (#2202)", () => {
 		await screen.findByDisplayValue("18");
 		await save(user);
 		await unconfirmed();
+		storeElsewhere();
+		await refreshView();
 
-		// The untouched form would normally follow.
-		await refreshViewWith("30");
-		expect(fieldValues().annual).toBe("18");
+		expectFirstView();
+		expect(mocks.getEmployeeVacationBalance).toHaveBeenCalledTimes(1);
+
+		// Discard and reload is the way to the stored values.
+		await discard(user);
+		await screen.findByText("Elsewhere");
+		expect(fieldValues().annual).toBe("30");
 	});
 
+	it("drops a read that started before the save", async () => {
+		const user = arrange(totalsOnlyBalance);
+		mocks.getEmployeeAllowance.mockResolvedValueOnce(storedAllowance("18"));
+		mocks.saveEmployeeAllowanceAction.mockImplementationOnce(lostResponse);
+
+		await screen.findByDisplayValue("18");
+		storeElsewhere();
+		const history = Promise.withResolvers<unknown>();
+		mocks.getEmployeeAdjustmentSummary.mockReturnValue(history.promise);
+		// Not awaited: it waits for the history.
+		await act(async () => void mocks.refreshView?.());
+		expect(mocks.getEmployeeAdjustmentSummary).toHaveBeenCalledTimes(2);
+		await save(user);
+		await unconfirmed();
+		await act(async () => history.resolve(adjustmentHistory("Elsewhere")));
+
+		expectFirstView();
+	});
 	// A refused Retry saved nothing itself; whether the original save did is still unknown. An edit
 	// sent with the recorded adjustment's id would be dropped as a replay, so none is possible.
 	it.each([
@@ -664,26 +722,76 @@ describe("a save without a definite answer (#2202)", () => {
 		await user.type(screen.getByLabelText("Custom Annual Days (Optional)"), "21");
 
 		mocks.getEmployeeVacationBalance.mockResolvedValueOnce(totalsOnlyBalance);
-		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce({
-			success: true,
-			data: {
-				manual: 2,
-				accrual: 0,
-				manualAdjustments: [
-					{
-						id: "recorded",
-						days: 2,
-						reason: "Recorded bonus",
-						adjustedByName: "Ada",
-						createdAt: "2026-12-06T10:00:00Z",
-					},
-				],
-			},
-		});
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce(adjustmentHistory("Recorded bonus"));
 		await user.click(screen.getByRole("button", { name: "Reload history" }));
 
 		await screen.findByText("Recorded bonus");
 		expectReadOnly(false);
 		expect(fieldValues()).toEqual({ annual: "21", days: "", reason: "" });
+	});
+});
+
+describe("the adjustment history of another year (#2202)", () => {
+	it("is not shown for the new year, and no adjustment is taken without its own", async () => {
+		const firstYear = balanceView({
+			fullAllowance: 20,
+			days: 20,
+			reason: { kind: "none", cause: "full_year" },
+		});
+		const user = arrange(firstYear);
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce(adjustmentHistory("Bonus of 2026"));
+		await screen.findByText("Bonus of 2026");
+		await enterAdjustment(user, "2", "Bonus");
+
+		mocks.getEmployeeVacationBalance.mockResolvedValue({
+			success: true,
+			data: {
+				...firstYear.data,
+				year: 2027,
+				balance: { ...firstYear.data.balance, year: 2027 },
+			},
+		});
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValue({ success: false, error: "raw" });
+		await refreshView();
+
+		const unavailable =
+			"The adjustment history could not be loaded. You can add an adjustment once it has.";
+		await screen.findByText("Vacation Allowance for 2027");
+		expect(screen.getByText(unavailable)).toBeTruthy();
+		expect(screen.queryByText("Bonus of 2026")).toBeNull();
+		expect(screen.getByText("Adjustments").nextElementSibling?.textContent).toBe("—");
+		expect(screen.getByLabelText("Adjustment Days").matches(":disabled")).toBe(true);
+
+		// The draft entered before is neither sent nor silently left out.
+		await save(user);
+		await waitFor(() => expect(mocks.toast.error).toHaveBeenCalledWith(unavailable));
+		expect(sentSaves()).toEqual([]);
+
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValue(adjustmentHistory("Bonus of 2027"));
+		await user.click(screen.getByRole("button", { name: "Reload history" }));
+		await screen.findByText("Bonus of 2027");
+		await save(user);
+		await waitFor(() => expect(mocks.push).toHaveBeenCalled());
+		expect(sentSaves()).toEqual([
+			{
+				employeeId: "employee-1",
+				year: 2027,
+				adjustment: { id: uuid, days: "2", reason: "Bonus" },
+			},
+		]);
+	});
+
+	it("stays after a failed refresh within its year", async () => {
+		arrange(totalsOnlyBalance);
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValueOnce(adjustmentHistory("Bonus of 2026"));
+		await screen.findByText("Bonus of 2026");
+
+		storeElsewhere();
+		mocks.getEmployeeAdjustmentSummary.mockResolvedValue({ success: false, error: "raw" });
+		await refreshView();
+
+		await screen.findByText("Current balance: 12 days available");
+		expect(screen.getByText("Bonus of 2026")).toBeTruthy();
+		expect(screen.getByLabelText("Adjustment Days").matches(":disabled")).toBe(false);
 	});
 });

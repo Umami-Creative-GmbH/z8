@@ -136,15 +136,24 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 	const [balanceView, setBalanceView] =
 		useState<EmployeeVacationBalanceView | null>(null);
 	const currentYear = balanceView?.year ?? null;
-	// Null until it has loaded, which is not the same as no adjustments.
-	const [adjustmentSummary, setAdjustmentSummary] =
-		useState<EmployeeAdjustmentSummary | null>(null);
+	const [loadedAdjustments, setLoadedAdjustments] = useState<{
+		employeeId: string;
+		year: number;
+		summary: EmployeeAdjustmentSummary;
+	} | null>(null);
+	// Null until this employee's and year's has loaded, which is not the same as no adjustments.
+	const adjustmentSummary =
+		loadedAdjustments?.employeeId === employeeId && loadedAdjustments.year === currentYear
+			? loadedAdjustments.summary
+			: null;
 	const [refusal, setRefusal] = useState<ActionFailure | null>(null);
 	// The form shows refused entries, changed or not: a background load leaves them alone.
 	const keepsRefused = useRef(false);
 	// The exact payload sent, kept until its outcome is known: a retry resends it unchanged.
 	const pendingSave = useRef<AllowanceSave | null>(null);
 	const sending = useRef(false);
+	// Only the latest load shows its results.
+	const loadGeneration = useRef(0);
 	const [unconfirmed, setUnconfirmed] = useState(false);
 	// One id per adjustment draft, so a resent save never records the adjustment twice.
 	const adjustmentId = useRef<string | null>(null);
@@ -152,6 +161,17 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 		defaultValues,
 		onSubmit: async ({ value }) => {
 			if (currentYear === null || pendingSave.current) return;
+			// Entered before the year changed under it: an adjustment needs its year's history.
+			if (value.adjustmentDays && !adjustmentSummary) {
+				toast.error(
+					t(
+						"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
+						"The adjustment history could not be loaded. You can add an adjustment once it has.",
+					),
+				);
+				return;
+			}
+
 			const policyId = value.policyId === DEFAULT_POLICY_VALUE ? null : value.policyId;
 			const save: AllowanceSave = { employeeId, year: currentYear };
 			if (policyId !== (currentAssignment?.policyId ?? null)) save.policy = { policyId };
@@ -189,6 +209,8 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 		sending.current = true;
 		const isRetry = pendingSave.current !== null;
 		pendingSave.current = save;
+		// Drops every load under way: it read the values from before this save.
+		loadGeneration.current += 1;
 		keepsRefused.current = false;
 		setLoading(true);
 		setRefusal(null);
@@ -228,10 +250,10 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 		router.push("/settings/vacation/employees");
 	};
 
-	const loadGeneration = useRef(0);
-
 	const runLoadData = useCallback(
 		async (background = false) => {
+			// Until the outcome is known the view stays as it was when the save was sent.
+			if (pendingSave.current) return;
 			const generation = ++loadGeneration.current;
 			setLoadFailed(false);
 			try {
@@ -260,14 +282,11 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 			if (!empResult.success || !empResult.data) setLoadFailed(true);
 			if (empResult.success && empResult.data) {
 				setEmployee(empResult.data as EmployeeAllowanceView);
-				// Until the outcome is known the form shows what was sent.
 				const untouched = !keepsRefused.current && !form.store.state.isDirty;
-				if (!pendingSave.current && (!background || untouched)) {
+				if (!background || untouched) {
 					// A refusal speaks of the entries this replaces.
 					keepsRefused.current = false;
 					setRefusal(null);
-					// Cleared only as the draft ends, so the fields it disables are empty; set again below.
-					if (!background) setAdjustmentSummary(null);
 					const allowance = empResult.data.vacationAllowances[0];
 					const policyId = assignmentResult.success
 						? assignmentResult.data?.policyId || DEFAULT_POLICY_VALUE
@@ -292,8 +311,10 @@ function useEmployeeAllowanceEditor(employeeId: string) {
 					assignmentResult.data as EmployeePolicyAssignment | null,
 				);
 			}
+			// A failed refresh keeps the history on screen; a first or repeated visit starts without one.
 			if (adjustmentSummaryResult.success)
-				setAdjustmentSummary(adjustmentSummaryResult.data);
+				setLoadedAdjustments({ employeeId, year, summary: adjustmentSummaryResult.data });
+			else if (!background) setLoadedAdjustments(null);
 			} catch {
 				if (generation === loadGeneration.current) setLoadFailed(true);
 			}
@@ -523,19 +544,7 @@ function EmployeeAllowanceEditor({
 								year={currentYear}
 							/>
 						) : (
-							<div className="mb-6">
-								<SettingsLoadError
-									message={t(
-										"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
-										"The adjustment history could not be loaded. You can add an adjustment once it has.",
-									)}
-									retryLabel={t(
-										"settings.vacation.employees.detail.adjustmentHistoryReload",
-										"Reload history",
-									)}
-									onRetry={() => void reload()}
-								/>
-							</div>
+							<AdjustmentHistoryUnavailable onReload={unconfirmed ? undefined : reload} />
 						)}
 
 						<form
@@ -1047,6 +1056,31 @@ function TotalsOnlyBalanceSummary({ totalDays }: { totalDays: number }) {
 				</div>
 				<div className="text-2xl font-bold tabular-nums">{totalDays}</div>
 			</div>
+		</div>
+	);
+}
+
+/** Reloading is left out while an unconfirmed save freezes the view. */
+function AdjustmentHistoryUnavailable({ onReload }: { onReload?: () => Promise<void> }) {
+	const { t } = useTranslate();
+	const message = t(
+		"settings.vacation.employees.detail.adjustmentHistoryUnavailable",
+		"The adjustment history could not be loaded. You can add an adjustment once it has.",
+	);
+	return (
+		<div className="mb-6">
+			{onReload ? (
+				<SettingsLoadError
+					message={message}
+					retryLabel={t(
+						"settings.vacation.employees.detail.adjustmentHistoryReload",
+						"Reload history",
+					)}
+					onRetry={() => void onReload()}
+				/>
+			) : (
+				<p className="text-sm text-muted-foreground">{message}</p>
+			)}
 		</div>
 	);
 }
