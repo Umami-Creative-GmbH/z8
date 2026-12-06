@@ -42,6 +42,7 @@ vi.mock("@/lib/datetime/temporal-core", async (original) => {
 });
 
 const actions = await import("./actions");
+const { accessorySettlementColumns, settle } = await import("./settlement");
 const pool = integrationAdminPool();
 const ids = {
 	holder: "21730000-0000-4000-8000-000000000001",
@@ -463,6 +464,43 @@ it("settles a hand-back corrected down, then up, as a fresh replay of the line's
 			view.accessories[0];
 		return { receivedQuantity, lostQuantity, waivedQuantity, outstandingQuantity };
 	};
+	// The stored counters equal `settle` replayed over the line's stored receipts and decisions.
+	const expectStoredReplay = async () => {
+		const scope = [session.organizationId, controller];
+		const {
+			rows: [line],
+		} = await pool.query(
+			`select l.quantity, a.return_required, l.received_quantity, l.lost_quantity,
+				l.waived_quantity, l.exception_received_quantity
+			from equipment_assignment_accessory l
+			join equipment_assignment a on a.organization_id = l.organization_id and a.id = l.assignment_id
+			where l.organization_id = $1 and l.id = $2`,
+			scope,
+		);
+		const { rows: receipts } = await pool.query(
+			"select quantity, exception_id from equipment_accessory_receipt where organization_id = $1 and accessory_id = $2",
+			scope,
+		);
+		const { rows: decisions } = await pool.query(
+			"select id, kind, quantity, received_quantity from equipment_accessory_exception where organization_id = $1 and accessory_id = $2",
+			scope,
+		);
+		const replay = settle(
+			{ quantity: line.quantity, returnRequired: line.return_required },
+			receipts.map((r) => ({ quantity: r.quantity, exceptionId: r.exception_id })),
+			decisions.map((d) => ({ id: d.id, kind: d.kind, quantity: d.quantity })),
+		);
+		if (!replay.ok) throw new Error(`stored line does not replay: ${replay.reason}`);
+		expect({
+			receivedQuantity: line.received_quantity,
+			lostQuantity: line.lost_quantity,
+			waivedQuantity: line.waived_quantity,
+			exceptionReceivedQuantity: line.exception_received_quantity,
+		}).toEqual(accessorySettlementColumns(replay.settlement));
+		expect(
+			Object.fromEntries(decisions.map((d) => [d.id, d.received_quantity])),
+		).toEqual(Object.fromEntries(replay.recoveredByException));
+	};
 	// Replayed: the recovery (1) and the hand-back (1) received, one lost, one recovered.
 	expect(controllerLine(first)).toEqual({
 		receivedQuantity: 2,
@@ -482,6 +520,7 @@ it("settles a hand-back corrected down, then up, as a fresh replay of the line's
 		outstandingQuantity: 1,
 	});
 	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+	await expectStoredReplay();
 
 	await correct(1, "One controller was in the bag after all");
 	first = await assignment(source.id);
@@ -493,6 +532,7 @@ it("settles a hand-back corrected down, then up, as a fresh replay of the line's
 	});
 	expect(first.accessoryReceipts.map((r) => r.quantity).sort()).toEqual([1, 1]);
 	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+	await expectStoredReplay();
 });
 
 it("moves accessories handed back with the receipt to its corrected date and condition", async () => {
