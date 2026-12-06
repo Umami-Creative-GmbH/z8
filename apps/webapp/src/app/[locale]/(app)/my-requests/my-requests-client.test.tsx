@@ -9,6 +9,7 @@ import type {
 	MyRequestsFeed,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
+	TimeCorrectionOwnRequest,
 } from "@/lib/self-service-requests/own-request";
 import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
 import {
@@ -201,7 +202,25 @@ function createResult(
 	};
 }
 
-function defaultItems(): RequestItem[] {
+/** A time correction as Approvals lists it (#2237): about its work period. */
+function timeCorrection(
+	overrides: Partial<TimeCorrectionOwnRequest> = {},
+): TimeCorrectionOwnRequest {
+	return {
+		sourceType: "time_correction",
+		id: "time-1",
+		status: "pending",
+		submittedAt: "2026-04-25T08:00:00Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["view"],
+		href: "/time-tracking",
+		facts: { workPeriodId: "period-1" },
+		...overrides,
+	};
+}
+
+function defaultItems(): [RequestItem, TimeCorrectionOwnRequest, RequestItem] {
 	return [
 			{
 				id: "absence-1",
@@ -218,21 +237,7 @@ function defaultItems(): RequestItem[] {
 				availableActions: ["view", "fix"],
 				sourceHref: "/absences",
 			},
-			{
-				id: "time-1",
-				sourceType: "time_correction",
-				sourceId: "period-1",
-				organizationId: "org-1",
-				employeeId: "employee-1",
-				status: "pending",
-				submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-				resolvedAt: null,
-				title: "Time correction",
-				subtitle: "Correction request for a work period",
-				decisionReason: null,
-				availableActions: ["view"],
-				sourceHref: "/time-tracking",
-			},
+			timeCorrection(),
 			{
 				id: "claim-1",
 				sourceType: "travel_expense",
@@ -634,21 +639,7 @@ describe("MyRequestsClient", () => {
 							availableActions: ["view", "cancel"],
 							sourceHref: "/absences",
 						},
-						{
-							id: "time-1",
-							sourceType: "time_correction",
-							sourceId: "period-1",
-							organizationId: "org-1",
-							employeeId: "employee-1",
-							status: "pending",
-							submittedAt: new Date("2026-04-25T08:00:00.000Z"),
-							resolvedAt: null,
-							title: "Time correction",
-							subtitle: "Correction request for a work period",
-							decisionReason: null,
-							availableActions: ["view", "cancel"],
-							sourceHref: "/time-tracking",
-						},
+						timeCorrection({ actions: ["view", "cancel"] }),
 					],
 				})}
 			/>,
@@ -1361,10 +1352,7 @@ describe("MyRequestsClient", () => {
 
 	it("retains the request and permits retry after a cancellation transport failure", async () => {
 		cancelMyTimeCorrectionRequestMock.mockRejectedValueOnce(new Error("private transport"));
-		const item = {
-			...defaultItems()[1],
-			availableActions: ["view", "cancel"] as ("view" | "cancel")[],
-		};
+		const item = timeCorrection({ actions: ["view", "cancel"] });
 		render(<MyRequestsClient initialResult={createResult({ items: [item] })} />);
 		const inReview = screen.getByRole("region", { name: "In review" });
 		await answerCancel(inReview, "Cancel request");

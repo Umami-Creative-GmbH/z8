@@ -4,7 +4,6 @@ import { db } from "@/db";
 import {
 	absenceEntry,
 	approvalRequest,
-	approvalWorkflow,
 	complianceException,
 	travelExpenseClaim,
 	travelExpenseDecisionLog,
@@ -12,25 +11,20 @@ import {
 	travelExpenseReportAdjustment,
 	travelExpenseReportCycleClosure,
 	travelExpenseReportItem,
-	workPeriod,
 } from "@/db/schema";
 import type {
 	TravelExpenseReportItemType,
 	TravelExpenseReportKind,
 } from "@/db/schema/travel-expense";
-import { readApprovalAuthoritySnapshot } from "@/lib/approvals/authority";
 import { TRAVEL_EXPENSE_REPORT_SOURCE_TYPE } from "@/lib/approvals/evidence/travel-expense-report-store";
-import { parseRequesterCancellationMarker } from "@/lib/approvals/domain-adapters/time-correction-cancellation-marker";
 import {
-	normalizeTimeCorrectionOriginalWorkMetadata,
-	normalizeTimeCorrectionWorkflowPayload,
-} from "@/lib/approvals/domain-adapters/time-correction-contract";
-import { classifyPersistedTimeApprovalRequest } from "@/lib/approvals/server/time-approval-classification";
-import { LEGACY_OBSERVATION_SYSTEM_REASONS } from "@/lib/approvals/workflow/legacy-observation-planner";
-import { mapConcurrently } from "@/lib/async/map-concurrently";
-import { instantFromDB } from "@/lib/datetime/drizzle-adapter";
+	findOwnPendingTimeCorrections,
+	listOwnTimeCorrections,
+	type OwnTimeCorrectionDatabase,
+} from "@/lib/approvals/server/own-time-corrections";
 import {
 	compareInstants,
+	dateFromInstant,
 	type Instant,
 	instantFromDate,
 	parseInstant,
@@ -51,10 +45,19 @@ import type {
 
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
- * Personal details change requests are listed by the personal details module (#2235); each
- * later slice moves one more kind out.
+ * Personal details change requests are listed by the personal details module (#2235), time
+ * corrections by Approvals (#2237); each later slice moves one more kind out.
  */
-export type LegacyRequestKind = Exclude<SelfServiceRequestSourceType, "personal_details_change">;
+export type LegacyRequestKind = Exclude<
+	SelfServiceRequestSourceType,
+	"personal_details_change" | "time_correction"
+>;
+
+/**
+ * The kinds this loader still reads: the legacy kinds, and time corrections as Approvals lists
+ * them (#2237), for its callers until they move to the requester seam.
+ */
+type CentralRequestKind = LegacyRequestKind | "time_correction";
 
 /** Whose requests a legacy loader lists, read when. */
 export interface LegacyRequestLoaderInput {
@@ -65,8 +68,8 @@ export interface LegacyRequestLoaderInput {
 
 interface GetSelfServiceRequestsInput extends LegacyRequestLoaderInput {
 	filters?: SelfServiceRequestFilters;
-	/** The request sources to read; every legacy source when omitted. */
-	sources?: readonly LegacyRequestKind[];
+	/** The request sources to read; every one this loader reads when omitted. */
+	sources?: readonly CentralRequestKind[];
 	/** The zone the viewer reads request dates in, returned beside the requests. */
 	timeZone: string;
 }
@@ -76,45 +79,20 @@ export const LEGACY_REQUEST_LOADERS: Record<
 	LegacyRequestKind,
 	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
 > = {
-	time_correction: (input) => loadTimeCorrections(input),
 	absence: (input) => loadAbsences(input),
 	travel_expense: (input) => loadTravelExpenses(input),
 	travel_expense_report: (input) => loadExpenseReports(input),
 	compliance_exception: (input) => loadComplianceExceptions(input),
 };
 
+const CENTRAL_REQUEST_LOADERS: Record<
+	CentralRequestKind,
+	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
+> = { ...LEGACY_REQUEST_LOADERS, time_correction: (input) => loadTimeCorrections(input) };
+
 type SourceLoadResult =
 	| { items: SelfServiceRequestItem[]; sourceErrors: [] }
 	| { items: []; sourceErrors: [SelfServiceRequestSourceError] };
-
-interface TimeCorrectionRow {
-	id: string;
-	entityId: string;
-	organizationId: string;
-	requestedBy: string;
-	status: "pending" | "approved" | "rejected";
-	createdAt: Date;
-	approvedAt: Date | null;
-	rejectionReason: string | null;
-	reason: string | null;
-	metadata: unknown;
-}
-
-interface CanonicalTimeCorrectionRow {
-	id: string;
-	organizationId: string;
-	workflowType: string;
-	sourceType: string;
-	sourceId: string;
-	requesterEmployeeId: string | null;
-	status: string;
-	contextSnapshot: unknown;
-	displaySnapshot: unknown;
-	submittedAt: Date;
-	completedAt: Date | null;
-	cancelledAt: Date | null;
-	decisionReason: string | null;
-}
 
 interface AbsenceRow {
 	id: string;
@@ -190,7 +168,7 @@ interface ComplianceExceptionRow {
 	createdAt: Date;
 }
 
-const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
+const SOURCE_ERROR_MESSAGES: Record<CentralRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
 	travel_expense: "Earlier claims could not be loaded.",
@@ -199,16 +177,14 @@ const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
 };
 
 const SOURCE_QUERY_LIMIT = 100;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function getSelfServiceRequests(
 	input: GetSelfServiceRequestsInput,
 ): Promise<SelfServiceRequestResult> {
-	const sources =
-		input.sources ?? (Object.keys(LEGACY_REQUEST_LOADERS) as LegacyRequestKind[]);
+	const sources = input.sources ?? (Object.keys(CENTRAL_REQUEST_LOADERS) as CentralRequestKind[]);
 	const sourceResults = await Promise.all(
 		sources.map((sourceType) =>
-			loadSource(sourceType, () => LEGACY_REQUEST_LOADERS[sourceType](input)),
+			loadSource(sourceType, () => CENTRAL_REQUEST_LOADERS[sourceType](input)),
 		),
 	);
 
@@ -221,7 +197,7 @@ export async function getSelfServiceRequests(
 }
 
 async function loadSource(
-	sourceType: LegacyRequestKind,
+	sourceType: CentralRequestKind,
 	loader: () => Promise<SelfServiceRequestItem[]>,
 ): Promise<SourceLoadResult> {
 	try {
@@ -234,506 +210,47 @@ async function loadSource(
 	}
 }
 
+/**
+ * Transitional (spec #2233, until slice 6): the employee's time corrections as Approvals lists them,
+ * in today's item shape, for the callers of this loader that still read corrections from it.
+ */
 async function loadTimeCorrections(
 	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
-	const rollout = await readApprovalAuthoritySnapshot(db, {
+	const items = await listOwnTimeCorrections({
 		organizationId: input.organizationId,
-		workflowType: "time_correction",
+		employeeId: input.employeeId,
+		now: instantFromDate(input.now ?? new Date()),
 	});
-	const legacyWorkflowIds = new Set<string>();
-	const legacyItems: SelfServiceRequestItem[] = [];
-	let offset = 0;
-	while (legacyItems.length < SOURCE_QUERY_LIMIT) {
-		const rows = (await db.query.approvalRequest.findMany({
-			where: and(
-				eq(approvalRequest.organizationId, input.organizationId),
-				eq(approvalRequest.requestedBy, input.employeeId),
-				eq(approvalRequest.entityType, "time_entry"),
-			),
-			orderBy: [desc(approvalRequest.createdAt)],
-			limit: SOURCE_QUERY_LIMIT,
-			offset,
-		})) as TimeCorrectionRow[];
-		if (rows.length === 0) break;
-		const listings = await loadLegacyTimeCorrectionListings(db, input, rows);
-
-		for (const { row, listing } of listings) {
-			if (!listing) continue;
-			if (listing.workflowId) legacyWorkflowIds.add(listing.workflowId);
-			const { status, availableActions } = listing;
-			legacyItems.push({
-				id: row.id,
-				sourceType: "time_correction",
-				sourceId: row.entityId,
-				organizationId: row.organizationId,
-				employeeId: row.requestedBy,
-				status,
-				submittedAt: row.createdAt,
-				resolvedAt: row.approvedAt,
-				title: "time_correction",
-				subtitle: "time_entry_correction",
-				decisionReason: row.rejectionReason,
-				availableActions,
-				sourceHref: "/time-tracking",
-			});
-			if (legacyItems.length === SOURCE_QUERY_LIMIT) break;
-		}
-
-		offset += rows.length;
-		if (rows.length < SOURCE_QUERY_LIMIT) break;
-	}
-
-	// Compatibility rows represent current requests. Cancellation removes those
-	// rows, so its retained canonical workflow supplies the view-only history.
-	if (rollout.authority === "legacy") {
-		return legacyItems;
-	}
-
-	const canonicalRows = (await db.query.approvalWorkflow.findMany({
-		where: and(
-			eq(approvalWorkflow.organizationId, input.organizationId),
-			eq(approvalWorkflow.requesterEmployeeId, input.employeeId),
-			eq(approvalWorkflow.workflowType, "time_correction"),
-			eq(approvalWorkflow.sourceType, "time_entry"),
-			rollout.compatibilityWriting ? eq(approvalWorkflow.status, "cancelled") : undefined,
-		),
-		orderBy: [desc(approvalWorkflow.createdAt)],
-		limit: SOURCE_QUERY_LIMIT,
-	})) as CanonicalTimeCorrectionRow[];
-
-	return [
-		...legacyItems,
-		...canonicalRows.flatMap((row) =>
-			legacyWorkflowIds.has(row.id) ? [] : mapCanonicalTimeCorrection(row, input),
-		),
-	];
+	return items.map((item) => ({
+		id: item.id,
+		sourceType: item.sourceType,
+		sourceId: item.facts.workPeriodId,
+		organizationId: input.organizationId,
+		employeeId: input.employeeId,
+		status: item.status,
+		submittedAt: dateFromInstant(parseInstant(item.submittedAt)),
+		resolvedAt: item.resolvedAt ? dateFromInstant(parseInstant(item.resolvedAt)) : null,
+		title: "time_correction",
+		subtitle: "time_entry_correction",
+		decisionReason: item.decisionReason,
+		availableActions: item.actions,
+		sourceHref: item.href,
+	}));
 }
 
 /**
  * The work periods, among `workPeriodIds`, with a pending time correction that My Requests lists
- * as pending, where the employee can cancel it. Classified exactly as `getSelfServiceRequests`
- * classifies corrections, so a request it drops (unclassifiable or malformed legacy data, raised
- * by someone else, or a canonical one it cannot show) is not listed. Its newest-requests limit is
- * not applied. Period submission readiness uses it so a blocker promises My Requests only where
- * the request can be found (#1302).
+ * as pending, where the employee can cancel it: Approvals' targeted read, by the rule My Requests
+ * lists corrections by, without the feed's limit. Period submission readiness uses it so a blocker
+ * promises My Requests only where the request can be found (#1302).
  */
 export async function findTimeCorrectionsListedInMyRequests(
-	database: SelfServiceDatabase,
+	database: OwnTimeCorrectionDatabase,
 	input: { organizationId: string; employeeId: string; workPeriodIds: readonly string[] },
 ): Promise<Set<string>> {
-	const listed = new Set<string>();
-	if (input.workPeriodIds.length === 0) return listed;
-	const workPeriodIds = [...input.workPeriodIds];
-	const rollout = await readApprovalAuthoritySnapshot(database, {
-		organizationId: input.organizationId,
-		workflowType: "time_correction",
-	});
-	const rows = (await database.query.approvalRequest.findMany({
-		where: and(
-			eq(approvalRequest.organizationId, input.organizationId),
-			eq(approvalRequest.requestedBy, input.employeeId),
-			eq(approvalRequest.entityType, "time_entry"),
-			inArray(approvalRequest.entityId, workPeriodIds),
-		),
-	})) as TimeCorrectionRow[];
-	const listings = await loadLegacyTimeCorrectionListings(database, input, rows);
-	const legacyWorkflowIds = new Set<string>();
-	for (const { row, listing } of listings) {
-		if (!listing) continue;
-		if (listing.workflowId) legacyWorkflowIds.add(listing.workflowId);
-		if (listing.status === "pending") listed.add(row.entityId);
-	}
-	if (rollout.authority === "legacy" || rollout.compatibilityWriting) {
-		return listed;
-	}
-	const canonicalRows = (await database.query.approvalWorkflow.findMany({
-		where: and(
-			eq(approvalWorkflow.organizationId, input.organizationId),
-			eq(approvalWorkflow.requesterEmployeeId, input.employeeId),
-			eq(approvalWorkflow.workflowType, "time_correction"),
-			eq(approvalWorkflow.sourceType, "time_entry"),
-			eq(approvalWorkflow.status, "pending"),
-			inArray(approvalWorkflow.sourceId, workPeriodIds),
-		),
-	})) as CanonicalTimeCorrectionRow[];
-	for (const row of canonicalRows) {
-		if (legacyWorkflowIds.has(row.id)) continue;
-		const [item] = mapCanonicalTimeCorrection(row, input);
-		if (item?.status === "pending") listed.add(row.sourceId);
-	}
-	return listed;
-}
-
-type SelfServiceDatabase = typeof db | Parameters<Parameters<typeof db.transaction>[0]>[0];
-type LegacyTimeCorrectionPeriod = Pick<
-	typeof workPeriod.$inferSelect,
-	"clockInId" | "clockOutId" | "pendingChanges"
->;
-
-/**
- * How My Requests lists one legacy correction request: its status and actions, and the canonical
- * workflow it mirrors. Null when My Requests drops it (not a correction, or malformed).
- */
-async function listLegacyTimeCorrection(
-	database: SelfServiceDatabase,
-	row: TimeCorrectionRow,
-	period: LegacyTimeCorrectionPeriod | undefined,
-): Promise<{
-	workflowId: string | null;
-	status: SelfServiceRequestStatus;
-	availableActions: SelfServiceRequestAction[];
-} | null> {
-	let metadata: ReturnType<typeof parseLegacyTimeCorrectionMetadata>;
-	try {
-		metadata = parseLegacyTimeCorrectionMetadata(row);
-	} catch {
-		return null;
-	}
-	if (
-		(await classifyPersistedTimeApprovalRequest(database, {
-			organizationId: row.organizationId,
-			request: row,
-			period,
-		})) !== "time_correction"
-	) {
-		return null;
-	}
-	const status: SelfServiceRequestStatus =
-		metadata.cancellationState === "requester"
-			? "cancelled"
-			: metadata.cancellationState === "invalid"
-				? "rejected"
-				: row.status;
-	const availableActions: SelfServiceRequestAction[] =
-		metadata.cancellationState === "invalid" ? ["view"] : actionsFor(status, "time_correction");
-	return { workflowId: metadata.workflowId, status, availableActions };
-}
-
-async function loadLegacyTimeCorrectionListings(
-	database: SelfServiceDatabase,
-	input: { organizationId: string; employeeId: string },
-	rows: TimeCorrectionRow[],
-) {
-	if (rows.length === 0) return [];
-	const periods = await database.query.workPeriod.findMany({
-		where: and(
-			eq(workPeriod.organizationId, input.organizationId),
-			eq(workPeriod.employeeId, input.employeeId),
-			inArray(
-				workPeriod.id,
-				rows.map((row) => row.entityId),
-			),
-		),
-		columns: { id: true, clockInId: true, clockOutId: true, pendingChanges: true },
-	});
-	const periodsById = new Map(periods.map((period) => [period.id, period]));
-	// Limit evidence reads on the pool. A transaction shares one PostgreSQL connection.
-	return mapConcurrently(rows, database === db ? 4 : 1, async (row) => ({
-		row,
-		listing: await listLegacyTimeCorrection(database, row, periodsById.get(row.entityId)),
-	}));
-}
-
-function parseLegacyTimeCorrectionMetadata(row: TimeCorrectionRow): {
-	workflowId: string | null;
-	cancellationState: "absent" | "requester" | "invalid";
-} {
-	const value = row.metadata;
-	if (!record(value)) throw new Error();
-	const correction = Object.getOwnPropertyDescriptor(value, "timeCorrection");
-	if (!correction?.enumerable || !("value" in correction)) throw new Error();
-	normalizeTimeCorrectionWorkflowPayload({ timeCorrection: correction.value });
-
-	const workflow = Object.getOwnPropertyDescriptor(value, "workflow");
-	let workflowId: string | null = null;
-	if (workflow) {
-		if (!workflow.enumerable || !("value" in workflow) || !record(workflow.value)) {
-			throw new Error();
-		}
-		if (
-			Object.keys(workflow.value).length !== 2 ||
-			typeof workflow.value.id !== "string" ||
-			workflow.value.organizationId !== row.organizationId
-		) {
-			throw new Error();
-		}
-		workflowId = workflow.value.id;
-	}
-
-	const marker = Object.getOwnPropertyDescriptor(value, "cancellation");
-	if (!marker) return { workflowId, cancellationState: "absent" };
-	try {
-		if (
-			!marker.enumerable ||
-			!("value" in marker) ||
-			row.status !== "rejected" ||
-			row.rejectionReason !== null ||
-			!(row.approvedAt instanceof Date)
-		) {
-			throw new Error();
-		}
-		const cancellation = parseRequesterCancellationMarker(marker.value);
-		if (
-			cancellation.organizationId !== row.organizationId ||
-			cancellation.requesterEmployeeId !== row.requestedBy ||
-			cancellation.workPeriodId !== row.entityId
-		) {
-			throw new Error();
-		}
-		parseCanonicalTimeCorrectionContext(value);
-		const submission = strictOwnDataRecord(
-			Object.getOwnPropertyDescriptor(value, "submission")?.value,
-			Object.hasOwn(
-				Object.getOwnPropertyDescriptor(value, "submission")?.value ?? {},
-				"submissionId",
-			)
-				? ["key", "submissionId", "resultKind", "originalStatus"]
-				: ["key", "resultKind", "originalStatus"],
-		);
-		if (
-			(cancellation.chainInstanceId === null && submission.resultKind !== "default_created") ||
-			(cancellation.chainInstanceId !== null && submission.resultKind !== "chain_created")
-		) {
-			throw new Error();
-		}
-		const approvedAt = instantFromDB(row.approvedAt);
-		if (!approvedAt || compareInstants(parseInstant(cancellation.cancelledAt), approvedAt) !== 0) {
-			throw new Error();
-		}
-		return { workflowId, cancellationState: "requester" };
-	} catch {
-		return { workflowId, cancellationState: "invalid" };
-	}
-}
-
-/**
- * A canonical workflow's reason as the employee reads it: the reasons the legacy mirror wrote
- * itself (a rejection or cancellation fallback, not a person's words) are none.
- */
-function employeeFacingWorkflowReason(reason: string | null): string | null {
-	return reason !== null && LEGACY_OBSERVATION_SYSTEM_REASONS.has(reason) ? null : reason;
-}
-
-function mapCanonicalTimeCorrection(
-	row: CanonicalTimeCorrectionRow,
-	input: Pick<LegacyRequestLoaderInput, "organizationId" | "employeeId">,
-): SelfServiceRequestItem[] {
-	if (
-		row.organizationId !== input.organizationId ||
-		row.requesterEmployeeId !== input.employeeId ||
-		row.workflowType !== "time_correction" ||
-		row.sourceType !== "time_entry" ||
-		(row.status !== "pending" &&
-			row.status !== "approved" &&
-			row.status !== "rejected" &&
-			row.status !== "cancelled")
-	) {
-		return [];
-	}
-
-	try {
-		const context = row.contextSnapshot;
-		if (
-			!record(context) ||
-			(Object.hasOwn(context, "organizationId") && context.organizationId !== row.organizationId) ||
-			(Object.hasOwn(context, "requesterEmployeeId") &&
-				context.requesterEmployeeId !== row.requesterEmployeeId) ||
-			(Object.hasOwn(context, "workflowType") && context.workflowType !== row.workflowType) ||
-			(Object.hasOwn(context, "source") &&
-				(!record(context.source) ||
-					context.source.id !== row.sourceId ||
-					context.source.type !== row.sourceType))
-		) {
-			throw new Error();
-		}
-		const correction = parseCanonicalTimeCorrectionContext(row.contextSnapshot);
-		const display = parseCanonicalTimeCorrectionDisplay(
-			row.displaySnapshot,
-			correction,
-			row.requesterEmployeeId,
-			context.timeCorrectionOriginalWorkMetadata,
-		);
-		const status = row.status as SelfServiceRequestStatus;
-		return [
-			{
-				id: row.id,
-				sourceType: "time_correction",
-				sourceId: row.sourceId,
-				organizationId: row.organizationId,
-				employeeId: row.requesterEmployeeId,
-				status,
-				submittedAt: row.submittedAt,
-				resolvedAt: status === "cancelled" ? row.cancelledAt : row.completedAt,
-				title: display.title,
-				subtitle: display.subtitle,
-				decisionReason: employeeFacingWorkflowReason(row.decisionReason),
-				availableActions: actionsFor(status, "time_correction"),
-				sourceHref: "/time-tracking",
-			},
-		];
-	} catch {
-		return [];
-	}
-}
-
-function record(value: unknown): value is Record<string, unknown> {
-	return (
-		typeof value === "object" &&
-		value !== null &&
-		!Array.isArray(value) &&
-		(Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)
-	);
-}
-
-function parseCanonicalTimeCorrectionContext(value: unknown) {
-	if (!record(value) || !record(value.submission)) throw new Error();
-	const correction = normalizeTimeCorrectionWorkflowPayload({
-		timeCorrection: value.timeCorrection,
-	}).timeCorrection;
-	const submission = value.submission;
-	const keys = Object.keys(submission);
-	const hasSubmissionId = Object.hasOwn(submission, "submissionId");
-	if (
-		keys.length !== (hasSubmissionId ? 4 : 3) ||
-		!keys.every((key) => ["key", "submissionId", "resultKind", "originalStatus"].includes(key)) ||
-		typeof submission.key !== "string" ||
-		submission.key.length === 0 ||
-		(hasSubmissionId &&
-			(typeof submission.submissionId !== "string" || !UUID.test(submission.submissionId))) ||
-		(submission.resultKind !== "default_created" &&
-			submission.resultKind !== "chain_created" &&
-			submission.resultKind !== "auto_completed") ||
-		(submission.originalStatus !== "pending" && submission.originalStatus !== "approved") ||
-		(submission.resultKind === "auto_completed") !== (submission.originalStatus === "approved")
-	) {
-		throw new Error();
-	}
-	return correction;
-}
-
-function parseCanonicalTimeCorrectionDisplay(
-	value: unknown,
-	correction: ReturnType<typeof normalizeTimeCorrectionWorkflowPayload>["timeCorrection"],
-	requesterEmployeeId: string,
-	originalWorkMetadata: unknown,
-): { title: string; subtitle: string } {
-	const envelope = strictOwnDataRecord(value, ["displayPayload", "searchText"]);
-	if (!record(envelope.displayPayload)) throw new Error();
-	const namedProjection =
-		Object.hasOwn(envelope.displayPayload, "requesterEmployeeId") ||
-		Object.hasOwn(envelope.displayPayload, "requesterName");
-	const hasWorkMetadata = Object.hasOwn(correction, "workLocationType");
-	// Observed legacy workflows use the adapter's named projection; production
-	// canonical submissions use the submission owner's endpoint/work projection.
-	const payload = strictOwnDataRecord(
-		envelope.displayPayload,
-		namedProjection
-			? ["requesterEmployeeId", "requesterName", "title", "action", "endpoints"]
-			: ["title", "action", "endpoints", ...(hasWorkMetadata ? ["workMetadata"] : [])],
-	);
-	if (namedProjection) {
-		if (
-			payload.requesterEmployeeId !== requesterEmployeeId ||
-			safeDisplayString(payload.requesterName, 200, false).length === 0
-		) {
-			throw new Error();
-		}
-	} else if ("workLocationType" in correction) {
-		const work = strictOwnDataRecord(payload.workMetadata, ["original", "requested"]);
-		const original = normalizeTimeCorrectionOriginalWorkMetadata(
-			strictOwnDataRecord(work.original, ["workLocationType", "workCategoryId"]),
-		);
-		const requested = normalizeTimeCorrectionOriginalWorkMetadata(
-			strictOwnDataRecord(work.requested, ["workLocationType", "workCategoryId"]),
-		);
-		const recorded = normalizeTimeCorrectionOriginalWorkMetadata(originalWorkMetadata);
-		if (
-			original.workLocationType !== recorded.workLocationType ||
-			original.workCategoryId !== recorded.workCategoryId ||
-			requested.workLocationType !== correction.workLocationType ||
-			requested.workCategoryId !== correction.workCategoryId
-		) {
-			throw new Error();
-		}
-	}
-	const title = safeDisplayString(payload.title, 100, false);
-	safeDisplayString(envelope.searchText, 1000, true);
-	const expectedEndpoints = [
-		...(correction.clockInCorrectionId ? ["Clock in"] : []),
-		...(correction.clockOutCorrectionId ? ["Clock out"] : []),
-	];
-	if (
-		title !== "Time correction" ||
-		payload.action !== correction.action ||
-		!strictStringArrayEquals(payload.endpoints, expectedEndpoints)
-	) {
-		throw new Error();
-	}
-	return {
-		title,
-		subtitle: `${correction.action} · ${expectedEndpoints.join(", ")}`,
-	};
-}
-
-function strictOwnDataRecord(
-	value: unknown,
-	expectedKeys: readonly string[],
-): Record<string, unknown> {
-	if (!record(value)) throw new Error();
-	const keys = Reflect.ownKeys(value);
-	const expectedKeySet = new Set(expectedKeys);
-	if (
-		keys.length !== expectedKeys.length ||
-		keys.some((key) => typeof key !== "string" || !expectedKeySet.has(key))
-	) {
-		throw new Error();
-	}
-	const result: Record<string, unknown> = {};
-	for (const key of expectedKeys) {
-		const descriptor = Object.getOwnPropertyDescriptor(value, key);
-		if (!descriptor?.enumerable || !("value" in descriptor)) throw new Error();
-		result[key] = descriptor.value;
-	}
-	return result;
-}
-
-function safeDisplayString(value: unknown, maxLength: number, allowEmpty: boolean): string {
-	if (
-		typeof value !== "string" ||
-		value.length > maxLength ||
-		(!allowEmpty && value.trim().length === 0) ||
-		[...value].some((character) => {
-			const code = character.charCodeAt(0);
-			return code <= 31 || code === 127;
-		})
-	) {
-		throw new Error();
-	}
-	return value;
-}
-
-function strictStringArrayEquals(value: unknown, expected: readonly string[]): boolean {
-	if (
-		!Array.isArray(value) ||
-		Object.getPrototypeOf(value) !== Array.prototype ||
-		value.length !== expected.length
-	) {
-		return false;
-	}
-	const ownKeys = Reflect.ownKeys(value);
-	const expectedKeys = [...expected.map((_, index) => String(index)), "length"];
-	const expectedKeySet = new Set(expectedKeys);
-	if (
-		ownKeys.length !== expectedKeys.length ||
-		ownKeys.some((key) => typeof key !== "string" || !expectedKeySet.has(key))
-	) {
-		return false;
-	}
-	return expected.every((item, index) => {
-		const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
-		return descriptor?.enumerable && "value" in descriptor && descriptor.value === item;
-	});
+	const pending = await findOwnPendingTimeCorrections(database, input);
+	return new Set(pending.map((item) => item.facts.workPeriodId));
 }
 
 async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServiceRequestItem[]> {

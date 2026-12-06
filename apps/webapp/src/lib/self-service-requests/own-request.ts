@@ -79,7 +79,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
  * kind left out is a type error.
  */
 export interface OwnRequestVariants {
-	time_correction: LegacyOwnRequest<"time_correction">;
+	time_correction: TimeCorrectionOwnRequest;
 	absence: LegacyOwnRequest<"absence">;
 	travel_expense: LegacyOwnRequest<"travel_expense">;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
@@ -120,7 +120,7 @@ export function ownRequestSubject(
 ): { sourceType: OwnRequestSubjectKind; id: string } | null {
 	switch (item.sourceType) {
 		case "time_correction":
-			return { sourceType: item.sourceType, id: item.legacy.sourceId };
+			return { sourceType: item.sourceType, id: item.facts.workPeriodId };
 		case "absence":
 			return { sourceType: item.sourceType, id: item.legacy.sourceId };
 		case "personal_details_change":
