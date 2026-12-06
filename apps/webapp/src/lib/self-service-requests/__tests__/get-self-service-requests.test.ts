@@ -16,7 +16,6 @@ const dbMocks = vi.hoisted(() => ({
 	reportItems: vi.fn(),
 	reportCycleClosures: vi.fn(),
 	reportAdjustments: vi.fn(),
-	organizationReads: vi.fn(),
 }));
 
 vi.mock("drizzle-orm", () => ({
@@ -37,10 +36,7 @@ vi.mock("drizzle-orm", () => ({
 
 vi.mock("@/db", () => ({
 	db: {
-		// The two ways the organization (and its time zone) could be read; the loader must not.
-		select: dbMocks.organizationReads,
 		query: {
-			organization: { findFirst: dbMocks.organizationReads },
 			approvalRequest: { findMany: dbMocks.approvalRequests },
 			approvalWorkflow: { findMany: dbMocks.approvalWorkflows },
 			approvalWorkflowRollout: {
@@ -443,7 +439,6 @@ describe("getSelfServiceRequests", () => {
 		dbMocks.reportItems.mockReset();
 		dbMocks.reportCycleClosures.mockReset();
 		dbMocks.reportAdjustments.mockReset();
-		dbMocks.organizationReads.mockReset();
 		dbMocks.travelExpenseReports.mockResolvedValue([]);
 		dbMocks.reportItems.mockResolvedValue([]);
 		dbMocks.reportCycleClosures.mockResolvedValue([]);

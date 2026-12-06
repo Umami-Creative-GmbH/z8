@@ -494,9 +494,7 @@ function formatTravelExpenseSubtitle(value: string, locale: string) {
 
 /** A request instant's date in the viewer's effective time zone. */
 export function formatRequestDate(instant: string, locale: string, timeZone: string) {
-	return getDateFormatter(locale, timeZone).format(
-		new Date(Temporal.Instant.from(instant).epochMilliseconds),
-	);
+	return getDateFormatter(locale, timeZone).format(instantToDate(instant));
 }
 
 /** An ISO instant as the `Date` that `Intl.DateTimeFormat` formats. */
