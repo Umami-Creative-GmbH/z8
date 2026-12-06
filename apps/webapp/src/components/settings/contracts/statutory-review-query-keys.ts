@@ -102,7 +102,6 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.shifts.staffingSuggestionsScope(organizationId),
 		}),
-
 		// #2123: the warning tiers decide which annual free-Sunday findings warn.
 		queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
 		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.

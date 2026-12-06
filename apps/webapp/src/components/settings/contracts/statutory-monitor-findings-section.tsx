@@ -14,7 +14,7 @@ import {
 } from "@/lib/statutory/review-domains";
 import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
 import { Link } from "@/navigation";
-import { useStatutoryReviewDomains } from "./statutory-review-inbox-query";
+import { useStatutoryLimitsToActOn } from "./statutory-review-inbox-query";
 import { reviewDomainLabel } from "./statutory-review-labels";
 
 type Translate = ReturnType<typeof useTranslate>["t"];
@@ -66,6 +66,7 @@ function limitText({ detail }: LimitItem, t: Translate, locale: string): string 
 		? maternityLimitText(detail.limit, t)
 		: statutoryWarningText(detail.warning, t, locale);
 }
+
 /**
  * Statutory findings an org admin cannot acknowledge, only act on (#1994): Minijob tiers and the
  * rolling 12-month cap, short-term day and month limits, JArbSchG hard limits and apprentice
@@ -88,15 +89,13 @@ export function StatutoryMonitorFindingsSection({
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const domains = statutoryReviewPageDomains.filter((candidate) => !domain || candidate === domain);
-	const queries = useStatutoryReviewDomains({ organizationId, domains, includeResolved });
+	const queries = useStatutoryLimitsToActOn({ organizationId, domains, includeResolved });
 	const items = queries.flatMap((query) =>
-		reviewItemsWith(query.data?.items ?? [], "scheduling_limit", "maternity_limit"),
+		reviewItemsWith(query.data ?? [], "scheduling_limit", "maternity_limit"),
 	);
-	const unavailable = domains.filter((_, index) => queries[index]?.data?.unavailable);
 	const errors = new Set(queries.flatMap((query) => (query.isError ? [query.error.message] : [])));
-	const failed = unavailable.length > 0 || errors.size > 0;
 	const pending = queries.some((query) => query.isPending);
-	if (items.length === 0 && !failed && (pending || !showWhenEmpty)) return null;
+	if (items.length === 0 && errors.size === 0 && (pending || !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -117,17 +116,8 @@ export function StatutoryMonitorFindingsSection({
 						{message}
 					</p>
 				))}
-				{unavailable.map((failedDomain) => (
-					<p key={failedDomain} className="text-destructive text-sm" role="alert">
-						{t(
-							"settings.contracts.reviews.monitor.domainUnavailable",
-							"Could not load the findings for {area}. There may be limits to act on that are not shown here.",
-							{ area: reviewDomainLabel(failedDomain, t) },
-						)}
-					</p>
-				))}
 				{items.length === 0 ? (
-					failed ? null : (
+					errors.size > 0 ? null : (
 						<div className="flex items-center gap-2 rounded-lg border border-dashed p-6 text-muted-foreground text-sm">
 							<IconInfoCircle className="size-4" aria-hidden="true" />
 							{t(
@@ -159,7 +149,6 @@ export function StatutoryMonitorFindingsSection({
 									</span>
 								</div>
 								<p>{limitText(item, t, locale)}</p>
-
 								<p className="text-muted-foreground text-xs">{item.legalReference}</p>
 							</li>
 						))}

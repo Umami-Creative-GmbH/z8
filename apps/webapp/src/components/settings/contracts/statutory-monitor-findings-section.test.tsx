@@ -122,8 +122,8 @@ function Page({
 	);
 }
 
-function renderPage(props: Parameters<typeof Page>[0] = {}) {
-	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderPage(props: Parameters<typeof Page>[0] = {}, retry: 1 | false = false) {
+	const client = new QueryClient({ defaultOptions: { queries: { retry, retryDelay: 20 } } });
 	const tolgee = createTestTolgee("en", {});
 	const wrap = (page: ReactNode) => (
 		<TolgeeProvider tolgee={tolgee}>
@@ -208,6 +208,27 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 			expect.stringContaining("Could not load the findings for Minijob."),
 			expect.stringContaining("Could not load the findings for Short-Term."),
 		]);
+	});
+
+	it("retries a failed read as one read, and a failed domain alone", async () => {
+		mocks.listStatutoryReviewsAction
+			.mockResolvedValueOnce({ success: false, error: "Connection lost" })
+			.mockImplementationOnce(reviewInboxPage([minijob]));
+		renderPage({}, 1);
+		await screen.findByText("Mia Minijob");
+		expect(requests()).toHaveLength(2);
+		expect(requests()[1]).toEqual(requests()[0]);
+		cleanup();
+		vi.clearAllMocks();
+
+		mocks.listStatutoryReviewsAction
+			.mockImplementationOnce(reviewInboxPage([workBan], { unavailable: ["minijob"] }))
+			.mockImplementationOnce(reviewInboxPage([minijob]));
+		renderPage({}, 1);
+		expect(await screen.findByText("Mia Minijob")).toBeTruthy();
+		expect(screen.getByText(BAN_TEXT)).toBeTruthy();
+		expect(requests()[1]).toEqual({ domains: ["minijob"], includeResolved: false });
+		expect(screen.queryByRole("alert")).toBeNull();
 	});
 
 	it("says once that the read failed", async () => {

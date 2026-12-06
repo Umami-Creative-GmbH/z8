@@ -101,9 +101,8 @@ export function YouthSectorExceptionsSection({
 		domain: "youth_apprentice",
 		includeResolved,
 	});
-	const findings = reviewItemsWith(query.data?.items ?? [], "jarbschg_sector_exception");
-	const failed = query.isError || query.data?.unavailable;
-	if (query.isLoading || (findings.length === 0 && !failed && !showWhenEmpty)) return null;
+	const findings = reviewItemsWith(query.data ?? [], "jarbschg_sector_exception");
+	if (query.isLoading || (findings.length === 0 && !query.isError && !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -119,7 +118,7 @@ export function YouthSectorExceptionsSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{failed ? (
+				{query.isError ? (
 					<p className="text-destructive text-sm">
 						{t(
 							"settings.contracts.reviews.youth.loadFailed",

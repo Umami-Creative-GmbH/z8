@@ -70,7 +70,6 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 		actorUserId,
 		now,
 		target: saturday.detail.target,
-
 		expectedFingerprint: saturday.inputFingerprint,
 		evidence: { reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG" },
 	});

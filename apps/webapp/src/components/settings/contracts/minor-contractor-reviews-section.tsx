@@ -57,9 +57,8 @@ export function MinorContractorReviewsSection({
 		domain: "youth_apprentice",
 		includeResolved,
 	});
-	const reviews = reviewItemsWith(query.data?.items ?? [], "jarbschg_minor_contractor");
-	const failed = query.isError || query.data?.unavailable;
-	if (query.isLoading || (reviews.length === 0 && !failed && !showWhenEmpty)) return null;
+	const reviews = reviewItemsWith(query.data ?? [], "jarbschg_minor_contractor");
+	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -78,7 +77,7 @@ export function MinorContractorReviewsSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{failed ? (
+				{query.isError ? (
 					<p className="text-destructive text-sm">
 						{t(
 							"settings.contracts.reviews.minorContractors.loadFailed",
