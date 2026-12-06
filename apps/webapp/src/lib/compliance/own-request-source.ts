@@ -3,47 +3,37 @@ import "server-only";
 import { and, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { complianceException } from "@/db/schema";
-import { instantFromDate } from "@/lib/datetime/temporal-core";
+import { type Instant, instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
 import type { OwnRequestSourceInput } from "@/lib/self-service-requests/aggregate-own-requests";
 import type { ComplianceExceptionOwnRequest } from "@/lib/self-service-requests/own-request";
 import type { SelfServiceRequestStatus } from "@/lib/self-service-requests/types";
-import { complianceExceptionExpired } from "./pending-compliance-exception";
+import {
+	complianceExceptionExpired,
+	complianceExceptionInstant,
+} from "./pending-compliance-exception";
 
 /** The latest exceptions My Requests lists, as the central loader did. */
 const OWN_REQUEST_LIMIT = 100;
-
-type ComplianceExceptionRow = Pick<
-	typeof complianceException.$inferSelect,
-	| "id"
-	| "status"
-	| "exceptionType"
-	| "plannedDurationMinutes"
-	| "validFrom"
-	| "validUntil"
-	| "approvedAt"
-	| "rejectedAt"
-	| "rejectionReason"
-	| "createdAt"
->;
 
 /**
  * My Requests' compliance exception source (#2241, Approvals ADR 0006): the employee's own
  * compliance exceptions, latest 100, as the ArbZG limit each covers, its planned duration and its
  * validity window. View-only: they are requested and used from time tracking. A used exception
  * shows as the approval it was; one left undecided past its validity shows as expired, by
- * `complianceExceptionExpired`, which agrees with the "awaiting a decision" predicate the counts use.
+ * `complianceExceptionExpired`, which agrees with the "awaiting a decision" predicate the counts
+ * use. The window is read to the microsecond PostgreSQL stores, so they agree at every instant.
  */
 export async function listComplianceExceptionOwnRequests(
 	input: OwnRequestSourceInput,
 ): Promise<ComplianceExceptionOwnRequest[]> {
-	const rows: ComplianceExceptionRow[] = await (input.database ?? db)
+	const rows = await (input.database ?? db)
 		.select({
 			id: complianceException.id,
 			status: complianceException.status,
 			exceptionType: complianceException.exceptionType,
 			plannedDurationMinutes: complianceException.plannedDurationMinutes,
-			validFrom: complianceException.validFrom,
-			validUntil: complianceException.validUntil,
+			validFrom: complianceExceptionInstant(complianceException.validFrom),
+			validUntil: complianceExceptionInstant(complianceException.validUntil),
 			approvedAt: complianceException.approvedAt,
 			rejectedAt: complianceException.rejectedAt,
 			rejectionReason: complianceException.rejectionReason,
@@ -60,7 +50,8 @@ export async function listComplianceExceptionOwnRequests(
 		.limit(OWN_REQUEST_LIMIT);
 
 	return rows.map((row) => {
-		const status = ownStatus(row, input);
+		const validUntil = parseInstant(row.validUntil);
+		const status = ownStatus(row.status, validUntil, input.now);
 		return {
 			sourceType: "compliance_exception",
 			id: row.id,
@@ -79,8 +70,8 @@ export async function listComplianceExceptionOwnRequests(
 			facts: {
 				exceptionType: row.exceptionType,
 				plannedDurationMinutes: row.plannedDurationMinutes,
-				validFrom: isoInstant(row.validFrom),
-				validUntil: isoInstant(row.validUntil),
+				validFrom: parseInstant(row.validFrom).toString(),
+				validUntil: validUntil.toString(),
 			},
 		};
 	});
@@ -88,19 +79,13 @@ export async function listComplianceExceptionOwnRequests(
 
 /** A used exception was approved first; an expired one passed its validity undecided. */
 function ownStatus(
-	row: ComplianceExceptionRow,
-	input: Pick<OwnRequestSourceInput, "now">,
+	status: (typeof complianceException.$inferSelect)["status"],
+	validUntil: Instant,
+	now: Instant,
 ): SelfServiceRequestStatus {
-	if (row.status === "used") return "approved";
-	if (
-		complianceExceptionExpired(
-			{ status: row.status, validUntil: instantFromDate(row.validUntil) },
-			input.now,
-		)
-	) {
-		return "expired";
-	}
-	return row.status;
+	if (status === "used") return "approved";
+	if (complianceExceptionExpired({ status, validUntil }, now)) return "expired";
+	return status;
 }
 
 function isoInstant(date: Date): string {

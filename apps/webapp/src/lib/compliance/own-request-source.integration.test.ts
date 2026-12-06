@@ -12,13 +12,14 @@ import { and, eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { complianceException } from "@/db/schema";
-import { instantFromDate, parseInstant } from "@/lib/datetime/temporal-core";
+import { type Instant, parseInstant } from "@/lib/datetime/temporal-core";
 import { listMyOwnRequests } from "@/lib/self-service-requests/registry";
 import { integrationAdminPool } from "@/test/integration-database";
 import { listComplianceExceptionOwnRequests } from "./own-request-source";
 import {
 	awaitingComplianceExceptionDecision,
 	complianceExceptionExpired,
+	complianceExceptionInstant,
 } from "./pending-compliance-exception";
 
 const admin = integrationAdminPool();
@@ -41,6 +42,8 @@ const ids = {
 	atEquality: "e2241200-0000-4000-8000-000000000002",
 	justAfter: "e2241200-0000-4000-8000-000000000003",
 	approvedAtEquality: "e2241200-0000-4000-8000-000000000004",
+	halfBefore: "e2241200-0000-4000-8000-000000000005",
+	halfAfter: "e2241200-0000-4000-8000-000000000006",
 } as const;
 
 async function cleanup() {
@@ -218,7 +221,16 @@ describe("compliance exception source of My Requests", () => {
 
 	it("shows a pending exception as expired from valid-until on, exactly where it stops awaiting a decision", async () => {
 		await exception(ids.justBefore, { status: "pending", validUntil: "2026-11-20T11:59:59.999Z" });
+		// Stored to the microsecond, as PostgreSQL keeps it: half a millisecond either side of now.
+		await exception(ids.halfBefore, {
+			status: "pending",
+			validUntil: "2026-11-20T11:59:59.999500Z",
+		});
 		await exception(ids.atEquality, { status: "pending", validUntil: "2026-11-20T12:00:00Z" });
+		await exception(ids.halfAfter, {
+			status: "pending",
+			validUntil: "2026-11-20T12:00:00.000500Z",
+		});
 		await exception(ids.justAfter, { status: "pending", validUntil: "2026-11-20T12:00:00.001Z" });
 		// A decision stands after its window: neither awaiting a decision nor expired.
 		await exception(ids.approvedAtEquality, {
@@ -226,54 +238,87 @@ describe("compliance exception source of My Requests", () => {
 			validUntil: "2026-11-20T12:00:00Z",
 		});
 
-		const statuses = Object.fromEntries(
-			(await listed(ids.requester)).map((item) => [item.id, item.status]),
-		);
-		expect(statuses).toEqual({
-			[ids.justBefore]: "expired",
-			[ids.atEquality]: "expired",
-			[ids.justAfter]: "pending",
-			[ids.approvedAtEquality]: "approved",
-		});
-
-		// The SQL predicate that the Approval inbox, the Teams digest and the compliance command
-		// center count with.
-		const awaiting = await db
-			.select({ id: complianceException.id })
-			.from(complianceException)
-			.where(
-				and(eq(complianceException.organizationId, ORG), awaitingComplianceExceptionDecision(NOW)),
+		/** What My Requests shows, what the SQL predicate matches and what the rule says, at `now`. */
+		async function readAt(now: Instant) {
+			const statuses = Object.fromEntries(
+				(
+					await listComplianceExceptionOwnRequests({
+						organizationId: ORG,
+						employeeId: ids.requester,
+						now,
+					})
+				).map((item) => [item.id, item.status]),
 			);
-		expect(awaiting.map((row) => row.id)).toEqual([ids.justAfter]);
-
-		// The row-level rule, read from the same rows: a pending exception is expired exactly when
-		// the predicate no longer matches it.
-		const rows = await db
-			.select({
-				id: complianceException.id,
-				status: complianceException.status,
-				validUntil: complianceException.validUntil,
-			})
-			.from(complianceException)
-			.where(eq(complianceException.organizationId, ORG));
-		const ruled = Object.fromEntries(
-			rows.map((row) => [
-				row.id,
-				complianceExceptionExpired(
-					{ status: row.status, validUntil: instantFromDate(row.validUntil) },
-					NOW,
-				),
-			]),
-		);
-		expect(ruled).toEqual({
-			[ids.justBefore]: true,
-			[ids.atEquality]: true,
-			[ids.justAfter]: false,
-			[ids.approvedAtEquality]: false,
-		});
-		for (const row of rows.filter((candidate) => candidate.status === "pending")) {
-			expect(ruled[row.id]).toBe(!awaiting.some((match) => match.id === row.id));
+			// The SQL predicate that the Approval inbox, the Teams digest, the compliance command
+			// center and the compliance status count with.
+			const awaiting = (
+				await db
+					.select({ id: complianceException.id })
+					.from(complianceException)
+					.where(
+						and(
+							eq(complianceException.organizationId, ORG),
+							awaitingComplianceExceptionDecision(now),
+						),
+					)
+			).map((row) => row.id);
+			// The row-level rule, read from the same rows at their stored precision.
+			const rows = await db
+				.select({
+					id: complianceException.id,
+					status: complianceException.status,
+					validUntil: complianceExceptionInstant(complianceException.validUntil),
+				})
+				.from(complianceException)
+				.where(eq(complianceException.organizationId, ORG));
+			const expired = Object.fromEntries(
+				rows.map((row) => [
+					row.id,
+					complianceExceptionExpired(
+						{ status: row.status, validUntil: parseInstant(row.validUntil) },
+						now,
+					),
+				]),
+			);
+			// A pending exception is expired exactly when the predicate no longer matches it.
+			for (const row of rows.filter((candidate) => candidate.status === "pending")) {
+				expect(expired[row.id]).toBe(!awaiting.includes(row.id));
+				expect(statuses[row.id]).toBe(expired[row.id] ? "expired" : "pending");
+			}
+			return { statuses, awaiting: awaiting.toSorted(), expired };
 		}
+
+		expect(await readAt(NOW)).toEqual({
+			statuses: {
+				[ids.justBefore]: "expired",
+				[ids.halfBefore]: "expired",
+				[ids.atEquality]: "expired",
+				[ids.halfAfter]: "pending",
+				[ids.justAfter]: "pending",
+				[ids.approvedAtEquality]: "approved",
+			},
+			awaiting: [ids.halfAfter, ids.justAfter].toSorted(),
+			expired: {
+				[ids.justBefore]: true,
+				[ids.halfBefore]: true,
+				[ids.atEquality]: true,
+				[ids.halfAfter]: false,
+				[ids.justAfter]: false,
+				[ids.approvedAtEquality]: false,
+			},
+		});
+		// Read at a fractional millisecond: exactly at the microsecond valid-until, it has expired.
+		expect(await readAt(parseInstant("2026-11-20T12:00:00.000500Z"))).toMatchObject({
+			statuses: { [ids.halfAfter]: "expired", [ids.justAfter]: "pending" },
+			awaiting: [ids.justAfter],
+		});
+
+		// Its validity window is shown as stored, to the microsecond.
+		const halfAfter = (await listed(ids.requester)).find((item) => item.id === ids.halfAfter);
+		expect(halfAfter?.facts).toMatchObject({
+			validFrom: "2026-11-19T12:00:00.0005Z",
+			validUntil: "2026-11-20T12:00:00.0005Z",
+		});
 	});
 
 	it("counts an expired exception in My Requests neither as in review nor as decided", async () => {
