@@ -27,6 +27,7 @@ import {
 } from "@/lib/absences/category-rules";
 import { canRequireDeputy } from "@/lib/absences/deputy";
 import { loadLeaveExpiryClassifications } from "@/lib/absences/earning-year-leave-store";
+import { saveEmployeeAllowance } from "@/lib/absences/employee-allowance-save";
 import type {
 	VacationBalance,
 	VacationBalanceConfiguration,
@@ -51,13 +52,12 @@ import {
 	isAccrualPolicy,
 } from "@/lib/absences/vacation-policy-settings";
 import { AuditAction, logAudit } from "@/lib/audit-logger";
-import { withAuditTrail } from "@/lib/audit-trail";
-import { createLogger } from "@/lib/logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { calendarYearAt, systemClock } from "@/lib/datetime/temporal-core";
 import { ConflictError, DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { storeStep } from "@/lib/organization-action/store-step";
 import { acquireExclusiveOrganizationConfigurationGuard } from "@/lib/time-tracking/work-transaction";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { findManagedEmployee } from "./managed-employee";
@@ -130,8 +130,6 @@ const employeeYearSchema = z.object({
 });
 
 const idSchema = z.string().min(1);
-
-const logger = createLogger("VacationSettingsActions");
 
 function normalizeOptionalText(value: string | null | undefined) {
 	const trimmed = value?.trim();
@@ -627,7 +625,7 @@ export const getEmployeeAllowance = organizationAction(
 );
 
 /**
- * Update an employee's vacation allowance for a year
+ * Update an employee's custom allowance for a year; blank amounts stay unchanged
  */
 export const updateEmployeeAllowance = organizationAction(
 	{
@@ -643,110 +641,23 @@ export const updateEmployeeAllowance = organizationAction(
 	({ actor, organizationId, input: { employeeId, year, data } }) =>
 		Effect.gen(function* () {
 			yield* findManagedEmployee(actor, organizationId, employeeId, "employee_allowance", "update");
-			const dbService = yield* DatabaseService;
-
-			const existing = yield* dbService.query("checkExistingAllowance", () =>
-				dbService.db.query.employeeVacationAllowance.findFirst({
-					where: and(
-						eq(employeeVacationAllowance.employeeId, employeeId),
-						eq(employeeVacationAllowance.year, year),
-					),
-				}),
-			);
-			// Resolved before the write, so a failed lookup never leaves a write without its audit.
-			const [actorUser] = yield* dbService.query("vacation.allowanceActorEmail", () =>
-				dbService.db
-					.select({ email: user.email })
-					.from(user)
-					.where(eq(user.id, actor.userId))
-					.limit(1),
-			);
-
-			// Every save is audited with what was written, never the floor (#2137): the one-bit
-			// "below the minimum" answer is accepted only because each attempt leaves a trace. The
-			// audit row commits or rolls back with the allowance; a failure of either fails the save.
-			const saved = yield* dbService
-				.query("upsertEmployeeAllowance", () =>
-					withAuditTrail((audit) =>
-						dbService.db.transaction(async (tx) => {
-							const [row] = existing
-								? await tx
-										.update(employeeVacationAllowance)
-										.set({
-											customAnnualDays: data.customAnnualDays,
-											customCarryoverDays: data.customCarryoverDays,
-										})
-										.where(eq(employeeVacationAllowance.id, existing.id))
-										.returning()
-								: await tx
-										.insert(employeeVacationAllowance)
-										.values({
-											employeeId,
-											year,
-											customAnnualDays: data.customAnnualDays,
-											customCarryoverDays: data.customCarryoverDays,
-										})
-										.returning();
-							await audit.record(tx, {
-								organizationId,
-								action: AuditAction.VACATION_ALLOWANCE_UPDATED,
-								actorUserId: actor.userId,
-								actorEmail: actorUser?.email,
-								targetType: "vacation",
-								targetId: employeeId,
-								employeeId,
-								changes: {
-									customAnnualDays: row?.customAnnualDays ?? null,
-									customCarryoverDays: row?.customCarryoverDays ?? null,
-								},
-								metadata: { year, employeeId },
-							});
-							return row;
-						}),
-					),
-				)
-				.pipe(
-					Effect.mapError(
-						dbError(
-							"Failed to update employee allowance",
-							existing ? "update" : "insert",
-							"employee_vacation_allowance",
-						),
-					),
-				);
-			// Whether the saved custom allowance is below the statutory floor as it stands after the
-			// write (#2137). Only this answer leaves the server: the floor itself would reveal the age
-			// band or, against the totals, additional leave to an editor with a totals-only view. The
-			// write has committed, so a failed lookup still reports the save, as unknown (null).
-			const belowStatutoryMinimum = yield* dbService
-				.query("checkCustomAllowanceFloor", async (): Promise<boolean | null> => {
-					const customDays = Number.parseFloat(saved?.customAnnualDays ?? "");
-					if (!Number.isFinite(customDays)) return false;
-					const { balances } = await loadVacationBalances(dbService.db, {
+			return yield* storeStep(
+				"vacation.updateEmployeeAllowance",
+				(database) =>
+					saveEmployeeAllowance(database, {
 						organizationId,
-						employeeIds: [employeeId],
+						employeeId,
 						year,
-						timezone: await loadOrganizationTimezone(dbService.db, organizationId),
-					});
-					const floor = balances.get(employeeId)?.allowance?.statutoryFloor;
-					return floor !== undefined && customDays < floor.days;
-				})
-				.pipe(
-					Effect.catch((error) =>
-						Effect.sync(() => {
-							logger.warn(
-								{ error, organizationId, employeeId, year },
-								"Custom allowance saved; its statutory floor could not be checked",
-							);
-							return null;
-						}),
-					),
-				);
-			return { belowStatutoryMinimum };
+						actor: { userId: actor.userId, employeeId: actor.employee?.id ?? null },
+						customAllowance: {
+							annualDays: data.customAnnualDays,
+							carryoverDays: data.customCarryoverDays,
+						},
+					}),
+				{ failure: "Failed to update employee allowance" },
+			);
 		}),
-);
-
-/**
+); /**
  * Record a manual vacation adjustment for an employee; it names the acting
  * employee, so the actor needs an employee record.
  */
