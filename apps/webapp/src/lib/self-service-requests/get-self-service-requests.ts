@@ -2,7 +2,6 @@ import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 
 import { db } from "@/db";
 import {
-	absenceEntry,
 	approvalRequest,
 	approvalWorkflow,
 	complianceException,
@@ -51,10 +50,13 @@ import type {
 
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
- * Personal details change requests are listed by the personal details module (#2235); each
- * later slice moves one more kind out.
+ * Personal details change requests are listed by the personal details module (#2235), absence
+ * requests by Absences (#2236); each later slice moves one more kind out.
  */
-export type LegacyRequestKind = Exclude<SelfServiceRequestSourceType, "personal_details_change">;
+export type LegacyRequestKind = Exclude<
+	SelfServiceRequestSourceType,
+	"personal_details_change" | "absence"
+>;
 
 /** Whose requests a legacy loader lists, read when. */
 export interface LegacyRequestLoaderInput {
@@ -77,7 +79,6 @@ export const LEGACY_REQUEST_LOADERS: Record<
 	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
 > = {
 	time_correction: (input) => loadTimeCorrections(input),
-	absence: (input) => loadAbsences(input),
 	travel_expense: (input) => loadTravelExpenses(input),
 	travel_expense_report: (input) => loadExpenseReports(input),
 	compliance_exception: (input) => loadComplianceExceptions(input),
@@ -114,20 +115,6 @@ interface CanonicalTimeCorrectionRow {
 	completedAt: Date | null;
 	cancelledAt: Date | null;
 	decisionReason: string | null;
-}
-
-interface AbsenceRow {
-	id: string;
-	employeeId: string;
-	organizationId: string;
-	status: "pending" | "approved" | "rejected";
-	startDate: string;
-	endDate: string;
-	rejectionReason: string | null;
-	approvedAt: Date | null;
-	createdAt: Date;
-	updatedAt: Date;
-	category?: { name: string; type: string; color: string | null } | null;
 }
 
 interface TravelExpenseRow {
@@ -192,7 +179,6 @@ interface ComplianceExceptionRow {
 
 const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
-	absence: "Absence requests could not be loaded.",
 	travel_expense: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
 	compliance_exception: "Compliance exceptions could not be loaded.",
@@ -736,34 +722,6 @@ function strictStringArrayEquals(value: unknown, expected: readonly string[]): b
 	});
 }
 
-async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServiceRequestItem[]> {
-	const rows = (await db.query.absenceEntry.findMany({
-		where: and(
-			eq(absenceEntry.organizationId, input.organizationId),
-			eq(absenceEntry.employeeId, input.employeeId),
-		),
-		with: { category: true },
-		orderBy: [desc(absenceEntry.createdAt)],
-		limit: SOURCE_QUERY_LIMIT,
-	})) as AbsenceRow[];
-
-	return rows.map((row) => ({
-		id: `absence:${row.id}`,
-		sourceType: "absence",
-		sourceId: row.id,
-		organizationId: row.organizationId,
-		employeeId: row.employeeId,
-		status: row.status,
-		submittedAt: row.createdAt,
-		resolvedAt: absenceResolvedAt(row),
-		title: row.category?.name ?? "absence",
-		subtitle: `${row.startDate} to ${row.endDate}`,
-		decisionReason: row.rejectionReason,
-		availableActions: actionsFor(row.status, "absence"),
-		sourceHref: "/absences",
-	}));
-}
-
 async function loadTravelExpenses(
 	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
@@ -1152,18 +1110,6 @@ async function loadStandaloneExpenses(organizationId: string, rows: ExpenseRepor
 	return expenses;
 }
 
-function absenceResolvedAt(row: AbsenceRow): Date | null {
-	if (row.status === "approved") {
-		return row.approvedAt;
-	}
-
-	if (row.status === "rejected") {
-		return row.approvedAt ?? row.updatedAt;
-	}
-
-	return null;
-}
-
 function mapTravelExpenseStatus(status: TravelExpenseRow["status"]): SelfServiceRequestStatus {
 	return status === "approved" || status === "rejected" ? status : "pending";
 }
@@ -1183,7 +1129,7 @@ function actionsFor(
 		return ["fix", "view"];
 	}
 
-	if (status === "pending" && (sourceType === "absence" || sourceType === "time_correction")) {
+	if (status === "pending" && sourceType === "time_correction") {
 		return ["cancel", "view"];
 	}
 

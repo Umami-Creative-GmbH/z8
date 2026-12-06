@@ -10,7 +10,6 @@ const dbMocks = vi.hoisted(() => ({
 	approvalWorkflowRollouts: vi.fn(),
 	workPeriods: vi.fn(),
 	timeEntries: vi.fn(),
-	absenceEntries: vi.fn(),
 	travelExpenseClaims: vi.fn(),
 	travelExpenseReports: vi.fn(),
 	reportItems: vi.fn(),
@@ -49,7 +48,6 @@ vi.mock("@/db", () => ({
 			},
 			workPeriod: { findMany: dbMocks.workPeriods },
 			timeEntry: { findMany: dbMocks.timeEntries },
-			absenceEntry: { findMany: dbMocks.absenceEntries },
 			travelExpenseClaim: { findMany: dbMocks.travelExpenseClaims },
 			travelExpenseReport: { findMany: dbMocks.travelExpenseReports },
 			travelExpenseReportItem: { findMany: dbMocks.reportItems },
@@ -71,11 +69,6 @@ vi.mock("@/lib/approvals/authority", async () => {
 vi.mock("@/db/auth-schema", () => ({ member: {} }));
 
 vi.mock("@/db/schema", () => ({
-	absenceEntry: {
-		createdAt: "absenceEntry.createdAt",
-		employeeId: "absenceEntry.employeeId",
-		organizationId: "absenceEntry.organizationId",
-	},
 	approvalRequest: {
 		createdAt: "approvalRequest.createdAt",
 		entityId: "approvalRequest.entityId",
@@ -352,23 +345,6 @@ async function realOrdinaryDisplay(kind: "manual_time_submission" | "policy_cloc
 	});
 }
 
-function absence(overrides: Record<string, unknown> = {}) {
-	return {
-		id: "absence-1",
-		employeeId: "employee-1",
-		organizationId: "org-1",
-		status: "rejected",
-		startDate: "2026-04-20",
-		endDate: "2026-04-21",
-		rejectionReason: "Coverage needed",
-		approvedAt: new Date("2026-04-22T10:00:00.000Z"),
-		createdAt: new Date("2026-04-18T09:00:00.000Z"),
-		updatedAt: new Date("2026-04-22T10:00:00.000Z"),
-		category: { name: "Vacation", type: "vacation", color: null },
-		...overrides,
-	};
-}
-
 function travelExpense(overrides: Record<string, unknown> = {}) {
 	return {
 		id: "claim-1",
@@ -444,7 +420,6 @@ describe("getSelfServiceRequests", () => {
 		dbMocks.approvalWorkflowRollouts.mockReset();
 		dbMocks.workPeriods.mockReset();
 		dbMocks.timeEntries.mockReset();
-		dbMocks.absenceEntries.mockReset();
 		dbMocks.travelExpenseClaims.mockReset();
 		dbMocks.travelExpenseReports.mockReset();
 		dbMocks.reportItems.mockReset();
@@ -475,7 +450,6 @@ describe("getSelfServiceRequests", () => {
 				replacesEntryId: "clock-in-original",
 			},
 		]);
-		dbMocks.absenceEntries.mockResolvedValue([absence()]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([travelExpense()]);
 	});
 
@@ -594,7 +568,6 @@ describe("getSelfServiceRequests", () => {
 
 	it("maps complete-mode canonical lifecycle states without exposing private context", async () => {
 		dbMocks.approvalRequests.mockResolvedValue([]);
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		dbMocks.approvalWorkflowRollouts.mockResolvedValue({
 			lifecycleMode: "complete",
@@ -845,7 +818,6 @@ describe("getSelfServiceRequests", () => {
 
 	it("maps an exact requester-cancelled legacy tombstone to cancelled", async () => {
 		const cancelledAt = new Date("2026-04-26T09:00:00.000Z");
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "rejected",
@@ -888,7 +860,6 @@ describe("getSelfServiceRequests", () => {
 	it("maps an exact requester-cancelled legacy chain tombstone to cancelled", async () => {
 		const cancelledAt = new Date("2026-04-26T09:00:00.000Z");
 		const chainInstanceId = "10000000-0000-4000-8000-000000000099";
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "rejected",
@@ -933,7 +904,6 @@ describe("getSelfServiceRequests", () => {
 		["chain marker without chain identity", "chain_created", null],
 	] as const)("fails closed for a %s", async (_label, resultKind, chainInstanceId) => {
 		const cancelledAt = new Date("2026-04-26T09:00:00.000Z");
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "rejected",
@@ -999,7 +969,6 @@ describe("getSelfServiceRequests", () => {
 			cancelledAt,
 			chainInstanceId: null,
 		});
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "rejected",
@@ -1035,7 +1004,6 @@ describe("getSelfServiceRequests", () => {
 
 	it("maps a malformed cancellation marker on a non-terminal row to rejected view-only", async () => {
 		const cancelledAt = new Date("2026-04-26T09:00:00.000Z");
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "pending",
@@ -1075,7 +1043,6 @@ describe("getSelfServiceRequests", () => {
 
 	it("does not treat a manager-authored cancellation marker as requester cancellation", async () => {
 		const cancelledAt = new Date("2026-04-26T09:00:00.000Z");
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection({
 				status: "rejected",
@@ -1122,18 +1089,16 @@ describe("getSelfServiceRequests", () => {
 			now: new Date("2026-04-28T12:00:00.000Z"),
 		});
 
-		expect(result.items).toHaveLength(3);
+		expect(result.items).toHaveLength(2);
 		expect(result.items.map((item) => item.sourceType)).toEqual([
-			"absence",
 			"time_correction",
 			"travel_expense",
 		]);
-		// The rejected absence needs a fix: it counts there, never again as a recent decision.
 		expect(result.counts).toEqual({
 			pending: 1,
-			requiredFixes: 1,
+			requiredFixes: 0,
 			recentDecisions: 1,
-			total: 3,
+			total: 2,
 		});
 		expect(result.sourceErrors).toEqual([]);
 		expect(result.items.find((item) => item.sourceType === "time_correction")).toMatchObject({
@@ -1148,11 +1113,6 @@ describe("getSelfServiceRequests", () => {
 			{ left: "approvalRequest.entityType", right: "time_entry" },
 		]);
 		expect(dbMocks.approvalRequests).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }));
-		expectWhereConditions(dbMocks.absenceEntries, [
-			{ left: "absenceEntry.organizationId", right: "org-1" },
-			{ left: "absenceEntry.employeeId", right: "employee-1" },
-		]);
-		expect(dbMocks.absenceEntries).toHaveBeenCalledWith(expect.objectContaining({ limit: 100 }));
 		expectWhereConditions(dbMocks.travelExpenseClaims, [
 			{ left: "travelExpenseClaim.organizationId", right: "org-1" },
 			{ left: "travelExpenseClaim.employeeId", right: "employee-1" },
@@ -1191,7 +1151,6 @@ describe("getSelfServiceRequests", () => {
 	});
 
 	it("continues past newer ordinary approvals to return older corrections", async () => {
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		const ordinaryRows = Array.from({ length: 101 }, (_, index) =>
 			timeCorrection({
@@ -1274,7 +1233,6 @@ describe("getSelfServiceRequests", () => {
 			const manualDisplay = await realOrdinaryDisplay("manual_time_submission");
 			const policyDisplay = await realOrdinaryDisplay("policy_clock_out");
 			dbMocks.approvalWorkflowRollouts.mockResolvedValue({ lifecycleMode });
-			dbMocks.absenceEntries.mockResolvedValue([]);
 			dbMocks.travelExpenseClaims.mockResolvedValue([]);
 			dbMocks.approvalRequests.mockResolvedValue([
 				timeCorrection({
@@ -1335,7 +1293,6 @@ describe("getSelfServiceRequests", () => {
 	);
 
 	it("keeps owned correction IDs and excludes foreign correction IDs", async () => {
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection(),
@@ -1391,7 +1348,6 @@ describe("getSelfServiceRequests", () => {
 	});
 
 	it("does not expose cancellation for corrections bound to the wrong endpoint", async () => {
-		dbMocks.absenceEntries.mockResolvedValue([]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		dbMocks.approvalRequests.mockResolvedValue([
 			timeCorrection(),
@@ -1532,63 +1488,19 @@ describe("getSelfServiceRequests", () => {
 			now: new Date("2026-04-28T12:00:00.000Z"),
 		});
 
-		expect(result.items.map((item) => item.sourceId)).toEqual([
-			"absence-1",
-			"period-1",
-			"submitted-claim",
-		]);
+		expect(result.items.map((item) => item.sourceId)).toEqual(["period-1", "submitted-claim"]);
 		expect(result.counts).toEqual({
 			pending: 2,
-			requiredFixes: 1,
+			requiredFixes: 0,
 			recentDecisions: 0,
-			total: 3,
-		});
-	});
-
-	it("uses updatedAt as rejected absence resolvedAt when approvedAt is missing", async () => {
-		const updatedAt = new Date("2026-04-23T11:00:00.000Z");
-		dbMocks.absenceEntries.mockResolvedValue([
-			absence({ approvedAt: null, updatedAt }),
-			absence({ id: "pending-absence", status: "pending", approvedAt: null }),
-		]);
-
-		const result = await getSelfServiceRequests({
-			employeeId: "employee-1",
-			organizationId: "org-1",
-			now: new Date("2026-04-28T12:00:00.000Z"),
-		});
-
-		expect(result.items.find((item) => item.sourceId === "absence-1")?.resolvedAt).toEqual(
-			updatedAt,
-		);
-		expect(result.items.find((item) => item.sourceId === "pending-absence")?.resolvedAt).toBeNull();
-	});
-
-	it("filters by status, source type, and search text", async () => {
-		const result = await getSelfServiceRequests({
-			employeeId: "employee-1",
-			organizationId: "org-1",
-			now: new Date("2026-04-28T12:00:00.000Z"),
-			filters: {
-				status: "rejected",
-				sourceType: "absence",
-				search: "coverage",
-			},
-		});
-
-		expect(result.items).toHaveLength(1);
-		expect(result.items[0]).toMatchObject({
-			sourceType: "absence",
-			status: "rejected",
+			total: 2,
 		});
 	});
 
 	it("excludes decisions outside the 30 day recent window from recent decision count", async () => {
-		dbMocks.absenceEntries.mockResolvedValue([
-			absence({ status: "approved", rejectionReason: null }),
-		]);
 		dbMocks.travelExpenseClaims.mockResolvedValue([
-			travelExpense({ decidedAt: new Date("2026-02-01T08:00:00.000Z") }),
+			travelExpense(),
+			travelExpense({ id: "old-claim", decidedAt: new Date("2026-02-01T08:00:00.000Z") }),
 		]);
 
 		const result = await getSelfServiceRequests({
@@ -1602,7 +1514,6 @@ describe("getSelfServiceRequests", () => {
 
 	describe("expense reports (#1979)", () => {
 		beforeEach(() => {
-			dbMocks.absenceEntries.mockResolvedValue([]);
 			dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		});
 
@@ -2128,7 +2039,6 @@ describe("getSelfServiceRequests", () => {
 
 		beforeEach(() => {
 			dbMocks.approvalRequests.mockResolvedValue([]);
-			dbMocks.absenceEntries.mockResolvedValue([]);
 			dbMocks.travelExpenseClaims.mockResolvedValue([]);
 		});
 
@@ -2305,10 +2215,10 @@ describe("getSelfServiceRequests", () => {
 		const result = await getSelfServiceRequests({
 			employeeId: "employee-1",
 			organizationId: "org-1",
-			sources: ["absence", "travel_expense"],
+			sources: ["travel_expense"],
 		});
 
-		expect(result.items.map((item) => item.sourceType)).toEqual(["absence", "travel_expense"]);
+		expect(result.items.map((item) => item.sourceType)).toEqual(["travel_expense"]);
 		expect(dbMocks.approvalRequests).not.toHaveBeenCalled();
 		expect(dbMocks.travelExpenseReports).not.toHaveBeenCalled();
 		expect(dbMocks.complianceExceptions).not.toHaveBeenCalled();
@@ -2323,7 +2233,7 @@ describe("getSelfServiceRequests", () => {
 			now: new Date("2026-04-28T12:00:00.000Z"),
 		});
 
-		expect(result.items.map((item) => item.sourceType)).toEqual(["absence", "time_correction"]);
+		expect(result.items.map((item) => item.sourceType)).toEqual(["time_correction"]);
 		expect(result.sourceErrors).toEqual([
 			{
 				sourceType: "travel_expense",
