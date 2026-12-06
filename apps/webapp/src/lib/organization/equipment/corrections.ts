@@ -8,7 +8,6 @@ import {
 } from "@/db/schema";
 import {
 	equipmentAssignment,
-	equipmentAssignmentAccessory,
 	equipmentCorrection,
 	equipmentException,
 	equipmentHandover,
@@ -37,7 +36,7 @@ import type {
 	EquipmentRefusal,
 } from "./contracts";
 import { prepareAccessoryAmendment, withAccessorySnapshots } from "./accessory-handovers";
-import { handedBackAccessories } from "./accessory-transfers";
+import { transferAccessoryMismatch } from "./accessory-transfers";
 import { equipmentDepartureDeadline } from "./deadlines";
 import { readEquipmentEndingContexts } from "./endings";
 import { settle, settlementColumns } from "./settlement";
@@ -409,7 +408,7 @@ export async function correctEquipment(
 							lines: change.accessories ?? [],
 							// A transfer's receipt leg (paired with its issue) hands back with the
 							// receipt's notes (#2249); a plain correct_receipt adds rows without notes.
-							notes: paired ? change.notes || null : undefined,
+							notes: paired ? change.notes || undefined : undefined,
 						}
 					: undefined,
 		},
@@ -860,39 +859,14 @@ export async function correctEquipmentTransfer(
 	if (!second.ok) throw new CorrectionRefusal(second);
 	// The new holder never holds more of an accessory than came back with the receipt
 	// (#2173), checked on both legs as written. Refusing rolls both legs back.
-	if (receiptAccessories?.length || issueAccessories?.length) {
-		const backByName = new Map<string, number>();
-		for (const line of await handedBackAccessories(
-			tx,
-			actor.organizationId,
-			receipt.id,
-		)) {
-			const name = line.name.toLowerCase();
-			backByName.set(name, (backByName.get(name) ?? 0) + line.quantity);
-		}
-		const passedOn = await tx
-			.select({
-				name: equipmentAssignmentAccessory.name,
-				quantity: equipmentAssignmentAccessory.quantity,
-			})
-			.from(equipmentAssignmentAccessory)
-			.where(
-				and(
-					eq(
-						equipmentAssignmentAccessory.organizationId,
-						actor.organizationId,
-					),
-					eq(equipmentAssignmentAccessory.assignmentId, destination.id),
-				),
-			);
-		if (
-			passedOn.some(
-				(line) =>
-					line.quantity > (backByName.get(line.name.toLowerCase()) ?? 0),
-			)
-		)
-			throw new CorrectionRefusal({ ok: false, reason: "accessory_mismatch" });
-	}
+	if (
+		(receiptAccessories?.length || issueAccessories?.length) &&
+		(await transferAccessoryMismatch(tx, actor.organizationId, {
+			receiptId: receipt.id,
+			destinationId: destination.id,
+		}))
+	)
+		throw new CorrectionRefusal({ ok: false, reason: "accessory_mismatch" });
 	return first;
 }
 

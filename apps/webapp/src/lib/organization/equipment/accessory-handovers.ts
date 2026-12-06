@@ -376,7 +376,7 @@ export async function prepareAccessoryAmendment(
 			};
 			lines: readonly { accessoryId: string; exceptionId?: string; quantity: number }[];
 			/** Notes for the hand-back rows this amendment inserts; none when left out. */
-			notes?: string | null;
+			notes?: string;
 		};
 	},
 ): Promise<PreparedAccessoryAmendment> {

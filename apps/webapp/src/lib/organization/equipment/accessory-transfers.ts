@@ -57,3 +57,30 @@ export function passedOnAccessories(
 	}
 	return { ok: true, lines: lines.sort((a, b) => a.position - b.position) };
 }
+
+/**
+ * Whether a corrected transfer's new holder has more of an accessory than came back with
+ * its receipt (#2249), read from both legs as written: the same rule as `passedOnAccessories`.
+ */
+export async function transferAccessoryMismatch(
+	tx: EquipmentTransaction,
+	organizationId: string,
+	transfer: { receiptId: string; destinationId: string },
+): Promise<boolean> {
+	const passedOn = await tx
+		.select({
+			name: equipmentAssignmentAccessory.name,
+			quantity: equipmentAssignmentAccessory.quantity,
+		})
+		.from(equipmentAssignmentAccessory)
+		.where(
+			and(
+				eq(equipmentAssignmentAccessory.organizationId, organizationId),
+				eq(equipmentAssignmentAccessory.assignmentId, transfer.destinationId),
+			),
+		);
+	const handedBack = await handedBackAccessories(tx, organizationId, transfer.receiptId);
+	// A line corrected to zero holds nothing, whether or not anything came back for it.
+	const held = passedOn.filter((line) => line.quantity > 0);
+	return !passedOnAccessories(handedBack, held).ok;
+}
