@@ -11,11 +11,13 @@ import {
 	equipmentCorrection,
 	equipmentHandover,
 } from "@/db/schema/equipment";
-import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
+import { dateFromInstant, instantFromDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import type { EquipmentActor } from "./access";
 import type { EquipmentChange, EquipmentOutcome } from "./contracts";
 import { accessorySnapshotKey } from "./accessory-handovers";
 import { earlier, effectiveHandover } from "./corrections";
+import { itemBackForAccessories } from "./item-back";
+import { organizationDay } from "./organization-day";
 import { accessorySettlementColumns, settle } from "./settlement";
 import type { EquipmentTransaction } from "./setup";
 
@@ -25,7 +27,8 @@ import type { EquipmentTransaction } from "./setup";
  * correction keeps its previous count, date, condition and notes. The line's settlement
  * replays through `settle`, so a recovery stays within its decision and nothing exceeds
  * what was handed out. Same refusals as an item receipt correction: no self-receipt,
- * current revision, no future date, nothing before the issue or the decision.
+ * current revision, no future date, nothing before the issue or the decision. A moved date
+ * may not fall before the item's receipt or closure day once the item is back (#2192).
  * Accessories received with the item are corrected through `correct_receipt`.
  */
 export async function correctAccessoryReceipt(
@@ -98,6 +101,14 @@ export async function correctAccessoryReceipt(
 	const issue = originalIssue && effectiveHandover(originalIssue);
 	if (!issue || (issue.actualDate && earlier(change.actualDate, issue.actualDate)))
 		return { ok: false, reason: "conflicting_history" };
+	// The date follows the item (#2192), forward-only: a receipt recorded while the item was
+	// held is not re-validated, and only a moved date is held to the item's day.
+	const movedTo = parsePlainDate(change.actualDate);
+	if (change.actualDate !== record.actualDate) {
+		const item = await itemBackForAccessories(tx, actor.organizationId, assignment, timezone);
+		if (item.back && item.backSince && Temporal.PlainDate.compare(movedTo, item.backSince) < 0)
+			return { ok: false, reason: "conflicting_history" };
+	}
 	const decisions = await tx
 		.select()
 		.from(equipmentAccessoryException)
@@ -110,10 +121,7 @@ export async function correctAccessoryReceipt(
 	const decision = decisions.find((d) => d.id === record.exceptionId);
 	if (
 		decision &&
-		earlier(
-			change.actualDate,
-			instantFromDate(decision.recordedAt).toZonedDateTimeISO(timezone).toPlainDate().toString(),
-		)
+		Temporal.PlainDate.compare(movedTo, organizationDay(decision.recordedAt, timezone)) < 0
 	)
 		return { ok: false, reason: "conflicting_history" };
 	const receipts = await tx

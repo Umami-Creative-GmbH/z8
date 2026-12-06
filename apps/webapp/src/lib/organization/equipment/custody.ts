@@ -32,6 +32,7 @@ import {
 } from "@/lib/employee-lifecycle/access";
 import { resolveOrganizationTimezone } from "@/lib/timezone/resolve-timezone";
 import { correctAccessoryReceipt } from "./accessory-corrections";
+import { itemBackForAccessories, itemIsBack } from "./item-back";
 import {
 	prepareAccessoryClosure,
 	prepareAccessoryReceipt,
@@ -573,10 +574,14 @@ async function closeEquipmentReturn(
 }
 
 /**
- * Owed accessories received on their own (#2170, ADR 0016), usually after the item came
- * back without them, or received against their loss or return waiver (#2171). Same rules
- * as an item receipt: no self-receipt, current revision, a date neither in the future nor
- * before the issue, at most what each line (or decision) can receive.
+ * Owed accessories received on their own (#2170, ADR 0016) after the item came back
+ * without them, or received against their loss or return waiver (#2171). An accessory
+ * waits for its item (#2192): while the item is still an outstanding return this refuses
+ * as `item_outstanding`, and the accessories come back with the item's receipt instead.
+ * An item closed as lost or return waived counts as back. Refusal order: no self-receipt,
+ * current revision, item no longer outstanding, then a date neither in the future, nor
+ * before the issue, nor before the item's receipt or closure day, and at most what each
+ * line (or decision) can receive.
  */
 async function receiveOwedAccessories(
 	tx: EquipmentTransaction,
@@ -605,9 +610,13 @@ async function receiveOwedAccessories(
 	if (holder?.userId === actor.userId) return { ok: false, reason: "self_receipt" };
 	if (assignment.revision !== change.expectedRevision)
 		return { ok: false, reason: "stale_revision" };
+	const item = await itemBackForAccessories(tx, actor.organizationId, assignment, timezone);
+	if (!item.back) return { ok: false, reason: "item_outstanding" };
 	const actualDate = parsePlainDate(change.actualDate);
 	if (Temporal.PlainDate.compare(actualDate, today) > 0)
 		return { ok: false, reason: "future_date" };
+	if (item.backSince && Temporal.PlainDate.compare(actualDate, item.backSince) < 0)
+		return { ok: false, reason: "conflicting_history" };
 	const [originalIssue] = await tx
 		.select()
 		.from(equipmentHandover)
@@ -1959,6 +1968,9 @@ export async function readEquipment(
 			// Exception closure settles the obligation without pretending physical receipt.
 			const settlement = assignmentSettlement(assignment);
 			const outstandingReturn = outstandingQuantity(settlement);
+			// Accessories wait for their item (#2192): the same rule as the receive command.
+			const accessoriesReceivable =
+				staffView && holder.userId !== actor.userId && itemIsBack(settlement);
 			const accessoryLines = accessoryRecords.lines.get(assignment.id) ?? [];
 			// Owed accessories keep the assignment outstanding after the item is back (ADR 0016).
 			const outstanding = owesReturn(
@@ -2110,13 +2122,11 @@ export async function readEquipment(
 				accessoryExceptions: (accessoryRecords.exceptions.get(assignment.id) ?? []).map(
 					(decision) => ({
 						...decision,
-						canReceive:
-							staffView && holder.userId !== actor.userId && decision.receivableQuantity > 0,
+						canReceive: accessoriesReceivable && decision.receivableQuantity > 0,
 					}),
 				),
 				canReceiveAccessories:
-					staffView &&
-					holder.userId !== actor.userId &&
+					accessoriesReceivable &&
 					accessoryLines.some((line) => line.view.receivableQuantity > 0),
 				// Closing covers the item or quantity and owed accessories (#2171).
 				canCloseException:

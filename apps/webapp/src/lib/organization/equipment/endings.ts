@@ -4,6 +4,7 @@ import { employeeDeactivation, employeeDeparture } from "@/db/schema";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { type equipmentAccess, equipmentContextScope } from "./access";
 import { equipmentDepartureDeadline } from "./deadlines";
+import { organizationDay } from "./organization-day";
 import type { EquipmentTransaction } from "./setup";
 
 export type EquipmentEndingContext = {
@@ -57,8 +58,7 @@ export async function readEquipmentEndingContexts(
 					),
 				)
 		: [];
-	const day = (at: Date, zone = timezone) =>
-		instantFromDate(at).toZonedDateTimeISO(zone).toPlainDate().toString();
+	const day = (at: Date, zone = timezone) => organizationDay(at, zone).toString();
 	const result: EquipmentEndingContext[] = [];
 	let startedOn = period?.startedAt ? day(period.startedAt) : null;
 	for (const d of deactivations) {

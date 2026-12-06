@@ -1223,6 +1223,15 @@ it("exports accessory losses and waivers with their reason, decider and recovery
 	});
 	view = await read(issued.id);
 	const loss = view.accessoryExceptions.find((e: { kind: string }) => e.kind === "lost");
+	// Accessories are recovered on their own only once the console is back (#2192).
+	await change({
+		kind: "receive_individual",
+		assignmentId: issued.id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-05",
+		condition: "good",
+	});
+	view = await read(issued.id);
 	await change({
 		kind: "receive_exception",
 		assignmentId: issued.id,

@@ -18,6 +18,7 @@ import {
 	type EquipmentCorrectionAccessory,
 	type EquipmentCorrectionValues,
 } from "./contracts";
+import { organizationDay } from "./organization-day";
 import {
 	accessorySettlement,
 	accessorySettlementColumns,
@@ -137,9 +138,7 @@ export async function prepareAccessoryRecovery(
 		const decision = byId.get(exceptionId);
 		const line = decision && lines.get(decision.accessoryId);
 		if (!decision || !line) return { ok: false, reason: "not_found" };
-		const decidedOn = instantFromDate(decision.recordedAt)
-			.toZonedDateTimeISO(timezone)
-			.toPlainDate();
+		const decidedOn = organizationDay(decision.recordedAt, timezone);
 		if (Temporal.PlainDate.compare(actualDate, decidedOn) < 0)
 			return { ok: false, reason: "conflicting_history" };
 		const outcome = applyReceipt(
@@ -467,9 +466,7 @@ export async function prepareAccessoryAmendment(
 		for (const row of receipts)
 			if (row.handoverId === receipt.handover.id && row.exceptionId) {
 				const decision = decisions.find((d) => d.id === row.exceptionId);
-				const decidedOn =
-					decision &&
-					instantFromDate(decision.recordedAt).toZonedDateTimeISO(amendment.timezone).toPlainDate();
+				const decidedOn = decision && organizationDay(decision.recordedAt, amendment.timezone);
 				if (decidedOn && Temporal.PlainDate.compare(parsePlainDate(receivedOn), decidedOn) < 0)
 					return { ok: false, reason: "conflicting_history" };
 			}

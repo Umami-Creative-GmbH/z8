@@ -34,6 +34,8 @@ export type HistoryEntry =
 			date: string;
 			recordedAt: string;
 			exception: EquipmentExceptionView;
+			/** Set when the decision closed an owed accessory rather than the item (#2171, #2194). */
+			accessory?: { id: string; name: string };
 			amended: boolean;
 	  }
 	/** Accessories received on their own, after their item or against their decision (#2171). */
@@ -45,14 +47,6 @@ export type HistoryEntry =
 			receipt: EquipmentAccessoryReceiptView;
 			exception?: EquipmentAccessoryExceptionView;
 			amended: boolean;
-	  }
-	/** An owed accessory closed as lost or return waived (#2171). */
-	| {
-			kind: "accessory_exception";
-			key: string;
-			date: string;
-			recordedAt: string;
-			exception: EquipmentAccessoryExceptionView;
 	  }
 	| { kind: "departure_deadline"; key: string; date: string }
 	| { kind: "deadline_passed"; key: string; date: string };
@@ -117,12 +111,15 @@ export function historyEntries(
 				}),
 			),
 		...accessoryExceptions.map(
-			(exception): HistoryEntry => ({
-				kind: "accessory_exception",
+			({ accessoryId, name, ...exception }): HistoryEntry => ({
+				kind: "exception",
 				key: `accessory_exception:${exception.id}`,
 				date: organizationDate(exception.recordedAt),
 				recordedAt: exception.recordedAt,
 				exception,
+				accessory: { id: accessoryId, name },
+				// Accessory decisions cannot be corrected.
+				amended: false,
 			}),
 		),
 		...assignment.receipts.map(

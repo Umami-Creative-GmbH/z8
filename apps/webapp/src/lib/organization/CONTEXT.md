@@ -367,7 +367,7 @@ An optional picture that helps people recognize an individually identified equip
 _Avoid_: condition photo, handover evidence, attachment
 
 **Equipment accessory**:
-A part that belongs with an individually identified equipment item, such as a console's controllers or a phone's charger, counted by name and quantity rather than registered as its own item. What was actually handed over is fixed on the assignment, and an accessory not brought back stays owed until it is received or closed as lost or return waived.
+A part that belongs with an individually identified equipment item, such as a console's controllers or a phone's charger, counted by name and quantity rather than registered as its own item. What was actually handed over is fixed on the assignment, and an accessory not brought back stays owed until it is received or closed as lost or return waived. An accessory is received or recovered with its item or after it, never while the item is still an outstanding return; it can be closed at any time.
 _Avoid_: add-on, bundle, sub-item, separate equipment item
 
 **Equipment handout**:

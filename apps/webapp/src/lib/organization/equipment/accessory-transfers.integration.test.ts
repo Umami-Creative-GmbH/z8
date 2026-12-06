@@ -42,6 +42,7 @@ vi.mock("@/lib/datetime/temporal-core", async (original) => {
 });
 
 const actions = await import("./actions");
+const { accessorySettlementColumns, settle } = await import("./settlement");
 const pool = integrationAdminPool();
 const ids = {
 	holder: "21730000-0000-4000-8000-000000000001",
@@ -404,6 +405,134 @@ it("keeps who recorded an accessory hand-back a transfer correction removes (#21
 		},
 		after: { accessories: { [charger]: { name: "Charger", quantity: 0 } } },
 	});
+});
+
+it("settles a hand-back corrected down, then up, as a fresh replay of the line's receipts and decisions (#2193)", async () => {
+	const { source, controller } = await issuedConsole();
+	// One controller is handed back and passed on; the other is lost, then found.
+	const moved = await ok(
+		transfer(
+			source,
+			{ accessories: [{ accessoryId: controller, quantity: 1 }] },
+			{ accessories: [{ name: "Controller", quantity: 1 }] },
+		),
+	);
+	let first = await assignment(source.id);
+	await change({
+		kind: "close_return",
+		assignmentId: first.id,
+		expectedRevision: first.revision,
+		outcome: "lost",
+		reason: "Left on the train",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	first = await assignment(source.id);
+	const [decision] = first.accessoryExceptions;
+	await change({
+		kind: "receive_exception",
+		assignmentId: first.id,
+		expectedRevision: first.revision,
+		actualDate: "2026-11-20",
+		condition: "good",
+		accessories: [{ exceptionId: decision.id, quantity: 1 }],
+	});
+	first = await assignment(source.id);
+	let second = await assignment(moved.id);
+	const [passedOn] = second.accessories;
+	const correct = (quantity: number, reason: string) =>
+		change({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: controller, quantity }],
+			},
+			issue: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: passedOn.id, quantity }],
+			},
+			reason,
+		});
+	const controllerLine = (view: Awaited<ReturnType<typeof assignment>>) => {
+		const { receivedQuantity, lostQuantity, waivedQuantity, outstandingQuantity } =
+			view.accessories[0];
+		return { receivedQuantity, lostQuantity, waivedQuantity, outstandingQuantity };
+	};
+	// The stored counters equal `settle` replayed over the line's stored receipts and decisions.
+	const expectStoredReplay = async () => {
+		const scope = [session.organizationId, controller];
+		const {
+			rows: [line],
+		} = await pool.query(
+			`select l.quantity, a.return_required, l.received_quantity, l.lost_quantity,
+				l.waived_quantity, l.exception_received_quantity
+			from equipment_assignment_accessory l
+			join equipment_assignment a on a.organization_id = l.organization_id and a.id = l.assignment_id
+			where l.organization_id = $1 and l.id = $2`,
+			scope,
+		);
+		const { rows: receipts } = await pool.query(
+			"select quantity, exception_id from equipment_accessory_receipt where organization_id = $1 and accessory_id = $2",
+			scope,
+		);
+		const { rows: decisions } = await pool.query(
+			"select id, kind, quantity, received_quantity from equipment_accessory_exception where organization_id = $1 and accessory_id = $2",
+			scope,
+		);
+		const replay = settle(
+			{ quantity: line.quantity, returnRequired: line.return_required },
+			receipts.map((r) => ({ quantity: r.quantity, exceptionId: r.exception_id })),
+			decisions.map((d) => ({ id: d.id, kind: d.kind, quantity: d.quantity })),
+		);
+		if (!replay.ok) throw new Error(`stored line does not replay: ${replay.reason}`);
+		expect({
+			receivedQuantity: line.received_quantity,
+			lostQuantity: line.lost_quantity,
+			waivedQuantity: line.waived_quantity,
+			exceptionReceivedQuantity: line.exception_received_quantity,
+		}).toEqual(accessorySettlementColumns(replay.settlement));
+		expect(
+			Object.fromEntries(decisions.map((d) => [d.id, d.received_quantity])),
+		).toEqual(Object.fromEntries(replay.recoveredByException));
+	};
+	// Replayed: the recovery (1) and the hand-back (1) received, one lost, one recovered.
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 2,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 0,
+	});
+
+	await correct(0, "Nothing was handed back with the console");
+	first = await assignment(source.id);
+	second = await assignment(moved.id);
+	// Replayed: only the recovery received; the lost controller recovered, the other owed.
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 1,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 1,
+	});
+	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+	await expectStoredReplay();
+
+	await correct(1, "One controller was in the bag after all");
+	first = await assignment(source.id);
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 2,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 0,
+	});
+	expect(first.accessoryReceipts.map((r) => r.quantity).sort()).toEqual([1, 1]);
+	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+	await expectStoredReplay();
 });
 
 it("moves accessories handed back with the receipt to its corrected date and condition", async () => {
