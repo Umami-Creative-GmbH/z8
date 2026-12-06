@@ -69,6 +69,11 @@ const withConsole: EquipmentView = {
 };
 const controller = "21700000-0000-4000-8000-0000000000a1";
 const charger = "21700000-0000-4000-8000-0000000000a2";
+/**
+ * A legacy record: the charger came back on its own while the laptop is still held. Since
+ * #2192 a standalone accessory receipt waits for the item, but the rule is forward-only, so
+ * receipts recorded before it stay and the receipt checklist must still show them as done.
+ */
 const withAccessories: EquipmentAssignmentView = {
 	...heldAssignment,
 	accessories: [

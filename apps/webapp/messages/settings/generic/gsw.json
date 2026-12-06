@@ -2066,7 +2066,6 @@
         "issue": "Ausgabe erfassen",
         "issueTitle": "Ausrüstung ausgeben",
         "item": "Ausrüstungsgegenstand",
-        "itemOutstanding": "S Zuebehör chunnt mit sim Gegestand oder dänach zrugg. Erfass zerscht dr Empfang vom Gegestand; sini Checklischte umfasst s Zuebehör.",
         "itemRequired": "Wählen Sie einen verfügbaren Gegenstand oder Mengentyp aus.",
         "keepHelp": "Zur dauerhaften Beibehaltung ausgegeben: keine Frist oder Rückgabepflicht. Die Ausrüstung bleibt zugewiesen, bis sie physisch zurückerhalten wird.",
         "newIdentity": "Neue Gegenstandsidentität",

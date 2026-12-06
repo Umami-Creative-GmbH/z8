@@ -2066,7 +2066,6 @@
         "issue": "Registra assegnazione",
         "issueTitle": "Assegna attrezzatura",
         "item": "Articolo di attrezzatura",
-        "itemOutstanding": "Gli accessori tornano insieme al loro articolo o dopo di esso. Registra prima la ricezione dell'articolo; la sua lista di controllo comprende gli accessori.",
         "itemRequired": "Seleziona un articolo disponibile o un tipo gestito a quantità.",
         "keepHelp": "Assegnato a titolo permanente: nessuna scadenza od obbligo di restituzione. L'attrezzatura rimane in possesso fino all'effettiva restituzione fisica.",
         "newIdentity": "Identità nuovo articolo",
