@@ -48,6 +48,26 @@ const TemporalDateTimeFormat = (
 	}
 ).Intl.DateTimeFormat;
 
+/** Enough for every preset in many locales and zones; a server meets more over its lifetime. */
+const MAX_CACHED_FORMATTERS = 256;
+const formatters = new Map<string, InstanceType<typeof TemporalDateTimeFormat>>();
+
+/**
+ * The formatter of a locale and its options (the zone included), reused across calls: building one
+ * costs far more than formatting with it. The least recently used one makes room for a new one.
+ */
+function getFormatter(locale: string, options: Intl.DateTimeFormatOptions) {
+	const key = JSON.stringify([locale, options]);
+	const formatter = formatters.get(key) ?? new TemporalDateTimeFormat(locale, options);
+	formatters.delete(key);
+	formatters.set(key, formatter);
+	if (formatters.size > MAX_CACHED_FORMATTERS) {
+		const [leastRecentlyUsed] = formatters.keys();
+		if (leastRecentlyUsed !== undefined) formatters.delete(leastRecentlyUsed);
+	}
+	return formatter;
+}
+
 const DATE_TIME_FORMAT_OPTIONS: Readonly<Record<DateTimeFormatPreset, Intl.DateTimeFormatOptions>> =
 	{
 		dateShort: { year: "numeric", month: "numeric", day: "numeric" },
@@ -114,7 +134,7 @@ export function formatInstant(
 			: {}),
 	};
 
-	return new TemporalDateTimeFormat(context.locale, options).format(instant);
+	return getFormatter(context.locale, options).format(instant);
 }
 
 /**
@@ -126,7 +146,7 @@ export function formatInstantRange(
 	end: Instant,
 	context: Pick<DisplayContext, "locale" | "timezone">,
 ): string {
-	return new TemporalDateTimeFormat(context.locale, {
+	return getFormatter(context.locale, {
 		dateStyle: "medium",
 		timeStyle: "short",
 		timeZone: parseTimeZone(context.timezone),
@@ -146,7 +166,7 @@ export function formatPlainDate(
 	locale: string,
 	preset: PlainDateFormatPreset,
 ): string {
-	return new TemporalDateTimeFormat(locale, PLAIN_DATE_FORMAT_OPTIONS[preset]).format(date);
+	return getFormatter(locale, PLAIN_DATE_FORMAT_OPTIONS[preset]).format(date);
 }
 
 /** Two plain calendar days as one range in the locale, e.g. "12–14 Oct 2026"; one day once. */
@@ -156,7 +176,7 @@ export function formatPlainDateRange(
 	locale: string,
 	preset: PlainDateFormatPreset,
 ): string {
-	const format = new TemporalDateTimeFormat(locale, PLAIN_DATE_FORMAT_OPTIONS[preset]);
+	const format = getFormatter(locale, PLAIN_DATE_FORMAT_OPTIONS[preset]);
 	return start.equals(end) ? format.format(start) : format.formatRange(start, end);
 }
 
