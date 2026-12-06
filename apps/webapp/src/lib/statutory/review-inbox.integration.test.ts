@@ -3,6 +3,7 @@
  * findings and pending or stale acknowledgements, re-opens an acknowledgement once the work or
  * shift it documented changes, and never mixes organizations.
  */
+import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -19,7 +20,7 @@ import { loadStatutoryAcknowledgementHistory } from "./acknowledgement-history";
 import { acknowledgeMinijobExceedance } from "./minijob/acknowledge-minijob-exceedance";
 import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
-import { listOnCallReviewItems } from "./on-call/views";
+import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
 import { loadStatutoryReviewInbox } from "./review-inbox";
 import {
 	acknowledgeWorkingStudentFinding,
@@ -517,6 +518,75 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				status: "unacknowledged",
 			}),
 		);
+	});
+
+	it("lists and counts an on-call call outside the frame up to the planning horizon's last day (#2195)", async () => {
+		const org = await domains.onCall.organization("horizon");
+		const worker = await fx.employee(org, "horizon-worker", { contractType: "hourly" });
+		// Mondays 08:00–12:00 only; from next week on, so the calls below are the only findings.
+		await domains.onCall.onCallTerms(org, worker, {
+			kind: "unspecified",
+			from: "2026-11-23",
+			frame: [{ weekday: 1, startMinute: 8 * 60, endMinute: 12 * 60 }],
+		});
+		const call = (date: string) =>
+			domains.shift(org, {
+				employeeId: worker.employeeId,
+				date,
+				startTime: "18:00",
+				endTime: "22:00",
+				publishedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+				assignmentChangedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+			});
+		// Today is Wednesday 18 November 2026 in Berlin: + 28 days is 16 December, + 29 the 17th,
+		// + 56 days is 13 January 2027, + 57 the 14th.
+		const fourWeeks = await call("2026-12-16");
+		const pastFourWeeks = await call("2026-12-17");
+		const lastDay = await call("2027-01-13");
+		await call("2027-01-14");
+
+		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
+		expect(reviews.map((item) => [item.finding.kind, item.finding.subjectKey])).toEqual([
+			["on_call_outside_frame", `shift:${fourWeeks}`],
+			["on_call_outside_frame", `shift:${pastFourWeeks}`],
+			["on_call_outside_frame", `shift:${lastDay}`],
+		]);
+
+		for (const countsOnly of [false, true]) {
+			const inbox = await loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now,
+				countsOnly,
+			});
+			expect(inbox.domains).toContainEqual(
+				expect.objectContaining({
+					domain: "on_call",
+					status: "loaded",
+					pendingAcknowledgements: 3,
+				}),
+			);
+			if (!countsOnly) {
+				expect(inbox.items.map((item) => item.subjectKey).toSorted()).toEqual(
+					[`shift:${fourWeeks}`, `shift:${pastFourWeeks}`, `shift:${lastDay}`].toSorted(),
+				);
+			}
+		}
+
+		// The employee's own status card still covers the next four weeks only.
+		const status = await loadOnCallEmployeeStatus(db, {
+			organizationId: org.id,
+			employeeId: worker.employeeId,
+			timezone,
+			now,
+			audience: "restricted",
+			selfView: true,
+			method: "three_months",
+		});
+		expect(
+			status.findings
+				.filter((finding) => finding.kind === "on_call_outside_frame")
+				.map((finding) => finding.periodStart),
+		).toEqual(["2026-12-16"]);
 	});
 
 	it("lists terms with no on-call frame for review without counting them as open (#2133)", async () => {

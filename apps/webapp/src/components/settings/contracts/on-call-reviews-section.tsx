@@ -363,9 +363,9 @@ function ReviewRow({
 }
 
 /**
- * § 12 TzBfG on-call findings of the last and next four weeks in Settings → Contracts → Reviews &
- * Conflicts (#1992), with the employee's agreements to short-notice calls and to calls outside the
- * on-call frame (#2134). Org admins only.
+ * § 12 TzBfG on-call findings of the last four and the next eight weeks (the planning horizon,
+ * #2195) in Settings → Contracts → Reviews & Conflicts (#1992), with the employee's agreements to
+ * short-notice calls and to calls outside the on-call frame (#2134). Org admins only.
  */
 export function OnCallReviewsSection({
 	organizationId,
@@ -403,7 +403,7 @@ export function OnCallReviewsSection({
 				<CardDescription>
 					{t(
 						"common.onCall.reviews.scope",
-						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last and next four weeks. Clocking is never blocked.",
+						"Short-notice call-ins, calls outside the on-call time frame, calls below the minimum, weeks outside the call-off band and on-call terms with no time frame recorded in Z8, in the last four and the next eight weeks. Clocking is never blocked.",
 					)}
 				</CardDescription>
 			</CardHeader>
