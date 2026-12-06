@@ -7,14 +7,13 @@ import type { Pool } from "pg";
 import { db } from "@/db";
 import { acknowledgeMinijobExceedance } from "../minijob/acknowledge-minijob-exceedance";
 import { loadMinijobExceedanceReviews } from "../minijob/minijob-reviews";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import { reviewItemsWith } from "../review-items";
 import {
 	acknowledgeShortTermBerufsmaessigkeit,
 	listShortTermBerufsmaessigkeitReviews,
 } from "../short-term/monitor";
-import {
-	acknowledgeYouthSectorException,
-	listOpenYouthSectorExceptions,
-} from "../youth/sector-exception-review";
+import { acknowledgeYouthSectorException } from "../youth/sector-exception-review";
 import {
 	STATUTORY_DOMAINS_NOW as now,
 	type StatutoryDomainsSeed,
@@ -57,24 +56,24 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 		},
 	});
 
-	const saturday = (
-		await listOpenYouthSectorExceptions(db, { organizationId, timezone, now })
-	).find((finding) => finding.employeeId === seed.minor.employeeId);
+	const youth = await loadStatutoryReviewInbox(db, {
+		organizationId,
+		now,
+		read: { domains: ["youth_apprentice"] },
+	});
+	const saturday = reviewItemsWith(youth.items, "jarbschg_sector_exception").find(
+		(item) => item.employeeId === seed.minor.employeeId,
+	);
 	if (!saturday) throw new Error("no JArbSchG sector exception for the Saturday shift");
 	await acknowledgeYouthSectorException(db, {
 		organizationId,
 		actorUserId,
 		now,
-		target: {
-			employeeId: seed.minor.employeeId,
-			findingKind: saturday.findingKind,
-			subjectKey: saturday.subjectKey,
-			periodStart: saturday.periodStart,
-		},
+		target: saturday.detail.target,
 		expectedFingerprint: saturday.inputFingerprint,
 		evidence: { reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG" },
 	});
-	return { saturdayFindingId: saturday.findingId };
+	return { saturdayFindingId: saturday.id };
 }
 
 /**

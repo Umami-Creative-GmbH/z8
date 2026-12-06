@@ -453,7 +453,7 @@ function SundayRestAcknowledgement({
 		onSettled: () =>
 			Promise.all([
 				queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
+				invalidateStatutoryReviewViews(queryClient, organizationId, "sunday_holiday_rest"),
 			]),
 	});
 	const form = useForm({

@@ -6,6 +6,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { systemClock } from "@/lib/datetime/temporal-core";
+import { reviewItemsWith } from "@/lib/statutory/review-items";
 import { evaluateStatutoryScheduleFindings } from "@/lib/statutory/scheduling/evaluate";
 import { youthSeed } from "@/lib/statutory/youth/testing/youth-seed";
 import { integrationAdminPool } from "@/test/integration-database";
@@ -26,8 +27,8 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
-const { acknowledgeYouthSectorExceptionAction, listYouthSectorExceptionsAction } =
-	await import("./youth-sector-exception-actions");
+const { acknowledgeYouthSectorExceptionAction } = await import("./youth-sector-exception-actions");
+const { listStatutoryReviewsAction } = await import("./statutory-review-actions");
 
 /** Far enough ahead to stay in the review window whatever today is. */
 const inDays = (days: number) =>
@@ -88,9 +89,11 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 		).filter((finding) => finding.blocksPublication);
 
 	async function openExceptions() {
-		const result = await listYouthSectorExceptionsAction({});
+		const result = await listStatutoryReviewsAction({ domains: ["youth_apprentice"] });
 		if (!result.success) throw new Error(result.error);
-		return result.data;
+		return reviewItemsWith(result.data.items, "jarbschg_sector_exception").map(
+			({ detail, ...item }) => ({ ...item, ...detail.target, used: detail.used }),
+		);
 	}
 
 	it("lists qualifying youth findings and lifts the publish block once acknowledged", async () => {
@@ -269,7 +272,10 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 			membershipRole: "member",
 			employee: { id: minor.employeeId, role: "employee", former: false },
 		};
-		expect(await listYouthSectorExceptionsAction({})).toMatchObject({ success: false });
+		expect(await listStatutoryReviewsAction({})).toMatchObject({
+			success: false,
+			code: "AuthorizationError",
+		});
 		expect(
 			await acknowledgeYouthSectorExceptionAction({
 				employeeId: night.employeeId,

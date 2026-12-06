@@ -103,7 +103,7 @@ function AcknowledgeForm({
 			void queryClient.invalidateQueries({
 				queryKey: minijobMonitorQueryPrefix(review.employeeId),
 			});
-			void invalidateStatutoryReviewViews(queryClient, organizationId);
+			void invalidateStatutoryReviewViews(queryClient, organizationId, "minijob");
 		},
 		onError: (error) => {
 			toast.error(error.message);

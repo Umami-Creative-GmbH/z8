@@ -9,7 +9,9 @@ import type { StatutoryFinding } from "../finding";
 import {
 	isMonitorOnlyFinding,
 	monitorSubject,
+	presentEach,
 	reviewSubject,
+	schedulingLimitDetail,
 	type StatutoryReviewDays,
 	type StatutoryReviewList,
 } from "../review-list";
@@ -70,4 +72,7 @@ export const minijobReviewList: StatutoryReviewList = {
 		});
 		return { subjects, notices: [] };
 	},
+	// Until #2230 the exceedance section loads its own list.
+	presents: ["monitor"],
+	present: async (_ctx, subjects) => presentEach(subjects, schedulingLimitDetail),
 };

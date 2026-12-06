@@ -7,21 +7,29 @@
  * birthdays and engagement periods the youth monitor read, through the request's memoized reader.
  */
 import { apprenticeReleaseScheduleContributor } from "../apprenticeship/release-conflict-contributor";
+import type { StatutoryReviewInboxItem } from "../review-inbox";
 import {
+	compareReviewItems,
 	isMonitorOnlyFinding,
 	monitorSubject,
+	presentEach,
 	reviewSubject,
+	schedulingLimitDetail,
 	type StatutoryReviewList,
 } from "../review-list";
 import { evaluateStatutoryFindings } from "../scheduling/evaluate";
 import { jarbschgScheduleContributor } from "./jarbschg-contributor";
 import {
 	evaluateMinorContractorReviewFindings,
+	minorContractorReviewDetail,
 	minorContractorReviewProjection,
+	minorContractorReviewTargetOf,
 } from "./minor-contractor-review";
 import {
 	isYouthSectorExceptionFinding,
+	youthSectorExceptionDetail,
 	youthSectorExceptionReviewProjection,
+	youthSectorExceptionTargetOf,
 } from "./sector-exception-review";
 
 export const youthApprenticeReviewList: StatutoryReviewList = {
@@ -58,12 +66,7 @@ export const youthApprenticeReviewList: StatutoryReviewList = {
 							reviewSubject({
 								projection: youthSectorExceptionReviewProjection,
 								evaluation: { finding },
-								target: {
-									employeeId: finding.employeeId,
-									findingKind: finding.kind,
-									subjectKey: finding.subjectKey,
-									periodStart: finding.periodStart,
-								},
+								target: youthSectorExceptionTargetOf(finding),
 							}),
 						];
 					}
@@ -73,11 +76,36 @@ export const youthApprenticeReviewList: StatutoryReviewList = {
 					reviewSubject({
 						projection: minorContractorReviewProjection,
 						evaluation: { finding },
-						target: { employeeId: finding.employeeId, subjectKey: finding.subjectKey },
+						target: minorContractorReviewTargetOf(finding),
 					}),
 				),
 			],
 			notices: [],
 		};
 	},
+	present: async (_ctx, subjects) =>
+		presentEach(subjects, (subject) => {
+			const { finding } = subject.evaluation;
+			if (subject.listed === "monitor") return schedulingLimitDetail(subject);
+			return isYouthSectorExceptionFinding(finding)
+				? youthSectorExceptionDetail(finding)
+				: minorContractorReviewDetail(finding);
+		}),
+	// What to document first, earliest day first; then the limits to act on, most severe first.
+	compare: (a, b) => {
+		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
+		if (a.listed === "monitor") return compareReviewItems(a, b);
+		return (
+			firstDayOf(a).localeCompare(firstDayOf(b)) ||
+			a.employeeName.localeCompare(b.employeeName) ||
+			a.id.localeCompare(b.id)
+		);
+	},
 };
+
+/** An engagement whose start was not recorded comes first: it may be the earliest. */
+function firstDayOf({ detail, periodStart }: StatutoryReviewInboxItem): string {
+	return detail?.type === "jarbschg_minor_contractor"
+		? (detail.engagementStart ?? "")
+		: periodStart;
+}

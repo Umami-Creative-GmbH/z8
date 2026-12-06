@@ -11,6 +11,7 @@
  * person's engagements or the birthday change, or once such days after the end appear.
  */
 import { and, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { employee } from "@/db/schema";
 import {
 	type EmploymentPeriodSnapshot,
@@ -31,7 +32,6 @@ import { loadEmploymentPeriodSnapshots } from "@/lib/engagement/engagement-stint
 import { attachAcknowledgementStates } from "../acknowledgements";
 import { defineDocumentation } from "../documenting/define-documentation";
 import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
-import { employeeDisplayNames } from "../employee-display-names";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "../preferences";
@@ -50,6 +50,16 @@ export const MINOR_CONTRACTOR_LEGAL_REFERENCE = "§ 1 Abs. 1 Nr. 3 JArbSchG";
 const UNRECORDED_ENGAGEMENT = "unrecorded";
 
 export type MinorContractorFinding = StatutoryFinding<MinorContractorFindingKind>;
+
+/** The finding's `adminDetail.facts`: what the review shows beside the period. */
+const minorContractorFacts = z.object({
+	/** The engagement has no end: `periodEnd` is the window's. */
+	openEnded: z.boolean(),
+	/** Its start was recorded: otherwise `periodStart` is its first contractor day in the window. */
+	startRecorded: z.boolean(),
+	contractorAfterEnd: z.boolean(),
+	contractorBeforeStart: z.boolean(),
+});
 
 interface Engagement {
 	readonly key: string;
@@ -233,7 +243,7 @@ export function minorContractorEngagementFindings(input: {
 					startRecorded: engagement.start !== null,
 					contractorAfterEnd: afterEnd,
 					contractorBeforeStart: beforeStart,
-				},
+				} satisfies z.infer<typeof minorContractorFacts>,
 			},
 			inputFingerprint: statutoryInputFingerprint({
 				...engagement.fingerprintInput,
@@ -354,86 +364,56 @@ async function currentRosterOf(
 	return rows.map((row) => row.id);
 }
 
-/** A minor contractor engagement for org admins in Reviews & Conflicts. */
-export interface MinorContractorReview {
-	readonly findingId: string;
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly subjectKey: string;
-	/**
-	 * The engagement's first local day; null when its start was not recorded (no stint, or a legacy
-	 * one). Never the review window's start, which moves every day.
-	 */
-	readonly periodStart: string | null;
-	/** The day after its last; null while it is open-ended. */
-	readonly periodEnd: string | null;
-	/** It ended, but the person is still on the roster as a contractor on later days of the window. */
-	readonly contractorAfterEnd: boolean;
-	/** It has not started, but the person is already on the roster as a contractor before it. */
-	readonly contractorBeforeStart: boolean;
-	readonly legalReference: string;
-	readonly acknowledgementStatus: "none" | "current" | "stale";
-	/** What the admin documents; passed back as the expected precondition. */
-	readonly inputFingerprint: string;
-}
-
 export type MinorContractorReviewRefusal = Extract<
 	StatutoryDocumentationRefusal,
 	"statutory_finding_not_found" | "statutory_finding_changed"
 >;
-
-/**
- * Open minor contractor engagements (not documented, or documented before the person's engagements
- * or birthday changed or contractor days of the minor after the stint's end appeared), earliest
- * first; with
- * `includeAcknowledged` also documented ones ("Show resolved").
- */
-export async function listMinorContractorReviews(
-	db: Reader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly includeAcknowledged?: boolean;
-	},
-): Promise<MinorContractorReview[]> {
-	const findings = (await evaluateMinorContractorReviewFindings(db, input)).filter(
-		(finding) => input.includeAcknowledged || finding.acknowledgement?.status !== "current",
-	);
-	const names = await employeeDisplayNames(db, input.organizationId, [
-		...new Set(findings.map((finding) => finding.employeeId)),
-	]);
-	return findings
-		.map((finding): MinorContractorReview => {
-			const facts = finding.adminDetail?.facts;
-			return {
-				findingId: finding.id,
-				employeeId: finding.employeeId,
-				employeeName: names.get(finding.employeeId) || finding.employeeId,
-				subjectKey: finding.subjectKey,
-				periodStart: facts?.startRecorded === true ? finding.periodStart : null,
-				periodEnd: facts?.openEnded === true ? null : finding.periodEnd,
-				contractorAfterEnd: facts?.contractorAfterEnd === true,
-				contractorBeforeStart: facts?.contractorBeforeStart === true,
-				legalReference: finding.legalReference,
-				acknowledgementStatus: finding.acknowledgement?.status ?? "none",
-				inputFingerprint: finding.inputFingerprint,
-			};
-		})
-		.sort(
-			(left, right) =>
-				// An unrecorded start first: it may be the earliest.
-				(left.periodStart ?? "").localeCompare(right.periodStart ?? "") ||
-				left.employeeName.localeCompare(right.employeeName) ||
-				left.findingId.localeCompare(right.findingId),
-		);
-}
 
 /** One minor contractor engagement, as the admin was shown it. */
 export interface MinorContractorReviewTarget {
 	readonly employeeId: string;
 	/** `engagement:<period id>` or `engagement:unrecorded`. */
 	readonly subjectKey: string;
+}
+
+export function minorContractorReviewTargetOf(
+	finding: Pick<StatutoryFinding, "employeeId" | "subjectKey">,
+): MinorContractorReviewTarget {
+	return { employeeId: finding.employeeId, subjectKey: finding.subjectKey };
+}
+
+/** A minor contractor engagement as Reviews & Conflicts shows it. */
+export interface MinorContractorReviewDetail {
+	readonly type: "jarbschg_minor_contractor";
+	/** What the assessment form submits. */
+	readonly target: MinorContractorReviewTarget;
+	/**
+	 * The engagement's first local day; null when its start was not recorded (no stint, or a legacy
+	 * one). Never the review window's start, which moves every day.
+	 */
+	readonly engagementStart: string | null;
+	/** The day after its last; null while it is open-ended. */
+	readonly engagementEnd: string | null;
+	/** It ended, but the person is still on the roster as a contractor on later days of the window. */
+	readonly contractorAfterEnd: boolean;
+	/** It has not started, but the person is already on the roster as a contractor before it. */
+	readonly contractorBeforeStart: boolean;
+}
+
+/** Null when the finding does not carry a minor contractor's facts. */
+export function minorContractorReviewDetail(
+	finding: StatutoryFinding,
+): MinorContractorReviewDetail | null {
+	const facts = minorContractorFacts.safeParse(finding.adminDetail?.facts).data;
+	if (!facts) return null;
+	return {
+		type: "jarbschg_minor_contractor",
+		target: minorContractorReviewTargetOf(finding),
+		engagementStart: facts.startRecorded ? finding.periodStart : null,
+		engagementEnd: facts.openEnded ? null : finding.periodEnd,
+		contractorAfterEnd: facts.contractorAfterEnd,
+		contractorBeforeStart: facts.contractorBeforeStart,
+	};
 }
 
 /** Judges one engagement again over the review window, as the review list does. */

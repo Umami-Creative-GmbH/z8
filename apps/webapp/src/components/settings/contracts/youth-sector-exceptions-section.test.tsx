@@ -4,15 +4,17 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { TolgeeProvider } from "@tolgee/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { OpenYouthSectorException } from "@/lib/statutory/youth/sector-exception-review";
+import type { StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import type { YouthSectorExceptionDetail } from "@/lib/statutory/youth/sector-exception-review";
 import { section14Permissions } from "@/lib/statutory/youth/section-14-permissions";
 import { createTestTolgee } from "@/test/render-with-translations";
 import deCatalog from "../../../../messages/settings/workPolicies/de.json";
 import enCatalog from "../../../../messages/settings/workPolicies/en.json";
 import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
+import { reviewInboxPage } from "./statutory-review-inbox.test-utils";
 
 const mocks = vi.hoisted(() => ({
-	listYouthSectorExceptionsAction: vi.fn(),
+	listStatutoryReviewsAction: vi.fn(),
 	acknowledgeYouthSectorExceptionAction: vi.fn(),
 	listStatutoryAcknowledgementHistoryAction: vi.fn(),
 	toastSuccess: vi.fn(),
@@ -21,6 +23,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () => ({
 	listStatutoryAcknowledgementHistoryAction: mocks.listStatutoryAcknowledgementHistoryAction,
+	listStatutoryReviewsAction: mocks.listStatutoryReviewsAction,
 }));
 
 vi.mock("sonner", () => ({
@@ -28,7 +31,6 @@ vi.mock("sonner", () => ({
 }));
 
 vi.mock("@/app/[locale]/(app)/settings/contracts/youth-sector-exception-actions", () => ({
-	listYouthSectorExceptionsAction: mocks.listYouthSectorExceptionsAction,
 	acknowledgeYouthSectorExceptionAction: mocks.acknowledgeYouthSectorExceptionAction,
 }));
 
@@ -47,31 +49,54 @@ function flatten(value: unknown, prefix = ""): Record<string, string> {
 const de = flatten(deCatalog);
 const en = flatten(enCatalog);
 
-const finding: OpenYouthSectorException = {
-	findingId: "jarbschg_sunday_work:e1:shift:s1",
-	employeeId: "11111111-1111-4111-8111-111111111111",
-	employeeName: "Mia Klein",
-	findingKind: "jarbschg_sunday_work",
-	subjectKey: "shift:s1",
-	periodStart: "2027-03-07",
-	periodEnd: "2027-03-08",
-	severity: "critical",
-	legalReference: "§ 17 JArbSchG",
-	used: null,
-	acknowledgementStatus: "none",
-	inputFingerprint: "v1:shown",
-};
+type SectorExceptionItem = StatutoryReviewItemWith<"jarbschg_sector_exception">;
 
-const night: OpenYouthSectorException = {
-	...finding,
-	findingId: "jarbschg_night_work:e1:shift:s1",
-	findingKind: "jarbschg_night_work",
-	legalReference: "§ 14 JArbSchG",
-	used: { unit: "minutes", value: 90 },
-};
+/** A sector exception of `kind` on 7 March 2027, as the review inbox lists it. */
+function exceptionOf(
+	kind: YouthSectorExceptionDetail["target"]["findingKind"],
+	legalReference: string,
+	used: YouthSectorExceptionDetail["used"] = null,
+): SectorExceptionItem {
+	const target = {
+		employeeId: "11111111-1111-4111-8111-111111111111",
+		findingKind: kind,
+		subjectKey: "shift:s1",
+		periodStart: "2027-03-07",
+	};
+	return {
+		id: `${kind}:e1:shift:s1`,
+		reviewDomain: "youth_apprentice",
+		domain: "youth_protection",
+		employeeId: target.employeeId,
+		employeeName: "Mia Klein",
+		kind,
+		severity: "critical",
+		subjectKey: target.subjectKey,
+		periodStart: target.periodStart,
+		periodEnd: "2027-03-08",
+		legalReference,
+		acknowledgementKind: "jarbschg_sector_exception",
+		acknowledgementStatus: "none",
+		acknowledgeable: true,
+		listed: "review",
+		inputFingerprint: "v1:shown",
+		detail: { type: "jarbschg_sector_exception", target, used },
+	};
+}
 
-function show(locale = "de", shown: OpenYouthSectorException = finding) {
-	mocks.listYouthSectorExceptionsAction.mockResolvedValue({ success: true, data: [shown] });
+const finding = exceptionOf("jarbschg_sunday_work", "§ 17 JArbSchG");
+const night = exceptionOf("jarbschg_night_work", "§ 14 JArbSchG", { unit: "minutes", value: 90 });
+const shiftSpan = exceptionOf("jarbschg_shift_span", "§ 12 JArbSchG", {
+	unit: "minutes",
+	value: 630,
+});
+
+function show(locale = "de", shown: SectorExceptionItem = finding) {
+	mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([shown]));
+	return renderSection(locale);
+}
+
+function renderSection(locale = "en") {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 	return render(
 		<TolgeeProvider tolgee={createTestTolgee(locale, locale === "de" ? de : {})}>
@@ -86,6 +111,35 @@ describe("YouthSectorExceptionsSection (#1993)", () => {
 	afterEach(cleanup);
 	beforeEach(() => vi.clearAllMocks());
 
+	it("offers the form exactly while the finding is acknowledgeable and undocumented", async () => {
+		const form = () => screen.queryByRole("button", { name: "Record sector exception…" });
+		show("en");
+		await screen.findByText("Mia Klein");
+		expect(form()).toBeTruthy();
+		cleanup();
+
+		show("en", { ...finding, acknowledgeable: false });
+		await screen.findByText("Mia Klein");
+		expect(form()).toBeNull();
+		cleanup();
+
+		show("en", { ...finding, acknowledgementStatus: "current" });
+		await screen.findByText("Mia Klein");
+		expect(form()).toBeNull();
+	});
+
+	it.each(["unavailable", "unpresented"] as const)(
+		"says the findings could not be loaded when the domain is %s",
+		async (state) => {
+			mocks.listStatutoryReviewsAction.mockImplementation(
+				reviewInboxPage([], { [state]: ["youth_apprentice"] }),
+			);
+			renderSection();
+
+			expect(await screen.findByText("Could not load youth protection findings.")).toBeTruthy();
+		},
+	);
+
 	it("writes the finding's day the way German readers do", async () => {
 		show();
 
@@ -94,13 +148,7 @@ describe("YouthSectorExceptionsSection (#1993)", () => {
 	});
 
 	it("names a § 12 shift span of up to 11 h as a sector exception, in German", async () => {
-		show("de", {
-			...finding,
-			findingId: "jarbschg_shift_span:e1:shift:s1",
-			findingKind: "jarbschg_shift_span",
-			legalReference: "§ 12 JArbSchG",
-			used: { unit: "minutes", value: 630 },
-		});
+		show("de", shiftSpan);
 
 		const label = de["settings.contracts.reviews.youth.kind.shiftSpan"];
 		expect(label).toBeTruthy();
@@ -109,26 +157,14 @@ describe("YouthSectorExceptionsSection (#1993)", () => {
 	});
 
 	it("shows a § 12 finding's minutes as its shift span, not as night minutes", async () => {
-		show("en", {
-			...finding,
-			findingId: "jarbschg_shift_span:e1:shift:s1",
-			findingKind: "jarbschg_shift_span",
-			legalReference: "§ 12 JArbSchG",
-			used: { unit: "minutes", value: 630 },
-		});
+		show("en", shiftSpan);
 
 		expect(await screen.findByText("630 min shift span")).toBeTruthy();
 		expect(screen.queryByText("630 min at night")).toBeNull();
 	});
 
 	it("keeps a night finding's minutes at night", async () => {
-		show("en", {
-			...finding,
-			findingId: "jarbschg_night_work:e1:shift:s1",
-			findingKind: "jarbschg_night_work",
-			legalReference: "§ 14 JArbSchG",
-			used: { unit: "minutes", value: 90 },
-		});
+		show("en", night);
 
 		expect(await screen.findByText("90 min at night")).toBeTruthy();
 	});

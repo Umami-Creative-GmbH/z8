@@ -15,10 +15,8 @@ import {
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
 import { loadStatutoryReviewInbox } from "../review-inbox";
-import {
-	acknowledgeMinorContractorReview,
-	listMinorContractorReviews,
-} from "./minor-contractor-review";
+import { reviewItemsWith } from "../review-items";
+import { acknowledgeMinorContractorReview } from "./minor-contractor-review";
 import { localInstant, youthSeed } from "./testing/youth-seed";
 
 describe("minor contractors for youth-protection review (PostgreSQL)", () => {
@@ -39,13 +37,23 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 
 	// The review window runs from 2027-02-23 to 2027-04-28.
 	const now = () => localInstant("2027-03-02", "12:00", org.timezone);
-	const list = (includeAcknowledged = false, organization = org) =>
-		listMinorContractorReviews(db, {
-			organizationId: organization.id,
-			timezone: organization.timezone,
-			now: now(),
-			includeAcknowledged,
-		});
+	/** The minor contractor engagements Reviews & Conflicts lists at `at`. */
+	const listAt = async (
+		at: ReturnType<typeof now>,
+		{ includeResolved = false, organization = org } = {},
+	) =>
+		reviewItemsWith(
+			(
+				await loadStatutoryReviewInbox(db, {
+					organizationId: organization.id,
+					now: at,
+					read: { domains: ["youth_apprentice"], includeResolved },
+				})
+			).items,
+			"jarbschg_minor_contractor",
+		).map((item) => ({ ...item, ...item.detail }));
+	const list = (includeResolved = false, organization = org) =>
+		listAt(now(), { includeResolved, organization });
 	const youthDomain = async (organization = org) =>
 		(
 			await loadStatutoryReviewInbox(db, {
@@ -97,15 +105,15 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 				// The user-name rule: the user's name, never the employee row's.
 				employeeName: "minor",
 				subjectKey: `engagement:${first}`,
-				periodStart: "2027-01-01",
-				periodEnd: "2027-03-01",
+				engagementStart: "2027-01-01",
+				engagementEnd: "2027-03-01",
 				legalReference: "§ 1 Abs. 1 Nr. 3 JArbSchG",
 				acknowledgementStatus: "none",
 			}),
 			expect.objectContaining({
 				subjectKey: `engagement:${second}`,
-				periodStart: "2027-04-01",
-				periodEnd: null,
+				engagementStart: "2027-04-01",
+				engagementEnd: null,
 			}),
 		]);
 		expect(await youthDomain()).toMatchObject({
@@ -119,12 +127,8 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 
 	it("raises the item for contractor days outside every stint, as the monitor skips them", async () => {
 		// Today 2026-11-24: the window runs 2026-11-17 – 2027-01-20.
-		const listOn = (day: string) =>
-			listMinorContractorReviews(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: localInstant(day, "12:00", org.timezone),
-			});
+		const listOn = (day: string) => listAt(localInstant(day, "12:00", org.timezone));
+
 		// A 16-year-old whose contractor stint ended on 2026-10-31: still on the roster as a contractor,
 		// so the monitor skips a 2026-12-05 21:00–23:00 shift as a contractor day.
 		const ended = await fx.employee(org, "ended", { birthday: "2010-06-01" });
@@ -153,16 +157,16 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 			expect.objectContaining({
 				employeeId: ended.employeeId,
 				subjectKey: `engagement:${endedStint}`,
-				periodStart: "2026-09-01",
-				periodEnd: "2026-11-01",
+				engagementStart: "2026-09-01",
+				engagementEnd: "2026-11-01",
 				contractorAfterEnd: true,
 				contractorBeforeStart: false,
 			}),
 			expect.objectContaining({
 				employeeId: upcoming.employeeId,
 				subjectKey: `engagement:${upcomingStint}`,
-				periodStart: "2027-02-01",
-				periodEnd: null,
+				engagementStart: "2027-02-01",
+				engagementEnd: null,
 				contractorAfterEnd: false,
 				contractorBeforeStart: true,
 			}),
@@ -207,12 +211,8 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 			until: "2027-03-01",
 		});
 		const listOn = (day: string) =>
-			listMinorContractorReviews(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: localInstant(day, "12:00", org.timezone),
-				includeAcknowledged: true,
-			});
+			listAt(localInstant(day, "12:00", org.timezone), { includeResolved: true });
+
 		const documentOn = (day: string, review: { inputFingerprint: string }) =>
 			acknowledgeMinorContractorReview(db, {
 				organizationId: org.id,
@@ -273,30 +273,27 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		await admin.query("delete from employee_employment_period where employee_id = $1", [
 			unrecorded.employeeId,
 		]);
-		const listOn = (day: string) =>
-			listMinorContractorReviews(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: localInstant(day, "12:00", org.timezone),
-			});
+		const listOn = (day: string) => listAt(localInstant(day, "12:00", org.timezone));
 
 		const today = await listOn("2027-03-02");
 		expect(today).toEqual([
 			expect.objectContaining({
 				employeeId: legacy.employeeId,
 				subjectKey: `engagement:${period}`,
-				periodStart: null,
-				periodEnd: null,
+				engagementStart: null,
+				engagementEnd: null,
 			}),
 			expect.objectContaining({
 				employeeId: unrecorded.employeeId,
 				subjectKey: "engagement:unrecorded",
-				periodStart: null,
-				periodEnd: null,
+				engagementStart: null,
+				engagementEnd: null,
 			}),
 		]);
 		// Neither the item nor what the admin documents moves with the review window.
-		expect(await listOn("2027-03-03")).toEqual(today);
+		const shownOf = (reviews: typeof today) =>
+			reviews.map(({ detail, inputFingerprint }) => ({ detail, inputFingerprint }));
+		expect(shownOf(await listOn("2027-03-03"))).toEqual(shownOf(today));
 	});
 
 	it("documents an engagement with a reason and re-opens it when the birthday or the period changes", async () => {
@@ -340,7 +337,7 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		expect(await list()).toEqual([
 			expect.objectContaining({
 				acknowledgementStatus: "stale",
-				periodEnd: "2027-04-15",
+				engagementEnd: "2027-04-15",
 			}),
 		]);
 	});

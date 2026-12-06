@@ -26,7 +26,11 @@ import {
 } from "./maternity/protection-records";
 import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
-import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
+import {
+	type StatutoryReviewDomain,
+	statutoryReviewDomains,
+	statutoryReviewPageDomains,
+} from "./review-domains";
 import {
 	loadStatutoryReviewInbox,
 	type StatutoryReviewInboxItem,
@@ -75,6 +79,16 @@ describe("every review list (PostgreSQL)", () => {
 				(domain) => statutoryReviewLists[domain].coverage === "completed_work_only",
 			),
 		).toEqual(["arbzg_working_time"]);
+	});
+
+	it("presents the domains Reviews & Conflicts reads, and only those", () => {
+		expect(statutoryReviewDomains.filter((domain) => statutoryReviewLists[domain].present)).toEqual(
+			[...statutoryReviewPageDomains],
+		);
+		// Youth & Apprentice presents all its subjects; the others' review sections move later.
+		expect(
+			statutoryReviewPageDomains.map((domain) => statutoryReviewLists[domain].presents),
+		).toEqual([["monitor"], ["monitor"], undefined, ["monitor"]]);
 	});
 
 	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {

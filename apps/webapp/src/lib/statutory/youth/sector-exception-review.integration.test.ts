@@ -15,10 +15,9 @@ import {
 } from "@/test/statutory-fixtures";
 import { loadStatutoryAcknowledgementHistory } from "../acknowledgement-history";
 import { listStatutoryAcknowledgements, recordStatutoryAcknowledgement } from "../acknowledgements";
-import {
-	acknowledgeYouthSectorException,
-	listOpenYouthSectorExceptions,
-} from "./sector-exception-review";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import { reviewItemsWith } from "../review-items";
+import { acknowledgeYouthSectorException } from "./sector-exception-review";
 import { localInstant, youthSeed } from "./testing/youth-seed";
 
 describe("youth sector exceptions (PostgreSQL)", () => {
@@ -41,6 +40,19 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 	const now = () => localInstant("2027-03-02", "12:00", org.timezone);
 	const tuesday = "2027-03-09";
 
+	/** The sector exceptions Reviews & Conflicts lists, documented ones included. */
+	const listed = async (organization: FixtureOrganization) =>
+		reviewItemsWith(
+			(
+				await loadStatutoryReviewInbox(db, {
+					organizationId: organization.id,
+					now: now(),
+					read: { domains: ["youth_apprentice"], includeResolved: true },
+				})
+			).items,
+			"jarbschg_sector_exception",
+		);
+
 	/** A 16-year-old in `organization` with work until 21:00: a night-work sector exception. */
 	async function lateShiftOf(organization: FixtureOrganization, creator: FixtureEmployee) {
 		const minor = await fx.employee(organization, `minor-${organization.id}`, {
@@ -60,17 +72,12 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 		const other = await fx.organization("b");
 		const otherOwner = await fx.employee(other, "other-owner", { role: "admin" });
 		const foreign = await lateShiftOf(other, otherOwner);
-		const foreignExceptions = () =>
-			listOpenYouthSectorExceptions(db, {
-				organizationId: other.id,
-				timezone: other.timezone,
-				now: now(),
-				includeAcknowledged: true,
-			});
+		const foreignExceptions = () => listed(other);
+
 		const [night] = await foreignExceptions();
 		expect(night).toMatchObject({
 			employeeId: foreign.employeeId,
-			findingKind: "jarbschg_night_work",
+			kind: "jarbschg_night_work",
 		});
 
 		await expect(
@@ -78,12 +85,8 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 				organizationId: org.id,
 				actorUserId: owner.userId,
 				now: now(),
-				target: {
-					employeeId: night.employeeId,
-					findingKind: night.findingKind,
-					subjectKey: night.subjectKey,
-					periodStart: night.periodStart,
-				},
+				target: night.detail.target,
+
 				expectedFingerprint: night.inputFingerprint,
 				evidence: { reason: "Hospitality", section14Permission: "abs_2_nr_1" },
 			}),
@@ -97,13 +100,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 	});
 
 	describe("the § 14 permission of a night-work exception (#2221)", () => {
-		const exceptions = () =>
-			listOpenYouthSectorExceptions(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: now(),
-				includeAcknowledged: true,
-			});
+		const exceptions = () => listed(org);
 
 		const document = (
 			finding: Awaited<ReturnType<typeof exceptions>>[number],
@@ -113,12 +110,8 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 				organizationId: org.id,
 				actorUserId: owner.userId,
 				now: now(),
-				target: {
-					employeeId: finding.employeeId,
-					findingKind: finding.findingKind,
-					subjectKey: finding.subjectKey,
-					periodStart: finding.periodStart,
-				},
+				target: finding.detail.target,
+
 				expectedFingerprint: finding.inputFingerprint,
 				evidence,
 			});
@@ -160,7 +153,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 				endTime: "13:00",
 			});
 			const [saturday] = await exceptions();
-			expect(saturday).toMatchObject({ findingKind: "jarbschg_saturday_work" });
+			expect(saturday).toMatchObject({ kind: "jarbschg_saturday_work" });
 
 			await expect(
 				document(saturday, { reason: "Retail", section14Permission: "abs_2_nr_1" }),
@@ -170,7 +163,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 			await document(saturday, { reason: "Retail: § 16 Abs. 2 JArbSchG" });
 			expect(await exceptions()).toEqual([
 				expect.objectContaining({
-					findingKind: "jarbschg_saturday_work",
+					kind: "jarbschg_saturday_work",
 					acknowledgementStatus: "current",
 				}),
 			]);
@@ -182,7 +175,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 			await recordStatutoryAcknowledgement(db, {
 				employeeId: night.employeeId,
 				kind: "jarbschg_sector_exception",
-				findingKind: night.findingKind,
+				findingKind: night.kind,
 				subjectKey: night.subjectKey,
 				organizationId: org.id,
 				actorUserId: owner.userId,
@@ -201,7 +194,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 			await recordStatutoryAcknowledgement(db, {
 				employeeId: night.employeeId,
 				kind: "jarbschg_sector_exception",
-				findingKind: night.findingKind,
+				findingKind: night.kind,
 				subjectKey: night.subjectKey,
 				organizationId: org.id,
 				actorUserId: owner.userId,
@@ -217,7 +210,7 @@ describe("youth sector exceptions (PostgreSQL)", () => {
 				subject: {
 					employeeId: night.employeeId,
 					kind: "jarbschg_sector_exception",
-					findingKind: night.findingKind,
+					findingKind: night.kind,
 					subjectKey: night.subjectKey,
 				},
 				currentInputFingerprint: night.inputFingerprint,

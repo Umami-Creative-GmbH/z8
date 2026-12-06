@@ -151,7 +151,11 @@ the whole horizon (the Minijob list every month it touches, short-term every cal
 the working-time average's, which judges completed work only: the current week and the seven before
 it; the weeks it could not judge are notices, never counted, as is the on-call notice of terms
 without a frame. Callers read either counts (the Command Center: no names, no detail) or items of
-all or chosen domains; either read evaluates each monitor once. An acknowledgement's history (who,
+all or chosen domains; either read evaluates each monitor once. For items each review list also
+**presents** its subjects: typed detail by finding id, which neither adds nor drops one; a domain
+that misses a subject is shown as unavailable, its counts unaffected. Reviews & Conflicts reads the
+limits to act on and Youth & Apprentice this way (`statutoryReviewPageDomains`); its other sections
+still load their own lists (#2227–#2230). An acknowledgement's history (who,
 when, reason, legal note, current / invalidated / no longer applies / earlier) is read per subject
 and never carries fingerprints.
 _Avoid_: queue (the migration & departure reviews), dismissed

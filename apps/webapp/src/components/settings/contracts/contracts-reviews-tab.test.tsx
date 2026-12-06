@@ -174,7 +174,7 @@ describe("ContractsReviewsTab (#1994)", () => {
 
 		fireEvent.click(screen.getByRole("checkbox", { name: "Show resolved" }));
 
-		for (const name of statutorySections) {
+		for (const name of [...statutorySections, "monitor"]) {
 			expect(screen.getByTestId(name).dataset.resolved).toBe("true");
 		}
 	});

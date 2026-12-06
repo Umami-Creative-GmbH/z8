@@ -9,7 +9,9 @@ import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	isMonitorOnlyFinding,
 	monitorSubject,
+	presentEach,
 	reviewSubject,
+	schedulingLimitDetail,
 	type StatutoryReviewDays,
 	type StatutoryReviewList,
 	touchesDays,
@@ -60,4 +62,7 @@ export const shortTermReviewList: StatutoryReviewList = {
 		});
 		return { subjects, notices: [] };
 	},
+	// Until #2230 the Berufsmäßigkeit section loads its own list.
+	presents: ["monitor"],
+	present: async (_ctx, subjects) => presentEach(subjects, schedulingLimitDetail),
 };

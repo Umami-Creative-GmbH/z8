@@ -3,12 +3,13 @@
  * (#2119) and Sunday and holiday (#2120) exceptions, acknowledgeable as their review projections
  * judge them (a Sunday or holiday finding whose week has no substitute day is not), and the
  * findings only the monitor reports: shifts and recorded work in work-ban and limits periods
- * (#2115, #2117) and missing contractual hours (#2118). It judges in the value-free failure scope,
- * so a failed query never carries a protected employee's id or values to a log or span.
+ * (#2115, #2117) and missing contractual hours (#2118). It judges and presents in the value-free
+ * failure scope, so a failed query never carries a protected employee's id or values to a log or span.
  */
 import {
 	isMonitorOnlyFinding,
 	monitorSubject,
+	presentEach,
 	reviewSubject,
 	type StatutoryReviewList,
 } from "../review-list";
@@ -17,6 +18,7 @@ import { missingWeeklyHoursReviews } from "./contractual-hours";
 import { isEveningExceptionFinding } from "./evening-exception";
 import { eveningExceptionReviewProjection } from "./evening-exception-review";
 import { maternityScheduleContributor } from "./maternity-contributor";
+import { maternityLimitDetail } from "./monitor-limits";
 import { isSundayHolidayExceptionFinding } from "./sunday-holiday-exception";
 import { sundayHolidayExceptionReviewProjection } from "./sunday-holiday-exception-review";
 
@@ -71,9 +73,15 @@ export const maternityProtectionReviewList: StatutoryReviewList = {
 						return isMonitorOnlyFinding(finding) ? [monitorSubject(finding)] : [];
 					}),
 					// Findings on the employee's terms: Scheduling never shows them (#2118).
-					...missingHours.map((finding) => monitorSubject(finding, { scheduled: false })),
+					...missingHours.map((finding) => monitorSubject(finding)),
 				],
 				notices: [],
 			};
 		}),
+	// Until #2228 the evening and Sunday and holiday sections load their own lists.
+	presents: ["monitor"],
+	present: (ctx, subjects) =>
+		ctx.protect("maternityProtectionReviewDetail", async () =>
+			presentEach(subjects, ({ evaluation }) => maternityLimitDetail(evaluation.finding)),
+		),
 };

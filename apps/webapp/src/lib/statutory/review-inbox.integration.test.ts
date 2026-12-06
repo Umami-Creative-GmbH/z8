@@ -31,12 +31,11 @@ import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
 import { statutoryReviewDomains } from "./review-domains";
-import {
-	loadStatutoryMonitorFindings,
-	loadStatutoryReviewInbox,
-	type StatutoryReviewInboxItem,
-} from "./review-inbox";
+import { loadStatutoryReviewInbox } from "./review-inbox";
+import { statutoryReviewWindow } from "./review-window";
+import { evaluateStatutoryScheduleFindings } from "./scheduling/evaluate";
 import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
+import { shortTermScheduleContributor } from "./short-term/contributor";
 import { statutoryReviewLists } from "./review-lists";
 import {
 	acknowledgeWorkingStudentFinding,
@@ -154,7 +153,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				acknowledgeable: false,
 				acknowledgementStatus: null,
 				employeeName: expect.stringContaining("banned"),
-				warning: expect.objectContaining({ domain: "work_restriction" }),
+				detail: { type: "maternity_limit", limit: "muschg_work_ban" },
 			}),
 			expect.objectContaining({
 				employeeId: evening.employeeId,
@@ -162,10 +161,86 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				severity: "warning",
 				listed: "monitor",
 				acknowledgeable: false,
+				detail: { type: "maternity_limit", limit: "muschg_weekly_hours_missing" },
 			}),
 		]);
-		// Scheduling never shows missing contractual hours: no warning text to show (#2118).
-		expect(inbox.items[2]).not.toHaveProperty("warning");
+	});
+
+	it("presents Youth & Apprentice with typed detail: the target to document, or Scheduling's warning", async () => {
+		const seed = await domains.seed("a");
+		const read = () =>
+			loadStatutoryReviewInbox(db, {
+				organizationId: seed.org.id,
+				now,
+				read: { domains: ["youth_apprentice"] },
+			});
+
+		const { items } = await read();
+
+		expect(items).toEqual([
+			expect.objectContaining({
+				kind: "jarbschg_saturday_work",
+				listed: "review",
+				inputFingerprint: expect.stringMatching(/^v1:/),
+				detail: {
+					type: "jarbschg_sector_exception",
+					target: {
+						employeeId: seed.minor.employeeId,
+						findingKind: "jarbschg_saturday_work",
+						subjectKey: `shift:${seed.saturdayShiftId}`,
+						periodStart: "2026-11-21",
+					},
+					used: { unit: "days", value: 1 },
+				},
+			}),
+			expect.objectContaining({
+				kind: "bbig_release_day_shift",
+				listed: "monitor",
+				detail: {
+					type: "scheduling_limit",
+					warning: expect.objectContaining({
+						statutoryKind: "bbig_release_day_shift",
+						releaseDay: "2026-11-24",
+					}),
+				},
+			}),
+		]);
+
+		// Nobody's name on record: the employee id stands in.
+		await admin.query(
+			`UPDATE "user" SET name = '', first_name = NULL, last_name = NULL, email = '' WHERE id = $1`,
+			[seed.minor.userId],
+		);
+		expect((await read()).items[0].employeeName).toBe(seed.minor.employeeId);
+	});
+
+	it("reports a domain whose detail cannot be presented, its counts unaffected and no row dropped alone", async () => {
+		const seed = await domains.seed("a");
+		const read = { domains: ["minijob", "youth_apprentice"] } as const;
+		const load = () => loadStatutoryReviewInbox(db, { organizationId: seed.org.id, now, read });
+		const before = await load();
+		expect(before.unpresentedDomains).toEqual([]);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+		const youth = statutoryReviewLists.youth_apprentice;
+		const { present } = youth;
+		if (!present) throw new Error("Youth & Apprentice presents its subjects");
+
+		const misses = vi
+			.spyOn(youth, "present")
+			.mockImplementation(async (ctx, subjects) => present.call(youth, ctx, subjects.slice(1)));
+		const missed = await load();
+		misses.mockRejectedValue(new Error(`employee ${seed.minor.employeeId}`));
+		const failed = await load();
+
+		for (const inbox of [missed, failed]) {
+			expect(inbox.unpresentedDomains).toEqual(["youth_apprentice"]);
+			expect(inbox.domains).toEqual(before.domains);
+			expect(inbox.items).toEqual(before.items.filter((item) => item.reviewDomain === "minijob"));
+		}
+		expect(log.mock.calls).toEqual([
+			["[statutory-review-inbox] A review list failed to present", { domain: "youth_apprentice" }],
+			["[statutory-review-inbox] A review list failed to present", { domain: "youth_apprentice" }],
+		]);
 	});
 
 	it("counts the working-time average's exceeded weeks and lists its unjudged weeks as notices only", async () => {
@@ -274,20 +349,26 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			now,
 			read: { domains: ["short_term"] },
 		});
-		const page = await loadStatutoryMonitorFindings(db, {
-			organizationId: org.id,
-			timezone,
-			now,
-		});
+		const scheduling = await evaluateStatutoryScheduleFindings(
+			db,
+			{
+				organizationId: org.id,
+				timezone,
+				window: statutoryReviewWindow(parsePlainDate("2026-11-18")),
+				employeeIds: [shortTerm, moved, farm].map((who) => who.employeeId),
+				now,
+			},
+			[shortTermScheduleContributor],
+		);
 
-		const allowances = (items: readonly StatutoryReviewInboxItem[]) =>
-			items
-				.filter((item) => item.reviewDomain === "short_term" && item.listed === "monitor")
-				.map((item) => [item.employeeId, item.kind, item.severity, item.subjectKey]);
-		expect(allowances(inbox.items)).toEqual([
-			[shortTerm.employeeId, "short_term_work_days", expect.any(String), "2026"],
-		]);
-		expect(allowances(inbox.items)).toEqual(allowances(page));
+		const allowances = inbox.items.filter((item) => item.listed === "monitor");
+		expect(
+			allowances.map((item) => [item.employeeId, item.kind, item.severity, item.subjectKey]),
+		).toEqual([[shortTerm.employeeId, "short_term_work_days", expect.any(String), "2026"]]);
+		// The page words each from the warning Scheduling shows.
+		expect(allowances.map((item) => item.detail)).toEqual(
+			scheduling.map((warning) => ({ type: "scheduling_limit", warning })),
+		);
 	});
 
 	it("reads the chosen domains only", async () => {
