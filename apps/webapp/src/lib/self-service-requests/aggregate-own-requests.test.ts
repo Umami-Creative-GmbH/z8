@@ -82,7 +82,10 @@ describe("aggregateOwnRequests", () => {
 		});
 
 		const everything = await aggregateOwnRequests(all, { ...scope, now: NOW });
-		expect(keys(everything.items).toSorted()).toEqual(["absence:absence-1", "personal_details_change:pd-1"]);
+		expect(keys(everything.items).toSorted()).toEqual([
+			"absence:absence-1",
+			"personal_details_change:pd-1",
+		]);
 
 		const selected = await aggregateOwnRequests(all, {
 			...scope,
@@ -114,7 +117,10 @@ describe("aggregateOwnRequests", () => {
 			"absence:absence-1",
 			"personal_details_change:pd-1",
 		]);
-		expect(result.failedKinds.toSorted()).toEqual(["compliance_exception", "travel_expense_report"]);
+		expect(result.failedKinds.toSorted()).toEqual([
+			"compliance_exception",
+			"travel_expense_report",
+		]);
 		expect(loggerError).toHaveBeenCalledTimes(2);
 		expect(loggerError).toHaveBeenCalledWith(
 			expect.objectContaining({

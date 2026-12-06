@@ -209,7 +209,11 @@ describe("personal details source of My Requests", () => {
 
 	it("hides a child request's decision reason while the employee is an External Contractor, as today", async () => {
 		const lena = await recordChild(worker, LENA);
-		const removal = await requestChild(worker, { action: "remove", childId: lena, reason: "Twice" });
+		const removal = await requestChild(worker, {
+			action: "remove",
+			childId: lena,
+			reason: "Twice",
+		});
 		await reject(removal.requestId, "Lena is recorded once");
 
 		await convert(worker, "contractor", "2026-11-01");
@@ -231,7 +235,9 @@ describe("personal details source of My Requests", () => {
 	it("lists the latest 50 requests, and every open one older than those", async () => {
 		// A second apart each, so "latest" is well defined.
 		let second = 0;
-		const ticking = { nowInstant: () => parseInstant("2026-11-28T10:00:00Z").add({ seconds: second++ }) };
+		const ticking = {
+			nowInstant: () => parseInstant("2026-11-28T10:00:00Z").add({ seconds: second++ }),
+		};
 		const ask = () =>
 			requestChildChange(
 				{ organizationId, actorUserId: worker.userId, action: "add", value: BEN },
@@ -268,7 +274,9 @@ describe("personal details source of My Requests", () => {
 			}),
 		).resolves.toEqual([]);
 		// Not an employee of the organization: refused, which lists nothing.
-		const outsider = await fixture.seedEmployee({ organizationId: await fixture.createOrganization() });
+		const outsider = await fixture.seedEmployee({
+			organizationId: await fixture.createOrganization(),
+		});
 		await expect(listed(outsider)).resolves.toEqual([]);
 	});
 

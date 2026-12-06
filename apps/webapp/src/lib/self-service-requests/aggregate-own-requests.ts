@@ -88,9 +88,7 @@ function countItems(items: readonly MyRequestsItem[], now: Instant): SelfService
 
 /** Work the employee must fix first, then requests in review, then the rest; latest first in each. */
 function compareItems(a: MyRequestsItem, b: MyRequestsItem): number {
-	return (
-		statusRank(a) - statusRank(b) || compareInstants(relevantInstant(b), relevantInstant(a))
-	);
+	return statusRank(a) - statusRank(b) || compareInstants(relevantInstant(b), relevantInstant(a));
 }
 
 function statusRank(item: MyRequestsItem): number {

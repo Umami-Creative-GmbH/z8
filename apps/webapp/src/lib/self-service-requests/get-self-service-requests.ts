@@ -49,21 +49,39 @@ import type {
 	SelfServiceRequestStatus,
 } from "./types";
 
-interface GetSelfServiceRequestsInput {
+/**
+ * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
+ * Personal details change requests are listed by the personal details module (#2235); each
+ * later slice moves one more kind out.
+ */
+export type LegacyRequestKind = Exclude<SelfServiceRequestSourceType, "personal_details_change">;
+
+/** Whose requests a legacy loader lists, read when. */
+export interface LegacyRequestLoaderInput {
 	employeeId: string;
 	organizationId: string;
-	/**
-	 * The signed-in employee's user: personal details change requests (#2072) are read as theirs
-	 * by the personal details module. Without it they are not listed.
-	 */
-	userId?: string;
-	filters?: SelfServiceRequestFilters;
 	now?: Date;
-	/** The request sources to read; every source when omitted. */
-	sources?: readonly SelfServiceRequestSourceType[];
-	/** The zone the viewer reads request dates and compliance exception windows in. */
+}
+
+interface GetSelfServiceRequestsInput extends LegacyRequestLoaderInput {
+	filters?: SelfServiceRequestFilters;
+	/** The request sources to read; every legacy source when omitted. */
+	sources?: readonly LegacyRequestKind[];
+	/** The zone the viewer reads request dates in, returned beside the requests. */
 	timeZone: string;
 }
+
+/** Today's loader of each kind not yet listed by its owning context. */
+export const LEGACY_REQUEST_LOADERS: Record<
+	LegacyRequestKind,
+	(input: LegacyRequestLoaderInput) => Promise<SelfServiceRequestItem[]>
+> = {
+	time_correction: (input) => loadTimeCorrections(input),
+	absence: (input) => loadAbsences(input),
+	travel_expense: (input) => loadTravelExpenses(input),
+	travel_expense_report: (input) => loadExpenseReports(input),
+	compliance_exception: (input) => loadComplianceExceptions(input),
+};
 
 type SourceLoadResult =
 	| { items: SelfServiceRequestItem[]; sourceErrors: [] }
@@ -172,13 +190,12 @@ interface ComplianceExceptionRow {
 	createdAt: Date;
 }
 
-const SOURCE_ERROR_MESSAGES: Record<SelfServiceRequestSourceType, string> = {
+const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
 	travel_expense: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
 	compliance_exception: "Compliance exceptions could not be loaded.",
-	personal_details_change: "Personal details requests could not be loaded.",
 };
 
 const SOURCE_QUERY_LIMIT = 100;
@@ -187,17 +204,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 export async function getSelfServiceRequests(
 	input: GetSelfServiceRequestsInput,
 ): Promise<SelfServiceRequestResult> {
-	const loaders: Record<SelfServiceRequestSourceType, () => Promise<SelfServiceRequestItem[]>> = {
-		time_correction: () => loadTimeCorrections(input),
-		absence: () => loadAbsences(input),
-		travel_expense: () => loadTravelExpenses(input),
-		travel_expense_report: () => loadExpenseReports(input),
-		compliance_exception: () => loadComplianceExceptions(input),
-		personal_details_change: () => loadPersonalDetailsRequests(input),
-	};
-	const sources = input.sources ?? (Object.keys(loaders) as SelfServiceRequestSourceType[]);
+	const sources =
+		input.sources ?? (Object.keys(LEGACY_REQUEST_LOADERS) as LegacyRequestKind[]);
 	const sourceResults = await Promise.all(
-		sources.map((sourceType) => loadSource(sourceType, loaders[sourceType])),
+		sources.map((sourceType) =>
+			loadSource(sourceType, () => LEGACY_REQUEST_LOADERS[sourceType](input)),
+		),
 	);
 
 	const allItems = sourceResults.flatMap((result) => result.items);
@@ -209,7 +221,7 @@ export async function getSelfServiceRequests(
 }
 
 async function loadSource(
-	sourceType: SelfServiceRequestSourceType,
+	sourceType: LegacyRequestKind,
 	loader: () => Promise<SelfServiceRequestItem[]>,
 ): Promise<SourceLoadResult> {
 	try {
@@ -223,7 +235,7 @@ async function loadSource(
 }
 
 async function loadTimeCorrections(
-	input: GetSelfServiceRequestsInput,
+	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
 	const rollout = await readApprovalAuthoritySnapshot(db, {
 		organizationId: input.organizationId,
@@ -505,7 +517,7 @@ function employeeFacingWorkflowReason(reason: string | null): string | null {
 
 function mapCanonicalTimeCorrection(
 	row: CanonicalTimeCorrectionRow,
-	input: Pick<GetSelfServiceRequestsInput, "organizationId" | "employeeId">,
+	input: Pick<LegacyRequestLoaderInput, "organizationId" | "employeeId">,
 ): SelfServiceRequestItem[] {
 	if (
 		row.organizationId !== input.organizationId ||
@@ -724,7 +736,7 @@ function strictStringArrayEquals(value: unknown, expected: readonly string[]): b
 	});
 }
 
-async function loadAbsences(input: GetSelfServiceRequestsInput): Promise<SelfServiceRequestItem[]> {
+async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServiceRequestItem[]> {
 	const rows = (await db.query.absenceEntry.findMany({
 		where: and(
 			eq(absenceEntry.organizationId, input.organizationId),
@@ -753,7 +765,7 @@ async function loadAbsences(input: GetSelfServiceRequestsInput): Promise<SelfSer
 }
 
 async function loadTravelExpenses(
-	input: GetSelfServiceRequestsInput,
+	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
 	const rows = (await db.query.travelExpenseClaim.findMany({
 		where: and(
@@ -807,7 +819,7 @@ async function loadTravelExpenses(
  * the report page, so no request here offers cancellation.
  */
 async function loadExpenseReports(
-	input: GetSelfServiceRequestsInput,
+	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
 	const rows = (
 		(await db.query.travelExpenseReport.findMany({
@@ -902,7 +914,7 @@ async function loadAdjustmentLinks(organizationId: string, rows: ExpenseReportRo
  * name, is named null.
  */
 async function nameAdjustedReports(
-	input: GetSelfServiceRequestsInput,
+	input: LegacyRequestLoaderInput,
 	rows: ExpenseReportRow[],
 	standaloneExpenses: Map<string, StandaloneExpenseRow>,
 	links: Map<string, string>,
@@ -1037,7 +1049,7 @@ async function loadReportRejectionReasons(organizationId: string, rows: ExpenseR
  * window undecided. The window is shown in the viewer's time zone.
  */
 async function loadComplianceExceptions(
-	input: GetSelfServiceRequestsInput,
+	input: LegacyRequestLoaderInput,
 ): Promise<SelfServiceRequestItem[]> {
 	const rows = (
 		(await db.query.complianceException.findMany({
@@ -1077,85 +1089,7 @@ async function loadComplianceExceptions(
 				plannedDurationMinutes: row.plannedDurationMinutes,
 				validFrom: row.validFrom,
 				validUntil: row.validUntil,
-				timeZone: input.timeZone,
 			},
-		};
-	});
-}
-
-/** What a personal details request is named by, in the base language, as `requestTitle` names it. */
-const PERSONAL_DETAILS_REQUEST_TITLES = {
-	bank_account: "Bank account change request",
-	health_insurance: "Health insurance change request",
-	home_address: "Home address change request",
-} as const;
-
-/** A child request's title by its action (#2109); the list never names the child. */
-const CHILD_REQUEST_TITLES = {
-	add: "Request to add a child",
-	correct: "Request to correct a child",
-	remove: "Request to remove a child",
-} as const;
-
-/**
- * The employee's personal details change requests (#2072), as the personal details module lists
- * them for the employee themselves; withdrawn from the employee's own settings, where the asked
- * values are shown. None for someone who no longer sees their own personal details.
- */
-async function loadPersonalDetailsRequests(
-	input: GetSelfServiceRequestsInput,
-): Promise<SelfServiceRequestItem[]> {
-	if (!input.userId) return [];
-	const { listOwnPersonalDetailsRequests } =
-		await import("@/lib/organization/personal-details/personal-details");
-	const { PersonalDetailsRefusal } = await import("@/lib/organization/personal-details/types");
-	const requests = await listOwnPersonalDetailsRequests({
-		organizationId: input.organizationId,
-		actorUserId: input.userId,
-	}).catch((error: unknown) => {
-		if (error instanceof PersonalDetailsRefusal) return [];
-		throw error;
-	});
-	return requests.map((request): SelfServiceRequestItem => {
-		const status: SelfServiceRequestStatus = request.status === "open" ? "pending" : request.status;
-		const shown =
-			request.part === "child"
-				? {
-						title: CHILD_REQUEST_TITLES[request.action],
-						// No day: a child does not change from a date (ADR 0015).
-						subtitle: "",
-						details: {
-							kind: "personal_details_change" as const,
-							part: request.part,
-							validFrom: null,
-							action: request.action,
-						},
-					}
-				: {
-						title: PERSONAL_DETAILS_REQUEST_TITLES[request.part],
-						// The stored day, as other requests carry theirs; My requests words it per locale.
-						subtitle: `From ${request.validFrom}`,
-						details: {
-							kind: "personal_details_change" as const,
-							part: request.part,
-							validFrom: request.validFrom,
-						},
-					};
-		return {
-			id: `personal_details_change:${request.id}`,
-			sourceType: "personal_details_change",
-			sourceId: request.id,
-			organizationId: input.organizationId,
-			employeeId: input.employeeId,
-			status,
-			submittedAt: new Date(request.submittedAt),
-			resolvedAt: request.decidedAt ? new Date(request.decidedAt) : null,
-			title: shown.title,
-			subtitle: shown.subtitle,
-			decisionReason: request.status === "rejected" ? request.decisionReason : null,
-			availableActions: ["view"],
-			sourceHref: "/settings/profile",
-			details: shown.details,
 		};
 	});
 }

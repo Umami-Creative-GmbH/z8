@@ -382,7 +382,7 @@ describe("My Requests expense reports and compliance exceptions (#1979)", () => 
 		});
 		expect(items.find((item) => item.sourceId === ids.exceptionRejected)).toMatchObject({
 			decisionReason: "Team is fully staffed",
-			details: { kind: "compliance_exception", timeZone: VIEWER_TIME_ZONE },
+			details: { kind: "compliance_exception", exceptionType: "overtime_daily" },
 		});
 	});
 

@@ -57,8 +57,10 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
  * carried as it was, for today's presenter code. Each slice moves its kind to a
  * typed variant in `OwnRequestVariants`; slice 6 deletes this case.
  */
-export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType>
-	extends Omit<OwnRequest<Kind, never>, "facts"> {
+export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> extends Omit<
+	OwnRequest<Kind, never>,
+	"facts"
+> {
 	legacy: Pick<SelfServiceRequestItem, "sourceId" | "title" | "subtitle" | "details">;
 }
 
@@ -83,6 +85,11 @@ export interface OwnRequestFeed {
 	items: MyRequestsItem[];
 	counts: SelfServiceRequestCounts;
 	failedKinds: SelfServiceRequestSourceType[];
+}
+
+/** What My Requests shows: the feed, and the viewer's own zone its instants are read in. */
+export interface MyRequestsFeed extends OwnRequestFeed {
+	timeZone: string;
 }
 
 /** A request's list, React and DOM key: `<kind>:<id>`. */
