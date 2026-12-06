@@ -28,18 +28,6 @@ export type ComplianceExceptionKind =
 	| "overtime_weekly"
 	| "overtime_monthly";
 
-/**
- * What a compliance exception asked for; its window is shown in the viewer's time zone, which
- * My Requests gives beside its requests.
- */
-export interface ComplianceExceptionRequestDetails {
-	kind: "compliance_exception";
-	exceptionType: ComplianceExceptionKind;
-	plannedDurationMinutes: number | null;
-	validFrom: Date;
-	validUntil: Date;
-}
-
 export interface SelfServiceRequestItem {
 	id: string;
 	sourceType: SelfServiceRequestSourceType;
@@ -55,7 +43,6 @@ export interface SelfServiceRequestItem {
 	availableActions: SelfServiceRequestAction[];
 	sourceHref: string;
 	details?:
-		| ComplianceExceptionRequestDetails
 		| EarlierClaimRequestDetails
 		| PersonalDetailsChangeRequestDetails;
 }

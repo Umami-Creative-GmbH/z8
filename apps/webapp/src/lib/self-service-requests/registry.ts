@@ -1,5 +1,6 @@
 import "server-only";
 
+import { listComplianceExceptionOwnRequests } from "@/lib/compliance/own-request-source";
 import { listPersonalDetailsOwnRequests } from "@/lib/organization/personal-details/personal-details";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import { listExpenseReportOwnRequests } from "@/lib/travel-expenses/report-own-requests";
@@ -28,7 +29,7 @@ export const OWN_REQUEST_SOURCES = {
 	 */
 	travel_expense: legacySource("travel_expense"),
 	travel_expense_report: listExpenseReportOwnRequests,
-	compliance_exception: legacySource("compliance_exception"),
+	compliance_exception: listComplianceExceptionOwnRequests,
 	personal_details_change: listPersonalDetailsOwnRequests,
 } satisfies OwnRequestSources;
 

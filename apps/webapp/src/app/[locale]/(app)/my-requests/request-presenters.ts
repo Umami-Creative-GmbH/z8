@@ -8,13 +8,13 @@ import {
 } from "@tabler/icons-react";
 import { Temporal } from "temporal-polyfill";
 import type {
+	ComplianceExceptionFacts,
 	ExpenseReportFacts,
 	MyRequestsItem,
 	OwnRequestVariants,
 } from "@/lib/self-service-requests/own-request";
 import type {
 	ComplianceExceptionKind,
-	ComplianceExceptionRequestDetails,
 	SelfServiceRequestSourceType,
 } from "@/lib/self-service-requests/types";
 import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions";
@@ -130,16 +130,11 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			key: "myRequests:myRequests.sourceError.complianceException",
 			fallback: "Compliance exceptions could not be loaded.",
 		},
-		title: ({ legacy }, { t }) => {
-			if (legacy.details?.kind !== "compliance_exception") return legacy.title;
-			const label = complianceExceptionTitleKeys[legacy.details.exceptionType];
-			if (label) return t(label.key, label.fallback);
-			return t("myRequests:myRequests.requests.complianceException.title", "Compliance exception");
+		title: ({ facts }, { t }) => {
+			const { key, fallback } = complianceExceptionTitleKeys[facts.exceptionType];
+			return t(key, fallback);
 		},
-		subtitle: ({ legacy }, context) =>
-			legacy.details?.kind === "compliance_exception"
-				? formatComplianceExceptionSubtitle(legacy.details, context)
-				: legacy.subtitle,
+		subtitle: ({ facts }, context) => formatComplianceExceptionSubtitle(facts, context),
 		cancel: null,
 	},
 	personal_details_change: {
@@ -362,12 +357,12 @@ function formatPlannedDuration(minutes: number, t: Translate) {
  * (their own setting, else the organization's, else UTC).
  */
 function formatComplianceExceptionSubtitle(
-	details: ComplianceExceptionRequestDetails,
+	details: ComplianceExceptionFacts,
 	{ locale, timeZone, t }: PresenterContext,
 ) {
 	const window = getDateTimeFormatter(locale, timeZone).formatRange(
-		details.validFrom,
-		details.validUntil,
+		instantToDate(details.validFrom),
+		instantToDate(details.validUntil),
 	);
 	const validity = t(
 		"myRequests:myRequests.requests.complianceException.validity",
@@ -504,7 +499,10 @@ function formatTravelExpenseSubtitle(value: string, locale: string) {
 
 /** A request instant's date in the viewer's effective time zone. */
 export function formatRequestDate(instant: string, locale: string, timeZone: string) {
-	return getDateFormatter(locale, timeZone).format(
-		new Date(Temporal.Instant.from(instant).epochMilliseconds),
-	);
+	return getDateFormatter(locale, timeZone).format(instantToDate(instant));
+}
+
+/** An ISO instant as the `Date` that `Intl.DateTimeFormat` formats. */
+function instantToDate(instant: string) {
+	return new Date(Temporal.Instant.from(instant).epochMilliseconds);
 }

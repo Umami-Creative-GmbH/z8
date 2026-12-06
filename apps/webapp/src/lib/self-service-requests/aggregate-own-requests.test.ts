@@ -193,8 +193,24 @@ describe("aggregateOwnRequests", () => {
 						resolvedAt: "2026-11-06T11:59:59.999Z",
 					}),
 				],
+				// Expired: neither in review nor decided.
 				compliance_exception: async () => [
-					legacy("compliance_exception", { id: "expired", status: "expired" }),
+					{
+						sourceType: "compliance_exception",
+						id: "expired",
+						status: "expired",
+						submittedAt: "2026-12-01T09:00:00Z",
+						resolvedAt: null,
+						decisionReason: null,
+						actions: ["view"],
+						href: "/time-tracking",
+						facts: {
+							exceptionType: "overtime_daily",
+							plannedDurationMinutes: 90,
+							validFrom: "2026-12-01T09:00:00Z",
+							validUntil: "2026-12-02T09:00:00Z",
+						},
+					},
 				],
 				personal_details_change: async () => [
 					personalDetails({ id: "open" }),
