@@ -3,13 +3,13 @@ import "server-only";
 import { and, asc, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "@/db";
 import {
-	approvalRequest,
 	travelExpenseReport,
 	travelExpenseReportAdjustment,
 	travelExpenseReportCycleClosure,
 	travelExpenseReportItem,
 } from "@/db/schema";
 import { TRAVEL_EXPENSE_REPORT_SOURCE_TYPE } from "@/lib/approvals/evidence/travel-expense-report-store";
+import { readLatestRejectionReasons } from "@/lib/approvals/server/latest-rejection-reasons";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import type { OwnRequestSourceInput } from "@/lib/self-service-requests/aggregate-own-requests";
 import type {
@@ -247,19 +247,8 @@ async function readRejectionReasons(
 	organizationId: string,
 	rows: readonly ReportRow[],
 ) {
-	const reasons = new Map<string, string>();
 	const reportIds = rows.filter((row) => row.status === "rejected").map((row) => row.id);
-	if (reportIds.length === 0) return reasons;
-	const requests = await database.query.approvalRequest.findMany({
-		columns: { id: true, entityId: true, rejectionReason: true },
-		where: and(
-			eq(approvalRequest.organizationId, organizationId),
-			eq(approvalRequest.entityType, TRAVEL_EXPENSE_REPORT_SOURCE_TYPE),
-			eq(approvalRequest.status, "rejected"),
-			inArray(approvalRequest.entityId, reportIds),
-		),
-		orderBy: [desc(approvalRequest.createdAt)],
-	});
+	if (reportIds.length === 0) return new Map<string, string>();
 	const closures = await database.query.travelExpenseReportCycleClosure.findMany({
 		columns: { approvalRequestId: true },
 		where: and(
@@ -267,12 +256,10 @@ async function readRejectionReasons(
 			inArray(travelExpenseReportCycleClosure.reportId, reportIds),
 		),
 	});
-	const closedRequestIds = new Set(closures.map((closure) => closure.approvalRequestId));
-	const decided = new Set<string>();
-	for (const request of requests) {
-		if (closedRequestIds.has(request.id) || decided.has(request.entityId)) continue;
-		decided.add(request.entityId);
-		if (request.rejectionReason) reasons.set(request.entityId, request.rejectionReason);
-	}
-	return reasons;
+	return readLatestRejectionReasons(database, {
+		organizationId,
+		entityType: TRAVEL_EXPENSE_REPORT_SOURCE_TYPE,
+		entityIds: reportIds,
+		exceptRequestIds: new Set(closures.map((closure) => closure.approvalRequestId)),
+	});
 }
