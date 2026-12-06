@@ -20,7 +20,6 @@ import {
 	type LifecycleDatabaseFixture,
 	type SeededEmployee,
 } from "@/lib/employee-lifecycle/testing/database.test.fixture";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import type { ChildInput } from "./child";
 import {
 	addChild,
@@ -28,6 +27,7 @@ import {
 	correctChild,
 	decidePersonalDetailsRequest,
 	listOwnPersonalDetailsRequests,
+	listPersonalDetailsOwnRequests,
 	readPersonalDetails,
 	removeChild,
 	requestChildChange,
@@ -488,14 +488,7 @@ describe("child requests", () => {
 
 			async function decisionReasons() {
 				const own = (await ownRequests(worker)).find((candidate) => candidate.id === requestId);
-				const mine = await getSelfServiceRequests({
-					employeeId: worker.employeeId,
-					organizationId,
-					userId: worker.userId,
-					sources: ["personal_details_change"],
-					timeZone: "Europe/Berlin",
-				});
-				const listed = mine.items.find((item) => item.sourceId === requestId);
+				const listed = (await myRequests(worker)).find((item) => item.id === requestId);
 				return { own: own?.decisionReason, listed: listed?.decisionReason };
 			}
 
@@ -650,36 +643,28 @@ describe("child requests", () => {
 		const added = await request(worker, { action: "add", value: BEN });
 		const removal = await request(worker, { action: "remove", childId: lena, reason: "Twice" });
 
-		const mine = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			timeZone: "Europe/Berlin",
-		});
+		const mine = await myRequests(worker);
 
-		expect(mine.sourceErrors).toEqual([]);
-		expect(
-			mine.items.map((item) => [item.sourceId, item.status, item.title, item.details]).toSorted(),
-		).toEqual(
+		expect(mine.map((item) => [item.id, item.status, item.facts]).toSorted()).toEqual(
 			[
-				[
-					added.requestId,
-					"pending",
-					"Request to add a child",
-					{ kind: "personal_details_change", part: "child", validFrom: null, action: "add" },
-				],
-				[
-					removal.requestId,
-					"pending",
-					"Request to remove a child",
-					{ kind: "personal_details_change", part: "child", validFrom: null, action: "remove" },
-				],
+				[added.requestId, "pending", { part: "child", action: "add" }],
+				[removal.requestId, "pending", { part: "child", action: "remove" }],
 			].toSorted(),
 		);
 		const text = JSON.stringify(mine);
-		for (const value of ["Lena", "Ben", "2019-04-03", "Twice"]) expect(text).not.toContain(value);
+		for (const value of ["Lena", "Ben", "2019-04-03", "Twice", lena]) {
+			expect(text).not.toContain(value);
+		}
 	});
+	/** The employee's requests as My Requests lists them (#2235). */
+	function myRequests(employee: SeededEmployee) {
+		return listPersonalDetailsOwnRequests({
+			organizationId,
+			employeeId: employee.employeeId,
+			userId: employee.userId,
+			now: clock.nowInstant(),
+		});
+	}
 
 	describe("the employee is told, and the audit log records", () => {
 		async function notificationsOf(employee: SeededEmployee) {

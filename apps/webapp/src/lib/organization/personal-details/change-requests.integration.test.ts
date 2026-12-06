@@ -20,7 +20,6 @@ import {
 	getApprovalInboxListFromSources,
 } from "@/lib/approvals/inbox/read-service";
 import { parseInstant } from "@/lib/datetime/temporal-core";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import { sendEmail } from "@/lib/email/email-service";
 import {
 	createLifecycleDatabaseFixture,
@@ -37,6 +36,7 @@ import {
 	changePersonalDetails,
 	decidePersonalDetailsRequest,
 	listOwnPersonalDetailsRequests,
+	listPersonalDetailsOwnRequests,
 	readPersonalDetails,
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
@@ -581,17 +581,10 @@ describe("personal details change requests", () => {
 				},
 			]);
 			// The linked view: the employee's own request list carries the stored reason.
-			const listed = await getSelfServiceRequests({
-				employeeId: worker.employeeId,
-				organizationId,
-				userId: worker.userId,
-				sources: ["personal_details_change"],
-				timeZone: "Europe/Berlin",
-			});
-			expect(listed.items).toContainEqual(
+			expect(await myRequests(worker)).toContainEqual(
 				expect.objectContaining({
 					sourceType: "personal_details_change",
-					sourceId: rejected.requestId,
+					id: rejected.requestId,
 					status: "rejected",
 					decisionReason: "Wrong holder",
 				}),
@@ -1080,40 +1073,30 @@ describe("personal details change requests", () => {
 		await decide(admin, rejected.requestId, "reject", "Wrong holder");
 		const open = await request(worker, "2027-01-01", ERIKA);
 
-		const mine = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			timeZone: "Europe/Berlin",
-		});
+		const mine = await myRequests(worker);
 
-		expect(mine.sourceErrors).toEqual([]);
-		expect(
-			mine.items.map((item) => [item.sourceId, item.status, item.decisionReason, item.details]),
-		).toEqual(
+		expect(mine.map((item) => [item.id, item.status, item.decisionReason, item.facts])).toEqual(
 			expect.arrayContaining([
-				[
-					open.requestId,
-					"pending",
-					null,
-					{ kind: "personal_details_change", part: "bank_account", validFrom: "2027-01-01" },
-				],
+				[open.requestId, "pending", null, { part: "bank_account", validFrom: "2027-01-01" }],
 				[
 					rejected.requestId,
 					"rejected",
 					"Wrong holder",
-					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
+					{ part: "bank_account", validFrom: "2026-12-01" },
 				],
-				[
-					withdrawn.requestId,
-					"withdrawn",
-					null,
-					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
-				],
+				[withdrawn.requestId, "withdrawn", null, { part: "bank_account", validFrom: "2026-12-01" }],
 			]),
 		);
-		expect(mine.items).toHaveLength(3);
+		expect(mine).toHaveLength(3);
 		expect(JSON.stringify(mine)).not.toMatch(/0532013000|Mustermann/);
 	});
+	/** The employee's requests as My Requests lists them (#2235). */
+	function myRequests(employee: SeededEmployee) {
+		return listPersonalDetailsOwnRequests({
+			organizationId,
+			employeeId: employee.employeeId,
+			userId: employee.userId,
+			now: clock.nowInstant(),
+		});
+	}
 });

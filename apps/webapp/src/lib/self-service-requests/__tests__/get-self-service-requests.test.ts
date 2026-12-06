@@ -2182,7 +2182,6 @@ describe("getSelfServiceRequests", () => {
 					plannedDurationMinutes: 90,
 					validFrom: new Date("2026-04-28T06:00:00.000Z"),
 					validUntil: new Date("2026-04-29T06:00:00.000Z"),
-					timeZone: "Europe/Berlin",
 				},
 			});
 			expect(result.items.find((item) => item.sourceId === "exception-approved")).toMatchObject({
@@ -2267,7 +2266,8 @@ describe("getSelfServiceRequests", () => {
 			expect(result.items.map((item) => item.sourceId)).toEqual(["exception-expired"]);
 		});
 
-		it("shows windows and request dates in the viewer's zone, not the organization's", async () => {
+		it("gives the viewer's zone beside the requests, never reading the organization's", async () => {
+
 			dbMocks.complianceExceptions.mockResolvedValue([exception()]);
 
 			const result = await getSelfServiceRequests({
@@ -2279,9 +2279,8 @@ describe("getSelfServiceRequests", () => {
 
 			expect(result.sourceErrors).toEqual([]);
 			expect(result.timeZone).toBe("America/New_York");
-			expect(result.items.map((item) => item.details)).toEqual([
-				expect.objectContaining({ kind: "compliance_exception", timeZone: "America/New_York" }),
-			]);
+			expect(result.items.map((item) => item.details?.kind)).toEqual(["compliance_exception"]);
+
 			expect(dbMocks.organizationReads).not.toHaveBeenCalled();
 		});
 
