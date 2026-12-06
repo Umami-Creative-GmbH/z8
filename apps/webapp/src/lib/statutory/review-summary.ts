@@ -12,8 +12,9 @@ export function isOpenStatutoryReviewItem(item: StatutoryReviewInboxItem): boole
 
 /**
  * A domain's open findings by severity, and among them the pending and stale acknowledgements:
- * every pending or stale acknowledgement belongs to an open critical or warning finding, so they
- * never outnumber the findings.
+ * every pending or stale acknowledgement belongs to an open critical or warning finding an org
+ * admin can document, so they never outnumber the findings. A finding that cannot be acknowledged
+ * stays open but is neither (#2196).
  */
 export function summarizeStatutoryReviewDomain(
 	domain: StatutoryReviewDomain,
@@ -22,14 +23,15 @@ export function summarizeStatutoryReviewDomain(
 	const open = items.filter(
 		(item) => item.reviewDomain === domain && isOpenStatutoryReviewItem(item),
 	);
+	const acknowledgeable = open.filter((item) => item.acknowledgeable);
 	return {
 		domain,
 		status: "loaded",
 		critical: open.filter((item) => item.severity === "critical").length,
 		warning: open.filter((item) => item.severity === "warning").length,
-		pendingAcknowledgements: open.filter(
-			(item) => item.acknowledgeable && item.acknowledgementStatus === "none",
-		).length,
-		staleAcknowledgements: open.filter((item) => item.acknowledgementStatus === "stale").length,
+		pendingAcknowledgements: acknowledgeable.filter((item) => item.acknowledgementStatus === "none")
+			.length,
+		staleAcknowledgements: acknowledgeable.filter((item) => item.acknowledgementStatus === "stale")
+			.length,
 	};
 }

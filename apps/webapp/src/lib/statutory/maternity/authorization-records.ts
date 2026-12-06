@@ -25,8 +25,8 @@ import {
 import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import { loadEmployeeInOrganization } from "../employee-scope";
 import type { MaternityAuthorization } from "./authorization";
+import { loadEmployeeNamingNone } from "./employee-scope";
 import {
 	MATERNITY_AUTHORITY_MAX_LENGTH,
 	MATERNITY_LIMITS_MAX_DAYS,
@@ -114,7 +114,7 @@ export async function recordMaternityAuthorization(
 		);
 	}
 	return inRecordWriteTransaction("recordMaternityAuthorization", db, input, async (tx, audit) => {
-		await loadEmployeeInOrganization(tx, input);
+		await loadEmployeeNamingNone(tx, input);
 		const timezone = await loadOrganizationTimezone(tx, organizationId);
 		const now = systemClock.nowInstant();
 		if (comparePlainDates(decided, plainDateAt(now, timezone)) > 0) {
@@ -220,7 +220,7 @@ export async function listMaternityAuthorizations(
 ): Promise<MaternityAuthorizationView[]> {
 	return withoutBoundValues("listMaternityAuthorizations", async () => {
 		// Another organization's employee is not found, not an empty list.
-		await loadEmployeeInOrganization(db, scope);
+		await loadEmployeeNamingNone(db, scope);
 		const rows = await selectAuthorizations(db, scope);
 		return rows.map(({ createdBy: _, voidedBy: __, ...view }) => view);
 	});
