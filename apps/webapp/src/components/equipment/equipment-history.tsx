@@ -94,24 +94,32 @@ function ExceptionEntry({
 	const { exception, accessory } = entry;
 	const quantity = t("settings.equipment.handover.quantity", "Quantity");
 	const count = exception.quantity.toLocaleString(locale);
+	// The decision's kind is decided once; the labels differ only between lost and waived.
+	const label =
+		exception.kind === "lost"
+			? {
+					accessoryTitle: (name: string) =>
+						t("settings.equipment.accessories.lostTitle", "{name} lost", { name }),
+					itemTitle: t("settings.equipment.exception.lost", "Lost"),
+					received: t("settings.equipment.exception.recoveredQuantity", "Recovered quantity"),
+				}
+			: {
+					accessoryTitle: (name: string) =>
+						t("settings.equipment.accessories.waivedTitle", "{name} return waived", { name }),
+					itemTitle: t("settings.equipment.exception.waived", "Return waived"),
+					received: t(
+						"settings.equipment.exception.waivedReceivedQuantity",
+						"Physically received after waiver",
+					),
+				};
 	return (
 		<TimelineItem
 			title={
 				accessory ? (
-					`${
-						exception.kind === "lost"
-							? t("settings.equipment.accessories.lostTitle", "{name} lost", {
-									name: accessory.name,
-								})
-							: t("settings.equipment.accessories.waivedTitle", "{name} return waived", {
-									name: accessory.name,
-								})
-					} · ${quantity}: ${count}`
+					`${label.accessoryTitle(accessory.name)} · ${quantity}: ${count}`
 				) : (
 					<span className="inline-flex flex-wrap items-center gap-2">
-						{exception.kind === "lost"
-							? t("settings.equipment.exception.lost", "Lost")
-							: t("settings.equipment.exception.waived", "Return waived")}{" "}
+						{label.itemTitle}{" "}
 						· {quantity}: {count}
 						{entry.amended ? <AmendedBadge /> : null}
 					</span>
@@ -122,13 +130,7 @@ function ExceptionEntry({
 		>
 			<p className="whitespace-pre-wrap text-foreground">{exception.reason}</p>
 			<p className="tabular-nums">
-				{exception.kind === "lost"
-					? t("settings.equipment.exception.recoveredQuantity", "Recovered quantity")
-					: t(
-							"settings.equipment.exception.waivedReceivedQuantity",
-							"Physically received after waiver",
-						)}
-				: {exception.receivedQuantity.toLocaleString(locale)}
+				{label.received}: {exception.receivedQuantity.toLocaleString(locale)}
 			</p>
 			<p>{recorded}</p>
 			{exception.canReceive && onReceiveException ? (
