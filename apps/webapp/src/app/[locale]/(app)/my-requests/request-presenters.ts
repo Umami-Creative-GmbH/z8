@@ -7,10 +7,13 @@ import {
 	IconShieldCheck,
 } from "@tabler/icons-react";
 import { Temporal } from "temporal-polyfill";
-import type { MyRequestsItem, OwnRequestVariants } from "@/lib/self-service-requests/own-request";
+import type {
+	ComplianceExceptionFacts,
+	MyRequestsItem,
+	OwnRequestVariants,
+} from "@/lib/self-service-requests/own-request";
 import type {
 	ComplianceExceptionKind,
-	ComplianceExceptionRequestDetails,
 	ExpenseReportRequestDetails,
 	SelfServiceRequestSourceType,
 } from "@/lib/self-service-requests/types";
@@ -131,16 +134,11 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			key: "myRequests:myRequests.sourceError.complianceException",
 			fallback: "Compliance exceptions could not be loaded.",
 		},
-		title: ({ legacy }, { t }) => {
-			if (legacy.details?.kind !== "compliance_exception") return legacy.title;
-			const label = complianceExceptionTitleKeys[legacy.details.exceptionType];
-			if (label) return t(label.key, label.fallback);
-			return t("myRequests:myRequests.requests.complianceException.title", "Compliance exception");
+		title: ({ facts }, { t }) => {
+			const { key, fallback } = complianceExceptionTitleKeys[facts.exceptionType];
+			return t(key, fallback);
 		},
-		subtitle: ({ legacy }, context) =>
-			legacy.details?.kind === "compliance_exception"
-				? formatComplianceExceptionSubtitle(legacy.details, context)
-				: legacy.subtitle,
+		subtitle: ({ facts }, context) => formatComplianceExceptionSubtitle(facts, context),
 		cancel: null,
 	},
 	personal_details_change: {
@@ -363,12 +361,12 @@ function formatPlannedDuration(minutes: number, t: Translate) {
  * (their own setting, else the organization's, else UTC).
  */
 function formatComplianceExceptionSubtitle(
-	details: ComplianceExceptionRequestDetails,
+	details: ComplianceExceptionFacts,
 	{ locale, timeZone, t }: PresenterContext,
 ) {
 	const window = getDateTimeFormatter(locale, timeZone).formatRange(
-		details.validFrom,
-		details.validUntil,
+		instantToDate(details.validFrom),
+		instantToDate(details.validUntil),
 	);
 	const validity = t(
 		"myRequests:myRequests.requests.complianceException.validity",
@@ -499,4 +497,9 @@ export function formatRequestDate(instant: string, locale: string, timeZone: str
 	return getDateFormatter(locale, timeZone).format(
 		new Date(Temporal.Instant.from(instant).epochMilliseconds),
 	);
+}
+
+/** An ISO instant as the `Date` that `Intl.DateTimeFormat` formats. */
+function instantToDate(instant: string) {
+	return new Date(Temporal.Instant.from(instant).epochMilliseconds);
 }
