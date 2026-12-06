@@ -10,10 +10,12 @@ const source = readFileSync(
 
 const mocks = vi.hoisted(() => ({
 	workPeriodFindMany: vi.fn(),
-	approvalRequestFindMany: vi.fn(),
 	shiftFindMany: vi.fn(),
 	absenceFindMany: vi.fn(),
 	getSelfServiceRequests: vi.fn(),
+	/** The work periods My Requests lists a pending time correction on: keyed by work period. */
+	workPeriodsWithListedCorrection: new Set<string>(),
+	findTimeCorrectionsListedInMyRequests: vi.fn(),
 	loggerWarn: vi.fn(),
 	loggerError: vi.fn(),
 	normalizeWorkdayTimeline: vi.fn(),
@@ -35,7 +37,6 @@ vi.mock("@/db", () => ({
 		}),
 		query: {
 			workPeriod: { findMany: mocks.workPeriodFindMany },
-			approvalRequest: { findMany: mocks.approvalRequestFindMany },
 			shift: { findMany: mocks.shiftFindMany },
 			absenceEntry: { findMany: mocks.absenceFindMany },
 		},
@@ -44,6 +45,7 @@ vi.mock("@/db", () => ({
 
 vi.mock("@/lib/self-service-requests/get-self-service-requests", () => ({
 	getSelfServiceRequests: mocks.getSelfServiceRequests,
+	findTimeCorrectionsListedInMyRequests: mocks.findTimeCorrectionsListedInMyRequests,
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -62,15 +64,20 @@ import {
 describe("getWorkdayTimelineData", () => {
 	beforeEach(() => {
 		mocks.workPeriodFindMany.mockReset();
-		mocks.approvalRequestFindMany.mockReset();
 		mocks.shiftFindMany.mockReset();
 		mocks.absenceFindMany.mockReset();
 		mocks.getSelfServiceRequests.mockReset();
+		mocks.findTimeCorrectionsListedInMyRequests.mockReset();
+		mocks.workPeriodsWithListedCorrection.clear();
 		mocks.loggerWarn.mockReset();
 		mocks.loggerError.mockReset();
 
 		mocks.workPeriodFindMany.mockResolvedValue([]);
-		mocks.approvalRequestFindMany.mockResolvedValue([]);
+		// As the real read: the asked work periods My Requests lists a pending correction on.
+		mocks.findTimeCorrectionsListedInMyRequests.mockImplementation(
+			async (_database: unknown, input: { workPeriodIds: readonly string[] }) =>
+				new Set(input.workPeriodIds.filter((id) => mocks.workPeriodsWithListedCorrection.has(id))),
+		);
 		mocks.shiftFindMany.mockResolvedValue([]);
 		mocks.absenceFindMany.mockResolvedValue([]);
 		mocks.getSelfServiceRequests.mockResolvedValue({
@@ -96,8 +103,9 @@ describe("getWorkdayTimelineData", () => {
 			employeeId: "employee-1",
 			organizationId: "org-1",
 			filters: { status: "pending" },
-			// Expense reports and compliance exceptions are not tied to a working day (#1979).
-			sources: ["time_correction", "absence", "travel_expense"],
+			// Expense reports and compliance exceptions are not tied to a working day (#1979), nor
+			// are earlier expense claims; a pending time correction is its work period's warning (#2234).
+			sources: ["absence"],
 			// Request dates read in the viewer's zone, as on /my-requests, not the organization's.
 			timeZone: "America/New_York",
 		});
@@ -223,27 +231,18 @@ describe("getWorkdayTimelineData", () => {
 		]);
 	});
 
-	it("excludes time corrections submitted on the selected day when their work period does not overlap", async () => {
-		mocks.workPeriodFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
-		mocks.approvalRequestFindMany.mockResolvedValue([
-			{
-				id: "approval-other-day",
-				entityId: "period-other-day",
-			},
+	it("links a work period's pending edit warning to the correction My Requests lists on it (#2234)", async () => {
+		mocks.workPeriodFindMany.mockResolvedValue([
+			createWorkPeriod({ id: "period-overlap" }),
+			createWorkPeriod({
+				id: "period-unlisted",
+				startTime: new Date("2026-05-03T12:00:00.000Z"),
+				endTime: new Date("2026-05-03T14:00:00.000Z"),
+				pendingChanges: '{"reason":"corrected clock out"}',
+			}),
 		]);
-		mocks.getSelfServiceRequests.mockResolvedValue({
-			items: [
-				createRequest({
-					id: "request-other-day",
-					sourceId: "approval-other-day",
-					sourceType: "time_correction",
-					subtitle: "time_entry_correction",
-					submittedAt: new Date("2026-05-03T08:00:00.000Z"),
-				}),
-			],
-			counts: { pending: 1, requiredFixes: 0, recentDecisions: 0, total: 1 },
-			sourceErrors: [],
-		});
+		// My Requests names a correction by its work period, never by an approval request.
+		mocks.workPeriodsWithListedCorrection.add("period-overlap");
 
 		const result = await getWorkdayTimelineData({
 			employeeId: "employee-1",
@@ -253,49 +252,28 @@ describe("getWorkdayTimelineData", () => {
 		});
 
 		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.data.items).toHaveLength(0);
-		}
+		if (!result.success) return;
+		expect(result.data.dayWarnings.map(({ id, link }) => ({ id, href: link?.href }))).toEqual([
+			{
+				id: "warning:pending-edit:period-overlap",
+				href: "/my-requests?request=time_correction%3Aperiod-overlap",
+			},
+			{ id: "warning:pending-edit:period-unlisted", href: undefined },
+		]);
+		// The warning is the correction's single signal: no item of its own.
+		expect(result.data.items.map((item) => item.type)).toEqual(["work-period", "work-period"]);
 	});
 
-	it("includes time corrections tied to a work period overlapping the selected day", async () => {
-		mocks.workPeriodFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
-			{
-				id: "period-overlap",
-				startTime: new Date("2026-05-02T22:00:00.000Z"),
-				endTime: new Date("2026-05-03T06:00:00.000Z"),
-			},
+	it("renders the day with unlinked warnings when the pending correction read fails", async () => {
+		const error = new Error("pending corrections unavailable");
+		mocks.workPeriodFindMany.mockResolvedValue([
+			createWorkPeriod({
+				id: "period-pending",
+				pendingChanges: '{"reason":"corrected clock out"}',
+			}),
 		]);
-		mocks.approvalRequestFindMany.mockResolvedValue([
-			{
-				id: "approval-overlap",
-				entityId: "period-overlap",
-			},
-			{
-				id: "approval-other-day",
-				entityId: "period-other-day",
-			},
-		]);
-		mocks.getSelfServiceRequests.mockResolvedValue({
-			items: [
-				createRequest({
-					id: "request-overlap",
-					sourceId: "approval-overlap",
-					sourceType: "time_correction",
-					subtitle: "time_entry_correction",
-					submittedAt: new Date("2026-05-04T08:00:00.000Z"),
-				}),
-				createRequest({
-					id: "request-other-day",
-					sourceId: "approval-other-day",
-					sourceType: "time_correction",
-					subtitle: "time_entry_correction",
-					submittedAt: new Date("2026-05-03T08:00:00.000Z"),
-				}),
-			],
-			counts: { pending: 2, requiredFixes: 0, recentDecisions: 0, total: 2 },
-			sourceErrors: [],
-		});
+		mocks.workPeriodsWithListedCorrection.add("period-pending");
+		mocks.findTimeCorrectionsListedInMyRequests.mockRejectedValue(error);
 
 		const result = await getWorkdayTimelineData({
 			employeeId: "employee-1",
@@ -305,9 +283,16 @@ describe("getWorkdayTimelineData", () => {
 		});
 
 		expect(result.success).toBe(true);
-		if (result.success) {
-			expect(result.data.items.map((item) => item.id)).toEqual(["pending-request:request-overlap"]);
-		}
+		if (!result.success) return;
+		expect(result.data.dayWarnings.map(({ id, link }) => ({ id, link }))).toEqual([
+			{ id: "warning:pending-edit:period-pending", link: undefined },
+		]);
+		expect(result.data.items.map((item) => item.type)).toEqual(["work-period"]);
+		expect(mocks.loggerWarn).toHaveBeenCalledWith(
+			{ error, organizationId: "org-1" },
+			"Workday timeline pending time corrections could not be loaded",
+		);
+		expect(mocks.loggerError).not.toHaveBeenCalled();
 	});
 
 	it("logs and continues when pending request sources partially fail", async () => {
@@ -458,19 +443,41 @@ function createRequest(
 	overrides: Partial<Parameters<typeof isRequestRelevantToSelectedDate>[0]> = {},
 ) {
 	return {
-		id: "request-1",
-		sourceType: "time_correction" as const,
-		sourceId: "source-1",
+		id: "absence:absence-1",
+		sourceType: "absence" as const,
+		sourceId: "absence-1",
 		organizationId: "org-1",
 		employeeId: "employee-1",
 		status: "pending" as const,
 		submittedAt: new Date("2026-05-03T08:00:00.000Z"),
 		resolvedAt: null,
-		title: "Time correction",
-		subtitle: "Correction for 2026-05-03",
+		title: "absence",
+		subtitle: "2026-05-03 to 2026-05-03",
 		decisionReason: null,
 		availableActions: ["view" as const],
-		sourceHref: "/time-tracking",
+		sourceHref: "/absences",
+		...overrides,
+	};
+}
+
+/** Approved recorded work on the selected day, as the work period read returns it. */
+function createWorkPeriod(
+	overrides: Partial<{
+		id: string;
+		startTime: Date;
+		endTime: Date | null;
+		pendingChanges: string | null;
+	}> = {},
+) {
+	return {
+		id: "period-1",
+		startTime: new Date("2026-05-03T07:00:00.000Z"),
+		endTime: new Date("2026-05-03T11:00:00.000Z"),
+		durationMinutes: 240,
+		approvalStatus: "approved" as const,
+		pendingChanges: null,
+		wasAutoAdjusted: false,
+		autoAdjustmentReason: null,
 		...overrides,
 	};
 }

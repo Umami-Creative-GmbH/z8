@@ -1,12 +1,15 @@
-import { and, asc, eq, gte, inArray, isNull, lt, lte, or } from "drizzle-orm";
+import { and, asc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 
 import { db } from "@/db";
-import { absenceEntry, approvalRequest, shift, workPeriod } from "@/db/schema";
+import { absenceEntry, shift, workPeriod } from "@/db/schema";
 import { instantToDB } from "@/lib/datetime/drizzle-adapter";
 import { dateFromInstant, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { shiftCalendarDate, shiftDateBounds } from "@/lib/scheduling/shift-date";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
+import {
+	findTimeCorrectionsListedInMyRequests,
+	getSelfServiceRequests,
+} from "@/lib/self-service-requests/get-self-service-requests";
 import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { isValidTimeZone, parseTimeZone } from "@/lib/timezone/validation";
@@ -63,11 +66,6 @@ interface AbsenceRow {
 	category?: { name: string; color: string | null } | null;
 }
 
-interface TimeCorrectionApprovalRow {
-	id: string;
-	entityId: string;
-}
-
 export async function getWorkdayTimelineData({
 	employeeId,
 	organizationId,
@@ -84,24 +82,38 @@ export async function getWorkdayTimelineData({
 
 	try {
 		const organizationTimezone = await loadOrganizationTimezone(db, organizationId);
-		const [workPeriods, shifts, absences, pendingRequests] = await Promise.all([
-			loadWorkPeriods({ employeeId, organizationId, startBound, endBound }),
-			loadShifts({
-				employeeId,
-				organizationId,
-				date: selectedLogicalDate,
-				organizationTimezone,
-			}),
-			loadAbsences({ employeeId, organizationId, selectedLogicalDate }),
-			getSelfServiceRequests({
-				employeeId,
-				organizationId,
-				filters: { status: "pending" },
-				sources: TIMELINE_REQUEST_SOURCES,
-				// The viewer's zone, as /my-requests reads request dates; the organization's is for shifts.
-				timeZone: timezone,
-			}),
-		]);
+		const loadingWorkPeriods = loadWorkPeriods({
+			employeeId,
+			organizationId,
+			startBound,
+			endBound,
+		});
+		const [workPeriods, workPeriodsWithListedCorrection, shifts, absences, pendingRequests] =
+			await Promise.all([
+				loadingWorkPeriods,
+				loadingWorkPeriods.then((periods) =>
+					loadWorkPeriodsWithListedCorrection({
+						employeeId,
+						organizationId,
+						workPeriodIds: periods.map((period) => period.id),
+					}),
+				),
+				loadShifts({
+					employeeId,
+					organizationId,
+					date: selectedLogicalDate,
+					organizationTimezone,
+				}),
+				loadAbsences({ employeeId, organizationId, selectedLogicalDate }),
+				getSelfServiceRequests({
+					employeeId,
+					organizationId,
+					filters: { status: "pending" },
+					sources: TIMELINE_REQUEST_SOURCES,
+					// The viewer's zone, as /my-requests reads request dates; the organization's is for shifts.
+					timeZone: timezone,
+				}),
+			]);
 
 		if (pendingRequests.sourceErrors.length > 0) {
 			logger.warn(
@@ -110,15 +122,9 @@ export async function getWorkdayTimelineData({
 			);
 		}
 
-		const relevantPendingRequests = await filterPendingRequestsForSelectedDate({
-			pendingRequests: pendingRequests.items,
-			employeeId,
-			organizationId,
-			selectedDateKey: selectedDate.dateKey,
-			timezone,
-			startBound,
-			endBound,
-		});
+		const relevantPendingRequests = pendingRequests.items.filter((request) =>
+			isRequestRelevantToSelectedDate(request, selectedDate.dateKey, timezone),
+		);
 
 		return {
 			success: true,
@@ -131,6 +137,7 @@ export async function getWorkdayTimelineData({
 				shifts,
 				absences,
 				pendingRequests: relevantPendingRequests.flatMap(mapPendingRequest),
+				workPeriodsWithListedCorrection,
 			}),
 		};
 	} catch (error) {
@@ -240,91 +247,32 @@ async function loadAbsences({
 	}));
 }
 
-async function filterPendingRequestsForSelectedDate({
-	pendingRequests,
-	employeeId,
-	organizationId,
-	selectedDateKey,
-	timezone,
-	startBound,
-	endBound,
-}: {
-	pendingRequests: SelfServiceRequestItem[];
+/**
+ * The shown work periods with a pending time correction that My Requests lists, by the read the
+ * period submission blockers use. A failure is isolated and logged: the day still renders, with
+ * the warnings its work periods carry themselves and no links.
+ */
+async function loadWorkPeriodsWithListedCorrection(input: {
 	employeeId: string;
 	organizationId: string;
-	selectedDateKey: string;
-	timezone: string;
-	startBound: Date;
-	endBound: Date;
-}): Promise<SelfServiceRequestItem[]> {
-	const timeCorrectionRequests = pendingRequests.filter(
-		(request) => request.sourceType === "time_correction",
-	);
-	const relevantTimeCorrectionIds = await getRelevantTimeCorrectionRequestIds({
-		requestIds: timeCorrectionRequests.map((request) => request.sourceId),
-		employeeId,
-		organizationId,
-		startBound,
-		endBound,
-	});
-
-	return pendingRequests.filter((request) => {
-		if (request.sourceType === "time_correction") {
-			return relevantTimeCorrectionIds.has(request.sourceId);
-		}
-
-		return isRequestRelevantToSelectedDate(request, selectedDateKey, timezone);
-	});
+	workPeriodIds: string[];
+}): Promise<ReadonlySet<string>> {
+	try {
+		return await findTimeCorrectionsListedInMyRequests(db, input);
+	} catch (error) {
+		logger.warn(
+			{ error, organizationId: input.organizationId },
+			"Workday timeline pending time corrections could not be loaded",
+		);
+		return new Set();
+	}
 }
 
-export async function getRelevantTimeCorrectionRequestIds({
-	requestIds,
-	employeeId,
-	organizationId,
-	startBound,
-	endBound,
-}: {
-	requestIds: string[];
-	employeeId: string;
-	organizationId: string;
-	startBound: Date;
-	endBound: Date;
-}): Promise<Set<string>> {
-	if (requestIds.length === 0) return new Set();
-
-	const approvals = (await db.query.approvalRequest.findMany({
-		where: and(
-			eq(approvalRequest.organizationId, organizationId),
-			eq(approvalRequest.requestedBy, employeeId),
-			eq(approvalRequest.entityType, "time_entry"),
-			eq(approvalRequest.status, "pending"),
-			inArray(approvalRequest.id, requestIds),
-		),
-	})) as TimeCorrectionApprovalRow[];
-
-	if (approvals.length === 0) return new Set();
-
-	const entityIds = approvals.map((approval) => approval.entityId);
-	const overlappingWorkPeriods = (await db.query.workPeriod.findMany({
-		where: and(
-			eq(workPeriod.organizationId, organizationId),
-			eq(workPeriod.employeeId, employeeId),
-			inArray(workPeriod.id, entityIds),
-			lte(workPeriod.startTime, endBound),
-			or(gte(workPeriod.endTime, startBound), isNull(workPeriod.endTime)),
-		),
-	})) as Pick<WorkPeriodRow, "id">[];
-	const overlappingWorkPeriodIds = new Set(overlappingWorkPeriods.map((period) => period.id));
-
-	return new Set(
-		approvals.flatMap((approval) =>
-			overlappingWorkPeriodIds.has(approval.entityId) ? [approval.id] : [],
-		),
-	);
-}
-
-/** The pending requests the timeline shows: those tied to a working day. */
-const TIMELINE_REQUEST_SOURCES = ["time_correction", "absence", "travel_expense"] as const;
+/**
+ * The pending requests the timeline shows as items: absences, tied to a working day. A pending
+ * time correction is shown by its work period's warning, and earlier expense claims not at all.
+ */
+const TIMELINE_REQUEST_SOURCES = ["absence"] as const;
 type TimelineRequestSource = (typeof TIMELINE_REQUEST_SOURCES)[number];
 
 function isTimelineRequestSource(
