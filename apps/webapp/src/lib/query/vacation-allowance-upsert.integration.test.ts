@@ -144,6 +144,59 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 		expect(await allowanceRows(fixture.employeeId)).toEqual([]);
 	});
 
+	it("writes to the canonical row when legacy duplicates exist", async () => {
+		fixture = await createLifecycleDatabaseFixture();
+		// Inserted oldest first: a reader without an order would take the stale row. The two newest
+		// tie on updated_at, so the greater id decides.
+		const legacy = [
+			["00000000-0000-4000-8000-00000000000f", "2027-02-01T00:00:00Z"],
+			["00000000-0000-4000-8000-000000000001", "2027-03-01T00:00:00Z"],
+			["00000000-0000-4000-8000-000000000002", "2027-03-01T00:00:00Z"],
+		] as const;
+		for (const [id, updatedAt] of legacy)
+			await fixture.pool.query(
+				`insert into employee_vacation_allowance
+				 (id, employee_id, year, custom_annual_days, created_at, updated_at)
+				 values ($1, $2, 2027, 25, $3, $3)`,
+				[id, fixture.employeeId, updatedAt],
+			);
+
+		await upsertEmployeeVacationAllowance({
+			organizationId: fixture.organizationId,
+			employeeId: fixture.employeeId,
+			year: 2027,
+			customCarryoverDays: 4,
+		});
+
+		const { rows } = await fixture.pool.query<{
+			id: string;
+			customCarryoverDays: string | null;
+			updatedAt: Date;
+		}>(
+			`select id, custom_carryover_days::float8::text as "customCarryoverDays",
+			        updated_at as "updatedAt"
+			 from employee_vacation_allowance where employee_id = $1 order by id`,
+			[fixture.employeeId],
+		);
+		expect(rows).toEqual([
+			{
+				id: "00000000-0000-4000-8000-000000000001",
+				customCarryoverDays: null,
+				updatedAt: new Date("2027-03-01T00:00:00Z"),
+			},
+			{
+				id: "00000000-0000-4000-8000-000000000002",
+				customCarryoverDays: "4",
+				updatedAt: expect.any(Date),
+			},
+			{
+				id: "00000000-0000-4000-8000-00000000000f",
+				customCarryoverDays: null,
+				updatedAt: new Date("2027-02-01T00:00:00Z"),
+			},
+		]);
+	});
+
 	it("writes nothing when given no amount", async () => {
 		fixture = await createLifecycleDatabaseFixture();
 		const nothing = {
