@@ -8,7 +8,12 @@ import { resolvePersonalDetailsRight } from "./access";
 import { loadBankAccountHistory } from "./bank-account-store";
 import { changedChildFields } from "./child";
 import { holdsChildren, loadChild } from "./child-store";
-import { ownEmployee, type PersonalDetailsRequestDependencies } from "./change-request-runtime";
+import {
+	type Database,
+	ownEmployee,
+	type PersonalDetailsRequestDependencies,
+	type Transaction,
+} from "./change-request-runtime";
 import {
 	type ChildChangeRequestValues,
 	loadChangeRequest,
@@ -34,6 +39,15 @@ import { type BankAccountValue, ibanLastFour } from "./validation";
 
 const OWN_REQUESTS_LIMIT = 50;
 
+/**
+ * The own-requests read changes nothing, so it also runs on a caller's
+ * transaction (My Requests' source, #2235). Only this read's database is
+ * widened; the commands keep the application database type.
+ */
+type OwnRequestsReadDependencies = Omit<PersonalDetailsRequestDependencies, "database"> & {
+	database?: Database | Transaction;
+};
+
 function ownView(value: BankAccountValue): BankAccountView {
 	return { ...value, ibanLastFour: ibanLastFour(value.iban) };
 }
@@ -45,7 +59,7 @@ function ownView(value: BankAccountValue): BankAccountView {
  */
 export async function listOwnPersonalDetailsRequests(
 	input: { organizationId: string; actorUserId: string },
-	dependencies: PersonalDetailsRequestDependencies = {},
+	dependencies: OwnRequestsReadDependencies = {},
 ): Promise<OwnPersonalDetailsRequest[]> {
 	const database = dependencies.database ?? applicationDatabase;
 	const requester = await ownEmployee(database, input);
