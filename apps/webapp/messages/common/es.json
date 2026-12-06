@@ -471,7 +471,7 @@
         "notPublished": "El turno aún no se ha publicado. Publícalo antes de documentar el acuerdo con el empleado.",
         "reason": "Acuerdo voluntario del empleado (§ 12, apdo. 3, TzBfG)",
         "reasonRequired": "Describe cómo aceptó el empleado el aviso con poca antelación.",
-        "scope": "Llamamientos con poca antelación, llamamientos fuera de la franja horaria de disponibilidad, llamamientos por debajo del mínimo, semanas fuera del rango de llamamientos y condiciones de disponibilidad sin franja horaria registrada en Z8, en las últimas y próximas cuatro semanas. El fichaje nunca se bloquea.",
+        "scope": "Llamamientos con poca antelación, llamamientos fuera de la franja horaria de disponibilidad, llamamientos por debajo del mínimo, semanas fuera del rango de llamamientos y condiciones de disponibilidad sin franja horaria registrada en Z8, en las últimas cuatro y las próximas ocho semanas. El fichaje nunca se bloquea.",
         "stale": "El turno cambió después de documentar el acuerdo. Documéntalo de nuevo si aún sigue vigente.",
         "termsFrom": "Condiciones desde {from}",
         "termsPeriod": "Condiciones {period}",

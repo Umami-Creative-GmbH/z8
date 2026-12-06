@@ -471,7 +471,7 @@
         "notPublished": "Turni nuk është publikuar ende. Publikojeni atë përpara se të dokumentoni marrëveshjen e punonjësit.",
         "reason": "Marrëveshja vullnetare e punonjësit (§ 12 Abs. 3 TzBfG)",
         "reasonRequired": "Përshkruani se si punonjësi ra dakord me njoftimin e shkurtër.",
-        "scope": "Thirrjet me njoftim të shkurtër, thirrjet jashtë kornizës kohore të gatishmërisë, thirrjet nën minimumin, javët jashtë brezit të thirrjes dhe kushtet e gatishmërisë pa kornizë kohore të regjistruar në Z8, në katër javët e fundit dhe të ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
+        "scope": "Thirrjet me njoftim të shkurtër, thirrjet jashtë kornizës kohore të gatishmërisë, thirrjet nën minimumin, javët jashtë brezit të thirrjes dhe kushtet e gatishmërisë pa kornizë kohore të regjistruar në Z8, në katër javët e fundit dhe në tetë javët e ardhshme. Regjistrimi i orarit nuk bllokohet kurrë.",
         "stale": "Turni ndryshoi pasi u dokumentua marrëveshja. Dokumentojeni përsëri nëse ajo mbetet ende e vlefshme.",
         "termsFrom": "Kushtet nga {from}",
         "termsPeriod": "Kushtet {period}",
