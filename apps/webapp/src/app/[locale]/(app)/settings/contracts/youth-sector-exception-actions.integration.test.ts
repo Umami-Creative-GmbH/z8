@@ -127,7 +127,8 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 			subjectKey: night.subjectKey,
 			periodStart: night.periodStart,
 			expectedFingerprint: night.inputFingerprint,
-			reason: "Hospitality: § 14 Abs. 2 Nr. 1 JArbSchG allows work until 22:00 at 16+",
+			reason: "Our restaurant kitchen closes at 22:00",
+			section14Permission: "abs_2_nr_1",
 		});
 		expect(acknowledged).toMatchObject({ success: true });
 
@@ -177,6 +178,54 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 		expect(await openExceptions()).toEqual([]);
 		expect(await publishBlocks(tuesday)).toEqual([]);
 	});
+
+	it("requires the § 14 permission for night work, and takes none for other work (#2221)", async () => {
+		await seed.blockJarbschgPublish(org);
+		const tuesday = nextTuesday().toString();
+		await lateShift(tuesday);
+		const [night] = await openExceptions();
+		const documentNight = (permission: Record<string, unknown>) =>
+			acknowledgeYouthSectorExceptionAction({
+				employeeId: night.employeeId,
+				findingKind: night.findingKind,
+				subjectKey: night.subjectKey,
+				periodStart: night.periodStart,
+				expectedFingerprint: night.inputFingerprint,
+				reason: "Our restaurant kitchen closes at 22:00",
+				...permission,
+			});
+
+		for (const missing of [{}, { section14Permission: null }, { section14Permission: "abs_7" }]) {
+			expect(await documentNight(missing)).toMatchObject({
+				success: false,
+				code: "ValidationError",
+			});
+		}
+		expect(await openExceptions()).toEqual([
+			expect.objectContaining({ subjectKey: night.subjectKey, acknowledgementStatus: "none" }),
+		]);
+		expect(await publishBlocks(tuesday)).toContainEqual(
+			expect.objectContaining({ statutoryKind: "jarbschg_night_work" }),
+		);
+
+		expect(
+			await acknowledgeYouthSectorExceptionAction({
+				employeeId: night.employeeId,
+				findingKind: "jarbschg_saturday_work",
+				subjectKey: night.subjectKey,
+				periodStart: night.periodStart,
+				expectedFingerprint: night.inputFingerprint,
+				reason: "Retail",
+				section14Permission: "abs_2_nr_1",
+			}),
+		).toMatchObject({ success: false, code: "ValidationError" });
+
+		expect(await documentNight({ section14Permission: "abs_5_s_1" })).toMatchObject({
+			success: true,
+		});
+		expect(await openExceptions()).toEqual([]);
+	});
+
 	it("refuses an acknowledgement of figures that changed since the admin saw them", async () => {
 		const tuesday = nextTuesday().toString();
 		const shiftId = await lateShift(tuesday);
@@ -191,6 +240,7 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 			periodStart: night.periodStart,
 			expectedFingerprint: night.inputFingerprint,
 			reason: "Hospitality",
+			section14Permission: "abs_2_nr_1",
 		});
 		expect(refused).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
 		expect(await openExceptions()).toEqual([
@@ -228,7 +278,8 @@ describe("youth sector exception actions (PostgreSQL)", () => {
 				periodStart: night.periodStart,
 				expectedFingerprint: night.inputFingerprint,
 				reason: "Mine",
+				section14Permission: "abs_2_nr_1",
 			}),
-		).toMatchObject({ success: false });
+		).toMatchObject({ success: false, code: "AuthorizationError" });
 	});
 });

@@ -559,6 +559,7 @@
           "noLongerApplies": "Gilt nicht mehr",
           "noLongerAppliesDetail": "Für diese Zahlen erfasst, dokumentiert jedoch nicht den aktuellen Stand: Die Feststellung kann nicht mehr anerkannt werden.",
           "reason": "Grund: {reason}",
+          "section14Permission": "Erlaubnis nach § 14 JArbSchG: {permission}",
           "stale": "Ungültig",
           "superseded": "Früher",
           "toggle": "Anerkennungshistorie"
@@ -767,7 +768,7 @@
           },
           "legalNote": "Rechtsgrundlage (optional), z. B. § 14 Abs. 2 Nr. 1 JArbSchG",
           "loadFailed": "Jugendschutz-Feststellungen konnten nicht geladen werden.",
-          "nightConfirms": "Mit der Erfassung wird bestätigt, dass eine der folgenden Ausnahmen nach § 14 JArbSchG für diese Arbeit gilt: Gaststätten- oder Schaustellergewerbe bis 22:00 Uhr (ab 16 Jahren, Abs. 2 Nr. 1); mehrschichtige Betriebe bis 23:00 Uhr (ab 16 Jahren, Abs. 2 Nr. 2) oder ab 05:30 Uhr bzw. bis 23:30 Uhr nach Anzeige bei der Aufsichtsbehörde (Abs. 5 Satz 2); Landwirtschaft ab 05:00 Uhr oder bis 21:00 Uhr (ab 16 Jahren, Abs. 2 Nr. 3); Bäckereien und Konditoreien ab 05:00 Uhr (ab 16 Jahren, Abs. 2 Nr. 4) oder Bäckereien ab 04:00 Uhr (ab 17 Jahren, Abs. 3); bis 21:00 Uhr ab 15 Jahren, wenn die übliche Arbeitszeit verkehrsbedingt nach 20:00 Uhr endet, nach Anzeige bei der Aufsichtsbehörde (Abs. 5 Satz 1); ab 05:00 Uhr ab 15 Jahren an Arbeitsstätten mit außergewöhnlicher Hitze in der warmen Jahreszeit (Abs. 6). Zudem wird bestätigt, dass § 14 Abs. 4 dem nicht entgegensteht: keine Beschäftigung nach 20:00 Uhr nach Abs. 2 Nr. 1–3 am Tag vor einem Berufsschultag mit Unterrichtsbeginn vor 09:00 Uhr; und dass die minderjährige Person nicht mehr der Vollzeitschulpflicht unterliegt (§ 2 Abs. 3) oder während der Schulferien für höchstens vier Wochen im Kalenderjahr beschäftigt wird (§ 5 Abs. 4); andernfalls gelten die Bestimmungen für Kinder und keine Ausnahme findet Anwendung.",
+          "nightConfirmsPermission": "Mit der Erfassung wird bestätigt, dass die gewählte Erlaubnis für diese Arbeit im Alter der minderjährigen Person gilt und dass § 14 Abs. 4 dem nicht entgegensteht: keine Beschäftigung nach 20:00 Uhr nach Abs. 2 Nr. 1–3 am Tag vor einem Berufsschultag mit Unterrichtsbeginn vor 09:00 Uhr. Zudem wird bestätigt, dass die minderjährige Person nicht mehr der Vollzeitschulpflicht unterliegt (§ 2 Abs. 3) oder während der Schulferien für höchstens vier Wochen im Kalenderjahr beschäftigt wird (§ 5 Abs. 4); andernfalls gelten die Bestimmungen für Kinder und keine Ausnahme findet Anwendung.",
           "nightMinutes": "{minutes} Min. nachts",
           "reason": "Warum gilt eine Branchenausnahme?",
           "reasonRequired": "Erklären Sie, welche Branchenausnahme gilt.",
@@ -775,8 +776,22 @@
             "changed": "Die Schicht hat sich seit dem Laden dieser Liste geändert. Bitte prüfen Sie diese erneut, bevor Sie die Ausnahme erfassen.",
             "notFound": "Diese Feststellung ist nicht mehr offen. Die Liste zeigt die aktuellen Feststellungen.",
             "reasonRequired": "Erklären Sie, welche Branchenausnahme gilt.",
+            "section14Permission": "Nachtarbeit braucht die Erlaubnis nach § 14 JArbSchG, auf der sie beruht; andere Arbeit keine. Laden Sie die Liste neu und versuchen Sie es erneut.",
             "subjectRequired": "Diese Feststellung kann nicht bestätigt werden. Laden Sie die Liste neu und versuchen Sie es erneut."
           },
+          "section14Permission": {
+            "abs_2_nr_1": "Gaststätten- und Schaustellergewerbe: bis 22:00 Uhr, ab 16 Jahren (Abs. 2 Nr. 1)",
+            "abs_2_nr_2": "Mehrschichtige Betriebe: bis 23:00 Uhr, ab 16 Jahren (Abs. 2 Nr. 2)",
+            "abs_2_nr_3": "Landwirtschaft: ab 05:00 Uhr oder bis 21:00 Uhr, ab 16 Jahren (Abs. 2 Nr. 3)",
+            "abs_2_nr_4": "Bäckereien und Konditoreien: ab 05:00 Uhr, ab 16 Jahren (Abs. 2 Nr. 4)",
+            "abs_3": "Bäckereien: ab 04:00 Uhr, ab 17 Jahren (Abs. 3)",
+            "abs_5_s_1": "Übliche Arbeitszeit endet verkehrsbedingt nach 20:00 Uhr: bis 21:00 Uhr, ab 15 Jahren, nach Anzeige bei der Aufsichtsbehörde (Abs. 5 Satz 1)",
+            "abs_5_s_2": "Mehrschichtige Betriebe: ab 05:30 Uhr oder bis 23:30 Uhr, ab 16 Jahren, nach Anzeige bei der Aufsichtsbehörde (Abs. 5 Satz 2)",
+            "abs_6": "Arbeitsstätten mit außergewöhnlicher Hitze, in der warmen Jahreszeit: ab 05:00 Uhr, ab 15 Jahren (Abs. 6)"
+          },
+          "section14PermissionLabel": "Welche Erlaubnis nach § 14 JArbSchG gilt?",
+          "section14PermissionPlaceholder": "Erlaubnis auswählen",
+          "section14PermissionRequired": "Wählen Sie die Erlaubnis nach § 14 JArbSchG, auf der die Nachtarbeit beruht.",
           "shiftSpanMinutes": "{minutes} Min. Schichtzeit",
           "stale": "Seit der letzten Bestätigung geändert",
           "title": "Jugendarbeitsschutz: Branchenausnahmen"

@@ -15,8 +15,16 @@ import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { birthdayCalendarDate } from "@/lib/organization/employee-birthday";
 import { attachAcknowledgementStates } from "../acknowledgements";
-import { defineDocumentation } from "../documenting/define-documentation";
-import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
+import {
+	defineDocumentation,
+	documentFreeText,
+	type FreeTextEvidence,
+} from "../documenting/define-documentation";
+import {
+	type DocumentationRefusalCode,
+	refuseDocumentation,
+	type StatutoryDocumentationRefusal,
+} from "../documenting/refusals";
 import type { StatutoryFinding, StatutoryQuantity, StatutorySeverity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import type { StatutoryReviewProjection } from "../review-projection";
@@ -28,6 +36,7 @@ import {
 import { isMinorOn } from "./age";
 import { jarbschgScheduleContributor } from "./jarbschg-contributor";
 import type { JarbschgRule } from "./jarbschg-rules";
+import { isSection14Permission, type Section14Permission } from "./section-14-permissions";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
@@ -70,10 +79,12 @@ export interface OpenYouthSectorException {
 	readonly inputFingerprint: string;
 }
 
-export type YouthSectorExceptionRefusal = Extract<
-	StatutoryDocumentationRefusal,
-	"statutory_finding_not_found" | "statutory_finding_changed"
->;
+export type YouthSectorExceptionRefusal =
+	| Extract<
+			StatutoryDocumentationRefusal,
+			"statutory_finding_not_found" | "statutory_finding_changed"
+	  >
+	| Extract<DocumentationRefusalCode, "jarbschg_section_14_permission">;
 
 const isSectorExceptionKind = (kind: string): kind is JarbschgSectorExceptionKind =>
 	(jarbschgSectorExceptionKinds as readonly string[]).includes(kind);
@@ -232,8 +243,44 @@ export const youthSectorExceptionReviewProjection: StatutoryReviewProjection<
 	},
 };
 
-/** Documents one sector-exception finding as an org admin, with a reason (`documenting/`). */
+/**
+ * The admin's reason and legal note, and for night work the permission of § 14 JArbSchG it rests on
+ * (#2221). Other work names none: Saturday, Sunday, holiday work and shift spans rest on §§ 12,
+ * 16–18.
+ */
+export interface YouthSectorExceptionEvidence extends FreeTextEvidence {
+	readonly section14Permission?: Section14Permission | null;
+}
+
+/**
+ * Documents one sector-exception finding as an org admin, with a reason (`documenting/`); a
+ * night-work exception records the § 14 permission named, and another permission is another
+ * acknowledgement.
+ */
 export const acknowledgeYouthSectorException = defineDocumentation({
 	acknowledgementKind: "jarbschg_sector_exception",
 	projection: youthSectorExceptionReviewProjection,
+	checkRequest(target: YouthSectorExceptionTarget, evidence: YouthSectorExceptionEvidence) {
+		const permission = evidence.section14Permission ?? null;
+		if (target.findingKind === "jarbschg_night_work" && !isSection14Permission(permission)) {
+			throw refuseDocumentation(
+				"jarbschg_section_14_permission" satisfies YouthSectorExceptionRefusal,
+				"Name the permission of § 14 JArbSchG the night work rests on",
+				"section14Permission",
+			);
+		}
+		if (target.findingKind !== "jarbschg_night_work" && permission !== null) {
+			throw refuseDocumentation(
+				"jarbschg_section_14_permission" satisfies YouthSectorExceptionRefusal,
+				"Only night work rests on a permission of § 14 JArbSchG",
+				"section14Permission",
+			);
+		}
+	},
+	prepare(_ctx, _evaluation, evidence: YouthSectorExceptionEvidence) {
+		const permission = evidence.section14Permission ?? null;
+		return permission
+			? { ...documentFreeText(evidence, { section14Permission: permission }), revision: permission }
+			: documentFreeText(evidence);
+	},
 });

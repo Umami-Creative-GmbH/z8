@@ -767,7 +767,6 @@
           },
           "legalNote": "Rächtsgrundlag (optional), z. B. § 14 Abs. 2 Nr. 1 JArbSchG",
           "loadFailed": "Jugendschutz-Befund händ nöd chönne glade werde.",
-          "nightConfirms": "Mit dere Erfassig wird bestätigt, dass eini vo dene Erlaubniss nach § 14 JArbSchG für die Arbet gilt: Gastgwärb oder Schaustellergwärb bis 22:00 (ab 16, Abs. 2 Nr. 1); Mehrschichtbetriib bis 23:00 (ab 16, Abs. 2 Nr. 2), oder ab 05:30 bzw. bis 23:30 nach Benachrichtigung vo de Ufsichtsbehörde (Abs. 5 S. 2); Landwirtschaft ab 05:00 oder bis 21:00 (ab 16, Abs. 2 Nr. 3); Bäckereie und Konditoreie ab 05:00 (ab 16, Abs. 2 Nr. 4), oder Bäckereie ab 04:00 (ab 17, Abs. 3); bis 21:00 ab 15, wenn di üblich Arbetsziit us Transportgründ nach 20:00 endet, nach Benachrichtigung vo de Ufsichtsbehörde (Abs. 5 S. 1); ab 05:00 ab 15 amne Arbetsplatz mit usserordentlicher Hitz i de warme Jahresziit (Abs. 6). Es bestätigt au, dass § 14 Abs. 4 das nöd usschlüsst: kei Arbet nach 20:00 nach Abs. 2 Nr. 1–3 am Tag vor emne Bruefsschueltag, wo de Unterricht vor 09:00 afangt; und dass di minderjährig Person nümme vollziitschuelpflichtig isch (§ 2 Abs. 3) oder i de Schuelferie schafft, höchschtens vier Wuche pro Kaländerjahr (§ 5 Abs. 4); susch gälted d Regle für Chind und kei Usnahm chunnt zur Awändig.",
           "nightMinutes": "{minutes} Min. z Nacht",
           "reason": "Worum gilt e Branchenusnahm?",
           "reasonRequired": "Erklär, weli Branchenusnahm gilt.",

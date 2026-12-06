@@ -559,6 +559,7 @@
           "noLongerApplies": "No longer applies",
           "noLongerAppliesDetail": "Recorded for these figures, but it does not document the current state: the finding can no longer be acknowledged.",
           "reason": "Reason: {reason}",
+          "section14Permission": "§ 14 JArbSchG permission: {permission}",
           "stale": "Invalidated",
           "superseded": "Earlier",
           "toggle": "Acknowledgement history"
@@ -767,7 +768,7 @@
           },
           "legalNote": "Legal basis (optional), e.g. § 14 Abs. 2 Nr. 1 JArbSchG",
           "loadFailed": "Could not load youth protection findings.",
-          "nightConfirms": "Recording this confirms that one of these § 14 JArbSchG permissions applies to this work: hospitality or fairgrounds until 22:00 (from 16, Abs. 2 Nr. 1); multi-shift operations until 23:00 (from 16, Abs. 2 Nr. 2), or from 05:30 or until 23:30 after notifying the supervisory authority (Abs. 5 S. 2); agriculture from 05:00 or until 21:00 (from 16, Abs. 2 Nr. 3); bakeries and pastry shops from 05:00 (from 16, Abs. 2 Nr. 4), or bakeries from 04:00 (from 17, Abs. 3); until 21:00 from 15 where the usual working time ends after 20:00 for transport reasons, after notifying the supervisory authority (Abs. 5 S. 1); from 05:00 from 15 in a workplace with extraordinary heat in the warm season (Abs. 6). It also confirms that § 14 Abs. 4 does not exclude it: no work after 20:00 under Abs. 2 Nr. 1–3 on the day before a vocational school day whose lessons start before 09:00; and that the minor is no longer subject to full-time compulsory schooling (§ 2 Abs. 3) or works during school holidays, at most four weeks per calendar year (§ 5 Abs. 4); otherwise the rules for children apply and no exception does.",
+          "nightConfirmsPermission": "Recording this confirms that the chosen permission applies to this work at the minor's age, and that § 14 Abs. 4 does not exclude it: no work after 20:00 under Abs. 2 Nr. 1–3 on the day before a vocational school day whose lessons start before 09:00. It also confirms that the minor is no longer subject to full-time compulsory schooling (§ 2 Abs. 3) or works during school holidays, at most four weeks per calendar year (§ 5 Abs. 4); otherwise the rules for children apply and no exception does.",
           "nightMinutes": "{minutes} min at night",
           "reason": "Why does a sector exception apply?",
           "reasonRequired": "Explain which sector exception applies.",
@@ -775,8 +776,22 @@
             "changed": "The shift changed since this list was loaded. Review it again before recording the exception.",
             "notFound": "This finding is no longer open. The list shows the current findings.",
             "reasonRequired": "Explain which sector exception applies.",
+            "section14Permission": "Night work needs the permission of § 14 JArbSchG it rests on; other work takes none. Reload the list and try again.",
             "subjectRequired": "This finding cannot be acknowledged. Reload the list and try again."
           },
+          "section14Permission": {
+            "abs_2_nr_1": "Hospitality and fairgrounds: until 22:00, from 16 (Abs. 2 Nr. 1)",
+            "abs_2_nr_2": "Multi-shift operations: until 23:00, from 16 (Abs. 2 Nr. 2)",
+            "abs_2_nr_3": "Agriculture: from 05:00 or until 21:00, from 16 (Abs. 2 Nr. 3)",
+            "abs_2_nr_4": "Bakeries and pastry shops: from 05:00, from 16 (Abs. 2 Nr. 4)",
+            "abs_3": "Bakeries: from 04:00, from 17 (Abs. 3)",
+            "abs_5_s_1": "Usual working time ends after 20:00 for transport reasons: until 21:00, from 15, after notifying the supervisory authority (Abs. 5 S. 1)",
+            "abs_5_s_2": "Multi-shift operations: from 05:30 or until 23:30, from 16, after notifying the supervisory authority (Abs. 5 S. 2)",
+            "abs_6": "Workplace with extraordinary heat, in the warm season: from 05:00, from 15 (Abs. 6)"
+          },
+          "section14PermissionLabel": "Which permission of § 14 JArbSchG applies?",
+          "section14PermissionPlaceholder": "Choose a permission",
+          "section14PermissionRequired": "Choose the permission of § 14 JArbSchG the night work rests on.",
           "shiftSpanMinutes": "{minutes} min shift span",
           "stale": "Changed since last acknowledged",
           "title": "Youth protection: sector exceptions"
