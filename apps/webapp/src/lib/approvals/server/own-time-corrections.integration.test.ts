@@ -468,6 +468,32 @@ describe("the employee's own time corrections (PostgreSQL)", () => {
 		]);
 	});
 
+	it("shows an approver's reason that reads like the requester's cancellation marker", async () => {
+		await seed("complete");
+		const workPeriodId = await correctedWork();
+		const { rows } = await admin.query<{ id: string }>(
+			`select a.id from approval_stage_assignment a
+			 join approval_workflow w on w.id = a.workflow_id
+			 where w.organization_id = $1 and w.source_id = $2 and a.status = 'pending'`,
+			[ids.organization, workPeriodId],
+		);
+		await decideTimeApproval({
+			organizationId: ids.organization,
+			approvalId: only(rows).id,
+			actor: { employeeId: ids.manager, userId: ids.managerUser },
+			right: { as: "approver" },
+			decision: { kind: "reject", reason: "requester_cancelled" },
+		});
+
+		expect(await feed()).toEqual([
+			expect.objectContaining({
+				status: "rejected",
+				decisionReason: "requester_cancelled",
+				facts: { workPeriodId },
+			}),
+		]);
+	});
+
 	it("finds a pending correction the feed no longer reaches, as the feed lists it", async () => {
 		await seed("legacy");
 		const workPeriodId = await correctedWork();
@@ -492,25 +518,39 @@ describe("the employee's own time corrections (PostgreSQL)", () => {
 		expect(await pending([workPeriodId])).toEqual([asListed]);
 	});
 
-	it("never lists another employee's corrections, or the employee's in another organization", async () => {
-		await seed("complete");
-		const own = await correctedWork();
-		const colleagues = await correctedWork(people.colleague, "2026-07-23");
+	it.each(["legacy", "complete"] as const)(
+		"never lists another employee's corrections, or the employee's in another organization (%s mode)",
+		async (mode) => {
+			await seed(mode);
+			const own = await correctedWork();
+			const colleagues = await correctedWork(people.colleague, "2026-07-23");
 
-		expect((await feed()).map((item) => item.facts.workPeriodId)).toEqual([own]);
-		expect(await pending([own, colleagues])).toEqual([
-			expect.objectContaining({ facts: { workPeriodId: own } }),
-		]);
-		expect((await feed(ids.colleague)).map((item) => item.facts.workPeriodId)).toEqual([
-			colleagues,
-		]);
-		// The requester's corrections, read in another organization or as their employee there.
-		expect(await feed(ids.requester, ids.otherOrganization)).toEqual([]);
-		expect(await feed(ids.requesterElsewhere, ids.otherOrganization)).toEqual([]);
-		expect(await pending([own], ids.requester, ids.otherOrganization)).toEqual([]);
-		expect(await pending([own], ids.requesterElsewhere, ids.otherOrganization)).toEqual([]);
+			expect((await feed()).map((item) => item.facts.workPeriodId)).toEqual([own]);
+			expect(await pending([own, colleagues])).toEqual([
+				expect.objectContaining({ facts: { workPeriodId: own } }),
+			]);
+			expect((await feed(ids.colleague)).map((item) => item.facts.workPeriodId)).toEqual([
+				colleagues,
+			]);
+			// The requester's corrections, read in another organization or as their employee there.
+			expect(await feed(ids.requester, ids.otherOrganization)).toEqual([]);
+			expect(await feed(ids.requesterElsewhere, ids.otherOrganization)).toEqual([]);
+			expect(await pending([own], ids.requester, ids.otherOrganization)).toEqual([]);
+			expect(await pending([own], ids.requesterElsewhere, ids.otherOrganization)).toEqual([]);
+		},
+	);
+
+	it("never lists a request someone else raised on the employee's work", async () => {
+		await seed("legacy");
+		const workPeriodId = await correctedWork();
+		await admin.query(
+			"update approval_request set requested_by = $3 where organization_id = $1 and entity_id = $2",
+			[ids.organization, workPeriodId, ids.colleague],
+		);
+
+		expect(await feed()).toEqual([]);
+		expect(await pending([workPeriodId])).toEqual([]);
 	});
-
 	it("finds pending corrections on the caller's transaction", async () => {
 		await seed("legacy");
 		const workPeriodId = await correctedWork();

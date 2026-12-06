@@ -74,6 +74,12 @@ describe("a canonical time correction workflow", () => {
 		).toMatchObject({ status: "rejected", decisionReason: null });
 	});
 
+	it("shows a reviewer's rejection reason even when it reads like the cancellation marker", () => {
+		expect(
+			ownTimeCorrectionFromWorkflow(workflow({ decisionReason: "requester_cancelled" }), scope),
+		).toMatchObject({ status: "rejected", decisionReason: "requester_cancelled" });
+	});
+
 	it("has no reason when the requester's cancellation wrote it itself", () => {
 		expect(
 			ownTimeCorrectionFromWorkflow(

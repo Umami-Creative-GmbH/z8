@@ -150,7 +150,7 @@ export function ownTimeCorrectionFromWorkflow(
 			status,
 			submittedAt: instantFromDate(row.submittedAt).toString(),
 			resolvedAt: resolvedAt ? instantFromDate(resolvedAt).toString() : null,
-			decisionReason: employeeFacingWorkflowReason(row.decisionReason),
+			decisionReason: employeeFacingWorkflowReason(status, row.decisionReason),
 			actions: actionsFor(status),
 			href: HREF,
 			facts: { workPeriodId: row.sourceId },
@@ -169,14 +169,16 @@ function actionsFor(status: SelfServiceRequestStatus): SelfServiceRequestAction[
 
 /**
  * A canonical workflow's reason as the employee reads it: the reasons the system wrote itself (the
- * legacy mirror's rejection or cancellation fallbacks, the requester's own cancellation), not a
- * person's words, are none.
+ * legacy mirror's rejection or cancellation fallbacks, and the marker the requester's own
+ * cancellation writes on the cancelled workflow), not a person's words, are none. A reviewer's
+ * reason on any decision is theirs, whatever it says.
  */
-function employeeFacingWorkflowReason(reason: string | null): string | null {
-	return reason !== null &&
-		(LEGACY_OBSERVATION_SYSTEM_REASONS.has(reason) || reason === REQUESTER_CANCELLED_REASON)
-		? null
-		: reason;
+function employeeFacingWorkflowReason(
+	status: SelfServiceRequestStatus,
+	reason: string | null,
+): string | null {
+	if (reason === null || LEGACY_OBSERVATION_SYSTEM_REASONS.has(reason)) return null;
+	return status === "cancelled" && reason === REQUESTER_CANCELLED_REASON ? null : reason;
 }
 
 function parseLegacyTimeCorrectionMetadata(
