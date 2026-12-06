@@ -112,7 +112,7 @@ How a monitor judges a subject for org-admin review: which work, shifts and wind
 whether the finding is acknowledgeable now. The review inbox lists findings by it and documenting a
 finding judges by it, so what the inbox offers to acknowledge is what an admin can document. Each
 monitor has one beside its Scheduling projection (see **Projections**).
-_Avoid_: review list (the review inbox itself), documentable (say acknowledgeable)
+_Avoid_: review list (one review domain's part of the review inbox, which judges by the projection), documentable (say acknowledgeable)
 
 **Breach depth**:
 How far a finding goes past its visible limit: `used` and `limit` in the same unit once past it
@@ -140,15 +140,20 @@ documented by an acknowledgement, as the monitor judges it: a Minijob month ackn
 became a third exceedance or went above twice the cap stays open and critical, its acknowledgement
 **no longer applies**), the **pending** acknowledgements (acknowledgeable, none recorded) and the
 **stale** ones (acknowledgeable again, but invalidated by newer work, shifts or figures; a finding
-that can no longer be acknowledged never counts as stale). What needs review is each monitor's own
-review list's decision; findings that cannot be acknowledged (Minijob tiers and rolling cap,
-short-term limits, JArbSchG hard limits, apprentice release conflicts) come from the monitors over
-the planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list
-covers the whole horizon (the Minijob list every month it touches) except the working-time average's,
-which judges completed work only: the current week and the seven before it. One load evaluates each
-of the Minijob and JArbSchG/BBiG monitors once for both. The Command Center shows counts only and
-reads no names; an acknowledgement's history (who, when, reason, legal note, current /
-invalidated / no longer applies / earlier) is read per subject and never carries fingerprints.
+that can no longer be acknowledged never counts as stale). Each review domain contributes one
+**review list** (`review-list.ts`, registered in `review-lists.ts`), the monitor's own decision of
+what needs review: it judges its subjects, and whether each is acknowledgeable comes from its
+**review projection**, the rule documenting it applies. Findings that cannot be acknowledged
+(Minijob tiers and rolling cap, short-term limits, JArbSchG hard limits, apprentice release
+conflicts, maternity work bans and limits) are listed beside them, as `monitor` subjects, over the
+planning horizon (the last week to eight weeks ahead, `review-window.ts`). Every review list covers
+the whole horizon (the Minijob list every month it touches, short-term every calendar year) except
+the working-time average's, which judges completed work only: the current week and the seven before
+it; the weeks it could not judge are notices, never counted, as is the on-call notice of terms
+without a frame. Callers read either counts (the Command Center: no names, no detail) or items of
+all or chosen domains; either read evaluates each monitor once. An acknowledgement's history (who,
+when, reason, legal note, current / invalidated / no longer applies / earlier) is read per subject
+and never carries fingerprints.
 _Avoid_: queue (the migration & departure reviews), dismissed
 
 **Minor contractor** (youth protection):

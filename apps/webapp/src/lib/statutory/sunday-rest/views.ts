@@ -19,7 +19,7 @@ import { statutoryReviewWindow } from "../review-window";
 import type { LocalDays } from "./days";
 import { loadRosterPublishedThrough, type SundayRestReader } from "./facts";
 import {
-	evaluateSundayRestFindings,
+	evaluateJudgedSundayRestFindings,
 	type JudgedSundayRestFinding,
 	judgeSundayRestFindings,
 	type SundayRestEvaluationRequest,
@@ -31,7 +31,6 @@ import type { ReplacementRestDay } from "./replacement-rest-day";
 
 export interface SundayRestReviewItem {
 	readonly employeeId: string;
-	/** Empty when listed without names (counts only). */
 	readonly employeeName: string;
 	readonly finding: SundayRestFinding;
 }
@@ -53,6 +52,8 @@ interface SundayRestReviewInput {
 	readonly organizationId: string;
 	readonly timezone: string;
 	readonly now: Instant;
+	/** Today in `timezone`, when the caller knows it (the review inbox); else from `now`. */
+	readonly today?: PlainDate;
 	/** The current roster when null or left out. */
 	readonly employeeIds?: readonly string[] | null;
 }
@@ -64,6 +65,15 @@ export async function judgeSundayRestReviewFindings(
 ): Promise<JudgedSundayRestFinding[]> {
 	const request = await sundayRestReviewRequest(db, input);
 	return request ? judgeSundayRestFindings(db, request) : [];
+}
+
+/** The review list's findings with their acknowledgement states and what a review documents. */
+export async function judgeSundayRestReviewList(
+	db: SundayRestReader,
+	input: SundayRestReviewInput,
+): Promise<JudgedSundayRestFinding[]> {
+	const request = await sundayRestReviewRequest(db, input);
+	return request ? evaluateJudgedSundayRestFindings(db, request) : [];
 }
 
 /** One Sunday rest finding, as the admin was shown it. */
@@ -112,7 +122,7 @@ async function sundayRestReviewRequest(
 				.where(onCurrentRoster(input.organizationId, employee, input.now))
 		).map((row) => row.id);
 	if (employeeIds.length === 0) return null;
-	const today = plainDateAt(input.now, input.timezone);
+	const today = input.today ?? plainDateAt(input.now, input.timezone);
 	const publishedThrough = await loadRosterPublishedThrough(db, input);
 	const coveredEnd =
 		publishedThrough && publishedThrough.until(today).sign <= 0
@@ -137,24 +147,16 @@ async function sundayRestReviewRequest(
  */
 export async function listSundayRestReviewItems(
 	db: SundayRestReader,
-	input: SundayRestReviewInput & {
-		/** False: leave names empty (counts only). */
-		readonly withNames?: boolean;
-	},
+	input: SundayRestReviewInput,
 ): Promise<SundayRestReviewItem[]> {
-	const request = await sundayRestReviewRequest(db, input);
-	const findings = request ? await evaluateSundayRestFindings(db, request) : [];
-	const names =
-		input.withNames === false
-			? new Map<string, string>()
-			: await employeeDisplayNames(db, input.organizationId, [
-					...new Set(findings.map((finding) => finding.employeeId)),
-				]);
+	const findings = (await judgeSundayRestReviewList(db, input)).map(({ finding }) => finding);
+	const names = await employeeDisplayNames(db, input.organizationId, [
+		...new Set(findings.map((finding) => finding.employeeId)),
+	]);
 	return findings
 		.map((finding) => ({
 			employeeId: finding.employeeId,
-			employeeName:
-				input.withNames === false ? "" : names.get(finding.employeeId) || finding.employeeId,
+			employeeName: names.get(finding.employeeId) || finding.employeeId,
 			finding,
 		}))
 		.toSorted(

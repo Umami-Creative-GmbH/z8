@@ -262,7 +262,11 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 
 	const maternityItems = async () => {
 		const items = (
-			await loadStatutoryReviewInbox(db, { organizationId: org.id, now: parseInstant(NOW) })
+			await loadStatutoryReviewInbox(db, {
+				organizationId: org.id,
+				now: parseInstant(NOW),
+				read: {},
+			})
 		).items.filter((item) => item.reviewDomain === "maternity_protection");
 		const monitor = (
 			await loadStatutoryMonitorFindings(db, {
@@ -540,7 +544,7 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 				employeeId: employee.employeeId,
 				legalReference: "§ 4 Abs. 1 Satz 4 MuSchG",
 				acknowledgeable: false,
-				source: "monitor",
+				listed: "monitor",
 			});
 
 		it.each([
@@ -631,6 +635,7 @@ describe("the monthly average of maternity protection (PostgreSQL)", () => {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: other.id,
 				now: parseInstant(NOW),
+				read: {},
 			});
 			expect(inbox.items).toEqual([]);
 		});

@@ -13,7 +13,7 @@ import {
 	employeeStatutoryOffset,
 } from "@/db/schema";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
-import type { Instant } from "@/lib/datetime/temporal-core";
+import type { Instant, PlainDate } from "@/lib/datetime/temporal-core";
 import { instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import {
 	attachAcknowledgementStates,
@@ -135,6 +135,7 @@ async function evaluateYearWithAcknowledgements(
 		readonly employeeIds: readonly string[];
 		readonly years: readonly number[];
 		readonly now: Instant;
+		readonly allowanceScopeDates?: readonly string[];
 	},
 ) {
 	const evaluations = await evaluateShortTermEmployment(db, input);
@@ -330,22 +331,26 @@ export interface ShortTermBerufsmaessigkeitReview {
 }
 
 /**
- * Berufsmäßigkeit prompts of the organization's short-term employees in the previous, the current
- * and the next calendar year: open ones (no or a stale acknowledgement), and with `includeResolved`
- * also those with a current one. Org admins only: the findings carry EUR amounts.
+ * Every short-term finding of the review list's years, the previous, the current and the next
+ * calendar year around `today`, with acknowledgement states: the Berufsmäßigkeit prompts and the
+ * allowance findings. The statutory review inbox reads both from this one evaluation; its years
+ * cover every day of the planning horizon.
  */
-export async function listShortTermBerufsmaessigkeitReviews(
+export async function evaluateShortTermReviewYears(
 	db: ShortTermReader,
 	input: {
 		readonly organizationId: string;
 		readonly timezone: string;
+		readonly today: PlainDate;
 		readonly now: Instant;
-		readonly includeResolved?: boolean;
-		/** False: leave names empty (counts only). */
-		readonly withNames?: boolean;
+		/**
+		 * The days the allowance findings are judged for, as Scheduling judges a window: only
+		 * employees short-term on one of them, governed by them. Prompts are judged regardless.
+		 */
+		readonly allowanceScopeDates?: readonly string[];
 	},
-): Promise<ShortTermBerufsmaessigkeitReview[]> {
-	const year = plainDateAt(input.now, input.timezone).year;
+): Promise<StatutoryFinding[]> {
+	const year = input.today.year;
 	// Next year too: the monitor card shows it once it is planned (a fixed term across the year end,
 	// next January's rota), and this inbox is where its prompts are documented.
 	const years = [year - 1, year, year + 1];
@@ -378,6 +383,28 @@ export async function listShortTermBerufsmaessigkeitReviews(
 		employeeIds: [...new Set(rows.map((row) => row.employeeId))],
 		years,
 		now: input.now,
+		allowanceScopeDates: input.allowanceScopeDates,
+	});
+	return findings;
+}
+
+/**
+ * Berufsmäßigkeit prompts of the organization's short-term employees in the previous, the current
+ * and the next calendar year: open ones (no or a stale acknowledgement), and with `includeResolved`
+ * also those with a current one. Org admins only: the findings carry EUR amounts.
+ */
+export async function listShortTermBerufsmaessigkeitReviews(
+	db: ShortTermReader,
+	input: {
+		readonly organizationId: string;
+		readonly timezone: string;
+		readonly now: Instant;
+		readonly includeResolved?: boolean;
+	},
+): Promise<ShortTermBerufsmaessigkeitReview[]> {
+	const findings = await evaluateShortTermReviewYears(db, {
+		...input,
+		today: plainDateAt(input.now, input.timezone),
 	});
 	const shown = findings.filter(
 		(finding) =>
@@ -385,7 +412,7 @@ export async function listShortTermBerufsmaessigkeitReviews(
 			(input.includeResolved || finding.acknowledgement?.status !== "current"),
 	);
 	const people =
-		input.withNames === false || shown.length === 0
+		shown.length === 0
 			? []
 			: await db
 					.select({

@@ -1,15 +1,18 @@
 /**
- * #1994: the unified statutory review inbox (real PostgreSQL). It aggregates every monitor's open
- * findings and pending or stale acknowledgements, re-opens an acknowledgement once the work or
- * shift it documented changes, and never mixes organizations.
+ * #1994, #2225: the statutory review inbox (real PostgreSQL), read as counts or as items. It
+ * aggregates every review list's open findings and pending or stale acknowledgements, re-opens an
+ * acknowledgement once the work or shift it documented changes, isolates a failing domain, and
+ * never mixes organizations.
  */
 import { Temporal } from "temporal-polyfill";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
+import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
-import { statutoryFixture } from "@/test/statutory-fixtures";
+import { type FixtureEmployee, statutoryFixture } from "@/test/statutory-fixtures";
 import {
 	STATUTORY_DOMAINS_NOW as now,
+	type StatutoryDomainsSeed,
 	statutoryDomainsFixture,
 } from "./__tests__/statutory-domains-fixture";
 import {
@@ -17,15 +20,40 @@ import {
 	invalidateMinijobShortTermAndYouth,
 } from "./__tests__/statutory-domains-acknowledgements";
 import { loadStatutoryAcknowledgementHistory } from "./acknowledgement-history";
+import { ARBZG_WORKING_TIME_UNJUDGED_NOTICE } from "./arbzg-working-time/review-list";
+import {
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+} from "./maternity/protection-records";
+import { MaternityProtectionFailure } from "./maternity/value-free-failure";
 import { acknowledgeMinijobExceedance } from "./minijob/acknowledge-minijob-exceedance";
 import { loadMinijobExceedanceReviews } from "./minijob/minijob-reviews";
 import { acknowledgeOnCallShortNotice } from "./on-call/acknowledge";
 import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./on-call/views";
-import { loadStatutoryReviewInbox } from "./review-inbox";
+import { statutoryReviewDomains } from "./review-domains";
+import {
+	loadStatutoryMonitorFindings,
+	loadStatutoryReviewInbox,
+	type StatutoryReviewInboxItem,
+} from "./review-inbox";
+import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
+import { statutoryReviewLists } from "./review-lists";
 import {
 	acknowledgeWorkingStudentFinding,
 	listWorkingStudentReviewItems,
 } from "./working-student/views";
+
+const names = vi.hoisted(() => ({ failWith: null as Error | null }));
+
+/** A name lookup that fails with `names.failWith`, as a failed query would. */
+vi.mock("./employee-display-names", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./employee-display-names")>();
+	return {
+		...actual,
+		employeeDisplayNames: (...args: Parameters<typeof actual.employeeDisplayNames>) =>
+			names.failWith ? Promise.reject(names.failWith) : actual.employeeDisplayNames(...args),
+	};
+});
 
 const timezone = "Europe/Berlin";
 
@@ -39,12 +67,328 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await fx.cleanup();
 		domains.reset();
 	});
+	afterEach(() => {
+		names.failWith = null;
+		vi.restoreAllMocks();
+	});
 	afterAll(fx.cleanup);
+
+	/** A protected employee in a limits period working 19:00–22:00 on 25 November (#2119). */
+	async function eveningWork(seed: StatutoryDomainsSeed): Promise<FixtureEmployee> {
+		const who = await fx.employee(seed.org, "a-protected");
+		await fx.membership(seed.org, who, "member");
+		await recordMaternityLimitsPeriod(db, {
+			organizationId: seed.org.id,
+			employeeId: who.employeeId,
+			actorUserId: seed.owner.userId,
+			startsOn: "2026-11-01",
+			endsOn: "2027-03-31",
+		});
+		await domains.shift(seed.org, {
+			employeeId: who.employeeId,
+			date: "2026-11-25",
+			startTime: "19:00",
+			endTime: "22:00",
+		});
+		return who;
+	}
+
+	it("counts and lists maternity protection: evening work to acknowledge, a work ban to act on", async () => {
+		const seed = await domains.seed("a");
+		const evening = await eveningWork(seed);
+		const banned = await fx.employee(seed.org, "a-banned");
+		await recordMaternityWorkBan(db, {
+			organizationId: seed.org.id,
+			employeeId: banned.employeeId,
+			actorUserId: seed.owner.userId,
+			banKind: "mandatory",
+			startsOn: "2026-11-01",
+			endsOn: "2027-03-31",
+		});
+		await domains.shift(seed.org, {
+			employeeId: banned.employeeId,
+			date: "2026-11-26",
+			startTime: "08:00",
+			endTime: "12:00",
+		});
+
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: "counts",
+		});
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: ["maternity_protection"] },
+		});
+
+		// Only the evening work is pending: the ban and the missing contractual hours cannot be
+		// acknowledged, so they are open but never pending.
+		const summary = {
+			domain: "maternity_protection",
+			status: "loaded",
+			critical: 2,
+			warning: 1,
+			pendingAcknowledgements: 1,
+			staleAcknowledgements: 0,
+		};
+		expect(counts.domains).toContainEqual(summary);
+		expect(inbox.domains).toEqual([summary]);
+		expect(inbox.items).toEqual([
+			expect.objectContaining({
+				employeeId: evening.employeeId,
+				kind: "muschg_evening_work",
+				severity: "critical",
+				listed: "review",
+				acknowledgeable: true,
+				acknowledgementKind: "maternity_evening_exception",
+				acknowledgementStatus: "none",
+				employeeName: expect.stringContaining("protected"),
+			}),
+			expect.objectContaining({
+				employeeId: banned.employeeId,
+				kind: "muschg_work_ban",
+				severity: "critical",
+				listed: "monitor",
+				acknowledgeable: false,
+				acknowledgementStatus: null,
+				employeeName: expect.stringContaining("banned"),
+				warning: expect.objectContaining({ domain: "work_restriction" }),
+			}),
+			expect.objectContaining({
+				employeeId: evening.employeeId,
+				kind: "muschg_weekly_hours_missing",
+				severity: "warning",
+				listed: "monitor",
+				acknowledgeable: false,
+			}),
+		]);
+		// Scheduling never shows missing contractual hours: no warning text to show (#2118).
+		expect(inbox.items[2]).not.toHaveProperty("warning");
+	});
+
+	it("counts the working-time average's exceeded weeks and lists its unjudged weeks as notices only", async () => {
+		const seed = await domains.seed("a");
+		const org = seed.org;
+		// A night worker's ten-hour nights over the four weeks through 2026-W46.
+		const nights = await fx.employee(org, "a-nights", { birthday: "1990-01-01" });
+		await domains.onCall.regularTerms(org, nights);
+		await admin.query(
+			`UPDATE employee_employment_history SET arbzg_night_worker = true WHERE employee_id = $1`,
+			[nights.employeeId],
+		);
+		for (
+			let day = parsePlainDate("2026-10-19");
+			day.toString() <= "2026-11-13";
+			day = day.add({ days: 1 })
+		) {
+			if (day.dayOfWeek > 5) continue;
+			await domains.onCall.work(org, nights, {
+				date: day.toString(),
+				startTime: "21:00",
+				endTime: "07:00",
+			});
+		}
+		// Recorded work whose stored minutes disagree with its interval cannot be allocated to days.
+		const broken = await fx.employee(org, "a-broken", { birthday: "1990-01-01" });
+		await domains.onCall.regularTerms(org, broken);
+		await domains.onCall.work(org, broken, {
+			date: "2026-11-10",
+			startTime: "22:00",
+			endTime: "06:00",
+			durationMinutes: 420,
+		});
+
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: "counts",
+		});
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: { domains: ["arbzg_working_time"] },
+		});
+
+		const summary = {
+			domain: "arbzg_working_time",
+			status: "loaded",
+			critical: 1,
+			warning: 0,
+			pendingAcknowledgements: 1,
+			staleAcknowledgements: 0,
+		};
+		expect(counts.domains).toContainEqual(summary);
+		expect(inbox.domains).toEqual([summary]);
+		expect(inbox.items).toEqual([
+			expect.objectContaining({
+				reviewDomain: "arbzg_working_time",
+				employeeId: nights.employeeId,
+				subjectKey: "2026-W46",
+				acknowledgeable: true,
+				acknowledgementStatus: "none",
+			}),
+		]);
+		expect(inbox.notices).toEqual([
+			{
+				reviewDomain: "arbzg_working_time",
+				kind: ARBZG_WORKING_TIME_UNJUDGED_NOTICE,
+				employeeId: broken.employeeId,
+				employeeName: expect.stringContaining("broken"),
+				subjectKeys: expect.arrayContaining(["2026-W46"]),
+			},
+		]);
+		expect(counts.notices).toEqual([]);
+	});
+
+	it("judges short-term allowances as Scheduling judges the horizon, from the one evaluation", async () => {
+		const org = await domains.onCall.organization("allowance");
+		const owner = await fx.employee(org, "allowance-owner", { role: "admin" });
+		await fx.membership(org, owner, "owner");
+		const st = shortTermFixture(admin, async () => owner);
+		/** Short-term since January: 63 prior days and one worked day of the 70 allowed. */
+		const nearTheLimit = async (key: string) => {
+			const who = await fx.employee(org, key, { contractType: "hourly" });
+			await st.terms(who, { from: "2026-01-01" });
+			await st.priorShortTerm(who, "prior_short_term_work_days", 2026, 63);
+			await st.work(org, who, "2026-03-02");
+			return who;
+		};
+		const shortTerm = await nearTheLimit("allowance-short-term");
+		// Regular terms from July: no horizon day is short-term, so no allowance is judged.
+		const moved = await nearTheLimit("allowance-moved");
+		await st.terms(moved, { from: "2026-07-01", profile: "regular" });
+		// Agricultural from 20 November, after the last worked day: the horizon's 90 days govern.
+		const farm = await nearTheLimit("allowance-farm");
+		await admin.query(
+			`INSERT INTO agricultural_declaration (organization_id, employee_id, period_id, effective_from,
+				establishment_number, eligible)
+			 SELECT organization_id, employee_id, id, '2026-11-20', '12345678', true
+			 FROM employee_employment_period WHERE organization_id = $1 AND employee_id = $2`,
+			[org.id, farm.employeeId],
+		);
+
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: { domains: ["short_term"] },
+		});
+		const page = await loadStatutoryMonitorFindings(db, {
+			organizationId: org.id,
+			timezone,
+			now,
+		});
+
+		const allowances = (items: readonly StatutoryReviewInboxItem[]) =>
+			items
+				.filter((item) => item.reviewDomain === "short_term" && item.listed === "monitor")
+				.map((item) => [item.employeeId, item.kind, item.severity, item.subjectKey]);
+		expect(allowances(inbox.items)).toEqual([
+			[shortTerm.employeeId, "short_term_work_days", expect.any(String), "2026"],
+		]);
+		expect(allowances(inbox.items)).toEqual(allowances(page));
+	});
+
+	it("reads the chosen domains only", async () => {
+		const seed = await domains.seed("a");
+
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: ["on_call", "working_student"] },
+		});
+
+		expect(inbox.timezone).toBe(timezone);
+		expect(inbox.today).toBe("2026-11-18");
+		// In the registry's order, whatever the order asked for.
+		expect(inbox.domains.map((summary) => summary.domain)).toEqual(["working_student", "on_call"]);
+		expect(inbox.items.length).toBeGreaterThan(0);
+		expect(
+			inbox.items.every((item) => ["on_call", "working_student"].includes(item.reviewDomain)),
+		).toBe(true);
+	});
+
+	it("reports one failing review list unavailable, counts the others and logs the domain only", async () => {
+		const seed = await domains.seed("a");
+		const before = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: "counts",
+		});
+		const reason = new Error(`employee ${seed.caller.employeeId} could not be judged`);
+		vi.spyOn(statutoryReviewLists.on_call, "judge").mockRejectedValue(reason);
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
+
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: "counts",
+		});
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: {},
+		});
+
+		const unavailable = {
+			domain: "on_call",
+			status: "unavailable",
+			critical: 0,
+			warning: 0,
+			pendingAcknowledgements: 0,
+			staleAcknowledgements: 0,
+		};
+		expect(counts.domains).toEqual(
+			before.domains.map((summary) => (summary.domain === "on_call" ? unavailable : summary)),
+		);
+		expect(inbox.domains).toEqual(counts.domains);
+		expect(inbox.items.some((item) => item.reviewDomain === "on_call")).toBe(false);
+		expect(inbox.items.some((item) => item.reviewDomain === "minijob")).toBe(true);
+		expect(log.mock.calls).toEqual([
+			["[statutory-review-inbox] A review list failed to load", { domain: "on_call" }],
+			["[statutory-review-inbox] A review list failed to load", { domain: "on_call" }],
+		]);
+		expect(JSON.stringify(log.mock.calls)).not.toContain(seed.caller.employeeId);
+	});
+
+	it("names no protected employee when the name lookup fails", async () => {
+		const seed = await domains.seed("a");
+		const evening = await eveningWork(seed);
+		names.failWith = new Error(`params: ${evening.employeeId}`);
+		vi.spyOn(console, "error").mockImplementation(() => {});
+
+		const read = loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: { domains: ["maternity_protection"] },
+		});
+
+		const failure = await read.catch((error: unknown) => error);
+		expect(failure).toBeInstanceOf(MaternityProtectionFailure);
+		expect(String(failure)).not.toContain(evening.employeeId);
+		expect(JSON.stringify(failure)).not.toContain(evening.employeeId);
+		expect((failure as Error).cause).toBeUndefined();
+	});
+
+	it("reads every domain for counts", async () => {
+		const seed = await domains.seed("a");
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: "counts",
+		});
+		expect(counts.domains.map((summary) => summary.domain)).toEqual([...statutoryReviewDomains]);
+	});
 
 	it("aggregates open findings and pending acknowledgements of every statutory domain", async () => {
 		const seed = await domains.seed("a");
 
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId: seed.org.id, now });
+		const inbox = await loadStatutoryReviewInbox(db, {
+			organizationId: seed.org.id,
+			now,
+			read: {},
+		});
 
 		expect(inbox.items).toEqual(
 			expect.arrayContaining([
@@ -56,7 +400,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					severity: "critical",
 					acknowledgementStatus: "none",
 					acknowledgeable: true,
-					source: "review",
+					listed: "review",
 				}),
 				expect.objectContaining({
 					reviewDomain: "short_term",
@@ -64,14 +408,14 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					kind: "short_term_berufsmaessigkeit_check",
 					subjectKey: "2026-11",
 					acknowledgementStatus: "none",
-					source: "review",
+					listed: "review",
 				}),
 				expect.objectContaining({
 					reviewDomain: "working_student",
 					employeeId: seed.student.employeeId,
 					subjectKey: "2026-W46",
 					acknowledgementStatus: "none",
-					source: "review",
+					listed: "review",
 				}),
 				expect.objectContaining({
 					reviewDomain: "on_call",
@@ -79,7 +423,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					kind: "on_call_short_notice",
 					subjectKey: `shift:${seed.onCallShiftId}`,
 					acknowledgementStatus: "none",
-					source: "review",
+					listed: "review",
 				}),
 				expect.objectContaining({
 					reviewDomain: "youth_apprentice",
@@ -89,7 +433,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					subjectKey: `shift:${seed.saturdayShiftId}`,
 					severity: "critical",
 					acknowledgementStatus: "none",
-					source: "review",
+					listed: "review",
 				}),
 				expect.objectContaining({
 					reviewDomain: "youth_apprentice",
@@ -101,7 +445,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					severity: "warning",
 					acknowledgementStatus: null,
 					acknowledgeable: false,
-					source: "monitor",
+					listed: "monitor",
 				}),
 				expect.objectContaining({
 					reviewDomain: "sunday_holiday_rest",
@@ -112,7 +456,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					severity: "critical",
 					acknowledgementStatus: "none",
 					acknowledgeable: true,
-					source: "review",
+					listed: "review",
 					provisional: false,
 				}),
 			]),
@@ -174,7 +518,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			evidence: { reason: "The employee agreed by phone" },
 		});
 
-		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const documented = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		const ids = (inbox: typeof documented) => inbox.items.map((item) => item.id);
 		expect(ids(documented)).not.toContain(week.id);
 		expect(ids(documented)).not.toContain(notice?.finding.id);
@@ -196,7 +540,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const resolved = await loadStatutoryReviewInbox(db, {
 			organizationId,
 			now,
-			includeResolved: true,
+			read: { includeResolved: true },
 		});
 		expect(resolved.items).toEqual(
 			expect.arrayContaining([
@@ -212,7 +556,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			[seed.onCallShiftId, new Date("2026-11-18T09:00:00Z")],
 		);
 
-		const reopened = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const reopened = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(reopened.items).toEqual(
 			expect.arrayContaining([
 				expect.objectContaining({ id: week.id, acknowledgementStatus: "stale" }),
@@ -243,7 +587,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			youth: inbox.items.find((item) => item.id === saturdayFindingId),
 		});
 
-		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const documented = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(itemOf(documented)).toEqual({
 			minijob: undefined,
 			shortTerm: undefined,
@@ -257,7 +601,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 
 		await invalidateMinijobShortTermAndYouth(admin, domains, seed);
 
-		const reopened = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const reopened = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(itemOf(reopened)).toEqual({
 			minijob: expect.objectContaining({
 				reviewDomain: "minijob",
@@ -298,7 +642,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			acknowledgeable: false,
 			acknowledgement: { status: "no_longer_applies", reason: "Covered a sick colleague" },
 		});
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(inbox.items).toContainEqual(
 			expect.objectContaining({
 				reviewDomain: "minijob",
@@ -433,7 +777,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			expectedFingerprint: shown?.inputFingerprint ?? "",
 			evidence: { reason: "Covered a sick colleague", shownTotalCents: shown?.totalCents ?? 0 },
 		});
-		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const documented = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(documented.items.map((item) => item.subjectKey)).not.toContain("2026-03");
 
 		// Exceedances recorded later in January and February make March the third in 12 months.
@@ -444,7 +788,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		expect(march).toMatchObject({ status: "too_many_exceedances", severity: "critical" });
 		// The acknowledgement still matches March's own figures, but it no longer documents it.
 		expect(march?.acknowledgement.status).toBe("no_longer_applies");
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 		expect(inbox.items).toContainEqual(
 			expect.objectContaining({
 				reviewDomain: "minijob",
@@ -494,7 +838,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			});
 		}
 
-		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now });
+		const inbox = await loadStatutoryReviewInbox(db, { organizationId, now, read: {} });
 
 		expect(inbox.items).toContainEqual(
 			expect.objectContaining({
@@ -556,7 +900,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now,
-				countsOnly,
+				read: countsOnly ? "counts" : {},
 			});
 			expect(inbox.domains).toContainEqual(
 				expect.objectContaining({
@@ -608,28 +952,30 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
 		expect(reviews.map((item) => item.finding.subjectKey)).toEqual([`terms:${terms}`]);
 
-		for (const countsOnly of [false, true]) {
+		const nothingOpen = {
+			domain: "on_call",
+			status: "loaded",
+			critical: 0,
+			warning: 0,
+			pendingAcknowledgements: 0,
+			staleAcknowledgements: 0,
+		};
+		const counts = await loadStatutoryReviewInbox(db, {
+			organizationId: org.id,
+			now,
+			read: "counts",
+		});
+		expect(counts.domains).toContainEqual(nothingOpen);
+		// Shown on the page as Reviews & Conflicts shows it, resolved findings hidden or not.
+		for (const includeResolved of [false, true]) {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now,
-				countsOnly,
+				read: { includeResolved },
 			});
-			expect(inbox.items).toEqual([]);
-			expect(inbox.domains).toContainEqual({
-				domain: "on_call",
-				status: "loaded",
-				critical: 0,
-				warning: 0,
-				pendingAcknowledgements: 0,
-				staleAcknowledgements: 0,
-			});
+			expect(inbox.items).toEqual([notice]);
+			expect(inbox.domains).toContainEqual(nothingOpen);
 		}
-		const all = await loadStatutoryReviewInbox(db, {
-			organizationId: org.id,
-			now,
-			includeResolved: true,
-		});
-		expect(all.items).toEqual([notice]);
 	});
 
 	it("never shows one organization's findings or acknowledgements in another's inbox", async () => {
@@ -667,8 +1013,8 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			}),
 		).rejects.toThrow();
 
-		const inboxA = await loadStatutoryReviewInbox(db, { organizationId: a.org.id, now });
-		const inboxB = await loadStatutoryReviewInbox(db, { organizationId: b.org.id, now });
+		const inboxA = await loadStatutoryReviewInbox(db, { organizationId: a.org.id, now, read: {} });
+		const inboxB = await loadStatutoryReviewInbox(db, { organizationId: b.org.id, now, read: {} });
 		const employeesOf = (seed: typeof a) =>
 			new Set(
 				[

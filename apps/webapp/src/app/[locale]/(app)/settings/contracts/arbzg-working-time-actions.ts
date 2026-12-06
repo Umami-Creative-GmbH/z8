@@ -4,10 +4,8 @@ import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
-import {
-	acknowledgeArbzgWorkingTimeFinding,
-	listArbzgWorkingTimeReviews,
-} from "@/lib/statutory/arbzg-working-time/monitor";
+import { acknowledgeArbzgWorkingTimeFinding } from "@/lib/statutory/arbzg-working-time/monitor";
+import { listArbzgWorkingTimeReviews } from "@/lib/statutory/arbzg-working-time/reviews";
 import {
 	statutoryLegalNoteSchema,
 	statutoryReasonSchema,

@@ -133,7 +133,7 @@ describe("deriveWorkforceComplianceSection", () => {
 				acknowledgementStatus === null ? null : "minijob_unforeseeable_exceedance",
 			acknowledgementStatus,
 			acknowledgeable: acknowledgementStatus !== null,
-			source: acknowledgementStatus === null ? "monitor" : "review",
+			listed: acknowledgementStatus === null ? "monitor" : "review",
 		};
 	};
 	/** A domain's summary, as the review inbox derives it from the domain's items. */
@@ -346,7 +346,7 @@ describe("getWorkforceComplianceSection", () => {
 		});
 		expect(mockState.loadStatutoryReviewInbox).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ organizationId: "org-1" }),
+			expect.objectContaining({ organizationId: "org-1", read: "counts" }),
 		);
 		consoleError.mockRestore();
 	});
@@ -388,7 +388,8 @@ describe("getWorkforceComplianceSection", () => {
 					{
 						and: [
 							{ eq: ["complianceException.status", "pending"] },
-							{ gt: ["complianceException.validUntil", expect.any(Date)] },
+							// Bound to the microsecond, as an instant cast in SQL (#2241).
+							{ gt: ["complianceException.validUntil", "?::timestamptz"] },
 						],
 					},
 					expect.objectContaining({

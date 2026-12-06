@@ -211,8 +211,8 @@ async function loadStatutorySummaries(
 	now: Instant,
 ): Promise<readonly StatutoryReviewDomainSummary[] | null> {
 	try {
-		// Counts only: the section shows no names, so none are read.
-		return (await loadStatutoryReviewInbox(db, { organizationId, now, countsOnly: true })).domains;
+		// The section shows counts only: no names or detail are read.
+		return (await loadStatutoryReviewInbox(db, { organizationId, now, read: "counts" })).domains;
 	} catch (error) {
 		console.error("[compliance-command-center] statutory monitors unavailable", error);
 		return null;
