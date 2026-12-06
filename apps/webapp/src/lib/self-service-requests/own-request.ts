@@ -52,6 +52,25 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 >;
 
 /**
+ * An earlier expense claim (the legacy travel expense claim, before expense
+ * reports, #621): its type, its destination, and the amount and currency it
+ * was calculated in. The amount is the stored decimal string, never a float.
+ */
+export interface EarlierExpenseClaimFacts {
+	claimType: "receipt" | "mileage" | "per_diem";
+	destinationCity: string | null;
+	/** As the employee entered it, as the claim's own page shows it. */
+	destinationCountry: string | null;
+	amount: string;
+	currency: string;
+}
+
+export type EarlierExpenseClaimOwnRequest = OwnRequest<
+	"travel_expense_claim",
+	EarlierExpenseClaimFacts
+>;
+
+/**
  * Transitional (spec #2233, slices 1–6): a kind still listed by the central
  * loader. Its envelope fields come from the loader's item; its display text is
  * carried as it was, for today's presenter code. Each slice moves its kind to a
