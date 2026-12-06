@@ -1,19 +1,20 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { StatutoryAcknowledgementKind } from "@/lib/statutory/acknowledgement-kinds";
 import { queryKeys } from "@/lib/query/keys";
+import type { StatutoryReviewDomain } from "@/lib/statutory/review-domains";
 
 // TanStack Query keys of the unified Reviews & Conflicts inbox (#1994), scoped to the organization.
 
-/** "Statutory limits to act on": the findings no review list carries. */
-export const statutoryMonitorFindingsQueryKey = (organizationId: string) =>
-	["contracts", "statutory-monitor-findings", organizationId] as const;
-
-/** The Youth & Apprentice review lists (#1993, #2022). */
-export const youthReviewQueryKeys = {
-	sectorExceptions: (organizationId: string) =>
-		["contracts", "youth-sector-exceptions", organizationId] as const,
-	minorContractors: (organizationId: string) =>
-		["contracts", "minor-contractor-reviews", organizationId] as const,
+/** The review inbox as the page reads it (#2226): one entry per review domain. */
+export const statutoryReviewInboxQueryKeys = {
+	/** Every domain of the organization. */
+	scope: (organizationId: string) =>
+		["contracts", "statutory-review-inbox", organizationId] as const,
+	/** One domain, with and without resolved findings. */
+	domain: (organizationId: string, domain: StatutoryReviewDomain) =>
+		[...statutoryReviewInboxQueryKeys.scope(organizationId), domain] as const,
+	read: (organizationId: string, domain: StatutoryReviewDomain, includeResolved: boolean) =>
+		[...statutoryReviewInboxQueryKeys.domain(organizationId, domain), includeResolved] as const,
 };
 
 /** The maternity evening exceptions (#2119). */
@@ -54,17 +55,24 @@ export const statutoryAcknowledgementHistoryScope = (organizationId: string) =>
 	["contracts", "statutory-acknowledgement-history", organizationId] as const;
 
 /**
- * After an acknowledgement in the inbox, beside the domain's own review list and monitor: the
- * statutory limits to act on (a documented Minijob month leaves the rolling 12-month sum) and the
- * organization's acknowledgement histories. The Compliance Command Center renders on the server
- * and reads the figures afresh on each visit.
+ * After an acknowledgement in the inbox, beside the domain's own review list and monitor: that
+ * domain of the review inbox, limits to act on included (a documented Minijob month leaves the
+ * rolling 12-month sum), and the organization's acknowledgement histories. `"all"`: after a change
+ * that every domain judges by. The Compliance Command Center renders on the server and reads the
+ * figures afresh on each visit.
  */
 export function invalidateStatutoryReviewViews(
 	queryClient: QueryClient,
 	organizationId: string,
+	domain: StatutoryReviewDomain | "all",
 ): Promise<unknown> {
 	return Promise.all([
-		queryClient.invalidateQueries({ queryKey: statutoryMonitorFindingsQueryKey(organizationId) }),
+		queryClient.invalidateQueries({
+			queryKey:
+				domain === "all"
+					? statutoryReviewInboxQueryKeys.scope(organizationId)
+					: statutoryReviewInboxQueryKeys.domain(organizationId, domain),
+		}),
 		queryClient.invalidateQueries({
 			queryKey: statutoryAcknowledgementHistoryScope(organizationId),
 		}),
@@ -86,20 +94,15 @@ export function invalidateOrganizationStatutoryFindings(
 			queryKey: workingStudentQueryKeys.monitorScope(organizationId),
 		}),
 		queryClient.invalidateQueries({ queryKey: workingStudentQueryKeys.reviews(organizationId) }),
-		invalidateStatutoryReviewViews(queryClient, organizationId),
+		// #2022: judging minor contractors under JArbSchG changes Youth & Apprentice too.
+		invalidateStatutoryReviewViews(queryClient, organizationId, "all"),
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.compliance.scheduleWarningsScope(organizationId),
 		}),
 		queryClient.invalidateQueries({
 			queryKey: queryKeys.shifts.staffingSuggestionsScope(organizationId),
 		}),
-		// #2022: judging minor contractors under JArbSchG changes both youth review lists.
-		queryClient.invalidateQueries({
-			queryKey: youthReviewQueryKeys.sectorExceptions(organizationId),
-		}),
-		queryClient.invalidateQueries({
-			queryKey: youthReviewQueryKeys.minorContractors(organizationId),
-		}),
+
 		// #2123: the warning tiers decide which annual free-Sunday findings warn.
 		queryClient.invalidateQueries({ queryKey: sundayRestReviewQueryKey(organizationId) }),
 		// #2130: the § 7 ArbZG deviation changes the averages and their acknowledgements.

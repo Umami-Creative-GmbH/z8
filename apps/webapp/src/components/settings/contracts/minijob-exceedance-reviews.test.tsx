@@ -43,7 +43,7 @@ vi.mock("@/app/[locale]/(app)/settings/contracts/minijob-review-actions", () => 
 
 const { MinijobExceedanceReviews } = await import("./minijob-exceedance-reviews");
 const { minijobMonitorQueryKey } = await import("./minijob-query-keys");
-const { statutoryAcknowledgementHistoryQueryKey, statutoryMonitorFindingsQueryKey } =
+const { statutoryAcknowledgementHistoryQueryKey, statutoryReviewInboxQueryKeys } =
 	await import("./statutory-review-query-keys");
 
 const EMPLOYEE_ID = "00000000-0000-4000-8000-000000000001";
@@ -117,7 +117,8 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 		});
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		// An acknowledged month leaves the rolling 12-month sum, which the monitor findings show.
-		const monitorFindings = statutoryMonitorFindingsQueryKey("org-1");
+		const monitorFindings = statutoryReviewInboxQueryKeys.read("org-1", "minijob", false);
+		const otherDomain = statutoryReviewInboxQueryKeys.read("org-1", "youth_apprentice", false);
 		const history = statutoryAcknowledgementHistoryQueryKey(
 			"org-1",
 			{
@@ -129,8 +130,10 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 			"v1:shown",
 			"none",
 		);
-		const otherOrganization = statutoryMonitorFindingsQueryKey("org-2");
-		for (const key of [monitorFindings, history, otherOrganization]) client.setQueryData(key, []);
+		const otherOrganization = statutoryReviewInboxQueryKeys.read("org-2", "minijob", false);
+		for (const key of [monitorFindings, history, otherDomain, otherOrganization]) {
+			client.setQueryData(key, []);
+		}
 		render(
 			<QueryClientProvider client={client}>
 				<MinijobExceedanceReviews organizationId="org-1" includeAcknowledged={false} />
@@ -147,6 +150,7 @@ describe("MinijobExceedanceReviews (#1989)", () => {
 				[monitorFindings, history].map((key) => client.getQueryState(key)?.isInvalidated),
 			).toEqual([true, true]),
 		);
+		expect(client.getQueryState(otherDomain)?.isInvalidated).toBe(false);
 		expect(client.getQueryState(otherOrganization)?.isInvalidated).toBe(false);
 	});
 

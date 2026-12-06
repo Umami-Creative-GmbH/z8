@@ -19,6 +19,6 @@ export function invalidateWorkingStudentFindings(
 			queryKey: workingStudentQueryKeys.monitor(organizationId, employeeId),
 		}),
 		queryClient.invalidateQueries({ queryKey: workingStudentQueryKeys.reviews(organizationId) }),
-		invalidateStatutoryReviewViews(queryClient, organizationId),
+		invalidateStatutoryReviewViews(queryClient, organizationId, "working_student"),
 	]);
 }

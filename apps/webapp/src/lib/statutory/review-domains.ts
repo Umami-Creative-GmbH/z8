@@ -19,6 +19,18 @@ export const statutoryReviewDomains = [
 ] as const;
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
 
+/**
+ * The domains Reviews & Conflicts reads through the inbox's page action. The other sections still
+ * load their own lists, until #2227 (on-call, working student) and #2229 (Sunday rest, ArbZG).
+ */
+export const statutoryReviewPageDomains = [
+	"minijob",
+	"short_term",
+	"youth_apprentice",
+	"maternity_protection",
+] as const satisfies readonly StatutoryReviewDomain[];
+export type StatutoryReviewPageDomain = (typeof statutoryReviewPageDomains)[number];
+
 export function isStatutoryReviewDomain(value: string): value is StatutoryReviewDomain {
 	return (statutoryReviewDomains as readonly string[]).includes(value);
 }

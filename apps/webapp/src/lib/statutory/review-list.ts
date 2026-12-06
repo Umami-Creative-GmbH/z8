@@ -6,22 +6,29 @@
  *
  * A review list owns its judgement (including `no_longer_applies`), its candidate population and
  * evidence period (always a widening of the horizon, never derived from `now`), its coverage and
- * its notices. The inbox (`review-inbox.ts`) owns everything the lists share: the memoized reader,
- * the timezone and horizon, the roster and preferences, failure isolation, dedup, the counts, names
- * and order. `judge` does not depend on how the inbox is read: counts and items call it alike.
+ * its notices, and the typed detail the page shows of each subject (`present`). The inbox
+ * (`review-inbox.ts`) owns everything the lists share: the memoized reader, the timezone and
+ * horizon, the roster and preferences, failure isolation, dedup, the counts, names and the default
+ * order. `judge` does not depend on how the inbox is read: counts and items call it alike.
  */
 import type { PlainDate } from "@/lib/datetime/temporal-core";
 import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-history";
 import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-documentation";
-import type { StatutoryFinding } from "./finding";
+import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import type { MaternityLimitDetail } from "./maternity/monitor-limits";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import type { StatutoryPreferences } from "./preferences";
+import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
+import type { StatutoryReviewInboxItem } from "./review-inbox";
 import type {
 	Acknowledgeability,
 	StatutoryReviewProjection,
 	StatutoryReviewReadContext,
 } from "./review-projection";
+import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
+import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
+import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
 /** `[start, endExclusive)` as `YYYY-MM-DD`. */
 export interface StatutoryReviewDays {
@@ -76,12 +83,20 @@ export interface JudgedReviewSubject<Evaluation extends JudgedFinding = JudgedFi
 	readonly acknowledgeability: Acknowledgeability;
 	/** Review subjects with an acknowledgement subject: what documenting it re-judges. */
 	readonly documenting: StatutoryReviewTarget | null;
-	/**
-	 * Monitor subjects only: whether Scheduling shows the finding too (false for findings on terms,
-	 * e.g. missing contractual hours, #2118), so the page can show its wage-free warning text.
-	 */
-	readonly scheduled: boolean;
 }
+
+/** A limit to act on that Scheduling warns of too: the page words it from the same warning. */
+export interface SchedulingLimitDetail {
+	readonly type: "scheduling_limit";
+	readonly warning: StatutoryComplianceFinding;
+}
+
+/** What the page shows of a subject beyond the finding's base fields, by the kind of finding. */
+export type StatutoryReviewDetail =
+	| SchedulingLimitDetail
+	| MaternityLimitDetail
+	| YouthSectorExceptionDetail
+	| MinorContractorReviewDetail;
 
 /** An unjudged subject a review list shows beside its findings: never counted. */
 export interface StatutoryReviewNotice {
@@ -108,6 +123,54 @@ export interface StatutoryReviewList {
 	readonly reviewDomain: StatutoryReviewDomain;
 	readonly coverage: StatutoryReviewCoverage;
 	judge(ctx: StatutoryReviewListContext): Promise<StatutoryReviewJudgement>;
+	/**
+	 * The typed detail of each subject, by finding id, for the page only. It neither adds nor drops
+	 * subjects: a subject without an entry makes the domain's presentation unavailable. Missing while
+	 * no section of the domain reads the inbox (until #2227 and #2229).
+	 */
+	present?(
+		ctx: StatutoryReviewListContext,
+		subjects: readonly JudgedReviewSubject[],
+	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
+	/**
+	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
+	 * sections still load their own lists (until #2228 and #2230).
+	 */
+	readonly presents?: readonly JudgedReviewSubject["listed"][];
+	/** The page's order within the domain; `compareReviewItems` when left out. */
+	compare?(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number;
+}
+
+const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
+
+/** The default order within a domain: most severe, earliest, by name, then by id. */
+export function compareReviewItems(
+	a: StatutoryReviewInboxItem,
+	b: StatutoryReviewInboxItem,
+): number {
+	return (
+		severityRank[a.severity] - severityRank[b.severity] ||
+		a.periodStart.localeCompare(b.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id)
+	);
+}
+
+/** The details `detailOf` gives, by finding id; none for a subject it cannot present. */
+export function presentEach(
+	subjects: readonly JudgedReviewSubject[],
+	detailOf: (subject: JudgedReviewSubject) => StatutoryReviewDetail | null,
+): ReadonlyMap<string, StatutoryReviewDetail> {
+	const details = new Map<string, StatutoryReviewDetail>();
+	for (const subject of subjects) {
+		const detail = detailOf(subject);
+		if (detail) details.set(subject.evaluation.finding.id, detail);
+	}
+	return details;
+}
+
+export function schedulingLimitDetail({ evaluation }: JudgedReviewSubject): SchedulingLimitDetail {
+	return { type: "scheduling_limit", warning: toStatutoryComplianceFinding(evaluation.finding) };
 }
 
 /** The status an acknowledgement-kind finding carries, as its monitor attached it. */
@@ -136,13 +199,11 @@ export function reviewSubject<Target, Evaluation extends JudgedFinding>(input: {
 				: attachedStatus(evaluation.finding),
 		acknowledgeability: acknowledgeabilityOf(projection, evaluation),
 		documenting: { projection, target } as StatutoryReviewTarget,
-		scheduled: false,
 	};
 }
 
 /** No projection: nothing without an acknowledgement subject is acknowledgeable. */
-const noProjection: Pick<StatutoryReviewProjection<never, JudgedFinding>, "acknowledgeable"> =
-	{};
+const noProjection: Pick<StatutoryReviewProjection<never, JudgedFinding>, "acknowledgeable"> = {};
 
 /** A subject of the monitor's review list that has no acknowledgement (an on-call band week, a notice). */
 export function unacknowledgeableReviewSubject(finding: StatutoryFinding): JudgedReviewSubject {
@@ -152,25 +213,17 @@ export function unacknowledgeableReviewSubject(finding: StatutoryFinding): Judge
 		acknowledgementStatus: attachedStatus(finding),
 		acknowledgeability: acknowledgeabilityOf(noProjection, { finding }),
 		documenting: null,
-		scheduled: false,
 	};
 }
 
-/**
- * A finding only the monitor reports: it cannot be acknowledged. `scheduled: false` for findings
- * Scheduling never shows (findings on an employee's terms).
- */
-export function monitorSubject(
-	finding: StatutoryFinding,
-	options: { readonly scheduled?: boolean } = {},
-): JudgedReviewSubject {
+/** A finding only the monitor reports: it cannot be acknowledged. */
+export function monitorSubject(finding: StatutoryFinding): JudgedReviewSubject {
 	return {
 		evaluation: { finding },
 		listed: "monitor",
 		acknowledgementStatus: attachedStatus(finding),
 		acknowledgeability: acknowledgeabilityOf(noProjection, { finding }),
 		documenting: null,
-		scheduled: options.scheduled ?? true,
 	};
 }
 

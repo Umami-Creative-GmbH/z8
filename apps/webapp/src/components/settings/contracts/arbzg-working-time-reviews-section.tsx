@@ -79,7 +79,7 @@ const ACKNOWLEDGE_REFUSALS = {
 function invalidate(queryClient: ReturnType<typeof useQueryClient>, organizationId: string) {
 	return Promise.all([
 		queryClient.invalidateQueries({ queryKey: arbzgWorkingTimeReviewsQueryKey(organizationId) }),
-		invalidateStatutoryReviewViews(queryClient, organizationId),
+		invalidateStatutoryReviewViews(queryClient, organizationId, "arbzg_working_time"),
 	]);
 }
 

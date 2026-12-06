@@ -24,8 +24,12 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
-const { acknowledgeMinorContractorReviewAction, listMinorContractorReviewsAction } =
+const { acknowledgeMinorContractorReviewAction } =
 	await import("./minor-contractor-review-actions");
+const { listStatutoryReviewsAction } = await import("./statutory-review-actions");
+
+/** What Reviews & Conflicts lists, as the page reads it. */
+const listReviews = () => listStatutoryReviewsAction({ domains: ["youth_apprentice"] });
 
 const today = () => systemClock.nowInstant().toZonedDateTimeISO("Europe/Berlin").toPlainDate();
 
@@ -76,9 +80,9 @@ describe("minor contractor review actions (PostgreSQL)", () => {
 	afterAll(fx.cleanup);
 
 	it("lists and documents a minor contractor engagement for an org admin", async () => {
-		const listed = await listMinorContractorReviewsAction({});
+		const listed = await listReviews();
 		if (!listed.success) throw new Error(listed.error);
-		const [review] = listed.data;
+		const [review] = listed.data.items;
 		expect(review).toMatchObject({ employeeId: minor.employeeId, acknowledgementStatus: "none" });
 
 		expect(
@@ -91,7 +95,7 @@ describe("minor contractor review actions (PostgreSQL)", () => {
 			}),
 		).toMatchObject({ success: true });
 
-		expect(await listMinorContractorReviewsAction({})).toMatchObject({ success: true, data: [] });
+		expect(await listReviews()).toMatchObject({ success: true, data: { items: [] } });
 		const { rows } = await admin.query(
 			`select review_kind, finding_kind, acknowledged_by, note from contract_review_acknowledgement
 			 where organization_id = $1 and employee_id = $2`,
@@ -108,12 +112,12 @@ describe("minor contractor review actions (PostgreSQL)", () => {
 	});
 
 	it("refuses a scoped manager both the list and the acknowledgement", async () => {
-		const listed = await listMinorContractorReviewsAction({});
+		const listed = await listReviews();
 		if (!listed.success) throw new Error(listed.error);
-		const [review] = listed.data;
+		const [review] = listed.data.items;
 		asManager();
 
-		expect(await listMinorContractorReviewsAction({})).toMatchObject({
+		expect(await listReviews()).toMatchObject({
 			success: false,
 			code: "AuthorizationError",
 		});
@@ -133,9 +137,9 @@ describe("minor contractor review actions (PostgreSQL)", () => {
 	});
 
 	it("refuses an acknowledgement without a reason", async () => {
-		const listed = await listMinorContractorReviewsAction({});
+		const listed = await listReviews();
 		if (!listed.success) throw new Error(listed.error);
-		const [review] = listed.data;
+		const [review] = listed.data.items;
 
 		expect(
 			await acknowledgeMinorContractorReviewAction({

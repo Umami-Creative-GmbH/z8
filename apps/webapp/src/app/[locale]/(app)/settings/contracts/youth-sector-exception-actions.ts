@@ -11,14 +11,11 @@ import {
 import {
 	acknowledgeYouthSectorException,
 	jarbschgSectorExceptionKinds,
-	listOpenYouthSectorExceptions,
-	type OpenYouthSectorException,
 } from "@/lib/statutory/youth/sector-exception-review";
 import { section14Permissions } from "@/lib/statutory/youth/section-14-permissions";
-import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 
-// JArbSchG statutory sector exceptions in Settings → Contracts → Reviews & Conflicts (#1993).
-// Org admins only: the list carries the input fingerprints the acknowledgement must match.
+// Documenting a JArbSchG statutory sector exception from Settings → Contracts → Reviews & Conflicts
+// (#1993). Org admins only; the review inbox lists them (`statutory-review-actions.ts`).
 
 const acknowledgeSchema = z
 	.strictObject({
@@ -45,26 +42,6 @@ const acknowledgeSchema = z
 	});
 
 export type AcknowledgeYouthSectorExceptionInput = z.input<typeof acknowledgeSchema>;
-
-export const listYouthSectorExceptionsAction = organizationAction(
-	{
-		name: "statutory.youthSectorExceptions.list",
-		requires: "orgAdmin",
-		// "Show resolved" in Reviews & Conflicts also lists documented exceptions (#1994).
-		schema: z.strictObject({ includeAcknowledged: z.boolean().optional() }),
-	},
-	({ organizationId, input }) =>
-		storeStep(
-			"statutory.youthSectorExceptions.list",
-			async (db): Promise<OpenYouthSectorException[]> =>
-				listOpenYouthSectorExceptions(db, {
-					organizationId,
-					timezone: await loadOrganizationTimezone(db, organizationId),
-					now: systemClock.nowInstant(),
-					includeAcknowledged: input.includeAcknowledged ?? false,
-				}),
-		),
-);
 
 export const acknowledgeYouthSectorExceptionAction = organizationAction(
 	{

@@ -26,7 +26,7 @@ import {
 	type FixtureOrganization,
 	statutoryFixture,
 } from "@/test/statutory-fixtures";
-import { loadStatutoryMonitorFindings, loadStatutoryReviewInbox } from "../review-inbox";
+import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
 import {
 	recordMaternityLimitsPeriod,
@@ -663,13 +663,6 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 				}),
 			]),
 		);
-		const monitor = await loadStatutoryMonitorFindings(db, {
-			organizationId: org.id,
-			timezone: org.timezone,
-			now,
-		});
-		expect(monitor.map((item) => item.kind)).toContain("muschg_night_work");
-		expect(monitor.map((item) => item.kind)).not.toContain("muschg_evening_work");
 		await acknowledge(`shift:${id}`);
 		expect(await listed()).toEqual([]);
 		expect(await listed(true)).toMatchObject([

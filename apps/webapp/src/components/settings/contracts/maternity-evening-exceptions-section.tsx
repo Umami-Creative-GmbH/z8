@@ -277,7 +277,7 @@ function EveningExceptionForm({
 			Promise.all([
 				queryClient.invalidateQueries({ queryKey: eveningExceptionsQueryKey(organizationId) }),
 				queryClient.invalidateQueries({ queryKey: queryKeys.compliance.all }),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
+				invalidateStatutoryReviewViews(queryClient, organizationId, "maternity_protection"),
 			]),
 	});
 	const form = useForm({

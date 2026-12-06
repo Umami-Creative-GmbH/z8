@@ -2,14 +2,11 @@
 
 import { IconInfoCircle, IconLoader2, IconMoonStars, IconShieldCheck } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	acknowledgeYouthSectorExceptionAction,
-	listYouthSectorExceptionsAction,
-} from "@/app/[locale]/(app)/settings/contracts/youth-sector-exception-actions";
+import { acknowledgeYouthSectorExceptionAction } from "@/app/[locale]/(app)/settings/contracts/youth-sector-exception-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -28,10 +25,8 @@ import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
 import { queryKeys } from "@/lib/query/keys";
-import type {
-	JarbschgSectorExceptionKind,
-	OpenYouthSectorException,
-} from "@/lib/statutory/youth/sector-exception-review";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import type { JarbschgSectorExceptionKind } from "@/lib/statutory/youth/sector-exception-review";
 import {
 	type Section14Permission,
 	section14Permissions,
@@ -39,11 +34,9 @@ import {
 import { cn } from "@/lib/utils";
 import { section14PermissionLabel } from "./section-14-permission-labels";
 import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	invalidateStatutoryReviewViews,
-	youthReviewQueryKeys,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
 	InvalidatedAcknowledgementNotice,
 	StatutoryAcknowledgementHistory,
@@ -58,8 +51,6 @@ interface SectorExceptionInput {
 	readonly legalNote: string;
 	readonly section14Permission: Section14Permission | "";
 }
-
-const youthSectorExceptionsKey = youthReviewQueryKeys.sectorExceptions;
 
 function kindLabel(kind: JarbschgSectorExceptionKind, t: Translate): string {
 	switch (kind) {
@@ -105,19 +96,14 @@ export function YouthSectorExceptionsSection({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...youthSectorExceptionsKey(organizationId), includeResolved],
-		queryFn: async (): Promise<OpenYouthSectorException[]> => {
-			const result = await listYouthSectorExceptionsAction({
-				includeAcknowledged: includeResolved,
-			});
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "youth_apprentice",
+		includeResolved,
 	});
-	const findings = query.data ?? [];
-	if (query.isLoading || (findings.length === 0 && !query.isError && !showWhenEmpty)) return null;
-
+	const findings = reviewItemsWith(query.data?.items ?? [], "jarbschg_sector_exception");
+	const failed = query.isError || query.data?.unavailable;
+	if (query.isLoading || (findings.length === 0 && !failed && !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -133,7 +119,7 @@ export function YouthSectorExceptionsSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{query.isError ? (
+				{failed ? (
 					<p className="text-destructive text-sm">
 						{t(
 							"settings.contracts.reviews.youth.loadFailed",
@@ -152,7 +138,7 @@ export function YouthSectorExceptionsSection({
 					<ul className="divide-y rounded-md border">
 						{findings.map((finding) => (
 							<YouthSectorExceptionItem
-								key={finding.findingId}
+								key={finding.id}
 								organizationId={organizationId}
 								finding={finding}
 							/>
@@ -169,21 +155,19 @@ function YouthSectorExceptionItem({
 	finding,
 }: {
 	organizationId: string;
-	finding: OpenYouthSectorException;
+	finding: StatutoryReviewItemWith<"jarbschg_sector_exception">;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const queryClient = useQueryClient();
 	const [open, setOpen] = useState(false);
 	// Night work rests on a permission of § 14 JArbSchG, which the admin names (#2221).
-	const night = finding.findingKind === "jarbschg_night_work";
+	const { target, used } = finding.detail;
+	const night = target.findingKind === "jarbschg_night_work";
 	const mutation = useMutation({
 		mutationFn: async (value: SectorExceptionInput) => {
 			const result = await acknowledgeYouthSectorExceptionAction({
-				employeeId: finding.employeeId,
-				findingKind: finding.findingKind,
-				subjectKey: finding.subjectKey,
-				periodStart: finding.periodStart,
+				...target,
 				expectedFingerprint: finding.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
@@ -204,9 +188,8 @@ function YouthSectorExceptionItem({
 		// scheduler's compliance warnings show the finding as well.
 		onSettled: () =>
 			Promise.all([
-				queryClient.invalidateQueries({ queryKey: youthSectorExceptionsKey(organizationId) }),
 				queryClient.invalidateQueries({ queryKey: queryKeys.compliance.all }),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
+				invalidateStatutoryReviewViews(queryClient, organizationId, "youth_apprentice"),
 			]),
 	});
 	const form = useForm({
@@ -226,13 +209,13 @@ function YouthSectorExceptionItem({
 		>
 			<div className="flex flex-wrap items-center gap-2">
 				<span className="font-medium">{finding.employeeName}</span>
-				<Badge variant="outline">{kindLabel(finding.findingKind, t)}</Badge>
+				<Badge variant="outline">{kindLabel(target.findingKind, t)}</Badge>
 				<span className="text-muted-foreground text-sm tabular-nums">
 					{formatPlainDate(parsePlainDate(finding.periodStart), locale, "dateMedium")}
 				</span>
-				{finding.used?.unit === "minutes" ? (
+				{used?.unit === "minutes" ? (
 					<span className="text-muted-foreground text-sm tabular-nums">
-						{usedMinutesLabel(finding.findingKind, finding.used.value, t)}
+						{usedMinutesLabel(target.findingKind, used.value, t)}
 					</span>
 				) : null}
 				{finding.acknowledgementStatus === "stale" ? (
@@ -253,13 +236,13 @@ function YouthSectorExceptionItem({
 				subject={{
 					employeeId: finding.employeeId,
 					acknowledgementKind: "jarbschg_sector_exception",
-					findingKind: finding.findingKind,
+					findingKind: target.findingKind,
 					subjectKey: finding.subjectKey,
 				}}
 				currentInputFingerprint={finding.inputFingerprint}
 				currentStatus={finding.acknowledgementStatus}
 			/>
-			{finding.acknowledgementStatus === "current" ? null : open ? (
+			{!finding.acknowledgeable || finding.acknowledgementStatus === "current" ? null : open ? (
 				<form
 					className="grid gap-3 sm:grid-cols-2"
 					onSubmit={(event) => {

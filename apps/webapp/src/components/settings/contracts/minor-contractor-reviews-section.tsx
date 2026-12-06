@@ -2,14 +2,11 @@
 
 import { IconInfoCircle, IconLoader2, IconShieldCheck, IconUserShield } from "@tabler/icons-react";
 import { useForm } from "@tanstack/react-form";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useTolgee, useTranslate } from "@tolgee/react";
 import { useState } from "react";
 import { toast } from "sonner";
-import {
-	acknowledgeMinorContractorReviewAction,
-	listMinorContractorReviewsAction,
-} from "@/app/[locale]/(app)/settings/contracts/minor-contractor-review-actions";
+import { acknowledgeMinorContractorReviewAction } from "@/app/[locale]/(app)/settings/contracts/minor-contractor-review-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,19 +17,20 @@ import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
 import { actionErrorMessage } from "@/lib/organization-action/action-error-message";
-import type { MinorContractorReview } from "@/lib/statutory/youth/minor-contractor-review";
+import { reviewItemsWith, type StatutoryReviewItemWith } from "@/lib/statutory/review-items";
+import type { MinorContractorReviewDetail } from "@/lib/statutory/youth/minor-contractor-review";
 import { cn } from "@/lib/utils";
 import { minorContractorReviewRefusals } from "./minor-contractor-review-refusals";
 import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
+import { useStatutoryReviewDomain } from "./statutory-review-inbox-query";
 import { invalidatedItemClassName } from "./statutory-review-labels";
-import {
-	invalidateStatutoryReviewViews,
-	youthReviewQueryKeys,
-} from "./statutory-review-query-keys";
+import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
 	InvalidatedAcknowledgementNotice,
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
+
+type MinorContractorItem = StatutoryReviewItemWith<"jarbschg_minor_contractor">;
 
 /**
  * External Contractor engagements of minors (#2022). The youth protection monitor does not judge
@@ -54,19 +52,14 @@ export function MinorContractorReviewsSection({
 	showWhenEmpty?: boolean;
 }) {
 	const { t } = useTranslate();
-	const query = useQuery({
-		queryKey: [...youthReviewQueryKeys.minorContractors(organizationId), includeResolved],
-		queryFn: async (): Promise<MinorContractorReview[]> => {
-			const result = await listMinorContractorReviewsAction({
-				includeAcknowledged: includeResolved,
-			});
-			if (!result.success) throw new Error(actionErrorMessage(t, result));
-			return result.data;
-		},
+	const query = useStatutoryReviewDomain({
+		organizationId,
+		domain: "youth_apprentice",
+		includeResolved,
 	});
-	const reviews = query.data ?? [];
-	if (query.isLoading || (reviews.length === 0 && !query.isError && !showWhenEmpty)) return null;
-
+	const reviews = reviewItemsWith(query.data?.items ?? [], "jarbschg_minor_contractor");
+	const failed = query.isError || query.data?.unavailable;
+	if (query.isLoading || (reviews.length === 0 && !failed && !showWhenEmpty)) return null;
 	return (
 		<Card>
 			<CardHeader>
@@ -85,7 +78,7 @@ export function MinorContractorReviewsSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent>
-				{query.isError ? (
+				{failed ? (
 					<p className="text-destructive text-sm">
 						{t(
 							"settings.contracts.reviews.minorContractors.loadFailed",
@@ -104,7 +97,7 @@ export function MinorContractorReviewsSection({
 					<ul className="divide-y rounded-md border">
 						{reviews.map((review) => (
 							<MinorContractorReviewItem
-								key={review.findingId}
+								key={review.id}
 								organizationId={organizationId}
 								review={review}
 							/>
@@ -119,33 +112,33 @@ export function MinorContractorReviewsSection({
 type Translate = ReturnType<typeof useTranslate>["t"];
 
 /** The engagement's last day, never before the first day: a stint that starts and ends at the same midnight has one day. */
-function engagementLastDay(review: MinorContractorReview): string | null {
-	if (!review.periodEnd) return null;
-	return review.periodStart && review.periodEnd <= review.periodStart
-		? review.periodStart
-		: parsePlainDate(review.periodEnd).subtract({ days: 1 }).toString();
+function engagementLastDay(detail: MinorContractorReviewDetail): string | null {
+	if (!detail.engagementEnd) return null;
+	return detail.engagementStart && detail.engagementEnd <= detail.engagementStart
+		? detail.engagementStart
+		: parsePlainDate(detail.engagementEnd).subtract({ days: 1 }).toString();
 }
 
 /** When the person is engaged, as far as the engagements record it. */
 function engagementPeriodText(
-	review: MinorContractorReview,
+	detail: MinorContractorReviewDetail,
 	lastDay: string | null,
 	formatDate: (date: string) => string,
 	t: Translate,
 ): string {
-	if (review.periodStart) {
-		if (lastDay === review.periodStart) {
+	if (detail.engagementStart) {
+		if (lastDay === detail.engagementStart) {
 			return t("settings.contracts.reviews.minorContractors.onDay", "Engaged on {date}", {
-				date: formatDate(review.periodStart),
+				date: formatDate(detail.engagementStart),
 			});
 		}
 		return lastDay
 			? t("settings.contracts.reviews.minorContractors.period", "Engaged {from} – {until}", {
-					from: formatDate(review.periodStart),
+					from: formatDate(detail.engagementStart),
 					until: formatDate(lastDay),
 				})
 			: t("settings.contracts.reviews.minorContractors.since", "Engaged since {from}", {
-					from: formatDate(review.periodStart),
+					from: formatDate(detail.engagementStart),
 				});
 	}
 	return lastDay
@@ -165,13 +158,13 @@ function MinorContractorReviewItem({
 	review,
 }: {
 	organizationId: string;
-	review: MinorContractorReview;
+	review: MinorContractorItem;
 }) {
 	const { t } = useTranslate();
 	const locale = useTolgee(["language"]).getLanguage() ?? "en";
 	const formatDate = (date: string) => formatPlainDate(parsePlainDate(date), locale, "dateMedium");
-	const lastDay = engagementLastDay(review);
-	const period = engagementPeriodText(review, lastDay, formatDate, t);
+	const lastDay = engagementLastDay(review.detail);
+	const period = engagementPeriodText(review.detail, lastDay, formatDate, t);
 
 	return (
 		<li
@@ -181,7 +174,11 @@ function MinorContractorReviewItem({
 			)}
 		>
 			<MinorContractorReviewHeader review={review} period={period} />
-			<MinorContractorRosterNotes review={review} lastDay={lastDay} formatDate={formatDate} />
+			<MinorContractorRosterNotes
+				detail={review.detail}
+				lastDay={lastDay}
+				formatDate={formatDate}
+			/>
 			{review.acknowledgementStatus === "stale" ? <InvalidatedAcknowledgementNotice /> : null}
 			<StatutoryAcknowledgementHistory
 				organizationId={organizationId}
@@ -203,7 +200,7 @@ function MinorContractorReviewHeader({
 	review,
 	period,
 }: {
-	review: MinorContractorReview;
+	review: MinorContractorItem;
 	period: string;
 }) {
 	const { t } = useTranslate();
@@ -238,18 +235,18 @@ function MinorContractorReviewHeader({
  * a recorded start precedes days before it.
  */
 function MinorContractorRosterNotes({
-	review,
+	detail,
 	lastDay,
 	formatDate,
 }: {
-	review: MinorContractorReview;
+	detail: MinorContractorReviewDetail;
 	lastDay: string | null;
 	formatDate: (date: string) => string;
 }) {
 	const { t } = useTranslate();
 	return (
 		<>
-			{review.contractorAfterEnd && lastDay ? (
+			{detail.contractorAfterEnd && lastDay ? (
 				<p className="text-muted-foreground text-sm">
 					{t(
 						"settings.contracts.reviews.minorContractors.afterEnd",
@@ -258,12 +255,12 @@ function MinorContractorRosterNotes({
 					)}
 				</p>
 			) : null}
-			{review.contractorBeforeStart && review.periodStart ? (
+			{detail.contractorBeforeStart && detail.engagementStart ? (
 				<p className="text-muted-foreground text-sm">
 					{t(
 						"settings.contracts.reviews.minorContractors.beforeStart",
 						"Before the engagement starts on {date}, the person is on the roster as a contractor. Their shifts and work before that day are not judged under youth protection either.",
-						{ date: formatDate(review.periodStart) },
+						{ date: formatDate(detail.engagementStart) },
 					)}
 				</p>
 			) : null}
@@ -280,7 +277,7 @@ function MinorContractorAssessment({
 	review,
 }: {
 	organizationId: string;
-	review: MinorContractorReview;
+	review: MinorContractorItem;
 }) {
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
@@ -288,8 +285,7 @@ function MinorContractorAssessment({
 	const mutation = useMutation({
 		mutationFn: async (value: { reason: string; legalNote: string }) => {
 			const result = await acknowledgeMinorContractorReviewAction({
-				employeeId: review.employeeId,
-				subjectKey: review.subjectKey,
+				...review.detail.target,
 				expectedFingerprint: review.inputFingerprint,
 				reason: value.reason,
 				legalNote: value.legalNote.trim() || null,
@@ -307,12 +303,7 @@ function MinorContractorAssessment({
 		onError: (error) => toast.error(error.message),
 		// A refused (changed) engagement is refetched too, so the admin sees what changed.
 		onSettled: () =>
-			Promise.all([
-				queryClient.invalidateQueries({
-					queryKey: youthReviewQueryKeys.minorContractors(organizationId),
-				}),
-				invalidateStatutoryReviewViews(queryClient, organizationId),
-			]),
+			invalidateStatutoryReviewViews(queryClient, organizationId, "youth_apprentice"),
 	});
 	const form = useForm({
 		defaultValues: { reason: "", legalNote: "" },
@@ -322,7 +313,7 @@ function MinorContractorAssessment({
 		},
 	});
 
-	if (review.acknowledgementStatus === "current") return null;
+	if (!review.acknowledgeable || review.acknowledgementStatus === "current") return null;
 	if (!open) {
 		return (
 			<div>
