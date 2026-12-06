@@ -90,7 +90,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
 export interface OwnRequestVariants {
 	time_correction: LegacyOwnRequest<"time_correction">;
 	absence: LegacyOwnRequest<"absence">;
-	travel_expense_claim: LegacyOwnRequest<"travel_expense_claim">;
+	travel_expense_claim: EarlierExpenseClaimOwnRequest;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
 	compliance_exception: LegacyOwnRequest<"compliance_exception">;
 	personal_details_change: PersonalDetailsChangeOwnRequest;

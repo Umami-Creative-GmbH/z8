@@ -6,6 +6,10 @@ import type {
 export type SelfServiceRequestSourceType =
 	| "time_correction"
 	| "absence"
+	/**
+	 * Earlier expense claims (#2239): with expense reports, the two halves of the
+	 * `travel_expense` approval workflow type.
+	 */
 	| "travel_expense_claim"
 	| "travel_expense_report"
 	| "compliance_exception"
@@ -78,7 +82,6 @@ export interface SelfServiceRequestItem {
 	details?:
 		| ComplianceExceptionRequestDetails
 		| ExpenseReportRequestDetails
-		| EarlierClaimRequestDetails
 		| PersonalDetailsChangeRequestDetails;
 }
 
@@ -100,13 +103,6 @@ export type PersonalDetailsChangeRequestDetails =
 			validFrom: null;
 			action: "add" | "correct" | "remove";
 	  };
-
-/** What names an earlier claim, as the finance list does ("Earlier {type} claim"). */
-export interface EarlierClaimRequestDetails {
-	kind: "earlier_claim";
-	/** The claim's type as stored (receipt, mileage, per_diem). */
-	claimType: string;
-}
 
 export interface SelfServiceRequestCounts {
 	pending: number;

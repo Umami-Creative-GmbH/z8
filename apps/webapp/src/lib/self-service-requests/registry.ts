@@ -1,6 +1,7 @@
 import "server-only";
 
 import { listPersonalDetailsOwnRequests } from "@/lib/organization/personal-details/personal-details";
+import { listEarlierExpenseClaimOwnRequests } from "@/lib/travel-expenses/earlier-claim-own-request-source";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import {
 	type AggregateOwnRequestsInput,
@@ -25,7 +26,7 @@ export const OWN_REQUEST_SOURCES = {
 	 * Earlier expense claims: with expense reports, the two halves of the
 	 * `travel_expense` approval workflow type.
 	 */
-	travel_expense_claim: legacySource("travel_expense_claim"),
+	travel_expense_claim: listEarlierExpenseClaimOwnRequests,
 	travel_expense_report: legacySource("travel_expense_report"),
 	compliance_exception: legacySource("compliance_exception"),
 	personal_details_change: listPersonalDetailsOwnRequests,

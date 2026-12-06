@@ -6,8 +6,6 @@ import {
 	approvalRequest,
 	approvalWorkflow,
 	complianceException,
-	travelExpenseClaim,
-	travelExpenseDecisionLog,
 	travelExpenseReport,
 	travelExpenseReportAdjustment,
 	travelExpenseReportCycleClosure,
@@ -51,10 +49,13 @@ import type {
 
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
- * Personal details change requests are listed by the personal details module (#2235); each
- * later slice moves one more kind out.
+ * Personal details change requests are listed by the personal details module (#2235), earlier
+ * expense claims by Travel Expenses (#2239); each later slice moves one more kind out.
  */
-export type LegacyRequestKind = Exclude<SelfServiceRequestSourceType, "personal_details_change">;
+export type LegacyRequestKind = Exclude<
+	SelfServiceRequestSourceType,
+	"personal_details_change" | "travel_expense_claim"
+>;
 
 /** Whose requests a legacy loader lists, read when. */
 export interface LegacyRequestLoaderInput {
@@ -78,7 +79,6 @@ export const LEGACY_REQUEST_LOADERS: Record<
 > = {
 	time_correction: (input) => loadTimeCorrections(input),
 	absence: (input) => loadAbsences(input),
-	travel_expense_claim: (input) => loadTravelExpenses(input),
 	travel_expense_report: (input) => loadExpenseReports(input),
 	compliance_exception: (input) => loadComplianceExceptions(input),
 };
@@ -130,28 +130,6 @@ interface AbsenceRow {
 	category?: { name: string; type: string; color: string | null } | null;
 }
 
-interface TravelExpenseRow {
-	id: string;
-	employeeId: string;
-	organizationId: string;
-	type: string;
-	status: "draft" | "submitted" | "approved" | "rejected";
-	tripStart: Date;
-	tripEnd: Date;
-	destinationCity: string | null;
-	destinationCountry: string | null;
-	calculatedAmount: string;
-	calculatedCurrency: string;
-	submittedAt: Date | null;
-	decidedAt: Date | null;
-	createdAt: Date;
-	decisionLogs?: Array<{
-		reason: string | null;
-		comment: string | null;
-		createdAt: Date;
-	}>;
-}
-
 interface ExpenseReportRow {
 	id: string;
 	organizationId: string;
@@ -193,7 +171,6 @@ interface ComplianceExceptionRow {
 const SOURCE_ERROR_MESSAGES: Record<LegacyRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
-	travel_expense_claim: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
 	compliance_exception: "Compliance exceptions could not be loaded.",
 };
@@ -764,53 +741,6 @@ async function loadAbsences(input: LegacyRequestLoaderInput): Promise<SelfServic
 	}));
 }
 
-async function loadTravelExpenses(
-	input: LegacyRequestLoaderInput,
-): Promise<SelfServiceRequestItem[]> {
-	const rows = (await db.query.travelExpenseClaim.findMany({
-		where: and(
-			eq(travelExpenseClaim.organizationId, input.organizationId),
-			eq(travelExpenseClaim.employeeId, input.employeeId),
-			ne(travelExpenseClaim.status, "draft"),
-		),
-		with: {
-			decisionLogs: {
-				orderBy: [desc(travelExpenseDecisionLog.createdAt)],
-				limit: 1,
-			},
-		},
-		orderBy: [desc(travelExpenseClaim.createdAt)],
-		limit: SOURCE_QUERY_LIMIT,
-	})) as TravelExpenseRow[];
-
-	return rows.flatMap((row) => {
-		if (row.status === "draft") return [];
-
-		const status = mapTravelExpenseStatus(row.status);
-		const latestDecisionLog = row.decisionLogs?.[0];
-
-		return [
-			{
-				id: `travel_expense_claim:${row.id}`,
-				sourceType: "travel_expense_claim",
-				sourceId: row.id,
-				organizationId: row.organizationId,
-				employeeId: row.employeeId,
-				status,
-				submittedAt: row.submittedAt ?? row.createdAt,
-				resolvedAt: row.decidedAt,
-				title: "travel_expense",
-				subtitle: travelExpenseSubtitle(row),
-				decisionReason: latestDecisionLog?.reason ?? latestDecisionLog?.comment ?? null,
-				// An earlier claim is read-only once decided: a rejection is final, never a fix.
-				availableActions: ["view"],
-				sourceHref: `/travel-expenses/${row.id}`,
-				details: { kind: "earlier_claim", claimType: row.type },
-			},
-		];
-	});
-}
-
 /**
  * The employee's expense reports once submitted, each named by its trip purpose or its expense's
  * description or route. An adjustment report copies its original's purpose and dates, so it also
@@ -1162,17 +1092,6 @@ function absenceResolvedAt(row: AbsenceRow): Date | null {
 	}
 
 	return null;
-}
-
-function mapTravelExpenseStatus(status: TravelExpenseRow["status"]): SelfServiceRequestStatus {
-	return status === "approved" || status === "rejected" ? status : "pending";
-}
-
-function travelExpenseSubtitle(row: TravelExpenseRow): string {
-	const destination = [row.destinationCity, row.destinationCountry].filter(Boolean).join(", ");
-	const amount = `${row.calculatedAmount} ${row.calculatedCurrency}`;
-
-	return destination ? `${destination} · ${amount}` : amount;
 }
 
 function actionsFor(
