@@ -62,12 +62,12 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			key: "myRequests:myRequests.sourceError.absence",
 			fallback: "Absence requests could not be loaded.",
 		},
-		title: (item, { t }) =>
-			item.legacy.title === "absence"
-				? t("myRequests:myRequests.requests.absence.title", "Absence request")
-				: item.legacy.title,
-		subtitle: (item, { locale }) =>
-			formatStoredDateRange(item.legacy.subtitle, locale) ?? item.legacy.subtitle,
+		title: ({ facts }, { t }) =>
+			facts.categoryName.trim() ||
+			t("myRequests:myRequests.requests.absence.title", "Absence request"),
+		subtitle: ({ facts }, { locale }) =>
+			formatPlainDateRange(facts.startDate, facts.endDate, locale) ??
+			`${facts.startDate} – ${facts.endDate}`,
 		cancel: cancelMyAbsenceRequest,
 	},
 	time_correction: {
@@ -453,20 +453,21 @@ function plainDateToUtcDate(value: string) {
 	}
 }
 
-/** A stored calendar range ("YYYY-MM-DD to YYYY-MM-DD"), formatted as one locale range. */
-function formatStoredDateRange(value: string, locale: string) {
-	const match = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(value);
-	if (!match) {
-		return null;
-	}
-
-	const start = plainDateToUtcDate(match[1]);
-	const end = plainDateToUtcDate(match[2]);
+/** An inclusive range of plain dates (YYYY-MM-DD), formatted as one locale range. */
+function formatPlainDateRange(startDate: string, endDate: string, locale: string) {
+	const start = plainDateToUtcDate(startDate);
+	const end = plainDateToUtcDate(endDate);
 	if (!start || !end) {
 		return null;
 	}
 
 	return getDateFormatter(locale).formatRange(start, end);
+}
+
+/** A stored calendar range ("YYYY-MM-DD to YYYY-MM-DD"), formatted as one locale range. */
+function formatStoredDateRange(value: string, locale: string) {
+	const match = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(value);
+	return match ? formatPlainDateRange(match[1], match[2], locale) : null;
 }
 
 /** One stored calendar date ("YYYY-MM-DD"), formatted in the locale. */

@@ -1,5 +1,6 @@
 import "server-only";
 
+import { listAbsenceOwnRequests } from "@/lib/absences/own-request-source";
 import { listPersonalDetailsOwnRequests } from "@/lib/organization/personal-details/personal-details";
 import { dateFromInstant, instantFromDate } from "@/lib/datetime/temporal-core";
 import {
@@ -20,7 +21,7 @@ import type { SelfServiceRequestItem } from "./types";
  */
 export const OWN_REQUEST_SOURCES = {
 	time_correction: legacySource("time_correction"),
-	absence: legacySource("absence"),
+	absence: listAbsenceOwnRequests,
 	/**
 	 * Earlier expense claims: with expense reports, the two halves of the
 	 * `travel_expense` approval workflow type.

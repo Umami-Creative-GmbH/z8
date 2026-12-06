@@ -51,6 +51,17 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 	PersonalDetailsChangeFacts
 >;
 
+/** An absence request (#2236): its category's name and its inclusive range of plain dates. */
+export interface AbsenceFacts {
+	categoryName: string;
+	/** A plain calendar day, YYYY-MM-DD. */
+	startDate: string;
+	/** A plain calendar day, YYYY-MM-DD; the range includes it. */
+	endDate: string;
+}
+
+export type AbsenceOwnRequest = OwnRequest<"absence", AbsenceFacts>;
+
 /**
  * Transitional (spec #2233, slices 1–6): a kind still listed by the central
  * loader. Its envelope fields come from the loader's item; its display text is
@@ -70,7 +81,7 @@ export interface LegacyOwnRequest<Kind extends SelfServiceRequestSourceType> ext
  */
 export interface OwnRequestVariants {
 	time_correction: LegacyOwnRequest<"time_correction">;
-	absence: LegacyOwnRequest<"absence">;
+	absence: AbsenceOwnRequest;
 	travel_expense: LegacyOwnRequest<"travel_expense">;
 	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
 	compliance_exception: LegacyOwnRequest<"compliance_exception">;
@@ -112,7 +123,7 @@ export function ownRequestSubject(
 		case "time_correction":
 			return { sourceType: item.sourceType, id: item.legacy.sourceId };
 		case "absence":
-			return { sourceType: item.sourceType, id: item.legacy.sourceId };
+			return { sourceType: item.sourceType, id: item.id };
 		case "personal_details_change":
 			return { sourceType: item.sourceType, id: item.id };
 		case "travel_expense":
