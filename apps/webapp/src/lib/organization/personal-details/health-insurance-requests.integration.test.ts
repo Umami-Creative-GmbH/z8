@@ -15,7 +15,6 @@ import {
 	getApprovalInboxListFromSources,
 } from "@/lib/approvals/inbox/read-service";
 import { parseInstant } from "@/lib/datetime/temporal-core";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import { sendEmail } from "@/lib/email/email-service";
 import {
 	createLifecycleDatabaseFixture,
@@ -27,6 +26,7 @@ import {
 	changePersonalDetails,
 	decidePersonalDetailsRequest,
 	listOwnPersonalDetailsRequests,
+	listPersonalDetailsOwnRequests,
 	readPersonalDetails,
 	requestPersonalDetailsChange,
 	withdrawPersonalDetailsRequest,
@@ -387,14 +387,7 @@ describe("health insurance change requests", () => {
 
 			async function decisionReasons() {
 				const own = (await ownRequests(worker)).find((candidate) => candidate.id === requestId);
-				const mine = await getSelfServiceRequests({
-					employeeId: worker.employeeId,
-					organizationId,
-					userId: worker.userId,
-					sources: ["personal_details_change"],
-					timeZone: "Europe/Berlin",
-				});
-				const listed = mine.items.find((item) => item.sourceId === requestId);
+				const listed = (await myRequests(worker)).find((item) => item.id === requestId);
 				return { own: own?.decisionReason, listed: listed?.decisionReason };
 			}
 
@@ -729,46 +722,25 @@ describe("health insurance change requests", () => {
 		const open = await request(worker, "2027-01-01", PICK_TK);
 		const bank = await requestBankAccount(worker, "2026-12-01");
 
-		const mine = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			timeZone: "Europe/Berlin",
-		});
+		const mine = await myRequests(worker);
 
-		expect(mine.sourceErrors).toEqual([]);
-		expect(mine.items.map((item) => [item.sourceId, item.status, item.details]).toSorted()).toEqual(
+		// My Requests words them by these facts, and searches the words it shows.
+		expect(mine.map((item) => [item.id, item.status, item.facts]).toSorted()).toEqual(
 			[
-				[
-					open.requestId,
-					"pending",
-					{ kind: "personal_details_change", part: "health_insurance", validFrom: "2027-01-01" },
-				],
-				[
-					bank.requestId,
-					"pending",
-					{ kind: "personal_details_change", part: "bank_account", validFrom: "2026-12-01" },
-				],
-			].toSorted(),
-		);
-		expect(mine.items.map((item) => [item.title, item.subtitle]).toSorted()).toEqual(
-			[
-				["Health insurance change request", "From 2027-01-01"],
-				["Bank account change request", "From 2026-12-01"],
+				[open.requestId, "pending", { part: "health_insurance", validFrom: "2027-01-01" }],
+				[bank.requestId, "pending", { part: "bank_account", validFrom: "2026-12-01" }],
 			].toSorted(),
 		);
 		expect(JSON.stringify(mine)).not.toContain(TK.name);
-
-		// Named as other requests are, so a search finds a request by what it changes.
-		const searched = await getSelfServiceRequests({
-			employeeId: worker.employeeId,
-			organizationId,
-			userId: worker.userId,
-			sources: ["personal_details_change"],
-			filters: { search: "health insurance" },
-			timeZone: "Europe/Berlin",
-		});
-		expect(searched.items.map((item) => item.sourceId)).toEqual([open.requestId]);
 	});
+
+	/** The employee's requests as My Requests lists them (#2235). */
+	function myRequests(employee: SeededEmployee) {
+		return listPersonalDetailsOwnRequests({
+			organizationId,
+			employeeId: employee.employeeId,
+			userId: employee.userId,
+			now: clock.nowInstant(),
+		});
+	}
 });

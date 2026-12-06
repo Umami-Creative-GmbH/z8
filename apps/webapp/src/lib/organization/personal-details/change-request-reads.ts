@@ -8,7 +8,12 @@ import { resolvePersonalDetailsRight } from "./access";
 import { loadBankAccountHistory } from "./bank-account-store";
 import { changedChildFields } from "./child";
 import { holdsChildren, loadChild } from "./child-store";
-import { ownEmployee, type PersonalDetailsRequestDependencies } from "./change-request-runtime";
+import {
+	type Database,
+	ownEmployee,
+	type PersonalDetailsRequestDependencies,
+	type Transaction,
+} from "./change-request-runtime";
 import {
 	type ChildChangeRequestValues,
 	loadChangeRequest,
@@ -18,11 +23,12 @@ import {
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
 import { loadHomeAddressHistory } from "./home-address-store";
 import { entryInForce } from "./parts";
-import type {
-	BankAccountView,
-	OwnPersonalDetailsRequest,
-	PersonalDetailsChildRequestCard,
-	PersonalDetailsRequestCard,
+import {
+	type BankAccountView,
+	type OwnPersonalDetailsRequest,
+	type PersonalDetailsChildRequestCard,
+	type PersonalDetailsRequestCard,
+	PersonalDetailsRefusal,
 } from "./types";
 import { type BankAccountValue, ibanLastFour } from "./validation";
 
@@ -34,6 +40,15 @@ import { type BankAccountValue, ibanLastFour } from "./validation";
 
 const OWN_REQUESTS_LIMIT = 50;
 
+/**
+ * The own-requests read changes nothing, so it also runs on a caller's
+ * transaction (My Requests' source, #2235). Only this read's database is
+ * widened; the commands keep the application database type.
+ */
+type OwnRequestsReadDependencies = Omit<PersonalDetailsRequestDependencies, "database"> & {
+	database?: Database | Transaction;
+};
+
 function ownView(value: BankAccountValue): BankAccountView {
 	return { ...value, ibanLastFour: ibanLastFour(value.iban) };
 }
@@ -44,11 +59,19 @@ function ownView(value: BankAccountValue): BankAccountView {
  * decision reason, hidden while they are an External Contractor.
  */
 export async function listOwnPersonalDetailsRequests(
-	input: { organizationId: string; actorUserId: string },
-	dependencies: PersonalDetailsRequestDependencies = {},
+	input: {
+		organizationId: string;
+		actorUserId: string;
+		/** When given, refused unless it is the actor's own employee in the organization. */
+		employeeId?: string;
+	},
+	dependencies: OwnRequestsReadDependencies = {},
 ): Promise<OwnPersonalDetailsRequest[]> {
 	const database = dependencies.database ?? applicationDatabase;
 	const requester = await ownEmployee(database, input);
+	if (input.employeeId !== undefined && requester.id !== input.employeeId) {
+		throw new PersonalDetailsRefusal("not_found", "Employee not found");
+	}
 	const requests = await loadEmployeeChangeRequests(database, {
 		organizationId: input.organizationId,
 		employeeId: requester.id,

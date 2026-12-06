@@ -5,12 +5,12 @@ const actionState = vi.hoisted(() => ({
 	authContext: null as unknown,
 	cancelTimeCorrection: vi.fn(),
 	revalidatePath: vi.fn(),
-	getSelfServiceRequests: vi.fn(),
+	listMyOwnRequests: vi.fn(),
 	getEffectiveTimezone: vi.fn(),
 }));
 
-vi.mock("@/lib/self-service-requests/get-self-service-requests", () => ({
-	getSelfServiceRequests: actionState.getSelfServiceRequests,
+vi.mock("@/lib/self-service-requests/registry", () => ({
+	listMyOwnRequests: actionState.listMyOwnRequests,
 }));
 vi.mock("@/lib/timezone/effective-timezone", () => ({
 	getEffectiveTimezone: actionState.getEffectiveTimezone,
@@ -96,36 +96,42 @@ describe("my requests action boundaries", () => {
 		expect(actionState.cancelTimeCorrection).not.toHaveBeenCalled();
 	});
 
-	it("loads requests in the viewing employee's own time zone, as /time-tracking shows their day", async () => {
-		actionState.getEffectiveTimezone.mockResolvedValue("America/New_York");
-		actionState.getSelfServiceRequests.mockResolvedValue({ items: [] });
+	const feed = {
+		items: [],
+		counts: { pending: 0, requiredFixes: 0, recentDecisions: 0, total: 0 },
+		failedKinds: [],
+	};
 
-		await expect(getMyRequests({ status: "pending" })).resolves.toMatchObject({ success: true });
+	it("lists the signed-in employee's own requests and gives their own time zone beside them", async () => {
+		actionState.getEffectiveTimezone.mockResolvedValue("America/New_York");
+		actionState.listMyOwnRequests.mockResolvedValue(feed);
+
+		await expect(getMyRequests()).resolves.toEqual({
+			success: true,
+			data: { ...feed, timeZone: "America/New_York" },
+		});
 
 		// User zone first, then the organization's, then UTC.
 		expect(actionState.getEffectiveTimezone).toHaveBeenCalledWith(
 			"user-requester",
 			"10000000-0000-4000-8000-000000000001",
 		);
-		expect(actionState.getSelfServiceRequests).toHaveBeenCalledWith({
+		expect(actionState.listMyOwnRequests).toHaveBeenCalledWith({
 			employeeId: "10000000-0000-4000-8000-000000000002",
 			organizationId: "10000000-0000-4000-8000-000000000001",
 			userId: "user-requester",
-			filters: { status: "pending" },
-			timeZone: "America/New_York",
 		});
 	});
 
-	it("still loads requests, in UTC, when the time zone cannot be read", async () => {
+	it("still lists requests, read in UTC, when the time zone cannot be read", async () => {
 		actionState.getEffectiveTimezone.mockRejectedValue(new Error("database unavailable"));
-		actionState.getSelfServiceRequests.mockResolvedValue({ items: [] });
+		actionState.listMyOwnRequests.mockResolvedValue(feed);
 
-		await expect(getMyRequests()).resolves.toMatchObject({ success: true });
-		expect(actionState.getSelfServiceRequests).toHaveBeenCalledWith(
-			expect.objectContaining({ timeZone: "UTC" }),
-		);
+		await expect(getMyRequests()).resolves.toEqual({
+			success: true,
+			data: { ...feed, timeZone: "UTC" },
+		});
 	});
-
 	it("returns a stable generic error without exposing domain details", async () => {
 		actionState.cancelTimeCorrection.mockRejectedValue(
 			new Error("private correction 10000000-0000-4000-8000-000000000007"),

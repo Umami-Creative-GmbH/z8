@@ -1,3 +1,9 @@
+/** An expense report's kind and its expenses' types, for other contexts and client code. */
+export type {
+	TravelExpenseReportItemType,
+	TravelExpenseReportKind,
+} from "@/db/schema/travel-expense";
+
 export type TravelExpenseClaimType = "receipt" | "mileage" | "per_diem";
 
 export interface MileageAmountInput {

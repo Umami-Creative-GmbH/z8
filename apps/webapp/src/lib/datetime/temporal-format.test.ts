@@ -6,6 +6,7 @@ import { parseInstant, parsePlainDate } from "./temporal-core";
 import {
 	formatCapturedOffsetInstant,
 	formatInstant,
+	formatInstantRange,
 	formatPlainDate,
 	formatUtcOffset,
 	offsetMinutesToTimeZoneId,
@@ -21,6 +22,18 @@ function normalizeWhitespace(value: string): string {
 function numericParts(value: string): number[] {
 	return value.match(/\d+/gu)?.map(Number) ?? [];
 }
+
+describe("formatInstantRange", () => {
+	it("formats two instants as one range in the zone, in the locale's own date and hour cycle", () => {
+		const start = parseInstant("2026-04-27T06:00:00Z");
+		const end = parseInstant("2026-04-28T06:00:00Z");
+		const range = (locale: string, timezone: string) =>
+			normalizeWhitespace(formatInstantRange(start, end, { locale, timezone }));
+
+		expect(range("de", "Europe/Berlin")).toBe("27.04.2026, 08:00 – 28.04.2026, 08:00");
+		expect(range("en", "America/New_York")).toBe("Apr 27, 2026, 2:00 AM – Apr 28, 2026, 2:00 AM");
+	});
+});
 
 describe("formatInstant", () => {
 	it("formats the same instant in the requested named timezone", () => {

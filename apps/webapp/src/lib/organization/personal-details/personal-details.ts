@@ -349,6 +349,7 @@ export {
 } from "./export-read";
 
 export { type ChildRequestInput, requestChildChange } from "./child-requests";
+export { listPersonalDetailsOwnRequests } from "./own-request-source";
 export { addChild, correctChild, removeChild } from "./children";
 
 export {

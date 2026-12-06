@@ -11,6 +11,12 @@ const MARKER_KEYS = [
 	"cancelledAt",
 ] as const;
 
+/**
+ * The reason a requester's cancellation writes on the canonical workflow. The system writes it,
+ * not a person, so the requester's own list never shows it as a decision reason (#2237).
+ */
+export const REQUESTER_CANCELLED_REASON = "requester_cancelled";
+
 export interface RequesterCancellationMarker {
 	kind: "requester";
 	organizationId: string;
