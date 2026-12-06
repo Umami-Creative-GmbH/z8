@@ -626,6 +626,62 @@ describe("maternity Sunday and holiday work and its exception (PostgreSQL)", () 
 			expect(await publish()).toMatchObject(PUBLISHED);
 		});
 
+		describe("in the review inbox (#2196)", () => {
+			const review = async () => {
+				const inbox = await loadStatutoryReviewInbox(db, {
+					organizationId: org.id,
+					now: parseInstant(NOW),
+				});
+				return {
+					items: inbox.items.filter((item) => item.kind === "muschg_sunday_holiday_work"),
+					summary: inbox.domains.find((domain) => domain.domain === "maternity_protection"),
+				};
+			};
+
+			it("keeps the finding open but never pending while its week has no substitute day", async () => {
+				const employee = await limited("inbox-pending");
+				await published(employee, 1, 2, 3, 4, 5);
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				const sunday = await shift(employee, "09:00", "12:00");
+				expect((await review()).items).toMatchObject([
+					{
+						subjectKey: `shift:${sunday}`,
+						acknowledgeable: false,
+						acknowledgementStatus: "none",
+					},
+				]);
+				expect((await review()).summary).toMatchObject({ pendingAcknowledgements: 0 });
+				await remove(saturday);
+				const restored = await review();
+				expect(restored.items).toMatchObject([
+					{ subjectKey: `shift:${sunday}`, acknowledgeable: true, acknowledgementStatus: "none" },
+				]);
+				expect(restored.summary).toMatchObject({ pendingAcknowledgements: 1 });
+			});
+
+			it("keeps the finding open but never stale once the substitute day is lost after an acknowledgement", async () => {
+				const employee = await limited("inbox-stale");
+				await published(employee, 1, 2, 3, 4, 5);
+				const sunday = await shift(employee, "09:00", "12:00");
+				expect(await acknowledge(`shift:${sunday}`)).toMatchObject({ success: true });
+				expect((await review()).items).toEqual([]);
+				const saturday = await shift(employee, "09:00", "12:00", { date: "2027-03-06" });
+				const lost = await review();
+				expect(lost.items).toMatchObject([
+					{
+						subjectKey: `shift:${sunday}`,
+						acknowledgeable: false,
+						acknowledgementStatus: "stale",
+					},
+				]);
+				const { critical = 0, warning = 0, ...counts } = lost.summary ?? {};
+				expect(counts).toMatchObject({ staleAcknowledgements: 0, pendingAcknowledgements: 0 });
+				expect(critical + warning).toBeGreaterThanOrEqual(1);
+				await remove(saturday);
+				expect((await review()).items).toEqual([]);
+			});
+		});
+
 		const ranges = {
 			"the whole range": RANGE,
 			"its day alone": { startDate: "2027-03-06", endDateExclusive: "2027-03-07" },
