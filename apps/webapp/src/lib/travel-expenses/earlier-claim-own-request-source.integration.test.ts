@@ -21,8 +21,11 @@ interface ClaimRow {
 	status: "draft" | "submitted" | "approved" | "rejected";
 	destinationCity?: string | null;
 	destinationCountry?: string | null;
+	/** The calculated amount and currency, which the claim is reimbursed in. */
 	amount?: string;
 	currency?: string;
+	/** What the employee entered, before conversion; the calculated pair when omitted. */
+	original?: { amount: string; currency: string };
 	createdAt?: string;
 	submittedAt?: string | null;
 	decidedAt?: string | null;
@@ -70,7 +73,7 @@ describe("earlier expense claims source of My Requests", () => {
 			  submitted_at, decided_at, created_at, created_by, updated_at)
 			 values ($1, $2, $3, $4, $5, '2026-03-28T23:00:00', '2026-03-31T21:59:59',
 			  '2026-03-29', '2026-03-31', 'Europe/Berlin', $6, $7,
-			  $8, $9, $8, $9,
+			  $14, $15, $8, $9,
 			  $10, $11, $12, $13, $12)`,
 			[
 				id,
@@ -86,6 +89,8 @@ describe("earlier expense claims source of My Requests", () => {
 				row.decidedAt ?? null,
 				row.createdAt ?? "2026-04-01T07:00:00",
 				employee.userId,
+				row.original?.currency ?? currency,
+				row.original?.amount ?? amount,
 			],
 		);
 		return id;
@@ -206,6 +211,23 @@ describe("earlier expense claims source of My Requests", () => {
 				},
 			].toSorted((a, b) => a.id.localeCompare(b.id)),
 		);
+	});
+
+	it("gives a converted claim's calculated amount and currency, never what was entered", async () => {
+		const converted = await claim(worker, {
+			status: "approved",
+			decidedAt: "2026-04-04T10:30:00",
+			original: { amount: "150.00", currency: "USD" },
+			amount: "138.27",
+			currency: "EUR",
+		});
+
+		expect(await listed(worker)).toEqual([
+			expect.objectContaining({
+				id: converted,
+				facts: expect.objectContaining({ amount: "138.27", currency: "EUR" }),
+			}),
+		]);
 	});
 
 	it("reads a claim submitted without a recorded submission time as submitted when created", async () => {
