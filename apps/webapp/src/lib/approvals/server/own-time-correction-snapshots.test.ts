@@ -74,6 +74,25 @@ describe("a canonical time correction workflow", () => {
 		).toMatchObject({ status: "rejected", decisionReason: null });
 	});
 
+	it("has no reason when the requester's cancellation wrote it itself", () => {
+		expect(
+			ownTimeCorrectionFromWorkflow(
+				workflow({
+					status: "cancelled",
+					completedAt: null,
+					cancelledAt: new Date("2026-07-23T09:00:00Z"),
+					decisionReason: "requester_cancelled",
+				}),
+				scope,
+			),
+		).toMatchObject({
+			status: "cancelled",
+			resolvedAt: "2026-07-23T09:00:00Z",
+			decisionReason: null,
+			actions: ["view"],
+		});
+	});
+
 	it.each<[string, Partial<CanonicalTimeCorrectionRow>]>([
 		["no context", { contextSnapshot: null }],
 		[

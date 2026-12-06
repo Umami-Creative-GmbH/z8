@@ -1,4 +1,7 @@
-import { parseRequesterCancellationMarker } from "@/lib/approvals/domain-adapters/time-correction-cancellation-marker";
+import {
+	parseRequesterCancellationMarker,
+	REQUESTER_CANCELLED_REASON,
+} from "@/lib/approvals/domain-adapters/time-correction-cancellation-marker";
 import {
 	normalizeTimeCorrectionOriginalWorkMetadata,
 	normalizeTimeCorrectionWorkflowPayload,
@@ -165,11 +168,15 @@ function actionsFor(status: SelfServiceRequestStatus): SelfServiceRequestAction[
 }
 
 /**
- * A canonical workflow's reason as the employee reads it: the reasons the legacy mirror wrote
- * itself (a rejection or cancellation fallback, not a person's words) are none.
+ * A canonical workflow's reason as the employee reads it: the reasons the system wrote itself (the
+ * legacy mirror's rejection or cancellation fallbacks, the requester's own cancellation), not a
+ * person's words, are none.
  */
 function employeeFacingWorkflowReason(reason: string | null): string | null {
-	return reason !== null && LEGACY_OBSERVATION_SYSTEM_REASONS.has(reason) ? null : reason;
+	return reason !== null &&
+		(LEGACY_OBSERVATION_SYSTEM_REASONS.has(reason) || reason === REQUESTER_CANCELLED_REASON)
+		? null
+		: reason;
 }
 
 function parseLegacyTimeCorrectionMetadata(

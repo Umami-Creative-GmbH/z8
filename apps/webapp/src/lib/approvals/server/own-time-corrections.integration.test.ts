@@ -355,6 +355,8 @@ describe("the employee's own time corrections (PostgreSQL)", () => {
 				expect.objectContaining({
 					status: "cancelled",
 					resolvedAt: expect.stringMatching(/Z$/),
+					// The cancellation wrote its own reason; it is no person's words.
+					decisionReason: null,
 					actions: ["view"],
 					facts: { workPeriodId },
 				}),
