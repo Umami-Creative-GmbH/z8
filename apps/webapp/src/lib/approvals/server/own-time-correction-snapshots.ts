@@ -170,8 +170,9 @@ function actionsFor(status: SelfServiceRequestStatus): SelfServiceRequestAction[
 /**
  * A canonical workflow's reason as the employee reads it: the reasons the system wrote itself (the
  * legacy mirror's rejection or cancellation fallbacks, and the marker the requester's own
- * cancellation writes on the cancelled workflow), not a person's words, are none. A reviewer's
- * reason on any decision is theirs, whatever it says.
+ * cancellation writes on the cancelled workflow), not a person's words, are none. The marker is
+ * hidden only on a cancelled workflow: a rejection whose text is exactly `requester_cancelled`
+ * stays visible.
  */
 function employeeFacingWorkflowReason(
 	status: SelfServiceRequestStatus,
