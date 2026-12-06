@@ -365,7 +365,8 @@ describe("getWorkforceComplianceSection", () => {
 					{
 						and: [
 							{ eq: ["complianceException.status", "pending"] },
-							{ gt: ["complianceException.validUntil", expect.any(Date)] },
+							// Bound to the microsecond, as an instant cast in SQL (#2241).
+							{ gt: ["complianceException.validUntil", "?::timestamptz"] },
 						],
 					},
 					expect.objectContaining({
