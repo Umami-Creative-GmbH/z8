@@ -1,7 +1,7 @@
 import type {
 	TravelExpenseReportItemType,
 	TravelExpenseReportKind,
-} from "@/db/schema/travel-expense";
+} from "@/lib/travel-expenses/types";
 import type {
 	ComplianceExceptionKind,
 	SelfServiceRequestAction,
