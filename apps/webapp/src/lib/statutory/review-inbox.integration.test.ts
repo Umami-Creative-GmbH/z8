@@ -538,15 +538,17 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				publishedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
 				assignmentChangedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
 			});
-		// Today is Wednesday 18 November 2026 in Berlin: + 28 days is 16 December, + 56 days is
-		// 13 January 2027, + 57 the 14th.
+		// Today is Wednesday 18 November 2026 in Berlin: + 28 days is 16 December, + 29 the 17th,
+		// + 56 days is 13 January 2027, + 57 the 14th.
 		const fourWeeks = await call("2026-12-16");
+		const pastFourWeeks = await call("2026-12-17");
 		const lastDay = await call("2027-01-13");
 		await call("2027-01-14");
 
 		const reviews = await listOnCallReviewItems(db, { organizationId: org.id, timezone, now });
 		expect(reviews.map((item) => [item.finding.kind, item.finding.subjectKey])).toEqual([
 			["on_call_outside_frame", `shift:${fourWeeks}`],
+			["on_call_outside_frame", `shift:${pastFourWeeks}`],
 			["on_call_outside_frame", `shift:${lastDay}`],
 		]);
 
@@ -560,12 +562,12 @@ describe("statutory review inbox (PostgreSQL)", () => {
 				expect.objectContaining({
 					domain: "on_call",
 					status: "loaded",
-					pendingAcknowledgements: 2,
+					pendingAcknowledgements: 3,
 				}),
 			);
 			if (!countsOnly) {
 				expect(inbox.items.map((item) => item.subjectKey).toSorted()).toEqual(
-					[`shift:${fourWeeks}`, `shift:${lastDay}`].toSorted(),
+					[`shift:${fourWeeks}`, `shift:${pastFourWeeks}`, `shift:${lastDay}`].toSorted(),
 				);
 			}
 		}
