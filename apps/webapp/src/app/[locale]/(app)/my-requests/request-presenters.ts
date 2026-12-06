@@ -23,9 +23,7 @@ import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions
 
 /*
  * How My Requests words each kind of request (Approvals ADR 0006): one entry
- * per kind, so a kind left out is a type error. Typed kinds are worded from
- * their facts; a kind still listed by the central loader (spec #2233) is worded
- * from its carried display text, as before.
+ * per kind, worded from its facts, so a kind left out is a type error.
  */
 
 export type Translate = (
@@ -446,12 +444,6 @@ function formatPlainDateRange(startDate: string, endDate: string, locale: string
 	}
 
 	return getDateFormatter(locale).formatRange(start, end);
-}
-
-/** A stored calendar range ("YYYY-MM-DD to YYYY-MM-DD"), formatted as one locale range. */
-function formatStoredDateRange(value: string, locale: string) {
-	const match = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(value);
-	return match ? formatPlainDateRange(match[1], match[2], locale) : null;
 }
 
 /** One stored calendar date ("YYYY-MM-DD"), formatted in the locale. */

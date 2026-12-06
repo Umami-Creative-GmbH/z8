@@ -12,7 +12,7 @@ import {
 	complianceExceptionInstant,
 } from "./pending-compliance-exception";
 
-/** The latest exceptions My Requests lists, as the central loader did. */
+/** The latest exceptions My Requests lists. */
 const OWN_REQUEST_LIMIT = 100;
 
 /**
