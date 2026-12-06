@@ -151,8 +151,8 @@ vi.mock("@/lib/logger", async (importOriginal) => {
 const { clockIn, clockOut } = await import("./actions/clocking");
 const { createManualTimeEntry } = await import("./actions");
 const { requestTimeCorrection } = await import("./actions/corrections");
-const { getSelfServiceRequests } =
-	await import("@/lib/self-service-requests/get-self-service-requests");
+const { ownRequestSubject } = await import("@/lib/self-service-requests/own-request");
+const { listMyOwnRequests } = await import("@/lib/self-service-requests/registry");
 const { MY_REQUESTS_FOCUS_PARAM, parseMyRequestsFocus } =
 	await import("@/lib/time-tracking/period-submissions/blocker-navigation");
 const { getWorkdayTimelineData } = await import("./workday-timeline-data");
@@ -332,17 +332,20 @@ describe("workday timeline pending edit warning (PostgreSQL)", () => {
 		const url = new URL(href, "https://z8.example.test");
 		expect(url.pathname).toBe("/my-requests");
 		const focus = parseMyRequestsFocus(url.searchParams.get(MY_REQUESTS_FOCUS_PARAM));
-		const requests = await getSelfServiceRequests({
+		const requests = await listMyOwnRequests({
 			employeeId: ids.requester,
 			organizationId: ids.organization,
-			timeZone: "UTC",
+			userId: ids.requesterUser,
 		});
-		return requests.items.filter(
-			(item) =>
-				item.sourceType === focus?.sourceType &&
-				item.sourceId === focus.sourceId &&
-				item.status === "pending",
-		);
+		return requests.items.filter((item) => {
+			const subject = ownRequestSubject(item);
+			return (
+				item.status === "pending" &&
+				subject !== null &&
+				subject.sourceType === focus?.sourceType &&
+				subject.id === focus.sourceId
+			);
+		});
 	}
 
 	beforeEach(() => {

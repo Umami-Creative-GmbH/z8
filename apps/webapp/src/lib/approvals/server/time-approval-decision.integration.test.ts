@@ -23,10 +23,9 @@ import {
 	systemClock,
 } from "@/lib/datetime/temporal-core";
 import { ConflictError } from "@/lib/effect/errors";
-import { getSelfServiceRequests } from "@/lib/self-service-requests/get-self-service-requests";
 import { findPeriodSubmissionBlockers } from "@/lib/time-tracking/period-submissions/submission-blockers";
 import { integrationAdminPool } from "@/test/integration-database";
-import { findOwnPendingTimeCorrections } from "./own-time-corrections";
+import { findOwnPendingTimeCorrections, listOwnTimeCorrections } from "./own-time-corrections";
 import { cancelPendingTimeCorrection } from "./time-correction-cancellation";
 
 const harness = vi.hoisted(() => ({
@@ -743,8 +742,6 @@ describe("time approval decision (PostgreSQL)", () => {
 
 	describe("requester correction listing", () => {
 		const scope = { organizationId: ids.organization, employeeId: ids.requester };
-		/** The requester's own listing, read in their effective zone (UTC, like the bounds). */
-		const requesterListing = { ...scope, timeZone: "UTC" };
 		const bounds = {
 			...scope,
 			timezone: "UTC",
@@ -756,13 +753,13 @@ describe("time approval decision (PostgreSQL)", () => {
 			},
 		};
 
+		/** The requester's own corrections, as My Requests lists them. */
+		function ownCorrections() {
+			return listOwnTimeCorrections({ ...scope, now: systemClock.nowInstant() });
+		}
+
 		async function pendingRequests() {
-			const result = await getSelfServiceRequests({
-				...requesterListing,
-				filters: { sourceType: "time_correction", status: "pending" },
-			});
-			expect(result.sourceErrors).toEqual([]);
-			return result.items;
+			return (await ownCorrections()).filter((item) => item.status === "pending");
 		}
 
 		/** The work periods Approvals' targeted read finds a pending correction on (#2238). */
@@ -806,10 +803,9 @@ describe("time approval decision (PostgreSQL)", () => {
 					}
 					const [request] = await pendingRequests();
 					expect(request).toMatchObject({
-						...scope,
-						sourceId: workPeriodId,
 						status: "pending",
-						availableActions: ["cancel", "view"],
+						actions: ["cancel", "view"],
+						facts: { workPeriodId },
 					});
 					expect(await pendingRequests()).toHaveLength(1);
 					expect(await listedPeriods(workPeriodId)).toEqual(new Set([workPeriodId]));
@@ -828,9 +824,8 @@ describe("time approval decision (PostgreSQL)", () => {
 					expect(await pendingRequests()).toEqual([]);
 					expect(await listedPeriods(workPeriodId)).toEqual(new Set());
 					expect(await findPeriodSubmissionBlockers(db, bounds)).toEqual([]);
-					const history = await getSelfServiceRequests(requesterListing);
-					expect(history.items).toMatchObject([
-						{ sourceId: workPeriodId, status: "cancelled", availableActions: ["view"] },
+					expect(await ownCorrections()).toMatchObject([
+						{ status: "cancelled", actions: ["view"], facts: { workPeriodId } },
 					]);
 				},
 			);
@@ -1011,9 +1006,8 @@ describe("time approval decision (PostgreSQL)", () => {
 		it("keeps a finalized current correction visible as approved", async () => {
 			const { workPeriodId, approval } = await submitted("time_correction", "legacy");
 			await decide(actors.approver, approval.id, { as: "approver" });
-			const history = await getSelfServiceRequests(requesterListing);
-			expect(history.items).toMatchObject([
-				{ sourceId: workPeriodId, status: "approved", availableActions: ["view"] },
+			expect(await ownCorrections()).toMatchObject([
+				{ status: "approved", actions: ["view"], facts: { workPeriodId } },
 			]);
 			expect(await listedPeriods(workPeriodId)).toEqual(new Set());
 		});
