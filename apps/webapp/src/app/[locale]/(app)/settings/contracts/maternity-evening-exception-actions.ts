@@ -48,11 +48,16 @@ export const acknowledgeEveningExceptionAction = organizationAction(
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("maternityProtection.eveningExceptions.acknowledge", (db) =>
-			acknowledgeEveningException(db, {
-				...input,
+		storeStep("maternityProtection.eveningExceptions.acknowledge", async (db) => {
+			const { employeeId, subjectKey, periodStart, expectedFingerprint, ...conditions } = input;
+			const record = await acknowledgeEveningException(db, {
 				organizationId,
 				actorUserId: actor.userId,
-			}),
-		),
+				now: systemClock.nowInstant(),
+				target: { employeeId, subjectKey, periodStart },
+				expectedFingerprint,
+				evidence: conditions,
+			});
+			return { id: record.id };
+		}),
 );

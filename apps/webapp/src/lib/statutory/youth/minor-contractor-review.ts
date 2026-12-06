@@ -24,21 +24,18 @@ import {
 	parsePlainDate,
 	plainDateAt,
 } from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import type { EngagementKind } from "@/lib/engagement/engagement-kind";
 import { loadEmploymentPeriodSnapshots } from "@/lib/engagement/engagement-stints";
-import {
-	attachAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
+import { attachAcknowledgementStates } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
 import { type StatutoryFinding, statutoryFindingId } from "../finding";
 import { statutoryInputFingerprint } from "../fingerprint";
 import { loadOrganizationStatutoryPreferences, type StatutoryPreferences } from "../preferences";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import { isMinorOn } from "./age";
 import { loadEmployeeBirthdays, loadEmployeeEngagementKinds } from "./youth-facts";
@@ -378,9 +375,10 @@ export interface MinorContractorReview {
 	readonly inputFingerprint: string;
 }
 
-export type MinorContractorReviewRefusal =
-	| "statutory_finding_not_found"
-	| "statutory_finding_changed";
+export type MinorContractorReviewRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_finding_not_found" | "statutory_finding_changed"
+>;
 
 /**
  * Open minor contractor engagements (not documented, or documented before the person's engagements
@@ -429,52 +427,33 @@ export async function listMinorContractorReviews(
 		);
 }
 
-/**
- * Documents one minor contractor engagement as an org admin. The engagement is judged again; the
- * acknowledgement records that judgement's subject and fingerprint, and only when the fingerprint
- * is the one the admin was shown (`expectedFingerprint`).
- */
-export async function acknowledgeMinorContractorReview(
-	db: Pick<DatabaseClient, "select" | "insert">,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly employeeId: string;
-		readonly subjectKey: string;
-		readonly expectedFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-	},
-): Promise<StatutoryAcknowledgementRecord> {
-	const findings = await evaluateMinorContractorReviewFindings(db, {
-		organizationId: input.organizationId,
-		timezone: input.timezone,
-		now: input.now,
-		employeeIds: [input.employeeId],
-	});
-	const finding = findings.find((candidate) => candidate.subjectKey === input.subjectKey);
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw new ValidationError({
-			message: "This contractor engagement no longer needs a youth protection review",
-			refusal: "statutory_finding_not_found" satisfies MinorContractorReviewRefusal,
-		});
-	}
-	if (finding.inputFingerprint !== input.expectedFingerprint) {
-		throw new ValidationError({
-			message:
-				"The person's engagements or the birthday changed since you reviewed it, or the person is now on the roster as a contractor after the engagement ends. Review it again.",
-			refusal: "statutory_finding_changed" satisfies MinorContractorReviewRefusal,
-		});
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote,
-	});
+/** One minor contractor engagement, as the admin was shown it. */
+export interface MinorContractorReviewTarget {
+	readonly employeeId: string;
+	/** `engagement:<period id>` or `engagement:unrecorded`. */
+	readonly subjectKey: string;
 }
+
+/** Judges one engagement again over the review window, as the review list does. */
+export const minorContractorReviewProjection: StatutoryReviewProjection<
+	MinorContractorReviewTarget,
+	{ readonly finding: MinorContractorFinding }
+> = {
+	reviewDomain: "youth_apprentice",
+	async rejudge(ctx, target) {
+		const findings = await evaluateMinorContractorReviewFindings(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			now: ctx.now,
+			employeeIds: [target.employeeId],
+		});
+		const finding = findings.find((candidate) => candidate.subjectKey === target.subjectKey);
+		return finding ? { finding } : null;
+	},
+};
+
+/** Documents one minor contractor engagement as an org admin, with a reason (`documenting/`). */
+export const acknowledgeMinorContractorReview = defineDocumentation({
+	acknowledgementKind: "jarbschg_minor_contractor_review",
+	projection: minorContractorReviewProjection,
+});

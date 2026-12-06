@@ -8,6 +8,10 @@ import {
 	acknowledgeArbzgWorkingTimeFinding,
 	listArbzgWorkingTimeReviews,
 } from "@/lib/statutory/arbzg-working-time/monitor";
+import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
 
 // § 3 ArbZG working-time average (#2128): reading the review list and acknowledging an exceeded
 // week are for org admins only.
@@ -31,17 +35,20 @@ export const acknowledgeArbzgWorkingTimeFindingAction = organizationAction(
 			weekStart: isoDateSchema,
 			// The finding's fingerprint as the admin saw it: figures that changed since are refused.
 			expectedInputFingerprint: z.string().min(1).max(200),
-			reason: z.string().max(2000),
-			legalNote: z.string().max(500).nullish(),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullish(),
 		}),
 	},
 	({ actor, organizationId, input }) =>
-		storeStep("contracts.acknowledgeArbzgWorkingTimeFinding", (db) =>
-			acknowledgeArbzgWorkingTimeFinding(db, {
+		storeStep("contracts.acknowledgeArbzgWorkingTimeFinding", async (db) => {
+			const record = await acknowledgeArbzgWorkingTimeFinding(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				...input,
 				now: systemClock.nowInstant(),
-			}),
-		),
+				target: { employeeId: input.employeeId, weekStart: input.weekStart },
+				expectedFingerprint: input.expectedInputFingerprint,
+				evidence: { reason: input.reason, legalNote: input.legalNote },
+			});
+			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
+		}),
 );

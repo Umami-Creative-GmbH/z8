@@ -213,6 +213,7 @@ describe("on-call actions (PostgreSQL)", () => {
 		as(owner, "owner", null);
 		expect(await acknowledgeOnCallOutsideFrameAction({ ...input, reason: "  " })).toMatchObject({
 			success: false,
+			refusal: "statutory_reason_required",
 		});
 		expect((await outsideFrame())?.acknowledgement).toMatchObject({ status: "none" });
 

@@ -31,7 +31,8 @@ import {
 	actionErrorMessage,
 	type RefusalMessages,
 } from "@/lib/organization-action/action-error-message";
-import type { OnCallAcknowledgementRefusal } from "@/lib/statutory/on-call/acknowledge";
+import type { StatutoryAcknowledgementRefusal } from "@/lib/statutory/acknowledgements";
+import type { OnCallAgreementRefusal } from "@/lib/statutory/on-call/acknowledge";
 import {
 	isOnCallAgreementFindingKind,
 	type OnCallAgreementFindingKind,
@@ -40,6 +41,7 @@ import {
 import type { OnCallReviewCall, OnCallReviewItem } from "@/lib/statutory/on-call/views";
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -47,12 +49,60 @@ import {
 	StatutoryAcknowledgementHistory,
 } from "./statutory-review-shared";
 
+const notPublished = [
+	"common.onCall.reviews.notPublished",
+	"The shift is not published yet. Publish it before documenting the employee's agreement.",
+] as const;
+
+/** Every refusal documenting a short-notice agreement can return, as admins read it. */
+const noticeRefusals = {
+	on_call_shift_not_published: notPublished,
+	statutory_finding_not_found: [
+		"common.onCall.reviews.notOpen",
+		"The shift no longer has a short-notice finding.",
+	],
+	statutory_finding_changed: [
+		"common.onCall.reviews.changed",
+		"The shift changed since this list was loaded. Review it again before documenting the agreement.",
+	],
+	statutory_reason_required: [
+		"common.onCall.reviews.reasonRequired",
+		"Describe how the employee agreed to the short notice.",
+	],
+	statutory_subject_required: [
+		"common.onCall.reviews.notOpen",
+		"The shift no longer has a short-notice finding.",
+	],
+} as const satisfies RefusalMessages<OnCallAgreementRefusal | StatutoryAcknowledgementRefusal>;
+
+/** Every refusal recording an agreement to a call outside the frame can return. */
+const frameRefusals = {
+	on_call_shift_not_published: notPublished,
+	statutory_finding_not_found: [
+		"common.onCall.reviews.frameNotOpen",
+		"The shift is no longer outside the time frame.",
+	],
+	statutory_finding_changed: [
+		"common.onCall.reviews.frameChanged",
+		"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
+	],
+	statutory_reason_required: [
+		"common.onCall.reviews.frameReasonRequired",
+		"Describe how the employee agreed to work outside the time frame.",
+	],
+	statutory_subject_required: [
+		"common.onCall.reviews.frameNotOpen",
+		"The shift is no longer outside the time frame.",
+	],
+} as const satisfies RefusalMessages<OnCallAgreementRefusal | StatutoryAcknowledgementRefusal>;
+
 /** What the agreement form of one finding kind records and how it reads. */
 function useAgreementForm(kind: OnCallAgreementFindingKind) {
 	const { t } = useTranslate();
 	if (kind === "on_call_outside_frame") {
 		return {
 			action: acknowledgeOnCallOutsideFrameAction,
+			refusals: frameRefusals,
 			label: t(
 				"common.onCall.reviews.frameReason",
 				"Employee's voluntary agreement to work outside the time frame (§ 12 Abs. 3 TzBfG)",
@@ -72,6 +122,7 @@ function useAgreementForm(kind: OnCallAgreementFindingKind) {
 	}
 	return {
 		action: acknowledgeOnCallShortNoticeAction,
+		refusals: noticeRefusals,
 		label: t("common.onCall.reviews.reason", "Employee's voluntary agreement (§ 12 Abs. 3 TzBfG)"),
 		reasonRequired: t(
 			"common.onCall.reviews.reasonRequired",
@@ -99,32 +150,6 @@ function EmployeeAgreementForm({
 	const queryClient = useQueryClient();
 	const agreement = useAgreementForm(kind);
 	const hintId = useId();
-	const refusals: RefusalMessages<OnCallAcknowledgementRefusal> = {
-		on_call_notice_shift_not_published: [
-			"common.onCall.reviews.notPublished",
-			"The shift is not published yet. Publish it before documenting the employee's agreement.",
-		],
-		on_call_notice_finding_not_open: [
-			"common.onCall.reviews.notOpen",
-			"The shift no longer has a short-notice finding.",
-		],
-		on_call_notice_finding_changed: [
-			"common.onCall.reviews.changed",
-			"The shift changed since this list was loaded. Review it again before documenting the agreement.",
-		],
-		on_call_frame_shift_not_published: [
-			"common.onCall.reviews.notPublished",
-			"The shift is not published yet. Publish it before documenting the employee's agreement.",
-		],
-		on_call_frame_finding_not_open: [
-			"common.onCall.reviews.frameNotOpen",
-			"The shift is no longer outside the time frame.",
-		],
-		on_call_frame_finding_changed: [
-			"common.onCall.reviews.frameChanged",
-			"The shift or the time frame changed since this list was loaded. Review it again before recording the agreement.",
-		],
-	};
 	const acknowledge = useMutation({
 		mutationFn: async (reason: string) => {
 			const result = await agreement.action({
@@ -132,7 +157,7 @@ function EmployeeAgreementForm({
 				expectedFingerprint: fingerprint,
 				reason,
 			});
-			if (!result.success) throw new Error(actionErrorMessage(t, result, refusals));
+			if (!result.success) throw new Error(actionErrorMessage(t, result, agreement.refusals));
 			return result.data;
 		},
 		onSuccess: () => {
@@ -168,7 +193,8 @@ function EmployeeAgreementForm({
 			<form.Field
 				name="reason"
 				validators={{
-					onSubmit: ({ value }) => (value.trim() ? undefined : agreement.reasonRequired),
+					onSubmit: ({ value }) =>
+						value.trim() ? statutoryFreeTextTooLong(t, value) : agreement.reasonRequired,
 				}}
 			>
 				{(field) => (
@@ -176,7 +202,6 @@ function EmployeeAgreementForm({
 						field={field}
 						name={field.name}
 						rows={2}
-						maxLength={2000}
 						required
 						label={agreement.label}
 					/>

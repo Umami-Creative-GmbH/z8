@@ -250,7 +250,7 @@ describe("Minijob monitor actions (PostgreSQL)", () => {
 				expectedFingerprint: shown.inputFingerprint,
 				expectedTotalCents: shown.totalCents,
 			}),
-		).toMatchObject({ success: false, refusal: "minijob_exceedance_changed" });
+		).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
 
 		const reloaded = await reviewActions.listMinijobExceedanceReviewsAction({
 			includeAcknowledged: false,

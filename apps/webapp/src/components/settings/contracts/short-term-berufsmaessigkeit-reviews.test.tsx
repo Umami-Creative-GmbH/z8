@@ -1,14 +1,16 @@
 /* @vitest-environment jsdom */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 // #1994: the Berufsmäßigkeit checks in the unified Reviews & Conflicts inbox. Under "All" a domain
 // with nothing to verify shows no card; under its own filter it says so.
 
 const mocks = vi.hoisted(() => ({
 	listShortTermBerufsmaessigkeitReviewsAction: vi.fn(),
+	acknowledgeShortTermBerufsmaessigkeitAction: vi.fn(),
 }));
 
 vi.mock("@tolgee/react", () => ({
@@ -32,7 +34,7 @@ vi.mock("@/app/[locale]/(app)/settings/contracts/statutory-review-actions", () =
 }));
 vi.mock("@/app/[locale]/(app)/settings/contracts/short-term-actions", () => ({
 	listShortTermBerufsmaessigkeitReviewsAction: mocks.listShortTermBerufsmaessigkeitReviewsAction,
-	acknowledgeShortTermBerufsmaessigkeitAction: vi.fn(),
+	acknowledgeShortTermBerufsmaessigkeitAction: mocks.acknowledgeShortTermBerufsmaessigkeitAction,
 }));
 
 const { ShortTermBerufsmaessigkeitReviews } =
@@ -79,5 +81,47 @@ describe("ShortTermBerufsmaessigkeitReviews (#1994)", () => {
 
 		expect(await screen.findByText(empty)).toBeTruthy();
 		expect(screen.getByText(title)).toBeTruthy();
+	});
+
+	it("takes 2000 characters of reason and legal note once trimmed, refusing more inline (#2219)", async () => {
+		mocks.listShortTermBerufsmaessigkeitReviewsAction.mockResolvedValue({
+			success: true,
+			data: [
+				{
+					employeeId: "employee-1",
+					employeeName: "Sam Seasonal",
+					month: "2026-11",
+					finding: {
+						id: "short_term_berufsmaessigkeit:employee-1:2026-11",
+						organizationId: "org-1",
+						employeeId: "employee-1",
+						domain: "short_term_employment",
+						kind: "short_term_berufsmaessigkeit_prompt",
+						severity: "warning",
+						subjectKey: "2026-11",
+						periodStart: "2026-11-01",
+						periodEnd: "2026-11-30",
+						legalReference: "§ 8 Abs. 1 Nr. 2 SGB IV",
+						summary: {},
+						adminDetail: { currency: "EUR", amountsCents: { total: 70_000 } },
+						inputFingerprint: "v1:shown",
+						acknowledgementKind: null,
+						acknowledgement: { status: "none" },
+					},
+				},
+			],
+		});
+		mocks.acknowledgeShortTermBerufsmaessigkeitAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack-1" },
+		});
+		renderReviews();
+
+		await expectStatutoryFreeTextLimits({
+			reason: await screen.findByRole("textbox", { name: "How was it verified?" }),
+			legalNote: screen.getByRole("textbox", { name: "Legal note (optional)" }),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Record verification" })),
+			action: mocks.acknowledgeShortTermBerufsmaessigkeitAction,
+		});
 	});
 });

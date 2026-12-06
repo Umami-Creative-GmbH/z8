@@ -5,6 +5,10 @@ import { systemClock } from "@/lib/datetime/temporal-core";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	acknowledgeYouthSectorException,
 	jarbschgSectorExceptionKinds,
 	listOpenYouthSectorExceptions,
@@ -21,8 +25,8 @@ const acknowledgeSchema = z.strictObject({
 	subjectKey: z.string().min(1).max(200),
 	periodStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD"),
 	expectedFingerprint: z.string().min(1).max(200),
-	reason: z.string().max(1000),
-	legalNote: z.string().max(500).nullable().optional(),
+	reason: statutoryReasonSchema,
+	legalNote: statutoryLegalNoteSchema.nullable().optional(),
 });
 
 export type AcknowledgeYouthSectorExceptionInput = z.input<typeof acknowledgeSchema>;
@@ -55,12 +59,14 @@ export const acknowledgeYouthSectorExceptionAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("statutory.youthSectorExceptions.acknowledge", async (db) => {
+			const { expectedFingerprint, reason, legalNote, ...target } = input;
 			const record = await acknowledgeYouthSectorException(db, {
-				...input,
 				organizationId,
 				actorUserId: actor.userId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
 				now: systemClock.nowInstant(),
+				target,
+				expectedFingerprint,
+				evidence: { reason, legalNote },
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),

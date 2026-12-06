@@ -27,6 +27,7 @@ import {
 import type { SundayRestReview } from "@/lib/statutory/sunday-rest/views";
 import { cn } from "@/lib/utils";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	invalidateStatutoryReviewViews,
@@ -506,7 +507,7 @@ function SundayRestAcknowledgement({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
+							? statutoryFreeTextTooLong(t, value)
 							: isReplacementRest(review)
 								? t(
 										"settings.contracts.reviews.sundayRest.restReasonRequired",
@@ -534,28 +535,30 @@ function SundayRestAcknowledgement({
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={1000}
 							/>
 						</TFormControl>
 						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem className="sm:col-span-2">
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.reviews.sundayRest.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
 								value={field.state.value}
 								onBlur={field.handleBlur}
 								onChange={(event) => field.handleChange(event.target.value)}
-								maxLength={500}
 							/>
 						</TFormControl>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>

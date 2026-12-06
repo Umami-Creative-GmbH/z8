@@ -33,6 +33,7 @@ import { Link } from "@/navigation";
 import { cn } from "@/lib/utils";
 import { formatEuroCents, formatMinijobMonth, minijobExceedanceLabel } from "./minijob-format";
 import { MINIJOB_REVIEWS_QUERY_KEY, minijobMonitorQueryPrefix } from "./minijob-query-keys";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import { invalidateStatutoryReviewViews } from "./statutory-review-query-keys";
 import {
@@ -43,11 +44,11 @@ import {
 // Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989, org admins).
 
 const ACKNOWLEDGE_REFUSALS = {
-	minijob_invalid_month: [
+	statutory_invalid_subject: [
 		"settings.contracts.minijob.refusal.invalidMonth",
 		"Choose a calendar month.",
 	],
-	minijob_not_exceeded: [
+	statutory_finding_not_found: [
 		"settings.contracts.minijob.refusal.notExceeded",
 		"The month's earnings are within the limit again; nothing to document.",
 	],
@@ -55,7 +56,7 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.minijob.refusal.notAcknowledgeable",
 		"This month cannot count as an unforeseeable exceedance: it is above twice the limit or the third exceedance within 12 months.",
 	],
-	minijob_exceedance_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.minijob.refusal.changed",
 		"The month's earnings changed since you opened this list. Review the updated figures and document them again.",
 	],
@@ -139,7 +140,8 @@ function AcknowledgeForm({
 				name="reason"
 				validators={{
 					onChange: ({ value }) => reasonRequired(value),
-					onSubmit: ({ value }) => reasonRequired(value),
+					// Submitting runs onChange too, which asks for the reason: asking again would show it twice.
+					onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value),
 				}}
 			>
 				{(field) => (
@@ -160,17 +162,20 @@ function AcknowledgeForm({
 								)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
-			<form.Field name="legalNote">
+			<form.Field
+				name="legalNote"
+				validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+			>
 				{(field) => (
 					<TFormItem>
-						<TFormLabel>
+						<TFormLabel hasError={fieldHasError(field)}>
 							{t("settings.contracts.minijob.review.legalNote", "Legal note (optional)")}
 						</TFormLabel>
-						<TFormControl>
+						<TFormControl hasError={fieldHasError(field)}>
 							<Input
 								name={field.name}
 								value={field.state.value}
@@ -178,6 +183,7 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>

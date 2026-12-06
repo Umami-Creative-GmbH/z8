@@ -6,28 +6,19 @@
  *
  * Z8 keeps that the conditions were confirmed and the day the authority received the complete
  * application: no reason, certificate, document or note, as none of them may hold a health fact.
- * The write goes through `record-write.ts`: judged and recorded under the lock, so neither a
- * publication nor an ending slips in between, and audited with the opaque acknowledgement id only.
+ * Documenting one goes through the documenting command with the maternity write policy
+ * (`maternity-write-policy.ts`): judged and recorded under the lock, so neither a publication nor
+ * an ending slips in between, and audited with the opaque acknowledgement id only.
  */
-import { AuditAction } from "@/lib/audit-logger";
-import {
-	dateFromInstant,
-	type Instant,
-	instantFromDate,
-	parsePlainDate,
-	plainDateAt,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
+import { dateFromInstant, type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import {
-	listStatutoryAcknowledgements,
-	recordStatutoryAcknowledgement,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
+import { listStatutoryAcknowledgements } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
-import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding } from "../finding";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import {
 	applicationReceivedOnOf,
@@ -39,26 +30,28 @@ import {
 } from "./evening-exception";
 import {
 	CONDITIONS_CONFIRMED,
+	checkExceptionDay,
 	currentRosterIds,
 	evaluateMaternityFindings,
 	exceptionActorNames,
 	isDay,
+	type MaternityExceptionTarget,
+	rejudgeExceptionFinding,
 } from "./exception-review";
+import { maternityWritePolicy } from "./maternity-write-policy";
 import { forbiddenWorkOf } from "./work-spans";
-import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-export type MaternityEveningExceptionRefusal =
+export type MaternityEveningExceptionRefusal = Extract<
+	DocumentationRefusalCode,
 	| "statutory_finding_not_found"
 	| "statutory_finding_changed"
-	/** One of the conditions of § 28 is not confirmed. */
 	| "maternity_evening_conditions"
-	/** Not a day, after today, or after the day of the work. */
 	| "maternity_evening_application_date"
-	/** A refusal or provisional prohibition in force during the work decided on that application. */
-	| "maternity_evening_ended";
+	| "maternity_evening_ended"
+>;
 
 /** What the admin confirms (§ 28 Abs. 1 MuSchG). */
 export interface EveningExceptionConditions {
@@ -184,63 +177,55 @@ export async function listEveningExceptions(
 }
 
 function refuse(refusal: MaternityEveningExceptionRefusal, message: string): never {
-	throw new ValidationError({ message, refusal });
+	throw refuseDocumentation(refusal, message);
 }
 
-/** Acknowledges the evening exception for one finding as an org admin. */
-export async function acknowledgeEveningException(
-	db: Pick<DatabaseClient, "transaction">,
-	input: EveningExceptionConditions & {
-		readonly organizationId: string;
-		readonly employeeId: string;
-		readonly actorUserId: string;
-		readonly subjectKey: string;
-		readonly periodStart: string;
-		readonly expectedFingerprint: string;
+/** Judges one evening finding again, on its day. */
+export const eveningExceptionReviewProjection: StatutoryReviewProjection<
+	MaternityExceptionTarget,
+	{ readonly finding: StatutoryFinding }
+> = {
+	reviewDomain: "maternity_protection",
+	rejudge: (ctx, target) => rejudgeExceptionFinding(ctx, target, isEveningExceptionFinding),
+};
+
+/**
+ * Documents the evening exception for one finding as an org admin (`documenting/`), with the
+ * confirmed conditions and the day the application was received, never free text.
+ */
+export const acknowledgeEveningException = defineDocumentation({
+	acknowledgementKind: MATERNITY_EVENING_EXCEPTION,
+	projection: eveningExceptionReviewProjection,
+	write: maternityWritePolicy<MaternityExceptionTarget>("acknowledgeEveningException"),
+	checkRequest(target: MaternityExceptionTarget, conditions: EveningExceptionConditions) {
+		if (
+			!conditions.willingness ||
+			!conditions.medicalClearance ||
+			!conditions.loneWorkRiskRuledOut
+		) {
+			refuse("maternity_evening_conditions", "Every condition of the exception must be confirmed");
+		}
+		if (!isDay(conditions.applicationReceivedOn)) {
+			refuse("maternity_evening_application_date", "The application date is not a day");
+		}
+		checkExceptionDay(target);
 	},
-): Promise<{ id: string }> {
-	const { organizationId, employeeId, actorUserId, applicationReceivedOn } = input;
-	if (!input.willingness || !input.medicalClearance || !input.loneWorkRiskRuledOut) {
-		refuse("maternity_evening_conditions", "Every condition of the exception must be confirmed");
-	}
-	if (!isDay(applicationReceivedOn)) {
-		refuse("maternity_evening_application_date", "The application date is not a day");
-	}
-	if (!isDay(input.periodStart)) {
-		refuse("statutory_finding_not_found", "This finding no longer exists");
-	}
-	return inRecordWriteTransaction("acknowledgeEveningException", db, input, async (tx, audit) => {
-		await loadEmployeeInOrganization(tx, input);
-		const timezone = await loadOrganizationTimezone(tx, organizationId);
-		// After the lock: later than every ending and publication before it.
-		const now = instantFromDate(dateFromInstant(systemClock.nowInstant()));
-		const day = parsePlainDate(input.periodStart);
-		const finding = (
-			await evaluateEveningFindings(tx, {
-				organizationId,
-				timezone,
-				now,
-				employeeIds: [employeeId],
-				window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
-			})
-		).find((candidate) => candidate.subjectKey === input.subjectKey);
-		const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-		if (!finding || !subject) {
-			refuse("statutory_finding_not_found", "This finding no longer exists");
-		}
-		if (finding.inputFingerprint !== input.expectedFingerprint) {
-			refuse("statutory_finding_changed", "The work changed since you reviewed it");
-		}
+	async prepare(ctx, { finding }, { applicationReceivedOn }: EveningExceptionConditions) {
+		const timezone = await ctx.timezone();
 		// The exception starts with the complete application: it documents no work before that day.
-		const today = plainDateAt(now, timezone).toString();
+		const today = plainDateAt(ctx.now, timezone).toString();
 		if (applicationReceivedOn > today || applicationReceivedOn > finding.periodStart) {
 			refuse(
 				"maternity_evening_application_date",
 				"The application must have been received by today and by the day of the work",
 			);
 		}
+		const { employeeId } = ctx.target;
 		const facts = (
-			await loadEveningExceptionFacts(tx, { organizationId, employeeIds: [employeeId] })
+			await loadEveningExceptionFacts(ctx.db, {
+				organizationId: ctx.organizationId,
+				employeeIds: [employeeId],
+			})
 		).get(employeeId);
 		const metadata = {
 			willingness: true,
@@ -249,35 +234,21 @@ export async function acknowledgeEveningException(
 			applicationReceivedOn,
 			workDay: finding.periodStart,
 		};
-		const acknowledgedAt = dateFromInstant(now);
 		// As coverage is judged: what would cover nothing is refused, and nothing else is.
 		const endings = facts?.endings ?? [];
-		if (
-			endings.some((ending) => isEndedBy(ending, { acknowledgedAt, metadata }, finding, timezone))
-		) {
+		const asRecorded = { acknowledgedAt: dateFromInstant(ctx.now), metadata };
+		if (endings.some((ending) => isEndedBy(ending, asRecorded, finding, timezone))) {
 			refuse("maternity_evening_ended", "The authority's decision on this application ends it");
 		}
-		const record = await recordStatutoryAcknowledgement(tx, {
-			...subject,
-			organizationId,
-			actorUserId,
-			inputFingerprint: finding.inputFingerprint,
+		return {
 			reason: CONDITIONS_CONFIRMED,
 			metadata,
 			// Another application, or one acknowledged after an ending, is another acknowledgement.
 			revision: JSON.stringify([applicationReceivedOn, endings.map((ending) => ending.id).sort()]),
-			acknowledgedAt,
-		});
-		// One that was recorded before is not recorded again, nor audited.
-		if (!facts?.acknowledgements.some((known) => known.id === record.id)) {
-			await audit.record(
-				tx,
-				auditEntry(AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED, input, record.id),
-			);
-		}
-		return { id: record.id };
-	});
-}
+			acknowledgedAt: ctx.now,
+		};
+	},
+});
 
 /** An acknowledgement as the personal data export shows it. */
 export interface EveningExceptionForExport {

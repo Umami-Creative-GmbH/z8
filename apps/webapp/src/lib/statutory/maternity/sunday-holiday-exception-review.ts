@@ -6,40 +6,35 @@
  * fingerprint changed, or while its week has no substitute day, as nothing would then be covered.
  *
  * Z8 keeps that the conditions were confirmed and which ground of § 10 ArbZG applies: no reason,
- * document or note, as none of them may hold a health fact. The write goes through `record-write.ts`:
- * judged and recorded under the lock, and audited with the opaque acknowledgement id only.
+ * document or note, as none of them may hold a health fact. Documenting one goes through the
+ * documenting command with the maternity write policy (`maternity-write-policy.ts`): judged and
+ * recorded under the lock, and audited with the opaque acknowledgement id only.
  */
-import { AuditAction } from "@/lib/audit-logger";
-import {
-	dateFromInstant,
-	type Instant,
-	instantFromDate,
-	parsePlainDate,
-	plainDateAt,
-	systemClock,
-} from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
+import { dateFromInstant, type Instant, plainDateAt } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import {
 	listStatutoryAcknowledgements,
-	recordStatutoryAcknowledgement,
 	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
 } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import { type DocumentationRefusalCode, refuseDocumentation } from "../documenting/refusals";
 import { employeeDisplayNames } from "../employee-display-names";
-import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding } from "../finding";
+import type { StatutoryReviewProjection } from "../review-projection";
 import { statutoryReviewWindow } from "../review-window";
 import {
 	CONDITIONS_CONFIRMED,
+	checkExceptionDay,
 	currentRosterIds,
 	evaluateMaternityFindings,
 	exceptionActorNames,
-	isDay,
+	type MaternityExceptionTarget,
+	rejudgeExceptionFinding,
 } from "./exception-review";
+import { maternityWritePolicy } from "./maternity-write-policy";
 import { forbiddenWorkOf } from "./work-spans";
 import { type ArbzgSundayGround, isArbzgSundayGround } from "./protection-record-kinds";
-import { auditEntry, inRecordWriteTransaction } from "./record-write";
 import {
 	isSundayHolidayExceptionFinding,
 	loadSundayHolidayAcknowledgements,
@@ -50,13 +45,13 @@ import { withoutBoundValues } from "./value-free-failure";
 
 type Reader = Pick<DatabaseClient, "select" | "query">;
 
-export type MaternitySundayHolidayExceptionRefusal =
+export type MaternitySundayHolidayExceptionRefusal = Extract<
+	DocumentationRefusalCode,
 	| "statutory_finding_not_found"
 	| "statutory_finding_changed"
-	/** One of the conditions of § 6 Abs. 1 is not confirmed, or the ground is none of § 10 ArbZG. */
 	| "maternity_sunday_holiday_conditions"
-	/** The week of the work has no work-free substitute day. */
-	| "maternity_sunday_holiday_substitute_day";
+	| "maternity_sunday_holiday_substitute_day"
+>;
 
 /** What the admin confirms (§ 6 Abs. 1 Satz 2 MuSchG). */
 export interface SundayHolidayExceptionConditions {
@@ -186,97 +181,63 @@ export async function listSundayHolidayExceptions(
 	});
 }
 
-function refuse(refusal: MaternitySundayHolidayExceptionRefusal, message: string): never {
-	throw new ValidationError({ message, refusal });
-}
+/** Judges one Sunday or holiday finding again, on its day. */
+export const sundayHolidayExceptionReviewProjection: StatutoryReviewProjection<
+	MaternityExceptionTarget,
+	{ readonly finding: StatutoryFinding }
+> = {
+	reviewDomain: "maternity_protection",
+	rejudge: (ctx, target) => rejudgeExceptionFinding(ctx, target, isSundayHolidayExceptionFinding),
+	// Nothing would be covered while the week has no substitute day; told only for the work shown.
+	acknowledgeable: ({ finding }) =>
+		finding.exceptionUnavailable
+			? {
+					status: "not_acknowledgeable",
+					refusal: "maternity_sunday_holiday_substitute_day",
+					message: "The week of the work has no work-free substitute day",
+					appliesOnWrite: "after_fingerprint",
+				}
+			: { status: "acknowledgeable" },
+};
 
-/** Acknowledges the Sunday and holiday exception for one finding as an org admin. */
-export async function acknowledgeSundayHolidayException(
-	db: Pick<DatabaseClient, "transaction">,
-	input: SundayHolidayExceptionConditions & {
-		readonly organizationId: string;
-		readonly employeeId: string;
-		readonly actorUserId: string;
-		readonly subjectKey: string;
-		readonly periodStart: string;
-		readonly expectedFingerprint: string;
+/**
+ * Documents the Sunday and holiday exception for one finding as an org admin (`documenting/`),
+ * with the confirmed conditions and the ground, never free text.
+ */
+export const acknowledgeSundayHolidayException = defineDocumentation({
+	acknowledgementKind: MATERNITY_SUNDAY_HOLIDAY_EXCEPTION,
+	projection: sundayHolidayExceptionReviewProjection,
+	write: maternityWritePolicy<MaternityExceptionTarget>("acknowledgeSundayHolidayException"),
+	checkRequest(target: MaternityExceptionTarget, conditions: SundayHolidayExceptionConditions) {
+		if (
+			!conditions.willingness ||
+			!conditions.loneWorkRiskRuledOut ||
+			!isArbzgSundayGround(conditions.arbzgGround)
+		) {
+			throw refuseDocumentation(
+				"maternity_sunday_holiday_conditions" satisfies MaternitySundayHolidayExceptionRefusal,
+				"Every condition of the exception must be confirmed, with a ground of § 10 ArbZG",
+			);
+		}
+		checkExceptionDay(target);
 	},
-): Promise<{ id: string }> {
-	const { organizationId, employeeId, actorUserId, arbzgGround } = input;
-	if (!input.willingness || !input.loneWorkRiskRuledOut || !isArbzgSundayGround(arbzgGround)) {
-		refuse(
-			"maternity_sunday_holiday_conditions",
-			"Every condition of the exception must be confirmed, with a ground of § 10 ArbZG",
-		);
-	}
-	if (!isDay(input.periodStart)) {
-		refuse("statutory_finding_not_found", "This finding no longer exists");
-	}
-	return inRecordWriteTransaction(
-		"acknowledgeSundayHolidayException",
-		db,
-		input,
-		async (tx, audit) => {
-			await loadEmployeeInOrganization(tx, input);
-			const timezone = await loadOrganizationTimezone(tx, organizationId);
-			// After the lock: what went live before it is judged.
-			const now = instantFromDate(dateFromInstant(systemClock.nowInstant()));
-			const day = parsePlainDate(input.periodStart);
-			const finding = (
-				await evaluateSundayHolidayFindings(tx, {
-					organizationId,
-					timezone,
-					now,
-					employeeIds: [employeeId],
-					window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
-				})
-			).find((candidate) => candidate.subjectKey === input.subjectKey);
-			const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-			if (!finding || !subject) {
-				refuse("statutory_finding_not_found", "This finding no longer exists");
-			}
-			if (finding.inputFingerprint !== input.expectedFingerprint) {
-				refuse("statutory_finding_changed", "The work changed since you reviewed it");
-			}
-			if (finding.exceptionUnavailable) {
-				refuse(
-					"maternity_sunday_holiday_substitute_day",
-					"The week of the work has no work-free substitute day",
-				);
-			}
-			const shift = shiftToAcknowledge(finding);
-			const known = await loadSundayHolidayAcknowledgements(tx, {
-				organizationId,
-				employeeIds: [employeeId],
-			});
-			const record = await recordStatutoryAcknowledgement(tx, {
-				...subject,
-				organizationId,
-				actorUserId,
-				inputFingerprint: finding.inputFingerprint,
-				reason: CONDITIONS_CONFIRMED,
-				metadata: {
-					willingness: true,
-					loneWorkRiskRuledOut: true,
-					arbzgGround,
-					workDay: finding.periodStart,
-					...(shift ? { shift } : {}),
-				},
-				// Another ground is another acknowledgement.
-				revision: arbzgGround,
-				acknowledgedAt: dateFromInstant(now),
-			});
-			// One that was recorded before is not recorded again, nor audited.
-			if (!known.some(({ id }) => id === record.id)) {
-				await audit.record(
-					tx,
-					auditEntry(AuditAction.STATUTORY_PROTECTION_EXCEPTION_RECORDED, input, record.id),
-				);
-			}
-			return { id: record.id };
-		},
-	);
-}
+	prepare(ctx, { finding }, { arbzgGround }: SundayHolidayExceptionConditions) {
+		const shift = shiftToAcknowledge(finding);
+		return {
+			reason: CONDITIONS_CONFIRMED,
+			metadata: {
+				willingness: true,
+				loneWorkRiskRuledOut: true,
+				arbzgGround,
+				workDay: finding.periodStart,
+				...(shift ? { shift } : {}),
+			},
+			// Another ground is another acknowledgement.
+			revision: arbzgGround,
+			acknowledgedAt: ctx.now,
+		};
+	},
+});
 
 /** An acknowledgement as the personal data export shows it. */
 export interface SundayHolidayExceptionForExport {

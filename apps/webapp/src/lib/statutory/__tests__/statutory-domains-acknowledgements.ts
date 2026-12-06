@@ -35,12 +35,10 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 	await acknowledgeMinijobExceedance(db, {
 		organizationId,
 		actorUserId,
-		employeeId: seed.mini.employeeId,
-		month: "2026-11",
-		reason: "Covered a sick colleague",
-		expectedFingerprint: november.inputFingerprint,
-		expectedTotalCents: november.totalCents,
 		now,
+		target: { employeeId: seed.mini.employeeId, month: "2026-11" },
+		expectedFingerprint: november.inputFingerprint,
+		evidence: { reason: "Covered a sick colleague", shownTotalCents: november.totalCents },
 	});
 
 	const prompt = (
@@ -50,13 +48,13 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 	await acknowledgeShortTermBerufsmaessigkeit(db, {
 		organizationId,
 		actorUserId,
-		employeeId: seed.seasonal.employeeId,
-		timezone,
-		month: "2026-11",
-		reason: "Seasonal work between semesters, not professional",
-		expectedFingerprint: prompt.finding.inputFingerprint,
-		expectedTotalCents: prompt.finding.adminDetail?.amountsCents?.total ?? 0,
 		now,
+		target: { employeeId: seed.seasonal.employeeId, month: "2026-11" },
+		expectedFingerprint: prompt.finding.inputFingerprint,
+		evidence: {
+			reason: "Seasonal work between semesters, not professional",
+			shownTotalCents: prompt.finding.adminDetail?.amountsCents?.total ?? 0,
+		},
 	});
 
 	const saturday = (
@@ -66,14 +64,15 @@ export async function acknowledgeMinijobShortTermAndYouth(seed: StatutoryDomains
 	await acknowledgeYouthSectorException(db, {
 		organizationId,
 		actorUserId,
-		timezone,
 		now,
-		employeeId: seed.minor.employeeId,
-		findingKind: saturday.findingKind,
-		subjectKey: saturday.subjectKey,
-		periodStart: saturday.periodStart,
+		target: {
+			employeeId: seed.minor.employeeId,
+			findingKind: saturday.findingKind,
+			subjectKey: saturday.subjectKey,
+			periodStart: saturday.periodStart,
+		},
 		expectedFingerprint: saturday.inputFingerprint,
-		reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG",
+		evidence: { reason: "Retail: Saturday work allowed under § 16 Abs. 2 JArbSchG" },
 	});
 	return { saturdayFindingId: saturday.findingId };
 }

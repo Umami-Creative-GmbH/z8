@@ -11,6 +11,10 @@ import { storeStep } from "@/lib/organization-action/store-step";
 import { getActivePayrollAccessGrantScope } from "@/lib/payroll-access/permissions";
 import { resolvePeriodEmployeeIds } from "@/lib/payroll-period/read-period";
 import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
+import {
 	acknowledgeOnCallOutsideFrame,
 	acknowledgeOnCallShortNotice,
 } from "@/lib/statutory/on-call/acknowledge";
@@ -64,9 +68,25 @@ const agreementSchema = z.strictObject({
 	shiftId: z.uuid(),
 	/** The finding's fingerprint as shown: a precondition, never recorded from the client. */
 	expectedFingerprint: z.string().min(1).max(200),
-	reason: z.string().trim().min(1).max(2000),
-	legalNote: z.string().trim().max(2000).optional(),
+	reason: statutoryReasonSchema,
+	legalNote: statutoryLegalNoteSchema.optional(),
 });
+
+/** The documenting command's request for an agreement as the admin submitted it. */
+function agreementRequest(
+	actor: OrganizationActor,
+	organizationId: string,
+	input: z.infer<typeof agreementSchema>,
+) {
+	return {
+		organizationId,
+		actorUserId: actor.userId,
+		now: systemClock.nowInstant(),
+		target: { shiftId: input.shiftId },
+		expectedFingerprint: input.expectedFingerprint,
+		evidence: { reason: input.reason, legalNote: input.legalNote ?? null },
+	};
+}
 
 export const acknowledgeOnCallShortNoticeAction = organizationAction(
 	{
@@ -76,15 +96,9 @@ export const acknowledgeOnCallShortNoticeAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("contracts.onCall.acknowledgeShortNotice", (db) =>
-			acknowledgeOnCallShortNotice(db, {
-				organizationId,
-				actorUserId: actor.userId,
-				shiftId: input.shiftId,
-				expectedFingerprint: input.expectedFingerprint,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				now: systemClock.nowInstant(),
-			}).then((record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt })),
+			acknowledgeOnCallShortNotice(db, agreementRequest(actor, organizationId, input)).then(
+				(record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt }),
+			),
 		),
 );
 
@@ -100,15 +114,9 @@ export const acknowledgeOnCallOutsideFrameAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		storeStep("contracts.onCall.acknowledgeOutsideFrame", (db) =>
-			acknowledgeOnCallOutsideFrame(db, {
-				organizationId,
-				actorUserId: actor.userId,
-				shiftId: input.shiftId,
-				expectedFingerprint: input.expectedFingerprint,
-				reason: input.reason,
-				legalNote: input.legalNote ?? null,
-				now: systemClock.nowInstant(),
-			}).then((record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt })),
+			acknowledgeOnCallOutsideFrame(db, agreementRequest(actor, organizationId, input)).then(
+				(record) => ({ id: record.id, acknowledgedAt: record.acknowledgedAt }),
+			),
 		),
 );
 

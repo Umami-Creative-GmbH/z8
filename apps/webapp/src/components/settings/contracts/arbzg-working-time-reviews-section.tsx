@@ -39,6 +39,7 @@ import type {
 import { cn } from "@/lib/utils";
 import { Link } from "@/navigation";
 import { exactHoursAndMinutes } from "./arbzg-working-time-format";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	arbzgWorkingTimeReviewsQueryKey,
@@ -59,15 +60,15 @@ const ACKNOWLEDGE_REFUSALS = {
 		"settings.contracts.arbzgWorkingTime.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	arbzg_working_time_invalid_week: [
+	statutory_invalid_subject: [
 		"settings.contracts.arbzgWorkingTime.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	arbzg_working_time_finding_not_found: [
+	statutory_finding_not_found: [
 		"settings.contracts.arbzgWorkingTime.reviews.notFound",
 		"This week no longer has the finding. Reload the reviews.",
 	],
-	arbzg_working_time_finding_changed: [
+	statutory_finding_changed: [
 		"settings.contracts.arbzgWorkingTime.reviews.changed",
 		"The window's figures changed since you opened the reviews. Review the updated figures and acknowledge again.",
 	],
@@ -139,7 +140,7 @@ function AcknowledgeForm({
 				validators={{
 					onSubmit: ({ value }) =>
 						value.trim()
-							? undefined
+							? statutoryFreeTextTooLong(t, value)
 							: t(
 									"settings.contracts.arbzgWorkingTime.reviews.reasonRequired",
 									"Explain why this week is acknowledged.",
@@ -164,21 +165,24 @@ function AcknowledgeForm({
 								onChange={(event) => field.handleChange(event.target.value)}
 							/>
 						</TFormControl>
-						<TFormMessage>{field.state.meta.errors[0]}</TFormMessage>
+						<TFormMessage field={field} />
 					</TFormItem>
 				)}
 			</form.Field>
 			<div className="flex flex-wrap items-end gap-2">
-				<form.Field name="legalNote">
+				<form.Field
+					name="legalNote"
+					validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+				>
 					{(field) => (
 						<TFormItem className="min-w-56 flex-1">
-							<TFormLabel>
+							<TFormLabel hasError={fieldHasError(field)}>
 								{t(
 									"settings.contracts.arbzgWorkingTime.reviews.legalNote",
 									"Legal note (optional)",
 								)}
 							</TFormLabel>
-							<TFormControl>
+							<TFormControl hasError={fieldHasError(field)}>
 								<Input
 									name={field.name}
 									value={field.state.value}
@@ -186,6 +190,7 @@ function AcknowledgeForm({
 									onChange={(event) => field.handleChange(event.target.value)}
 								/>
 							</TFormControl>
+							<TFormMessage field={field} />
 						</TFormItem>
 					)}
 				</form.Field>

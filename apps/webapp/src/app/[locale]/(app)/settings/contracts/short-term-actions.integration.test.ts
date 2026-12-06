@@ -405,7 +405,7 @@ describe("short-term employment actions (PostgreSQL)", () => {
 				expectedFingerprint: "v1:anything",
 				expectedTotalCents: 0,
 			}),
-		).toMatchObject({ success: false, refusal: "short_term_no_verification_prompt" });
+		).toMatchObject({ success: false, refusal: "statutory_finding_not_found" });
 	});
 
 	it("refuses to acknowledge figures that changed since the admin saw them", async () => {
@@ -422,7 +422,7 @@ describe("short-term employment actions (PostgreSQL)", () => {
 				reason: "Verified",
 				...seen,
 			}),
-		).toMatchObject({ success: false, refusal: "short_term_figures_changed" });
+		).toMatchObject({ success: false, refusal: "statutory_finding_changed" });
 		const resolved = await listShortTermBerufsmaessigkeitReviewsAction({ includeResolved: true });
 		expect(resolved).toMatchObject({
 			success: true,

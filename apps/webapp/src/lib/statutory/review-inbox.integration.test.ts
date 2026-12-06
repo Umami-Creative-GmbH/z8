@@ -152,12 +152,14 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			employeeId: seed.student.employeeId,
-			findingKind: week.kind,
-			weekStart: week.periodStart,
-			expectedInputFingerprint: week.inputFingerprint,
-			reason: "Exam-free project week confirmed by the university",
 			now,
+			target: {
+				employeeId: seed.student.employeeId,
+				findingKind: week.kind,
+				weekStart: week.periodStart,
+			},
+			expectedFingerprint: week.inputFingerprint,
+			evidence: { reason: "Exam-free project week confirmed by the university" },
 		});
 		const notice = (await listOnCallReviewItems(db, { organizationId, timezone, now })).find(
 			(item) => item.finding.kind === "on_call_short_notice",
@@ -165,10 +167,10 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeOnCallShortNotice(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			shiftId: seed.onCallShiftId,
-			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
-			reason: "The employee agreed by phone",
 			now,
+			target: { shiftId: seed.onCallShiftId },
+			expectedFingerprint: notice?.finding.inputFingerprint ?? "",
+			evidence: { reason: "The employee agreed by phone" },
 		});
 
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
@@ -341,13 +343,14 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			acknowledgeWorkingStudentFinding(db, {
 				organizationId,
 				actorUserId: seed.owner.userId,
-				employeeId: seed.student.employeeId,
-				findingKind: finding.kind,
-				weekStart: finding.periodStart,
-				expectedInputFingerprint: finding.inputFingerprint,
-				reason,
-				legalNote,
 				now,
+				target: {
+					employeeId: seed.student.employeeId,
+					findingKind: finding.kind,
+					weekStart: finding.periodStart,
+				},
+				expectedFingerprint: finding.inputFingerprint,
+				evidence: { reason, legalNote },
 			});
 		await acknowledge(first, "Project week", "§ 8 SGB IV");
 		await domains.workWeekdays(seed.org, seed.student, "2026-11-09", "14:00", "15:00");
@@ -424,12 +427,10 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeMinijobExceedance(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			employeeId,
-			month: "2026-03",
-			reason: "Covered a sick colleague",
-			expectedFingerprint: shown?.inputFingerprint ?? "",
-			expectedTotalCents: shown?.totalCents ?? 0,
 			now,
+			target: { employeeId, month: "2026-03" },
+			expectedFingerprint: shown?.inputFingerprint ?? "",
+			evidence: { reason: "Covered a sick colleague", shownTotalCents: shown?.totalCents ?? 0 },
 		});
 		const documented = await loadStatutoryReviewInbox(db, { organizationId, now });
 		expect(documented.items.map((item) => item.subjectKey)).not.toContain("2026-03");
@@ -571,24 +572,28 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		await acknowledgeWorkingStudentFinding(db, {
 			organizationId: b.org.id,
 			actorUserId: b.owner.userId,
-			employeeId: b.student.employeeId,
-			findingKind: bWeek.kind,
-			weekStart: bWeek.periodStart,
-			expectedInputFingerprint: bWeek.inputFingerprint,
-			reason: "Documented in organization B",
 			now,
+			target: {
+				employeeId: b.student.employeeId,
+				findingKind: bWeek.kind,
+				weekStart: bWeek.periodStart,
+			},
+			expectedFingerprint: bWeek.inputFingerprint,
+			evidence: { reason: "Documented in organization B" },
 		});
 		// An org admin of A cannot acknowledge B's finding through A.
 		await expect(
 			acknowledgeWorkingStudentFinding(db, {
 				organizationId: a.org.id,
 				actorUserId: a.owner.userId,
-				employeeId: b.student.employeeId,
-				findingKind: bWeek.kind,
-				weekStart: bWeek.periodStart,
-				expectedInputFingerprint: bWeek.inputFingerprint,
-				reason: "Cross-tenant attempt",
 				now,
+				target: {
+					employeeId: b.student.employeeId,
+					findingKind: bWeek.kind,
+					weekStart: bWeek.periodStart,
+				},
+				expectedFingerprint: bWeek.inputFingerprint,
+				evidence: { reason: "Cross-tenant attempt" },
 			}),
 		).rejects.toThrow();
 

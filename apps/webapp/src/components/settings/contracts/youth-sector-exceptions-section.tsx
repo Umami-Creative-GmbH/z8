@@ -14,7 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { TFormControl, TFormItem, TFormLabel, TFormMessage } from "@/components/ui/tanstack-form";
+import { fieldHasError } from "@/components/ui/tanstack-form-utils";
 import { Textarea } from "@/components/ui/textarea";
 import { parsePlainDate } from "@/lib/datetime/temporal-core";
 import { formatPlainDate } from "@/lib/datetime/temporal-format";
@@ -25,6 +26,7 @@ import type {
 	OpenYouthSectorException,
 } from "@/lib/statutory/youth/sector-exception-review";
 import { cn } from "@/lib/utils";
+import { statutoryFreeTextTooLong } from "./statutory-free-text-validation";
 import { invalidatedItemClassName } from "./statutory-review-labels";
 import {
 	invalidateStatutoryReviewViews,
@@ -259,7 +261,7 @@ function YouthSectorExceptionItem({
 						validators={{
 							onSubmit: ({ value }) =>
 								value.trim()
-									? undefined
+									? statutoryFreeTextTooLong(t, value)
 									: t(
 											"settings.contracts.reviews.youth.reasonRequired",
 											"Explain which sector exception applies.",
@@ -267,42 +269,43 @@ function YouthSectorExceptionItem({
 						}}
 					>
 						{(field) => (
-							<div className="space-y-1.5 sm:col-span-2">
-								<Label htmlFor={`youth-reason-${finding.findingId}`}>
+							<TFormItem className="gap-1.5 sm:col-span-2">
+								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.reason",
 										"Why does a sector exception apply?",
 									)}
-								</Label>
-								<Textarea
-									id={`youth-reason-${finding.findingId}`}
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={1000}
-									aria-invalid={field.state.meta.errors.length > 0}
-								/>
-								{field.state.meta.errors.length > 0 ? (
-									<p className="text-destructive text-xs">{field.state.meta.errors.join(" ")}</p>
-								) : null}
-							</div>
+								</TFormLabel>
+								<TFormControl hasError={fieldHasError(field)}>
+									<Textarea
+										value={field.state.value}
+										onChange={(event) => field.handleChange(event.target.value)}
+									/>
+								</TFormControl>
+								<TFormMessage className="text-xs" field={field} />
+							</TFormItem>
 						)}
 					</form.Field>
-					<form.Field name="legalNote">
+					<form.Field
+						name="legalNote"
+						validators={{ onSubmit: ({ value }) => statutoryFreeTextTooLong(t, value) }}
+					>
 						{(field) => (
-							<div className="space-y-1.5 sm:col-span-2">
-								<Label htmlFor={`youth-legal-${finding.findingId}`}>
+							<TFormItem className="gap-1.5 sm:col-span-2">
+								<TFormLabel hasError={fieldHasError(field)}>
 									{t(
 										"settings.contracts.reviews.youth.legalNote",
 										"Legal basis (optional), e.g. § 14 Abs. 2 Nr. 1 JArbSchG",
 									)}
-								</Label>
-								<Input
-									id={`youth-legal-${finding.findingId}`}
-									value={field.state.value}
-									onChange={(event) => field.handleChange(event.target.value)}
-									maxLength={500}
-								/>
-							</div>
+								</TFormLabel>
+								<TFormControl hasError={fieldHasError(field)}>
+									<Input
+										value={field.state.value}
+										onChange={(event) => field.handleChange(event.target.value)}
+									/>
+								</TFormControl>
+								<TFormMessage className="text-xs" field={field} />
+							</TFormItem>
 						)}
 					</form.Field>
 					<div className="flex gap-2 sm:col-span-2">

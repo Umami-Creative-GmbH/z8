@@ -11,18 +11,15 @@ import { and, eq, isNotNull } from "drizzle-orm";
 import { user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
 import { type Instant, parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
-import { ValidationError } from "@/lib/effect/errors";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { birthdayCalendarDate } from "@/lib/organization/employee-birthday";
-import {
-	attachAcknowledgementStates,
-	recordStatutoryAcknowledgement,
-	type StatutoryAcknowledgementRecord,
-	statutoryAcknowledgementSubjectOf,
-} from "../acknowledgements";
+import { attachAcknowledgementStates } from "../acknowledgements";
+import { defineDocumentation } from "../documenting/define-documentation";
+import type { StatutoryDocumentationRefusal } from "../documenting/refusals";
 import type { StatutoryFinding, StatutoryQuantity, StatutorySeverity } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
+import type { StatutoryReviewProjection } from "../review-projection";
 import {
 	STATUTORY_MONITOR_LOOKAHEAD_DAYS,
 	STATUTORY_MONITOR_LOOKBACK_DAYS,
@@ -73,9 +70,10 @@ export interface OpenYouthSectorException {
 	readonly inputFingerprint: string;
 }
 
-export type YouthSectorExceptionRefusal =
-	| "statutory_finding_not_found"
-	| "statutory_finding_changed";
+export type YouthSectorExceptionRefusal = Extract<
+	StatutoryDocumentationRefusal,
+	"statutory_finding_not_found" | "statutory_finding_changed"
+>;
 
 const isSectorExceptionKind = (kind: string): kind is JarbschgSectorExceptionKind =>
 	(jarbschgSectorExceptionKinds as readonly string[]).includes(kind);
@@ -200,60 +198,42 @@ export async function listOpenYouthSectorExceptions(
 	);
 }
 
-/**
- * Acknowledges one sector-exception finding as an org admin. The finding is evaluated again on
- * its day; the acknowledgement records that evaluation's subject and fingerprint, and only when
- * the fingerprint is the one the admin was shown (`expectedFingerprint`).
- */
-export async function acknowledgeYouthSectorException(
-	db: Pick<DatabaseClient, "select" | "query" | "insert">,
-	input: {
-		readonly organizationId: string;
-		readonly actorUserId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly employeeId: string;
-		readonly findingKind: JarbschgSectorExceptionKind;
-		readonly subjectKey: string;
-		readonly periodStart: string;
-		readonly expectedFingerprint: string;
-		readonly reason: string;
-		readonly legalNote?: string | null;
-	},
-): Promise<StatutoryAcknowledgementRecord> {
-	const day = parsePlainDate(input.periodStart);
-	const findings = await evaluateSectorFindings(db, {
-		organizationId: input.organizationId,
-		timezone: input.timezone,
-		now: input.now,
-		employeeIds: [input.employeeId],
-		window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
-	});
-	const finding = findings.find(
-		(candidate) =>
-			candidate.employeeId === input.employeeId &&
-			candidate.kind === input.findingKind &&
-			candidate.subjectKey === input.subjectKey,
-	);
-	const subject = finding ? statutoryAcknowledgementSubjectOf(finding) : null;
-	if (!finding || !subject) {
-		throw new ValidationError({
-			message: "This youth protection finding no longer exists",
-			refusal: "statutory_finding_not_found" satisfies YouthSectorExceptionRefusal,
-		});
-	}
-	if (finding.inputFingerprint !== input.expectedFingerprint) {
-		throw new ValidationError({
-			message: "The shift or its work changed since you reviewed it. Review it again.",
-			refusal: "statutory_finding_changed" satisfies YouthSectorExceptionRefusal,
-		});
-	}
-	return recordStatutoryAcknowledgement(db, {
-		...subject,
-		organizationId: input.organizationId,
-		actorUserId: input.actorUserId,
-		inputFingerprint: finding.inputFingerprint,
-		reason: input.reason,
-		legalNote: input.legalNote,
-	});
+/** One sector-exception finding, as the admin was shown it. */
+export interface YouthSectorExceptionTarget {
+	readonly employeeId: string;
+	readonly findingKind: JarbschgSectorExceptionKind;
+	readonly subjectKey: string;
+	/** The finding's local day, `YYYY-MM-DD`: it is judged again on that day alone. */
+	readonly periodStart: string;
 }
+
+/** Judges one sector-exception finding again, on its day. */
+export const youthSectorExceptionReviewProjection: StatutoryReviewProjection<
+	YouthSectorExceptionTarget,
+	{ readonly finding: StatutoryFinding }
+> = {
+	reviewDomain: "youth_apprentice",
+	async rejudge(ctx, target) {
+		const day = parsePlainDate(target.periodStart);
+		const findings = await evaluateSectorFindings(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone: await ctx.timezone(),
+			now: ctx.now,
+			employeeIds: [target.employeeId],
+			window: { start: day.toString(), endExclusive: day.add({ days: 1 }).toString() },
+		});
+		const finding = findings.find(
+			(candidate) =>
+				candidate.employeeId === target.employeeId &&
+				candidate.kind === target.findingKind &&
+				candidate.subjectKey === target.subjectKey,
+		);
+		return finding ? { finding } : null;
+	},
+};
+
+/** Documents one sector-exception finding as an org admin, with a reason (`documenting/`). */
+export const acknowledgeYouthSectorException = defineDocumentation({
+	acknowledgementKind: "jarbschg_sector_exception",
+	projection: youthSectorExceptionReviewProjection,
+});

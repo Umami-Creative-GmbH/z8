@@ -62,12 +62,10 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		acknowledgeMinorContractorReview(db, {
 			organizationId: organization.id,
 			actorUserId: owner.userId,
-			timezone: organization.timezone,
 			now: now(),
-			employeeId: who.employeeId,
-			subjectKey: review.subjectKey,
+			target: { employeeId: who.employeeId, subjectKey: review.subjectKey },
 			expectedFingerprint: review.inputFingerprint,
-			reason: "Self-employed tutoring for several clients; not employee-like work",
+			evidence: { reason: "Self-employed tutoring for several clients; not employee-like work" },
 		});
 
 	it("raises one warning per contractor engagement of a minor, none for an adult contractor or a minor employee", async () => {
@@ -178,12 +176,10 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		await acknowledgeMinorContractorReview(db, {
 			organizationId: org.id,
 			actorUserId: owner.userId,
-			timezone: org.timezone,
 			now: localInstant("2026-11-24", "12:00", org.timezone),
-			employeeId: ended.employeeId,
-			subjectKey: `engagement:${endedStint}`,
+			target: { employeeId: ended.employeeId, subjectKey: `engagement:${endedStint}` },
 			expectedFingerprint: reviews[0].inputFingerprint,
-			reason: "Engagement over; removing them from the roster",
+			evidence: { reason: "Engagement over; removing them from the roster" },
 		});
 		expect((await listOn("2026-11-24")).map((review) => review.employeeId)).toEqual([
 			upcoming.employeeId,
@@ -221,12 +217,10 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 			acknowledgeMinorContractorReview(db, {
 				organizationId: org.id,
 				actorUserId: owner.userId,
-				timezone: org.timezone,
 				now: localInstant(day, "12:00", org.timezone),
-				employeeId: tutor.employeeId,
-				subjectKey: `engagement:${stint}`,
+				target: { employeeId: tutor.employeeId, subjectKey: `engagement:${stint}` },
 				expectedFingerprint: review.inputFingerprint,
-				reason: "Short tutoring engagement, ends in February",
+				evidence: { reason: "Short tutoring engagement, ends in February" },
 			});
 
 		// On 2026-11-24 the window ends inside the stint (2027-01-20).
@@ -351,7 +345,7 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		]);
 	});
 
-	it("refuses to document figures the admin was not shown, or an engagement that is no review item", async () => {
+	it("refuses to document an engagement that is no review item", async () => {
 		const minor = await fx.employee(org, "minor", { birthday: "2011-05-01" });
 		const adult = await fx.employee(org, "adult", { birthday: "1990-05-01" });
 		await seed.engagement(org, minor, { kind: "contractor", from: "2027-01-01", until: null });
@@ -360,11 +354,7 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 			from: "2027-01-01",
 			until: null,
 		});
-		const [review] = await list();
 
-		await expect(
-			acknowledge(minor, { ...review, inputFingerprint: "v1:not-what-was-shown" }),
-		).rejects.toMatchObject({ refusal: "statutory_finding_changed" });
 		await expect(
 			acknowledge(adult, { subjectKey: `engagement:${adultPeriod}`, inputFingerprint: "v1:x" }),
 		).rejects.toMatchObject({ refusal: "statutory_finding_not_found" });
@@ -420,9 +410,11 @@ describe("minor contractors for youth-protection review (PostgreSQL)", () => {
 		expect((await list(false, other)).map((review) => review.employeeId)).toEqual([
 			foreign.employeeId,
 		]);
-		// The other organization's engagement cannot be documented from this one.
+		// The other organization's engagement cannot be documented from this one: its employee is
+		// not found here, before anything is judged.
 		await expect(acknowledge(foreign, foreignReview)).rejects.toMatchObject({
-			refusal: "statutory_finding_not_found",
+			_tag: "NotFoundError",
+			entityType: "employee",
 		});
 		await acknowledge(minor, ownReview);
 		expect(await list(false, other)).toEqual([

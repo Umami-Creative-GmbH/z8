@@ -4,7 +4,12 @@ import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
+import {
+	statutoryLegalNoteSchema,
+	statutoryReasonSchema,
+} from "@/lib/statutory/documenting/free-text-schema";
 import { acknowledgeMinijobExceedance } from "@/lib/statutory/minijob/acknowledge-minijob-exceedance";
+import { MONTH_KEY_PATTERN } from "@/lib/statutory/minijob/minijob-months";
 import { loadMinijobExceedanceReviews } from "@/lib/statutory/minijob/minijob-reviews";
 
 // Minijob exceedance months in Settings → Contracts → Reviews & Conflicts (#1989). Org admins
@@ -32,9 +37,9 @@ export const acknowledgeMinijobExceedanceAction = organizationAction(
 		requires: "orgAdmin",
 		schema: z.strictObject({
 			employeeId: z.uuid(),
-			month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/),
-			reason: z.string().trim().min(1, "Explain why the exceedance was unforeseeable").max(2000),
-			legalNote: z.string().trim().max(500).nullable(),
+			month: z.string().regex(MONTH_KEY_PATTERN),
+			reason: statutoryReasonSchema,
+			legalNote: statutoryLegalNoteSchema.nullable(),
 			/** The month's fingerprint as listed: a precondition, never what is recorded. */
 			expectedFingerprint: z.string().min(1).max(200),
 			/** The month's total (EUR cents) as listed: a precondition too, never what is recorded. */
@@ -48,13 +53,14 @@ export const acknowledgeMinijobExceedanceAction = organizationAction(
 			const record = await acknowledgeMinijobExceedance(db, {
 				organizationId,
 				actorUserId: actor.userId,
-				employeeId: input.employeeId,
-				month: input.month,
-				reason: input.reason,
-				legalNote: input.legalNote,
-				expectedFingerprint: input.expectedFingerprint,
-				expectedTotalCents: input.expectedTotalCents,
 				now: systemClock.nowInstant(),
+				target: { employeeId: input.employeeId, month: input.month },
+				expectedFingerprint: input.expectedFingerprint,
+				evidence: {
+					reason: input.reason,
+					legalNote: input.legalNote,
+					shownTotalCents: input.expectedTotalCents,
+				},
 			});
 			return { id: record.id, acknowledgedAt: record.acknowledgedAt };
 		}),

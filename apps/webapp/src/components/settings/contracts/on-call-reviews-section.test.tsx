@@ -3,6 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { expectStatutoryFreeTextLimits } from "./statutory-free-text-limits.test-utils";
 
 const mocks = vi.hoisted(() => ({
 	listOnCallReviewItemsAction: vi.fn(),
@@ -177,6 +178,29 @@ describe("OnCallReviewsSection (#1992)", () => {
 				reason: "Agreed by phone",
 			}),
 		);
+	});
+
+	it("takes 2000 characters of agreement once trimmed, refusing more inline (#2219)", async () => {
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		mocks.listOnCallReviewItemsAction.mockResolvedValue({
+			success: true,
+			data: [shortNotice("Alice", "11111111-1111-4111-8111-111111111111", "v1:shown")],
+		});
+		mocks.acknowledgeOnCallShortNoticeAction.mockResolvedValue({
+			success: true,
+			data: { id: "ack", acknowledgedAt: "2026-11-23T10:00:00Z" },
+		});
+		render(
+			<QueryClientProvider client={client}>
+				<OnCallReviewsSection organizationId="org-a" />
+			</QueryClientProvider>,
+		);
+
+		await expectStatutoryFreeTextLimits({
+			reason: await screen.findByRole("textbox"),
+			submit: () => fireEvent.click(screen.getByRole("button", { name: "Document agreement" })),
+			action: mocks.acknowledgeOnCallShortNoticeAction,
+		});
 	});
 
 	it("offers no agreement for a draft call, which announces nothing yet", async () => {

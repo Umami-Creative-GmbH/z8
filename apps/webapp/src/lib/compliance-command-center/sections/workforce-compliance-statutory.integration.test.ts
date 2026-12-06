@@ -156,12 +156,10 @@ describe("Compliance Command Center workforce compliance with statutory monitors
 		await acknowledgeMinijobExceedance(db, {
 			organizationId,
 			actorUserId: seed.owner.userId,
-			employeeId: seed.mini.employeeId,
-			month: "2026-03",
-			reason: "Covered a sick colleague",
-			expectedFingerprint: march.inputFingerprint,
-			expectedTotalCents: march.totalCents,
 			now,
+			target: { employeeId: seed.mini.employeeId, month: "2026-03" },
+			expectedFingerprint: march.inputFingerprint,
+			evidence: { reason: "Covered a sick colleague", shownTotalCents: march.totalCents },
 		});
 		await domains.monthWork(seed.org, seed.mini, "2026-01", 2700);
 		await domains.monthWork(seed.org, seed.mini, "2026-02", 2700);
