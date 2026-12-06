@@ -482,6 +482,24 @@ describe("MyRequestsClient", () => {
 		expect(screen.getByText("Earlier claims could not be loaded.")).toBeTruthy();
 	});
 
+	it("offers every kind in the type filter, in its order", () => {
+		render(<MyRequestsClient initialResult={createResult()} />);
+
+		expect(
+			within(screen.getByLabelText("Type"))
+				.getAllByRole("option")
+				.map((option) => option.textContent),
+		).toEqual([
+			"All types",
+			"Absence",
+			"Time correction",
+			"Expense report",
+			"Earlier claim",
+			"Compliance exception",
+			"Personal details",
+		]);
+	});
+
 	it("names every kind that failed by its own message, never another kind's", () => {
 		render(
 			<MyRequestsClient
@@ -915,6 +933,24 @@ describe("MyRequestsClient", () => {
 				.closest("tr") as HTMLElement;
 			expect(within(row).getByText("Withdrawn")).toBeTruthy();
 			expect(within(row).queryByText("Cancelled")).toBeNull();
+		});
+
+		it.each([
+			["withdrawn", { status: "withdrawn" as const, decisionReason: null }],
+			["cancelled", { status: "cancelled" as const, decisionReason: null }],
+			["decided without a decision time", { resolvedAt: null }],
+		])("focuses a %s request, shown only in the history, in its row", async (_name, change) => {
+			renderFocused({ ...rejectedRequest(new Date("2026-04-27T10:00:00.000Z")), ...change });
+
+			const history = screen.getByRole("region", { name: "All requests" });
+			const row = within(history).getByText("Bank account change request").closest("tr");
+			await waitFor(() => expect(document.activeElement).toBe(row));
+			expect(screen.queryAllByRole("article")).toHaveLength(
+				// The default requests' cards only: the focused request has none.
+				3,
+			);
+			expect(document.querySelectorAll(`[id="${row?.id}"]`)).toHaveLength(1);
+			expect(screen.queryByRole("status")).toBeNull();
 		});
 
 		it("still shows the focused request with its reason once it is no longer recent", async () => {

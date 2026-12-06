@@ -302,6 +302,15 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 	// The page's reading time: "recent" is a 30-day window, so it need not tick while the page is open.
 	const [now] = useState(() => new Date());
 	const groupedItems = groupRequestItems(filteredItems, now, focusedItemKey);
+	// A focused request no card section shows (withdrawn, cancelled, expired, or decided without a
+	// decision time) takes focus in its history row instead, so a link focuses it in any status.
+	const historyFocusKey =
+		focusedItemKey !== null &&
+		![groupedItems.needsAttention, groupedItems.inReview, groupedItems.recentlyDecided].some(
+			(group) => group.some((item) => ownRequestKey(item) === focusedItemKey),
+		)
+			? focusedItemKey
+			: null;
 	const hasSourceErrors = initialResult.failedKinds.length > 0;
 
 	return (
@@ -422,7 +431,11 @@ export function MyRequestsClient({ initialResult, focusRequest }: MyRequestsClie
 								allowCancel={false}
 								focusTargets
 							/>
-							<RequestHistory items={groupedItems.all} timeZone={initialResult.timeZone} />
+							<RequestHistory
+								items={groupedItems.all}
+								timeZone={initialResult.timeZone}
+								focusTargetKey={historyFocusKey}
+							/>
 						</>
 					)}
 				</>
@@ -794,9 +807,12 @@ function ResolvedAtLabel({ item }: { item: MyRequestsItem }) {
 function RequestHistory({
 	items,
 	timeZone,
+	focusTargetKey,
 }: {
 	items: MyRequestsItem[];
 	timeZone: string;
+	/** The request whose row a link focuses: only one no card section shows, so ids stay unique. */
+	focusTargetKey: string | null;
 }) {
 	const { t } = useTranslate();
 	const titleId = useId();
@@ -826,7 +842,16 @@ function RequestHistory({
 					</TableHeader>
 					<TableBody>
 						{items.map((item) => (
-							<RequestHistoryRow key={ownRequestKey(item)} item={item} timeZone={timeZone} />
+							<RequestHistoryRow
+								key={ownRequestKey(item)}
+								item={item}
+								timeZone={timeZone}
+								targetId={
+									ownRequestKey(item) === focusTargetKey
+										? myRequestFocusTargetId(focusTargetKey)
+										: undefined
+								}
+							/>
 						))}
 					</TableBody>
 				</Table>
@@ -835,14 +860,29 @@ function RequestHistory({
 	);
 }
 
-function RequestHistoryRow({ item, timeZone }: { item: MyRequestsItem; timeZone: string }) {
+function RequestHistoryRow({
+	item,
+	timeZone,
+	targetId,
+}: {
+	item: MyRequestsItem;
+	timeZone: string;
+	targetId?: string;
+}) {
 	const { t } = useTranslate();
 	const context = usePresenterContext(timeZone);
 	const titleId = useId();
 	const primaryAction = getPrimaryRequestAction(item, false);
 
 	return (
-		<TableRow>
+		<TableRow
+			id={targetId}
+			aria-labelledby={targetId ? titleId : undefined}
+			tabIndex={targetId ? -1 : undefined}
+			className={cn(
+				targetId && "scroll-mt-24 outline-none focus:ring-2 focus:ring-ring focus:ring-inset",
+			)}
+		>
 			<TableCell className="max-w-0 whitespace-normal py-3 pl-4 md:w-[40%] md:pl-5">
 				<div id={titleId} className="break-words font-medium">
 					{requestTitle(item, context)}

@@ -200,15 +200,13 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 	},
 };
 
-/** The type filter's options, in the order they are offered. */
-export const REQUEST_KIND_OPTIONS: readonly SelfServiceRequestSourceType[] = [
-	"absence",
-	"time_correction",
-	"travel_expense_report",
-	"travel_expense",
-	"compliance_exception",
-	"personal_details_change",
-];
+/**
+ * The type filter's options: every kind of the table, in the order the table lists them, so the
+ * filter cannot leave a kind out.
+ */
+export const REQUEST_KIND_OPTIONS = Object.keys(
+	REQUEST_PRESENTERS,
+) as readonly SelfServiceRequestSourceType[];
 
 /**
  * The presenter of the item's own kind. The table is typed per kind; looking
