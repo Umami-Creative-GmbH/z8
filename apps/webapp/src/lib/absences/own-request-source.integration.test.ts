@@ -217,6 +217,35 @@ describe("absence source of My Requests", () => {
 		expect(await listed(worker, otherOrganizationId)).toEqual([]);
 	});
 
+	it("names a category only from the organization's own categories, and still lists a request whose category is another organization's", async () => {
+		const otherOrganizationId = await fixture.createOrganization();
+		const foreignCategory = await category(otherOrganizationId, "Foreign sabbatical");
+		const foreign = await absence({
+			employee: worker,
+			categoryId: foreignCategory,
+			startDate: "2026-12-21",
+			endDate: "2026-12-22",
+			status: "pending",
+			createdAt: "2026-12-02T09:00:00Z",
+		});
+		const own = await absence({
+			employee: worker,
+			categoryId: vacation,
+			startDate: "2026-12-28",
+			endDate: "2026-12-28",
+			status: "pending",
+			createdAt: "2026-12-01T09:00:00Z",
+		});
+
+		const items = await listed();
+
+		expect(items.map((item) => [item.id, item.facts])).toEqual([
+			[foreign, { categoryName: null, startDate: "2026-12-21", endDate: "2026-12-22" }],
+			[own, { categoryName: "Vacation", startDate: "2026-12-28", endDate: "2026-12-28" }],
+		]);
+		expect(JSON.stringify(items)).not.toContain("Foreign sabbatical");
+	});
+
 	it("lists the latest 100 absence requests", async () => {
 		await fixture.pool.query(
 			`insert into absence_entry

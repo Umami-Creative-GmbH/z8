@@ -13,8 +13,9 @@ const OWN_REQUEST_LIMIT = 100;
 
 /**
  * My Requests' absence source (#2236, Approvals ADR 0006): the employee's own
- * latest 100 absence requests in the organization, as typed facts (the
- * category's name and the inclusive range of plain dates). A pending request
+ * latest 100 absence requests in the organization, as typed facts (the name of
+ * its category, when the category is the organization's own, and the inclusive
+ * range of plain dates). A pending request
  * can be cancelled, and a rejected one asks for a fix. Read on the caller's
  * database or transaction.
  */
@@ -35,7 +36,15 @@ export async function listAbsenceOwnRequests(
 			categoryName: absenceCategory.name,
 		})
 		.from(absenceEntry)
-		.innerJoin(absenceCategory, eq(absenceCategory.id, absenceEntry.categoryId))
+		// Only the organization's own category names it: another organization's category names
+		// nothing, and the request is still listed.
+		.leftJoin(
+			absenceCategory,
+			and(
+				eq(absenceCategory.id, absenceEntry.categoryId),
+				eq(absenceCategory.organizationId, input.organizationId),
+			),
+		)
 		// Only the organization's own employee: a row stored under another organization never leaks.
 		.innerJoin(
 			employee,

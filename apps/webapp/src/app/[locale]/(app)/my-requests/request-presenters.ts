@@ -66,7 +66,7 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			fallback: "Absence requests could not be loaded.",
 		},
 		title: ({ facts }, { t }) =>
-			facts.categoryName.trim() ||
+			facts.categoryName?.trim() ||
 			t("myRequests:myRequests.requests.absence.title", "Absence request"),
 		subtitle: ({ facts }, { locale }) =>
 			formatPlainDateRange(facts.startDate, facts.endDate, locale) ??

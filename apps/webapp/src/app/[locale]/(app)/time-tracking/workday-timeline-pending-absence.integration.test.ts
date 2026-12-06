@@ -146,6 +146,33 @@ describe("workday timeline pending absence requests (PostgreSQL)", () => {
 		}
 	});
 
+	it("names a pending absence by its kind when its category is another organization's", async () => {
+		const otherOrganizationId = await fixture.createOrganization();
+		const foreignCategory = randomUUID();
+		await fixture.pool.query(
+			`insert into absence_category (id, organization_id, type, name, updated_at)
+			 values ($1, $2, 'vacation', 'Foreign sabbatical', now())`,
+			[foreignCategory, otherOrganizationId],
+		);
+		const pending = randomUUID();
+		await fixture.pool.query(
+			`insert into absence_entry
+			 (id, employee_id, organization_id, category_id, start_date, end_date, status, created_at, updated_at)
+			 values ($1, $2, $3, $4, '2026-07-20', '2026-07-20', 'pending', '2026-07-01T08:00:00Z', '2026-07-01T08:00:00Z')`,
+			[pending, worker.employeeId, organizationId, foreignCategory],
+		);
+
+		const [item, ...rest] = await pendingRequestsOn("2026-07-20");
+
+		expect(rest).toEqual([]);
+		expect(item).toMatchObject({
+			id: `pending-request:absence:${pending}`,
+			title: "Absence request",
+			titleKey: "timeTracking.timeline.request.absence.title",
+		});
+		expect(JSON.stringify(item)).not.toContain("Foreign sabbatical");
+	});
+
 	it("still renders the day without pending absences when the absence read fails, and logs it", async () => {
 		await absence({
 			status: "pending",

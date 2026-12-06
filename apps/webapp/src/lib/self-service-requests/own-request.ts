@@ -54,7 +54,8 @@ export type PersonalDetailsChangeOwnRequest = OwnRequest<
 
 /** An absence request (#2236): its category's name and its inclusive range of plain dates. */
 export interface AbsenceFacts {
-	categoryName: string;
+	/** Null when the category is not the organization's own: the request is named by its kind. */
+	categoryName: string | null;
 	/** A plain calendar day, YYYY-MM-DD. */
 	startDate: string;
 	/** A plain calendar day, YYYY-MM-DD; the range includes it. */

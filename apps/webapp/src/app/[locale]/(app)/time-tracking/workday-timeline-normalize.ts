@@ -59,7 +59,8 @@ export interface WorkdayPendingRequestSource {
 	id: string;
 	sourceType: PendingRequestSourceType;
 	status: PendingRequestStatus;
-	categoryName: string;
+	/** Null when the category is not the organization's own. */
+	categoryName: string | null;
 	/** The inclusive range of plain dates, `YYYY-MM-DD`. */
 	startDate: string;
 	endDate: string;
@@ -298,7 +299,7 @@ type ItemText = Pick<
 
 /** A pending absence request's copy: the fixed kind is translated, a category name is not. */
 function pendingRequestText(request: WorkdayPendingRequestSource): ItemText {
-	const categoryName = request.categoryName.trim();
+	const categoryName = request.categoryName?.trim();
 	return {
 		...(categoryName
 			? { title: categoryName }

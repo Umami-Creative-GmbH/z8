@@ -565,6 +565,14 @@ describe("MyRequestsClient", () => {
 				initialResult={createResult({
 					items: [
 						pendingAbsence(),
+						// A category that is not the organization's own names nothing: the kind names it.
+						absenceRequest({
+							id: "absence-unnamed",
+							status: "approved",
+							decisionReason: null,
+							actions: ["view"],
+							facts: { categoryName: null, startDate: "2026-03-02", endDate: "2026-03-03" },
+						}),
 						absenceRequest({
 							id: "absence-day",
 							status: "approved",
@@ -586,8 +594,12 @@ describe("MyRequestsClient", () => {
 			.getByText("Sick leave")
 			.closest("tr") as HTMLElement;
 		expect(within(row).getByText("14. Apr. 2026")).toBeTruthy();
+		const unnamed = within(screen.getByRole("region", { name: "All requests" }))
+			.getByText("Absence request")
+			.closest("tr") as HTMLElement;
+		expect(within(unnamed).getByText("2.–3. März 2026")).toBeTruthy();
 		// Never the stored ISO dates.
-		expect(document.body.textContent).not.toMatch(/2026-0[45]-/);
+		expect(document.body.textContent).not.toMatch(/2026-0[345]-/);
 
 		// The employee searches by the text they see.
 		fireEvent.change(screen.getByLabelText("Search"), { target: { value: "2. Mai" } });
