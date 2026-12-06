@@ -330,6 +330,15 @@ describe("personal details source of My Requests", () => {
 			now,
 		});
 		expect(inOther.map((item) => item.id)).toEqual([elsewhere.requestId]);
+		// The user's employee in this organization, read in the other one, where they have a request.
+		await expect(
+			listPersonalDetailsOwnRequests({
+				organizationId: otherOrganizationId,
+				employeeId: worker.employeeId,
+				userId: worker.userId,
+				now,
+			}),
+		).resolves.toEqual([]);
 	});
 
 	it("lists nothing when the user's own employee in the organization is not the given employee", async () => {
@@ -344,8 +353,6 @@ describe("personal details source of My Requests", () => {
 			{ organizationId, employeeId: colleague.employeeId },
 			// The user's employee in the other organization, read in this one.
 			{ organizationId, employeeId: workerElsewhere },
-			// The user's employee in this organization, read in the other one.
-			{ organizationId: otherOrganizationId, employeeId: worker.employeeId },
 		]) {
 			await expect(
 				listPersonalDetailsOwnRequests({ ...mismatched, userId: worker.userId, now }),
