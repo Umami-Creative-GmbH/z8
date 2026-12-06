@@ -42,6 +42,7 @@ const LENA: ChildInput = {
 	gender: "female",
 };
 const BEN: ChildInput = { firstName: "Ben", dateOfBirth: "2023-08-15" };
+const TK = { name: "Techniker Krankenkasse", betriebsnummer: "15027365" };
 
 describe("personal details source of My Requests", () => {
 	vi.setConfig({ testTimeout: 120_000, hookTimeout: 60_000 });
@@ -207,7 +208,7 @@ describe("personal details source of My Requests", () => {
 		]);
 	});
 
-	it("hides a child request's decision reason while the employee is an External Contractor, as today", async () => {
+	it("hides child and health insurance decision reasons while the employee is an External Contractor, as today", async () => {
 		const lena = await recordChild(worker, LENA);
 		const removal = await requestChild(worker, {
 			action: "remove",
@@ -215,21 +216,42 @@ describe("personal details source of My Requests", () => {
 			reason: "Twice",
 		});
 		await reject(removal.requestId, "Lena is recorded once");
+		const insurance = await requestPersonalDetailsChange(
+			{
+				organizationId,
+				actorUserId: worker.userId,
+				part: "health_insurance",
+				validFrom: "2027-01-01",
+				value: { kind: "statutory", betriebsnummer: TK.betriebsnummer },
+				reason: "Moving to TK",
+			},
+			{ clock },
+		);
+		await reject(insurance.requestId, "TK membership not confirmed");
+		const reasons = async () =>
+			Object.fromEntries((await listed(worker)).map((item) => [item.id, item.decisionReason]));
 
 		await convert(worker, "contractor", "2026-11-01");
-		expect(await listed(worker)).toEqual([
-			expect.objectContaining({
-				id: removal.requestId,
-				status: "rejected",
-				decisionReason: null,
-				facts: { part: "child", action: "remove" },
-			}),
-		]);
+		const asContractor = await listed(worker);
+		const byId = new Map(asContractor.map((item) => [item.id, item]));
+		expect(asContractor).toHaveLength(2);
+		expect(byId.get(removal.requestId)).toMatchObject({
+			status: "rejected",
+			decisionReason: null,
+			facts: { part: "child", action: "remove" },
+		});
+		expect(byId.get(insurance.requestId)).toMatchObject({
+			status: "rejected",
+			decisionReason: null,
+			facts: { part: "health_insurance", validFrom: "2027-01-01" },
+		});
+		expect(JSON.stringify(asContractor)).not.toMatch(/Techniker|15027365|TK/);
 
 		await convert(worker, "employee", "2026-11-15");
-		expect(await listed(worker)).toEqual([
-			expect.objectContaining({ decisionReason: "Lena is recorded once" }),
-		]);
+		expect(await reasons()).toEqual({
+			[removal.requestId]: "Lena is recorded once",
+			[insurance.requestId]: "TK membership not confirmed",
+		});
 	});
 
 	it("lists the latest 50 requests, and every open one older than those", async () => {
@@ -288,7 +310,7 @@ describe("personal details source of My Requests", () => {
 		// The same user is also an employee of a second organization, with a request there.
 		const otherOrganizationId = await fixture.createOrganization();
 		await fixture.seedEmployee({ organizationId: otherOrganizationId, role: "admin" });
-		await alsoEmployeeIn(worker.userId, otherOrganizationId);
+		const workerElsewhere = await alsoEmployeeIn(worker.userId, otherOrganizationId);
 		const elsewhere = await requestPersonalDetailsChange(
 			{
 				organizationId: otherOrganizationId,
@@ -301,9 +323,34 @@ describe("personal details source of My Requests", () => {
 		);
 
 		expect((await listed(worker)).map((item) => item.id)).toEqual([own.requestId]);
-		expect((await listed(worker, otherOrganizationId)).map((item) => item.id)).toEqual([
-			elsewhere.requestId,
-		]);
+		const inOther = await listPersonalDetailsOwnRequests({
+			organizationId: otherOrganizationId,
+			employeeId: workerElsewhere,
+			userId: worker.userId,
+			now,
+		});
+		expect(inOther.map((item) => item.id)).toEqual([elsewhere.requestId]);
+	});
+
+	it("lists nothing when the user's own employee in the organization is not the given employee", async () => {
+		await requestBankAccount(worker, "2027-01-01");
+		const colleague = await fixture.seedEmployee({ organizationId });
+		const otherOrganizationId = await fixture.createOrganization();
+		await fixture.seedEmployee({ organizationId: otherOrganizationId, role: "admin" });
+		const workerElsewhere = await alsoEmployeeIn(worker.userId, otherOrganizationId);
+
+		for (const mismatched of [
+			// Another employee of the same organization.
+			{ organizationId, employeeId: colleague.employeeId },
+			// The user's employee in the other organization, read in this one.
+			{ organizationId, employeeId: workerElsewhere },
+			// The user's employee in this organization, read in the other one.
+			{ organizationId: otherOrganizationId, employeeId: worker.employeeId },
+		]) {
+			await expect(
+				listPersonalDetailsOwnRequests({ ...mismatched, userId: worker.userId, now }),
+			).resolves.toEqual([]);
+		}
 	});
 
 	it("reads on the caller's transaction", async () => {
@@ -337,7 +384,7 @@ describe("personal details source of My Requests", () => {
 	});
 
 	/** Makes the user an employee of another organization too, as the fixture seeds one. */
-	async function alsoEmployeeIn(userId: string, otherOrganizationId: string) {
+	async function alsoEmployeeIn(userId: string, otherOrganizationId: string): Promise<string> {
 		const createdAt = new Date("2026-01-01T00:00:00Z");
 		const employeeId = randomUUID();
 		await fixture.pool.query(
@@ -357,5 +404,6 @@ describe("personal details source of My Requests", () => {
 			 values ($1, $2, 'open', $3, 'recorded', 'employee')`,
 			[otherOrganizationId, employeeId, createdAt],
 		);
+		return employeeId;
 	}
 });

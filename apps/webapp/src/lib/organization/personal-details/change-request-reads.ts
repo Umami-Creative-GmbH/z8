@@ -23,11 +23,12 @@ import {
 import { holdsHealthInsurance, loadHealthInsuranceHistory } from "./health-insurance-store";
 import { loadHomeAddressHistory } from "./home-address-store";
 import { entryInForce } from "./parts";
-import type {
-	BankAccountView,
-	OwnPersonalDetailsRequest,
-	PersonalDetailsChildRequestCard,
-	PersonalDetailsRequestCard,
+import {
+	type BankAccountView,
+	type OwnPersonalDetailsRequest,
+	type PersonalDetailsChildRequestCard,
+	type PersonalDetailsRequestCard,
+	PersonalDetailsRefusal,
 } from "./types";
 import { type BankAccountValue, ibanLastFour } from "./validation";
 
@@ -58,11 +59,19 @@ function ownView(value: BankAccountValue): BankAccountView {
  * decision reason, hidden while they are an External Contractor.
  */
 export async function listOwnPersonalDetailsRequests(
-	input: { organizationId: string; actorUserId: string },
+	input: {
+		organizationId: string;
+		actorUserId: string;
+		/** When given, refused unless it is the actor's own employee in the organization. */
+		employeeId?: string;
+	},
 	dependencies: OwnRequestsReadDependencies = {},
 ): Promise<OwnPersonalDetailsRequest[]> {
 	const database = dependencies.database ?? applicationDatabase;
 	const requester = await ownEmployee(database, input);
+	if (input.employeeId !== undefined && requester.id !== input.employeeId) {
+		throw new PersonalDetailsRefusal("not_found", "Employee not found");
+	}
 	const requests = await loadEmployeeChangeRequests(database, {
 		organizationId: input.organizationId,
 		employeeId: requester.id,

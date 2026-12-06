@@ -11,15 +11,20 @@ import { PersonalDetailsRefusal } from "./types";
  * them (latest 50, External Contractor redaction), projected to the part
  * changed and its valid-from, or a child request's action. The asked values,
  * the employee's note and which child stay on their own settings page. Read by
- * the signed-in user: without one, or for someone who no longer sees their own
- * personal details, it lists nothing.
+ * the signed-in user: without one, for someone who no longer sees their own
+ * personal details, or when the user's own employee in the organization is not
+ * the given employee, it lists nothing.
  */
 export async function listPersonalDetailsOwnRequests(
 	input: OwnRequestSourceInput,
 ): Promise<PersonalDetailsChangeOwnRequest[]> {
 	if (!input.userId) return [];
 	const requests = await listOwnPersonalDetailsRequests(
-		{ organizationId: input.organizationId, actorUserId: input.userId },
+		{
+			organizationId: input.organizationId,
+			actorUserId: input.userId,
+			employeeId: input.employeeId,
+		},
 		{ database: input.database },
 	).catch((error: unknown) => {
 		if (error instanceof PersonalDetailsRefusal) return [];
