@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
+	ComplianceExceptionOwnRequest,
 	MyRequestsFeed,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
@@ -161,27 +162,23 @@ function expenseReport(overrides: Partial<RequestItem> = {}): RequestItem {
 	};
 }
 
-function complianceException(overrides: Partial<RequestItem> = {}): RequestItem {
+function complianceException(
+	overrides: Partial<ComplianceExceptionOwnRequest> = {},
+): ComplianceExceptionOwnRequest {
 	return {
-		id: "compliance_exception:exception-1",
 		sourceType: "compliance_exception",
-		sourceId: "exception-1",
-		organizationId: "org-1",
-		employeeId: "employee-1",
+		id: "exception-1",
 		status: "pending",
-		submittedAt: new Date("2026-04-26T18:00:00.000Z"),
+		submittedAt: "2026-04-26T18:00:00Z",
 		resolvedAt: null,
-		title: "overtime_daily",
-		subtitle: "",
 		decisionReason: null,
-		availableActions: ["view"],
-		sourceHref: "/time-tracking",
-		details: {
-			kind: "compliance_exception",
+		actions: ["view"],
+		href: "/time-tracking",
+		facts: {
 			exceptionType: "overtime_daily",
 			plannedDurationMinutes: 90,
-			validFrom: new Date("2026-04-27T06:00:00.000Z"),
-			validUntil: new Date("2026-04-28T06:00:00.000Z"),
+			validFrom: "2026-04-27T06:00:00Z",
+			validUntil: "2026-04-28T06:00:00Z",
 		},
 		...overrides,
 	};
@@ -1081,31 +1078,25 @@ describe("MyRequestsClient", () => {
 						items: [
 							complianceException(),
 							complianceException({
-								id: "compliance_exception:exception-rejected",
-								sourceId: "exception-rejected",
-								title: "rest_period",
+								id: "exception-rejected",
 								status: "rejected",
-								resolvedAt: new Date("2026-04-26T20:00:00.000Z"),
+								resolvedAt: "2026-04-26T20:00:00Z",
 								decisionReason: "Team is fully staffed",
-								details: {
-									kind: "compliance_exception",
+								facts: {
 									exceptionType: "rest_period",
 									plannedDurationMinutes: null,
-									validFrom: new Date("2026-04-27T06:00:00.000Z"),
-									validUntil: new Date("2026-04-28T06:00:00.000Z"),
+									validFrom: "2026-04-27T06:00:00Z",
+									validUntil: "2026-04-28T06:00:00Z",
 								},
 							}),
 							complianceException({
-								id: "compliance_exception:exception-expired",
-								sourceId: "exception-expired",
-								title: "overtime_weekly",
+								id: "exception-expired",
 								status: "expired",
-								details: {
-									kind: "compliance_exception",
+								facts: {
 									exceptionType: "overtime_weekly",
 									plannedDurationMinutes: 120,
-									validFrom: new Date("2026-04-20T06:00:00.000Z"),
-									validUntil: new Date("2026-04-21T06:00:00.000Z"),
+									validFrom: "2026-04-20T06:00:00Z",
+									validUntil: "2026-04-21T06:00:00Z",
 								},
 							}),
 						],
@@ -1192,6 +1183,13 @@ describe("MyRequestsClient", () => {
 					name: "Fix",
 				}),
 			).toBeTruthy();
+
+			// Search finds an exception by the words it is shown with.
+			fireEvent.change(status, { target: { value: "all" } });
+			fireEvent.change(screen.getByLabelText("Search"), { target: { value: "daily overtime" } });
+			const found = screen.getByRole("region", { name: "All requests" });
+			expect(within(found).getByText("Daily overtime exception")).toBeTruthy();
+			expect(within(found).queryByText("Customer workshop")).toBeNull();
 		});
 
 		it("names expense reports as reportName and reportKindLabel do, under the Expense report type", () => {

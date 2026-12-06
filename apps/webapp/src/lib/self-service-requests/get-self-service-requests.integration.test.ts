@@ -1,8 +1,8 @@
 /**
- * #1979: My Requests lists an employee's expense reports and ArbZG compliance exceptions, read
- * from a disposable PostgreSQL database: drafts stay out, reviewer notes come from the current
- * cycle's return or reopen, a rejection shows only the final decision's reason, a pending
- * exception past its window reads as expired, and nothing crosses employees or organizations.
+ * #1979: My Requests lists an employee's expense reports, read from a disposable PostgreSQL
+ * database: drafts stay out, reviewer notes come from the current cycle's return or reopen, a
+ * rejection shows only the final decision's reason, and nothing crosses employees or
+ * organizations. Compliance exceptions are listed by their own source (#2241).
  */
 
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
@@ -29,13 +29,6 @@ const ids = {
 	foreign: "e1979100-0000-4000-8000-000000000008",
 	approved: "e1979100-0000-4000-8000-000000000009",
 	adjustment: "e1979100-0000-4000-8000-00000000000a",
-	exceptionOpen: "e1979200-0000-4000-8000-000000000001",
-	exceptionLapsed: "e1979200-0000-4000-8000-000000000002",
-	exceptionRejected: "e1979200-0000-4000-8000-000000000003",
-	exceptionUsed: "e1979200-0000-4000-8000-000000000004",
-	exceptionColleague: "e1979200-0000-4000-8000-000000000005",
-	exceptionForeign: "e1979200-0000-4000-8000-000000000006",
-	exceptionExpired: "e1979200-0000-4000-8000-000000000007",
 	trip: "e1979100-0000-4000-8000-00000000000b",
 	tripOneDay: "e1979100-0000-4000-8000-00000000000c",
 	unlistedOriginal: "e1979100-0000-4000-8000-00000000000d",
@@ -120,34 +113,6 @@ async function closure(
 		   submitted_revision_id, approval_request_id, decision_evidence_id, actor_employee_id, actor_user_id)
 		 values ($1, $2, $3, $4, $5, gen_random_uuid(), $6, gen_random_uuid(), $7, 't1979-reviewer')`,
 		[ORG, reportId, input.cycle, input.kind, input.note, input.approvalRequestId, ids.reviewer],
-	);
-}
-
-async function exception(
-	id: string,
-	input: {
-		status: "pending" | "approved" | "rejected" | "expired" | "used";
-		validUntil: string;
-		rejectionReason?: string;
-		employeeId?: string;
-		organizationId?: string;
-	},
-) {
-	await admin.query(
-		`insert into compliance_exception (id, organization_id, employee_id, exception_type, status, reason,
-		   valid_from, valid_until, approved_at, rejected_at, rejection_reason, created_by, updated_at)
-		 values ($1, $2, $3, 'overtime_daily', $4, 'Release night', $5::timestamptz - interval '24 hours', $5,
-		   $6, $7, $8, 't1979-requester', now())`,
-		[
-			id,
-			input.organizationId ?? ORG,
-			input.employeeId ?? ids.requester,
-			input.status,
-			input.validUntil,
-			input.status === "approved" || input.status === "used" ? "2026-11-19T08:00:00Z" : null,
-			input.status === "rejected" ? "2026-11-19T08:00:00Z" : null,
-			input.rejectionReason ?? null,
-		],
 	);
 }
 
@@ -243,26 +208,6 @@ async function seed() {
 		 values ($1, $2, $3, 'standalone', 'submitted', 'EUR', 1, now(), 't1979-foreigner')`,
 		[ids.foreign, OTHER_ORG, ids.foreigner],
 	);
-
-	await exception(ids.exceptionOpen, { status: "pending", validUntil: "2026-11-21T06:00:00Z" });
-	await exception(ids.exceptionLapsed, { status: "pending", validUntil: "2026-11-20T06:00:00Z" });
-	await exception(ids.exceptionRejected, {
-		status: "rejected",
-		validUntil: "2026-11-21T06:00:00Z",
-		rejectionReason: "Team is fully staffed",
-	});
-	await exception(ids.exceptionUsed, { status: "used", validUntil: "2026-11-20T06:00:00Z" });
-	await exception(ids.exceptionColleague, {
-		status: "pending",
-		validUntil: "2026-11-21T06:00:00Z",
-		employeeId: ids.colleague,
-	});
-	await exception(ids.exceptionForeign, {
-		status: "pending",
-		validUntil: "2026-11-21T06:00:00Z",
-		employeeId: ids.foreigner,
-		organizationId: OTHER_ORG,
-	});
 }
 
 /** The viewer's own zone, unlike the organization's (Europe/Berlin): windows are read in it. */
@@ -273,14 +218,14 @@ async function requestsOf(employeeId: string, organizationId = ORG) {
 		employeeId,
 		organizationId,
 		now: NOW,
-		sources: ["travel_expense_report", "compliance_exception"],
+		sources: ["travel_expense_report"],
 		timeZone: VIEWER_TIME_ZONE,
 	});
 	expect(result.sourceErrors).toEqual([]);
 	return result.items;
 }
 
-describe("My Requests expense reports and compliance exceptions (#1979)", () => {
+describe("My Requests expense reports (#1979)", () => {
 	beforeEach(seed);
 	afterAll(cleanup);
 
@@ -364,26 +309,6 @@ describe("My Requests expense reports and compliance exceptions (#1979)", () => 
 			details: { kind: "expense_report", reportKind: "trip", itemType: null },
 		});
 		expect(byId.get(ids.tripOneDay)).toMatchObject({ title: "Trade fair", subtitle: "2026-11-06" });
-	});
-
-	it("shows a pending exception past its window as expired and keeps decided ones", async () => {
-		const items = await requestsOf(ids.requester);
-		const statuses = Object.fromEntries(
-			items
-				.filter((item) => item.sourceType === "compliance_exception")
-				.map((item) => [item.sourceId, item.status]),
-		);
-
-		expect(statuses).toEqual({
-			[ids.exceptionOpen]: "pending",
-			[ids.exceptionLapsed]: "expired",
-			[ids.exceptionRejected]: "rejected",
-			[ids.exceptionUsed]: "approved",
-		});
-		expect(items.find((item) => item.sourceId === ids.exceptionRejected)).toMatchObject({
-			decisionReason: "Team is fully staffed",
-			details: { kind: "compliance_exception", exceptionType: "overtime_daily" },
-		});
 	});
 
 	it("lists a plain approved report and marks an adjustment with the report it adjusts", async () => {
@@ -470,42 +395,28 @@ describe("My Requests expense reports and compliance exceptions (#1979)", () => 
 			employeeId: ids.requester,
 			organizationId: ORG,
 			now: NOW,
-			sources: ["travel_expense_report", "compliance_exception"],
+			sources: ["travel_expense_report"],
 			timeZone: VIEWER_TIME_ZONE,
 		});
 
-		// In review: the submitted report and the open exception. Fixes: the returned and the
-		// reopened report. Decided: both rejected reports, the rejected and the used exception;
-		// the expired exception is none of these.
+		// In review: the submitted report. Fixes: the returned and the reopened report. Decided:
+		// both rejected reports.
 		expect(result.counts).toEqual({
-			pending: 2,
+			pending: 1,
 			requiredFixes: 2,
-			recentDecisions: 4,
-			total: 9,
+			recentDecisions: 2,
+			total: 5,
 		});
-	});
-
-	it("shows a persisted expired exception as expired, undecided", async () => {
-		await exception(ids.exceptionExpired, {
-			status: "expired",
-			validUntil: "2026-11-19T06:00:00Z",
-		});
-
-		const item = (await requestsOf(ids.requester)).find(
-			(candidate) => candidate.sourceId === ids.exceptionExpired,
-		);
-
-		expect(item).toMatchObject({ status: "expired", resolvedAt: null, decisionReason: null });
 	});
 
 	it("never shows another employee's or organization's requests", async () => {
-		expect((await requestsOf(ids.colleague)).map((item) => item.sourceId).sort()).toEqual(
-			[ids.colleagues, ids.exceptionColleague].sort(),
-		);
+		expect((await requestsOf(ids.colleague)).map((item) => item.sourceId)).toEqual([
+			ids.colleagues,
+		]);
 		expect(await requestsOf(ids.requester, OTHER_ORG)).toEqual([]);
-		expect(
-			(await requestsOf(ids.foreigner, OTHER_ORG)).map((item) => item.sourceId).sort(),
-		).toEqual([ids.foreign, ids.exceptionForeign].sort());
+		expect((await requestsOf(ids.foreigner, OTHER_ORG)).map((item) => item.sourceId)).toEqual([
+			ids.foreign,
+		]);
 		expect(await requestsOf(ids.foreigner)).toEqual([]);
 	});
 });

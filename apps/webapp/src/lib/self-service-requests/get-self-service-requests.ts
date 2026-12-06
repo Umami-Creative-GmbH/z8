@@ -4,7 +4,6 @@ import { db } from "@/db";
 import {
 	absenceEntry,
 	approvalRequest,
-	complianceException,
 	travelExpenseClaim,
 	travelExpenseDecisionLog,
 	travelExpenseReport,
@@ -25,14 +24,12 @@ import {
 import {
 	compareInstants,
 	dateFromInstant,
-	type Instant,
 	instantFromDate,
 	parseInstant,
 } from "@/lib/datetime/temporal-core";
 
 import { needsFix } from "./needs-fix";
 import type {
-	ComplianceExceptionKind,
 	SelfServiceRequestAction,
 	SelfServiceRequestCounts,
 	SelfServiceRequestFilters,
@@ -46,11 +43,12 @@ import type {
 /**
  * Transitional (spec #2233): the kinds still listed here rather than by their owning context.
  * Personal details change requests are listed by the personal details module (#2235), time
- * corrections by Approvals (#2237); each later slice moves one more kind out.
+ * corrections by Approvals (#2237), compliance exceptions by the compliance module (#2241); each
+ * later slice moves one more kind out.
  */
 export type LegacyRequestKind = Exclude<
 	SelfServiceRequestSourceType,
-	"personal_details_change" | "time_correction"
+	"personal_details_change" | "time_correction" | "compliance_exception"
 >;
 
 /**
@@ -82,7 +80,6 @@ export const LEGACY_REQUEST_LOADERS: Record<
 	absence: (input) => loadAbsences(input),
 	travel_expense: (input) => loadTravelExpenses(input),
 	travel_expense_report: (input) => loadExpenseReports(input),
-	compliance_exception: (input) => loadComplianceExceptions(input),
 };
 
 const CENTRAL_REQUEST_LOADERS: Record<
@@ -153,27 +150,11 @@ interface StandaloneExpenseRow {
 	mileageRoute: string | null;
 }
 
-interface ComplianceExceptionRow {
-	id: string;
-	organizationId: string;
-	employeeId: string;
-	exceptionType: ComplianceExceptionKind;
-	status: "pending" | "approved" | "rejected" | "expired" | "used";
-	plannedDurationMinutes: number | null;
-	validFrom: Date;
-	validUntil: Date;
-	approvedAt: Date | null;
-	rejectedAt: Date | null;
-	rejectionReason: string | null;
-	createdAt: Date;
-}
-
 const SOURCE_ERROR_MESSAGES: Record<CentralRequestKind, string> = {
 	time_correction: "Time correction requests could not be loaded.",
 	absence: "Absence requests could not be loaded.",
 	travel_expense: "Earlier claims could not be loaded.",
 	travel_expense_report: "Expense reports could not be loaded.",
-	compliance_exception: "Compliance exceptions could not be loaded.",
 };
 
 const SOURCE_QUERY_LIMIT = 100;
@@ -558,72 +539,6 @@ async function loadReportRejectionReasons(organizationId: string, rows: ExpenseR
 		if (request.rejectionReason) reasons.set(request.entityId, request.rejectionReason);
 	}
 	return reasons;
-}
-
-/**
- * The employee's ArbZG compliance exceptions, view-only: they are requested and used from time
- * tracking. A used exception shows as the approval it was; an expired one passed its 24-hour
- * window undecided. The window is shown in the viewer's time zone.
- */
-async function loadComplianceExceptions(
-	input: LegacyRequestLoaderInput,
-): Promise<SelfServiceRequestItem[]> {
-	const rows = (
-		(await db.query.complianceException.findMany({
-			where: and(
-				eq(complianceException.organizationId, input.organizationId),
-				eq(complianceException.employeeId, input.employeeId),
-			),
-			orderBy: [desc(complianceException.createdAt)],
-			limit: SOURCE_QUERY_LIMIT,
-		})) as ComplianceExceptionRow[]
-	).filter(
-		(row) => row.organizationId === input.organizationId && row.employeeId === input.employeeId,
-	);
-	if (rows.length === 0) return [];
-	const now = instantFromDate(input.now ?? new Date());
-
-	return rows.map((row) => {
-		const status = complianceExceptionStatus(row, now);
-		return {
-			id: `compliance_exception:${row.id}`,
-			sourceType: "compliance_exception",
-			sourceId: row.id,
-			organizationId: row.organizationId,
-			employeeId: row.employeeId,
-			status,
-			submittedAt: row.createdAt,
-			resolvedAt:
-				status === "approved" ? row.approvedAt : status === "rejected" ? row.rejectedAt : null,
-			title: row.exceptionType,
-			subtitle: "",
-			decisionReason: status === "rejected" ? row.rejectionReason : null,
-			availableActions: ["view"],
-			sourceHref: "/time-tracking",
-			details: {
-				kind: "compliance_exception",
-				exceptionType: row.exceptionType,
-				plannedDurationMinutes: row.plannedDurationMinutes,
-				validFrom: row.validFrom,
-				validUntil: row.validUntil,
-			},
-		};
-	});
-}
-
-/**
- * A used exception was approved first. A pending one whose window has passed can no longer be
- * decided: it reads as expired even before anything persists that status.
- */
-function complianceExceptionStatus(
-	row: ComplianceExceptionRow,
-	now: Instant,
-): SelfServiceRequestStatus {
-	if (row.status === "used") return "approved";
-	if (row.status === "pending" && compareInstants(instantFromDate(row.validUntil), now) <= 0) {
-		return "expired";
-	}
-	return row.status;
 }
 
 function mapExpenseReportStatus(status: ExpenseReportRow["status"]): SelfServiceRequestStatus {
