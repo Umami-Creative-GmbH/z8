@@ -406,6 +406,95 @@ it("keeps who recorded an accessory hand-back a transfer correction removes (#21
 	});
 });
 
+it("settles a hand-back corrected down, then up, as a fresh replay of the line's receipts and decisions (#2193)", async () => {
+	const { source, controller } = await issuedConsole();
+	// One controller is handed back and passed on; the other is lost, then found.
+	const moved = await ok(
+		transfer(
+			source,
+			{ accessories: [{ accessoryId: controller, quantity: 1 }] },
+			{ accessories: [{ name: "Controller", quantity: 1 }] },
+		),
+	);
+	let first = await assignment(source.id);
+	await change({
+		kind: "close_return",
+		assignmentId: first.id,
+		expectedRevision: first.revision,
+		outcome: "lost",
+		reason: "Left on the train",
+		accessories: [{ accessoryId: controller, quantity: 1 }],
+	});
+	first = await assignment(source.id);
+	const [decision] = first.accessoryExceptions;
+	await change({
+		kind: "receive_exception",
+		assignmentId: first.id,
+		expectedRevision: first.revision,
+		actualDate: "2026-11-20",
+		condition: "good",
+		accessories: [{ exceptionId: decision.id, quantity: 1 }],
+	});
+	first = await assignment(source.id);
+	let second = await assignment(moved.id);
+	const [passedOn] = second.accessories;
+	const correct = (quantity: number, reason: string) =>
+		change({
+			kind: "correct_transfer",
+			assignmentId: first.id,
+			expectedRevision: first.revision,
+			destinationAssignmentId: second.id,
+			expectedDestinationRevision: second.revision,
+			quantity: 1,
+			receipt: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: controller, quantity }],
+			},
+			issue: {
+				actualDate: "2026-11-10",
+				condition: "good",
+				accessories: [{ accessoryId: passedOn.id, quantity }],
+			},
+			reason,
+		});
+	const controllerLine = (view: Awaited<ReturnType<typeof assignment>>) => {
+		const { receivedQuantity, lostQuantity, waivedQuantity, outstandingQuantity } =
+			view.accessories[0];
+		return { receivedQuantity, lostQuantity, waivedQuantity, outstandingQuantity };
+	};
+	// Replayed: the recovery (1) and the hand-back (1) received, one lost, one recovered.
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 2,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 0,
+	});
+
+	await correct(0, "Nothing was handed back with the console");
+	first = await assignment(source.id);
+	second = await assignment(moved.id);
+	// Replayed: only the recovery received; the lost controller recovered, the other owed.
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 1,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 1,
+	});
+	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+
+	await correct(1, "One controller was in the bag after all");
+	first = await assignment(source.id);
+	expect(controllerLine(first)).toEqual({
+		receivedQuantity: 2,
+		lostQuantity: 1,
+		waivedQuantity: 0,
+		outstandingQuantity: 0,
+	});
+	expect(first.accessoryReceipts.map((r) => r.quantity).sort()).toEqual([1, 1]);
+	expect(first.accessoryExceptions).toMatchObject([{ id: decision.id, receivedQuantity: 1 }]);
+});
+
 it("moves accessories handed back with the receipt to its corrected date and condition", async () => {
 	const { source, controller, charger } = await issuedConsole();
 	const moved = await ok(

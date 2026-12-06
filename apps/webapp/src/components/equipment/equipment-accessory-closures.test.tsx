@@ -220,10 +220,15 @@ describe("Accessory history", () => {
 		);
 		expect(entries.map((entry) => [entry.kind, entry.date])).toEqual([
 			["accessory_receipt", "2026-11-05"],
-			["accessory_exception", "2026-11-04"],
+			["exception", "2026-11-04"],
 			["receipt", "2026-11-03"],
 			["issue", heldAssignment.issue.actualDate],
 		]);
+		// An accessory's decision is an exception entry that names its accessory (#2194).
+		expect(entries[1]).toMatchObject({
+			accessory: { id: charger, name: "Charger" },
+			exception: { reason: "Lost on a business trip" },
+		});
 		// Accessories received with the item belong to its receipt.
 		expect(entries[2]).toMatchObject({ accessories: [{ name: "Controller", quantity: 1 }] });
 		expect(entries[0]).toMatchObject({
