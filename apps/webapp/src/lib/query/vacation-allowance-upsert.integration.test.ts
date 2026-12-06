@@ -47,7 +47,8 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 			client: held,
 			/**
 			 * Resolves once `count` sessions of this database wait on a lock (a later waiter queues
-			 * behind the first, not behind the holder), or every writer has settled.
+			 * behind the first, not behind the holder). Throws when a writer finishes first or the
+			 * waiters never appear: the writers did not serialise on the held lock.
 			 */
 			async waitForWaiters(count: number, writers: Promise<unknown>[]) {
 				let settled = false;
@@ -62,6 +63,7 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 					if (waiting.rows[0].count >= count) return;
 					await new Promise((resolve) => setTimeout(resolve, 25));
 				}
+				throw new Error(`expected ${count} writer(s) to wait on the held employee lock`);
 			},
 			async release() {
 				await held.query("commit");
@@ -104,13 +106,9 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 			 values ($1, 2027, 25, now(), now())`,
 			[fixture.employeeId],
 		);
-		// An editor holds the employee lock and raises the annual amount while carryover runs.
+		// An editor holds the employee lock; carryover starts, then the editor raises the annual
+		// amount and commits. Only the employee lock holds carryover back until then.
 		const lock = await holdEmployeeLock(fixture.employeeId);
-		await lock.client.query(
-			"update employee_vacation_allowance set custom_annual_days = 30, updated_at = now() where employee_id = $1",
-			[fixture.employeeId],
-		);
-
 		const carryover = upsertEmployeeVacationAllowance({
 			organizationId: fixture.organizationId,
 			employeeId: fixture.employeeId,
@@ -118,6 +116,10 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 			customCarryoverDays: 5,
 		});
 		await lock.waitForWaiters(1, [carryover]);
+		await lock.client.query(
+			"update employee_vacation_allowance set custom_annual_days = 30, updated_at = now() where employee_id = $1",
+			[fixture.employeeId],
+		);
 		await lock.release();
 		await carryover;
 
@@ -140,5 +142,34 @@ describe("upsertEmployeeVacationAllowance (PostgreSQL)", () => {
 		).rejects.toThrow("Employee not found");
 
 		expect(await allowanceRows(fixture.employeeId)).toEqual([]);
+	});
+
+	it("writes nothing when given no amount", async () => {
+		fixture = await createLifecycleDatabaseFixture();
+		const nothing = {
+			organizationId: fixture.organizationId,
+			employeeId: fixture.employeeId,
+			year: 2027,
+			customAnnualDays: null,
+		};
+
+		expect(await upsertEmployeeVacationAllowance(nothing)).toBeNull();
+		expect(await allowanceRows(fixture.employeeId)).toEqual([]);
+
+		await fixture.pool.query(
+			`insert into employee_vacation_allowance
+			 (employee_id, year, custom_annual_days, created_at, updated_at)
+			 values ($1, 2027, 25, '2027-02-01T00:00:00Z', '2027-02-01T00:00:00Z')`,
+			[fixture.employeeId],
+		);
+		expect(await upsertEmployeeVacationAllowance(nothing)).toMatchObject({
+			customAnnualDays: "25",
+			updatedAt: new Date("2027-02-01T00:00:00Z"),
+		});
+		const { rows } = await fixture.pool.query<{ updatedAt: Date }>(
+			`select updated_at as "updatedAt" from employee_vacation_allowance where employee_id = $1`,
+			[fixture.employeeId],
+		);
+		expect(rows).toEqual([{ updatedAt: new Date("2027-02-01T00:00:00Z") }]);
 	});
 });

@@ -317,7 +317,8 @@ export async function getAllEmployeeVacationAllowances(
  *
  * Serialises with every other allowance writer on the organization-scoped `employee` row lock,
  * then re-reads the canonical row (`updated_at desc, id desc`) under it. Only the given fields
- * change, so a concurrent editor's amount is never copied back from an earlier read.
+ * change, so a concurrent editor's amount is never copied back from an earlier read. Given no
+ * amount, it writes nothing and returns the canonical row as stored, or null without one.
  */
 export async function upsertEmployeeVacationAllowance(input: {
 	organizationId: string;
@@ -325,7 +326,7 @@ export async function upsertEmployeeVacationAllowance(input: {
 	year: number;
 	customAnnualDays?: number | null;
 	customCarryoverDays?: number | null;
-}): Promise<EmployeeVacationAllowanceRecord> {
+}): Promise<EmployeeVacationAllowanceRecord | null> {
 	return db.transaction(async (tx) => {
 		const [locked] = await tx
 			.select({ id: employee.id })
@@ -337,7 +338,7 @@ export async function upsertEmployeeVacationAllowance(input: {
 		if (!locked) throw new Error("Employee not found");
 
 		const [existing] = await tx
-			.select({ id: employeeVacationAllowance.id })
+			.select()
 			.from(employeeVacationAllowance)
 			.where(
 				and(
@@ -356,6 +357,8 @@ export async function upsertEmployeeVacationAllowance(input: {
 				customCarryoverDays: input.customCarryoverDays.toString(),
 			}),
 		};
+		// An empty update would still bump `updated_at` and so reorder the canonical row.
+		if (Object.keys(given).length === 0) return existing ?? null;
 
 		if (existing) {
 			const [updated] = await tx
