@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { parseInstant } from "@/lib/datetime/temporal-core";
 import type { OwnRequestSources } from "./aggregate-own-requests";
 import type {
+	ExpenseReportOwnRequest,
 	LegacyOwnRequest,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
@@ -35,10 +36,33 @@ function personalDetails(
 	};
 }
 
-function legacy<Kind extends Exclude<SelfServiceRequestSourceType, "personal_details_change">>(
-	sourceType: Kind,
-	overrides: Partial<LegacyOwnRequest<Kind>> = {},
-): LegacyOwnRequest<Kind> {
+function expenseReport(overrides: Partial<ExpenseReportOwnRequest> = {}): ExpenseReportOwnRequest {
+	return {
+		sourceType: "travel_expense_report",
+		id: "report-1",
+		status: "pending",
+		submittedAt: "2026-12-01T09:00:00Z",
+		resolvedAt: null,
+		decisionReason: null,
+		actions: ["view"],
+		href: "/travel-expenses/reports/report-1",
+		facts: {
+			title: "Customer workshop",
+			reportKind: "trip",
+			itemType: null,
+			startDate: "2026-11-02",
+			endDate: "2026-11-04",
+		},
+		...overrides,
+	};
+}
+
+function legacy<
+	Kind extends Exclude<
+		SelfServiceRequestSourceType,
+		"personal_details_change" | "travel_expense_report"
+	>,
+>(sourceType: Kind, overrides: Partial<LegacyOwnRequest<Kind>> = {}): LegacyOwnRequest<Kind> {
 	return {
 		sourceType,
 		id: `${sourceType}-1`,
@@ -150,20 +174,20 @@ describe("aggregateOwnRequests", () => {
 					}),
 				],
 				travel_expense_report: async () => [
-					legacy("travel_expense_report", {
+					expenseReport({
 						id: "returned",
 						status: "returned",
 						actions: ["fix", "view"],
 						resolvedAt: "2026-12-04T12:00:00Z",
 					}),
 					// Exactly 30 days before now: still recent.
-					legacy("travel_expense_report", {
+					expenseReport({
 						id: "boundary",
 						status: "approved",
 						resolvedAt: "2026-11-06T12:00:00Z",
 					}),
 					// A millisecond earlier: no longer recent.
-					legacy("travel_expense_report", {
+					expenseReport({
 						id: "older",
 						status: "approved",
 						resolvedAt: "2026-11-06T11:59:59.999Z",
@@ -229,7 +253,7 @@ describe("aggregateOwnRequests", () => {
 					personalDetails({ id: "pending-newer", submittedAt: "2026-12-02T09:00:00Z" }),
 				],
 				travel_expense_report: async () => [
-					legacy("travel_expense_report", {
+					expenseReport({
 						id: "fix-newer",
 						status: "returned",
 						actions: ["fix", "view"],

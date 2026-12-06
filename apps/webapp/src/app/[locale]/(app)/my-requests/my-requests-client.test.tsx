@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type {
+	ExpenseReportOwnRequest,
 	MyRequestsFeed,
 	MyRequestsItem,
 	PersonalDetailsChangeOwnRequest,
@@ -140,23 +141,31 @@ function feedItem(item: RequestItem | MyRequestsItem): MyRequestsItem {
 	} as MyRequestsItem;
 }
 
-function expenseReport(overrides: Partial<RequestItem> = {}): RequestItem {
+function expenseReport(
+	overrides: Partial<Omit<ExpenseReportOwnRequest, "facts">> & {
+		facts?: Partial<ExpenseReportOwnRequest["facts"]>;
+	} = {},
+): ExpenseReportOwnRequest {
+	const { facts, ...envelope } = overrides;
+	const id = envelope.id ?? "report-1";
 	return {
-		id: "travel_expense_report:report-1",
 		sourceType: "travel_expense_report",
-		sourceId: "report-1",
-		organizationId: "org-1",
-		employeeId: "employee-1",
+		id,
 		status: "pending",
-		submittedAt: new Date("2026-04-23T08:00:00.000Z"),
+		submittedAt: "2026-04-23T08:00:00Z",
 		resolvedAt: null,
-		title: "Customer workshop",
-		subtitle: "2026-04-20 to 2026-04-22",
 		decisionReason: null,
-		availableActions: ["view"],
-		sourceHref: "/travel-expenses/reports/report-1",
-		details: { kind: "expense_report", reportKind: "trip", itemType: null },
-		...overrides,
+		actions: ["view"],
+		href: `/travel-expenses/reports/${id}`,
+		...envelope,
+		facts: {
+			title: "Customer workshop",
+			reportKind: "trip",
+			itemType: null,
+			startDate: "2026-04-20",
+			endDate: "2026-04-22",
+			...facts,
+		},
 	};
 }
 
@@ -975,25 +984,21 @@ describe("MyRequestsClient", () => {
 						counts: { pending: 1, requiredFixes: 1, recentDecisions: 1, total: 3 },
 						items: [
 							expenseReport({
-								id: "travel_expense_report:report-returned",
-								sourceId: "report-returned",
+								id: "report-returned",
 								status: "returned",
-								resolvedAt: new Date("2026-04-25T08:00:00.000Z"),
+								resolvedAt: "2026-04-25T08:00:00Z",
 								decisionReason: "Add the hotel receipt",
-								availableActions: ["fix", "view"],
-								sourceHref: "/travel-expenses/reports/report-returned",
-								title: "Returned trip",
+								actions: ["fix", "view"],
+								facts: { title: "Returned trip" },
 							}),
 							expenseReport({
-								id: "travel_expense_report:report-rejected",
-								sourceId: "report-rejected",
+								id: "report-rejected",
 								status: "rejected",
-								resolvedAt: new Date("2026-04-27T08:00:00.000Z"),
+								resolvedAt: "2026-04-27T08:00:00Z",
 								decisionReason: "Not a business trip",
-								sourceHref: "/travel-expenses/reports/report-rejected",
-								title: "Rejected trip",
+								facts: { title: "Rejected trip" },
 							}),
-							expenseReport({ title: "Submitted trip" }),
+							expenseReport({ facts: { title: "Submitted trip" } }),
 						],
 					})}
 				/>,
@@ -1056,12 +1061,11 @@ describe("MyRequestsClient", () => {
 						counts: { pending: 0, requiredFixes: 1, recentDecisions: 0, total: 1 },
 						items: [
 							expenseReport({
-								id: "travel_expense_report:report-returned",
-								sourceId: "report-returned",
+								id: "report-returned",
 								status: "returned",
-								resolvedAt: new Date("2026-04-25T08:00:00.000Z"),
-								availableActions: ["fix", "view"],
-								title: "Returned trip",
+								resolvedAt: "2026-04-25T08:00:00Z",
+								actions: ["fix", "view"],
+								facts: { title: "Returned trip" },
 							}),
 						],
 					})}
@@ -1159,8 +1163,8 @@ describe("MyRequestsClient", () => {
 						items: [
 							expenseReport({
 								status: "returned",
-								availableActions: ["fix", "view"],
-								resolvedAt: new Date("2026-04-25T08:00:00.000Z"),
+								actions: ["fix", "view"],
+								resolvedAt: "2026-04-25T08:00:00Z",
 							}),
 							complianceException({ status: "expired" }),
 						],
@@ -1210,18 +1214,24 @@ describe("MyRequestsClient", () => {
 						items: [
 							expenseReport(),
 							expenseReport({
-								id: "travel_expense_report:report-receipt",
-								sourceId: "report-receipt",
-								title: "Hotel Hamburg",
-								subtitle: "",
-								details: { kind: "expense_report", reportKind: "standalone", itemType: "receipt" },
+								id: "report-receipt",
+								facts: {
+									title: "Hotel Hamburg",
+									reportKind: "standalone",
+									itemType: "receipt",
+									startDate: null,
+									endDate: null,
+								},
 							}),
 							expenseReport({
-								id: "travel_expense_report:report-mileage",
-								sourceId: "report-mileage",
-								title: "",
-								subtitle: "",
-								details: { kind: "expense_report", reportKind: "standalone", itemType: "mileage" },
+								id: "report-mileage",
+								facts: {
+									title: null,
+									reportKind: "standalone",
+									itemType: "mileage",
+									startDate: null,
+									endDate: null,
+								},
 							}),
 						],
 					})}
@@ -1246,10 +1256,8 @@ describe("MyRequestsClient", () => {
 					initialResult={createResult({
 						items: [
 							expenseReport({
-								id: "travel_expense_report:report-single-date",
-								sourceId: "report-single-date",
-								title: "Trade fair",
-								subtitle: "2026-11-06",
+								id: "report-single-date",
+								facts: { title: "Trade fair", startDate: "2026-11-06", endDate: null },
 							}),
 						],
 					})}
@@ -1270,24 +1278,17 @@ describe("MyRequestsClient", () => {
 							expenseReport(),
 							// Adjustments copy their original's purpose and dates.
 							expenseReport({
-								id: "travel_expense_report:report-adjustment",
-								sourceId: "report-adjustment",
-								details: {
-									kind: "expense_report",
-									reportKind: "trip",
-									itemType: null,
-									adjustmentOf: { reportId: "report-1", title: "Customer workshop" },
-								},
+								id: "report-adjustment",
+								facts: { adjustmentOf: { reportId: "report-1", title: "Customer workshop" } },
 							}),
 							expenseReport({
-								id: "travel_expense_report:report-adjustment-untitled",
-								sourceId: "report-adjustment-untitled",
-								title: "Hotel Hamburg",
-								subtitle: "",
-								details: {
-									kind: "expense_report",
+								id: "report-adjustment-untitled",
+								facts: {
+									title: "Hotel Hamburg",
 									reportKind: "standalone",
 									itemType: "receipt",
+									startDate: null,
+									endDate: null,
 									adjustmentOf: { reportId: "report-gone", title: null },
 								},
 							}),

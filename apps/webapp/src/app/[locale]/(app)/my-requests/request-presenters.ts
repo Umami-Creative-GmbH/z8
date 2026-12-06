@@ -7,11 +7,14 @@ import {
 	IconShieldCheck,
 } from "@tabler/icons-react";
 import { Temporal } from "temporal-polyfill";
-import type { MyRequestsItem, OwnRequestVariants } from "@/lib/self-service-requests/own-request";
+import type {
+	ExpenseReportFacts,
+	MyRequestsItem,
+	OwnRequestVariants,
+} from "@/lib/self-service-requests/own-request";
 import type {
 	ComplianceExceptionKind,
 	ComplianceExceptionRequestDetails,
-	ExpenseReportRequestDetails,
 	SelfServiceRequestSourceType,
 } from "@/lib/self-service-requests/types";
 import { cancelMyAbsenceRequest, cancelMyTimeCorrectionRequest } from "./actions";
@@ -90,19 +93,15 @@ const REQUEST_PRESENTERS: RequestPresenters = {
 			key: "myRequests:myRequests.sourceError.expenseReport",
 			fallback: "Expense reports could not be loaded.",
 		},
-		title: (item, { t }) =>
-			item.legacy.details?.kind === "expense_report"
-				? expenseReportName(item.legacy.title, item.legacy.details, t)
-				: item.legacy.title,
-		subtitle: ({ legacy }, { locale, t }) => {
-			if (legacy.details?.kind !== "expense_report") return legacy.subtitle;
-			const adjustment = expenseReportAdjustmentLabel(legacy.details, t);
-			const kind = expenseReportKindLabel(legacy.details, t);
-			// A trip with only a start or end date arrives as one "YYYY-MM-DD".
-			const dates =
-				formatStoredDateRange(legacy.subtitle, locale) ?? formatStoredDate(legacy.subtitle, locale);
-			return [adjustment, kind, dates].filter(Boolean).join(" · ");
-		},
+		title: ({ facts }, { t }) => expenseReportName(facts, t),
+		subtitle: ({ facts }, { locale, t }) =>
+			[
+				expenseReportAdjustmentLabel(facts, t),
+				expenseReportKindLabel(facts, t),
+				formatStoredDates(facts.startDate, facts.endDate, locale),
+			]
+				.filter(Boolean)
+				.join(" · "),
 		cancel: null,
 	},
 	travel_expense: {
@@ -287,8 +286,8 @@ const earlierClaimTitleKeys: Partial<Record<string, CopyKey>> = {
  * trip purpose or the standalone expense's description or route, else an "Untitled …" fallback.
  * Its copy lives in this page's namespace, which is the one loaded here.
  */
-function expenseReportName(title: string, details: ExpenseReportRequestDetails, t: Translate) {
-	if (title.trim()) return title;
+function expenseReportName(details: ExpenseReportFacts, t: Translate) {
+	if (details.title?.trim()) return details.title;
 	if (details.reportKind === "trip") {
 		return t("myRequests:myRequests.requests.expenseReport.untitledTrip", "Untitled trip");
 	}
@@ -302,7 +301,7 @@ function expenseReportName(title: string, details: ExpenseReportRequestDetails, 
  * The report an adjustment adjusts, as the expense history names it. An adjustment copies its
  * original's name and dates, so without this the two would read the same.
  */
-function expenseReportAdjustmentLabel(details: ExpenseReportRequestDetails, t: Translate) {
+function expenseReportAdjustmentLabel(details: ExpenseReportFacts, t: Translate) {
 	if (!details.adjustmentOf) return null;
 	if (details.adjustmentOf.title) {
 		return t(
@@ -320,7 +319,7 @@ function expenseReportAdjustmentLabel(details: ExpenseReportRequestDetails, t: T
 }
 
 /** A report's kind, as `reportKindLabel` gives it: trip report, standalone receipt or mileage. */
-function expenseReportKindLabel(details: ExpenseReportRequestDetails, t: Translate) {
+function expenseReportKindLabel(details: ExpenseReportFacts, t: Translate) {
 	if (details.reportKind === "trip") {
 		return t("myRequests:myRequests.requests.expenseReport.kind.trip", "Trip report");
 	}
@@ -476,6 +475,15 @@ function formatStoredDate(value: string, locale: string) {
 	}
 	const date = plainDateToUtcDate(value);
 	return date ? getDateFormatter(locale).format(date) : null;
+}
+
+/** A first and last stored calendar date as one locale range, or the one of them given. */
+function formatStoredDates(start: string | null, end: string | null, locale: string) {
+	const first = start ? plainDateToUtcDate(start) : null;
+	const last = end ? plainDateToUtcDate(end) : null;
+	if (first && last) return getDateFormatter(locale).formatRange(first, last);
+	const only = first ?? last;
+	return only ? getDateFormatter(locale).format(only) : null;
 }
 
 function formatTravelExpenseSubtitle(value: string, locale: string) {

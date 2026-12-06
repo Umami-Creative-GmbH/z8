@@ -97,7 +97,7 @@ export interface OwnRequestVariants {
 	time_correction: LegacyOwnRequest<"time_correction">;
 	absence: LegacyOwnRequest<"absence">;
 	travel_expense: LegacyOwnRequest<"travel_expense">;
-	travel_expense_report: LegacyOwnRequest<"travel_expense_report">;
+	travel_expense_report: ExpenseReportOwnRequest;
 	compliance_exception: LegacyOwnRequest<"compliance_exception">;
 	personal_details_change: PersonalDetailsChangeOwnRequest;
 }
