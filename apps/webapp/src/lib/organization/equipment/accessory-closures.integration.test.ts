@@ -546,6 +546,54 @@ it("recovers accessories on their own only once the item is back, lost counting 
 	await ok(accessoryReceiptCorrection(view, later.id, { actualDate: "2026-11-25", notes: "Post" }));
 });
 
+it("bounds a standalone accessory receipt by the item's closure, not by its later recovery (#2192 review)", async () => {
+	const { id, controller } = await consoleIssued();
+	let view = await assignment(id);
+	// The console is lost on 18 November: from that day it is no longer outstanding.
+	clock.now = "2026-11-18T10:00:00Z";
+	await change({
+		kind: "close_return",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		outcome: "lost",
+		reason: "Console lost",
+		quantity: 1,
+	});
+	// It turns up on 22 November, and its recovery is entered first.
+	clock.now = "2026-11-23T10:00:00Z";
+	view = await assignment(id);
+	await change({
+		kind: "receive_exception",
+		assignmentId: id,
+		expectedRevision: view.revision,
+		actualDate: "2026-11-22",
+		condition: "good",
+		exceptionId: view.exceptions[0].id,
+		quantity: 1,
+	});
+	// A controller that came back on 19 November, after the closure, is entered afterwards.
+	view = await assignment(id);
+	await ok(
+		attempt({
+			kind: "receive_accessories",
+			assignmentId: id,
+			expectedRevision: view.revision,
+			actualDate: "2026-11-19",
+			condition: "good",
+			accessories: [{ accessoryId: controller, quantity: 1 }],
+		}),
+	);
+	view = await assignment(id);
+	const receipt = view.accessoryReceipts.find((r) => r.exceptionId === null);
+	if (!receipt) throw new Error("accessory receipt missing");
+	await ok(accessoryReceiptCorrection(view, receipt.id, { actualDate: "2026-11-20" }));
+	view = await assignment(id);
+	// Still never before the closure day.
+	expect(
+		await accessoryReceiptCorrection(view, receipt.id, { actualDate: "2026-11-17" }),
+	).toEqual(refused("conflicting_history"));
+});
+
 const issueCorrection = (view: Awaited<ReturnType<typeof assignment>>) => ({
 	kind: "correct_issue",
 	assignmentId: view.id,

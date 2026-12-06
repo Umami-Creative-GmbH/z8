@@ -29,8 +29,10 @@ import type { EquipmentTransaction } from "./setup";
 /**
  * Whether an assignment's item is back for its accessories (#2192): no longer an outstanding
  * return, because it was received or closed as lost or return waived. `since` is the
- * earliest day a standalone accessory receipt or recovery may carry: the latest of the
- * item's receipt dates and the organization days of its closure decisions.
+ * earliest day a standalone accessory receipt or recovery may carry: the day the item stopped
+ * being outstanding, the latest of its receipt dates and the organization days of its closure
+ * decisions. A recovery of a lost or waived item doesn't count: the closure already ended the
+ * outstanding return, so entering the recovery first doesn't move the bound.
  */
 export async function itemReturnForAccessories(
 	tx: EquipmentTransaction,
@@ -61,7 +63,9 @@ export async function itemReturnForAccessories(
 			),
 	]);
 	const days = [
+		// A recovery of the item doesn't end its outstanding return; its closure already did.
 		...handovers
+			.filter((h) => h.exceptionId === null)
 			.map(effectiveHandover)
 			.flatMap((h) => (h.quantity > 0 && h.actualDate ? [parsePlainDate(h.actualDate)] : [])),
 		...exceptions
