@@ -2,15 +2,21 @@ import { and, asc, eq, gte, isNull, lt, lte, or } from "drizzle-orm";
 
 import { db } from "@/db";
 import { absenceEntry, shift, workPeriod } from "@/db/schema";
+import { listAbsenceOwnRequests } from "@/lib/absences/own-request-source";
 import { instantToDB } from "@/lib/datetime/drizzle-adapter";
-import { dateFromInstant, instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
+import {
+	comparePlainDates,
+	dateFromInstant,
+	instantFromDate,
+	parseInstant,
+	parsePlainDate,
+	plainDateAt,
+	systemClock,
+} from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import { shiftCalendarDate, shiftDateBounds } from "@/lib/scheduling/shift-date";
-import {
-	findTimeCorrectionsListedInMyRequests,
-	getSelfServiceRequests,
-} from "@/lib/self-service-requests/get-self-service-requests";
-import type { SelfServiceRequestItem } from "@/lib/self-service-requests/types";
+import { findTimeCorrectionsListedInMyRequests } from "@/lib/self-service-requests/get-self-service-requests";
+import { type AbsenceOwnRequest, ownRequestKey } from "@/lib/self-service-requests/own-request";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 import { isValidTimeZone, parseTimeZone } from "@/lib/timezone/validation";
 import type { TimeFormat } from "@/lib/user-preferences/time-format";
@@ -88,7 +94,7 @@ export async function getWorkdayTimelineData({
 			startBound,
 			endBound,
 		});
-		const [workPeriods, workPeriodsWithListedCorrection, shifts, absences, pendingRequests] =
+		const [workPeriods, workPeriodsWithListedCorrection, shifts, absences, absenceRequests] =
 			await Promise.all([
 				loadingWorkPeriods,
 				loadingWorkPeriods.then((periods) =>
@@ -105,25 +111,14 @@ export async function getWorkdayTimelineData({
 					organizationTimezone,
 				}),
 				loadAbsences({ employeeId, organizationId, selectedLogicalDate }),
-				getSelfServiceRequests({
-					employeeId,
-					organizationId,
-					filters: { status: "pending" },
-					sources: TIMELINE_REQUEST_SOURCES,
-					// The viewer's zone, as /my-requests reads request dates; the organization's is for shifts.
-					timeZone: timezone,
-				}),
+				loadAbsenceRequests({ employeeId, organizationId, now }),
 			]);
 
-		if (pendingRequests.sourceErrors.length > 0) {
-			logger.warn(
-				{ sourceErrors: pendingRequests.sourceErrors },
-				"Workday timeline request sources partially failed",
-			);
-		}
-
-		const relevantPendingRequests = pendingRequests.items.filter((request) =>
-			isRequestRelevantToSelectedDate(request, selectedDate.dateKey, timezone),
+		// Request days read in the viewer's zone, as /my-requests reads them; the organization's is for shifts.
+		const relevantPendingRequests = absenceRequests.filter(
+			(request) =>
+				request.status === "pending" &&
+				isRequestRelevantToSelectedDate(request, selectedDate.dateKey, timezone),
 		);
 
 		return {
@@ -136,7 +131,7 @@ export async function getWorkdayTimelineData({
 				workPeriods,
 				shifts,
 				absences,
-				pendingRequests: relevantPendingRequests.flatMap(mapPendingRequest),
+				pendingRequests: relevantPendingRequests.map(mapPendingRequest),
 				workPeriodsWithListedCorrection,
 			}),
 		};
@@ -269,56 +264,62 @@ async function loadWorkPeriodsWithListedCorrection(input: {
 }
 
 /**
- * The pending requests the timeline shows as items: absences, tied to a working day. A pending
- * time correction is shown by its work period's warning, and earlier expense claims not at all.
+ * The employee's own absence requests, from the Absences source: the only requests the timeline
+ * shows as items, tied to working days. A pending time correction is shown by its work period's
+ * warning, and earlier expense claims not at all. A failure is isolated and logged: the day still
+ * renders, without pending absences.
  */
-const TIMELINE_REQUEST_SOURCES = ["absence"] as const;
-type TimelineRequestSource = (typeof TIMELINE_REQUEST_SOURCES)[number];
-
-function isTimelineRequestSource(
-	sourceType: SelfServiceRequestItem["sourceType"],
-): sourceType is TimelineRequestSource {
-	return (TIMELINE_REQUEST_SOURCES as readonly string[]).includes(sourceType);
-}
-
-function mapPendingRequest(request: SelfServiceRequestItem): WorkdayPendingRequestSource[] {
-	const { sourceType, status } = request;
-	// Returned, expired and withdrawn come only from sources the timeline does not show.
-	if (
-		!isTimelineRequestSource(sourceType) ||
-		status === "returned" ||
-		status === "expired" ||
-		status === "withdrawn"
-	) {
+async function loadAbsenceRequests(input: {
+	employeeId: string;
+	organizationId: string;
+	now: Date | undefined;
+}): Promise<AbsenceOwnRequest[]> {
+	try {
+		return await listAbsenceOwnRequests({
+			employeeId: input.employeeId,
+			organizationId: input.organizationId,
+			now: input.now ? instantFromDate(input.now) : systemClock.nowInstant(),
+		});
+	} catch (error) {
+		logger.warn(
+			{ error, organizationId: input.organizationId },
+			"Workday timeline pending absence requests could not be loaded",
+		);
 		return [];
 	}
-	return [
-		{
-			id: request.id,
-			sourceType,
-			status,
-			title: request.title,
-			subtitle: request.subtitle,
-			submittedAt: request.submittedAt,
-			sourceHref: request.sourceHref,
-		},
-	];
 }
 
+/** A pending absence request, as the timeline shows it. */
+function mapPendingRequest(request: AbsenceOwnRequest): WorkdayPendingRequestSource {
+	return {
+		id: ownRequestKey(request),
+		sourceType: request.sourceType,
+		status: "pending",
+		categoryName: request.facts.categoryName,
+		startDate: request.facts.startDate,
+		endDate: request.facts.endDate,
+		submittedAt: dateFromInstant(parseInstant(request.submittedAt)),
+		sourceHref: request.href,
+	};
+}
+
+/**
+ * Whether an absence request belongs on the selected day: the day, in the viewer's zone, it was
+ * submitted on, or any day of its inclusive range.
+ */
 export function isRequestRelevantToSelectedDate(
-	request: SelfServiceRequestItem,
+	request: Pick<AbsenceOwnRequest, "submittedAt" | "facts">,
 	selectedDateKey: string,
 	timezone: string,
 ): boolean {
 	const zone = isValidTimeZone(timezone) ? parseTimeZone(timezone) : "UTC";
-	const submittedDateKey = plainDateAt(instantFromDate(request.submittedAt), zone).toString();
-
-	if (submittedDateKey === selectedDateKey) return true;
-	if (request.subtitle.includes(selectedDateKey)) return true;
-
-	return getDateRanges(request.subtitle).some(
-		({ startDateKey, endDateKey }) =>
-			startDateKey <= selectedDateKey && selectedDateKey <= endDateKey,
+	const selected = parsePlainDate(selectedDateKey);
+	if (comparePlainDates(plainDateAt(parseInstant(request.submittedAt), zone), selected) === 0) {
+		return true;
+	}
+	return (
+		comparePlainDates(parsePlainDate(request.facts.startDate), selected) <= 0 &&
+		comparePlainDates(selected, parsePlainDate(request.facts.endDate)) <= 0
 	);
 }
 
@@ -332,18 +333,6 @@ export function isWorkPeriodRelevantToSelectedDate(
 	return (
 		period.startTime <= selectedEnd && (period.endTime === null || period.endTime >= selectedStart)
 	);
-}
-
-function getDateRanges(subtitle: string): Array<{ startDateKey: string; endDateKey: string }> {
-	const ranges: Array<{ startDateKey: string; endDateKey: string }> = [];
-	const rangePattern = /(\d{4}-\d{2}-\d{2})\s+to\s+(\d{4}-\d{2}-\d{2})/g;
-
-	for (const match of subtitle.matchAll(rangePattern)) {
-		const [, startDateKey, endDateKey] = match;
-		if (startDateKey && endDateKey) ranges.push({ startDateKey, endDateKey });
-	}
-
-	return ranges;
 }
 
 function normalizePendingChanges(pendingChanges: unknown): string | null {

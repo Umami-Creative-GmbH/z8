@@ -54,12 +54,15 @@ export interface WorkdayAbsenceSource {
 	categoryColor: string | null;
 }
 
+/** A pending absence request, from its facts in the Absences source (#2236). */
 export interface WorkdayPendingRequestSource {
 	id: string;
 	sourceType: PendingRequestSourceType;
 	status: PendingRequestStatus;
-	title: string;
-	subtitle: string;
+	categoryName: string;
+	/** The inclusive range of plain dates, `YYYY-MM-DD`. */
+	startDate: string;
+	endDate: string;
 	submittedAt: Date;
 	sourceHref: string;
 }
@@ -295,22 +298,15 @@ type ItemText = Pick<
 
 /** A pending absence request's copy: the fixed kind is translated, a category name is not. */
 function pendingRequestText(request: WorkdayPendingRequestSource): ItemText {
-	const range = /^(\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})$/.exec(request.subtitle);
-	const title =
-		request.title === "absence"
-			? {
-					title: "Absence request",
-					titleKey: "timeTracking.timeline.request.absence.title",
-				}
-			: { title: request.title };
-	return range
-		? {
-				...title,
-				subtitle: "{startDate} – {endDate}",
-				subtitleKey: "timeTracking.timeline.request.absence.dateRange",
-				subtitleParams: { startDate: range[1], endDate: range[2] },
-			}
-		: { ...title, subtitle: request.subtitle };
+	const categoryName = request.categoryName.trim();
+	return {
+		...(categoryName
+			? { title: categoryName }
+			: { title: "Absence request", titleKey: "timeTracking.timeline.request.absence.title" }),
+		subtitle: "{startDate} – {endDate}",
+		subtitleKey: "timeTracking.timeline.request.absence.dateRange",
+		subtitleParams: { startDate: request.startDate, endDate: request.endDate },
+	};
 }
 
 /** The part of the selected day an absence covers. */
