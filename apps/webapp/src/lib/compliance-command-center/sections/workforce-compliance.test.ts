@@ -346,7 +346,7 @@ describe("getWorkforceComplianceSection", () => {
 		});
 		expect(mockState.loadStatutoryReviewInbox).toHaveBeenCalledWith(
 			expect.anything(),
-			expect.objectContaining({ organizationId: "org-1" }),
+			expect.objectContaining({ organizationId: "org-1", read: "counts" }),
 		);
 		consoleError.mockRestore();
 	});

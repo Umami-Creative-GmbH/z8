@@ -20,7 +20,10 @@ import {
 	statutoryDomainsFixture,
 } from "./__tests__/statutory-domains-fixture";
 import { acknowledgeabilityOf } from "./documenting/define-documentation";
-import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./maternity/protection-records";
+import {
+	recordMaternityLimitsPeriod,
+	recordMaternityWorkBan,
+} from "./maternity/protection-records";
 import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
 import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
@@ -93,9 +96,35 @@ describe("every review list (PostgreSQL)", () => {
 			startTime: "19:00",
 			endTime: "22:00",
 		});
+		// … and Sunday work in a week with work-free days to substitute it (#2120).
+		await domains.shift(org, {
+			employeeId: protectedEmployee.employeeId,
+			date: "2026-11-29",
+			startTime: "10:00",
+			endTime: "14:00",
+		});
+		// On-call: an evening call outside a frame of Monday mornings (#2134).
+		const framed = await fx.employee(org, "a-framed", { contractType: "hourly" });
+		await domains.onCall.onCallTerms(org, framed, {
+			kind: "unspecified",
+			from: "2026-11-01",
+			frame: [{ weekday: 1, startMinute: 8 * 60, endMinute: 12 * 60 }],
+		});
+		await domains.shift(org, {
+			employeeId: framed.employeeId,
+			date: "2026-12-01",
+			startTime: "18:00",
+			endTime: "22:00",
+			publishedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+			assignmentChangedAt: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+		});
 		// Youth: a minor contractor's engagement (#2022).
 		const contractor = await fx.employee(org, "a-contractor", { birthday: "2011-05-01" });
-		await youth.engagement(org, contractor, { kind: "contractor", from: "2026-09-01", until: null });
+		await youth.engagement(org, contractor, {
+			kind: "contractor",
+			from: "2026-09-01",
+			until: null,
+		});
 		// ArbZG working-time average: a night worker's ten-hour nights over four weeks, through 2026-W46.
 		const nights = await fx.employee(org, "a-nights", { birthday: "1990-01-01" });
 		await domains.onCall.regularTerms(org, nights);
@@ -114,11 +143,13 @@ describe("every review list (PostgreSQL)", () => {
 			timezone: async () => timezone,
 			now,
 		};
+		const agreedKinds = new Set<string>();
 		for (const domain of statutoryReviewDomains) {
 			const { subjects } = await statutoryReviewLists[domain].judge(ctx);
 			const acknowledgeable = subjects.filter(
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
+			for (const subject of acknowledgeable) agreedKinds.add(subject.evaluation.finding.kind);
 			// Every domain is exercised: the fixture has a finding to document in each.
 			expect(acknowledgeable.length, domain).toBeGreaterThan(0);
 			for (const subject of acknowledgeable) {
@@ -142,6 +173,21 @@ describe("every review list (PostgreSQL)", () => {
 				});
 			}
 		}
+		// Every review projection is exercised, not only one per domain.
+		expect([...agreedKinds].sort()).toEqual(
+			expect.arrayContaining([
+				"minijob_monthly_cap",
+				"short_term_berufsmaessigkeit_check",
+				"on_call_short_notice",
+				"on_call_outside_frame",
+				"jarbschg_saturday_work",
+				"jarbschg_minor_contractor",
+				"muschg_evening_work",
+				"muschg_sunday_holiday_work",
+				"arbzg_free_sundays_annual",
+				"arbzg_working_time_average",
+			]),
+		);
 	});
 
 	describe("covers the planning horizon", () => {
@@ -311,7 +357,8 @@ describe("every review list (PostgreSQL)", () => {
 						startTime: "08:00",
 						endTime: "12:00",
 					});
-					return (item) => item.kind === "muschg_work_ban" && item.subjectKey === `shift:${shiftId}`;
+					return (item) =>
+						item.kind === "muschg_work_ban" && item.subjectKey === `shift:${shiftId}`;
 				},
 			},
 			// Sundays: the horizon's first and last Sunday. A missing replacement day is judged while its
@@ -356,40 +403,40 @@ describe("every review list (PostgreSQL)", () => {
 				...horizonCase.inside.map((day) => ({ day, listed: true })),
 				...horizonCase.outside.map((day) => ({ day, listed: false })),
 			];
-			it.each(days)(`${domain}: a finding on $day is listed and counted: $listed`, async ({
-				day,
-				listed,
-			}) => {
-				const key = `${domain.replaceAll("_", "-")}-${day}`;
-				const org = await domains.onCall.organization(key);
-				owner = await fx.employee(org, `${key}-owner`, { role: "admin" });
-				await fx.membership(org, owner, "owner");
-				const who = await horizonCase.setUp(org, owner);
-				const counts = async () =>
-					(
-						await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: "counts" })
-					).domains.find((summary) => summary.domain === domain);
-				const open = (summary: Awaited<ReturnType<typeof counts>>) =>
-					(summary?.critical ?? 0) + (summary?.warning ?? 0);
-				const before = await counts();
+			it.each(days)(
+				`${domain}: a finding on $day is listed and counted: $listed`,
+				async ({ day, listed }) => {
+					const key = `${domain.replaceAll("_", "-")}-${day}`;
+					const org = await domains.onCall.organization(key);
+					owner = await fx.employee(org, `${key}-owner`, { role: "admin" });
+					await fx.membership(org, owner, "owner");
+					const who = await horizonCase.setUp(org, owner);
+					const counts = async () =>
+						(
+							await loadStatutoryReviewInbox(db, { organizationId: org.id, now, read: "counts" })
+						).domains.find((summary) => summary.domain === domain);
+					const open = (summary: Awaited<ReturnType<typeof counts>>) =>
+						(summary?.critical ?? 0) + (summary?.warning ?? 0);
+					const before = await counts();
 
-				const isPlaced = await horizonCase.place(org, who, day);
+					const isPlaced = await horizonCase.place(org, who, day);
 
-				const { items } = await loadStatutoryReviewInbox(db, {
-					organizationId: org.id,
-					now,
-					read: { domains: [domain], includeResolved: true },
-				});
-				const after = await counts();
-				expect(after?.status).toBe("loaded");
-				if (listed) {
-					expect(items.filter(isPlaced)).toHaveLength(1);
-					expect(open(after)).toBeGreaterThan(open(before));
-				} else {
-					expect(items.filter(isPlaced)).toEqual([]);
-					expect(after).toEqual(before);
-				}
-			});
+					const { items } = await loadStatutoryReviewInbox(db, {
+						organizationId: org.id,
+						now,
+						read: { domains: [domain], includeResolved: true },
+					});
+					const after = await counts();
+					expect(after?.status).toBe("loaded");
+					if (listed) {
+						expect(items.filter(isPlaced)).toHaveLength(1);
+						expect(open(after)).toBeGreaterThan(open(before));
+					} else {
+						expect(items.filter(isPlaced)).toEqual([]);
+						expect(after).toEqual(before);
+					}
+				},
+			);
 		}
 	});
 });

@@ -35,16 +35,18 @@ export const minijobReviewList: StatutoryReviewList = {
 	reviewDomain: "minijob",
 	coverage: "planning_horizon",
 	async judge(ctx) {
-		const [{ findings, employees }, roster] = await Promise.all([
-			evaluateMinijobReviewMonths(ctx.db, {
-				organizationId: ctx.organizationId,
-				timezone: await ctx.timezone(),
-				today: ctx.today,
-				now: ctx.now,
-				preferences: await ctx.preferences(),
-			}),
+		const [timezone, preferences, roster] = await Promise.all([
+			ctx.timezone(),
+			ctx.preferences(),
 			ctx.roster(),
 		]);
+		const { findings, employees } = await evaluateMinijobReviewMonths(ctx.db, {
+			organizationId: ctx.organizationId,
+			timezone,
+			today: ctx.today,
+			now: ctx.now,
+			preferences,
+		});
 		const onRoster = new Set(roster);
 		const inHorizon = inHorizonMonths(ctx.horizon);
 		const subjects = findings.flatMap((finding) => {
