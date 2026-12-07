@@ -1,4 +1,5 @@
 import type * as React from "react";
+import { ApprovalsNavBadge } from "@/components/approvals/approvals-nav-badge";
 import type { FeatureFlagState } from "@/components/settings/settings-config";
 import { FinanceNavBadge } from "@/components/travel-expenses/finance/finance-nav-badge";
 import {
@@ -38,6 +39,7 @@ function toSidebarNavItem(entry: NavigationManifestEntry, t: Translate): Sidebar
 		url: entry.href,
 		icon: entry.icon,
 		...(entry.badgeId === "finance" ? { badge: <FinanceNavBadge /> } : {}),
+		...(entry.badgeId === "approvals" ? { badge: <ApprovalsNavBadge /> } : {}),
 		...(entry.external ? { external: true } : {}),
 	};
 }

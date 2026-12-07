@@ -2,6 +2,7 @@
 
 import type { Icon } from "@tabler/icons-react";
 import { useTranslate } from "@tolgee/react";
+import type { ReactNode } from "react";
 import {
 	SidebarGroup,
 	SidebarGroupContent,
@@ -21,6 +22,8 @@ export function NavTeam({
 		title: string;
 		url: string;
 		icon?: Icon;
+		/** Rendered after the item's button, e.g. a SidebarMenuBadge count. */
+		badge?: ReactNode;
 	}[];
 	allNavHrefs?: readonly string[];
 }) {
@@ -52,6 +55,7 @@ export function NavTeam({
 											<span>{item.title}</span>
 										</Link>
 									</SidebarMenuButton>
+									{item.badge}
 								</SidebarMenuItem>
 							);
 						})}
