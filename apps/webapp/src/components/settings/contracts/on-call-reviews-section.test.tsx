@@ -135,6 +135,7 @@ function frameUnrecorded(
 /** What the page action lists from now on. */
 const list = (...items: OnCallItem[]) =>
 	mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage(items));
+
 describe("OnCallReviewsSection (#1992)", () => {
 	afterEach(cleanup);
 	beforeEach(() => {

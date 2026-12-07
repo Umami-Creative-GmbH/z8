@@ -275,7 +275,7 @@ function ReviewRow({
 	readonly item: OnCallItem;
 }) {
 	const { t } = useTranslate();
-	const status = item.acknowledgementStatus;
+	const { kind, acknowledgementKind, acknowledgementStatus: status } = item;
 	const { agreement, call, documentedReason, figures } = item.detail;
 
 	return (
@@ -291,7 +291,7 @@ function ReviewRow({
 					<ReviewPeriod item={item} />
 				</Badge>
 				{call ? <ReviewCallTimes call={call} /> : null}
-				<span>{onCallFindingText({ ...item, summary: figures }, t)}</span>
+				<span>{onCallFindingText({ kind, acknowledgementKind, summary: figures }, t)}</span>
 				<span className="text-muted-foreground">{item.legalReference}</span>
 			</div>
 			{status === "current" ? (

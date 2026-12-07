@@ -258,6 +258,7 @@ export async function presentOnCallReviewFindings(
 		}),
 	);
 }
+
 export interface OnCallEmployeeStatus {
 	readonly audience: StatutoryAudience;
 	/** Today's on-call terms, or null when the employee is not on call today. */

@@ -34,6 +34,7 @@ import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
 import {
 	type StatutoryReviewDomain,
+	statutoryLimitDomains,
 	statutoryReviewDomains,
 	statutoryReviewPageDomains,
 } from "./review-domains";
@@ -170,8 +171,10 @@ describe("every review list (PostgreSQL)", () => {
 			now,
 		};
 		const agreedKinds = new Set<string>();
+		const limitDomains: StatutoryReviewDomain[] = [];
 		for (const domain of statutoryReviewDomains) {
 			const { subjects } = await statutoryReviewLists[domain].judge(ctx);
+			if (subjects.some((subject) => subject.listed === "monitor")) limitDomains.push(domain);
 			const acknowledgeable = subjects.filter(
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
@@ -199,6 +202,9 @@ describe("every review list (PostgreSQL)", () => {
 				});
 			}
 		}
+		// What only a monitor reports is shown with the limits to act on: no such domain is missing there.
+		expect(statutoryLimitDomains).toEqual(expect.arrayContaining(limitDomains));
+		expect(limitDomains.length).toBeGreaterThan(0);
 		// Every review projection is exercised, not only one per domain.
 		expect([...agreedKinds].sort()).toEqual(
 			expect.arrayContaining([

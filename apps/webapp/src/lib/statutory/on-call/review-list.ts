@@ -14,7 +14,7 @@ import {
 	onCallOutsideFrameReviewProjection,
 	onCallShortNoticeReviewProjection,
 } from "./acknowledge";
-import { shiftIdOfSubject } from "./finding-subject";
+import { isOnCallAgreementFindingKind, shiftIdOfSubject } from "./finding-subject";
 import type { OnCallFinding } from "./monitor";
 import { judgeOnCallReviewFindings, presentOnCallReviewFindings } from "./views";
 
@@ -24,9 +24,7 @@ const agreementProjections = {
 } as const;
 
 function projectionOf(finding: OnCallFinding) {
-	return finding.kind === "on_call_short_notice" || finding.kind === "on_call_outside_frame"
-		? agreementProjections[finding.kind]
-		: null;
+	return isOnCallAgreementFindingKind(finding.kind) ? agreementProjections[finding.kind] : null;
 }
 
 export const onCallReviewList: StatutoryReviewList = {
