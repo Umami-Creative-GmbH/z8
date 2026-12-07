@@ -72,8 +72,6 @@ const shortTermActions = await import("@/app/[locale]/(app)/settings/contracts/s
 const workingStudentActions =
 	await import("@/app/[locale]/(app)/settings/contracts/working-student-actions");
 const onCallActions = await import("@/app/[locale]/(app)/settings/contracts/on-call-actions");
-const minijobReviewActions =
-	await import("@/app/[locale]/(app)/settings/contracts/minijob-review-actions");
 const statutoryActions = await import("@/app/[locale]/(app)/settings/contracts/statutory-actions");
 const reviewActions =
 	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
@@ -284,12 +282,6 @@ describe("statutory wage and EUR redaction on every restricted surface (PostgreS
 	it("refuses every org-admin-only statutory action to the scoped manager (API)", async () => {
 		asManager();
 		const refused = {
-			minijobReviews: await minijobReviewActions.listMinijobExceedanceReviewsAction({
-				includeAcknowledged: true,
-			}),
-			berufsmaessigkeitReviews: await shortTermActions.listShortTermBerufsmaessigkeitReviewsAction({
-				includeResolved: true,
-			}),
 			onCallReviews: await onCallActions.listOnCallReviewItemsAction(),
 			workingStudentReviews: await workingStudentActions.listWorkingStudentReviewsAction(),
 			reviewInbox: await reviewActions.listStatutoryReviewsAction({ includeResolved: true }),

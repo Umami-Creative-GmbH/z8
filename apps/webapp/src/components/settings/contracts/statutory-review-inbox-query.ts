@@ -96,16 +96,22 @@ function domainQuery(
 
 /** One review domain's items, for the sections of that domain. */
 export function useStatutoryReviewDomain(
-	input: ReviewReadScope & { readonly domain: StatutoryReviewPageDomain },
+	input: ReviewReadScope & {
+		readonly domain: StatutoryReviewPageDomain;
+		/** `"always"`: read again whenever the section mounts, however fresh the cache. */
+		readonly refetchOnMount?: "always";
+	},
 ) {
 	const { t } = useTranslate();
-	return useQuery(domainQuery(useQueryClient(), t, input, input.domain));
+	return useQuery({
+		...domainQuery(useQueryClient(), t, input, input.domain),
+		refetchOnMount: input.refetchOnMount,
+	});
 }
 
 /**
- * The same entries for several domains, for the limits to act on. These are never resolved, so
- * "Show resolved" reads only the domains again whose own sections read it here: all but Minijob and
- * short-term, until theirs move (#2230).
+ * The same entries for several domains, for the limits to act on. These are never resolved:
+ * "Show resolved" changes none of them, but they follow it to share the sections' read.
  */
 export function useStatutoryLimitsToActOn(
 	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewPageDomain[] },
@@ -113,16 +119,6 @@ export function useStatutoryLimitsToActOn(
 	const { t } = useTranslate();
 	const queryClient = useQueryClient();
 	return useQueries({
-		queries: input.domains.map((domain) =>
-			domainQuery(
-				queryClient,
-				t,
-				{
-					organizationId: input.organizationId,
-					includeResolved: input.includeResolved && domain !== "minijob" && domain !== "short_term",
-				},
-				domain,
-			),
-		),
+		queries: input.domains.map((domain) => domainQuery(queryClient, t, input, domain)),
 	});
 }

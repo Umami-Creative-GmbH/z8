@@ -19,6 +19,7 @@ import type { EveningExceptionDetail } from "./maternity/evening-exception-revie
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
 import type { SundayHolidayExceptionDetail } from "./maternity/sunday-holiday-exception-review";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
+import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
@@ -29,6 +30,7 @@ import type {
 	StatutoryReviewReadContext,
 } from "./review-projection";
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
+import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
@@ -99,6 +101,8 @@ export type StatutoryReviewDetail =
 	| MaternityLimitDetail
 	| EveningExceptionDetail
 	| SundayHolidayExceptionDetail
+	| MinijobExceedanceDetail
+	| ShortTermBerufsmaessigkeitDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail;
 
@@ -136,11 +140,6 @@ export interface StatutoryReviewList {
 		ctx: StatutoryReviewListContext,
 		subjects: readonly JudgedReviewSubject[],
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
-	/**
-	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2230).
-	 */
-	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
 	compare?(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number;
 }
@@ -176,6 +175,14 @@ export function reviewsBeforeLimits(
 			a.id.localeCompare(b.id)
 		);
 	};
+}
+
+/** Newest first, for subjects that are calendar months (`subjectKey` is `YYYY-MM`). */
+export function compareNewestMonth(
+	a: StatutoryReviewInboxItem,
+	b: StatutoryReviewInboxItem,
+): number {
+	return b.subjectKey.localeCompare(a.subjectKey);
 }
 
 /** The details `detailOf` gives, by finding id; none for a subject it cannot present. */

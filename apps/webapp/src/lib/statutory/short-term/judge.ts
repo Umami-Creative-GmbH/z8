@@ -3,6 +3,7 @@
  * `loadShortTermInputs`; nothing here reads the database. A fixed-term employment is judged on its
  * whole agreed length, across the year end (`shortTermStints`).
  */
+import { z } from "zod";
 import { comparePlainDates, type PlainDate, parsePlainDate } from "@/lib/datetime/temporal-core";
 import {
 	classifyStatutoryUsage,
@@ -908,6 +909,47 @@ function berufsmaessigkeitFingerprint(input: {
 			})),
 		}),
 	});
+}
+
+/** A Berufsmäßigkeit prompt's judged figures, in cents of `currency`. */
+export interface BerufsmaessigkeitFigures {
+	readonly currency: string;
+	/** The month's expected total: worked and planned. */
+	readonly totalCents: number;
+	readonly earnedCents: number;
+	readonly plannedCents: number;
+	/** The month's Minijob limit. */
+	readonly capCents: number;
+	/** One material step: the most the total may lie above a documented one (15 minutes' pay). */
+	readonly materialRiseCents: number;
+}
+
+/** The `adminDetail` `berufsmaessigkeitFindings` writes, as far as `BerufsmaessigkeitFigures` reads it. */
+const berufsmaessigkeitAdminDetail = z.object({
+	currency: z.string(),
+	amountsCents: z.object({
+		earned: z.number(),
+		planned: z.number(),
+		total: z.number(),
+		cap: z.number(),
+	}),
+	facts: z.object({ materialRiseCents: z.number() }),
+});
+
+/**
+ * The figures a Berufsmäßigkeit prompt was judged with: what Reviews & Conflicts shows and what
+ * documenting it compares, so both read the same ones. Throws on any other finding.
+ */
+export function berufsmaessigkeitFiguresOf(finding: StatutoryFinding): BerufsmaessigkeitFigures {
+	const { currency, amountsCents, facts } = berufsmaessigkeitAdminDetail.parse(finding.adminDetail);
+	return {
+		currency,
+		totalCents: amountsCents.total,
+		earnedCents: amountsCents.earned,
+		plannedCents: amountsCents.planned,
+		capCents: amountsCents.cap,
+		materialRiseCents: facts.materialRiseCents,
+	};
 }
 
 /**

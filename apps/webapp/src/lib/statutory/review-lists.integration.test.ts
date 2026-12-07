@@ -101,10 +101,6 @@ describe("every review list (PostgreSQL)", () => {
 		expect(statutoryReviewDomains.filter((domain) => statutoryReviewLists[domain].present)).toEqual(
 			[...statutoryReviewPageDomains],
 		);
-		// The review sections of these move with #2230; every other domain presents all its subjects.
-		expect(
-			statutoryReviewPageDomains.filter((domain) => statutoryReviewLists[domain].presents),
-		).toEqual(["minijob", "short_term"]);
 	});
 
 	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {

@@ -13,8 +13,6 @@ import {
 	absenceEntry,
 	employee,
 	employeeVacationAllowance,
-	type VacationAdjustmentKind,
-	vacationAdjustment,
 	vacationAllowance,
 } from "@/db/schema";
 import {
@@ -825,47 +823,4 @@ export async function getVacationAuditTrail(
 
 	// Sort by date descending
 	return trail.sort((a, b) => b.date.getTime() - a.date.getTime()).slice(0, limit);
-}
-
-// ============================================
-// Vacation Adjustment Functions
-// ============================================
-
-export interface VacationAdjustmentRecord {
-	id: string;
-	employeeId: string;
-	year: number;
-	days: string; // decimal from DB
-	reason: string;
-	kind: VacationAdjustmentKind;
-	/** The adjusting employee; null on accrual rows, which the system writes (#1106). */
-	adjustedBy: string | null;
-	createdAt: Date;
-}
-
-/**
- * Create a new vacation adjustment event. The history of manual adjustments is read with
- * `loadManualVacationAdjustments` (`lib/absences/vacation-adjustments.ts`).
- */
-export async function createVacationAdjustment(input: {
-	employeeId: string;
-	year: number;
-	days: string;
-	reason: string;
-	kind: VacationAdjustmentKind;
-	adjustedBy: string | null;
-}): Promise<VacationAdjustmentRecord> {
-	const [created] = await db
-		.insert(vacationAdjustment)
-		.values({
-			employeeId: input.employeeId,
-			year: input.year,
-			days: input.days,
-			reason: input.reason,
-			kind: input.kind,
-			adjustedBy: input.adjustedBy,
-		})
-		.returning();
-
-	return created as VacationAdjustmentRecord;
 }

@@ -92,7 +92,7 @@ export interface StatutoryReviewInboxItem {
 	readonly listed: JudgedReviewSubject["listed"];
 	/** What an org admin documents: passed back as the acknowledgement's precondition. */
 	readonly inputFingerprint: string;
-	/** Null while the subject's section still loads its own list (`StatutoryReviewList.presents`). */
+	/** Null while the domain's sections still load their own lists (no `StatutoryReviewList.present`). */
 	readonly detail: StatutoryReviewDetail | null;
 	/** True while the finding rests on days no published roster covers yet (ArbZG § 11). */
 	readonly provisional?: boolean;
@@ -289,9 +289,7 @@ async function presentDomains(
 		[...Map.groupBy(shown, (entry) => entry.reviewDomain)].map(async ([domain, entries]) => {
 			const list = statutoryReviewLists[domain];
 			if (!list.present) return;
-			const subjects = entries
-				.map((entry) => entry.subject)
-				.filter((subject) => list.presents?.includes(subject.listed) ?? true);
+			const subjects = entries.map((entry) => entry.subject);
 			try {
 				const presented = await list.present(ctx, subjects);
 				for (const { evaluation } of subjects) {

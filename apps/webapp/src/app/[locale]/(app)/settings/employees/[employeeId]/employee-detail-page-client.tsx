@@ -18,16 +18,11 @@ import { EmployeeAssignedLocationsCard } from "@/components/settings/assigned-lo
 import { ContractorCompensationCard } from "@/components/settings/contracts/contractor-compensation-card";
 import { EmployeeContractTab } from "@/components/settings/contracts/employee-contract-tab";
 import { EmployeeMinijobMonitorCard } from "@/components/settings/contracts/employee-minijob-monitor-card";
-import {
-	MINIJOB_REVIEWS_QUERY_KEY,
-	minijobMonitorQueryPrefix,
-} from "@/components/settings/contracts/minijob-query-keys";
+import { minijobMonitorQueryPrefix } from "@/components/settings/contracts/minijob-query-keys";
 import { ScopedManagerPolicyCard } from "@/components/settings/contracts/scoped-manager-policy-card";
 import { ShortTermMonitorCard } from "@/components/settings/contracts/short-term-monitor-card";
-import {
-	shortTermMonitorQueryKey,
-	shortTermReviewsQueryKey,
-} from "@/components/settings/contracts/short-term-query-keys";
+import { shortTermMonitorQueryKey } from "@/components/settings/contracts/short-term-query-keys";
+import { statutoryReviewInboxQueryKeys } from "@/components/settings/contracts/statutory-review-query-keys";
 import { WorkingStudentMonitorCard } from "@/components/settings/contracts/working-student-monitor-card";
 import { CustomFieldDraftsSection } from "@/components/settings/custom-fields/custom-field-values-section";
 import { useCustomFieldDrafts } from "@/components/settings/custom-fields/use-custom-field-drafts";
@@ -280,15 +275,18 @@ export function EmployeeDetailPageClient({
 			queryKey: shortTermMonitorQueryKey(shortTermOrganizationId, employeeId),
 		});
 		void queryClient.invalidateQueries({
-			queryKey: shortTermReviewsQueryKey(shortTermOrganizationId),
+			queryKey: statutoryReviewInboxQueryKeys.domain(shortTermOrganizationId, "short_term"),
 		});
 	};
 	const refreshStatutoryMonitors = () => {
 		void queryClient.invalidateQueries({ queryKey: minijobMonitorQueryPrefix(employeeId) });
-		void queryClient.invalidateQueries({ queryKey: MINIJOB_REVIEWS_QUERY_KEY });
 		refreshShortTermMonitor();
-		const onCallOrganizationId = employee?.organizationId ?? organizationId;
-		if (onCallOrganizationId) void invalidateOnCallViews(queryClient, onCallOrganizationId);
+		const reviewsOrganizationId = employee?.organizationId ?? organizationId;
+		if (!reviewsOrganizationId) return;
+		void queryClient.invalidateQueries({
+			queryKey: statutoryReviewInboxQueryKeys.domain(reviewsOrganizationId, "minijob"),
+		});
+		void invalidateOnCallViews(queryClient, reviewsOrganizationId);
 	};
 	const refreshingMonitors =
 		<A, R>(mutate: (input: A) => Promise<R>) =>

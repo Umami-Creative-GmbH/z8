@@ -13,14 +13,9 @@ import {
 	meetsSettingsAccess,
 	type SettingsAccess,
 } from "@/lib/organization-action/settings-access-level";
-import {
-	MINIJOB_REVIEWS_QUERY_KEY,
-	minijobMonitorQueryKey,
-} from "@/components/settings/contracts/minijob-query-keys";
-import {
-	shortTermMonitorQueryKey,
-	shortTermReviewsQueryKey,
-} from "@/components/settings/contracts/short-term-query-keys";
+import { minijobMonitorQueryKey } from "@/components/settings/contracts/minijob-query-keys";
+import { shortTermMonitorQueryKey } from "@/components/settings/contracts/short-term-query-keys";
+import { statutoryReviewInboxQueryKeys } from "@/components/settings/contracts/statutory-review-query-keys";
 import {
 	onCallReviewsQueryKey,
 	onCallStatusQueryKey,
@@ -779,14 +774,22 @@ describe("employee detail Minijob monitor refresh (#1989)", () => {
 			["wage change", () => history.changeWage.onSubmit({})],
 			["start date correction", () => dateCorrectionProps.last?.onSaved?.()],
 		];
-		const reviewsKey = [...MINIJOB_REVIEWS_QUERY_KEY, realEmployee.organizationId, false];
+		const reviewsKey = statutoryReviewInboxQueryKeys.read(
+			realEmployee.organizationId,
+			"minijob",
+			false,
+		);
 		// The short-term monitor of next year and the Berufsmäßigkeit reviews (#1990) too.
 		const shortTermKey = shortTermMonitorQueryKey(
 			realEmployee.organizationId,
 			realEmployee.id,
 			2027,
 		);
-		const shortTermReviewsKey = shortTermReviewsQueryKey(realEmployee.organizationId, false);
+		const shortTermReviewsKey = statutoryReviewInboxQueryKeys.read(
+			realEmployee.organizationId,
+			"short_term",
+			false,
+		);
 		// The on-call status card in the same tab and the on-call reviews (#2133): recording a frame
 		// clears their notice.
 		const onCallStatusKey = onCallStatusQueryKey(

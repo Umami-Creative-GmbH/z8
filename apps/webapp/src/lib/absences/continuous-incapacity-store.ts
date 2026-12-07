@@ -233,7 +233,10 @@ export async function loadEmployeeIncapacityReviews(
 				eq(vacationContinuousIncapacityReview.employeeId, input.employeeId),
 			),
 		)
-		.orderBy(asc(vacationContinuousIncapacityReview.reviewedAt));
+		.orderBy(
+			asc(vacationContinuousIncapacityReview.reviewedAt),
+			asc(vacationContinuousIncapacityReview.id),
+		);
 	const balances = await loadVacationBalances(database, {
 		organizationId: input.organizationId,
 		employeeIds: [input.employeeId],

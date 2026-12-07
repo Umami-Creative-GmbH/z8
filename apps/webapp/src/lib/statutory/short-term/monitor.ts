@@ -4,7 +4,6 @@
  * and its audited acknowledgement.
  */
 import { desc, and, asc, eq, gt, inArray, isNull, lt, or } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
 import {
 	agriculturalDeclaration,
 	employeeEmploymentPeriod,
@@ -12,7 +11,6 @@ import {
 	employeeEmploymentHistory,
 	employeeStatutoryOffset,
 } from "@/db/schema";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import type { Instant, PlainDate } from "@/lib/datetime/temporal-core";
 import { instantFromDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import {
@@ -33,6 +31,7 @@ import {
 } from "../redaction";
 import type { StatutoryReviewProjection } from "../review-projection";
 import { evaluateShortTermEmployment, type ShortTermAllowance } from "./evaluate";
+import { type BerufsmaessigkeitFigures, berufsmaessigkeitFiguresOf } from "./judge";
 import type { ShortTermReader } from "./load-inputs";
 
 export const BERUFSMAESSIGKEIT_FINDING_KIND = "short_term_berufsmaessigkeit_check";
@@ -73,18 +72,6 @@ export interface ShortTermMonitor {
 }
 
 /**
- * A prompt's month total and one material step of it (15 minutes' pay at the month's highest
- * wage), in cents, from its admin detail.
- */
-function promptTotalOf(finding: StatutoryFinding) {
-	const step = finding.adminDetail?.facts?.materialRiseCents;
-	return {
-		totalCents: finding.adminDetail?.amountsCents?.total ?? 0,
-		materialRiseCents: typeof step === "number" ? step : 0,
-	};
-}
-
-/**
  * Attaches each Berufsmäßigkeit prompt's acknowledgement state, by fingerprint and documented
  * total as for Minijob months (`minijobAcknowledgementStatus`): an acknowledgement matching the
  * fingerprint stays current only while the month's total is at most one material step above the
@@ -113,7 +100,7 @@ async function attachBerufsmaessigkeitStates(
 		return {
 			...finding,
 			acknowledgement: {
-				status: minijobAcknowledgementStatus(promptTotalOf(finding), {
+				status: minijobAcknowledgementStatus(berufsmaessigkeitFiguresOf(finding), {
 					status: state.status,
 					acknowledgedTotalCents: state.latest
 						? acknowledgedTotalCentsOf(state.latest.metadata)
@@ -317,17 +304,26 @@ export const acknowledgeShortTermBerufsmaessigkeit = defineDocumentation({
 	projection: shortTermBerufsmaessigkeitReviewProjection,
 	fields: { findingNotFound: "month", findingChanged: "month" },
 	prepare: (_ctx, { finding }, evidence: DocumentedTotalEvidence) =>
-		documentShownTotal(promptTotalOf(finding), evidence, {
+		documentShownTotal(berufsmaessigkeitFiguresOf(finding), evidence, {
 			amountsCents: finding.adminDetail?.amountsCents ?? {},
 		}),
 });
 
-/** A Berufsmäßigkeit prompt in the Reviews & Conflicts inbox (org admins only). */
-export interface ShortTermBerufsmaessigkeitReview {
-	readonly employeeId: string;
-	readonly employeeName: string;
-	readonly month: string;
-	readonly finding: StatutoryFinding;
+/** A Berufsmäßigkeit prompt as Reviews & Conflicts shows it, with the figures the monitor judged. */
+export interface ShortTermBerufsmaessigkeitDetail extends BerufsmaessigkeitFigures {
+	readonly type: "short_term_berufsmaessigkeit";
+	/** The latest verification's reason, whether or not it still documents the month. */
+	readonly documentedReason: string | null;
+}
+
+export function shortTermBerufsmaessigkeitDetail(
+	finding: StatutoryFinding,
+): ShortTermBerufsmaessigkeitDetail {
+	return {
+		type: "short_term_berufsmaessigkeit",
+		...berufsmaessigkeitFiguresOf(finding),
+		documentedReason: finding.acknowledgement?.reason ?? null,
+	};
 }
 
 /**
@@ -386,60 +382,4 @@ export async function evaluateShortTermReviewYears(
 		allowanceScopeDates: input.allowanceScopeDates,
 	});
 	return findings;
-}
-
-/**
- * Berufsmäßigkeit prompts of the organization's short-term employees in the previous, the current
- * and the next calendar year: open ones (no or a stale acknowledgement), and with `includeResolved`
- * also those with a current one. Org admins only: the findings carry EUR amounts.
- */
-export async function listShortTermBerufsmaessigkeitReviews(
-	db: ShortTermReader,
-	input: {
-		readonly organizationId: string;
-		readonly timezone: string;
-		readonly now: Instant;
-		readonly includeResolved?: boolean;
-	},
-): Promise<ShortTermBerufsmaessigkeitReview[]> {
-	const findings = await evaluateShortTermReviewYears(db, {
-		...input,
-		today: plainDateAt(input.now, input.timezone),
-	});
-	const shown = findings.filter(
-		(finding) =>
-			finding.kind === BERUFSMAESSIGKEIT_FINDING_KIND &&
-			(input.includeResolved || finding.acknowledgement?.status !== "current"),
-	);
-	const people =
-		shown.length === 0
-			? []
-			: await db
-					.select({
-						id: employee.id,
-						// The display name derives from the user, not the deprecated employee name columns.
-						firstName: user.firstName,
-						lastName: user.lastName,
-						name: user.name,
-						email: user.email,
-					})
-					.from(employee)
-					.leftJoin(user, eq(user.id, employee.userId))
-					.where(
-						and(
-							eq(employee.organizationId, input.organizationId),
-							inArray(employee.id, [...new Set(shown.map((finding) => finding.employeeId))]),
-						),
-					);
-	const names = new Map(
-		people.map((person) => [person.id, buildAuthUserDisplayName(person) || person.id]),
-	);
-	return shown
-		.map((finding) => ({
-			employeeId: finding.employeeId,
-			employeeName: names.get(finding.employeeId) ?? finding.employeeId,
-			month: finding.subjectKey,
-			finding,
-		}))
-		.sort((a, b) => b.month.localeCompare(a.month) || a.employeeName.localeCompare(b.employeeName));
 }
