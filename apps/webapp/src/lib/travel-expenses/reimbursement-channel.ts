@@ -22,9 +22,6 @@ type Database = typeof appDb;
 type Transaction = Parameters<Parameters<Database["transaction"]>[0]>[0];
 type Executor = Pick<Database, "select">;
 
-/** The settings row is keyed by the organization, not a uuid; as in `logAudit`, the nil uuid stands in. */
-const NO_AUDIT_ENTITY_ID = "00000000-0000-0000-0000-000000000000";
-
 /** The organization's channel; one that never chose reads as bank transfer. */
 export async function getReimbursementChannel(
 	organizationId: string,
@@ -102,7 +99,7 @@ export async function saveReimbursementChannel(
 		await tx.insert(auditLog).values({
 			organizationId,
 			entityType: "travel_expense_settings",
-			entityId: NO_AUDIT_ENTITY_ID,
+			entityId: organizationId,
 			action: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_CHANNEL_CHANGED,
 			performedBy: actorUserId,
 			changes: JSON.stringify({

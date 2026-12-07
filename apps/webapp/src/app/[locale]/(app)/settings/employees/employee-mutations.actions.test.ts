@@ -26,7 +26,6 @@ const mocks = vi.hoisted(() => ({
 	managerService: null as Record<string, unknown> | null,
 	markEmployeeWorkBalanceDirty: vi.fn(),
 	requestEmployeeWorkBalanceFullRebuild: vi.fn(),
-	logAudit: vi.fn(async () => undefined),
 	revalidateTag: vi.fn(),
 }));
 
@@ -58,11 +57,6 @@ vi.mock("@/lib/effect/runtime", async () => {
 vi.mock("next/cache", async (importOriginal) => ({
 	...(await importOriginal<typeof import("next/cache")>()),
 	revalidateTag: mocks.revalidateTag,
-}));
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: mocks.logAudit,
 }));
 
 vi.mock("@/lib/logger", () => ({
@@ -119,6 +113,7 @@ vi.mock("@/lib/work-balance/service", () => ({
 	requestEmployeeWorkBalanceFullRebuild: mocks.requestEmployeeWorkBalanceFullRebuild,
 }));
 
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import {
 	personalInformationSchema,
 	updateEmployeeInvitationDraftSchema,
@@ -178,8 +173,13 @@ function targetEmployee(overrides: Record<string, unknown> = {}) {
 	};
 }
 
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
+
 beforeEach(() => {
 	vi.clearAllMocks();
+	audit.entries.length = 0;
 	protection.scopes = [];
 	mocks.caller = orgAdmin;
 	mocks.dbService = null;
@@ -287,7 +287,8 @@ describe("updateEmployeeAction", () => {
 			})),
 		}));
 		const findFirst = vi.fn().mockResolvedValue(target);
-		fakeDatabase({ update, select, query: { employee: { findFirst } } });
+		const insert = () => ({ values: async () => undefined });
+		fakeDatabase({ insert, update, select, query: { employee: { findFirst } } });
 		return { employeeSet, userSet, userWhere, update, findFirst };
 	}
 
@@ -421,8 +422,8 @@ describe("updateEmployeeAction", () => {
 				await save({ position: "Engineer", birthday });
 
 				expect(employeeSet).toHaveBeenCalledWith(expect.objectContaining({ birthday }));
-				expect(mocks.logAudit).toHaveBeenCalledTimes(1);
-				const [entry] = mocks.logAudit.mock.calls[0] as unknown as [Record<string, unknown>];
+				expect(audit.entries).toHaveLength(1);
+				const [entry] = audit.entries;
 				expect(entry).toMatchObject({
 					action: "employee.updated",
 					actorId: "user-admin-1",
@@ -442,7 +443,7 @@ describe("updateEmployeeAction", () => {
 
 			await save({ position: "Engineer", birthday: new Date("1990-05-01T00:00:00.000Z") });
 
-			expect(mocks.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("compares with the birthday the save replaced, not the one read before it", async () => {
@@ -452,7 +453,7 @@ describe("updateEmployeeAction", () => {
 
 			await save({ birthday: may2 });
 
-			expect(mocks.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("neither writes nor records a birthday a manager sends", async () => {
@@ -465,7 +466,7 @@ describe("updateEmployeeAction", () => {
 			expect(employeeSet).toHaveBeenCalledWith(
 				expect.not.objectContaining({ birthday: expect.anything() }),
 			);
-			expect(mocks.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 	});
 

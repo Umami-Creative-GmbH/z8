@@ -10,6 +10,7 @@
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { integrationAdminPool } from "@/test/integration-database";
 
 const { sessions } = await vi.hoisted(async () => {
@@ -22,7 +23,9 @@ const { sessions } = await vi.hoisted(async () => {
 	};
 });
 
-const audit = vi.hoisted(() => ({ logAudit: vi.fn(async () => undefined) }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 // getRequestSession awaits connection(), which throws outside a Next request scope.
 vi.mock("next/server", async (importOriginal) =>
@@ -91,11 +94,6 @@ vi.mock("@/lib/notifications/triggers", async (importOriginal) =>
 		importOriginal,
 	),
 );
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: audit.logAudit,
-}));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
@@ -340,7 +338,7 @@ describe("project membership settings on PostgreSQL", () => {
 
 	beforeEach(async () => {
 		await seed();
-		audit.logAudit.mockClear();
+		audit.entries.length = 0;
 	});
 
 	afterAll(async () => {
@@ -364,7 +362,7 @@ describe("project membership settings on PostgreSQL", () => {
 
 			expect(result.success).toBe(false);
 			expect(await managerIds()).toEqual([ids.projectManager]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("an org admin adds and removes a project manager", async () => {
@@ -393,7 +391,7 @@ describe("project membership settings on PostgreSQL", () => {
 				error: expect.stringMatching(/not found/i),
 			});
 			expect(await managerIds()).toEqual([ids.projectManager]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("rejects inactive and foreign employees as project managers", async () => {
@@ -423,7 +421,7 @@ describe("project membership settings on PostgreSQL", () => {
 			expect(added.success).toBe(false);
 			expect(removed.success).toBe(false);
 			expect(await managerIds(ids.otherProject)).toEqual([ids.otherEmployee]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 	});
 
@@ -509,7 +507,7 @@ describe("project membership settings on PostgreSQL", () => {
 			]);
 			expect((await assignments()).map((row) => row.id)).toEqual([existingId]);
 			expect(await managerIds()).toEqual([ids.projectManager]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("rejects foreign teams, foreign employees and inactive employees as assignment targets", async () => {

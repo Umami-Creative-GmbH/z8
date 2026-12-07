@@ -27,15 +27,6 @@ vi.mock("@/lib/organization/custom-fields/form-values", () => ({
 	saveFormCustomFieldValues: vi.fn(async () => undefined),
 }));
 
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: {
-		CUSTOMER_CREATED: "CUSTOMER_CREATED",
-		CUSTOMER_UPDATED: "CUSTOMER_UPDATED",
-		CUSTOMER_DELETED: "CUSTOMER_DELETED",
-	},
-	logAudit: vi.fn(async () => undefined),
-}));
-
 vi.mock("@/db", async () => {
 	const { customer } = await import("@/db/schema");
 	const update = () => ({

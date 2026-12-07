@@ -122,14 +122,6 @@ const db = vi.hoisted(() => {
 
 vi.mock("@/db", () => ({ db }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn(), revalidateTag: vi.fn() }));
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: {
-		LOCATION_CREATED: "LOCATION_CREATED",
-		LOCATION_UPDATED: "LOCATION_UPDATED",
-		LOCATION_DELETED: "LOCATION_DELETED",
-	},
-	logAudit: vi.fn(async () => undefined),
-}));
 vi.mock("@/lib/effect/runtime", async () => {
 	const { runtimeModuleOver } = await import("@/test/effect-runtime");
 	const { organizationActionStubLayer } = await import("@/test/organization-action");

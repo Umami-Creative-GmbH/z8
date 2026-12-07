@@ -54,12 +54,8 @@ import {
 	rotateChatInstallationCredentials,
 	withStableBotEndpointLock,
 } from "./recovery-lifecycle";
-import {
-	defaultRecordAudit,
-	generateRouteId,
-	isFreshTimestamp,
-	resolveAppUrl,
-} from "./setup-utils";
+import { auditedChatChange, auditedChatTransaction, reportChatEvent } from "./installation-audit";
+import { generateRouteId, isFreshTimestamp, resolveAppUrl } from "./setup-utils";
 
 /**
  * Freshness window for candidate Telegram verification proofs (authenticated inbound
@@ -511,7 +507,7 @@ export function computeTelegramCandidateSetupStatus(
 	};
 }
 
-function createDrizzleTelegramSetupRepository(db: ChatRecoveryDb): TelegramSetupRepository {
+export function createDrizzleTelegramSetupRepository(db: ChatRecoveryDb): TelegramSetupRepository {
 	return {
 		async findCandidateByOrg(organizationId) {
 			const [row] = await db
@@ -761,7 +757,6 @@ export async function prepareTelegramCandidateInstallation(
 	deps?: TelegramSetupRuntimeDeps,
 ): Promise<TelegramCandidateSetupView> {
 	const repository = resolveTelegramSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	const existing = await repository.findCandidateByOrg(input.organizationId);
 	if (existing) {
@@ -769,22 +764,28 @@ export async function prepareTelegramCandidateInstallation(
 	}
 
 	const routeId = generateRouteId();
-	const created = await repository.insertCandidate({
-		organizationId: input.organizationId,
-		routeId,
-		createdByUserId: input.actorUserId,
-	});
-
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: created.id,
-		metadata: {
-			provider: "telegram",
-			routeId: created.routeId,
+	const created = await auditedChatChange(
+		deps,
+		createDrizzleTelegramSetupRepository,
+		async (txRepository, recordAudit) => {
+			const inserted = await txRepository.insertCandidate({
+				organizationId: input.organizationId,
+				routeId,
+				createdByUserId: input.actorUserId,
+			});
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: inserted.id,
+				metadata: {
+					provider: "telegram",
+					routeId: inserted.routeId,
+				},
+			});
+			return inserted;
 		},
-	});
+	);
 
 	return buildTelegramCandidateSetupView(created, deps);
 }
@@ -823,7 +824,6 @@ export async function configureTelegramCandidateCredentials(
 	deps?: TelegramSetupRuntimeDeps,
 ): Promise<ConfigureTelegramCredentialsResult> {
 	const repository = resolveTelegramSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = getNow(deps);
 
 	const candidate = await repository.findCandidateById(input.organizationId, input.installationId);
@@ -865,7 +865,7 @@ export async function configureTelegramCandidateCredentials(
 			},
 		});
 
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -895,7 +895,7 @@ export async function configureTelegramCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (claimResult.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1028,35 +1028,42 @@ export async function configureTelegramCandidateCredentials(
 		deps?.verificationTtlMs,
 	);
 
-	const updated = await repository.updateInstallation(input.organizationId, candidate.id, {
-		externalBotId: numericBotId,
-		externalBotUsername: botUsername,
-		externalDisplayName: botDisplayName,
-		receiverScope,
-		botClaimId: claimResult.claimId,
-		activeCredentialRevisionId: revisionId,
-		endpointGeneration: nextGeneration,
-		endpointState: webhookRegistered ? "synced" : "uncertain",
-		verificationState: computed.effectiveVerificationState,
-		verificationEvidence: nextEvidence,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleTelegramSetupRepository,
+		async (txRepository, recordAudit) => {
+			const changed = await txRepository.updateInstallation(input.organizationId, candidate.id, {
+				externalBotId: numericBotId,
+				externalBotUsername: botUsername,
+				externalDisplayName: botDisplayName,
+				receiverScope,
+				botClaimId: claimResult.claimId,
+				activeCredentialRevisionId: revisionId,
+				endpointGeneration: nextGeneration,
+				endpointState: webhookRegistered ? "synced" : "uncertain",
+				verificationState: computed.effectiveVerificationState,
+				verificationEvidence: nextEvidence,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: updated.id,
-		metadata: {
-			provider: "telegram",
-			revisionId,
-			revisionNumber,
-			externalBotId: numericBotId,
-			externalBotUsername: botUsername,
-			webhookRegistered,
-			commandsRegistered: commandsPassed,
-			endpointGeneration: nextGeneration,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: changed.id,
+				metadata: {
+					provider: "telegram",
+					revisionId,
+					revisionNumber,
+					externalBotId: numericBotId,
+					externalBotUsername: botUsername,
+					webhookRegistered,
+					commandsRegistered: commandsPassed,
+					endpointGeneration: nextGeneration,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	return {
 		kind: "ok",
@@ -1338,7 +1345,6 @@ export async function sendTelegramCandidateTestMessage(
 	deps?: TelegramSetupRuntimeDeps,
 ): Promise<SendTelegramCandidateTestResult> {
 	const repository = resolveTelegramSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = getNow(deps);
 	const ttlMs = deps?.verificationTtlMs ?? TELEGRAM_VERIFICATION_FRESHNESS_MS;
 
@@ -1428,7 +1434,7 @@ export async function sendTelegramCandidateTestMessage(
 				lastFailureAt: now.toISOString(),
 			},
 		});
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1447,16 +1453,6 @@ export async function sendTelegramCandidateTestMessage(
 	const expiresAt = dateFromInstant(
 		instantFromDate(now).add({ milliseconds: ttlMs }),
 	).toISOString();
-
-	await repository.upsertCandidateConversation({
-		organizationId: input.organizationId,
-		installationId: candidate.id,
-		userId: input.actorUserId,
-		externalUserId: candidateConv?.externalUserId ?? deliveredChatId,
-		externalConversationId: deliveredChatId,
-		reachabilityStatus: "reachable",
-		verifiedAt: now,
-	});
 
 	const prev = candidate.verificationEvidence;
 	const nextEvidence: ChatVerificationEvidence = {
@@ -1478,23 +1474,39 @@ export async function sendTelegramCandidateTestMessage(
 		ttlMs,
 	);
 
-	const updated = await repository.updateInstallation(input.organizationId, candidate.id, {
-		verificationEvidence: nextEvidence,
-		verificationState: computed.effectiveVerificationState,
-		lastVerifiedAt: computed.readyForSwitch ? now : candidate.lastVerifiedAt,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleTelegramSetupRepository,
+		async (txRepository, recordAudit) => {
+			await txRepository.upsertCandidateConversation({
+				organizationId: input.organizationId,
+				installationId: candidate.id,
+				userId: input.actorUserId,
+				externalUserId: candidateConv?.externalUserId ?? deliveredChatId,
+				externalConversationId: deliveredChatId,
+				reachabilityStatus: "reachable",
+				verifiedAt: now,
+			});
+			const changed = await txRepository.updateInstallation(input.organizationId, candidate.id, {
+				verificationEvidence: nextEvidence,
+				verificationState: computed.effectiveVerificationState,
+				lastVerifiedAt: computed.readyForSwitch ? now : candidate.lastVerifiedAt,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: updated.id,
-		metadata: {
-			provider: "telegram",
-			revisionId: candidate.activeCredentialRevisionId,
-			readyForSwitch: computed.readyForSwitch,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: changed.id,
+				metadata: {
+					provider: "telegram",
+					revisionId: candidate.activeCredentialRevisionId,
+					readyForSwitch: computed.readyForSwitch,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	return {
 		kind: "ok",
@@ -1902,7 +1914,6 @@ export async function disconnectLegacyTelegramInstallation(
 ): Promise<DisconnectLegacyTelegramResult> {
 	const db = deps?.db ?? defaultDb;
 	const now = getNow(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	const guard = await checkLegacyTelegramSetupMutationAllowed(input.organizationId, { db });
 	if (!guard.allowed) {
@@ -1947,50 +1958,51 @@ export async function disconnectLegacyTelegramInstallation(
 
 		await removeSecret(input.organizationId, "telegram/bot_token");
 
-		await db
-			.update(telegramBotConfig)
-			.set({
-				setupStatus: "disconnected",
-				webhookRegistered: false,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(telegramBotConfig.id, config.id),
-					eq(telegramBotConfig.organizationId, input.organizationId),
-				),
-			);
+		disconnectedInstallationId = await auditedChatTransaction(deps, async (tx, recordAudit) => {
+			await tx
+				.update(telegramBotConfig)
+				.set({
+					setupStatus: "disconnected",
+					webhookRegistered: false,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(telegramBotConfig.id, config.id),
+						eq(telegramBotConfig.organizationId, input.organizationId),
+					),
+				);
 
-		const [updatedInst] = await db
-			.update(chatInstallation)
-			.set({
-				status: "revoked",
-				revokedAt: now,
-				endpointState: "removed",
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(chatInstallation.organizationId, input.organizationId),
-					eq(chatInstallation.provider, "telegram"),
-					eq(chatInstallation.legacyTable, "telegram_bot_config"),
-					eq(chatInstallation.legacyRecordId, config.id),
-					inArray(chatInstallation.status, ["legacy_active", "retiring"]),
-				),
-			)
-			.returning({ id: chatInstallation.id });
+			const [updatedInst] = await tx
+				.update(chatInstallation)
+				.set({
+					status: "revoked",
+					revokedAt: now,
+					endpointState: "removed",
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(chatInstallation.organizationId, input.organizationId),
+						eq(chatInstallation.provider, "telegram"),
+						eq(chatInstallation.legacyTable, "telegram_bot_config"),
+						eq(chatInstallation.legacyRecordId, config.id),
+						inArray(chatInstallation.status, ["legacy_active", "retiring"]),
+					),
+				)
+				.returning({ id: chatInstallation.id });
 
-		disconnectedInstallationId = updatedInst?.id ?? null;
-
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_LEGACY_DISCONNECTED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: disconnectedInstallationId ?? config.id,
-			metadata: {
-				provider: "telegram",
-				legacyConfigId: config.id,
-			},
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_LEGACY_DISCONNECTED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: updatedInst?.id ?? config.id,
+				metadata: {
+					provider: "telegram",
+					legacyConfigId: config.id,
+				},
+			});
+			return updatedInst?.id ?? null;
 		});
 	}
 

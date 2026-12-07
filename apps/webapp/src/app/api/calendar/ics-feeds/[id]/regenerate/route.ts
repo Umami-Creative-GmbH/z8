@@ -12,11 +12,12 @@ import { headers } from "next/headers";
 import { connection, type NextRequest, NextResponse } from "next/server";
 import { db } from "@/db";
 import { employee, icsFeed } from "@/db/schema";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
 import { ForbiddenError, toHttpError } from "@/lib/authorization";
-import { logIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
+import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
 import { issueIcsFeedSecret } from "@/lib/calendar-sync/ics-feed-secret";
 
 // ============================================
@@ -95,31 +96,34 @@ export async function POST(
 		// Replace the stored digest; the old URL stops resolving
 		const { url, secretDigest, secretHashVersion } = issueIcsFeedSecret();
 
-		const [updated] = await db
-			.update(icsFeed)
-			.set({
-				secretDigest,
-				secretHashVersion,
-				updatedAt: new Date(),
-			})
-			.where(
-				and(
-					eq(icsFeed.id, id),
-					eq(icsFeed.organizationId, activeOrgId),
-					isNull(icsFeed.revokedAt),
-				),
-			)
-			.returning();
+		const updated = await auditedTransaction(db, async (tx, audit) => {
+			const [row] = await tx
+				.update(icsFeed)
+				.set({
+					secretDigest,
+					secretHashVersion,
+					updatedAt: new Date(),
+				})
+				.where(
+					and(
+						eq(icsFeed.id, id),
+						eq(icsFeed.organizationId, activeOrgId),
+						isNull(icsFeed.revokedAt),
+					),
+				)
+				.returning();
+			if (!row) return null;
+			await recordIcsFeedAudit(tx, audit, {
+				action: AuditAction.ICS_FEED_REGENERATED,
+				feed: row,
+				actor: session.user,
+				request,
+			});
+			return row;
+		});
 		if (!updated) {
 			return NextResponse.json({ error: "Feed not found" }, { status: 404 });
 		}
-
-		await logIcsFeedAudit({
-			action: AuditAction.ICS_FEED_REGENERATED,
-			feed: updated,
-			actor: session.user,
-			request,
-		});
 
 		return NextResponse.json({
 			id: updated.id,

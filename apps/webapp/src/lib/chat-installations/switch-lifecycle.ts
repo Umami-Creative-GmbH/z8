@@ -26,11 +26,12 @@ import {
 	countOutstandingApprovalWorkByInstallation,
 	type InstallationOutstandingApprovalCounts,
 } from "@/lib/approvals/delivery/installation-origin";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { createLogger } from "@/lib/logger";
 import { deleteOrgSecret } from "@/lib/vault";
+import { auditedChatTransaction } from "./installation-audit";
 import { backfillOrganizationChatInstallations } from "./backfill";
 import {
 	countInFlightDurableDispatches,
@@ -289,25 +290,6 @@ function toPreviewItem(row: typeof chatInstallation.$inferSelect): SwitchInstall
 		verificationState: row.verificationState,
 		lastVerifiedAt: row.lastVerifiedAt?.toISOString() ?? null,
 	};
-}
-
-async function defaultRecordAudit(event: ChatSwitchAuditEvent): Promise<void> {
-	try {
-		await logAudit({
-			action: event.action,
-			actorId: event.actorId,
-			organizationId: event.organizationId,
-			targetId: event.targetId,
-			targetType: "chat_installation",
-			metadata: event.metadata,
-			timestamp: new Date(),
-		});
-	} catch (error) {
-		logger.warn(
-			{ error, organizationId: event.organizationId, installationId: event.targetId },
-			"Failed to record redacted chat switch audit event",
-		);
-	}
 }
 
 // ============================================
@@ -1140,14 +1122,10 @@ export async function confirmChatInstallationSwitch(
 	input: ConfirmChatInstallationSwitchInput,
 	deps?: ChatSwitchLifecycleDeps,
 ): Promise<ConfirmChatInstallationSwitchResult> {
-	const db = deps?.db ?? defaultDb;
 	const now = getNow(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const lockKey = `chat-switch:${input.organizationId}:${input.provider}`;
 
-	const outcome = await db.transaction(async (rawTx) => {
-		const tx = rawTx as unknown as ChatSwitchDb;
-
+	return auditedChatTransaction(deps, async (tx: ChatSwitchDb, recordAudit) => {
 		// Serialize concurrent switches for this (organization, provider).
 		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 
@@ -1176,25 +1154,19 @@ export async function confirmChatInstallationSwitch(
 
 		if (!freshPreview.switchControlEnabled) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "switch_not_enabled" as const,
-					message: "Organization-owned app switching is not enabled for this organization yet.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "switch_not_enabled" as const,
+				message: "Organization-owned app switching is not enabled for this organization yet.",
+				freshPreview,
 			};
 		}
 
 		if (freshPreview.hasHardBlockers) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "migration_blocked" as const,
-					message: "Resolve migration blockers before switching to the replacement app.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "migration_blocked" as const,
+				message: "Resolve migration blockers before switching to the replacement app.",
+				freshPreview,
 			};
 		}
 
@@ -1212,54 +1184,42 @@ export async function confirmChatInstallationSwitch(
 
 		if (!candidateRow) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "candidate_not_found" as const,
-					message: "The candidate installation could not be found.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "candidate_not_found" as const,
+				message: "The candidate installation could not be found.",
+				freshPreview,
 			};
 		}
 
 		if (candidateRow.status === "active") {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "already_switched" as const,
-					message: "This replacement installation is already active.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "already_switched" as const,
+				message: "This replacement installation is already active.",
+				freshPreview,
 			};
 		}
 
 		if (candidateRow.status !== "candidate") {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "candidate_not_ready" as const,
-					message: "The selected installation is no longer a candidate for switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "candidate_not_ready" as const,
+				message: "The selected installation is no longer a candidate for switching.",
+				freshPreview,
 			};
 		}
 
 		if (!freshPreview.candidateReady) {
 			const isExpired = freshPreview.candidateVerificationState === "expired";
 			return {
-				result: {
-					kind: "refused" as const,
-					code: isExpired
-						? ("candidate_verification_expired" as const)
-						: ("candidate_not_ready" as const),
-					message: isExpired
-						? "Candidate verification proofs have expired. Re-verify the candidate app before switching."
-						: "Complete all verification steps for the candidate app before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: isExpired
+					? ("candidate_verification_expired" as const)
+					: ("candidate_not_ready" as const),
+				message: isExpired
+					? "Candidate verification proofs have expired. Re-verify the candidate app before switching."
+					: "Complete all verification steps for the candidate app before switching.",
+				freshPreview,
 			};
 		}
 
@@ -1279,27 +1239,21 @@ export async function confirmChatInstallationSwitch(
 
 		if (drifted) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "impact_changed" as const,
-					message:
-						"Switch impact or installation revisions changed since you reviewed them. Review the updated summary and confirm again.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "impact_changed" as const,
+				message:
+					"Switch impact or installation revisions changed since you reviewed them. Review the updated summary and confirm again.",
+				freshPreview,
 			};
 		}
 
 		if (freshPreview.requiresUnreadyAcknowledgement && !input.acknowledgeUnreadyEmployees) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "unready_acknowledgement_required" as const,
-					message:
-						"Acknowledge that some employees still need to connect or verify direct message reachability before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "unready_acknowledgement_required" as const,
+				message:
+					"Acknowledge that some employees still need to connect or verify direct message reachability before switching.",
+				freshPreview,
 			};
 		}
 
@@ -1438,45 +1392,38 @@ export async function confirmChatInstallationSwitch(
 			},
 		);
 
-		return {
-			result: {
-				kind: "switched" as const,
+		await recordAudit({
+			action: AuditAction.CHAT_INSTALLATION_SWITCH_CONFIRMED,
+			actorId: input.actorUserId,
+			organizationId: input.organizationId,
+			targetId: activated.id,
+			metadata: {
+				provider: input.provider,
 				activeInstallationId: activated.id,
+				activeCredentialRevisionId: activated.activeCredentialRevisionId,
 				retiredInstallationIds,
 				retirementDeadlineAt: retirementDeadlineAt.toISOString(),
+				acknowledgedUnreadyEmployees: input.acknowledgeUnreadyEmployees,
 				carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
 				promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
-				effectiveSettings,
-				preview: updatedPreview,
+				reviewedImpactDigest: input.reviewedImpactDigest,
+				employeeImpact: freshPreview.employeeImpact,
+				approvalImpact: freshPreview.approvalImpact,
+				inFlightNotificationImpact: freshPreview.inFlightNotificationImpact,
 			},
-			audit: {
-				action: AuditAction.CHAT_INSTALLATION_SWITCH_CONFIRMED,
-				actorId: input.actorUserId,
-				organizationId: input.organizationId,
-				targetId: activated.id,
-				metadata: {
-					provider: input.provider,
-					activeInstallationId: activated.id,
-					activeCredentialRevisionId: activated.activeCredentialRevisionId,
-					retiredInstallationIds,
-					retirementDeadlineAt: retirementDeadlineAt.toISOString(),
-					acknowledgedUnreadyEmployees: input.acknowledgeUnreadyEmployees,
-					carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
-					promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
-					reviewedImpactDigest: input.reviewedImpactDigest,
-					employeeImpact: freshPreview.employeeImpact,
-					approvalImpact: freshPreview.approvalImpact,
-					inFlightNotificationImpact: freshPreview.inFlightNotificationImpact,
-				},
-			},
+		});
+
+		return {
+			kind: "switched" as const,
+			activeInstallationId: activated.id,
+			retiredInstallationIds,
+			retirementDeadlineAt: retirementDeadlineAt.toISOString(),
+			carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
+			promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
+			effectiveSettings,
+			preview: updatedPreview,
 		};
 	});
-
-	if (outcome.audit) {
-		await recordAudit(outcome.audit);
-	}
-
-	return outcome.result;
 }
 
 // ============================================
@@ -1500,7 +1447,6 @@ export async function retireSettledChatInstallations(
 ): Promise<RetireSettledChatInstallationsResult> {
 	const db = deps?.db ?? defaultDb;
 	const now = nowInput ?? getNow(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const countApprovalWork =
 		deps?.countOutstandingApprovalWork ??
 		((orgId: string, instId: string, dbClient: ChatSwitchDb) =>
@@ -1537,21 +1483,40 @@ export async function retireSettledChatInstallations(
 			continue;
 		}
 
-		const [updated] = await db
-			.update(chatInstallation)
-			.set({
-				status: "retired",
-				retiredAt: now,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(chatInstallation.id, inst.id),
-					eq(chatInstallation.organizationId, inst.organizationId),
-					eq(chatInstallation.status, "retiring"),
-				),
-			)
-			.returning({ id: chatInstallation.id });
+		const { reason } = evaluation;
+		const updated = await auditedChatTransaction(deps, async (tx, recordAudit) => {
+			const [retired] = await tx
+				.update(chatInstallation)
+				.set({
+					status: "retired",
+					retiredAt: now,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(chatInstallation.id, inst.id),
+						eq(chatInstallation.organizationId, inst.organizationId),
+						eq(chatInstallation.status, "retiring"),
+					),
+				)
+				.returning({ id: chatInstallation.id });
+			if (retired && inst.createdByUserId) {
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_RETIRED,
+					actorId: inst.createdByUserId,
+					organizationId: inst.organizationId,
+					targetId: inst.id,
+					metadata: {
+						provider: inst.provider,
+						reason,
+						retirementDeadlineAt: inst.retirementDeadlineAt?.toISOString() ?? null,
+						retiredAt: now.toISOString(),
+						outstandingAtRetirement: counts.totalOutstanding,
+					},
+				});
+			}
+			return retired;
+		});
 
 		if (!updated) continue;
 
@@ -1560,22 +1525,6 @@ export async function retireSettledChatInstallations(
 			workSettled += 1;
 		} else {
 			deadlineReached += 1;
-		}
-
-		if (deps?.recordAudit || inst.createdByUserId) {
-			await recordAudit({
-				action: AuditAction.CHAT_INSTALLATION_RETIRED,
-				actorId: inst.createdByUserId ?? "system",
-				organizationId: inst.organizationId,
-				targetId: inst.id,
-				metadata: {
-					provider: inst.provider,
-					reason: evaluation.reason,
-					retirementDeadlineAt: inst.retirementDeadlineAt?.toISOString() ?? null,
-					retiredAt: now.toISOString(),
-					outstandingAtRetirement: counts.totalOutstanding,
-				},
-			});
 		}
 	}
 
@@ -1620,7 +1569,6 @@ export async function disconnectLegacySlackInstallation(
 ): Promise<DisconnectLegacySlackResult> {
 	const db = deps?.db ?? defaultDb;
 	const now = getNow(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const removeSecret = deps?.deleteSecret ?? deleteOrgSecret;
 
 	const installations = await db
@@ -1672,45 +1620,48 @@ export async function disconnectLegacySlackInstallation(
 
 	if (legacyConfig) {
 		await removeSecret(input.organizationId, "slack/bot_access_token");
-		await db
-			.update(slackWorkspaceConfig)
-			.set({ setupStatus: "disconnected" })
-			.where(
-				and(
-					eq(slackWorkspaceConfig.id, legacyConfig.id),
-					eq(slackWorkspaceConfig.organizationId, input.organizationId),
-				),
-			);
-	}
-
-	if (legacyInstallation) {
-		await db
-			.update(chatInstallation)
-			.set({
-				status: "revoked",
-				revokedAt: now,
-				legacyStatus: "disconnected",
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(chatInstallation.id, legacyInstallation.id),
-					eq(chatInstallation.organizationId, input.organizationId),
-				),
-			);
 	}
 
 	if (legacyConfig || legacyInstallation) {
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_LEGACY_DISCONNECTED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: legacyInstallation?.id ?? legacyConfig?.id ?? input.organizationId,
-			metadata: {
-				provider: "slack",
-				legacyConfigId: legacyConfig?.id ?? null,
-				installationId: legacyInstallation?.id ?? null,
-			},
+		await auditedChatTransaction(deps, async (tx, recordAudit) => {
+			if (legacyConfig) {
+				await tx
+					.update(slackWorkspaceConfig)
+					.set({ setupStatus: "disconnected" })
+					.where(
+						and(
+							eq(slackWorkspaceConfig.id, legacyConfig.id),
+							eq(slackWorkspaceConfig.organizationId, input.organizationId),
+						),
+					);
+			}
+			if (legacyInstallation) {
+				await tx
+					.update(chatInstallation)
+					.set({
+						status: "revoked",
+						revokedAt: now,
+						legacyStatus: "disconnected",
+						updatedAt: now,
+					})
+					.where(
+						and(
+							eq(chatInstallation.id, legacyInstallation.id),
+							eq(chatInstallation.organizationId, input.organizationId),
+						),
+					);
+			}
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_LEGACY_DISCONNECTED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: legacyInstallation?.id ?? legacyConfig?.id ?? input.organizationId,
+				metadata: {
+					provider: "slack",
+					legacyConfigId: legacyConfig?.id ?? null,
+					installationId: legacyInstallation?.id ?? null,
+				},
+			});
 		});
 	}
 

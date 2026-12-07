@@ -5,15 +5,13 @@ import { Effect } from "effect";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { project } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import { type DatabaseError, NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
-import { logger } from "@/lib/logger";
-import {
-	noInput,
-	organizationAction,
-} from "@/lib/organization-action/organization-action";
+import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
 import {
 	keepCustomFieldRefusal,
@@ -181,56 +179,56 @@ export const createProjectFromTemplate = organizationAction(
 			// booking preparation like any assignment change (#315).
 			const created = yield* dbService
 				.query("project.createFromTemplate", () =>
-					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-						const copied = await createProjectFromTemplateRows(
-							tx,
-							{
-								organizationId,
-								userId,
-								templateId: input.templateId,
-								now: systemClock.nowInstant(),
-								// A scoped manager manages the project they create.
-								alsoManagedBy: isOrgAdmin ? null : (actor.employee?.id ?? null),
-								assignsManagers: isOrgAdmin,
-							},
-							{
-								name,
-								description: input.description?.trim() || null,
-								status,
-								customerId,
-								billableDefault,
-							},
-						);
-						if (copied) {
-							await saveFormCustomFieldValues(tx, {
-								organizationId,
-								actorUserId: userId,
-								entity: "project",
-								recordId: copied.id,
-								values: input.customFieldValues,
-							});
-						}
-						return copied;
-					}),
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							const copied = await createProjectFromTemplateRows(
+								tx,
+								{
+									organizationId,
+									userId,
+									templateId: input.templateId,
+									now: systemClock.nowInstant(),
+									// A scoped manager manages the project they create.
+									alsoManagedBy: isOrgAdmin ? null : (actor.employee?.id ?? null),
+									assignsManagers: isOrgAdmin,
+								},
+								{
+									name,
+									description: input.description?.trim() || null,
+									status,
+									customerId,
+									billableDefault,
+								},
+							);
+							if (copied) {
+								await saveFormCustomFieldValues(tx, {
+									organizationId,
+									actorUserId: userId,
+									entity: "project",
+									recordId: copied.id,
+									values: input.customFieldValues,
+								});
+								await audit.record(tx, {
+									action: AuditAction.PROJECT_CREATED,
+									actorUserId: userId,
+									targetId: copied.id,
+									targetType: "project",
+									organizationId,
+									changes: { name, status },
+									metadata: {
+										projectName: name,
+										fromTemplateId: copied.template.id,
+										fromTemplateName: copied.template.name,
+										skippedMembers: copied.skipped,
+									},
+								});
+							}
+							return copied;
+						}),
+					),
 				)
 				.pipe(Effect.mapError(keepTypedCreationError), keepCustomFieldRefusal);
 			if (!created) return yield* Effect.fail(templateNotFound(input.templateId));
-
-			logAudit({
-				action: AuditAction.PROJECT_CREATED,
-				actorId: userId,
-				targetId: created.id,
-				targetType: "project",
-				organizationId,
-				changes: { name, status },
-				metadata: {
-					projectName: name,
-					fromTemplateId: created.template.id,
-					fromTemplateName: created.template.name,
-					skippedMembers: created.skipped,
-				},
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/projects");
 			return { id: created.id, skipped: created.skipped };
@@ -260,7 +258,7 @@ export const saveProjectAsTemplate = organizationAction(
 			// leaving in between is skipped and reported, never refusing the save.
 			const saved = yield* dbService
 				.query("projectTemplate.saveFromProject", () =>
-					dbService.db.transaction(async (tx) => {
+					auditedTransaction(dbService.db, async (tx, audit) => {
 						const source = await projectAsTemplateInput(tx, {
 							organizationId,
 							projectId: input.projectId,
@@ -290,12 +288,17 @@ export const saveProjectAsTemplate = organizationAction(
 									: []),
 							],
 						);
-						return {
-							id: written.id,
-							values,
-							projectId: source.project.id,
-							skipped: [...source.skipped, ...leftMeanwhile],
-						};
+						const skipped = [...source.skipped, ...leftMeanwhile];
+						await auditTemplate(
+							tx,
+							audit,
+							{ userId: actor.userId, organizationId },
+							AuditAction.PROJECT_TEMPLATE_CREATED,
+							{ id: written.id, name: values.name },
+							{ name: values.name, taskNames: values.tasks.map((task) => task.name) },
+							{ fromProjectId: source.project.id, skippedMembers: skipped },
+						);
+						return { id: written.id, name: values.name, skipped };
 					}),
 				)
 				.pipe(Effect.mapError(keepTypedTemplateError));
@@ -309,15 +312,7 @@ export const saveProjectAsTemplate = organizationAction(
 				);
 			}
 
-			auditTemplate(
-				{ userId: actor.userId, organizationId },
-				AuditAction.PROJECT_TEMPLATE_CREATED,
-				{ id: saved.id, name: saved.values.name },
-				{ name: saved.values.name, taskNames: saved.values.tasks.map((task) => task.name) },
-				{ fromProjectId: saved.projectId, skippedMembers: saved.skipped },
-			);
-
 			revalidatePath("/settings/projects");
-			return { id: saved.id, name: saved.values.name, skipped: saved.skipped };
+			return saved;
 		}),
 );

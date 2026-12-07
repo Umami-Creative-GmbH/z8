@@ -133,7 +133,7 @@ describe("backfill of employees deactivated before #1440 (#1442)", () => {
 		);
 	}
 
-	/** An audit entry as `logAudit` writes it: `timestamp` holds the UTC wall clock. */
+	/** An audit entry as it was written before #1640, after the commit: `timestamp` holds the UTC wall clock. */
 	async function audit(
 		organizationId: string,
 		action: "employee.deactivated" | "employee.reactivated",
@@ -948,7 +948,7 @@ describe("backfill of a deactivation dated on the employee, and an unrecorded on
 			`update employee set is_active = false, deactivated_at = $2 where id = $1`,
 			[former.employeeId, deactivatedAt],
 		);
-		// logAudit runs after the commit, a moment later; `timestamp` is the UTC wall clock.
+		// The old audit write ran after the commit, a moment later; `timestamp` is the UTC wall clock.
 		await fixture.pool.query(
 			`insert into audit_log
 			 (organization_id, entity_type, entity_id, action, performed_by, employee_id, changes, timestamp)

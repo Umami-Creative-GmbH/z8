@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import type { StubCaller } from "@/test/organization-action";
 
 const mocks = vi.hoisted(() => ({
@@ -17,15 +18,18 @@ const mocks = vi.hoisted(() => ({
 	getRequest: vi.fn(),
 	addAuditPackJob: vi.fn(),
 	getPresignedUrl: vi.fn(),
-	logAudit: vi.fn(),
 }));
 
 vi.mock("@/lib/effect/runtime", async () => {
 	const { runtimeModuleOver } = await import("@/test/effect-runtime");
 	const { organizationActionStubLayer } = await import("@/test/organization-action");
+	const tx = { insert: () => ({ values: async () => undefined }) };
 	return runtimeModuleOver(
 		organizationActionStubLayer(() => mocks.caller, {
-			db: { query: { auditExportPackage: { findMany: mocks.packageFindMany } } },
+			db: {
+				query: { auditExportPackage: { findMany: mocks.packageFindMany } },
+				transaction: (run: (inner: typeof tx) => Promise<unknown>) => run(tx),
+			},
 		}),
 	);
 });
@@ -59,12 +63,11 @@ vi.mock("@/lib/audit-pack/application/audit-pack-service", () => ({
 
 vi.mock("@/lib/storage/export-s3-client", () => ({ getPresignedUrl: mocks.getPresignedUrl }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: mocks.logAudit,
-}));
-
 const actions = await import("./actions");
+
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 const orgAdmin: StubCaller = {
 	userId: "user-1",
@@ -87,7 +90,7 @@ beforeEach(() => {
 	mocks.createRequest.mockResolvedValue({ id: "request-1" });
 	mocks.addAuditPackJob.mockResolvedValue({ id: "job-1" });
 	mocks.getPresignedUrl.mockResolvedValue("https://storage.example.test/pack");
-	mocks.logAudit.mockResolvedValue(undefined);
+	audit.entries.length = 0;
 });
 
 const services = () => [
@@ -166,14 +169,22 @@ describe("audit export actions", () => {
 		});
 
 		expect(result).toEqual({ success: true, data: { requestId: "request-1", jobId: "job-1" } });
-		expect(mocks.createRequest).toHaveBeenCalledWith({
+		expect(mocks.createRequest).toHaveBeenCalledWith(
+			{
+				organizationId: "org-1",
+				requestedById: "user-1",
+				// Whole UTC days, first to last.
+				startDate: new Date("2026-01-01T00:00:00.000Z"),
+				endDate: new Date("2026-01-31T23:59:59.999Z"),
+			},
+			expect.anything(),
+		);
+		expect(mocks.addAuditPackJob).toHaveBeenCalledExactlyOnceWith({
 			organizationId: "org-1",
-			requestedById: "user-1",
-			// Whole UTC days, first to last.
-			startDate: new Date("2026-01-01T00:00:00.000Z"),
-			endDate: new Date("2026-01-31T23:59:59.999Z"),
+			requestId: "request-1",
+			jobId: "audit-pack-request-1",
 		});
-		expect(mocks.logAudit).toHaveBeenCalledWith(
+		expect(audit.entries).toEqual([
 			expect.objectContaining({
 				actorId: "user-1",
 				actorEmail: "user-1@example.test",
@@ -181,9 +192,10 @@ describe("audit export actions", () => {
 				metadata: expect.objectContaining({
 					startDateIso: "2026-01-01",
 					endDateIso: "2026-01-31",
+					jobId: "audit-pack-request-1",
 				}),
 			}),
-		);
+		]);
 	});
 
 	it("refuses an audit pack whose range ends before it starts", async () => {

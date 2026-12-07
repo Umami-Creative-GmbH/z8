@@ -24,13 +24,8 @@ import {
 	storeInstallationCredentialRevision,
 } from "./credential-revisions";
 import { upsertInstallationConversation } from "./inventory";
-import {
-	computeExpiryIso,
-	defaultRecordAudit,
-	generateRouteId,
-	isFreshTimestamp,
-	resolveAppUrl,
-} from "./setup-utils";
+import { auditedChatChange, reportChatEvent } from "./installation-audit";
+import { computeExpiryIso, generateRouteId, isFreshTimestamp, resolveAppUrl } from "./setup-utils";
 import type { ChatInstallationsDb } from "./types";
 
 /**
@@ -829,26 +824,31 @@ export async function prepareSlackCandidateInstallation(
 	deps?: SlackSetupRuntimeDeps,
 ): Promise<SlackCandidateSetupView> {
 	const repository = resolveSlackSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	let candidate = await repository.findCandidateByOrg(input.organizationId);
 	if (!candidate) {
-		candidate = await repository.insertCandidate({
-			organizationId: input.organizationId,
-			routeId: generateRouteId(),
-			createdByUserId: input.actorUserId,
-		});
-
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: candidate.id,
-			metadata: {
-				provider: "slack",
-				routeId: candidate.routeId,
+		candidate = await auditedChatChange(
+			deps,
+			createDrizzleSlackSetupRepository,
+			async (txRepository, recordAudit) => {
+				const inserted = await txRepository.insertCandidate({
+					organizationId: input.organizationId,
+					routeId: generateRouteId(),
+					createdByUserId: input.actorUserId,
+				});
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
+					actorId: input.actorUserId,
+					organizationId: input.organizationId,
+					targetId: inserted.id,
+					metadata: {
+						provider: "slack",
+						routeId: inserted.routeId,
+					},
+				});
+				return inserted;
 			},
-		});
+		);
 	}
 
 	return buildSlackCandidateSetupView(candidate, {
@@ -893,7 +893,6 @@ export async function configureSlackCandidateCredentials(
 ): Promise<ConfigureSlackCredentialsResult> {
 	const repository = resolveSlackSetupRepository(deps);
 	const verifyMetadata = deps?.verifyBotMetadata ?? verifySlackBotMetadata;
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = deps?.now ? deps.now() : new Date();
 
 	const botToken = input.botToken.trim();
@@ -948,7 +947,7 @@ export async function configureSlackCandidateCredentials(
 			verificationEvidence: updatedEvidence,
 		});
 
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -982,7 +981,7 @@ export async function configureSlackCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (workspaceClaim.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1009,7 +1008,7 @@ export async function configureSlackCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (appClaim.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1056,7 +1055,7 @@ export async function configureSlackCandidateCredentials(
 	} catch (error) {
 		const isUnavailable = isSecretStoreUnavailableError(error);
 		const failureCode = isUnavailable ? "secret_store_unavailable" : "credential_write_failed";
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1103,35 +1102,42 @@ export async function configureSlackCandidateCredentials(
 		lastFailureAt: null,
 	};
 
-	const updated = await repository.updateCandidate(input.organizationId, candidate.id, {
-		externalAppId: identity.appId,
-		externalBotId: identity.botUserId,
-		externalBotUsername: identity.botUsername,
-		externalDisplayName: identity.teamName || identity.teamId,
-		externalSpaceId: identity.teamId,
-		externalSpaceName: identity.teamName || null,
-		receiverScope: `slack-app:${identity.appId}:team:${identity.teamId}`,
-		spaceClaimId: workspaceClaim.claimId,
-		botClaimId: appClaim.claimId,
-		activeCredentialRevisionId: revision.id,
-		verificationState: "pending",
-		verificationEvidence: evidence,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleSlackSetupRepository,
+		async (txRepository, recordAudit) => {
+			const changed = await txRepository.updateCandidate(input.organizationId, candidate.id, {
+				externalAppId: identity.appId,
+				externalBotId: identity.botUserId,
+				externalBotUsername: identity.botUsername,
+				externalDisplayName: identity.teamName || identity.teamId,
+				externalSpaceId: identity.teamId,
+				externalSpaceName: identity.teamName || null,
+				receiverScope: `slack-app:${identity.appId}:team:${identity.teamId}`,
+				spaceClaimId: workspaceClaim.claimId,
+				botClaimId: appClaim.claimId,
+				activeCredentialRevisionId: revision.id,
+				verificationState: "pending",
+				verificationEvidence: evidence,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "slack",
-			revisionId: revision.id,
-			revisionNumber: revision.revisionNumber,
-			secretStoreProvider: revision.secretStoreProvider,
-			externalAppId: identity.appId,
-			externalSpaceId: identity.teamId,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "slack",
+					revisionId: revision.id,
+					revisionNumber: revision.revisionNumber,
+					secretStoreProvider: revision.secretStoreProvider,
+					externalAppId: identity.appId,
+					externalSpaceId: identity.teamId,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildSlackCandidateSetupView(updated, deps);
 	return { kind: "ok", view };
@@ -1167,7 +1173,6 @@ export async function sendSlackCandidateTestMessage(
 ): Promise<SendSlackCandidateTestResult> {
 	const repository = resolveSlackSetupRepository(deps);
 	const sendPrivateDm = deps?.sendPrivateDm ?? defaultSendPrivateDm;
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = deps?.now ? deps.now() : new Date();
 	const ttlMs = deps?.verificationTtlMs ?? SLACK_VERIFICATION_FRESHNESS_MS;
 
@@ -1246,7 +1251,7 @@ export async function sendSlackCandidateTestMessage(
 			verificationState: "failed",
 			verificationEvidence: failedEvidence,
 		});
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1265,15 +1270,6 @@ export async function sendSlackCandidateTestMessage(
 	}
 
 	// Store segregated candidate DM conversation (never mutates legacy slack_conversation / slack_user_mapping)
-	await repository.upsertCandidateConversation({
-		organizationId: input.organizationId,
-		installationId: candidate.id,
-		userId: input.actorUserId,
-		externalUserId: slackUserId,
-		externalConversationId: deliveryResult.channelId,
-		reachabilityStatus: "reachable",
-		verifiedAt: now,
-	});
 
 	const nextEvidence: ChatVerificationEvidence = {
 		...(candidate.verificationEvidence ?? { source: "verified_setup" }),
@@ -1297,24 +1293,40 @@ export async function sendSlackCandidateTestMessage(
 		ttlMs,
 	);
 
-	const updated = await repository.updateCandidate(input.organizationId, candidate.id, {
-		verificationEvidence: nextEvidence,
-		verificationState: nextStatus.effectiveVerificationState,
-		lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleSlackSetupRepository,
+		async (txRepository, recordAudit) => {
+			await txRepository.upsertCandidateConversation({
+				organizationId: input.organizationId,
+				installationId: candidate.id,
+				userId: input.actorUserId,
+				externalUserId: slackUserId,
+				externalConversationId: deliveryResult.channelId,
+				reachabilityStatus: "reachable",
+				verifiedAt: now,
+			});
+			const changed = await txRepository.updateCandidate(input.organizationId, candidate.id, {
+				verificationEvidence: nextEvidence,
+				verificationState: nextStatus.effectiveVerificationState,
+				lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "slack",
-			revisionId: candidate.activeCredentialRevisionId,
-			targetSlackUserId: slackUserId,
-			readyForSwitch: nextStatus.readyForSwitch,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "slack",
+					revisionId: candidate.activeCredentialRevisionId,
+					targetSlackUserId: slackUserId,
+					readyForSwitch: nextStatus.readyForSwitch,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildSlackCandidateSetupView(updated, deps);
 	return {

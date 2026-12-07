@@ -17,7 +17,6 @@ import {
 	accrueDueVacationPeriods,
 	accrueVacationPeriods,
 } from "@/lib/absences/vacation-accrual";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 
@@ -144,13 +143,8 @@ export async function runAnnualCarryover(
 
 		const completedAt = new Date();
 
-		// Log job completion to audit
-		await logAudit({
-			action: AuditAction.TIME_ENTRY_CHAIN_VERIFIED, // Using existing action for system jobs
-			actorId: SYSTEM_USER_ID,
-			organizationId: "system",
-			timestamp: completedAt,
-			metadata: {
+		logger.info(
+			{
 				jobType: "annual_carryover",
 				fromYear: fromYear ?? null,
 				organizationsProcessed: organizations.length,
@@ -158,7 +152,8 @@ export async function runAnnualCarryover(
 				errorCount: errors.length,
 				duration: completedAt.getTime() - startedAt.getTime(),
 			},
-		});
+			"Annual carryover job completed",
+		);
 
 		return {
 			success: errors.length === 0,

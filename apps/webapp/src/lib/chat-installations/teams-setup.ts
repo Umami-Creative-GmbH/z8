@@ -34,13 +34,8 @@ import {
 	type RedeemChatLinkProofResult,
 	verifyEligibleChatLinkMember,
 } from "./member-links";
-import {
-	computeExpiryIso,
-	defaultRecordAudit,
-	generateRouteId,
-	isFreshTimestamp,
-	resolveAppUrl,
-} from "./setup-utils";
+import { auditedChatChange, reportChatEvent } from "./installation-audit";
+import { computeExpiryIso, generateRouteId, isFreshTimestamp, resolveAppUrl } from "./setup-utils";
 import {
 	buildTeamsAppPackageZip,
 	type GeneratedTeamsAppPackage,
@@ -866,26 +861,31 @@ export async function prepareTeamsCandidateInstallation(
 	deps?: TeamsSetupRuntimeDeps,
 ): Promise<TeamsCandidateSetupView> {
 	const repository = resolveTeamsSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	let candidate = await repository.findCandidateByOrg(input.organizationId);
 	if (!candidate) {
-		candidate = await repository.insertCandidate({
-			organizationId: input.organizationId,
-			routeId: generateRouteId(),
-			createdByUserId: input.actorUserId,
-		});
-
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: candidate.id,
-			metadata: {
-				provider: "teams",
-				routeId: candidate.routeId,
+		candidate = await auditedChatChange(
+			deps,
+			createDrizzleTeamsSetupRepository,
+			async (txRepository, recordAudit) => {
+				const inserted = await txRepository.insertCandidate({
+					organizationId: input.organizationId,
+					routeId: generateRouteId(),
+					createdByUserId: input.actorUserId,
+				});
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_CANDIDATE_PREPARED,
+					actorId: input.actorUserId,
+					organizationId: input.organizationId,
+					targetId: inserted.id,
+					metadata: {
+						provider: "teams",
+						routeId: inserted.routeId,
+					},
+				});
+				return inserted;
 			},
-		});
+		);
 	}
 
 	return buildTeamsCandidateSetupView(candidate, {
@@ -931,7 +931,6 @@ export async function configureTeamsCandidateCredentials(
 	deps?: TeamsSetupRuntimeDeps,
 ): Promise<ConfigureTeamsCredentialsResult> {
 	const repository = resolveTeamsSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const evictAdapter = deps?.evictAdapter ?? evictTeamsInstallationBotAdapter;
 	const now = deps?.now ? deps.now() : new Date();
 
@@ -981,7 +980,7 @@ export async function configureTeamsCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (tenantClaim.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1008,7 +1007,7 @@ export async function configureTeamsCandidateCredentials(
 		verifiedAt: now,
 	});
 	if (appClaim.kind === "conflict") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1056,7 +1055,7 @@ export async function configureTeamsCandidateCredentials(
 	} catch (error) {
 		const isUnavailable = isSecretStoreUnavailableError(error);
 		const failureCode = isUnavailable ? "secret_store_unavailable" : "credential_write_failed";
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1105,34 +1104,41 @@ export async function configureTeamsCandidateCredentials(
 		lastEnrollmentProofAt: candidate.verificationEvidence?.lastEnrollmentProofAt ?? null,
 	};
 
-	const updated = await repository.updateCandidate(input.organizationId, candidate.id, {
-		externalAppId: appId,
-		externalBotId: appId,
-		externalDisplayName: tenantDisplayName ?? candidate.externalDisplayName ?? tenantId,
-		externalSpaceId: tenantId,
-		externalSpaceName: tenantDisplayName ?? candidate.externalSpaceName,
-		receiverScope: `teams-bot:${appId}:tenant:${tenantId}`,
-		spaceClaimId: tenantClaim.claimId,
-		botClaimId: appClaim.claimId,
-		activeCredentialRevisionId: revision.id,
-		verificationState: "pending",
-		verificationEvidence: evidence,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleTeamsSetupRepository,
+		async (txRepository, recordAudit) => {
+			const changed = await txRepository.updateCandidate(input.organizationId, candidate.id, {
+				externalAppId: appId,
+				externalBotId: appId,
+				externalDisplayName: tenantDisplayName ?? candidate.externalDisplayName ?? tenantId,
+				externalSpaceId: tenantId,
+				externalSpaceName: tenantDisplayName ?? candidate.externalSpaceName,
+				receiverScope: `teams-bot:${appId}:tenant:${tenantId}`,
+				spaceClaimId: tenantClaim.claimId,
+				botClaimId: appClaim.claimId,
+				activeCredentialRevisionId: revision.id,
+				verificationState: "pending",
+				verificationEvidence: evidence,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "teams",
-			revisionId: revision.id,
-			revisionNumber: revision.revisionNumber,
-			secretStoreProvider: revision.secretStoreProvider,
-			externalAppId: appId,
-			externalSpaceId: tenantId,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_STORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "teams",
+					revisionId: revision.id,
+					revisionNumber: revision.revisionNumber,
+					secretStoreProvider: revision.secretStoreProvider,
+					externalAppId: appId,
+					externalSpaceId: tenantId,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildTeamsCandidateSetupView(updated, {
 		...deps,
@@ -1177,7 +1183,6 @@ export async function sendTeamsCandidateProactiveTestMessage(
 	deps?: TeamsSetupRuntimeDeps,
 ): Promise<SendTeamsCandidateProactiveTestResult> {
 	const repository = resolveTeamsSetupRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const getAdapter = deps?.getAdapter ?? getTeamsInstallationBotAdapter;
 	const sendProactive = deps?.sendProactiveTest ?? sendTeamsProactiveTestMessage;
 	const now = deps?.now ? deps.now() : new Date();
@@ -1253,7 +1258,7 @@ export async function sendTeamsCandidateProactiveTestMessage(
 			verificationState: "failed",
 			verificationEvidence: failedEvidence,
 		});
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1315,7 +1320,7 @@ export async function sendTeamsCandidateProactiveTestMessage(
 			verificationState: "failed",
 			verificationEvidence: failedEvidence,
 		});
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1333,17 +1338,6 @@ export async function sendTeamsCandidateProactiveTestMessage(
 				"Could not deliver the synthetic proactive private test message to Microsoft Teams. Verify your App Password and bot messaging permissions, then retry.",
 		};
 	}
-
-	await repository.upsertCandidatePersonalConversation({
-		organizationId: input.organizationId,
-		installationId: candidate.id,
-		userId: storedConversation.userId,
-		externalUserId: storedConversation.externalUserId,
-		externalConversationId: storedConversation.externalConversationId,
-		conversationReference: storedConversation.conversationReference,
-		reachabilityStatus: "reachable",
-		verifiedAt: now,
-	});
 
 	const nextEvidence: ChatVerificationEvidence = {
 		...(candidate.verificationEvidence ?? { source: "verified_setup" }),
@@ -1367,24 +1361,41 @@ export async function sendTeamsCandidateProactiveTestMessage(
 		ttlMs,
 	);
 
-	const updated = await repository.updateCandidate(input.organizationId, candidate.id, {
-		verificationEvidence: nextEvidence,
-		verificationState: nextStatus.effectiveVerificationState,
-		lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
-	});
+	const updated = await auditedChatChange(
+		deps,
+		createDrizzleTeamsSetupRepository,
+		async (txRepository, recordAudit) => {
+			await txRepository.upsertCandidatePersonalConversation({
+				organizationId: input.organizationId,
+				installationId: candidate.id,
+				userId: storedConversation.userId,
+				externalUserId: storedConversation.externalUserId,
+				externalConversationId: storedConversation.externalConversationId,
+				conversationReference: storedConversation.conversationReference,
+				reachabilityStatus: "reachable",
+				verifiedAt: now,
+			});
+			const changed = await txRepository.updateCandidate(input.organizationId, candidate.id, {
+				verificationEvidence: nextEvidence,
+				verificationState: nextStatus.effectiveVerificationState,
+				lastVerifiedAt: nextStatus.readyForSwitch ? now : candidate.lastVerifiedAt,
+			});
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: candidate.id,
-		metadata: {
-			provider: "teams",
-			revisionId: candidate.activeCredentialRevisionId,
-			externalConversationId: storedConversation.externalConversationId,
-			readyForSwitch: nextStatus.readyForSwitch,
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_TEST_MESSAGE_SENT,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: candidate.id,
+				metadata: {
+					provider: "teams",
+					revisionId: candidate.activeCredentialRevisionId,
+					externalConversationId: storedConversation.externalConversationId,
+					readyForSwitch: nextStatus.readyForSwitch,
+				},
+			});
+			return changed;
 		},
-	});
+	);
 
 	const view = await buildTeamsCandidateSetupView(updated, {
 		...deps,

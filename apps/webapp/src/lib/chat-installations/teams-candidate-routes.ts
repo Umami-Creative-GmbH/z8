@@ -189,10 +189,10 @@ async function recordInboundVerificationFailure(
 		verificationState: "failed",
 		verificationEvidence: failedEvidence,
 	});
-	if (deps?.recordAudit) {
+	if (deps?.recordAudit && installation.createdByUserId) {
 		await deps.recordAudit({
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
-			actorId: installation.createdByUserId ?? "system",
+			actorId: installation.createdByUserId,
 			organizationId: installation.organizationId,
 			targetId: installation.id,
 			metadata: {
@@ -735,10 +735,10 @@ export async function handleTeamsInstallationMessageRequest(
 				lastVerifiedAt: nextStatus.readyForSwitch ? now : installation.lastVerifiedAt,
 			});
 
-			if (deps?.recordAudit) {
+			if (deps?.recordAudit && installation.createdByUserId) {
 				await deps.recordAudit({
 					action: AuditAction.CHAT_INSTALLATION_INBOUND_VERIFIED,
-					actorId: installation.createdByUserId ?? "system",
+					actorId: installation.createdByUserId,
 					organizationId: installation.organizationId,
 					targetId: installation.id,
 					metadata: {

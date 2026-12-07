@@ -6,8 +6,8 @@ import type { AuditForwarding, AuditRule, EntriesCheck } from "./types";
  * (#2207), and of those written without being in `AuditAction` until #2208. A context moves its
  * rules beside its own code the next time it is touched.
  *
- * `forward` is `"allow"` for the actions `logAudit` or `AuditTrail.record` hands to the external
- * audit service today. Actions written only by a raw insert, or no longer written, are `"never"`,
+ * `forward` is `"allow"` for the actions handed to the external audit service when they were
+ * declared. Actions written only by a raw insert, or no longer written, are `"never"`,
  * and so are those on severe disability (#2138) and statutory context (#2115).
  */
 

@@ -10,6 +10,7 @@
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { integrationAdminPool } from "@/test/integration-database";
 
 const { sessions } = await vi.hoisted(async () => {
@@ -22,7 +23,9 @@ const { sessions } = await vi.hoisted(async () => {
 	};
 });
 
-const audit = vi.hoisted(() => ({ logAudit: vi.fn(async () => undefined) }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 vi.mock("next/server", async (importOriginal) =>
 	(await import("@/test/integration-harness")).nextServer(importOriginal),
@@ -65,11 +68,6 @@ vi.mock(
 		canAccessOrganization: async () => true,
 	}),
 );
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: audit.logAudit,
-}));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
@@ -228,7 +226,7 @@ describe("project templates on PostgreSQL", () => {
 
 	beforeEach(async () => {
 		await seed();
-		audit.logAudit.mockClear();
+		audit.entries.length = 0;
 	});
 
 	afterAll(async () => {
@@ -636,7 +634,7 @@ describe("project templates on PostgreSQL", () => {
 
 		it("a project manager and a plain employee are refused every template action", async () => {
 			const id = await createTemplate(ids.ownerUser, fullInput);
-			audit.logAudit.mockClear();
+			audit.entries.length = 0;
 
 			for (const userId of [ids.projectManagerUser, ids.employeeUser]) {
 				const results = await actAs(userId, () =>
@@ -657,7 +655,7 @@ describe("project templates on PostgreSQL", () => {
 				]);
 			}
 			expect(await templateNames()).toEqual(["Website relaunch"]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 	});
 
@@ -686,7 +684,7 @@ describe("project templates on PostgreSQL", () => {
 			expect(await templateNames(ids.otherOrganization)).toEqual([
 				"Foreign template",
 			]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("the template reads never return another organization's template", async () => {

@@ -13,15 +13,6 @@ import { auditDeclarations } from "./rules";
  */
 const WRITERS_OUTSIDE_AUDIT: readonly string[] = [
 	"scripts/approval-workflow-rollout.ts",
-	"src/app/[locale]/(app)/settings/audit-export/actions.ts",
-	"src/app/[locale]/(app)/settings/contracts/statutory-actions.ts",
-	"src/app/[locale]/(app)/settings/customers/actions.ts",
-	"src/app/[locale]/(app)/settings/employees/employee-mutations.actions.ts",
-	"src/app/[locale]/(app)/settings/locations/actions.ts",
-	"src/app/[locale]/(app)/settings/projects/actions.ts",
-	"src/app/[locale]/(app)/settings/projects/from-template-actions.ts",
-	"src/app/[locale]/(app)/settings/projects/project-template-access.ts",
-	"src/app/[locale]/(app)/settings/projects/task-actions.ts",
 	"src/lib/absences/change-request-records.ts",
 	"src/lib/absences/historical-leave-loss.ts",
 	"src/lib/absences/historical-vacation.ts",
@@ -29,31 +20,22 @@ const WRITERS_OUTSIDE_AUDIT: readonly string[] = [
 	"src/lib/absences/leave-review.ts",
 	"src/lib/absences/vacation-carryover.ts",
 	"src/lib/absences/vacation-reconciliation.ts",
-	"src/lib/absences/vacation.service.ts",
 	"src/lib/approvals/deputy/deputy-decision-store.ts",
 	"src/lib/approvals/escalation/attention-store.ts",
 	"src/lib/approvals/escalation/legacy-transfer.ts",
 	"src/lib/approvals/escalation/policy-store.ts",
 	"src/lib/approvals/escalation/transfer.ts",
-	"src/lib/audit-logger.ts",
 	"src/lib/billable-time/accounting/connection-store.ts",
 	"src/lib/billable-time/accounting/customer-accounting.ts",
 	"src/lib/billable-time/hand-off/hand-off-store.ts",
 	"src/lib/billable-time/hand-off/resolution-store.ts",
 	"src/lib/billable-time/rate-period-writer.ts",
-	"src/lib/calendar-sync/ics-feed-audit.ts",
-	"src/lib/chat-installations/recovery-lifecycle.ts",
-	"src/lib/chat-installations/setup-utils.ts",
-	"src/lib/chat-installations/switch-lifecycle.ts",
-	"src/lib/chat-installations/teams-switch.ts",
-	"src/lib/chat-installations/telegram-installation-routes.ts",
 	"src/lib/contractor-compensation/store.ts",
 	"src/lib/effect/services/pending-member.service.ts",
 	"src/lib/effect/services/shift-request.service.ts",
 	"src/lib/employee-lifecycle/commands.ts",
 	"src/lib/import-review/csv-work-import.ts",
 	"src/lib/import-review/customer-committer.ts",
-	"src/lib/jobs/carryover-automation.ts",
 	"src/lib/organization-mfa/store.ts",
 	"src/lib/organization/custom-fields/definitions.ts",
 	"src/lib/organization/custom-fields/values.ts",
@@ -121,7 +103,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { auditLog as renamed } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 const row = { organizationId: "o", entityId: "e", performedBy: "u" };
 const ENTITY = "statutory_context";
 export async function write(flag: boolean, open: string, verb: "one" | "two") {
@@ -139,7 +121,6 @@ export async function write(flag: boolean, open: string, verb: "one" | "two") {
 	await db.execute(sql\`insert into audit_log_archive (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.insert(schema.platformAdminAuditLog).values({} as never);
 }
-export const log = logAudit;
 `;
 
 let scan: AuditWriteScan;
@@ -175,7 +156,6 @@ describe("audit write guards (#2208)", () => {
 		expect(scan.inserts.filter(({ file }) => file === ALIAS)).toMatchObject([
 			{ kind: "orm", entityTypes: ["employee"], actions: ["fixture.alias"] },
 		]);
-		expect(scan.logAuditFiles).toContain(FIXTURE);
 		expect(scan.actionCasts.filter((cast) => cast.startsWith(FIXTURE))).toHaveLength(1);
 	});
 
@@ -192,13 +172,12 @@ describe("audit write guards (#2208)", () => {
 				.map((pair) => `${place(site)} ${pair}`);
 		});
 		expect(undeclared).toEqual([]);
-		// logAudit and AuditTrail.record take an AuditAction, which only a cast gets around.
+		// AuditTrail.record takes an AuditAction, which only a cast gets around.
 		expect(scan.actionCasts.filter((cast) => !cast.startsWith(FIXTURE))).toEqual([]);
 	});
 
 	it("writes audit_log outside lib/audit only in the files still listed", () => {
-		const writers = new Set([...inserts().map(({ file }) => file), ...scan.logAuditFiles]);
-		writers.delete(FIXTURE);
+		const writers = new Set(inserts().map(({ file }) => file));
 		expect([...writers].filter((file) => !file.startsWith("src/lib/audit/")).toSorted()).toEqual(
 			WRITERS_OUTSIDE_AUDIT.toSorted(),
 		);
@@ -224,9 +203,9 @@ describe("audit write guards (#2208)", () => {
 			readdirSync(join(root, directory), { recursive: true, encoding: "utf8" })
 				.map((name) => `${directory}/${name.replaceAll("\\", "/")}`)
 				.filter((name) => /\.tsx?$/.test(name) && !/\.test\./.test(name))
-				.filter((name) => !name.startsWith("src/lib/audit/") && name !== "src/lib/audit-logger.ts")
+				.filter((name) => !name.startsWith("src/lib/audit/"))
 				.filter((name) =>
-					/\bnew AuditTrail\(|\bforwardCommitted\b|\bforwardAuditToExternalService\b|\bsendToExternalAuditSink\b/.test(
+					/\bnew AuditTrail\(|\bsendToExternalAuditSink\b/.test(
 						readFileSync(join(root, name), "utf8"),
 					),
 				),

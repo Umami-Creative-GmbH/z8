@@ -8,9 +8,10 @@
 import { and, eq } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { db } from "@/db";
-import { organization } from "@/db/auth-schema";
+import { organization, user } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
 import { createLogger } from "@/lib/logger";
 import {
 	getCarryoverBalance,
@@ -257,7 +258,8 @@ export async function calculateAnnualCarryover(
 	// The fromYear allowance of each employee, prorated in a start or exit year (#1110), and
 	// their adjustments, manual and accrual (#1105, #1106)
 	const employeeIds = employees.map((emp) => emp.id);
-	const [allowances, adjustmentSums] = await Promise.all([
+	// The scheduled job passes `system-automation`, which is no user an entry could name.
+	const [allowances, adjustmentSums, actor] = await Promise.all([
 		loadProratedVacationAllowances(db, {
 			organizationId,
 			employeeIds,
@@ -269,6 +271,7 @@ export async function calculateAnnualCarryover(
 			employeeIds,
 			year: fromYear,
 		}),
+		db.query.user.findFirst({ where: eq(user.id, performedBy), columns: { id: true } }),
 	]);
 
 	for (const emp of employees) {
@@ -336,30 +339,31 @@ export async function calculateAnnualCarryover(
 
 			// Store carryover in new year's allowance
 			if (carryoverApplied > 0) {
-				await upsertEmployeeVacationAllowance({
-					organizationId,
-					employeeId: emp.id,
-					year: toYear,
-					customCarryoverDays: carryoverApplied,
-				});
-
-				// Log to audit
-				await logAudit({
-					action: AuditAction.VACATION_CARRYOVER_APPLIED,
-					actorId: performedBy,
-					targetId: emp.id,
-					targetType: "employee",
-					organizationId,
-					employeeId: emp.id,
-					timestamp: new Date(),
-					metadata: {
-						fromYear,
-						toYear,
-						remaining,
-						carryoverApplied,
-						carryoverCapped,
-						expiryDate: expiryDate?.toISOString(),
-					},
+				await auditedTransaction(db, async (tx, audit) => {
+					await upsertEmployeeVacationAllowance({
+						organizationId,
+						employeeId: emp.id,
+						year: toYear,
+						customCarryoverDays: carryoverApplied,
+						client: tx,
+					});
+					if (!actor) return;
+					await audit.record(tx, {
+						action: AuditAction.VACATION_CARRYOVER_APPLIED,
+						actorUserId: actor.id,
+						targetId: emp.id,
+						targetType: "employee",
+						organizationId,
+						employeeId: emp.id,
+						metadata: {
+							fromYear,
+							toYear,
+							remaining,
+							carryoverApplied,
+							carryoverCapped,
+							expiryDate: expiryDate?.toISOString(),
+						},
+					});
 				});
 			}
 
@@ -376,6 +380,14 @@ export async function calculateAnnualCarryover(
 			logger.error({ employeeId: emp.id, error: errorMessage }, "Failed to process carryover");
 			errors.push({ employeeId: emp.id, error: errorMessage });
 		}
+	}
+
+	const appliedCount = results.filter((result) => result.carryoverApplied > 0).length;
+	if (!actor && appliedCount > 0) {
+		logger.info(
+			{ organizationId, fromYear, toYear, performedBy, appliedCount },
+			"Vacation carryover applied by a job, without audit entries",
+		);
 	}
 
 	const summary: CarryoverSummary = {
