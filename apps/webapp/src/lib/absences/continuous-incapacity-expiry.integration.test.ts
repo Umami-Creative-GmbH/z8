@@ -260,6 +260,7 @@ describe("continuous incapacity and the 15-month rule (#2085)", () => {
 				basis: "Worked until 15 March 2026, then continuously ill.",
 			}),
 		).toMatchObject({ success: true, data: { leaveYear: 2026, finding: "partly_worked" } });
+		at("2028-04-02T08:01:00Z");
 		expect(
 			await review({
 				finding: "evidence_gap",
@@ -283,6 +284,22 @@ describe("continuous incapacity and the 15-month rule (#2085)", () => {
 				expect.objectContaining({ finding: "evidence_gap" }),
 			],
 		});
+	});
+
+	it("lists reviews recorded at the same instant in a stable order, by id", async () => {
+		at("2028-04-02T08:00:00Z");
+		const ids: string[] = [];
+		for (let index = 0; index < 6; index++) {
+			const recorded = await review({
+				finding: "evidence_gap",
+				incapableThroughoutLeaveYear: false,
+				incapableThroughDeadline: false,
+			});
+			if (!recorded.success) throw new Error(recorded.error);
+			ids.push(recorded.data.id);
+		}
+		const [year2026] = await leaveYears();
+		expect(year2026.reviews.map(({ id }) => id)).toEqual(ids.toSorted());
 	});
 
 	it("requires both confirmations, a basis and a passed deadline, and lets only org admins of the organization confirm", async () => {
