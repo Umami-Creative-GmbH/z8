@@ -1,12 +1,19 @@
 "use server";
 
 import { and, eq, gt, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import { Effect, Struct } from "effect";
 import { z } from "zod";
 import { invitation, user } from "@/db/auth-schema";
 import { employee, employeeInvitationDraft, team } from "@/db/schema";
 import { previewPrimaryTeamMove } from "@/lib/contracts";
-import { AuditAction, type AuditLogEntry, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
+import {
+	type AuditInsertClient,
+	type AuditRecord,
+	type AuditTrail,
+	withAuditTrail,
+} from "@/lib/audit-trail";
 import { toAuthStructuredName } from "@/lib/auth/derived-user-name";
 import { acquireEmployeeIdentityLock } from "@/lib/auth/employee-identity-lock";
 import { isInvitationActionable } from "@/lib/auth/employee-invitation-draft";
@@ -24,6 +31,7 @@ import { NotFoundError, ValidationError } from "@/lib/effect/errors";
 import { AuthService } from "@/lib/effect/services/auth.service";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import { ManagerService } from "@/lib/effect/services/manager.service";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { createLogger } from "@/lib/logger";
 import {
 	keepCustomFieldRefusal,
@@ -75,6 +83,7 @@ import {
 import { loadManagedEmployee } from "./managed-employee";
 
 const logger = createLogger("EmployeeActions");
+type EmployeeTransaction = Parameters<Parameters<typeof withAuthorizationMutation>[1]>[0];
 const employeeIdSchema = z.uuid("Invalid employee ID");
 const draftEmployeeIdSchema = z.string().min(1, "Invalid invitation draft");
 const invitationCancellationFailureMessage =
@@ -94,24 +103,24 @@ const employeeFormDataSchema = z
  * Records that an org admin set, changed or cleared a birthday (#1579). The
  * dates stay out of the audit log: it must not hold another copy of them.
  */
-function recordBirthdayChange(entry: {
-	organizationId: string;
-	target: Pick<AuditLogEntry, "targetType" | "targetId" | "employeeId">;
-	change: BirthdayChange;
-}) {
-	return Effect.gen(function* () {
-		const session = yield* (yield* AuthService).getSession();
-		yield* Effect.promise(() =>
-			logAudit({
-				action: AuditAction.EMPLOYEE_UPDATED,
-				actorId: session.user.id,
-				actorEmail: session.user.email,
-				organizationId: entry.organizationId,
-				...entry.target,
-				metadata: { field: "birthday", change: entry.change },
-				timestamp: dateFromInstant(systemClock.nowInstant()),
-			}),
-		);
+function recordBirthdayChange(
+	tx: AuditInsertClient,
+	audit: AuditTrail,
+	entry: {
+		organizationId: string;
+		actor: { id: string; email: string };
+		target: Pick<AuditRecord, "targetType" | "targetId" | "employeeId">;
+		change: BirthdayChange;
+	},
+) {
+	return audit.record(tx, {
+		action: AuditAction.EMPLOYEE_UPDATED,
+		actorUserId: entry.actor.id,
+		actorEmail: entry.actor.email,
+		organizationId: entry.organizationId,
+		...entry.target,
+		metadata: { field: "birthday", change: entry.change },
+		timestamp: dateFromInstant(systemClock.nowInstant()),
 	});
 }
 
@@ -277,79 +286,90 @@ export const updateEmployeeAction = organizationAction(
 
 			// Role, team and active state feed creation authority and target checks. The
 			// employee's protection is also the one a move of their team needs (`teamChangeScope`).
-			const birthdayUpdate = yield* dbService
+			const { user: sessionUser } = yield* (yield* AuthService).getSession();
+			yield* dbService
 				.query("updateEmployee", () =>
-					withAuthorizationMutation(
-						teamChangeScope({ organizationId, employeeId }),
-						async (tx) => {
-							// Actual joining dates require a reviewed correction. Recheck under the employee guard,
-							// including stale full-form payloads that would otherwise undo a reviewed save.
-							if (Object.hasOwn(scopedData, "startDate") && scopedData.startDate !== undefined) {
-								const [current] = await tx
-									.select({ startDate: employee.startDate })
-									.from(employee)
+					withAuditTrail((audit) =>
+						withAuthorizationMutation(
+							teamChangeScope({ organizationId, employeeId }),
+							audit.attempt(async (tx: EmployeeTransaction) => {
+								await shareLifecycleOrganization(tx, organizationId);
+								// Actual joining dates require a reviewed correction. Recheck under the employee guard,
+								// including stale full-form payloads that would otherwise undo a reviewed save.
+								if (Object.hasOwn(scopedData, "startDate") && scopedData.startDate !== undefined) {
+									const [current] = await tx
+										.select({ startDate: employee.startDate })
+										.from(employee)
+										.where(
+											and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
+										);
+									if (
+										!current ||
+										dateToUtcIsoDate(scopedData.startDate) !== dateToUtcIsoDate(current.startDate)
+									) {
+										throw new ValidationError({
+											message: "Review the actual employment start correction before saving it.",
+											field: "startDate",
+										});
+									}
+								}
+								await assertPersonnelNumberLocallyEditable(tx, {
+									organizationId,
+									employeeId,
+									personnelNumber: employeeUpdateData.employeeNumber,
+								});
+								if (personnelNumber !== null) {
+									await assertPersonnelNumberFree(tx, { ...personnelNumberScope, personnelNumber });
+								}
+								// What this save replaces, locked so the audit records the real change (#1579).
+								// A scoped manager's save carries no birthday.
+								let birthdayUpdate: BirthdayChange | null = null;
+								if (scopedData.birthday !== undefined) {
+									const [stored] = await tx
+										.select({ birthday: employee.birthday })
+										.from(employee)
+										.where(
+											and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
+										)
+										.for("update");
+									birthdayUpdate = birthdayChange(stored?.birthday, scopedData.birthday);
+								}
+								await tx
+									.update(employee)
+									.set(employeeUpdateData)
 									.where(
 										and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
 									);
-								if (
-									!current ||
-									dateToUtcIsoDate(scopedData.startDate) !== dateToUtcIsoDate(current.startDate)
-								) {
-									throw new ValidationError({
-										message: "Review the actual employment start correction before saving it.",
-										field: "startDate",
+								// A new primary team can end the employee's driving authorization (#1425).
+								if (hasTeamUpdate) {
+									await applyTeamChange(
+										tx,
+										{ kind: "move", organizationId, employeeId, teamId: nextTeamId ?? null },
+										{
+											actorUserId: actor.userId,
+											viewer: { userId: actor.userId, organizationAdmin: isOrgAdmin(actor) },
+											previewToken: input.drivingLicencePreviewToken,
+										},
+									);
+								}
+								await saveFormCustomFieldValues(tx, {
+									organizationId,
+									actorUserId: actor.userId,
+									entity: "employee",
+									recordId: employeeId,
+									values: customFieldValues,
+								});
+								if (birthdayUpdate) {
+									await recordBirthdayChange(tx, audit, {
+										organizationId,
+										actor: sessionUser,
+										target: { targetType: "employee", targetId: employeeId, employeeId },
+										change: birthdayUpdate,
 									});
 								}
-							}
-							await assertPersonnelNumberLocallyEditable(tx, {
-								organizationId,
-								employeeId,
-								personnelNumber: employeeUpdateData.employeeNumber,
-							});
-							if (personnelNumber !== null) {
-								await assertPersonnelNumberFree(tx, { ...personnelNumberScope, personnelNumber });
-							}
-							// What this save replaces, locked so the audit records the real change (#1579).
-							// A scoped manager's save carries no birthday.
-							let birthdayUpdate: BirthdayChange | null = null;
-							if (scopedData.birthday !== undefined) {
-								const [stored] = await tx
-									.select({ birthday: employee.birthday })
-									.from(employee)
-									.where(
-										and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
-									)
-									.for("update");
-								birthdayUpdate = birthdayChange(stored?.birthday, scopedData.birthday);
-							}
-							await tx
-								.update(employee)
-								.set(employeeUpdateData)
-								.where(
-									and(eq(employee.id, employeeId), eq(employee.organizationId, organizationId)),
-								);
-							// A new primary team can end the employee's driving authorization (#1425).
-							if (hasTeamUpdate) {
-								await applyTeamChange(
-									tx,
-									{ kind: "move", organizationId, employeeId, teamId: nextTeamId ?? null },
-									{
-										actorUserId: actor.userId,
-										viewer: { userId: actor.userId, organizationAdmin: isOrgAdmin(actor) },
-										previewToken: input.drivingLicencePreviewToken,
-									},
-								);
-							}
-							await saveFormCustomFieldValues(tx, {
-								organizationId,
-								actorUserId: actor.userId,
-								entity: "employee",
-								recordId: employeeId,
-								values: customFieldValues,
-							});
-							return birthdayUpdate;
-						},
-						dbService.db,
+							}),
+							dbService.db,
+						),
 					),
 				)
 				.pipe(
@@ -367,14 +387,6 @@ export const updateEmployeeAction = organizationAction(
 								),
 					),
 				);
-
-			if (birthdayUpdate) {
-				yield* recordBirthdayChange({
-					organizationId,
-					target: { targetType: "employee", targetId: employeeId, employeeId },
-					change: birthdayUpdate,
-				});
-			}
 
 			// A lower role can take projects away from the employee's share links (#806).
 			if ("role" in employeeUpdateData) {
@@ -508,7 +520,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 			const hasHourlyRateUpdate = Object.hasOwn(validatedData, "hourlyRate");
 			const hasTeamIdUpdate = Object.hasOwn(validatedData, "teamId");
 			const hourlyRate = hasHourlyRateUpdate ? parseHourlyRate(validatedData.hourlyRate) : null;
-			const { hourlyRate: _hourlyRate, ...draftUpdate } = validatedData;
+			const draftUpdate = Struct.omit(validatedData, ["hourlyRate"]);
 			// A draft's personnel number follows the employee rule (#1197): not one an
 			// employee of the organization or another pending draft holds.
 			const draftPersonnelNumber =
@@ -519,11 +531,12 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 				draftId,
 				now: dateFromInstant(systemClock.nowInstant()),
 			});
-			const notSaved = { saved: false, birthdayUpdate: null } as const;
-			const draftSave = yield* dbService
+			const { user: sessionUser } = yield* (yield* AuthService).getSession();
+			const draftSaved = yield* dbService
 				.query("updateEmployeeInvitationDraft", async () => {
-					return await dbService.db.transaction(
-						async (tx): Promise<{ saved: boolean; birthdayUpdate: BirthdayChange | null }> => {
+					return await auditedTransaction(
+						dbService.db,
+						async (tx, audit): Promise<boolean> => {
 							await acquireEmployeeIdentityLock(tx, {
 								organizationId,
 								normalizedEmail: targetDraft.normalizedEmail,
@@ -545,7 +558,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 								)
 								.for("update");
 
-							if (!lockedDraft) return notSaved;
+							if (!lockedDraft) return false;
 
 							const [lockedInvitation] = await tx
 								.select({ id: invitation.id })
@@ -558,7 +571,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 								)
 								.for("update");
 
-							if (!lockedInvitation) return notSaved;
+							if (!lockedInvitation) return false;
 
 							const now = dateFromInstant(systemClock.nowInstant());
 							const [eligibleDraft] = await tx
@@ -578,7 +591,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 								)
 								.limit(1);
 
-							if (!eligibleDraft) return notSaved;
+							if (!eligibleDraft) return false;
 
 							// Like an employee, a draft saved with its unchanged number keeps it; a
 							// clash is dropped and audited when the invitation is accepted.
@@ -610,13 +623,18 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 									),
 								)
 								.returning({ id: employeeInvitationDraft.id });
-							if (updatedDrafts.length === 0) return notSaved;
-							const saved = {
-								saved: true,
-								// Read under the draft lock, so it is what this save replaced.
-								birthdayUpdate: birthdayChange(lockedDraft.birthday, draftUpdate.birthday),
-							};
-							if (!hasTeamIdUpdate) return saved;
+							if (updatedDrafts.length === 0) return false;
+							// Read under the draft lock, so it is what this save replaced.
+							const birthdayUpdate = birthdayChange(lockedDraft.birthday, draftUpdate.birthday);
+							if (birthdayUpdate) {
+								await recordBirthdayChange(tx, audit, {
+									organizationId,
+									actor: sessionUser,
+									target: { targetType: "employee_invitation_draft", targetId: draftId },
+									change: birthdayUpdate,
+								});
+							}
+							if (!hasTeamIdUpdate) return true;
 
 							await tx
 								.update(invitation)
@@ -629,7 +647,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 									),
 								);
 
-							return saved;
+							return true;
 						},
 						{ isolationLevel: "serializable" },
 					);
@@ -649,7 +667,7 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 					),
 				);
 
-			if (!draftSave.saved) {
+			if (!draftSaved) {
 				return yield* Effect.fail(
 					new ValidationError({
 						message: "This invitation draft can no longer be edited",
@@ -657,14 +675,6 @@ export const updateEmployeeInvitationDraftAction = organizationAction(
 						value: draftEmployeeId,
 					}),
 				);
-			}
-
-			if (draftSave.birthdayUpdate) {
-				yield* recordBirthdayChange({
-					organizationId,
-					target: { targetType: "employee_invitation_draft", targetId: draftId },
-					change: draftSave.birthdayUpdate,
-				});
 			}
 
 			revalidateEmployeesCache(organizationId);
@@ -943,7 +953,7 @@ export const updateOwnProfileAction = organizationAction(
 				);
 			}
 			const dbService = yield* DatabaseService;
-			const { firstName: _firstName, lastName: _lastName, ...employeeProfileData } = input;
+			const employeeProfileData = Struct.omit(input, ["firstName", "lastName"]);
 
 			yield* dbService.query("updateOwnProfile", async () => {
 				await dbService.db

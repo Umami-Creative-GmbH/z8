@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { ValidationError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -16,11 +15,7 @@ import {
 	type RemoveConversionResult,
 	saveOrganizationReimbursementCurrency,
 } from "@/lib/travel-expenses/conversion-store";
-import {
-	auditLater,
-	expenseAdministrator,
-	revalidateExpenseSettings,
-} from "./expense-settings-effects";
+import { expenseAdministrator, revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Expense administrator settings of #607: the organization's reimbursement
@@ -57,11 +52,7 @@ export const saveReimbursementCurrencySetting = organizationAction(
 			const result = yield* storeStep(
 				"travelExpenses.saveReimbursementCurrency",
 				(database) =>
-					saveOrganizationReimbursementCurrency(database, {
-						organizationId,
-						userId: actor.userId,
-						currency: input.currency,
-					}),
+					saveOrganizationReimbursementCurrency(database, admin, { currency: input.currency }),
 				{ failure: "Failed to save the reimbursement currency" },
 			);
 			if (result.kind !== "saved") {
@@ -69,19 +60,6 @@ export const saveReimbursementCurrencySetting = organizationAction(
 					new ValidationError({ message: currencyRefusal, field: "currency" }),
 				);
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_CURRENCY_UPDATED,
-						actorId: actor.userId,
-						employeeId: admin.employeeId,
-						targetType: "organization",
-						organizationId,
-						metadata: { currency: result.currency },
-						timestamp: new Date(),
-					}),
-				"Failed to log reimbursement currency change",
-			);
 			yield* revalidateExpenseSettings();
 			return { currency: result.currency };
 		}),
@@ -138,20 +116,6 @@ export const authorizeManualConversionRateAction = organizationAction(
 				{ failure: "Failed to save the conversion rate" },
 			);
 			if (result.kind === "saved") {
-				yield* auditLater(
-					() =>
-						logAudit({
-							action: AuditAction.TRAVEL_EXPENSE_CONVERSION_RECORDED,
-							actorId: actor.userId,
-							employeeId: admin.employeeId,
-							targetId: input.reportId,
-							targetType: "approval",
-							organizationId,
-							metadata: { itemId: input.itemId, basis: "manual_rate" },
-							timestamp: new Date(),
-						}),
-					"Failed to log manual conversion rate",
-				);
 				yield* revalidateExpenseSettings();
 			}
 			return result;
@@ -169,20 +133,6 @@ export const clearItemConversionAction = organizationAction(
 				{ failure: "Failed to remove the conversion" },
 			);
 			if (result.kind === "removed") {
-				yield* auditLater(
-					() =>
-						logAudit({
-							action: AuditAction.TRAVEL_EXPENSE_CONVERSION_REMOVED,
-							actorId: actor.userId,
-							employeeId: admin.employeeId,
-							targetId: input.reportId,
-							targetType: "approval",
-							organizationId,
-							metadata: { itemId: input.itemId },
-							timestamp: new Date(),
-						}),
-					"Failed to log conversion removal",
-				);
 				yield* revalidateExpenseSettings();
 			}
 			return result as Exclude<RemoveConversionResult, { kind: "not_allowed" }>;

@@ -328,8 +328,10 @@ export async function upsertEmployeeVacationAllowance(input: {
 	year: number;
 	customAnnualDays?: number | null;
 	customCarryoverDays?: number | null;
+	/** Pass the transaction that also writes the change's audit entry. */
+	client?: Pick<typeof db, "transaction">;
 }): Promise<EmployeeVacationAllowanceRecord | null> {
-	return db.transaction(async (tx) => {
+	return (input.client ?? db).transaction(async (tx) => {
 		const [locked] = await tx
 			.select({ id: employee.id })
 			.from(employee)

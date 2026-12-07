@@ -13,6 +13,7 @@
  * whether it already holds exclusive configuration protection at that point.
  */
 
+import { Struct } from "effect";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { type Instant, parseInstant } from "@/lib/datetime/temporal-core";
@@ -111,11 +112,6 @@ vi.mock("@/lib/notifications/triggers", async (importOriginal) =>
 		importOriginal,
 	),
 );
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: async () => undefined,
-}));
 
 vi.mock("./approvals", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./approvals")>()),
@@ -875,14 +871,13 @@ describe("project and category eligibility coordination on PostgreSQL", () => {
 		});
 
 		it("distinguishes an explicit null selection from a missing one", async () => {
-			const { projectId: _projectId, ...missingProject } = manualCommand();
+			const missingProject = Struct.omit(manualCommand(), ["projectId"]);
 			await expect(submit(missingProject)).resolves.toMatchObject({
 				success: false,
 				code: "invalid_command",
 				rejection: { reason: "invalid_command" },
 			});
-			const { workCategoryId: _categoryId, ...missingCategory } =
-				manualCommand();
+			const missingCategory = Struct.omit(manualCommand(), ["workCategoryId"]);
 			await expect(submit(missingCategory)).resolves.toMatchObject({
 				success: false,
 				code: "invalid_command",

@@ -7,13 +7,11 @@ import {
 	type SubmitTravelExpenseReportResult,
 	submitTravelExpenseReport,
 } from "@/lib/approvals/server/travel-expense-report-submission";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { canManageCurrentOrganizationSettings } from "@/lib/auth-helpers";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { getEffectiveTimezone } from "@/lib/timezone/effective-timezone";
 import { currentReportOwner as currentOwner } from "@/lib/travel-expenses/current-owner";
-import { OWNER_SELF_APPROVAL_REASON } from "@/lib/travel-expenses/owner-self-approval";
 import { deleteTravelExpenseReceiptObject } from "@/lib/travel-expenses/receipt-preview";
 import {
 	parseReceiptItemDraft,
@@ -39,7 +37,6 @@ import {
 	listOwnSubmittedReports,
 	loadOwnReport,
 	type ReportItemView,
-	type ReportOwner,
 	type ReportView,
 	removeTripReportItem,
 	saveReceiptItemDraft,
@@ -63,16 +60,6 @@ export async function createStandaloneReceiptReportAction(): Promise<
 		const owner = await currentOwner();
 		if (!owner) return { success: false, error: "Unauthorized" };
 		const { reportId } = await createStandaloneReceiptReport(db, owner);
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED,
-			actorId: owner.userId,
-			employeeId: owner.employeeId,
-			targetId: reportId,
-			targetType: "approval",
-			organizationId: owner.organizationId,
-			metadata: { model: "report", kind: "standalone" },
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to log expense report creation"));
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { reportId } };
 	} catch (error) {
@@ -88,16 +75,6 @@ export async function createTripReportAction(): Promise<ServerActionResult<{ rep
 		// Travel dates start out as calendar days in the employee's own zone.
 		const timeZone = await getEffectiveTimezone(owner.userId, owner.organizationId);
 		const { reportId } = await createTripReport(db, owner, { timeZone });
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED,
-			actorId: owner.userId,
-			employeeId: owner.employeeId,
-			targetId: reportId,
-			targetType: "approval",
-			organizationId: owner.organizationId,
-			metadata: { model: "report", kind: "trip" },
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to log trip report creation"));
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { reportId } };
 	} catch (error) {
@@ -435,23 +412,6 @@ export async function submitTravelExpenseReportAction(input: {
 			case "authority_unsupported":
 				return { success: true, data: { status: result.kind } };
 		}
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_SUBMITTED,
-			actorId: owner.userId,
-			employeeId: owner.employeeId,
-			targetId: parsed.data.reportId,
-			targetType: "approval",
-			organizationId: owner.organizationId,
-			metadata: {
-				model: "report",
-				...(result.kind === "self_approved"
-					? { approverId: owner.employeeId, selfApproval: OWNER_SELF_APPROVAL_REASON }
-					: { approverId: result.reviewerEmployeeId }),
-				submissionCycle: result.submissionCycle,
-				submittedRevisionId: result.submittedRevisionId,
-			},
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to log expense report submission"));
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { status: result.kind } };
 	} catch (error) {
@@ -507,16 +467,6 @@ export async function deleteDraftTravelExpenseReportAction(input: {
 			case "deleted":
 				break;
 		}
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_DRAFT_DELETED,
-			actorId: owner.userId,
-			employeeId: owner.employeeId,
-			targetId: input.reportId,
-			targetType: "approval",
-			organizationId: owner.organizationId,
-			metadata: { model: "report", legacyClaimId: result.legacyClaimId },
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to log expense report deletion"));
 		// The objects are already recorded for durable cleanup; try to delete them now.
 		// One at a time on purpose: this is best effort, so it keeps storage load bounded.
 		for (const attachmentId of result.cleanupIds) {

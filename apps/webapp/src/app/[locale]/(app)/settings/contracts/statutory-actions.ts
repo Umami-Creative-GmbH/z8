@@ -2,7 +2,8 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
 import { plainDateAt, systemClock } from "@/lib/datetime/temporal-core";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -92,29 +93,29 @@ export const updateStatutoryPreferencesAction = organizationAction(
 	},
 	({ actor, organizationId, input }) =>
 		Effect.gen(function* () {
-			const { previous, ...saved } = yield* storeStep(
-				"contracts.updateStatutoryPreferences",
-				(db) =>
-					saveOrganizationStatutoryPreferences(db, {
+			return yield* storeStep("contracts.updateStatutoryPreferences", (db) =>
+				auditedTransaction(db, async (tx, audit) => {
+					const { previous, ...saved } = await saveOrganizationStatutoryPreferences(tx, {
 						organizationId,
 						actorUserId: actor.userId,
 						...input,
-					}),
-			);
-			// Every change is audited with what it replaced; `logAudit` never throws.
-			yield* Effect.promise(() =>
-				logAudit({
-					action: AuditAction.STATUTORY_PREFERENCES_UPDATED,
-					actorId: actor.userId,
-					employeeId: actor.employee?.id,
-					targetId: organizationId,
-					targetType: "organization",
-					organizationId,
-					changes: { before: preferenceFields(previous), after: preferenceFields(saved) },
-					metadata: { setting: "statutory_preferences", previousWasDefault: previous.isDefault },
-					timestamp: new Date(),
+					});
+					// Every change is audited with what it replaced.
+					await audit.record(tx, {
+						action: AuditAction.STATUTORY_PREFERENCES_UPDATED,
+						actorUserId: actor.userId,
+						employeeId: actor.employee?.id,
+						targetId: organizationId,
+						targetType: "organization",
+						organizationId,
+						changes: { before: preferenceFields(previous), after: preferenceFields(saved) },
+						metadata: {
+							setting: "statutory_preferences",
+							previousWasDefault: previous.isDefault,
+						},
+					});
+					return saved;
 				}),
 			);
-			return saved;
 		}),
 );

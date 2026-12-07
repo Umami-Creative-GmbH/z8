@@ -61,8 +61,9 @@ class AuditPackRepositoryError extends Error {
 }
 
 export const auditPackRequestRepository = {
-	async createRequest(input: CreateAuditPackRequestInput) {
-		const [request] = await db
+	/** Pass the transaction that also writes the request's audit entry. */
+	async createRequest(input: CreateAuditPackRequestInput, client: Pick<typeof db, "insert"> = db) {
+		const [request] = await client
 			.insert(auditPackRequest)
 			.values({
 				organizationId: input.organizationId,

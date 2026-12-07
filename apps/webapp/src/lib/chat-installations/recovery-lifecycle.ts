@@ -23,8 +23,10 @@ import {
 	teamsTenantConfig,
 	telegramBotConfig,
 } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
+import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
+import { errorLogSummary } from "@/lib/error-log-summary";
 import { createLogger } from "@/lib/logger";
 import { type VerifySlackBotMetadataResult, verifySlackBotMetadata } from "@/lib/slack/api";
 import { evictTeamsInstallationBotAdapter } from "@/lib/teams/bot-adapter";
@@ -36,6 +38,12 @@ import {
 	readInstallationCredentialRevision,
 	storeInstallationCredentialRevision,
 } from "./credential-revisions";
+import {
+	auditedChatTransaction,
+	type RecordChatAudit,
+	recordChatAudit,
+	reportChatEvent,
+} from "./installation-audit";
 import {
 	buildSlackCandidateSetupView,
 	computeSlackCandidateSetupStatus,
@@ -132,6 +140,8 @@ export interface ChatRecoveryAuditEvent {
 }
 
 export interface ChatRecoveryRepository {
+	/** Records the event with the repository's own client: inside a lock, in its transaction. */
+	recordAudit(audit: AuditTrail, event: ChatRecoveryAuditEvent): Promise<void>;
 	withEndpointLock<T>(
 		stableBotKey: string,
 		fn: (repo: ChatRecoveryRepository) => Promise<T>,
@@ -592,6 +602,8 @@ export async function isCredentialRevisionReferenced(
 
 function createDrizzleRecoveryRepository(db: ChatRecoveryDb): ChatRecoveryRepository {
 	return {
+		recordAudit: (audit, event) => recordChatAudit(db, audit, event),
+
 		async withEndpointLock(stableBotKey, fn) {
 			return db.transaction(async (rawTx) => {
 				const tx = rawTx as unknown as ChatRecoveryDb;
@@ -818,23 +830,18 @@ function resolveRepository(deps?: ChatRecoveryRuntimeDeps): ChatRecoveryReposito
 	return deps?.repository ?? createDrizzleRecoveryRepository(deps?.db ?? defaultDb);
 }
 
-async function defaultRecordAudit(event: ChatRecoveryAuditEvent): Promise<void> {
-	try {
-		await logAudit({
-			action: event.action,
-			actorId: event.actorId,
-			organizationId: event.organizationId,
-			targetId: event.targetId,
-			targetType: "chat_installation",
-			metadata: event.metadata,
-			timestamp: new Date(),
-		});
-	} catch (error) {
-		logger.warn(
-			{ error, organizationId: event.organizationId, installationId: event.targetId },
-			"Failed to record redacted chat recovery audit event",
-		);
-	}
+/** A change under the endpoint lock and its audit event, in the lock's transaction (#2211). */
+function auditedEndpointChange<T>(
+	repository: ChatRecoveryRepository,
+	stableBotKey: string,
+	deps: ChatRecoveryRuntimeDeps | undefined,
+	change: (txRepo: ChatRecoveryRepository, recordAudit: RecordChatAudit) => Promise<T>,
+): Promise<T> {
+	return withAuditTrail((audit) =>
+		repository.withEndpointLock(stableBotKey, (txRepo) =>
+			change(txRepo, deps?.recordAudit ?? ((event) => txRepo.recordAudit(audit, event))),
+		),
+	);
 }
 
 function defaultReportOpsAlert(message: string, context: Record<string, unknown>): void {
@@ -992,7 +999,6 @@ export async function rotateChatInstallationCredentials(
 	deps?: ChatRecoveryRuntimeDeps,
 ): Promise<RotateChatInstallationCredentialsResult> {
 	const repository = resolveRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = getNow(deps);
 
 	const installation = await repository.findInstallationById(
@@ -1054,7 +1060,7 @@ export async function rotateChatInstallationCredentials(
 	}
 
 	if (verification.kind === "mismatch") {
-		await recordAudit({
+		await reportChatEvent(deps, {
 			action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
 			actorId: input.actorUserId,
 			organizationId: input.organizationId,
@@ -1128,70 +1134,94 @@ export async function rotateChatInstallationCredentials(
 	let queuedCleanupJobId: string | null = null;
 
 	try {
-		const committed = await repository.withEndpointLock(stableBotKey, async (txRepo) => {
-			const current = await txRepo.findInstallationById(input.organizationId, installation.id);
-			if (
-				!current ||
-				(current.status !== "active" &&
-					current.status !== "candidate" &&
-					current.status !== "retiring")
-			) {
-				throw new Error("Installation status changed during credential rotation");
-			}
+		const committed = await auditedEndpointChange(
+			repository,
+			stableBotKey,
+			deps,
+			async (txRepo, recordAudit) => {
+				const current = await txRepo.findInstallationById(input.organizationId, installation.id);
+				if (
+					!current ||
+					(current.status !== "active" &&
+						current.status !== "candidate" &&
+						current.status !== "retiring")
+				) {
+					throw new Error("Installation status changed during credential rotation");
+				}
 
-			const priorRevisionId = current.activeCredentialRevisionId;
-			if (priorRevisionId && priorRevisionId !== newRevision.id) {
+				const priorRevisionId = current.activeCredentialRevisionId;
+				if (priorRevisionId && priorRevisionId !== newRevision.id) {
+					await txRepo.updateRevisionStatus(
+						input.organizationId,
+						current.id,
+						priorRevisionId,
+						"superseded",
+					);
+				}
+
 				await txRepo.updateRevisionStatus(
 					input.organizationId,
 					current.id,
-					priorRevisionId,
-					"superseded",
+					newRevision.id,
+					current.status === "candidate" ? "verified" : "active",
+					{ verifiedAt: now },
 				);
-			}
 
-			await txRepo.updateRevisionStatus(
-				input.organizationId,
-				current.id,
-				newRevision.id,
-				current.status === "candidate" ? "verified" : "active",
-				{ verifiedAt: now },
-			);
+				const updatedEvidence: ChatVerificationEvidence = {
+					...(current.verificationEvidence ?? { source: "verified_setup" }),
+					source: "verified_setup",
+					secretStoreStatus: "available",
+					identityVerifiedAt: now.toISOString(),
+					identityRevisionId: newRevision.id,
+					rotatedAt: now.toISOString(),
+					rotatedRevisionId: newRevision.id,
+				};
 
-			const updatedEvidence: ChatVerificationEvidence = {
-				...(current.verificationEvidence ?? { source: "verified_setup" }),
-				source: "verified_setup",
-				secretStoreStatus: "available",
-				identityVerifiedAt: now.toISOString(),
-				identityRevisionId: newRevision.id,
-				rotatedAt: now.toISOString(),
-				rotatedRevisionId: newRevision.id,
-			};
-
-			await txRepo.updateInstallation(input.organizationId, current.id, {
-				activeCredentialRevisionId: newRevision.id,
-				verificationEvidence: updatedEvidence,
-				externalBotUsername: verification.botUsername ?? current.externalBotUsername,
-				externalSpaceName: verification.spaceName ?? current.externalSpaceName,
-				updatedAt: now,
-			});
-
-			let cleanupJobId: string | null = null;
-			if (priorRevisionId && priorRevisionId !== newRevision.id) {
-				const job = await txRepo.enqueueCleanupJob({
-					organizationId: input.organizationId,
-					installationId: current.id,
-					provider: current.provider,
-					stableBotKey,
-					kind: "credential_revision_cleanup",
-					credentialRevisionId: priorRevisionId,
-					authorizedGeneration: current.endpointGeneration,
-					nextAttemptAt: now,
+				await txRepo.updateInstallation(input.organizationId, current.id, {
+					activeCredentialRevisionId: newRevision.id,
+					verificationEvidence: updatedEvidence,
+					externalBotUsername: verification.botUsername ?? current.externalBotUsername,
+					externalSpaceName: verification.spaceName ?? current.externalSpaceName,
+					updatedAt: now,
 				});
-				cleanupJobId = job.id;
-			}
 
-			return { priorRevisionId, cleanupJobId };
-		});
+				let cleanupJobId: string | null = null;
+				if (priorRevisionId && priorRevisionId !== newRevision.id) {
+					const job = await txRepo.enqueueCleanupJob({
+						organizationId: input.organizationId,
+						installationId: current.id,
+						provider: current.provider,
+						stableBotKey,
+						kind: "credential_revision_cleanup",
+						credentialRevisionId: priorRevisionId,
+						authorizedGeneration: current.endpointGeneration,
+						nextAttemptAt: now,
+					});
+					cleanupJobId = job.id;
+				}
+
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_ROTATED,
+					actorId: input.actorUserId,
+					organizationId: input.organizationId,
+					targetId: installation.id,
+					metadata: {
+						provider: installation.provider,
+						installationId: installation.id,
+						routeId: installation.routeId,
+						previousRevisionId: priorRevisionId,
+						newRevisionId: newRevision.id,
+						newRevisionNumber: newRevision.revisionNumber,
+						secretStoreProvider: newRevision.secretStoreProvider,
+						externalAppId: installation.externalAppId,
+						externalSpaceId: installation.externalSpaceId,
+						queuedCleanupJobId: cleanupJobId,
+					},
+				});
+
+				return { priorRevisionId, cleanupJobId };
+			},
+		);
 
 		previousRevisionId = committed.priorRevisionId;
 		queuedCleanupJobId = committed.cleanupJobId;
@@ -1199,7 +1229,7 @@ export async function rotateChatInstallationCredentials(
 		// Compensate newly written revision keys on commit failure; existing revision remains active.
 		logger.warn(
 			{
-				error: commitError,
+				error: errorLogSummary(commitError),
 				organizationId: input.organizationId,
 				installationId: installation.id,
 				newRevisionId: newRevision.id,
@@ -1227,25 +1257,6 @@ export async function rotateChatInstallationCredentials(
 	}
 
 	evictProviderAdapter(installation, previousRevisionId ?? undefined, deps);
-
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_CREDENTIALS_ROTATED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: installation.id,
-		metadata: {
-			provider: installation.provider,
-			installationId: installation.id,
-			routeId: installation.routeId,
-			previousRevisionId,
-			newRevisionId: newRevision.id,
-			newRevisionNumber: newRevision.revisionNumber,
-			secretStoreProvider: newRevision.secretStoreProvider,
-			externalAppId: installation.externalAppId,
-			externalSpaceId: installation.externalSpaceId,
-			queuedCleanupJobId,
-		},
-	});
 
 	return {
 		kind: "rotated",
@@ -1304,7 +1315,6 @@ export async function revokeChatInstallation(
 	deps?: ChatRecoveryRuntimeDeps,
 ): Promise<RevokeChatInstallationResult> {
 	const repository = resolveRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = getNow(deps);
 
 	const initial = await repository.findInstallationById(input.organizationId, input.installationId);
@@ -1318,101 +1328,124 @@ export async function revokeChatInstallation(
 
 	const stableBotKey = buildStableBotKey(initial);
 
-	const txResult = await repository.withEndpointLock(stableBotKey, async (txRepo) => {
-		const installation = await txRepo.findInstallationById(
-			input.organizationId,
-			input.installationId,
-		);
-		if (!installation) {
-			return {
-				kind: "refused" as const,
-				code: "installation_not_found" as const,
-				message: "Chat installation was not found for this organization.",
-			};
-		}
+	const txResult = await auditedEndpointChange(
+		repository,
+		stableBotKey,
+		deps,
+		async (txRepo, recordAudit) => {
+			const installation = await txRepo.findInstallationById(
+				input.organizationId,
+				input.installationId,
+			);
+			if (!installation) {
+				return {
+					kind: "refused" as const,
+					code: "installation_not_found" as const,
+					message: "Chat installation was not found for this organization.",
+				};
+			}
 
-		if (installation.status === "revoked") {
-			return {
-				kind: "already_revoked" as const,
-				installationId: installation.id,
-				endpointGeneration: installation.endpointGeneration,
-			};
-		}
+			if (installation.status === "revoked") {
+				return {
+					kind: "already_revoked" as const,
+					installationId: installation.id,
+					endpointGeneration: installation.endpointGeneration,
+				};
+			}
 
-		const newGeneration = installation.endpointGeneration + 1;
+			const newGeneration = installation.endpointGeneration + 1;
 
-		await txRepo.updateInstallation(input.organizationId, installation.id, {
-			status: "revoked",
-			revokedAt: now,
-			endpointGeneration: newGeneration,
-			verificationState: "unverified",
-			updatedAt: now,
-		});
+			await txRepo.updateInstallation(input.organizationId, installation.id, {
+				status: "revoked",
+				revokedAt: now,
+				endpointGeneration: newGeneration,
+				verificationState: "unverified",
+				updatedAt: now,
+			});
 
-		await txRepo.clearActiveProviderInstallation(
-			input.organizationId,
-			installation.provider,
-			installation.id,
-		);
+			await txRepo.clearActiveProviderInstallation(
+				input.organizationId,
+				installation.provider,
+				installation.id,
+			);
 
-		let queuedCredentialCleanupCount = 0;
-		let queuedEndpointCleanup = false;
+			let queuedCredentialCleanupCount = 0;
+			let queuedEndpointCleanup = false;
 
-		if (installation.credentialSource === "organization_owned") {
-			const revisions = await txRepo.listNonCleanedRevisions(input.organizationId, installation.id);
-			for (const rev of revisions) {
-				// react-doctor-disable-next-line react-doctor/async-await-in-loop -- Each revision is revoked and its cleanup enqueued on the same transaction connection.
-				await txRepo.updateRevisionStatus(
+			if (installation.credentialSource === "organization_owned") {
+				const revisions = await txRepo.listNonCleanedRevisions(
 					input.organizationId,
 					installation.id,
-					rev.id,
-					"revoked",
-					{ revokedAt: now },
 				);
+				for (const rev of revisions) {
+					// react-doctor-disable-next-line react-doctor/async-await-in-loop -- Each revision is revoked and its cleanup enqueued on the same transaction connection.
+					await txRepo.updateRevisionStatus(
+						input.organizationId,
+						installation.id,
+						rev.id,
+						"revoked",
+						{ revokedAt: now },
+					);
+					await txRepo.enqueueCleanupJob({
+						organizationId: input.organizationId,
+						installationId: installation.id,
+						provider: installation.provider,
+						stableBotKey,
+						kind: "credential_revision_cleanup",
+						credentialRevisionId: rev.id,
+						authorizedGeneration: newGeneration,
+						nextAttemptAt: now,
+					});
+					queuedCredentialCleanupCount += 1;
+				}
+
 				await txRepo.enqueueCleanupJob({
 					organizationId: input.organizationId,
 					installationId: installation.id,
 					provider: installation.provider,
 					stableBotKey,
-					kind: "credential_revision_cleanup",
-					credentialRevisionId: rev.id,
+					kind: "provider_endpoint_cleanup",
 					authorizedGeneration: newGeneration,
 					nextAttemptAt: now,
 				});
-				queuedCredentialCleanupCount += 1;
+				queuedEndpointCleanup = true;
+			} else if (installation.legacyTable && installation.legacyRecordId) {
+				// Deployment-managed legacy connection: disconnect ONLY this org's legacy row;
+				// never mutate shared deployment credentials or endpoints.
+				await txRepo.markLegacyRowDisconnected(
+					input.organizationId,
+					installation.legacyTable,
+					installation.legacyRecordId,
+					now,
+				);
 			}
 
-			await txRepo.enqueueCleanupJob({
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_REVOKED,
+				actorId: input.actorUserId,
 				organizationId: input.organizationId,
+				targetId: installation.id,
+				metadata: {
+					provider: installation.provider,
+					credentialSource: installation.credentialSource,
+					endpointGeneration: newGeneration,
+					queuedCredentialCleanupCount,
+					queuedEndpointCleanup,
+					reason: sanitizeCodeValue(input.reason) ?? null,
+					z8InboxApprovalsPreserved: true,
+				},
+			});
+
+			return {
+				kind: "revoked" as const,
 				installationId: installation.id,
 				provider: installation.provider,
-				stableBotKey,
-				kind: "provider_endpoint_cleanup",
-				authorizedGeneration: newGeneration,
-				nextAttemptAt: now,
-			});
-			queuedEndpointCleanup = true;
-		} else if (installation.legacyTable && installation.legacyRecordId) {
-			// Deployment-managed legacy connection: disconnect ONLY this org's legacy row;
-			// never mutate shared deployment credentials or endpoints.
-			await txRepo.markLegacyRowDisconnected(
-				input.organizationId,
-				installation.legacyTable,
-				installation.legacyRecordId,
-				now,
-			);
-		}
-
-		return {
-			kind: "revoked" as const,
-			installationId: installation.id,
-			provider: installation.provider,
-			credentialSource: installation.credentialSource,
-			endpointGeneration: newGeneration,
-			queuedCredentialCleanupCount,
-			queuedEndpointCleanup,
-		};
-	});
+				endpointGeneration: newGeneration,
+				queuedCredentialCleanupCount,
+				queuedEndpointCleanup,
+			};
+		},
+	);
 
 	if (txResult.kind !== "revoked") {
 		return txResult;
@@ -1420,30 +1453,7 @@ export async function revokeChatInstallation(
 
 	evictProviderAdapter(initial, undefined, deps);
 
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_REVOKED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: txResult.installationId,
-		metadata: {
-			provider: txResult.provider,
-			credentialSource: txResult.credentialSource,
-			endpointGeneration: txResult.endpointGeneration,
-			queuedCredentialCleanupCount: txResult.queuedCredentialCleanupCount,
-			queuedEndpointCleanup: txResult.queuedEndpointCleanup,
-			reason: sanitizeCodeValue(input.reason) ?? null,
-			z8InboxApprovalsPreserved: true,
-		},
-	});
-
-	return {
-		kind: "revoked",
-		installationId: txResult.installationId,
-		provider: txResult.provider,
-		endpointGeneration: txResult.endpointGeneration,
-		queuedCredentialCleanupCount: txResult.queuedCredentialCleanupCount,
-		queuedEndpointCleanup: txResult.queuedEndpointCleanup,
-	};
+	return txResult;
 }
 
 // ============================================
@@ -1480,7 +1490,6 @@ export async function processChatInstallationCleanupJobs(
 	deps?: ChatRecoveryRuntimeDeps,
 ): Promise<ProcessChatInstallationCleanupResult> {
 	const repository = resolveRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const reportOpsAlert = deps?.reportOpsAlert ?? defaultReportOpsAlert;
 	const now = input?.now ?? getNow(deps);
 
@@ -1600,22 +1609,6 @@ export async function processChatInstallationCleanupJobs(
 					attemptCount: nextAttemptCount,
 					diagnostics,
 				});
-				if (deps?.recordAudit) {
-					await recordAudit({
-						action: AuditAction.CHAT_INSTALLATION_CLEANUP_EXHAUSTED,
-						actorId: "system",
-						organizationId: job.organizationId,
-						targetId: job.installationId,
-						metadata: {
-							jobId: job.id,
-							kind: job.kind,
-							provider: job.provider,
-							credentialRevisionId: job.credentialRevisionId,
-							attemptCount: nextAttemptCount,
-							diagnostics,
-						},
-					});
-				}
 				summary.exhausted += 1;
 			} else {
 				await repository.updateCleanupJob(job.id, {
@@ -1779,23 +1772,6 @@ export async function processChatInstallationCleanupJobs(
 				attemptCount: endpointOutcome.attemptCount,
 				diagnostics: endpointOutcome.diagnostics,
 			});
-			if (deps?.recordAudit) {
-				await recordAudit({
-					action: AuditAction.CHAT_INSTALLATION_CLEANUP_EXHAUSTED,
-					actorId: "system",
-					organizationId: job.organizationId,
-					targetId: job.installationId,
-					metadata: {
-						jobId: job.id,
-						kind: job.kind,
-						provider: job.provider,
-						stableBotKey: job.stableBotKey,
-						authorizedGeneration: job.authorizedGeneration,
-						attemptCount: endpointOutcome.attemptCount,
-						diagnostics: endpointOutcome.diagnostics,
-					},
-				});
-			}
 			summary.exhausted += 1;
 		}
 	}
@@ -1846,7 +1822,6 @@ export async function beginChatInstallationRestore(
 	deps?: ChatRecoveryRuntimeDeps,
 ): Promise<BeginChatInstallationRestoreResult> {
 	const repository = resolveRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const now = getNow(deps);
 
 	const initial = await repository.findInstallationById(input.organizationId, input.installationId);
@@ -1860,7 +1835,7 @@ export async function beginChatInstallationRestore(
 
 	const stableBotKey = buildStableBotKey(initial);
 
-	const txOutcome = await repository.withEndpointLock(stableBotKey, async (txRepo) => {
+	return auditedEndpointChange(repository, stableBotKey, deps, async (txRepo, recordAudit) => {
 		const installation = await txRepo.findInstallationById(
 			input.organizationId,
 			input.installationId,
@@ -1999,47 +1974,32 @@ export async function beginChatInstallationRestore(
 			updatedAt: now,
 		});
 
+		const requiresCredentials = retainedRevisionId === null;
+		await recordAudit({
+			action: AuditAction.CHAT_INSTALLATION_RESTORE_STARTED,
+			actorId: input.actorUserId,
+			organizationId: input.organizationId,
+			targetId: installation.id,
+			metadata: {
+				provider: installation.provider,
+				previousStatus: installation.status,
+				endpointGeneration: nextGeneration,
+				endpointState: nextEndpointState,
+				requiresCredentials,
+			},
+		});
+
 		return {
 			kind: "restore_started" as const,
 			installationId: installation.id,
 			routeId: installation.routeId,
 			provider: installation.provider,
-			previousStatus: installation.status,
 			endpointGeneration: nextGeneration,
 			endpointState: nextEndpointState,
-			requiresCredentials: retainedRevisionId === null,
+			requiresCredentials,
 			status: "candidate" as const,
 		};
 	});
-
-	if (txOutcome.kind !== "restore_started") {
-		return txOutcome;
-	}
-
-	await recordAudit({
-		action: AuditAction.CHAT_INSTALLATION_RESTORE_STARTED,
-		actorId: input.actorUserId,
-		organizationId: input.organizationId,
-		targetId: txOutcome.installationId,
-		metadata: {
-			provider: txOutcome.provider,
-			previousStatus: txOutcome.previousStatus,
-			endpointGeneration: txOutcome.endpointGeneration,
-			endpointState: txOutcome.endpointState,
-			requiresCredentials: txOutcome.requiresCredentials,
-		},
-	});
-
-	return {
-		kind: "restore_started",
-		installationId: txOutcome.installationId,
-		routeId: txOutcome.routeId,
-		provider: txOutcome.provider,
-		endpointGeneration: txOutcome.endpointGeneration,
-		endpointState: txOutcome.endpointState,
-		requiresCredentials: txOutcome.requiresCredentials,
-		status: "candidate",
-	};
 }
 
 export type VerifyRestoredChatInstallationRefusalCode =
@@ -2484,7 +2444,6 @@ export async function confirmChatInstallationRestore(
 	deps?: ChatRecoveryRuntimeDeps,
 ): Promise<ConfirmChatInstallationRestoreResult> {
 	const repository = resolveRepository(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 
 	const candidate = await repository.findInstallationById(
 		input.organizationId,
@@ -2499,30 +2458,34 @@ export async function confirmChatInstallationRestore(
 		};
 	}
 
-	const switchResult = await confirmChatInstallationSwitch(input, {
+	const switchDeps: ChatSwitchLifecycleDeps = {
 		...deps?.switchDeps,
 		db: deps?.db ?? deps?.switchDeps?.db,
 		now: deps?.now ?? deps?.switchDeps?.now,
 		verificationTtlMs: deps?.verificationTtlMs ?? deps?.switchDeps?.verificationTtlMs,
 		recordAudit: deps?.recordAudit ?? deps?.switchDeps?.recordAudit,
+	};
+	// The switch and both of its audit entries commit together.
+	return auditedChatTransaction(switchDeps, async (tx, recordAudit) => {
+		const switchResult = await confirmChatInstallationSwitch(input, { ...switchDeps, db: tx });
+
+		if (switchResult.kind === "switched") {
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_RESTORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: switchResult.activeInstallationId,
+				metadata: {
+					provider: input.provider,
+					activeInstallationId: switchResult.activeInstallationId,
+					retiredInstallationIds: switchResult.retiredInstallationIds,
+					reviewedImpactDigest: input.reviewedImpactDigest,
+				},
+			});
+		}
+
+		return switchResult;
 	});
-
-	if (switchResult.kind === "switched") {
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_RESTORED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: switchResult.activeInstallationId,
-			metadata: {
-				provider: input.provider,
-				activeInstallationId: switchResult.activeInstallationId,
-				retiredInstallationIds: switchResult.retiredInstallationIds,
-				reviewedImpactDigest: input.reviewedImpactDigest,
-			},
-		});
-	}
-
-	return switchResult;
 }
 
 // ============================================

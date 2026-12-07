@@ -75,6 +75,18 @@ export async function tryLockLifecycleOrganization(
 }
 
 /**
+ * For a write that locks an employee row and then audits it: call this before the first row lock.
+ * Lifecycle mutations lock the organization and then the employee, and the audit entry's foreign key
+ * locks the organization too, so taking it last would deadlock. `FOR KEY SHARE` waits only for them.
+ */
+export async function shareLifecycleOrganization(
+	tx: Pick<LifecycleClient, "execute">,
+	organizationId: string,
+): Promise<void> {
+	await tx.execute(sql`SELECT id FROM organization WHERE id = ${organizationId} FOR KEY SHARE`);
+}
+
+/**
  * The employee row FOR UPDATE, which every cause takes after its lifecycle
  * locks and before Employment ending (spec #1590): a concurrent registration
  * (a kiosk fob) either committed before or is refused.

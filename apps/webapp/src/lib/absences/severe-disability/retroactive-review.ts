@@ -266,8 +266,6 @@ export async function reviewSevereDisabilityLeaveDifference(
 					// The record's write sequence, under its lock: the one non-count field.
 					sequence: await nextRecordSequence(tx, scope),
 				},
-				// Kept in `audit_log` for permission holders; never handed to the external audit service.
-				forward: false,
 			});
 			return {
 				id: recorded.id,

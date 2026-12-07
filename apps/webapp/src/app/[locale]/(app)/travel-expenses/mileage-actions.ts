@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { currentReportOwner as currentOwner } from "@/lib/travel-expenses/current-owner";
@@ -18,7 +17,7 @@ import {
 	createStandaloneMileageReport,
 	saveMileageItemDraft,
 } from "@/lib/travel-expenses/mileage-item-store";
-import type { ReportItemView, ReportOwner } from "@/lib/travel-expenses/report-store";
+import type { ReportItemView } from "@/lib/travel-expenses/report-store";
 
 /**
  * Mileage expense actions (#606). The employee sends only date, route,
@@ -32,16 +31,6 @@ export async function createStandaloneMileageReportAction(): Promise<
 		const owner = await currentOwner();
 		if (!owner) return { success: false, error: "Unauthorized" };
 		const { reportId } = await createStandaloneMileageReport(db, owner);
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_DRAFT_CREATED,
-			actorId: owner.userId,
-			employeeId: owner.employeeId,
-			targetId: reportId,
-			targetType: "approval",
-			organizationId: owner.organizationId,
-			metadata: { model: "report", kind: "standalone", itemType: "mileage" },
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to log mileage report creation"));
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { reportId } };
 	} catch (error) {

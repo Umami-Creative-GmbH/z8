@@ -8,6 +8,7 @@ import { auditLog, employee } from "@/db/schema";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
 import { CACHE_TAGS } from "@/lib/cache/tags";
+import { setExternalAuditSink } from "@/lib/audit/external-sink";
 import { DatabaseError } from "@/lib/effect/errors";
 import { DeactivationRequestConflictError } from "@/lib/employee-lifecycle/receipts";
 import type { StubCaller } from "@/test/organization-action";
@@ -16,7 +17,6 @@ const mocks = vi.hoisted(() => ({
 	authRemoveMember: vi.fn(),
 	completeRemovedMemberCleanup: vi.fn(),
 	deactivate: vi.fn(),
-	forwardAuditToExternalService: vi.fn(),
 	/** The reactivation tests still assert under the command's former name (#1638). */
 	get executeDeactivation() {
 		return this.deactivate;
@@ -29,7 +29,6 @@ const mocks = vi.hoisted(() => ({
 		query: (name: string, run: () => Promise<unknown>) => Effect.Effect<unknown, DatabaseError>;
 	},
 	headers: vi.fn(),
-	logAudit: vi.fn(),
 	loggerWarn: vi.fn(),
 	markDeactivationReactivated: vi.fn(),
 	notifyReleasedDeputyAssignments: vi.fn(),
@@ -123,12 +122,6 @@ vi.mock("@/lib/employee-lifecycle/deputy-release-runtime", () => ({
 
 vi.mock("next/headers", () => ({
 	headers: mocks.headers,
-}));
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: mocks.logAudit,
-	forwardAuditToExternalService: mocks.forwardAuditToExternalService,
 }));
 
 vi.mock("@/lib/auth/organization-session-revocation", () => ({
@@ -333,11 +326,10 @@ function setup(state: LifecycleState = {}) {
 		state.accessTier === "member" || state.accessTier === "manager"
 			? callerFor(state.accessTier)
 			: callerFor("owner");
-	mocks.logAudit.mockImplementation(async () => {
-		events.push("audit-logged");
-	});
-	mocks.forwardAuditToExternalService.mockImplementation((entry: { action: string }) => {
-		events.push(`audit-forwarded:${entry.action}`);
+	setExternalAuditSink({
+		async send(entry) {
+			events.push(`audit-forwarded:${entry.action}`);
+		},
 	});
 	mocks.reconcileBillingSeatsForOrganization.mockImplementation(async () => {
 		events.push("seats-reconciled");
@@ -397,7 +389,7 @@ describe("employee lifecycle actions", () => {
 	it.each(["member", "manager"] as const)(
 		"denies %s settings actors, below org admin",
 		async (accessTier) => {
-			setup({ accessTier });
+			const { auditRows } = setup({ accessTier });
 
 			for (const result of [
 				await deactivateEmployeeAction(employeeId),
@@ -406,7 +398,7 @@ describe("employee lifecycle actions", () => {
 				expect(result).toMatchObject({ success: false, code: "AuthorizationError" });
 			}
 			expect(mocks.deactivate).not.toHaveBeenCalled();
-			expect(mocks.logAudit).not.toHaveBeenCalled();
+			expect(auditRows).toEqual([]);
 		},
 	);
 
@@ -638,7 +630,7 @@ describe("employee lifecycle actions", () => {
 	});
 
 	it("directs an offboarded employee to rehire instead of reactivating the projection", async () => {
-		const { update } = setup({
+		const { auditRows, update } = setup({
 			target: { id: employeeId, userId: targetUserId, organizationId, isActive: false },
 			employmentEnded: true,
 		});
@@ -652,7 +644,7 @@ describe("employee lifecycle actions", () => {
 				"This employee has left the organization. Rehire them to start a new employment period.",
 		});
 		expect(update).not.toHaveBeenCalled();
-		expect(mocks.logAudit).not.toHaveBeenCalled();
+		expect(auditRows).toEqual([]);
 	});
 
 	it("reactivates the same employee row without session revocation and audits only the real change", async () => {
@@ -698,7 +690,6 @@ describe("employee lifecycle actions", () => {
 			expect.anything(),
 			expect.objectContaining({ reactivationRequestId }),
 		);
-		expect(mocks.logAudit).not.toHaveBeenCalled();
 		// Forwarded once, after the commit.
 		const forwarded = `audit-forwarded:${AuditAction.EMPLOYEE_REACTIVATED}`;
 		expect(events.filter((event) => event === forwarded)).toHaveLength(1);
@@ -709,15 +700,14 @@ describe("employee lifecycle actions", () => {
 	});
 
 	it("does not update or audit an already active reactivation retry", async () => {
-		const { auditRows, update } = setup();
+		const { auditRows, events, update } = setup();
 
 		const result = await reactivateEmployeeAction(employeeId);
 
 		expect(result).toEqual({ success: true, data: undefined });
 		expect(update).not.toHaveBeenCalled();
 		expect(auditRows).toEqual([]);
-		expect(mocks.forwardAuditToExternalService).not.toHaveBeenCalled();
-		expect(mocks.logAudit).not.toHaveBeenCalled();
+		expect(events.filter((event) => event.startsWith("audit-forwarded"))).toEqual([]);
 		expect(mocks.revokeOrganizationActiveSessions).not.toHaveBeenCalled();
 		expect(mocks.reconcileBillingSeatsForOrganization).not.toHaveBeenCalled();
 		expect(mocks.markDeactivationReactivated).not.toHaveBeenCalled();

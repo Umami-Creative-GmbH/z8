@@ -147,7 +147,7 @@ export async function runNonInteractiveDeactivation(
 	input: NonInteractiveDeactivation,
 ): Promise<NonInteractiveDeactivationOutcome> {
 	const { organizationId, employeeId } = input;
-	const outcome = await inDeactivationLocks(database, input, async (tx) => {
+	const outcome = await inDeactivationLocks(database, input, async (tx, audit) => {
 		const person = await readFormerEmployee(tx, input);
 		if (!person) return null;
 
@@ -178,6 +178,7 @@ export async function runNonInteractiveDeactivation(
 			replacementManagers: {},
 		});
 		return applyRecordedDeactivation(tx, database, {
+			audit,
 			context,
 			plan,
 			deactivationId,
@@ -215,7 +216,7 @@ export async function completePendingDeactivation(
 	input: { organizationId: string; employeeId: string; deactivationId: string; clock?: Clock },
 ): Promise<NonInteractiveDeactivationOutcome> {
 	const { organizationId, employeeId, deactivationId } = input;
-	const outcome = await inDeactivationLocks(database, input, async (tx) => {
+	const outcome = await inDeactivationLocks(database, input, async (tx, audit) => {
 		const [row] = await tx
 			.select({
 				status: employeeDeactivation.status,
@@ -268,6 +269,7 @@ export async function completePendingDeactivation(
 			employmentPeriodId: row.employmentPeriodId,
 		});
 		return applyRecordedDeactivation(tx, database, {
+			audit,
 			context,
 			plan,
 			deactivationId,
@@ -291,12 +293,11 @@ export async function completePendingDeactivation(
 	return completeAfterCommit(outcome, { organizationId, employeeId });
 }
 
-/** Forwards the audit and runs the after-commit steps; failures become warnings. */
+/** Runs the after-commit steps; failures become warnings. */
 async function completeAfterCommit(
 	outcome: AppliedDeactivation,
 	scope: { organizationId: string; employeeId: string },
 ): Promise<NonInteractiveDeactivationOutcome> {
-	outcome.audit.forwardCommitted();
 	const warnings = await runAfterCommitSteps(outcome.afterCommit, (error) => {
 		logger.error({ error, ...scope }, "After-commit step failed");
 	});

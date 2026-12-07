@@ -44,6 +44,27 @@ describe("manager Today briefing", () => {
 		expect(screen.getByRole("button", { name: "Retry Attendance" })).toBeTruthy();
 	});
 
+	it("shows an avatar beside items about a person, without repeating their name", () => {
+		const briefing = briefingFixture();
+		const base = { severity: "info", description: "Today.", href: "/absences" } as const;
+		briefing.needsAction = [
+			{
+				...base,
+				id: "absence:1",
+				category: "absence",
+				title: "Ada Lovelace is absent",
+				person: { employeeId: "emp-1", name: "Ada Lovelace" },
+			},
+			{ ...base, id: "coverage:1", category: "coverage", title: "Bar is understaffed" },
+		];
+		render(<TodayBriefing briefing={briefing} />);
+
+		const absence = screen.getByRole("link", { name: /^Info\s*Ada Lovelace is absent/ });
+		expect(absence.querySelector('[data-slot="avatar"]')).toBeTruthy();
+		const coverage = screen.getByRole("link", { name: /Bar is understaffed/ });
+		expect(coverage.querySelector('[data-slot="avatar"]')).toBeNull();
+	});
+
 	it("counts every pending approval in the approvals panel, as the summary does", () => {
 		const briefing = briefingFixture();
 		briefing.summary.openApprovals = 40;

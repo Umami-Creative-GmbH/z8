@@ -14,7 +14,9 @@ import {
 	team,
 	workPeriod,
 } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
+import { type AuditTrail, withAuditTrail } from "@/lib/audit-trail";
 import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import {
 	projectHasActiveCustomerSql,
@@ -26,7 +28,7 @@ import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
 import { formerEmployeesAmong } from "@/lib/employee-lifecycle/current-roster-among";
 import { assertOnCurrentRoster } from "@/lib/employee-lifecycle/current-roster-guard";
 import { formerMark } from "@/lib/employee-lifecycle/former-since";
-import { logger } from "@/lib/logger";
+import { shareLifecycleOrganization } from "@/lib/employee-lifecycle/locks";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import {
@@ -60,6 +62,8 @@ import {
 	loadOrganizationProject,
 	projectSettingsActorOf,
 } from "./project-settings-actor";
+
+type ProjectTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 // Types for project data
 export type ProjectStatus = "planned" | "active" | "paused" | "completed" | "archived";
@@ -481,7 +485,7 @@ export const createProject = organizationAction(
 
 			const created = yield* dbService
 				.query("project.create", async () => {
-					return await dbService.db.transaction(async (tx) => {
+					return await auditedTransaction(dbService.db, async (tx, audit) => {
 						const newProject = await insertProject(tx, {
 							organizationId,
 							name: input.name,
@@ -513,22 +517,20 @@ export const createProject = organizationAction(
 							recordId: newProject.id,
 							values: input.customFieldValues,
 						});
+						await audit.record(tx, {
+							action: AuditAction.PROJECT_CREATED,
+							actorUserId: actor.userId,
+							targetId: newProject.id,
+							targetType: "project",
+							organizationId,
+							changes: { name: input.name, status: input.status || "planned" },
+							metadata: { projectName: input.name },
+						});
 
 						return newProject;
 					});
 				})
 				.pipe(keepCustomFieldRefusal);
-
-			logAudit({
-				action: AuditAction.PROJECT_CREATED,
-				actorId: actor.userId,
-				targetId: created.id,
-				targetType: "project",
-				organizationId,
-				changes: { name: input.name, status: input.status || "planned" },
-				metadata: { projectName: input.name },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/projects");
 			return { id: created.id };
@@ -668,62 +670,64 @@ function saveProjectChanges(
 			});
 		}
 
-		// Update the project, with the dialog's custom field values (#818) in the same transaction.
-		const saveCustomFieldValues = async (tx: Parameters<typeof saveFormCustomFieldValues>[0]) => {
-			if (!options.form) return;
-			await saveFormCustomFieldValues(tx, {
-				organizationId,
+		// Update the project, with the dialog's custom field values (#818) and the audit entry in the
+		// same transaction.
+		const saveValuesAndAudit = async (tx: ProjectTransaction, audit: AuditTrail) => {
+			if (options.form) {
+				await saveFormCustomFieldValues(tx, {
+					organizationId,
+					actorUserId: actor.userId,
+					entity: "project",
+					recordId: projectId,
+					values: customFieldValues,
+				});
+			}
+			await audit.record(tx, {
+				action: AuditAction.PROJECT_UPDATED,
 				actorUserId: actor.userId,
-				entity: "project",
-				recordId: projectId,
-				values: customFieldValues,
+				targetId: projectId,
+				targetType: "project",
+				organizationId,
+				changes: projectChanges as Record<string, unknown>,
+				metadata: { previousName: existingProject.name },
 			});
 		};
 		yield* dbService
-			.query("project.update", async () => {
-				const scopedProject = and(
-					eq(project.id, projectId),
-					eq(project.organizationId, organizationId),
-				);
-				if (input.status === undefined && !mayTurnTaskRequirementOff) {
-					await dbService.db.transaction(async (tx) => {
-						await tx.update(project).set(updateData).where(scopedProject);
-						await saveCustomFieldValues(tx);
-					});
-					return;
-				}
-				// The bookable lifecycle decides manual eligibility (#315). The exclusive
-				// guard also drains every work transaction that could still mark work
-				// on this project before its markers are cleared (#884).
-				await withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-					// Decided from the row this write locks, never from the read before
-					// the guard: a concurrent save may have turned the requirement on.
-					const [stored] = mayTurnTaskRequirementOff
-						? await tx
-								.select({ requiresTask: project.requiresTask })
-								.from(project)
-								.where(scopedProject)
-								.for("no key update")
-						: [];
-					await tx.update(project).set(updateData).where(scopedProject);
-					if (stored?.requiresTask) {
-						await clearProjectMissingTasks(tx, { organizationId, projectId });
+			.query("project.update", () =>
+				withAuditTrail(async (audit) => {
+					const scopedProject = and(
+						eq(project.id, projectId),
+						eq(project.organizationId, organizationId),
+					);
+					if (input.status === undefined && !mayTurnTaskRequirementOff) {
+						await dbService.db.transaction(async (tx) => {
+							await tx.update(project).set(updateData).where(scopedProject);
+							await saveValuesAndAudit(tx, audit);
+						});
+						return;
 					}
-					await saveCustomFieldValues(tx);
-				});
-			})
+					// The bookable lifecycle decides manual eligibility (#315). The exclusive
+					// guard also drains every work transaction that could still mark work
+					// on this project before its markers are cleared (#884).
+					await withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+						// Decided from the row this write locks, never from the read before
+						// the guard: a concurrent save may have turned the requirement on.
+						const [stored] = mayTurnTaskRequirementOff
+							? await tx
+									.select({ requiresTask: project.requiresTask })
+									.from(project)
+									.where(scopedProject)
+									.for("no key update")
+							: [];
+						await tx.update(project).set(updateData).where(scopedProject);
+						if (stored?.requiresTask) {
+							await clearProjectMissingTasks(tx, { organizationId, projectId });
+						}
+						await saveValuesAndAudit(tx, audit);
+					});
+				}),
+			)
 			.pipe(keepCustomFieldRefusal);
-
-		logAudit({
-			action: AuditAction.PROJECT_UPDATED,
-			actorId: actor.userId,
-			targetId: projectId,
-			targetType: "project",
-			organizationId,
-			changes: projectChanges as Record<string, unknown>,
-			metadata: { previousName: existingProject.name },
-			timestamp: new Date(),
-		}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 		revalidatePath("/settings/projects");
 	});
@@ -776,24 +780,37 @@ export const addProjectManager = organizationAction(
 				);
 			}
 
-			yield* dbService.query("project.addManager", () =>
-				insertProjectManagers(dbService.db, {
-					projectId: existingProject.id,
-					employeeIds: [input.employeeId],
-					assignedBy: actor.userId,
-				}),
-			);
-
-			logAudit({
-				action: AuditAction.PROJECT_MANAGER_ASSIGNED,
-				actorId: actor.userId,
-				targetId: existingProject.id,
-				targetType: "project",
-				organizationId,
-				employeeId: input.employeeId,
-				changes: { employeeId: input.employeeId },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
+			// Under the configuration guard, which a deactivation takes before the same rows.
+			yield* dbService
+				.query("project.addManager", () =>
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							await shareLifecycleOrganization(tx, organizationId);
+							// Re-checked inside the guard: the employee may have left meanwhile (#1438).
+							await assertOnCurrentRoster(tx, {
+								organizationId,
+								employeeIds: [input.employeeId],
+								field: "employeeId",
+							});
+							await insertProjectManagers(tx, {
+								projectId: existingProject.id,
+								employeeIds: [input.employeeId],
+								assignedBy: actor.userId,
+							});
+							await audit.record(tx, {
+								action: AuditAction.PROJECT_MANAGER_ASSIGNED,
+								actorUserId: actor.userId,
+								targetId: existingProject.id,
+								targetType: "project",
+								organizationId,
+								employeeId: input.employeeId,
+								changes: { employeeId: input.employeeId },
+								metadata: {},
+							});
+						}),
+					),
+				)
+				.pipe(Effect.mapError(keepTypedMutationError));
 
 			revalidatePath("/settings/projects");
 		}),
@@ -809,18 +826,36 @@ export const removeProjectManager = organizationAction(
 			const existingProject = yield* loadOrganizationProject(organizationId, input.projectId);
 			const dbService = yield* DatabaseService;
 
+			// Under the configuration guard, which a deactivation takes before the same rows.
 			const removed = yield* dbService.query("project.removeManager", () =>
-				dbService.db
-					.delete(projectManager)
-					.where(
-						and(
-							eq(projectManager.projectId, existingProject.id),
-							eq(projectManager.employeeId, input.employeeId),
-						),
-					)
-					.returning({ id: projectManager.id }),
+				withAuditTrail((audit) =>
+					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+						await shareLifecycleOrganization(tx, organizationId);
+						const deleted = await tx
+							.delete(projectManager)
+							.where(
+								and(
+									eq(projectManager.projectId, existingProject.id),
+									eq(projectManager.employeeId, input.employeeId),
+								),
+							)
+							.returning({ id: projectManager.id });
+						if (deleted.length === 0) return false;
+						await audit.record(tx, {
+							action: AuditAction.PROJECT_MANAGER_REMOVED,
+							actorUserId: actor.userId,
+							targetId: existingProject.id,
+							targetType: "project",
+							organizationId,
+							employeeId: input.employeeId,
+							changes: { employeeId: input.employeeId },
+							metadata: {},
+						});
+						return true;
+					}),
+				),
 			);
-			if (removed.length === 0) {
+			if (!removed) {
 				return yield* Effect.fail(
 					new NotFoundError({
 						message: "Project manager not found",
@@ -828,17 +863,6 @@ export const removeProjectManager = organizationAction(
 					}),
 				);
 			}
-
-			logAudit({
-				action: AuditAction.PROJECT_MANAGER_REMOVED,
-				actorId: actor.userId,
-				targetId: existingProject.id,
-				targetType: "project",
-				organizationId,
-				employeeId: input.employeeId,
-				changes: { employeeId: input.employeeId },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			// A share link stops once its creator no longer sees every project in it (#806).
 			yield* dbService.query("reportShareLink.revokeAfterManagerRemoval", () =>
@@ -895,58 +919,59 @@ export const addProjectAssignment = organizationAction(
 			// serializes with manual preparation (#315).
 			yield* dbService
 				.query("project.addAssignment", () =>
-					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-						const assignmentTarget = await getProjectAssignmentTarget(
-							type,
-							targetId,
-							organizationId,
-							tx,
-						);
-						if (!assignmentTarget) {
-							throw new ValidationError({
-								message: `${type === "team" ? "Team" : "Employee"} not found in this organization`,
-								field: type === "team" ? "teamId" : "employeeId",
-							});
-						}
-						// Re-checked inside the guard: the employee may have left meanwhile (#1438).
-						if (type === "employee") {
-							await assertOnCurrentRoster(tx, {
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							const assignmentTarget = await getProjectAssignmentTarget(
+								type,
+								targetId,
 								organizationId,
-								employeeIds: [targetId],
-								field: "employeeId",
-							});
-						}
+								tx,
+							);
+							if (!assignmentTarget) {
+								throw new ValidationError({
+									message: `${type === "team" ? "Team" : "Employee"} not found in this organization`,
+									field: type === "team" ? "teamId" : "employeeId",
+								});
+							}
+							// Re-checked inside the guard: the employee may have left meanwhile (#1438).
+							if (type === "employee") {
+								await assertOnCurrentRoster(tx, {
+									organizationId,
+									employeeIds: [targetId],
+									field: "employeeId",
+								});
+							}
 
-						const existing = await tx.query.projectAssignment.findFirst({
-							where: existingCondition,
-						});
-						if (existing) {
-							throw new ValidationError({
-								message: `This ${type} is already assigned to this project`,
-								field: type === "team" ? "teamId" : "employeeId",
+							const existing = await tx.query.projectAssignment.findFirst({
+								where: existingCondition,
 							});
-						}
+							if (existing) {
+								throw new ValidationError({
+									message: `This ${type} is already assigned to this project`,
+									field: type === "team" ? "teamId" : "employeeId",
+								});
+							}
 
-						await insertProjectAssignments(tx, {
-							projectId,
-							organizationId,
-							teamIds: type === "team" ? [targetId] : [],
-							employeeIds: type === "employee" ? [targetId] : [],
-							createdBy: actor.userId,
-						});
-					}),
+							await insertProjectAssignments(tx, {
+								projectId,
+								organizationId,
+								teamIds: type === "team" ? [targetId] : [],
+								employeeIds: type === "employee" ? [targetId] : [],
+								createdBy: actor.userId,
+							});
+							await audit.record(tx, {
+								action: AuditAction.PROJECT_ASSIGNMENT_ADDED,
+								actorUserId: actor.userId,
+								targetId: projectId,
+								targetType: "project_assignment",
+								organizationId,
+								changes: { type, targetId },
+								metadata: {},
+							});
+						}),
+					),
 				)
 				.pipe(Effect.mapError(keepTypedMutationError));
-
-			logAudit({
-				action: AuditAction.PROJECT_ASSIGNMENT_ADDED,
-				actorId: actor.userId,
-				targetId: projectId,
-				targetType: "project_assignment",
-				organizationId,
-				changes: { type, targetId },
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/projects");
 		}),
@@ -998,39 +1023,40 @@ export const removeProjectAssignment = organizationAction(
 
 			yield* dbService
 				.query("project.removeAssignment", () =>
-					withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
-						const removed = await tx
-							.delete(projectAssignment)
-							.where(
-								and(
-									eq(projectAssignment.id, assignmentId),
-									eq(projectAssignment.organizationId, organizationId),
-								),
-							)
-							.returning({ id: projectAssignment.id });
-						if (removed.length === 0) {
-							throw new NotFoundError({
-								message: "Assignment not found",
-								entityType: "projectAssignment",
+					withAuditTrail((audit) =>
+						withOrganizationConfigurationMutation(dbService.db, organizationId, async (tx) => {
+							const removed = await tx
+								.delete(projectAssignment)
+								.where(
+									and(
+										eq(projectAssignment.id, assignmentId),
+										eq(projectAssignment.organizationId, organizationId),
+									),
+								)
+								.returning({ id: projectAssignment.id });
+							if (removed.length === 0) {
+								throw new NotFoundError({
+									message: "Assignment not found",
+									entityType: "projectAssignment",
+								});
+							}
+							await audit.record(tx, {
+								action: AuditAction.PROJECT_ASSIGNMENT_REMOVED,
+								actorUserId: actor.userId,
+								targetId: existingAssignment.projectId,
+								targetType: "project_assignment",
+								organizationId,
+								changes: {
+									type: existingAssignment.assignmentType,
+									teamId: existingAssignment.teamId,
+									employeeId: existingAssignment.employeeId,
+								},
+								metadata: {},
 							});
-						}
-					}),
+						}),
+					),
 				)
 				.pipe(Effect.mapError(keepTypedMutationError));
-
-			logAudit({
-				action: AuditAction.PROJECT_ASSIGNMENT_REMOVED,
-				actorId: actor.userId,
-				targetId: existingAssignment.projectId,
-				targetType: "project_assignment",
-				organizationId,
-				changes: {
-					type: existingAssignment.assignmentType,
-					teamId: existingAssignment.teamId,
-					employeeId: existingAssignment.employeeId,
-				},
-				timestamp: new Date(),
-			}).catch((err) => logger.error({ err }, "Failed to log audit"));
 
 			revalidatePath("/settings/projects");
 		}),

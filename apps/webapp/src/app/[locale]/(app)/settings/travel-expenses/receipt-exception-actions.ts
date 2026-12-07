@@ -3,11 +3,12 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { travelExpenseSettings } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
+import { auditedTransaction } from "@/lib/travel-expenses/expense-audit";
 import { loadReceiptExceptionsAllowed } from "@/lib/travel-expenses/receipt-exception-read";
-import { auditLater, revalidateExpenseSettings } from "./expense-settings-effects";
+import { revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Whether employees may submit an explained missing-receipt exception (#604).
@@ -48,36 +49,35 @@ export const saveReceiptExceptionSettings = organizationAction(
 			yield* storeStep(
 				"travelExpenses.saveReceiptExceptions",
 				(database) =>
-					database
-						.insert(travelExpenseSettings)
-						.values({
-							organizationId,
-							missingReceiptExceptionsAllowed: allowed,
-							updatedAt: now,
-							updatedBy: actor.userId,
-						})
-						// Only this setting; the other columns belong to other settings.
-						.onConflictDoUpdate({
-							target: travelExpenseSettings.organizationId,
-							set: {
+					auditedTransaction(database, async (tx, audit) => {
+						await tx
+							.insert(travelExpenseSettings)
+							.values({
+								organizationId,
 								missingReceiptExceptionsAllowed: allowed,
 								updatedAt: now,
 								updatedBy: actor.userId,
-							},
-						}),
-				{ failure: "Failed to save the missing-receipt setting" },
-			);
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_RECEIPT_EXCEPTIONS_CHANGED,
-						actorId: actor.userId,
-						targetType: "organization",
-						organizationId,
-						metadata: { missingReceiptExceptionsAllowed: allowed },
-						timestamp: now,
+							})
+							// Only this setting; the other columns belong to other settings.
+							.onConflictDoUpdate({
+								target: travelExpenseSettings.organizationId,
+								set: {
+									missingReceiptExceptionsAllowed: allowed,
+									updatedAt: now,
+									updatedBy: actor.userId,
+								},
+							});
+						await audit.record(tx, {
+							action: AuditAction.TRAVEL_EXPENSE_RECEIPT_EXCEPTIONS_CHANGED,
+							organizationId,
+							actorUserId: actor.userId,
+							targetType: "organization",
+							targetId: organizationId,
+							metadata: { missingReceiptExceptionsAllowed: allowed },
+							timestamp: now,
+						});
 					}),
-				"Failed to log the missing-receipt setting",
+				{ failure: "Failed to save the missing-receipt setting" },
 			);
 			yield* revalidateExpenseSettings();
 			return { missingReceiptExceptionsAllowed: allowed } satisfies ReceiptExceptionSettings;

@@ -2,6 +2,7 @@ import { acquireExclusiveOrganizationConfigurationGuard } from "@/lib/time-track
 import { and, eq } from "drizzle-orm";
 import type { db } from "@/db";
 import { absenceChangeRequest, type absenceEntry, auditLog } from "@/db/schema";
+import type { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	type Instant,
@@ -54,7 +55,7 @@ export async function auditAbsenceChange(
 	input: {
 		row: AbsenceChangeRow;
 		actorUserId: string;
-		action: string;
+		action: Exclude<AbsenceChangeRow["status"], "pending"> | "submitted";
 		at: Instant;
 	},
 ) {
@@ -64,7 +65,7 @@ export async function auditAbsenceChange(
 		entityId: input.row.id,
 		employeeId: input.row.employeeId,
 		performedBy: input.actorUserId,
-		action: `absence_change.${input.action}`,
+		action: `absence_change.${input.action}` satisfies `${AuditAction}`,
 		changes: JSON.stringify({
 			original: input.row.original,
 			proposed: input.row.proposed,

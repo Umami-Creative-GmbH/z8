@@ -10,6 +10,7 @@
  */
 
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { integrationAdminPool } from "@/test/integration-database";
 
 const { sessions } = await vi.hoisted(async () => {
@@ -22,7 +23,9 @@ const { sessions } = await vi.hoisted(async () => {
 	};
 });
 
-const audit = vi.hoisted(() => ({ logAudit: vi.fn(async () => undefined) }));
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 /** Runs once right after the next project read for "save as template", before its write. */
 const hooks = vi.hoisted(() => ({
@@ -89,11 +92,6 @@ vi.mock(
 		canAccessOrganization: async () => true,
 	}),
 );
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: audit.logAudit,
-}));
 
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
@@ -242,7 +240,7 @@ describe("project templates in use on PostgreSQL", () => {
 
 	beforeEach(async () => {
 		await seed();
-		audit.logAudit.mockClear();
+		audit.entries.length = 0;
 		hooks.afterProjectRead = null;
 	});
 
@@ -501,7 +499,7 @@ describe("project templates in use on PostgreSQL", () => {
 
 		it("is refused to a plain employee, who cannot create projects", async () => {
 			const templateId = await createTemplate(relaunchTemplate);
-			audit.logAudit.mockClear();
+			audit.entries.length = 0;
 
 			const result = await actAs(ids.employeeUser, () =>
 				fromTemplate.createProjectFromTemplate({ templateId, name: "Sneaky" }),
@@ -509,7 +507,7 @@ describe("project templates in use on PostgreSQL", () => {
 
 			expect(result).toMatchObject({ success: false });
 			expect(await projectNames()).toEqual([]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 
 		it("makes the project billable by default only with a customer and while Billable Time is on (#900)", async () => {
@@ -824,7 +822,7 @@ describe("project templates in use on PostgreSQL", () => {
 				 values ('e8800000-0000-4000-8000-000000000021', $1, 'Foreign project', 'active', true, $2, now())`,
 				[ids.otherOrganization, ids.otherUser],
 			);
-			audit.logAudit.mockClear();
+			audit.entries.length = 0;
 
 			const refused = [
 				await actAs(ids.projectManagerUser, () =>
@@ -849,7 +847,7 @@ describe("project templates in use on PostgreSQL", () => {
 				[ids.organization],
 			);
 			expect(rows).toEqual([]);
-			expect(audit.logAudit).not.toHaveBeenCalled();
+			expect(audit.entries).toEqual([]);
 		});
 	});
 

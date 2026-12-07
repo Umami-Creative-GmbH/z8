@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 import { connection, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
+import { recordStandalone } from "@/lib/audit-trail";
 import { createLogger } from "@/lib/logger";
 import { readPrivateObject } from "@/lib/storage/export-s3-client";
 import { loadCompletedTravelExpenseExportFile } from "@/lib/travel-expenses/export-store";
@@ -58,15 +59,18 @@ export async function GET(
 		) {
 			throw new Error("Stored export does not match its recorded identity");
 		}
-		logAudit({
-			action: AuditAction.TRAVEL_EXPENSE_EXPORT_DOWNLOADED,
-			actorId: actor.userId,
-			targetId: batchId,
-			targetType: "travel_expense_export",
-			organizationId: actor.organizationId,
-			metadata: { checksumSha256: file.checksumSha256 },
-			timestamp: new Date(),
-		}).catch((error) => logger.error({ error }, "Failed to audit an export download"));
+		await recordStandalone(
+			db,
+			{
+				action: AuditAction.TRAVEL_EXPENSE_EXPORT_DOWNLOADED,
+				organizationId: actor.organizationId,
+				actorUserId: actor.userId,
+				targetType: "travel_expense_export",
+				targetId: batchId,
+				metadata: { checksumSha256: file.checksumSha256 },
+			},
+			{ onFailure: "report" },
+		);
 		const encodedName = encodeURIComponent(file.fileName);
 		return new Response(new Uint8Array(bytes), {
 			headers: {

@@ -1,0 +1,4 @@
+# The audit log disclosure inventory says what the personal data export shows; a change to it needs
+# the owner's review (#2207).
+/apps/webapp/src/lib/audit/rules/disclosure-inventory.md @KaiSoellch
+/.github/CODEOWNERS @KaiSoellch

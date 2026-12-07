@@ -13,18 +13,15 @@ import {
 	type ExpiryResult,
 	expireCarryoverDays,
 } from "@/lib/absences/vacation.service";
+import { VACATION_AUTOMATION_ACTOR } from "@/lib/absences/vacation-automation-actor";
 import {
 	accrueDueVacationPeriods,
 	accrueVacationPeriods,
 } from "@/lib/absences/vacation-accrual";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { instantFromDate } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 
 const logger = createLogger("carryover-automation");
-
-// System user ID for automated operations
-const SYSTEM_USER_ID = "system-automation";
 
 export interface CarryoverJobResult {
 	success: boolean;
@@ -104,7 +101,7 @@ export async function runAnnualCarryover(
 					const carryoverResult = await calculateAnnualCarryover(
 						org.id,
 						organizationFromYear,
-						SYSTEM_USER_ID,
+						VACATION_AUTOMATION_ACTOR,
 						timezone,
 					);
 
@@ -144,13 +141,8 @@ export async function runAnnualCarryover(
 
 		const completedAt = new Date();
 
-		// Log job completion to audit
-		await logAudit({
-			action: AuditAction.TIME_ENTRY_CHAIN_VERIFIED, // Using existing action for system jobs
-			actorId: SYSTEM_USER_ID,
-			organizationId: "system",
-			timestamp: completedAt,
-			metadata: {
+		logger.info(
+			{
 				jobType: "annual_carryover",
 				fromYear: fromYear ?? null,
 				organizationsProcessed: organizations.length,
@@ -158,7 +150,8 @@ export async function runAnnualCarryover(
 				errorCount: errors.length,
 				duration: completedAt.getTime() - startedAt.getTime(),
 			},
-		});
+			"Annual carryover job completed",
+		);
 
 		return {
 			success: errors.length === 0,
@@ -207,7 +200,7 @@ export async function runCarryoverExpiry(): Promise<CarryoverJobResult> {
 					const orgCurrentDate = currentDate;
 					const expiryResult = await expireCarryoverDays(
 						org.id,
-						SYSTEM_USER_ID,
+						VACATION_AUTOMATION_ACTOR,
 						orgCurrentDate,
 						timezone,
 					);

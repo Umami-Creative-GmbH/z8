@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { getAuthContext } from "@/lib/auth-helpers";
 import { systemClock } from "@/lib/datetime/temporal-core";
 import type { ServerActionResult } from "@/lib/effect/result";
@@ -349,22 +348,6 @@ export async function recordTravelExpenseReimbursementAction(
 				};
 			case "recorded":
 				if (!result.replayed) {
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_REIMBURSEMENT_RECORDED,
-						actorId: actor.userId,
-						employeeId: result.account.employeeId,
-						targetId: parsed.data.source.id,
-						targetType: "approval",
-						organizationId: actor.organizationId,
-						metadata: {
-							sourceType: parsed.data.source.type,
-							entryId: result.entry.id,
-							amount: result.entry.amount,
-							currency: result.entry.currency,
-							occurredOn: result.entry.occurredOn,
-						},
-						timestamp: new Date(),
-					}).catch((error) => logger.error({ error }, "Failed to audit a reimbursement"));
 					revalidatePath("/travel-expenses");
 				}
 				return {

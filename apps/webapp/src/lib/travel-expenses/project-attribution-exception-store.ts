@@ -8,6 +8,7 @@ import {
 	travelExpenseProjectAttributionException,
 	travelExpenseProjectHistoryCapture,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import {
 	dateFromInstant,
 	type Instant,
@@ -15,6 +16,7 @@ import {
 	systemClock,
 } from "@/lib/datetime/temporal-core";
 import { resolvePersonalTimezone } from "@/lib/timezone/resolve-timezone";
+import { auditedTransaction } from "./expense-audit";
 import {
 	type ProjectAttributionExceptionDraft,
 	type ProjectAttributionExceptionError,
@@ -102,23 +104,38 @@ export async function authorizeProjectAttributionException(
 		.where(and(eq(project.id, input.projectId), eq(project.organizationId, actor.organizationId)))
 		.limit(1);
 	if (!target) return { kind: "project_not_found" };
-	const [row] = await database
-		.insert(travelExpenseProjectAttributionException)
-		.values({
+	return auditedTransaction(database, async (tx, audit) => {
+		const [row] = await tx
+			.insert(travelExpenseProjectAttributionException)
+			.values({
+				organizationId: actor.organizationId,
+				employeeId: parsed.draft.employeeId,
+				projectId: parsed.draft.projectId,
+				validFrom: parsed.draft.validFrom,
+				validTo: parsed.draft.validTo,
+				reason: parsed.draft.reason,
+				evidence: parsed.draft.evidence,
+				authorizedByEmployeeId: actor.employeeId,
+				authorizedByUserId: actor.userId,
+				authorizedAt: dateFromInstant(now),
+			})
+			.returning({ id: travelExpenseProjectAttributionException.id });
+		if (!row) throw new Error("Failed to record the project attribution exception");
+		await audit.record(tx, {
+			action: AuditAction.TRAVEL_EXPENSE_PROJECT_EXCEPTION_AUTHORIZED,
 			organizationId: actor.organizationId,
-			employeeId: parsed.draft.employeeId,
-			projectId: parsed.draft.projectId,
-			validFrom: parsed.draft.validFrom,
-			validTo: parsed.draft.validTo,
-			reason: parsed.draft.reason,
-			evidence: parsed.draft.evidence,
-			authorizedByEmployeeId: actor.employeeId,
-			authorizedByUserId: actor.userId,
-			authorizedAt: dateFromInstant(now),
-		})
-		.returning({ id: travelExpenseProjectAttributionException.id });
-	if (!row) throw new Error("Failed to record the project attribution exception");
-	return { kind: "authorized", exceptionId: row.id };
+			actorUserId: actor.userId,
+			employeeId: input.employeeId,
+			targetType: "project_assignment",
+			targetId: row.id,
+			metadata: {
+				projectId: input.projectId,
+				validFrom: input.validFrom,
+				validTo: input.validTo,
+			},
+		});
+		return { kind: "authorized", exceptionId: row.id };
+	});
 }
 
 export interface ProjectAttributionExceptionView {

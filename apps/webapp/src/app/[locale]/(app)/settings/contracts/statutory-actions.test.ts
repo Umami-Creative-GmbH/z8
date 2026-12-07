@@ -1,16 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import type { StubCaller } from "@/test/organization-action";
 
 const mocks = vi.hoisted(() => ({
 	caller: null as StubCaller | null,
 	loadStatutorySettingsOverview: vi.fn(),
 	saveOrganizationStatutoryPreferences: vi.fn(),
-	logAudit: vi.fn(async () => {}),
-}));
-
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: mocks.logAudit,
 }));
 
 vi.mock("@/lib/statutory/settings-overview", () => ({
@@ -29,10 +24,16 @@ vi.mock("@/lib/timezone/load-organization-timezone", () => ({
 vi.mock("@/lib/effect/runtime", async () => {
 	const { runtimeModuleOver } = await import("@/test/effect-runtime");
 	const { organizationActionStubLayer } = await import("@/test/organization-action");
-	return runtimeModuleOver(organizationActionStubLayer(() => mocks.caller, { db: {} }));
+	const tx = { insert: () => ({ values: async () => undefined }) };
+	const db = { transaction: (run: (inner: typeof tx) => Promise<unknown>) => run(tx) };
+	return runtimeModuleOver(organizationActionStubLayer(() => mocks.caller, { db }));
 });
 
 const actions = await import("./statutory-actions");
+
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 const scopedManager: StubCaller = {
 	userId: "u-manager",
@@ -61,6 +62,7 @@ const validPreferences = {
 describe("statutory settings actions (#1988)", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		audit.entries.length = 0;
 		mocks.loadStatutorySettingsOverview.mockResolvedValue({ baselines: [], today: "2026-11-23" });
 		mocks.saveOrganizationStatutoryPreferences.mockImplementation(async (_db, input) => ({
 			...input,
@@ -137,7 +139,7 @@ describe("statutory settings actions (#1988)", () => {
 			await actions.updateStatutoryPreferencesAction({ ...validPreferences, ...band }),
 		).toMatchObject({ success: false, code: "ValidationError" });
 		expect(mocks.saveOrganizationStatutoryPreferences).not.toHaveBeenCalled();
-		expect(mocks.logAudit).not.toHaveBeenCalled();
+		expect(audit.entries).toEqual([]);
 	});
 
 	it("refuses a save without the minor-contractor setting (#2022)", async () => {
@@ -158,7 +160,7 @@ describe("statutory settings actions (#1988)", () => {
 
 		await actions.updateStatutoryPreferencesAction(validPreferences);
 
-		expect(mocks.logAudit).toHaveBeenCalledWith(
+		expect(audit.entries).toEqual([
 			expect.objectContaining({
 				action: "statutory.preferences_updated",
 				actorId: "u-admin",
@@ -174,6 +176,6 @@ describe("statutory settings actions (#1988)", () => {
 					}),
 				},
 			}),
-		);
+		]);
 	});
 });

@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
+import { Struct } from "effect";
 import { fileTypeFromBuffer } from "file-type";
 import type { db as appDb } from "@/db";
 import {
@@ -14,9 +15,11 @@ import {
 	travelExpenseReportPerDiem,
 	travelExpenseReportReceipt,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
 import { TRAVEL_EXPENSE_RECEIPT_STORAGE_PROVIDER } from "./attachment-validation";
 import { loadOrganizationReimbursementCurrency } from "./conversion-read";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import {
 	type LegacyConversionFlag,
 	type LegacyDraftClaim,
@@ -231,7 +234,7 @@ async function attemptConversion(
 	);
 
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx): Promise<ConversionAttempt> => {
+	return auditedTransaction(database, async (tx, audit): Promise<ConversionAttempt> => {
 		const [locked] = await tx
 			.select()
 			.from(travelExpenseClaim)
@@ -373,7 +376,7 @@ async function attemptConversion(
 		}
 		if (receipts.length > 0) await tx.insert(travelExpenseReportReceipt).values(receipts);
 
-		const { id: _claimId, ...facts } = legacy;
+		const facts = Struct.omit(legacy, ["id"]);
 		const snapshot: LegacyDraftSnapshot = {
 			...facts,
 			createdAt: locked.createdAt.toISOString(),
@@ -397,6 +400,13 @@ async function attemptConversion(
 			.returning({ id: travelExpenseLegacyDraftConversion.id });
 		// The claim lock makes this unreachable; a conflict must never leave a second report.
 		if (!recorded) throw new Error("Legacy draft was converted concurrently");
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_LEGACY_DRAFT_CONVERTED, report.id, {
+				model: "report",
+				legacyClaimId: claimId,
+			}),
+		);
 		return { kind: "converted", reportId: report.id, replayed: false };
 	});
 }

@@ -37,7 +37,7 @@ export async function writeRatePeriodChange<V>(
 		audit: {
 			organizationId: string;
 			actorUserId: string;
-			entityType: string;
+			entityType: "billable_rate" | "contractor_compensation_terms" | "cost_rate";
 			actions: { set: AuditAction; end: AuditAction };
 			/** The employee the series belongs to, if any. */
 			employeeId: string | null;

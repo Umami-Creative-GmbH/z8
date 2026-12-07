@@ -9,6 +9,7 @@ import {
 } from "@/lib/datetime/temporal-core";
 import { offsetMinutesToTimeZoneId } from "@/lib/datetime/temporal-format";
 import { isConstraintViolation } from "@/lib/projects/constraint-violation";
+import { auditedTransaction } from "./expense-audit";
 import { parseMileageDistance } from "./mileage";
 import {
 	insertStandaloneMileageReport,
@@ -188,14 +189,18 @@ export async function addWorkPeriodMileage(
 	const added = await loadAddedItem(database, owner, input.workPeriodId);
 	if (added) return { kind: "already_added", reportId: added.reportId };
 	try {
-		return await database.transaction(async (tx): Promise<AddWorkPeriodMileageResult> => {
-			if (input.reportId === null) {
-				return { kind: "added", ...(await insertStandaloneMileageReport(tx, owner, at, work)) };
-			}
-			const result = await insertTripMileageItem(tx, owner, input.reportId, at, work);
-			if (result.kind !== "added") return result;
-			return { kind: "added", reportId: input.reportId, itemId: result.item.id };
-		});
+		return await auditedTransaction(
+			database,
+			async (tx, audit): Promise<AddWorkPeriodMileageResult> => {
+				if (input.reportId === null) {
+					const report = await insertStandaloneMileageReport(tx, audit, owner, at, work);
+					return { kind: "added", ...report };
+				}
+				const result = await insertTripMileageItem(tx, owner, input.reportId, at, work);
+				if (result.kind !== "added") return result;
+				return { kind: "added", reportId: input.reportId, itemId: result.item.id };
+			},
+		);
 	} catch (error) {
 		// A concurrent request added the work period first; this whole transaction rolled back.
 		if (!isConstraintViolation(error, "23505", SOURCE_INDEX)) throw error;

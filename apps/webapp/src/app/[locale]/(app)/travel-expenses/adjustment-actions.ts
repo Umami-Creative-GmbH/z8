@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { ADJUSTMENT_REASON_MAX_LENGTH } from "@/lib/travel-expenses/adjustment";
@@ -43,16 +42,6 @@ export async function createTravelExpenseAdjustmentAction(
 		const result = await createTravelExpenseAdjustment(db, { owner, ...parsed.data });
 		if (result.status === "not_found") return { success: false, error: "Expense report not found" };
 		if (result.status === "created" && !result.replayed) {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_ADJUSTMENT_CREATED,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: result.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: { model: "report", originalReportId: parsed.data.originalReportId },
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log an expense adjustment"));
 			revalidatePath("/travel-expenses");
 		}
 		return { success: true, data: result };

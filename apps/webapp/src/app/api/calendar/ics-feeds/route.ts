@@ -14,11 +14,12 @@ import { connection, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { employee, icsFeed, team } from "@/db/schema";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
 import { ForbiddenError, toHttpError } from "@/lib/authorization";
-import { logIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
+import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
 import { issueIcsFeedSecret } from "@/lib/calendar-sync/ics-feed-secret";
 
 // ============================================
@@ -243,27 +244,29 @@ export async function POST(request: NextRequest) {
 		// Create the feed; the URL is shown only in this response
 		const { url, secretDigest, secretHashVersion } = issueIcsFeedSecret();
 
-		const [newFeed] = await db
-			.insert(icsFeed)
-			.values({
-				organizationId: activeOrgId,
-				feedType,
-				employeeId: feedType === "user" ? emp.id : null,
-				teamId: feedType === "team" ? teamId : null,
-				secretDigest,
-				secretHashVersion,
-				includeApproved,
-				includePending,
-				createdBy: session.user.id,
-				updatedAt: new Date(),
-			})
-			.returning();
-
-		await logIcsFeedAudit({
-			action: AuditAction.ICS_FEED_CREATED,
-			feed: newFeed,
-			actor: session.user,
-			request,
+		const newFeed = await auditedTransaction(db, async (tx, audit) => {
+			const [created] = await tx
+				.insert(icsFeed)
+				.values({
+					organizationId: activeOrgId,
+					feedType,
+					employeeId: feedType === "user" ? emp.id : null,
+					teamId: feedType === "team" ? teamId : null,
+					secretDigest,
+					secretHashVersion,
+					includeApproved,
+					includePending,
+					createdBy: session.user.id,
+					updatedAt: new Date(),
+				})
+				.returning();
+			await recordIcsFeedAudit(tx, audit, {
+				action: AuditAction.ICS_FEED_CREATED,
+				feed: created,
+				actor: session.user,
+				request,
+			});
+			return created;
 		});
 
 		return NextResponse.json({

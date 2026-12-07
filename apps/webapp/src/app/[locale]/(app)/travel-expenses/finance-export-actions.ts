@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import type { BulkReimbursementResult } from "@/lib/travel-expenses/bulk-reimbursement";
@@ -93,23 +92,6 @@ function seesBatch(actor: ExportActor, batchId: string): Promise<boolean> {
 	});
 }
 
-function audit(
-	actor: FinanceActor,
-	action: AuditAction,
-	batchId: string,
-	metadata: Record<string, unknown>,
-) {
-	logAudit({
-		action,
-		actorId: actor.userId,
-		targetId: batchId,
-		targetType: "travel_expense_export",
-		organizationId: actor.organizationId,
-		metadata,
-		timestamp: new Date(),
-	}).catch((error) => logger.error({ error }, "Failed to audit a travel expense export"));
-}
-
 export async function getTravelExpenseExports(): Promise<
 	ServerActionResult<TravelExpenseExportsView>
 > {
@@ -190,13 +172,6 @@ export async function createTravelExpenseExportAction(
 				attempt: batch.attempt,
 			});
 		}
-		if (!result.replayed) {
-			audit(actor, AuditAction.TRAVEL_EXPENSE_EXPORT_CREATED, batch.id, {
-				revisionCount: batch.revisionCount,
-				reportIds: batch.reports.map((report) => report.reportId),
-				manifestDigest: batch.manifestDigest,
-			});
-		}
 		return {
 			success: true,
 			data: { status: "created", replayed: result.replayed, batchId: batch.id },
@@ -218,15 +193,13 @@ export async function retryTravelExpenseExportAction(
 		const result = await retryTravelExpenseExportBatch(db, {
 			organizationId: actor.organizationId,
 			batchId,
+			actorUserId: actor.userId,
 		});
 		if (result.status === "not_found") return { success: false, error: "Not found" };
 		if (result.status === "queued") {
 			await enqueueTravelExpenseExportBatch(db, {
 				organizationId: actor.organizationId,
 				batchId,
-				attempt: result.batch.attempt,
-			});
-			audit(actor, AuditAction.TRAVEL_EXPENSE_EXPORT_RETRIED, batchId, {
 				attempt: result.batch.attempt,
 			});
 		}
@@ -252,9 +225,6 @@ export async function cancelTravelExpenseExportAction(
 			cancelledByUserId: actor.userId,
 		});
 		if (result.status === "not_found") return { success: false, error: "Not found" };
-		if (result.status === "cancelled" && !result.replayed) {
-			audit(actor, AuditAction.TRAVEL_EXPENSE_EXPORT_CANCELLED, batchId, {});
-		}
 		return { success: true, data: { status: result.status } };
 	} catch (error) {
 		logger.error({ error }, "Failed to cancel a travel expense export");

@@ -2,7 +2,6 @@
 
 import { Effect } from "effect";
 import { z } from "zod";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { NotFoundError } from "@/lib/effect/errors";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
@@ -22,7 +21,7 @@ import {
 	STATUTORY_MILEAGE_DEFAULTS,
 	type StatutoryMileageDefault,
 } from "@/lib/travel-expenses/statutory-allowance-defaults";
-import { auditLater, revalidateExpenseSettings } from "./expense-settings-effects";
+import { revalidateExpenseSettings } from "./expense-settings-effects";
 
 /**
  * Dated mileage policy of the organization (#606), managed by org admins.
@@ -97,7 +96,7 @@ export const activateMileagePolicyVersionAction = organizationAction(
 				(database) =>
 					activateMileagePolicyVersion(
 						database,
-						{ organizationId, userId: actor.userId },
+						{ organizationId, userId: actor.userId, employeeId: actor.employee?.id },
 						parsed.input,
 					),
 				{ failure: "Failed to save the mileage policy" },
@@ -109,27 +108,6 @@ export const activateMileagePolicyVersionAction = organizationAction(
 						: { status: "stale_replacement" }
 				) satisfies ActivateMileagePolicyOutcome;
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_ACTIVATED,
-						actorId: actor.userId,
-						employeeId: actor.employee?.id,
-						targetId: result.versionId,
-						targetType: "travel_expense_policy_version",
-						organizationId,
-						metadata: {
-							kind: "mileage",
-							effectiveFrom: parsed.input.effectiveFrom,
-							currency: parsed.input.currency,
-							ratesPerKm: parsed.input.ratesPerKm,
-							source: parsed.input.source,
-							replacesVersionId: parsed.input.replacesVersionId,
-						},
-						timestamp: new Date(),
-					}),
-				"Failed to log mileage policy activation",
-			);
 			yield* revalidateExpenseSettings();
 			return {
 				status: "activated",
@@ -151,7 +129,7 @@ export const withdrawMileagePolicyVersionAction = organizationAction(
 				(database) =>
 					withdrawMileagePolicyVersion(
 						database,
-						{ organizationId, userId: actor.userId },
+						{ organizationId, userId: actor.userId, employeeId: actor.employee?.id },
 						{ versionId: input.versionId },
 					),
 				{ failure: "Failed to withdraw the mileage policy version" },
@@ -165,20 +143,6 @@ export const withdrawMileagePolicyVersionAction = organizationAction(
 					}),
 				);
 			}
-			yield* auditLater(
-				() =>
-					logAudit({
-						action: AuditAction.TRAVEL_EXPENSE_POLICY_VERSION_WITHDRAWN,
-						actorId: actor.userId,
-						employeeId: actor.employee?.id,
-						targetId: input.versionId,
-						targetType: "travel_expense_policy_version",
-						organizationId,
-						metadata: { kind: "mileage" },
-						timestamp: new Date(),
-					}),
-				"Failed to log mileage policy withdrawal",
-			);
 			yield* revalidateExpenseSettings();
 			return { versionId: input.versionId };
 		}),

@@ -3,7 +3,6 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/db";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import type { ServerActionResult } from "@/lib/effect/result";
 import { logger } from "@/lib/logger";
 import { readPrivateObject } from "@/lib/storage/export-s3-client";
@@ -47,16 +46,6 @@ export async function convertLegacyTravelExpenseDraftAction(
 		);
 		if (result.kind === "not_found") return { success: false, error: CLAIM_NOT_FOUND };
 		if (result.kind === "converted" && !result.replayed) {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_LEGACY_DRAFT_CONVERTED,
-				actorId: owner.userId,
-				employeeId: owner.employeeId,
-				targetId: result.reportId,
-				targetType: "approval",
-				organizationId: owner.organizationId,
-				metadata: { model: "report", legacyClaimId: claimId },
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log a legacy draft conversion"));
 			revalidatePath("/travel-expenses");
 		}
 		return { success: true, data: result };

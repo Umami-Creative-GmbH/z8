@@ -10,7 +10,6 @@ import {
 	reopenTravelExpenseReport,
 	type TravelExpenseReportReopenState,
 } from "@/lib/approvals/server/travel-expense-report-reopen";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
 import { getAbility, getAuthContext } from "@/lib/auth-helpers";
 import { canAccessApprovalInbox } from "@/lib/authorization";
 import type { ServerActionResult } from "@/lib/effect/result";
@@ -132,23 +131,6 @@ export async function reopenTravelExpenseReportAction(input: {
 				return { success: true, data: { status: result.kind, reason: result.reason } };
 			case "reopened":
 				break;
-		}
-		if (!result.replayed) {
-			logAudit({
-				action: AuditAction.TRAVEL_EXPENSE_REOPENED,
-				actorId: reviewer.actor.userId,
-				employeeId: reviewer.actor.employeeId,
-				targetId: parsed.data.reportId,
-				targetType: "approval",
-				organizationId: reviewer.organizationId,
-				metadata: {
-					model: "report",
-					submissionCycle: result.submissionCycle,
-					closureId: result.closureId,
-					cancelledExportBatchIds: result.cancelledExportBatchIds,
-				},
-				timestamp: new Date(),
-			}).catch((error) => logger.error({ error }, "Failed to log expense report reopen"));
 		}
 		revalidatePath("/travel-expenses");
 		return { success: true, data: { status: "reopened" } };

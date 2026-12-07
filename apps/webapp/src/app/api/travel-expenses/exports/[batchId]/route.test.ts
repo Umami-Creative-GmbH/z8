@@ -6,18 +6,17 @@ const mocks = vi.hoisted(() => ({
 	loadFinanceActor: vi.fn(),
 	loadFile: vi.fn(),
 	readObject: vi.fn(),
-	logAudit: vi.fn(async () => {}),
+	insertAudit: vi.fn(async (_row: Record<string, unknown>) => {}),
 }));
 
 vi.mock("next/server", async (original) => ({
 	...(await original<typeof import("next/server")>()),
 	connection: async () => {},
 }));
-vi.mock("@/db", () => ({ db: {} }));
-vi.mock("@/lib/audit-logger", () => ({
-	AuditAction: { TRAVEL_EXPENSE_EXPORT_DOWNLOADED: "travel_expense_export_downloaded" },
-	logAudit: mocks.logAudit,
-}));
+vi.mock("@/db", () => {
+	const tx = { insert: () => ({ values: mocks.insertAudit }) };
+	return { db: { transaction: (run: (inner: typeof tx) => Promise<void>) => run(tx) } };
+});
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() }),
 }));
@@ -94,9 +93,20 @@ describe("travel expense export download route (#613)", () => {
 		const response = await download();
 		expect(response.status).toBe(200);
 		expect(Buffer.from(await response.arrayBuffer()).equals(zip)).toBe(true);
-		expect(mocks.loadFile).toHaveBeenCalledWith(
-			{},
-			{ organizationId: "org-1", batchId, viewer: { employeeId: "employee-1", scope: ALL } },
+		expect(mocks.loadFile).toHaveBeenCalledWith(expect.anything(), {
+			organizationId: "org-1",
+			batchId,
+			viewer: { employeeId: "employee-1", scope: ALL },
+		});
+		expect(mocks.insertAudit).toHaveBeenCalledExactlyOnceWith(
+			expect.objectContaining({
+				action: "travel_expense.export_downloaded",
+				organizationId: "org-1",
+				entityType: "travel_expense_export",
+				entityId: batchId,
+				performedBy: "user-1",
+				employeeId: null,
+			}),
 		);
 	});
 
@@ -104,10 +114,11 @@ describe("travel expense export download route (#613)", () => {
 		mocks.loadFinanceActor.mockResolvedValue(actor({ canRead: true, canExport: true }, BERLIN));
 		mocks.loadFile.mockResolvedValue(null);
 		expect((await download()).status).toBe(404);
-		expect(mocks.loadFile).toHaveBeenCalledWith(
-			{},
-			{ organizationId: "org-1", batchId, viewer: { employeeId: "employee-1", scope: BERLIN } },
-		);
+		expect(mocks.loadFile).toHaveBeenCalledWith(expect.anything(), {
+			organizationId: "org-1",
+			batchId,
+			viewer: { employeeId: "employee-1", scope: BERLIN },
+		});
 		expect(mocks.readObject).not.toHaveBeenCalled();
 	});
 

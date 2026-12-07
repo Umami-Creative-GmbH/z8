@@ -7,7 +7,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { member } from "@/db/auth-schema";
 import { employee } from "@/db/schema";
-import { AuditTrail } from "@/lib/audit-trail";
+import { withAuditTrail } from "@/lib/audit-trail";
 import { auth, runAuthMutation } from "@/lib/auth";
 import { completeRemovedMemberCleanup } from "@/lib/auth/member-removal-cleanup";
 import { withAuthorizationMutation } from "@/lib/authorization/authorization-mutation";
@@ -70,8 +70,6 @@ type ReactivationTransactionResult =
 			type: "success";
 			changed: boolean;
 			targetEmployee: LifecycleTargetEmployee;
-			/** The `employee.reactivated` entry and the closed follow-up, forwarded after the commit. */
-			audit?: AuditTrail;
 	  }
 	| LifecycleRefusal;
 
@@ -306,55 +304,55 @@ export const reactivateEmployeeAction = organizationAction(
 					.query("setEmployeeLifecycleState", async () => {
 						// The target's active state feeds manual creation, so its protection
 						// precedes the organization row lock and every write.
-						return await withAuthorizationMutation(
-							{ organizationId, employeeIds: [employeeId] },
-							async (tx): Promise<ReactivationTransactionResult> => {
-								// All lifecycle mutations for an organization take this row lock, serializing owner safety checks.
-								if (!(await tryLockLifecycleOrganization(tx, organizationId))) {
-									return { type: "not_found" };
-								}
+						return await withAuditTrail((audit) =>
+							withAuthorizationMutation(
+								{ organizationId, employeeIds: [employeeId] },
+								audit.attempt(async (tx): Promise<ReactivationTransactionResult> => {
+									// All lifecycle mutations for an organization take this row lock, serializing owner safety checks.
+									if (!(await tryLockLifecycleOrganization(tx, organizationId))) {
+										return { type: "not_found" };
+									}
 
-								const check = await checkLifecycleTarget(tx, {
-									organizationId,
-									actorUserId: actor.userId,
-									employeeId,
-									isActive: true,
-								});
-								if (check.type === "unchanged") {
-									return {
-										type: "success",
-										changed: false,
-										targetEmployee: check.targetEmployee,
-									};
-								}
-								if (check.type !== "change") return check;
-
-								// Restores nothing the deactivation ended (#1441); the admin
-								// re-grants from the checklist. The `employee.reactivated` entry
-								// is recorded into `audit` with the ledger (#1640).
-								const audit = new AuditTrail();
-								const reactivation = await executeReactivation(
-									tx,
-									{
+									const check = await checkLifecycleTarget(tx, {
 										organizationId,
 										actorUserId: actor.userId,
 										employeeId,
-										requestId,
-										at: systemClock.nowInstant(),
-										actorEmail: email,
-									},
-									audit,
-								);
-								if (reactivation.kind === "not_found") return { type: "not_found" };
+										isActive: true,
+									});
+									if (check.type === "unchanged") {
+										return {
+											type: "success",
+											changed: false,
+											targetEmployee: check.targetEmployee,
+										};
+									}
+									if (check.type !== "change") return check;
 
-								return {
-									type: "success",
-									changed: true,
-									targetEmployee: check.targetEmployee,
-									audit,
-								};
-							},
-							dbService.db,
+									// Restores nothing the deactivation ended (#1441); the admin
+									// re-grants from the checklist. The `employee.reactivated` entry
+									// is recorded into `audit` with the ledger (#1640).
+									const reactivation = await executeReactivation(
+										tx,
+										{
+											organizationId,
+											actorUserId: actor.userId,
+											employeeId,
+											requestId,
+											at: systemClock.nowInstant(),
+											actorEmail: email,
+										},
+										audit,
+									);
+									if (reactivation.kind === "not_found") return { type: "not_found" };
+
+									return {
+										type: "success",
+										changed: true,
+										targetEmployee: check.targetEmployee,
+									};
+								}),
+								dbService.db,
+							),
 						);
 					})
 					.pipe(
@@ -378,7 +376,6 @@ export const reactivateEmployeeAction = organizationAction(
 				}
 
 				if (transactionResult.changed) {
-					transactionResult.audit?.forwardCommitted();
 					// Reactivation takes a paid seat again (#1439).
 					yield* Effect.promise(() =>
 						reconcileBillingSeatsForOrganization(organizationId, {

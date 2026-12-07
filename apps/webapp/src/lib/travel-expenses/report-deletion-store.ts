@@ -8,7 +8,9 @@ import {
 	travelExpenseReport,
 	travelExpenseReportReceipt,
 } from "@/db/schema";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, type Instant, systemClock } from "@/lib/datetime/temporal-core";
+import { auditedTransaction, expenseAuditEntry } from "./expense-audit";
 import { hasApprovalHistory } from "./legacy-draft-conversion-store";
 import { isDeletableDraftReport } from "./report-deletion";
 import type { ReportOwner } from "./report-store";
@@ -88,7 +90,7 @@ export async function deleteOwnDraftReport(
 	now: Instant = systemClock.nowInstant(),
 ): Promise<DeleteDraftReportResult> {
 	const at = dateFromInstant(now);
-	return database.transaction(async (tx): Promise<DeleteDraftReportResult> => {
+	return auditedTransaction(database, async (tx, audit): Promise<DeleteDraftReportResult> => {
 		const [report] = await tx
 			.select({
 				status: travelExpenseReport.status,
@@ -174,6 +176,14 @@ export async function deleteOwnDraftReport(
 					),
 				);
 		}
-		return { kind: "deleted", cleanupIds, legacyClaimId: legacyClaim?.id ?? null };
+		const legacyClaimId = legacyClaim?.id ?? null;
+		await audit.record(
+			tx,
+			expenseAuditEntry(owner, AuditAction.TRAVEL_EXPENSE_DRAFT_DELETED, input.reportId, {
+				model: "report",
+				legacyClaimId,
+			}),
+		);
+		return { kind: "deleted", cleanupIds, legacyClaimId };
 	});
 }
