@@ -18,7 +18,7 @@ type Reader = Pick<DatabaseClient, "select" | "query">;
 /** What is stored as the acknowledgement's reason: never free text. */
 export const CONDITIONS_CONFIRMED = "conditions_confirmed";
 
-export async function evaluateMaternityFindings(
+async function evaluateMaternityFindings(
 	db: Reader,
 	input: {
 		readonly organizationId: string;

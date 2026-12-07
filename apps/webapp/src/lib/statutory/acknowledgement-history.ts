@@ -28,8 +28,9 @@ import {
 
 /**
  * Whether a finding's acknowledgement documents it, as its monitor judged: `current` documents it;
- * `stale` was invalidated by newer work, shifts or figures; `no_longer_applies` still matches the
- * finding's figures, but the finding no longer qualifies for one, so it documents nothing.
+ * `stale` was invalidated by newer work, shifts or figures, and may be given again;
+ * `no_longer_applies` documents nothing because the finding does not qualify for one now, whether or
+ * not its figures changed too.
  */
 export type StatutoryAcknowledgementReviewStatus =
 	| "none"
