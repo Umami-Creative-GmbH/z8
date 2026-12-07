@@ -119,7 +119,7 @@ export interface NavigationManifestEntry {
 	icon: NavigationIcon;
 	sidebarSection: SidebarSection;
 	external?: boolean;
-	badgeId?: "finance";
+	badgeId?: "approvals" | "finance";
 	/** Whether the page at `href` renders its own h1 heading. */
 	ownsHeading: boolean;
 	/** Additional exact static subpaths in this route family that render their own h1 heading. */
@@ -417,6 +417,7 @@ export const APP_NAVIGATION_MANIFEST: readonly NavigationManifestEntry[] = [
 		titleDefault: "Approvals",
 		icon: IconClipboardCheck,
 		sidebarSection: "team",
+		badgeId: "approvals",
 		ownsHeading: true,
 		cmdK: { include: true },
 		isVisible: canOpenApprovalInbox,

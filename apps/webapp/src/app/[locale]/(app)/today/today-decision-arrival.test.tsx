@@ -20,6 +20,7 @@ import {
 	type ManagerDailyBriefingSources,
 } from "@/lib/manager-daily-briefing/get-manager-daily-briefing";
 import { briefingInboxApproval } from "@/lib/manager-daily-briefing/testing/briefing-approval.test-fixture";
+import { queryKeys } from "@/lib/query/keys";
 
 const h = vi.hoisted(() => ({
 	read: vi.fn(),
@@ -401,8 +402,11 @@ describe("independent decision settlement priority", () => {
 		heldPost = deferred<Response>();
 		mount(await arrival(["current-report"]));
 		next = await arrival([]);
+		// The sidebar badge's count must not outlive the decision.
+		client.setQueryData(queryKeys.approvals.inboxCounts(), { absence_entry: 1 });
 		fireEvent.click(approve());
 		await act(async () => heldPost!.resolve(response({ success: true })));
+		expect(client.getQueryState(queryKeys.approvals.inboxCounts())?.isInvalidated).toBe(true);
 		expect(h.toast.success).toHaveBeenCalledWith("Request approved");
 		expect(h.router.refresh).toHaveBeenCalledTimes(1);
 		expect(h.read).toHaveBeenCalledTimes(1);

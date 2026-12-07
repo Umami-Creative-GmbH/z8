@@ -892,9 +892,14 @@ function normalizeCanonicalFilters(
 	return Object.values(filters).some((value) => value !== undefined) ? filters : undefined;
 }
 
+/**
+ * The badge's pending counts. Only a viewer who covers for someone needs the list read, for the
+ * "Covering for" rows; everyone else is counted alone, since the sidebar asks on every page load.
+ */
 export async function getApprovalInboxCounts(
 	params: ApprovalInboxListParams,
 ): Promise<ApprovalInboxListResult["counts"]> {
+	if (!params.covering?.length) return (await getApprovalInboxTotals(params)).counts;
 	return countsWithCoveringSections(await getApprovalInboxList({ ...params, limit: 1 }));
 }
 

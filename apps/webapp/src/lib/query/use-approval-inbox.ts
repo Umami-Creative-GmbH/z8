@@ -390,6 +390,8 @@ export function useApprovalCounts() {
 		queryFn: fetchApprovalCounts,
 		enabled: isClient,
 		staleTime: 60 * 1000, // 1 minute
+		// The sidebar badge stays mounted: returning to the tab picks up new requests.
+		refetchOnWindowFocus: true,
 	});
 }
 

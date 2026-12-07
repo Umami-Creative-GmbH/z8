@@ -499,6 +499,7 @@ describe("app sidebar compliance navigation", () => {
 		const teamUrls = navTeamSpy.mock.lastCall?.[0].map((item: { url: string }) => item.url) ?? [];
 		expect(teamUrls[0]).toBe("/today");
 		expect(teamUrls.at(-2)).toBe("/approvals/inbox");
+		expect(navTeamSpy.mock.lastCall?.[0].at(-2)?.badge).toBeTruthy();
 		expect(teamUrls.at(-1)).toBe("/analytics");
 		expect(teamUrls).not.toContain("/team/driving-licence");
 		expect(navOrganizationSpy.mock.lastCall?.[0].map((item: { url: string }) => item.url)).toEqual([

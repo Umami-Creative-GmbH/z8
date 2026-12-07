@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { useOrganization } from "@/hooks/use-organization";
 import { useSession } from "@/lib/auth-client";
+import { useInvalidateApprovalInbox } from "@/lib/query/use-approval-inbox";
 import { readTodayBriefing } from "./actions";
 import { TodayBriefing } from "./today-briefing";
 import { TodayDecisionReservations } from "./today-decision-reservations";
@@ -115,6 +116,7 @@ function ScopedTodayWorkspace({
 	recheckAccess: () => Promise<void>;
 }) {
 	const { t } = useTranslate();
+	const invalidateApprovalInbox = useInvalidateApprovalInbox();
 	const { userId, organizationId } = scope;
 	// Server props seed this arrival once. Combined refresh uses the registered reader;
 	// a parallel RSC merge must not restart it or discard its retained evidence.
@@ -193,7 +195,11 @@ function ScopedTodayWorkspace({
 			briefing={arrival.briefing}
 			isRefreshing={refreshing}
 			onRetry={() => void retry()}
-			onDecision={() => void refresh()}
+			onDecision={() => {
+				void refresh();
+				// The sidebar's pending count and any cached inbox list.
+				void invalidateApprovalInbox();
+			}}
 			readError={
 				readFailed
 					? t(
