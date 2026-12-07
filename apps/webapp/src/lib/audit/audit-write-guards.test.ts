@@ -156,6 +156,7 @@ export async function write(flag: boolean, open: string, verb: "one" | "two") {
 	await db.execute(sql\`insert into \${renamed} (entity_type, action) values ('employee', 'fixture.table')\`);
 	await db.execute(sql\`insert into audit_log (entity_type, action) values ('employee', 'fixture.first'), ('statutory_context', 'fixture.second')\`);
 	await db.execute(sql\`insert into audit_log (entity_type, action, timestamp) values ('employee', 'fixture.first', now()), ('statutory_context', 'fixture.second', now())\`);
+	await db.execute(sql\`insert into audit_log (entity_type, action) select 'statutory_context', 'fixture.first'; insert into audit_log (entity_type, action) values ('employee', 'fixture.second')\`);
 	await db.execute(sql\`insert into \${schema.employee} (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.execute(sql\`insert into audit_log_archive (entity_type, action) values ('employee', 'not.audit')\`);
 	await db.insert(schema.platformAdminAuditLog).values({} as never);
@@ -188,7 +189,8 @@ describe("audit write guards (#2208)", () => {
 			["orm", null, null],
 			["sql", ["employee"], ["fixture.sql"]],
 			["sql", ["employee"], ["fixture.table"]],
-			// Several rows in one statement: not read, so not trusted.
+			// Several rows or statements: not read, so not trusted.
+			["sql", null, null],
 			["sql", null, null],
 			["sql", null, null],
 		]);

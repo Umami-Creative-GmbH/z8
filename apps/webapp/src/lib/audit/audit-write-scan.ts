@@ -234,17 +234,17 @@ function sqlText(checker: Checker, node: ts.Node): SqlText | undefined {
  * anything more: several rows, a call such as `now()` in the row, a second statement.
  */
 function sqlValues(checker: Checker, { text, values }: SqlText, column: string): string[] | null {
-	const start = SQL_INSERT.exec(text)?.index ?? 0;
-	const statement = /\(([^)]*)\)\s*values\s*\(([^)]*)\)/i.exec(text.slice(start));
+	const insert = SQL_INSERT.exec(text);
+	const start = insert ? insert.index + insert[0].length : 0;
+	const statement = /^\s*\(([^)]*)\)\s*values\s*\(([^)]*)\)\s*;?\s*$/i.exec(text.slice(start));
 	const [, columns = "", row = ""] = statement ?? [];
 	const index = columns.split(",").findIndex((name) => name.trim().replaceAll('"', "") === column);
 	const value = row.split(",")[index]?.trim();
 	if (!statement || value === undefined) return null;
-	if (!/^\s*;?\s*$/.test(text.slice(start + statement.index + statement[0].length))) return null;
 	const literal = /^'([^']*)'$/.exec(value);
 	if (literal?.[1] !== undefined) return [literal[1]];
 	if (value !== HOLE) return null;
-	const before = text.slice(0, start + statement.index + statement[0].lastIndexOf(row));
+	const before = text.slice(0, start + statement[0].lastIndexOf(row));
 	const position = (part: string) => part.split(HOLE).length - 1;
 	const expression = values[position(before) + position(row.split(",").slice(0, index).join(","))];
 	return expression ? stringsOf(checker.getTypeAtLocation(withoutCasts(expression))) : null;
