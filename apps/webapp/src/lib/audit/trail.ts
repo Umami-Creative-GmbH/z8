@@ -1,18 +1,15 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { auditLog } from "@/db/schema";
-import {
-	type AuditAction,
-	type AuditActionPair,
-	type AuditLogEntry,
-	forwardAuditToExternalService,
-} from "@/lib/audit-logger";
+import type { AuditAction, AuditActionPair, AuditLogEntry } from "@/lib/audit-logger";
 import {
 	type AuthTransaction,
 	currentAuthTransaction,
 	queueAfterAuthTransactionCommit,
 } from "@/lib/auth/auth-transaction";
 import { createLogger } from "@/lib/logger";
+import { sendToExternalAuditSink } from "./external-sink";
 import { auditEntityRuleOf, auditRuleOf } from "./rules";
 import type { auditEntityRules } from "./rules/entities";
 
@@ -139,7 +136,7 @@ export class AuditTrail {
 		if (entries.length === 0) return;
 		const passOn = async () => {
 			if (outer && outer.#running) outer.#pending.push(...entries);
-			else for (const entry of entries) forwardAuditToExternalService(entry);
+			else for (const entry of entries) sendToExternalAuditSink(entry);
 		};
 		const inOneTransaction =
 			outer && outer.#running && outer.#startedIn === currentAuthTransaction();
@@ -210,8 +207,7 @@ export type StandaloneAuditClient = {
 
 /**
  * Writes an entry that belongs to no change, and forwards it once stored. When the insert fails,
- * `throw` raises the error; `report` logs the action and the organization (the error may repeat the
- * entry) and returns null.
+ * `throw` raises the error; `report` logs the action and the organization and returns null.
  */
 export async function recordStandalone(
 	db: StandaloneAuditClient,
@@ -232,14 +228,35 @@ export async function recordStandalone(
 		);
 		return null;
 	}
-	if (entry) forwardAuditToExternalService(entry);
+	if (entry) sendToExternalAuditSink(entry);
 	return id;
+}
+
+/**
+ * A failed insert into `audit_log`. drizzle-orm's error and PostgreSQL's detail repeat the whole
+ * row, and callers log what they catch, so this keeps only what tells a retry or a refusal apart.
+ */
+class AuditInsertError extends Error {
+	readonly code?: string;
+	readonly constraint?: string;
+
+	constructor({ cause }: DrizzleQueryError) {
+		super("Could not store an audit entry");
+		this.name = "AuditInsertError";
+		const { code, constraint } = (cause ?? {}) as { code?: string; constraint?: string };
+		if (code) this.code = code;
+		if (constraint) this.constraint = constraint;
+	}
 }
 
 /** The one insert into `audit_log` of this module. */
 async function insertAuditRows(tx: AuditInsertClient, rows: AuditRow | AuditRow[]): Promise<void> {
 	const insert = tx.insert(auditLog);
-	await (Array.isArray(rows) ? insert.values(rows) : insert.values(rows));
+	try {
+		await (Array.isArray(rows) ? insert.values(rows) : insert.values(rows));
+	} catch (error) {
+		throw error instanceof DrizzleQueryError ? new AuditInsertError(error) : error;
+	}
 }
 
 /** The row to store and, when its action rule allows forwarding, the entry to forward. */

@@ -68,11 +68,6 @@ vi.mock(
 	}),
 );
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: async () => undefined,
-}));
-
 vi.mock("@/lib/auth-helpers", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/auth-helpers")>();
 	const { db } = await import("@/db");

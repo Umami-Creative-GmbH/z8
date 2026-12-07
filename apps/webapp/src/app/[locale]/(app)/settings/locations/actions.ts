@@ -11,16 +11,16 @@ import {
 	locationSubarea,
 	subareaEmployee,
 } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
+import { AuditAction } from "@/lib/audit-logger";
 import { CACHE_TAGS } from "@/lib/cache/tags";
 import { AuthorizationError, ConflictError, NotFoundError } from "@/lib/effect/errors";
 import { DatabaseService } from "@/lib/effect/services/database.service";
 import {
-	deleteOrArchiveLocationGuarded,
+	deleteOrArchiveLocationInTx,
 	type DeleteLocationOutcome,
-	updateLocationGuarded,
+	updateLocationInTx,
 } from "@/lib/locations/location-lifecycle";
-import { logger } from "@/lib/logger";
 import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
 import { storeStep } from "@/lib/organization-action/store-step";
 import {
@@ -181,10 +181,6 @@ function duplicateName(message: string) {
 	});
 }
 
-function audit(entry: Parameters<typeof logAudit>[0]) {
-	logAudit(entry).catch((err) => logger.error({ err }, "Failed to log audit"));
-}
-
 // ============================================
 // LOCATION CRUD
 // ============================================
@@ -302,32 +298,34 @@ export const createLocation = organizationAction(
 				return yield* Effect.fail(duplicateName("A location with this name already exists"));
 			}
 
-			const [created] = yield* dbService.query("locations.create", () =>
-				dbService.db
-					.insert(location)
-					.values({
+			const created = yield* dbService.query("locations.create", () =>
+				auditedTransaction(dbService.db, async (tx, audit) => {
+					const [row] = await tx
+						.insert(location)
+						.values({
+							organizationId,
+							name: input.name,
+							street: input.street,
+							city: input.city,
+							postalCode: input.postalCode,
+							country: input.country,
+							createdBy: actor.userId,
+							updatedAt: new Date(),
+						})
+						.returning({ id: location.id });
+					await audit.record(tx, {
+						action: AuditAction.LOCATION_CREATED,
+						actorUserId: actor.userId,
+						targetId: row.id,
+						targetType: "location",
 						organizationId,
-						name: input.name,
-						street: input.street,
-						city: input.city,
-						postalCode: input.postalCode,
-						country: input.country,
-						createdBy: actor.userId,
-						updatedAt: new Date(),
-					})
-					.returning({ id: location.id }),
+						changes: { name: input.name },
+						metadata: { locationName: input.name },
+					});
+					return row;
+				}),
 			);
 
-			audit({
-				action: AuditAction.LOCATION_CREATED,
-				actorId: actor.userId,
-				targetId: created.id,
-				targetType: "location",
-				organizationId,
-				changes: { name: input.name },
-				metadata: { locationName: input.name },
-				timestamp: new Date(),
-			});
 			revalidateTag(CACHE_TAGS.LOCATIONS(organizationId), "max");
 			revalidatePath("/settings/locations");
 			return { id: created.id };
@@ -346,25 +344,30 @@ export const updateLocation = organizationAction(
 	},
 	({ actor, organizationId, input: { locationId, data } }) =>
 		Effect.gen(function* () {
-			const updated = yield* storeStep("locations.update", (db) =>
-				updateLocationGuarded(db, {
-					organizationId,
-					locationId,
-					actorUserId: actor.userId,
-					data,
-				}),
+			yield* storeStep("locations.update", (db) =>
+				auditedTransaction(
+					db,
+					async (tx, audit) => {
+						const updated = await updateLocationInTx(tx, {
+							organizationId,
+							locationId,
+							actorUserId: actor.userId,
+							data,
+						});
+						await audit.record(tx, {
+							action: AuditAction.LOCATION_UPDATED,
+							actorUserId: actor.userId,
+							targetId: locationId,
+							targetType: "location",
+							organizationId,
+							changes: data,
+							metadata: { locationName: updated.updatedName },
+						});
+					},
+					{ isolationLevel: "read committed" },
+				),
 			);
 
-			audit({
-				action: AuditAction.LOCATION_UPDATED,
-				actorId: actor.userId,
-				targetId: locationId,
-				targetType: "location",
-				organizationId,
-				changes: data,
-				metadata: { locationName: updated.updatedName },
-				timestamp: new Date(),
-			});
 			revalidateTag(CACHE_TAGS.LOCATIONS(organizationId), "max");
 			revalidatePath("/settings/locations");
 			revalidatePath(`/settings/locations/${locationId}`);
@@ -381,27 +384,30 @@ export const deleteLocation = organizationAction(
 	({ actor, organizationId, input: locationId }) =>
 		Effect.gen(function* () {
 			const result: DeleteLocationOutcome = yield* storeStep("locations.delete", (db) =>
-				deleteOrArchiveLocationGuarded(db, {
-					organizationId,
-					locationId,
-					actorUserId: actor.userId,
-				}),
+				auditedTransaction(
+					db,
+					async (tx, audit) => {
+						const removed = await deleteOrArchiveLocationInTx(tx, {
+							organizationId,
+							locationId,
+							actorUserId: actor.userId,
+						});
+						const archived = removed.outcome === "archived";
+						await audit.record(tx, {
+							action: archived ? AuditAction.LOCATION_UPDATED : AuditAction.LOCATION_DELETED,
+							actorUserId: actor.userId,
+							targetId: locationId,
+							targetType: "location",
+							organizationId,
+							changes: archived ? { isActive: false, archived: true } : { deleted: true },
+							metadata: { locationName: removed.name },
+						});
+						return removed;
+					},
+					{ isolationLevel: "read committed" },
+				),
 			);
 
-			audit({
-				action:
-					result.outcome === "archived"
-						? AuditAction.LOCATION_UPDATED
-						: AuditAction.LOCATION_DELETED,
-				actorId: actor.userId,
-				targetId: locationId,
-				targetType: "location",
-				organizationId,
-				changes:
-					result.outcome === "archived" ? { isActive: false, archived: true } : { deleted: true },
-				metadata: { locationName: result.name },
-				timestamp: new Date(),
-			});
 			revalidateTag(CACHE_TAGS.LOCATIONS(organizationId), "max");
 			revalidatePath("/settings/locations");
 			if (result.outcome === "archived") {

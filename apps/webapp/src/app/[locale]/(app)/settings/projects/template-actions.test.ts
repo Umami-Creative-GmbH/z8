@@ -26,11 +26,6 @@ vi.mock("@/lib/projects/project-templates", async (importOriginal) => ({
 	deleteProjectTemplateRow: mocks.deleteProjectTemplateRow,
 }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: vi.fn(async () => undefined),
-}));
-
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const templates = await import("./template-actions");

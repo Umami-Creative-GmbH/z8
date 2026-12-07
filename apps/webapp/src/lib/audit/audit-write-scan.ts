@@ -20,8 +20,6 @@ export interface AuditInsertSite {
 
 export interface AuditWriteScan {
 	inserts: AuditInsertSite[];
-	/** Files that name `logAudit` or `logAuditSync`. */
-	logAuditFiles: string[];
 	/** `file:line` of each cast to `AuditAction`, which would hide an undeclared string. */
 	actionCasts: string[];
 }
@@ -29,7 +27,6 @@ export interface AuditWriteScan {
 const SQL_INSERT = /\binsert\s+into\s+(?:"?public"?\s*\.\s*)?(?:"?audit_log"?(?![\w"])|\uFFFC)/i;
 /** Stands for a `${}` in SQL text. */
 const HOLE = "\uFFFC";
-const LOG_AUDIT = new Set(["logAudit", "logAuditSync"]);
 
 /**
  * Scans `src` and `scripts` of the webapp at `root`, without tests. `extraFiles` (path below `root`
@@ -65,7 +62,7 @@ export function scanAuditWrites(
 		const snapshot = api.updateSnapshot({ openProjects: [configFile] });
 		const project = snapshot.getProject(configFile);
 		if (!project) throw new Error("The audit write scan could not open its project");
-		const scan: AuditWriteScan = { inserts: [], logAuditFiles: [], actionCasts: [] };
+		const scan: AuditWriteScan = { inserts: [], actionCasts: [] };
 		const prefix = `${rootPath}/`.toLowerCase();
 		for (const name of project.program.getSourceFileNames()) {
 			if (!name.toLowerCase().startsWith(prefix) || name.includes("/node_modules/")) continue;
@@ -88,9 +85,7 @@ function scanFile(
 ): void {
 	const lineOf = (node: ts.Node) =>
 		sourceFile.text.slice(0, node.getStart(sourceFile)).split("\n").length;
-	let namesLogAudit = false;
 	const visit = (node: ts.Node): void => {
-		if (ts.isIdentifier(node) && LOG_AUDIT.has(node.text)) namesLogAudit = true;
 		if (
 			(ts.isAsExpression(node) || ts.isTypeAssertion(node)) &&
 			/\bAuditAction\b/.test(node.type.getText(sourceFile))
@@ -126,7 +121,6 @@ function scanFile(
 		node.forEachChild(visit);
 	};
 	sourceFile.forEachChild(visit);
-	if (namesLogAudit) scan.logAuditFiles.push(file);
 }
 
 function isMemberCall(node: ts.CallExpression, name: string): boolean {

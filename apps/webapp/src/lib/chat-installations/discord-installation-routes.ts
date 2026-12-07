@@ -362,10 +362,10 @@ export async function handleDiscordInstallationInteractionRequest(
 					lastFailureAt: now.toISOString(),
 				},
 			});
-			if (deps?.recordAudit) {
+			if (deps?.recordAudit && auth.installation.createdByUserId) {
 				await deps.recordAudit({
 					action: AuditAction.CHAT_INSTALLATION_VERIFICATION_FAILED,
-					actorId: auth.installation.createdByUserId ?? "system",
+					actorId: auth.installation.createdByUserId,
 					organizationId: auth.installation.organizationId,
 					targetId: auth.installation.id,
 					metadata: {
@@ -412,10 +412,10 @@ export async function handleDiscordInstallationInteractionRequest(
 				lastVerifiedAt: nextStatus.readyForSwitch ? now : auth.installation.lastVerifiedAt,
 			});
 
-			if (deps?.recordAudit) {
+			if (deps?.recordAudit && auth.installation.createdByUserId) {
 				await deps.recordAudit({
 					action: AuditAction.CHAT_INSTALLATION_INBOUND_VERIFIED,
-					actorId: auth.installation.createdByUserId ?? "system",
+					actorId: auth.installation.createdByUserId,
 					organizationId: auth.installation.organizationId,
 					targetId: auth.installation.id,
 					metadata: {

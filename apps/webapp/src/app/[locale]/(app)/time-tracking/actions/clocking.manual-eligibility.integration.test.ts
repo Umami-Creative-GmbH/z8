@@ -112,11 +112,6 @@ vi.mock("@/lib/notifications/triggers", async (importOriginal) =>
 	),
 );
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: async () => undefined,
-}));
-
 vi.mock("./approvals", async (importOriginal) => ({
 	...(await importOriginal<typeof import("./approvals")>()),
 	sendManualEntryApprovalNotifications: async () => undefined,

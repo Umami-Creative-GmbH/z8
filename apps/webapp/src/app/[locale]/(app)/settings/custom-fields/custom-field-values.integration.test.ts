@@ -77,11 +77,6 @@ vi.mock("@/tolgee/server", async () => ({
 			.englishDefaults,
 }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: vi.fn(async () => undefined),
-}));
-
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
 	const quiet = {

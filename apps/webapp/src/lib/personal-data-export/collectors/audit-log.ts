@@ -277,7 +277,7 @@ function entryRow(
 
 /**
  * A JSON text column as exported: stored-object references removed; on
- * another actor's row, their email (`actorEmail`, written by `logAudit`); and
+ * another actor's row, their email (`actorEmail`); and
  * a `documentId` naming a document the export withholds (an HR-only sick note).
  */
 function exportedJson(

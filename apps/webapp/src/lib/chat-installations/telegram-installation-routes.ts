@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { Temporal } from "temporal-polyfill";
 import { db as defaultDb } from "@/db";
 import { type ChatVerificationEvidence, chatProviderSettings } from "@/db/schema";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
 import { createLogger } from "@/lib/logger";
 import {
@@ -26,6 +26,7 @@ import type {
 	TelegramUpdate,
 } from "@/lib/telegram/types";
 import { readInstallationCredentialRevision } from "./credential-revisions";
+import { auditedChatChange } from "./installation-audit";
 import {
 	type RedeemChatLinkProofInput,
 	type RedeemChatLinkProofResult,
@@ -33,6 +34,7 @@ import {
 } from "./member-links";
 import {
 	computeTelegramCandidateSetupStatus,
+	createDrizzleTelegramSetupRepository,
 	resolveTelegramSetupRepository,
 	TELEGRAM_VERIFICATION_FRESHNESS_MS,
 	type TelegramCandidateInstallationRecord,
@@ -156,47 +158,6 @@ async function loadAuthoritativeTelegramSettings(
 		digestTimezone: row.digestTimezone,
 		escalationTimeoutHours: row.escalationTimeoutHours,
 	};
-}
-
-async function recordInboundAudit(
-	installation: TelegramCandidateInstallationRecord,
-	revisionId: string,
-	eventType: string,
-	readyForSwitch: boolean,
-	deps?: TelegramInstallationRouteDeps,
-): Promise<void> {
-	const metadata = {
-		provider: "telegram",
-		revisionId,
-		eventType,
-		readyForSwitch,
-	};
-	if (deps?.recordAudit) {
-		await deps.recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_INBOUND_VERIFIED,
-			actorId: installation.createdByUserId ?? "system",
-			organizationId: installation.organizationId,
-			targetId: installation.id,
-			metadata,
-		});
-		return;
-	}
-	try {
-		await logAudit({
-			action: AuditAction.CHAT_INSTALLATION_INBOUND_VERIFIED,
-			actorId: installation.createdByUserId ?? "system",
-			organizationId: installation.organizationId,
-			targetId: installation.id,
-			targetType: "chat_installation",
-			metadata,
-			timestamp: new Date(),
-		});
-	} catch (error) {
-		logger.warn(
-			{ error, organizationId: installation.organizationId, installationId: installation.id },
-			"Failed to record redacted Telegram inbound webhook verification audit",
-		);
-	}
 }
 
 /**
@@ -441,13 +402,39 @@ export async function handleTelegramInstallationWebhookRequest(
 			ttlMs,
 		);
 
-		await repository.updateInstallation(installation.organizationId, installation.id, {
-			verificationEvidence: nextEvidence,
-			verificationState: computed.effectiveVerificationState,
-			lastVerifiedAt: computed.readyForSwitch ? now : installation.lastVerifiedAt,
-		});
-
-		await recordInboundAudit(installation, revisionId, eventType, computed.readyForSwitch, deps);
+		const { organizationId, id: targetId, createdByUserId } = installation;
+		const metadata = {
+			provider: "telegram",
+			revisionId,
+			eventType,
+			readyForSwitch: computed.readyForSwitch,
+		};
+		await auditedChatChange(
+			deps,
+			createDrizzleTelegramSetupRepository,
+			async (txRepository, recordAudit) => {
+				await txRepository.updateInstallation(organizationId, targetId, {
+					verificationEvidence: nextEvidence,
+					verificationState: computed.effectiveVerificationState,
+					lastVerifiedAt: computed.readyForSwitch ? now : installation.lastVerifiedAt,
+				});
+				if (!createdByUserId) return;
+				await recordAudit({
+					action: AuditAction.CHAT_INSTALLATION_INBOUND_VERIFIED,
+					actorId: createdByUserId,
+					organizationId,
+					targetId,
+					metadata,
+				});
+			},
+		);
+		if (!createdByUserId) {
+			// Whoever set the bot up is deleted, so there is no user an audit entry could name.
+			logger.info(
+				{ organizationId, installationId: targetId, ...metadata },
+				"Telegram webhook verified without an audit entry",
+			);
+		}
 
 		const callSendMessage = deps?.sendMessage ?? sendMessageWithOutcome;
 		const answerCb = deps?.answerCallbackQuery ?? answerCallbackQuery;

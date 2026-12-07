@@ -1,3 +1,5 @@
+import { inspect } from "node:util";
+import { DrizzleQueryError } from "drizzle-orm/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const logged = vi.hoisted(() => vi.fn());
@@ -48,6 +50,31 @@ describe("audit trail failures (#2209)", () => {
 		expect(sink.entries).toEqual([]);
 	});
 
+	it("raises a failed insert without the entry, keeping what a retry reads (#2211)", async () => {
+		const failing = client(async () => {
+			throw new DrizzleQueryError(
+				"insert into audit_log",
+				[SECRET],
+				Object.assign(new Error(`Failing row contains (${SECRET})`), {
+					code: "40001",
+					constraint: "audit_fk",
+					detail: SECRET,
+				}),
+			);
+		});
+		for (const write of [
+			() => withAuditTrail((audit) => audit.record(failing, record)),
+			() => recordStandalone(database(failing), record, { onFailure: "throw" }),
+		]) {
+			const error: unknown = await write().catch((caught) => caught);
+			expect(error).toMatchObject({
+				message: "Could not store an audit entry",
+				code: "40001",
+				constraint: "audit_fk",
+			});
+			expect(inspect(error, { depth: null, showHidden: true })).not.toContain(SECRET);
+		}
+	});
 	it("stores a standalone entry in a transaction of its own", async () => {
 		const values = vi.fn(async () => undefined);
 		const id = await recordStandalone(database(client(values)), record, { onFailure: "throw" });

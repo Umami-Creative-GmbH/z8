@@ -20,13 +20,13 @@ import {
 	countOutstandingApprovalWorkByInstallation,
 	type InstallationOutstandingApprovalCounts,
 } from "@/lib/approvals/delivery/installation-origin";
-import { AuditAction, logAudit } from "@/lib/audit-logger";
+import { AuditAction } from "@/lib/audit-logger";
 import { dateFromInstant, instantFromDate, systemClock } from "@/lib/datetime/temporal-core";
 import { onCurrentRoster } from "@/lib/employee-lifecycle/current-roster";
-import { createLogger } from "@/lib/logger";
 import { evictTeamsInstallationBotAdapter } from "@/lib/teams/bot-adapter";
 import { isValidIanaTimeZone } from "@/lib/timezone/validation";
 import { isSecretStoreUnavailableError } from "@/lib/vault";
+import { auditedChatTransaction } from "./installation-audit";
 import { backfillOrganizationChatInstallations } from "./backfill";
 import {
 	readInstallationCredentialRevision,
@@ -81,8 +81,6 @@ import type {
 	LegacyTeamsTenantInventoryItem,
 	TeamsSettingsDisagreement,
 } from "./types";
-
-const logger = createLogger("TeamsMultiTenantSwitch");
 
 const DEFAULT_TEAMS_EFFECTIVE_SETTINGS: ChatEffectiveSettings = {
 	enableApprovals: true,
@@ -331,25 +329,6 @@ export type VerifyRestoredTeamsResult =
 
 function getNow(deps?: { now?: () => Date }): Date {
 	return deps?.now ? deps.now() : dateFromInstant(systemClock.nowInstant());
-}
-
-async function defaultRecordAudit(event: ChatSwitchAuditEvent): Promise<void> {
-	try {
-		await logAudit({
-			action: event.action,
-			actorId: event.actorId,
-			organizationId: event.organizationId,
-			targetId: event.targetId,
-			targetType: "chat_installation",
-			metadata: event.metadata,
-			timestamp: new Date(),
-		});
-	} catch (error) {
-		logger.warn(
-			{ error, organizationId: event.organizationId, installationId: event.targetId },
-			"Failed to record redacted Teams switch audit event",
-		);
-	}
 }
 
 function toPreviewItem(row: typeof chatInstallation.$inferSelect): SwitchInstallationPreviewItem {
@@ -1084,14 +1063,10 @@ export async function confirmTeamsOrganizationSwitch(
 	input: ConfirmTeamsOrganizationSwitchInput,
 	deps?: TeamsSwitchRuntimeDeps,
 ): Promise<ConfirmTeamsOrganizationSwitchResult> {
-	const db = deps?.db ?? defaultDb;
 	const now = getNow(deps);
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
 	const lockKey = `chat-switch:${input.organizationId}:teams`;
 
-	const outcome = await db.transaction(async (rawTx) => {
-		const tx = rawTx as unknown as ChatSwitchDb;
-
+	return auditedChatTransaction(deps, async (tx: ChatSwitchDb, recordAudit) => {
 		await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
 		await tx.execute(sql`
 			SELECT id
@@ -1121,25 +1096,19 @@ export async function confirmTeamsOrganizationSwitch(
 
 		if (!freshPreview.switchControlEnabled) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "switch_not_enabled" as const,
-					message: "Organization-owned Teams switching is not enabled for this organization yet.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "switch_not_enabled" as const,
+				message: "Organization-owned Teams switching is not enabled for this organization yet.",
+				freshPreview,
 			};
 		}
 
 		if (freshPreview.hasHardBlockers) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "migration_blocked" as const,
-					message: "Resolve Microsoft Teams migration blockers before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "migration_blocked" as const,
+				message: "Resolve Microsoft Teams migration blockers before switching.",
+				freshPreview,
 			};
 		}
 
@@ -1157,67 +1126,52 @@ export async function confirmTeamsOrganizationSwitch(
 
 		if (!candidateRow) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "candidate_not_found" as const,
-					message: "The candidate Teams installation could not be found.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "candidate_not_found" as const,
+				message: "The candidate Teams installation could not be found.",
+				freshPreview,
 			};
 		}
 
 		if (candidateRow.status === "active") {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "already_switched" as const,
-					message: "This organization-owned Teams installation is already active.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "already_switched" as const,
+				message: "This organization-owned Teams installation is already active.",
+				freshPreview,
 			};
 		}
 
 		if (candidateRow.status !== "candidate") {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "candidate_not_ready" as const,
-					message: "The selected Teams installation is no longer a candidate for switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "candidate_not_ready" as const,
+				message: "The selected Teams installation is no longer a candidate for switching.",
+				freshPreview,
 			};
 		}
 
 		if (candidateRow.endpointState === "uncertain") {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "endpoint_reconciliation_required" as const,
-					message:
-						"Provider endpoint state is uncertain. Reconcile the endpoint before activating this Teams installation.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "endpoint_reconciliation_required" as const,
+				message:
+					"Provider endpoint state is uncertain. Reconcile the endpoint before activating this Teams installation.",
+				freshPreview,
 			};
 		}
 
 		if (!freshPreview.candidateReady) {
 			const isExpired = freshPreview.candidateVerificationState === "expired";
 			return {
-				result: {
-					kind: "refused" as const,
-					code: isExpired
-						? ("candidate_verification_expired" as const)
-						: ("candidate_not_ready" as const),
-					message: isExpired
-						? "Candidate Teams verification proofs have expired. Re-verify inbound activity and proactive private delivery before switching."
-						: "Complete all single-tenant Teams verification steps before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: isExpired
+					? ("candidate_verification_expired" as const)
+					: ("candidate_not_ready" as const),
+				message: isExpired
+					? "Candidate Teams verification proofs have expired. Re-verify inbound activity and proactive private delivery before switching."
+					: "Complete all single-tenant Teams verification steps before switching.",
+				freshPreview,
 			};
 		}
 
@@ -1233,40 +1187,31 @@ export async function confirmTeamsOrganizationSwitch(
 
 		if (drifted) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "impact_changed" as const,
-					message:
-						"Affected Teams tenants, settings, revisions, or impact counts changed since you reviewed them. Review the updated summary and confirm again.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "impact_changed" as const,
+				message:
+					"Affected Teams tenants, settings, revisions, or impact counts changed since you reviewed them. Review the updated summary and confirm again.",
+				freshPreview,
 			};
 		}
 
 		if (freshPreview.requiresUnreadyAcknowledgement && !input.acknowledgeUnreadyEmployees) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "unready_acknowledgement_required" as const,
-					message:
-						"Acknowledge that some employees still need to connect or verify direct messages with the new Teams app before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "unready_acknowledgement_required" as const,
+				message:
+					"Acknowledge that some employees still need to connect or verify direct messages with the new Teams app before switching.",
+				freshPreview,
 			};
 		}
 
 		if (freshPreview.hasSettingsDisagreements && !input.confirmedReplacementSettings) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "settings_confirmation_required" as const,
-					message:
-						"Your legacy Teams tenants have differing settings. Explicitly confirm the replacement settings before switching.",
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "settings_confirmation_required" as const,
+				message:
+					"Your legacy Teams tenants have differing settings. Explicitly confirm the replacement settings before switching.",
+				freshPreview,
 			};
 		}
 
@@ -1276,13 +1221,10 @@ export async function confirmTeamsOrganizationSwitch(
 		const settingsValidationError = validateTeamsEffectiveSettings(chosenSettings);
 		if (settingsValidationError) {
 			return {
-				result: {
-					kind: "refused" as const,
-					code: "invalid_replacement_settings" as const,
-					message: settingsValidationError,
-					freshPreview,
-				},
-				audit: null,
+				kind: "refused" as const,
+				code: "invalid_replacement_settings" as const,
+				message: settingsValidationError,
+				freshPreview,
 			};
 		}
 
@@ -1417,51 +1359,44 @@ export async function confirmTeamsOrganizationSwitch(
 			syncLegacy: false,
 		});
 
-		return {
-			result: {
-				kind: "switched" as const,
+		await recordAudit({
+			action: AuditAction.CHAT_INSTALLATION_SWITCH_CONFIRMED,
+			actorId: input.actorUserId,
+			organizationId: input.organizationId,
+			targetId: activated.id,
+			metadata: {
+				provider: "teams",
 				activeInstallationId: activated.id,
+				activeCredentialRevisionId: activated.activeCredentialRevisionId,
+				activeTenantId: activated.externalSpaceId,
+				activeAppId: activated.externalAppId,
 				retiredInstallationIds,
 				retiredTenantIds,
 				retirementDeadlineAt: retirementDeadlineAt.toISOString(),
+				hadSettingsDisagreements: freshPreview.hasSettingsDisagreements,
+				confirmedSettings: chosenSettings,
+				acknowledgedUnreadyEmployees: input.acknowledgeUnreadyEmployees,
 				carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
 				promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
-				effectiveSettings: chosenSettings,
-				preview: updatedPreview,
+				reviewedImpactDigest: input.reviewedImpactDigest,
+				employeeImpact: freshPreview.employeeImpact,
+				approvalImpact: freshPreview.approvalImpact,
+				inFlightNotificationImpact: freshPreview.inFlightNotificationImpact,
 			},
-			audit: {
-				action: AuditAction.CHAT_INSTALLATION_SWITCH_CONFIRMED,
-				actorId: input.actorUserId,
-				organizationId: input.organizationId,
-				targetId: activated.id,
-				metadata: {
-					provider: "teams",
-					activeInstallationId: activated.id,
-					activeCredentialRevisionId: activated.activeCredentialRevisionId,
-					activeTenantId: activated.externalSpaceId,
-					activeAppId: activated.externalAppId,
-					retiredInstallationIds,
-					retiredTenantIds,
-					retirementDeadlineAt: retirementDeadlineAt.toISOString(),
-					hadSettingsDisagreements: freshPreview.hasSettingsDisagreements,
-					confirmedSettings: chosenSettings,
-					acknowledgedUnreadyEmployees: input.acknowledgeUnreadyEmployees,
-					carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
-					promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
-					reviewedImpactDigest: input.reviewedImpactDigest,
-					employeeImpact: freshPreview.employeeImpact,
-					approvalImpact: freshPreview.approvalImpact,
-					inFlightNotificationImpact: freshPreview.inFlightNotificationImpact,
-				},
-			},
+		});
+
+		return {
+			kind: "switched" as const,
+			activeInstallationId: activated.id,
+			retiredInstallationIds,
+			retiredTenantIds,
+			retirementDeadlineAt: retirementDeadlineAt.toISOString(),
+			carriedForwardIdentityCount: identityTransfer.carriedForwardIdentityCount,
+			promotedEnrollmentCount: identityTransfer.promotedEnrollmentCount,
+			effectiveSettings: chosenSettings,
+			preview: updatedPreview,
 		};
 	});
-
-	if (outcome.audit) {
-		await recordAudit(outcome.audit);
-	}
-
-	return outcome.result;
 }
 
 // ============================================
@@ -2106,24 +2041,25 @@ export async function confirmTeamsInstallationRestore(
 	input: ConfirmTeamsOrganizationSwitchInput,
 	deps?: TeamsSwitchRuntimeDeps,
 ): Promise<ConfirmTeamsOrganizationSwitchResult> {
-	const recordAudit = deps?.recordAudit ?? defaultRecordAudit;
-	const switchResult = await confirmTeamsOrganizationSwitch(input, deps);
+	return auditedChatTransaction(deps, async (tx, recordAudit) => {
+		const switchResult = await confirmTeamsOrganizationSwitch(input, { ...deps, db: tx });
 
-	if (switchResult.kind === "switched") {
-		await recordAudit({
-			action: AuditAction.CHAT_INSTALLATION_RESTORED,
-			actorId: input.actorUserId,
-			organizationId: input.organizationId,
-			targetId: switchResult.activeInstallationId,
-			metadata: {
-				provider: "teams",
-				activeInstallationId: switchResult.activeInstallationId,
-				retiredInstallationIds: switchResult.retiredInstallationIds,
-				retiredTenantIds: switchResult.retiredTenantIds,
-				reviewedImpactDigest: input.reviewedImpactDigest,
-			},
-		});
-	}
+		if (switchResult.kind === "switched") {
+			await recordAudit({
+				action: AuditAction.CHAT_INSTALLATION_RESTORED,
+				actorId: input.actorUserId,
+				organizationId: input.organizationId,
+				targetId: switchResult.activeInstallationId,
+				metadata: {
+					provider: "teams",
+					activeInstallationId: switchResult.activeInstallationId,
+					retiredInstallationIds: switchResult.retiredInstallationIds,
+					retiredTenantIds: switchResult.retiredTenantIds,
+					reviewedImpactDigest: input.reviewedImpactDigest,
+				},
+			});
+		}
 
-	return switchResult;
+		return switchResult;
+	});
 }

@@ -1,16 +1,7 @@
 /**
- * Audit Logger
- *
- * Centralized audit logging for tracking important actions in the system.
- * Logs are structured, persisted to database, and can be sent to external logging services.
+ * The audit vocabulary: every action and entity type an `audit_log` row may name. Entries are
+ * written through `lib/audit/trail.ts`; each action declares its export rule in `lib/audit/rules`.
  */
-
-import { db } from "@/db";
-import { auditLog } from "@/db/schema";
-import { sendToExternalAuditSink } from "@/lib/audit/external-sink";
-import { createLogger } from "@/lib/logger";
-
-const logger = createLogger("AuditLog");
 
 export enum AuditAction {
 	// Manager Operations
@@ -625,74 +616,6 @@ export interface AuditLogEntry {
 	timestamp: Date;
 	ipAddress?: string;
 	userAgent?: string;
-}
-
-/** `statutory_context` is written only through `AuditTrail.record`, which refuses an employee id. */
-export type LoggedAuditEntry = Omit<AuditLogEntry, "targetType"> & {
-	targetType?: Exclude<AuditLogEntry["targetType"], "statutory_context">;
-};
-
-/**
- * Hands an audit entry whose row is already committed to the external audit
- * service, as `logAudit` does after persisting. Fire-and-forget; never throws.
- * Stores that write their audit row inside their own transaction call it only
- * after that transaction committed (`withAuditTrail`).
- */
-export function forwardAuditToExternalService(entry: AuditLogEntry): void {
-	sendToExternalAuditSink(entry);
-}
-
-/**
- * Log an audit event
- *
- * Persists to database and optionally sends to external audit service.
- * Never throws - audit logging should not break the application.
- */
-export async function logAudit(entry: LoggedAuditEntry): Promise<void> {
-	const logEntry = {
-		...entry,
-		timestamp: entry.timestamp.toISOString(),
-	};
-
-	// Always log to console/structured logger
-	logger.info(logEntry, `Audit: ${entry.action}`);
-
-	// Persist to database
-	try {
-		await db.insert(auditLog).values({
-			organizationId: entry.organizationId, // Now stored in dedicated column for efficient org-scoped queries
-			entityType: entry.targetType || "unknown",
-			entityId: entry.targetId || "00000000-0000-0000-0000-000000000000", // Fallback UUID for non-entity actions
-			action: entry.action,
-			performedBy: entry.actorId,
-			employeeId: entry.employeeId,
-			changes: entry.changes ? JSON.stringify(entry.changes) : null,
-			metadata: JSON.stringify({
-				actorEmail: entry.actorEmail,
-				...entry.metadata,
-			}),
-			ipAddress: entry.ipAddress,
-			userAgent: entry.userAgent,
-			timestamp: entry.timestamp,
-		});
-	} catch (error) {
-		// Log error but don't fail the operation - audit logging should not break the app
-		logger.error({ error, action: entry.action }, "Failed to persist audit log to database");
-	}
-
-	// Send to external service (async, fire-and-forget)
-	sendToExternalAuditSink(entry);
-}
-
-/**
- * Synchronous version of logAudit for backwards compatibility
- * Deprecated: Use logAudit (async) instead
- */
-export function logAuditSync(entry: LoggedAuditEntry): void {
-	// Fire and forget - don't await
-	logAudit(entry).catch((error) => {
-		logger.error({ error }, "Failed to log audit entry");
-	});
 }
 
 /**

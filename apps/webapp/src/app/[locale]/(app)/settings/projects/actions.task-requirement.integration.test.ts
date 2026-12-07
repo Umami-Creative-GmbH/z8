@@ -88,11 +88,6 @@ vi.mock("@/lib/notifications/triggers", async (importOriginal) =>
 	),
 );
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: async () => undefined,
-}));
-
 vi.mock("@/lib/logger", async (importOriginal) => {
 	const original = await importOriginal<typeof import("@/lib/logger")>();
 	const quiet = {

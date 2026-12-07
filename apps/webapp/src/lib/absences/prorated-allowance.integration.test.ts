@@ -260,4 +260,37 @@ describe("prorated allowance in every balance reader (#1110)", () => {
 		expect(remaining(customJoinerId)).toBe(25);
 		expect(remaining(fixture.employeeId)).toBe(30);
 	});
+
+	it("audits each carryover before 2026 with it, and none the scheduled job applies (#2211)", async () => {
+		const audited = async () => {
+			const { rows } = await fixture.pool.query<{ employee_id: string }>(
+				`select employee_id from audit_log where organization_id = $1
+				 and action = 'vacation.carryover_applied' and metadata::jsonb ->> 'fromYear' = '2025'
+				 and performed_by = $2 and entity_type = 'employee' and entity_id = employee_id::text`,
+				[fixture.organizationId, fixture.ownerUserId],
+			);
+			return rows.map((row) => row.employee_id).toSorted();
+		};
+		const carryover = async (performedBy: string) => {
+			const summary = await calculateAnnualCarryover(fixture.organizationId, 2025, performedBy);
+			expect(summary.errors).toEqual([]);
+			return summary.results
+				.filter((result) => result.carryoverApplied > 0)
+				.map((result) => result.employeeId)
+				.toSorted();
+		};
+
+		// The job runs as `system-automation`, which is no user an entry could name.
+		const applied = await carryover("system-automation");
+		expect(applied).toContain(fixture.employeeId);
+		expect(await audited()).toEqual([]);
+
+		// Anyone else needs an entry: an unknown user applies nothing.
+		const refused = await calculateAnnualCarryover(fixture.organizationId, 2025, "no-such-user");
+		expect(refused.results.filter((result) => result.carryoverApplied > 0)).toEqual([]);
+		expect(refused.errors.map((error) => error.employeeId).toSorted()).toEqual(applied);
+
+		expect(await carryover(fixture.ownerUserId)).toEqual(applied);
+		expect(await audited()).toEqual(applied);
+	});
 });

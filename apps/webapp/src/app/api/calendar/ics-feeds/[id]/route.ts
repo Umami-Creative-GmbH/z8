@@ -14,10 +14,11 @@ import { connection, type NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
 import { employee, icsFeed } from "@/db/schema";
+import { auditedTransaction } from "@/lib/audit/audited-transaction";
 import { AuditAction } from "@/lib/audit-logger";
 import { auth } from "@/lib/auth";
 import { getAbility } from "@/lib/auth-helpers";
-import { logIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
+import { recordIcsFeedAudit } from "@/lib/calendar-sync/ics-feed-audit";
 
 // ============================================
 // VALIDATION
@@ -236,31 +237,34 @@ export async function DELETE(
 
 		// Revoke; the row stays as a record of the credential
 		const now = new Date();
-		const [revoked] = await db
-			.update(icsFeed)
-			.set({
-				revokedAt: now,
-				revokedBy: session.user.id,
-				updatedAt: now,
-			})
-			.where(
-				and(
-					eq(icsFeed.id, id),
-					eq(icsFeed.organizationId, activeOrgId),
-					isNull(icsFeed.revokedAt),
-				),
-			)
-			.returning();
+		const revoked = await auditedTransaction(db, async (tx, audit) => {
+			const [row] = await tx
+				.update(icsFeed)
+				.set({
+					revokedAt: now,
+					revokedBy: session.user.id,
+					updatedAt: now,
+				})
+				.where(
+					and(
+						eq(icsFeed.id, id),
+						eq(icsFeed.organizationId, activeOrgId),
+						isNull(icsFeed.revokedAt),
+					),
+				)
+				.returning();
+			if (!row) return false;
+			await recordIcsFeedAudit(tx, audit, {
+				action: AuditAction.ICS_FEED_REVOKED,
+				feed: row,
+				actor: session.user,
+				request,
+			});
+			return true;
+		});
 		if (!revoked) {
 			return NextResponse.json({ error: "Feed not found" }, { status: 404 });
 		}
-
-		await logIcsFeedAudit({
-			action: AuditAction.ICS_FEED_REVOKED,
-			feed: revoked,
-			actor: session.user,
-			request,
-		});
 
 		return NextResponse.json({ success: true });
 	} catch (error) {

@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
 		db: Record<string, unknown>;
 		query: (name: string, run: () => Promise<unknown>) => unknown;
 	},
-	logAudit: vi.fn(async () => undefined),
 	predicateInputs: vi.fn(),
 	revalidateTag: vi.fn(),
 }));
@@ -47,11 +46,6 @@ vi.mock("next/cache", async (importOriginal) => ({
 	revalidateTag: mocks.revalidateTag,
 }));
 
-vi.mock("@/lib/audit-logger", async (importOriginal) => ({
-	...(await importOriginal<typeof import("@/lib/audit-logger")>()),
-	logAudit: mocks.logAudit,
-}));
-
 vi.mock("@/lib/logger", () => ({
 	createLogger: () => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn(), debug: vi.fn() }),
 }));
@@ -78,11 +72,16 @@ vi.mock("./employee-invitation-draft-eligibility", async (importOriginal) => {
 	};
 });
 
+import { recordingAuditSink, setExternalAuditSink } from "@/lib/audit/external-sink";
 import { updateEmployeeInvitationDraftAction } from "./employee-mutations.actions";
 import {
 	getEmployeeAction,
 	listEmployeesAction,
 } from "./employee-queries.actions";
+
+/** Every committed audit entry, as the external audit service receives it. */
+const audit = recordingAuditSink();
+setExternalAuditSink(audit);
 
 const baseModel: InvitationDraftEligibilityModel = {
 	draft: {
@@ -355,7 +354,8 @@ function createConditionAwareDb(
 	});
 	const transaction = vi.fn(
 		async (run, config?: { isolationLevel?: string }) => {
-			const result = await run({ execute, select, update });
+			const insert = () => ({ values: async () => undefined });
+			const result = await run({ execute, insert, select, update });
 			if (
 				options.serializationConflict &&
 				config?.isolationLevel === "serializable"
@@ -423,6 +423,7 @@ function setActor(
 describe("invitation draft action eligibility", () => {
 	beforeEach(() => {
 		vi.clearAllMocks();
+		audit.entries.length = 0;
 		vi.spyOn(console, "error").mockImplementation(() => undefined);
 	});
 
@@ -654,8 +655,8 @@ describe("invitation draft action eligibility", () => {
 
 		expect(result).toMatchObject({ success: true });
 		expect(fake.updateValues).toEqual([expect.objectContaining({ birthday })]);
-		expect(mocks.logAudit).toHaveBeenCalledTimes(1);
-		const [entry] = mocks.logAudit.mock.calls[0];
+		expect(audit.entries).toHaveLength(1);
+		const [entry] = audit.entries;
 		expect(entry).toMatchObject({
 			action: "employee.updated",
 			actorId: "admin-user-1",
@@ -679,7 +680,7 @@ describe("invitation draft action eligibility", () => {
 		});
 
 		expect(result).toMatchObject({ success: true });
-		expect(mocks.logAudit).not.toHaveBeenCalled();
+		expect(audit.entries).toEqual([]);
 	});
 
 	it("does not update when acceptance wins while the edit waits for the invitation lock", async () => {

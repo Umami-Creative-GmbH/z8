@@ -68,16 +68,6 @@ vi.mock("@/lib/logger", () => ({
 	}),
 }));
 
-// Mock the audit logger
-vi.mock("@/lib/audit-logger", () => ({
-	logAudit: vi.fn(() => Promise.resolve()),
-	AuditAction: {
-		VACATION_CARRYOVER_APPLIED: "vacation.carryover_applied",
-		VACATION_CARRYOVER_EXPIRED: "vacation.carryover_expired",
-		VACATION_ALLOWANCE_UPDATED: "vacation.allowance_updated",
-	},
-}));
-
 describe("Vacation Calculator", () => {
 	describe("calculateVacationBalance", () => {
 		test("should calculate basic balance without carryover", async () => {
