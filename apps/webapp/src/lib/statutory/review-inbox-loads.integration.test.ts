@@ -14,10 +14,11 @@ import {
 } from "./__tests__/statutory-domains-fixture";
 import { apprenticeReleaseScheduleContributor } from "./apprenticeship/release-conflict-contributor";
 import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
+import { missingWeeklyHoursReviews } from "./maternity/contractual-hours";
 import { maternityScheduleContributor } from "./maternity/maternity-contributor";
 import { evaluateMinijobEarnings } from "./minijob/evaluate-minijob";
 import { evaluateOnCallFindings } from "./on-call/monitor";
-import { type StatutoryReviewDomain, statutoryReviewPageDomains } from "./review-domains";
+import { type StatutoryReviewDomain, statutoryReviewDomains } from "./review-domains";
 import { loadStatutoryReviewInbox } from "./review-inbox";
 import { evaluateShortTermEmployment } from "./short-term/evaluate";
 import { evaluateJudgedSundayRestFindings } from "./sunday-rest/monitor";
@@ -49,6 +50,10 @@ vi.mock("./youth/minor-contractor-review", async (importOriginal) => {
 		evaluateMinorContractorReviewFindings: vi.fn(actual.evaluateMinorContractorReviewFindings),
 	};
 });
+vi.mock("./maternity/contractual-hours", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("./maternity/contractual-hours")>();
+	return { ...actual, missingWeeklyHoursReviews: vi.fn(actual.missingWeeklyHoursReviews) };
+});
 vi.mock("./sunday-rest/monitor", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("./sunday-rest/monitor")>();
 	return {
@@ -72,7 +77,10 @@ const evaluators: Record<StatutoryReviewDomain, readonly (() => number)[]> = {
 		() => vi.mocked(apprenticeReleaseScheduleContributor.evaluate).mock.calls.length,
 		() => vi.mocked(evaluateMinorContractorReviewFindings).mock.calls.length,
 	],
-	maternity_protection: [() => vi.mocked(maternityScheduleContributor.evaluate).mock.calls.length],
+	maternity_protection: [
+		() => vi.mocked(maternityScheduleContributor.evaluate).mock.calls.length,
+		() => vi.mocked(missingWeeklyHoursReviews).mock.calls.length,
+	],
 	sunday_holiday_rest: [() => vi.mocked(evaluateJudgedSundayRestFindings).mock.calls.length],
 	arbzg_working_time: [() => vi.mocked(evaluateArbzgWorkingTime).mock.calls.length],
 };
@@ -163,25 +171,17 @@ describe("statutory review inbox loads (PostgreSQL)", () => {
 		expect(repeated).toEqual([]);
 	});
 
-	it("evaluates each moved section's monitor once per page load", async () => {
+	it("evaluates every review list's monitor once per page load", async () => {
 		const seed = await domains.seed("a");
 
+		// Reviews & Conflicts opens with one read that names every domain (contracts-reviews-tab-load.test.tsx).
 		await loadStatutoryReviewInbox(db, {
 			organizationId: seed.org.id,
 			now,
-			read: { domains: statutoryReviewPageDomains },
+			read: { domains: statutoryReviewDomains },
 		});
 
-		expect(evaluations()).toMatchObject({
-			minijob: [1],
-			short_term: [1],
-			working_student: [1],
-			on_call: [1],
-			maternity_protection: [1],
-			youth_apprentice: [1, 1, 1],
-			sunday_holiday_rest: [1],
-			arbzg_working_time: [1],
-		});
+		expect(evaluations()).toEqual(once);
 	});
 
 	it("reads minors' birthdays and engagement periods once, with minor contractors on the roster (#2022)", async () => {

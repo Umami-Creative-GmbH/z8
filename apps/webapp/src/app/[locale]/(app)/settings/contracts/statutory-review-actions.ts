@@ -13,7 +13,7 @@ import {
 	statutoryAcknowledgementKinds,
 } from "@/lib/statutory/acknowledgement-kinds";
 import { withoutBoundValues } from "@/lib/statutory/maternity/value-free-failure";
-import { statutoryReviewPageDomains } from "@/lib/statutory/review-domains";
+import { statutoryReviewDomains } from "@/lib/statutory/review-domains";
 import { loadStatutoryReviewInbox } from "@/lib/statutory/review-inbox";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
 
@@ -25,8 +25,8 @@ export const listStatutoryReviewsAction = organizationAction(
 		name: "contracts.statutoryReviews.list",
 		requires: "orgAdmin",
 		schema: z.strictObject({
-			/** A deep link or a refresh after an acknowledgement asks for one; default: all it reads. */
-			domains: z.array(z.enum(statutoryReviewPageDomains)).min(1).optional(),
+			/** A deep link or a refresh after an acknowledgement asks for one; default: all. */
+			domains: z.array(z.enum(statutoryReviewDomains)).min(1).optional(),
 			/** "Show resolved": also the findings a current acknowledgement documents. */
 			includeResolved: z.boolean().optional(),
 		}),
@@ -36,10 +36,7 @@ export const listStatutoryReviewsAction = organizationAction(
 			loadStatutoryReviewInbox(db, {
 				organizationId,
 				now: systemClock.nowInstant(),
-				read: {
-					domains: input.domains ?? statutoryReviewPageDomains,
-					includeResolved: input.includeResolved,
-				},
+				read: { domains: input.domains, includeResolved: input.includeResolved },
 			}),
 		),
 );

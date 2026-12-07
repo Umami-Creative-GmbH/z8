@@ -410,7 +410,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		vi.spyOn(console, "error").mockImplementation(() => {});
 		const list = statutoryReviewLists.on_call;
 		const { present } = list;
-		if (!present) throw new Error("on-call presents its subjects");
 		vi.spyOn(list, "present").mockImplementationOnce(async (ctx, subjects) => {
 			await admin.query("DELETE FROM shift WHERE id = $1", [seed.onCallShiftId]);
 			return present.call(list, ctx, subjects);
@@ -459,7 +458,6 @@ describe("statutory review inbox (PostgreSQL)", () => {
 		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		const youth = statutoryReviewLists.youth_apprentice;
 		const { present } = youth;
-		if (!present) throw new Error("Youth & Apprentice presents its subjects");
 
 		const misses = vi
 			.spyOn(youth, "present")
@@ -1250,11 +1248,11 @@ describe("statutory review inbox (PostgreSQL)", () => {
 			["on_call_outside_frame", `shift:${lastDay}`],
 		]);
 
-		for (const countsOnly of [false, true]) {
+		for (const read of [{}, "counts"] as const) {
 			const inbox = await loadStatutoryReviewInbox(db, {
 				organizationId: org.id,
 				now,
-				read: countsOnly ? "counts" : {},
+				read,
 			});
 			expect(inbox.domains).toContainEqual(
 				expect.objectContaining({
@@ -1263,7 +1261,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					pendingAcknowledgements: 3,
 				}),
 			);
-			if (!countsOnly) {
+			if (read !== "counts") {
 				expect(inbox.items.map((item) => item.subjectKey).toSorted()).toEqual(
 					[`shift:${fourWeeks}`, `shift:${pastFourWeeks}`, `shift:${lastDay}`].toSorted(),
 				);

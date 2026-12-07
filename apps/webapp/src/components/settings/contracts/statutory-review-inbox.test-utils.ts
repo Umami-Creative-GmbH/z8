@@ -1,7 +1,4 @@
-import {
-	type StatutoryReviewDomain,
-	statutoryReviewPageDomains,
-} from "@/lib/statutory/review-domains";
+import { type StatutoryReviewDomain, statutoryReviewDomains } from "@/lib/statutory/review-domains";
 import type {
 	StatutoryReviewInbox,
 	StatutoryReviewInboxItem,
@@ -22,7 +19,7 @@ export function reviewInboxPage(
 	} = {},
 ) {
 	return async (request: PageRequest): Promise<{ success: true; data: StatutoryReviewInbox }> => {
-		const domains = request.domains ?? statutoryReviewPageDomains;
+		const domains = request.domains ?? statutoryReviewDomains;
 		return {
 			success: true,
 			data: {

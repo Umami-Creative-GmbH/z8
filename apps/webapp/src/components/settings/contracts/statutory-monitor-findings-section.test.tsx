@@ -194,7 +194,7 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		expect(requests()).toHaveLength(2);
 	});
 
-	it("reads every domain but maternity protection again for Show resolved, keeping the limits on screen", async () => {
+	it("reads every domain again for Show resolved, keeping the limits on screen", async () => {
 		mocks.listStatutoryReviewsAction.mockImplementation(reviewInboxPage([minijob]));
 		const { show } = renderPage();
 		await screen.findByText("Mia Minijob");

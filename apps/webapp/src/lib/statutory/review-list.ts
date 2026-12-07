@@ -143,7 +143,7 @@ export interface StatutoryReviewList {
 	 * The typed detail of each subject, by finding id, for the page only. It neither adds nor drops
 	 * subjects: a subject without an entry makes the domain's presentation unavailable.
 	 */
-	present?(
+	present(
 		ctx: StatutoryReviewListContext,
 		subjects: readonly JudgedReviewSubject[],
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
