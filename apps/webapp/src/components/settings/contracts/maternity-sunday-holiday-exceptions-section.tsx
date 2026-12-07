@@ -55,13 +55,10 @@ type ExceptionItem = StatutoryReviewItemWith<"maternity_sunday_holiday_exception
  */
 export function MaternitySundayHolidayExceptionsSection({
 	organizationId,
-	organizationTimezone,
 	includeResolved = false,
 	showWhenEmpty = false,
 }: {
 	organizationId: string;
-	/** The work and its acknowledgements are shown in it, never in the viewer's. */
-	organizationTimezone: string;
 	/** Also list findings a current exception covers. */
 	includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
@@ -112,7 +109,6 @@ export function MaternitySundayHolidayExceptionsSection({
 							<SundayHolidayExceptionListItem
 								key={item.id}
 								organizationId={organizationId}
-								timezone={organizationTimezone}
 								item={item}
 							/>
 						))}
@@ -125,11 +121,9 @@ export function MaternitySundayHolidayExceptionsSection({
 
 function SundayHolidayExceptionListItem({
 	organizationId,
-	timezone,
 	item,
 }: {
 	organizationId: string;
-	timezone: string;
 	item: ExceptionItem;
 }) {
 	const { t } = useTranslate();
@@ -137,7 +131,7 @@ function SundayHolidayExceptionListItem({
 	const timeFormat = useTimeFormat();
 	const [open, setOpen] = useState(false);
 	const { detail } = item;
-	const context = { locale, timezone, timeFormat };
+	const context = { locale, timezone: detail.timezone, timeFormat };
 	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
 	return (
 		<li

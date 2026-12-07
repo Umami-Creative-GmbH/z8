@@ -135,6 +135,7 @@ describe("statutory review inbox (PostgreSQL)", () => {
 					minutes: 120,
 					from: new Date("2026-11-25T19:00:00Z"),
 					until: new Date("2026-11-25T21:00:00Z"),
+					timezone,
 					ended: false,
 					// Today: the work is a week ahead.
 					latestApplicationDay: "2026-11-18",

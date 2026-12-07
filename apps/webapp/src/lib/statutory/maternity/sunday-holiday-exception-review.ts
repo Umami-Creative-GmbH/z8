@@ -76,9 +76,10 @@ export interface SundayHolidayExceptionAcknowledgementView {
 export interface SundayHolidayExceptionDetail {
 	readonly type: "maternity_sunday_holiday_exception";
 	readonly minutes: number;
-	/** When the restricted work lies. */
+	/** When the restricted work lies, and the organization's zone it is judged and shown in. */
 	readonly from: Date;
 	readonly until: Date;
+	readonly timezone: string;
 	/** Its week has no work-free substitute day: nothing covers it until there is one. */
 	readonly withoutSubstituteDay: boolean;
 	/** Newest first. */
@@ -87,15 +88,16 @@ export interface SundayHolidayExceptionDetail {
 
 /** The detail of each of `findings`, with what was acknowledged for it. */
 export async function sundayHolidayExceptionDetails(
-	{ db, organizationId }: Pick<StatutoryReviewReadContext, "db" | "organizationId">,
+	ctx: StatutoryReviewReadContext,
 	findings: readonly StatutoryFinding[],
 ): Promise<(finding: StatutoryFinding) => SundayHolidayExceptionDetail> {
-	const records = await loadSundayHolidayAcknowledgements(db, {
-		organizationId,
+	const timezone = await ctx.timezone();
+	const records = await loadSundayHolidayAcknowledgements(ctx.db, {
+		organizationId: ctx.organizationId,
 		employeeIds: findings.map((finding) => finding.employeeId),
 	});
 	const actorName = await exceptionActorNames(
-		db,
+		ctx.db,
 		records.map((record) => record.acknowledgedBy),
 	);
 	return (finding) => {
@@ -106,6 +108,7 @@ export async function sundayHolidayExceptionDetails(
 			minutes: finding.coveredMinutes ?? 0,
 			from: dateFromInstant(work.start),
 			until: dateFromInstant(work.end),
+			timezone,
 			withoutSubstituteDay: finding.exceptionUnavailable ?? false,
 			acknowledgements: records
 				.filter(

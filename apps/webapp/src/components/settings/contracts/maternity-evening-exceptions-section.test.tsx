@@ -47,6 +47,7 @@ const item: StatutoryReviewItemWith<"maternity_evening_exception"> = {
 		minutes: 90,
 		from: new Date("2027-03-04T19:00:00Z"),
 		until: new Date("2027-03-04T20:30:00Z"),
+		timezone: "Europe/Berlin",
 		ended: false,
 		latestApplicationDay: "2027-02-20",
 		acknowledgements: [],
@@ -60,11 +61,7 @@ function renderSection() {
 	return render(
 		<TolgeeProvider tolgee={createTestTolgee()} fallback={null}>
 			<QueryClientProvider client={client}>
-				<MaternityEveningExceptionsSection
-					organizationId="org"
-					organizationTimezone="Europe/Berlin"
-					showWhenEmpty
-				/>
+				<MaternityEveningExceptionsSection organizationId="org" showWhenEmpty />
 			</QueryClientProvider>
 		</TolgeeProvider>,
 	);

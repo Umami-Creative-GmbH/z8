@@ -161,17 +161,17 @@ export function compareReviewItems(
 }
 
 /**
- * What to document first, earliest day (`firstDayOf`) first, by name, then by id; then the limits to
- * act on in the default order.
+ * What to document first, by `compareSubjects`, then by name and id; then the limits to act on, most
+ * severe first.
  */
-export function compareReviewsFirst(
-	firstDayOf: (item: StatutoryReviewInboxItem) => string = (item) => item.periodStart,
+export function reviewsBeforeLimits(
+	compareSubjects: (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number,
 ): (a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem) => number {
 	return (a, b) => {
 		if (a.listed !== b.listed) return a.listed === "review" ? -1 : 1;
 		if (a.listed === "monitor") return compareReviewItems(a, b);
 		return (
-			firstDayOf(a).localeCompare(firstDayOf(b)) ||
+			compareSubjects(a, b) ||
 			a.employeeName.localeCompare(b.employeeName) ||
 			a.id.localeCompare(b.id)
 		);

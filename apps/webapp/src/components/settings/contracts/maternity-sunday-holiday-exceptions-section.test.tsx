@@ -50,6 +50,7 @@ const item: StatutoryReviewItemWith<"maternity_sunday_holiday_exception"> = {
 		minutes: 480,
 		from: new Date("2027-03-07T08:00:00Z"),
 		until: new Date("2027-03-07T16:00:00Z"),
+		timezone: "Europe/Berlin",
 		withoutSubstituteDay: false,
 		acknowledgements: [],
 	},
@@ -62,11 +63,7 @@ function renderSection() {
 	return render(
 		<TolgeeProvider tolgee={createTestTolgee()} fallback={null}>
 			<QueryClientProvider client={client}>
-				<MaternitySundayHolidayExceptionsSection
-					organizationId="org"
-					organizationTimezone="Europe/Berlin"
-					showWhenEmpty
-				/>
+				<MaternitySundayHolidayExceptionsSection organizationId="org" showWhenEmpty />
 			</QueryClientProvider>
 		</TolgeeProvider>,
 	);

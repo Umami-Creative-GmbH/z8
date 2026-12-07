@@ -9,10 +9,10 @@
 import { apprenticeReleaseScheduleContributor } from "../apprenticeship/release-conflict-contributor";
 import type { StatutoryReviewInboxItem } from "../review-inbox";
 import {
-	compareReviewsFirst,
 	isMonitorOnlyFinding,
 	monitorSubject,
 	presentEach,
+	reviewsBeforeLimits,
 	reviewSubject,
 	schedulingLimitDetail,
 	type StatutoryReviewList,
@@ -91,7 +91,8 @@ export const youthApprenticeReviewList: StatutoryReviewList = {
 				? youthSectorExceptionDetail(finding)
 				: minorContractorReviewDetail(finding);
 		}),
-	compare: compareReviewsFirst(firstDayOf),
+	// What to document first, earliest day first; then the limits to act on, most severe first.
+	compare: reviewsBeforeLimits((a, b) => firstDayOf(a).localeCompare(firstDayOf(b))),
 };
 
 /** An engagement whose start was not recorded comes first: it may be the earliest. */

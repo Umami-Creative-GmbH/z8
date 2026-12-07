@@ -8,11 +8,11 @@
  */
 import type { StatutoryFinding } from "../finding";
 import {
-	compareReviewsFirst,
 	isMonitorOnlyFinding,
 	type JudgedReviewSubject,
 	monitorSubject,
 	presentEach,
+	reviewsBeforeLimits,
 	reviewSubject,
 	type StatutoryReviewList,
 } from "../review-list";
@@ -107,5 +107,6 @@ export const maternityProtectionReviewList: StatutoryReviewList = {
 				return maternityLimitDetail(finding);
 			});
 		}),
-	compare: compareReviewsFirst(),
+	// What to document first, earliest day first; then the limits to act on, most severe first.
+	compare: reviewsBeforeLimits((a, b) => a.periodStart.localeCompare(b.periodStart)),
 };

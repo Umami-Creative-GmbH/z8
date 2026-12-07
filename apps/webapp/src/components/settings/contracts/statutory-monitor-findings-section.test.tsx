@@ -101,6 +101,7 @@ const eveningWork: StatutoryReviewInboxItem = {
 		minutes: 60,
 		from: new Date("2027-03-04T19:00:00Z"),
 		until: new Date("2027-03-04T20:00:00Z"),
+		timezone: "Europe/Berlin",
 		ended: false,
 		latestApplicationDay: "2027-03-02",
 		acknowledgements: [],

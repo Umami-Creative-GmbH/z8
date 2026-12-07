@@ -44,13 +44,10 @@ type ExceptionItem = StatutoryReviewItemWith<"maternity_evening_exception">;
  */
 export function MaternityEveningExceptionsSection({
 	organizationId,
-	organizationTimezone,
 	includeResolved = false,
 	showWhenEmpty = false,
 }: {
 	organizationId: string;
-	/** The work and its acknowledgements are shown in it, never in the viewer's. */
-	organizationTimezone: string;
 	/** Also list findings a current exception covers. */
 	includeResolved?: boolean;
 	/** Show the card with an empty note instead of nothing (the domain filter is selected). */
@@ -98,12 +95,7 @@ export function MaternityEveningExceptionsSection({
 				) : (
 					<ul className="divide-y rounded-md border">
 						{items.map((item) => (
-							<EveningExceptionListItem
-								key={item.id}
-								organizationId={organizationId}
-								timezone={organizationTimezone}
-								item={item}
-							/>
+							<EveningExceptionListItem key={item.id} organizationId={organizationId} item={item} />
 						))}
 					</ul>
 				)}
@@ -114,11 +106,9 @@ export function MaternityEveningExceptionsSection({
 
 function EveningExceptionListItem({
 	organizationId,
-	timezone,
 	item,
 }: {
 	organizationId: string;
-	timezone: string;
 	item: ExceptionItem;
 }) {
 	const { t } = useTranslate();
@@ -126,7 +116,7 @@ function EveningExceptionListItem({
 	const timeFormat = useTimeFormat();
 	const [open, setOpen] = useState(false);
 	const { detail } = item;
-	const context = { locale, timezone, timeFormat };
+	const context = { locale, timezone: detail.timezone, timeFormat };
 	const day = (value: string) => formatPlainDate(parsePlainDate(value), locale, "dateMedium");
 	return (
 		<li

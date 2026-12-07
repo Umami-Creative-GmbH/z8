@@ -70,9 +70,10 @@ export interface EveningExceptionAcknowledgementView {
 export interface EveningExceptionDetail {
 	readonly type: "maternity_evening_exception";
 	readonly minutes: number;
-	/** When the evening work lies. */
+	/** When the evening work lies, and the organization's zone it is judged and shown in. */
 	readonly from: Date;
 	readonly until: Date;
+	readonly timezone: string;
 	/** An acknowledgement would cover it, but for a refusal or provisional prohibition. */
 	readonly ended: boolean;
 	/** The last day the application may have been received on, `YYYY-MM-DD`. */
@@ -119,6 +120,7 @@ export async function eveningExceptionDetails(
 			minutes: finding.coveredMinutes ?? 0,
 			from: dateFromInstant(work.start),
 			until: dateFromInstant(work.end),
+			timezone,
 			ended,
 			latestApplicationDay: latestApplicationDay(ctx, timezone, finding),
 			acknowledgements: (own?.acknowledgements ?? [])
