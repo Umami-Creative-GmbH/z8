@@ -134,9 +134,8 @@ export function useStatutoryReviewDomainWithNotices(
 }
 
 /**
- * The same entries for several domains, for the limits to act on. These are never resolved, so
- * "Show resolved" reads only the domains again whose own sections read it here: all but maternity
- * protection, until #2228.
+ * The same entries for several domains, for the limits to act on. These are never resolved:
+ * "Show resolved" changes none of them, but they follow it to share the sections' read.
  */
 export function useStatutoryLimitsToActOn(
 	input: ReviewReadScope & { readonly domains: readonly StatutoryReviewPageDomain[] },
@@ -145,15 +144,7 @@ export function useStatutoryLimitsToActOn(
 	const queryClient = useQueryClient();
 	return useQueries({
 		queries: input.domains.map((domain) => ({
-			...domainQuery(
-				queryClient,
-				t,
-				{
-					organizationId: input.organizationId,
-					includeResolved: input.includeResolved && domain !== "maternity_protection",
-				},
-				domain,
-			),
+			...domainQuery(queryClient, t, input, domain),
 			select: itemsOf,
 		})),
 	});

@@ -14,9 +14,9 @@ import {
 	onCallOutsideFrameReviewProjection,
 	onCallShortNoticeReviewProjection,
 } from "./acknowledge";
-import { shiftIdOfSubject } from "./finding-subject";
+import { isOnCallAgreementFindingKind, shiftIdOfSubject } from "./finding-subject";
 import type { OnCallFinding } from "./monitor";
-import { judgeOnCallReviewFindings } from "./views";
+import { judgeOnCallReviewFindings, presentOnCallReviewFindings } from "./views";
 
 const agreementProjections = {
 	on_call_short_notice: onCallShortNoticeReviewProjection,
@@ -24,9 +24,7 @@ const agreementProjections = {
 } as const;
 
 function projectionOf(finding: OnCallFinding) {
-	return finding.kind === "on_call_short_notice" || finding.kind === "on_call_outside_frame"
-		? agreementProjections[finding.kind]
-		: null;
+	return isOnCallAgreementFindingKind(finding.kind) ? agreementProjections[finding.kind] : null;
 }
 
 export const onCallReviewList: StatutoryReviewList = {
@@ -60,4 +58,15 @@ export const onCallReviewList: StatutoryReviewList = {
 			notices: [],
 		};
 	},
+	present: async (ctx, subjects) =>
+		presentOnCallReviewFindings(
+			ctx.db,
+			{ organizationId: ctx.organizationId, timezone: await ctx.timezone() },
+			subjects.map((subject) => subject.evaluation.finding),
+		),
+	// By day, whatever the severity: a call's findings stay together.
+	compare: (a, b) =>
+		a.periodStart.localeCompare(b.periodStart) ||
+		a.employeeName.localeCompare(b.employeeName) ||
+		a.id.localeCompare(b.id),
 };

@@ -89,14 +89,23 @@ const workBan: StatutoryReviewInboxItem = {
 	detail: { type: "maternity_limit", limit: "muschg_work_ban" },
 };
 
-/** A review subject whose section still loads its own list: not a limit to act on. */
+/** A review subject, shown by its own section: not a limit to act on. */
 const eveningWork: StatutoryReviewInboxItem = {
 	...workBan,
 	id: "evening",
 	employeeName: "Eva Abend",
 	kind: "muschg_evening_work",
 	listed: "review",
-	detail: null,
+	detail: {
+		type: "maternity_evening_exception",
+		minutes: 60,
+		from: new Date("2027-03-04T19:00:00Z"),
+		until: new Date("2027-03-04T20:00:00Z"),
+		timezone: "Europe/Berlin",
+		ended: false,
+		latestApplicationDay: "2027-03-02",
+		acknowledgements: [],
+	},
 };
 
 const BAN_TEXT = "Work planned or recorded in a maternity protection work-ban period";
@@ -195,7 +204,7 @@ describe("StatutoryMonitorFindingsSection (#2226)", () => {
 		expect(screen.getByText("Mia Minijob")).toBeTruthy();
 		await waitFor(() => expect(requests()).toHaveLength(2));
 		expect(requests()[1]).toEqual({
-			domains: ["minijob", "short_term", "youth_apprentice"],
+			domains: ["minijob", "short_term", "youth_apprentice", "maternity_protection"],
 			includeResolved: true,
 		});
 	});

@@ -7,11 +7,12 @@ import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { integrationAdminPool } from "@/test/integration-database";
 import { statutoryFixture } from "@/test/statutory-fixtures";
-import { statutoryAcknowledgementSubjectOf } from "../acknowledgements";
+import { loadStatutoryReviewInbox } from "../review-inbox";
+import { reviewItemsWith } from "../review-items";
 import { acknowledgeOnCallShortNotice } from "./acknowledge";
 import { evaluateOnCallFindings } from "./monitor";
 import { localInstant, onCallFixture } from "./__tests__/on-call-fixture";
-import { listOnCallReviewItems, loadOnCallEmployeeStatus } from "./views";
+import { loadOnCallEmployeeStatus } from "./views";
 
 describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
@@ -21,6 +22,19 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 
 	beforeEach(fx.cleanup);
 	afterAll(fx.cleanup);
+
+	/** The on-call findings Reviews & Conflicts lists at `now`. */
+	const onCallReviews = async (organizationId: string, now: Temporal.Instant) =>
+		reviewItemsWith(
+			(
+				await loadStatutoryReviewInbox(db, {
+					organizationId,
+					now,
+					read: { domains: ["on_call"], includeResolved: true },
+				})
+			).items,
+			"on_call_finding",
+		);
 
 	async function onCallWorker(
 		kind: "unspecified" | "minimum" | "maximum" | "exact" = "unspecified",
@@ -1515,15 +1529,11 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 				endTime: "13:00",
 				publishedAt: Temporal.Instant.from("2026-02-01T09:00:00Z"),
 			});
-			const items = await listOnCallReviewItems(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: NOW,
-			});
-			expect(items.map((item) => item.finding.kind)).toEqual(["on_call_frame_unrecorded"]);
-			const [{ finding: notice }] = items;
+			const items = await onCallReviews(org.id, NOW);
+			expect(items.map((item) => item.kind)).toEqual(["on_call_frame_unrecorded"]);
+			const [notice] = items;
 
-			expect(statutoryAcknowledgementSubjectOf(notice)).toBeNull();
+			expect(notice.acknowledgeable).toBe(false);
 			await expect(
 				acknowledgeOnCallShortNotice(db, {
 					organizationId: org.id,
@@ -1547,34 +1557,26 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			await onCall.onCallTerms(org, worker, { kind: "unspecified", until: "2026-03-09" });
 			await onCall.onCallTerms(org, worker, { kind: "unspecified", from: "2026-03-09" });
 			const notices = async (now: Temporal.Instant) =>
-				(
-					await listOnCallReviewItems(db, {
-						organizationId: org.id,
-						timezone: org.timezone,
-						now,
-					})
-				).filter((item) => item.finding.kind === "on_call_frame_unrecorded");
+				(await onCallReviews(org.id, now)).filter(
+					(item) => item.kind === "on_call_frame_unrecorded",
+				);
 
 			const today = await notices(NOW);
 			const tomorrow = await notices(NOW.add({ hours: 24 }));
 
-			expect(today.map((item) => item.terms)).toEqual([
+			expect(today.map((item) => item.detail.terms)).toEqual([
 				{ validFrom: "2025-01-01", validUntil: "2026-03-09" },
 				{ validFrom: "2026-03-09", validUntil: null },
 			]);
 			const stable = (items: typeof today) =>
-				items.map(({ terms, finding }) => [finding.id, finding.inputFingerprint, terms]);
+				items.map(({ id, inputFingerprint, detail }) => [id, inputFingerprint, detail.terms]);
 			expect(stable(tomorrow)).toEqual(stable(today));
 			// Findings on weeks and shifts carry no terms.
-			const others = (
-				await listOnCallReviewItems(db, {
-					organizationId: org.id,
-					timezone: org.timezone,
-					now: NOW,
-				})
-			).filter((item) => item.finding.kind !== "on_call_frame_unrecorded");
+			const others = (await onCallReviews(org.id, NOW)).filter(
+				(item) => item.kind !== "on_call_frame_unrecorded",
+			);
 			expect(others.length).toBeGreaterThan(0);
-			expect(others.every((item) => item.terms === null)).toBe(true);
+			expect(others.every((item) => item.detail.terms === null)).toBe(true);
 		});
 
 		it("lists the notice for review without an acknowledgement until a frame is recorded", async () => {
@@ -1582,19 +1584,13 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const worker = await fx.employee(org, "worker", { contractType: "hourly" });
 			const terms = await onCall.onCallTerms(org, worker, { kind: "unspecified" });
 			const notices = async () =>
-				(
-					await listOnCallReviewItems(db, {
-						organizationId: org.id,
-						timezone: org.timezone,
-						now: NOW,
-					})
-				)
-					.filter((item) => item.finding.kind === "on_call_frame_unrecorded")
+				(await onCallReviews(org.id, NOW))
+					.filter((item) => item.kind === "on_call_frame_unrecorded")
 					.map((item) => ({
 						employeeId: item.employeeId,
-						subjectKey: item.finding.subjectKey,
-						severity: item.finding.severity,
-						acknowledgementKind: item.finding.acknowledgementKind,
+						subjectKey: item.subjectKey,
+						severity: item.severity,
+						acknowledgementKind: item.acknowledgementKind,
 					}));
 
 			expect(await notices()).toEqual([
@@ -1852,19 +1848,11 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const { org, who } = await worker(SATURDAY);
 			const shiftId = await shiftOf(org, who.employeeId, "2026-03-07", "18:00", "22:00");
 
-			const items = await listOnCallReviewItems(db, {
-				organizationId: org.id,
-				timezone: org.timezone,
-				now: NOW,
-			});
+			const items = await onCallReviews(org.id, NOW);
 			expect(
 				items
-					.filter((item) => item.finding.kind === "on_call_outside_frame")
-					.map((item) => [
-						item.finding.subjectKey,
-						item.finding.acknowledgement?.status,
-						item.terms,
-					]),
+					.filter((item) => item.kind === "on_call_outside_frame")
+					.map((item) => [item.subjectKey, item.acknowledgementStatus, item.detail.terms]),
 			).toEqual([[`shift:${shiftId}`, "none", null]]);
 		});
 
@@ -1872,15 +1860,10 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 			const { org, who } = await worker(SATURDAY);
 			const morning = await shiftOf(org, who.employeeId, "2026-03-07", "05:00", "07:00");
 			const night = await shiftOf(org, who.employeeId, "2026-03-07", "22:00", "02:00");
-			const list = () =>
-				listOnCallReviewItems(db, {
-					organizationId: org.id,
-					timezone: org.timezone,
-					now: NOW,
-				});
+			const list = () => onCallReviews(org.id, NOW);
 
-			const items = (await list()).filter((item) => item.finding.kind === "on_call_outside_frame");
-			expect(new Map(items.map((item) => [item.finding.subjectKey, item.call]))).toEqual(
+			const items = (await list()).filter((item) => item.kind === "on_call_outside_frame");
+			expect(new Map(items.map((item) => [item.subjectKey, item.detail.call]))).toEqual(
 				new Map([
 					[
 						`shift:${morning}`,
@@ -1900,14 +1883,14 @@ describe("§ 12 TzBfG on-call monitor (PostgreSQL)", () => {
 					],
 				]),
 			);
-			expect(new Set(items.map((item) => item.finding.inputFingerprint))).toEqual(
+			expect(new Set(items.map((item) => item.inputFingerprint))).toEqual(
 				new Set((await outsideFrame(org.id)).map((finding) => finding.inputFingerprint)),
 			);
 			// Findings judged as a whole week or call carry no call of their own.
 			expect(
 				(await list())
-					.filter((item) => item.finding.kind !== "on_call_outside_frame")
-					.every((item) => item.call === null),
+					.filter((item) => item.kind !== "on_call_outside_frame")
+					.every((item) => item.detail.call === null),
 			).toBe(true);
 		});
 	});

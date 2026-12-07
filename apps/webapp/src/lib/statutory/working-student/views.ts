@@ -1,12 +1,8 @@
 /**
  * Working-student read models (#1991): the Employee Detail monitor card, the employee's own
- * non-sensitive status, the Reviews & Conflicts list, and the audited acknowledgement. Callers
+ * non-sensitive status, the review list's weeks, and the audited acknowledgement. Callers
  * authorize; every view a restricted reader gets is redacted here.
  */
-import { and, eq, inArray } from "drizzle-orm";
-import { user } from "@/db/auth-schema";
-import { employee } from "@/db/schema";
-import { buildAuthUserDisplayName } from "@/lib/auth/derived-user-name";
 import {
 	type Instant,
 	type PlainDate,
@@ -15,7 +11,7 @@ import {
 } from "@/lib/datetime/temporal-core";
 import type { DatabaseClient } from "@/lib/effect/services/database.service";
 import { loadOrganizationTimezone } from "@/lib/timezone/load-organization-timezone";
-import { attachAcknowledgementStates } from "../acknowledgements";
+import { attachAcknowledgementStates, documentedReasonOf } from "../acknowledgements";
 import { checkComplianceWeekStart } from "../compliance-week-request";
 import {
 	defineDocumentation,
@@ -25,6 +21,7 @@ import {
 import { findingNotFound, type StatutoryDocumentationRefusal } from "../documenting/refusals";
 import { listEmployeeStatutoryOffsets, listEmployeeStudyPeriods } from "../employee-context";
 import { loadEmployeeInOrganization } from "../employee-scope";
+import type { StatutoryFinding, StatutoryFindingSummary } from "../finding";
 import { loadOrganizationStatutoryPreferences } from "../preferences";
 import {
 	type RedactedStatutoryFinding,
@@ -257,11 +254,6 @@ export async function loadOwnWorkingStudentStatus(
 	};
 }
 
-export interface WorkingStudentReviewItem {
-	readonly employeeName: string;
-	readonly finding: WorkingStudentFinding;
-}
-
 /**
  * The compliance weeks the review list judges around `today`: from 26 weeks back through the week
  * of the planning horizon's last day.
@@ -306,51 +298,6 @@ export async function judgeWorkingStudentReviewWeeks(
 	);
 }
 
-/**
- * Working-student findings for Settings → Contracts → Reviews & Conflicts (org admins): every
- * working student's weeks from 26 weeks ago to 8 weeks ahead, with acknowledgement states, the
- * most severe and most recent first.
- */
-export async function listWorkingStudentReviewItems(
-	db: Reader,
-	input: { readonly organizationId: string; readonly now: Instant },
-): Promise<WorkingStudentReviewItem[]> {
-	const timezone = await loadOrganizationTimezone(db, input.organizationId);
-	const findings = await judgeWorkingStudentReviewWeeks(db, {
-		organizationId: input.organizationId,
-		timezone,
-		today: plainDateAt(input.now, timezone),
-		now: input.now,
-	});
-	if (findings.length === 0) return [];
-	// The display name derives from the user, not the deprecated employee name columns.
-	const people = await db
-		.select({
-			id: employee.id,
-			firstName: user.firstName,
-			lastName: user.lastName,
-			name: user.name,
-			email: user.email,
-		})
-		.from(employee)
-		.leftJoin(user, eq(user.id, employee.userId))
-		.where(
-			and(
-				eq(employee.organizationId, input.organizationId),
-				inArray(employee.id, [...new Set(findings.map((finding) => finding.employeeId))]),
-			),
-		);
-	const names = new Map(people.map((person) => [person.id, buildAuthUserDisplayName(person)]));
-	const rank = { critical: 0, warning: 1, info: 2 } as const;
-	return findings
-		.map((finding) => ({ employeeName: names.get(finding.employeeId) ?? "", finding }))
-		.sort(
-			(a, b) =>
-				rank[a.finding.severity] - rank[b.finding.severity] ||
-				(a.finding.periodStart < b.finding.periodStart ? 1 : -1),
-		);
-}
-
 export type WorkingStudentAcknowledgementRefusal = Extract<
 	StatutoryDocumentationRefusal,
 	"statutory_invalid_subject" | "statutory_finding_not_found" | "statutory_finding_changed"
@@ -362,6 +309,46 @@ export interface WorkingStudentTarget {
 	readonly findingKind: WorkingStudentFindingKind;
 	/** Monday of the compliance week the finding judges, `YYYY-MM-DD`. */
 	readonly weekStart: string;
+}
+
+/** A working-student compliance week as Reviews & Conflicts shows it. */
+export interface WorkingStudentReviewDetail {
+	readonly type: "working_student_week";
+	/** What the acknowledgement form submits. */
+	readonly target: WorkingStudentTarget;
+	/**
+	 * What was judged against what is allowed: the week's weekday daytime minutes, or the weeks above
+	 * 20 hours in the last 12 months.
+	 */
+	readonly figures: Pick<StatutoryFindingSummary, "used" | "limit">;
+	/** Why the current acknowledgement documents the week; null while none does. */
+	readonly documentedReason: string | null;
+}
+
+function isWorkingStudentFinding(finding: StatutoryFinding): finding is WorkingStudentFinding {
+	return (workingStudentFindingKinds as readonly string[]).includes(finding.kind);
+}
+
+export function workingStudentTargetOf(finding: WorkingStudentFinding): WorkingStudentTarget {
+	return {
+		employeeId: finding.employeeId,
+		findingKind: finding.kind,
+		weekStart: finding.periodStart,
+	};
+}
+
+/** Null for any other monitor's finding. */
+export function workingStudentReviewDetail(
+	finding: StatutoryFinding,
+): WorkingStudentReviewDetail | null {
+	if (!isWorkingStudentFinding(finding)) return null;
+	const { used, limit } = finding.summary;
+	return {
+		type: "working_student_week",
+		target: workingStudentTargetOf(finding),
+		figures: { used, limit },
+		documentedReason: documentedReasonOf(finding),
+	};
 }
 
 /** Judges one compliance week again, as the review list does. */

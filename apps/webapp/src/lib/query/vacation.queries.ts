@@ -22,7 +22,10 @@ import {
 	mondayToFriday,
 } from "@/lib/absences/absence-days";
 import { getAbsenceDaysByAbsenceId, loadWorkingDays } from "@/lib/absences/absence-days-resolver";
-import { loadCanonicalVacationAllowance } from "@/lib/absences/canonical-vacation-allowance";
+import {
+	canonicalVacationAllowanceOrder,
+	loadCanonicalVacationAllowance,
+} from "@/lib/absences/canonical-vacation-allowance";
 import { calculateCarryoverExpiryDate } from "@/lib/absences/date-utils";
 import type { DayPeriod } from "@/lib/absences/types";
 import { establishedExpiry } from "@/lib/absences/earning-year-leave";
@@ -263,7 +266,7 @@ export async function getEmployeeVacationAllowance(
 			eq(employeeVacationAllowance.employeeId, employeeId),
 			eq(employeeVacationAllowance.year, year),
 		),
-		orderBy: [desc(employeeVacationAllowance.updatedAt), desc(employeeVacationAllowance.id)],
+		orderBy: canonicalVacationAllowanceOrder(),
 	});
 
 	return result as EmployeeVacationAllowanceRecord | null;

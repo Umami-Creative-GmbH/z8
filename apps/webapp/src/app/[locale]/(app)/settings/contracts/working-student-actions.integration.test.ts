@@ -7,6 +7,7 @@ import { Temporal } from "temporal-polyfill";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
 import { systemClock } from "@/lib/datetime/temporal-core";
+import { reviewItemsWith } from "@/lib/statutory/review-items";
 import { recordEmployeeStatutoryOffset } from "@/lib/statutory/employee-context";
 import { loadOwnWorkingStudentStatus } from "@/lib/statutory/working-student/views";
 import {
@@ -31,11 +32,23 @@ vi.mock("@/lib/effect/runtime", async () => {
 const {
 	acknowledgeWorkingStudentFindingAction,
 	getWorkingStudentMonitorAction,
-	listWorkingStudentReviewsAction,
 	recordWorkingStudentLectureFreePeriodAction,
 	recordWorkingStudentPriorWeeksAction,
 	voidWorkingStudentPriorWeeksAction,
 } = await import("./working-student-actions");
+const { listStatutoryReviewsAction } = await import("./statutory-review-actions");
+
+/** The working-student weeks Reviews & Conflicts lists, documented ones included. */
+const listReviews = () =>
+	listStatutoryReviewsAction({ domains: ["working_student"], includeResolved: true });
+
+async function lectureWeekReview() {
+	const listed = await listReviews();
+	if (!listed.success) throw new Error(listed.error);
+	return reviewItemsWith(listed.data.items, "working_student_week").find(
+		(item) => item.kind === "working_student_lecture_week",
+	);
+}
 
 /** The current compliance week in Berlin, so the actions' own clock judges the seeded work. */
 function currentMonday(): string {
@@ -213,19 +226,19 @@ describe("working-student actions (PostgreSQL)", () => {
 		await fx.work(org, student, weekdays(week, "09:00", "14:00"));
 
 		asManager();
-		expect(await listWorkingStudentReviewsAction()).toMatchObject({ success: false });
+		expect(await listReviews()).toMatchObject({ success: false });
 
 		asAdmin();
-		const listed = await listWorkingStudentReviewsAction();
-		if (!listed.success) throw new Error(listed.error);
-		const item = listed.data.find((i) => i.finding.kind === "working_student_lecture_week");
+		const item = await lectureWeekReview();
 		expect(item).toMatchObject({
 			// The user's name, not the deprecated employee columns ("student Test").
 			employeeName: "student",
-			finding: { periodStart: week, severity: "critical", acknowledgement: { status: "none" } },
+			periodStart: week,
+			severity: "critical",
+			acknowledgementStatus: "none",
 		});
 
-		const shown = item?.finding.inputFingerprint ?? "";
+		const shown = item?.inputFingerprint ?? "";
 		expect(shown).toMatch(/^v1:/);
 		expect(
 			await acknowledgeWorkingStudentFindingAction({
@@ -257,22 +270,18 @@ describe("working-student actions (PostgreSQL)", () => {
 			success: true,
 			data: { id: expect.any(String), acknowledgedAt: expect.any(Date) },
 		});
-		const current = await listWorkingStudentReviewsAction();
-		expect(
-			current.success &&
-				current.data.find((i) => i.finding.id === item?.finding.id)?.finding.acknowledgement,
-		).toMatchObject({
-			status: "current",
-			reason: "Exam-free project week confirmed by the university",
+		expect(await lectureWeekReview()).toMatchObject({
+			id: item?.id,
+			acknowledgementStatus: "current",
+			detail: { documentedReason: "Exam-free project week confirmed by the university" },
 		});
 
 		// More work recorded in that week re-opens the finding.
 		await fx.work(org, student, [{ date: week, start: "15:00", end: "17:00" }]);
-		const stale = await listWorkingStudentReviewsAction();
-		expect(
-			stale.success &&
-				stale.data.find((i) => i.finding.id === item?.finding.id)?.finding.acknowledgement,
-		).toMatchObject({ status: "stale" });
+		expect(await lectureWeekReview()).toMatchObject({
+			id: item?.id,
+			acknowledgementStatus: "stale",
+		});
 	});
 
 	it("refuses to acknowledge figures that changed since the admin saw them", async () => {
@@ -281,10 +290,8 @@ describe("working-student actions (PostgreSQL)", () => {
 		await fx.work(org, student, weekdays(week, "09:00", "13:30")); // 22.5 h
 
 		asAdmin();
-		const listed = await listWorkingStudentReviewsAction();
-		if (!listed.success) throw new Error(listed.error);
-		const seen = listed.data.find((i) => i.finding.kind === "working_student_lecture_week");
-		expect(seen?.finding.summary.used).toEqual({ unit: "minutes", value: 1350 });
+		const seen = await lectureWeekReview();
+		expect(seen?.detail.figures.used).toEqual({ unit: "minutes", value: 1350 });
 
 		// More work is recorded after the admin opened the reviews: the week now has 28.5 h.
 		await fx.work(org, student, weekdays(week, "13:30", "14:42"));
@@ -292,18 +299,17 @@ describe("working-student actions (PostgreSQL)", () => {
 			employeeId: student.employeeId,
 			findingKind: "working_student_lecture_week" as const,
 			weekStart: week,
-			expectedInputFingerprint: seen?.finding.inputFingerprint ?? "",
+			expectedInputFingerprint: seen?.inputFingerprint ?? "",
 			reason: "Confirmed with the university",
 		};
 		expect(await acknowledgeWorkingStudentFindingAction(outdated)).toMatchObject({
 			success: false,
 			refusal: "statutory_finding_changed",
 		});
-		const after = await listWorkingStudentReviewsAction();
-		expect(
-			after.success &&
-				after.data.find((i) => i.finding.id === seen?.finding.id)?.finding.acknowledgement,
-		).toMatchObject({ status: "none" });
+		expect(await lectureWeekReview()).toMatchObject({
+			id: seen?.id,
+			acknowledgementStatus: "none",
+		});
 
 		// An acknowledgement without the fingerprint the admin saw is refused as well.
 		expect(

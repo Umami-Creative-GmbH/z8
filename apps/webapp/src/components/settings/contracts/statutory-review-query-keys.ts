@@ -17,22 +17,12 @@ export const statutoryReviewInboxQueryKeys = {
 		[...statutoryReviewInboxQueryKeys.domain(organizationId, domain), includeResolved] as const,
 };
 
-/** The maternity evening exceptions (#2119). */
-export const eveningExceptionsQueryKey = (organizationId: string) =>
-	["contracts", "maternity-evening-exceptions", organizationId] as const;
-
-/** The maternity Sunday and public-holiday exceptions (#2120). */
-export const sundayHolidayExceptionsQueryKey = (organizationId: string) =>
-	["contracts", "maternity-sunday-holiday-exceptions", organizationId] as const;
-
-/** Working-student data (#1991): the monitor cards on Employee Detail and the review list. */
+/** Working-student data (#1991): the monitor cards on Employee Detail. */
 export const workingStudentQueryKeys = {
 	/** Every working-student monitor card of the organization. */
 	monitorScope: (organizationId: string) => ["working-student-monitor", organizationId] as const,
 	monitor: (organizationId: string, employeeId: string) =>
 		[...workingStudentQueryKeys.monitorScope(organizationId), employeeId] as const,
-	reviews: (organizationId: string) =>
-		["contracts", "working-student-reviews", organizationId] as const,
 };
 
 export interface StatutoryAcknowledgementHistorySubject {
@@ -85,7 +75,6 @@ export function invalidateOrganizationStatutoryFindings(
 		queryClient.invalidateQueries({
 			queryKey: workingStudentQueryKeys.monitorScope(organizationId),
 		}),
-		queryClient.invalidateQueries({ queryKey: workingStudentQueryKeys.reviews(organizationId) }),
 		// #2022: judging minor contractors under JArbSchG changes Youth & Apprentice too; #2123: the
 		// warning tiers decide which annual free-Sunday findings warn; #2130: the § 7 ArbZG deviation
 		// changes the averages and their acknowledgements.

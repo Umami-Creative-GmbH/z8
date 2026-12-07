@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { and, eq, inArray, type SQL } from "drizzle-orm";
 import {
 	employee,
 	employeeDeparture,
@@ -14,6 +14,7 @@ import {
 	type AbsenceDaysDatabase,
 	loadWorkingWeekPeriodsForEmployees,
 } from "./absence-days-resolver";
+import { canonicalVacationAllowanceOrder } from "./canonical-vacation-allowance";
 import {
 	type DepartureRecord,
 	type EmploymentPeriodRecord,
@@ -35,7 +36,7 @@ export interface EmployeeVacationOverride {
 }
 
 /**
- * Each employee's vacation overrides for a year: the newest `employee_vacation_allowance` row.
+ * Each employee's vacation overrides for a year: the canonical `employee_vacation_allowance` row.
  * Only employees of the organization get an entry.
  */
 export async function loadEmployeeVacationOverrides(
@@ -66,10 +67,7 @@ export async function loadEmployeeVacationOverrides(
 				eq(employeeVacationAllowance.year, input.year),
 			),
 		)
-		.orderBy(
-			desc(employeeVacationAllowance.updatedAt),
-			desc(employeeVacationAllowance.id),
-		);
+		.orderBy(...canonicalVacationAllowanceOrder());
 
 	const overrides = new Map<string, EmployeeVacationOverride>();
 	for (const { employeeId, ...override } of rows) {

@@ -33,6 +33,7 @@ import {
 import { STATUTORY_PUBLICATION_BLOCKED } from "../scheduling/publication-block";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { exceptionReviewsOf } from "./testing/exception-reviews";
 import { recordMaternityLimitsPeriod, recordMaternityWorkBan } from "./protection-records";
 
 const clock = vi.hoisted(() => ({ now: null as string | null }));
@@ -88,8 +89,10 @@ vi.mock("@/lib/effect/runtime", async () => {
 const { fetchAuditLogs, fetchShifts } = await import("@/lib/export/data-fetchers");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { acknowledgeEveningExceptionAction, listEveningExceptionsAction } =
+const { acknowledgeEveningExceptionAction } =
 	await import("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions");
+const { listStatutoryReviewsAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
 const {
 	listMaternityAuthorizationsAction,
 	recordMaternityAuthorizationAction,
@@ -332,9 +335,9 @@ describe("maternity authorizations (PostgreSQL)", () => {
 		expect(await restrictions()).toEqual([["no_evening_work", `shift:${id}`, DAY, true]]);
 		expect(await publish()).toMatchObject(REFUSED);
 
-		const list = await listEveningExceptionsAction({});
+		const list = await listStatutoryReviewsAction({ domains: ["maternity_protection"] });
 		if (!list.success) throw new Error(list.error);
-		const [item] = list.data.items;
+		const [item] = exceptionReviewsOf(list.data, "maternity_evening_exception");
 		expect(
 			await acknowledgeEveningExceptionAction({
 				employeeId: item.employeeId,

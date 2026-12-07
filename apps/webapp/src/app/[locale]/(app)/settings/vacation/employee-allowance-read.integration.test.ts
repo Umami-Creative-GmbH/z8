@@ -1,6 +1,7 @@
 /**
- * #2199: the allowance editor reads the canonical row for the year (`updated_at desc, id desc`),
- * the one the balance reader and the allowance writers use, even when legacy duplicates exist.
+ * #2199, #2256: the allowance editor and the settings list read the canonical row for the year
+ * (`updated_at desc, id desc`), the one the balance reader and the allowance writers use, even when
+ * legacy duplicates exist.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -19,9 +20,9 @@ vi.mock("@/lib/effect/runtime", async () => {
 	);
 });
 
-const { getEmployeeAllowance } = await import("./actions");
+const { getEmployeeAllowance, getEmployeesWithAllowances } = await import("./actions");
 
-describe("getEmployeeAllowance (PostgreSQL)", () => {
+describe("canonical allowance reads (PostgreSQL)", () => {
 	vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 	let fixture: LifecycleDatabaseFixture;
 	afterEach(async () => {
@@ -52,7 +53,7 @@ describe("getEmployeeAllowance (PostgreSQL)", () => {
 		};
 	}
 
-	it("returns the most recently updated row first when legacy duplicates exist", async () => {
+	it("opens the editor on the most recently updated row when legacy duplicates exist", async () => {
 		fixture = await createLifecycleDatabaseFixture();
 		await insertAllowance({
 			id: "00000000-0000-4000-8000-00000000000f",
@@ -74,7 +75,7 @@ describe("getEmployeeAllowance (PostgreSQL)", () => {
 		expect(result.data.vacationAllowances[0]).toMatchObject({ customAnnualDays: "28" });
 	});
 
-	it("breaks an updated_at tie by the greater id", async () => {
+	it("breaks an updated_at tie in the editor by the greater id", async () => {
 		fixture = await createLifecycleDatabaseFixture();
 		await insertAllowance({
 			id: "00000000-0000-4000-8000-000000000001",
@@ -94,5 +95,36 @@ describe("getEmployeeAllowance (PostgreSQL)", () => {
 
 		if (!result.success) throw new Error(JSON.stringify(result));
 		expect(result.data.vacationAllowances[0]).toMatchObject({ customAnnualDays: "28" });
+	});
+
+	it("lists only the most recently updated row in settings, the greater id on a tie", async () => {
+		fixture = await createLifecycleDatabaseFixture();
+		await insertAllowance({
+			id: "00000000-0000-4000-8000-0000000000ff",
+			employeeId: fixture.employeeId,
+			customAnnualDays: "25",
+			updatedAt: "2027-02-01T00:00:00Z",
+		});
+		await insertAllowance({
+			id: "00000000-0000-4000-8000-000000000001",
+			employeeId: fixture.employeeId,
+			customAnnualDays: "26",
+			updatedAt: "2027-03-01T00:00:00Z",
+		});
+		await insertAllowance({
+			id: "00000000-0000-4000-8000-00000000000f",
+			employeeId: fixture.employeeId,
+			customAnnualDays: "28",
+			updatedAt: "2027-03-01T00:00:00Z",
+		});
+		asOwner();
+
+		const result = await getEmployeesWithAllowances(2027);
+
+		if (!result.success) throw new Error(JSON.stringify(result));
+		const listed = result.data.find((row) => row.id === fixture.employeeId);
+		expect(listed?.vacationAllowances).toEqual([
+			expect.objectContaining({ customAnnualDays: "28" }),
+		]);
 	});
 });

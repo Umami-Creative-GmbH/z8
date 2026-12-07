@@ -521,6 +521,8 @@ export const getEmployeesWithAllowances = organizationAction(
 						team: true,
 						vacationAllowances: {
 							where: eq(employeeVacationAllowance.year, year),
+							orderBy: canonicalVacationAllowanceOrder(),
+							limit: 1,
 						},
 					},
 				});

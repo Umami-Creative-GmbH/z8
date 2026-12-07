@@ -10,10 +10,13 @@
  *   horizon's first day and its last day, and none in the first subject past its window.
  * - Completed work only: the working-time average lists and counts the current week and the seven
  *   before it, and no week before or after them.
+ * - Protected values: whatever read fails while maternity protection is among the domains read,
+ *   neither the failure nor a log names a protected employee or a value of hers.
  */
+import { inspect } from "node:util";
 import { Temporal } from "temporal-polyfill";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { db } from "@/db";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { db, pool } from "@/db";
 import { parsePlainDate, plainDateAt } from "@/lib/datetime/temporal-core";
 import { integrationAdminPool } from "@/test/integration-database";
 import { type FixtureEmployee, statutoryFixture } from "@/test/statutory-fixtures";
@@ -22,11 +25,14 @@ import {
 	statutoryDomainsFixture,
 } from "./__tests__/statutory-domains-fixture";
 import { evaluateArbzgWorkingTime } from "./arbzg-working-time/monitor";
+import { recordStatutoryAcknowledgement } from "./acknowledgements";
 import { acknowledgeabilityOf } from "./documenting/define-documentation";
 import {
 	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
 } from "./maternity/protection-records";
+import { loadEveningReviews } from "./maternity/testing/exception-reviews";
+import { MaternityProtectionFailure } from "./maternity/value-free-failure";
 import { minijobFixture } from "./minijob/__tests__/minijob-database-fixture";
 import type { OnCallOrganization } from "./on-call/__tests__/on-call-fixture";
 import {
@@ -45,6 +51,13 @@ import type { StatutoryReviewReadContext } from "./review-projection";
 import { statutoryReviewWindow } from "./review-window";
 import { shortTermFixture } from "./short-term/__tests__/short-term-fixture";
 import { youthSeed } from "./youth/testing/youth-seed";
+
+const logged = vi.hoisted(() => [] as unknown[]);
+vi.mock("@/lib/logger", () => {
+	const write = (...args: unknown[]) => logged.push(...args);
+	const logger = { error: write, warn: write, info: write, debug: write, child: () => logger };
+	return { logger, createLogger: () => logger };
+});
 
 const timezone = "Europe/Berlin";
 const today = plainDateAt(now, timezone);
@@ -72,6 +85,9 @@ describe("every review list (PostgreSQL)", () => {
 		await fx.cleanup();
 		domains.reset();
 	});
+	afterEach(() => {
+		vi.restoreAllMocks();
+	});
 	afterAll(fx.cleanup);
 
 	it("names the domain it is registered under", () => {
@@ -89,11 +105,6 @@ describe("every review list (PostgreSQL)", () => {
 		expect(statutoryReviewDomains.filter((domain) => statutoryReviewLists[domain].present)).toEqual(
 			[...statutoryReviewPageDomains],
 		);
-		// Each presents all its subjects, but for maternity protection, whose review sections move
-		// later (#2228).
-		expect(
-			statutoryReviewPageDomains.filter((domain) => statutoryReviewLists[domain].presents),
-		).toEqual(["maternity_protection"]);
 	});
 
 	it("judges every acknowledgeable subject as its review projection's rejudge does", async () => {
@@ -163,16 +174,15 @@ describe("every review list (PostgreSQL)", () => {
 			now,
 		};
 		const agreedKinds = new Set<string>();
+		const limitDomains: StatutoryReviewDomain[] = [];
 		for (const domain of statutoryReviewDomains) {
 			const { subjects } = await statutoryReviewLists[domain].judge(ctx);
+			if (subjects.some((subject) => subject.listed === "monitor")) limitDomains.push(domain);
 			const acknowledgeable = subjects.filter(
 				(subject) => subject.acknowledgeability.status === "acknowledgeable",
 			);
 			for (const subject of acknowledgeable) agreedKinds.add(subject.evaluation.finding.kind);
-			// The page reads the limits to act on from these domains only.
-			if (!(statutoryLimitDomains as readonly string[]).includes(domain)) {
-				expect(subjects.filter((subject) => subject.listed === "monitor")).toEqual([]);
-			}
+
 			// Every domain is exercised: the fixture has a finding to document in each.
 			expect(acknowledgeable.length, domain).toBeGreaterThan(0);
 			for (const subject of acknowledgeable) {
@@ -196,6 +206,9 @@ describe("every review list (PostgreSQL)", () => {
 				});
 			}
 		}
+		// What only a monitor reports is shown with the limits to act on: no such domain is missing there.
+		expect(statutoryLimitDomains).toEqual(expect.arrayContaining(limitDomains));
+		expect(limitDomains.length).toBeGreaterThan(0);
 		// Every review projection is exercised, not only one per domain.
 		expect([...agreedKinds].sort()).toEqual(
 			expect.arrayContaining([
@@ -299,6 +312,104 @@ describe("every review list (PostgreSQL)", () => {
 			expect(inbox.domains).toEqual([expect.objectContaining({ critical: 1, warning: 0 })]);
 		});
 	});
+
+	describe("with maternity protection among the domains read", () => {
+		/** Runs `run` while every statement `matches` fails, echoing what it bound as PostgreSQL may. */
+		async function whileFailing<T>(matches: RegExp, run: () => Promise<T>): Promise<T> {
+			const query = pool.query.bind(pool);
+			let failed = 0;
+			const spy = vi.spyOn(pool, "query").mockImplementation(((
+				...args: Parameters<typeof query>
+			) => {
+				const [statement, values] = args as unknown as [
+					string | { text: string; values?: unknown[] },
+					unknown[]?,
+				];
+				const text = typeof statement === "string" ? statement : statement.text;
+				if (!matches.test(text)) return query(...args);
+				failed += 1;
+				const bound = typeof statement === "string" ? values : (statement.values ?? values);
+				return Promise.reject(
+					Object.assign(new Error(`refused ${JSON.stringify(bound)}`), { code: "57014" }),
+				);
+			}) as typeof pool.query);
+			try {
+				return await run();
+			} finally {
+				spy.mockRestore();
+				expect(failed).toBeGreaterThan(0);
+			}
+		}
+
+		it.each([
+			{ read: "maternity protection alone", selected: ["maternity_protection"] as const },
+			{ read: "the page's domains", selected: statutoryReviewPageDomains },
+			{ read: "every domain", selected: statutoryReviewDomains },
+		])("names no protected employee when a lookup fails, reading $read", async ({ selected }) => {
+			const seed = await domains.seed("a");
+			const organizationId = seed.org.id;
+			const who = await fx.employee(seed.org, "a-protected");
+			await fx.membership(seed.org, who, "member");
+			await recordMaternityLimitsPeriod(db, {
+				organizationId,
+				employeeId: who.employeeId,
+				actorUserId: seed.owner.userId,
+				startsOn: "2026-11-01",
+				endsOn: "2027-03-31",
+			});
+			const shiftId = await domains.shift(seed.org, {
+				employeeId: who.employeeId,
+				date: "2026-11-25",
+				startTime: "19:00",
+				endTime: "22:00",
+			});
+			const [evening] = await loadEveningReviews(db, { organizationId, now });
+			// Stored directly: documenting it judges by the real clock, past the fixture's days.
+			await recordStatutoryAcknowledgement(db, {
+				organizationId,
+				employeeId: who.employeeId,
+				actorUserId: seed.owner.userId,
+				kind: "maternity_evening_exception",
+				findingKind: evening.kind,
+				subjectKey: evening.subjectKey,
+				inputFingerprint: evening.inputFingerprint,
+				reason: "conditions_confirmed",
+				metadata: { applicationReceivedOn: "2026-11-16" },
+			});
+			logged.length = 0;
+			vi.spyOn(console, "error").mockImplementation((...args) => void logged.push(...args));
+			const load = () =>
+				loadStatutoryReviewInbox(db, {
+					organizationId,
+					now,
+					read: { domains: selected, includeResolved: true },
+				});
+			const statusOf = ({ domains: summaries }: Awaited<ReturnType<typeof load>>) =>
+				summaries.find(({ domain }) => domain === "maternity_protection")?.status;
+
+			// The page's employee names: the read fails.
+			const failure = await whileFailing(/from "employee" inner join "user"/, () =>
+				load().catch((error: unknown) => error),
+			);
+			expect(failure).toBeInstanceOf(MaternityProtectionFailure);
+			expect(failure).toMatchObject({ code: "57014" });
+			// Who acknowledged, in `present`: maternity protection is unpresented.
+			const unpresented = await whileFailing(/"first_name".* from "user" where/, load);
+			expect(unpresented.unpresentedDomains).toEqual(["maternity_protection"]);
+			expect(statusOf(unpresented)).toBe("loaded");
+			// Her protection, in `judge`: maternity protection is unavailable.
+			const unjudged = await whileFailing(/from "employee_maternity_evening_ending"/, load);
+			expect(statusOf(unjudged)).toBe("unavailable");
+
+			const told = inspect([failure, ...logged], { depth: null, showHidden: true });
+			expect(told).toContain("57014");
+			for (const value of [who.employeeId, seed.owner.userId, shiftId, organizationId]) {
+				expect(told).not.toContain(value);
+			}
+			expect(told).not.toMatch(/params|Failed query|refused/i);
+		});
+	});
+
 	describe("covers the planning horizon", () => {
 		const minijob = minijobFixture(admin, fx);
 		let owner: FixtureEmployee | null = null;

@@ -28,6 +28,7 @@ import {
 } from "@/test/statutory-fixtures";
 import { loadStatutoryReviewInbox } from "../review-inbox";
 import { youthSeed } from "../youth/testing/youth-seed";
+import { exceptionReviewsOf } from "./testing/exception-reviews";
 import {
 	recordMaternityLimitsPeriod,
 	recordMaternityWorkBan,
@@ -87,8 +88,10 @@ vi.mock("@/lib/effect/runtime", async () => {
 const { fetchAuditLogs, fetchShifts } = await import("@/lib/export/data-fetchers");
 const { getScheduleComplianceSummary, publishShifts, upsertShift } =
 	await import("@/app/[locale]/(app)/scheduling/actions/shift-actions");
-const { acknowledgeEveningExceptionAction, listEveningExceptionsAction } =
+const { acknowledgeEveningExceptionAction } =
 	await import("@/app/[locale]/(app)/settings/contracts/maternity-evening-exception-actions");
+const { listStatutoryReviewsAction } =
+	await import("@/app/[locale]/(app)/settings/contracts/statutory-review-actions");
 const { listEveningEndingsAction, recordEveningEndingAction, withdrawEveningEndingAction } =
 	await import("@/app/[locale]/(app)/settings/employees/maternity-protection-actions");
 const { checkWorkRestrictionsAfterClockOut } =
@@ -207,10 +210,13 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 		);
 	};
 
-	const listed = async (includeAcknowledged = false) => {
-		const result = await listEveningExceptionsAction({ includeAcknowledged });
+	const listed = async (includeResolved = false) => {
+		const result = await listStatutoryReviewsAction({
+			domains: ["maternity_protection"],
+			includeResolved,
+		});
 		if (!result.success) throw new Error(result.error);
-		return result.data.items;
+		return exceptionReviewsOf(result.data, "maternity_evening_exception");
 	};
 
 	/** Acknowledges the evening finding listed for `subjectKey`, as the owner was shown it. */
@@ -775,14 +781,14 @@ describe("maternity night work and the evening exception (PostgreSQL)", () => {
 			caller.membershipRole = "member";
 			caller.employee = { id: who.employeeId, role: "manager" };
 			for (const result of await attempts()) expect(result).toMatchObject({ success: false });
-			expect(await listEveningExceptionsAction({})).toMatchObject({ success: false });
+			expect(await listStatutoryReviewsAction({})).toMatchObject({ success: false });
 		}
 		caller.userId = otherAdmin.userId;
 		caller.organizationId = other.id;
 		caller.membershipRole = "owner";
 		caller.employee = null;
 		for (const result of await attempts()) expect(result).toMatchObject({ success: false });
-		expect(await listEveningExceptionsAction({ includeAcknowledged: true })).toMatchObject({
+		expect(await listStatutoryReviewsAction({ includeResolved: true })).toMatchObject({
 			success: true,
 			data: { items: [] },
 		});

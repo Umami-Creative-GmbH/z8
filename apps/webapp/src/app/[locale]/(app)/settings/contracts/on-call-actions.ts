@@ -3,7 +3,7 @@
 import { Effect } from "effect";
 import { z } from "zod";
 import { systemClock } from "@/lib/datetime/temporal-core";
-import { noInput, organizationAction } from "@/lib/organization-action/organization-action";
+import { organizationAction } from "@/lib/organization-action/organization-action";
 import type { OrganizationActor } from "@/lib/organization-action/organization-action";
 import { refuseUnless } from "@/lib/organization-action/refuse-unless";
 import { meetsSettingsAccess } from "@/lib/organization-action/settings-access";
@@ -24,7 +24,6 @@ import {
 } from "@/lib/statutory/on-call/reference-period";
 import {
 	listOnCallPayrollReferenceRows,
-	listOnCallReviewItems,
 	loadOnCallEmployeeStatus,
 } from "@/lib/statutory/on-call/views";
 import { statutoryAudienceOf } from "@/lib/statutory/redaction";
@@ -51,18 +50,6 @@ function authorizeEmployeeView(actor: OrganizationActor, employeeId: string) {
 		});
 	});
 }
-
-export const listOnCallReviewItemsAction = organizationAction(
-	{ name: "contracts.onCall.listReviewItems", requires: "orgAdmin", schema: noInput },
-	({ organizationId }) =>
-		storeStep("contracts.onCall.listReviewItems", async (db) =>
-			listOnCallReviewItems(db, {
-				organizationId,
-				timezone: await loadOrganizationTimezone(db, organizationId),
-				now: systemClock.nowInstant(),
-			}),
-		),
-);
 
 const agreementSchema = z.strictObject({
 	shiftId: z.uuid(),

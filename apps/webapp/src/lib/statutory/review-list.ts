@@ -16,9 +16,12 @@ import type { StatutoryAcknowledgementReviewStatus } from "./acknowledgement-his
 import type { ArbzgWorkingTimeReviewDetail } from "./arbzg-working-time/reviews";
 import { acknowledgeabilityOf, type JudgedFinding } from "./documenting/define-documentation";
 import type { StatutoryFinding, StatutorySeverity } from "./finding";
+import type { EveningExceptionDetail } from "./maternity/evening-exception-review";
 import type { MaternityLimitDetail } from "./maternity/monitor-limits";
+import type { SundayHolidayExceptionDetail } from "./maternity/sunday-holiday-exception-review";
 import { isAuthorizedWorkRestriction } from "./maternity/work-restriction";
 import type { MinijobExceedanceDetail } from "./minijob/minijob-reviews";
+import type { OnCallReviewDetail } from "./on-call/views";
 import type { StatutoryPreferences } from "./preferences";
 import type { StatutoryComplianceFinding } from "@/lib/scheduling/compliance/types";
 import type { StatutoryReviewDomain } from "./review-domains";
@@ -31,6 +34,7 @@ import type {
 import { toStatutoryComplianceFinding } from "./scheduling/evaluate";
 import type { ShortTermBerufsmaessigkeitDetail } from "./short-term/monitor";
 import type { SundayRestReviewDetail } from "./sunday-rest/views";
+import type { WorkingStudentReviewDetail } from "./working-student/views";
 import type { MinorContractorReviewDetail } from "./youth/minor-contractor-review";
 import type { YouthSectorExceptionDetail } from "./youth/sector-exception-review";
 
@@ -99,8 +103,12 @@ export interface SchedulingLimitDetail {
 export type StatutoryReviewDetail =
 	| SchedulingLimitDetail
 	| MaternityLimitDetail
+	| EveningExceptionDetail
+	| SundayHolidayExceptionDetail
 	| MinijobExceedanceDetail
 	| ShortTermBerufsmaessigkeitDetail
+	| OnCallReviewDetail
+	| WorkingStudentReviewDetail
 	| YouthSectorExceptionDetail
 	| MinorContractorReviewDetail
 	| SundayRestReviewDetail
@@ -133,23 +141,17 @@ export interface StatutoryReviewList {
 	judge(ctx: StatutoryReviewListContext): Promise<StatutoryReviewJudgement>;
 	/**
 	 * The typed detail of each subject, by finding id, for the page only. It neither adds nor drops
-	 * subjects: a subject without an entry makes the domain's presentation unavailable. Missing while
-	 * no section of the domain reads the inbox (until #2227).
+	 * subjects: a subject without an entry makes the domain's presentation unavailable.
 	 */
 	present?(
 		ctx: StatutoryReviewListContext,
 		subjects: readonly JudgedReviewSubject[],
 	): Promise<ReadonlyMap<string, StatutoryReviewDetail>>;
-	/**
-	 * The subjects `present` covers; all when left out. `monitor` alone while the domain's review
-	 * sections still load their own lists (until #2228).
-	 */
-	readonly presents?: readonly JudgedReviewSubject["listed"][];
 	/** The page's order within the domain; `compareReviewItems` when left out. */
 	compare?(a: StatutoryReviewInboxItem, b: StatutoryReviewInboxItem): number;
 }
 
-const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
+export const severityRank: Record<StatutorySeverity, number> = { critical: 0, warning: 1, info: 2 };
 
 /** The default order within a domain: most severe, earliest, by name, then by id. */
 export function compareReviewItems(

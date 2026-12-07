@@ -350,3 +350,8 @@ export async function attachAcknowledgementStates<F extends StatutoryFinding>(
 		return { ...finding, acknowledgement };
 	});
 }
+
+/** Why a finding's current acknowledgement documents it; null while none does. */
+export function documentedReasonOf({ acknowledgement }: StatutoryFinding): string | null {
+	return acknowledgement?.status === "current" ? (acknowledgement.reason ?? null) : null;
+}

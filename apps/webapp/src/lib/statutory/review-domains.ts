@@ -20,12 +20,13 @@ export const statutoryReviewDomains = [
 export type StatutoryReviewDomain = (typeof statutoryReviewDomains)[number];
 
 /**
- * The domains Reviews & Conflicts reads through the inbox's page action. The other sections still
- * load their own lists, until #2227 (on-call, working student).
+ * The domains Reviews & Conflicts reads through the inbox's page action: all of them.
  */
 export const statutoryReviewPageDomains = [
 	"minijob",
 	"short_term",
+	"working_student",
+	"on_call",
 	"youth_apprentice",
 	"maternity_protection",
 	"sunday_holiday_rest",
