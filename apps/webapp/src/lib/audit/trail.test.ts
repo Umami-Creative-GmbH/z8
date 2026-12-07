@@ -41,6 +41,18 @@ describe("audit trail failures (#2209)", () => {
 		expect(sink.entries).toEqual([]);
 	});
 
+	it("raises a forbidden standalone entry instead of reporting it", async () => {
+		const forbidden = {
+			...record,
+			action: AuditAction.STATUTORY_PROTECTION_RECORD_CREATED,
+			targetType: "statutory_context" as const,
+			employeeId: "employee-1",
+		};
+		await expect(recordStandalone(stores, forbidden, { onFailure: "report" })).rejects.toThrow(
+			"must not name the employee",
+		);
+	});
+
 	it.each([
 		["rejects", () => Promise.reject(new Error(SECRET))],
 		[

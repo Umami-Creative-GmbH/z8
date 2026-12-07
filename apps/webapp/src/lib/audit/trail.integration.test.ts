@@ -175,6 +175,45 @@ describe("audit trail (#2209)", () => {
 		expect(forwarded()).toEqual(["auth"]);
 	});
 
+	it("drops the entries of a failed Better Auth commit that the trail around it survives", async () => {
+		const authDatabase = captureAuthTransactions(db);
+		await admin.query("create table t2209_parent (id int primary key)");
+		await admin.query(
+			"create table t2209_child (id int references t2209_parent deferrable initially deferred)",
+		);
+		/** A trail around an auth transaction that fails at its COMMIT, or not. */
+		const mutation = (name: string, fail: boolean) =>
+			authDatabase.transaction(async (tx: Transaction) => {
+				await withAuditTrail((audit) => audit.record(tx, entry(name)));
+				if (fail) await tx.execute(sql`insert into t2209_child values (1)`);
+			});
+		try {
+			await withAuditTrail(async (audit) => {
+				await audit.record(db, entry("outer"));
+				await mutation("failed", true).catch(() => undefined);
+				await mutation("committed", false);
+				expect(forwarded()).toEqual([]);
+			});
+		} finally {
+			await admin.query("drop table t2209_child, t2209_parent");
+		}
+		expect((await stored()).map((row) => row.entity_id)).toEqual(["committed", "outer"]);
+		expect(forwarded()).toEqual(["outer", "committed"]);
+	});
+
+	it("drops the entries of a failed trail inside a Better Auth transaction that commits", async () => {
+		await captureAuthTransactions(db).transaction(async (tx: Transaction) => {
+			await withAuditTrail(() =>
+				tx.transaction(async (savepoint) => {
+					await withAuditTrail((inner) => inner.record(savepoint, entry("inner")));
+					throw new Error("survived");
+				}),
+			).catch(() => undefined);
+		});
+		expect(await stored()).toEqual([]);
+		expect(forwarded()).toEqual([]);
+	});
+
 	it("never forwards an action declared never, such as severe disability and statutory context", async () => {
 		await withAuditTrail((audit) =>
 			db.transaction(async (tx) => {

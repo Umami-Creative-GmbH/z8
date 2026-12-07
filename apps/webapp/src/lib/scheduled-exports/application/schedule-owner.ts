@@ -164,7 +164,7 @@ export async function pauseSchedulesWithIneligibleOwners(
 	// react-doctor-disable-next-line react-doctor/async-await-in-loop
 	for (const candidate of candidates.rows) {
 		try {
-			await withAuditTrail((audit) =>
+			const committed = await withAuditTrail((audit) =>
 				client.transaction(async (tx) => {
 					// Re-checked under the row lock: a manual pause or a restored owner wins.
 					const updated = await tx.execute<{ id: string }>(sql`
@@ -173,7 +173,7 @@ export async function pauseSchedulesWithIneligibleOwners(
 							AND s.is_active = true AND ${ownerLost}
 						RETURNING s.id
 					`);
-					if (updated.rows.length === 0) return;
+					if (updated.rows.length === 0) return false;
 					await audit.record(tx, {
 						organizationId: candidate.organization_id,
 						action: AuditAction.SCHEDULED_EXPORT_PAUSED,
@@ -188,15 +188,18 @@ export async function pauseSchedulesWithIneligibleOwners(
 							triggeredBy: input.triggeredBy ?? null,
 						},
 					});
-					paused.push({
-						id: candidate.id,
-						organizationId: candidate.organization_id,
-						name: candidate.name,
-						ownerId: candidate.owner_id,
-						ownerName: candidate.owner_name,
-					});
+					return true;
 				}),
 			);
+			if (committed) {
+				paused.push({
+					id: candidate.id,
+					organizationId: candidate.organization_id,
+					name: candidate.name,
+					ownerId: candidate.owner_id,
+					ownerName: candidate.owner_name,
+				});
+			}
 		} catch (error) {
 			logger.error(
 				{ error, scheduleId: candidate.id, organizationId: candidate.organization_id },

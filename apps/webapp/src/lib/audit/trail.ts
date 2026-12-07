@@ -7,7 +7,11 @@ import {
 	type AuditLogEntry,
 	forwardAuditToExternalService,
 } from "@/lib/audit-logger";
-import { queueAfterAuthTransactionCommit } from "@/lib/auth/auth-transaction";
+import {
+	type AuthTransaction,
+	currentAuthTransaction,
+	queueAfterAuthTransactionCommit,
+} from "@/lib/auth/auth-transaction";
 import { createLogger } from "@/lib/logger";
 import { auditEntityRuleOf, auditRuleOf } from "./rules";
 import type { auditEntityRules } from "./rules/entities";
@@ -69,6 +73,8 @@ const runningTrail = new AsyncLocalStorage<AuditTrail>();
 export class AuditTrail {
 	readonly #pending: AuditLogEntry[] = [];
 	#running = false;
+	/** The Better Auth transaction this trail started in. */
+	#startedIn: AuthTransaction | null = null;
 
 	/**
 	 * Inserts the entry and returns its row id. Throws, so the change rolls back, when the entity
@@ -124,23 +130,27 @@ export class AuditTrail {
 		if (entry) this.#pending.push(entry);
 	}
 
-	/** Passes the entries to the trail around this one, or forwards them once nothing is around. */
+	/**
+	 * Passes the entries to the trail around this one, or forwards them once nothing is around. A
+	 * Better Auth transaction between the two trails commits first, or drops them.
+	 */
 	async #release(outer: AuditTrail | undefined): Promise<void> {
 		const entries = this.#pending.splice(0);
 		if (entries.length === 0) return;
-		if (outer && outer.#running) {
-			outer.#pending.push(...entries);
-			return;
-		}
-		await queueAfterAuthTransactionCommit(async () => {
-			for (const entry of entries) forwardAuditToExternalService(entry);
-		});
+		const passOn = async () => {
+			if (outer && outer.#running) outer.#pending.push(...entries);
+			else for (const entry of entries) forwardAuditToExternalService(entry);
+		};
+		const inOneTransaction =
+			outer && outer.#running && outer.#startedIn === currentAuthTransaction();
+		await (inOneTransaction ? passOn() : queueAfterAuthTransactionCommit(passOn));
 	}
 
 	static async withOwn<T>(run: (audit: AuditTrail) => Promise<T>): Promise<T> {
 		const outer = runningTrail.getStore();
 		const audit = new AuditTrail();
 		audit.#running = true;
+		audit.#startedIn = currentAuthTransaction();
 		let result: T;
 		try {
 			result = await runningTrail.run(audit, () => run(audit));
@@ -189,7 +199,10 @@ export function unforwardedAuditTrail(): AuditTrail {
 	return new AuditTrail();
 }
 
-/** A database client, not a transaction: a standalone entry commits on its own. */
+/**
+ * The database client (`db`), not a transaction or the client of Better Auth's adapter, which joins
+ * its transaction: a standalone entry commits on its own.
+ */
 export type StandaloneAuditClient = AuditInsertClient & { rollback?: never };
 
 /**
@@ -203,11 +216,10 @@ export async function recordStandalone(
 	options: { onFailure: "throw" | "report" },
 ): Promise<string | null> {
 	const id = randomUUID();
-	let entry: AuditLogEntry | null;
+	// Outside the try: an entry that must not exist is a bug, not a failed insert.
+	const { row, entry } = auditRowOf(id, record);
 	try {
-		const audited = auditRowOf(id, record);
-		await insertAuditRows(db, audited.row);
-		entry = audited.entry;
+		await insertAuditRows(db, row);
 	} catch (error) {
 		if (options.onFailure === "throw") throw error;
 		logger.error(

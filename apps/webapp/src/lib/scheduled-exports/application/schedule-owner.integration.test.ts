@@ -249,17 +249,21 @@ describe("scheduled export owners", () => {
 			 execute function t2209_refuse_pause()`,
 		);
 		try {
-			await pauseSchedulesWithIneligibleOwners(fixture.db, {
+			const reported = await pauseSchedulesWithIneligibleOwners(fixture.db, {
 				organizationId: org.organizationId,
 				now: NOW,
 			});
+			expect(reported.map((each) => each.id)).toEqual([paused]);
 		} finally {
 			restoreSink();
 			await fixture.pool.query("drop function t2209_refuse_pause cascade");
 		}
 		expect([await isActive(failing), await isActive(paused)]).toEqual([true, false]);
 		expect(sink.entries.map((entry) => entry.targetId)).toEqual([paused]);
+		expect(await pausedNotices(failing)).toEqual([]);
+		expect(await pausedNotices(paused)).not.toEqual([]);
 	});
+
 	it("leaves other organizations' schedules and admins alone", async () => {
 		const org = await organization();
 		const other = await organization();
